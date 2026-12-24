@@ -107,7 +107,7 @@
         });
         var answer = known.then(function (found) {
             if (found.hits.length || found.gone || marked) return found;
-            return desk.find(text).then(function (search) { found.search = search; return found; });
+            return desk.find(text, !!scan).then(function (search) { found.search = search; return found; });
         });
         answer.catch(function () {});    // dealt with in its turn
         turn = turn.then(function () { return answer; })
@@ -168,7 +168,7 @@
         function missed(message, unknown) {
             if (newer) { if (unknown) showToast(message, 'warning'); else name(code, message); return; }
             if (scan && field.value.trim() === text) field.value = unknown ? scan : code;
-            desk.say(message, unknown && add);
+            desk.say(message, unknown && add, unknown && found.search.past, text);
             field.select();
         }
     }

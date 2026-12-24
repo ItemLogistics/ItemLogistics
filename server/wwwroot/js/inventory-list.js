@@ -10,24 +10,61 @@ document.addEventListener('DOMContentLoaded', function () {
 
 // ── Filters ──────────────────────────────────────────────────────────────────
 (function() {
-    var _filterTimer;
+    var _filterTimer, _filterNo = 0;    // only the answer for what was typed last counts
     var form = document.getElementById('inv-filters');
     if (!form) return;    // no item yet
     var field = document.getElementById('inv-q'), tbody = document.getElementById('inv-tbody');
 
     window.filterInventoryRows = function(val) {
+        var no = ++_filterNo;
         clearTimeout(_filterTimer);
         _filterTimer = setTimeout(function() {
-            var q = (val || '').toLowerCase().trim();
-            var fits = q ? function(row) {
-                var search = (row.dataset.search || row.textContent).toLowerCase();
-                return search.includes(q);
-            } : null;
-            if (!tbody) return;    // the server found nothing: Enter asks it again
-            pgFilter('inv-pg', fits);
-            showNone(fits && !Array.from(tbody.children).some(fits));
+            var text = (val || '').trim();
+            rowsWith(text).then(function (fits) {
+                if (no !== _filterNo || !tbody) return;    // no table: the server found nothing, and Enter asks it again
+                var none = fits && !Array.from(tbody.children).some(fits);
+                pgFilter('inv-pg', fits);
+                showNone(none);
+                showSimilar(text, fits && fits.similar && !none);
+            });
         }, 120);
     };
+
+    // A promise of which rows a text leaves (null: all): those with all of the text, and while the full-text search is on also those the
+    // server finds for it, as after Enter; should it not say, those that show each word. A product code finds both of its forms.
+    function rowsWith(text) {
+        function shows(has) { return function (row) { return has(row.dataset.search || row.textContent); }; }
+        if (!text) return Promise.resolve(null);
+        var typed = inBoth(text).toLowerCase(), whole = shows(function (words) { return words.toLowerCase().includes(typed); });
+        if (!window.searchText) return Promise.resolve(whole);
+        return searchText.items(text).then(function (found) {
+            if (!found) return shows(searchText.finder(text.split(/\s+/).map(inBoth).join(' ')));
+            var similar = found.similar && !(tbody && Array.from(tbody.children).some(whole)), ids = new Set(similar || !found.similar ? found.ids : []);
+            function fits(row) { return ids.has(Number(row.dataset.itemId)) || whole(row); }
+            fits.similar = similar;
+            return fits;
+        });
+    }
+
+    // An EAN-13 that is a UPC-A with a zero in front without that zero, which is a part of both; any other text as it is. The same
+    // rule as on the server (stock/code-forms.ts inBoth)
+    function inBoth(code) {
+        if (!/^0\d{12}$/.test(code)) return code;
+        var sum = Array.from(code).reduce(function (total, digit, i) { return total + digit * (i % 2 ? 3 : 1); }, 0);
+        return sum % 10 ? code : code.slice(1);
+    }
+
+    // Says above the list that its items only have words similar to those of the text, as the server does for ?q= (page.ts).
+    // Without a text its own line stands there again, as its rows do.
+    var _sent = document.getElementById('inv-similar');
+    function showSimilar(text, similar) {
+        var list = document.querySelector('.il-inv');
+        document.getElementById('inv-similar')?.remove();
+        if (!text && _sent) { list.before(_sent); return; }
+        if (!similar) return;
+        list.insertAdjacentHTML('beforebegin', '<p class="il-note mb-3" role="status" id="inv-similar">' +
+            escHtml(t('Nothing found for "{0}". These items have similar words.', text)) + '</p>');
+    }
 
     // What the server says when it finds nothing, below the empty table
     function showNone(none) {

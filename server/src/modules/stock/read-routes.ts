@@ -10,7 +10,8 @@
 //   GET /api/inventory/kit/status/{id:int}   the status, for the module kits
 //   GET /api/inventory/search?q=, GET /api/inventory/available, GET /api/scan?code=   the lists of stock/list.ts; a blank
 //                                    q finds nothing, a blank code is 400 without a body. The search with ?limit= (1 to 50)
-//                                    gives the first hits, the best first; any other limit is 400 without a body
+//                                    gives the first hits, the best first, those of the full-text search while its module is
+//                                    on, and with whole=true, for a scanned code, never those; any other limit is 400 without a body
 //   GET /api/jobs/item/{id:int}   the jobs of an item, for the module jobs
 //   GET /api/number-templates?kind=   Admin, Manager: the next free number of every template (stock/numbers.ts), for the
 //                                    module numbers; a kind that is none: 400 without a body
@@ -108,9 +109,9 @@ export function registerStockReadRoutes(app: Hono, db: DbAccess | null, texts: T
         const stop = refused(c, db, SIGNED_IN);
         if (stop !== null) return stop;
         const q = queryValue(c.req.url, 'q') ?? null;
-        const query = bindQuery(c.req.url, { limit: 'int?' }), limit = query?.limit ?? null;
+        const query = bindQuery(c.req.url, { limit: 'int?', whole: 'bool?' }), limit = query?.limit ?? null;
         if (query === null || limit !== null && (limit < 1 || limit > MOST_HITS)) return empty(c, 400);
-        return ok(c, isBlank(q) ? [] : read((d) => (limit === null ? searchItems(d, q!) : firstItems(d, q!, limit))));
+        return ok(c, isBlank(q) ? [] : read((d) => (limit === null ? searchItems(d, q!) : firstItems(d, q!, limit, query.whole === true))));
     });
 
     app.get('/api/inventory/available', (c) => refused(c, db, SIGNED_IN) ?? ok(c, read(reusableItems)));

@@ -37,6 +37,10 @@ function message(text: string): Html {
 </div>`;
 }
 
+/** Above items that only have words similar to those of the search (#237). */
+const similarNote = ({ texts: { t } }: PageContext, { search }: InventoryQuery): Html => html`
+<p class="il-note mb-3" role="status" id="inv-similar">${t('Nothing found for "{0}". These items have similar words.', search ?? '')}</p>`;
+
 /** The scripts in the order they need each other; those of the windows only where the windows are. */
 const scripts = (ctx: PageContext, canWrite: boolean): Html => html`${canWrite ? html`
 <script src="${ctx.assets.asset('/js/sku-scanner.js')}"></script>` : ''}
@@ -59,6 +63,7 @@ export function* inventoryBody(ctx: PageContext, view: InventoryView): Generator
     if (list.total === 0 && query.search === null) yield emptyInventory(ctx.texts, canWrite);
     else {
         yield chips(ctx, query, list);
+        if (list.similar && list.rows.length > 0) yield similarNote(ctx, query);
         yield html`
 <section class="il-sheet il-inv" aria-label="${ctx.texts.t('Inventory')}">`;
         yield order(ctx, query, list);

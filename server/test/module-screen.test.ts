@@ -34,7 +34,7 @@ test('each module with panel: true has a hand-written part, and no other', () =>
 
 test('a form: no field is called "key", no text holds markup, and it is on the screen with the key of its module', async (t) => {
     const { ask } = settingsApp(t);
-    assert.deepEqual(FORMS.map((m) => m.key), ['sds', 'cost', 'forecast', 'kits', 'lookup']);
+    assert.deepEqual(FORMS.map((m) => m.key), ['sds', 'cost', 'forecast', 'kits', 'lookup', 'search']);
     for (const module of MODULES.filter(hasScreen)) {
         const page = await (await ask(`?tab=modules&section=${module.key}`)).text(), form = module.form ?? {};
         assert.equal(page.includes(`action="/Settings?handler=SaveModule">\n                <input type="hidden" name="key" value="${module.key}" />`), module.form !== undefined, module.key);
@@ -129,4 +129,14 @@ test('a module that is off: an empty 404 without a look at the values, and nothi
         assert.deepEqual([res.status, await res.text(), res.headers.get('cache-control')], [404, '', 'no-store'], module.key);
     }
     assert.deepEqual(everything(file), before);
+});
+
+test('a setting that needs another module: neither shown nor changed while that one is off', async (t) => {
+    const on = savesIn(t), off = savesIn(t, ['lookup']);
+    const fields = async (s: ReturnType<typeof savesIn>): Promise<string[]> => [...(await (await s.ask('?tab=modules&section=search')).text()).matchAll(/ name="(product|hazard|serials|similar)"/g)].map((m) => m[1]!);
+    assert.deepEqual([await fields(on), await fields(off)], [['product', 'hazard', 'serials', 'similar'], ['hazard', 'serials', 'similar']]);
+    for (const [s, want] of [[on, 'false'], [off, undefined]] as const) {
+        await s.save({ key: 'search', serials: 'true' });
+        assert.deepEqual([stored(s.file, 'module.search.product'), stored(s.file, 'module.search.hazard'), stored(s.file, 'module.search.similar')], [want, 'false', 'false']);
+    }
 });

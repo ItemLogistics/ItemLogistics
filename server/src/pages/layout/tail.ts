@@ -65,6 +65,7 @@ function signedInTail(ctx: PageContext, active: Active | null, flags: FrameFlags
         <script src="${a.asset('/js/scan-keys.js')}"></script>
         <script src="${a.asset('/js/scan-feedback.js')}"></script>
         <script src="${a.asset('/js/scan-several.js')}"></script>` : ''}
+    ${ctx.modules['search'] === true ? html`<script src="${a.asset('/js/search-text.js')}"></script>` : ''}
     <script src="${a.asset('/js/desk-field.js')}"></script>
     <script src="${a.asset('/js/desk-scan.js')}"></script>
     <script src="${a.asset('/js/scanner-item.js')}"></script>

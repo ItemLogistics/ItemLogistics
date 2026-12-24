@@ -20,6 +20,7 @@ import { runner, type Run } from '../src/restore/children.ts';
 import { backupCommand } from '../src/restore/command.ts';
 import { sessionCookie } from '../src/signin/cookies.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { indexState } from './db-helpers.ts';
 import { recorded } from './contract-records.ts';
 import { setting, until } from './notify-helpers.ts';
 import { assets, fingerprintLib } from './pages-helpers.ts';
@@ -196,6 +197,12 @@ test('a restore: the data, the new sign-in of this device, the redirect or the a
     // Neither a stamp nor a token in the log
     const log = JSON.stringify(s.lines);
     for (const secret of [token(cookies[0]!), token(mine), 'S1', String(value(s.file, 'SELECT SecurityStamp FROM Users WHERE Id = 1'))]) assert.ok(!log.includes(`"${secret}"`));
+});
+
+test('a restore begins the index of the search anew by itself', async (t) => {
+    const s = database(t);
+    assert.equal(where(await s.send(readFileSync(backupOf(s.file, "UPDATE Users SET FirstName = 'Restored' WHERE Id = 1")), { headers: { Cookie: s.cookie() } })), RESTORED);
+    await until(() => indexState(s.file).parts.join() === 'items');
 });
 
 test('the files of an upload that cannot be deleted: the restore is done all the same, with a warning', async (t) => {

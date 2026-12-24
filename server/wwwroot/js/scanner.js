@@ -108,7 +108,7 @@ captureInput.addEventListener('change', function () {
     BarcodeScanner.scanFromImageFile(file)
         .then(function (text) {
             scannerProc.classList.add('d-none');
-            skuInput.value = text;
+            skuInput.value = codeInField = text;
             lookupBarcode(text);
         })
         .catch(function () {
@@ -129,7 +129,7 @@ function startLive() {
         continuous: listOn,
         onResult: function (text, picture, near, format) {
             if (listOn()) { scans.camera(text, picture, near, format); return; }
-            stopLive(false); skuInput.value = text; lookupBarcode(text);
+            stopLive(false); skuInput.value = codeInField = text; lookupBarcode(text);
         },
         onError: function (err) {
             stopLive(true);
@@ -217,9 +217,28 @@ function clearCard(title) {
     clearScanSafety();
 }
 
+// The code in the field that a scanner typed or the camera read: also by name it is compared as a whole, never word by word.
+// A scan as in scan-keys.js, which not every visitor's page has: at least three keys less than 50 ms apart, then Enter.
+var codeInField = null;
+var codeEnded = (function () {
+    var GAP = 50, LEAST = 3, count = 0, last = -Infinity, ended = -Infinity;
+    window.addEventListener('keydown', function (e) {
+        if (e.ctrlKey || e.altKey || e.metaKey || !e.key || e.key.length !== 1 && e.key !== 'Enter') return;
+        var fast = e.timeStamp - last < GAP;
+        if (e.key === 'Enter') {
+            if (fast && count >= LEAST) ended = e.timeStamp;
+            count = 0;
+        } else { count = fast ? count + 1 : 1; last = e.timeStamp; }
+    }, true);
+    skuInput.addEventListener('input', function () { ended = -Infinity; });
+    // sendScansTo sends the Enter of a scan into a number field on to the search field, a moment later
+    return function (at) { return at - ended < 200; };
+}());
+
 skuInput.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter') return;
     e.preventDefault();
+    codeInField = codeEnded(e.timeStamp) ? skuInput.value.trim() : null;
     doManualSearch();
     skuInput.select();    // the next scan replaces this code
 });
@@ -234,7 +253,7 @@ window.doManualSearch = function () {
     var val = skuInput.value.trim();
     if (!val) return;
     var byName = document.getElementById('modal-search-name') && document.getElementById('modal-search-name').checked;
-    if (byName && !isLocationLabel(val)) { searchByName(val); } else { lookupBarcode(val); }
+    if (byName && !isLocationLabel(val)) { searchByName(val, codeInField === val); } else { lookupBarcode(val); }
 };
 
 // Shows what `find` returns: one item, a list to choose from, or "not found".
@@ -271,12 +290,12 @@ function lookUp(title, query, search) {
     function missed(msg) { if (query) showActionAlert(query + ': ' + msg); }
 }
 
-function searchByName(query) {
+function searchByName(query, code) {
     currentScannedSku = null;
     lookUp(t('Searching…'), query, function () {
         // A scanned customer number works in this mode too
         return apiGet('/api/scan?code=' + encodeURIComponent(query)).then(function (found) {
-            return found.client ? findItems(query) : findItemsByName(query);
+            return found.client ? findItems(query) : findItemsByName(query, !code);
         });
     });
 }
@@ -314,7 +333,7 @@ window.pickListedClient = function () { if (listed.client) listOn() ? scans.take
 
 function showPickDialog(results, query, before) {
     pendingAddQuery = query || '';
-    clearCard(t('Select an item'));
+    clearCard(results[0].similar ? t('Nothing found for "{0}". These items have similar words.', query) : t('Select an item'));
     listed = { location: results.find(function (r) { return r.contents; }), client: results.find(function (r) { return r.displayName; }), before: before, items: results };
     // The label of a location must not become the SKU of a new item. The list takes only items that are there.
     document.getElementById('picker-add-item').classList.toggle('d-none', !window.canManage || isLocationLabel(query) || listOn());
@@ -328,7 +347,7 @@ function showPickDialog(results, query, before) {
         return '<button type="button" class="btn il-btn text-start" onclick="lookupById(' + r.id + (r.unit ? ', { id: ' + r.unit.id + ' }' : '') + ')">' +
             '<span>' + escHtml(r.name) + '</span>' + (r.location ? '<span class="il-pick-say">' + escHtml(r.location) + '</span>' : '') +
             '<span class="il-pick-say ms-auto">' + t('{0} avail', Math.max(0, r.availableQuantity)) + '</span></button>';
-    }).join('');
+    }).join('') + (results.first ? '<p class="small text-muted mt-2 mb-0">' + escHtml(t('These are the first {0} hits. More words narrow the search down.', results.first)) + '</p>' : '');
 }
 
 // unit: the piece of the item that was scanned (itemStatus)

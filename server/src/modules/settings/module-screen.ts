@@ -6,7 +6,7 @@
 //   no such module, or one without a form   the red message
 //   the module is off                       an empty 404, as for a route of the module (lib/module-guard.ts)
 //   a value outside the limits              the red message with the label of the field, and nothing is saved
-// All values are saved in one transaction. A switch that was not sent is off, an empty text is the default.
+// All values are saved in one transaction. A setting that needs another module is neither shown nor saved while that one is off. A switch that was not sent is off, an empty text is the default.
 import { equalsIgnoreCase, trimNet } from '../../lib/dotnet-case.ts';
 import { moduleRefused } from '../../lib/module-guard.ts';
 import { setValue } from '../../lib/settings.ts';
@@ -15,7 +15,7 @@ import { tokenField } from '../../pages/layout/nav.ts';
 import { sheet } from '../../pages/sheet.ts';
 import type { Form } from '../../signin/logout.ts';
 import { isOption, read, switchText, type Choice, type FormSetting, type Module } from '../manifest.ts';
-import { MODULES } from '../registry.ts';
+import { enabledMap, MODULES, type ModuleMap } from '../registry.ts';
 import type { Translate } from '../texts/catalog.ts';
 import { done, failed, flag, number, textOrNull } from './answer.ts';
 import { PANELS } from './panels.ts';
@@ -71,10 +71,13 @@ function field(v: View, module: Module, name: string, setting: FormSetting): Htm
     }
 }
 
+/** Without the settings that need another module while that one is off. */
+const shownWith = (modules: ModuleMap) => ([, { needs }]: [string, FormSetting]): boolean => needs === undefined || modules[needs] === true;
+
 const settingsForm = (v: View, module: Module, form: NonNullable<Module['form']>): Html => html`
             <form method="post" action="/Settings?handler=SaveModule">
                 <input type="hidden" name="key" value="${module.key}" />
-                <div class="il-form">${join(Object.entries(form).map(([name, setting]) => field(v, module, name, setting)))}
+                <div class="il-form">${join(Object.entries(form).filter(shownWith(v.ctx.modules)).map(([name, setting]) => field(v, module, name, setting)))}
                 </div>
                 <div class="il-set-go"><button type="submit" class="btn il-btn il-btn-go">${v.ctx.texts.t('Save')}</button></div>
             ${tokenField(v.raw)}</form>`;
@@ -123,13 +126,13 @@ function entered(form: Form, name: string, setting: FormSetting, t: Translate): 
     }
 }
 
-export const saveModule: Run = async ({ c, form, t, deps, write }) => {
+export const saveModule: Run = async ({ c, db, form, t, deps, write }) => {
     const module = namedModule(form);
     if (module?.form === undefined) return failed('modules', t('Unknown module.'));
     const off = moduleRefused(c, deps.db, module.key);
     if (off !== null) return off;
     const rows: [key: string, value: string | null][] = [];
-    for (const [name, setting] of Object.entries(module.form)) {
+    for (const [name, setting] of Object.entries(module.form).filter(shownWith(enabledMap(db)))) {
         const answer = entered(form, name, setting, t);
         if ('wrong' in answer) return failed('modules', answer.wrong, module.key);
         rows.push([setting.key, answer.value]);

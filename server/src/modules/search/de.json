@@ -1,0 +1,18 @@
+{
+  "Activity log": "Protokoll",
+  "Chemical name and CAS number.": "Chemischer Name und CAS-Nummer.",
+  "Closed checkouts": "Abgeschlossene Ausleihen",
+  "Current checkouts": "Aktuelle Ausleihen",
+  "Entries of the activity log, in a group of its own, for everyone who may open the activity report.": "Einträge des Protokolls, in einer eigenen Gruppe, für alle, die den Protokollbericht öffnen dürfen.",
+  "Find items by several words in any order, by parts of words and without umlauts and accents, the best match first. Name, SKU, location, description, category and tags are always searched.": "Findet Artikel über mehrere Wörter in beliebiger Reihenfolge, über Wortteile und auch ohne Umlaute und Akzente, die besten Treffer zuerst. Name, SKU, Lagerort, Beschreibung, Kategorie und Schlagwörter werden immer durchsucht.",
+  "Finds an item in spite of a typing mistake.": "Findet einen Artikel trotz eines Tippfehlers.",
+  "Full-text search": "Volltextsuche",
+  "Hazardous materials": "Gefahrstoffe",
+  "Manufacturer, name and description from the online product lookup.": "Hersteller, Name und Beschreibung aus den Online-Produktdaten.",
+  "Product data": "Produktdaten",
+  "Serial numbers": "Seriennummern",
+  "Similar words when nothing is found": "Ähnliche Wörter, wenn nichts gefunden wird",
+  "The same of returned and written-off checkouts, in a group of its own below the items.": "Dasselbe aus zurückgegebenen und abgeschriebenen Ausleihen, in einer eigenen Gruppe unter den Artikeln.",
+  "The serial numbers of single pieces.": "Die Seriennummern einzelner Stücke.",
+  "Who has the item now, the job number and the note.": "Bei wem der Artikel gerade ist, Auftragsnummer und Notiz."
+}

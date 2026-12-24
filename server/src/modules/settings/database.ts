@@ -185,6 +185,8 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
         }
         r.saved();
         log('info', 'all data was replaced by a backup', { event: 'restore-ended', result: 'restored', user: r.visitor.id });
+        // The index of the search is not in a backup: this write begins it (modules/search/keep.ts); should it fail, the next write or search does
+        r.deps.db!.write(() => undefined).catch(() => {});
         return signedInAnew(r, own);
     }
 

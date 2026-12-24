@@ -1,0 +1,132 @@
+// What the full-text search (#237) knows of a row, folded (fold.ts): a text for each column of its index (m0015), the values of
+// one column on lines of their own, so that no word is found across two of them. All columns are always filled; which of them a
+// search looks into is decided when it is asked (find.ts), so a switch of the module counts at once.
+//
+// Of a client only the name and the number are in it, never a note, the date of birth, an address, a phone number or a mail address.
+import type { SearchIndex } from '../../db/search-names.ts';
+import { all, ident, int, run, type Db, type Row } from '../../db/sqlite.ts';
+import { displayName } from '../dashboard/summary.ts';
+import { markJoin } from '../../stock/check-places.ts';
+import { KIT, REUSABLE } from '../../stock/items.ts';
+import { fold } from './fold.ts';
+
+const IN = 'IN (SELECT "value" FROM json_each(?))';
+/** What is out or lost: it is not closed, as a lost piece can be found again. */
+const CURRENT = '"r"."WrittenOffAt" IS NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")';
+const CURRENT_KIT = '"k"."CheckedInAt" IS NULL AND NOT "k"."IsLost"';
+
+type Texts = Map<number, unknown[]>;
+const lines = (values: readonly unknown[]): string => values.filter((v) => v !== null && v !== undefined && v !== '').map((v) => fold(String(v))).join('\n');
+
+/** Adds the values of each row to the row it belongs to ("Of"). */
+function collect(into: Texts, rows: readonly Row[], values: (row: Row) => readonly unknown[]): void {
+    for (const row of rows) {
+        const id = Number(row['Of']), known = into.get(id);
+        if (known === undefined) into.set(id, [...values(row)]);
+        else known.push(...values(row));
+    }
+}
+
+const client = (row: Row): unknown[] => (row['FirstName'] === null ? []
+    : [displayName(String(row['FirstName']), row['LastName'] === null ? null : String(row['LastName'])), row['Number']]);
+
+/** Writes the rows of an index and takes those away whose source is gone. */
+function write(db: Db, index: SearchIndex, columns: readonly string[], ids: readonly number[], texts: ReadonlyMap<number, readonly string[]>): void {
+    for (const id of ids) {
+        const values = texts.get(id);
+        if (values === undefined) run(db, `DELETE FROM ${ident(index)} WHERE rowid = ?`, int(id));
+        else run(db, `INSERT OR REPLACE INTO ${ident(index)} (rowid, ${columns.map((c) => `"${c}"`).join(', ')}) VALUES (?${', ?'.repeat(columns.length)})`, int(id), ...values);
+    }
+}
+
+export const ITEM_COLUMNS = ['Name', 'Sku', 'More', 'Product', 'Hazard', 'Serials', 'Who', 'Job', 'Notes'] as const;
+export const CHECKOUT_COLUMNS = ['Who', 'Job', 'Notes'] as const;
+export const LOG_COLUMNS = ['Entry'] as const;
+
+function items(db: Db, ids: readonly number[]): void {
+    const these = JSON.stringify(ids);
+    const [more, serials, hazard, who, job, notes]: Texts[] = [new Map(), new Map(), new Map(), new Map(), new Map(), new Map()] as Texts[];
+    collect(more!, all(db, `SELECT "it"."InventoryItemId" AS "Of", "t"."Name" FROM "InventoryItemTags" AS "it" INNER JOIN "Tags" AS "t" ON "it"."TagId" = "t"."Id"
+        WHERE "it"."InventoryItemId" ${IN}`, these), (r) => [r['Name']]);
+    const pieces = all(db, `SELECT "u"."InventoryItemId" AS "Of", "u"."SerialNumber", "l"."Name" FROM "ItemUnits" AS "u"
+        INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE} LEFT JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
+        WHERE "u"."InventoryItemId" ${IN} AND "u"."RetiredAt" IS NULL`, these);
+    collect(more!, pieces, (r) => [r['Name']]);
+    collect(serials!, pieces, (r) => [r['SerialNumber']]);
+    collect(hazard!, all(db, `SELECT "InventoryItemId" AS "Of", "ChemicalName", "CasNumber" FROM "SafetyDataSheets" WHERE "InventoryItemId" ${IN}`, these),
+        (r) => [r['ChemicalName'], r['CasNumber']]);
+    const out = [
+        // A check place has the pieces that are in check, and no person (stock/check-places.ts)
+        ...all(db, `SELECT "r"."InventoryItemId" AS "Of", CASE WHEN "m"."CheckoutRecordId" IS NULL THEN "r"."CheckedOutBy" END AS "By", "r"."JobNumber", "r"."Notes",
+            "c"."FirstName", "c"."LastName", "c"."Number" FROM "CheckoutRecords" AS "r"
+            INNER JOIN "InventoryItems" AS "i" ON "r"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
+            LEFT JOIN "CheckRecords" AS "m" ON "m"."CheckoutRecordId" = "r"."Id" LEFT JOIN "Clients" AS "c" ON "r"."ClientId" = "c"."Id"
+            WHERE "r"."InventoryItemId" ${IN} AND ${CURRENT}`, these),
+        ...all(db, `SELECT "k"."KitItemId" AS "Of", "k"."CheckedOutBy" AS "By", "k"."JobNumber", "k"."Notes", "c"."FirstName", "c"."LastName", "c"."Number" FROM "KitCheckouts" AS "k"
+            INNER JOIN "InventoryItems" AS "i" ON "k"."KitItemId" = "i"."Id" AND "i"."ItemType" = ${KIT} LEFT JOIN "Clients" AS "c" ON "k"."ClientId" = "c"."Id"
+            WHERE "k"."KitItemId" ${IN} AND ${CURRENT_KIT}`, these),
+    ];
+    collect(who!, out, (r) => [r['By'], ...client(r)]);
+    collect(job!, out, (r) => [r['JobNumber']]);
+    collect(notes!, out, (r) => [r['Notes']]);
+    const texts = new Map(all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU", "i"."Location", "i"."Description", "c"."Name" AS "Category", "p"."Brand", "p"."Name" AS "Product", "p"."Description" AS "About"
+        FROM "InventoryItems" AS "i" LEFT JOIN "Categories" AS "c" ON "i"."CategoryId" = "c"."Id" LEFT JOIN "ProductMetadata" AS "p" ON "i"."SelectedMetadataId" = "p"."Id"
+        WHERE "i"."Id" ${IN}`, these).map((r) => {
+        const id = Number(r['Id']), of = (part: Texts | undefined): string => lines(part?.get(id) ?? []);
+        return [id, [lines([r['Name']]), lines([r['SKU']]), lines([r['Location'], r['Category'], ...(more!.get(id) ?? []), r['Description']]),
+            lines([r['Brand'], r['Product'], r['About']]), of(hazard), of(serials), of(who), of(job), of(notes)]] as const;
+    }));
+    write(db, 'SearchItems', ITEM_COLUMNS, ids, texts);
+}
+
+/**
+ * The checkouts that ended, as Reports > Checked Out lists them: not those that were only in check, whose return is a record of its
+ * own. One that was lost in check and written off has no person, but the check place under the name it has now.
+ */
+function checkouts(db: Db, ids: readonly number[]): void {
+    write(db, 'SearchCheckouts', CHECKOUT_COLUMNS, ids, new Map(all(db, `SELECT "r"."Id", CASE WHEN "m"."CheckoutRecordId" IS NULL THEN "r"."CheckedOutBy" ELSE "p"."Name" END AS "By", "r"."JobNumber", "r"."Notes",
+            "c"."FirstName", "c"."LastName", "c"."Number" FROM "CheckoutRecords" AS "r" ${markJoin('r')} LEFT JOIN "Clients" AS "c" ON "r"."ClientId" = "c"."Id"
+        WHERE "r"."Id" ${IN} AND NOT (${CURRENT}) AND ("m"."CheckoutRecordId" IS NULL OR "r"."WrittenOffAt" IS NOT NULL)`, JSON.stringify(ids))
+        .map((r) => [Number(r['Id']), [lines([r['By'], ...client(r)]), lines([r['JobNumber']]), lines([r['Notes']])]])));
+}
+
+function log(db: Db, ids: readonly number[]): void {
+    write(db, 'SearchLog', LOG_COLUMNS, ids, new Map(all(db, `SELECT "Id", "Username", "Details" FROM "ActivityLogs" WHERE "Id" ${IN}`, JSON.stringify(ids))
+        .map((r) => [Number(r['Id']), [lines([r['Username'], r['Details']])]])));
+}
+
+export interface Part {
+    readonly index: SearchIndex;
+    /** Makes the rows of the index with these Ids anew */
+    readonly make: (db: Db, ids: readonly number[]) => void;
+    /** What a row of the queue about the row itself is called */
+    readonly own: string;
+    /** By what else a row of the queue can be about (m0015): SQL that gives the rows of the index it changes */
+    readonly leads: Readonly<Record<string, readonly string[]>>;
+    /** The Ids of everything that belongs into the index */
+    readonly all: string;
+}
+
+export const PARTS = {
+    items: {
+        index: 'SearchItems', make: items, own: 'item', all: 'SELECT "Id" FROM "InventoryItems"',
+        leads: {
+            record: [`SELECT "InventoryItemId" AS "Id" FROM "CheckoutRecords" WHERE "Id" ${IN}`],
+            client: [`SELECT "r"."InventoryItemId" AS "Id" FROM "CheckoutRecords" AS "r" WHERE "r"."ClientId" ${IN} AND ${CURRENT}`,
+                `SELECT "k"."KitItemId" AS "Id" FROM "KitCheckouts" AS "k" WHERE "k"."ClientId" ${IN} AND ${CURRENT_KIT}`],
+            category: [`SELECT "Id" FROM "InventoryItems" WHERE "CategoryId" ${IN}`],
+            tag: [`SELECT "InventoryItemId" AS "Id" FROM "InventoryItemTags" WHERE "TagId" ${IN}`],
+            location: [`SELECT "InventoryItemId" AS "Id" FROM "ItemUnits" WHERE "LocationId" ${IN}`],
+            product: [`SELECT "Id" FROM "InventoryItems" WHERE "SelectedMetadataId" ${IN}`],
+        },
+    },
+    checkouts: {
+        index: 'SearchCheckouts', make: checkouts, own: 'record', all: `SELECT "r"."Id" FROM "CheckoutRecords" AS "r" WHERE NOT (${CURRENT})`,
+        leads: {
+            client: [`SELECT "Id" FROM "CheckoutRecords" WHERE "ClientId" ${IN}`],
+            location: [`SELECT "CheckoutRecordId" AS "Id" FROM "CheckRecords" WHERE "LocationId" ${IN}`],
+        },
+    },
+    log: { index: 'SearchLog', make: log, own: 'log', all: 'SELECT "Id" FROM "ActivityLogs"', leads: {} },
+} as const satisfies Readonly<Record<string, Part>>;
+export type PartName = keyof typeof PARTS;

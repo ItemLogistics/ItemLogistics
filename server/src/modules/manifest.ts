@@ -17,6 +17,8 @@ interface Base {
     /** Label and hint in English, without markup; the page shows them through t() */
     readonly label: string;
     readonly hint?: string;
+    /** The key of another module that has to be on: else the form neither shows nor changes it, and it has no effect */
+    readonly needs?: string;
 }
 export interface Switch extends Base {
     readonly type: 'switch';

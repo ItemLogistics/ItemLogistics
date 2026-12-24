@@ -167,9 +167,13 @@ window.fillAlert = function (el, msg) {
 // unit: the piece with a serial number that was scanned, as /api/scan names it (#10); the status then has it too.
 window.itemStatus = function (id, unit) { return apiGet('/api/inventory/status/' + id + (unit ? '?unit=' + unit.id : '')); };
 
-window.findItemsByName = function (text) {
-    return apiGet('/api/inventory/search?q=' + encodeURIComponent(text)).then(function (found) {
-        return found.length === 1 ? itemStatus(found[0].id) : found;
+// words: somebody searches, with the full-text search while it is on, which gives the best 50; `first` of the list says when
+// there can be more. A code that no item has is looked for as a whole, in all items.
+window.findItemsByName = function (text, words) {
+    var most = words && window.modules && window.modules.search ? 50 : 0;
+    return apiGet('/api/inventory/search?q=' + encodeURIComponent(text) + (most ? '&limit=' + most : '')).then(function (found) {
+        if (most && found.length >= most) found.first = most;
+        return found.length === 1 && !found[0].similar ? itemStatus(found[0].id) : found;
     });
 };
 

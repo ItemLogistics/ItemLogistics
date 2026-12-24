@@ -17,6 +17,13 @@ export default [
     { name: 'search-empty', path: '/api/inventory/search' },
     // The desk field asks for the best hits only (#199)
     { name: 'search-limit', path: '/api/inventory/search?q=cable&limit=2' },
+    // The full-text search (#237): two words in different places, and one with a typing mistake
+    { name: 'search-words', module: 'search', path: `/api/inventory/search?q=${encodeURIComponent('tools TÉST')}&limit=5` },
+    { name: 'search-similar', module: 'search', path: '/api/inventory/search?q=cabel&limit=5' },
+    // The same for a scanned code: compared as a whole
+    { name: 'search-whole', module: 'search', path: '/api/inventory/search?q=cabel&limit=5&whole=true' },
+    { name: 'search-items', module: 'search', path: '/api/search/items?q=cable' },
+    { name: 'search-past', module: 'search', path: '/api/search/past?q=cable' },
     { name: 'search-limit-wrong', path: '/api/inventory/search?q=cable&limit=51' },
     { name: 'status-by-sku', path: `/api/inventory/status?sku=${sku.tester}` },
     { name: 'status-by-sku-unknown', path: '/api/inventory/status?sku=NOPE' },

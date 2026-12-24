@@ -5,9 +5,10 @@
 import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
 import { equalsIgnoreCase, toLowerNet, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';
+import { findItems } from '../modules/search/find.ts';
 import { clientByNumber } from './borrower.ts';
 import { heldAt, isCheckPlace } from './check-places.ts';
-import { codeForms, inEitherForm } from './code-forms.ts';
+import { inBoth, inEitherForm } from './code-forms.ts';
 import { textOrNull, type RecordUnit } from './dto.ts';
 import { byCulture } from './item-row.ts';
 import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, pagedRows, REUSABLE, stockItem, type StockItem } from './items.ts';
@@ -84,27 +85,43 @@ const MATCHES = matches('?1');
  */
 const lowered = (query: string): string => toLowerNet(query.replaceAll('\u0130', 'i'));
 
-/** The items the query finds. */
-export const searchItems = (db: Db, query: string): Json[] => itemRows(db, listed(db, MATCHES, lowered(query)), placesAbove(db));
-
 /**
- * The first of the items the query finds, the best first (search-rank.ts), for the desk field. An EAN-13 that is a UPC-A with a
- * zero in front (code-forms.ts) is looked for without it, which finds both forms: the field must not say that nobody has it.
+ * The items the query finds as a whole, also with the full-text search: a scanned code that no item has is looked for here. An
+ * EAN-13 that is a UPC-A with a zero in front is looked for without it, as in the lists below (code-forms.ts inBoth).
  */
-export function firstItems(db: Db, query: string, limit: number): Json[] {
-    const text = lowered(query), inBoth = codeForms(query).find((form) => form.length === 12) ?? text;
-    const found = all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU" FROM ${FROM} WHERE ${MATCHES}`, inBoth)
+export const searchItems = (db: Db, query: string): Json[] => itemRows(db, listed(db, MATCHES, lowered(inBoth(query))), placesAbove(db));
+
+/** The Ids of the first items the query finds as a whole, the best first (search-rank.ts), those with the code as it is before its other form. */
+function firstIds(db: Db, query: string, limit: number): number[] {
+    const found = all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU" FROM ${FROM} WHERE ${MATCHES}`, lowered(inBoth(query)))
         .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']), sku: textOrNull(r['SKU']) }));
-    const place = new Map(ranked(found, text).slice(0, limit).map((item, at) => [item.id, at]));
-    if (place.size === 0) return [];
-    return itemRows(db, listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify([...place.keys()])).sort((a, b) => place.get(a.id)! - place.get(b.id)!), placesAbove(db));
+    return ranked(found, lowered(query)).slice(0, limit).map(({ id }) => id);
 }
 
-/** The Ids of the items the query finds, for the Inventory page: 1,000 items are looked at in one go (pagedRows). */
-export async function matchingIds(db: Db, query: string): Promise<Set<number>> {
+/**
+ * The first of the items the query finds, the best first, for the desk field and the scan window: those of the full-text search
+ * (modules/search/find.ts), or while it is off or not ready those of the search above. similar is only in items that do not
+ * hold the words, but similar ones. whole: always those of the search above, for a code that was scanned.
+ */
+export function firstItems(db: Db, query: string, limit: number, whole = false): Json[] {
+    const { ids, similar } = (whole ? null : findItems(db, query, limit)) ?? { ids: firstIds(db, query, limit), similar: false };
+    if (ids.length === 0) return [];
+    const place = new Map(ids.map((id, at) => [id, at]));
+    const rows = itemRows(db, listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify(ids)).sort((a, b) => place.get(a.id)! - place.get(b.id)!), placesAbove(db));
+    return similar ? rows.map((row) => ({ ...(row as object), similar: true })) : rows;
+}
+
+/** The Ids of the items the query finds, for the Inventory page. similar: they do not hold its words, but similar ones. */
+export async function matchingIds(db: Db, query: string): Promise<{ readonly ids: ReadonlySet<number>; readonly similar: boolean }> {
+    const full = findItems(db, query);
+    return full === null ? { ids: await wholeIds(db, query), similar: false } : { ids: new Set(full.ids), similar: full.similar };
+}
+
+/** Those that hold the query as a whole: 1,000 items are looked at in one go (pagedRows). */
+async function wholeIds(db: Db, query: string): Promise<Set<number>> {
     const found = new Set<number>();
     await pagedRows(db, `SELECT "i"."Id", ${matches('?2')} AS "Found" FROM ${FROM} WHERE "i"."Id" > ?1 ORDER BY "i"."Id" LIMIT ?3`,
-        (r) => void (Number(r['Found']) === 1 && found.add(int32(r['Id'], 'Id'))), lowered(query));
+        (r) => void (Number(r['Found']) === 1 && found.add(int32(r['Id'], 'Id'))), lowered(inBoth(query)));
     return found;
 }
 

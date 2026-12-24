@@ -43,6 +43,7 @@ export default withoutCsrf([
     post('save-module-forecast-off', 'SaveModule', { key: 'forecast', windowDays: '45' }, { module: 'forecast', offOnly: true, identities: ADMIN }),
     post('save-module-kits-off', 'SaveModule', { key: 'kits', reconcileEnabled: 'true', mode: 'used' }, { module: 'kits', offOnly: true, identities: ADMIN }),
     post('save-module-lookup-off', 'SaveModule', { key: 'lookup', openlibrary: 'true' }, { module: 'lookup', offOnly: true, identities: ADMIN }),
+    post('save-module-search-off', 'SaveModule', { key: 'search', closed: 'true' }, { module: 'search', offOnly: true, identities: ADMIN }),
     post('save-module-sds-off', 'SaveModule', { key: 'sds', pubchem: 'true' }, { module: 'sds', offOnly: true, identities: ADMIN }),
 
     // No file: refused before the database is touched.

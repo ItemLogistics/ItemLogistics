@@ -7,6 +7,7 @@ import { stepDbAccess, type DbAccess } from './lib/db-access.ts';
 import { createLookups, type Lookups } from './lib/outbound/get.ts';
 import type { Outbound } from './lib/outbound/http.ts';
 import { useProxy } from './lib/outbound/proxy.ts';
+import { errorText } from './log.ts';
 import { schedulePrune } from './modules/lookup/cache.ts';
 import type { Texts } from './modules/texts/catalog.ts';
 import { startMailPlan, type MailPlan } from './notify/mail-plan.ts';
@@ -61,6 +62,9 @@ export function openParts({ db: file, env, texts, log, cleanUp, notify: times, l
     return {
         sessions, notify, db, outbound,
         begin() {
+            // The index of the search: the module can be new here, or one of its switches (modules/search/keep.ts)
+            if (!stopped && db !== null)
+                db.write(() => undefined).catch((error: unknown) => log('warn', 'the index of the search is not looked at yet', { event: 'search-index', error: errorText(error) }));
             if (stopped || notify === null || sender !== null) return;
             sender = startSender(notify, cleanUp ?? CLEANUP_TIMES);
             mailPlan = startMailPlan(notify, texts);

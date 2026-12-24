@@ -6,7 +6,9 @@
 //   - in the digest of a page the entries of ENTRIES, and those only: the frame's own links, buttons, headings, forms and
 //     tabs, and alerts. Each may come or go as often as the list has it; one of `moved` only stands in another place, as often as before
 //   - a member more in an answer that MEMBERS has
-//   - a record more or less that NAMES has, and an empty value in a new column it names
+//   - a record or a file of records more or less that NAMES has, with the parts of a page only those name, and an empty value in a
+//     new column it names
+//   - in a record of CHANGED what stands there, with the parts of a page that came or went with it
 //   - the body of a page (fragments/) in one of three ways: nothing but a text of BODIES became the other, once, in every record
 //     that names it; or NAMES has the record; or it is replaced by exactly one other in every record that names it, and what
 //     BODY_KEPT keeps of both is the same text. Without these three no body may change
@@ -15,63 +17,102 @@
 // Prints the lines of the shells that came and went, each with the number of shells, so a review sees what the frame
 // changed. Exit 1 on any other difference. A pull request that changes the entries of the frame writes them into ENTRIES, a
 // member more in an answer into MEMBERS, the assets and records that come or go with it into NAMES, and what changes in the
-// body of a page into BODIES or BODY_KEPT.
+// body of a page into BODIES or BODY_KEPT, and a record whose answer changes into CHANGED.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const FORM = '{"method":"get","action":null,"fields":[]}';
 /** What a page digest may lose and gain in this change, and what may move, by part: the exact entries, a form as its JSON text. */
 export const ENTRIES = {
-    nav: { lost: [], gained: [] },
-    // The windows (U4f): each cross has a word, the buttons of the scan window too, and the product details open from the picture
-    buttons: {
-        lost: ['Details', 'Consume (use stock) #btn-consume', 'Verbrauchen (Bestand verringern) #btn-consume', 'Restock (add stock) #btn-restock', 'Auffüllen (Bestand erhöhen) #btn-restock',
-            'Save #add-save-btn', 'Speichern #add-save-btn'],
-        gained: [...Array(9).fill('Close'), ...Array(9).fill('Schließen'), 'Search', 'Suche', 'Product Details #item-image-container', 'Produktdetails #item-image-container',
-            'Consume stock #btn-consume', 'Verbrauchen #btn-consume', 'Refill #btn-restock', 'Auffüllen #btn-restock', 'Add Item #add-save-btn', 'Artikel hinzufügen #add-save-btn'],
-        moved: ['Lookup Product', 'Produkt nachschlagen'],    // beside the camera now, before the one that stops it
-    },
-    // Their titles are headings, and so is the name of the item that was scanned, which is empty until then
-    headings: {
-        lost: [],
-        gained: ['', 'Edit Item', 'Artikel bearbeiten', 'Product Lookup', 'Produktsuche', 'Safety Data Sheet Info', 'Sicherheitsdatenblatt', 'Scan Item', 'Artikel scannen', 'Product Details', 'Produktdetails',
-            'Import from CSV', 'Aus CSV importieren', 'Add Item', 'Artikel hinzufügen', 'Product Metadata', 'Produktdaten', 'Delete Item', 'Artikel löschen'],
-    },
-    forms: { lost: [], gained: [] },
-    tabs: { lost: [], gained: [] },
+    nav: { lost: [], gained: [] }, buttons: { lost: [], gained: [] }, headings: { lost: [], gained: [] },
+    // Settings > Modules has the switch and the screen of the full-text search (#237)
+    forms: { lost: [], gained: ['{"method":"post","action":"/Settings?handler=ToggleModule","fields":["key","enabled","__RequestVerificationToken"]}'] },
+    tabs: { lost: [], gained: ['/Settings?tab=modules&section=search'] },
     alerts: { lost: [], gained: [] },
 };
 
 /** The members an answer may gain in this change, each only in an object that also has the member named after it. */
 export const MEMBERS = {};
 
+const SEARCHES = ['search-words', 'search-similar', 'search-whole', 'search-items', 'search-past'];
+
 /**
- * The assets and the records ("file: record", or "file: name|" for a case with every identity) that came and went in this
- * change, the records whose page has another body, and the new columns of a table, which are empty in every row of before.
+ * The assets, the records ("file: record", or "file: name|" for a case with every identity) and the files of records that came
+ * and went in this change, the records whose page has another body, and the new columns of a table, which are empty in every
+ * row of before.
  */
 export const NAMES = {
-    assets: { lost: [], gained: [] },
-    records: { lost: [], gained: [] },
+    assets: { lost: [], gained: ['/js/search-text.js'] },
+    records: { lost: [], gained: [
+        ...SEARCHES.flatMap(name => [`inventory.json: ${name}|`, `modules-off-all-inventory.json: inventory/${name}|`]),
+        'settings.json: settings-modules-search|', 'modules-off-all-settings.json: settings/settings-modules-search|',
+        'fingerprints.json: settings-modules-search|', 'modules-off-all-unsafe-pages-admin.json: unsafe-pages-admin/save-module-search-off|',
+        'writes-page-config.json: save-module-search-de|', 'writes-page-config.json: save-module-search-en|',
+    ] },
+    files: { lost: [], gained: ['modules-off-search.json'] },
     bodies: [], columns: {},
 };
 const listed = (list, name) => list.some(n => n === name || (n.endsWith('|') && name.startsWith(n)));
 
-/** What changed in the body of a page: [the text of before, the text of now], as the fragments have it. */
-export const BODIES = [];
+/** The records ("file: record", the beginning) whose content changed: `order`, the same entries of a list in another order;
+ *  `body`, another body of the page and nothing else of the record. */
+export const CHANGED = [
+    // Among items as good as each other by the order of the desk field the rank of the full-text search decides, not the name
+    { record: 'inventory.json: search-limit|', by: 'order' },
+    // An umlaut finds the items with the letter without it as well
+    { record: 'writes-inventory-data.json: id-search-umlaut-', by: 'body' },
+];
 
-/** The windows of /Inventory, which this change draws anew (U4f). */
-const WINDOWS = ['importModal', 'addItemModal', 'metadataExplorerModal', 'deleteModal'];
-/** The part of a body that has to stay: here everything but the WINDOWS, each cut from its <div> to the end of it, one tag a line.
-    A body without them has to stay as a whole. Null in a change that touches no body. */
-export const BODY_KEPT = text => {
+/** What changed in the body of a page: [the text of before, the text of now], as the fragments have it. */
+export const BODIES = [
+    ['Enabled', 'Full-text search', 'Configure Full-text search', 'Configure', 'Find items by several words in any order, by parts of words and without umlauts and accents, the best match first. Name, SKU, location, description, category and tags are always searched.'],
+    ['Aktiviert', 'Volltextsuche', 'Volltextsuche einrichten', 'Einrichten', 'Findet Artikel über mehrere Wörter in beliebiger Reihenfolge, über Wortteile und auch ohne Umlaute und Akzente, die besten Treffer zuerst. Name, SKU, Lagerort, Beschreibung, Kategorie und Schlagwörter werden immer durchsucht.'],
+].map(([enabled, name, open, title, description]) => {
+    const end = key => `<label class="form-check-label" for="module-${key}">
+"${enabled}"
+</label>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+`;
+    // The row of the new module after that of the last one, the labels
+    return [`${end('labels')}</li>\n`, `${end('labels')}</li>
+<li class="il-line il-mod" data-module="search">
+<i aria-hidden="true" class="bi bi-search-heart">
+</i>
+<span>
+<b>
+"${name}"
+</b>
+<small>
+"${description}"
+</small>
+</span>
+<form action="/Settings?handler=ToggleModule" method="post">
+<input name="key" type="hidden" value="search">
+<input name="enabled" type="hidden" value="false">
+<div class="form-check form-switch">
+<input aria-label="${name}" checked="" class="form-check-input" id="module-search" onchange="this.form.submit()" role="switch" type="checkbox">
+${end('search')}<a aria-label="${open}" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=search" title="${title}">
+<i aria-hidden="true" class="bi bi-gear">
+</i>
+</a>
+</li>
+`];
+});
+
+/** Keeps of a body everything but the windows with these ids, each cut from its <div> to the end of it, one tag a line. */
+export const withoutWindows = windows => text => {
     let depth = 0;
     return text.split('\n').filter(line => {
-        const opens = depth > 0 || WINDOWS.some(id => line.startsWith('<div ') && line.includes(` id="${id}"`));
+        const opens = depth > 0 || windows.some(id => line.startsWith('<div ') && line.includes(` id="${id}"`));
         if (opens) depth += line.startsWith('<div') ? 1 : line === '</div>' ? -1 : 0;
         return !opens;
     }).join('\n');
 };
+/** The part of a body that has to stay, as withoutWindows(['addItemModal']) in a change that draws these windows anew; a body without
+    them has to stay as a whole. Null in a change that touches no body, or only those of BODIES. */
+export const BODY_KEPT = null;
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isDigest = v => isObject(v) && Array.isArray(v.nav) && Array.isArray(v.buttons) && Array.isArray(v.forms);
@@ -139,6 +180,17 @@ export function compareValue(was, now, shells, entries = ENTRIES, path = '', { n
     });
 }
 const pair = (was, now, shells) => { shells.set(was, (shells.get(was) ?? new Set()).add(now)); return []; };
+/** Collects the parts of a page (what: body or shell) that a value names. */
+function partsOf(value, what, into) {
+    if (Array.isArray(value)) for (const v of value) partsOf(v, what, into);
+    else if (isObject(value)) for (const [key, v] of Object.entries(value)) if (key === 'fingerprint') into.add(v[what]); else partsOf(v, what, into);
+    return into;
+}
+/** Two values of a record of CHANGED without what may differ there: a list in one order, or the pages without their bodies. */
+function without(by, was, now, named) {
+    if (by === 'order') return [was, now].map(v => (Array.isArray(v.body) ? { ...v, body: v.body.toSorted((a, b) => (textOf(a) < textOf(b) ? -1 : 1)) } : v));
+    return [was, now].map(v => { partsOf(v, 'body', named); return JSON.parse(JSON.stringify(v, (key, part) => (key === 'fingerprint' ? { ...part, body: '' } : part))); });
+}
 // The shells of an unchanged value count too: the same shell must not be replaced in one record and kept in the next
 function note(value, shells, inPrint = false) {
     if (Array.isArray(value)) for (const v of value) note(v, shells);
@@ -158,13 +210,20 @@ export function compareNames(was, now, allowed, prefix = '') {
     ];
 }
 
-/** One file of records (the text of before and of now); null for a file that was not there. */
-export function compareFile(file, was, now, shells, entries = ENTRIES, names = NAMES, named = new Set()) {
+/**
+ * One file of records (the text of before and of now); null for a file that was not there. named collects the bodies that may come
+ * or go: those of the records NAMES and CHANGED have; shells.more, if there, the shells of a file that came.
+ */
+export function compareFile(file, was, now, shells, entries = ENTRIES, names = NAMES, named = new Set(), changed = CHANGED) {
+    if (was === null && now !== null && names.files?.gained.includes(file)) { partsOf(JSON.parse(now), 'shell', shells.more ?? new Set()); partsOf(JSON.parse(now), 'body', named); return []; }
     if (was === null || now === null) return [`${file}: ${was === null ? 'added' : 'deleted'}`];
     const before = JSON.parse(was), after = JSON.parse(now);
     const assets = (a, b, at) => compareNames(Object.keys(a), Object.keys(b), names.assets).map(p => `${at}: ${p}`);
     if (file === 'assets.json') return assets(before, after, file);
     const both = Object.keys(before).filter(key => key in after);
+    for (const key of Object.keys(after)) if (!(key in before) && listed(names.records.gained, `${file}: ${key}`)) partsOf(after[key], 'body', named);
+    for (const { record, by } of changed) for (const key of both.filter(k => `${file}: ${k}`.startsWith(record)))
+        [before[key], after[key]] = without(by, before[key], after[key], named);
     return [
         ...compareNames(Object.keys(before), Object.keys(after), names.records, `${file}: `).map(p => `${file}: ${p}`),
         ...both.flatMap(key => (file === 'first-run.json' && key.startsWith('setup-assets|') ? assets(before[key], after[key], `${file}: ${key}`)
@@ -173,7 +232,8 @@ export function compareFile(file, was, now, shells, entries = ENTRIES, names = N
     ];
 }
 
-/** The shells: each of before has one of now, and the other way round, and the folder holds just those the records name. */
+/** The shells: each of before has one of now, and the other way round, and the folder holds just those the records name;
+ *  shells.more holds those a new file names. */
 export function compareShells(shells, wasFiles, nowFiles) {
     const problems = [], back = new Map();
     for (const [was, list] of shells) {
@@ -183,7 +243,7 @@ export function compareShells(shells, wasFiles, nowFiles) {
     for (const [now, list] of back) if (list.length !== 1) problems.push(`the shells ${list.join(' and ')} became one, ${now}`);
     const other = (named, files) => [...named].filter(n => !files.includes(n)).concat(files.filter(n => !named.has(n)));
     for (const name of other(new Set(shells.keys()), wasFiles)) problems.push(`shell ${name}: named and there do not agree before`);
-    for (const name of other(new Set(back.keys()), nowFiles)) problems.push(`shell ${name}: named and there do not agree now`);
+    for (const name of other(new Set([...back.keys(), ...shells.more ?? []]), nowFiles)) problems.push(`shell ${name}: named and there do not agree now`);
     return problems;
 }
 
@@ -220,7 +280,7 @@ function main(ref) {
     const cameOrWent = file => tracked.includes(file) !== files.includes(file);
     const fragments = (list, read) => Object.fromEntries(list.filter(f => f.startsWith('fragments/')).map(f => [nameOf(f), read(f)]));
     const replaced = changedBodies(fragments(tracked.filter(f => !files.includes(f)), before), fragments(files.filter(f => !tracked.includes(f)), now));
-    const shells = Object.assign(new Map(), { replaced, bodies: new Map() }), problems = [], named = new Set(), parts = [];
+    const shells = Object.assign(new Map(), { replaced, bodies: new Map(), more: new Set() }), problems = [], named = new Set(), parts = [];
     for (const file of [...new Set([...tracked, ...files])].sort()) {
         if (file.startsWith('shells/')) continue;
         if (file.endsWith('.json')) problems.push(...compareFile(file, before(file), now(file), shells, ENTRIES, NAMES, named));

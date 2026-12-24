@@ -59,6 +59,9 @@ export default [
     // The switches of the lookup services: one that is not sent is off; the German case switches all on, as they are without a row
     ...pair('save-module-lookup', 'SaveModule', { key: 'lookup', openlibrary: 'true' }, { key: 'lookup', openlibrary: 'true', upcitemdb: 'true', openfoodfacts: 'true' }),
     ...pair('save-module-sds', 'SaveModule', { key: 'sds' }, { key: 'sds', pubchem: 'true' }),
+    // The German case is the form as it is without a row (#237)
+    ...pair('save-module-search', 'SaveModule', { key: 'search', product: 'true', closed: 'true', log: 'true' },
+        { key: 'search', product: 'true', hazard: 'true', serials: 'true', checkouts: 'true', similar: 'true' }),
     // No field at all: each saves all the same; the German case puts the values of the seed back where they changed
     ...pair('save-general-none', 'SaveGeneral', {}, { timeZoneId: 'Europe/Berlin' }),
     post('save-public-base-url-none', 'SavePublicBaseUrl', {}),

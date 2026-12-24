@@ -3,18 +3,20 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
+import type { CleanUpTimes } from '../src/signin/store.ts';
 import { openParts, type Parts } from '../src/start-parts.ts';
+import { indexState } from './db-helpers.ts';
 import { addEndpoint, deliveries, fact, notify, notifyDb, receiver, sql, until, type Receiver } from './notify-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 /** The parts on a database with a webhook and one notification waiting; a second lasts 100 ms, so the plan ticks every 500 ms. */
-async function waiting(t: TestContext): Promise<{ file: string; parts: Parts; hook: Receiver }> {
+async function waiting(t: TestContext, cleanUp?: CleanUpTimes): Promise<{ file: string; parts: Parts; hook: Receiver }> {
     const file = notifyDb(t);
     const hook = await receiver(t);
     addEndpoint(file, `${hook.base}/hook`);
     checkout(file);
     const parts = openParts({
-        db: file, env: {}, texts: repositoryTexts(), log: () => {}, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' },
+        db: file, env: {}, texts: repositoryTexts(), log: () => {}, cleanUp, notify: { second: 100, outbound: 'loopback' },
     });
     t.after(parts.stop);
     assert.ok(parts.sessions !== null && parts.notify !== null && parts.db !== null);
@@ -41,6 +43,14 @@ test('nothing is sent or planned before begin, and nothing new after stop', asyn
     checkout(file);
     await pause(700);
     assert.deepEqual([got(hook), deliveries(file).length, planned(file)], [1, 1, false]);
+});
+
+test('begin begins the index of the search, without a booking or a search', async (t) => {
+    // The first write of the clean-up would begin it as well
+    const { file, parts } = await waiting(t, { firstMs: 3_600_000, everyMs: 3_600_000 });
+    assert.deepEqual(indexState(file).parts, []);
+    parts.begin();
+    await until(() => indexState(file).parts.join() === 'items');
 });
 
 test('a begin after stop starts nothing', async (t) => {

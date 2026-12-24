@@ -21,6 +21,7 @@ import { ITEM_UNITS } from '../src/db/migrations/m0011-item-units.ts';
 import { AUDIT_HISTORY } from '../src/db/migrations/m0012-audit.ts';
 import { ACCENT_COLOR } from '../src/db/migrations/m0013-accent-color.ts';
 import { LOCATION_PARENT } from '../src/db/migrations/m0014-location-parent.ts';
+import { SEARCH_TABLES } from '../src/db/migrations/m0015-search.ts';
 import { headSchema, migrate } from '../src/db/migrator.ts';
 import { runScript } from '../src/db/sqlite.ts';
 import { renderCurrentSql } from '../src/db/schema-file.ts';
@@ -58,12 +59,13 @@ test('the shipped migrations are as they were released', () => {
     assert.equal(sha256(AUDIT_HISTORY), '29a9e044f6f205c2c859c155776a2191766b47c2f4ba0859f1f1003cc05d303e');
     assert.equal(sha256(ACCENT_COLOR), '2878643f5bf0a2e590d5ab40d34313eed700567a7ceb57b2b9c322d23ac80af3');
     assert.equal(sha256(LOCATION_PARENT), '9b4d74b5d96736339c9c7203a65af715a6c630ee243fbf68674feb8d4035a3f6');
+    assert.equal(sha256(SEARCH_TABLES), '010b7714f06bc48a7ffaf625c778406d4862a26ea4199f3c22fa4dce43dd4b22');
 });
 
 /** Every row of every table (SchemaMigrations by Id only), as text; without AppSettings (see below). */
 function rowsOf(db: DatabaseSync): string {
     const tables = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'
-        AND name NOT IN ('AppSettings', 'sqlite_sequence') ORDER BY name`).all().map((r) => String(r.name));
+        AND name NOT IN ('AppSettings', 'sqlite_sequence') AND name NOT LIKE 'Search%\\_%' ESCAPE '\\' ORDER BY name`).all().map((r) => String(r.name));
     return JSON.stringify(tables.map((table) => [table, db.prepare(table === 'SchemaMigrations'
         ? 'SELECT Id FROM SchemaMigrations ORDER BY Id' : `SELECT * FROM "${table}" ORDER BY rowid`).all()]));
 }

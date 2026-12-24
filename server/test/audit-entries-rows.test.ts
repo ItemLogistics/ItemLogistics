@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { isDerived } from '../src/db/search-names.ts';
 import { readChangeset } from '../src/audit/changeset.ts';
 import { entriesOf, LONGEST, type Entry } from '../src/audit/entries.ts';
 import { TABLES } from '../src/audit/tables.ts';
@@ -112,7 +113,7 @@ function dice(seed: number): (sides: number) => number {
 }
 
 test('random rows through every table: no error, every recorded row is in one entry, and no secret in any', () => {
-    const next = dice(236), tables = Object.keys(TABLES).filter((table) => !table.startsWith('Audit') && table !== 'SchemaMigrations');
+    const next = dice(236), tables = Object.keys(TABLES).filter((table) => !table.startsWith('Audit') && !isDerived(table) && table !== 'SchemaMigrations');
     const secrets = new Set(Object.entries(TABLES).flatMap(([table, listed]) => ('columns' in listed
         ? Object.keys(listed.columns).filter((column) => listed.columns[column] === 'secret').map((column) => `${table}.${column}`) : [])));
     assert.equal(secrets.size, 5);

@@ -45,6 +45,8 @@ import {
     compareSchema, describe, foreignKeyViolations, integrityProblem, readSchema, rowCounts, sequences, type SchemaObject,
 } from './schema.ts';
 import { all, efDate, openDb, run, scalar, withImmediate, type Db } from './sqlite.ts';
+import { dropSearchOfUpload, resetSearch } from './search-index.ts';
+import { isOfSearch } from './search-names.ts';
 import { hasLocations, notABackup, strangeCode } from './upload-check.ts';
 import { owedWipe, wipe } from './wipe.ts';
 
@@ -191,6 +193,8 @@ function change(db: Db, p: Plan, head: readonly SchemaObject[], log: Log): Chang
         const indexes = head.filter((o) => o.type === 'index');
         const triggers = head.filter((o) => o.type === 'trigger');
         converge(db, { tables, indexes, triggers }, { mayDrop: MAY_DROP, orphansToNull: ORPHANS_TO_NULL, note: context.note });
+        // While one of its triggers was missing, a change could pass by the search
+        if (drift.some(isOfSearch)) resetSearch(db);
     }
 
     const problems: string[] = [];
@@ -280,8 +284,8 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
     const migrations = options.migrations ?? MIGRATIONS;
     const head = headSchema(migrations);
     const headId = migrations.at(-1)!.id;
-    // An upload is checked before anything is read from it
-    const unfit = mode === 'restore' ? damage(db) ?? notABackup(db) : null;
+    // An upload is checked before anything is read from it; its search is made again, and not even the check reads it
+    const unfit = mode === 'restore' ? dropSearchOfUpload(db, migrations.map((m) => m.id)) ?? damage(db) ?? notABackup(db) : null;
     if (unfit) throw new RefusedError(unfit, { code: 'restore-not-intact' });
     state.hadLocations = hasLocations(db);
     let p = plan(db, migrations, head);
@@ -354,9 +358,9 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
             run(db, 'COMMIT');
             state.committed = true;
             logDropped(log, dropped);
-            // The only triggers of this app guard the audit history: while one was missing, lines could be changed
-            const triggers = repaired.filter((o) => o.type === 'trigger');
-            const others = repaired.filter((o) => o.type !== 'trigger');
+            // While a trigger of the audit history was missing, lines could be changed
+            const guards = (o: SchemaObject): boolean => o.type === 'trigger' && !isOfSearch(o);
+            const triggers = repaired.filter(guards), others = repaired.filter((o) => !guards(o));
             if (others.length) log('warn', 'drift-repaired', { objects: describe(others) });
             if (triggers.length) log('warn', 'audit-triggers-repaired', { objects: describe(triggers) });
             const journal = useWal(db, log);

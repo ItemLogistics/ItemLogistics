@@ -27,7 +27,7 @@ const REPORT_TABS = ['checkout', 'lost', 'inventory', 'kits', 'reconcile', 'jobs
     'activity', 'valuation', 'forecast'];
 const SETTINGS_TABS = ['general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories',
     'tags', 'locations', 'numbers', 'vendors', 'info'];
-const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'lookup'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'lookup', 'search'];
 // The reports count from the day of the run: the times, the dates of rows set relative to it and what is still out
 // (lib/report-masks.mjs)
 export const REPORT_FINGERPRINT = { maskTimes: true, maskDays: true, relative: ['jobs-duration', 'jobs-total', 'days-out'] };

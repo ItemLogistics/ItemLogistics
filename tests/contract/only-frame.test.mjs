@@ -2,7 +2,7 @@
 // node --test tests/contract/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changedBodies, compareBodies, compareFile, compareNames, comparePart, compareShells, compareValue, lineChanges } from './only-frame.mjs';
+import { changedBodies, compareBodies, compareFile, compareNames, comparePart, compareShells, compareValue, lineChanges, withoutWindows } from './only-frame.mjs';
 
 const print = (shell, body = 'b1') => ({ status: 200, type: 'text/html', fingerprint: { shell, body, scripts: 's1', page: { title: 'T' } } });
 const digest = (nav, buttons) => ({ status: 200, body: { title: 'T', nav, forms: [], headings: [], tabs: [], buttons } });
@@ -85,6 +85,24 @@ test('another body of a page and an empty new column are accepted where the list
         assert.deepEqual(now(row(table, {}), row(table, more)), [`pages.json: x: db.${table}.added[0]: other fields`]);
 });
 
+test('a record of the list changes only as the list says, and its bodies and those of new records may come and go', () => {
+    const list = [{ record: 'l.json: hits|', by: 'order' }, { record: 'l.json: page|', by: 'body' }], was = { 'hits|admin': { status: 200, body: [{ id: 1 }, { id: 2 }] }, 'page|admin': print('old1') };
+    const now = (change, free = new Set()) => compareFile('l.json', JSON.stringify(was), JSON.stringify({ ...was, ...change }), new Map(), ENTRIES, { ...NAMES, records: { lost: [], gained: ['l.json: more|'] } }, free, list);
+    assert.deepEqual(now({ 'hits|admin': { status: 200, body: [{ id: 2 }, { id: 1 }] } }), []);
+    for (const hits of [{ status: 200, body: [{ id: 2 }, { id: 3 }] }, { status: 200, body: [{ id: 1 }] }, { status: 404, body: [{ id: 1 }, { id: 2 }] }]) assert.notDeepEqual(now({ 'hits|admin': hits }), [], JSON.stringify(hits));
+    const free = new Set();
+    assert.deepEqual(now({ 'page|admin': print('old1', 'b2'), 'more|admin': print('old1', 'b3') }, free), []);
+    assert.deepEqual([...free].sort(), ['b1', 'b2', 'b3']);
+    assert.deepEqual(now({ 'page|admin': { ...print('old1', 'b2'), status: 404 } }), ['l.json: page|admin: status changed']);
+});
+
+test('a new file of records comes by the list only; the shells it names may be new', () => {
+    const shells = Object.assign(new Map([['old1', new Set(['old1'])]]), { more: new Set() }), names = { ...NAMES, files: { lost: [], gained: ['off.json'] } };
+    assert.deepEqual(compareFile('off.json', null, JSON.stringify({ a: print('new9') }), shells, ENTRIES, names), []);
+    assert.deepEqual(compareShells(shells, ['old1'], ['old1', 'new9']), []);
+    assert.deepEqual(compareFile('other.json', null, '{}', shells, ENTRIES, names), ['other.json: added']);
+});
+
 test('versions may change in assets.json and in setup-assets of first-run.json, nowhere else; an asset comes or goes by the list', () => {
     const assets = (was, now) => compareFile('assets.json', JSON.stringify(was), JSON.stringify(now), new Map(), ENTRIES, NAMES);
     assert.deepEqual(assets({ '/a.css': '1', '/old.css': '1' }, { '/a.css': '2', '/b.css': '1' }), []);
@@ -108,10 +126,10 @@ test('an answer may have a member more only if the list has it, beside the membe
     assert.deepEqual(now({ body: item }, { body: { id: 1, metadataDescription: null } }), ['body: other fields']);
 });
 
-test('a body is replaced by one other, and only what BODY_KEPT leaves out of it may differ; without it no body changes', () => {
+test('a body is replaced by one other, and only what BODY_KEPT leaves out of it, such as a window, may differ; without it no body changes', () => {
     const page = (list, windows) => `<main>\n${list}\n<div class="modal" id="addItemModal">\n${windows}\n</div>`;
     const texts = { b1: page('list', 'old'), b2: page('list', 'new'), b3: page('other list', 'new'), v1: '<main>\nread only', v2: '<main>\nread only now' };
-    const problems = (now, kept) => { const shells = Object.assign(new Map(), { bodies: new Map() });
+    const problems = (now, kept = withoutWindows(['addItemModal'])) => { const shells = Object.assign(new Map(), { bodies: new Map() });
         const inFile = compareFile('pages.json', JSON.stringify(WAS), JSON.stringify({ ...WAS, ...now }), shells);
         return [...inFile, ...compareBodies(shells.bodies, name => texts[name], kept)]; };
     const all = (body) => ({ 'a|admin|en': print('old1', body), 'b|admin|en': print('old1', body), 'c|viewer|en': { answer: print('old2', body), rows: {} } });
@@ -119,5 +137,5 @@ test('a body is replaced by one other, and only what BODY_KEPT leaves out of it 
     assert.match(problems(all('b3')).join(), /b1 became b3: not only its windows changed/);
     assert.match(problems(all('b2'), null).join(), /not only its windows/);
     assert.match(problems({ 'a|admin|en': print('old1', 'b2') }).join(), /b1 became b2 and b1/);
-    assert.match(compareBodies(new Map([['v1', new Set(['v2'])]]), name => texts[name]).join(), /not only its windows/, 'a page without windows stays as it is');
+    assert.match(compareBodies(new Map([['v1', new Set(['v2'])]]), name => texts[name], withoutWindows(['addItemModal'])).join(), /not only its windows/, 'a page without windows stays as it is');
 });

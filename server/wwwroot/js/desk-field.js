@@ -3,14 +3,19 @@
 // opens a hit: deskOpen(hit).
 //
 // A hit: { item }, { client } or { location }, as the server answers them. window.deskField:
-//   find(text)                 a promise of what the text finds: { hits, more: how many are not shown, 0 if nobody knows,
-//                              rest: where all of them are, [[text, address], ...] }
+//   find(text, scanned)        a promise of what the text finds; scanned: as a whole, as every code is compared: { hits,
+//                              more: how many are not shown, 0 if nobody knows,
+//                              rest: where all of them are, [[text, address], ...],
+//                              similar: the items have only words similar to those of the text,
+//                              past: what the text finds in the past (search-text.js) }
 //   show(text, found, keep, add, message)
 //                              shows it, the first hit chosen; keep: after Enter or a scan, the text stands selected in the
 //                              field, so that the next one replaces it; message, add: as for say, below the hits
-//   say(message, add)          the line in place of hits; add: what "Add Item" beside it does
-//   marked(text)               the chosen hit if the hits shown are those of this text; picked(): it was chosen with the
-//                              arrows, or the hits are those of an Enter, so that the next Enter opens it
+//   say(message, add, past, text)
+//                              the line in place of hits; add: what "Add Item" beside it does; past: what text finds there
+//   marked(text)               the chosen hit if the hits shown are those of this text, a similar one only if it was chosen
+//                              with the arrows; picked(): it was chosen with the arrows, or the hits are those of an Enter,
+//                              so that the next Enter opens it
 //   quiet()                    forgets a search on its way and closes the hits. clear(): the text goes as well
 (function () {
     var MOST = 7;       // hits shown
@@ -19,7 +24,7 @@
     var PAUSE = 200, LEAST = 2;
     var field = document.getElementById('desk-q'), box = document.getElementById('desk-hits');
     var list = document.getElementById('desk-list'), note = document.getElementById('desk-note'), said = document.getElementById('desk-said');
-    var hits = [], at = -1, of = null, byHand = false, timer = null;
+    var hits = [], at = -1, of = null, byHand = false, similar = false, timer = null;
     var no = 0;         // only the answer to the last question counts
 
     function open(is) {
@@ -39,6 +44,7 @@
 
     // What was typed is underlined in the text of a hit
     function lit(text, query) {
+        if (window.searchText) return searchText.lit(text, query);
         text = text || '';
         var from = text.toLowerCase().indexOf(query.toLowerCase()), to = from + query.length;
         return from < 0 ? escHtml(text) : escHtml(text.slice(0, from)) + '<mark>' + escHtml(text.slice(from, to)) + '</mark>' + escHtml(text.slice(to));
@@ -59,11 +65,12 @@
     }
 
     // The one search of this field. A location is known by its label only.
-    function find(text) {
-        var q = encodeURIComponent(text);
-        return Promise.all([apiGet('/api/inventory/search?q=' + q + '&limit=' + ASKED), apiGet('/api/clients/search?q=' + q),
-            isLocationLabel(text) ? findLocation(text) : null]).then(function (found) {
+    function find(text, scanned) {
+        var q = encodeURIComponent(text), words = window.searchText && !scanned;
+        return Promise.all([apiGet('/api/inventory/search?q=' + q + '&limit=' + ASKED + (scanned ? '&whole=true' : '')), apiGet('/api/clients/search?q=' + q),
+            isLocationLabel(text) ? findLocation(text) : null, words ? searchText.past(text) : null]).then(function (found) {
             var items = found[0], clients = found[1], place = found[2] ? [{ location: found[2] }] : [], room = MOST - place.length;
+            if (items.length && items[0].similar && clients.length + place.length) items = [];    // the text finds something else
             var shown = items.slice(0, room - Math.min(clients.length, CLIENTS)), people = clients.slice(0, room - shown.length);
             var left = items.length - shown.length, others = clients.length - people.length;
             var inventory = '/Inventory?q=' + q, list = '/Clients?q=' + q;
@@ -71,6 +78,8 @@
                 hits: place.concat(shown.map(function (item) { return { item: item }; }), people.map(function (client) { return { client: client }; })),
                 // How many more there are is not known when the server gave all it gives
                 more: left && items.length >= ASKED ? 0 : left + others,
+                similar: items.length > 0 && !!items[0].similar,
+                past: found[3],
                 rest: left && others ? [[t('Inventory'), inventory], [t('Clients'), list]] : left || others ? [[t('Show all hits'), left ? inventory : list]] : []
             };
         });
@@ -88,26 +97,36 @@
         note.lastChild.addEventListener('click', add);
     }
 
+    // What the text finds in the past, in groups of their own below everything else
+    function before(past, text) {
+        box.querySelectorAll('.desk-past').forEach(function (group) { group.remove(); });
+        if (past) searchText.groups(past, text).forEach(function (group) { box.appendChild(group); });
+    }
+
     function show(text, found, keep, add, message) {
         clearTimeout(timer);
         no++;
         hits = found.hits;
         of = text;
-        byHand = !!keep;
+        at = -1;
+        similar = !!found.similar;
+        byHand = !!keep && !similar;
         list.innerHTML = hits.map(function (hit, i) { return row(hit, i, text); }).join('');
-        line(message, found.more, found.rest, add);
+        line(similar ? t('Nothing found for "{0}". These items have similar words.', text) : message, found.more, found.rest, add);
+        before(found.past, text);
         open(true);
-        mark(0);
+        if (!similar) mark(0);
         if (keep) { field.value = text; field.select(); }
     }
 
-    function say(message, add) {
+    function say(message, add, past, text) {
         clearTimeout(timer);
         no++;
         hits = [];
         of = null;
         list.innerHTML = '';
         line(message, 0, [], add);
+        before(past, text);
         open(true);
     }
 
@@ -122,7 +141,7 @@
             if (mine !== no) return;
             // "Add Item" also below hits, as the text can be the SKU of a new item that is part of others; not if an item has it
             var taken = found.hits.some(function (hit) { return hit.item && plain(hit.item.sku || '') === plain(text); });
-            if (found.hits.length) show(text, found, false, taken ? null : deskAdd(text)); else say(t('No item found: {0}', text), deskAdd(text));
+            if (found.hits.length) show(text, found, false, taken ? null : deskAdd(text)); else say(t('No item found: {0}', text), deskAdd(text), found.past, text);
         }).catch(function (message) { if (mine === no) say(message); });
     }
 
@@ -131,14 +150,14 @@
         no++;
         if (field.value.trim().length < LEAST) open(false); else timer = setTimeout(search, PAUSE);
     });
-    function again() { if (!box.hidden) return; if (of !== null && of === field.value.trim()) { open(true); mark(at); } else search(); }
+    function again() { if (!box.hidden) return; if (of !== null && of === field.value.trim()) { open(true); if (at >= 0) mark(at); } else search(); }
     field.addEventListener('click', again);
     field.addEventListener('keydown', function (e) {
         if (e.isComposing) return;
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
             if (box.hidden) again();
-            else if (hits.length) { mark((at + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length); byHand = true; }
+            else if (hits.length) { mark((e.key === 'ArrowDown' ? at + 1 : Math.max(at, 0) + hits.length - 1) % hits.length); byHand = true; }
         }
     });
     // Escape closes the hits, a second one empties the field
@@ -159,7 +178,7 @@
 
     window.deskField = {
         find: find, show: show, say: say, quiet: quiet, clear: clear,
-        marked: function (text) { return !box.hidden && of === text ? hits[at] : undefined; },
+        marked: function (text) { return !box.hidden && of === text && (byHand || !similar) ? hits[at] : undefined; },
         picked: function () { return byHand; }
     };
 }());
