@@ -232,6 +232,21 @@ test('a removed serial number is offered only when the code stands for nothing e
     assert.deepEqual(names(), [['Drill', old]]);
 });
 
+test('a scanned UPC-A finds the piece with its EAN-13 and the other way round, only when the code itself stands for nothing', (t) => {
+    const s = database(t), upc = '036000291452', ean = `0${upc}`;
+    for (const [id, Name] of [[1, 'Drill'], [2, 'Saw'], [3, 'Pen']] as const) s.item(id, { Name });
+    const found = () => [upc, ean].map((code) => s.scan(code).items.map((r: any) => [r.name, r.unit?.serialNumber]));
+    const drill = s.unit(1, ean);
+    assert.deepEqual(found(), [[['Drill', ean]], [['Drill', ean]]]);
+    // A removed piece is found by its other form as well, and by its own form before anything of the other one
+    write(s.file, [`UPDATE ItemUnits SET RetiredAt = 'x' WHERE Id = ${drill}`]);
+    assert.deepEqual(found(), [[['Drill', ean]], [['Drill', ean]]]);
+    s.unit(2, upc);
+    assert.deepEqual(found(), [[['Saw', upc]], [['Drill', ean]]]);
+    write(s.file, [`UPDATE InventoryItems SET SKU = '${ean}' WHERE Id = 3`]);
+    assert.deepEqual(found(), [[['Saw', upc]], [['Pen', undefined]]]);
+});
+
 test('the label of a shelf lists the items with single pieces there too, and that of a check place the pieces in check', (t) => {
     const s = database(t), ids = drill(s);
     s.item(2, { Name: 'Axe', Location: 'Shelf B' });

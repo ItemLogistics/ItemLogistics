@@ -7,6 +7,7 @@ import { equalsIgnoreCase, toLowerNet, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { clientByNumber } from './borrower.ts';
 import { heldAt, isCheckPlace } from './check-places.ts';
+import { inEitherForm } from './code-forms.ts';
 import { textOrNull, type RecordUnit } from './dto.ts';
 import { byCulture } from './item-row.ts';
 import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, pagedRows, REUSABLE, stockItem, type StockItem } from './items.ts';
@@ -93,10 +94,10 @@ export async function matchingIds(db: Db, query: string): Promise<Set<number>> {
     return found;
 }
 
-/** The Id of the first item the search for this SKU finds whose SKU equals it ignoring case; null without one. */
+/** The Id of the first item the search for this SKU finds whose SKU equals it ignoring case, in either form of a UPC-A; null without one. */
 export function idBySku(db: Db, sku: string): number | null {
-    const found = all(db, `SELECT "i"."Id", "i"."SKU" FROM ${FROM} WHERE "i"."SKU" IS NOT NULL AND ${MATCHES} ORDER BY "i"."Name", "i"."Id"`, lowered(sku))
-        .find((r) => equalsIgnoreCase(String(r['SKU']), sku));
+    const [found] = inEitherForm(sku, (form) => all(db, `SELECT "i"."Id", "i"."SKU" FROM ${FROM} WHERE "i"."SKU" IS NOT NULL AND ${MATCHES}
+        ORDER BY "i"."Name", "i"."Id"`, lowered(form)).filter((r) => equalsIgnoreCase(String(r['SKU']), form)));
     return found === undefined ? null : int32(found['Id'], 'Id');
 }
 
@@ -134,18 +135,23 @@ const withPieces = (db: Db, items: readonly ListedItem[], there: ReadonlyMap<num
  * Everything a scanned code stands for: the items with this SKU, then those with a piece of this serial number (#10), the
  * location with this label, the client with this number, or several of them. locationGone: it is the label of a location that
  * was deleted or merged. An item found both ways is there once, by its SKU; a serial number that was removed counts only
- * when the code stands for nothing else. The contents of a location are the items that have their place there, and those with
- * single pieces that do. A check place (#9) has check, and its contents are the items in check there, each with how many pieces.
+ * when the code stands for nothing else. A UPC-A also finds the items and pieces of its EAN-13 and the other way round
+ * (code-forms.ts), but only if the code as it was scanned stands for nothing at all. The contents of a location are the
+ * items that have their place there, and those with single pieces that do. A check place (#9) has check, and its contents are the items in check there, each with how many pieces.
  * A location in another one (#23) has inside, the places it is in, the nearest first. One with others directly in it has boxes,
  * each with the number of its items at any depth, and itemsWithin, that number for itself.
  */
 export function scanned(db: Db, text: string, canMove: boolean): Json {
     const code = trimNet(text);
-    const bySku = itemsBySku(db, code), units = unitsBySerial(db, code), above = placesAbove(db);
-    const found = [...itemRows(db, bySku, above), ...pieceRows(db, units.filter((u) => !u.retired && !bySku.some((i) => i.id === u.itemId)), above)];
-    const client = clientByNumber(db, code);
+    const above = placesAbove(db), client = clientByNumber(db, code);
     const id = labelledId(code);
     const place = id === null ? undefined : get(db, 'SELECT "l"."Id", "l"."Name" FROM "Locations" AS "l" WHERE "l"."Id" = ?', int(id));
+    const elsewhere = client !== null || place !== undefined;
+    const itemsOf = (form: string): Json[] => {
+        const bySku = itemsBySku(db, form), units = unitsBySerial(db, form);
+        const found = [...itemRows(db, bySku, above), ...pieceRows(db, units.filter((u) => !u.retired && !bySku.some((i) => i.id === u.itemId)), above)];
+        return found.length > 0 || elsewhere ? found : pieceRows(db, units.filter((u) => u.retired), above);
+    };
     const location = (at: number, name: string): Json => {
         const its = { id: at, name, code: locationLabel(at) }, inside = above.get(name), boxes = boxesIn(db, at);
         const nested = {
@@ -167,6 +173,6 @@ export function scanned(db: Db, text: string, canMove: boolean): Json {
         location: id === null || place === undefined ? null : location(id, String(place['Name'])),
         client: client === null ? null : { id: client.id, displayName: client.displayName, number: client.number },
         locationGone: id !== null && place === undefined,
-        items: found.length > 0 || client !== null || place !== undefined ? found : pieceRows(db, units.filter((u) => u.retired), above),
+        items: elsewhere ? itemsOf(code) : inEitherForm(code, itemsOf),
     };
 }

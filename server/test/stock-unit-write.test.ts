@@ -1,20 +1,22 @@
 // Serial numbers entered, changed and removed (#10, src/stock/unit-edit.ts): the rules of a number in their order, the questions
-// and their answers, a removed number that comes back, what the quantity and the webhook do, and that the records and the history of
-// a piece stay. At the end of each test the counters are those of the records and no row points at one that is gone.
+// and their answers, the two forms of a UPC-A, a removed number that comes back, what the quantity and the webhook do, and that
+// the records and the history of a piece stay. At the end of each test the counters are those of the records and no row points
+// at one that is gone.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkOutKit } from '../src/modules/kits/kit-book.ts';
 import { sendOut } from '../src/modules/maintenance/maintenance.ts';
 import { Question } from '../src/stock/change.ts';
+import { codeForms, isProductCode } from '../src/stock/code-forms.ts';
 import { itemById } from '../src/stock/item-row.ts';
 import { CONSUMABLE } from '../src/stock/items.ts';
-import { addSerial, isProductCode, removeSerial, renameSerial, type AddSerial } from '../src/stock/unit-edit.ts';
+import { addSerial, removeSerial, renameSerial, type AddSerial } from '../src/stock/unit-edit.ts';
 import { unitJson } from '../src/stock/unit-status.ts';
 import { maybeOut, unitById } from '../src/stock/units.ts';
 import { NOW_TEXT, rows, sql } from './stock-helpers.ts';
 import { books, type Pieces } from './unit-helpers.ts';
 
-const EAN = '4042448563446', PRODUCT = 'This number is probably the same on every piece. Add it anyway?';
+const EAN = '4042448563446', UPC = '036000291452', PRODUCT = 'This number is probably the same on every piece. Add it anyway?';
 const more = (from: number, to: number): string => `There are more serial numbers than pieces. Raise the quantity from ${from} to ${to}?`;
 const again = (to: number): string => `This piece was taken out of the quantity. Raise the quantity to ${to} again?`;
 type Answers = Omit<AddSerial, 'itemId' | 'serialNumber'>;
@@ -49,6 +51,39 @@ test('the number of a product: EAN-13, EAN-8 and UPC-A with their check digit, a
     for (const code of [EAN, '4006381333931', '96385074', '036000291452']) assert.equal(isProductCode(code), true, code);
     for (const code of ['4042448563447', '4042448563464', '96385075', '036000291453', 'FXCBLTOXZ', '8QR367ABL', '', '1234567', '40424485634460', '٤٠٤٢٤٤٨٥', ` ${EAN}`, `${EAN}\n`])
         assert.equal(isProductCode(code), false, JSON.stringify(code));
+});
+
+test('the two forms of a code: a UPC-A and the EAN-13 with a zero in front, both with their check digit', () => {
+    assert.deepEqual([codeForms(UPC), codeForms(`0${UPC}`)], [[UPC, `0${UPC}`], [`0${UPC}`, UPC]]);
+    for (const code of [EAN, '036000291453', '0036000291453', '96385074', '00036000291452', '36000291452', 'FXC', '', ` ${UPC}`, `${UPC}\n`])
+        assert.deepEqual(codeForms(code), [code], JSON.stringify(code));
+});
+
+books('a UPC-A and its EAN-13 are one number: refused, renamed and brought back as such', async (s) => {
+    const { enter, rename, remove, serials } = editing(s);
+    const long = `0${UPC}`, yes = { sameOnEvery: true }, sku = 'This is the SKU of the item, not a serial number.';
+    for (const [stored, scanned] of [[UPC, long], [long, UPC]] as const) {
+        const pen = s.reusable('Pen', 5, stored);
+        await s.refuses(() => enter(pen, scanned, yes), sku);
+        const plain = (await enter(pen, 'A')).id;
+        await s.refuses(() => rename(plain, scanned, true), sku);
+
+        const saw = s.reusable('Saw', 5), { id } = await enter(saw, stored, yes), other = (await enter(saw, 'A')).id;
+        await s.refuses(() => enter(saw, scanned), `S/N ${stored} is already there.`);
+        await s.refuses(() => rename(other, scanned), `S/N ${stored} is already there.`);
+        // The piece itself can have its other form
+        await rename(id, scanned);
+        await rename(id, stored);
+        const record = await s.out(saw, id);
+        await s.back(record);
+        await remove(id);
+        await s.refuses(() => rename(other, scanned), `S/N ${scanned} belonged to a removed piece of this item. Add it as a new number to bring that piece back.`);
+        assert.deepEqual(await enter(saw, scanned), added(id, scanned, 5, 2, { restored: true }));
+        assert.deepEqual([serials(saw), s.records(saw)], [[[scanned, scanned, 1], ['A', 'A', 1]], [[record, 1, id, 'back']]]);
+        // Another item may have it, and a wrong check digit is another number
+        assert.equal((await enter(s.reusable('Drill', 5), stored, yes)).active, 1);
+        for (const serial of ['036000291453', '0036000291453']) await enter(saw, serial);
+    }
 });
 
 books('a new number: trimmed, compared in upper case, written once', async (s) => {

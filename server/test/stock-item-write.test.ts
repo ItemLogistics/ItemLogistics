@@ -337,6 +337,28 @@ test('serial numbers: no quantity below them, and no new SKU that is one of them
     s.sound();
 });
 
+test('no new SKU that is the other form of a serial number of the item (#10)', async (t) => {
+    const s = fixture(t);
+    const upc = '036000291452', ean = `0${upc}`;
+    for (const [serial, sku] of [[upc, ean], [ean, upc]] as const) {
+        const id = s.reusable('Drill', 5), piece = addUnit(s.file, id, serial);
+        const edit = (to: string) => s.edit(id, { sku: to, quantity: 5, openingQuantity: 5 });
+        const before = s.whole();
+        assert.equal(await refusal(edit(sku)), `${sku} is a serial number of this item. It cannot be its SKU too.`);
+        assert.equal(s.whole(), before);
+        // The number of a removed piece is free, as in the same form
+        sql(s.file, 'UPDATE ItemUnits SET RetiredAt = ? WHERE Id = ?', NOW_TEXT, piece);
+        await edit(sku);
+        assert.equal(s.item(id)['SKU'], sku);
+    }
+    // With a wrong check digit it is another number
+    const id = s.reusable('Saw', 5);
+    addUnit(s.file, id, '036000291453');
+    await s.edit(id, { sku: '0036000291453', quantity: 5, openingQuantity: 5 });
+    assert.equal(s.item(id)['SKU'], '0036000291453');
+    s.sound();
+});
+
 test('a new place of the item: a piece whose own shelf it is has none of its own any more', async (t) => {
     const s = fixture(t);
     const [a, b] = ['Shelf A', 'Shelf B'].map((name) => s.insert('Locations', { Name: name })) as [number, number];

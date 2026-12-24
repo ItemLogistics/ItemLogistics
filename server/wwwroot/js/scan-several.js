@@ -335,9 +335,10 @@ window.scanSeveral = function (box, look, page) {
         function own(n) { if (decided(n) && was && page.picked.get() === was) page.picked.set(null); }
         for (var i = 0; i <= early.length; i++) if (early[i] !== ' ') codes.push(early.slice(i) + text);
         take(Promise.all(codes.map(function (c) {
-            return apiGet('/api/scan?code=' + encodeURIComponent(c)).then(function (found) { return !!(found.client || found.location || found.locationGone || found.items.length); });
+            return apiGet('/api/scan?code=' + encodeURIComponent(c)).then(function (found) { return (found.client || found.location || found.locationGone || found.items.length) && JSON.stringify(found); });
         })).then(function (known) {
-            var those = codes.filter(function (c, i) { return known[i]; });
+            // With a zero in front a maker's code of 12 digits is the same code: then the zero is one of its keys
+            var those = codes.filter(function (c, i) { return known[i] && known[codes.indexOf('0' + c)] !== known[i]; });
             if (those.length !== 1) throw those.length ? t('Several matches. Scan it again.') : t('No item found.');
             from.code = those[0];
             own(from.code.length - text.length);
