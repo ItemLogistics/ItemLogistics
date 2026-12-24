@@ -59,8 +59,8 @@ test('real databases', { skip: folder ? false : 'ITEMLOGISTICS_REAL_DBS is not s
             const db = new DatabaseSync(file, { readOnly: true });
             try {
                 assert.equal(shapeOf(db), currentShape());
-                // m0011 adds a column to the checkouts, empty
-                const got = digest(db, { ignoreColumns: ['CheckoutRecords.UnitId'] });
+                // m0011 adds a column to the checkouts, m0013 one to the accounts, both empty
+                const got = digest(db, { ignoreColumns: ['CheckoutRecords.UnitId', 'Users.AccentColor'] });
                 for (const table of Object.keys(want.tables)) {
                     assert.equal(got.tables[table]?.rows, want.tables[table]!.rows, `${table}: rows`);
                     assert.equal(got.tables[table]?.sha256, want.tables[table]!.sha256, `${table}: data`);

@@ -30,9 +30,9 @@ test('a new sign-in is a row of hashes and counts at once, with the account as i
         ExpiresAt: NOW + 8 * HOUR, RenewedAt: NOW, EndedAt: null, Bridged: 0,
     });
     const checked = store.check(token);
-    assert.deepEqual(Object.keys(checked!), ['sid', 'userId', 'username', 'name', 'role', 'createdAt', 'persistent', 'csrf']);
+    assert.deepEqual(Object.keys(checked!), ['sid', 'userId', 'username', 'name', 'role', 'createdAt', 'persistent', 'csrf', 'accent']);
     assert.deepEqual({ ...checked, csrf: '' }, {
-        sid: sessionId(token), userId: 1, username: 'alex', name: 'Alex Admin', role: 'Admin', createdAt: ALEX.createdAt, persistent: false, csrf: '',
+        sid: sessionId(token), userId: 1, username: 'alex', name: 'Alex Admin', role: 'Admin', createdAt: ALEX.createdAt, persistent: false, csrf: '', accent: 'petrol',
     });
     assert.match(checked!.csrf, /^[A-Za-z0-9_-]{43}$/);
 
@@ -41,7 +41,7 @@ test('a new sign-in is a row of hashes and counts at once, with the account as i
     assert.equal(row(file, sams)!.Stamp, '');
     assert.equal(row(file, sams)!.ExpiresAt, NOW + 30 * DAY);
     assert.deepEqual({ ...store.check(sams), csrf: '', sid: '' },
-        { sid: '', userId: 2, username: 'sam', name: 'sam', role: 'Staff', createdAt: SAM.createdAt, persistent: true, csrf: '' });
+        { sid: '', userId: 2, username: 'sam', name: 'sam', role: 'Staff', createdAt: SAM.createdAt, persistent: true, csrf: '', accent: 'petrol' });
 
     // A changed name or role counts at the next check, without a new sign-in
     write(file, ["UPDATE Users SET LastName = 'Smith', Role = 1 WHERE Id = 1"]);

@@ -226,7 +226,7 @@ export function shellOf(call: FrontCall, parts: FrontParts): ShellContext {
         tz, zone: isZone(tz) ? tz : processZone(), // A new build is a new service worker
         sw: `/sw.js?v=${escapeDataString(`${parts.info.version}-${parts.commit.slice(0, 8)}`)}`,
         update: null, // no package names a repository to ask (lib/update-check.ts)
-        user: user === null ? null : { displayName: titleCase(user.name), name: user.name, account: accountKey(user), csrf: user.csrf },
+        user: user === null ? null : { displayName: titleCase(user.name), name: user.name, account: accountKey(user), csrf: user.csrf, accent: user.accent },
     };
 }
 

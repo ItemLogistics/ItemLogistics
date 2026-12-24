@@ -42,7 +42,8 @@ test('an empty file gets the shape of current.sql; a second start changes nothin
     assert.equal(shapeOf(db), currentShape());
     assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id),
         ['m0001_adopt', 'm0002_normalize', 'm0003_signin', 'm0004_notify', 'm0005_no_usage_id', 'm0006_no_assistant', 'm0007_lookup_cache',
-            'm0008_activity_timestamp', 'm0009_check_places', 'm0010_no_tunnels', 'm0011_item_units', 'm0012_audit']);
+            'm0008_activity_timestamp', 'm0009_check_places', 'm0010_no_tunnels', 'm0011_item_units', 'm0012_audit',
+            'm0013_accent_color']);
     db.close();
     const second = migrateProcess(['--db', file]);
     assert.equal(second.status, 0);

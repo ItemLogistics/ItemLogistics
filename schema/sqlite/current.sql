@@ -390,7 +390,7 @@ CREATE TABLE "Users" (
     "CreatedAt" TEXT NOT NULL,
     "LastLoginAt" TEXT NULL,
     "SecurityStamp" TEXT NULL
-);
+, "AccentColor" TEXT NULL);
 
 CREATE TABLE "Vendors" (
     "Id" INTEGER NOT NULL CONSTRAINT "PK_Vendors" PRIMARY KEY AUTOINCREMENT,
@@ -547,3 +547,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0009_check_places',
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0010_no_tunnels', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0011_item_units', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0012_audit', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0013_accent_color', '2000-01-01 00:00:00');

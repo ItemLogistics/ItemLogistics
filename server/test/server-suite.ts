@@ -11,12 +11,14 @@ import { dirname, extname, join } from 'node:path';
 import { exitWithin, freePort, newKey, PATIENT_MS, start, type Running } from './helpers.ts';
 import { addEndpoint, deliveries, notify, receiver, until } from './notify-helpers.ts';
 import { STATIC_TYPES } from '../src/front/static.ts';
-import { ASSETS, MANIFEST_ICONS } from '../src/pages/assets.ts';
+import { ACCENT_ICONS, ASSETS, MANIFEST_ICONS } from '../src/pages/assets.ts';
 import { encodeShell } from '../src/pages/context.ts';
 import { shell } from './pages-helpers.ts';
 import { addSession, DAY, sessions, signinDb } from './signin-helpers.ts';
 
 const recordedAssets = JSON.parse(readFileSync(new URL('../../tests/contract/expected/assets.json', import.meta.url), 'utf8')) as Record<string, string>;
+// No page of the recorded accounts links these (pages-assets.test.ts)
+const UNRECORDED: readonly string[] = [...MANIFEST_ICONS, ...ACCENT_ICONS];
 
 export function serverTests(entry: string, texts: string): void {
     // One after hook per test: its servers are stopped first, then its folders removed. In the order of t.after the
@@ -93,7 +95,7 @@ export function serverTests(entry: string, texts: string): void {
             const res = await fetch(base + path);
             assert.deepEqual([res.status, res.headers.get('content-type')], [200, STATIC_TYPES[extname(path)]], path);
             const version = createHash('sha256').update(Buffer.from(await res.arrayBuffer())).digest('base64url');
-            if (!(MANIFEST_ICONS as readonly string[]).includes(path)) assert.equal(version, recordedAssets[path], path);
+            if (!UNRECORDED.includes(path)) assert.equal(version, recordedAssets[path], path);
         }
     });
 

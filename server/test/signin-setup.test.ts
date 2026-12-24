@@ -145,7 +145,7 @@ test('POST: the first admin, trimmed, with its System row, the zone, a sign-in, 
     const [user] = users(file);
     assert.deepEqual({ ...user, Id: undefined, PasswordHash: undefined, SecurityStamp: undefined }, {
         Id: undefined, Username: 'admin', FirstName: 'Ada', LastName: null, Email: 'ada@example.org', PasswordHash: undefined, Role: 0,
-        IsActive: 1, CreatedAt: efDate(new Date(NOW)), LastLoginAt: null, SecurityStamp: undefined,
+        IsActive: 1, CreatedAt: efDate(new Date(NOW)), LastLoginAt: null, SecurityStamp: undefined, AccentColor: null,
     });
     assert.match(String(user!['SecurityStamp']), /^[0-9A-F]{32}$/);
     assert.ok(await verifyPassword(String(user!['PasswordHash']), PASSWORD));

@@ -1,6 +1,7 @@
 // The name, the main colour and the mark of the app, the cat in the crate (docs/brand.md): the one place for the paths of
 // the mark in a page. It is written into the page, so nothing is loaded for it. Its two colours are the CSS variables
-// --brand-crate and --brand-cat (css/site.css has them for the light and the dark theme, css/frame.css for the top bar); a page
+// --brand-crate and --brand-cat (css/site.css has them for the light and the dark theme, css/frame.css for the top bar, and
+// css/accents.css the crate in the colour the visitor's account chose); a page
 // without that style sheet sets them itself or gets those for light ground. The mark always stands beside the name or a text,
 // so a screen reader skips it.
 import { html, type Html } from './html.ts';

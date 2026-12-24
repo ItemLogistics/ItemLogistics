@@ -34,7 +34,7 @@
     --il-ring: var(--il-desk-ring);
 }
 #topnav {
-    --brand-crate: #eaf1f2;
+    --brand-crate: var(--il-desk-ring);
     --brand-cat:   #d9a76c;
 }
 /* The list of the user menu is a sheet like every other */

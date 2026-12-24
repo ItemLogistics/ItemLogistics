@@ -148,7 +148,7 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/mail/notify', roles: ADMIN, module: 'email' },
     { method: 'POST', pattern: '/api/mail/summary', roles: ADMIN, module: 'email' },
     { method: 'GET', pattern: '/Account', roles: SIGNED_IN, page: true },
-    { method: 'POST', pattern: '/Account', roles: SIGNED_IN, page: true },
+    { method: 'POST', pattern: '/Account', roles: SIGNED_IN, page: true, handlers: ['Accent'] },
     // The reads of the stock, the number templates and the clients (step 10b)
     { method: 'GET', pattern: '/api/inventory/status', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/inventory/status/{id:int}', roles: SIGNED_IN },

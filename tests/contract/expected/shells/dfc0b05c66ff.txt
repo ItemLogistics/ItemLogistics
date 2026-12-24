@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>
+"Inventar – Öffentliche Ansicht"
+</title>
+<script src="/i18n/de.js?v=<v>">
+</script>
+<script src="/js/i18n.js?v=<v>">
+</script>
+<link href="/lib/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+<link href="/lib/bootstrap-icons/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+"@font-face { font-family: Inter; src: url(\"/fonts/Inter-latin.woff2\") format(\"woff2\"); font-weight: 400 700; font-display: swap; } @font-face { font-family: Manrope; src: url(\"/fonts/Manrope-latin.woff2\") format(\"woff2\"); font-weight: 500 800; font-display: swap; } :root { --il-ground: #f4f6f9; --il-sheet: #ffffff; --il-pick: #dbe8ea; --il-line: #dbe1e6; --il-edge: #7f8b96; --il-ink: #1e2530; --il-mute: #4b5563; --il-ring: #0f5561; --il-ok: #146c43; --il-warn: #7a5200; --il-bad: #b02a37; --il-desk: #1e2530; --il-desk-text: #c3ccd4; --il-desk-ring: #7dbbc6; } body { font: 15px/1.45 Inter, system-ui, sans-serif; background: var(--il-ground); color: var(--il-ink); } :focus-visible { outline: 3px solid var(--il-ring); outline-offset: 2px; } h1, h2 { margin: 0; font-family: Manrope, Inter, system-ui, sans-serif; font-size: 17px; font-weight: 750; line-height: 1.2; } .pub-header { background: var(--il-desk); color: #fff; --il-ring: var(--il-desk-ring); --brand-crate: #7dbbc6; --brand-cat: #d9a76c; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 24px; } .pub-brand { display: flex; align-items: center; gap: 10px; } .pub-updated { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 13px; color: var(--il-desk-text); } main { max-width: 960px; margin: 0 auto; padding: 20px 24px 28px; } .section-card { background: var(--il-sheet); border: 1px solid var(--il-line); border-radius: 10px; margin-bottom: 16px; padding: 4px 8px; } .category-label { display: flex; align-items: center; gap: 9px; padding: 12px 12px 6px; overflow-wrap: anywhere; } .category-none { color: var(--il-mute); } .cat-swatch { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; } .item-row { display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 6px 12px; } .item-row + .item-row { border-top: 1px solid var(--il-line); } .item-type { font-size: 18px; line-height: 1; color: var(--il-mute); } .item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; } .item-name { font-weight: 600; } .item-location, .pub-footer, .pub-pager { font-size: 13px; color: var(--il-mute); } .qty { flex: 0 0 150px; display: flex; gap: 7px; font-size: 13.5px; font-weight: 600; font-feature-settings: \"tnum\"; } .qty-ok { color: var(--il-ok); } .qty-low { color: var(--il-warn); } .qty-zero { color: var(--il-bad); } .pub-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; } .pub-pages { display: flex; align-items: center; gap: 8px; } .pub-pager :is(select, button) { min-width: 36px; min-height: 36px; padding: 0 8px; border: 1px solid var(--il-edge); border-radius: 6px; background: var(--il-sheet); color: var(--il-ink); font-size: 14px; } .pub-pager button:enabled:hover { background: var(--il-pick); border-color: var(--il-ink); } .pub-pager button:disabled { color: var(--il-mute); border-color: var(--il-line); } #pub-lbl { min-width: 40px; text-align: center; } #pub-lbl:empty { display: none; } .pub-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding-top: 20px; } .pub-footer span { display: inline-flex; align-items: center; gap: 6px; } .disabled-msg { padding: 32px 24px; text-align: center; color: var(--il-mute); } .disabled-msg > .bi { font-size: 40px; line-height: 1; } .disabled-msg h2 { margin: 16px 0 8px; color: var(--il-ink); } @media (max-width: 899.98px), (pointer: coarse) { .pub-header a { display: inline-flex; align-items: center; min-height: 44px; } .pub-pager :is(select, button) { min-width: 44px; min-height: 44px; font-size: 16px; } } @media (max-width: 599.98px) { .pub-header { padding: 6px 16px; } main { padding: 12px 12px 20px; } .item-row { gap: 10px; padding: 6px 8px; } .category-label { padding: 12px 8px 6px; } .qty { flex-basis: 118px; } }"
+</style>
+</head>
+<body>
+<div class="pub-header">
+<h1 class="pub-brand">
+<svg aria-hidden="true" class="brand-mark" focusable="false" height="28" viewbox="4 4 56 56" width="28">
+<path d="M4 36H60V44H56V60H8V44H4ZM24 48V52H40V48Z" fill="var(--brand-crate, #0f5561)" fill-rule="evenodd">
+<path d="M12 32V4H16L24 12H40L48 4H52V32ZM20 20V24H24V20ZM40 20V24H44V20Z" fill="var(--brand-cat, #a8763e)" fill-rule="evenodd">
+</svg>
+"ItemLogistics"
+</h1>
+<div class="pub-updated">
+<span>
+"Stand:"
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"<ts>"
+</time>
+</span>
+<a class="text-reset text-decoration-none text-nowrap" href="/language/en?returnUrl=%2FPublic" hreflang="en" lang="en">
+<i class="bi bi-translate me-2">
+</i>
+"English"
+</a>
+</div>
+</div>
+<main>
+<div class="section-card">
+<h2 class="category-label">
+<span class="cat-swatch" style="background:#20c997">
+</span>
+"Cables"
+</h2>
+<div class="item-row">
+<i class="bi bi-box item-type" role="img" title="Verbrauch">
+</i>
+<div class="item-text">
+<div class="item-name" title="Cable Ties 200 mm">
+"Cable Ties 200 mm"
+</div>
+<div class="item-location">
+<i aria-hidden="true" class="bi bi-geo-alt">
+</i>
+"Shelf A"
+</div>
+</div>
+<div class="qty qty-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+<div>
+"900 auf Lager"
+</div>
+</div>
+</div>
+</div>
+<div class="pub-pager" id="pub-pager-bar">
+<span id="pub-range">
+</span>
+<div class="pub-pages">
+<select id="pub-size" onchange="pubPgSz(this.value)">
+<option value="5">
+"5 / Seite"
+</option>
+<option value="10">
+"10 / Seite"
+</option>
+<option selected="" value="50">
+"50 / Seite"
+</option>
+<option value="100">
+"100 / Seite"
+</option>
+</select>
+<button id="pub-prev" onclick="pubPgGo(-1)">
+"‹"
+</button>
+<span id="pub-lbl">
+</span>
+<button id="pub-next" onclick="pubPgGo(1)">
+"›"
+</button>
+</div>
+</div>
+<div class="pub-footer">
+<span>
+"1 Artikel"
+</span>
+<span>
+<i class="bi bi-arrow-repeat item-type" role="img" title="Mehrweg">
+</i>
+"Mehrweg"
+</span>
+<span>
+<i class="bi bi-box item-type" role="img" title="Verbrauch">
+</i>
+"Verbrauch"
+</span>
+</div>
+</main>
+<script id="app-config" type="application/json">
+"{\"tz\":\"Europe/Berlin\"}"
+</script>
+<script src="/js/app-config.js?v=<v>">
+</script>
+<script src="/js/site.js?v=<v>">
+</script>
+<script src="/js/public-view.js?v=<v>">
+</script>
+</body>
+</html>

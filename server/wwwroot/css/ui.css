@@ -144,12 +144,18 @@
 .il-kv dt { font-weight: 400; color: var(--il-mute); }
 .il-kv dd { margin: 0; }
 
+/* The colours to choose from under "My Account": each swatch has data-accent and so the colours of its own (accents.css) */
+.il-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 0 12px; }
+.il-swatch { display: flex; align-items: center; gap: 9px; min-height: 40px; cursor: pointer; }
+.il-swatch .form-check-input { flex-shrink: 0; margin: 0; }
+.il-swatch > span { width: 26px; height: 26px; flex-shrink: 0; border: 1px solid var(--il-accent); border-radius: 6px; background: var(--il-fill); }
+
 @media (max-width: 1199.98px) {
     .il-cols { grid-template-columns: minmax(0, 1fr); }
 }
 /* With a finger, and on a phone: at least 44px */
 @media (max-width: 899.98px), (pointer: coarse) {
-    .il-btn, .il-chip, .il-tabs .nav-link, .il-form :is(.form-control, .form-select) { min-height: 44px; }
+    .il-btn, .il-chip, .il-tabs .nav-link, .il-form :is(.form-control, .form-select), .il-swatch { min-height: 44px; }
     .il-btn-sq { width: 44px; }
     .il-chip { border-radius: 22px; }
     .il-step { grid-template-columns: 44px minmax(0, 1fr) 44px; height: 44px; }

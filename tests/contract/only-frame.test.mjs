@@ -64,6 +64,18 @@ test('a record more or less is named, allowed only by the list, and hides no cha
     assert.deepEqual(compareNames(['a', 'b'], ['b', 'c', 'a'], { lost: [], gained: ['c'] }), ['another order']);
 });
 
+test('another body of a page and an empty new column are accepted where the list has them, and nowhere else', () => {
+    const names = { ...NAMES, bodies: ['pages.json: a|'], columns: { Users: ['Colour'] } }, bodies = new Set();
+    const now = (was, is) => compareFile('pages.json', JSON.stringify(was), JSON.stringify(is), new Map(), ENTRIES, names, bodies);
+    assert.deepEqual(now(WAS, { ...WAS, 'a|admin|en': print('old1', 'b2') }), []);
+    assert.deepEqual([...bodies], ['b1', 'b2']);
+    assert.deepEqual(now(WAS, { ...WAS, 'b|admin|en': print('old1', 'b2') }), ['pages.json: b|admin|en: fingerprint.body changed']);
+    const row = (table, more) => ({ x: { db: { [table]: { added: [{ Id: 1, ...more }] } } } });
+    assert.deepEqual(now(row('Users', {}), row('Users', { Colour: null })), []);
+    for (const [table, more] of [['Users', { Colour: 'red' }], ['Users', { Size: null }], ['Items', { Colour: null }]])
+        assert.deepEqual(now(row(table, {}), row(table, more)), [`pages.json: x: db.${table}.added[0]: other fields`]);
+});
+
 test('versions may change in assets.json and in setup-assets of first-run.json, nowhere else; an asset comes or goes by the list', () => {
     const assets = (was, now) => compareFile('assets.json', JSON.stringify(was), JSON.stringify(now), new Map(), ENTRIES, NAMES);
     assert.deepEqual(assets({ '/a.css': '1', '/old.css': '1' }, { '/a.css': '2', '/b.css': '1' }), []);

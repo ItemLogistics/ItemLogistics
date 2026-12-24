@@ -108,7 +108,7 @@ test('the page has its own style: the colours of the light theme of site.css, an
         for (const [name, colour] of own) assert.equal(colour, light.get(name), name);
         for (const [, name] of style.matchAll(/var\((--[\w-]+)/g)) assert.ok(own.has(name!), name);
         // Beside them only white on the bar and the two colours of the mark on dark ground (docs/brand.md)
-        assert.deepEqual([...style.matchAll(/(?<!--il-[\w-]+: )#[0-9a-f]{3,8}\b/g)].map((m) => m[0]), ['#fff', '#eaf1f2', '#d9a76c']);
+        assert.deepEqual([...style.matchAll(/(?<!--il-[\w-]+: )#[0-9a-f]{3,8}\b/g)].map((m) => m[0]), ['#fff', '#7dbbc6', '#d9a76c']);
         for (const [, size] of style.matchAll(/font-size: ([\d.]+)px/g)) assert.ok(Number(size) >= 12.5, size);
         assert.doesNotMatch(style, /text-transform|prefers-color-scheme/);
         assert.doesNotMatch(body, /style="/);

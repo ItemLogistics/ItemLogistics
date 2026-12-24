@@ -62,7 +62,7 @@ test('a new account is active, never signed in, with a stamp of its own and a li
     const [vic, mia] = ids.map(a.user) as [Record<string, unknown>, Record<string, unknown>];
     const { SecurityStamp: stamp, ...rest } = vic;
     assert.deepEqual(rest, { Id: ids[0], Username: 'vic', FirstName: 'V', LastName: null, Email: 'v@example.test', PasswordHash: 'hash', Role: 2, IsActive: 1,
-        CreatedAt: '2026-12-15 12:00:00', LastLoginAt: null });
+        CreatedAt: '2026-12-15 12:00:00', LastLoginAt: null, AccentColor: null });
     assert.match(String(stamp), /^[0-9a-f]{32}$/i);
     assert.notEqual(stamp, mia['SecurityStamp']);
     assert.equal(a.user(SAM.id)['SecurityStamp'], null, 'the others keep theirs');

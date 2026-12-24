@@ -19,6 +19,7 @@ import { CHECK_TABLES } from '../src/db/migrations/m0009-check-places.ts';
 import { FILLED, TUNNEL_SETTINGS } from '../src/db/migrations/m0010-no-tunnels.ts';
 import { ITEM_UNITS } from '../src/db/migrations/m0011-item-units.ts';
 import { AUDIT_HISTORY } from '../src/db/migrations/m0012-audit.ts';
+import { ACCENT_COLOR } from '../src/db/migrations/m0013-accent-color.ts';
 import { headSchema, migrate } from '../src/db/migrator.ts';
 import { runScript } from '../src/db/sqlite.ts';
 import { renderCurrentSql } from '../src/db/schema-file.ts';
@@ -54,6 +55,7 @@ test('the shipped migrations are as they were released', () => {
     assert.equal(sha256([TUNNEL_SETTINGS.join(','), FILLED].join('\n')), '5b0a57538708c5030dfe505d71c43349b757105519605e369ef4a3f499055470');
     assert.equal(sha256(ITEM_UNITS), 'd84fcd4fa12bb3f73737ed8b0b96b6c8d57aa504726a3136b64337d151ece6c9');
     assert.equal(sha256(AUDIT_HISTORY), '29a9e044f6f205c2c859c155776a2191766b47c2f4ba0859f1f1003cc05d303e');
+    assert.equal(sha256(ACCENT_COLOR), '2878643f5bf0a2e590d5ab40d34313eed700567a7ceb57b2b9c322d23ac80af3');
 });
 
 /** Every row of every table (SchemaMigrations by Id only), as text; without AppSettings (see below). */

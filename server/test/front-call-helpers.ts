@@ -77,7 +77,7 @@ export const NOBODY = 'A'.repeat(43);
 
 /** A sign-in as the store answers it. */
 export const signedInAs = (role: string, session = NOBODY): SignedIn => ({
-    sid: 'ab12', userId: 7, username: 'sam', name: "sam O'NEIL", role, createdAt: '2026-01-02 03:04:05.1234567', persistent: false, csrf: csrfToken(session),
+    sid: 'ab12', userId: 7, username: 'sam', name: "sam O'NEIL", role, createdAt: '2026-01-02 03:04:05.1234567', persistent: false, csrf: csrfToken(session), accent: 'petrol',
 });
 /** The token a page of this sign-in carries, masked anew. */
 export const pageToken = (user: SignedIn): string => mask(Buffer.from(user.csrf, 'base64url'));

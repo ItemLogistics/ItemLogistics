@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { ACCENTS } from '../src/accounts/accent.ts';
 import { mark } from '../src/pages/brand.ts';
 import { errorBody } from '../src/pages/error-page.ts';
 import { notFoundPage } from '../src/pages/not-found.ts';
@@ -32,7 +33,7 @@ test('every colour of the logo files is in the table of docs/brand.md', () => {
     const table = new Set([...source('docs/brand.md').matchAll(/^\|[^|]+\| `(#[0-9A-F]{6})` \|/gm)].map((m) => m[1]!.toLowerCase()));
     const images = readdirSync(join(ROOT, 'docs/images')).filter((name) => name.endsWith('.svg') && !name.includes('mono')).map((name) => `docs/images/${name}`);
     assert.equal(images.length, 4);
-    for (const path of [...images, 'docs/favicon.svg', 'server/wwwroot/favicon.svg']) {
+    for (const path of [...images, 'docs/favicon.svg', ...['', ...ACCENTS.slice(1).map((accent) => `-${accent}`)].map((name) => `server/wwwroot/favicon${name}.svg`)]) {
         for (const [colour] of source(path).matchAll(/#[0-9a-f]{3,6}\b/gi)) assert.ok(table.has(colour.toLowerCase().replace(/^#fff$/, '#ffffff')), `${path}: ${colour}`);
     }
 });
@@ -57,41 +58,73 @@ function atLeast(least: number, what: string, colour: string | undefined, ground
     assert.match(colour ?? '', /^#[0-9a-f]{6}$/, what);
     for (const ground of grounds) assert.ok(contrast(colour!, ground) >= least, `${what} ${colour} on ${ground}: ${contrast(colour!, ground).toFixed(2)}, wanted ${least}`);
 }
-const NAMES = ['site', 'frame', 'parts', 'print', 'windows', 'ui', 'phone'] as const;
+const NAMES = ['site', 'accents', 'frame', 'parts', 'print', 'windows', 'ui', 'phone'] as const;
 const CSS = Object.fromEntries(NAMES.map((name) => [name, source(`server/wwwroot/css/${name}.css`)])) as Record<(typeof NAMES)[number], string>;
 const THEMES = { light: block(CSS.site, ':root, [data-bs-theme="light"]'), dark: block(CSS.site, '[data-bs-theme="dark"]') };
+/** The two blocks of an accent colour; the light one also has the colours of the desk, which is dark in both themes. */
+const ofAccent = (accent: string) => ({ light: block(CSS.accents, `\n[data-accent="${accent}"]`), dark: block(CSS.accents, `\n${darkOf(accent)}`) });
+const darkOf = (accent: string): string => `[data-bs-theme="dark"][data-accent="${accent}"], [data-bs-theme="dark"] [data-accent="${accent}"]`;
+/** The colours of a page: the theme's, and those of the account's accent over them. */
+const pageColours = (theme: 'light' | 'dark', accent: string): Colours =>
+    new Map([...block(CSS.site, ':root, [data-bs-theme]'), ...THEMES[theme], ...ofAccent(accent).light, ...(theme === 'dark' ? ofAccent(accent).dark : [])]);
+const DESK_NAMES = ['--il-desk-on', '--il-desk-ring'];
 const TEXT = 4.5, SHAPE = 3;
+
+test('the accent colours: each has its two blocks with the same names, petrol is what site.css has, and no other rule sets one', () => {
+    const names = [...ofAccent('petrol').dark.keys()];
+    assert.equal(names.length, 15);
+    for (const accent of ACCENTS) {
+        const { light, dark } = ofAccent(accent);
+        assert.deepEqual([...dark.keys()], names, `${accent}, dark`);
+        assert.deepEqual([...light.keys()].filter((name) => !DESK_NAMES.includes(name)), names, `${accent}, light`);
+        for (const name of DESK_NAMES) assert.equal(light.get(name), dark.get(name === '--il-desk-on' ? '--il-fill' : '--il-accent'), `${accent} ${name}`);
+        // The crate: the main colour on light ground, the light one on dark ground
+        assert.deepEqual([light.get('--brand-crate'), dark.get('--brand-crate')], [light.get('--il-fill'), dark.get('--il-accent')], accent);
+    }
+    const base = block(CSS.site, ':root, [data-bs-theme]');
+    for (const theme of ['light', 'dark'] as const) for (const [name, colour] of ofAccent('petrol')[theme]) assert.equal(colour, THEMES[theme].get(name) ?? base.get(name), `petrol, ${theme} ${name}`);
+    // Nothing else is in the file: these blocks, for the screen only, so that a printed page is petrol
+    const rules = CSS.accents.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+    assert.ok(rules.startsWith('@media screen {') && rules.endsWith('}'));
+    assert.deepEqual([...rules.slice('@media screen {'.length).matchAll(/([^{}]+)\{/g)].map((m) => m[1]!.trim()), ACCENTS.flatMap((accent) => [`[data-accent="${accent}"]`, darkOf(accent)]));
+    // Paper has white grounds, and the desk the colours for dark ground (the crate and the ring); no other file sets one of them
+    const allowed = ['print --il-pick', 'frame --il-ring', 'frame --brand-crate'];
+    const elsewhere = NAMES.filter((n) => n !== 'site' && n !== 'accents').flatMap((n) => [...names, ...DESK_NAMES].filter((name) => new RegExp(`${name}\\s*:`).test(CSS[n])).map((name) => `${n} ${name}`));
+    assert.deepEqual(elsewhere.sort(), allowed.sort());
+});
 
 test('contrast: text 4.5, icons and borders 3, in the light and in the dark theme', () => {
     assert.deepEqual([...THEMES.light.keys()], [...THEMES.dark.keys()], 'both themes set the same names');
-    for (const [theme, colour] of Object.entries(THEMES)) {
+    for (const theme of ['light', 'dark'] as const) for (const accent of ACCENTS) {
+        const colour = pageColours(theme, accent);
         const get = (name: string): string | undefined => colour.get(name);
         // The page, cards and windows, notes and heads of tables, the chosen row
         const [ground, sheet, sunk, pick] = ['--il-ground', '--il-sheet', '--il-sunk', '--il-pick'].map((name) => get(name)!) as [string, string, string, string];
         const grounds = [ground, sheet, sunk, pick];
-        for (const name of ['--il-ink', '--il-mute', '--il-accent', '--il-ok', '--il-warn', '--il-bad', '--il-info', '--bs-link-hover-color', '--bs-primary-text-emphasis']) atLeast(TEXT, `${theme} ${name}`, get(name), grounds);
-        for (const name of ['--il-fill', '--il-fill-hover', '--il-fill-active']) atLeast(TEXT, `${theme} white on ${name}`, get(name), ['#ffffff']);
-        atLeast(TEXT, `${theme} --bs-primary-text-emphasis`, get('--bs-primary-text-emphasis'), [get('--bs-primary-bg-subtle')!]);
+        for (const name of ['--il-ink', '--il-mute', '--il-accent', '--il-ok', '--il-warn', '--il-bad', '--il-info', '--bs-link-hover-color', '--bs-primary-text-emphasis']) atLeast(TEXT, `${theme} ${accent} ${name}`, get(name), grounds);
+        for (const name of ['--il-fill', '--il-fill-hover', '--il-fill-active']) atLeast(TEXT, `${theme} ${accent} white on ${name}`, get(name), ['#ffffff']);
+        atLeast(TEXT, `${theme} ${accent} --bs-primary-text-emphasis`, get('--bs-primary-text-emphasis'), [get('--bs-primary-bg-subtle')!]);
         // On the chosen row the border is --il-ink, and there and on --il-sunk a filled part in the dark has one in --il-accent
-        atLeast(SHAPE, `${theme} --il-edge`, get('--il-edge'), [ground, sheet, sunk]);
-        atLeast(SHAPE, `${theme} --il-ring`, get('--il-ring'), grounds);
-        for (const name of ['--brand-crate', '--brand-cat', '--il-fill']) atLeast(SHAPE, `${theme} ${name}`, get(name), [ground, sheet]);
+        atLeast(SHAPE, `${theme} ${accent} --il-edge`, get('--il-edge'), [ground, sheet, sunk]);
+        atLeast(SHAPE, `${theme} ${accent} --il-ring`, get('--il-ring'), grounds);
+        for (const name of ['--brand-crate', '--brand-cat', '--il-fill']) atLeast(SHAPE, `${theme} ${accent} ${name}`, get(name), [ground, sheet]);
         // The desk and the phone bar
         const desk = [get('--il-desk')!, get('--il-desk-2')!];
-        atLeast(TEXT, `${theme} --il-desk-text`, get('--il-desk-text'), desk);
-        atLeast(TEXT, `${theme} white on the desk`, '#ffffff', desk);
-        const [on, ring] = ['--il-desk-on', '--il-desk-ring'].map((name) => new RegExp(`${name}:\\s*(#[0-9a-f]{6});`).exec(CSS.site)?.[1]);
-        atLeast(TEXT, `${theme} the scan button of the phone bar`, '#ffffff', [on!]);
-        atLeast(SHAPE, `${theme} the scan button of the phone bar`, on, [desk[0]!]);
-        atLeast(TEXT, `${theme} --il-desk-ring`, ring, desk);
+        atLeast(TEXT, `${theme} ${accent} --il-desk-text`, get('--il-desk-text'), desk);
+        atLeast(TEXT, `${theme} ${accent} white on the desk`, '#ffffff', desk);
+        const [on, ring] = DESK_NAMES.map(get);
+        atLeast(TEXT, `${theme} ${accent} the scan button of the phone bar`, '#ffffff', [on!]);
+        atLeast(SHAPE, `${theme} ${accent} the scan button of the phone bar`, on, [desk[0]!]);
+        atLeast(TEXT, `${theme} ${accent} --il-desk-ring`, ring, desk);
         assert.match(CSS.frame, /#topnav \.dropdown-menu \{ --il-ring: var\(--il-accent\); \}/, 'the user menu is a sheet, with the ring of a sheet');
         const top = block(CSS.frame, '\n#topnav');
-        for (const name of ['--brand-crate', '--brand-cat']) atLeast(SHAPE, `${theme} ${name} on the desk`, top.get(name), [desk[0]!]);
+        assert.match(CSS.frame, /\n#topnav \{\n    --brand-crate: var\(--il-desk-ring\);/);
+        for (const [name, on] of [['--brand-crate', ring], ['--brand-cat', top.get('--brand-cat')]] as const) atLeast(SHAPE, `${theme} ${accent} ${name} on the desk`, on, [desk[0]!]);
         // Bootstrap reads some colours as numbers: the same colours
         const numbers = (hex: string): string => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ');
         for (const [name, of] of [['--il-accent', '--il-accent'], ['--bs-primary', '--il-fill'], ['--bs-link-color', '--il-accent'], ['--bs-link-hover-color', '--bs-link-hover-color'],
             ['--bs-body-bg', '--il-ground'], ['--bs-body-color', '--il-ink'], ['--bs-secondary-color', '--il-mute'], ['--bs-secondary-bg', '--il-sunk'], ['--bs-tertiary-bg', '--il-sunk']] as const) {
-            assert.equal(get(`${name}-rgb`), numbers(get(of)!), `${theme} ${name}-rgb`);
+            assert.equal(get(`${name}-rgb`), numbers(get(of)!), `${theme} ${accent} ${name}-rgb`);
             if (name !== of) assert.match(CSS.site, new RegExp(`${name}:\\s+var\\(${of}\\);`), name);
         }
     }
@@ -108,9 +141,9 @@ test('every coloured row or head of a table that a page uses has a ground of our
     }
 });
 
-test('the colours stand in site.css: the others have black and white, the mark on the desk and what is printed', () => {
+test('the colours stand in site.css: accents.css has ours in the others to choose from, the rest have black and white, the cat on the desk and what is printed', () => {
     const PAPER = /#(?:999|bbb)\b/;
-    for (const name of NAMES.filter((n) => n !== 'site')) {
+    for (const name of NAMES.filter((n) => n !== 'site' && n !== 'accents')) {
         const css = CSS[name].replace(/\/\*[\s\S]*?\*\//g, '').replace(/--brand-(?:crate|cat):[^;]*;/g, '');
         const left = [...css.matchAll(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\([^v)][^)]*\)/gi)].map((m) => m[0])
             .filter((c) => !/^#(?:fff|000)$|^rgba?\((?:0, ?0, ?0|255, ?255, ?255)\b/i.test(c) && !(name === 'print' && PAPER.test(c)));
