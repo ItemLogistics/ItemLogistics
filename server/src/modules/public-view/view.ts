@@ -1,4 +1,4 @@
-// The public stock page, a 1:1 port of Public/Index.cshtml (#65 step 8g): a page of its own (no frame), its head from
+// The public stock page (#65 step 8g, its look #199): a page of its own (no frame), its head from
 // the parts of pages/layout/head.ts. The items marked public, grouped by category (named groups first, in the
 // language's order, then the items without one), each with what is available; the time of the page, the language
 // links, the pager and the footer. Switched off, it says so; with no public item, too.
@@ -7,7 +7,7 @@ import type { PageContext } from '../../pages/context.ts';
 import { html, join, jsonData, type Html } from '../../pages/html.ts';
 import { languageScripts } from '../../pages/layout/head.ts';
 import { languageLinks } from '../../pages/layout/nav.ts';
-import { REUSABLE, type ItemType } from '../../stock/items.ts';
+import { CONSUMABLE, KIT, REUSABLE, type ItemType } from '../../stock/items.ts';
 
 export interface PublicItem {
     readonly name: string;
@@ -42,43 +42,62 @@ export function groupByCategory(items: readonly PublicItem[], lang: string): Pub
         .sort((a, b) => (a.key === '' ? 1 : 0) - (b.key === '' ? 1 : 0) || collator.compare(a.key, b.key));
 }
 
-// The page's own style, as Public/Index.cshtml writes it
+// The page's own style: light only, as it is shown in frames of other sites. Its colours are those of the light theme in
+// css/site.css, written here as that file is not loaded; test/public-view.test.ts compares them.
 const STYLE = html`<style>
-    body { font-size: 14px; background: #f8fafc; }
+    @font-face { font-family: Inter; src: url("/fonts/Inter-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+    @font-face { font-family: Manrope; src: url("/fonts/Manrope-latin.woff2") format("woff2"); font-weight: 500 800; font-display: swap; }
+    :root {
+      --il-ground: #f4f6f9; --il-sheet: #ffffff; --il-pick: #dbe8ea; --il-line: #dbe1e6; --il-edge: #7f8b96; --il-ink: #1e2530; --il-mute: #4b5563; --il-ring: #0f5561;
+      --il-ok: #146c43; --il-warn: #7a5200; --il-bad: #b02a37; --il-desk: #1e2530; --il-desk-text: #c3ccd4; --il-desk-ring: #7dbbc6;
+    }
+    body { font: 15px/1.45 Inter, system-ui, sans-serif; background: var(--il-ground); color: var(--il-ink); }
+    :focus-visible { outline: 3px solid var(--il-ring); outline-offset: 2px; }
+    h1, h2 { margin: 0; font-family: Manrope, Inter, system-ui, sans-serif; font-size: 17px; font-weight: 750; line-height: 1.2; }
     .pub-header {
-      background: #1e2530; color: #fff; --brand-crate: #eaf1f2; --brand-cat: #d9a76c;
-      padding: .65rem 1.25rem;
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: .25rem .75rem;
+      background: var(--il-desk); color: #fff; --il-ring: var(--il-desk-ring); --brand-crate: #eaf1f2; --brand-cat: #d9a76c;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 24px;
     }
-    .pub-brand { font-weight: 700; font-size: .95rem; display: flex; align-items: center; gap: .5rem; }
-    .pub-updated { font-size: .75rem; color: #94a3b8; }
-    .category-label {
-      font-size: .7rem; font-weight: 700; text-transform: uppercase;
-      letter-spacing: .06em; color: #64748b; padding: .4rem .75rem .2rem;
+    .pub-brand { display: flex; align-items: center; gap: 10px; }
+    .pub-updated { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 13px; color: var(--il-desk-text); }
+    main { max-width: 960px; margin: 0 auto; padding: 20px 24px 28px; }
+    .section-card { background: var(--il-sheet); border: 1px solid var(--il-line); border-radius: 10px; margin-bottom: 16px; padding: 4px 8px; }
+    .category-label { display: flex; align-items: center; gap: 9px; padding: 12px 12px 6px; overflow-wrap: anywhere; }
+    .category-none { color: var(--il-mute); }
+    .cat-swatch { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .item-row { display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 6px 12px; }
+    .item-row + .item-row { border-top: 1px solid var(--il-line); }
+    .item-type { font-size: 18px; line-height: 1; color: var(--il-mute); }
+    .item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .item-name { font-weight: 600; }
+    .item-location, .pub-footer, .pub-pager { font-size: 13px; color: var(--il-mute); }
+    .qty { flex: 0 0 150px; display: flex; gap: 7px; font-size: 13.5px; font-weight: 600; font-feature-settings: "tnum"; }
+    .qty-ok { color: var(--il-ok); }
+    .qty-low { color: var(--il-warn); }
+    .qty-zero { color: var(--il-bad); }
+    .pub-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .pub-pages { display: flex; align-items: center; gap: 8px; }
+    .pub-pager :is(select, button) { min-width: 36px; min-height: 36px; padding: 0 8px; border: 1px solid var(--il-edge); border-radius: 6px; background: var(--il-sheet); color: var(--il-ink); font-size: 14px; }
+    .pub-pager button:enabled:hover { background: var(--il-pick); border-color: var(--il-ink); }
+    .pub-pager button:disabled { color: var(--il-mute); border-color: var(--il-line); }
+    #pub-lbl { min-width: 40px; text-align: center; }
+    #pub-lbl:empty { display: none; }
+    .pub-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding-top: 20px; }
+    .pub-footer span { display: inline-flex; align-items: center; gap: 6px; }
+    .disabled-msg { padding: 32px 24px; text-align: center; color: var(--il-mute); }
+    .disabled-msg > .bi { font-size: 40px; line-height: 1; }
+    .disabled-msg h2 { margin: 16px 0 8px; color: var(--il-ink); }
+    @media (max-width: 899.98px), (pointer: coarse) {
+      .pub-header a { display: inline-flex; align-items: center; min-height: 44px; }
+      .pub-pager :is(select, button) { min-width: 44px; min-height: 44px; font-size: 16px; }
     }
-    .item-row { padding: .55rem .75rem; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: .6rem; }
-    .item-row:last-child { border-bottom: none; }
-    .item-name { font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .item-location { font-size: .75rem; color: #94a3b8; }
-    .qty-pill {
-      font-size: .75rem; font-weight: 700; padding: .2rem .55rem;
-      border-radius: 99px; white-space: nowrap; flex-shrink: 0;
+    @media (max-width: 599.98px) {
+      .pub-header { padding: 6px 16px; }
+      main { padding: 12px 12px 20px; }
+      .item-row { gap: 10px; padding: 6px 8px; }
+      .category-label { padding: 12px 8px 6px; }
+      .qty { flex-basis: 118px; }
     }
-    .qty-ok   { background: #dcfce7; color: #166534; }
-    .qty-low  { background: #fef9c3; color: #854d0e; }
-    .qty-zero { background: #fee2e2; color: #991b1b; }
-    .type-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-    .type-reusable   { background: #0f5561; }
-    .type-consumable { background: #16a34a; }
-    .cat-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-    .pub-footer { font-size: .7rem; color: #94a3b8; text-align: center; padding: .6rem; }
-    .pub-footer a { color: #94a3b8; }
-    .disabled-msg {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      min-height: 200px; text-align: center; color: #64748b; padding: 2rem;
-    }
-    .section-card { background: #fff; border-radius: 8px; border: 1px solid #e2e8f0; margin: .75rem; overflow: hidden; }
   </style>`;
 
 /** The time of the page: DateTime.UtcNow as "O" (seven digits of the second) and, for the text, as "u". */
@@ -87,26 +106,26 @@ export function stamp(now: Date): { round: string; universal: string } {
     return { round: iso.replace(/Z$/, '0000Z'), universal: `${iso.slice(0, 10)} ${iso.slice(11, 19)}Z` };
 }
 
-function typeTitle(ctx: PageContext, type: ItemType): string {
+// The type of an item: its icon, and its name for whoever points at it or hears the page; the footer explains the icons
+function typeIcon(ctx: PageContext, type: ItemType): Html {
     const { t } = ctx.texts;
-    // T(item.ItemType.ToString()): the enum's names
-    return type === REUSABLE ? t('Reusable') : type === 0 ? t('Consumable') : t('Kit');
+    const [icon, name] = type === REUSABLE ? ['bi-arrow-repeat', t('Reusable')] : type === CONSUMABLE ? ['bi-box', t('Consumable')] : ['bi-box-seam', t('Kit')];
+    return html`<i class="bi ${icon} item-type" role="img" title="${name}"></i>`;
 }
 
 function row(ctx: PageContext, item: PublicItem): Html {
     const { t } = ctx.texts;
-    const qtyClass = item.available === 0 ? 'qty-zero' : item.low ? 'qty-low' : 'qty-ok';
+    const [state, icon] = item.available === 0 ? ['qty-zero', 'bi-x-circle'] : item.low ? ['qty-low', 'bi-exclamation-triangle'] : ['qty-ok', 'bi-check-circle'];
     const label = item.type === REUSABLE ? t('{0} available', item.available) : t('{0} in stock', item.available);
     return html`
         <div class="item-row">
-          <span class="type-dot ${item.type === REUSABLE ? 'type-reusable' : 'type-consumable'}"
-                title="${typeTitle(ctx, item.type)}"></span>
-          <div class="flex-grow-1" style="min-width:0">
+          ${typeIcon(ctx, item.type)}
+          <div class="item-text">
             <div class="item-name" title="${item.name}">${item.name}</div>
             ${item.location === null || item.location === '' ? '' : html`
-              <div class="item-location"><i class="bi bi-geo-alt"></i> ${item.location}</div>`}
+              <div class="item-location"><i class="bi bi-geo-alt" aria-hidden="true"></i> ${item.location}</div>`}
           </div>
-          <span class="qty-pill ${qtyClass}">${label}</span>
+          <div class="qty ${state}"><i class="bi ${icon}" aria-hidden="true"></i><div>${label}${state === 'qty-low' ? html`<div>${t('Low Stock')}</div>` : ''}</div></div>
         </div>`;
 }
 
@@ -115,54 +134,50 @@ function group(ctx: PageContext, g: PublicGroup): Html {
     // The category's colour goes into the style as it is, as the .NET page wrote it
     const label = g.key === ''
         ? html`
-          <span style="color:#cbd5e1">${ctx.texts.t('Uncategorized')}</span>`
+          <span class="category-none">${ctx.texts.t('Uncategorized')}</span>`
         : html`${color === null || color === '' ? '' : html`
             <span class="cat-swatch" style="background:${color}"></span>`}
           ${g.key}`;
     return html`
     <div class="section-card">
-      <div class="category-label d-flex align-items-center gap-1">${label}
-      </div>${join(g.items.map((item) => row(ctx, item)))}
+      <h2 class="category-label">${label}
+      </h2>${join(g.items.map((item) => row(ctx, item)))}
     </div>`;
 }
 
 function message(icon: string, title: string, hint: string): Html {
     return html`
-  <div class="disabled-msg">
-    <i class="bi ${icon} fs-1 mb-2 opacity-25"></i>
-    <div class="fw-semibold">${title}</div>
-    <div class="small mt-1">${hint}</div>
+  <div class="section-card disabled-msg">
+    <i class="bi ${icon}" aria-hidden="true"></i>
+    <h2>${title}</h2>
+    <div>${hint}</div>
   </div>`;
 }
 
 function items(ctx: PageContext, list: readonly PublicItem[]): Html {
     const { t, tn } = ctx.texts;
+    const legend = (type: ItemType, name: string): Html => html`
+    <span>${typeIcon(ctx, type)} ${name}</span>`;
     return html`${join(groupByCategory(list, ctx.lang).map((g) => group(ctx, g)))}
 
-  <div id="pub-pager-bar" style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;justify-content:space-between;padding:.5rem .75rem;font-size:.75rem;color:#64748b;border-top:1px solid #e2e8f0;margin:.75rem;background:#fff;border-radius:6px;">
+  <div id="pub-pager-bar" class="pub-pager">
     <span id="pub-range"></span>
-    <div style="display:flex;align-items:center;gap:.35rem;">
-      <select id="pub-size" style="font-size:.75rem;padding:.15rem .3rem;border:1px solid #cbd5e1;border-radius:4px;background:#fff;" onchange="pubPgSz(this.value)">
+    <div class="pub-pages">
+      <select id="pub-size" onchange="pubPgSz(this.value)">
         <option value="5">${t('{0} / page', 5)}</option>
         <option value="10">${t('{0} / page', 10)}</option>
         <option value="50" selected>${t('{0} / page', 50)}</option>
         <option value="100">${t('{0} / page', 100)}</option>
       </select>
-      <button id="pub-prev" onclick="pubPgGo(-1)" style="border:1px solid #cbd5e1;background:#fff;border-radius:4px;padding:.1rem .45rem;cursor:pointer;font-size:.9rem;">&#8249;</button>
-      <span id="pub-lbl" style="min-width:40px;text-align:center;"></span>
-      <button id="pub-next" onclick="pubPgGo(1)"  style="border:1px solid #cbd5e1;background:#fff;border-radius:4px;padding:.1rem .45rem;cursor:pointer;font-size:.9rem;">&#8250;</button>
+      <button id="pub-prev" onclick="pubPgGo(-1)">&#8249;</button>
+      <span id="pub-lbl"></span>
+      <button id="pub-next" onclick="pubPgGo(1)">&#8250;</button>
     </div>
   </div>
 
   <div class="pub-footer">
-    <span class="me-1">${tn(list.length, '{0} item', '{0} items')}</span>
-    &middot;
-    <span class="mx-1">
-      <span class="type-dot type-reusable d-inline-block" style="width:7px;height:7px;border-radius:50%;vertical-align:middle"></span> ${t('Reusable')}
-    </span>
-    <span class="mx-1">
-      <span class="type-dot type-consumable d-inline-block" style="width:7px;height:7px;border-radius:50%;vertical-align:middle"></span> ${t('Consumable')}
-    </span>
+    <span>${tn(list.length, '{0} item', '{0} items')}</span>${legend(REUSABLE, t('Reusable'))}${legend(CONSUMABLE, t('Consumable'))}${
+        list.some((item) => item.type === KIT) ? legend(KIT, t('Kit')) : ''}
   </div>`;
 }
 
@@ -190,16 +205,17 @@ export function publicPage(ctx: PageContext, list: readonly PublicItem[] | null,
 <body>
 
 <div class="pub-header">
-  <div class="pub-brand flex-shrink-0">
+  <h1 class="pub-brand">
     ${mark(28)}
     ${APP_NAME}
+  </h1>
+  <div class="pub-updated">
+    <span>${THtml('Updated {0}', html`<time class="js-dt" datetime="${time.round}" data-fmt="datetime-short">${time.universal}</time>`)}</span>
+    ${languageLinks(ctx, 'text-reset text-decoration-none text-nowrap')}
   </div>
-  <span class="pub-updated text-end">
-    ${THtml('Updated {0}', html`<time class="js-dt" datetime="${time.round}" data-fmt="datetime-short">${time.universal}</time>`)}
-    ${languageLinks(ctx, 'text-reset text-decoration-none text-nowrap ms-2')}
-  </span>
 </div>
-${content}
+<main>${content}
+</main>
 
 ${jsonData('app-config', { tz: ctx.shell.tz })}
 <script src="${a.asset('/js/app-config.js')}"></script>
