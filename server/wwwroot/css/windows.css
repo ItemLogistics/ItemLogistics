@@ -1,0 +1,338 @@
+/* ── Scanner modal: full-screen on small screens ─ */
+
+@media (max-width: 576px) {
+    #scannerModal .modal-dialog {
+        margin: 0;
+        max-width: 100vw;
+        min-height: 100dvh;
+    }
+    #scannerModal .modal-content {
+        min-height: 100dvh;
+        border-radius: 0;
+    }
+}
+
+/* ── Inventory row interaction ───────────────── */
+
+.inventory-row {
+    transition: background-color 0.1s;
+}
+
+.inventory-row:hover td {
+    background-color: rgba(var(--brand-accent-rgb), .06) !important;
+}
+
+[data-bs-theme="dark"] .inventory-row:hover td {
+    background-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+/* ── Dark mode overrides ─────────────────────── */
+
+[data-bs-theme="dark"] #content-wrapper {
+    background: #151b23;
+}
+
+[data-bs-theme="dark"] .stat-card {
+    background: var(--bs-card-bg);
+    border-color: var(--bs-card-border-color);
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+}
+
+[data-bs-theme="dark"] .barcode-card {
+    background: var(--bs-card-bg);
+    border-color: var(--bs-card-border-color);
+}
+
+[data-bs-theme="dark"] footer {
+    color: var(--bs-secondary-color);
+    border-color: var(--bs-border-color) !important;
+}
+
+[data-bs-theme="dark"] .card {
+    border-color: var(--bs-card-border-color);
+}
+
+[data-bs-theme="dark"] .table-light {
+    --bs-table-color:        var(--bs-body-color);
+    --bs-table-bg:           var(--bs-tertiary-bg);
+    --bs-table-border-color: var(--bs-border-color);
+    --bs-table-striped-bg:   var(--bs-tertiary-bg);
+    --bs-table-hover-bg:     var(--bs-secondary-bg);
+}
+
+/* ── Sortable table headers ──────────────────── */
+
+th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+th.sortable::after { content: ' ↕'; color: #adb5bd; font-size: .75em; }
+th.sort-asc::after  { content: ' ↑'; color: var(--brand-accent); }
+th.sort-desc::after { content: ' ↓'; color: var(--brand-accent); }
+
+/* ── Barcode scanner ─────────────────────────── */
+/* Scan-window video styling lives with .scanner-viewport above so the modal,
+   the Edit-page SKU scanner, and the Terminal all render the same way. */
+
+#scanner-overlay {
+    position: relative;
+}
+
+#scanner-overlay::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 10%;
+    right: 10%;
+    height: 2px;
+    background: rgba(125, 187, 198, .9);
+    box-shadow: 0 0 8px rgba(125, 187, 198, .7);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+#barcode-result {
+    font-family: monospace;
+    font-size: 1.1rem;
+    letter-spacing: 0.05em;
+}
+
+/* ── Client list avatar pill ─────────────────── */
+
+.client-list-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+    letter-spacing: 0.02em;
+}
+
+/* Contact card view modal */
+
+.contact-card-hero {
+    background: linear-gradient(135deg, var(--cc-accent, var(--brand-fill)) 0%, color-mix(in srgb, var(--cc-accent, var(--brand-fill)) 70%, #000) 100%);
+    padding: 2rem 1.5rem 1.5rem;
+    text-align: center;
+    position: relative;
+    border-radius: var(--bs-modal-inner-border-radius, .5rem) var(--bs-modal-inner-border-radius, .5rem) 0 0;
+    color: #fff;
+}
+
+.contact-card-hero .btn-close {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    filter: invert(1);
+    opacity: 0.85;
+}
+
+.contact-card-hero-avatar {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 0 auto 0.75rem;
+    letter-spacing: 0.02em;
+    border: 3px solid rgba(255,255,255,0.35);
+}
+
+.contact-card-hero-name {
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-bottom: 0;
+    line-height: 1.2;
+}
+
+.contact-card-fields {
+    padding: 0.5rem 0;
+}
+
+.contact-field {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.875rem;
+    padding: 0.7rem 1.25rem;
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+}
+
+.contact-field:last-child {
+    border-bottom: none;
+}
+
+.contact-field-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--bs-tertiary-bg, #f8f9fa);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.95rem;
+    color: var(--brand-accent);
+    margin-top: 1px;
+}
+
+.contact-field-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--bs-secondary-color, #6c757d);
+    line-height: 1.1;
+    margin-bottom: 0.1rem;
+}
+
+.contact-field-value {
+    font-size: 0.9rem;
+    color: var(--bs-body-color);
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.contact-field-value a {
+    color: var(--brand-accent);
+}
+
+[data-bs-theme="dark"] .contact-card-hero {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--cc-accent, var(--brand-fill)) 80%, #000) 0%, color-mix(in srgb, var(--cc-accent, var(--brand-fill)) 50%, #000) 100%);
+}
+
+[data-bs-theme="dark"] .contact-field-icon {
+    background: var(--bs-secondary-bg);
+}
+
+/* ── Skeleton loader ─────────────────────────── */
+
+@keyframes skeleton-shimmer {
+    0%   { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.skeleton-block {
+    background: linear-gradient(90deg,
+        var(--bs-secondary-bg, #e9ecef) 25%,
+        var(--bs-tertiary-bg,  #f8f9fa) 50%,
+        var(--bs-secondary-bg, #e9ecef) 75%);
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.4s ease-in-out infinite;
+    border-radius: 4px;
+}
+
+/* ── Name truncation in tables ───────────────── */
+
+.cell-truncate {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* GHS hazard pictograms (SDS module) shown beside item names and in safety sections */
+.ghs-pictogram {
+    flex-shrink: 0;
+    vertical-align: middle;
+    border-radius: 3px;
+}
+/* The pictograms are red/white/black diamonds; on dark backgrounds give them a light chip so
+   the white interior and black symbol stay legible. */
+[data-bs-theme="dark"] .ghs-pictogram {
+    background: #fff;
+    padding: 1px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .15);
+}
+
+/* ── Dark mode table-warning (bump opacity) ──── */
+
+[data-bs-theme="dark"] .table-warning {
+    --bs-table-color:        #fff;
+    --bs-table-bg:           rgba(255, 193, 7, 0.28);
+    --bs-table-border-color: rgba(255, 193, 7, 0.38);
+}
+
+/* ── Dark mode table-danger (muted text is unreadable on Bootstrap's light red) ──── */
+
+[data-bs-theme="dark"] .table-danger {
+    --bs-table-color:        #fff;
+    --bs-table-bg:           rgba(220, 53, 69, 0.35);
+    --bs-table-border-color: rgba(220, 53, 69, 0.45);
+}
+
+/* ── Light theme: legible warning (amber) ──── */
+/* Bootstrap's warning yellow (#ffc107) is nearly invisible on white backgrounds.
+   Darken text, borders, and outline-buttons to a readable amber in light mode. */
+html:not([data-bs-theme="dark"]) .text-warning {
+    color: var(--bs-warning-text-emphasis) !important;
+}
+
+html:not([data-bs-theme="dark"]) .border-warning {
+    border-color: #c79100 !important;
+}
+
+html:not([data-bs-theme="dark"]) .btn-outline-warning {
+    --bs-btn-color:               #8a6116;
+    --bs-btn-border-color:        #c79100;
+    --bs-btn-bg:                  #fff9e9;
+    --bs-btn-hover-color:         #000;
+    --bs-btn-hover-bg:            #ffc107;
+    --bs-btn-hover-border-color:  #e0a800;
+    --bs-btn-active-color:        #000;
+    --bs-btn-active-bg:           #ffc107;
+    --bs-btn-active-border-color: #e0a800;
+}
+
+/* UPC product lookup modal */
+.upc-result-img {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+    flex-shrink: 0;
+    border-radius: 4px;
+    border: 1px solid var(--bs-border-color);
+    padding: 4px;
+    background: #fff;
+}
+.upc-result-img-placeholder {
+    width: 80px;
+    height: 80px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    border: 1px solid var(--bs-border-color);
+    background: var(--bs-tertiary-bg);
+}
+
+/* ── Finding a client while typing ─────────────────────────────────────── */
+.client-list {
+    position: absolute;
+    top: 100%;
+    z-index: 1060;
+    width: 100%;
+    max-height: 180px;
+    overflow-y: auto;
+    font-size: .875rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-body-bg);
+    box-shadow: var(--bs-box-shadow-sm);
+}
+
+.client-row {
+    padding: .25rem .5rem;
+    cursor: pointer;
+}
+
+.client-row:hover {
+    background: var(--bs-secondary-bg);
+}

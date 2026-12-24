@@ -6,7 +6,7 @@ import { APP_NAME, THEME_COLOR } from '../../pages/brand.ts';
 import { isInRole, type PageContext } from '../../pages/context.ts';
 import { html, jsonData, type Html } from '../../pages/html.ts';
 import { scanKeepKey } from '../../pages/layout/flags.ts';
-import { languageScripts, pwaScript } from '../../pages/layout/head.ts';
+import { languageScripts, pwaScript, styleSheets } from '../../pages/layout/head.ts';
 import { languageLinks, tokenField } from '../../pages/layout/nav.ts';
 import { decodeRaw } from '../../signin/csrf.ts';
 
@@ -93,8 +93,7 @@ export function terminalPage(ctx: PageContext): Html {
     <link rel="apple-touch-icon" href="${a.asset('/img/apple-touch-icon.png')}">
     <link rel="stylesheet" href="/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
-    <link rel="stylesheet" href="${a.asset('/css/site.css')}" />
-    <link rel="stylesheet" href="${a.asset('/css/phone.css')}" />
+    ${styleSheets(ctx)}
     ${STYLE}
 </head>
 <body class="bg-body-tertiary">

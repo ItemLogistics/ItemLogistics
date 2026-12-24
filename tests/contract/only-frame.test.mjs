@@ -1,0 +1,70 @@
+// The guard of a re-record after a change of the frame (only-frame.mjs), without git: what it accepts and what it refuses.
+// node --test tests/contract/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { compareFile, compareNames, comparePart, compareShells, lineChanges } from './only-frame.mjs';
+
+const print = (shell, body = 'b1') => ({ status: 200, type: 'text/html', fingerprint: { shell, body, scripts: 's1', page: { title: 'T' } } });
+const digest = (nav, buttons) => ({ status: 200, body: { title: 'T', nav, forms: [], headings: [], tabs: [], buttons } });
+const WAS = { 'a|admin|en': print('old1'), 'b|admin|en': print('old1'), 'c|viewer|en': { answer: print('old2'), rows: {} }, 'd|admin|en': digest(['/', '/Old'], ['Save', 'Menu', 'Save']) };
+const ENTRIES = { nav: { lost: ['/Old'], gained: ['/New'] }, buttons: { lost: [], gained: ['Open'] }, headings: { lost: [], gained: [] }, forms: { lost: [], gained: [] }, tabs: { lost: [], gained: [] } };
+const compare = (change, entries) => {
+    const shells = new Map();
+    return { shells, problems: compareFile('pages.json', JSON.stringify(WAS), JSON.stringify({ ...WAS, ...change }), shells, entries) };
+};
+
+test('another shell in every record that named it is accepted, one for one', () => {
+    const { shells, problems } = compare({ 'a|admin|en': print('new1'), 'b|admin|en': print('new1') });
+    assert.deepEqual(problems, []);
+    assert.deepEqual(compareShells(shells, ['old1', 'old2'], ['new1', 'old2']), []);
+});
+
+test('refused: a shell that is split, two that become one, a shell file nobody names', () => {
+    assert.match(compareShells(compare({ 'a|admin|en': print('new1') }).shells, ['old1', 'old2'], ['old1', 'new1', 'old2']).join(), /old1 became new1 and old1/);
+    const one = compare({ 'a|admin|en': print('old2'), 'b|admin|en': print('old2') });
+    assert.match(compareShells(one.shells, ['old1', 'old2'], ['old2']).join(), /became one, old2/);
+    assert.match(compareShells(compare({}).shells, ['old1', 'old2'], ['old1', 'old2', 'more']).join(), /more: named and there do not agree now/);
+});
+
+test('refused: a changed body part, status, value or number of records', () => {
+    for (const change of [{ 'a|admin|en': print('old1', 'b2') }, { 'a|admin|en': { ...print('old1'), status: 404 } }, { 'c|viewer|en': { answer: print('old2'), rows: { Items: 1 } } },
+        { 'e|admin|en': print('old1') }]) assert.equal(compare(change).problems.length, 1, JSON.stringify(change));
+    assert.match(compareFile('x.json', null, '{}', new Map()).join(), /added/);
+    assert.match(compareFile('x.json', '{}', null, new Map()).join(), /deleted/);
+});
+
+test('a page digest changes by the entries of the list only; the others keep their order and number', () => {
+    const now = digest(['/', '/New'], ['Open', 'Save', 'Menu', 'Save']);
+    assert.deepEqual(compare({ 'd|admin|en': now }, ENTRIES).problems, []);
+    assert.equal(compare({ 'd|admin|en': now }).problems.length, 3);
+    assert.deepEqual(comparePart('buttons', ['Save', 'Menu', 'Save'], ['Save', 'Menu'], ENTRIES), ['buttons: another order or number of entries']);
+    assert.deepEqual(comparePart('nav', ['/'], ['/', '/Other'], ENTRIES), ['nav gained /Other']);
+    assert.deepEqual(comparePart('alerts', ['x'], [], ENTRIES), ['alerts changed']);
+});
+
+const NAMES = { assets: { lost: ['/old.css'], gained: ['/b.css'] }, records: { lost: [], gained: ['pages.json: e|admin|en'] } };
+
+test('a record more or less is named, allowed only by the list, and hides no change in the others', () => {
+    const now = (change, names) => compareFile('pages.json', JSON.stringify(WAS), JSON.stringify(change), new Map(), ENTRIES, names);
+    const more = { ...WAS, 'e|admin|en': print('old1') };
+    assert.deepEqual(now(more, NAMES), []);
+    assert.deepEqual(now(more), ['pages.json: gained e|admin|en']);
+    const { 'b|admin|en': _, ...less } = more;
+    assert.deepEqual(now(less, NAMES), ['pages.json: lost b|admin|en']);
+    assert.deepEqual(now({ ...more, 'a|admin|en': { ...print('old1'), status: 404 } }, NAMES), ['pages.json: a|admin|en: status changed']);
+    assert.deepEqual(compareNames(['a', 'b'], ['b', 'c', 'a'], { lost: [], gained: ['c'] }), ['another order']);
+});
+
+test('versions may change in assets.json and in setup-assets of first-run.json, nowhere else; an asset comes or goes by the list', () => {
+    const assets = (was, now) => compareFile('assets.json', JSON.stringify(was), JSON.stringify(now), new Map(), ENTRIES, NAMES);
+    assert.deepEqual(assets({ '/a.css': '1', '/old.css': '1' }, { '/a.css': '2', '/b.css': '1' }), []);
+    assert.deepEqual(assets({ '/a.css': '1', '/x.js': '1' }, { '/a.css': '2', '/c.css': '1' }), ['assets.json: lost /x.js', 'assets.json: gained /c.css']);
+    const run = (assets, setup) => JSON.stringify({ 'setup|anonymous|en': { status: setup }, 'setup-assets|anonymous|en': assets });
+    assert.deepEqual(compareFile('first-run.json', run({ a: '1' }, 200), run({ a: '2' }, 200), new Map()), []);
+    assert.deepEqual(compareFile('first-run.json', run({ a: '1' }, 200), run({ b: '2' }, 200), new Map()), ['first-run.json: setup-assets|anonymous|en: lost a', 'first-run.json: setup-assets|anonymous|en: gained b']);
+    assert.equal(compareFile('first-run.json', run({ a: '1' }, 200), run({ a: '1' }, 404), new Map()).length, 1);
+});
+
+test('the lines a shell lost and gained', () => {
+    assert.deepEqual(lineChanges('a\nb\nc', 'a\nc\nd\nd'), ['- b', '+ d']);
+});
