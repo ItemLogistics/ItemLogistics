@@ -174,6 +174,7 @@
       <li><a href="#locations">Locations</a></li>
       <li><a href="#adding-items">Adding Items</a></li>
       <li><a href="#editing-items">Editing Items</a></li>
+      <li><a href="#serial-numbers">Serial Numbers</a></li>
       <li><a href="#expiry-dates">Expiry Dates</a></li>
 
       <li class="section-label">Operations</li>
@@ -393,7 +394,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
 
       <h3 id="changing-type">Changing an item's type</h3>
       <p>If you set the wrong type, or an item's use changes, you can switch it between Reusable and Consumable. Open the item, click <strong>Edit</strong>, and use the <strong>Convert to …</strong> link shown under the type badge (Admin or Manager only). To prevent mistakes you click it once to arm it, then click <strong>Confirm</strong> to apply.</p>
-      <p>Before converting a Reusable item you must <strong>check in every unit and clear any lost ones</strong> - the convert link explains what is still out and stays disabled until then, also while pieces are at a check place. Pieces out for maintenance must be back too, but the app says so only after you click <strong>Confirm</strong>. Converting a Consumable to Reusable has no such requirement.</p>
+      <p>Before converting a Reusable item you must <strong>check in every unit and clear any lost ones</strong> - the convert link explains what is still out and stays disabled until then, also while pieces are at a check place. <a href="#serial-numbers">Serial numbers</a> must be removed first. Pieces out for maintenance must be back too, but the app says so only after you click <strong>Confirm</strong>. Converting a Consumable to Reusable has no such requirement.</p>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
         The change is recorded in the activity log. Quantities are kept; only the way the item is tracked changes.
@@ -467,6 +468,29 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <p>Click the <strong>magnifying glass</strong> button inside the SKU field to look up the product by its barcode (see <a href="#product-lookup">Product Lookup &amp; Metadata</a>). Choosing a match fills in the name and links the product's image, brand, category, size, and weight to the item when you save. After saving, the detail screen reopens automatically with the updated information.</p>
       <h3>Deleting items</h3>
       <p>Click the trash icon on the item row and confirm. Deletion is permanent. An item with pieces on loan or in check cannot be deleted. Requires Admin or Manager role.</p>
+    </section>
+
+    <section id="serial-numbers">
+      <h2><i class="fa-solid fa-barcode"></i> Serial Numbers</h2>
+      <p>Each piece of a reusable item can have its own serial number, for example ten radios of the same kind. The app then knows which piece somebody has, where it is and who had it before. An item without serial numbers works as before, and an item can have pieces with and without one. In the lists a serial number is shown as <strong>S/N</strong>.</p>
+      <h3>Entering them</h3>
+      <ol>
+        <li>Open the item and click <strong>Edit</strong></li>
+        <li>Click into the field <strong>Serial numbers</strong> below the quantity</li>
+        <li>Scan the numbers one after the other, or type each one and press <strong>Enter</strong>. Each number is saved at once, so there is no need to press <strong>Save</strong> for it</li>
+      </ol>
+      <p>If there are more numbers than pieces, the app asks once whether to raise the quantity; the answer counts for every further number until the window is closed. If a higher quantity is typed already, it does not ask. The code of the product (EAN or UPC) is the same on every piece, so the app asks before it takes one as a serial number. While a question is open, further scans wait, and none of them answers it. A number that was refused stays listed below the field with the reason.</p>
+      <p>If pieces of the item were lent before they had a number, the app shows below the new number who may have it. Choose <strong>This is the one from …</strong>, or <strong>It was on the shelf</strong>.</p>
+      <h3>Changing and removing them</h3>
+      <p>The pencil beside a number corrects it; its history stays. The cross removes it, only while the piece is in stock, and asks what became of the piece:</p>
+      <ul>
+        <li><strong>Piece is gone (quantity -1)</strong> also lowers the quantity by one</li>
+        <li><strong>Only remove the number</strong> keeps the quantity, and the piece is one without a number again</li>
+      </ul>
+      <p>If the same number is entered again later, the piece is back with its checkout history. An item with serial numbers cannot be <a href="#changing-type">converted to a consumable</a>. Requires Admin or Manager role.</p>
+      <h3>Lending, returning and moving one piece</h3>
+      <p>Scan the serial number instead of the SKU, anywhere the app takes a scan: in the search at the top, in the scan window, on the <a href="#terminal">Terminal</a> and in <a href="#scan-several">Scan several items</a>. The card shows where the piece is, who has it and its checkout history. A single piece can be lent, returned, moved to a shelf of its own, put into <a href="#check-places">check</a>, and marked as lost or found. If every piece on the shelf has a number, the SKU is not enough to lend one: the app asks for the serial number.</p>
+      <p>The detail screen of the item lists all serial numbers with their state. A free piece can be handed out from there with <strong>Check Out</strong>. If a piece was lost without a number, Admins and Managers can say there which one it was.</p>
     </section>
 
     <section id="expiry-dates">
@@ -860,7 +884,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
         <li>Tick the <strong>events</strong> you want to send (checkout, check in, lost, found, written off, consumed, restocked, low stock, item created, updated, or deleted)</li>
         <li>Click <strong>Add</strong>. Use the <strong>Test</strong> button on a row to send a sample message and confirm it arrives</li>
       </ol>
-      <p>Each message is sent as JSON and includes the event name, a timestamp, and details of the item. When a single piece with a serial number was booked, <code>data</code> also has <code>serialNumber</code>; without one it is left out. When a check-in is undone, a checkout is sent again, and its <code>data</code> has <code>"undone": true</code>. When you set a shared secret, the app adds a signature header (<code>X-InventoryStore-Signature</code>) so the receiving system can confirm the message really came from your app and was not changed in transit.</p>
+      <p>Each message is sent as JSON and includes the event name, a timestamp, and details of the item. When a single piece with a <a href="#serial-numbers">serial number</a> was booked, <code>data</code> also has <code>serialNumber</code>; without one it is left out. When a check-in is undone, a checkout is sent again, and its <code>data</code> has <code>"undone": true</code>. When you set a shared secret, the app adds a signature header (<code>X-InventoryStore-Signature</code>) so the receiving system can confirm the message really came from your app and was not changed in transit.</p>
       <p>Messages are sent one at a time per endpoint, oldest first, each as soon as the receiver answered the one before. A single change usually arrives within a second or two; a long list (for example 200 rows booked with Scan several) takes as long as the receiver needs to answer them, and changes made meanwhile arrive after it. While the receiver cannot be reached, the messages wait and the app tries again after 1, 5, 15 and then every 60 minutes; once the receiver is back, they arrive in the order of the changes. A message the receiver answers with HTTP 408, 425, 429 or a 5xx status (for example 500) is tried again after 1, 5, 15 and 60 minutes, or later when the receiver asks for it with a <code>Retry-After</code> header (at most an hour), and newer messages can arrive before it. After such an answer the next message to that endpoint waits about a second. Any other error answer (for example 400, 401, 403 or 404) is not tried again. Messages older than 24 hours are no longer sent. Turning the webhooks module off, or disabling or deleting an endpoint, also drops the messages still waiting for it.</p>
       <p>A message can arrive twice, for example when the app is restarted while it is being sent. Every message has an <code>X-ItemLogistics-Delivery</code> header with a key that stays the same when the message is sent again, so the receiving system can skip a message it already has.</p>
     </section>
@@ -1393,6 +1417,7 @@ sudo systemctl restart itemlogistics</code></pre>
         <tr><td>Move items, put them into check and release them by scanning</td><td>✓</td><td>✓</td><td>✓</td><td></td></tr>
         <tr><td>Restock items</td><td>✓</td><td>✓</td><td></td><td></td></tr>
         <tr><td>Add / edit / delete items</td><td>✓</td><td>✓</td><td></td><td></td></tr>
+        <tr><td>Enter, change and remove serial numbers</td><td>✓</td><td>✓</td><td></td><td></td></tr>
         <tr><td>Import CSV</td><td>✓</td><td>✓</td><td></td><td></td></tr>
         <tr><td>Manage categories &amp; locations</td><td>✓</td><td>✓</td><td></td><td></td></tr>
         <tr><td>Manage users</td><td>✓</td><td></td><td></td><td></td></tr>

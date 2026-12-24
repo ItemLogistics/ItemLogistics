@@ -18,6 +18,13 @@ Errors come back with a code, for example `INSUFFICIENT_QUANTITY` (409), or `DAT
 documentation is at `/api/docs`, the OpenAPI file at `/api/docs/v1/openapi.json`. Both exist only while the module is
 on.
 
+## Serial numbers
+
+Only pieces of reusable items can have a serial number, so the API neither shows nor takes any. The webhooks do: the
+events of a checkout, a return, a loss, a find and a write-off have `serialNumber` when they are about one numbered
+piece. Without it they are the same as before. Entering or removing a serial number sends `item.updated` only when the
+quantity changes with it.
+
 ## Health check and other addresses
 
 `GET /health` answers `Healthy` (200) when the database answers, else 503. Every other `/api/*` route belongs to the app's own pages and is not a stable interface.

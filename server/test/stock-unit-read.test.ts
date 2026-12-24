@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { openDb } from '../src/db/sqlite.ts';
 import { toJson, type Json } from '../src/lib/dotnet-json.ts';
+import { itemForm } from '../src/stock/item-form.ts';
 import { idBySku, matchingIds, scanned, searchItems } from '../src/stock/list.ts';
 import { itemStatus } from '../src/stock/status.ts';
 import { itemUnits } from '../src/stock/unit-status.ts';
@@ -60,6 +61,14 @@ function drill(s: ReturnType<typeof database>) {
 const recordOf = (id: number, unit: { id: number; serialNumber: string } | null, more: object = {}) => ({
     id, inventoryItemId: 1, itemName: 'Drill', checkedOutBy: 'Sam', quantity: 1, checkedOutAt: '2026-01-05T08:00:00.000Z', checkedInAt: null, isLost: false,
     notes: null, clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, ...(unit === null ? {} : { unit }), ...more,
+});
+
+test('the edit window gets the same serials with its item, and nothing new without an active piece', (t) => {
+    const s = database(t), edited = (item: number): any => (itemForm(s.db, 'en', item) as any).item;
+    drill(s);
+    assert.deepEqual(edited(1).serials, { active: 4, withoutNumber: 1, outWithout: 1 });
+    write(s.file, ['UPDATE ItemUnits SET RetiredAt = ?', AT]);
+    assert.ok(!('serials' in edited(1)));
 });
 
 test('the status of an item: serials at the end, and the piece in each of its records; nothing new without an active piece', (t) => {

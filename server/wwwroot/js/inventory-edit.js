@@ -3,6 +3,7 @@
 
 let _editModal = null;
 let _editItemId = null;
+let _editItem = null;    // the item whose data is in the form
 let _editOpeningQuantity = null;
 let _editOpeningLocation = '';
 let _editTagInput = null;
@@ -53,14 +54,10 @@ async function openEditModal(id) {
     document.getElementById('edit-loading').classList.add('d-none');
 }
 
-function populateEditForm(data) {
-    const item = data.item;
-
-    activateTab('edit-tab-general-btn');
-
+// What the item is, and the way to convert it, or why that is not possible now
+function showEditType(item) {
     const typeDisplay = document.getElementById('edit-type-display');
-    const isReusable = item.itemType === 'Reusable';
-    const isKit = item.itemType === 'Kit';
+    const isReusable = item.itemType === 'Reusable', isKit = item.itemType === 'Kit';
     const [icon, word] = isKit ? ['bi-box-seam', t('Kit')] : isReusable ? ['bi-arrow-repeat', t('Reusable')] : ['bi-box', t('Consumable')];
     typeDisplay.innerHTML = `<span class="il-st"><i class="bi ${icon}"></i>${word}</span>`;
     // Kits never convert to another type, so skip the convert affordance for them.
@@ -70,14 +67,19 @@ function populateEditForm(data) {
         const targetType = isReusable ? 'Consumable' : 'Reusable';
         const out  = isReusable ? outCount(item) : 0;
         const lost = isReusable ? (item.lostCount       || 0) : 0;
+        const pieces = isReusable ? (item.serials?.active || 0) : 0;
         const blocking = [];
         if (out  > 0) blocking.push(t('{0} checked out', out));
         if (item.inCheck) blocking.push(t('In check: {0}', item.inCheck));
         if (lost > 0) blocking.push(t('{0} lost', lost));
-        if (blocking.length) {
+        if (blocking.length || pieces) {
+            const reason = !blocking.length
+                ? tn(pieces, 'Cannot convert: {0} piece has a serial number. Remove the serial numbers first.', 'Cannot convert: {0} pieces have a serial number. Remove the serial numbers first.')
+                : t('Convert to {0} — check in all units first ({1})', t(targetType),
+                    blocking.concat(pieces ? tn(pieces, '{0} piece with a serial number', '{0} pieces with a serial number') : []).join(', '));
             typeDisplay.innerHTML +=
                 `<p class="text-muted small mb-0">
-                    <i class="bi bi-arrow-left-right me-1"></i>${t('Convert to {0} — check in all units first ({1})', t(targetType), blocking.join(', '))}
+                    <i class="bi bi-arrow-left-right me-1"></i>${reason}
                  </p>`;
         } else {
             typeDisplay.innerHTML +=
@@ -89,6 +91,40 @@ function populateEditForm(data) {
     } else {
         typeDisplay.innerHTML += `<p class="text-muted small mb-0">${t('Item type cannot be changed after creation.')}</p>`;
     }
+}
+
+// Safety context: for reusables, show what's currently out so the total isn't set below outstanding checkouts by accident.
+function showEditStock(item) {
+    const qtyHelp = document.getElementById('edit-quantity-help'), isReusable = item.itemType === 'Reusable';
+    qtyHelp.textContent = !isReusable ? '' : t('{0} checked out · {1} lost · {2} available', outCount(item), item.lostCount || 0, item.availableQuantity)
+        + (item.inCheck ? ' · ' + t('In check: {0}', item.inCheck) : '');
+    qtyHelp.classList.toggle('d-none', !isReusable);
+}
+
+// A serial number was added or removed in the window (item-units.js), which is saved at once: the item has this quantity now and so many
+// numbers. A quantity that is typed and not saved yet stays. own: the quantities this can have led to if nobody else changed the item
+// since the window last heard of it. With a typed one any other is somebody else's change: saving tells it, also when the item has the
+// quantity of before again by then, so what the window was opened with becomes one that no item has.
+function editPiecesChanged(quantity, active, own) {
+    const field = document.getElementById('edit-quantity'), isTyped = field.value !== String(_editOpeningQuantity);
+    if (!isTyped || (_editOpeningQuantity === _editItem.quantity && own.includes(quantity))) _editOpeningQuantity = quantity;
+    else if (!own.includes(quantity)) _editOpeningQuantity = -1;
+    if (!isTyped) field.value = quantity;
+    _editItem.availableQuantity += quantity - _editItem.quantity;
+    _editItem.quantity = quantity;
+    _editItem.serials = { ..._editItem.serials, active };
+    showEditType(_editItem);
+    showEditStock(_editItem);
+}
+
+function populateEditForm(data) {
+    const item = _editItem = data.item;
+
+    activateTab('edit-tab-general-btn');
+
+    const isReusable = item.itemType === 'Reusable';
+    const isKit = item.itemType === 'Kit';
+    showEditType(item);
 
     // Type-aware fields: reusables track a total pool; expiry only applies to consumables.
     // Kits hold no stock of their own, so they hide quantity and expiry entirely.
@@ -96,20 +132,7 @@ function populateEditForm(data) {
     document.getElementById('edit-quantity-col').classList.toggle('d-none', isKit);
     document.getElementById('edit-expiry-col').classList.toggle('d-none', isReusable || isKit);
     if (isKit) document.getElementById('edit-kit-allow-partial').checked = !!item.allowPartial;    // saving sends it, also while the kits module is off
-
-    // Safety context: for reusables, show what's currently out so the total isn't set
-    // below outstanding checkouts by accident.
-    const qtyHelp = document.getElementById('edit-quantity-help');
-    if (isReusable) {
-        const out  = outCount(item);
-        const lost = item.lostCount || 0;
-        qtyHelp.textContent = t('{0} checked out · {1} lost · {2} available', out, lost, item.availableQuantity)
-            + (item.inCheck ? ' · ' + t('In check: {0}', item.inCheck) : '');
-        qtyHelp.classList.remove('d-none');
-    } else {
-        qtyHelp.textContent = '';
-        qtyHelp.classList.add('d-none');
-    }
+    showEditStock(item);
 
     // Reset product-match state; a fresh lookup during this edit will set it.
     const editMetaId = document.getElementById('edit-metadata-id');
@@ -272,6 +295,8 @@ async function saveEditItem() {
     document.getElementById('edit-alert').classList.add('d-none');
 
     try {
+        // What was typed for a part that saves by itself, and what of it is on its way: it comes first, and its refusal stops the save
+        for (const part of itemParts) await part.beforeSave?.();
         const res = await apiFetch('/api/inventory/edit', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

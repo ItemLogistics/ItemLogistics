@@ -150,6 +150,11 @@ window saves a kit without a change to what is in it, and a kit that is out come
 with every module on comes first and has to meet an address of each module but reports and labels, whose scripts are on
 the Reports page only; a control that is there then and gone with the modules off must be one the test knows as a
 module's. It puts back the switches.
+`t-serial` enters serial numbers in the edit window (#10): ten with Enter only, with and without the question about the quantity; the
+number of a product, answered by no scan; refused numbers, a corrected one, both ways to remove one, one that comes back; which of them
+somebody has; saving over a question, over a number not entered yet and over a quantity somebody else changed. Then it takes the numbers
+the whole way: lent, returned, moved, checked, lost and found at the desk, on the Terminal and on a phone in German, as Manager, Staff
+and Viewer. Last it deletes a shelf where only single pieces are.
 `t-serial-list` covers pieces with a serial number in "Scan several" (#10): the label of the item and serial numbers in one
 list, out, back, into check and onto a shelf; a box with both labels counts once; a piece that may have been out before it
 got its number asks where it was; a booking without an answer still knows its piece after a reload and "Discard". A number

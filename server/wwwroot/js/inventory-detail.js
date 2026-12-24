@@ -2,8 +2,9 @@
    it is in inventory-book.js, the edit window in inventory-edit.js: both come before this file and are used by it, and they use its
    state and its helpers (showAlert, esc, the tabs). */
 
-// The parts of the modules in both windows, one for each that is on: { module, view(status), edit(item) }, kits with pieces of
-// its actions as well (populateKitView, handleKitCheckin in inventory-book.js). Their scripts, item-<module>.js in the folder of
+// The parts of the modules in both windows, one for each that is on: { module, view(status), edit(item), beforeSave() }, kits with
+// pieces of its actions as well (populateKitView, handleKitCheckin in inventory-book.js). beforeSave is for a part that saves by
+// itself: saving the item waits for it, and what it throws is shown and stops the save (inventory-edit.js). Their scripts, item-<module>.js in the folder of
 // the module, come after this one, and the page has them only while the module is on. So nothing here or in inventory-book.js and
 // inventory-edit.js may name a function of theirs.
 const itemParts = [];

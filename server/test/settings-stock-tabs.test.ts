@@ -131,7 +131,7 @@ test('locations: pieces with their own shelf, in the list, the window and the an
     sql(s.file, "INSERT INTO Locations (Id, Name) VALUES (7, 'Shelf A'), (8, 'Shelf B')");
     const drill = addItem(s.file, 'Drill', { quantity: 3, type: 1 });
     const plain = await s.text('?tab=locations');
-    assert.ok(!plain.includes('data-pieces') && !plain.includes('name="pieces"') && !plain.includes('serial number'));
+    assert.ok(!plain.includes('data-pieces') && !plain.includes('name="pieces"') && !/pieces? with a serial number/.test(plain));
     assert.ok(!('pieces' in ((await s.json('?handler=LocationItemsJson&location=Shelf%20A'))[1] as object)));
     addUnit(s.file, drill, HOSTILE, { LocationId: 7 });
     const page = await s.text('?tab=locations');
