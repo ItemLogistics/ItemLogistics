@@ -204,8 +204,8 @@ function bookRecord(action, recordId, field, done, failed) {
 function handleCheckIn(recordId, check) {
     return forItem(`checkin ${recordId}`, async item => {
         const typed = (document.getElementById('ci-notes-' + recordId)?.value || '').trim(), { name, activeCheckouts } = _currentItemData;
-        const before = activeCheckouts?.find(c => c.id === recordId)?.notes, res = await bookItem('checkin', { recordId, notes: typed }), of = res.answer?.unit;
-        if (res.success) await item.done(check ? t('Back in stock.') : t('Checked in successfully.'), undoOffer(res.answer, { name: of ? `${name} (${serialText(res.answer)})` : name, check, typed, before }));
+        const before = activeCheckouts?.find(c => c.id === recordId)?.notes, res = await bookItem('checkin', { recordId, notes: typed });
+        if (res.success) await item.done(check ? t('Back in stock.') : t('Checked in successfully.'), undoOffer(res.answer, { name, check, typed, before }));
         else item.failed(res.error || t('Check in failed.'));
     }, { lock: `record ${recordId}`, once: true });
 }
