@@ -109,6 +109,7 @@
     "module": "kits",
     "node": [
       "modules/inventory/view/add-window.ts",
+      "modules/inventory/view/filters.ts",
       "modules/kits/kit-count.ts",
       "modules/reports/tabs.ts",
       "modules/reports/view/pagers.ts",
@@ -208,6 +209,7 @@
   {
     "module": "maintenance",
     "node": [
+      "modules/inventory/data.ts",
       "modules/reports/tabs.ts",
       "modules/settings/nav.ts",
       "modules/settings/tabs.ts",
@@ -218,6 +220,7 @@
     ],
     "routes": [
       "DELETE /api/vendors/{id:int}",
+      "GET /Inventory",
       "GET /Reports",
       "GET /api/inventory/maintenance/status/{id:int}",
       "GET /api/vendors",

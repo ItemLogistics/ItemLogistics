@@ -5,29 +5,6 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { ITEM_WINDOW, load } from './script-page.mjs';
 
-const cell = (text, sort) => ({ textContent: ` ${text} `, dataset: sort === undefined ? {} : { sort } });
-
-function sorted(cells, ascending) {
-    const { sortKey, compareSortKeys } = load(['site.js']);
-    return [...cells].sort((a, b) => compareSortKeys(sortKey(a), sortKey(b), ascending)).map(c => c.textContent.trim());
-}
-
-test('expiry dates are sorted by date, items without one come last', () => {
-    const cells = [cell('—', ''), cell('Exp Jan 5', '20270105'), cell('Expired', '20261201'), cell('Dec 20', '20261220')];
-
-    assert.deepEqual(sorted(cells, true), ['Expired', 'Dec 20', 'Exp Jan 5', '—']);
-    assert.deepEqual(sorted(cells, false), ['Exp Jan 5', 'Dec 20', 'Expired', '—']);
-});
-
-test('numbers are sorted by value, text by the alphabet', () => {
-    assert.deepEqual(sorted([cell('10'), cell('9'), cell('2')], true), ['2', '9', '10']);
-    assert.deepEqual(sorted([cell('Tape'), cell('cable'), cell('Box')], true), ['Box', 'cable', 'Tape']);
-});
-
-test('numbers inside names are sorted by value', () => {
-    assert.deepEqual(sorted([cell('3M tape'), cell('3D printer'), cell('10 m cable')], true), ['3D printer', '3M tape', '10 m cable']);
-});
-
 for (const [unit, name] of [[0, 'days'], [1, 'months'], [2, 'years']]) {
     test(`a maintenance interval in ${name} is saved in ${name}`, async () => {
         const page = load(['site.js', ...ITEM_WINDOW, 'item-maintenance.js'], { 'edit-maint-interval': '10', 'edit-maint-unit': String(unit) });

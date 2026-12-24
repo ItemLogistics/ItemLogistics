@@ -12,23 +12,6 @@
     }
 }
 
-/* ── Inventory row interaction ───────────────── */
-
-.inventory-row {
-    transition: background-color 0.1s;
-}
-
-.inventory-row:hover td {
-    background-color: var(--il-pick) !important;
-}
-
-/* ── Sortable table headers ──────────────────── */
-
-th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
-th.sortable::after { content: ' ↕'; color: var(--il-mute); font-size: .75em; }
-th.sort-asc::after  { content: ' ↑'; color: var(--il-accent); }
-th.sort-desc::after { content: ' ↓'; color: var(--il-accent); }
-
 /* ── Barcode scanner ─────────────────────────── */
 /* Scan-window video styling lives with .scanner-viewport above so the modal,
    the Edit-page SKU scanner, and the Terminal all render the same way. */
@@ -177,15 +160,6 @@ th.sort-desc::after { content: ' ↓'; color: var(--il-accent); }
     background-size: 200% 100%;
     animation: skeleton-shimmer 1.4s ease-in-out infinite;
     border-radius: 4px;
-}
-
-/* ── Name truncation in tables ───────────────── */
-
-.cell-truncate {
-    max-width: 220px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 /* GHS hazard pictograms (SDS module) shown beside item names and in safety sections */

@@ -41,6 +41,8 @@
 "api-people/vendor|apikey|en|off:maintenance": {"status":401,"type":"","body":""},
 "api-people/vendor|tray|de|off:maintenance": {"status":401,"type":"","body":""},
 "api-people/vendor|tray|en|off:maintenance": {"status":401,"type":"","body":""},
+"inventory-page/state-maintenance|admin|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"e8c8d65c9d48","body":"fdf65d347c96","scripts":"bdc5b676223a","page":{"title":"Inventar - ItemLogistics","active":["/Inventory","/Inventory"],"returnUrl":"%2FInventory%3Fstate%3Dmaint","user":{"menu":"Contract Admin","name":"Contract Admin"}}}},
+"inventory-page/state-maintenance|admin|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"028aa927cc63","body":"457695cd5cf8","scripts":"bdc5b676223a","page":{"title":"Inventory - ItemLogistics","active":["/Inventory","/Inventory"],"returnUrl":"%2FInventory%3Fstate%3Dmaint","user":{"menu":"Contract Admin","name":"Contract Admin"}}}},
 "inventory/maintenance-status|anonymous|de|off:maintenance": {"status":401,"type":"","body":""},
 "inventory/maintenance-status|anonymous|en|off:maintenance": {"status":401,"type":"","body":""},
 "inventory/maintenance-status|admin|de|off:maintenance": {"status":404,"type":"","body":""},

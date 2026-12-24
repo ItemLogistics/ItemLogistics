@@ -7,10 +7,9 @@ import { html, join, num, type Html } from '../../pages/html.ts';
 import { frameFlags } from '../../pages/layout/flags.ts';
 import { layout } from '../../pages/layout/index.ts';
 import { utcTime } from '../../pages/utc-time.ts';
+import { isOverdueAfter } from '../../stock/due.ts';
 import { REPORT_READERS } from '../reports/tabs.ts';
 import type { DashboardSummary } from './summary.ts';
-
-const OVERDUE_DAYS = 7;
 
 /** The handlers of a card's pager, each written whole (no value inside an on* handler, test/pages-lint.test.ts). */
 interface PagerTags { readonly id: string; readonly select: Html; readonly prev: Html; readonly next: Html }
@@ -192,7 +191,7 @@ function checkedOut(ctx: PageContext, s: DashboardSummary): Html {
                     <table class="table table-sm mb-0">
                         <thead class="table-light"><tr><th>${t('Item')}</th><th>${t('With')}</th><th class="d-none d-md-table-cell">${t('Client')}</th><th class="text-end">${t('Qty')}</th><th class="text-end">${t('Days')} <span class="text-muted fw-normal" title="${t('Rows highlighted yellow are overdue (>7 days)')}" style="font-size:.75rem">ⓘ</span></th></tr></thead>
                         <tbody id="co-tbody">${join(s.checkedOut.map((row) => {
-        const overdue = row.daysOut > OVERDUE_DAYS;
+        const overdue = isOverdueAfter(row.daysOut);
         return html`
                                 <tr class="${overdue ? 'table-warning' : ''}"
                                     style="cursor:pointer" onclick="openItemModal(${num(row.itemId)})">

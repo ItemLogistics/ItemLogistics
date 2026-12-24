@@ -1,0 +1,314 @@
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Inventar"
+</h1>
+</div>
+<div class="il-chips">
+<div aria-label="Status" role="group">
+<a aria-current="true" class="il-chip" data-keep-search="" href="/Inventory?category=9002">
+"Alle 1"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?category=9002&state=low">
+"Knapp 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?category=9002&state=exp">
+"Abgelaufen oder läuft bald ab 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?category=9002&state=lost">
+"Verloren 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?category=9002&state=check">
+"In Prüfung 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?category=9002&state=out">
+"Ausgeliehen 0"
+</a>
+</div>
+<div aria-label="Art" role="group">
+<a class="il-chip" data-keep-search="" href="/Inventory?category=9002&type=reusable">
+<i aria-hidden="true" class="bi bi-arrow-repeat">
+</i>
+"Mehrweg 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?category=9002&type=consumable">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Verbrauch 1"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?category=9002&type=kit">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+"Kit 0"
+</a>
+</div>
+</div>
+<section aria-label="Inventar" class="il-sheet il-inv">
+<form class="il-inv-order" id="inv-filters" method="get">
+<div class="il-inv-search">
+<input aria-label="Suche" autocomplete="off" class="form-control" id="inv-q" name="q" oninput="filterInventoryRows(this.value)" placeholder="Name, SKU, Lagerort, Kategorie…" type="search">
+<button aria-label="Suche" class="btn il-btn il-btn-sq" title="Suche" type="submit">
+<i aria-hidden="true" class="bi bi-search">
+</i>
+</button>
+</div>
+<span class="il-inv-count">
+<span>
+<strong>
+"1"
+</strong>
+"von"
+<strong>
+"205"
+</strong>
+"Artikeln"
+</span>
+<a href="/Inventory">
+"Filter zurücksetzen"
+</a>
+</span>
+<div class="il-inv-sort">
+<select aria-label="Kategorie" autocomplete="off" class="form-select" name="category" onchange="this.form.submit()">
+<option value="">
+"Alle Kategorien"
+</option>
+<option selected="selected" value="9002">
+"<script>alert(1)</script>"
+</option>
+<option value="1">
+"Cables"
+</option>
+<option value="9001">
+"I Shelf Goods"
+</option>
+<option value="4">
+"P Edit Category"
+</option>
+<option value="3">
+"P Import Numbered"
+</option>
+<option value="5">
+"P Kategorie Alt"
+</option>
+<option value="7">
+"P Leere Kategorie"
+</option>
+<option value="6">
+"P Remove Category"
+</option>
+<option value="8">
+"P Template Category"
+</option>
+<option value="2">
+"Tools"
+</option>
+<option value="9">
+"Uncategorized"
+</option>
+<option value="10">
+"V Twin"
+</option>
+<option value="11">
+"V twin"
+</option>
+</select>
+<label for="inv-sort">
+"Sortieren nach"
+</label>
+<select autocomplete="off" class="form-select" id="inv-sort" name="sort" onchange="this.form.submit()">
+<option selected="selected" value="">
+"Name"
+</option>
+<option value="type">
+"Art"
+</option>
+<option value="cat">
+"Kategorie"
+</option>
+<option value="sku">
+"SKU"
+</option>
+<option value="loc">
+"Lagerort"
+</option>
+<option value="qty">
+"Menge"
+</option>
+<option value="av">
+"Verfügbar"
+</option>
+<option value="min">
+"Min."
+</option>
+<option value="exp">
+"Ablaufdatum"
+</option>
+<option value="st">
+"Status"
+</option>
+</select>
+<a aria-label="Reihenfolge umkehren" class="btn il-btn il-btn-sq" data-keep-search="" href="/Inventory?category=9002&sort=-name" title="Reihenfolge umkehren">
+<i aria-hidden="true" class="bi bi-arrow-down">
+</i>
+</a>
+</div>
+</form>
+<table class="table il-inv-table">
+<thead>
+<tr>
+<th aria-sort="ascending" class="sortable il-c-name" scope="col">
+<a data-keep-search="" href="/Inventory?category=9002&sort=-name">
+"Name"
+</a>
+</th>
+<th class="sortable il-c-type" scope="col">
+<a data-keep-search="" href="/Inventory?category=9002&sort=type">
+"Art"
+</a>
+</th>
+<th class="sortable il-c-cat" scope="col">
+<a data-keep-search="" href="/Inventory?category=9002&sort=cat">
+"Kategorie"
+</a>
+</th>
+<th class="sortable il-c-sku" scope="col">
+<a data-keep-search="" href="/Inventory?category=9002&sort=sku">
+"SKU"
+</a>
+</th>
+<th class="sortable il-c-loc" scope="col">
+<a data-keep-search="" href="/Inventory?category=9002&sort=loc">
+"Lagerort"
+</a>
+</th>
+<th class="sortable il-c-qty" scope="col">
+<a data-keep-search="" href="/Inventory?category=9002&sort=qty">
+"Menge"
+</a>
+</th>
+<th class="sortable il-c-av" scope="col">
+<a data-keep-search="" href="/Inventory?category=9002&sort=av">
+"Verfügbar"
+</a>
+</th>
+<th class="sortable il-c-min" scope="col">
+<a data-keep-search="" href="/Inventory?category=9002&sort=min">
+"Min."
+</a>
+</th>
+<th class="sortable il-c-exp" scope="col">
+<a data-keep-search="" href="/Inventory?category=9002&sort=exp">
+"Ablaufdatum"
+</a>
+</th>
+<th class="sortable il-c-st" scope="col">
+<a data-keep-search="" href="/Inventory?category=9002&sort=st">
+"Status"
+</a>
+</th>
+<th class="il-c-del">
+</th>
+</tr>
+</thead>
+<tbody id="inv-tbody">
+<tr class="inventory-row il-row" data-item-id="20031" data-search="<script>alert(1)</script> \"><img src=x onerror=alert(2)> '><svg onload=alert(3)> <script>alert(1)</script> </script><script>alert(4)</script>">
+<td class="il-c-name">
+<button class="il-inv-name" type="button">
+<span class="il-inv-kind" title="Verbrauch">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+<span class="visually-hidden">
+"Verbrauch"
+</span>
+</span>
+<span class="il-inv-text">
+<span class="il-inv-title">
+<b title="<script>alert(1)</script>">
+"<script>alert(1)</script>"
+</b>
+</span>
+<small class="il-inv-wide">
+"\"><img src=x onerror=alert(2)> · <script>alert(1)</script>"
+</small>
+<small class="il-inv-short">
+"'><svg onload=alert(3)> · \"><img src=x onerror=alert(2)>"
+</small>
+</span>
+</button>
+</td>
+<td class="il-c-type">
+"Verbrauch"
+</td>
+<td class="il-c-cat">
+"<script>alert(1)</script>"
+</td>
+<td class="il-c-sku">
+"\"><img src=x onerror=alert(2)>"
+</td>
+<td class="il-c-loc">
+"'><svg onload=alert(3)>"
+</td>
+<td class="il-c-qty">
+"2"
+</td>
+<td class="il-c-av">
+<b class="il-num">
+"2"
+</b>
+"verfügbar"
+</td>
+<td class="il-c-min">
+"0"
+</td>
+<td class="il-c-exp">
+"-"
+</td>
+<td class="il-c-st">
+</td>
+<td class="il-c-del">
+</td>
+</tr>
+</tbody>
+</table>
+<template id="inv-none">
+<div class="il-inv-none no-match" role="status">
+<p>
+"Keine Artikel gefunden."
+</p>
+<div class="no-print">
+<a class="btn il-btn" href="/Inventory">
+"Filter zurücksetzen"
+</a>
+</div>
+</div>
+</template>
+<div class="il-inv-pager" id="inv-pg-bar">
+<span id="inv-pg-range">
+</span>
+<div>
+<select class="form-select" onchange="pgSz('inv-pg',this.value)">
+<option value="5">
+"5 / Seite"
+</option>
+<option value="10">
+"10 / Seite"
+</option>
+<option selected="" value="50">
+"50 / Seite"
+</option>
+<option value="100">
+"100 / Seite"
+</option>
+</select>
+<button aria-label="Vorherige Seite" class="btn il-btn il-btn-sq" id="inv-pg-prev" onclick="pgGo('inv-pg',-1)" title="Vorherige Seite" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+</button>
+<span id="inv-pg-lbl">
+</span>
+<button aria-label="Nächste Seite" class="btn il-btn il-btn-sq" id="inv-pg-next" onclick="pgGo('inv-pg',1)" title="Nächste Seite" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+</button>
+</div>
+</div>
+</section>

@@ -55,8 +55,8 @@ for (const u of ['/Settings?tab=users','/public','/Terminal','/Inventory','/Repo
 }
 await page.setViewportSize({width:1280,height:800});
 // expiry sort
-await page.goto('/Inventory'); const th=page.locator('th.sortable').nth(8); await th.click(); await page.waitForTimeout(200);
-console.log('     expiry asc', (await page.$$eval('#inv-tbody tr',r=>r.slice(0,7).map(x=>x.cells[8].innerText.trim()+'/'+x.cells[8].dataset.sort))).join(' '));
+await page.goto('/Inventory'); await page.goto('/Inventory?sort=exp');
+console.log('     expiry asc', (await page.$$eval('#inv-tbody tr',r=>r.slice(0,7).map(x=>x.cells[8].textContent.trim()))).join(' '));
 // signed out
 await page.goto('/Terminal'); await scan('SFP-1G-LX'); await page.waitForTimeout(600);
 const p2=await context.newPage(); await p2.goto('/Inventory'); await p2.waitForTimeout(300);

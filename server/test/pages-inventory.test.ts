@@ -23,7 +23,7 @@ const recorded = JSON.parse(readFileSync(new URL('../../tests/contract/expected/
 const KEY = 'inventory-test-'.padEnd(43, 'k');
 const USER = Buffer.from(JSON.stringify({ id: 7, username: 'kim', account: '7:2026' })).toString('base64url');
 const ROLES = ['Admin', 'Manager', 'Staff', 'Viewer'], WRITERS = ['Admin', 'Manager'];
-const NO_MATCH = 'Nothing matches the filter. <a href="/Inventory">Clear filters</a>';
+const NO_MATCH = /<section class="il-sheet il-inv"(?:(?!<template|<\/section>)[\s\S])*<p>No items found\.<\/p>\s*<div class="no-print">\s*<a class="btn il-btn" href="\/Inventory">Clear filters<\/a>/;
 
 interface Ask { readonly lang?: string; readonly roles?: string | null; readonly method?: string; readonly zone?: string; readonly now?: number; readonly signal?: AbortSignal }
 
@@ -58,10 +58,10 @@ function database(t: TestContext): string {
     addTag(file, 2, 'Äpfel', 2);
     return file;
 }
-const names = (page: string): string[] => [...page.matchAll(/class="cell-truncate" title="([^"]*)"/g)].map((m) => m[1]!);
+const names = (page: string): string[] => [...page.matchAll(/<b title="([^"]*)"/g)].map((m) => m[1]!);
 /** The cells of an item's row, without tags. */
 function cells(page: string, name: string): string[] {
-    const row = page.split('<tr class="inventory-row"').slice(1).map((r) => r.slice(0, r.indexOf('</tr>'))).find((r) => names(r)[0] === name)!;
+    const row = page.split('<tr class="inventory-row il-row"').slice(1).map((r) => r.slice(0, r.indexOf('</tr>'))).find((r) => names(r)[0] === name)!;
     return [...row.matchAll(/<td\b[^>]*>(.*?)<\/td>/gs)].map((m) => m[1]!.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim());
 }
 
@@ -78,16 +78,19 @@ test('every signed-in role reads the list; the windows, the buttons and the dele
     assert.match(await page('/Inventory', { lang: 'de' }), /<title>Inventar - ItemLogistics<\/title>/);
 });
 
-test('the cells of a row: type, category, empty and missing values, counts, status, and the text the filter reads', async (t) => {
+test('the cells of a row: type, category, empty and missing values, counts, states, and the text the filter reads', async (t) => {
     const { page } = serve(database(t));
     const text = await page('/Inventory');
-    assert.deepEqual(cells(text, 'Glue').slice(1, 10), ['Consumable', 'Tools', 'G-1', 'Shelf &lt;1&gt;', '5', '5', '5', 'Exp Dec 15', 'Low Stock']);
-    assert.deepEqual(cells(text, 'Drill').slice(1, 10), ['Reusable', 'Tools', '-', '-', '3', '2', '0', '-', 'Out']);
-    assert.deepEqual(cells(text, 'Saw').slice(4, 10), ['-', '4', '2', '0', '-', 'Lost']);
-    assert.deepEqual(cells(text, 'Set').slice(1, 7), ['Kit', '-', '-', '-', '0', '2'], 'two sets can be built');
+    assert.deepEqual(cells(text, 'Glue').slice(1, 10), ['Consumable', 'Tools', 'G-1', 'Shelf &lt;1&gt;', '5', '5 available', '5', 'Dec 15, 2026', 'Low Stock Expiring soon']);
+    assert.deepEqual(cells(text, 'Drill').slice(1, 10), ['Reusable', 'Tools', '-', '-', '3', '2 of 3 available', '0', '-', 'Checked Out']);
+    assert.deepEqual(cells(text, 'Saw').slice(4, 10), ['-', '4', '2 of 4 available', '0', '-', 'Lost Checked Out']);
+    assert.deepEqual(cells(text, 'Set').slice(1, 7), ['Kit', '-', '-', '-', '0', '2 available'], 'two sets can be built');
     assert.deepEqual(cells(text, 'Tape').slice(2, 5), ['-', '', ''], 'only a missing value is a dash');
     assert.ok(text.includes('data-search="Drill   Tools Äpfel zebra"') && text.includes('data-search="Glue G-1 Shelf &lt;1&gt; Tools "'));
-    assert.ok(text.includes('data-sort="20261215"') && text.includes('data-sort=""'));
+    // The name is a button: the kind in words, below it the number and the category, on a phone the place and the number
+    assert.equal(cells(text, 'Glue')[0], 'Consumable Glue G-1 · Tools Shelf &lt;1&gt; · G-1');
+    assert.equal(cells(text, 'Set')[0], 'Kit Set');
+    assert.match(text, /<td class="il-c-name"><button type="button" class="il-inv-name">/);
 });
 
 test('the filter and the search find an item by the serial number of a piece; a row without one is as ever', async (t) => {
@@ -109,16 +112,18 @@ test('the filter and the search find an item by the serial number of a piece; a 
     assert.deepEqual([names(await page('/Inventory?q=fxc')), names(await page('/Inventory?q=old'))], [['Drill', 'Saw'], []]);
 });
 
-test('the expiry badge at -1, 0, 30 and 31 days, counted by the day of the site\'s zone', async (t) => {
+test('the state of the expiry date at -1, 0, 30 and 31 days, counted by the day of the site\'s zone', async (t) => {
     const file = signinDb(t);
     for (const [id, day] of [[1, '2026-12-14'], [2, '2026-12-15'], [3, '2027-01-14'], [4, '2027-01-15']] as const) addItem(file, id, CONSUMABLE, { Quantity: 1, MinimumQuantity: -1, ExpiryDate: day });
     const { page } = serve(file);
-    const shown = async (ask: Ask = {}) => { const text = await page('/Inventory', ask); return [1, 2, 3, 4].map((id) => cells(text, `item ${id}`)[8]); };
-    const days = ['Expired', 'Exp Dec 15', 'Exp Jan 14', 'Jan 15, 2027'];
+    const shown = async (ask: Ask = {}) => { const text = await page('/Inventory', ask); return [1, 2, 3, 4].map((id) => cells(text, `item ${id}`)[9]); };
+    const days = ['Expired', 'Expiring soon', 'Expiring soon', ''];
+    const dates = await page('/Inventory');
+    assert.deepEqual([1, 2, 3, 4].map((id) => cells(dates, `item ${id}`)[8]), ['Dec 14, 2026', 'Dec 15, 2026', 'Jan 14, 2027', 'Jan 15, 2027']);
     assert.deepEqual(await shown(), days);
     // 23:30 UTC on the 15th is the 16th in Berlin and still the 15th in New York; 00:30 UTC on the 16th as well
     const late = Date.UTC(2026, 11, 15, 23, 30);
-    assert.deepEqual(await shown({ now: late, zone: 'Europe/Berlin' }), ['Expired', 'Expired', 'Exp Jan 14', 'Exp Jan 15']);
+    assert.deepEqual(await shown({ now: late, zone: 'Europe/Berlin' }), ['Expired', 'Expired', 'Expiring soon', 'Expiring soon']);
     assert.deepEqual(await shown({ now: late, zone: 'America/New_York' }), days);
     assert.deepEqual(await shown({ now: late + 3_600_000, zone: 'America/New_York' }), days);
 });
@@ -140,7 +145,7 @@ test('the search reads name, SKU, place, description, category and tags; the cat
     assert.ok((await page('/Inventory?q=glue')).includes('<span>1 item</span>'));
     const odd = await page('/Inventory?q=%22%3E%3Cb%3E');
     assert.ok(odd.includes('value="&quot;&gt;&lt;b&gt;"') && !odd.includes('"><b>'));
-    assert.ok(!(await page('/Inventory')).includes('href="/Inventory" class="btn'));
+    assert.ok(!/<\/template>[\s\S]*Clear filters|Clear filters[\s\S]*<template/.test(await page('/Inventory')));
 });
 
 test('inventoryList: total before the category filter, pictograms only with the module', async (t) => {
@@ -148,7 +153,7 @@ test('inventoryList: total before the category filter, pictograms only with the 
     for (const [id, item, names, at] of [[1, 1, 'Flammable; ;Corrosive', '2026-01-01 00:00:00'], [2, 1, 'flammable;Irritant', '2026-02-01 00:00:00'], [3, 2, null, AT]] as const)
         add(file, 'SafetyDataSheets', { Id: id, InventoryItemId: item, Source: 'Test', ChemicalName: 'Glue', Pictograms: names, FetchedAt: at });
     const read = (query: string, off: string | null = null) => dbAccess(file).readPaged((db) =>
-        inventoryList(db, inventoryQuery(`http://node/Inventory${query}`), { modules: allOn(off), canWrite: true }));
+        inventoryList(db, inventoryQuery(`http://node/Inventory${query}`), { modules: allOn(off), canWrite: true, today: '2026-12-15', now: NOW, texts: { lang: 'en', t: (key) => key } }));
     const list = await read('?q=l&category=1');
     assert.deepEqual([list.rows.map((r) => r.item.name), list.total, list.categories.map((c) => c.name)], [['Drill', 'Glue'], 3, ['Cables', 'Tools']]);
     const glue = async (off: string | null) => (await read('', off)).rows.find((r) => r.item.name === 'Glue')!.pictograms;
@@ -189,12 +194,13 @@ test('without an item: only who has the window is offered to add one', async (t)
     const { page } = serve(signinDb(t));
     for (const roles of ROLES) {
         const text = await page('/Inventory', { roles });
-        assert.ok(text.includes('No items yet. The cat is waiting.') && text.includes('<svg class="brand-mark" width="84"') && !text.includes('Nothing matches the filter.') && !text.includes('id="inv-tbody"') && !text.includes('0 items'));
+        assert.ok(text.includes('No items yet. The cat is waiting.') && text.includes('<svg class="brand-mark" width="84"') && !text.includes('No items found.') && !text.includes('il-chips') && !text.includes('id="inv-tbody"') && !text.includes('0 items'));
         const empty = text.slice(text.indexOf('id="inventory-empty"'));
         assert.equal(empty.slice(0, empty.indexOf('</div>')).includes('onclick="openAddItemModal()"'), WRITERS.includes(roles), roles);
         // A search that finds nothing is no empty inventory
         const search = await page('/Inventory?q=nothing', { roles });
-        assert.ok(search.includes(NO_MATCH) && !search.includes('id="inventory-empty"'));
+        assert.ok(NO_MATCH.test(search) && !search.includes('id="inventory-empty"'));
+        assert.equal(search.includes('data-add-searched'), WRITERS.includes(roles), roles);
     }
     assert.ok((await page('/Inventory', { lang: 'de' })).includes('Noch keine Artikel. Die Katze wartet.'));
 });
@@ -203,10 +209,10 @@ test('a search or a category without a hit among the items shows no cat', async 
     const { page } = serve(database(t));
     for (const query of ['?q=nothing-has-this-name', '?category=9999']) {
         const text = await page(`/Inventory${query}`);
-        assert.ok(text.includes(NO_MATCH) && !text.includes('id="inventory-empty"') && !/first item|openAddItemModal\(\);return/.test(text), query);
+        assert.ok(NO_MATCH.test(text) && !text.includes('id="inventory-empty"') && !/first item|openAddItemModal\(\);return/.test(text), query);
     }
-    assert.ok((await page('/Inventory?q=nothing-has-this-name', { lang: 'de' })).includes('Nichts passt zum Filter. <a href="/Inventory">Filter zurücksetzen</a>'));
-    assert.ok(!(await page('/Inventory')).includes(NO_MATCH));
+    assert.ok((await page('/Inventory?q=nothing-has-this-name', { lang: 'de' })).includes('<p>Keine Artikel gefunden.</p>'));
+    assert.ok(!NO_MATCH.test(await page('/Inventory')));
 });
 
 test('the parts of the modules: kits, lookup and the numbers of the import', async (t) => {
@@ -337,7 +343,7 @@ test('a long list: every row once, read in pages of 1,000 rows and rendered in p
     // The answer comes in the parts it was rendered in, with the event loop free between them
     for (let part = await reader.read(); !part.done; part = await reader.read()) {
         const text = utf8.decode(part.value as Uint8Array, { stream: true });
-        length = Math.max(length, text.split('<tr class="inventory-row"').length - 1);
+        length = Math.max(length, text.split('<tr class="inventory-row il-row"').length - 1);
         body += text;
     }
     const listed = names(body);

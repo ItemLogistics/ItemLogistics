@@ -22,6 +22,17 @@ export default [
     odd('category-too-large', '/Inventory?category=99999999999'),
     odd('search-twice', '/Inventory?q=tape&q=ties'),
     odd('search-empty', '/Inventory?q='),
+    // The filters and the order of #199: a value given twice counts once, an unknown or a blank one is none
+    odd('state', '/Inventory?state=out', ROLES),
+    odd('state-twice', '/Inventory?state=lost&state=low'),
+    odd('state-unknown', '/Inventory?state=gone'),
+    odd('state-empty', '/Inventory?state=&type=&sort='),
+    // Off, it is an unknown value like any other
+    odd('state-maintenance', '/Inventory?state=maint', { module: 'maintenance' }),
+    odd('type', '/Inventory?type=kit', ROLES),
+    odd('type-unknown', '/Inventory?type=2'),
+    odd('sort', '/Inventory?sort=-av', ROLES),
+    odd('sort-unknown', '/Inventory?sort=--name'),
     odd('open-text', '/Inventory?open=abc'),
     odd('open-missing', `/Inventory?open=${F.missing}`),
     odd('open-negative', '/Inventory?open=-1'),
