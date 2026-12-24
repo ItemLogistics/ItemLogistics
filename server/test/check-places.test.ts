@@ -19,7 +19,7 @@ import { itemForm } from '../src/stock/item-form.ts';
 import { findLocation, setItemLocation } from '../src/stock/item-location.ts';
 import { createItem, updateItem } from '../src/stock/item-write.ts';
 import { scanned } from '../src/stock/list.ts';
-import { deleteLocation, ItemsThere, locationRows, renameLocation, setCheckPlace } from '../src/stock/locations.ts';
+import { deleteLocation, ItemsThere, locationRows, putInside, renameLocation, setCheckPlace } from '../src/stock/locations.ts';
 import { locationLabel } from '../src/stock/location-label.ts';
 import { Names } from '../src/stock/names.ts';
 import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
@@ -342,5 +342,33 @@ test('single pieces with their own shelf there count like items: named once, mov
     sql(s.file, 'UPDATE InventoryItems SET Location = NULL WHERE Id = ?', axe);
     await s.tick(returns, true, shelf);
     assert.deepEqual([shelves(), s.place(drill), s.checks()], [[null, null, null, shelf], 'Shelf A', [returns, other]], 'who is at the place of its item has no own shelf');
+    s.sound();
+});
+
+test('nothing can be put into a check place, whichever way; it can stand in another location itself, with what is in check there', async (t) => {
+    const s = places(t), returns = s.shelf('Returns'), shelf = s.shelf('Shelf A'), box = s.shelf('Box 7'), drill = s.drill('Drill', 2);
+    const put = (id: number, parent: number | null): Promise<void> => s.book((c) => putInside(c, id, parent));
+    const parents = (): unknown[] => rows(s.file, 'SELECT ParentId FROM Locations ORDER BY Id').map((r) => r['ParentId']);
+    await s.tick(returns);
+    assert.equal(await refusal(put(box, returns)), "'Returns' is a check place. No other location can be put there.");
+    await s.into(returns, drill);
+    const held = [s.records(), rows(s.file, 'SELECT * FROM CheckRecords')];
+    await put(returns, shelf);
+    assert.equal(s.actions().at(-1), "LocationMoved: Location 'Returns' with 1 item moved from 'none' to 'Shelf A'");
+    assert.deepEqual([[s.records(), rows(s.file, 'SELECT * FROM CheckRecords')], parents()], [held, [shelf, null, null]]);
+    // A location with others in it does not become one, which is said before the question about its items, nor goes into one
+    const other = s.shelf('Other');
+    await s.tick(other);
+    await put(box, shelf);
+    const where = parents(), why = "Other locations are in 'Shelf A'. Take them out first.";
+    assert.equal(await refusal(s.tick(shelf)), why);
+    assert.equal(await refusal(s.tick(shelf, true, box)), why);
+    sql(s.file, 'UPDATE InventoryItems SET Location = NULL');
+    const before = s.everything();
+    assert.equal(await refusal(s.book((c) => renameLocation(c, shelf, 'Other', other))), why);
+    assert.deepEqual([s.everything(), parents(), s.checks()], [before, where, [returns, other]]);
+    await put(box, null);
+    await put(returns, null);
+    await s.book((c) => renameLocation(c, shelf, 'Other', other));
     s.sound();
 });

@@ -68,7 +68,8 @@ export const BEFORE_MIGRATOR = `DROP TABLE SchemaMigrations; DROP TABLE Sessions
     DROP TABLE Notifications; DROP TABLE LookupCache; DROP TABLE CheckRecords; DROP TABLE CheckPlaces; DROP INDEX IF EXISTS IX_ActivityLogs_Timestamp;
     DROP INDEX IX_CheckoutRecords_UnitId; DROP INDEX IX_CheckoutRecords_UnitId_Open; ALTER TABLE CheckoutRecords DROP COLUMN UnitId; DROP TABLE ItemUnits;
     DROP TABLE AuditCuts; DROP TABLE AuditValues; DROP TABLE AuditEntries;
-    ALTER TABLE Users DROP COLUMN AccentColor;`;
+    ALTER TABLE Users DROP COLUMN AccentColor;
+    DROP INDEX IX_Locations_ParentId; ALTER TABLE Locations DROP COLUMN ParentId;`;
 export const intact = (file: string): void => assert.equal(value(file, 'PRAGMA integrity_check'), 'ok', file);
 
 /** Overwrites the first page of a table, as a bad disk does; the -wal file is emptied first. */
