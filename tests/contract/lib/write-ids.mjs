@@ -7,13 +7,14 @@
 //     that name it in `after` may meet such a row (lib/writes.mjs)
 //   - every other id is one the seed gave and stays as it is
 // The same holds for the columns that point to a row (foreign keys, by the name rules below) and for the ids in the
-// answer body. A case path may name a row of an earlier case the same way (<case:Table:n>); resolve() puts in the id.
+// answer body. A case may name a row of an earlier case the same way (<case:Table:n>), in its path, a value of its form or
+// a value of its json; resolve() puts in the id, resolveJson() as a number.
 
 // Columns whose name does not tell the table they point to
 const POINTS_TO = {
     KitItemId: 'InventoryItems', ComponentItemId: 'InventoryItems', ConsumableItemId: 'InventoryItems',
     SelectedMetadataId: 'ProductMetadata', CreatedByUserId: 'Users',
-    CategoryId: 'Categories', UnitId: 'ItemUnits', RecordId: 'CheckoutRecords',
+    CategoryId: 'Categories', UnitId: 'ItemUnits', RecordId: 'CheckoutRecords', ParentId: 'Locations',
 };
 // Tables that log what a case did: their rows are never the subject of an answer's "id". Notifications holds the
 // messages a change queued (#65 step 6).
@@ -84,6 +85,12 @@ export class RunIds {
             if (!this.labels.has(label)) throw new Error(`${label}: no case before added this row`);
             return String(this.labels.get(label));
         });
+    }
+
+    // resolveJson(json): the body with each value that is such a label as the id, a number; anything else as it is
+    resolveJson(json) {
+        if (json === null || typeof json !== 'object' || Array.isArray(json)) return json;
+        return Object.fromEntries(Object.entries(json).map(([k, v]) => [k, typeof v === 'string' && /^<[a-z0-9-]+:[A-Za-z]+:\d+>$/.test(v) ? Number(this.resolve(v)) : v]));
     }
 }
 

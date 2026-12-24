@@ -1,6 +1,7 @@
 // The lists of items the scan window, the Terminal and the forms ask for (#65 step 10b, read only): the search,
 // the reusable items and what a scanned code stands for (ScanService). Items come in SQLite's binary order of their
-// names, then by Id, as EF read them.
+// names, then by Id, as EF read them. An item whose place is inside another one (#23) has locationIn, the names of the places
+// above, the nearest first; the rows of a location's contents have not, as the card they are on says it.
 import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
 import { equalsIgnoreCase, toLowerNet, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';
@@ -10,6 +11,7 @@ import { textOrNull, type RecordUnit } from './dto.ts';
 import { byCulture } from './item-row.ts';
 import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, pagedRows, REUSABLE, stockItem, type StockItem } from './items.ts';
 import { labelledId, locationLabel } from './location-label.ts';
+import { boxesIn, itemsWithin, locationIn, placesAbove, type Above } from './place-tree.ts';
 import { checkedAt, shelvedAt } from './unit-status.ts';
 import { unitsBySerial, type Unit } from './units.ts';
 
@@ -39,8 +41,10 @@ function listed(db: Db, where: string, ...params: (string | bigint)[]): ListedIt
     }));
 }
 
+const NO_PLACES: Above = new Map();
+
 /** The rows of a list of items, each with the names of its tags. */
-function itemRows(db: Db, items: readonly ListedItem[]): Json[] {
+function itemRows(db: Db, items: readonly ListedItem[], above: Above): Json[] {
     const tags = new Map<number, string[]>();
     for (const r of items.length === 0 ? [] : all(db, `SELECT "it"."InventoryItemId", "t"."Name" FROM "InventoryItemTags" AS "it"
         INNER JOIN "Tags" AS "t" ON "it"."TagId" = "t"."Id" WHERE "it"."InventoryItemId" ${IN_IDS} ORDER BY "t"."Id"`, JSON.stringify(items.map((i) => i.id)))) {
@@ -50,7 +54,7 @@ function itemRows(db: Db, items: readonly ListedItem[]): Json[] {
     }
     return items.map((i) => ({
         id: i.id, name: i.name, location: i.location, sku: i.sku, itemType: i.type, availableQuantity: i.available,
-        categoryName: i.categoryName, categoryColor: i.categoryColor, tags: (tags.get(i.id) ?? []).sort(byCulture),
+        categoryName: i.categoryName, categoryColor: i.categoryColor, tags: (tags.get(i.id) ?? []).sort(byCulture), ...locationIn(above, i.location),
     }));
 }
 
@@ -79,7 +83,7 @@ const MATCHES = matches('?1');
 const lowered = (query: string): string => toLowerNet(query.replaceAll('\u0130', 'i'));
 
 /** The items the query finds. */
-export const searchItems = (db: Db, query: string): Json[] => itemRows(db, listed(db, MATCHES, lowered(query)));
+export const searchItems = (db: Db, query: string): Json[] => itemRows(db, listed(db, MATCHES, lowered(query)), placesAbove(db));
 
 /** The Ids of the items the query finds, for the Inventory page: 1,000 items are looked at in one go (pagedRows). */
 export async function matchingIds(db: Db, query: string): Promise<Set<number>> {
@@ -97,11 +101,13 @@ export function idBySku(db: Db, sku: string): number | null {
 }
 
 /** Every reusable item by name, as people sort (byCulture). */
-export const reusableItems = (db: Db): Json[] =>
-    listed(db, '"i"."ItemType" = ?', int(REUSABLE)).sort((a, b) => byCulture(a.name, b.name)).map((i) => ({
+export function reusableItems(db: Db): Json[] {
+    const above = placesAbove(db);
+    return listed(db, '"i"."ItemType" = ?', int(REUSABLE)).sort((a, b) => byCulture(a.name, b.name)).map((i) => ({
         id: i.id, name: i.name, location: i.location, sku: i.sku, availableQuantity: i.available, categoryName: i.categoryName,
-        categoryColor: i.categoryColor, isLowStock: isLowStock(i, i.available),
+        categoryColor: i.categoryColor, isLowStock: isLowStock(i, i.available), ...locationIn(above, i.location),
     }));
+}
 
 /** Every item with this SKU. Compared here, because SQLite ignores the case only for the letters A to Z. */
 function itemsBySku(db: Db, sku: string): ListedItem[] {
@@ -111,15 +117,15 @@ function itemsBySku(db: Db, sku: string): ListedItem[] {
 }
 
 /** The reusable items with one of these pieces, which each row names: unit. */
-function pieceRows(db: Db, pieces: readonly Unit[]): Json[] {
+function pieceRows(db: Db, pieces: readonly Unit[], above: Above): Json[] {
     if (pieces.length === 0) return [];
     const byItem = new Map(pieces.map((p) => [p.itemId, { id: p.id, serialNumber: p.serialNumber }]));
     const items = listed(db, `"i"."ItemType" = ${REUSABLE} AND "i"."Id" ${IN_IDS}`, JSON.stringify([...byItem.keys()]));
-    return itemRows(db, items).map((row, i) => ({ ...(row as object), unit: byItem.get(items[i]!.id)! }));
+    return itemRows(db, items, above).map((row, i) => ({ ...(row as object), unit: byItem.get(items[i]!.id)! }));
 }
 
 /** The rows of a location's contents, each with its numbered pieces that are there: pieces. */
-const withPieces = (db: Db, items: readonly ListedItem[], there: ReadonlyMap<number, RecordUnit[]>): Json[] => itemRows(db, items).map((row, i) => {
+const withPieces = (db: Db, items: readonly ListedItem[], there: ReadonlyMap<number, RecordUnit[]>): Json[] => itemRows(db, items, NO_PLACES).map((row, i) => {
     const pieces = there.get(items[i]!.id);
     return pieces === undefined ? row : { ...(row as object), pieces: pieces.map((p) => ({ ...p })) };
 });
@@ -130,28 +136,37 @@ const withPieces = (db: Db, items: readonly ListedItem[], there: ReadonlyMap<num
  * was deleted or merged. An item found both ways is there once, by its SKU; a serial number that was removed counts only
  * when the code stands for nothing else. The contents of a location are the items that have their place there, and those with
  * single pieces that do. A check place (#9) has check, and its contents are the items in check there, each with how many pieces.
+ * A location in another one (#23) has inside, the places it is in, the nearest first. One with others directly in it has boxes,
+ * each with the number of its items at any depth, and itemsWithin, that number for itself.
  */
 export function scanned(db: Db, text: string, canMove: boolean): Json {
     const code = trimNet(text);
-    const bySku = itemsBySku(db, code), units = unitsBySerial(db, code);
-    const found = [...itemRows(db, bySku), ...pieceRows(db, units.filter((u) => !u.retired && !bySku.some((i) => i.id === u.itemId)))];
+    const bySku = itemsBySku(db, code), units = unitsBySerial(db, code), above = placesAbove(db);
+    const found = [...itemRows(db, bySku, above), ...pieceRows(db, units.filter((u) => !u.retired && !bySku.some((i) => i.id === u.itemId)), above)];
     const client = clientByNumber(db, code);
     const id = labelledId(code);
     const place = id === null ? undefined : get(db, 'SELECT "l"."Id", "l"."Name" FROM "Locations" AS "l" WHERE "l"."Id" = ?', int(id));
     const location = (at: number, name: string): Json => {
-        const its = { id: at, name, code: locationLabel(at) };
+        const its = { id: at, name, code: locationLabel(at) }, inside = above.get(name), boxes = boxesIn(db, at);
+        const nested = {
+            ...(inside === undefined ? {} : { inside: inside.map((p) => ({ ...p })) }),
+            ...(boxes.length === 0 ? {} : {
+                boxes: boxes.map((p) => ({ ...p, code: locationLabel(p.id), items: itemsWithin(db, p.id), ...(isCheckPlace(db, p.id) ? { check: true } : {}) })),
+                itemsWithin: itemsWithin(db, at),
+            }),
+        };
         if (!isCheckPlace(db, at)) {
             const own = shelvedAt(db, at), items = listed(db, `"i"."Location" = ? OR "i"."Id" ${IN_IDS}`, name, JSON.stringify([...own.keys()]));
-            return { ...its, contents: withPieces(db, items, own), canMove };
+            return { ...its, contents: withPieces(db, items, own), canMove, ...nested };
         }
         const held = heldAt(db, at), items = listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify([...held.keys()]));
         const contents = withPieces(db, items, checkedAt(db, at)).map((row, i) => ({ ...(row as object), inCheck: held.get(items[i]!.id)! }));
-        return { ...its, contents, canMove, check: true };
+        return { ...its, contents, canMove, check: true, ...nested };
     };
     return {
         location: id === null || place === undefined ? null : location(id, String(place['Name'])),
         client: client === null ? null : { id: client.id, displayName: client.displayName, number: client.number },
         locationGone: id !== null && place === undefined,
-        items: found.length > 0 || client !== null || place !== undefined ? found : pieceRows(db, units.filter((u) => u.retired)),
+        items: found.length > 0 || client !== null || place !== undefined ? found : pieceRows(db, units.filter((u) => u.retired), above),
     };
 }

@@ -53,8 +53,8 @@ test('all seven book as the visitor, each with its answer', async (t) => {
 test('the roles: staff take, return and use; only managers and admins do the rest; the right ones pass', async (t) => {
     const f = fixture(t);
     const before = f.everything();
-    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock', 'units/link', 'units/add', 'units/rename', 'units/remove']) {
-        const staff = ['checkout', 'checkin', 'consume'].includes(action);
+    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock', 'locations/move', 'units/link', 'units/add', 'units/rename', 'units/remove']) {
+        const staff = ['checkout', 'checkin', 'consume', 'locations/move'].includes(action);
         for (const [roles, allowed] of [[null, false], ['Viewer', false], ['Staff', staff], ['Manager', true], ['Admin', true]] as const) {
             const [status, , text] = await f.post(action, {}, { roles });
             assert.deepEqual([status, text !== ''], allowed ? [400, true] : [403, false], `${action} ${roles}`);
@@ -130,6 +130,35 @@ test('serial numbers over HTTP: added, asked about with 409, changed and removed
     rows(f.file, 'INSERT INTO CheckRecords (CheckoutRecordId, LocationId) VALUES (?, 1) RETURNING LocationId', held);
     const [, answered] = await send('add', { itemId: f.drill, serialNumber: 'GYD' });
     assert.deepEqual((answered as Record<string, unknown>)['outWithout'], [{ recordId: held, holder: 'Returns', quantity: 1, check: true }]);
+});
+
+test('a location into another one: every refusal with its text, once written, and never an item', async (t) => {
+    const f = fixture(t), staff = { roles: 'Staff' };
+    const [shelf, box, small, returns] = ['Shelf A', 'Box 7', 'Box 3', 'Returns'].map((name) => Number(rows(f.file, 'INSERT INTO Locations (Name) VALUES (?) RETURNING Id', name)[0]!['Id'])) as [number, number, number, number];
+    rows(f.file, 'INSERT INTO CheckPlaces (LocationId) VALUES (?) RETURNING LocationId', returns);
+    rows(f.file, "UPDATE InventoryItems SET Location = 'Box 7' WHERE Id = ? RETURNING Id", f.drill);
+    const move = (body: unknown, more = {}) => f.post('locations/move', body, { ...staff, ...more });
+    const parents = () => rows(f.file, 'SELECT ParentId FROM Locations ORDER BY Id').map((r) => r['ParentId']);
+    const item = f.item(f.drill);
+    assert.deepEqual(await move({ id: small, parentId: box }), [200, null, '']);
+    for (let i = 0; i < 2; i++) assert.deepEqual(await move({ id: box, parentId: shelf }), [200, null, ''], 'sent again');
+    assert.deepEqual(parents(), [null, shelf, box, null]);
+    assert.deepEqual(f.logs().map((l) => [l['Username'], l['Action'], l['Details']]), [
+        ['kim-ü', 'LocationMoved', "Location 'Box 3' moved from 'none' to 'Box 7'"], ['kim-ü', 'LocationMoved', "Location 'Box 7' with 1 item moved from 'none' to 'Shelf A'"],
+    ]);
+    assert.deepEqual([f.item(f.drill), f.messages()], [item, []]);
+    const before = f.everything(), inside = parents(), gone = 'Diesen Lagerort gibt es nicht mehr.';
+    for (const [body, text] of [
+        [{ id: box, parentId: box }, '„Box 7“ kann nicht in sich selbst liegen.'],
+        [{ id: shelf, parentId: small }, '„Shelf A“ kann nicht nach „Box 3“ umgelagert werden, weil „Box 3“ in „Shelf A“ liegt.'],
+        [{ id: box, parentId: returns }, '„Returns“ ist ein Prüfplatz. Andere Lagerorte können dort nicht liegen.'],
+        // Without a place it is not taken out: only the settings do that
+        [{ id: 999, parentId: shelf }, gone], [{ id: box, parentId: 999 }, gone], [{ id: box }, gone], [{}, gone],
+    ] as const) assert.deepEqual(await move(body, { culture: 'de' }), [400, 'text/plain', text]);
+    const invalid = [400, JSON_TYPE, '{"error":"The request is not valid."}'];
+    for (const body of [{ id: box, parentId: null }, { id: 'x', parentId: shelf }, '{']) assert.deepEqual(await move(body), invalid);
+    assert.deepEqual(await move('null'), [400, null, '']);
+    assert.deepEqual([f.everything(), parents()], [before, inside]);
 });
 
 test('without a readable user 503, and nothing is booked', async (t) => {

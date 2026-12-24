@@ -1,5 +1,5 @@
 // What every page template takes (#65 step 8): the language and its texts, the roles, the shell context, the modules
-// and the cost currency, the asset versions.
+// and the cost currency, the asset versions, and the text of a place (#23).
 //
 // The shell context is what the front knows of a request (front/visitor.ts): the signed-in user's names, account and token,
 // the service worker's address, the time zone and the zone it resolves to, the client's address, scheme and host, the request
@@ -14,6 +14,7 @@ import { cost } from '../modules/cost/module.ts';
 import { read } from '../modules/manifest.ts';
 import { enabledMap, type ModuleMap } from '../modules/registry.ts';
 import type { DbAccess } from '../lib/db-access.ts';
+import { placesAbove, placeText, type Above } from '../stock/place-tree.ts';
 import { language, roles as visitorRoles } from '../visitor.ts';
 import type { Assets } from './assets.ts';
 import { pageTexts, type PageTexts } from './texts.ts';
@@ -142,26 +143,28 @@ export interface PageContext {
     /** The currency of the cost module, "$" when it is not set; the frame tells it to signed-in visitors only */
     readonly currency: string;
     readonly assets: Assets;
+    /** A location as a person reads it, with the places it is in: "Box 7, on Shelf A"; '' for none (null) */
+    place(name: string | null): string;
 }
 
 export const signedIn = (ctx: PageContext): boolean => ctx.shell.user !== null;
 /** ClaimsPrincipal.IsInRole: the role names compared exactly. */
 export const isInRole = (ctx: PageContext, role: string): boolean => ctx.roles.includes(role);
 
-/** The modules and the currency a signed-in visitor's frame shows, read on one connection. */
-export function frameSettings(db: DbAccess): { modules: ModuleMap; currency: string } {
-    return db.read((d) => ({ modules: enabledMap(d), currency: read(d, cost.form.currency) }));
+/** The modules and the currency a signed-in visitor's frame shows, and which location is in which, read on one connection. */
+export function frameSettings(db: DbAccess): { modules: ModuleMap; currency: string; above: Above } {
+    return db.read((d) => ({ modules: enabledMap(d), currency: read(d, cost.form.currency), above: placesAbove(d) }));
 }
 
 /**
  * The context of a page from the language and roles the front sent and the given shell. Signed in, it reads
- * the modules and the currency, so it needs the database: without it, an Error (the route answers 503 first).
+ * the modules, the currency and the places, so it needs the database: without it, an Error (the route answers 503 first).
  */
 export function buildContext(c: Context, deps: PageDeps, shell: ShellContext): PageContext {
     const signed = shell.user !== null;
     if (signed && deps.db === null) throw new Error('a signed-in page needs the database');
-    const { modules, currency } = signed && deps.db !== null ? frameSettings(deps.db) : { modules: {}, currency: cost.form.currency.default };
-    return makeContext(deps, { lang: language(c), roles: signed ? visitorRoles(c) ?? [] : [], shell, modules, currency });
+    const settings = signed && deps.db !== null ? frameSettings(deps.db) : { modules: {}, currency: cost.form.currency.default };
+    return makeContext(deps, { lang: language(c), roles: signed ? visitorRoles(c) ?? [] : [], shell, ...settings });
 }
 
 export interface ContextValues {
@@ -170,12 +173,17 @@ export interface ContextValues {
     readonly shell: ShellContext;
     readonly modules: ModuleMap;
     readonly currency: string;
+    /** The places each location is in; none when it is left out */
+    readonly above?: Above;
 }
 
 /** The context from its values, as buildContext reads them from a request (and the tests give them). */
 export function makeContext(deps: Pick<PageDeps, 'texts' | 'assets'>, values: ContextValues): PageContext {
-    const { lang } = values;
-    return { ...values, texts: pageTexts(deps.texts, lang), textsVersion: deps.texts.version(lang) ?? '', assets: deps.assets };
+    const { above, ...rest } = values, { lang } = rest, texts = pageTexts(deps.texts, lang);
+    return {
+        ...rest, texts, textsVersion: deps.texts.version(lang) ?? '', assets: deps.assets,
+        place: (name) => (name === null ? '' : placeText(texts.t, name, above?.get(name) ?? [])),
+    };
 }
 
 /** pageContext(c, deps): the context of a request to a page route, its shell from the header (throws ShellError). */

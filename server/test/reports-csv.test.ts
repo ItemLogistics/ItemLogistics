@@ -108,6 +108,16 @@ test('the serial numbers of an item are in the last column in the order they wer
     ]);
 });
 
+test('the inventory names a location inside another one (#23) alone', async (t) => {
+    const seed = reportDb(t);
+    seed.add('InventoryItems', reusable('Drill', { Location: 'Box 7' }));
+    for (const [Id, Name] of [[1, 'Shelf A'], [2, 'Box 7']] as const) seed.add('Locations', { Id, Name });
+    const before = await inventory(seed);
+    seed.run('UPDATE Locations SET ParentId = 1 WHERE Id = 2');
+    assert.equal(await inventory(seed), before);
+    assert.ok(before.includes('Reusable,Drill,0,0,,Box 7,'));
+});
+
 test('a long file comes in parts that end at line ends', async () => {
     const row: CheckoutRow = {
         id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', storedBy: 'Sam', clientId: null, clientName: null, quantity: 1,

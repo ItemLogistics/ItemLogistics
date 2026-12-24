@@ -2,13 +2,16 @@
 // location, tags and public flag (Admin and Manager), each on rows of its own (lib/page-fixtures.mjs). The ones that
 // redirect with a message (in the query of Location) are sent in English and in German, each on rows of its own, as
 // the rows they write do not depend on the language; the item handlers answer JSON without a message, in English. The
-// refusals are in cases/unsafe-pages-settings.mjs and cases/unsafe-pages-users.mjs.
+// refusals are in cases/unsafe-pages-settings.mjs and cases/unsafe-pages-users.mjs. At the end the /api route that puts one of
+// the new locations into another one (#23), and the refusal of the way round, which needs that.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { P } from '../lib/page-fixtures.mjs';
 
 const { item, category, tag, location, template } = P;
 const post = (name, handler, form, more = {}) =>
     ({ name, path: `/Settings?handler=${handler}`, form, owner: '/Settings', identity: 'manager', ...more });
+const move = (name, id, parentId, more) =>
+    ({ name, path: '/api/inventory/locations/move', json: { id, parentId }, identity: 'staff', ...more });
 const de = { lang: 'de' };
 const ITEMS = '1', CLIENTS = '0';
 
@@ -74,4 +77,6 @@ export default [
     post('set-check-place-en', 'SetCheckPlace', { id: '<create-location-en:Locations:1>', on: 'true' }, { after: 'create-location-en' }),
     post('set-check-place-move', 'SetCheckPlace', { id: String(location.rename), on: 'true', moveTo: String(location.mergeInto) }, { after: 'rename-location-en' }),
     post('set-check-place-off-de', 'SetCheckPlace', { id: '<create-location-en:Locations:1>', on: 'false' }, { ...de, after: 'set-check-place-en' }),
+    move('move-location', '<create-location-de:Locations:1>', '<create-location-en:Locations:1>', { after: ['create-location-en', 'create-location-de', 'set-check-place-off-de'] }),
+    move('move-location-circle', '<create-location-en:Locations:1>', '<create-location-de:Locations:1>', { after: 'move-location' }),
 ];

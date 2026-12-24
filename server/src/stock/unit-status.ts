@@ -7,15 +7,19 @@ import { marksOf, type Mark } from './check-places.ts';
 import { RECORD_COLUMNS, recordJson, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
+import { locationIn, placesAbove, type Above } from './place-tree.ts';
 import { maybeOut, openRecordOf, pieceCounts, unitById, unitsOf, type Unit } from './units.ts';
 
 /** How many ended records the history of a piece has, the newest ones. */
 const HISTORY = 20;
 
-/** A record as the status answers it: one in check says where. */
-export function markedJson(record: RecordRow, item: StockItem, marks: ReadonlyMap<number, Mark>): Json {
-    const mark = marks.get(record.id);
-    return { ...(recordJson(record, item.name) as object), ...(mark === undefined ? {} : { check: { ...mark } }) };
+/**
+ * A record as the status answers it: one in check says where. Only while it is in check that place has locationIn, the places
+ * it is in (#23): a lost or ended record says where the piece was last.
+ */
+export function markedJson(record: RecordRow, item: StockItem, marks: ReadonlyMap<number, Mark>, above: Above): Json {
+    const mark = marks.get(record.id), now = record.checkedInAt === null && !record.isLost;
+    return { ...(recordJson(record, item.name) as object), ...(mark === undefined ? {} : { check: { ...mark, ...(now ? locationIn(above, mark.name) : {}) } }) };
 }
 
 type State = 'free' | 'out' | 'check' | 'lost' | 'removed';
@@ -31,16 +35,18 @@ const shelfOf = (piece: Unit, item: StockItem, names: ReadonlyMap<number, string
     (piece.retired ? null : piece.locationId === null ? item.location : names.get(piece.locationId)!);
 
 /** One piece of an item, also a removed one, whose history stays; null when the item has no piece with this Id. */
-export function unitJson(db: Db, item: StockItem, unitId: number): Json {
+export function unitJson(db: Db, item: StockItem, unitId: number, above: Above = placesAbove(db)): Json {
     const piece = unitById(db, unitId);
     if (piece === null || piece.itemId !== item.id || item.type !== REUSABLE) return null;
     const marks = marksOf(db, item.id), record = openRecordOf(db, piece.id);
     const history = all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."UnitId" = ? AND "r"."CheckedInAt" IS NOT NULL AND NOT ("r"."IsLost")
         ORDER BY "r"."CheckedOutAt" DESC, "r"."Id" DESC LIMIT ?`, int(piece.id), int(HISTORY)).map(recordRow);
+    const location = shelfOf(piece, item, locationNames(db, item.id));
     return {
         id: piece.id, serialNumber: piece.serialNumber, state: stateOf(piece, record, marks),
-        location: shelfOf(piece, item, locationNames(db, item.id)), ownLocation: piece.locationId !== null, maybeOut: maybeOut(db, piece),
-        record: record === null ? null : markedJson(record, item, marks), history: history.map((r) => markedJson(r, item, marks)),
+        location, ownLocation: piece.locationId !== null, maybeOut: maybeOut(db, piece),
+        record: record === null ? null : markedJson(record, item, marks, above), history: history.map((r) => markedJson(r, item, marks, above)),
+        ...locationIn(above, location),
     };
 }
 
@@ -51,15 +57,15 @@ export function itemUnits(db: Db, itemId: number): Json {
     const counts = pieceCounts(db, item);
     // No piece has a number, so everything is counted as ever
     if (counts === null) return { quantity: item.quantity, withoutNumber: availableOf(item), outWithout: item.checkedOut, pieces: [] };
-    const marks = marksOf(db, item.id), names = locationNames(db, item.id);
+    const marks = marksOf(db, item.id), names = locationNames(db, item.id), above = placesAbove(db);
     const records = new Map(all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
         WHERE "r"."InventoryItemId" = ? AND "r"."UnitId" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")`, int(item.id))
         .map(recordRow).filter((r) => r.unit !== null).map((r) => [r.unit!.id, r]));
     const pieces = unitsOf(db, item.id).filter((piece) => !piece.retired).map((piece) => {
-        const record = records.get(piece.id) ?? null;
+        const record = records.get(piece.id) ?? null, location = shelfOf(piece, item, names);
         return {
-            id: piece.id, serialNumber: piece.serialNumber, state: stateOf(piece, record, marks), location: shelfOf(piece, item, names),
-            own: piece.locationId !== null, record: record === null ? null : markedJson(record, item, marks),
+            id: piece.id, serialNumber: piece.serialNumber, state: stateOf(piece, record, marks), location,
+            own: piece.locationId !== null, record: record === null ? null : markedJson(record, item, marks, above), ...locationIn(above, location),
         };
     });
     return { quantity: item.quantity, withoutNumber: counts.withoutNumber, outWithout: counts.outWithout, pieces };

@@ -7,9 +7,10 @@ import type { Json } from '../src/lib/dotnet-json.ts';
 import { scanned } from '../src/stock/list.ts';
 import { locationLabel } from '../src/stock/location-label.ts';
 import { locationRows, setCheckPlace } from '../src/stock/locations.ts';
-import { boxCounts, boxesIn, itemsWithin, placesAbove, within } from '../src/stock/place-tree.ts';
+import { boxCounts, boxesIn, itemsWithin, locationIn, placesAbove, placeText, within } from '../src/stock/place-tree.ts';
 import { change as unlinked } from './restore-helpers.ts';
 import { list, row, scans } from './scan-helpers.ts';
+import { repositoryTexts } from './texts-helpers.ts';
 import { NOW_TEXT, rows, sql, watched } from './stock-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';
 
@@ -60,6 +61,17 @@ test('three levels: the nearest place first, everything below, the boxes by name
     assert.deepEqual(s.boxes(shelf), ['box 3', 'Box 7'], 'whatever the case: in the order of the bytes Box 7 is first');
     assert.deepEqual(s.read((db) => locationRows(db, 'en').map((l) => [l.name, l.above.map((p) => p.id), l.boxes])),
         [['box 3', [shelf], 0], ['Box 7', [shelf], 0], ['Shelf A', [], 2], ['Shelf B', [], 0]]);
+});
+
+test('the text of a place: every level, the outermost last, a name as it is', () => {
+    const [en, de] = [repositoryTexts().translator('en'), repositoryTexts().translator('de')], place = (name: string, id = 1) => ({ id, name });
+    assert.equal(placeText(en, 'Shelf A', []), 'Shelf A');
+    assert.equal(placeText(en, 'Box 7', [place('Shelf A')]), 'Box 7, on Shelf A');
+    assert.equal(placeText(en, 'Box 3', [place('Box 7'), place('Shelf A')]), 'Box 3, on Box 7, on Shelf A');
+    assert.equal(placeText(de, 'Kiste 3', [place('Kiste 7'), place('Regal A')]), 'Kiste 3, in Kiste 7, in Regal A');
+    assert.equal(placeText(en, '{1}', [place('{0} <b>')]), '{1}, on {0} <b>');
+    const above = new Map([['Box 7', [place('Shelf A')]]]);
+    assert.deepEqual([locationIn(above, 'Box 7'), locationIn(above, 'Shelf A'), locationIn(above, null)], [{ locationIn: ['Shelf A'] }, {}, {}]);
 });
 
 test('a place that is gone counts as none, for the location and for what is in it', (t) => {

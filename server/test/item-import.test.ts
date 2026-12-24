@@ -297,6 +297,16 @@ test('the exported inventory comes back as it was', async (t) => {
     other.sound();
 });
 
+test('an item in a box on a shelf (#23): imported with the name of the box, it stays there, and the box on its shelf', async (t) => {
+    const f = fixture(t);
+    sql(f.file, "INSERT INTO Locations (Id, Name) VALUES (1, 'Shelf A'), (2, 'Box 7')");
+    sql(f.file, 'UPDATE Locations SET ParentId = 1 WHERE Id = 2');
+    const places = () => rows(f.file, 'SELECT Id, Name, ParentId FROM Locations ORDER BY Id').map((r) => Object.values(r));
+    const before = places();
+    await f.load(HEADER + line('Drill', { place: 'Box 7' }));
+    assert.deepEqual([f.all('Name, Location'), places()], [[['Drill', 'Box 7']], before]);
+});
+
 test('the German texts', () => {
     const texts = repositoryTexts();
     const say = (imported: number, errors: { line: number; text: string }[]): string =>

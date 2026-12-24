@@ -144,3 +144,32 @@ test('jobs: a checkout shows where it stands; times are compared to the last dig
     write(file, ['UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = 4', '2026-01-05 08:00:00.0000009']);
     assert.equal(jobs(db, 1)[0]!.jobNumber, 'J-3');
 });
+
+test('the places above that of an item, and above a check place only for what is in check there now', (t) => {
+    const { file, db } = database(t);
+    for (const [Id, Name] of [[1, 'Workshop'], [2, 'Shelf A'], [3, 'Box 7'], [4, 'Returns']] as const) add(file, 'Locations', { Id, Name });
+    addItem(file, 1, REUSABLE, { Quantity: 9, CheckedOutCount: 3, LostCount: 1, Location: 'Box 7' });
+    addItem(file, 2, REUSABLE, { Location: 'Workshop' });
+    add(file, 'CheckPlaces', { LocationId: 4 });
+    addRecord(file, 1, 1, { CheckedOutBy: 'In check: Returns' });
+    addRecord(file, 2, 1);
+    addRecord(file, 3, 1, { CheckedOutBy: 'In check: Returns', IsLost: 1, CheckedInAt: AT });
+    // In check at a location that is gone
+    addRecord(file, 4, 1, { CheckedOutBy: 'In check: Gone' });
+    for (const [CheckoutRecordId, LocationId] of [[1, 4], [3, 4], [4, null]] as const) add(file, 'CheckRecords', { CheckoutRecordId, LocationId });
+    const before = status(db, 1);
+    assert.ok(!JSON.stringify(before).includes('locationIn'));
+    assert.deepEqual(before.activeCheckouts.map((r: { check?: object }) => r.check), [{ id: 4, name: 'Returns' }, undefined, { id: null, name: null }]);
+
+    write(file, ['UPDATE Locations SET ParentId = 2 WHERE Id = 3'], ['UPDATE Locations SET ParentId = 1 WHERE Id IN (2, 4)']);
+    const after = status(db, 1);
+    assert.deepEqual([after.location, after.locationIn], ['Box 7', ['Shelf A', 'Workshop']]);
+    assert.deepEqual(after.activeCheckouts.map((r: { check?: object }) => r.check),
+        [{ id: 4, name: 'Returns', locationIn: ['Workshop'] }, undefined, { id: null, name: null }]);
+    assert.deepEqual(after.lostCheckouts[0].check, { id: 4, name: 'Returns' }, 'where it was last');
+    // Nothing else is another answer
+    delete after.locationIn;
+    delete after.activeCheckouts[0].check.locationIn;
+    assert.equal(JSON.stringify(after), JSON.stringify(before));
+    assert.ok(!('locationIn' in status(db, 2)));
+});

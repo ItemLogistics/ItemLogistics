@@ -195,6 +195,10 @@ test('RunIds: the rows of an earlier case keep its name, in records and in the p
     assert.equal(label('Clients', 3), 3);
     assert.equal(run.resolve('/api/webhooks/<webhook-create:WebhookEndpoints:1>/test'), '/api/webhooks/3/test');
     assert.throws(() => run.resolve('/api/webhooks/<webhook-create:WebhookEndpoints:2>/test'), /no case before added this row/);
+    // In a JSON body the id is a number; other values stay as they are
+    assert.deepEqual(run.resolveJson({ id: '<webhook-create:WebhookEndpoints:1>', name: 'a <b:C:1>', to: null, n: 5 }), { id: 3, name: 'a <b:C:1>', to: null, n: 5 });
+    assert.throws(() => run.resolveJson({ id: '<webhook-create:WebhookEndpoints:2>' }), /no case before added this row/);
+    for (const body of [undefined, null, [1], 'x']) assert.equal(run.resolveJson(body), body);
     assert.deepEqual(labelCases('/a/<webhook-create:WebhookEndpoints:1>/b'), ['webhook-create']);
 });
 

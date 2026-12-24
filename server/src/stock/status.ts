@@ -3,6 +3,8 @@
 // that are out, and its maintenance. The members and their order are those of ItemStatusDto. Only while something of it is in
 // check (#9) there is inCheck, the number of those pieces, and in each such record check, where it is. Only an item with numbered
 // pieces (#10) has serials, how many they are and what is there without a number, and only the status asked for one has unit.
+// Only when its place is inside another one (#23) there is locationIn, the names of the places above, the nearest first; the
+// place of a piece (unit) and that of a record in check have it in the same way.
 import { all, get, int, type Db } from '../db/sqlite.ts';
 import { apiDate } from '../lib/answers.ts';
 import type { Json } from '../lib/dotnet-json.ts';
@@ -11,6 +13,7 @@ import { dateOnly, flag, intOrNull, RECORD_COLUMNS, recordRow, textOrNull, type 
 import { availableOf, byCulture, itemById, type StockItem } from './item-row.ts';
 import { int32, isLowStock, KIT, REUSABLE, type ItemType } from './items.ts';
 import { nextDueDate } from './maintenance-due.ts';
+import { locationIn, placesAbove } from './place-tree.ts';
 import { markedJson, unitJson } from './unit-status.ts';
 import { pieceCounts } from './units.ts';
 
@@ -55,12 +58,13 @@ function dueDate(db: Db, item: number): string | null {
 export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: number | null = null): Json {
     const item = itemById(db, id);
     if (item === null) return null;
-    const unit = unitId === null ? null : unitJson(db, item, unitId);
+    const above = placesAbove(db);
+    const unit = unitId === null ? null : unitJson(db, item, unitId, above);
     if (unitId !== null && unit === null) return null;
     const available = availableOf(item);
     const reusable = item.type === REUSABLE, kit = item.type === KIT;
     const marks = reusable ? marksOf(db, id) : new Map<number, Mark>();
-    const asJson = (record: RecordRow): Json => markedJson(record, item, marks);
+    const asJson = (record: RecordRow): Json => markedJson(record, item, marks, above);
     const active = reusable ? records(db, item, '"r"."CheckedInAt" IS NULL AND NOT ("r"."IsLost")', '"r"."CheckedOutAt"') : [];
     const serials = pieceCounts(db, item);
     const inCheck = active.reduce((sum, r) => sum + (marks.has(r.id) ? r.quantity : 0), 0);
@@ -81,5 +85,6 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: nu
         ...(inCheck === 0 ? {} : { inCheck }),
         ...(serials === null ? {} : { serials: { ...serials } }),
         ...(unit === null ? {} : { unit }),
+        ...locationIn(above, item.location),
     };
 }
