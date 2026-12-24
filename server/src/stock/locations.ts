@@ -5,6 +5,8 @@
 // A numbered piece (#10) can have a shelf of its own, by the Id of the location: a rename leaves it, putting two together and
 // deleting take it along (unit-write.ts).
 // A location can be a check place (#9): no item has its usual place there, and it stays while something is in check at it.
+// A location can be inside another one (#23), as a box on a shelf, but never in a circle and never in a check place. Moving it
+// writes its row and one line of the log, no item; what a deleted location held is in none then (place-tree.ts reads it).
 import { all, get, int, run, type Db } from '../db/sqlite.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../lib/collate.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../lib/dotnet-case.ts';
@@ -13,6 +15,7 @@ import { CHECK_LOG, checkPlaces, isCheckPlace, storedHolder } from './check-plac
 import { flag } from './dto.ts';
 import { moveItem, placeOr, refuseCheckPlace, type Place } from './item-location.ts';
 import { byNameThenId, int32, KIT } from './items.ts';
+import { boxCounts, boxesIn, itemsWithin, placesAbove, within } from './place-tree.ts';
 import { clearShelf, movePieces } from './unit-write.ts';
 import { piecesAt, piecesByLocation, type PieceThere } from './units.ts';
 
@@ -23,6 +26,10 @@ export interface LocationRow extends Place {
     readonly pieces: number;
     /** A check place */
     readonly check: boolean;
+    /** The places it is in, the nearest first */
+    readonly above: readonly Place[];
+    /** How many locations are directly in it */
+    readonly boxes: number;
 }
 
 /** The items that have their usual place at a location, named exactly, by name. */
@@ -44,7 +51,10 @@ export function locationRows(db: Db, lang: string): LocationRow[] {
     const counts = new Map(all(db, `SELECT "Location", count(*) AS "Items" FROM "InventoryItems" WHERE "Location" <> '' GROUP BY "Location"`)
         .map((r) => [String(r['Location']), int32(r['Items'], 'Items')]));
     const byName = cultureCompareIgnoreCase(lang), check = checkPlaces(db), pieces = piecesByLocation(db);
-    return sortBy(places(db).map((p) => ({ ...p, items: counts.get(p.name) ?? 0, pieces: pieces.get(p.id) ?? 0, check: check.has(p.id) })), (a, b) => byName(a.name, b.name));
+    const above = placesAbove(db), boxes = boxCounts(db);
+    return sortBy(places(db).map((p) => ({
+        ...p, items: counts.get(p.name) ?? 0, pieces: pieces.get(p.id) ?? 0, check: check.has(p.id), above: above.get(p.name) ?? [], boxes: boxes.get(p.id) ?? 0,
+    })), (a, b) => byName(a.name, b.name));
 }
 
 /** The location with this name: the one written so, else the first that differs only in upper and lower case. */
@@ -72,6 +82,7 @@ function moveItems(change: StockChange, from: string, to: string | null): void {
 // Foreign keys are off on Node's connections: what the database would do is done here
 function removeLocation(change: StockChange, id: number): void {
     clearShelf(change, id);
+    run(change.db, 'UPDATE "Locations" SET "ParentId" = NULL WHERE "ParentId" = ?', int(id));
     run(change.db, 'UPDATE "CheckRecords" SET "LocationId" = NULL WHERE "LocationId" = ?', int(id));
     run(change.db, 'DELETE FROM "CheckPlaces" WHERE "LocationId" = ?', int(id));
     run(change.db, 'DELETE FROM "Locations" WHERE "Id" = ?', int(id));
@@ -90,10 +101,19 @@ function renameHolder(change: StockChange, id: number, name: string): void {
     run(change.db, `UPDATE "CheckoutRecords" SET "CheckedOutBy" = ? WHERE "Id" IN (SELECT "Id" FROM ${HELD})`, storedHolder(name), int(id));
 }
 
-/** What may not be put together: pieces in check would lose their check place, or items or pieces get one as their usual place. */
+/** Nothing is put into a check place, so one with other locations in it cannot become one or be put together with one. */
+function refuseWithBoxes(change: StockChange, { id, name }: Place): void {
+    if (boxesIn(change.db, id).length > 0) throw new Refused(change.t("Other locations are in '{0}'. Take them out first.", name));
+}
+
+/**
+ * What may not be put together: pieces in check would lose their check place, or items, pieces or other locations get one as
+ * their usual place.
+ */
 function joinPlaces(change: StockChange, from: Place, target: Place): void {
     if (!isCheckPlace(change.db, target.id)) return refuseWhileHeld(change, from);
     if (itemsAt(change.db, from.name).length > 0 || piecesAt(change.db, from.id).length > 0) refuseCheckPlace(change, target.name);
+    refuseWithBoxes(change, from);
     renameHolder(change, from.id, target.name);
     run(change.db, 'UPDATE "CheckRecords" SET "LocationId" = ? WHERE "LocationId" = ?', int(target.id), int(from.id));
 }
@@ -108,7 +128,8 @@ export function createLocation(change: StockChange, entered: string | null): voi
 
 /**
  * Renames a location, its items too; its Id stays. A name that another location has is refused unless mergeInto is the Id of
- * that one: then the items of both are together there, and this one is deleted.
+ * that one: then the items of both are together there, with the locations that were in this one, and this one is deleted. The
+ * other one stays where it is, so it must not be inside this one.
  */
 export function renameLocation(change: StockChange, id: number, entered: string | null, mergeInto: number | null): void {
     const name = required(change, entered);
@@ -118,7 +139,11 @@ export function renameLocation(change: StockChange, id: number, entered: string 
     const target = sameName(places(change.db).filter((p) => p.id !== id), name);
     if ((target?.id ?? null) !== mergeInto)
         throw new Refused(target === null ? change.t('This location no longer exists.') : change.t("Location '{0}' already exists.", target.name));
-    if (target !== null) joinPlaces(change, { id, name: from }, target);
+    if (target !== null) {
+        if (within(change.db, id).has(target.id))
+            throw new Refused(change.t("'{0}' and '{1}' cannot be put together, because '{1}' is inside '{0}'.", from, target.name));
+        joinPlaces(change, { id, name: from }, target);
+    }
     moveItems(change, from, target?.name ?? name);
     if (target === null) {
         run(change.db, 'UPDATE "Locations" SET "Name" = ? WHERE "Id" = ?', name, int(id));
@@ -126,18 +151,40 @@ export function renameLocation(change: StockChange, id: number, entered: string 
         log(change, 'LocationRenamed', `Location '${from}' renamed to '${name}'`);
     } else {
         movePieces(change, id, target.id);
+        run(change.db, 'UPDATE "Locations" SET "ParentId" = ? WHERE "ParentId" = ?', int(target.id), int(id));
         removeLocation(change, id);
         log(change, 'LocationMerged', `Location '${from}' merged into '${target.name}'`);
     }
 }
 
+/**
+ * Puts a location into another one, or into none (null). Its items, their pieces and what is in it go along without being
+ * written. Where it is already: nothing happens.
+ */
+export function putInside(change: StockChange, id: number, parentId: number | null): void {
+    const { db, t } = change, { name } = placeOr(change, id);
+    const target = parentId === null ? null : placeOr(change, parentId);
+    if (target !== null) {
+        if (target.id === id) throw new Refused(t("'{0}' cannot be put into itself.", name));
+        if (isCheckPlace(db, target.id)) throw new Refused(t("'{0}' is a check place. No other location can be put there.", target.name));
+        if (within(db, id).has(target.id)) throw new Refused(t("'{0}' cannot be put into '{1}', because '{1}' is inside '{0}'.", name, target.name));
+    }
+    // A parent that is gone counts as none
+    const old = get(db, 'SELECT "p"."Id", "p"."Name" FROM "Locations" AS "l" INNER JOIN "Locations" AS "p" ON "l"."ParentId" = "p"."Id" WHERE "l"."Id" = ?', int(id));
+    if ((old === undefined ? null : int32(old['Id'], 'Id')) === (target?.id ?? null)) return;
+    run(db, 'UPDATE "Locations" SET "ParentId" = ? WHERE "Id" = ?', target === null ? null : int(target.id), int(id));
+    const items = itemsWithin(db, id), what = items === 0 ? '' : ` with ${items} ${items === 1 ? 'item' : 'items'}`;
+    log(change, 'LocationMoved', `Location '${name}'${what} moved from '${old === undefined ? 'none' : String(old['Name'])}' to '${target?.name ?? 'none'}'`);
+}
+
 const NAMED = 5;
 
 /**
- * Deletes a location; its items have none then, and the pieces with their own shelf there are where their item is.
- * expectedItems, expectedPieces: how many the form said it has.
+ * Deletes a location; its items have none then, the pieces with their own shelf there are where their item is, and the
+ * locations in it are in none, with everything they hold. expectedItems, expectedPieces, expectedBoxes: how many the form
+ * said it has.
  */
-export function deleteLocation(change: StockChange, id: number, expectedItems: number, expectedPieces = 0): void {
+export function deleteLocation(change: StockChange, id: number, expectedItems: number, expectedPieces = 0, expectedBoxes = 0): void {
     const { db, t } = change;
     const { name } = placeOr(change, id);
     refuseWhileHeld(change, { id, name });
@@ -152,6 +199,8 @@ export function deleteLocation(change: StockChange, id: number, expectedItems: n
     if (need.length > 0) throw new Refused(t("Location '{0}' was not removed. These items need one: {1}.", name, need.join(', ')));
     if (items.length !== expectedItems || piecesAt(db, id).length !== expectedPieces)
         throw new Refused(t("Location '{0}' was not removed. The number of its items has changed in the meantime.", name));
+    if (boxesIn(db, id).length !== expectedBoxes)
+        throw new Refused(t("Location '{0}' was not removed. The number of locations in it has changed in the meantime.", name));
     moveItems(change, name, null);
     removeLocation(change, id);
     log(change, 'LocationDeleted', `Location '${name}' deleted`);
@@ -192,6 +241,7 @@ export function setCheckPlace(change: StockChange, id: number, on: boolean, move
         log(change, CHECK_LOG.placeOff, `Location '${name}' is no longer a check place`);
         return name;
     }
+    refuseWithBoxes(change, place);
     const items = itemsAt(db, name), pieces = piecesAt(db, id);
     if (items.length + pieces.length > 0) {
         if (moveTo === null || moveTo === id)

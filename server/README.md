@@ -339,6 +339,7 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   | `m0011_item_units` | adds `ItemUnits`, the single pieces of an item that have a serial number, and the column `CheckoutRecords.UnitId`, the piece a record is about, which at most one open or lost record may name. An older release ignores both and books by count, but refuses a backup made with it |
   | `m0012_audit` | adds `AuditEntries`, `AuditValues` and `AuditCuts`, the audit history, still empty, and the triggers that let it only be added to. An older release writes nothing to it, and refuses a backup made with it |
   | `m0013_accent_color` | adds the column `Users.AccentColor`, the colour of the app an account chose; NULL is petrol. An older release ignores it, but refuses a backup made with it |
+  | `m0014_location_parent` | adds the column `Locations.ParentId`, the location a location is in, empty for all, and its index. An older release ignores it, but refuses a backup made with it; where it deletes a location, those in it keep an Id that is gone, which counts as none |
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
   index problem, otherwise a restore), the free space (three times the database, plus 16 MB; for `--for-restore` a
   refusal for lack of it has `code` `restore-room`, with `folder`, `free` and `need` in MB, for the app's restore page),

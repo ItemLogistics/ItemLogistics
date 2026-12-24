@@ -25,7 +25,8 @@ export const NAMES: Readonly<Record<string, string>> = {
 /** The columns with the Id of a row whose name is stored beside it. A client, an account and a checkout are stored by Id only. */
 export const NAMED: Readonly<Record<string, string>> = {
     CategoryId: 'Categories', ComponentItemId: 'InventoryItems', ConsumableItemId: 'InventoryItems', LocationId: 'Locations',
-    NumberTemplateId: 'NumberTemplates', SelectedMetadataId: 'ProductMetadata', TagId: 'Tags', UnitId: 'ItemUnits', VendorId: 'Vendors',
+    NumberTemplateId: 'NumberTemplates', ParentId: 'Locations', SelectedMetadataId: 'ProductMetadata', TagId: 'Tags', UnitId: 'ItemUnits',
+    VendorId: 'Vendors',
 };
 
 const names = (table: string): readonly string[] => {

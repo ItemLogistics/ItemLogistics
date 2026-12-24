@@ -9,8 +9,8 @@ export const STORED_TEXTS: readonly string[] = [
     N('Lost'), N('Written off'), N('Returned'), N('Checked out'),
     // Actions of the activity log
     N('CategoryChanged'), N('CheckIn'), N('CheckOut'), N('Consume'), N('Created'), N('Deleted'), N('Found'), N('LocationChanged'),
-    N('LocationCleared'), N('LocationCreated'), N('LocationDeleted'), N('LocationMerged'), N('LocationRenamed'), N('Login'), N('PasswordReset'),
-    N('PasswordResetCompleted'), N('PasswordResetRequested'), N('Restock'), N('System'), N('TypeConverted'), N('Updated'), N('KitCheckIn'),
+    N('LocationCleared'), N('LocationCreated'), N('LocationDeleted'), N('LocationMerged'), N('LocationMoved'), N('LocationRenamed'), N('Login'),
+    N('PasswordReset'), N('PasswordResetCompleted'), N('PasswordResetRequested'), N('Restock'), N('System'), N('TypeConverted'), N('Updated'), N('KitCheckIn'),
     N('KitCheckOut'), N('KitComponentLinked'), N('KitComponentQuantity'), N('KitComponentUnlinked'), N('KitLost'), N('KitReconcile'),
     N('MaintenanceOut'), N('MaintenanceReturn'), N('MaintenanceSchedule'), N('TagAdded'), N('TagRemoved'), N('Suspended'), N('Unsuspended'),
     N('WriteOff'),

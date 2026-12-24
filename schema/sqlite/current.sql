@@ -211,7 +211,7 @@ CREATE TABLE "KitConsumableAllocations" (
 CREATE TABLE "Locations" (
     "Id" INTEGER NOT NULL CONSTRAINT "PK_Locations" PRIMARY KEY AUTOINCREMENT,
     "Name" TEXT NOT NULL
-);
+, "ParentId" INTEGER NULL REFERENCES "Locations" ("Id") ON DELETE SET NULL);
 
 CREATE TABLE "LookupCache" (
     "Service" TEXT NOT NULL,
@@ -468,6 +468,8 @@ CREATE INDEX "IX_KitConsumableAllocations_KitCheckoutId" ON "KitConsumableAlloca
 
 CREATE UNIQUE INDEX "IX_Locations_Name" ON "Locations" ("Name");
 
+CREATE INDEX "IX_Locations_ParentId" ON "Locations" ("ParentId");
+
 CREATE INDEX "IX_LookupCache_ExpiresAt" ON "LookupCache" ("ExpiresAt");
 
 CREATE UNIQUE INDEX "IX_MaintenanceSchedules_InventoryItemId" ON "MaintenanceSchedules" ("InventoryItemId");
@@ -548,3 +550,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0010_no_tunnels', '
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0011_item_units', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0012_audit', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0013_accent_color', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0014_location_parent', '2000-01-01 00:00:00');

@@ -121,7 +121,7 @@ test('the label of a location printed after the backup does not open a new one',
     assert.equal(locations(s.live), '1 A, 3 Y');
 });
 
-test('a backup from before the labels takes the labels in use; no other table refers to the id of a location', async (t) => {
+test('a backup from before the labels takes the labels in use; no other table refers to the id of a location, and no location is in another one', async (t) => {
     const s = site(t);
     for (const place of ['B', 'C', 'D']) sql(s.live, 'UPDATE InventoryItems SET Location = ? WHERE Id = ?', place, s.consumable('Tape', 1));
     const upload = s.backup(`${BEFORE_MIGRATOR} DROP TABLE Locations`);
@@ -130,10 +130,12 @@ test('a backup from before the labels takes the labels in use; no other table re
     addLocation(s.live, 'Y');
     assert.equal(locations(s.live), '2 D, 3 C, 5 B, 6 Y');
     // The renumbering would have to carry such a table along. A backup without locations has no check places and no numbered
-    // pieces either: their tables are made after it, empty
+    // pieces either: their tables are made after it, empty. Locations refers to itself, by a column that is added after it too,
+    // so no row has a parent whose Id would have to be carried along
+    assert.equal(value(s.live, 'SELECT count(ParentId) FROM Locations'), 0);
     assert.deepEqual(['CheckPlaces', 'CheckRecords', 'ItemUnits'].map((name) => value(s.live, `SELECT count(*) FROM ${name}`)), [0, 0, 0]);
     for (const { name } of rows(s.live, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('CheckPlaces', 'CheckRecords', 'ItemUnits')")) {
-        assert.ok(!rows(s.live, `PRAGMA foreign_key_list("${String(name)}")`).some((k) => k['table'] === 'Locations'), String(name));
+        if (name !== 'Locations') assert.ok(!rows(s.live, `PRAGMA foreign_key_list("${String(name)}")`).some((k) => k['table'] === 'Locations'), String(name));
         assert.ok(!rows(s.live, `PRAGMA table_info("${String(name)}")`).some((c) => c['name'] === 'LocationId'), String(name));
     }
 });

@@ -142,7 +142,7 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
             UsedQuantity: { label: N('Quantity used') }, ReconciledAt: { label: N('Reconciled on') },
         },
     },
-    Locations: { thing: 'Location', owner: 'Id', columns: { Id: 'key', Name: { label: N('Name') } } },
+    Locations: { thing: 'Location', owner: 'Id', columns: { Id: 'key', Name: { label: N('Name') }, ParentId: { label: N('Is in') } } },
     LookupCache: { leftOut: WORKING },
     MaintenanceSchedules: {
         thing: 'InventoryItem', owner: 'InventoryItemId',

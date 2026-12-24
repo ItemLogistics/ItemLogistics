@@ -76,14 +76,15 @@ for (const name of [...HISTORY, 'empty']) {
             // m0003 adds the empty tables of the sign-ins; m0004 the empty tables of the notifications and their mark;
             // m0007 the empty table of the saved lookups; m0009 the empty tables of the check places;
             // m0011 the empty table of the numbered pieces and a column of the checkouts, empty too; m0012 the empty tables of the
-            // audit history; m0013 an empty column of the accounts
-            const got = digest(db, { ignoreColumns: ['CheckoutRecords.UnitId', 'Users.AccentColor'] });
+            // audit history; m0013 an empty column of the accounts; m0014 a column of the locations, empty
+            const got = digest(db, { ignoreColumns: ['CheckoutRecords.UnitId', 'Users.AccentColor', 'Locations.ParentId'] });
             assert.deepEqual(got.tables, {
                 ...want.tables, Sessions: EMPTY, NodeState: MARK_ONLY, Notifications: EMPTY, NotificationDeliveries: EMPTY, LookupCache: EMPTY,
                 CheckPlaces: EMPTY, CheckRecords: EMPTY, ItemUnits: EMPTY, AuditEntries: EMPTY, AuditValues: EMPTY, AuditCuts: EMPTY,
             });
             assert.equal(db.prepare('SELECT count(UnitId) AS n FROM CheckoutRecords').get()?.n, 0);
             assert.equal(db.prepare('SELECT count(AccentColor) AS n FROM Users').get()?.n, 0);
+            assert.equal(db.prepare('SELECT count(ParentId) AS n FROM Locations').get()?.n, 0);
             assert.deepEqual(got.sequences, want.sequences);
             assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');
             assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);

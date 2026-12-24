@@ -68,6 +68,21 @@ test('an Id is named by the row it leads to, and everything that has a name in a
     });
 });
 
+test('a location that moves names the one it is in, before and after, also when that one is deleted (#23)', () => {
+    withDb((db) => {
+        db.exec("INSERT INTO Locations (Id, Name) VALUES (1, 'Shelf A'), (2, 'Shelf B'), (3, 'Box 7')");
+        const parent = (entry: Entry): unknown[] => entry.data['rows'].filter((row) => row.id === 3).map((row) => [row.old?.['ParentId'], row.new?.['ParentId']]);
+        const [a, b] = [{ id: 1, name: 'Shelf A' }, { id: 2, name: 'Shelf B' }];
+        assert.deepEqual(parent(entryOf(db, 'UPDATE Locations SET ParentId = 1 WHERE Id = 3')), [[null, a]]);
+        assert.deepEqual(parent(entryOf(db, 'UPDATE Locations SET ParentId = 2 WHERE Id = 3')), [[a, b]]);
+        const deleted = db.createSession();
+        db.exec('UPDATE Locations SET ParentId = NULL WHERE ParentId = 2; DELETE FROM Locations WHERE Id = 2');
+        const entries = entriesOf(db, readChangeset(deleted.changeset()));
+        deleted.close();
+        assert.deepEqual(entries.flatMap(parent), [[b, null]]);
+    });
+});
+
 test('a long name is cut, a number that JSON has not and bytes are texts, and a row that gets another thing says so', () => {
     withDb((db) => {
         const long = 'n'.repeat(LONGEST + 5), short = 'n'.repeat(LONGEST);

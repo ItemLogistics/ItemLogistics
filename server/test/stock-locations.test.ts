@@ -3,8 +3,10 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { openDb } from '../src/db/sqlite.ts';
-import { createLocation, deleteLocation, locationRows, renameLocation } from '../src/stock/locations.ts';
+import { createLocation, deleteLocation, locationRows, putInside, renameLocation } from '../src/stock/locations.ts';
 import { KIT } from '../src/stock/items.ts';
+import { checkOut } from '../src/stock/records.ts';
+import { change as unlinked } from './restore-helpers.ts';
 import { NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';
 
@@ -26,7 +28,18 @@ function places(t: TestContext) {
             sql(s.file, 'INSERT INTO Categories (Id, Name, LocationRequired) VALUES (?, ?, ?)', key, name, required ? 1 : 0),
         create: (name: string | null) => s.book((c) => createLocation(c, name)),
         rename: (key: number, name: string | null, mergeInto: number | null = null) => s.book((c) => renameLocation(c, key, name, mergeInto)),
-        remove: (key: number, items: number, pieces?: number) => s.book((c) => deleteLocation(c, key, items, pieces)),
+        remove: (key: number, items: number, pieces?: number, boxes?: number) => s.book((c) => deleteLocation(c, key, items, pieces, boxes)),
+        put: (key: number, parent: number | null) => s.book((c) => putInside(c, key, parent)),
+        /** Creates them and gives their Ids. */
+        made: async (...names: string[]): Promise<number[]> => {
+            for (const name of names) await s.book((c) => createLocation(c, name));
+            sql(s.file, 'DELETE FROM ActivityLogs');
+            return names.map(id);
+        },
+        /** Every location that is in another one, as "Box 7 in Shelf A". */
+        nested: (): string[] => rows(s.file, `SELECT l.Name || ' in ' || coalesce(p.Name, '?') AS Nested FROM Locations l LEFT JOIN Locations p ON l.ParentId = p.Id
+            WHERE l.ParentId IS NOT NULL ORDER BY l.Id`).map((r) => String(r['Nested'])),
+        details: (): string[] => s.logs().map((r) => `${String(r['Action'])}: ${String(r['Details'])}`),
         /** The own shelves of the numbered pieces */
         shelves: (): unknown[] => rows(s.file, 'SELECT LocationId FROM ItemUnits ORDER BY Id').map((r) => r['LocationId']),
         list: (lang = 'en'): string => {
@@ -157,11 +170,12 @@ test('a change that fails on its way changes neither the location nor the items'
     const s = places(t);
     await s.create('Shelf A');
     s.at('Drill', 'Shelf A');
-    const id = s.id('Shelf A');
+    await s.create('Room');
+    const id = s.id('Shelf A'), other = s.id('Room');
     // The last write of each change fails
     sql(s.file, "CREATE TRIGGER no_log BEFORE INSERT ON ActivityLogs BEGIN SELECT RAISE(ABORT, 'no log'); END");
     const before = s.all();
-    for (const change of [() => s.rename(id, 'Rack 1'), () => s.remove(id, 1), () => s.create('Shelf B')]) await assert.rejects(change(), /no log/);
+    for (const change of [() => s.rename(id, 'Rack 1'), () => s.remove(id, 1), () => s.create('Shelf B'), () => s.put(id, other)]) await assert.rejects(change(), /no log/);
     assert.equal(s.all(), before);
 });
 
@@ -215,4 +229,102 @@ test('a location is deleted only with the number of pieces the form showed; they
     sql(s.file, 'UPDATE ItemUnits SET LocationId = ? WHERE SerialNumber = ?', s.id('Shelf C'), 'D1');
     await s.remove(b, 1);
     assert.deepEqual([s.shelves(), s.item(drill)['Location']], [[s.id('Shelf C'), null, null], null]);
+});
+
+test('a box moves with everything in it: its row and one line of the log, no item, no piece and no record', async (t) => {
+    const s = places(t), [a, b, box, small] = await s.made('Shelf A', 'Shelf B', 'Box 7', 'Box 3') as [number, number, number, number];
+    const items = Array.from({ length: 11 }, (_, i) => s.at(`Item ${i}`, 'Box 7'));
+    s.at('Drill', 'Box 3');
+    addUnit(s.file, items[0]!, 'P1', { LocationId: small });
+    await s.book((c) => void checkOut(c, { itemId: items[1]!, checkedOutBy: 'Anna', quantity: 1, notes: null }));
+    sql(s.file, 'DELETE FROM ActivityLogs');
+    sql(s.file, 'DELETE FROM Notifications');
+    await s.put(small, box);
+    await s.put(box, b);
+    const kept = (): unknown => ['InventoryItems', 'ItemUnits', 'CheckoutRecords', 'StockMovements', 'Notifications'].map((table) => rows(s.file, `SELECT * FROM ${table}`));
+    const before = kept();
+    await s.put(box, a);
+    assert.deepEqual([kept(), s.nested()], [before, ['Box 7 in Shelf A', 'Box 3 in Box 7']]);
+    assert.deepEqual(s.details(), [
+        "LocationMoved: Location 'Box 3' with 2 items moved from 'none' to 'Box 7'",
+        "LocationMoved: Location 'Box 7' with 12 items moved from 'none' to 'Shelf B'",
+        "LocationMoved: Location 'Box 7' with 12 items moved from 'Shelf B' to 'Shelf A'",
+    ]);
+    const { Id: _, ...line } = s.logs()[2]!;
+    assert.deepEqual({ ...line, Details: '' }, { UserId: 1, Username: 'alex', Action: 'LocationMoved', EntityType: null, EntityId: null, Timestamp: NOW_TEXT, Details: '' });
+    // The same place again, and a location that is in none: nothing is written
+    const all = s.all();
+    await s.put(box, a);
+    await s.put(b, null);
+    assert.equal(s.all(), all);
+    await s.put(box, null);
+    sql(s.file, "UPDATE InventoryItems SET Location = NULL WHERE Name <> 'Drill'");
+    sql(s.file, 'DELETE FROM ItemUnits');
+    await s.put(small, null);
+    await s.put(b, a);
+    assert.deepEqual([s.nested(), s.details().slice(3)], [['Shelf B in Shelf A'], [
+        "LocationMoved: Location 'Box 7' with 12 items moved from 'Shelf A' to 'none'",
+        "LocationMoved: Location 'Box 3' with 1 item moved from 'Box 7' to 'none'",
+        "LocationMoved: Location 'Shelf B' moved from 'none' to 'Shelf A'"]]);
+});
+
+test('no circle, over one, two and three levels; no place that is gone', async (t) => {
+    const s = places(t), [a, b, c] = await s.made('Shelf A', 'Box 7', 'Box 3') as [number, number, number];
+    await s.put(b, a);
+    await s.put(c, b);
+    const before = s.all();
+    assert.equal(await refusal(s.put(a, a)), "'Shelf A' cannot be put into itself.");
+    assert.equal(await refusal(s.put(a, b)), "'Shelf A' cannot be put into 'Box 7', because 'Box 7' is inside 'Shelf A'.");
+    assert.equal(await refusal(s.put(a, c)), "'Shelf A' cannot be put into 'Box 3', because 'Box 3' is inside 'Shelf A'.");
+    for (const [id, parent] of [[999, a], [999, null], [a, 999]] as const) assert.equal(await refusal(s.put(id, parent)), 'This location no longer exists.');
+    assert.equal(s.all(), before);
+    // One that is in a place that is gone is in none, and can be put anywhere
+    unlinked(s.file, `UPDATE Locations SET ParentId = 999 WHERE Id = ${b}`);
+    const gone = s.all();
+    await s.put(b, null);
+    assert.equal(s.all(), gone);
+    await s.put(b, a);
+    assert.equal(s.details().at(-1), "LocationMoved: Location 'Box 7' moved from 'none' to 'Shelf A'");
+    // A circle written by hand can be opened again
+    sql(s.file, 'UPDATE Locations SET ParentId = ? WHERE Id = ?', c, a);
+    await s.put(a, null);
+    assert.deepEqual(s.nested(), ['Box 7 in Shelf A', 'Box 3 in Box 7']);
+});
+
+test('a shelf with two boxes is deleted: both are in none, their items still in them', async (t) => {
+    const s = places(t), [a, b, c, other] = await s.made('Shelf A', 'Box 7', 'Box 3', 'Box 9') as [number, number, number, number];
+    await s.put(b, a);
+    await s.put(c, a);
+    await s.put(other, c);
+    const item = s.at('Drill', 'Box 7');
+    s.at('Saw', 'Shelf A');
+    const before = s.all();
+    // A box was put there, or taken out, since the form was opened; the number of items is the same
+    for (const boxes of [undefined, 1, 3])
+        assert.equal(await refusal(s.remove(a, 1, 0, boxes)), "Location 'Shelf A' was not removed. The number of locations in it has changed in the meantime.");
+    assert.equal(await refusal(s.remove(a, 0, 0, 1)), "Location 'Shelf A' was not removed. The number of its items has changed in the meantime.");
+    assert.equal(s.all(), before);
+    await s.remove(a, 1, 0, 2);
+    assert.deepEqual([s.nested(), s.list(), s.item(item)['Location']], [['Box 9 in Box 3'], 'Box 3 0, Box 7 1, Box 9 0', 'Box 7']);
+    assert.deepEqual(rows(s.file, 'PRAGMA foreign_key_check'), []);
+});
+
+test('a rename keeps what is in it; two put together: the boxes go along and the other one stays where it is', async (t) => {
+    const s = places(t), [a, b, box, small] = await s.made('Shelf A', 'Shelf B', 'Box 7', 'Box 3') as [number, number, number, number];
+    await s.put(box, a);
+    await s.put(small, box);
+    s.at('Drill', 'Box 7');
+    await s.rename(a, 'Rack');
+    assert.deepEqual(s.nested(), ['Box 7 in Rack', 'Box 3 in Box 7']);
+    // The target is in it, at any depth
+    const before = s.all();
+    assert.equal(await refusal(s.rename(a, 'Box 7', box)), "'Rack' and 'Box 7' cannot be put together, because 'Box 7' is inside 'Rack'.");
+    assert.equal(await refusal(s.rename(a, 'Box 3', small)), "'Rack' and 'Box 3' cannot be put together, because 'Box 3' is inside 'Rack'.");
+    assert.equal(s.all(), before);
+    await s.put(b, a);
+    await s.rename(box, 'Shelf B', b);
+    assert.deepEqual([s.nested(), s.list()], [['Shelf B in Rack', 'Box 3 in Shelf B'], 'Box 3 0, Rack 0, Shelf B 1']);
+    // The other direction: a box into the shelf it is on
+    await s.rename(b, 'Rack', a);
+    assert.deepEqual([s.nested(), s.list(), rows(s.file, 'PRAGMA foreign_key_check')], [['Box 3 in Rack'], 'Box 3 0, Rack 1', []]);
 });
