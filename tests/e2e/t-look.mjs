@@ -1,7 +1,8 @@
 // t-look.mjs <port>: what the look of the pages (#199) promises beyond the colours server/test/brand.test.ts measures, in the
 // light and in the dark theme: the ring around the entries of the user menu, the row of a suspended user, the stock number
-// that shows a booking also while the stock is low, that the box to tick on a barcode card covers no name on a phone, and that
-// nothing moves for whoever wants no movement.
+// that shows a booking also while the stock is low, that the box to tick on a barcode card covers no name on a phone,
+// the size and the middle of the buttons and fields with a finger on the pages with one sheet, and that nothing moves for
+// whoever wants no movement.
 import { open, ok, addUsers, settled, summary, watchCalls, dbFile } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
@@ -71,6 +72,41 @@ for (const theme of ['light', 'dark']) {
   ok(cards.length > 10 && !under.length, 'phone: the box to tick covers no name on a barcode card', { cards: cards.length, under });
   await page.emulateMedia({ media: 'print' });
   ok(await page.locator('.barcode-name').first().evaluate(e => getComputedStyle(e).paddingLeft) === '0px', 'on paper, where the box is not, the name has the whole width');
+  await browser.close();
+}
+
+// With a finger, on the pages before the sign-in and those with one message: buttons and fields are at least 44px high, buttons
+// also as wide, and the text of a button is in its middle. An empty line of phone.css pushed it aside once.
+{
+  const { browser, context, base } = await open(port);
+  // Playwright's Chromium sometimes leaves a page without touch, and the rules under test do not apply: then another one
+  const finger = async storageState => { for (let i = 0; i < 20; i++) {
+    const c = await browser.newContext({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'de-DE', storageState }), p = await c.newPage();
+    p.on('pageerror', e => errs.push(e.message)); await p.goto('/favicon.svg');
+    if (await p.evaluate(() => matchMedia('(pointer: coarse)').matches)) return p;
+    await c.close(); } throw new Error('no pointer: coarse'); };
+  const page = await finger(await context.storageState()), visitor = await finger();
+  const look = page => page.evaluate(async () => { await document.fonts.ready;
+    return [...document.querySelectorAll('main :is(button, .btn, .button, .form-control, .form-select)')].filter(e => e.checkVisibility()).map(e => {
+      const box = e.getBoundingClientRect(), range = document.createRange(); range.selectNodeContents(e); const text = range.getBoundingClientRect(), button = !e.matches('.form-control, .form-select');
+      return { what: e.id || e.innerText.trim(), main: e.matches('.il-btn-go, .button, main[lang] button'), high: box.height, wide: box.width,
+        aside: button ? Math.abs(text.left + text.right - box.left - box.right) / 2 : 0, out: button ? Math.max(0, box.left - text.left, text.right - box.right) : 0 }; }); });
+  const wrong = b => b.high < 43.9 || b.wide < 43.9 || b.aside > 1 || b.out > 0;
+  const check = async (page, path, least) => { await page.goto(path); const found = await look(page);
+    if (!await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) throw new Error(`no pointer: coarse on ${path}`);
+    ok(found.length >= least && found.some(b => b.main) && !found.some(wrong), `phone: size and middle of the buttons and fields of ${path}`, found.filter(wrong).length ? found.filter(wrong) : found.map(b => b.what)); };
+  await check(page, '/no/such/page', 1);
+  await check(page, '/Error', 1);
+  await check(visitor, '/Auth/Login', 4);
+  await check(visitor, '/Auth/ResetPassword?token=x', 3);
+  await check(visitor, '/Offline', 1);
+  await check(visitor, '/Error', 1);
+  ok(await visitor.locator('main .il-gate-name').innerText() === 'ItemLogistics' && !await visitor.locator('main .brand-mark').count(), 'the error page without a sign-in has the name of the app, and no cat');
+  // The same buttons in a row that is too narrow for them: each keeps the width of its text
+  await visitor.evaluate(() => { document.querySelector('main').innerHTML = '<div style="display:flex;gap:8px;width:200px">'
+    + '<button class="btn il-btn il-btn-go">Ausgabe bestätigen</button><button class="btn il-btn">Zurücksetzen</button><button class="btn il-btn il-btn-sq"><i class="bi bi-trash"></i></button><button class="btn il-btn"><i class="bi bi-x"></i></button></div>'; });
+  const row = await look(visitor);
+  ok(row.length === 4 && !row.some(wrong), 'phone: in a row that is too narrow a button is no narrower than its text, or than 44px', row);
   await browser.close();
 }
 

@@ -86,10 +86,10 @@ async function forgot(context, input) {
   await page.goto('/Auth/ForgotPassword');
   await page.fill('input[name="Input.UsernameOrEmail"]', input);
   const answer = page.waitForResponse(r => r.url().endsWith('/Auth/ForgotPassword') && r.request().method() === 'POST');
-  await page.click('.card-body button[type=submit]');
+  await page.click('main button[type=submit]');
   const res = await answer;
   await page.waitForLoadState();
-  const result = { status: res.status(), alert: (await page.locator('.card-body .alert').first().innerText()).trim(), retryAfter: res.headers()['retry-after'] ?? null };
+  const result = { status: res.status(), alert: (await page.locator('main .alert').first().innerText()).trim(), retryAfter: res.headers()['retry-after'] ?? null };
   await page.close();
   return result;
 }

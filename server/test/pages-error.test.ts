@@ -45,7 +45,7 @@ test('a failed page GET shows the error page in the frame, with one error line',
         assert.equal(res.headers.get('X-Frame-Options'), signedIn ? 'SAMEORIGIN' : null);
         const page = await res.text();
         assert.match(page, /<title>Fehler - ItemLogistics<\/title>/);
-        assert.ok(page.includes(`<h1 class="mt-3">${texts.translator('de')('Something went wrong')}</h1>`));
+        assert.ok(page.includes(`<h1>${texts.translator('de')('Something went wrong')}</h1>`));
         assert.match(page, /<code>TRACE-1<\/code>/);
         assert.equal(page.includes('id="app-wrapper"'), signedIn);
         // The language links return to /Error with the request's query, as .NET runs the error page

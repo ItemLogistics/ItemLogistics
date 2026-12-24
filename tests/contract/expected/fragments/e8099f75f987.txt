@@ -1,14 +1,16 @@
-<div class="min-vh-100 d-flex align-items-center justify-content-center bg-body">
-<div class="card shadow-sm" style="width: 400px;">
-<div class="card-body p-4">
-<div class="text-center mb-4">
+<div class="il-gate">
+<p class="il-gate-name">
 <svg aria-hidden="true" class="brand-mark" focusable="false" height="56" viewbox="4 4 56 56" width="56">
 <path d="M4 36H60V44H56V60H8V44H4ZM24 48V52H40V48Z" fill="var(--brand-crate, #0f5561)" fill-rule="evenodd">
 <path d="M12 32V4H16L24 12H40L48 4H52V32ZM20 20V24H24V20ZM40 20V24H44V20Z" fill="var(--brand-cat, #a8763e)" fill-rule="evenodd">
 </svg>
-<h2 class="mt-2">
 "ItemLogistics"
-</h2>
+</p>
+<div class="il-sheet">
+<div class="il-gate-head">
+<h1>
+"Anmeldung"
+</h1>
 </div>
 <div class="alert alert-danger d-none" id="login-error">
 </div>
@@ -33,24 +35,21 @@
 "Auf diesem Gerät angemeldet bleiben"
 </label>
 </div>
-<button class="btn btn-primary w-100" id="login-btn" type="submit">
+<button class="btn il-btn il-btn-go w-100" id="login-btn" type="submit">
 "Anmelden"
 </button>
 </form>
 <p class="text-center text-muted small mt-3 mb-0">
-"Passwort vergessen? Ein Administrator kann ein neues setzen. Ein verlorenes Administratorpasswort wird auf dem Server mit"
-<code>
-"reset-admin-password.sh"
-</code>
-"zurückgesetzt."
+<a href="/Auth/ForgotPassword">
+"Passwort vergessen?"
+</a>
 </p>
-<div class="text-center small mt-3">
-<a class="text-muted" href="/language/en?returnUrl=%2FAuth%2FLogin" hreflang="en" lang="en">
+</div>
+<div class="il-gate-foot">
+<a class="btn il-btn il-btn-quiet" href="/language/en?returnUrl=%2FAuth%2FLogin" hreflang="en" lang="en">
 <i class="bi bi-translate me-2">
 </i>
 "English"
 </a>
-</div>
-</div>
 </div>
 </div>

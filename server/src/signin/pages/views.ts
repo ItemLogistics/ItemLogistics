@@ -1,7 +1,7 @@
 // The sign-in pages' bodies, 1:1 ports of their Razor views (#65 step 8): the login page (Auth/Login.cshtml, 8h), the
 // forgot and reset pages (Auth/ForgotPassword.cshtml, Auth/ResetPassword.cshtml, 8i), the first-run setup page
-// (Auth/Setup.cshtml, 8j). Ids, field names and classes stay as they were, so login.js, setup-zone.js and the browser
-// tests find what they found before. The forms of 8i and 8j are written as Razor's
+// (Auth/Setup.cshtml, 8j). Ids and field names stay as they were, so login.js, setup-zone.js and the browser tests find
+// what they found before; what stands around the forms is gate() below (#199). The forms of 8i and 8j are written as Razor's
 // tag helpers wrote them: the data-val attributes of each field's rules, the validation span (field-validation-valid,
 // or field-validation-error with the message and input-validation-error on the field), and the antiforgery field last.
 import { APP_NAME, mark } from '../../pages/brand.ts';
@@ -10,6 +10,18 @@ import { attrs, html, join, type Html } from '../../pages/html.ts';
 import { layout } from '../../pages/layout/index.ts';
 import { languageLinks } from '../../pages/layout/nav.ts';
 import type { TimeZone } from '../../lib/time-zones.ts';
+
+/** A page before the sign-in: the mark and the name, below them one sheet with the heading; foot: what stands below the sheet. */
+function gate(head: Html, inner: Html, foot: Html | '' = '', wide = false): Html {
+    return html`
+<div class="il-gate${wide ? ' il-gate-wide' : ''}">
+    <p class="il-gate-name">${mark(56)}${APP_NAME}</p>
+    <div class="il-sheet">
+        <div class="il-gate-head">${head}</div>
+${inner}    </div>${foot}
+</div>
+`;
+}
 
 export interface LoginView {
     /** The success alert (?success=), none when null */
@@ -24,16 +36,7 @@ export interface LoginView {
 
 export function loginBody(ctx: PageContext, view: LoginView): Html {
     const { t, THtml } = ctx.texts;
-    return html`
-<div class="min-vh-100 d-flex align-items-center justify-content-center bg-body">
-    <div class="card shadow-sm" style="width: 400px;">
-        <div class="card-body p-4">
-            <div class="text-center mb-4">
-                ${mark(56)}
-                <h2 class="mt-2">${APP_NAME}</h2>
-            </div>
-
-${view.success === null ? '' : html`                <div class="alert alert-success">${view.success}</div>
+    return gate(html`<h1>${t('Login')}</h1>`, html`${view.success === null ? '' : html`                <div class="alert alert-success">${view.success}</div>
 `}            <div id="login-error" class="alert alert-danger d-none"></div>
 
             <form id="login-form" method="post" autocomplete="on">
@@ -53,7 +56,7 @@ ${view.success === null ? '' : html`                <div class="alert alert-succ
                     <input id="stay" name="stay" class="form-check-input" type="checkbox" value="true" />
                     <label for="stay" class="form-check-label">${t('Stay signed in on this device')}</label>
                 </div>
-                <button id="login-btn" type="submit" class="btn btn-primary w-100">
+                <button id="login-btn" type="submit" class="btn il-btn il-btn-go w-100">
                     ${t('Sign In')}
                 </button>
             </form>
@@ -63,14 +66,9 @@ ${view.forgotLink ? html`                <p class="text-center text-muted small 
 ` : html`                <p class="text-center text-muted small mt-3 mb-0">
                     ${THtml('Forgot your password? An admin can set a new one. A lost admin password is reset on the server with <code>reset-admin-password.sh</code>.')}
                 </p>
-`}            <div class="text-center small mt-3">
-${languageLinks(ctx, 'text-muted')}
-            </div>
-        </div>
-    </div>
-</div>
-
-`;
+`}`, html`
+    <div class="il-gate-foot">${languageLinks(ctx, 'btn il-btn il-btn-quiet')}
+    </div>`);
 }
 
 export function loginPage(ctx: PageContext, view: LoginView): Html {
@@ -98,21 +96,6 @@ function validation(name: string, field: FieldView): Html {
 
 const antiforgery = (token: string): Html => html`<input name="__RequestVerificationToken" type="hidden" value="${token}">`;
 
-const CARD_START = html`
-<div class="min-vh-100 d-flex align-items-center justify-content-center bg-body">
-    <div class="card shadow-sm" style="width: 400px;">
-        <div class="card-body p-4">
-            <div class="text-center mb-4">
-                ${mark(56)}
-                <h2 class="mt-2">${APP_NAME}</h2>
-            </div>
-
-`;
-const CARD_END = html`        </div>
-    </div>
-</div>
-`;
-
 export interface ForgotView {
     /** The confirmation instead of the form */
     readonly submitted: boolean;
@@ -137,11 +120,11 @@ export function forgotBody(ctx: PageContext, view: ForgotView): Html {
                         <input class="${fieldClass(view.field)}" autocomplete="username" autofocus type="text" data-val="true" data-val-required="${required}" id="Input_UsernameOrEmail" name="Input.UsernameOrEmail" value="${view.field.value ?? ''}" />
                         ${validation('Input.UsernameOrEmail', view.field)}
                     </div>
-                    <button type="submit" class="btn btn-primary w-100">${t('Send reset link')}</button>
+                    <button type="submit" class="btn il-btn il-btn-go w-100">${t('Send reset link')}</button>
                 ${antiforgery(view.token)}</form>
                 <p class="text-center text-muted small mt-3 mb-0"><a href="/Auth/Login">${t('Back to sign in')}</a></p>
 `;
-    return html`${CARD_START}${inner}${CARD_END}`;
+    return gate(html`<h1>${t('Forgot Password')}</h1>`, inner);
 }
 
 export function forgotPage(ctx: PageContext, view: ForgotView): Html {
@@ -177,10 +160,10 @@ export function resetBody(ctx: PageContext, view: ResetView): Html {
                         <input class="${fieldClass(view.confirm)}" type="password" minlength="8" autocomplete="new-password" data-val="true" data-val-required="${required}" id="Input_ConfirmPassword" name="Input.ConfirmPassword" />
                         ${validation('Input.ConfirmPassword', view.confirm)}
                     </div>
-                    <button type="submit" class="btn btn-primary w-100">${t('Reset password')}</button>
+                    <button type="submit" class="btn il-btn il-btn-go w-100">${t('Reset password')}</button>
                 ${antiforgery(view.antiforgery)}</form>
 `;
-    return html`${CARD_START}${inner}${CARD_END}`;
+    return gate(html`<h1>${t('Reset Password')}</h1>`, inner);
 }
 
 export function resetPage(ctx: PageContext, view: ResetView): Html {
@@ -210,17 +193,10 @@ export function setupBody(ctx: PageContext, view: SetupView): Html {
         html`<option value="${value}"${value.toLowerCase() === chosen ? html` selected="selected"` : ''}>${text}</option>`;
     const options = join(view.zones.map((z) => html`
                                 ${option(z.id, z.display)}`));
-    return html`
-<div class="min-vh-100 d-flex align-items-center justify-content-center bg-body-tertiary">
-    <div class="card shadow-sm" style="width: 460px;">
-        <div class="card-body p-4">
-            <div class="text-center mb-4">
-                ${mark(56)}
-                <h2 class="mt-2 mb-1">${t('Welcome to ItemLogistics')}</h2>
-                <p class="text-muted">${t('Create an admin account to get started.')}</p>
-            </div>
-
-${view.error === null ? '' : html`                <div class="alert alert-danger">${view.error}</div>
+    return gate(html`
+            <h1>${t('Welcome to ItemLogistics')}</h1>
+            <p>${t('Create an admin account to get started.')}</p>
+        `, html`${view.error === null ? '' : html`                <div class="alert alert-danger">${view.error}</div>
 `}
             <form method="post">
                 <div class="row g-3">
@@ -258,17 +234,13 @@ ${view.error === null ? '' : html`                <div class="alert alert-danger
                         </select>
                         <div class="form-text">${t('Times across the app are shown in this zone. You can change it later in Settings.')}</div>
                     </div>
-                    <div class="col-12 mt-2">
-                        <button type="submit" class="btn btn-primary w-100">${t('Create Admin Account')}</button>
+                    <div class="col-12">
+                        <button type="submit" class="btn il-btn il-btn-go w-100">${t('Create Admin Account')}</button>
                     </div>
                 </div>
             ${antiforgery(view.antiforgery)}</form>
             <script src="${ctx.assets.asset('/js/setup-zone.js')}"></script>
-        </div>
-    </div>
-</div>
-
-`;
+`, '', true);
 }
 
 export function setupPage(ctx: PageContext, view: SetupView): Html {

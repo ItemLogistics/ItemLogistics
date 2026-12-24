@@ -1,0 +1,26 @@
+<div class="il-gate">
+<p class="il-gate-name">
+"ItemLogistics"
+</p>
+<div class="il-sheet il-said">
+<i aria-hidden="true" class="bi bi-exclamation-triangle-fill">
+</i>
+<h1>
+"Etwas ist schiefgelaufen"
+</h1>
+<p>
+"Ein unerwarteter Fehler ist aufgetreten. Bitte erneut versuchen oder den Administrator kontaktieren."
+</p>
+<p class="small">
+"Anfrage-ID:"
+<code>
+"<trace>"
+</code>
+</p>
+<div class="il-said-go">
+<a class="btn il-btn il-btn-go" href="/">
+"Zur Übersicht"
+</a>
+</div>
+</div>
+</div>

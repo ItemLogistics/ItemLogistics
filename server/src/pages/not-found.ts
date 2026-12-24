@@ -21,14 +21,14 @@ export function notFoundPage(ctx: PageContext, key: string | null): Html {
     const module = MODULES.find((m) => m.key === key && ctx.modules[m.key] === false);
     const admin = isInRole(ctx, 'Admin');
     const body = html`
-<div class="text-center py-5" id="page-not-found">
+<div class="il-sheet il-said" id="page-not-found">
     ${mark(112)}
-    <h1 class="mt-3">${t('Page not found')}</h1>
-    <p class="text-muted">${module === undefined ? t('There is no page at this address.') : t('The {0} module is disabled.', t(module.name))}${
+    <h1>${t('Page not found')}</h1>
+    <p>${module === undefined ? t('There is no page at this address.') : t('The {0} module is disabled.', t(module.name))}${
     module !== undefined && !admin ? html` ${t('An administrator can enable the module.')}` : ''}</p>${module === undefined ? html`
-    <p class="text-muted">${t('Nothing here but the cat.')}</p>` : ''}
-    <a href="/" class="btn btn-primary mt-2">${t('Go to Dashboard')}</a>${module !== undefined && admin ? html`
-    <a href="/Settings?tab=modules" class="btn btn-outline-secondary mt-2">${t('Settings → Modules')}</a>` : ''}
+    <p>${t('Nothing here but the cat.')}</p>` : ''}
+    <div class="il-said-go"><a href="/" class="btn il-btn il-btn-go">${t('Go to Dashboard')}</a>${module !== undefined && admin ? html`
+    <a href="/Settings?tab=modules" class="btn il-btn">${t('Settings → Modules')}</a>` : ''}</div>
 </div>
 `;
     return layout(ctx, { title: t('Page not found'), active: null, body });
