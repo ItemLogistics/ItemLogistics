@@ -65,6 +65,21 @@ for (const b of process.argv[3] ? [process.argv[3]] : ['chromium', 'firefox']) {
   await clears('stock levels', '/Reports?tab=stock', '#f-stock-q', '#stock-tbody tr', { set: () => page.check('#f-stock-low'), off: async () => !await page.isChecked('#f-stock-low') });
   ok(!/zzz|true/.test(await kept()), b + ': and not kept for the next visit', await kept());
   await clears('take inventory', '/Reports?tab=inventory', '#f-inv-q', '#rinv-tbody tr');
+  // A piece on a shelf of its own (#10): the filter by location finds its item there, and still where the item is
+  {
+    const store = new DatabaseSync(dbFile(+process.argv[2]), { timeout: 20000 }), item = store.prepare("select Id id, Location at from InventoryItems where SKU='TL-OPM'").get();
+    const shelf = Number(store.prepare("insert into Locations (Name) values ('Own Shelf')").run().lastInsertRowid);
+    store.prepare("insert into ItemUnits (InventoryItemId, SerialNumber, SerialKey, LocationId, CreatedAt) values (?, 'OWN-1', 'OWN-1', ?, '2026-01-01 00:00:00')").run(item.id, shelf);
+    await page.goto('/Reports?tab=inventory');
+    const row = page.locator('#rinv-tbody tr', { hasText: 'TL-OPM' }), all = await left('#rinv-tbody tr');
+    ok((await row.innerText()).includes('Own Shelf: 1'), b + ': take inventory: the shelf of a single piece is named', await row.innerText());
+    await page.selectOption('#f-inv-location', 'Own Shelf');
+    ok(await until(async () => await left('#rinv-tbody tr') === 1) && await row.isVisible(), b + ': take inventory: and the filter by location finds the item there', await left('#rinv-tbody tr'));
+    await page.selectOption('#f-inv-location', item.at);
+    ok(await until(async () => await left('#rinv-tbody tr') > 1) && await row.isVisible() && await left('#rinv-tbody tr') < all, b + ': take inventory: and where the item is', await left('#rinv-tbody tr'));
+    await page.selectOption('#f-inv-location', ''); await until(async () => await left('#rinv-tbody tr') === all);
+    store.prepare('delete from ItemUnits where LocationId=?').run(shelf); store.prepare('delete from Locations where Id=?').run(shelf); store.close();
+  }
   await clears('activity', '/Reports?tab=activity', '#f-act-q', '#ract-tbody tr', { set: () => page.selectOption('#f-act-action', 'Login'), off: async () => await page.inputValue('#f-act-action') === '' });
   await clears('labels', '/Reports?tab=barcodes', '#f-bc-q', '#barcode-grid .barcode-card');
   // A product code finds both of its forms, the 12 digits of a UPC-A and the 13 with a zero in front

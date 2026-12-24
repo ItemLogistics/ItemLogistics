@@ -4,7 +4,7 @@
 // reads the row of the item again and the item beside it; on any other page the window of the item is read again, or the page.
 //
 // An offer: { recordId, itemId, checkedInAt, notes, name, check }. checkedInAt is the time of the return as the answer has it,
-// notes the note of the record from before the return, name that of the item, check whether the pieces were in check.
+// notes the note of the record from before the return, name that of the item, with the serial number of a piece, check whether the pieces were in check.
 (function () {
     const STAYS = 8000, KEPT = 'it-undo';
     const BRAKE = 700;    // ms after the message came in which a click still belongs to the one that booked
@@ -18,7 +18,7 @@
     // answer: that of the return; typed: the note that was sent with it; before: the note the page showed until then. null: it
     // cannot be undone, as a piece of a kit
     window.undoOffer = (answer, { name, check, typed, before }) => (!answer?.checkedInAt || answer.kitCheckoutId ? null
-        : { recordId: answer.id, itemId: answer.inventoryItemId, checkedInAt: answer.checkedInAt, notes: typed ? before || null : answer.notes, name, check: !!check });
+        : { recordId: answer.id, itemId: answer.inventoryItemId, checkedInAt: answer.checkedInAt, notes: typed ? before || null : answer.notes, name: answer.unit ? `${name} (S/N ${answer.unit.serialNumber})` : name, check: !!check });
 
     // Shows the message. isSaid: the page has said it already, so a screen reader does not hear it twice. The window of an item loads its
     // page again when it closes: the message is there again for the rest of its time

@@ -35,13 +35,13 @@ const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCou
 const TODAY = '2026-12-21';
 const list = <T>(...rows: T[]): Some<T> => ({ count: rows.length, rows });
 const OUT: OutRow = { itemId: 8, itemName: 'Drill', itemLocation: 'Shelf', recordId: 31, isKit: false, checkedOutBy: 'alex', clientName: null, quantity: 1,
-    jobNumber: null, notes: null, daysOut: 12 };
+    jobNumber: null, notes: null, daysOut: 12, serial: null };
 const DUE: DueRow = { itemId: 5, itemName: 'Glue', itemLocation: null, sku: null, quantity: 3, date: '2026-12-28', isPast: false };
 const LOW: LowStockRow = { itemId: 7, itemName: 'A <b>', itemLocation: '', sku: 'S-1', available: -3, minimum: 1, isConsumable: true };
-const LOST: LostRow = { itemId: 9, itemName: 'Saw', itemLocation: null, lastCheckedOutBy: 'kim', quantity: 4, lostAt: '2025-03-01 10:20:30.4567' };
+const LOST: LostRow = { itemId: 9, itemName: 'Saw', itemLocation: null, lastCheckedOutBy: 'kim', quantity: 4, lostAt: '2025-03-01 10:20:30.4567', serial: null };
 const FULL: DashboardSummary = { ...EMPTY, totalItems: 3, totalQuantity: -2, checkedOutCount: 5, inCheckCount: 2, items: { free: 6, out: 2, lost: 1 },
     overdue: list(OUT, { ...OUT, itemId: 40, itemName: 'Field Kit', recordId: null, isKit: true, quantity: 3 }),
-    inCheck: list({ itemId: 8, itemName: 'Drill', itemLocation: 'Shelf', recordId: 32, place: 'Returns', quantity: 2, notes: null, days: 0 }),
+    inCheck: list({ itemId: 8, itemName: 'Drill', itemLocation: 'Shelf', recordId: 32, place: 'Returns', quantity: 2, notes: null, days: 0, serial: null }),
     expiring: list({ ...DUE, date: '2025-12-20', isPast: true }, DUE), maintenance: list({ ...DUE, itemId: 6, itemName: 'Lift' }),
     lowStock: list(LOW, { ...LOW, itemId: 17, itemName: 'Lamp', isConsumable: false }),
     otherOut: list({ ...OUT, recordId: 33, daysOut: 7, clientName: 'Ada', quantity: 2 }, { ...OUT, recordId: 34, daysOut: 0, itemId: null, itemName: 'Unknown' }),
@@ -117,6 +117,21 @@ test('a row says who has it, for whom, the job and the note; one whose item is g
     assert.doesNotMatch(row({ itemId: null, recordId: null, itemName: 'Unknown' }), /<button/);
     const kit = row({ itemId: null, recordId: null, isKit: true, itemName: 'Unknown' });
     assert.ok(!kit.includes('<button') && kit.includes('Kit'), kit);
+});
+
+test('a piece with a serial number is named below the item, and by the buttons, that two of one item are told apart (#10)', () => {
+    const serial = 'F&1', body = pageOf({ ...FULL, overdue: list({ ...OUT, serial }), inCheck: list({ ...FULL.inCheck.rows[0]!, quantity: 1, serial }),
+        otherOut: list({ ...OUT, itemName: 'Lamp', daysOut: 1, serial }), lost: list({ ...LOST, quantity: 1, serial }) });
+    const [late, held] = body.split('<li class="il-job">').slice(1) as [string, string];
+    assert.deepEqual([late, held].map((row) => textOf(row.split('</li>')[0]!)),
+        ['12 days Drill S/N F&amp;1 · With alex · Shelf Notes Check In', 'today Drill S/N F&amp;1 · 1 piece · Returns OK, back to stock']);
+    for (const [row, label] of [[late, 'Notes'], [late, 'Check In'], [late, 'Note for the return'], [held, 'OK, back to stock']] as const)
+        assert.ok(row.includes(`aria-label="${label}: Drill (S/N F&amp;1)"`), label);
+    // For the messages of dashboard-todo.js; a row without a number has no such attribute
+    for (const row of [late, held]) assert.match(row, /<button [^>]*data-book="\d+"[^>]* data-piece="Drill \(S\/N F&amp;1\)"/);
+    assert.doesNotMatch(pageOf(FULL), /data-piece/);
+    assert.deepEqual([body.slice(body.indexOf('id="co-rows"')), body.slice(body.indexOf('id="lost-rows"'))].map((part) => textOf(rowOf(part, part.includes('<b>Lamp</b>') ? 'Lamp' : 'Saw'))),
+        ['Lamp S/N F&amp;1 · With alex · Shelf 1 day ago', 'Saw S/N F&amp;1 · Last With: kim · Since Mar 1, 2025 1 piece']);
 });
 
 test('what a role may do: a Viewer has the groups without a button, Staff what it may book, writing is for Admin and Manager', () => {

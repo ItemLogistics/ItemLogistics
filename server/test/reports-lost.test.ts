@@ -36,6 +36,19 @@ test('the row of a written-off piece says who had it and who wrote it off, and i
     assert.deepEqual(jobs.map((j) => [jobUnits(j, 'Lost'), jobUnits(j, 'Written off')]), [[0, 1]]);
 });
 
+test('a lost and a written-off row name their numbered piece, and the shelf it has of its own (#10)', async (t) => {
+    const seed = seeded(t);
+    const unit = (serial: string, more: Values = {}): number => seed.add('ItemUnits', { InventoryItemId: 1, SerialNumber: serial, SerialKey: serial, ...more });
+    seed.add('CheckoutRecords', { ...LOST, UnitId: unit('A') });
+    seed.add('CheckoutRecords', LOST);
+    // Written off, so its number is no longer one of the item
+    seed.add('CheckoutRecords', { ...WRITTEN_OFF, UnitId: unit('B', { RetiredAt: '2026-03-31 23:30:00', LeftStock: 1 }) });
+    assert.deepEqual([(await lost(seed)).rows.map((r) => r.serial), (await writtenOff(seed)).rows.map((r) => r.serial)], [['A', null], ['B']]);
+    seed.add('Locations', { Id: 7, Name: 'Shelf B' });
+    seed.run('UPDATE ItemUnits SET LocationId = 7 WHERE RetiredAt IS NULL');
+    assert.deepEqual([(await lost(seed)).rows.map((r) => r.itemLocation), (await writtenOff(seed)).rows.map((r) => r.itemLocation)], [['Shelf B', 'A1'], ['A1']]);
+});
+
 test('the period counts both days in full', async (t) => {
     const seed = seeded(t);
     seed.add('CheckoutRecords', WRITTEN_OFF);

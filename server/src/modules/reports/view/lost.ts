@@ -6,6 +6,7 @@ import { attrs, html, type Html } from '../../../pages/html.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { isBlank } from '../../../lib/dotnet-case.ts';
 import type { Days } from '../query.ts';
+import { serialLine } from './marks.ts';
 import { pager, PAGERS, periodText, zoneNote } from './pagers.ts';
 
 function writtenOffHead(ctx: PageContext, days: Days, total: number): Html {
@@ -48,9 +49,9 @@ function lostHead(ctx: PageContext, total: number): Html {
 }
 
 const rowOf = (row: LostRow, writtenOff: boolean): Html => html`
-                    <tr data-search="${row.itemName} ${row.lastCheckedOutBy} ${row.clientName ?? ''} ${row.itemLocation ?? ''} ${row.writtenOffBy ?? ''}">
+                    <tr data-search="${row.itemName} ${row.lastCheckedOutBy} ${row.clientName ?? ''} ${row.itemLocation ?? ''} ${row.writtenOffBy ?? ''}${row.serial === null ? '' : ` ${row.serial}`}">
                         <td class="fw-semibold">
-                            ${row.itemName}${writtenOff && !isBlank(row.notes) ? html`
+                            ${row.itemName}${serialLine(row.serial)}${writtenOff && !isBlank(row.notes) ? html`
                             <div class="text-muted small fw-normal text-break" style="min-width:10rem">${row.notes}</div>` : ''}
                         </td>
                         <td class="text-muted small">${row.itemLocation ?? '-'}</td>

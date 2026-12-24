@@ -25,6 +25,13 @@ function desk({ booking = () => {}, open = null, shown = null, inPanel = false }
     return { page, sent, events, toasts, did, kept, undo: () => page.undoCheckIn(OFFER).then(() => 'undone', message => message) };
 }
 
+test('the message names a piece by its serial number (#10), and the note to put back is the one from before the return', () => {
+    const { page } = desk(), answer = { id: 7, inventoryItemId: 5, checkedInAt: OFFER.checkedInAt, notes: 'before' }, more = { name: 'Drill', check: false, typed: '', before: undefined };
+    assert.deepEqual({ ...page.undoOffer(answer, more) }, OFFER);
+    assert.deepEqual({ ...page.undoOffer({ ...answer, unit: { id: 3, serialNumber: 'FXC' }, notes: 'torn' }, { ...more, typed: 'torn', before: 'before' }) }, { ...OFFER, name: 'Drill (S/N FXC)' });
+    assert.equal(page.undoOffer({ ...answer, kitCheckoutId: 1 }, more), null, 'a piece of a kit');
+});
+
 test('pressed at two places while it is on its way: sent once, and both hear what came of it', async () => {
     for (const [refusal, results] of [[null, ['undone', 'undone']], ['Database is busy', ['Database is busy', 'Database is busy']]]) {
         let go; const wait = new Promise(done => { go = done; });

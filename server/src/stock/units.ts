@@ -81,6 +81,23 @@ export async function serialNumbers(db: Db): Promise<Map<number, string[]>> {
     return found;
 }
 
+/**
+ * How many pieces of each reusable item have a shelf of their own, by the name of that shelf; an item without one is not in it.
+ * Pieces that are out count too, as in the quantity: it is where they belong. Read in pages.
+ */
+export async function ownShelves(db: Db): Promise<Map<number, Map<string, number>>> {
+    const found = new Map<number, Map<string, number>>();
+    await pagedRows(db, `SELECT "u"."Id", "u"."InventoryItemId", "l"."Name" FROM "ItemUnits" AS "u"
+        INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
+        INNER JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
+        WHERE "u"."Id" > ? AND "u"."RetiredAt" IS NULL ORDER BY "u"."Id" LIMIT ?`, (r) => {
+        const item = int32(r['InventoryItemId'], 'InventoryItemId'), shelf = String(r['Name']), shelves = found.get(item);
+        if (shelves === undefined) found.set(item, new Map([[shelf, 1]]));
+        else shelves.set(shelf, (shelves.get(shelf) ?? 0) + 1);
+    });
+    return found;
+}
+
 export interface PieceThere {
     readonly itemId: number;
     /** The name of the item */

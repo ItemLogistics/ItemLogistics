@@ -3,12 +3,13 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { openDb, type Db } from '../src/db/sqlite.ts';
+import { dbAccess } from '../src/lib/db-access.ts';
 import { itemById } from '../src/stock/item-row.ts';
 import { CONSUMABLE } from '../src/stock/items.ts';
 import { checkIn, checkOut, markLost, writeOff } from '../src/stock/records.ts';
 import { checkOutKit } from '../src/modules/kits/kit-book.ts';
 import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
-import { freeAndAvailable, hasPiece, openRecordOf, pieceCounts, piecesAt, piecesByLocation, serialKey, unitById, unitsBySerial, unitsOf } from '../src/stock/units.ts';
+import { freeAndAvailable, hasPiece, openRecordOf, ownShelves, pieceCounts, piecesAt, piecesByLocation, serialKey, unitById, unitsBySerial, unitsOf } from '../src/stock/units.ts';
 import { items } from './item-helpers.ts';
 import { sql } from './stock-helpers.ts';
 import { addUnit, type Cells } from './stock-read-helpers.ts';
@@ -122,7 +123,7 @@ test('what an older release leaves: more pieces than the quantity, pieces on a c
     assert.equal(s.counts(glue), null);
 });
 
-test('the reads: by Id, by serial number in any case, of an item, and with an own shelf at a location', (t) => {
+test('the reads: by Id, by serial number in any case, of an item, and with an own shelf at a location', async (t) => {
     const s = pieces(t);
     const shelf = s.insert('Locations', { Name: 'Shelf A' }), other = s.insert('Locations', { Name: 'Shelf B' });
     const saw = s.reusable('Saw', 3), drill = s.reusable('Drill', 3);
@@ -143,6 +144,12 @@ test('the reads: by Id, by serial number in any case, of an item, and with an ow
         ]);
         assert.deepEqual([...piecesByLocation(db)].sort(), [[shelf, 3], [other, 1]]);
     });
+    // By item and name for Take Inventory: a consumable has no pieces, whatever an older release left, nor is a shelf that is gone one
+    const glue = s.reusable('Glue', 1);
+    s.add(glue, 'A', { LocationId: shelf });
+    sql(s.file, 'UPDATE InventoryItems SET ItemType = ? WHERE Id = ?', CONSUMABLE, glue);
+    s.add(drill, 'Q', { LocationId: 999 });
+    assert.deepEqual(await dbAccess(s.file).readPaged(ownShelves), new Map([[saw, new Map([['Shelf A', 1], ['Shelf B', 1]])], [drill, new Map([['Shelf A', 2]])]]));
 });
 
 test('the open or lost record of a piece, and whether it may leave the shelf', async (t) => {

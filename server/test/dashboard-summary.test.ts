@@ -233,6 +233,38 @@ test('a kit that is out is one row with the pieces of all its members, also when
     assert.deepEqual((await summary(file)).overdue.rows.map((r) => [r.itemName, r.itemId, r.recordId, r.isKit]), [['Drill', null, null, true]]);
 });
 
+test('a numbered piece that is out, in check or lost is named; a kit that has one is not (#10)', async (t) => {
+    const file = signinDb(t), drill = addItem(file, 'Drill', { type: REUSABLE, quantity: 9, out: 4, lost: 1 }), kit = addItem(file, 'Field Kit', { type: KIT });
+    const numbered = (serial: string, where = "Id = (SELECT max(Id) FROM CheckoutRecords)"): void => {
+        sql(file, "INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (?, ?, ?, '2026-01-01')", drill, serial, serial);
+        sql(file, `UPDATE CheckoutRecords SET UnitId = (SELECT max(Id) FROM ItemUnits) WHERE ${where}`);
+    };
+    const days = (n: number): string => efText(NOW - n * DAY);
+    checkout(file, drill, days(9));
+    numbered('late');
+    checkout(file, drill, days(2));
+    numbered('out');
+    checkout(file, drill, days(1));
+    checkout(file, drill, days(1));
+    numbered('held');
+    sql(file, "INSERT INTO Locations (Id, Name) VALUES (70, 'Returns')");
+    sql(file, 'INSERT INTO CheckRecords (CheckoutRecordId, LocationId) SELECT max(Id), 70 FROM CheckoutRecords');
+    checkout(file, drill, days(3), { lost: true, in: days(1) });
+    numbered('lost');
+    sql(file, "INSERT INTO Clients (Id, FirstName, CreatedAt, UpdatedAt) VALUES (1, 'Ada', '2026-01-01', '2026-01-01')");
+    const loan = kitOut(file, kit, days(3), [[drill, 1]]);
+    numbered('member', `KitCheckoutId = ${loan}`);
+    const s = await summary(file), of = (list: { rows: readonly { itemName: string; serial: string | null }[] }) => list.rows.map((r) => [r.itemName, r.serial]);
+    assert.deepEqual([of(s.overdue), of(s.otherOut), of(s.inCheck), of(s.lost)],
+        [[['Drill', 'late']], [['Field Kit', null], ['Drill', 'out'], ['Drill', null]], [['Drill', 'held']], [['Drill', 'lost']]]);
+    // With a shelf of its own the piece belongs there; the rest and the kit are where their item is
+    sql(file, "INSERT INTO Locations (Id, Name) VALUES (71, 'Shelf B')");
+    sql(file, 'UPDATE ItemUnits SET LocationId = 71');
+    sql(file, "UPDATE InventoryItems SET Location = 'Shelf A'");
+    const own = await summary(file), shelves = (list: { rows: readonly { itemLocation: string | null }[] }) => list.rows.map((r) => r.itemLocation);
+    assert.deepEqual([shelves(own.overdue), shelves(own.otherOut), shelves(own.inCheck), shelves(own.lost)], [['Shelf B'], ['Shelf A', 'Shelf B', 'Shelf A'], ['Shelf B'], ['Shelf B']]);
+});
+
 test('in check: by the calendar of the site\'s zone, never overdue, the place by its name', async (t) => {
     const file = signinDb(t), drill = addItem(file, 'Drill', { type: REUSABLE, quantity: 9, out: 4, location: 'Shelf' });
     sql(file, "INSERT INTO Locations (Id, Name) VALUES (70, 'Returns'), (71, 'Gone')");

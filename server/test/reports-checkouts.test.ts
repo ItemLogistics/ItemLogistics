@@ -110,15 +110,31 @@ for (const lang of LANGUAGES)
 
 test('the export uses the separator of the language', async (t) => {
     const rows = await list(seeded(t), { ...ALL, show: 'WrittenOff' });
-    assert.equal((await checkoutsCsv(rows, 'en')).join(''), 'Client,Person,Item,SKU,Quantity,Status,CheckedOut (UTC),Ended (UTC),Job,Notes,Kit\n'
-        + 'Müller GmbH,Gone,Ladder,LA-1,1,Written off,2025-12-31 12:00,2026-03-26 12:00,,,\n');
+    assert.equal((await checkoutsCsv(rows, 'en')).join(''), 'Client,Person,Item,SKU,Quantity,Status,CheckedOut (UTC),Ended (UTC),Job,Notes,Kit,SerialNumber\n'
+        + 'Müller GmbH,Gone,Ladder,LA-1,1,Written off,2025-12-31 12:00,2026-03-26 12:00,,,,\n');
     assert.equal((await checkoutsCsv(rows.map((r) => ({ ...r, itemName: 'a;b' })), 'de')).join('').split('\n')[1],
-        'Müller GmbH;Gone;"a;b";LA-1;1;Written off;2025-12-31 12:00;2026-03-26 12:00;;;');
+        'Müller GmbH;Gone;"a;b";LA-1;1;Written off;2025-12-31 12:00;2026-03-26 12:00;;;;');
 });
 
 test('the export has the job, the notes and the kit of a checkout', async (t) => {
     const rows = await list(seeded(t), { ...OUT, text: 'j-7' });
-    assert.equal((await checkoutsCsv(rows, 'en')).join('').split('\n')[1], 'Acme,Kit,Ladder,LA-1,1,Checked out,2026-03-29 12:00,,J-7,"two; three",Install kit');
+    assert.equal((await checkoutsCsv(rows, 'en')).join('').split('\n')[1], 'Acme,Kit,Ladder,LA-1,1,Checked out,2026-03-29 12:00,,J-7,"two; three",Install kit,');
+});
+
+test('a checkout names its numbered piece, also one that was removed since, in the file last, and the text finds it (#10)', async (t) => {
+    const seed = seeded(t);
+    const unit = (serial: string, more: Values = {}): number => seed.add('ItemUnits', { InventoryItemId: DRILL, SerialNumber: serial, SerialKey: serial.toUpperCase(), ...more });
+    seed.add('CheckoutRecords', { CheckedOutBy: 'Ann', InventoryItemId: DRILL, UnitId: unit('FXCblt'), CheckedOutAt: at(NOW - DAY) });
+    seed.add('CheckoutRecords', { CheckedOutBy: 'Bob', InventoryItemId: DRILL, UnitId: unit('OLD-1', { RetiredAt: at(NOW), LeftStock: 1 }), CheckedOutAt: at(NOW - DAY), CheckedInAt: at(NOW) });
+    assert.deepEqual((await list(seed, { ...ALL, text: 'drill' })).map((r) => [r.checkedOutBy, r.serial]), [['Ann', 'FXCblt'], ['Long', null], ['Bob', 'OLD-1'], ['Back', null], ['Old', null]]);
+    for (const [text, expected] of [['cBLT', 'Ann'], ['old-', 'Bob'], ['S/N', '']] as const) assert.equal(await names(seed, { ...ALL, text }), expected, text);
+    assert.equal((await checkoutsCsv(await list(seed, { ...OUT, text: 'fxc' }), 'en')).join('').split('\n')[1], ',Ann,Drill,DR-1,1,Checked out,2026-03-30 12:00,,,,,FXCblt');
+    // On a shelf of its own the piece is there and not where the item is, for the text as well
+    seed.add('Locations', { Id: 70, Name: 'Own Shelf' });
+    const before = (await list(seed, { ...ALL, text: 'drill' })).map((r) => r.itemLocation);
+    seed.run("UPDATE ItemUnits SET LocationId = 70 WHERE SerialNumber = 'FXCblt'");
+    assert.deepEqual((await list(seed, { ...ALL, text: 'drill' })).map((r) => r.itemLocation), ['Own Shelf', ...before.slice(1)]);
+    assert.equal(await names(seed, { ...ALL, text: 'own shelf' }), 'Ann');
 });
 
 test('what was used for a client is added to its window, less what came back unused', async (t) => {

@@ -2,7 +2,7 @@
 // app's client tests), the JSON with every member, the file of each state, its name, the roles and the database gone.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CONSUMABLE, KIT, REUSABLE, add, addClient, addItem, addRecord } from './stock-read-helpers.ts';
+import { CONSUMABLE, KIT, REUSABLE, add, addClient, addItem, addRecord, addUnit } from './stock-read-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 import { answer, JSON_TYPE, setting, stepApp } from './step7-helpers.ts';
 
@@ -78,6 +78,11 @@ test('a row has every member in its order, the times as the API writes them', as
         id: 3, ...shared, quantity: 1, checkedOutAt: '2026-02-20T10:00:00.000Z', checkedInAt: '2026-02-23T10:00:00.000Z', writtenOffAt: '2026-02-24T10:00:00.123Z',
         writtenOffBy: 'kim', jobNumber: null, notes: null, standing: 'Written off', daysOut: 3, endedAt: '2026-02-24T10:00:00.123Z', isOverdue: false,
     }));
+    // Only the row of a numbered piece has one member more, at the end (#10)
+    const piece = addUnit(file, DRILL, 'FXC');
+    addRecord(file, 8, DRILL, { ClientId: MUELLER, UnitId: piece, CheckedOutAt: '2026-03-02 10:00:00' });
+    const [numbered] = await (await call(`/api/clients/${MUELLER}/history`)).json() as Record<string, unknown>[];
+    assert.deepEqual([numbered!['id'], Object.keys(numbered!), numbered!['serialNumber']], [8, [...Object.keys(rows[0]!), 'serialNumber'], 'FXC']);
     // An item that is gone has the request's word for it
     addRecord(file, 9, 77, { ClientId: ACME });
     const gone = await (await call(`/api/clients/${ACME}/history`, { culture: 'de' })).json() as Row[];
@@ -91,10 +96,10 @@ test('the file: the rows of the asked state in the order of the window; every ot
     const get = (query: string, culture = 'en') => call(`/api/clients/${MUELLER}/history.csv${query}`, { roles: 'Staff', culture });
     const all = (await (await get('')).text()).trimEnd().split('\n').slice(1);
     // A cell that starts with a line feed is guarded: it stands in quotes and goes over two lines
-    assert.deepEqual(all, [',Sam,Drill,DR-1,2,Checked out,2026-02-20 10:00,,J-1,"\'', 'line",'].concat([
-        'Müller GmbH,Müller GmbH,Screws,,3,Used,2026-03-01 08:00,2026-03-01 08:00,,,', 'Müller GmbH,Sam,Drill,DR-1,1,Returned,2026-02-20 10:00,2026-02-25 10:00,,,',
-        'Müller GmbH,Sam,Drill,DR-1,1,Written off,2026-02-20 10:00,2026-02-24 10:00,,,', 'Müller GmbH,Sam,Drill,DR-1,1,Lost,2026-02-20 10:00,2026-02-22 10:00,,,',
-        'Müller GmbH,Sam,Drill,DR-1,1,Returned,2026-02-20 10:00,2026-02-21 10:00,,,']).map((l, i) => (i === 0 ? `Müller GmbH${l}` : l)));
+    assert.deepEqual(all, [',Sam,Drill,DR-1,2,Checked out,2026-02-20 10:00,,J-1,"\'', 'line",,'].concat([
+        'Müller GmbH,Müller GmbH,Screws,,3,Used,2026-03-01 08:00,2026-03-01 08:00,,,,', 'Müller GmbH,Sam,Drill,DR-1,1,Returned,2026-02-20 10:00,2026-02-25 10:00,,,,',
+        'Müller GmbH,Sam,Drill,DR-1,1,Written off,2026-02-20 10:00,2026-02-24 10:00,,,,', 'Müller GmbH,Sam,Drill,DR-1,1,Lost,2026-02-20 10:00,2026-02-22 10:00,,,,',
+        'Müller GmbH,Sam,Drill,DR-1,1,Returned,2026-02-20 10:00,2026-02-21 10:00,,,,']).map((l, i) => (i === 0 ? `Müller GmbH${l}` : l)));
     const lines = async (query: string): Promise<string[]> => {
         const text = await (await get(query)).text();
         return all.filter((line) => text.includes(`${line}\n`));
@@ -118,7 +123,7 @@ test('the file is named after the client and the day in the time zone of the sit
             [200, 'text/csv', `attachment; filename=client-99-${day}.csv; filename*=UTF-8''client-99-${day}.csv`]);
         // Nobody with this Id: only the head line
         const bytes = Buffer.from(await res.arrayBuffer());
-        assert.equal(bytes.toString('utf8'), '\ufeffClient,Person,Item,SKU,Quantity,Status,CheckedOut (UTC),Ended (UTC),Job,Notes,Kit\n');
+        assert.equal(bytes.toString('utf8'), '\ufeffClient,Person,Item,SKU,Quantity,Status,CheckedOut (UTC),Ended (UTC),Job,Notes,Kit,SerialNumber\n');
         assert.equal(Number(res.headers.get('content-length')), bytes.length);
     }
 });

@@ -121,15 +121,15 @@ const reportItem = (v: string): ReportItem => ({
 });
 const checkoutRow = (v: string): CheckoutRow => ({
     id: 1, itemId: 1, itemName: v, itemLocation: v, sku: v, kitName: v, checkedOutBy: v, storedBy: v, clientId: 7, clientName: v, quantity: 1, checkedOutAt: TIME,
-    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21,
+    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v,
 });
 const lostRow = (v: string): LostRow => ({
     itemId: 1, itemName: v, itemLocation: v, sku: v, lastCheckedOutBy: v, storedBy: v, clientName: v, quantity: 1, lostAt: TIME, jobNumber: v, notes: v,
-    writtenOffAt: TIME, writtenOffBy: v,
+    writtenOffAt: TIME, writtenOffBy: v, serial: v,
 });
 const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
     stock: (v) => stockTab(ctx, { rows: [{ item: reportItem(v), available: 3, low: true }], totalItems: 1, totalQuantity: 5, lowStockCount: 1 }, DAY, new Map([[1, 1]])),
-    inventory: (v) => inventoryTab(ctx, [{ item: reportItem(v), available: 3 }], new Map()),
+    inventory: (v) => inventoryTab(ctx, [{ item: reportItem(v), available: 3 }], new Map(), new Map([[1, new Map([[v, 2]])]])),
     kits: (v) => kitsTab(ctx, [{ kit: reportItem(v), buildable: 0, memberCount: 1, shortfalls: [{ item: reportItem(v), perKit: 2, available: 1, short: 1 }], withoutQuantity: [reportItem(v)] }]),
     reconcile: (v) => reconcileTab(ctx, [{ kitCheckoutId: 1, kitItemId: 1, kitName: v, checkedOutBy: v, checkedOutAt: TIME, checkedInAt: TIME, lines: [] }]),
     expiry: (v) => expiryTab(ctx, { expired: [{ item: reportItem(v), expiry: DAY, days: -1 }], expiring: [{ item: reportItem(v), expiry: DAY, days: 3 }] }),
@@ -148,7 +148,7 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
     }),
     jobs: (v) => jobsTab(ctx, { client: v, jobNumber: v, item: v, show: 'All' }, [{
         jobNumber: v, lastActivityAt: TIME, consumables: [{ itemName: v, quantityUsed: 1, client: v }],
-        reusables: [{ itemName: v, checkouts: [{ who: 'Sam', quantity: 1, checkedOutAt: TIME, endedAt: null, duration: 1n, standing: 'Lost', client: v }] }],
+        reusables: [{ itemName: v, checkouts: [{ who: 'Sam', quantity: 1, checkedOutAt: TIME, endedAt: null, duration: 1n, standing: 'Lost', client: v, serial: v }] }],
     }]),
     lost: (v) => lostTab(ctx, { writtenOff: true, from: DAY, to: DAY }, { rows: [lostRow(v)], total: 1 }),
 };

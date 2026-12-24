@@ -39,6 +39,8 @@ export interface JobCheckout {
     readonly duration: bigint;
     readonly standing: Standing;
     readonly client: string | null;
+    /** The serial number of the piece; null: none is known */
+    readonly serial: string | null;
 }
 
 export interface JobReusable {
@@ -134,7 +136,7 @@ export async function jobReport(db: Db, filter: JobFilter, { lang, now, deleted 
             itemName: nameOf(itemId),
             checkouts: sortBy(group.map((c) => ({ c, out: efTicks(c.checkedOutAt) })), (a, b) => ascending(a.out, b.out)).map(({ c }) => ({
                 who: c.checkedOutBy, quantity: c.quantity, checkedOutAt: c.checkedOutAt, endedAt: c.checkedInAt, duration: timeOut(c, nowTicks),
-                standing: standing(c), client: clientOf(c.clientId),
+                standing: standing(c), client: clientOf(c.clientId), serial: c.serial,
             })),
         }));
         return sortBy(taken, (a, b) => byText(a.itemName, b.itemName));

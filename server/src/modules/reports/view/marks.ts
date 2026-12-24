@@ -25,6 +25,10 @@ const STANDINGS: Readonly<Record<Standing, readonly [Tone, string]>> = {
 /** What became of a checkout. */
 export const standing = (ctx: PageContext, state: Standing): Html => mark(...STANDINGS[state], standingText(ctx.texts, state), '');
 
+/** Below the name of an item: the serial number of the piece the row is about (#10), nothing without one. */
+export const serialLine = (serial: string | null): Html | string => (serial === null ? '' : html`
+                            <div class="text-muted small fw-normal text-break">S/N ${serial}</div>`);
+
 /** The figures above a list: a number and what it counts. */
 export const figures = (...all: readonly (readonly [number, string])[]): Html => html`
     <div class="il-sheet il-rep-figs mb-3 no-print">${join(all.map(([number, text]) => html`

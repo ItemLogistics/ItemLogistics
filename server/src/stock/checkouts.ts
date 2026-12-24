@@ -25,6 +25,10 @@ export interface CheckoutRecord {
     readonly kitCheckoutId: number | null;
     /** In check, or it was: place is the name of the check place, null when that is gone. */
     readonly check: { readonly place: string | null } | null;
+    /** The serial number of the piece it is about (#10), also of one that was removed since; null: none is known. */
+    readonly serial: string | null;
+    /** The shelf that piece has of its own, by name; null: it belongs where its item is. */
+    readonly shelf: string | null;
 }
 
 /** Where a checkout stands, the untranslated text. */
@@ -41,10 +45,12 @@ function record(r: Row): CheckoutRecord {
         jobNumber: textColumn(r['JobNumber']), writtenOffAt: textColumn(r['WrittenOffAt']), writtenOffBy: textColumn(r['WrittenOffBy']),
         kitCheckoutId: idColumn(r['KitCheckoutId'], 'KitCheckoutId'),
         check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']) },
+        serial: textColumn(r['SerialNumber']), shelf: textColumn(r['OwnShelf']),
     };
 }
 
-const SELECT = `SELECT "i".*, ${MARK_COLUMNS} FROM "CheckoutRecords" AS "i" ${markJoin('i')}`;
+const SELECT = `SELECT "i".*, "u"."SerialNumber", "s"."Name" AS "OwnShelf", ${MARK_COLUMNS} FROM "CheckoutRecords" AS "i"
+    LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "i"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId" ${markJoin('i')}`;
 
 async function byId(db: Db, where = '', ...params: string[]): Promise<CheckoutRecord[]> {
     const records: CheckoutRecord[] = [];

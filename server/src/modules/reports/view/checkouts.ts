@@ -10,7 +10,7 @@ import { cultureCompareIgnoreCase, sortBy } from '../../../lib/collate.ts';
 import { endedAt } from '../../../stock/checkouts.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import { CHECKOUT_STATES, type CheckoutState } from '../query.ts';
-import { mark, standing } from './marks.ts';
+import { mark, serialLine, standing } from './marks.ts';
 import { pager, PAGERS, periodText, standingText, zoneNote } from './pagers.ts';
 
 /** The rows the pager shows first. The browser is much faster if the others start hidden. */
@@ -109,7 +109,7 @@ function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boole
     return html`
                     <tr class="${overdue ? 'il-paper-warn' : ''}"${attrs({ style: index < FIRST_ROWS ? null : 'display:none!important' })}>
                         <td class="fw-semibold">
-                            ${row.itemName}${row.kitName === null ? '' : html`
+                            ${row.itemName}${serialLine(row.serial)}${row.kitName === null ? '' : html`
                             <div class="text-muted small fw-normal">${t('Kit: {0}', row.kitName)}</div>`}${row.jobNumber === null ? '' : html`
                             <div class="text-muted small fw-normal">${t('Job {0}', row.jobNumber)}</div>`}
                         </td>${onlyOut ? html`

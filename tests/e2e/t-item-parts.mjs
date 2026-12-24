@@ -33,6 +33,9 @@ db("update InventoryItems set AllowPartial=1, Quantity=0 where Id=?", kit.id);
 for (const { id } of [tool, consumable, kit]) db("insert into SafetyDataSheets(InventoryItemId,Source,ChemicalName,SignalWord,Pictograms,HazardStatements,FetchedAt) values(?,'PubChem','Acetone','Danger','Flammable','H225','2026-01-01 00:00:00')", id);
 for (const { id } of [tool, consumable, kit]) db("insert or replace into ItemCosts(InventoryItemId,UnitCost,UpdatedAt) values(?,'12.50','2026-01-01 00:00:00')", id);
 db("insert into CheckoutRecords(InventoryItemId,Quantity,CheckedOutBy,CheckedOutAt,CheckedInAt,IsLost,JobNumber) values(?,1,'Sam','2026-01-02 10:00:00','2026-01-03 10:00:00',0,'J-15')", tool.id);
+// And one of a piece whose serial number was removed since (#10)
+const piece = db("insert into ItemUnits(InventoryItemId,SerialNumber,SerialKey,CreatedAt,RetiredAt) values(?,'PC-<b>7','PC-<B>7','2026-01-01 00:00:00','2026-01-05 10:00:00') returning Id id", tool.id)[0].id;
+db("insert into CheckoutRecords(InventoryItemId,Quantity,CheckedOutBy,CheckedOutAt,CheckedInAt,IsLost,JobNumber,UnitId) values(?,1,'Alex','2026-01-03 10:00:00','2026-01-04 10:00:00',0,'J-16',?)", tool.id, piece);
 // A kit without anything in it that is out, one for each state
 const putOut = () => { db("insert into KitCheckouts(KitItemId,CheckedOutBy,Quantity,CheckedOutAt,IsLost,NeedsReconciliation) values(?,'Kim',1,'2026-01-02 10:00:00',0,0)", kit.id); return db('select max(Id) id from KitCheckouts')[0].id; };
 const kitOut = id => db('select CheckedInAt back, IsLost lost from KitCheckouts where Id=?', id)[0];
@@ -75,7 +78,8 @@ const WORK = {
   },
   async jobs(at) {
     const win = await view(tool); await tab(win, 'jobs'); const rows = win.locator('#jobs-list tbody tr'); await rows.first().waitFor();
-    await win.locator('#jobs-summary button', { hasText: 'J-15' }).click(); ok(await rows.count() === 1 && (await rows.first().innerText()).includes('Sam'), `${at}: the jobs of the item, filtered`);
+    await win.locator('#jobs-summary button', { hasText: 'J-15' }).click(); ok(await rows.count() === 1 && (await rows.first().innerText()).includes('Sam') && !(await rows.first().innerText()).includes('S/N'), `${at}: the jobs of the item, filtered`);
+    await win.locator('#jobs-filter').fill('pc-<b>7'); ok(await until(async () => await rows.count() === 1) && /Alex\s+S\/N PC-<b>7/.test(await rows.first().innerText()), `${at}: the serial number of a piece is shown, and found`, await rows.allInnerTexts());
   },
   async kits(at) {
     const out = () => db('select Id id from KitCheckouts where KitItemId=? and CheckedInAt is null and IsLost=0 order by Id desc', kit.id).map(k => k.id), before = out();
