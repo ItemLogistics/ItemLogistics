@@ -1,8 +1,9 @@
 // What the lists of the overview share (#199).
 import { REPORT_READERS } from '../../reports/tabs.ts';
 import { isInRole, type PageContext } from '../../../pages/context.ts';
-import { html, join, num, type Html } from '../../../pages/html.ts';
+import { attrs, html, join, num, type Html } from '../../../pages/html.ts';
 import { frameFlags } from '../../../pages/layout/flags.ts';
+import { itemText } from '../../../stock/units.ts';
 
 type Texts = PageContext['texts'];
 type Part = Html | string | null;
@@ -21,6 +22,15 @@ export const notes = (text: string | null): Html | string => (text === null ? ''
 export const opener = (itemId: number | null, name: string, below: Html): Html => (itemId === null
     ? html`<div class="il-open"><b>${name}</b><small>${below}</small></div>`
     : html`<button type="button" class="il-open" onclick="openItemModal(${num(itemId)})"><b>${name}</b><small>${below}</small></button>`);
+
+/** The serial number of the piece a row is about (#10), the first word of the line below the name. */
+export const serialPart = (serial: string | null): string | null => (serial === null ? null : `S/N ${serial}`);
+
+/** The name a button gives the item it is about: Drill (S/N FXC). */
+export const namedPiece = (name: string, serial: string | null): string => itemText({ name }, { unit: serial === null ? null : { serialNumber: serial } });
+
+/** The same for dashboard-todo.js, which names the piece in its messages; an item without a serial number has no such attribute. */
+export const pieceAttr = (name: string, serial: string | null): Html => attrs({ 'data-piece': serial === null ? null : namedPiece(name, serial) });
 
 /** "3 pieces", only when it is not one. */
 export const pieces = ({ tn }: Texts, quantity: number): string | null => (quantity > 1 ? tn(quantity, '{0} piece', '{0} pieces') : null);

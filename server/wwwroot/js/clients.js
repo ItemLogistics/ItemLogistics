@@ -82,6 +82,7 @@ function showClientHistory(id, history, show) {
         var details = [r.jobNumber && t('Job {0}', r.jobNumber), r.kitName && t('Kit: {0}', r.kitName)].filter(Boolean).join(', ');
         var ended   = r.endedAt && r.standing !== 'Used' ? window.fmtUtc(r.endedAt, 'date') + (r.writtenOffBy ? ', ' + r.writtenOffBy : '') : '';
         return '<tr><td><span class="fw-semibold">' + escHtml(r.itemName) + '</span>' +
+                    (r.serialNumber ? '<div class="text-muted small text-break">S/N ' + escHtml(r.serialNumber) + '</div>' : '') +
                     (details ? '<div class="text-muted small">' + escHtml(details) + '</div>' : '') + '</td>' +
                '<td class="text-end">' + r.quantity + '</td>' +
                '<td class="text-muted">' + escHtml(window.fmtUtc(r.checkedOutAt, 'date')) + '</td>' +

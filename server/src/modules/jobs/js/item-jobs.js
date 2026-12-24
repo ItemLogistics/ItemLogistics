@@ -39,12 +39,12 @@ window.renderJobHistory = function () {
         `<button type="button" class="btn btn-sm btn-outline-secondary" data-job="${esc(j)}">${esc(j)}</button>`).join('');
     summary.querySelectorAll('button').forEach(b => b.onclick = () => filterJobHistory(b.dataset.job));
 
-    const rows = _jobHistory.filter(e => !query || `${e.jobNumber} ${e.who}`.toLowerCase().includes(query));
+    const rows = _jobHistory.filter(e => !query || `${e.jobNumber} ${e.who} ${e.serialNumber ?? ''}`.toLowerCase().includes(query));
     document.getElementById('jobs-list').innerHTML = rows.length
         ? `<table class="table table-sm mb-0">
             <thead><tr><th>${t('Job')}</th><th>${t('Date')}</th><th>${t('Who')}</th><th>${t('Action')}</th><th class="text-end">${t('Qty')}</th></tr></thead>
             <tbody>${rows.map(e => `<tr><td>${esc(e.jobNumber)}</td><td>${window.fmtUtc(e.at, 'date')}</td>
-                <td>${esc(e.who)}</td><td>${esc(t(e.action))}</td><td class="text-end">${e.quantity}</td></tr>`).join('')}</tbody>
+                <td>${esc(e.who)}${e.serialNumber ? `<div class="text-muted small text-break">S/N ${esc(e.serialNumber)}</div>` : ''}</td><td>${esc(t(e.action))}</td><td class="text-end">${e.quantity}</td></tr>`).join('')}</tbody>
           </table>`
         : `<p class="text-muted">${_jobHistory.length ? t('No matching entries.') : t('No job numbers recorded for this item yet.')}</p>`;
 };

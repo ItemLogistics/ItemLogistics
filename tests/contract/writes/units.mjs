@@ -94,4 +94,7 @@ export default [
     scan('unit-scan-shelf', `LOC${place.shelf}`),
     scan('unit-scan-own-shelf', `LOC${place.own}`),
     scan('unit-scan-check-place', `LOC${place.check}`),
+    // The number in the list of the checkouts, which its text finds, and in the jobs of an item
+    ...both({ ...get('unit-csv', '/Reports?handler=ExportCheckoutsCsv&show=All&from=&q=u-read'), bytes: true }),
+    { ...get('unit-jobs', `/api/jobs/item/${item.scanOut}`, '/api/jobs/item/{id:int}'), after: 'unit-list-out' },
 ];

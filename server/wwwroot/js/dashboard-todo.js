@@ -27,7 +27,8 @@
     async function book(button, byKey) {
         const id = button.dataset.book;
         if (button.disabled || booking.has(id)) return;
-        const at = names().indexOf(rowOf(button).querySelector('.il-open')), name = rowOf(button).querySelector('.il-open b').textContent;
+        const at = names().indexOf(rowOf(button).querySelector('.il-open')), item = rowOf(button).querySelector('.il-open b').textContent;
+        const name = button.dataset.piece ?? item;    // with the serial number of a piece
         const note = noteOf(id), notes = note?.hidden ? '' : note?.value.trim();    // one that was put away is not sent
         booking.add(id);
         failed.delete(id);
@@ -39,7 +40,7 @@
         try {
             // Without a note none is sent, so that the record keeps the one it has
             const answer = await apiSend('/api/inventory/checkin', notes ? { recordId: Number(id), notes } : { recordId: Number(id) });
-            offer = undoOffer(await answer.json().catch(() => null), { name, check: 'check' in button.dataset, typed: notes, before });
+            offer = undoOffer(await answer.json().catch(() => null), { name: item, check: 'check' in button.dataset, typed: notes, before });
         } catch (message) {
             booking.delete(id);
             failed.set(id, { name, message });
@@ -60,6 +61,7 @@
         const row = rowOf(button), text = 'check' in button.dataset ? t('Back in stock.') : t('Checked in.');
         row.classList.add('il-done');
         row.querySelector('.il-much').innerHTML = '<i class="bi bi-check-lg il-ok" aria-hidden="true"></i>';
+        row.querySelector('.il-open b').textContent = name;    // with the serial number of a piece, which the line below had
         row.querySelector('.il-open small').textContent = notes ? `${text} · ${notes}` : text;
         noteOf(id)?.remove();
         if (done.has(id)) row.querySelector('.il-act').innerHTML = `<button type="button" class="btn il-btn" data-undo="${id}" aria-label="${escHtml(t('Undo'))}: ${escHtml(name)}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>${escHtml(t('Undo'))}</button>`;

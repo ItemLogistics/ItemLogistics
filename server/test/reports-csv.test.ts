@@ -24,16 +24,16 @@ const job = (jobNumber: string, who: string): JobSummary => ({
     consumables: [{ itemName: 'Screws, wood', quantityUsed: 11, client: null }, { itemName: 'Glue', quantityUsed: 2, client: 'Müller' }],
     reusables: [{
         itemName: 'Drill',
-        checkouts: [{ who, quantity: 1, checkedOutAt: MONDAY, endedAt: '2026-03-02 10:30:59.9999999', duration: 91n * 600_000_000n - 1n, standing: 'Returned', client: 'Acme' }],
+        checkouts: [{ who, quantity: 1, checkedOutAt: MONDAY, endedAt: '2026-03-02 10:30:59.9999999', duration: 91n * 600_000_000n - 1n, standing: 'Returned', client: 'Acme', serial: 'FXC' }],
     }],
 });
 
 test('there is one row per consumable and per checkout, with the duration in whole minutes, the rest cut', async () => {
     const lines = (await jobsCsv([job('J-1', 'Sam')], 'en')).join('').split('\n');
-    assert.deepEqual(lines, ['Job,Item,Type,Quantity,Who,CheckedOut (UTC),Ended (UTC),MinutesOut,Status,Client',
-        'J-1,"Screws, wood",Consumable,11,,,,,,', 'J-1,Glue,Consumable,2,,,,,,Müller', 'J-1,Drill,Reusable,1,Sam,2026-03-02 09:00,2026-03-02 10:30,90,Returned,Acme', '']);
+    assert.deepEqual(lines, ['Job,Item,Type,Quantity,Who,CheckedOut (UTC),Ended (UTC),MinutesOut,Status,Client,SerialNumber',
+        'J-1,"Screws, wood",Consumable,11,,,,,,,', 'J-1,Glue,Consumable,2,,,,,,Müller,', 'J-1,Drill,Reusable,1,Sam,2026-03-02 09:00,2026-03-02 10:30,90,Returned,Acme,FXC', '']);
     assert.deepEqual((await jobsCsv([job('J-1', 'Sam')], 'de')).join('').split('\n').slice(1),
-        ['J-1;"Screws, wood";Consumable;11;;;;;;', 'J-1;Glue;Consumable;2;;;;;;Müller', 'J-1;Drill;Reusable;1;Sam;2026-03-02 09:00;2026-03-02 10:30;90;Returned;Acme', '']);
+        ['J-1;"Screws, wood";Consumable;11;;;;;;;', 'J-1;Glue;Consumable;2;;;;;;Müller;', 'J-1;Drill;Reusable;1;Sam;2026-03-02 09:00;2026-03-02 10:30;90;Returned;Acme;FXC', '']);
 });
 
 test('the minutes of a checkout stamped after the clock are cut toward 0 too', async () => {
@@ -54,15 +54,15 @@ test('a text that starts with = or @ gets an apostrophe', async () => {
 test('the lost pieces have one line for each record', async () => {
     const lost: LostRow = {
         itemId: 1, itemName: 'Drill, large', itemLocation: 'A1', sku: 'DR-1', lastCheckedOutBy: '=Sam', storedBy: '=Sam', clientName: null, quantity: 2, lostAt: '2026-03-02 09:05:00',
-        jobNumber: 'J-7', notes: 'two\nlines', writtenOffAt: '2026-03-03 09:05:00', writtenOffBy: 'kim',
+        jobNumber: 'J-7', notes: 'two\nlines', writtenOffAt: '2026-03-03 09:05:00', writtenOffBy: 'kim', serial: '=1+1',
     };
     const lamp: LostRow = { ...lost, itemId: 2, itemName: 'Lamp', itemLocation: null, sku: null, lastCheckedOutBy: 'Kai', storedBy: 'Kai', clientName: 'Acme', quantity: 1,
-        jobNumber: null, notes: null, writtenOffAt: null, writtenOffBy: null };
+        jobNumber: null, notes: null, writtenOffAt: null, writtenOffBy: null, serial: null };
     assert.equal((await lostCsv([lost, lamp], 'en')).join(''),
-        'Item,SKU,Location,Quantity,LastWith,Client,Job,Lost (UTC),WrittenOff (UTC),WrittenOffBy,Notes\n'
-        + '"Drill, large",DR-1,A1,2,\'=Sam,,J-7,2026-03-02 09:05,2026-03-03 09:05,kim,"two\nlines"\n'
-        + 'Lamp,,,1,Kai,Acme,,2026-03-02 09:05,,,\n');
-    assert.equal((await lostCsv([lamp], 'de')).join('').split('\n')[1], 'Lamp;;;1;Kai;Acme;;2026-03-02 09:05;;;');
+        'Item,SKU,Location,Quantity,LastWith,Client,Job,Lost (UTC),WrittenOff (UTC),WrittenOffBy,Notes,SerialNumber\n'
+        + '"Drill, large",DR-1,A1,2,\'=Sam,,J-7,2026-03-02 09:05,2026-03-03 09:05,kim,"two\nlines",\'=1+1\n'
+        + 'Lamp,,,1,Kai,Acme,,2026-03-02 09:05,,,,\n');
+    assert.equal((await lostCsv([lamp], 'de')).join('').split('\n')[1], 'Lamp;;;1;Kai;Acme;;2026-03-02 09:05;;;;');
 });
 
 /** The inventory file of a database, as the route makes it. */
@@ -121,12 +121,12 @@ test('the inventory names a location inside another one (#23) alone', async (t) 
 test('a long file comes in parts that end at line ends', async () => {
     const row: CheckoutRow = {
         id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', storedBy: 'Sam', clientId: null, clientName: null, quantity: 1,
-        checkedOutAt: MONDAY, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 0,
+        checkedOutAt: MONDAY, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 0, serial: null,
     };
     const parts = await checkoutsCsv(Array<CheckoutRow>(2_500).fill(row), 'en');
     assert.deepEqual(parts.map((p) => p.match(/\n/g)!.length), [1_000, 1_000, 501]);
     assert.ok(parts.every((p) => p.endsWith('\n')));
-    assert.equal(parts.join('').split('\n')[2_500], ',Sam,Drill,,1,Checked out,2026-03-02 09:00,,,,');
+    assert.equal(parts.join('').split('\n')[2_500], ',Sam,Drill,,1,Checked out,2026-03-02 09:00,,,,,');
     assert.equal((await checkoutsCsv([], 'en')).length, 1);
 });
 

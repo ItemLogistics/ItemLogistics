@@ -14,6 +14,7 @@ import { clientNames, itemNames } from './lookups.ts';
 export interface LostRow {
     readonly itemId: number;
     readonly itemName: string;
+    /** Where it belongs: the own shelf of a numbered piece, else where the item is */
     readonly itemLocation: string | null;
     readonly sku: string | null;
     readonly lastCheckedOutBy: string;
@@ -27,6 +28,8 @@ export interface LostRow {
     readonly notes: string | null;
     readonly writtenOffAt: string | null;
     readonly writtenOffBy: string | null;
+    /** The serial number of the lost piece; null: none is known. */
+    readonly serial: string | null;
 }
 
 export interface LostReport {
@@ -48,10 +51,10 @@ async function report(db: Db, records: readonly CheckoutRecord[], { unknown, hol
     await inTurns(records, (r) => {
         const item = items.get(r.itemId);
         const row: LostRow = {
-            itemId: r.itemId, itemName: item?.name ?? unknown, itemLocation: item?.location ?? null, sku: item?.sku ?? null,
+            itemId: r.itemId, itemName: item?.name ?? unknown, itemLocation: r.shelf ?? item?.location ?? null, sku: item?.sku ?? null,
             lastCheckedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), storedBy: r.checkedOutBy, clientName: r.clientId === null ? null : clients.get(r.clientId)?.name ?? null,
             quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt, jobNumber: r.jobNumber, notes: r.notes,
-            writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy,
+            writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, serial: r.serial,
         };
         rows.push({ row, at: efTicks(newest(row)) });
     });

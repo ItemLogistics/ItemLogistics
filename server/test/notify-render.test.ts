@@ -48,6 +48,11 @@ test('the texts of NtfyService, the client of a checkout, and nothing when a swi
         ['lost', { item: 'a', by: 'b' }], ['lowstock', { itemId: 1, item: 'a', available: 1, minimum: 2 }], ['login', { user: 'u' }],
         ['batch', { pushes: [out('a', 1), out('b', 2)] }]] as const)
         assert.equal(noticePush(name, payload, NONE), null, name);
+    // A piece is named by its serial number, in a list too: two pieces are two lines, never "2x" (#10)
+    const [a, b] = ['Drill (S/N A)', 'Drill (S/N B)'] as const;
+    assert.deepEqual([noticePush('checkout', { item: a, by: 'Anna', client: null, quantity: 1 }, ALL)?.body, noticePush('checkin', { item: a, by: 'Anna', quantity: 1 }, ALL)?.body,
+        noticePush('lost', { item: a, by: 'Anna', quantity: 1 }, ALL)?.body, noticePush('batch', { pushes: [out(a, 1, 'Anna'), out(b, 1, 'Anna'), out('Drill', 1, 'Anna')] }, ALL)?.body],
+    ['Anna checked out Drill (S/N A)', 'Anna returned Drill (S/N A)', 'Drill (S/N A) (last with Anna) marked as lost', 'Anna checked out 1x Drill (S/N A)\nAnna checked out 1x Drill (S/N B)\nAnna checked out 1x Drill']);
     // A list keeps only the kinds that are switched on
     const mixed = { pushes: [out('Saw', 2), { out: false, item: 'Lamp', who: 'Ben', quantity: 1 }, { out: false, item: 'Meter', who: 'Ben', quantity: 3 }] };
     assert.deepEqual(noticePush('batch', mixed, { ...ALL, checkout: false }),

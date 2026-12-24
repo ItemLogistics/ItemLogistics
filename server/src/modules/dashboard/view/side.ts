@@ -6,7 +6,7 @@ import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import { frameFlags } from '../../../pages/layout/flags.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import type { DashboardSummary } from '../summary.ts';
-import { holder, line, more, opener, pieces, reports } from './parts.ts';
+import { holder, line, more, opener, pieces, reports, serialPart } from './parts.ts';
 
 type Texts = PageContext['texts'];
 
@@ -50,7 +50,7 @@ function otherOut(texts: Texts, s: DashboardSummary): Html | string {
     <section>
         <div class="il-bar"><h2>${t('Other checkouts')}</h2><span class="il-cnt">${list.count}</span><span class="il-all">${all(texts, s.items.out, html`state=out`)}</span></div>
         <ul id="co-rows">${join(list.rows.map((r) => html`
-            <li class="il-line">${opener(r.itemId, r.itemName, line(r.isKit ? t('Kit') : null, holder(texts, r), pieces(texts, r.quantity), r.itemLocation))}<span class="il-when">${
+            <li class="il-line">${opener(r.itemId, r.itemName, line(r.isKit ? t('Kit') : null, serialPart(r.serial), holder(texts, r), pieces(texts, r.quantity), r.itemLocation))}<span class="il-when">${
         r.daysOut <= 0 ? t('today') : tn(r.daysOut, '{0} day ago', '{0} days ago')}</span></li>`))}
         </ul>
         <div class="il-turn" id="co-pg-bar"><span id="co-pg-range"></span>${list.rows.length <= 10 ? '' : html`
@@ -66,7 +66,7 @@ function lost(ctx: PageContext, s: DashboardSummary): Html | string {
     <section>
         <div class="il-bar"><h2>${t('Lost Items')}</h2><span class="il-all">${reports(ctx) ? html`<a href="/Reports?tab=lost">${t('View report')}</a>` : ''}${all(texts, s.items.lost, html`state=lost`)}</span></div>
         <ul id="lost-rows">${join(list.rows.map((r) => html`
-            <li class="il-line">${opener(r.itemId, r.itemName, line(html`${t('Last With')}: <span>${r.lastCheckedOutBy}</span>`, r.itemLocation, THtml('Since {0}', utcTime(r.lostAt, 'date'))))}<b class="il-bad">${
+            <li class="il-line">${opener(r.itemId, r.itemName, line(serialPart(r.serial), html`${t('Last With')}: <span>${r.lastCheckedOutBy}</span>`, r.itemLocation, THtml('Since {0}', utcTime(r.lostAt, 'date'))))}<b class="il-bad">${
         tn(r.quantity, '{0} piece', '{0} pieces')}</b></li>`))}
         </ul>
         <div class="il-turn" id="lost-pg-bar"><span id="lost-pg-range"></span>${list.rows.length <= 10 ? '' : html`

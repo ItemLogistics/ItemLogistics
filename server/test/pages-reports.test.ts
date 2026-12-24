@@ -219,9 +219,24 @@ test('each request is one read transaction and reads only the tables of its tab'
     assert.deepEqual(await tables('?tab=reconcile'), ['InventoryItems', 'KitCheckouts', 'KitConsumableAllocations']);
     for (const tab of ['kits', 'expiry', 'barcodes'])
         assert.deepEqual(await tables(`?tab=${tab}`), ['Categories', 'InventoryItems', 'KitComponents'], tab);
-    for (const tab of ['stock', 'inventory'])
-        assert.deepEqual(await tables(`?tab=${tab}`), ['Categories', 'CheckRecords', 'CheckoutRecords', 'InventoryItems', 'KitComponents'], tab);
+    const counted = ['Categories', 'CheckRecords', 'CheckoutRecords', 'InventoryItems', 'KitComponents'];
+    assert.deepEqual([await tables('?tab=stock'), await tables('?tab=inventory')], [counted, [...counted, 'ItemUnits', 'Locations'].sort()]);
     assert.deepEqual(await tables('?handler=ExportCsv'), ['Categories', 'InventoryItemTags', 'InventoryItems', 'ItemUnits', 'KitComponents', 'Tags']);
+});
+
+test('Take Inventory names the shelves single pieces have of their own, and offers them in its filter (#10)', async (t) => {
+    const seed = reportDb(t);
+    for (const [Id, Name] of [[1, 'Shelf A'], [2, 'Shelf B']] as const) seed.add('Locations', { Id, Name });
+    const drill = seed.add('InventoryItems', reusable('Drill', { Quantity: 4, Location: 'Shelf A' }));
+    seed.add('InventoryItems', reusable('Saw', { Quantity: 1, Location: 'Shelf A' }));
+    for (const [serial, LocationId] of [['A', 2], ['B', 2], ['C', null]] as const)
+        seed.add('ItemUnits', { InventoryItemId: drill, SerialNumber: serial, SerialKey: serial, LocationId });
+    const page = await (await serve(seed)('?tab=inventory')).text();
+    const rows = page.slice(page.indexOf('id="rinv-tbody"')).split('</tbody>')[0]!.split('<tr ').slice(1);
+    assert.deepEqual(rows.map((row) => [row.match(/data-location="([^"]*)"/)?.[1], row.match(/data-shelves="([^"]*)"/)?.[1], row.match(/Shelf A(<div>.*?<\/div>)?<\/td>/)?.[1]]),
+        [['Shelf A', '[&quot;Shelf B&quot;]', '<div>Shelf B: 2</div>'], ['Shelf A', undefined, undefined]]);
+    const filter = page.split('<select id="f-inv-location"')[1]!.split('</select>')[0]!;
+    assert.deepEqual([...filter.matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]), ['', 'Shelf A', 'Shelf B']);
 });
 
 test('a request given up: the read stops at its next page, nothing is rendered, one debug line', async (t) => {

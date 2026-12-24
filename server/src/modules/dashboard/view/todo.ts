@@ -7,7 +7,7 @@ import { dayMonth, shortDate } from '../../../pages/dates.ts';
 import { html, join, num, type Html } from '../../../pages/html.ts';
 import { frameFlags } from '../../../pages/layout/flags.ts';
 import type { DashboardSummary, DueRow, InCheckRow, LowStockRow, OutRow, Some } from '../summary.ts';
-import { holder, line, more, notes, opener, pieces, reports } from './parts.ts';
+import { holder, line, more, namedPiece, notes, opener, pieceAttr, pieces, reports, serialPart } from './parts.ts';
 
 type Texts = PageContext['texts'];
 type Tone = 'bad' | 'warn' | 'info';
@@ -42,24 +42,24 @@ const row = (number: Html, name: Html, act: Html | string = '', below: Html | st
             <li class="il-job">${number}${name}${act === '' ? '' : html`<div class="il-act">${act}</div>`}${below}</li>`;
 
 function overdueRow(texts: Texts, canBook: boolean, r: OutRow): Html {
-    const { t } = texts, name = r.itemName;
-    const below = line(r.isKit ? t('Kit') : null, holder(texts, r), pieces(texts, r.quantity), r.itemLocation, r.jobNumber === null ? null : t('Job {0}', r.jobNumber)), said = html`${below}${notes(r.notes)}`;
+    const { t } = texts, name = namedPiece(r.itemName, r.serial);
+    const below = line(r.isKit ? t('Kit') : null, serialPart(r.serial), holder(texts, r), pieces(texts, r.quantity), r.itemLocation, r.jobNumber === null ? null : t('Job {0}', r.jobNumber)), said = html`${below}${notes(r.notes)}`;
     let act: Html | string = '', note: Html | string = '';
     if (canBook && r.isKit && r.itemId !== null)
         act = html`<button type="button" class="btn il-btn" onclick="openItemModal(${num(r.itemId)})" aria-label="${t('Open kit')}: ${name}">${t('Open kit')}</button>`;
     else if (canBook && r.recordId !== null) {
         act = html`<button type="button" class="btn il-btn il-btn-quiet" data-note aria-expanded="false" aria-controls="note-${r.recordId}" aria-label="${t('Notes')}: ${name}"><i class="bi bi-pencil" aria-hidden="true"></i><span>${t('Notes')}</span></button>
-                <button type="button" class="btn il-btn" data-book="${r.recordId}" aria-label="${t('Check In')}: ${name}">${t('Check In')}</button>`;
+                <button type="button" class="btn il-btn" data-book="${r.recordId}"${pieceAttr(r.itemName, r.serial)} aria-label="${t('Check In')}: ${name}">${t('Check In')}</button>`;
         note = html`<input type="text" class="form-control il-remark" id="note-${r.recordId}" placeholder="${t('Note for the return')}" aria-label="${t('Note for the return')}: ${name}" autocomplete="off" hidden>`;
     }
-    return row(much('bad', ...days(texts, r.daysOut), ' il-when'), opener(r.itemId, name, said), act, note);
+    return row(much('bad', ...days(texts, r.daysOut), ' il-when'), opener(r.itemId, r.itemName, said), act, note);
 }
 
 function inCheckRow(texts: Texts, canBook: boolean, r: InCheckRow): Html {
     const { t } = texts;
     const when: [string, string] = r.days === 0 ? [t('today'), ''] : days(texts, r.days);
-    return row(much('info', ...when, ' il-when'), opener(r.itemId, r.itemName, html`${line(texts.tn(r.quantity, '{0} piece', '{0} pieces'), r.place)}${notes(r.notes)}`),
-        canBook && r.recordId !== null ? html`<button type="button" class="btn il-btn" data-book="${r.recordId}" data-check aria-label="${t('OK, back to stock')}: ${r.itemName}">${t('OK, back to stock')}</button>` : '');
+    return row(much('info', ...when, ' il-when'), opener(r.itemId, r.itemName, html`${line(serialPart(r.serial), texts.tn(r.quantity, '{0} piece', '{0} pieces'), r.place)}${notes(r.notes)}`),
+        canBook && r.recordId !== null ? html`<button type="button" class="btn il-btn" data-book="${r.recordId}" data-check${pieceAttr(r.itemName, r.serial)} aria-label="${t('OK, back to stock')}: ${namedPiece(r.itemName, r.serial)}">${t('OK, back to stock')}</button>` : '');
 }
 
 const expiringRow = (texts: Texts, today: string, r: DueRow): Html =>

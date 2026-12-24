@@ -18,14 +18,16 @@ interface Entry {
     readonly who: string;
     readonly action: string;
     readonly quantity: number;
+    /** Only of a checkout of a numbered piece (#10). */
+    readonly serialNumber?: string;
 }
 
-/** JobHistoryEntryDto: jobNumber, at, who, action, quantity. */
+/** JobHistoryEntryDto: jobNumber, at, who, action, quantity, and serialNumber only when there is one. */
 export function jobHistory(db: Db, itemId: number): Json[] {
     const checkouts = all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."InventoryItemId" = ? ORDER BY "r"."CheckedOutAt" DESC`, int(itemId))
         .map(recordRow)
         .flatMap((r): Entry[] => (r.jobNumber === null ? []
-            : [{ jobNumber: r.jobNumber, at: r.checkedOutAt, who: r.checkedOutBy, action: standing(r), quantity: r.quantity }]));
+            : [{ jobNumber: r.jobNumber, at: r.checkedOutAt, who: r.checkedOutBy, action: standing(r), quantity: r.quantity, ...(r.unit === null ? {} : { serialNumber: r.unit.serialNumber }) }]));
     const movements = all(db, `SELECT "s"."ChangeType", "s"."Quantity", "s"."Timestamp", "s"."Username", "s"."JobNumber" FROM "StockMovements" AS "s"
         WHERE "s"."InventoryItemId" = ? ORDER BY "s"."Timestamp" DESC`, int(itemId))
         .flatMap((r): Entry[] => (r['JobNumber'] === null ? [] : [{

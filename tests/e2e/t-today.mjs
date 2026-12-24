@@ -3,7 +3,7 @@
 // A double click books once; a row somebody else has booked says so and goes, and what was typed in the other rows stays; without a
 // connection the row says so and works again after. A kit with two members is one row and comes back as a whole. Of 101 overdue
 // rows Staff sees 100, and the link shows the item of the last. What is away for maintenance is not listed. A Viewer has no button.
-// The rows are reached with the keys.
+// The rows are reached with the keys. Of two pieces with a serial number each message names the one it is about (#10).
 import { open, ok, summary, addUsers, apiPost, watchCalls, watchToasts, toasts, settled, until, out, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 import { scanKeys, sendKeys } from './keys.mjs';
 const port = +process.argv[2], O = out(port), DAY = 864e5;
@@ -197,6 +197,21 @@ ok((await page.locator('#co-rows .il-open b').allInnerTexts()).join() === 'Today
 await page.fill('#avail-filter', 'today saw'); ok((await page.locator('#avail-rows .il-open b').allInnerTexts()).join() === 'Today Saw', 'the filter of what is available');
 const free = page.locator('[data-fresh=free] a'), all = Number((await free.innerText()).match(/\d+$/)[0]); await free.click(); await page.waitForURL(/state=free/);
 ok(await page.locator('#inv-tbody tr').count() === all, '"All" shows as many items as it says', all);
+
+// ── Two pieces of one item (#10) ──
+const twin = item('Today Twin', 1, 2), [first, second] = ['TW-A', 'TW-B'].map(serial => {
+  const record = lend(twin, 40); db('update CheckoutRecords set UnitId=? where Id=?', db('insert into ItemUnits (InventoryItemId,SerialNumber,SerialKey,CreatedAt) values (?,?,?,?)', twin, serial, serial, ago(50)), record); return record;
+});
+await page.goto('/'); await settled(page); await toasts(page);
+const piece = (text, serial) => page.locator('#todo').getByRole('button', { name: `${text}: Today Twin (S/N ${serial})`, exact: true });
+ok((await row('Today Twin').locator('.il-open small').allInnerTexts()).map(text => text.split(' · ')[0]).join() === 'S/N TW-A,S/N TW-B', 'each row says which piece it is');
+ok((await apiPost(page, '/api/inventory/checkin', { recordId: first })).ok(), 'the first one is booked elsewhere');
+await piece('Check In', 'TW-A').click(); await until(async () => !await piece('Check In', 'TW-A').count()); await settled(page); const refusal = await toasts(page);
+ok(refusal.join() === 'Today Twin (S/N TW-A): This item is already checked in.' && await piece('Check In', 'TW-B').count() === 1, 'refused, the message names the piece, whose row is gone; the other one is still there', refusal);
+await until(async () => { await piece('Check In', 'TW-B').click({ timeout: 2000 }).catch(() => {}); return record(second).back; }); await settled(page);
+ok(await row('Today Twin \\(S/N TW-B\\)').count() === 1 && await piece('Undo', 'TW-B').count() === 1 && (await toasts(page)).join().startsWith('Today Twin (S/N TW-B): Checked in.'), 'booked, the row, its "Undo" and the message name the piece');
+await pressIt(piece('Undo', 'TW-B'), () => !record(second).back); await settled(page);
+ok(await piece('Check In', 'TW-B').count() === 1 && (await told('Today Twin')).startsWith('S/N TW-B') && (await toasts(page)).join() === 'Today Twin (S/N TW-B): Check-in undone.', 'undone, the row is as it was', await said('Today Twin'));
 
 // ── A phone ──
 await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/'); await settled(page);

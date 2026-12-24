@@ -4,11 +4,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
+import { NO_JOB_FILTER, type JobCheckout } from '../src/modules/reports/data/jobs.ts';
 import type { LostRow } from '../src/modules/reports/data/lost.ts';
 import type { CheckoutState } from '../src/modules/reports/query.ts';
 import { activityTab } from '../src/modules/reports/view/activity.ts';
 import { checkoutsTab } from '../src/modules/reports/view/checkouts.ts';
 import { inventoryTab } from '../src/modules/reports/view/inventory.ts';
+import { jobsTab } from '../src/modules/reports/view/jobs.ts';
 import { kitsTab } from '../src/modules/reports/view/kits.ts';
 import { lostTab } from '../src/modules/reports/view/lost.ts';
 import { reconcileTab } from '../src/modules/reports/view/reconcile.ts';
@@ -28,11 +30,11 @@ const item = (more: Partial<ReportItem> = {}): ReportItem => ({
 const KIT = item({ id: 2, name: 'Set', type: 2 });
 const checkoutRow = (quantity: number): CheckoutRow => ({
     id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', storedBy: 'Sam', clientId: null, clientName: null, quantity,
-    checkedOutAt: TIME, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 1,
+    checkedOutAt: TIME, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 1, serial: null,
 });
 const lostRow = (quantity: number): LostRow => ({
     itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, lastCheckedOutBy: 'Sam', storedBy: 'Sam', clientName: null, quantity, lostAt: TIME, jobNumber: null, notes: null,
-    writtenOffAt: null, writtenOffBy: null,
+    writtenOffAt: null, writtenOffBy: null, serial: null,
 });
 const checkouts = (ctx: PageContext, show: CheckoutState, rows: readonly CheckoutRow[] = []): string => text(checkoutsTab(ctx, {
     filter: { show, clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false }, rows, clients: new Map(),
@@ -41,7 +43,8 @@ const lost = (ctx: PageContext, writtenOff: boolean, rows: readonly LostRow[] = 
     text(lostTab(ctx, { from: null, to: null, writtenOff }, { rows, total: rows.reduce((sum, r) => sum + r.quantity, 0) }));
 const stock = (ctx: PageContext, items: readonly ReportItem[]): string => text(stockTab(ctx,
     { rows: items.map((i) => ({ item: i, available: 1, low: false })), totalItems: items.length, totalQuantity: 1, lowStockCount: 0 }, TODAY, new Map()));
-const inventory = (ctx: PageContext, items: readonly ReportItem[]): string => text(inventoryTab(ctx, items.map((i) => ({ item: i, available: 1 })), new Map()));
+const inventory = (ctx: PageContext, items: readonly ReportItem[], own: ReadonlyMap<number, ReadonlyMap<string, number>> = new Map()): string =>
+    text(inventoryTab(ctx, items.map((i) => ({ item: i, available: 1 })), new Map(), own));
 
 test('what is out, what is lost and what is counted, with one and with more', () => {
     const cases: [string, number, string, string, string][] = [
@@ -97,6 +100,30 @@ test('an overdue checkout says so on the screen only, and what became of a check
     assert.equal(late.split('Overdue</span>').length, 2, 'not a lost one, also when it has no date');
     for (const [tone, icon, word] of [['', 'box-arrow-up-right', 'Checked out'], [' il-st-bad', 'x-circle', 'Lost'], [' il-st-ok', 'check-circle', 'Returned']])
         assert.ok(all.includes(`<span class="il-st${tone}"><i class="bi bi-${icon}" aria-hidden="true"></i>${word}</span>`), word);
+});
+
+test('the serial number of a piece is below the name of its item, in the jobs below who had it; without one the row is as ever (#10)', () => {
+    const ctx = context({ user: {}, lang: 'de' }), line = ' <div class="text-muted small fw-normal text-break">S/N F&amp;1</div>';
+    const checkout = (serial: string | null): JobCheckout => ({ who: 'Sam', quantity: 1, checkedOutAt: TIME, endedAt: TIME, duration: 1n, standing: 'Returned', client: 'Acme', serial });
+    const jobs = (serial: string | null): string => text(jobsTab(ctx, NO_JOB_FILTER, [{ jobNumber: 'J-1', lastActivityAt: TIME, consumables: [], reusables: [{ itemName: 'Drill', checkouts: [checkout(serial)] }] }]));
+    for (const [page, at] of [[(serial: string | null) => checkouts(ctx, 'Out', [{ ...checkoutRow(1), kitName: 'Set', serial }]), 'Drill'],
+        [(serial: string | null) => checkouts(ctx, 'All', [{ ...checkoutRow(1), serial }]), 'Drill'], [jobs, 'Acme</div>'],
+        [(serial: string | null) => lost(ctx, true, [{ ...lostRow(1), notes: 'wet', serial }]), 'Drill']] as const) {
+        const numbered = page('F&1');
+        assert.ok(numbered.includes(`${at}${line}`), numbered);
+        assert.equal(numbered.replace(line, '').replace('F&amp;1">', '">'), page(null));
+    }
+    // The search box above the list finds it too
+    assert.ok(lost(ctx, false, [{ ...lostRow(1), serial: 'F&1' }]).includes('data-search="Drill Sam F&amp;1">'));
+});
+
+test('Take Inventory names the shelves single pieces have of their own, and the filter by location has them (#10)', () => {
+    const ctx = context({ user: {}, lang: 'de' }), items = [item({ type: 1, location: 'Zelt' }), item({ id: 3, name: 'Rope', location: 'Aal' })];
+    const page = inventory(ctx, items, new Map([[1, new Map([['Zug', 1], ['Äste "1"', 2]])]]));
+    assert.ok(page.includes('data-location="Zelt" data-shelves="[&quot;Zug&quot;,&quot;Äste \\&quot;1\\&quot;&quot;]" data-search="Fuel Zelt Zug Äste &quot;1&quot;">'), page);
+    assert.ok(page.includes('>Zelt<div>Äste &quot;1&quot;: 2</div><div>Zug: 1</div></td>'));
+    assert.deepEqual([...page.split('id="f-inv-location"')[1]!.split('</select>')[0]!.matchAll(/<option value="([^"]+)">/g)].map((m) => m[1]), ['Aal', 'Äste &quot;1&quot;', 'Zelt', 'Zug']);
+    assert.ok(page.includes('data-location="Aal" data-search="Rope Aal">') && page.includes('>Aal</td>'), 'an item without such a piece is as ever');
 });
 
 test('the list beside a page: groups with and without a title, one marked tab, and the same tabs in the select', () => {

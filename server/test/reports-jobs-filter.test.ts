@@ -117,9 +117,14 @@ test('a written-off piece ends for its job when it came back, not when it was wr
     assert.deepEqual([checkout!.standing, checkout!.endedAt, spanMs(checkout!.duration), job!.lastActivityAt], ['Written off', back, 2 * HOUR, back]);
 });
 
-test('the export contains the same lines', async (t) => {
-    const csv = (await jobsCsv(await jobs(t).report({ show: 'Lost' }), 'en')).join('');
-    assert.deepEqual(csv.trim().split('\n').slice(1), ['J-1,Drill,Reusable,1,Kim,2026-03-02 09:00,2026-03-02 11:00,120,Lost,Acme']);
+test('the export contains the same lines, with the serial number of a piece last (#10)', async (t) => {
+    const seed = jobs(t);
+    const lines = async (): Promise<string[]> => (await jobsCsv(await seed.report({ show: 'Lost' }), 'en')).join('').trim().split('\n').slice(1);
+    const line = 'J-1,Drill,Reusable,1,Kim,2026-03-02 09:00,2026-03-02 11:00,120,Lost,Acme,';
+    assert.deepEqual(await lines(), [line]);
+    seed.run("INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) SELECT 7, InventoryItemId, 'FXC', 'FXC', CheckedOutAt FROM CheckoutRecords WHERE IsLost");
+    seed.run('UPDATE CheckoutRecords SET UnitId = 7 WHERE IsLost');
+    assert.deepEqual(await lines(), [`${line}FXC`]);
 });
 
 test('used items with their own client are shown for this client only', async (t) => {

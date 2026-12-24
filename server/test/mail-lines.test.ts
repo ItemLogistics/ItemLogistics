@@ -32,6 +32,10 @@ test('each notice gives its line, in both languages; a row without a quantity co
         [row('login', { user: 'alex' }), ['login: alex signed in'], ['login: alex hat sich angemeldet']],
         [row('batch', { pushes: [{ out: true, item: 'Drill', who: 'Sam', quantity: 2 }, { out: false, item: 'Saw', who: 'Kim', quantity: 1 }] }),
             ['checkout: Sam checked out 2x Drill', 'checkin: Kim returned 1x Saw'], ['checkout: Sam hat 2x Drill ausgeliehen', 'checkin: Kim hat 1x Saw zurückgegeben']],
+        // A piece is named by its serial number (#10)
+        [row('checkin', { item: 'Drill (S/N FXC)', by: 'Sam', quantity: 1, check: 'Returns' }), ['checkin: Sam returned 1x Drill (S/N FXC) (in check: Returns)'],
+            ['checkin: Sam hat 1x Drill (S/N FXC) zurückgegeben (in Prüfung: Returns)']],
+        [row('lost', { item: 'Drill (S/N FXC)', by: 'Sam', quantity: 1 }), ['lost: 1x Drill (S/N FXC) marked as lost, last with Sam'], ['lost: 1x Drill (S/N FXC) als verloren gemeldet, zuletzt bei Sam']],
         [row('batch', { pushes: [] }), [], []],
         [row('checkout', { item: null, by: 'Sam\r\nKim\u2028Lee', client: null, quantity: 1 }), ['checkout: Sam Kim Lee checked out 1x '], ['checkout: Sam Kim Lee hat 1x  ausgeliehen']],
         [row('checkout', { item: '{0} {9} }', by: '{1}', client: null, quantity: 1 }), ['checkout: {1} checked out 1x {0} {9} }'], ['checkout: {1} hat 1x {0} {9} } ausgeliehen']],

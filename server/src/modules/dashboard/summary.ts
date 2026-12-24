@@ -29,6 +29,7 @@ export interface Some<T> {
 interface ItemRow {
     readonly itemId: number;
     readonly itemName: string;
+    /** Where it belongs: the own shelf of a numbered piece, else where the item is */
     readonly itemLocation: string | null;
 }
 
@@ -47,6 +48,8 @@ export interface OutRow extends Omit<ItemRow, 'itemId'> {
     readonly notes: string | null;
     /** The whole days since the checkout, cut toward 0 */
     readonly daysOut: number;
+    /** The serial number of the piece (#10); null: none is known, or a kit */
+    readonly serial: string | null;
 }
 
 export interface InCheckRow extends ItemRow {
@@ -57,6 +60,7 @@ export interface InCheckRow extends ItemRow {
     readonly notes: string | null;
     /** The days since then by the calendar of the site's zone, 0: today */
     readonly days: number;
+    readonly serial: string | null;
 }
 
 export interface DueRow extends ItemRow {
@@ -82,6 +86,7 @@ export interface LostRow extends Omit<ItemRow, 'itemId'> {
     readonly quantity: number;
     /** CheckedInAt, else CheckedOutAt, as stored */
     readonly lostAt: string;
+    readonly serial: string | null;
 }
 
 export interface DashboardSummary {
@@ -149,6 +154,9 @@ interface Checkout {
     readonly kitCheckoutId: number | null;
     readonly kitId: number | null;
     readonly check: { readonly place: string | null } | null;
+    /** The numbered piece it is about, and the shelf that has of its own */
+    readonly serial: string | null;
+    readonly shelf: string | null;
 }
 
 function checkout(r: Row): Checkout {
@@ -157,13 +165,15 @@ function checkout(r: Row): Checkout {
         quantity: int32(r['Quantity'], 'Quantity'), checkedOutAt: String(r['CheckedOutAt']), checkedInAt: textOrNull(r['CheckedInAt']),
         clientId: intOrNull(r['ClientId'], 'ClientId'), jobNumber: textOrNull(r['JobNumber']), notes: textOrNull(r['Notes']),
         kitCheckoutId: intOrNull(r['KitCheckoutId'], 'KitCheckoutId'), kitId: intOrNull(r['KitItemId'], 'KitItemId'),
-        check: r['Marked'] === null ? null : { place: textOrNull(r['CheckName']) },
+        check: r['Marked'] === null ? null : { place: textOrNull(r['CheckName']) }, serial: textOrNull(r['SerialNumber']),
+        shelf: textOrNull(r['OwnShelf']),
     };
 }
 
 const CHECKOUT = `SELECT "c"."Id", "c"."InventoryItemId", "c"."CheckedOutBy", "c"."Quantity", "c"."CheckedOutAt", "c"."CheckedInAt", "c"."ClientId",
-        "c"."JobNumber", "c"."Notes", "c"."KitCheckoutId", "kc"."KitItemId", ${MARK_COLUMNS}
-    FROM "CheckoutRecords" AS "c" ${markJoin('c')} LEFT JOIN "KitCheckouts" AS "kc" ON "kc"."Id" = "c"."KitCheckoutId"`;
+        "c"."JobNumber", "c"."Notes", "c"."KitCheckoutId", "kc"."KitItemId", "u"."SerialNumber", "s"."Name" AS "OwnShelf", ${MARK_COLUMNS}
+    FROM "CheckoutRecords" AS "c" ${markJoin('c')} LEFT JOIN "KitCheckouts" AS "kc" ON "kc"."Id" = "c"."KitCheckoutId"
+    LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "c"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId"`;
 const OPEN = 'WHERE "c"."CheckedInAt" IS NULL AND NOT ("c"."IsLost")';
 
 /** The kits that are out without a piece of theirs being out: a checkout of no pieces, of the kit itself. */
@@ -190,7 +200,8 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
         const items = await allItems(db);
         const stock = [...items.values()], available = new Availability(items, kitMembers(db));
         const day = today(zone, now), clients = clientNames(db);
-        const about = (id: number): Omit<ItemRow, 'itemId'> => ({ itemName: items.get(id)?.name ?? unknown, itemLocation: items.get(id)?.location ?? null });
+        const about = (id: number, shelf: string | null = null): Omit<ItemRow, 'itemId'> =>
+            ({ itemName: items.get(id)?.name ?? unknown, itemLocation: shelf ?? items.get(id)?.location ?? null });
         const canReturn = (r: Checkout): boolean => items.get(r.itemId)?.type === REUSABLE;
 
         const { out: active = [], held = [] } = Object.groupBy([...all(db, `${CHECKOUT} ${OPEN}`).map(checkout), ...kitsAlone(db)]
@@ -203,17 +214,17 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
             if (known !== undefined) { known.quantity += r.quantity; continue; }
             const isKit = r.kitCheckoutId !== null, kit = r.kitId !== null && items.has(r.kitId) ? r.kitId : null;
             const row = {
-                ...about(kit ?? r.itemId), itemId: kit ?? (isKit || !items.has(r.itemId) ? null : r.itemId), isKit,
+                ...about(kit ?? r.itemId, isKit ? null : r.shelf), itemId: kit ?? (isKit || !items.has(r.itemId) ? null : r.itemId), isKit,
                 recordId: !isKit && canReturn(r) ? r.id : null, checkedOutBy: r.checkedOutBy,
                 clientName: r.clientId === null ? null : clients.get(r.clientId) ?? null, quantity: r.quantity, jobNumber: r.jobNumber, notes: r.notes,
-                daysOut: Math.trunc((now - at.ms) / DAY_MS),
+                daysOut: Math.trunc((now - at.ms) / DAY_MS), serial: isKit ? null : r.serial,
             };
             if (r.kitCheckoutId !== null) kits.set(r.kitCheckoutId, row);
             out.push(row);
         }
         const inCheck = held.map(({ r, at }) => ({
-            itemId: r.itemId, ...about(r.itemId), recordId: canReturn(r) ? r.id : null, place: r.check!.place, quantity: r.quantity, notes: r.notes,
-            days: Math.max(0, Math.round((Date.parse(day) - Date.parse(today(zone, at.ms))) / DAY_MS)),
+            itemId: r.itemId, ...about(r.itemId, r.shelf), recordId: canReturn(r) ? r.id : null, place: r.check!.place, quantity: r.quantity, notes: r.notes,
+            days: Math.max(0, Math.round((Date.parse(day) - Date.parse(today(zone, at.ms))) / DAY_MS)), serial: r.serial,
         }));
         const lostRecords = all(db, `${CHECKOUT} WHERE "c"."IsLost"`).map(checkout)
             .map((r) => ({ r, at: moment(r.checkedInAt ?? r.checkedOutAt).key })).sort((a, b) => order(b.at, a.at) || a.r.id - b.r.id).map(({ r }) => r);
@@ -242,8 +253,8 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
             }))),
             otherOut: some(out.filter((r) => !isOverdueAfter(r.daysOut))),
             lost: some(lostRecords.map((r) => ({
-                ...about(r.itemId), itemId: items.has(r.itemId) ? r.itemId : null,
-                lastCheckedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt,
+                ...about(r.itemId, r.shelf), itemId: items.has(r.itemId) ? r.itemId : null,
+                lastCheckedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt, serial: r.serial,
             }))),
             items: {
                 free: count((i) => i.type === REUSABLE && available.of(i) > 0),

@@ -8,7 +8,7 @@ import type { PageTexts } from '../../../pages/texts.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { spanMs } from '../../../lib/zone.ts';
 import { JOB_LINES, type JobLines } from '../query.ts';
-import { mark, standing } from './marks.ts';
+import { mark, serialLine, standing } from './marks.ts';
 import { standingText } from './pagers.ts';
 
 function linesText({ t }: PageTexts, lines: JobLines): string {
@@ -93,7 +93,7 @@ function checkoutRow(ctx: PageContext, c: JobCheckout): Html {
                         <tr class="${c.standing === 'Lost' || c.standing === 'Written off' ? 'il-paper-bad' : ''}">
                             <td>
                                 ${c.who}${c.client === null || c.client === c.who ? '' : html`
-                                <div class="text-muted">${c.client}</div>`}
+                                <div class="text-muted">${c.client}</div>`}${serialLine(c.serial)}
                             </td>
                             <td class="text-end">${c.quantity}</td>
                             <td>${utcTime(c.checkedOutAt, 'datetime-short')}</td>

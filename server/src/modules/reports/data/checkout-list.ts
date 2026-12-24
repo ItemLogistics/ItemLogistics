@@ -31,6 +31,7 @@ export interface CheckoutRow {
     readonly id: number;
     readonly itemId: number;
     readonly itemName: string;
+    /** Where it belongs: the own shelf of a numbered piece, else where the item is */
     readonly itemLocation: string | null;
     readonly sku: string | null;
     readonly kitName: string | null;
@@ -49,6 +50,8 @@ export interface CheckoutRow {
     readonly notes: string | null;
     readonly standing: Standing;
     readonly daysOut: number;
+    /** The serial number of the piece it is about; null: none is known. */
+    readonly serial: string | null;
 }
 
 export interface ListOptions {
@@ -89,17 +92,17 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
     const nowTicks = msToTicks(now);
     const { start, end } = dayRange(zone, filter.from, filter.to);
 
-    const about = ({ itemId, kitCheckoutId, clientId: client }: Pick<CheckoutRecord, 'itemId' | 'kitCheckoutId' | 'clientId'>) => {
+    const about = ({ itemId, kitCheckoutId, clientId: client }: Pick<CheckoutRecord, 'itemId' | 'kitCheckoutId' | 'clientId'>, shelf: string | null = null) => {
         const item = items.get(itemId);
         const kit = kitCheckoutId === null ? undefined : kits.get(kitCheckoutId);
         return {
-            itemId, itemName: item?.name ?? unknown, itemLocation: item?.location ?? null, sku: item?.sku ?? null,
+            itemId, itemName: item?.name ?? unknown, itemLocation: shelf ?? item?.location ?? null, sku: item?.sku ?? null,
             kitName: kit === undefined ? null : items.get(kit.kitItemId)?.name ?? null,
             clientId: client, clientName: client === null ? null : clients.get(client)?.name ?? null,
         };
     };
     const found = (row: CheckoutRow): boolean => text === null
-        || [row.itemName, row.kitName, row.sku, row.itemLocation, row.checkedOutBy, row.clientName, row.jobNumber]
+        || [row.itemName, row.kitName, row.sku, row.itemLocation, row.checkedOutBy, row.clientName, row.jobNumber, row.serial]
             .some((value) => value !== null && containsIgnoreCase(value, text));
     const listed: { row: CheckoutRow; out: bigint; ended: bigint | null }[] = [];
     const add = (row: CheckoutRow): void => {
@@ -111,9 +114,9 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
         const state = standing(r);
         if (r.check !== null && state === 'Returned') return;
         if (show === 'All' || state === standingOf(show) || (show === 'Out' && state === 'In check')) add({
-            id: r.id, ...about(r), checkedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
+            id: r.id, ...about(r, r.shelf), checkedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
-            standing: state, daysOut: daysOut(r, nowTicks),
+            standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial,
         });
     });
     if (filter.withUsed && clientId !== null && (show === 'All' || show === 'Used'))
@@ -121,7 +124,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
             const names = about(first);
             add({
                 id: first.id, ...names, checkedOutBy: names.clientName ?? '', storedBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
-                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0,
+                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null,
             });
         }
 

@@ -7,7 +7,7 @@ import { toJson } from '../src/lib/dotnet-json.ts';
 import { jobHistory } from '../src/modules/jobs/job-history.ts';
 import { itemStatus, type TypeAs } from '../src/stock/status.ts';
 import { signinDb, write } from './signin-helpers.ts';
-import { add, addItem, addPart, addRecord, addTag, AT, CONSUMABLE, KIT, REUSABLE, type Cells } from './stock-read-helpers.ts';
+import { add, addItem, addPart, addRecord, addTag, addUnit, AT, CONSUMABLE, KIT, REUSABLE, type Cells } from './stock-read-helpers.ts';
 
 const LATER = '2026-02-05 08:00:00.1234567';
 
@@ -134,6 +134,9 @@ test('jobs: checkouts and stock use, newest first; what has no job number is lef
         { jobNumber: 'J-3', at: '2026-01-05T08:00:00.000Z', who: '', action: 'Returned unused', quantity: 1 },
     ]));
     assert.deepEqual(jobs(db, 3), []);
+    // Only the checkout of a numbered piece has one member more, at the end (#10)
+    addRecord(file, 3, 1, { JobNumber: 'J-5', UnitId: addUnit(file, 1, 'FXC'), CheckedOutAt: '2026-03-05 08:00:00' });
+    assert.equal(JSON.stringify(jobs(db, 1)[0]), JSON.stringify({ jobNumber: 'J-5', at: '2026-03-05T08:00:00.000Z', who: 'Sam', action: 'Checked out', quantity: 1, serialNumber: 'FXC' }));
 });
 
 test('jobs: a checkout shows where it stands; times are compared to the last digit', (t) => {

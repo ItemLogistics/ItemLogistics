@@ -10,6 +10,7 @@ import { sendOut } from '../src/modules/maintenance/maintenance.ts';
 import { createLocation, deleteLocation, renameLocation, setCheckPlace } from '../src/stock/locations.ts';
 import { checkIn, checkOut } from '../src/stock/records.ts';
 import { reopen, UNDO_MS } from '../src/stock/reopen.ts';
+import { list, row as scanned } from './scan-helpers.ts';
 import { NOW } from './signin-helpers.ts';
 import { ALEX, NOW_TEXT, rows, sql } from './stock-helpers.ts';
 import { AT } from './stock-read-helpers.ts';
@@ -53,6 +54,14 @@ books('a release is taken back: in check again at its place, and nobody is told,
     assert.deepEqual([row(s, held), s.counters(drill), marks()], before);
     assert.deepEqual([s.details(), s.messages()], [["2x 'Drill' in check again at 'Returns'"], []]);
     assert.equal(s.unit(a)['RetiredAt'], null);
+    // Of a piece with a serial number the line names it
+    const saw = s.reusable('Saw', 2), b = s.add(saw, 'B');
+    await s.move(list([scanned(saw, 1, { unitId: b })], { locationId: s.returns }));
+    const piece = Number(s.records(saw)[0]![0]);
+    await s.back(piece);
+    s.fresh();
+    await undo(s, piece);
+    assert.deepEqual([s.details(), s.messages()], [["1x 'Saw (S/N B)' in check again at 'Returns'"], []]);
 });
 
 books('a release is taken back after its check place was changed: under its new name, and not at a place that is none any more', async (s) => {
