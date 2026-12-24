@@ -2,7 +2,8 @@
 // them (lib/csv.ts csvDownload sends them): the checkouts, the jobs, the lost or written-off pieces, and the inventory.
 // A request given up (signal) stops them there. Their headers, types and states are English in every language. The
 // inventory file is what the import reads, so it keeps rules of its own: always commas, and quotes only around a comma,
-// a quote or a line end. The import takes the apostrophe of a guarded cell off again.
+// a quote or a line end. The import takes the apostrophe of a guarded cell off again. It does not read
+// SerialNumbers yet (#10) and names that column as not used.
 import { csvLine, csvNumber, csvSeparator, csvTime, guarded } from '../../lib/csv.ts';
 import { spanMs } from '../../lib/zone.ts';
 import { endedAt } from '../../stock/checkouts.ts';
@@ -67,11 +68,15 @@ function inventoryCell(text: string | null): string {
     return /[,"\n\r]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
 }
 
-/** Every item by Name and then Id, with its tags joined by "; ". */
-export const inventoryCsv = (items: readonly ReportItem[], tags: ReadonlyMap<number, readonly string[]>, signal?: AbortSignal): Promise<string[]> =>
-    parts('Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags\n',
+/**
+ * Every item by Name and then Id, with its tags and the serial numbers of its pieces each joined by "; ", which no serial
+ * number holds. The column SerialNumbers is always there and always the last one, so that a script sees one header.
+ */
+export const inventoryCsv = (items: readonly ReportItem[], tags: ReadonlyMap<number, readonly string[]>, serials: ReadonlyMap<number, readonly string[]>,
+    signal?: AbortSignal): Promise<string[]> =>
+    parts('Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags,SerialNumbers\n',
         items.values().map((i) => `${[typeName(i.type), i.name, csvNumber(i.quantity), csvNumber(i.minimum), i.sku, i.location, i.category, i.expiry,
-            i.description, i.scanWarning, (tags.get(i.id) ?? []).join('; ')].map(inventoryCell).join(',')}\n`), signal);
+            i.description, i.scanWarning, (tags.get(i.id) ?? []).join('; '), (serials.get(i.id) ?? []).join('; ')].map(inventoryCell).join(',')}\n`), signal);
 
 /** The name of a file with the day it was made. */
 export const fileName = (kind: 'inventory' | 'jobs' | 'checkouts' | 'lost' | 'written-off', day: string): string => `${kind}-${day}.csv`;

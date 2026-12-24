@@ -221,7 +221,7 @@ test('each request is one read transaction and reads only the tables of its tab'
         assert.deepEqual(await tables(`?tab=${tab}`), ['Categories', 'InventoryItems', 'KitComponents'], tab);
     for (const tab of ['stock', 'inventory'])
         assert.deepEqual(await tables(`?tab=${tab}`), ['Categories', 'CheckRecords', 'CheckoutRecords', 'InventoryItems', 'KitComponents'], tab);
-    assert.deepEqual(await tables('?handler=ExportCsv'), ['Categories', 'InventoryItemTags', 'InventoryItems', 'KitComponents', 'Tags']);
+    assert.deepEqual(await tables('?handler=ExportCsv'), ['Categories', 'InventoryItemTags', 'InventoryItems', 'ItemUnits', 'KitComponents', 'Tags']);
 });
 
 test('a request given up: the read stops at its next page, nothing is rendered, one debug line', async (t) => {
@@ -292,6 +292,8 @@ test('a request given up after the read: the markup and the lines of every file 
 test('no statement of a large report reads more than 1,000 rows, and none is lost between two pages', async (t) => {
     const seed = reportDb(t);
     manyRows(seed, 2_500);
+    seed.run('UPDATE InventoryItems SET ItemType = 1, CheckedOutCount = 0, LostCount = 0, OutForMaintenanceCount = 0');
+    seed.addAll('ItemUnits', Array.from({ length: 5_000 }, (_, i) => ({ InventoryItemId: (i >> 1) + 1, SerialNumber: `S${i}`, SerialKey: `S${i}` })));
     const real = dbAccess(seed.file);
     let most = 0;
     const server = app({
@@ -320,7 +322,10 @@ test('no statement of a large report reads more than 1,000 rows, and none is los
     };
     const items = await file('?handler=ExportCsv');
     assert.equal(items.length, 2_500);
-    assert.ok(items.every((line) => line.endsWith(',t1; t3')));
+    for (const line of items) {
+        const n = Number(/^Reusable,i(\d+),/.exec(line)?.[1]);
+        assert.ok(line.endsWith(`,t1; t3,S${2 * n}; S${2 * n + 1}`), line);
+    }
     const writtenOff = (await file(`?handler=ExportLostCsv&${WRITTEN_OFF}`)).map((line) => line.split(','));
     // The newest first, those of the same time as they were stored
     const wanted = Array.from({ length: 2_500 }, (_, i) => ({ day: 1 + i % 9, who: `w${2 * i}` })).sort((a, b) => b.day - a.day);

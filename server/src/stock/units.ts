@@ -68,7 +68,7 @@ export const unitsBySerial = (db: Db, text: string): Unit[] =>
 export const unitsOf = (db: Db, itemId: number): Unit[] =>
     all(db, `${UNITS} WHERE "u"."InventoryItemId" = ? ORDER BY "u"."SerialKey"`, int(itemId)).map(unit);
 
-/** The serial numbers of every reusable item, for the Inventory page; an item without one is not in it. Read in pages. */
+/** The serial numbers of every reusable item in the order they were entered, for the Inventory page and its file; an item without one is not in it. Read in pages. */
 export async function serialNumbers(db: Db): Promise<Map<number, string[]>> {
     const found = new Map<number, string[]>();
     await pagedRows(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber" FROM "ItemUnits" AS "u"
