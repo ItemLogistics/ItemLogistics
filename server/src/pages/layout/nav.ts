@@ -62,7 +62,7 @@ export function nav(ctx: PageContext, active: string | null, raw: Uint8Array | n
             <div class="topnav-sep"></div>
             ${update === null ? '' : html`
                 <a href="${update.url}" target="_blank" class="topnav-btn text-decoration-none"
-                   style="color:#0dcaf0; font-size:.8rem; display:flex; align-items:center; gap:.3rem;" title="${t('v{0} available', update.version)}">
+                   style="color:var(--il-desk-ring); font-size:.8rem; display:flex; align-items:center; gap:.3rem;" title="${t('v{0} available', update.version)}">
                     <i class="bi bi-arrow-up-circle-fill"></i>
                     <span class="d-none d-lg-inline">v${update.version}</span>
                 </a>`}

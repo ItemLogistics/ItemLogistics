@@ -207,13 +207,14 @@ Its scripts and its style sheet contain these parts, listed for version 5.34.1. 
 
 ---
 
-## User guide: theme, fonts and icons
+## Pages and user guide: theme, fonts and icons
 
-They are in `node/guide`.
+They are in `node/guide`, the fonts also in `wwwroot/fonts`.
 
 - Theme adapted from [Housefix](https://www.figma.com/community/file/1479561357645494407) by Al Razi Siam, CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/)
-- Inter and Manrope, SIL Open Font License 1.1, texts in `node/guide/fonts`
+- Inter and Manrope, SIL Open Font License 1.1, texts in `node/guide/fonts`; the pages of the app have the same files in
+  `wwwroot/fonts`, with the same texts beside them
 - Font Awesome Free 6.5.2, Copyright 2024 Fonticons, Inc.: icons CC BY 4.0, fonts SIL Open Font License 1.1 (the text beside
   Inter and Manrope), code [MIT](#mit-licence), https://fontawesome.com/license/free
 

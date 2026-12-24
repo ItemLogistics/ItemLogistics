@@ -45,8 +45,9 @@ hyphen: ItemLogistics-Konto.
 | Petrol | `#0F5561` | leads: buttons, links, icons | 8.4 with white, 7.8 on paper |
 | Petrol, pointed at | `#0B4550` | a button or link under the pointer | 10.6 with white |
 | Petrol, dark theme | `#1F7A8A` | buttons in the dark theme | 5.0 with white |
-| Petrol, light | `#7DBBC6` | links and icons in the dark theme | 7.2 on `#212529` |
-| Ink | `#1E2530` | top bar, text | 14.2 with paper |
+| Petrol, light | `#7DBBC6` | links and icons in the dark theme | 7.2 on ink |
+| Ink | `#1E2530` | top bar, text; cards and windows in the dark theme | 14.2 with paper |
+| Ink, dark theme | `#10141A` | top bar in the dark theme | 18.5 with white |
 | Paper | `#F4F6F9` | the ground of a page | |
 | Crate on dark ground | `#EAF1F2` | the crate of the dark version | 13.5 on ink |
 | White | `#FFFFFF` | the crate on the petrol tile | 8.4 on petrol |

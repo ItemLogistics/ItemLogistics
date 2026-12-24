@@ -19,9 +19,9 @@ const API_PAGE = '/api/docs';
 const onDisk = readdirSync(WEBROOT, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
     .map((f) => relative(WEBROOT, join(f.parentPath, f.name))).concat([...MODULE_SCRIPTS.keys()]).sort();
 
-test('every file under the web root and every script of a module has a known type and is served; only a LICENSE is not', () => {
+test('every file under the web root and every script of a module has a known type and is served; only a licence is not', () => {
     const unknown = onDisk.filter((name) => STATIC_TYPES[extname(name)] === undefined);
-    assert.deepEqual(unknown.filter((name) => !name.endsWith('/LICENSE')), [], 'a new kind of file needs its type in front/static.ts');
+    assert.deepEqual(unknown.filter((name) => !name.endsWith('/LICENSE') && !/^fonts\/\w+-OFL\.txt$/.test(name)), [], 'a new kind of file needs its type in front/static.ts');
     assert.deepEqual(files.names, onDisk.filter((name) => !unknown.includes(name)));
     assert.ok(files.names.includes('sw.js') && files.bytes > 1_000_000);
     assert.deepEqual(Object.keys(STATIC_TYPES).filter((type) => !files.names.some((name) => name.endsWith(type))), [], 'a type no file has');

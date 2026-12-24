@@ -7,7 +7,7 @@ import { equalsIgnoreCase } from '../lib/dotnet-case.ts';
 import { closed, type Step } from './pipeline.ts';
 import { decodedPath, empty } from './visitor.ts';
 
-const STARTS = ['/Auth/Setup', '/css', '/js', '/lib', '/i18n/'];
+const STARTS = ['/Auth/Setup', '/css', '/js', '/lib', '/i18n/', '/fonts/'];
 const PATHS = ['/manifest.webmanifest', '/terminal.webmanifest', '/Offline', '/health'];
 
 const isOpen = (path: string): boolean => STARTS.some((start) => equalsIgnoreCase(path.slice(0, start.length), start))

@@ -1,0 +1,160 @@
+/* ── The parts the pages are built from (#199). Every class starts with il-, so that none of them meets one of Bootstrap or
+   of a page that still has its old markup. Their sizes are in px. A pull request that adds parts adds a section. ─── */
+
+/* A sheet on the page, and two columns that become one below 1200px */
+.il-sheet {
+    background: var(--il-sheet);
+    border: 1px solid var(--il-line);
+    border-radius: 10px;
+}
+.il-cols { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.il-num { font-family: var(--il-font-head); font-weight: 750; line-height: 1.2; font-feature-settings: "tnum"; }
+
+/* Buttons: <button class="btn il-btn">. -go: the main one, -quiet: no border until it is pointed at, -risk: deletes or loses,
+   -sq: only an icon */
+.il-btn {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 14px;
+    white-space: nowrap;
+    --bs-btn-padding-x:            14px;
+    --bs-btn-padding-y:            0;
+    --bs-btn-color:                var(--il-ink);
+    --bs-btn-bg:                   var(--il-sheet);
+    --bs-btn-border-color:         var(--il-edge);
+    --bs-btn-hover-color:          var(--il-accent);
+    --bs-btn-hover-bg:             var(--il-sheet);
+    --bs-btn-hover-border-color:   var(--il-accent);
+    --bs-btn-active-color:         var(--il-accent);
+    --bs-btn-active-bg:            var(--il-pick);
+    --bs-btn-active-border-color:  var(--il-ink);
+    --bs-btn-disabled-color:       var(--il-mute);
+    --bs-btn-disabled-bg:          var(--il-sunk);
+    --bs-btn-disabled-border-color: var(--il-line);
+    --bs-btn-disabled-opacity:     1;
+}
+.il-btn-go {
+    --bs-btn-color:               #fff;
+    --bs-btn-bg:                  var(--il-fill);
+    --bs-btn-border-color:        var(--il-fill);
+    --bs-btn-hover-color:         #fff;
+    --bs-btn-hover-bg:            var(--il-fill-hover);
+    --bs-btn-hover-border-color:  var(--il-fill-hover);
+    --bs-btn-active-color:        #fff;
+    --bs-btn-active-bg:           var(--il-fill-active);
+    --bs-btn-active-border-color: var(--il-fill-active);
+}
+.il-btn-quiet {
+    --bs-btn-color:              var(--il-mute);
+    --bs-btn-bg:                 transparent;
+    --bs-btn-border-color:       transparent;
+    --bs-btn-hover-bg:           transparent;
+    --bs-btn-hover-border-color: var(--il-edge);
+}
+.il-btn-risk { --bs-btn-color: var(--il-bad); --bs-btn-hover-color: var(--il-bad); --bs-btn-hover-border-color: var(--il-bad); --bs-btn-active-color: var(--il-bad); }
+.il-btn-sq { width: 36px; --bs-btn-padding-x: 0; }
+
+/* A filter with its number; chosen with aria-pressed (a button) or aria-current (a link) */
+.il-chip {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 13px;
+    border: 1px solid var(--il-edge);
+    border-radius: 17px;
+    background: none;
+    color: var(--il-ink);
+    font-size: 14px;
+    font-weight: 550;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color .12s, border-color .12s;
+}
+.il-chip:hover { border-color: var(--il-accent); color: var(--il-accent); }
+.il-chip:is([aria-pressed="true"], [aria-current]:not([aria-current="false"])) { background: var(--il-fill); border-color: var(--il-fill); color: #fff; }
+
+/* A state: its icon and its word. Without -ok, -warn, -bad or -info it is an ordinary one */
+.il-st { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--il-mute); }
+.il-st-ok   { color: var(--il-ok); }
+.il-st-warn { color: var(--il-warn); }
+.il-st-bad  { color: var(--il-bad); }
+.il-st-info { color: var(--il-info); }
+
+/* The heading of a group: icon, h2, number; as a bar with a line below it and a link at the right */
+.il-grp { display: flex; align-items: center; gap: 9px; padding: 16px 20px 6px; }
+.il-grp h2, .il-bar h2 { margin: 0; }
+.il-bar { display: flex; align-items: center; gap: 9px; min-height: 34px; padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid var(--il-edge); }
+.il-bar > a:last-child { margin-left: auto; }
+
+/* Rows. .il-line: a line of a list. .il-job: something to do, with its number at the left and its button at the right.
+   .il-row: an item of the inventory. The dividers end before the edge of the sheet. */
+.il-line, .il-job, .il-row { position: relative; display: grid; align-items: center; border-radius: 8px; }
+.il-line { grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; min-height: 44px; padding: 0 8px; }
+.il-job  { grid-template-columns: 104px minmax(0, 1fr) auto; min-height: 52px; margin: 0 8px; padding-right: 12px; }
+.il-row  { grid-template-columns: minmax(0, 1fr) 118px 84px 158px; column-gap: 16px; min-height: 50px; padding: 0 12px; }
+.il-line + .il-line::before, .il-job + .il-job::before { content: ""; position: absolute; inset: 0 12px auto; border-top: 1px solid var(--il-line); }
+.il-line:hover, .il-job:hover, .il-row:hover { background: var(--il-sunk); }
+.il-row:is([aria-selected="true"], [aria-current="true"]) { background: var(--il-pick); }
+
+/* A hint; -alarm: something is wrong */
+.il-note { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--il-sunk); font-size: 14px; }
+.il-note-alarm { box-shadow: inset 0 0 0 1px var(--il-bad); }
+
+/* Tabs, on Bootstrap's: <ul class="nav nav-tabs il-tabs"> */
+.il-tabs { gap: 0 2px; border: 0; }
+.il-tabs .nav-link {
+    position: relative;
+    min-height: 40px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--il-mute);
+    font-size: 14px;
+    font-weight: 550;
+    white-space: nowrap;
+}
+.il-tabs .nav-link:hover { color: var(--il-accent); }
+.il-tabs .nav-link.active { background: none; color: var(--il-ink); font-weight: 650; }
+.il-tabs .nav-link.active::after { content: ""; position: absolute; inset: auto 9px 3px; height: 3px; background: var(--il-accent); }
+
+/* A form: the label at the left, the field at the right. .il-step: minus, the number, plus */
+.il-form { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 12px; align-items: center; }
+.il-form > label { margin: 0; font-size: 13.5px; font-weight: 550; }
+.il-form > .il-full { grid-column: 1 / -1; }
+.il-form .form-control, .il-form .form-select { min-height: 40px; }
+.il-step { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; height: 40px; border: 1px solid var(--il-edge); border-radius: 6px; background: var(--il-sheet); }
+.il-step:focus-within { outline: 3px solid var(--il-ring); }
+.il-step input { min-width: 0; border: 0; background: none; color: var(--il-ink); text-align: center; font-weight: 650; outline: none; appearance: textfield; }
+.il-step input::-webkit-inner-spin-button { appearance: none; }
+.il-step button { border: 0; border-radius: 5px; background: none; color: var(--il-accent); font-size: 17px; }
+.il-step button:hover { background: var(--il-sunk); }
+
+/* A window, on Bootstrap's modal: its head, and the actions that stay in sight below a long content */
+.il-win .modal-header { padding: 18px 22px 12px; border: 0; }
+.il-win .modal-body { padding: 2px 22px 18px; }
+.il-win .modal-footer { gap: 10px; padding: 12px 22px; }
+
+/* Terms and what they say */
+.il-kv { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 9px 16px; margin: 0; }
+.il-kv dt { font-weight: 400; color: var(--il-mute); }
+.il-kv dd { margin: 0; }
+
+@media (max-width: 1199.98px) {
+    .il-cols { grid-template-columns: minmax(0, 1fr); }
+}
+/* With a finger, and on a phone: at least 44px */
+@media (max-width: 899.98px), (pointer: coarse) {
+    .il-btn, .il-chip, .il-tabs .nav-link, .il-form :is(.form-control, .form-select) { min-height: 44px; }
+    .il-btn-sq { width: 44px; }
+    .il-chip { border-radius: 22px; }
+    .il-step { grid-template-columns: 44px minmax(0, 1fr) 44px; height: 44px; }
+}
+@media (max-width: 899.98px) {
+    .il-form { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .il-form > :not(label) { margin-bottom: 8px; }
+}

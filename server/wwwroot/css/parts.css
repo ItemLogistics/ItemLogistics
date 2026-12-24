@@ -32,13 +32,14 @@
 /* ── Stat cards ──────────────────────────────── */
 
 .stat-card {
-    background: #fff;
-    border-radius: 8px;
+    background: var(--il-sheet);
+    /* Its line: the pages give it a border of their own at the left */
+    box-shadow: 0 0 0 1px var(--il-line);
+    border-radius: 10px;
     padding: 1.25rem;
     display: flex;
     align-items: center;
     gap: 1rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,.06);
 }
 
 /* Let the text column shrink when the card is narrow */
@@ -48,13 +49,11 @@
 }
 
 .stat-icon { font-size: 2rem; line-height: 1; }
-.stat-value { font-size: 1.75rem; font-weight: 700; line-height: 1; }
+.stat-value { font: 750 24px/1.2 var(--il-font-head); }
 .stat-label {
-    font-size: 0.78rem;
-    color: #6c757d;
+    font-size: 13px;
+    color: var(--il-mute);
     margin-top: 2px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -62,7 +61,7 @@
 
 /* Modal item-detail stat cells — keep all labels on one line */
 #modal-content .row.g-2 .text-muted.small {
-    font-size: .7rem;
+    font-size: 12.5px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -76,20 +75,16 @@
     border: 1px solid var(--bs-border-color);
     border-radius: 8px;
     padding: .6rem .4rem;
-    background: var(--bs-body-bg);
+    background: var(--il-sheet);
 }
 
 .stat-cell-value {
-    font-size: 1.5rem;
-    font-weight: 700;
-    line-height: 1.1;
+    font: 750 24px/1.15 var(--il-font-head);
 }
 
 .stat-cell-label {
-    font-size: .7rem;
-    color: var(--bs-secondary-color);
-    text-transform: uppercase;
-    letter-spacing: .04em;
+    font-size: 12.5px;
+    color: var(--il-mute);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -101,7 +96,7 @@
     border: 1px dashed var(--bs-border-color);
     background: var(--bs-tertiary-bg);
     color: var(--bs-secondary-color);
-    font-size: .8rem;
+    font-size: 13px;
     font-weight: 500;
     border-radius: 6px;
     padding: .35rem .5rem;
@@ -109,10 +104,10 @@
 }
 
 .more-info-btn:hover {
-    border-color: var(--brand-accent);
+    border-color: var(--il-accent);
     border-style: solid;
-    color: var(--brand-accent);
-    background: rgba(var(--brand-accent-rgb), .06);
+    color: var(--il-accent);
+    background: var(--il-sheet);
 }
 
 /* Consume / restock stepper in the detail modal */
@@ -121,20 +116,18 @@
 }
 .stock-stepper .btn { font-weight: 700; }
 
-/* Pulse the stock number on consume (red) / restock (green) */
+/* The stock number stands for a moment on red (it went down) or green (it went up). Not by "color" alone: a low stock has its
+   own with !important, which no animation overrides */
+.stat-flash-up, .stat-flash-down { border-radius: 6px; }
 .stat-flash-up   { animation: stat-flash-up   .9s ease-out; }
 .stat-flash-down { animation: stat-flash-down .9s ease-out; }
 
 @keyframes stat-flash-up {
-    0%   { color: var(--bs-success); text-shadow: 0 0 16px rgba(25, 135, 84, .85); transform: scale(1.28); }
-    50%  { color: var(--bs-success); text-shadow: 0 0 10px rgba(25, 135, 84, .55); }
-    100% { transform: scale(1); }
+    0%, 50% { background-color: var(--il-ok); -webkit-text-fill-color: var(--il-sheet); }
 }
 
 @keyframes stat-flash-down {
-    0%   { color: var(--bs-danger); text-shadow: 0 0 16px rgba(220, 53, 69, .85); transform: scale(1.28); }
-    50%  { color: var(--bs-danger); text-shadow: 0 0 10px rgba(220, 53, 69, .55); }
-    100% { transform: scale(1); }
+    0%, 50% { background-color: var(--il-bad); -webkit-text-fill-color: var(--il-sheet); }
 }
 
 /* ── Product details (metadata) modal ────────── */
@@ -164,7 +157,7 @@
 }
 
 .metadata-field {
-    background: var(--bs-body-bg);
+    background: var(--il-sheet);
     border: 1px solid var(--bs-border-color);
     border-radius: 8px;
     padding: .55rem .75rem;
@@ -172,10 +165,8 @@
 }
 
 .metadata-field-label {
-    font-size: .68rem;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    color: var(--bs-secondary-color);
+    font-size: 12.5px;
+    color: var(--il-mute);
     margin-bottom: .15rem;
 }
 
@@ -199,10 +190,10 @@
     height: 100%;
     margin: 0;
     padding: .75rem 1rem;
-    border: 1px solid var(--bs-border-color);
+    border: 1px solid var(--il-edge);
     border-radius: 8px;
     cursor: pointer;
-    transition: border-color .12s ease, background-color .12s ease, box-shadow .12s ease;
+    transition: border-color .12s ease, background-color .12s ease;
 }
 
 .type-option > i {
@@ -212,27 +203,25 @@
     flex-shrink: 0;
 }
 
-.type-option:hover { border-color: var(--brand-accent); }
+.type-option:hover { border-color: var(--il-accent); }
 
 .btn-check:checked + .type-option {
-    border-color: var(--brand-accent);
-    background-color: rgba(var(--brand-accent-rgb), .08);
-    box-shadow: inset 0 0 0 1px var(--brand-accent);
+    border-color: var(--il-accent);
+    background-color: var(--il-pick);
+    box-shadow: inset 0 0 0 1px var(--il-accent);
 }
 
-.btn-check:checked + .type-option > i { color: var(--brand-accent); }
+.btn-check:checked + .type-option > i { color: var(--il-accent); }
 
 .btn-check:focus-visible + .type-option {
-    outline: 2px solid var(--brand-accent);
+    outline: 3px solid var(--il-ring);
     outline-offset: 2px;
 }
 
 /* ── Cards ───────────────────────────────────── */
 
-.card {
-    box-shadow: 0 1px 3px rgba(0,0,0,.06);
-    border: 1px solid rgba(0,0,0,.08);
-}
+/* A sheet lies flat on the page: shadows are for open windows and lists */
+.card, .card.shadow-sm { box-shadow: none !important; }
 
 .activity-item:last-child { border-bottom: none !important; }
 .min-vh-100 { min-height: 100vh; }
