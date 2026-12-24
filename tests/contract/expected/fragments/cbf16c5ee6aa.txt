@@ -1,0 +1,663 @@
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Inventar"
+</h1>
+<div>
+<button class="btn il-btn" onclick="openMetadataExplorer()" type="button">
+<i aria-hidden="true" class="bi bi-database">
+</i>
+"Produktdaten"
+</button>
+<button class="btn il-btn" data-bs-target="#importModal" data-bs-toggle="modal" type="button">
+<i aria-hidden="true" class="bi bi-upload">
+</i>
+"Importieren"
+</button>
+<button class="btn il-btn il-btn-go" onclick="openAddItemModal()" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Artikel hinzufügen"
+</button>
+</div>
+</div>
+<div class="alert alert-warning alert-dismissible fade show">
+"2 imported, 1 failed. Row 4: too few columns."
+<button class="btn-close" data-bs-dismiss="alert" type="button">
+</button>
+</div>
+<div class="il-chips">
+<div aria-label="Status" role="group">
+<a aria-current="true" class="il-chip" data-keep-search="" href="/Inventory?q=nothing+at+all">
+"Alle 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing+at+all&state=low">
+"Knapp 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing+at+all&state=exp">
+"Abgelaufen oder läuft bald ab 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing+at+all&state=lost">
+"Verloren 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing+at+all&state=check">
+"In Prüfung 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing+at+all&state=out">
+"Ausgeliehen 0"
+</a>
+</div>
+<div aria-label="Art" role="group">
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing+at+all&type=reusable">
+<i aria-hidden="true" class="bi bi-arrow-repeat">
+</i>
+"Mehrweg 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing+at+all&type=consumable">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Verbrauch 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing+at+all&type=kit">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+"Kit 0"
+</a>
+</div>
+</div>
+<section aria-label="Inventar" class="il-sheet il-inv">
+<form class="il-inv-order" id="inv-filters" method="get">
+<div class="il-inv-search">
+<input aria-label="Suche" autocomplete="off" class="form-control" id="inv-q" name="q" oninput="filterInventoryRows(this.value)" placeholder="Name, SKU, Lagerort, Kategorie…" type="search" value="nothing at all">
+<button aria-label="Suche" class="btn il-btn il-btn-sq" title="Suche" type="submit">
+<i aria-hidden="true" class="bi bi-search">
+</i>
+</button>
+</div>
+<span class="il-inv-count">
+<span>
+"0 Artikel"
+</span>
+</span>
+<div class="il-inv-sort">
+<select aria-label="Kategorie" autocomplete="off" class="form-select" name="category" onchange="this.form.submit()">
+<option value="">
+"Alle Kategorien"
+</option>
+<option value="9002">
+"<script>alert(1)</script>"
+</option>
+<option value="1">
+"Cables"
+</option>
+<option value="9001">
+"I Shelf Goods"
+</option>
+<option value="4">
+"P Edit Category"
+</option>
+<option value="3">
+"P Import Numbered"
+</option>
+<option value="5">
+"P Kategorie Alt"
+</option>
+<option value="7">
+"P Leere Kategorie"
+</option>
+<option value="6">
+"P Remove Category"
+</option>
+<option value="8">
+"P Template Category"
+</option>
+<option value="2">
+"Tools"
+</option>
+<option value="9">
+"Uncategorized"
+</option>
+<option value="10">
+"V Twin"
+</option>
+<option value="11">
+"V twin"
+</option>
+</select>
+<label for="inv-sort">
+"Sortieren nach"
+</label>
+<select autocomplete="off" class="form-select" id="inv-sort" name="sort" onchange="this.form.submit()">
+<option selected="selected" value="">
+"Name"
+</option>
+<option value="type">
+"Art"
+</option>
+<option value="cat">
+"Kategorie"
+</option>
+<option value="sku">
+"SKU"
+</option>
+<option value="loc">
+"Lagerort"
+</option>
+<option value="qty">
+"Menge"
+</option>
+<option value="av">
+"Verfügbar"
+</option>
+<option value="min">
+"Min."
+</option>
+<option value="exp">
+"Ablaufdatum"
+</option>
+<option value="st">
+"Status"
+</option>
+</select>
+<a aria-label="Reihenfolge umkehren" class="btn il-btn il-btn-sq" data-keep-search="" href="/Inventory?q=nothing+at+all&sort=-name" title="Reihenfolge umkehren">
+<i aria-hidden="true" class="bi bi-arrow-down">
+</i>
+</a>
+</div>
+</form>
+<div class="il-inv-none no-match" role="status">
+<p>
+"Keine Artikel gefunden."
+</p>
+<div class="no-print">
+<a class="btn il-btn" href="/Inventory">
+"Filter zurücksetzen"
+</a>
+<button class="btn il-btn il-btn-go" data-add-searched="" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Artikel hinzufügen"
+</button>
+</div>
+</div>
+</section>
+<div class="modal fade" id="importModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h5 class="modal-title">
+<i class="bi bi-upload me-2">
+</i>
+"Aus CSV importieren"
+</h5>
+<button class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<form id="importForm">
+<div class="modal-body">
+<div class="alert d-none mb-3" id="import-alert" role="alert">
+</div>
+<p class="text-muted small mb-3">
+"CSV-Spalten (Kopfzeile erforderlich):"
+<br>
+<code>
+"Type, Name, Quantity, MinimumQuantity, SKU, Location, Category, ExpiryDate, Description, ScanWarning, Tags"
+</code>
+<br>
+"Die Spalten sind durch Kommas oder durch Semikolons getrennt. Auch deutsche Spaltennamen sind möglich, und die Meldung nach dem Import nennt die nicht verwendeten Spalten."
+<br>
+"Die Art muss"
+<strong>
+"Verbrauch"
+</strong>
+"(Consumable) oder"
+<strong>
+"Mehrweg"
+</strong>
+"(Reusable) sein. Fehlende Kategorien werden automatisch angelegt."
+</p>
+<div class="mb-3">
+<label class="form-label">
+"CSV-Datei"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input accept=".csv,text/csv" class="form-control" name="csvFile" required="" type="file">
+</div>
+<div class="form-check">
+<input class="form-check-input" id="import-give-numbers" name="giveNumbers" type="checkbox" value="true">
+<label class="form-check-label" for="import-give-numbers">
+"Einträgen ohne Nummer eine Nummer geben"
+</label>
+<div class="form-text">
+"Artikel ohne SKU bekommen die nächste Nummer der Vorlage ihrer Kategorie."
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn btn-secondary" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn btn-primary" type="submit">
+"Importieren"
+</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+<div class="modal fade" id="addItemModal" tabindex="-1">
+<div class="modal-dialog modal-lg modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h5 class="modal-title">
+<i class="bi bi-plus-lg me-2">
+</i>
+"Artikel hinzufügen"
+</h5>
+<button class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="add-alert" role="alert">
+</div>
+<div class="text-center py-4 d-none" id="add-loading">
+<div class="spinner-border text-primary" role="status">
+</div>
+</div>
+<div id="add-form">
+<div class="row g-3">
+<div class="col-12">
+<label class="form-label">
+"Name"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input class="form-control" id="add-name" type="text">
+</div>
+<div class="col-12">
+<label class="form-label">
+"Artikelart"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<div class="row g-2">
+<div class="col-sm-4">
+<input autocomplete="off" checked="" class="btn-check" id="add-type-consumable" name="add-item-type" onchange="applyAddItemType()" type="radio" value="Consumable">
+<label class="type-option" for="add-type-consumable">
+<i class="bi bi-box">
+</i>
+<div>
+<div class="fw-semibold">
+"Verbrauch"
+</div>
+<div class="text-muted small">
+"Bestand sinkt bei Verbrauch"
+</div>
+</div>
+</label>
+</div>
+<div class="col-sm-4">
+<input autocomplete="off" class="btn-check" id="add-type-reusable" name="add-item-type" onchange="applyAddItemType()" type="radio" value="Reusable">
+<label class="type-option" for="add-type-reusable">
+<i class="bi bi-arrow-repeat">
+</i>
+<div>
+<div class="fw-semibold">
+"Mehrweg"
+</div>
+<div class="text-muted small">
+"Wird ausgeliehen und zurückgegeben"
+</div>
+</div>
+</label>
+</div>
+<div class="col-sm-4">
+<input autocomplete="off" class="btn-check" id="add-type-kit" name="add-item-type" onchange="applyAddItemType()" type="radio" value="Kit">
+<label class="type-option" for="add-type-kit">
+<i class="bi bi-box-seam">
+</i>
+<div>
+<div class="fw-semibold">
+"Kit"
+</div>
+<div class="text-muted small">
+"Fasst andere Artikel zusammen"
+</div>
+</div>
+</label>
+</div>
+</div>
+<div class="mt-2 d-none" id="add-kit-options">
+<div class="form-check form-switch">
+<input class="form-check-input" id="add-kit-allow-partial" type="checkbox">
+<label class="form-check-label" for="add-kit-allow-partial">
+"Ausleihen und Verbrauchen auch erlauben, wenn im Kit Artikel fehlen"
+</label>
+</div>
+<div class="form-text">
+<i class="bi bi-info-circle me-1">
+</i>
+"Erst das Kit speichern, dann unter „Bearbeiten“ Artikel hinzufügen."
+</div>
+</div>
+</div>
+<div class="col-md-6">
+<label class="form-label" id="add-quantity-label">
+"Auf Lager"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input class="form-control" id="add-quantity" min="0" type="number" value="0">
+</div>
+<div class="col-md-6">
+<label class="form-label">
+"Mindestmenge"
+<span class="text-muted small">
+"(Bestandswarnung)"
+</span>
+</label>
+<input class="form-control" id="add-min-quantity" min="0" type="number" value="0">
+</div>
+<div class="col-md-6">
+<label class="form-label">
+"SKU / Barcode"
+</label>
+<div class="input-group">
+<input class="form-control" id="add-sku" placeholder="Scannen / eingeben" type="text">
+<button class="btn btn-outline-secondary" id="add-sku-scan-btn" title="Barcode scannen" type="button">
+<i class="bi bi-upc-scan">
+</i>
+</button>
+</div>
+<div class="mt-2 d-none" id="add-sku-scanner-area">
+<div class="scanner-viewport" id="add-sku-scanner-viewport">
+<video autoplay="" id="add-sku-scanner-video" muted="" playsinline="">
+</video>
+</div>
+<div class="d-flex gap-2 mt-1">
+<small class="text-muted flex-grow-1" id="add-sku-scan-hint">
+"Kamera auf den Barcode richten"
+</small>
+<button class="btn btn-sm btn-outline-danger" id="add-sku-scan-cancel" type="button">
+"Abbrechen"
+</button>
+</div>
+</div>
+<input accept="image/*" capture="environment" class="d-none" id="add-sku-capture-input" type="file">
+<div class="mt-1 d-flex align-items-center gap-2">
+<button class="btn btn-sm btn-outline-primary" onclick="openUpcLookup('add-sku','add-name','add-is-matched','add-metadata-source','add-match-badge')" type="button">
+<i class="bi bi-search me-1">
+</i>
+"Produkt nachschlagen"
+</button>
+<span class="badge d-none" id="add-match-badge">
+</span>
+</div>
+<div class="mt-1 d-none" id="add-own-number">
+</div>
+<input id="add-is-matched" type="hidden" value="false">
+<input id="add-metadata-source" type="hidden" value="">
+</div>
+<div class="col-md-6">
+<label class="form-label" for="add-location">
+"Lagerort"
+<span class="text-danger d-none" id="add-location-star">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control" id="add-location" list="add-location-list" placeholder="z. B. Regal A3, Fach 12" type="text">
+<datalist id="add-location-list">
+</datalist>
+<div class="form-check mt-1" id="add-location-required-wrap">
+<input class="form-check-input" id="add-location-required" onchange="updateLocationRequired('add')" type="checkbox">
+<label class="form-check-label" for="add-location-required">
+"Lagerort erforderlich"
+</label>
+</div>
+</div>
+<div class="col-md-6">
+<label class="form-label">
+"Kategorie"
+</label>
+<div class="d-flex gap-2">
+<select class="form-select" id="add-category" onchange="updateLocationRequired('add')">
+</select>
+<button class="btn btn-outline-secondary" id="add-new-cat-btn" title="Neue Kategorie anlegen" type="button">
+<i class="bi bi-plus-lg">
+</i>
+</button>
+</div>
+<div class="mt-2 border rounded p-2 d-none" id="add-new-cat-form">
+<div class="mb-2">
+<label class="form-label small mb-1">
+"Name"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input class="form-control form-control-sm" id="add-new-cat-name" placeholder="Name der Kategorie" type="text">
+</div>
+<div class="mb-2">
+<label class="form-label small mb-1">
+"Farbe"
+<span class="text-muted small">
+"(optional)"
+</span>
+</label>
+<input id="add-new-cat-color" type="hidden" value="">
+<div class="d-flex flex-wrap gap-1" id="add-new-cat-swatches">
+</div>
+</div>
+<div class="d-flex gap-2">
+<button class="btn btn-sm btn-primary" id="add-new-cat-save" type="button">
+"Anlegen"
+</button>
+<button class="btn btn-sm btn-outline-secondary" id="add-new-cat-cancel" type="button">
+"Abbrechen"
+</button>
+</div>
+<div class="text-danger small mt-1 d-none" id="add-new-cat-error">
+</div>
+</div>
+</div>
+<div class="col-12">
+<label class="form-label">
+"Schlagwörter"
+<span class="text-muted small">
+"(tippen zum Suchen, Enter zum Hinzufügen)"
+</span>
+</label>
+<div id="add-tags">
+</div>
+</div>
+<div class="col-md-6" id="add-expiry-col">
+<label class="form-label">
+"Ablaufdatum"
+<span class="text-muted small">
+"(optional)"
+</span>
+</label>
+<input class="form-control" id="add-expiry" type="date">
+</div>
+<div class="col-12">
+<label class="form-label">
+"Scan-Hinweis"
+<span class="text-muted small">
+"(erscheint beim Scannen des Artikels)"
+</span>
+</label>
+<input class="form-control" id="add-scan-warning" placeholder="z. B. Schutzbrille tragen, zerbrechlich" type="text">
+</div>
+<div class="col-12">
+<label class="form-label">
+"Beschreibung"
+</label>
+<textarea class="form-control" id="add-description" rows="3">
+</textarea>
+</div>
+<div class="col-12 d-none" id="add-sds-section">
+<hr class="my-1">
+<label class="form-label">
+"Sicherheitsdatenblatt"
+<span class="text-muted small">
+"(optional)"
+</span>
+</label>
+<div class="input-group">
+<input class="form-control" id="add-sds-name" placeholder="Chemikalie (englisch), z. B. Acetone" type="text">
+<button class="btn btn-outline-warning" id="add-sds-lookup-btn" onclick="lookupAddSds()" type="button">
+<i class="bi bi-eyedropper me-1">
+</i>
+"SDS nachschlagen"
+</button>
+</div>
+<div class="form-text">
+"Sucht in PubChem; die Gefahrendaten werden beim Speichern an den Artikel angehängt."
+</div>
+<div class="small mb-1" id="add-sds-status">
+</div>
+<div id="add-sds-result">
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn btn-secondary" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn btn-primary" id="add-save-btn" onclick="saveAddItem()" type="button">
+"Speichern"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="modal fade" id="metadataExplorerModal" tabindex="-1">
+<div class="modal-dialog modal-xl modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h5 class="modal-title">
+<i class="bi bi-database me-2">
+</i>
+"Produktdaten"
+</h5>
+<div class="ms-auto d-flex gap-2 align-items-center">
+<button class="btn btn-sm btn-outline-secondary" onclick="loadMetadataExplorer()" title="Liste neu laden" type="button">
+<i class="bi bi-arrow-clockwise">
+</i>
+</button>
+<button class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+</div>
+<div class="modal-body">
+<p class="text-muted small">
+"Gespeicherte Produktinfos aus Barcode-Abfragen."
+<strong>
+"Aktualisieren"
+</strong>
+"ruft die Daten erneut von der Quelle ab;"
+<strong>
+"Löschen"
+</strong>
+"trennt sie von allen Artikeln und entfernt sie aus dem Speicher."
+</p>
+<div class="text-center py-5" id="md-explorer-loading">
+<div class="spinner-border text-primary" role="status">
+</div>
+</div>
+<div class="text-center py-5 text-muted d-none" id="md-explorer-empty">
+<i class="bi bi-database display-6 d-block mb-2 opacity-50">
+</i>
+"Noch keine Produktdaten gespeichert. Sie werden beim Nachschlagen eines Barcodes automatisch angelegt."
+</div>
+<div class="alert alert-danger d-none" id="md-explorer-error">
+</div>
+<div class="table-responsive d-none" id="md-explorer-table-wrap">
+<table class="table table-sm table-hover align-middle mb-0">
+<thead class="table-light">
+<tr>
+<th style="width:96px">
+</th>
+<th style="width:48px">
+</th>
+<th>
+"Barcode"
+</th>
+<th>
+"Quelle"
+</th>
+<th>
+"Name"
+</th>
+<th>
+"Marke"
+</th>
+<th>
+"Kategorie"
+</th>
+<th>
+"Größe"
+</th>
+<th>
+"Gewicht"
+</th>
+<th class="text-end">
+"Verknüpft"
+</th>
+<th class="text-nowrap">
+"Abgerufen"
+</th>
+</tr>
+</thead>
+<tbody id="md-explorer-tbody">
+</tbody>
+</table>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn btn-secondary" data-bs-dismiss="modal" type="button">
+"Schließen"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="modal fade" id="deleteModal" tabindex="-1">
+<div class="modal-dialog modal-sm">
+<div class="modal-content">
+<div class="modal-header">
+<h5 class="modal-title">
+"Artikel löschen"
+</h5>
+<button class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="delete-alert" role="alert">
+</div>
+<p>
+<strong id="deleteItemName">
+</strong>
+"löschen? Das lässt sich nicht rückgängig machen."
+</p>
+</div>
+<div class="modal-footer">
+<button class="btn btn-secondary" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<form id="deleteForm">
+<input id="deleteItemId" name="id" type="hidden">
+<button class="btn btn-danger" type="submit">
+"Löschen"
+</button>
+</form>
+</div>
+</div>
+</div>
+</div>

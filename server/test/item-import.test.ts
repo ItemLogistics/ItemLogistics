@@ -49,6 +49,17 @@ test('every column, the two types in any case, and what an empty or a missing ce
     f.sound();
 });
 
+test('the German names of the two types, in any case and beside the English ones', async (t) => {
+    const f = fixture(t);
+    assert.equal(await f.load('Art;Name;Menge\nMehrweg;Bohrer;2\nverbrauch;Schraube;50\n MEHRWEG ;Leiter;1\nReusable;Drill;3\nKit;Koffer;1\nMehrwegartikel;Kiste;1\n'),
+        "warn:4 imported, 2 failed. Row 6: Kits can't be imported from CSV; build them in the app. | Row 7: Type must be 'Reusable' or 'Consumable' (got 'Mehrwegartikel').");
+    assert.deepEqual(f.all('Name, ItemType, Quantity'), [['Bohrer', REUSABLE, 2], ['Schraube', CONSUMABLE, 50], ['Leiter', REUSABLE, 1], ['Drill', REUSABLE, 3]]);
+    // A mark that was left out is found by them too
+    const before = f.whole();
+    assert.equal(await refusal(f.load('Art;Name;Menge\nVerbrauch;"Schraube;1\nMehrweg;Leiter;1\nVerbrauch;Mutter";2\n')), BAD_QUOTE(2));
+    assert.equal(f.whole(), before);
+});
+
 test('each check of a row, in its order, with the line of the file', async (t) => {
     const f = fixture(t);
     const place = f.category('Needs a place', true);
