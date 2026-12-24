@@ -54,7 +54,7 @@ const ASKED: readonly Asked[] = GET.filter((r) => r.pattern !== '/.well-known/ac
     const one = (query: string, handler?: string): Asked => ({ entry, target: pathOf(entry.pattern) + query, ...(handler === undefined ? {} : { handler }) });
     const files = (entry.handlers ?? []).map((name) => one(`?handler=${name}${name.endsWith('ItemsJson') ? '&id=1&location=Shelf' : ''}`, name));
     switch (entry.pattern) {
-        case '/Reports': return [one(''), ...REPORT_TABS.map(({ name }) => one(`?tab=${name}`)), one('?tab=barcodes&show=locations'), one('?tab=lost&show=writtenoff'), ...files];
+        case '/Reports': return [one(''), ...REPORT_TABS.map(({ name }) => one(`?tab=${name}`)), one('?tab=barcodes&show=locations'), one('?tab=barcodes&show=serials'), one('?tab=lost&show=writtenoff'), ...files];
         case '/Settings': return [one(''), ...SETTINGS_TABS.map(({ key }) => one(`?tab=${key}`)), ...KEYS.map((key) => one(`?tab=modules&section=${key}`)), ...files];
         case '/Inventory': return [one(''), one('?open=3'), one('?q=Drill&category=1')];
         case '/Clients': return [one(''), one('?open=1')];

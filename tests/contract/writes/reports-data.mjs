@@ -47,7 +47,8 @@ export default [
         'written-off-october': 'show=writtenoff&from=2026-10-25&to=2026-10-25', 'written-off-from': 'show=writtenoff&from=2026-10-26',
         'written-off-to': 'show=writtenoff&to=2026-03-28', 'written-off-none': 'show=writtenoff&from=2026-05-01&to=2026-05-02',
     }),
-    ...filters('barcodes', { locations: 'show=locations', 'location-picked': `show=locations&pick=${R.location.apple}` }),
+    // No piece has a serial number yet: without the button for their labels, and what their address says then (writes/units.mjs has some)
+    ...filters('barcodes', { serials: 'show=serials', locations: 'show=locations', 'location-picked': `show=locations&pick=${R.location.apple}` }),
     ...filters('activity', {
         march: 'from=2026-03-29&to=2026-03-29', june: 'from=2026-06-10&to=2026-06-10', october: 'from=2026-10-25&to=2026-10-25',
         none: 'from=2026-06-12&to=2026-06-12', one: 'from=2026-03-28&to=2026-03-28',

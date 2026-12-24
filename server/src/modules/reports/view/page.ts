@@ -58,7 +58,7 @@ function head(ctx: PageContext, query: ReportQuery, tabs: readonly Tab[], now: n
 <div class="print-title">${titleOf(ctx, query)} - ${utcTime(efDate(new Date(now)), tab.name === 'inventory' || tab.name === 'kits' ? 'datetime' : 'date')}</div>${tab.name === 'activity' ? html`
 <p class="d-none d-print-block small mb-2">${periodText(ctx.texts, query.activity) ?? t('Latest {0} entries', ACTIVITY_LIMIT)}</p>` : ''}
 <p class="d-none d-print-block small mb-2" id="print-filter" data-unit="${
-    tab.name === 'activity' ? 'entries' : tab.name === 'barcodes' && query.labels.locations ? 'locations' : 'items'}"></p>
+    tab.name === 'activity' ? 'entries' : tab.name === 'barcodes' ? query.labels.show : 'items'}"></p>
 `;
 }
 

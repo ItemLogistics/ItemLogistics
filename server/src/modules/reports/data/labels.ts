@@ -1,8 +1,11 @@
-// The cards of Reports > Barcode Sheet (#65 step 9): one for each item with an SKU, or one for each location.
+// The cards of Reports > Barcode Sheet (#65 step 9): one for each item with an SKU, for each location, or for each piece
+// with a serial number (#10).
 import { all, type Db } from '../../../db/sqlite.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../../../lib/collate.ts';
 import { isBlank } from '../../../lib/dotnet-case.ts';
-import { int32 } from '../../../stock/items.ts';
+import { sortInTurns } from '../../../lib/event-loop.ts';
+import { intOrNull } from '../../../stock/dto.ts';
+import { codePointOrder, int32, pagedRows, REUSABLE } from '../../../stock/items.ts';
 import { readSizes, sizeOf, type LabelSizes } from '../../labels/sizes.ts';
 import type { StockReport } from './stock.ts';
 
@@ -49,4 +52,24 @@ export function itemLabels(report: StockReport, sizes: LabelSizes): { labels: La
     const labels = report.rows.flatMap(({ item }) => (isBlank(item.sku) ? []
         : [{ name: item.name, code: item.sku!, place: item.location, ticked: false, size: sizeOf(sizes, item.categoryId) }]));
     return { labels, withoutSku: report.rows.length - labels.length };
+}
+
+/**
+ * The pieces with a serial number, by the name of their item in the language and then the number, each with the place it belongs to:
+ * its own shelf or the one of its item. pick: the Id of the item whose pieces are ticked. Read in pages.
+ */
+export async function serialLabels(db: Db, lang: string, pick: string, sizes: LabelSizes): Promise<Label[]> {
+    const byName = cultureCompareIgnoreCase(lang);
+    const pieces: (Label & { readonly item: number; readonly key: string })[] = [];
+    await pagedRows(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "u"."SerialKey", "i"."Name", "i"."CategoryId", coalesce("l"."Name", "i"."Location") AS "Place"
+        FROM "ItemUnits" AS "u" INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
+        LEFT JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
+        WHERE "u"."Id" > ? AND "u"."RetiredAt" IS NULL ORDER BY "u"."Id" LIMIT ?`, (r) => {
+        const item = int32(r['InventoryItemId'], 'InventoryItemId');
+        pieces.push({
+            item, key: String(r['SerialKey']), name: String(r['Name']), code: String(r['SerialNumber']), place: r['Place'] === null ? null : String(r['Place']),
+            ticked: String(item) === pick, size: sizeOf(sizes, intOrNull(r['CategoryId'], 'CategoryId')),
+        });
+    });
+    return sortInTurns(pieces, (a, b) => byName(a.name, b.name) || a.item - b.item || codePointOrder(a.key, b.key));
 }

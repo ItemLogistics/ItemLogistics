@@ -1,26 +1,29 @@
-// Reports > Barcode Sheet (#65 step 9), a 1:1 port of _BarcodeSheet.cshtml: a card for each item with an SKU or for
-// each location; labels.js draws the codes and prints them as a list, as labels on A4 or on a label printer. Since #14 also
-// the shared label sizes (modules/labels): a select and a line of buttons once there are any, and for Admin and Manager
-// the window that edits them (label-sizes.js).
+// Reports > Barcode Sheet (#65 step 9), a 1:1 port of _BarcodeSheet.cshtml: a card for each item with an SKU, for
+// each location or for each piece with a serial number (#10); labels.js draws the codes and prints them as a list, as
+// labels on A4 or on a label printer. Since #14 also the shared label sizes (modules/labels): a select and a line of
+// buttons once there are any, and for Admin and Manager the window that edits them (label-sizes.js).
 import type { Label, SheetSizes } from '../data/labels.ts';
+import type { LabelKind } from '../query.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { attrs, html, join, jsonData, type Html } from '../../../pages/html.ts';
 import { placeOptions } from './pagers.ts';
 
 export interface BarcodeData {
-    /** Labels of locations instead of items */
-    readonly locations: boolean;
+    readonly show: LabelKind;
+    /** Whether there is a serial number at all: without one nothing leads to their labels */
+    readonly hasSerials: boolean;
     readonly labels: readonly Label[];
     /** The items that have no SKU and so no label */
     readonly withoutSku: number;
     readonly shared: SheetSizes;
 }
 
-const card = (ctx: PageContext, label: Label): Html => html`
+// The pieces of one item share its name, so the box to tick of a serial number names both
+const card = (ctx: PageContext, show: LabelKind, label: Label): Html => html`
         <div class="barcode-card"
              data-name="${label.name}"
              data-sku-val="${label.code}" data-location="${label.place ?? ''}" data-pick="${label.ticked ? '1' : ''}"${attrs({ 'data-size': label.size })}>
-            <input type="checkbox" class="form-check-input barcode-tick no-print" aria-label="${label.name}" autocomplete="off" />
+            <input type="checkbox" class="form-check-input barcode-tick no-print" aria-label="${label.name}${show === 'serials' ? `, ${label.code}` : ''}" autocomplete="off" />
             <div class="barcode-name">${label.name}</div>${label.place === null || label.place === '' ? '' : html`
             <div class="barcode-location">${label.place}</div>`}
             <div class="barcode-picture"></div>
@@ -77,17 +80,19 @@ function settings(ctx: PageContext, shared: SheetSizes): Html {
         <div class="il-bad il-rep-wrong d-none" id="label-size-error" role="alert"></div>`;
 }
 
-export function* barcodesTab(ctx: PageContext, { locations, labels, withoutSku, shared }: BarcodeData): Generator<Html> {
+export function* barcodesTab(ctx: PageContext, { show, hasSerials, labels, withoutSku, shared }: BarcodeData): Generator<Html> {
     const { t, tn, THtml } = ctx.texts;
+    const current = (kind: LabelKind): Html => attrs({ 'aria-current': show === kind ? 'true' : null });
     yield html`
 <div class="il-chips no-print" role="group" aria-label="${t('Labels for')}">
-    <a href="/Reports?tab=barcodes" class="il-chip"${attrs({ 'aria-current': locations ? null : 'true' })}><i class="bi bi-box-seam" aria-hidden="true"></i>${t('Items')}</a>
-    <a href="/Reports?tab=barcodes&show=locations" class="il-chip"${attrs({ 'aria-current': locations ? 'true' : null })}><i class="bi bi-geo-alt" aria-hidden="true"></i>${t('Locations')}</a>
+    <a href="/Reports?tab=barcodes" class="il-chip"${current('items')}><i class="bi bi-box-seam" aria-hidden="true"></i>${t('Items')}</a>
+    <a href="/Reports?tab=barcodes&show=locations" class="il-chip"${current('locations')}><i class="bi bi-geo-alt" aria-hidden="true"></i>${t('Locations')}</a>${hasSerials || show === 'serials' ? html`
+    <a href="/Reports?tab=barcodes&show=serials" class="il-chip"${current('serials')}><i class="bi bi-upc" aria-hidden="true"></i>${t('Serial numbers')}</a>` : ''}
 </div>`;
     if (labels.length === 0) {
         yield html`
     <div class="alert alert-info">
-        ${locations ? t('There are no locations yet.')
+        ${show === 'locations' ? t('There are no locations yet.') : show === 'serials' ? t('There are no serial numbers yet.')
         : THtml('No items have SKUs assigned. <a href="/Inventory">Add SKUs to inventory items</a> to generate barcodes.')}
     </div>`;
         return;
@@ -97,7 +102,8 @@ export function* barcodesTab(ctx: PageContext, { locations, labels, withoutSku, 
     yield html`
     <div class="il-sheet mb-3 no-print">${settings(ctx, shared)}
         <div class="il-rep-bar">
-            <input type="search" id="f-bc-q" aria-label="${t('Search')}" class="form-control" placeholder="${locations ? t('Search by name…') : t('Search name or SKU...')}">${places.length === 0 ? '' : html`
+            <input type="search" id="f-bc-q" aria-label="${t('Search')}" class="form-control" placeholder="${
+        show === 'locations' ? t('Search by name…') : show === 'serials' ? t('Search name or serial number...') : t('Search name or SKU...')}">${places.length === 0 ? '' : html`
             <select id="f-bc-location" aria-label="${t('Location')}" class="form-select">
                 <option value="">${t('All Locations')}</option>${join(places)}
             </select>`}
@@ -116,7 +122,7 @@ export function* barcodesTab(ctx: PageContext, { locations, labels, withoutSku, 
     <div id="label-groups" class="d-none d-flex gap-2 mb-3 align-items-center flex-wrap no-print"></div>` : ''}${withoutSku === 0 ? '' : html`
     <p class="text-muted small no-print">${tn(withoutSku, '{0} item has no SKU and is not shown.', '{0} items have no SKU and are not shown.')}</p>`}
     <div id="barcode-grid" class="barcode-grid">`;
-    yield* labels.values().map((label) => card(ctx, label));
+    yield* labels.values().map((label) => card(ctx, show, label));
     yield html`
     </div>
     <script src="/lib/jsbarcode/JsBarcode.all.min.js"></script>

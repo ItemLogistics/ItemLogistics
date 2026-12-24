@@ -25,7 +25,13 @@ const undo = (name, recordId, more) => post(name, 'checkin/undo', () => ({ recor
 
 export const setUp = setUpUnits;
 
+// The Barcode Sheet with the button of the serial numbers, and their labels with those of one item ticked, before anything is changed
+const sheet = (name, query) => ({ ...get(name, `/Reports?tab=barcodes${query}`), fingerprint: { maskTimes: true } });
+
 export default [
+    ...both(sheet('unit-labels', `&show=serials&pick=${item.linked}`)),
+    sheet('unit-labels-items', ''),
+    sheet('unit-labels-locations', '&show=locations'),
     checkout('unit-checkout', item.checkout, unit.checkout),
     // Every piece on the shelf has a number, and none is named
     ...both(checkout('unit-checkout-by-sku', item.bySku, null)),

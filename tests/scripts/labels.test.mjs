@@ -18,7 +18,7 @@ function load() {
     return page;
 }
 
-const { labelLayout, labelGroups } = load();
+const { labelLayout, labelGroups, QRCode } = load();
 const layout = (code, width, height, kind, dpi) => labelLayout({ name: 'Drill', place: 'A1', code }, { width, height }, kind, dpi);
 const DOT = 25.4 / 300;
 const LONG = 'AB-CDEF-GHIJK-XYZ';
@@ -73,6 +73,18 @@ test('without a resolution a label is made for 203 dpi, and wide bars stay whole
         assert.deepEqual(layout(text, width, height, kind), layout(text, width, height, kind, 203));
     assert.equal(layout('A', 200, 29, 'barcode', 203).module, 0.5);
     assert.ok(near(layout('A', 200, 29, 'barcode', 300).module, 5 * DOT));
+});
+
+// Serial numbers are the codes too (#10): in any script, and up to 100 characters long
+test('a serial number that is long or that a barcode cannot hold fits as a QR code that has all of it', () => {
+    for (const code of ['Prüfgerät Ä-7', 'СН-42', '序列号 1', 'a, b / c €', 'ß'.repeat(60), 'SN'.padEnd(100, '0123456789')]) {
+        assert.equal(layout(code, 62, 29, 'barcode').module, 0, `${code}: only as text, and the page says so`);
+        const { module, squares } = layout(code, 62, 40, 'qr');
+        assert.ok(module >= 0.4, code);
+        const read = QRCode.create(code, { errorCorrectionLevel: 'M' });
+        assert.equal(squares.size, read.modules.size);
+        assert.equal(read.segments.map(({ data }) => typeof data === 'string' ? data : new TextDecoder().decode(Uint8Array.from(data))).join(''), code);
+    }
 });
 
 test('the same codes fit at 203 and at 300 dpi', () => {

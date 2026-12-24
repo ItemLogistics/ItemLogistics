@@ -6,8 +6,9 @@ import test from 'node:test';
 import type { CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
 import { NO_JOB_FILTER, type JobCheckout } from '../src/modules/reports/data/jobs.ts';
 import type { LostRow } from '../src/modules/reports/data/lost.ts';
-import type { CheckoutState } from '../src/modules/reports/query.ts';
+import type { CheckoutState, LabelKind } from '../src/modules/reports/query.ts';
 import { activityTab } from '../src/modules/reports/view/activity.ts';
+import { barcodesTab, type BarcodeData } from '../src/modules/reports/view/barcodes.ts';
 import { checkoutsTab } from '../src/modules/reports/view/checkouts.ts';
 import { inventoryTab } from '../src/modules/reports/view/inventory.ts';
 import { jobsTab } from '../src/modules/reports/view/jobs.ts';
@@ -15,6 +16,7 @@ import { kitsTab } from '../src/modules/reports/view/kits.ts';
 import { lostTab } from '../src/modules/reports/view/lost.ts';
 import { reconcileTab } from '../src/modules/reports/view/reconcile.ts';
 import { stockTab } from '../src/modules/reports/view/stock.ts';
+import { NONE } from '../src/modules/labels/sizes.ts';
 import type { Html } from '../src/pages/html.ts';
 import { sideList } from '../src/pages/side-list.ts';
 import type { PageContext } from '../src/pages/context.ts';
@@ -124,6 +126,29 @@ test('Take Inventory names the shelves single pieces have of their own, and the 
     assert.ok(page.includes('>Zelt<div>Äste &quot;1&quot;: 2</div><div>Zug: 1</div></td>'));
     assert.deepEqual([...page.split('id="f-inv-location"')[1]!.split('</select>')[0]!.matchAll(/<option value="([^"]+)">/g)].map((m) => m[1]), ['Aal', 'Äste &quot;1&quot;', 'Zelt', 'Zug']);
     assert.ok(page.includes('data-location="Aal" data-search="Rope Aal">') && page.includes('>Aal</td>'), 'an item without such a piece is as ever');
+});
+
+test('the Barcode Sheet: a third button for the serial numbers, only while there is one (#10)', () => {
+    const label = { name: 'Drill', code: 'FXC', place: 'Shelf B', ticked: true, size: null };
+    const sheet = (lang: string, show: LabelKind, more: Partial<BarcodeData> = {}): string => text(barcodesTab(context({ user: {}, lang }),
+        { show, hasSerials: true, labels: [label], withoutSku: 0, shared: { sizes: NONE, rev: '', categoryList: null }, ...more }));
+    const chips = (page: string): [string, boolean][] => [...page.matchAll(/<a href="\/Reports\?tab=barcodes([^"]*)" class="il-chip"( aria-current="true")?>/g)].map((m) => [m[1]!, m[2] !== undefined]);
+    for (const [show, query] of [['items', ''], ['locations', '&show=locations'], ['serials', '&show=serials']] as const) {
+        assert.deepEqual(chips(sheet('en', show)), ['', '&show=locations', '&show=serials'].map((q) => [q, q === query]), show);
+        if (show !== 'serials') assert.deepEqual(chips(sheet('en', show, { hasSerials: false })), ['', '&show=locations'].map((q) => [q, q === query]), show);
+    }
+    const page = sheet('de', 'serials');
+    assert.match(page, /<\/i>Seriennummern<\/a>/);
+    assert.match(page, /placeholder="Name oder Seriennummer suchen…"/);
+    assert.match(page, /data-name="Drill" data-sku-val="FXC" data-location="Shelf B" data-pick="1">/);
+    assert.match(page, /<div class="barcode-sku">FXC<\/div>/);
+    // The box to tick names the piece, as all pieces of an item have the same name
+    const boxes = (show: LabelKind): string | undefined => sheet('en', show).match(/barcode-tick no-print" aria-label="([^"]*)"/)?.[1];
+    assert.deepEqual([boxes('serials'), boxes('items'), boxes('locations')], ['Drill, FXC', 'Drill', 'Drill']);
+    // Its address, while there is none: said so, and the list that is shown has its button
+    const none = sheet('de', 'serials', { hasSerials: false, labels: [] });
+    assert.deepEqual([chips(none).at(-1), none.includes('Es gibt noch keine Seriennummern.'), none.includes('SKU')], [['&show=serials', true], true, false]);
+    assert.ok(sheet('de', 'locations', { labels: [] }).includes('Es gibt noch keine Lagerorte.'));
 });
 
 test('the list beside a page: groups with and without a title, one marked tab, and the same tabs in the select', () => {

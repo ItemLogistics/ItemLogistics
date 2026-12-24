@@ -341,7 +341,8 @@
         const rows = w.added.map(id => w.pieces.find(u => u.id === id)).filter(Boolean).concat(w.pieces.filter(u => !isNew(u)));
         const shown = w.isAll ? rows : rows.slice(0, FIRST);
         el('edit-serials').innerHTML = (w.problem ? `<p class="text-danger mt-2">${esc(w.problem)}</p>` : '') +
-            (rows.length ? `<p class="text-muted mt-2 mb-1" data-count>${t('With a serial number: {0} of {1}', rows.length, w.item.quantity)}</p>` : '') +
+            (rows.length ? `<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 mb-1">
+                <p class="text-muted mb-0" data-count>${t('With a serial number: {0} of {1}', rows.length, w.item.quantity)}</p>${labelsLink(w)}</div>` : '') +
             shown.map(u => rowHtml(w, u)).join('') +
             (shown.length < rows.length ? `<button type="button" class="btn btn-link px-0" data-act="all">${t('Show all {0}', rows.length)}</button>` : '');
         el('edit-serials').querySelectorAll('[data-said]').forEach(line => fillAlert(line, w.said.get(+line.closest('[data-piece]').dataset.piece).text));
@@ -349,6 +350,10 @@
         el(at)?.focus({ preventScroll: true });    // somebody is typing in it: the cursor and what is selected stay
         el(at)?.setSelectionRange(...cursor);
     }
+
+    // The labels of all of them (Reports > Barcode Sheet). In a tab of its own, so that nothing typed here is lost
+    const labelsLink = w => (window.modules?.reports && window.modules.labels ? `<a class="btn il-btn il-btn-quiet" data-labels target="_blank" rel="noopener"
+        href="/Reports?tab=barcodes&amp;show=serials&amp;pick=${w.item.id}"><i class="bi bi-printer" aria-hidden="true"></i>${t('Print labels')}</a>` : '');
 
     function rowHtml(w, u) {
         const name = esc(serialText({ unit: u })), said = w.said.get(u.id), open = w.open?.id === u.id ? w.open : null;

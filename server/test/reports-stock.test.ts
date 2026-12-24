@@ -3,13 +3,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NONE } from '../src/modules/labels/sizes.ts';
-import { itemLabels, locationCode, locationLabels, sheetSizes } from '../src/modules/reports/data/labels.ts';
+import { itemLabels, locationCode, locationLabels, serialLabels, sheetSizes } from '../src/modules/reports/data/labels.ts';
 import { maintenanceReport } from '../src/modules/reports/data/maintenance.ts';
 import { nextDueDateOrFail } from '../src/stock/maintenance-due.ts';
 import { expiryReport, incompleteKits, stockReport, takeInventory } from '../src/modules/reports/data/stock.ts';
 import { dayColumn, reportItems, type ReportItems } from '../src/stock/items.ts';
 import { pendingReconciliations } from '../src/stock/kits.ts';
-import { KIT, LANGUAGES, reportDb, reusable, type Seed } from './report-helpers.ts';
+import { anyPiece } from '../src/stock/units.ts';
+import { KIT, LANGUAGES, reportDb, reusable, rounds, type Seed } from './report-helpers.ts';
 
 const TODAY = '2026-03-31';
 const items = (seed: Seed): Promise<ReportItems> => seed.read((db) => reportItems(db));
@@ -194,6 +195,49 @@ test('the labels of the items are those with an SKU, as it is stored', async (t)
     const { labels, withoutSku } = itemLabels(stockReport(await items(seed)), NONE);
     assert.deepEqual(labels, [{ name: 'a', code: 'S-2', place: 'A', ticked: false, size: null }, { name: 'c', code: ' S-1 ', place: 'A', ticked: false, size: null }]);
     assert.equal(withoutSku, 3);
+});
+
+for (const lang of LANGUAGES)
+    test(`the labels of the serial numbers are by the name of the item and the number, each at its own shelf or that of its item (#10, ${lang})`, async (t) => {
+        const seed = reportDb(t);
+        const labels = (pick = '', sizes = NONE) => seed.read((db) => serialLabels(db, lang, pick, sizes));
+        seed.add('Categories', { Id: 3, Name: 'Tools' });
+        seed.add('Locations', { Id: 1, Name: 'Shelf B' });
+        for (const [Id, Name, more] of [[1, 'Zange', { Location: 'Shelf A' }], [2, 'Äpfel', { CategoryId: 3, Location: null }], [3, 'apple', { Location: 'Shelf A' }], [4, 'Apple', { Location: '' }]] as const)
+            seed.add('InventoryItems', reusable(Name, { Id, Quantity: 9, ...more }));
+        // Left by an older release: a piece of a consumable, of an item that is gone and one at a shelf that is gone
+        seed.add('InventoryItems', { Id: 5, Name: 'Fuel', Quantity: 1 });
+        assert.deepEqual([await seed.read(anyPiece), await labels()], [false, []]);
+        const piece = (InventoryItemId: number, SerialNumber: string, more = {}): number => seed.add('ItemUnits', { InventoryItemId, SerialNumber, SerialKey: SerialNumber.toUpperCase(), ...more });
+        piece(5, 'F-1');
+        piece(99, 'G-1');
+        piece(1, 'Z-0', { RetiredAt: '2026-02-01 00:00:00' });
+        assert.deepEqual([await seed.read(anyPiece), await labels()], [false, []]);
+        piece(1, 'z-2');
+        piece(1, 'Z-1', { LocationId: 1 });
+        piece(1, 'Z-10', { LocationId: 77 });
+        piece(4, 'B');
+        piece(3, 'C');
+        piece(2, 'Größe 7, <b>');
+        assert.equal(await seed.read(anyPiece), true);
+        assert.deepEqual((await labels()).map((l) => [l.name, l.code, l.place]), [['Äpfel', 'Größe 7, <b>', null], ['apple', 'C', 'Shelf A'], ['Apple', 'B', ''],
+            ['Zange', 'Z-1', 'Shelf B'], ['Zange', 'Z-10', 'Shelf A'], ['Zange', 'z-2', 'Shelf A']]);
+        // The Id of the item ticks all its pieces, and nothing else does
+        assert.deepEqual((await labels('1')).filter((l) => l.ticked).map((l) => l.code), ['Z-1', 'Z-10', 'z-2']);
+        for (const pick of ['', ' 1', '01', '1,2', '99']) assert.ok((await labels(pick)).every((l) => !l.ticked), pick);
+        const sizes = { sizes: [{ name: 'Small', width: 30, height: 20 }, { name: 'Box', width: 100, height: 60 }], locations: null, uncategorized: 'Box', categories: { 3: 'Small' } };
+        assert.deepEqual((await labels('', sizes)).map((l) => l.size), ['Small', 'Box', 'Box', 'Box', 'Box', 'Box']);
+    });
+
+test('many serial numbers are read and sorted in parts, with the event loop free in between', async (t) => {
+    const seed = reportDb(t);
+    for (const Id of [1, 2]) seed.add('InventoryItems', reusable(`Radio ${Id}`, { Id, Quantity: 5_000 }));
+    const code = (i: number): string => `R-${String(i).padStart(5, '0')}`;
+    seed.addAll('ItemUnits', Array.from({ length: 5_000 }, (_, i) => ({ InventoryItemId: 2 - (i % 2), SerialNumber: code(5_000 - i), SerialKey: code(5_000 - i) })));
+    let codes: string[] = [];
+    assert.ok(await rounds(async () => { codes = (await seed.read((db) => serialLabels(db, 'en', '', NONE))).map((l) => l.code); }) >= 8);
+    const of = (first: number): string[] => Array.from({ length: 2_500 }, (_, i) => code(first + 2 * i));
+    assert.deepEqual(codes, [...of(1), ...of(2)]);
 });
 
 for (const lang of LANGUAGES)

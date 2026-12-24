@@ -1,9 +1,10 @@
 // t-label-sizes.mjs <port>: the shared label sizes of the Barcode Sheet (#14), in Chromium. An Admin makes sizes in the
 // window and says which labels use which; the select, the buttons with their numbers, the search and the remembered
 // choice; a size changed by a Manager meanwhile; a renamed and a removed size; a Viewer; the labels of locations; a
-// sign-in that ended while the window was open; the module switched off meanwhile; German; a phone.
+// sign-in that ended while the window was open; the module switched off meanwhile; German; a phone. Then the labels of serial
+// numbers (#10): their button, the search, the link in the edit window of an item, long numbers and those no barcode can hold.
 import { DatabaseSync } from 'node:sqlite';
-import { addUsers, apiPost, dbFile, ok, open, out, sessionId, signIn, summary } from './lib.mjs';
+import { addUsers, apiPost, dbFile, ok, open, out, sessionId, signIn, summary, until } from './lib.mjs';
 
 const port = +process.argv[2], SHEET = '/Reports?tab=barcodes';
 function db(sql, ...values) {
@@ -165,7 +166,7 @@ ok(await groups(page) === `Crate (120 × 70 mm): ${locations}` && await ticked(p
 const late = await as('mia', { locale: 'de-DE', viewport: { width: 390, height: 800 } });
 await late.page.goto(SHEET);
 await late.page.selectOption('#label-paper', 'printer');
-const fits = () => late.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth
+const fits = (p = late.page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth
   && [...document.querySelectorAll('#labelSizesModal .modal-body')].every(body => body.scrollWidth <= body.clientWidth));
 ok(await fits(), 'the sheet fits on a phone');
 await edit(late.page);
@@ -202,6 +203,129 @@ await page.locator('.label-sizes-row').nth(1).locator('button').click();
 ok(await use(page, second.id).inputValue() === '' && await use(page, 'locations').inputValue() === '', 'removing a size clears its uses');
 await saved(page);
 ok(await page.locator('#label-format option').count() === 2 && await page.inputValue('#label-format') === '' && await fields(page) === '120 x 70', 'the removed size is gone, its numbers stay as an own size');
+
+// Labels of serial numbers: nothing leads to them while there is none
+const chips = p => p.locator('.il-chips a').allInnerTexts().then(texts => texts.map(text => text.trim()).join('|'));
+await page.goto(SHEET);
+ok(await chips(page) === 'Items|Locations', 'no serial number: two buttons', await chips(page));
+const reusable = (name, category) => {
+  db(`INSERT INTO InventoryItems (Name, ItemType, Quantity, MinimumQuantity, CheckedOutCount, LostCount, OutForMaintenanceCount, Location, CategoryId, LocationRequired, IsPublic, IsMetadataMatched, CreatedByUserId, CreatedAt, UpdatedAt)
+    VALUES (?, 1, 9, 0, 0, 0, 0, 'Label Shelf', ?, 0, 0, 0, 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00')`, name, category);
+  return db('SELECT Id FROM InventoryItems WHERE Name = ?', name)[0].Id;
+};
+db("INSERT INTO Locations (Name) VALUES ('Label Drawer')");
+const drawer = db("SELECT Id FROM Locations WHERE Name = 'Label Drawer'")[0].Id;
+const radio = reusable('Label Radio', first.id), lamp = reusable('Label Lamp', null), plain = reusable('Label Plain', null);
+const LONG = 'SN'.padEnd(100, '0123456789'), UMLAUT = 'Prüfgerät Ä-7', numbers = ['R-1', 'R-2', LONG, UMLAUT];
+const piece = (item, serial, place = null) => db("INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, LocationId, CreatedAt) VALUES (?, ?, ?, ?, '2026-01-01 00:00:00')", item, serial, serial.toUpperCase(), place);
+numbers.forEach(serial => piece(radio, serial, serial === 'R-2' ? drawer : null));
+piece(lamp, 'L-1');
+await page.reload();
+await page.locator('.il-chips a', { hasText: 'Serial numbers' }).click();
+await page.waitForURL(url => url.search === '?tab=barcodes&show=serials');
+const shown = p => p.locator('.barcode-card:visible').evaluateAll(cards => cards.map(card => card.dataset.skuVal).join('|'));
+ok(await chips(page) === 'Items|Locations|Serial numbers' && await page.innerText('.il-chips [aria-current]').then(text => text.trim()) === 'Serial numbers', 'the third button', await chips(page));
+ok(await shown(page) === ['L-1', UMLAUT, 'R-1', 'R-2', LONG].join('|') && await page.innerText('#f-bc-count') === '5 of 5 serial numbers' && await ticked(page) === 0, 'every number, by item', `${await shown(page)}, ${await page.innerText('#f-bc-count')}`);
+await page.selectOption('#label-paper', 'printer');
+ok(await groups(page) === `${HOSTILE} (62.5 × 29 mm): 4 | Without a size: 1`, 'the size of the category', await groups(page));
+await page.selectOption('#f-bc-location', 'Label Drawer');
+ok(await shown(page) === 'R-2' && await page.innerText('#f-bc-count') === '1 of 5 serial numbers', 'a single piece is found at its own shelf', await shown(page));
+await page.selectOption('#f-bc-location', '');
+await page.fill('#f-bc-q', 'prüf');
+await page.waitForFunction(() => document.querySelectorAll('.barcode-card:not([style*="none"])').length === 1);
+ok(await shown(page) === UMLAUT, 'found by a part of the number');
+await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+ok(await page.locator('#print-filter').textContent() === '1 of 5 serial numbers - Search: prüf', 'the filter on paper', await page.locator('#print-filter').textContent());
+await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+await page.goto(SHEET);
+ok(await page.inputValue('#f-bc-q') === '', 'the search belongs to the serial numbers only');
+
+// The edit window of an item leads to the labels of all its pieces, in a tab of its own
+const link = p => p.locator('#edit-units-block a[data-labels]');
+async function editItem(p, id) {
+  await p.goto('/Inventory');
+  await p.evaluate(item => openEditModal(item), id);
+  await p.locator('#edit-units-block').waitFor();
+  if (id !== plain) await p.locator('#edit-units-block [data-piece]').first().waitFor();
+}
+await editItem(page, plain);
+ok(await link(page).count() === 0, 'an item without numbers has no link');
+await editItem(page, radio);
+ok(await link(page).innerText() === 'Print labels', 'the link in the edit window');
+await page.fill('#edit-name', 'Label Radio typed');
+await page.screenshot({ path: out(port) + 'label-serials-link.png' });
+const [tab] = await Promise.all([page.context().waitForEvent('page'), link(page).click()]);
+watch(tab);
+await tab.waitForSelector('.barcode-card.ticked');
+ok(await tab.locator('.barcode-card.ticked').evaluateAll(cards => cards.map(card => card.dataset.skuVal).join('|')) === [UMLAUT, 'R-1', 'R-2', LONG].join('|')
+  && await tab.innerText('#label-ticked-text') === '4 selected', 'all its pieces are ticked, and no other', await tab.innerText('#label-ticked-text'));
+ok(await page.isVisible('#editItemModal') && await page.inputValue('#edit-name') === 'Label Radio typed', 'the edit window stays with what was typed');
+
+// The labels: a barcode holds neither a long number nor an umlaut. No print window is opened, only its event sent
+await tab.selectOption('#label-paper', 'printer');
+await tab.selectOption('#label-format', HOSTILE);
+await tab.selectOption('#label-code', 'barcode');
+ok((await tab.innerText('#label-missing-text')).startsWith('2 codes do not fit as a barcode'), 'the two that do not fit are named', await tab.innerText('#label-missing-text'));
+await tab.click('#label-use-qr');
+ok(!await tab.isVisible('#label-missing'), 'as QR codes all four fit');
+const cut = () => tab.locator('.barcode-card.ticked .print-label').evaluateAll(labels => labels.filter(label => [label, ...label.children].some(part => part.scrollHeight > part.clientHeight + 1 || part.scrollWidth > part.clientWidth + 1))
+  .map(label => label.querySelector('.print-label-code').textContent.slice(0, 20)).join('|'));
+ok(await cut() === '', 'no number is cut off on its label', await cut());
+await tab.locator('#barcode-grid').screenshot({ path: out(port) + 'label-serials.png' });
+await tab.evaluate(() => dispatchEvent(new Event('beforeprint')));
+const printed = await tab.locator('#label-print .label-page').evaluateAll(pages => pages.map(sheet => [...sheet.querySelectorAll('.print-label-code')].map(code => code.textContent).join()));
+ok(printed.join('|') === [UMLAUT, 'R-1', 'R-2', LONG].join('|'), 'one label per piece is printed', printed.join('|'));
+await tab.evaluate(() => dispatchEvent(new Event('afterprint')));
+// What the app reads from each printed code
+const read = await tab.evaluate(async () => {
+  const texts = [];
+  for (const svg of document.querySelectorAll('.barcode-card.ticked .print-label svg')) {
+    const side = svg.viewBox.baseVal.width * 8, canvas = Object.assign(document.createElement('canvas'), { width: side, height: side }), copy = svg.cloneNode(true), image = new Image();
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    Object.assign(copy.style, { width: `${side}px`, height: `${side}px` });
+    image.src = 'data:image/svg+xml,' + encodeURIComponent(copy.outerHTML);
+    await image.decode();
+    const paint = canvas.getContext('2d');
+    paint.fillStyle = '#fff';
+    paint.fillRect(0, 0, side, side);
+    paint.drawImage(image, 0, 0);
+    texts.push(await BarcodeScanner.scanFromImageFile(new File([await new Promise(done => canvas.toBlob(done))], 'label.png', { type: 'image/png' })).catch(error => `not read: ${error}`));
+  }
+  return texts;
+});
+ok(read.join('|') === [UMLAUT, 'R-1', 'R-2', LONG].join('|'), 'each code reads as its number', read.join('|'));
+// A label with room for nothing but the QR code: the card shows name and number beside it, or the pieces would look the same
+await tab.selectOption('#label-format', '');
+for (const [width, height] of [[15, 15], [20, 15]]) {
+  await tab.fill('#label-width', `${width}`);
+  await tab.fill('#label-height', `${height}`);
+  const small = tab.locator('.barcode-card', { has: tab.getByRole('checkbox', { name: 'Label Radio, R-2', exact: true }) });
+  await until(async () => await small.locator('.print-label').evaluate(label => label.style.width + label.style.height) === `${width}mm${height}mm`);
+  ok(await small.locator('.print-label-code').count() === 0 && (await small.innerText()).split(/\n+/).join('|') === 'Label Radio|R-2', `${width} x ${height} mm: the card says which piece it is`, await small.innerText());
+}
+await tab.locator('#barcode-grid').screenshot({ path: out(port) + 'label-serials-small.png' });
+await tab.selectOption('#label-format', HOSTILE);
+ok(await tab.locator('.barcode-card.ticked .barcode-sku:visible').count() === 0, 'a label with its number does not show it twice');
+await tab.close();
+
+// German on a phone, as a Manager
+const phone = await as('mia', { locale: 'de-DE', viewport: { width: 390, height: 800 } });
+await editItem(phone.page, radio);
+ok(await link(phone.page).innerText() === 'Etiketten drucken' && await phone.page.evaluate(() => { const body = document.querySelector('#editItemModal .modal-body'); return body.scrollWidth <= body.clientWidth; }), 'the link in German, on a phone');
+await link(phone.page).scrollIntoViewIfNeeded();
+await phone.page.screenshot({ path: out(port) + 'label-serials-phone.png' });
+await phone.page.goto(`${SHEET}&show=serials`);
+ok(await phone.page.innerText('#f-bc-count') === '5 von 5 Seriennummern' && await fits(phone.page), 'the sheet in German, on a phone', await phone.page.innerText('#f-bc-count'));
+await phone.close();
+
+// Only while both modules are on
+for (const module of ['labels', 'reports']) {
+  const turn = value => db(`INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.${module}.enabled', ?, '2026-01-01 00:00:00')`, value);
+  turn('false');
+  await editItem(page, radio);
+  ok(await link(page).count() === 0, `the module ${module} is off: no link`);
+  turn('true');
+}
 ok(!errors.length, 'no script errors', errors.join(' | '));
 await browser.close();
 summary();

@@ -18,6 +18,10 @@ export type CheckoutState = (typeof CHECKOUT_STATES)[number];
 export const JOB_LINES = ['All', 'Reusable', 'Out', 'Returned', 'Lost', 'WrittenOff', 'Used'] as const;
 export type JobLines = (typeof JOB_LINES)[number];
 
+/** What the Barcode Sheet has labels of. */
+export const LABEL_KINDS = ['items', 'locations', 'serials'] as const;
+export type LabelKind = (typeof LABEL_KINDS)[number];
+
 /** The days the lists of what ended go back when the address names no first day. */
 const DEFAULT_DAYS = 30;
 
@@ -33,8 +37,8 @@ export interface ReportQuery {
     readonly jobs: JobFilter;
     /** Lost Items: what was written off, in a period, instead of what is lost */
     readonly lost: Days & { readonly writtenOff: boolean };
-    /** Barcode Sheet: locations instead of items, and the Id to tick */
-    readonly labels: { readonly locations: boolean; readonly pick: string };
+    /** Barcode Sheet: what it has labels of, and the Id to tick: of a location, or of the item whose pieces are ticked (serials) */
+    readonly labels: { readonly show: LabelKind; readonly pick: string };
     readonly activity: Days;
 }
 
@@ -73,7 +77,7 @@ export function reportQuery(url: string, gates: Gates, today: string): ReportQue
             show: reportChoice(joined(url, 'show'), JOB_LINES, 'All'),
         },
         lost: { writtenOff, ...(writtenOff ? days(url) : { from: null, to: null }) },
-        labels: { locations: exact(url, 'show', 'locations'), pick: joined(url, 'pick') },
+        labels: { show: LABEL_KINDS.find((kind) => exact(url, 'show', kind)) ?? 'items', pick: joined(url, 'pick') },
         activity: days(url),
     };
 }
