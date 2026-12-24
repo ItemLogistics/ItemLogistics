@@ -10,7 +10,7 @@
 import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
 import { upperOrdinal } from '../lib/dotnet-case.ts';
 import { intOrNull, RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
-import { Availability, int32, REUSABLE, type StockItem } from './items.ts';
+import { Availability, int32, pagedRows, REUSABLE, type StockItem } from './items.ts';
 
 export interface Unit {
     readonly id: number;
@@ -64,6 +64,19 @@ export const unitsBySerial = (db: Db, text: string): Unit[] =>
 export const unitsOf = (db: Db, itemId: number): Unit[] =>
     all(db, `${UNITS} WHERE "u"."InventoryItemId" = ? ORDER BY "u"."SerialKey"`, int(itemId)).map(unit);
 
+/** The serial numbers of every reusable item, for the Inventory page; an item without one is not in it. Read in pages. */
+export async function serialNumbers(db: Db): Promise<Map<number, string[]>> {
+    const found = new Map<number, string[]>();
+    await pagedRows(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber" FROM "ItemUnits" AS "u"
+        INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
+        WHERE "u"."Id" > ? AND "u"."RetiredAt" IS NULL ORDER BY "u"."Id" LIMIT ?`, (r) => {
+        const item = int32(r['InventoryItemId'], 'InventoryItemId'), serial = String(r['SerialNumber']), known = found.get(item);
+        if (known === undefined) found.set(item, [serial]);
+        else known.push(serial);
+    });
+    return found;
+}
+
 export interface PieceThere {
     readonly itemId: number;
     /** The name of the item */
@@ -93,6 +106,17 @@ export function openRecordOf(db: Db, unitId: number): RecordRow | null {
 /** Whether the piece came back from anybody at or after this time: then it is not among the pieces a loan from before still has out. */
 export const cameBackSince = (db: Db, unitId: number, since: string): boolean =>
     get(db, 'SELECT 1 FROM "CheckoutRecords" WHERE "UnitId" = ? AND "CheckedInAt" >= ?', int(unitId), since) !== undefined;
+
+/**
+ * Whether a free piece may be among those that are out without a number: something of its item went out before the piece got
+ * its number and is still out, and nothing has been said about the piece since, neither by a record nor by a shelf of its own.
+ */
+export const maybeOut = (db: Db, piece: Unit): boolean => !piece.retired && piece.locationId === null
+    && get(db, 'SELECT 1 FROM "CheckoutRecords" WHERE "UnitId" = ? LIMIT 1', int(piece.id)) === undefined
+    && get(db, `SELECT 1 FROM "ItemUnits" AS "p" INNER JOIN "CheckoutRecords" AS "r" ON "r"."InventoryItemId" = "p"."InventoryItemId"
+        LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
+        WHERE "p"."Id" = ? AND "r"."CheckedInAt" IS NULL AND NOT "r"."IsLost" AND "u"."Id" IS NULL AND "r"."CheckedOutAt" < "p"."CreatedAt" LIMIT 1`,
+    int(piece.id)) !== undefined;
 
 /** Whether a record is about a piece that has its number still. */
 export const hasPiece = (db: Db, recordId: number): boolean => get(db, `SELECT 1 FROM "CheckoutRecords" AS "r"

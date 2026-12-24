@@ -6,10 +6,12 @@ import { equalsIgnoreCase, toLowerNet, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { clientByNumber } from './borrower.ts';
 import { heldAt, isCheckPlace } from './check-places.ts';
-import { textOrNull } from './dto.ts';
+import { textOrNull, type RecordUnit } from './dto.ts';
 import { byCulture } from './item-row.ts';
 import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, pagedRows, REUSABLE, stockItem, type StockItem } from './items.ts';
 import { labelledId, locationLabel } from './location-label.ts';
+import { checkedAt, shelvedAt } from './unit-status.ts';
+import { unitsBySerial, type Unit } from './units.ts';
 
 interface ListedItem extends StockItem {
     readonly sku: string | null;
@@ -52,14 +54,21 @@ function itemRows(db: Db, items: readonly ListedItem[]): Json[] {
     }));
 }
 
-/** Name, SKU, location, description, category or a tag holds the query (the parameter). SQLite lowers only A to Z in the columns. */
+/**
+ * Name, SKU, location, description, category or a tag holds the query (the parameter), or the serial number of one of its
+ * pieces or the name of that piece's own shelf (#10). SQLite lowers only A to Z in the columns.
+ */
 function matches(query: '?1' | '?2'): string {
     const has = (column: string): string => `instr(lower(${column}), ${query}) > 0`;
     return `(${has('"i"."Name"')} OR ("i"."SKU" IS NOT NULL AND ${has('"i"."SKU"')})
     OR ("i"."Location" IS NOT NULL AND ${has('"i"."Location"')}) OR ("i"."Description" IS NOT NULL AND ${has('"i"."Description"')})
     OR ("c"."Id" IS NOT NULL AND ${has('"c"."Name"')})
     OR EXISTS (SELECT 1 FROM "InventoryItemTags" AS "it" INNER JOIN "Tags" AS "t" ON "it"."TagId" = "t"."Id"
-        WHERE "i"."Id" = "it"."InventoryItemId" AND ${has('"t"."Name"')}))`;
+        WHERE "i"."Id" = "it"."InventoryItemId" AND ${has('"t"."Name"')})
+    OR ("i"."ItemType" = ${REUSABLE} AND (EXISTS (SELECT 1 FROM "ItemUnits" AS "u"
+        WHERE "u"."InventoryItemId" = "i"."Id" AND "u"."RetiredAt" IS NULL AND ${has('"u"."SerialNumber"')})
+    OR EXISTS (SELECT 1 FROM "ItemUnits" AS "u" INNER JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
+        WHERE "u"."InventoryItemId" = "i"."Id" AND "u"."RetiredAt" IS NULL AND ${has('"l"."Name"')}))))`;
 }
 const MATCHES = matches('?1');
 
@@ -101,28 +110,48 @@ function itemsBySku(db: Db, sku: string): ListedItem[] {
     return ids.length === 0 ? [] : listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify(ids));
 }
 
+/** The reusable items with one of these pieces, which each row names: unit. */
+function pieceRows(db: Db, pieces: readonly Unit[]): Json[] {
+    if (pieces.length === 0) return [];
+    const byItem = new Map(pieces.map((p) => [p.itemId, { id: p.id, serialNumber: p.serialNumber }]));
+    const items = listed(db, `"i"."ItemType" = ${REUSABLE} AND "i"."Id" ${IN_IDS}`, JSON.stringify([...byItem.keys()]));
+    return itemRows(db, items).map((row, i) => ({ ...(row as object), unit: byItem.get(items[i]!.id)! }));
+}
+
+/** The rows of a location's contents, each with its numbered pieces that are there: pieces. */
+const withPieces = (db: Db, items: readonly ListedItem[], there: ReadonlyMap<number, RecordUnit[]>): Json[] => itemRows(db, items).map((row, i) => {
+    const pieces = there.get(items[i]!.id);
+    return pieces === undefined ? row : { ...(row as object), pieces: pieces.map((p) => ({ ...p })) };
+});
+
 /**
- * Everything a scanned code stands for: the items with this SKU, the location with this label, the client with this
- * number, or several of them. locationGone: it is the label of a location that was deleted or merged. A check place (#9) has
- * check, and its contents are the items in check there, each with how many pieces.
+ * Everything a scanned code stands for: the items with this SKU, then those with a piece of this serial number (#10), the
+ * location with this label, the client with this number, or several of them. locationGone: it is the label of a location that
+ * was deleted or merged. An item found both ways is there once, by its SKU; a serial number that was removed counts only
+ * when the code stands for nothing else. The contents of a location are the items that have their place there, and those with
+ * single pieces that do. A check place (#9) has check, and its contents are the items in check there, each with how many pieces.
  */
 export function scanned(db: Db, text: string, canMove: boolean): Json {
     const code = trimNet(text);
-    const items = itemRows(db, itemsBySku(db, code));
+    const bySku = itemsBySku(db, code), units = unitsBySerial(db, code);
+    const found = [...itemRows(db, bySku), ...pieceRows(db, units.filter((u) => !u.retired && !bySku.some((i) => i.id === u.itemId)))];
     const client = clientByNumber(db, code);
     const id = labelledId(code);
     const place = id === null ? undefined : get(db, 'SELECT "l"."Id", "l"."Name" FROM "Locations" AS "l" WHERE "l"."Id" = ?', int(id));
     const location = (at: number, name: string): Json => {
         const its = { id: at, name, code: locationLabel(at) };
-        if (!isCheckPlace(db, at)) return { ...its, contents: itemRows(db, listed(db, '"i"."Location" = ?', name)), canMove };
+        if (!isCheckPlace(db, at)) {
+            const own = shelvedAt(db, at), items = listed(db, `"i"."Location" = ? OR "i"."Id" ${IN_IDS}`, name, JSON.stringify([...own.keys()]));
+            return { ...its, contents: withPieces(db, items, own), canMove };
+        }
         const held = heldAt(db, at), items = listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify([...held.keys()]));
-        const contents = itemRows(db, items).map((row, i) => ({ ...(row as object), inCheck: held.get(items[i]!.id)! }));
+        const contents = withPieces(db, items, checkedAt(db, at)).map((row, i) => ({ ...(row as object), inCheck: held.get(items[i]!.id)! }));
         return { ...its, contents, canMove, check: true };
     };
     return {
         location: id === null || place === undefined ? null : location(id, String(place['Name'])),
         client: client === null ? null : { id: client.id, displayName: client.displayName, number: client.number },
         locationGone: id !== null && place === undefined,
-        items,
+        items: found.length > 0 || client !== null || place !== undefined ? found : pieceRows(db, units.filter((u) => u.retired)),
     };
 }

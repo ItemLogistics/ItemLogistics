@@ -19,6 +19,10 @@ export default [
     { name: 'status-by-sku-unknown', path: '/api/inventory/status?sku=NOPE' },
     { name: 'status', path: `/api/inventory/status/${item.tester}`, route: '/api/inventory/status/{id:int}' },
     { name: 'status-missing', path: `/api/inventory/status/${F.missing}`, route: '/api/inventory/status/{id:int}' },
+    { name: 'status-piece-missing', path: `/api/inventory/status/${item.tester}?unit=${F.missing}`, route: '/api/inventory/status/{id:int}' },
+    // The seed of phase A has no piece with a serial number (#10): writes/units.mjs has them
+    { name: 'units', path: `/api/inventory/units/${item.tester}`, route: '/api/inventory/units/{id:int}' },
+    { name: 'units-missing', path: `/api/inventory/units/${F.missing}`, route: '/api/inventory/units/{id:int}' },
     { name: 'kit-status', module: 'kits', path: `/api/inventory/kit/status/${item.kit}`, route: '/api/inventory/kit/status/{id:int}' },
     {
         name: 'kit-reconcile-meta', module: 'kits', path: `/api/inventory/kit/reconcile/meta/${F.kitCheckout}`,

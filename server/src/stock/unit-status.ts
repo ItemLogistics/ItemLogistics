@@ -1,0 +1,88 @@
+// What the reads say about the numbered pieces (#10, read only): one piece with its state, its record and its history for the
+// scan window and the Terminal, and every piece of an item for its window. Where a piece is and who has it comes from its
+// record alone (units.ts). Only a reusable item has pieces here; those an older release left on another item are left out.
+import { all, int, type Db } from '../db/sqlite.ts';
+import type { Json } from '../lib/dotnet-json.ts';
+import { marksOf, type Mark } from './check-places.ts';
+import { RECORD_COLUMNS, recordJson, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
+import { availableOf, itemById, type StockItem } from './item-row.ts';
+import { int32, REUSABLE } from './items.ts';
+import { maybeOut, openRecordOf, pieceCounts, unitById, unitsOf, type Unit } from './units.ts';
+
+/** How many ended records the history of a piece has, the newest ones. */
+const HISTORY = 20;
+
+/** A record as the status answers it: one in check says where. */
+export function markedJson(record: RecordRow, item: StockItem, marks: ReadonlyMap<number, Mark>): Json {
+    const mark = marks.get(record.id);
+    return { ...(recordJson(record, item.name) as object), ...(mark === undefined ? {} : { check: { ...mark } }) };
+}
+
+type State = 'free' | 'out' | 'check' | 'lost' | 'removed';
+const stateOf = (piece: Unit, record: RecordRow | null, marks: ReadonlyMap<number, Mark>): State => (piece.retired ? 'removed'
+    : record === null ? 'free' : record.isLost ? 'lost' : marks.has(record.id) ? 'check' : 'out');
+
+const locationNames = (db: Db, itemId: number): Map<number, string> => new Map(all(db, `SELECT "l"."Id", "l"."Name" FROM "Locations" AS "l"
+    WHERE "l"."Id" IN (SELECT "u"."LocationId" FROM "ItemUnits" AS "u" WHERE "u"."InventoryItemId" = ?)`, int(itemId))
+    .map((r) => [int32(r['Id'], 'Id'), String(r['Name'])]));
+
+/** The shelf a piece belongs on, also while it is out: its own, or that of its item. A removed one has none. */
+const shelfOf = (piece: Unit, item: StockItem, names: ReadonlyMap<number, string>): string | null =>
+    (piece.retired ? null : piece.locationId === null ? item.location : names.get(piece.locationId)!);
+
+/** One piece of an item, also a removed one, whose history stays; null when the item has no piece with this Id. */
+export function unitJson(db: Db, item: StockItem, unitId: number): Json {
+    const piece = unitById(db, unitId);
+    if (piece === null || piece.itemId !== item.id || item.type !== REUSABLE) return null;
+    const marks = marksOf(db, item.id), record = openRecordOf(db, piece.id);
+    const history = all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."UnitId" = ? AND "r"."CheckedInAt" IS NOT NULL AND NOT ("r"."IsLost")
+        ORDER BY "r"."CheckedOutAt" DESC, "r"."Id" DESC LIMIT ?`, int(piece.id), int(HISTORY)).map(recordRow);
+    return {
+        id: piece.id, serialNumber: piece.serialNumber, state: stateOf(piece, record, marks),
+        location: shelfOf(piece, item, locationNames(db, item.id)), ownLocation: piece.locationId !== null, maybeOut: maybeOut(db, piece),
+        record: record === null ? null : markedJson(record, item, marks), history: history.map((r) => markedJson(r, item, marks)),
+    };
+}
+
+/** Every piece of an item that is not removed, by serial number, with the counts of those that have none; null without the item. */
+export function itemUnits(db: Db, itemId: number): Json {
+    const item = itemById(db, itemId);
+    if (item === null) return null;
+    const counts = pieceCounts(db, item);
+    // No piece has a number, so everything is counted as ever
+    if (counts === null) return { quantity: item.quantity, withoutNumber: availableOf(item), outWithout: item.checkedOut, pieces: [] };
+    const marks = marksOf(db, item.id), names = locationNames(db, item.id);
+    const records = new Map(all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
+        WHERE "r"."InventoryItemId" = ? AND "r"."UnitId" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")`, int(item.id))
+        .map(recordRow).filter((r) => r.unit !== null).map((r) => [r.unit!.id, r]));
+    const pieces = unitsOf(db, item.id).filter((piece) => !piece.retired).map((piece) => {
+        const record = records.get(piece.id) ?? null;
+        return {
+            id: piece.id, serialNumber: piece.serialNumber, state: stateOf(piece, record, marks), location: shelfOf(piece, item, names),
+            own: piece.locationId !== null, record: record === null ? null : markedJson(record, item, marks),
+        };
+    });
+    return { quantity: item.quantity, withoutNumber: counts.withoutNumber, outWithout: counts.outWithout, pieces };
+}
+
+/** Numbered pieces by the Id of their item, by serial number; from: the rest of the query, with one location bound. */
+function piecesByItem(db: Db, from: string, location: number): Map<number, RecordUnit[]> {
+    const found = new Map<number, RecordUnit[]>();
+    for (const r of all(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber" FROM "ItemUnits" AS "u"
+        INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
+        ${from} AND "u"."RetiredAt" IS NULL ORDER BY "u"."SerialKey"`, int(location))) {
+        const item = int32(r['InventoryItemId'], 'InventoryItemId'), piece = { id: int32(r['Id'], 'Id'), serialNumber: String(r['SerialNumber']) };
+        const known = found.get(item);
+        if (known === undefined) found.set(item, [piece]);
+        else known.push(piece);
+    }
+    return found;
+}
+
+/** The pieces with their own shelf at a location, also while they are out, as an item is listed at its place. */
+export const shelvedAt = (db: Db, location: number): Map<number, RecordUnit[]> => piecesByItem(db, 'WHERE "u"."LocationId" = ?', location);
+
+/** The numbered pieces in check at a location. */
+export const checkedAt = (db: Db, location: number): Map<number, RecordUnit[]> =>
+    piecesByItem(db, `INNER JOIN "CheckoutRecords" AS "r" ON "r"."UnitId" = "u"."Id" AND "r"."CheckedInAt" IS NULL
+        INNER JOIN "CheckRecords" AS "m" ON "m"."CheckoutRecordId" = "r"."Id" WHERE "m"."LocationId" = ?`, location);

@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { numberKind } from '../src/modules/stock/read-routes.ts';
 import { write } from './signin-helpers.ts';
-import { add, addClient, addItem, addPart, addRecord, KIT, REUSABLE } from './stock-read-helpers.ts';
+import { add, addClient, addItem, addPart, addRecord, addUnit, KIT, REUSABLE } from './stock-read-helpers.ts';
 import { answer, JSON_TYPE, setting, stepApp, stepDb } from './step7-helpers.ts';
 
 const ROUTES: [string, boolean][] = [
     ['/api/inventory/status/1', false], ['/api/inventory/status?sku=a', false], ['/api/inventory/item/1', false], ['/api/inventory/kit/status/1', false],
     ['/api/inventory/search?q=a', false], ['/api/inventory/available', false], ['/api/scan?code=a', false], ['/api/jobs/item/1', false],
-    ['/api/number-templates', true], ['/api/clients/search?q=a', false], ['/api/clients/1', false],
+    ['/api/number-templates', true], ['/api/clients/search?q=a', false], ['/api/clients/1', false], ['/api/inventory/units/1', false],
 ];
 const EMPTY = (status: number) => [status, null, ''];
 const everyModule = (t: Parameters<typeof stepDb>[0]): string => {
@@ -35,12 +35,12 @@ test('every route needs the key and a signed-in visitor, the number templates Ad
 
 test('an unknown item: an empty 200 for the scripts that ask by SKU or Id, 404 with a text for the item window', async (t) => {
     const { call } = stepApp(everyModule(t));
-    for (const path of ['/api/inventory/status/9', '/api/inventory/status?sku=nope', '/api/inventory/kit/status/9'])
+    for (const path of ['/api/inventory/status/9', '/api/inventory/status?sku=nope', '/api/inventory/kit/status/9', '/api/inventory/units/9', '/api/inventory/status/9?unit=1'])
         assert.deepEqual(await answer(await call(path)), EMPTY(200), path);
     assert.deepEqual(await answer(await call('/api/inventory/item/9')), [404, JSON_TYPE, '{"error":"Item not found."}']);
     assert.deepEqual(await (await call('/api/inventory/item/9', { culture: 'de' })).json(), { error: 'Artikel nicht gefunden.' });
     assert.deepEqual(await answer(await call('/api/jobs/item/9')), [200, JSON_TYPE, '[]']);
-    for (const path of ['/api/inventory/status/x', '/api/inventory/item/1.0', '/api/inventory/kit/status/2147483648', '/api/jobs/item/x'])
+    for (const path of ['/api/inventory/status/x', '/api/inventory/item/1.0', '/api/inventory/kit/status/2147483648', '/api/jobs/item/x', '/api/inventory/units/x', '/api/inventory/units/link'])
         assert.deepEqual(await answer(await call(path)), EMPTY(404), path);
 });
 
@@ -57,6 +57,25 @@ test('the item window gets the type of the item and of a kit\'s members as text,
     assert.deepEqual(await types('/api/inventory/item/1'), ['Kit', 'Reusable']);
     for (const path of ['/api/inventory/status/1', '/api/inventory/status?sku=k', '/api/inventory/kit/status/1']) assert.deepEqual(await types(path), [2, 1], path);
     assert.match(await (await call('/api/inventory/item/1')).text(), /"süß"/);
+});
+
+test('a piece with a serial number: the status asked for it with ?unit=, the pieces of its item, and the scan of its number', async (t) => {
+    const file = everyModule(t);
+    addItem(file, 1, REUSABLE, { Quantity: 2, SKU: 'D' });
+    addItem(file, 2, REUSABLE);
+    const id = addUnit(file, 1, 'FXC'), other = addUnit(file, 2, 'FXC');
+    const { call } = stepApp(file);
+    const read = async (path: string) => (await call(path)).json() as Promise<any>;
+    assert.deepEqual([(await read(`/api/inventory/status/1?unit=${id}`)).unit.serialNumber, 'unit' in await read('/api/inventory/status/1')], ['FXC', false]);
+    assert.equal((await read(`/api/inventory/status/1?Unit=%20${id}`)).unit.id, id);
+    for (const unit of [other, 0, 999]) assert.deepEqual(await answer(await call(`/api/inventory/status/1?unit=${unit}`)), EMPTY(200), `${unit}`);
+    for (const unit of ['', 'x', '1.0', '2147483648', `${id}&unit=${id}`]) assert.deepEqual(await answer(await call(`/api/inventory/status/1?unit=${unit}`)), EMPTY(400), unit);
+    assert.deepEqual(await read('/api/inventory/units/1'), {
+        quantity: 2, withoutNumber: 1, outWithout: 0, pieces: [{ id, serialNumber: 'FXC', state: 'free', location: null, own: false, record: null }],
+    });
+    assert.deepEqual((await read('/api/scan?code=fxc')).items.map((r: any) => [r.id, r.unit.id]), [[1, id], [2, other]]);
+    // The item window and the status by SKU have the counts as well
+    for (const path of ['/api/inventory/item/1', '/api/inventory/status?sku=d']) assert.deepEqual((await read(path)).serials, { active: 1, withoutNumber: 1, outWithout: 0 }, path);
 });
 
 test('a module that is off: 404 without a body, before the database is asked for anything else', async (t) => {

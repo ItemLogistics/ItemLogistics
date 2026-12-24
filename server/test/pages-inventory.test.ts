@@ -15,7 +15,7 @@ import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { USER_HEADER } from '../src/visitor.ts';
 import { allOn, assets, shell, texts } from './pages-helpers.ts';
 import { signinDb, write } from './signin-helpers.ts';
-import { add, addItem, addPart, addRecord, addTag, AT, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
+import { add, addItem, addPart, addRecord, addTag, addUnit, AT, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
 import { NOW, setting } from './step7-helpers.ts';
 
 const recorded = JSON.parse(readFileSync(new URL('../../tests/contract/expected/headers.json', import.meta.url), 'utf8')) as
@@ -88,6 +88,25 @@ test('the cells of a row: type, category, empty and missing values, counts, stat
     assert.deepEqual(cells(text, 'Tape').slice(2, 5), ['-', '', ''], 'only a missing value is a dash');
     assert.ok(text.includes('data-search="Drill   Tools Äpfel zebra"') && text.includes('data-search="Glue G-1 Shelf &lt;1&gt; Tools "'));
     assert.ok(text.includes('data-sort="20261215"') && text.includes('data-sort=""'));
+});
+
+test('the filter and the search find an item by the serial number of a piece; a row without one is as ever', async (t) => {
+    const file = database(t);
+    const { page } = serve(file);
+    // Without the token, which is another one on every page
+    const list = async () => (await page('/Inventory')).replaceAll(/(\bvalue=")[\w-]{86}"/g, '$1"');
+    const before = await list();
+    addUnit(file, 2, 'Old', { RetiredAt: AT });
+    // Left by an older release
+    addUnit(file, 1, 'Left');
+    assert.equal(await list(), before);
+    addUnit(file, 2, 'FXC');
+    addUnit(file, 2, '8Q "7"');
+    addUnit(file, 3, 'fxc');
+    const text = await list();
+    assert.ok(text.includes('data-search="Drill   Tools Äpfel zebra FXC 8Q &quot;7&quot;"') && text.includes('data-search="Saw   Cables zebra fxc"'));
+    assert.equal(text.replaceAll(/ FXC 8Q &quot;7&quot;| fxc/g, ''), before, 'nothing else of the page changes');
+    assert.deepEqual([names(await page('/Inventory?q=fxc')), names(await page('/Inventory?q=old'))], [['Drill', 'Saw'], []]);
 });
 
 test('the expiry badge at -1, 0, 30 and 31 days, counted by the day of the site\'s zone', async (t) => {

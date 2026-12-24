@@ -259,8 +259,9 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   filter." with the link "Clear filters", where Inventory had "No items found." and, for Admin and Manager, "Add your
   first item.".
 - **Pieces with a serial number (#10).** `units` books single pieces: out, back, lost, found, written off, onto a shelf of
-  their own, and a record that is told later which piece it is about. Its `setUp` adds the rows of `lib/unit-fixtures.mjs`,
-  with ids far above the seed's, so no list of another area shows a serial number.
+  their own, and a record that is told later which piece it is about. Then it reads: the status of an item and of a piece in each
+  state, the pieces of an item, the search, and the scan of a serial number, a shelf and a check place. Its `setUp` adds the rows of
+  `lib/unit-fixtures.mjs`, with ids far above the seed's, so no list of another area shows a serial number.
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
   them at its end; it also keeps the users and the categories tab of Settings with the rows phase A has not (suspended

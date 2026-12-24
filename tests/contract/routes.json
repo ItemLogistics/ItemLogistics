@@ -112,6 +112,7 @@
 {"method":"GET","path":"/api/inventory/status","kind":"minimal","handler":"modules/stock/read-routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/inventory/status/{id:int}","kind":"minimal","handler":"modules/stock/read-routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/units/link","kind":"minimal","handler":"modules/stock/book-routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
+{"method":"GET","path":"/api/inventory/units/{id:int}","kind":"minimal","handler":"modules/stock/read-routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/writeoff","kind":"minimal","handler":"modules/stock/book-routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/jobs/item/{id:int}","kind":"minimal","handler":"modules/stock/read-routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/label-sizes","kind":"minimal","handler":"modules/labels/routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},

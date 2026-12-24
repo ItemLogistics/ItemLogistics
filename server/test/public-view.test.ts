@@ -16,6 +16,7 @@ import { ownHeaders } from './contract-records.ts';
 import { assets, context, fingerprintLib, shell, texts } from './pages-helpers.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
+import { addUnit } from './stock-read-helpers.ts';
 
 const EXPECTED = new URL('../../tests/contract/expected/', import.meta.url);
 type Recorded = { fingerprint?: { shell: string }; answer?: { fingerprint?: { shell: string } } };
@@ -143,6 +144,19 @@ test('GET /Public: switched on only by "true", the public items by name, a kit a
     assert.match(de, /title="Verbrauch"/);
     sql(file, 'UPDATE InventoryItems SET IsPublic = 0');
     assert.match(await page(), /No items are marked as public yet\./);
+});
+
+test('GET /Public: a serial number is not shown, and an item with single pieces looks as without', async (t) => {
+    const file = signinDb(t);
+    setting(file, 'public.view.enabled', 'true');
+    const drill = addItem(file, 'Drill', { type: REUSABLE, quantity: 3 });
+    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const page = async () => (await app.request(request())).text();
+    const before = await page();
+    addUnit(file, drill, 'FXCBLTOXZ');
+    const after = await page();
+    assert.ok(after.includes('Drill') && !after.includes('FXCBLTOXZ'));
+    assert.equal(after, before);
 });
 
 test('GET /Public: every public item is read, also past the first page of 1,000, and put by name', async (t) => {

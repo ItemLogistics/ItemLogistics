@@ -1,15 +1,18 @@
 // The status of one item (#65 step 10b, read only), as CheckoutService.GetItemStatusAsync built it for the item window,
 // the scan window and the Terminal: the item with its counts, its open and lost checkouts, a kit's lines and the kits
 // that are out, and its maintenance. The members and their order are those of ItemStatusDto. Only while something of it is in
-// check (#9) there is inCheck, the number of those pieces, and in each such record check, where it is.
+// check (#9) there is inCheck, the number of those pieces, and in each such record check, where it is. Only an item with numbered
+// pieces (#10) has serials, how many they are and what is there without a number, and only the status asked for one has unit.
 import { all, get, int, type Db } from '../db/sqlite.ts';
 import { apiDate } from '../lib/answers.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { marksOf, type Mark } from './check-places.ts';
-import { dateOnly, flag, intOrNull, RECORD_COLUMNS, recordJson, recordRow, textOrNull, type RecordRow } from './dto.ts';
+import { dateOnly, flag, intOrNull, RECORD_COLUMNS, recordRow, textOrNull, type RecordRow } from './dto.ts';
 import { availableOf, byCulture, itemById, type StockItem } from './item-row.ts';
 import { int32, isLowStock, KIT, REUSABLE, type ItemType } from './items.ts';
 import { nextDueDate } from './maintenance-due.ts';
+import { markedJson, unitJson } from './unit-status.ts';
+import { pieceCounts } from './units.ts';
 
 /** How itemType is written: its number, or its name as the item window reads it. */
 export type TypeAs = 'number' | 'name';
@@ -45,18 +48,21 @@ function dueDate(db: Db, item: number): string | null {
         : nextDueDate(dateOnly(r['LastMaintainedDate']), int32(r['IntervalValue'], 'IntervalValue'), int32(r['IntervalUnit'], 'IntervalUnit'));
 }
 
-/** ItemStatusDto of the item with this Id; null when there is none. Call it inside one read transaction. */
-export function itemStatus(db: Db, id: number, as: TypeAs = 'number'): Json {
+/**
+ * ItemStatusDto of the item with this Id; null when there is none. Call it inside one read transaction. unitId: one of its
+ * numbered pieces is asked for as well; null also when the item has none with this Id.
+ */
+export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: number | null = null): Json {
     const item = itemById(db, id);
     if (item === null) return null;
+    const unit = unitId === null ? null : unitJson(db, item, unitId);
+    if (unitId !== null && unit === null) return null;
     const available = availableOf(item);
     const reusable = item.type === REUSABLE, kit = item.type === KIT;
     const marks = reusable ? marksOf(db, id) : new Map<number, Mark>();
-    const asJson = (record: RecordRow): Json => {
-        const mark = marks.get(record.id);
-        return { ...(recordJson(record, item.name) as object), ...(mark === undefined ? {} : { check: { ...mark } }) };
-    };
+    const asJson = (record: RecordRow): Json => markedJson(record, item, marks);
     const active = reusable ? records(db, item, '"r"."CheckedInAt" IS NULL AND NOT ("r"."IsLost")', '"r"."CheckedOutAt"') : [];
+    const serials = pieceCounts(db, item);
     const inCheck = active.reduce((sum, r) => sum + (marks.has(r.id) ? r.quantity : 0), 0);
     return {
         id: item.id, name: item.name, sku: item.sku, location: item.location, itemType: typeJson(item.type, as),
@@ -73,5 +79,7 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number'): Json {
         outForMaintenanceCount: item.maintenance, nextMaintenanceDue: dueDate(db, item.id),
         maintenanceOut: get(db, 'SELECT 1 FROM "MaintenanceVisits" AS "v" WHERE "v"."InventoryItemId" = ? AND "v"."ReturnedAt" IS NULL LIMIT 1', int(item.id)) !== undefined,
         ...(inCheck === 0 ? {} : { inCheck }),
+        ...(serials === null ? {} : { serials: { ...serials } }),
+        ...(unit === null ? {} : { unit }),
     };
 }

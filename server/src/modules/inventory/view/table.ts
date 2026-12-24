@@ -47,10 +47,11 @@ const deleteCell = ({ t }: PageTexts, id: number, name: string): Html => html`<t
 
 function row(texts: PageTexts, shown: InventoryRow, { canWrite, today }: Shown): Html {
     const { item } = shown;
-    const tags = [...shown.tags].sort(byCulture).join(' ');
+    // What the filter of the page reads: the tags, then the serial numbers, if any
+    const words = [[...shown.tags].sort(byCulture).join(' '), ...shown.serials].join(' ');
     return html`
                     <tr class="inventory-row" data-item-id="${item.id}" style="cursor:pointer"
-                        data-search="${item.name} ${item.sku ?? ''} ${item.location ?? ''} ${item.category ?? ''} ${tags}">
+                        data-search="${item.name} ${item.sku ?? ''} ${item.location ?? ''} ${item.category ?? ''} ${words}">
                         <td class="fw-semibold">
                             <div class="d-flex align-items-center gap-1">
                                 <span class="cell-truncate" title="${item.name}">${item.name}</span>

@@ -150,6 +150,7 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'GET', pattern: '/api/inventory/status', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/inventory/status/{id:int}', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/inventory/item/{id:int}', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/inventory/units/{id:int}', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/inventory/kit/status/{id:int}', roles: SIGNED_IN, module: 'kits' },
     { method: 'GET', pattern: '/api/inventory/search', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/inventory/available', roles: SIGNED_IN },
