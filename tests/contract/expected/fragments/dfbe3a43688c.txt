@@ -2,7 +2,7 @@
 <div class="il-day">
 <div>
 <h1>
-"To do today"
+"Heute zu tun"
 </h1>
 <p>
 <time datetime="<date>" id="day">
@@ -16,7 +16,7 @@
 "196"
 </b>
 <span>
-"Items"
+"Artikel"
 </span>
 </div>
 <div>
@@ -24,7 +24,7 @@
 "3024"
 </b>
 <span>
-"In Stock"
+"Auf Lager"
 </span>
 </div>
 <a href="/Inventory?state=low">
@@ -32,7 +32,7 @@
 "7"
 </b>
 <span>
-"Low Stock"
+"Knapp"
 </span>
 </a>
 <a href="/Inventory?state=out">
@@ -40,16 +40,16 @@
 "20"
 </b>
 <span>
-"Checked Out"
+"Ausgeliehen"
 </span>
 <small>
-"In check: 1"
+"In Prüfung: 1"
 </small>
 </a>
 </div>
 </div>
 <div class="il-cols il-over">
-<section aria-label="To do today" class="il-sheet il-todo" id="todo">
+<section aria-label="Heute zu tun" class="il-sheet il-todo" id="todo">
 <p class="visually-hidden" id="todo-said" role="status">
 </p>
 <div id="todo-list">
@@ -59,14 +59,11 @@
 </i>
 </span>
 <h2>
-"Overdue"
+"Überfällig"
 </h2>
 <span class="il-cnt" data-fresh="late">
 "15"
 </span>
-<a href="/Reports?tab=checkout&overdue=true">
-"View report"
-</a>
 </div>
 <ul>
 <li class="il-job">
@@ -75,7 +72,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(8)" type="button">
@@ -84,7 +81,7 @@
 </b>
 <small>
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 "·"
 <span>
@@ -92,10 +89,23 @@
 </span>
 "·"
 <span>
-"Job J-300"
+"Auftrag J-300"
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-controls="note-3" aria-expanded="false" aria-label="Notizen: W Ladder" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: W Ladder" class="btn il-btn" data-book="3" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: W Ladder" autocomplete="off" class="form-control il-remark" hidden="" id="note-3" placeholder="Notiz zur Rückgabe" type="text">
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -103,7 +113,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(9)" type="button">
@@ -112,7 +122,7 @@
 </b>
 <small>
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 "·"
 <span>
@@ -120,6 +130,19 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-controls="note-4" aria-expanded="false" aria-label="Notizen: W Multimeter" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: W Multimeter" class="btn il-btn" data-book="4" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: W Multimeter" autocomplete="off" class="form-control il-remark" hidden="" id="note-4" placeholder="Notiz zur Rückgabe" type="text">
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -127,7 +150,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(22)" type="button">
@@ -136,7 +159,7 @@
 </b>
 <small>
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 "·"
 <span>
@@ -144,6 +167,19 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-controls="note-5" aria-expanded="false" aria-label="Notizen: W Clamp" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: W Clamp" class="btn il-btn" data-book="5" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: W Clamp" autocomplete="off" class="form-control il-remark" hidden="" id="note-5" placeholder="Notiz zur Rückgabe" type="text">
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -151,7 +187,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(36)" type="button">
@@ -164,7 +200,7 @@
 </span>
 "·"
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 "·"
 <span>
@@ -172,10 +208,15 @@
 </span>
 "·"
 <span>
-"Job J-400"
+"Auftrag J-400"
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Kit öffnen: W Site A Kit" class="btn il-btn" onclick="openItemModal(36)" type="button">
+"Kit öffnen"
+</button>
+</div>
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -183,7 +224,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(39)" type="button">
@@ -196,7 +237,7 @@
 </span>
 "·"
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 "·"
 <span>
@@ -204,10 +245,15 @@
 </span>
 "·"
 <span>
-"Job J-400"
+"Auftrag J-400"
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Kit öffnen: W Site B Kit" class="btn il-btn" onclick="openItemModal(39)" type="button">
+"Kit öffnen"
+</button>
+</div>
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -215,7 +261,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(45)" type="button">
@@ -228,7 +274,7 @@
 </span>
 "·"
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 "·"
 <span>
@@ -236,10 +282,15 @@
 </span>
 "·"
 <span>
-"Job J-400"
+"Auftrag J-400"
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Kit öffnen: W Site D Kit" class="btn il-btn" onclick="openItemModal(45)" type="button">
+"Kit öffnen"
+</button>
+</div>
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -247,7 +298,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(48)" type="button">
@@ -260,7 +311,7 @@
 </span>
 "·"
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 "·"
 <span>
@@ -268,10 +319,15 @@
 </span>
 "·"
 <span>
-"Job J-400"
+"Auftrag J-400"
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Kit öffnen: W Site E Kit" class="btn il-btn" onclick="openItemModal(48)" type="button">
+"Kit öffnen"
+</button>
+</div>
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -279,7 +335,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(68)" type="button">
@@ -288,7 +344,7 @@
 </b>
 <small>
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 "·"
 <span>
@@ -296,10 +352,23 @@
 </span>
 "·"
 <span>
-"Job J-700"
+"Auftrag J-700"
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-controls="note-13" aria-expanded="false" aria-label="Notizen: P Checkin Level" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: P Checkin Level" class="btn il-btn" data-book="13" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: P Checkin Level" autocomplete="off" class="form-control il-remark" hidden="" id="note-13" placeholder="Notiz zur Rückgabe" type="text">
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -307,7 +376,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(69)" type="button">
@@ -316,7 +385,7 @@
 </b>
 <small>
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 "·"
 <span>
@@ -324,6 +393,19 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-controls="note-14" aria-expanded="false" aria-label="Notizen: P Lost Radio" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: P Lost Radio" class="btn il-btn" data-book="14" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: P Lost Radio" autocomplete="off" class="form-control il-remark" hidden="" id="note-14" placeholder="Notiz zur Rückgabe" type="text">
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -331,7 +413,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(88)" type="button">
@@ -340,7 +422,7 @@
 </b>
 <small>
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 "·"
 <span>
@@ -348,6 +430,19 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-controls="note-17" aria-expanded="false" aria-label="Notizen: N Level" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: N Level" class="btn il-btn" data-book="17" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: N Level" autocomplete="off" class="form-control il-remark" hidden="" id="note-17" placeholder="Notiz zur Rückgabe" type="text">
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -355,7 +450,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(89)" type="button">
@@ -364,7 +459,7 @@
 </b>
 <small>
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 "·"
 <span>
@@ -372,6 +467,19 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-controls="note-18" aria-expanded="false" aria-label="Notizen: N Radio" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: N Radio" class="btn il-btn" data-book="18" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: N Radio" autocomplete="off" class="form-control il-remark" hidden="" id="note-18" placeholder="Notiz zur Rückgabe" type="text">
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -379,7 +487,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(94)" type="button">
@@ -392,10 +500,15 @@
 </span>
 "·"
 <span>
-"With Bob Builder"
+"Bei Bob Builder"
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Kit öffnen: N Return Kit" class="btn il-btn" onclick="openItemModal(94)" type="button">
+"Kit öffnen"
+</button>
+</div>
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -403,7 +516,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(3)" type="button">
@@ -412,7 +525,7 @@
 </b>
 <small>
 <span>
-"With Ada Example"
+"Bei Ada Example"
 </span>
 "·"
 <span>
@@ -420,10 +533,23 @@
 </span>
 "·"
 <span>
-"Job J-100"
+"Auftrag J-100"
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-controls="note-2" aria-expanded="false" aria-label="Notizen: Cable Tester" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: Cable Tester" class="btn il-btn" data-book="2" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: Cable Tester" autocomplete="off" class="form-control il-remark" hidden="" id="note-2" placeholder="Notiz zur Rückgabe" type="text">
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -431,7 +557,7 @@
 "10"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(181)" type="button">
@@ -440,7 +566,7 @@
 </b>
 <small>
 <span>
-"With Dana Data"
+"Bei Dana Data"
 </span>
 "·"
 <span>
@@ -448,6 +574,19 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-controls="note-21" aria-expanded="false" aria-label="Notizen: D Drill" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: D Drill" class="btn il-btn" data-book="21" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: D Drill" autocomplete="off" class="form-control il-remark" hidden="" id="note-21" placeholder="Notiz zur Rückgabe" type="text">
 </li>
 <li class="il-job">
 <div class="il-much il-when">
@@ -455,7 +594,7 @@
 "9"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(195)" type="button">
@@ -468,11 +607,11 @@
 </span>
 "·"
 <span>
-"With Dana Data"
+"Bei Dana Data"
 </span>
 "·"
 <span>
-"2 pieces"
+"2 Stück"
 </span>
 "·"
 <span>
@@ -480,13 +619,18 @@
 </span>
 "·"
 <span>
-"Job D-7"
+"Auftrag D-7"
 </span>
 <i>
 "D for the fair"
 </i>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Kit öffnen: D Radio Kit" class="btn il-btn" onclick="openItemModal(195)" type="button">
+"Kit öffnen"
+</button>
+</div>
 </li>
 </ul>
 <div class="il-grp">
@@ -495,7 +639,7 @@
 </i>
 </span>
 <h2>
-"In check"
+"In Prüfung"
 </h2>
 <span class="il-cnt" data-fresh="check">
 "1"
@@ -508,7 +652,7 @@
 "2"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(190)" type="button">
@@ -517,7 +661,7 @@
 </b>
 <small>
 <span>
-"1 piece"
+"1 Stück"
 </span>
 "·"
 <span>
@@ -525,6 +669,11 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="OK, zurück ins Lager: D Meter" class="btn il-btn" data-book="26" data-check="" type="button">
+"OK, zurück ins Lager"
+</button>
+</div>
 </li>
 </ul>
 <div class="il-grp">
@@ -533,7 +682,7 @@
 </i>
 </span>
 <h2>
-"Expired or expiring soon"
+"Abgelaufen oder läuft bald ab"
 </h2>
 <span class="il-cnt" data-fresh="exp">
 "2"
@@ -546,7 +695,7 @@
 "<day>"
 </b>
 <small>
-"Expired"
+"Abgelaufen"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(192)" type="button">
@@ -559,7 +708,7 @@
 </span>
 "·"
 <span>
-"4 pieces"
+"4 Stück"
 </span>
 "·"
 <span>
@@ -574,7 +723,7 @@
 "<day>"
 </b>
 <small>
-"Expiring soon"
+"Läuft bald ab"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(193)" type="button">
@@ -587,7 +736,7 @@
 </span>
 "·"
 <span>
-"1 piece"
+"1 Stück"
 </span>
 </small>
 </button>
@@ -599,7 +748,7 @@
 </i>
 </span>
 <h2>
-"Maintenance due"
+"Wartung fällig"
 </h2>
 <span class="il-cnt" data-fresh="maint">
 "1"
@@ -612,7 +761,7 @@
 "<day>"
 </b>
 <small>
-"Overdue"
+"Überfällig"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(190)" type="button">
@@ -633,14 +782,11 @@
 </i>
 </span>
 <h2>
-"Low Stock"
+"Knapp"
 </h2>
 <span class="il-cnt" data-fresh="low">
 "7"
 </span>
-<a href="/Reports?tab=stock">
-"View report"
-</a>
 </div>
 <ul>
 <li class="il-job">
@@ -649,7 +795,7 @@
 "9"
 </b>
 <small>
-"Min 9"
+"Min. 9"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(117)" type="button">
@@ -669,7 +815,7 @@
 "0"
 </b>
 <small>
-"Min 5"
+"Min. 5"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(196)" type="button">
@@ -689,7 +835,7 @@
 "1"
 </b>
 <small>
-"Min 1"
+"Min. 1"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(3)" type="button">
@@ -713,7 +859,7 @@
 "-3"
 </b>
 <small>
-"Min 1"
+"Min. 1"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(189)" type="button">
@@ -733,7 +879,7 @@
 "3"
 </b>
 <small>
-"Min 4"
+"Min. 4"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(2)" type="button">
@@ -757,7 +903,7 @@
 "0"
 </b>
 <small>
-"Min 4"
+"Min. 4"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(109)" type="button">
@@ -777,7 +923,7 @@
 "2"
 </b>
 <small>
-"Min 5"
+"Min. 5"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(106)" type="button">
@@ -794,32 +940,32 @@
 </ul>
 </div>
 </section>
-<div class="il-side">
-<section id="avail">
+<div class="il-beside">
+<section data-can-book="" id="avail">
 <div class="il-bar">
 <h2>
-"Available to Checkout"
+"Zum Ausleihen verfügbar"
 </h2>
 <span class="il-all" data-fresh="free">
 <a href="/Inventory?type=reusable&state=free">
-"All 59"
+"Alle 59"
 </a>
 </span>
 </div>
-<input aria-label="Filter by name or category…" autocomplete="off" class="form-control no-print" id="avail-filter" oninput="filterAvailItems()" placeholder="Filter by name or category…" type="search">
+<input aria-label="Name oder Kategorie…" autocomplete="off" class="form-control no-print" id="avail-filter" oninput="filterAvailItems()" placeholder="Name oder Kategorie…" type="search">
 <p class="il-none" id="avail-loading">
 <span aria-hidden="true" class="spinner-border spinner-border-sm">
 </span>
-"Loading…"
+"Wird geladen…"
 </p>
 <p class="il-none il-bad d-none" id="avail-error" role="alert">
 <i aria-hidden="true" class="bi bi-exclamation-circle">
 </i>
-"Could not load items."
+"Artikel konnten nicht geladen werden."
 </p>
 <div class="il-none d-none" id="avail-empty">
 <span role="status">
-"No reusable items match the filter."
+"Keine passenden Mehrwegartikel gefunden."
 </span>
 </div>
 <div class="d-none" id="avail-results">
@@ -830,41 +976,41 @@
 </span>
 <select class="form-select" id="avail-page-size" onchange="changeAvailPageSize(this.value)">
 <option selected="" value="5">
-"5 / page"
+"5 / Seite"
 </option>
 <option value="10">
-"10 / page"
+"10 / Seite"
 </option>
 <option value="50">
-"50 / page"
+"50 / Seite"
 </option>
 <option value="100">
-"100 / page"
+"100 / Seite"
 </option>
 </select>
-<button aria-label="Previous page" class="btn il-btn il-btn-sq" id="avail-prev" onclick="changeAvailPage(-1)" type="button">
+<button aria-label="Vorherige Seite" class="btn il-btn il-btn-sq" id="avail-prev" onclick="changeAvailPage(-1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-left">
 </i>
 </button>
-<button aria-label="Next page" class="btn il-btn il-btn-sq" id="avail-next" onclick="changeAvailPage(1)" type="button">
+<button aria-label="Nächste Seite" class="btn il-btn il-btn-sq" id="avail-next" onclick="changeAvailPage(1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-right">
 </i>
 </button>
 </div>
 </div>
 </section>
-<div class="il-side" data-fresh="side">
+<div class="il-beside" data-fresh="side">
 <section>
 <div class="il-bar">
 <h2>
-"Other checkouts"
+"Weitere Ausleihen"
 </h2>
 <span class="il-cnt">
 "4"
 </span>
 <span class="il-all">
 <a href="/Inventory?state=out">
-"All 22"
+"Alle 22"
 </a>
 </span>
 </div>
@@ -876,7 +1022,7 @@
 </b>
 <small>
 <span>
-"With Dana Data, Dora"
+"Bei Dana Data, Dora"
 </span>
 "·"
 <span>
@@ -895,7 +1041,7 @@
 </b>
 <small>
 <span>
-"With Dana Data"
+"Bei Dana Data"
 </span>
 "·"
 <span>
@@ -910,11 +1056,11 @@
 <li class="il-line">
 <div class="il-open">
 <b>
-"Unknown"
+"Unbekannt"
 </b>
 <small>
 <span>
-"With Dana Data"
+"Bei Dana Data"
 </span>
 </small>
 </div>
@@ -929,7 +1075,7 @@
 </b>
 <small>
 <span>
-"With '><svg onload=alert(3)>, javascript:alert(5) a\u2028b"
+"Bei '><svg onload=alert(3)>, javascript:alert(5) a\u2028b"
 </span>
 "·"
 <span>
@@ -950,14 +1096,11 @@
 <section>
 <div class="il-bar">
 <h2>
-"Lost Items"
+"Verlorene Artikel"
 </h2>
 <span class="il-all">
-<a href="/Reports?tab=lost">
-"View report"
-</a>
 <a href="/Inventory?state=lost">
-"All 3"
+"Alle 3"
 </a>
 </span>
 </div>
@@ -969,7 +1112,7 @@
 </b>
 <small>
 <span>
-"Last With:"
+"Zuletzt bei:"
 <span>
 "Bob Builder"
 </span>
@@ -980,7 +1123,7 @@
 </span>
 "·"
 <span>
-"Since"
+"Seit"
 <time class="js-dt" data-fmt="date" datetime="<time>">
 "<time>"
 </time>
@@ -988,7 +1131,7 @@
 </small>
 </button>
 <b class="il-bad">
-"1 piece"
+"1 Stück"
 </b>
 </li>
 <li class="il-line">
@@ -998,7 +1141,7 @@
 </b>
 <small>
 <span>
-"Last With:"
+"Zuletzt bei:"
 <span>
 "Bob Builder"
 </span>
@@ -1009,7 +1152,7 @@
 </span>
 "·"
 <span>
-"Since"
+"Seit"
 <time class="js-dt" data-fmt="date" datetime="<time>">
 "<time>"
 </time>
@@ -1017,7 +1160,7 @@
 </small>
 </button>
 <b class="il-bad">
-"1 piece"
+"1 Stück"
 </b>
 </li>
 <li class="il-line">
@@ -1027,7 +1170,7 @@
 </b>
 <small>
 <span>
-"Last With:"
+"Zuletzt bei:"
 <span>
 "Dana Data"
 </span>
@@ -1038,7 +1181,7 @@
 </span>
 "·"
 <span>
-"Since"
+"Seit"
 <time class="js-dt" data-fmt="date" datetime="<time>">
 "<time>"
 </time>
@@ -1046,7 +1189,7 @@
 </small>
 </button>
 <b class="il-bad">
-"1 piece"
+"1 Stück"
 </b>
 </li>
 <li class="il-line">
@@ -1056,7 +1199,7 @@
 </b>
 <small>
 <span>
-"Last With:"
+"Zuletzt bei:"
 <span>
 "Dana Data"
 </span>
@@ -1067,7 +1210,7 @@
 </span>
 "·"
 <span>
-"Since"
+"Seit"
 <time class="js-dt" data-fmt="date" datetime="<time>">
 "<time>"
 </time>
@@ -1075,7 +1218,7 @@
 </small>
 </button>
 <b class="il-bad">
-"1 piece"
+"1 Stück"
 </b>
 </li>
 </ul>
@@ -1089,11 +1232,8 @@
 <section class="il-log" data-fresh="activity">
 <div class="il-bar">
 <h2>
-"Recent Activity"
+"Letzte Aktivitäten"
 </h2>
-<a href="/Reports?tab=activity">
-"Full log"
-</a>
 </div>
 <ul>
 <li>

@@ -76,8 +76,8 @@ function lost(ctx: PageContext, s: DashboardSummary): Html | string {
 }
 
 export const side = (ctx: PageContext, s: DashboardSummary): Html => html`
-<div class="il-side">${available(ctx, s)}
-    <div class="il-side" data-fresh="side">${otherOut(ctx.texts, s)}${lost(ctx, s)}
+<div class="il-beside">${available(ctx, s)}
+    <div class="il-beside" data-fresh="side">${otherOut(ctx.texts, s)}${lost(ctx, s)}
     </div>
 </div>`;
 

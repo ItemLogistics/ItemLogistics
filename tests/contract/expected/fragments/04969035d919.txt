@@ -93,6 +93,19 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-controls="note-2" aria-expanded="false" aria-label="Notes: Cable Tester" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notes"
+</span>
+</button>
+<button aria-label="Check In: Cable Tester" class="btn il-btn" data-book="2" type="button">
+"Check In"
+</button>
+</div>
+<input aria-label="Note for the return: Cable Tester" autocomplete="off" class="form-control il-remark" hidden="" id="note-2" placeholder="Note for the return" type="text">
 </li>
 </ul>
 <div class="il-grp">
@@ -158,12 +171,17 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Refill: Label Tape 12 mm" class="btn il-btn" data-refill="2" type="button">
+"Refill"
+</button>
+</div>
 </li>
 </ul>
 </div>
 </section>
-<div class="il-side">
-<section id="avail">
+<div class="il-beside">
+<section data-can-book="" id="avail">
 <div class="il-bar">
 <h2>
 "Available to Checkout"
@@ -189,6 +207,11 @@
 <span role="status">
 "No reusable items match the filter."
 </span>
+<button class="btn il-btn" onclick="openScannerModal(document.getElementById('avail-filter').value.trim() || null)" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Add Item"
+</button>
 </div>
 <div class="d-none" id="avail-results">
 <ul id="avail-rows">
@@ -221,7 +244,7 @@
 </div>
 </div>
 </section>
-<div class="il-side" data-fresh="side">
+<div class="il-beside" data-fresh="side">
 </div>
 </div>
 <section class="il-log" data-fresh="activity">
