@@ -9,6 +9,7 @@ import { parseDateInput } from '../lib/date-input.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
 import { checkedOutOf } from './check-places.ts';
+import { codeForms } from './code-forms.ts';
 import { addLocation, ensureLocation, findLocation } from './item-location.ts';
 import type { StockItem } from './item-row.ts';
 import { KIT, REUSABLE, type ItemType } from './items.ts';
@@ -176,11 +177,11 @@ export function newQuantity(change: StockChange, item: StockItem, quantity: numb
     return quantity;
 }
 
-/** A scan must name the item or one piece of it, not both (#10). A SKU that was not changed stays. */
+/** A scan must name the item or one piece of it, not both (#10), in either form of a UPC-A. A SKU that was not changed stays. */
 function refuseSerial(change: StockChange, item: StockItem, sku: string | null): void {
     if (item.type !== REUSABLE || sku === null || sku === item.sku) return;
-    const key = serialKey(sku);
-    if (unitsOf(change.db, item.id).some((piece) => !piece.retired && serialKey(piece.serialNumber) === key))
+    const keys = codeForms(sku).map(serialKey);
+    if (unitsOf(change.db, item.id).some((piece) => !piece.retired && keys.includes(serialKey(piece.serialNumber))))
         throw new Refused(change.t('{0} is a serial number of this item. It cannot be its SKU too.', sku));
 }
 

@@ -105,6 +105,19 @@ test('the first keys of a scan into "Where to" come slowly: they leave the field
     assert.deepEqual([t.who.value, target(t), t.picked.get(), names(t)], ['Muster GmbH', { person: 'Muster GmbH', clientId: 5 }, muster, 1]);
 });
 
+test('a slow zero before a maker\'s code of 12 digits, which stands for the same item without it: one item, and the zero leaves the field', async () => {
+    const code = '0036000291452', same = whole({ 'K-100': muster, [code]: cable, [code.slice(1)]: cable });
+    const two = whole({ 'K-100': muster, [code]: cable, [code.slice(1)]: item(2, 'Saw') });
+    for (const [t, messages, items] of [[same, [], 1], [two, ['Several matches. Scan it again.'], 0]]) {
+        t.scans.code('K-100');
+        await t.scans.settled();
+        t.type(t.who, scanned(code, [60]));
+        await t.scans.settled();
+        assert.deepEqual([t.messages.map(m => m.replace(/^\d+: /, '')), names(t)], [messages, items]);
+        if (t === same) assert.deepEqual([t.who.value, t.picked.get()], ['Muster GmbH', muster]);
+    }
+});
+
 test('slow first keys over selected text in "Where to" or the job number, as after the Tab key: the field gets it back', async () => {
     // What is selected (the whole text or its end), and the scanner's gaps
     for (const [from, slow] of [[0, [60]], [0, [60, 70]], [7, [60]]]) {

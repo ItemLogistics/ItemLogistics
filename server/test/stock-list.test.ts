@@ -81,6 +81,23 @@ test('the item of a SKU: the first the search finds by name whose whole SKU it i
     for (const sku of ['du', ' dup', 'x']) assert.equal(idBySku(db, sku), null, sku);
 });
 
+test('the SKU of a UPC-A is found with its EAN-13 too and the other way round, only when the code as it is finds nothing', (t) => {
+    const { file, db } = database(t), upc = '036000291452', ean = `0${upc}`;
+    addItem(file, 1, REUSABLE, { Name: 'Saw', SKU: ean });
+    // In its name only: no hit of the SKU, so the other form still counts
+    addItem(file, 2, REUSABLE, { Name: `Box ${upc}`, SKU: '036000291453' });
+    const both = () => [upc, ean].map((sku) => [idBySku(db, sku), names(scan(db, ` ${sku} `).items)]);
+    assert.deepEqual(both(), [[1, ['Saw']], [1, ['Saw']]]);
+    for (const sku of ['0036000291453', '36000291452']) assert.deepEqual([idBySku(db, sku), scan(db, sku).items], [null, []], 'no check digit, or not 12 digits');
+    addItem(file, 3, REUSABLE, { Name: 'Drill', SKU: upc });
+    assert.deepEqual(both(), [[3, ['Drill']], [1, ['Saw']]]);
+    write(file, ['DELETE FROM InventoryItems WHERE Id = 1']);
+    assert.deepEqual(both(), [[3, ['Drill']], [3, ['Drill']]]);
+    // A client with this number is an exact hit
+    addClient(file, 4, 'Hans', null, { Number: ean });
+    assert.deepEqual([scan(db, ean).client.id, scan(db, ean).items, scan(db, upc).client], [4, [], null]);
+});
+
 test('a scan finds every item with the SKU, ignoring case for every letter and spaces around it', (t) => {
     const { file, db } = database(t);
     for (const [id, Name, SKU] of [[1, 'Saw', 'ä-1'], [2, 'Drill', 'Ä-1'], [3, 'Other', 'Ä-10']] as const) addItem(file, id, REUSABLE, { Name, SKU });

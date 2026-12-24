@@ -6,6 +6,7 @@ import { insert, int, run } from '../db/sqlite.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Question, Refused, type StockChange } from './change.ts';
 import { groupWithout, openGroups } from './check.ts';
+import { codeForms, inEitherForm, isProductCode } from './code-forms.ts';
 import { INT_MAX, setQuantity } from './consume.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
@@ -30,25 +31,22 @@ export function serialText({ t }: StockChange, entered: string | null): string {
     return serial;
 }
 
-/** Whether a code is an EAN-13, EAN-8 or UPC-A with its check digit: the number of a product, which every piece of it has. */
-export function isProductCode(code: string): boolean {
-    if (!/^(\d{8}|\d{12}|\d{13})$/.test(code)) return false;
-    // From the right, the check digit first: every second digit counts three times
-    const sum = [...code].reverse().reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);
-    return sum % 10 === 0;
-}
-
 export function refuseUnlessReusable({ t }: StockChange, item: StockItem): void {
     if (item.type !== REUSABLE) throw new Refused(t('Only reusable items can have serial numbers.'));
 }
 
-/** Refuses a number a scan could not tell from its item, or from another piece of it. except: the piece that gets it. */
+/** Refuses a number a scan could not tell from its item, or from another piece of it, in either form of a UPC-A. except: the piece that gets it. */
 export function refuseTaken({ t }: StockChange, item: StockItem, pieces: readonly Unit[], serial: string, except: number | null = null): void {
-    const key = serialKey(serial);
-    if (item.sku !== null && serialKey(item.sku) === key) throw new Refused(t('This is the SKU of the item, not a serial number.'));
-    const same = pieces.find((piece) => !piece.retired && piece.id !== except && serialKey(piece.serialNumber) === key);
-    if (same !== undefined) throw new Refused(t('S/N {0} is already there.', same.serialNumber));
+    for (const key of codeForms(serial).map(serialKey)) {
+        if (item.sku !== null && serialKey(item.sku) === key) throw new Refused(t('This is the SKU of the item, not a serial number.'));
+        const same = pieces.find((piece) => !piece.retired && piece.id !== except && serialKey(piece.serialNumber) === key);
+        if (same !== undefined) throw new Refused(t('S/N {0} is already there.', same.serialNumber));
+    }
 }
+
+/** The removed piece that had this number, in either form of a UPC-A. */
+const removedWith = (pieces: readonly Unit[], serial: string): Unit | undefined =>
+    inEitherForm(serial, (form) => pieces.filter((piece) => serialKey(piece.serialNumber) === serialKey(form))).find((piece) => piece.retired);
 
 /** Asks once per item: the pieces of an item with one such number, a removed one too, may all have one. */
 function askProduct({ t }: StockChange, pieces: readonly Unit[], serial: string, sameOnEvery: boolean): void {
@@ -67,8 +65,8 @@ export function insertUnit(change: StockChange, itemId: number, serial: string):
  * number: pieces taken by SKU in the meantime may be this one (units.ts maybeOut).
  */
 function restore(change: StockChange, unitId: number, serial: string): void {
-    run(change.db, 'UPDATE "ItemUnits" SET "SerialNumber" = ?, "RetiredAt" = NULL, "LeftStock" = 0, "LocationId" = NULL, "CreatedAt" = ? WHERE "Id" = ?',
-        serial, change.at, int(unitId));
+    run(change.db, 'UPDATE "ItemUnits" SET "SerialNumber" = ?, "SerialKey" = ?, "RetiredAt" = NULL, "LeftStock" = 0, "LocationId" = NULL, "CreatedAt" = ? WHERE "Id" = ?',
+        serial, serialKey(serial), change.at, int(unitId));
 }
 
 /** The quantity the item gets with a new number; asks before it is raised. */
@@ -128,11 +126,11 @@ export interface AddedSerial {
 export function addSerial(change: StockChange, { itemId, serialNumber, sameOnEvery = null, raise = null }: AddSerial): AddedSerial {
     const { db } = change, serial = serialText(change, serialNumber), item = itemOr(change, itemId);
     refuseUnlessReusable(change, item);
-    const pieces = unitsOf(db, itemId), key = serialKey(serial);
+    const pieces = unitsOf(db, itemId);
     refuseTaken(change, item, pieces, serial);
     askProduct(change, pieces, serial, sameOnEvery === true);
     const active = pieces.filter((piece) => !piece.retired).length;
-    const removed = pieces.find((piece) => piece.retired && serialKey(piece.serialNumber) === key);
+    const removed = removedWith(pieces, serial);
     const quantity = quantityWith(change, item, active, removed?.leftStock === true, raise);
 
     if (removed !== undefined) restore(change, removed.id, serial);
@@ -154,13 +152,13 @@ export interface RenameSerial {
 export function renameSerial(change: StockChange, { id, serialNumber, sameOnEvery = null }: RenameSerial): { id: number; serialNumber: string } {
     const { db, t } = change, serial = serialText(change, serialNumber), piece = pieceOf(change, null, id), item = itemOr(change, piece.itemId);
     refuseUnlessReusable(change, item);
-    const pieces = unitsOf(db, item.id), key = serialKey(serial);
+    const pieces = unitsOf(db, item.id);
     refuseTaken(change, item, pieces, serial, id);
-    if (pieces.some((other) => other.retired && serialKey(other.serialNumber) === key))
+    if (removedWith(pieces, serial) !== undefined)
         throw new Refused(t('S/N {0} belonged to a removed piece of this item. Add it as a new number to bring that piece back.', serial));
     askProduct(change, pieces, serial, sameOnEvery === true);
     if (serial !== piece.serialNumber) {
-        run(db, 'UPDATE "ItemUnits" SET "SerialNumber" = ?, "SerialKey" = ? WHERE "Id" = ?', serial, key, int(id));
+        run(db, 'UPDATE "ItemUnits" SET "SerialNumber" = ?, "SerialKey" = ? WHERE "Id" = ?', serial, serialKey(serial), int(id));
         change.log(UNIT_LOG.renamed, item.id, `Changed serial number '${piece.serialNumber}' of '${item.name}' to '${serial}'`);
     }
     return { id, serialNumber: serial };
