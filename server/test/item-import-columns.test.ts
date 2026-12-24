@@ -15,11 +15,11 @@ const cells = (file: ImportFile): unknown[][] => file.rows.map(({ item, category
 
 test('the German names are those of the pages, and every name counts whatever its case, spaces, hyphens and a trailing colon', () => {
     const t = repositoryTexts().translator('de');
-    assert.deepEqual(['Type', 'Name', 'Quantity', 'Minimum Quantity', 'SKU', 'Location', 'Category', 'Expiry Date', 'Description', 'Scan Warning', 'Tags'].map((name) => t(name)), GERMAN);
+    assert.deepEqual(['Type', 'Name', 'Quantity', 'Minimum Quantity', 'SKU', 'Location', 'Category', 'Expiry Date', 'Description', 'Scan Warning', 'Tags', 'Serial numbers'].map((name) => t(name)), GERMAN);
     // Backwards, so that the names decide
-    const backwards = COLUMNS.map((_, i) => 10 - i);
+    const backwards = COLUMNS.map((_, i) => 11 - i);
     for (const names of [COLUMNS, GERMAN, COLUMNS.map((name) => name.toUpperCase()), GERMAN.map((name) => ` ${name.toLowerCase()} :`), GERMAN.map((name) => name.normalize('NFD')),
-        ...['Min Qty', 'Min'].map((minimum) => ['Type', 'Name', 'Quantity', t(minimum), 'S K U', 'Location', 'Category', 'expiry-date', 'Description', 'Scan_Warning', 'Tags'])])
+        ...['Min Qty', 'Min'].map((minimum) => ['Type', 'Name', 'Quantity', t(minimum), 'S K U', 'Location', 'Category', 'expiry-date', 'Description', 'Scan_Warning', 'Tags', 'Serial Numbers'])])
         assert.deepEqual(itemColumns(names.toReversed()), { order: backwards, unused: [], byPlace: new Map() }, names.join());
     for (const names of [COLUMNS, GERMAN]) assert.deepEqual(itemColumns(names), { order: COLUMNS.map((_, i) => i), unused: [], byPlace: new Map() });
 });
@@ -64,6 +64,8 @@ test('a file read by its places gives what it always gave, and what its header c
         ['Type,Name,Qty,SKU', '2 columns were read by their place, not by their name: Qty (Quantity), SKU (MinimumQuantity).'],
         ['a,b,c,d,e,f,g', '7 columns were read by their place, not by their name: a (Type), b (Name), c (Quantity), d (MinimumQuantity), e (SKU) and 2 more.'],
         [`${COLUMNS.join()},Colour,Tags,`, '2 columns were not used: Colour, Tags.'],
+        // The place of the serial numbers counts only under their own name
+        [`${COLUMNS.slice(0, 11).join()},Colour,Tags,`, '2 columns were not used: Colour, Tags.'],
     ];
     for (const [header, said] of cases) {
         const file = await read(`${header}\n${row}`);

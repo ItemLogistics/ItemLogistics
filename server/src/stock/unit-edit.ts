@@ -22,7 +22,7 @@ export const SERIAL_MAX = 100;
 const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
 
 /** A number as it is stored; refused when it is none, or when a label or a CSV file could not hold it. */
-export function serialText({ t }: StockChange, entered: string | null): string {
+export function serialText({ t }: Pick<StockChange, 't'>, entered: string | null): string {
     if (isBlank(entered)) throw new Refused(t('Enter or scan a serial number.'));
     const serial = trimNet(entered!);
     if (serial.length > SERIAL_MAX) throw new Refused(t('A serial number can have at most {0} characters.', SERIAL_MAX));
@@ -31,12 +31,13 @@ export function serialText({ t }: StockChange, entered: string | null): string {
     return serial;
 }
 
-export function refuseUnlessReusable({ t }: StockChange, item: StockItem): void {
+export function refuseUnlessReusable({ t }: Pick<StockChange, 't'>, item: Pick<StockItem, 'type'>): void {
     if (item.type !== REUSABLE) throw new Refused(t('Only reusable items can have serial numbers.'));
 }
 
 /** Refuses a number a scan could not tell from its item, or from another piece of it, in either form of a UPC-A. except: the piece that gets it. */
-export function refuseTaken({ t }: StockChange, item: StockItem, pieces: readonly Unit[], serial: string, except: number | null = null): void {
+export function refuseTaken({ t }: Pick<StockChange, 't'>, item: Pick<StockItem, 'sku'>, pieces: readonly Unit[], serial: string,
+    except: number | null = null): void {
     for (const key of codeForms(serial).map(serialKey)) {
         if (item.sku !== null && serialKey(item.sku) === key) throw new Refused(t('This is the SKU of the item, not a serial number.'));
         const same = pieces.find((piece) => !piece.retired && piece.id !== except && serialKey(piece.serialNumber) === key);

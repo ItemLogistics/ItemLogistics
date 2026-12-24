@@ -2,8 +2,8 @@
 // them (lib/csv.ts csvDownload sends them): the checkouts, the jobs, the lost or written-off pieces, and the inventory.
 // A request given up (signal) stops them there. Their headers, types and states are English in every language. The
 // inventory file is what the import reads, so it keeps rules of its own: always commas, and quotes only around a comma,
-// a quote or a line end. The three lists end with SerialNumber, the piece a line is about (#10). The import takes the apostrophe of a guarded cell off again. It does not read
-// SerialNumbers yet (#10) and names that column as not used.
+// a quote or a line end. The import takes the apostrophe of a guarded cell off again. The three lists end with
+// SerialNumber, the piece a line is about, and the inventory with SerialNumbers, which the import reads (#10).
 import { csvLine, csvNumber, csvSeparator, csvTime, guarded } from '../../lib/csv.ts';
 import { spanMs } from '../../lib/zone.ts';
 import { endedAt } from '../../stock/checkouts.ts';

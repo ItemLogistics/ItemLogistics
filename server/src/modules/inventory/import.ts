@@ -1,13 +1,13 @@
 // The import of items from a CSV file (#65 step 10i; ImportFromCsvAsync of the .NET app's InventoryService). The first line is
 // the header; the columns go by their place, or by their names when these say another order (import-columns.ts):
-//   Type, Name, Quantity, MinimumQuantity, SKU, Location, Category, ExpiryDate, Description, ScanWarning, Tags
+//   Type, Name, Quantity, MinimumQuantity, SKU, Location, Category, ExpiryDate, Description, ScanWarning, Tags, SerialNumbers
 // Commas or semicolons separate them (lib/item-csv.ts); no column needs a decimal comma, both quantities are whole numbers.
 // A row with a problem is left out and named with its line. The rest is saved in one stock change, or nothing is: an error
 // nobody expected in row 700 must not leave 699 items that a second try would make twice.
 //
 // Two parts, because Node answers nothing else during a stock change, not even the check of a sign-in: readImport checks
 // what needs no database, with the event loop free in between; bookImport does the rest under the write lock. The limits
-// (MAX_ROWS and MAX_TAGS here, the size in import-route.ts) keep that short.
+// (MAX_ROWS, MAX_TAGS and MAX_SERIALS here, the size in import-route.ts) keep that short.
 //
 // A quotation mark in the wrong place refuses the whole file (lib/item-csv.ts): it can swallow the rows behind it.
 import { short } from '../../lib/csv-columns.ts';
@@ -17,16 +17,21 @@ import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { turn } from '../../lib/event-loop.ts';
 import { BadQuote, itemCsvForm, itemCsvRecords, type ItemCsvRecord, type Separator } from '../../lib/item-csv.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';
+import { codeForms } from '../../stock/code-forms.ts';
 import { checkNew, insertNew, type NewItem } from '../../stock/item-write.ts';
 import { CONSUMABLE, REUSABLE, type ItemType } from '../../stock/items.ts';
 import { Names } from '../../stock/names.ts';
+import { insertUnit } from '../../stock/unit-edit.ts';
 import type { Translate, TranslatePlural } from '../texts/catalog.ts';
-import { columnNotes, itemColumns, MINIMUM, type ItemColumns } from './import-columns.ts';
+import { columnNotes, itemColumns, MINIMUM, SERIALS, type ItemColumns } from './import-columns.ts';
+import { behindNames, serialsIn, wrongSerials } from './import-serials.ts';
 
 /** The rows with something in them, without the header. */
 export const MAX_ROWS = 5_000;
 /** The tags of all rows together: each is a row to write too, and 2 MB have room for several hundred thousand. */
 export const MAX_TAGS = 15_000;
+/** The serial numbers of all rows together, for the same reason. */
+export const MAX_SERIALS = 15_000;
 const ROWS_PER_TURN = 500;
 /** The errors an answer names. */
 const NAMED = 5;
@@ -45,13 +50,15 @@ interface Row {
     readonly line: number;
     readonly category: string | null;
     readonly item: Omit<NewItem, 'categoryId' | 'newCategory' | 'templateId'>;
+    /** Of its pieces, in the order of the file */
+    readonly serials: readonly string[];
 }
 
 export interface ImportFile {
     readonly rows: readonly Row[];
     readonly errors: readonly RowError[];
-    /** The SKUs of all rows in upper case, refused ones too: a number given to a row must not be one of a later row. */
-    readonly skus: ReadonlySet<string>;
+    /** The SKUs and serial numbers of all rows in upper case, refused ones too: a number given to a row must not be one of them. */
+    readonly numbers: ReadonlySet<string>;
     readonly columns: Pick<ItemColumns, 'unused' | 'byPlace'>;
 }
 
@@ -103,8 +110,8 @@ function swallowedByHeader([cell = '', ...others]: readonly string[]): boolean {
         || (/[,;]/.test(first) && isType(below.at(-1) ?? ''));
 }
 
-/** The row of a record, or what is wrong with it. cells: in the order of the columns, undefined for a column the file has not. */
-function rowOf({ line, cells: written }: ItemCsvRecord, cells: readonly (string | undefined)[], t: Translate): Row | string {
+/** The row of a record, or what is wrong with it. cells: in the order of the columns, undefined for a column the file has not; serials: those in its cell. */
+function rowOf({ line, cells: written }: ItemCsvRecord, cells: readonly (string | undefined)[], serials: readonly string[], t: Translate): Row | string {
     const at = (column: number): string => cells[column] ?? '';
     const type = at(0), name = at(1), expiry = at(7);
     if (written.length < 2) return t('Row {0}: too few columns.', line);
@@ -117,8 +124,10 @@ function rowOf({ line, cells: written }: ItemCsvRecord, cells: readonly (string 
     if (quantity === null || quantity < 0) return t('Row {0}: Quantity must be a non-negative integer.', line);
     if (expiry !== '' && parseDateInput(expiry) === null)
         return t("Row {0}: ExpiryDate must look like 2026-12-31 (got '{1}').", line, short(expiry, CELL));
+    const wrong = serials.length === 0 ? null : wrongSerials(line, serials, { type: kind, quantity, sku: at(4) || null }, t);
+    if (wrong !== null) return wrong;
     return {
-        line, category: at(6) || null,
+        line, category: at(6) || null, serials,
         item: {
             name, quantity, minimum: tryParseInt(at(3)) ?? 0, type: kind, sku: at(4) || null, location: at(5) || null,
             locationRequired: false, metadataId: null, expiry: expiry || null, description: at(8) || null, scanWarning: at(9) || null,
@@ -127,28 +136,35 @@ function rowOf({ line, cells: written }: ItemCsvRecord, cells: readonly (string 
     };
 }
 
-/** The rows of a file, checked as far as that needs no database. Refused: the whole file, for its quotation marks, its rows or its tags. */
+/** The rows of a file, checked as far as that needs no database. Refused: the whole file, for its quotation marks, its rows, its tags or its serial numbers. */
 export async function readImport(text: string, t: Translate): Promise<ImportFile> {
-    const rows: Row[] = [], errors: RowError[] = [], skus = new Set<string>();
-    let records = 0, filled = 0, tags = 0, width = 0, columns = itemColumns([]), minimum = false;
+    const rows: Row[] = [], errors: RowError[] = [], numbers = new Set<string>();
+    let records = 0, filled = 0, tags = 0, pieces = 0, width = 0, columns = itemColumns([]), minimum = false, beyond = 0;
     try {
         const form = itemCsvForm(text);
         for (const record of itemCsvRecords(text, form)) {
             if (record.cells.some((cell) => swallowed(cell, form.separator)) || (records === 0 && swallowedByHeader(record.cells)))
                 throw new BadQuote(record.line);
-            if (records === 0) [columns, width] = [itemColumns(record.cells), record.cells.length];
+            if (records === 0) [columns, width, beyond] = [itemColumns(record.cells), record.cells.length, behindNames(record.cells)];
             const type = columns.order[0]!;
             if (type > 0 && swallowedRow(record.cells, form.separator, type, records === 0 ? 0 : width)) throw new BadQuote(record.line);
             if (++records % ROWS_PER_TURN === 0) await turn();
             if (records === 1 || record.cells.length === 0) continue;
             if (++filled > MAX_ROWS) throw new Refused(t('The file has more than {0} rows. Split it into several files.', MAX_ROWS));
-            const inFile = record.cells.map(cellText), cells = columns.order.map((i) => inFile[i]), row = rowOf(record, cells, t);
+            const inFile = record.cells.map(cellText), cells = columns.order.map((i) => inFile[i]), serials = serialsIn(cells[SERIALS]);
+            const row = serials.length > 0 && inFile.slice(beyond).some((cell) => cell !== '')
+                ? t('Row {0}: Something stands behind the last column. Several serial numbers in one cell need quotation marks.', record.line)
+                : rowOf(record, cells, serials, t);
             minimum ||= tryParseInt(cells[MINIMUM] ?? '') !== null;
-            if (!isBlank(cells[4])) skus.add(upperOrdinal(cells[4]!));
+            if (!isBlank(cells[4])) numbers.add(upperOrdinal(cells[4]!));
+            for (const form of serials.flatMap(codeForms)) numbers.add(upperOrdinal(form));
             if (typeof row === 'string') errors.push({ line: record.line, text: row });
             else {
                 tags += row.item.tags.length;
                 if (tags > MAX_TAGS) throw new Refused(t('The rows of the file have more than {0} tags in total. Split it into several files.', MAX_TAGS));
+                pieces += serials.length;
+                if (pieces > MAX_SERIALS)
+                    throw new Refused(t('The rows of the file have more than {0} serial numbers in total. Split it into several files.', MAX_SERIALS));
                 rows.push(row);
             }
         }
@@ -158,7 +174,7 @@ export async function readImport(text: string, t: Translate): Promise<ImportFile
     }
     // Under another name and without a single number: no minimum quantity, so nothing of the column was used
     const other = minimum ? undefined : columns.byPlace.get(MINIMUM);
-    return { rows, errors, skus, columns: other === undefined ? columns
+    return { rows, errors, numbers, columns: other === undefined ? columns
         : { unused: [other, ...columns.unused], byPlace: new Map([...columns.byPlace].filter(([place]) => place !== MINIMUM)) } };
 }
 
@@ -168,7 +184,7 @@ export async function readImport(text: string, t: Translate): Promise<ImportFile
  */
 export function bookImport(change: StockChange, file: ImportFile, giveNumbers: boolean): { imported: number; errors: RowError[] } {
     const names = new Names(change.db), errors: RowError[] = [];
-    for (const { line, category, item } of file.rows) {
+    for (const { line, category, item, serials } of file.rows) {
         const known = category === null ? null : names.categoryNamed(category);
         try {
             // Nothing is written before the row is known to be good, so a refused one leaves no category behind either
@@ -176,7 +192,8 @@ export function bookImport(change: StockChange, file: ImportFile, giveNumbers: b
                 ...item, categoryId: known?.id ?? null, templateId: giveNumbers ? known?.templateId ?? null : null,
                 ...(known === null && category !== null ? { newCategory: category } : {}),
             }, names);
-            insertNew(change, checked, names, file.skus);
+            const { id } = insertNew(change, checked, names, file.numbers);
+            for (const serial of serials) insertUnit(change, id, serial);
         } catch (error) {
             if (!(error instanceof Refused)) throw error;
             errors.push({ line, text: change.t('Row {0}: {1}', line, error.message) });
