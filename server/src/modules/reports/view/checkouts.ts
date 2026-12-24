@@ -10,6 +10,7 @@ import { cultureCompareIgnoreCase, sortBy } from '../../../lib/collate.ts';
 import { endedAt } from '../../../stock/checkouts.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import { CHECKOUT_STATES, type CheckoutState } from '../query.ts';
+import { mark, standing } from './marks.ts';
 import { pager, PAGERS, periodText, standingText, zoneNote } from './pagers.ts';
 
 /** The rows the pager shows first. The browser is much faster if the others start hidden. */
@@ -40,46 +41,42 @@ function form(ctx: PageContext, { filter, clients }: CheckoutsData, plain: boole
     const { t } = ctx.texts;
     const byName = cultureCompareIgnoreCase(ctx.lang);
     return html`
-<form method="get" class="card card-body py-2 mb-3 no-print">
+<form method="get" class="il-sheet il-rep-form mb-3 no-print">
     <input type="hidden" name="tab" value="checkout" />
-    <div class="row g-2 align-items-end">
-        <div class="col-6 col-lg">
-            <label class="form-label small mb-1" for="co-show">${t('Show')}</label>
-            <select id="co-show" name="show" class="form-select form-select-sm" autocomplete="off">${
+    <div>
+        <label for="co-show">${t('Show')}</label>
+        <select id="co-show" name="show" class="form-select" autocomplete="off">${
     join(CHECKOUT_STATES.filter((state) => state !== 'Used').map((state) => html`
-                <option value="${state}"${attrs({ selected: state === filter.show ? 'selected' : null })}>${stateText(ctx, state)}</option>`))}
-            </select>
-        </div>
-        <div class="col-6 col-lg">
-            <label class="form-label small mb-1" for="co-client">${t('Client')}</label>
-            <select id="co-client" name="client" class="form-select form-select-sm" autocomplete="off">
-                <option value="">${t('All clients')}</option>${
+            <option value="${state}"${attrs({ selected: state === filter.show ? 'selected' : null })}>${stateText(ctx, state)}</option>`))}
+        </select>
+    </div>
+    <div>
+        <label for="co-client">${t('Client')}</label>
+        <select id="co-client" name="client" class="form-select" autocomplete="off">
+            <option value="">${t('All clients')}</option>${
     join(sortBy(clients, ([, a], [, b]) => byName(a.name, b.name)).map(([id, client]) => html`
-                <option value="${id}"${attrs({ selected: id === filter.clientId ? 'selected' : null })}>${client.name}</option>`))}
-            </select>
-        </div>
-        <div class="col-12 col-lg">
-            <label class="form-label small mb-1" for="co-text">${t('Item or person')}</label>
-            <input type="search" id="co-text" name="q" class="form-control form-control-sm"${attrs({ value: filter.text })} autocomplete="off" />
-        </div>${filter.show === 'Out' ? html`
-        <div class="col-12 col-lg-auto">
-            <div class="form-check mb-1">
-                <input class="form-check-input" type="checkbox" id="co-overdue" name="overdue" value="true"${attrs({ checked: filter.onlyOverdue ? 'checked' : null })} autocomplete="off">
-                <label class="form-check-label small" for="co-overdue">${t('Overdue Only (>7 days)')}</label>
-            </div>
-        </div>` : html`
-        <div class="col-6 col-lg-auto">
-            <label class="form-label small mb-1" for="co-from">${t('Ended from')}</label>
-            <input type="date" id="co-from" name="from" class="form-control form-control-sm"${attrs({ value: filter.from })} autocomplete="off" />
-        </div>
-        <div class="col-6 col-lg-auto">
-            <label class="form-label small mb-1" for="co-to">${t('To')}</label>
-            <input type="date" id="co-to" name="to" class="form-control form-control-sm"${attrs({ value: filter.to })} autocomplete="off" />
-        </div>`}
-        <div class="col-12 col-lg-auto d-flex gap-2">
-            <button type="submit" class="btn btn-sm btn-primary">${t('Apply')}</button>${plain ? '' : html`
-            <a href="/Reports?tab=checkout" class="btn btn-sm btn-outline-secondary">${t('Clear')}</a>`}
-        </div>
+            <option value="${id}"${attrs({ selected: id === filter.clientId ? 'selected' : null })}>${client.name}</option>`))}
+        </select>
+    </div>
+    <div>
+        <label for="co-text">${t('Item or person')}</label>
+        <input type="search" id="co-text" name="q" class="form-control"${attrs({ value: filter.text })} autocomplete="off" />
+    </div>${filter.show === 'Out' ? html`
+    <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="co-overdue" name="overdue" value="true"${attrs({ checked: filter.onlyOverdue ? 'checked' : null })} autocomplete="off">
+        <label class="form-check-label" for="co-overdue">${t('Overdue Only (>7 days)')}</label>
+    </div>` : html`
+    <div>
+        <label for="co-from">${t('Ended from')}</label>
+        <input type="date" id="co-from" name="from" class="form-control"${attrs({ value: filter.from })} autocomplete="off" />
+    </div>
+    <div>
+        <label for="co-to">${t('To')}</label>
+        <input type="date" id="co-to" name="to" class="form-control"${attrs({ value: filter.to })} autocomplete="off" />
+    </div>`}
+    <div class="il-rep-go">
+        <button type="submit" class="btn il-btn il-btn-go">${t('Apply')}</button>${plain ? '' : html`
+        <a href="/Reports?tab=checkout" class="btn il-btn">${t('Clear')}</a>`}
     </div>
 </form>`;
 }
@@ -110,7 +107,7 @@ function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boole
     const { t } = ctx.texts;
     const overdue = isOverdue(row);
     return html`
-                    <tr class="${overdue ? 'table-warning' : ''}"${attrs({ style: index < FIRST_ROWS ? null : 'display:none!important' })}>
+                    <tr class="${overdue ? 'il-paper-warn' : ''}"${attrs({ style: index < FIRST_ROWS ? null : 'display:none!important' })}>
                         <td class="fw-semibold">
                             ${row.itemName}${row.kitName === null ? '' : html`
                             <div class="text-muted small fw-normal">${t('Kit: {0}', row.kitName)}</div>`}${row.jobNumber === null ? '' : html`
@@ -122,9 +119,10 @@ function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boole
                         <td class="text-muted small d-none d-md-table-cell">${row.clientName ?? '-'}</td>
                         <td class="text-end d-none d-sm-table-cell">${row.quantity}</td>
                         <td class="small d-none d-md-table-cell">${utcTime(row.checkedOutAt, 'date')}</td>${onlyOut ? html`
-                        <td class="${overdue ? 'text-end text-warning fw-bold' : 'text-end'}">${row.standing === 'In check' ? '-' : row.daysOut}</td>` : html`
+                        <td class="${overdue ? 'text-end fw-bold il-warn il-paper-warn' : 'text-end'}">${overdue ? mark('warn', 'clock-history', t('Overdue'), 'il-late no-print') : ''}${row.standing === 'In check' ? '-' : row.daysOut}</td>` : html`
                         <td class="small">${utcTime(endedAt(row), 'date', { empty: '-' })}</td>
-                        <td class="small">${standingText(ctx.texts, row.standing)}</td>`}
+                        <td class="small">${standing(ctx, row.standing)}${overdue && row.standing === 'Checked out' ? html`
+                            <div class="no-print">${mark('warn', 'clock-history', t('Overdue'), '')}</div>` : ''}</td>`}
                     </tr>`;
 }
 
@@ -141,7 +139,7 @@ export function* checkoutsTab(ctx: PageContext, data: CheckoutsData): Generator<
     yield total(ctx, rows, onlyOut && (plain || rows.length > 0));
     if (rows.length === 0) return;
     yield html`
-    <div class="card">
+    <div class="il-sheet">
         <div class="table-responsive">
             <table class="table table-sm mb-0" id="checkout-table">
                 <thead class="table-light">

@@ -1,0 +1,32 @@
+// How the tabs of the Reports page mark a state and the type of an item (#199): an icon and the word on the screen. Paper
+// has them as before, without the icon and, where they were badges, in a box (il-boxed, print.css).
+import type { PageContext } from '../../../pages/context.ts';
+import { html, join, type Html } from '../../../pages/html.ts';
+import type { Standing } from '../../../stock/checkouts.ts';
+import { KIND_ICON } from '../../inventory/view/filters.ts';
+import type { TypeName } from '../data/stock.ts';
+import { standingText, typeText } from './pagers.ts';
+
+export type Tone = 'ok' | 'warn' | 'bad' | 'info' | null;
+/** tone: the colour of the state, null for an ordinary one. more: classes beside it. */
+export const mark = (tone: Tone, icon: string, text: string | Html, more = 'il-boxed'): Html => {
+    const classes = ['il-st', tone === null ? '' : `il-st-${tone}`, more].filter((name) => name !== '').join(' ');
+    return html`<span class="${classes}"><i class="bi bi-${icon}" aria-hidden="true"></i>${text}</span>`;
+};
+
+const KINDS = { Reusable: 'reusable', Kit: 'kit', Consumable: 'consumable' } as const satisfies Record<TypeName, keyof typeof KIND_ICON>;
+export const kind = (ctx: PageContext, type: TypeName): Html =>
+    html`<span class="il-kind il-boxed"><i class="bi bi-${KIND_ICON[KINDS[type]]}" aria-hidden="true"></i>${typeText(ctx.texts, type)}</span>`;
+
+const STANDINGS: Readonly<Record<Standing, readonly [Tone, string]>> = {
+    'Checked out': [null, 'box-arrow-up-right'], 'In check': ['info', 'clipboard-check'], Returned: ['ok', 'check-circle'],
+    Lost: ['bad', 'x-circle'], 'Written off': ['bad', 'dash-circle'], Used: [null, 'box'],
+};
+/** What became of a checkout. */
+export const standing = (ctx: PageContext, state: Standing): Html => mark(...STANDINGS[state], standingText(ctx.texts, state), '');
+
+/** The figures above a list: a number and what it counts. */
+export const figures = (...all: readonly (readonly [number, string])[]): Html => html`
+    <div class="il-sheet il-figs mb-3 no-print">${join(all.map(([number, text]) => html`
+        <div><b class="il-num">${number}</b><span>${text}</span></div>`))}
+    </div>`;

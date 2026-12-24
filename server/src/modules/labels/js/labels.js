@@ -172,10 +172,9 @@ document.addEventListener('DOMContentLoaded', function () {
     // The resolution, only for a label printer
     const dpiBox = document.createElement('div');
     const dpiLabel = dpiBox.appendChild(document.createElement('label')), dpi = dpiBox.appendChild(document.createElement('select'));
-    dpiLabel.className = 'form-label small mb-1';
     dpiLabel.htmlFor = dpi.id = 'label-dpi';
     dpiLabel.textContent = t('Printer resolution');
-    dpi.className = 'form-select form-select-sm';
+    dpi.className = 'form-select';
     dpi.autocomplete = 'off';
     for (const value of Object.keys(DOTS)) dpi.add(new Option(value + ' dpi', value));
     height.parentElement.after(dpiBox);
@@ -217,7 +216,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const groupButtons = !format || !groupsBox ? [] : Array.from(format.options).filter(option => option.value).map(option => {
         const button = groupsBox.appendChild(document.createElement('button'));
         button.type = 'button';
-        button.className = 'btn btn-sm btn-outline-secondary';
+        button.className = 'il-chip';
         button.addEventListener('click', () => {
             const visible = new Set(shown());
             cards.forEach(card => tick(card, visible.has(card) && card.dataset.size === option.value));

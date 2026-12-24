@@ -1,0 +1,219 @@
+<div class="il-inv-head no-print">
+<h1 class="mb-0">
+"Berichte"
+</h1>
+<div>
+<a class="btn il-btn" href="/Reports?handler=ExportCsv">
+<i aria-hidden="true" class="bi bi-download">
+</i>
+"Inventar exportieren (CSV)"
+</a>
+<button class="btn il-btn" id="print-report" onclick="printReport()" type="button">
+<i aria-hidden="true" class="bi bi-printer">
+</i>
+"Drucken"
+</button>
+</div>
+</div>
+<div class="page-layout">
+<select aria-label="Berichte" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Bestände"
+</option>
+<option value="/Reports?tab=checkout">
+"Ausgeliehen"
+</option>
+<option value="/Reports?tab=lost">
+"Verlorene Artikel"
+</option>
+<option value="/Reports?tab=inventory">
+"Inventur"
+</option>
+<option value="/Reports?tab=kits">
+"Unvollständige Kits"
+</option>
+<option selected="selected" value="/Reports?tab=reconcile">
+"Abgleich"
+</option>
+<option value="/Reports?tab=expiry">
+"Ablaufdatum"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode-Bogen"
+</option>
+<option value="/Reports?tab=activity">
+"Protokoll"
+</option>
+<option value="/Reports?tab=maintenance">
+"Fällige Wartungen"
+</option>
+<option value="/Reports?tab=jobs">
+"Aufträge"
+</option>
+</select>
+<nav aria-label="Berichte" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Reports?tab=stock">
+<i aria-hidden="true" class="bi bi-bar-chart">
+</i>
+<span>
+"Bestände"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=checkout">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+<span>
+"Ausgeliehen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=lost">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+<span>
+"Verlorene Artikel"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=inventory">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Inventur"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=kits">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+<span>
+"Unvollständige Kits"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Reports?tab=reconcile">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Abgleich"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=expiry">
+<i aria-hidden="true" class="bi bi-calendar-x">
+</i>
+<span>
+"Ablaufdatum"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=barcodes">
+<i aria-hidden="true" class="bi bi-upc">
+</i>
+<span>
+"Barcode-Bogen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=activity">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+<span>
+"Protokoll"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=maintenance">
+<i aria-hidden="true" class="bi bi-tools">
+</i>
+<span>
+"Fällige Wartungen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=jobs">
+<i aria-hidden="true" class="bi bi-hash">
+</i>
+<span>
+"Aufträge"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep">
+<div class="print-title">
+"Kit-Abgleich -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<p class="text-muted small no-print">
+"Kits, die ohne Zählung der Verbrauchsartikel zurückgegeben wurden. Durch den Abgleich kommt der unverbrauchte Rest zurück in den Bestand."
+</p>
+<div class="il-sheet">
+<div class="table-responsive">
+<table class="table table-sm mb-0">
+<thead class="table-light">
+<tr>
+<th>
+"Kit"
+</th>
+<th>
+"Ausgeliehen von"
+</th>
+<th class="d-none d-md-table-cell">
+"Zurückgegeben"
+</th>
+<th class="text-end">
+"Verbrauchs­artikel"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="fw-semibold align-middle">
+"Network Kit"
+</td>
+<td class="align-middle">
+"Ada Example"
+</td>
+<td class="small text-muted align-middle d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="text-end align-middle">
+"0"
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p class="text-muted small mt-3 no-print">
+"1 Kit noch nicht abgeglichen"
+</p>
+<div aria-hidden="true" aria-labelledby="reconcile-title" class="modal fade il-win" id="reconcileModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-centered">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="reconcile-title">
+"Verbrauchsartikel des Kits abgleichen"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<p class="text-muted small mb-3">
+"Für jeden Artikel zählen, wie viel unverbraucht zurückgekommen ist. Der Rest kommt zurück in den Bestand."
+</p>
+<div class="alert alert-danger d-none" id="rec-error">
+</div>
+<div id="rec-lines">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn il-btn il-btn-go" id="rec-confirm" onclick="submitReconcile()" type="button">
+"Bestätigen"
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>

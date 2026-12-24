@@ -14,6 +14,7 @@ import { lostTab } from '../src/modules/reports/view/lost.ts';
 import { reconcileTab } from '../src/modules/reports/view/reconcile.ts';
 import { stockTab } from '../src/modules/reports/view/stock.ts';
 import type { Html } from '../src/pages/html.ts';
+import { sideList } from '../src/pages/side-list.ts';
 import type { PageContext } from '../src/pages/context.ts';
 import type { ReportItem } from '../src/stock/items.ts';
 import { allOn, context } from './pages-helpers.ts';
@@ -85,6 +86,30 @@ test('the type filters offer Kit while the kits module is on and the list has on
     }
 });
 
+test('an overdue checkout says so on the screen only, and what became of a checkout has its icon and its word', () => {
+    const ctx = context({ user: {} }), overdue = '<span class="il-st il-st-warn il-late no-print"><i class="bi bi-clock-history" aria-hidden="true"></i>Overdue</span>';
+    assert.ok(checkouts(ctx, 'Out', [{ ...checkoutRow(1), daysOut: 9 }]).includes(`${overdue}9</td>`));
+    assert.ok(!checkouts(ctx, 'Out', [checkoutRow(1)]).includes('Overdue</span>'));
+    const all = checkouts(ctx, 'All', [checkoutRow(1), { ...checkoutRow(1), standing: 'Lost' }, { ...checkoutRow(1), standing: 'Returned' }]);
+    assert.ok(!all.includes('Overdue</span>'));
+    const late = checkouts(ctx, 'All', [{ ...checkoutRow(1), daysOut: 9 }, { ...checkoutRow(1), standing: 'Lost', daysOut: 9 }]);
+    assert.equal(late.split(`Checked out</span> <div class="no-print">${overdue.replace(' il-late no-print', '')}</div></td>`).length, 2);
+    assert.equal(late.split('Overdue</span>').length, 2, 'not a lost one, also when it has no date');
+    for (const [tone, icon, word] of [['', 'box-arrow-up-right', 'Checked out'], [' il-st-bad', 'x-circle', 'Lost'], [' il-st-ok', 'check-circle', 'Returned']])
+        assert.ok(all.includes(`<span class="il-st${tone}"><i class="bi bi-${icon}" aria-hidden="true"></i>${word}</span>`), word);
+});
+
+test('the list beside a page: groups with and without a title, one marked tab, and the same tabs in the select', () => {
+    const link = (label: string, active = false) => ({ href: `/Settings?tab=${label}`, icon: 'bi-tag', label, active });
+    const page = text([sideList('Set & go', [{ title: null, links: [link('a')] }, { title: '<b>', links: [link('b', true), link('c')] }])]);
+    assert.equal(page.match(/aria-label="Set &amp; go"/g)!.length, 2);
+    assert.deepEqual([...page.matchAll(/class="page-sidenav-section">(.*?)<\/div>/g)].map((m) => m[1]), ['&lt;b&gt;']);
+    assert.deepEqual([...page.matchAll(/<option value="([^"]*)"( selected="selected")?>/g)].map((m) => [m[1], m[2] !== undefined]),
+        [['/Settings?tab=a', false], ['/Settings?tab=b', true], ['/Settings?tab=c', false]]);
+    assert.deepEqual([...page.matchAll(/<a href="([^"]*)" class="nav-link il-line( active" aria-current="page)?">/g)].map((m) => [m[1], m[2] !== undefined]),
+        [['/Settings?tab=a', false], ['/Settings?tab=b', true], ['/Settings?tab=c', false]]);
+});
+
 test('only who may count has the button of a kit to reconcile and its column', () => {
     const tab = (role: string): string => text(reconcileTab(context({ user: {}, roles: [role] }),
         [{ kitCheckoutId: 7, kitItemId: 2, kitName: 'Set', checkedOutBy: 'Sam', checkedOutAt: TIME, checkedInAt: TIME, lines: [] }]));
@@ -103,7 +128,7 @@ test('an incomplete kit: a member without a quantity has its own line, and the c
     ];
     const page = text(kitsTab(context({ user: {}, lang: 'de' }), kits));
     assert.match(page, /<span class="fw-semibold">Fuel<\/span> <span class="text-muted">- Menge pro Kit fehlt<\/span> <\/li>/);
-    assert.match(page, /<span class="badge bg-danger">-3<\/span>/);
+    assert.match(page, /<span class="il-boxed">-3<\/span>/);
     assert.equal(page.match(/<li>/g)!.length, 3);
-    assert.match(page, /<div class="fs-4 fw-bold text-warning">3<\/div>/);
+    assert.match(page, /<b class="il-num">3<\/b><span>Fehlende Artikel<\/span>/);
 });

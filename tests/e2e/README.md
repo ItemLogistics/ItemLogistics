@@ -110,7 +110,8 @@ narrow or wide while a menu is open, the menu at 899 and at 900 px, the end of a
 `t-accent` checks the accent colour of an account: a choice shows at once and is kept only when saved, on every page with the icon of the
 tab, on a second device, in the dark theme and at the Terminal; paper, other accounts and the sign-in page stay petrol.
 `t-printrep-gh` prints the reports: a title and no navigation, and on
-A4 upright no table wider than the sheet.
+A4 upright no table wider than the sheet and no icon of the screen; and that the list of the reports gives way to a select
+below 900 px, with every report as wide as a phone.
 `t-network` checks Settings > Network of an app as installed, without a reverse proxy in front: `t-network.sh` stops the
 app that `suite.sh` started and starts it again on the same data with `NOPROXY=1`, in a network namespace of its own (see
 below; where none can be made, as in the CI's container, on port 5051 of the machine, and it fails when something listens

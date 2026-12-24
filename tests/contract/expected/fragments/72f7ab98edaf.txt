@@ -1,0 +1,440 @@
+<div class="il-inv-head no-print">
+<h1 class="mb-0">
+"Berichte"
+</h1>
+<div>
+<a class="btn il-btn" href="/Reports?handler=ExportCsv">
+<i aria-hidden="true" class="bi bi-download">
+</i>
+"Inventar exportieren (CSV)"
+</a>
+<button class="btn il-btn" id="print-report" onclick="printReport()" type="button">
+<i aria-hidden="true" class="bi bi-printer">
+</i>
+"Drucken"
+</button>
+</div>
+</div>
+<div class="page-layout">
+<select aria-label="Berichte" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option selected="selected" value="/Reports?tab=stock">
+"Bestände"
+</option>
+<option value="/Reports?tab=checkout">
+"Ausgeliehen"
+</option>
+<option value="/Reports?tab=lost">
+"Verlorene Artikel"
+</option>
+<option value="/Reports?tab=inventory">
+"Inventur"
+</option>
+<option value="/Reports?tab=kits">
+"Unvollständige Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Abgleich"
+</option>
+<option value="/Reports?tab=expiry">
+"Ablaufdatum"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode-Bogen"
+</option>
+<option value="/Reports?tab=activity">
+"Protokoll"
+</option>
+<option value="/Reports?tab=maintenance">
+"Fällige Wartungen"
+</option>
+<option value="/Reports?tab=jobs">
+"Aufträge"
+</option>
+</select>
+<nav aria-label="Berichte" class="page-sidenav il-side no-print">
+<a aria-current="page" class="nav-link il-line active" href="/Reports?tab=stock">
+<i aria-hidden="true" class="bi bi-bar-chart">
+</i>
+<span>
+"Bestände"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=checkout">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+<span>
+"Ausgeliehen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=lost">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+<span>
+"Verlorene Artikel"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=inventory">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Inventur"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=kits">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+<span>
+"Unvollständige Kits"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=reconcile">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Abgleich"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=expiry">
+<i aria-hidden="true" class="bi bi-calendar-x">
+</i>
+<span>
+"Ablaufdatum"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=barcodes">
+<i aria-hidden="true" class="bi bi-upc">
+</i>
+<span>
+"Barcode-Bogen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=activity">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+<span>
+"Protokoll"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=maintenance">
+<i aria-hidden="true" class="bi bi-tools">
+</i>
+<span>
+"Fällige Wartungen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=jobs">
+<i aria-hidden="true" class="bi bi-hash">
+</i>
+<span>
+"Aufträge"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep">
+<div class="print-title">
+"Bestandsbericht -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<div class="il-sheet il-figs mb-3 no-print">
+<div>
+<b class="il-num">
+"4"
+</b>
+<span>
+"Artikel gesamt"
+</span>
+</div>
+<div>
+<b class="il-num">
+"906"
+</b>
+<span>
+"Auf Lager"
+</span>
+</div>
+<div>
+<b class="il-num">
+"2"
+</b>
+<span>
+"Knapp"
+</span>
+</div>
+</div>
+<div class="il-sheet">
+<div class="il-rep-bar no-print">
+<input aria-label="Suche" class="form-control" id="f-stock-q" placeholder="Name, SKU, Lagerort suchen…" type="search">
+<select aria-label="Art" class="form-select" id="f-stock-type">
+<option value="">
+"Alle Arten"
+</option>
+<option value="Reusable">
+"Mehrweg"
+</option>
+<option value="Consumable">
+"Verbrauch"
+</option>
+<option value="Kit">
+"Kit"
+</option>
+</select>
+<div class="form-check">
+<input class="form-check-input" id="f-stock-low" type="checkbox">
+<label class="form-check-label" for="f-stock-low">
+"Nur knappe Artikel"
+</label>
+</div>
+<span id="f-stock-count">
+</span>
+</div>
+<div class="table-responsive">
+<table class="table table-sm mb-0" id="stock-table">
+<thead class="table-light">
+<tr>
+<th>
+"Name"
+</th>
+<th class="d-none d-md-table-cell">
+"Art"
+</th>
+<th class="d-none d-lg-table-cell">
+"SKU"
+</th>
+<th class="d-none d-md-table-cell">
+"Lagerort"
+</th>
+<th class="text-end d-none d-lg-table-cell">
+"Menge"
+</th>
+<th class="text-end">
+"Verfügbar"
+</th>
+<th class="text-end d-none d-lg-table-cell">
+"Ausgeliehen"
+</th>
+<th class="text-end d-none d-lg-table-cell">
+"Verloren"
+</th>
+<th class="d-none d-md-table-cell">
+"Ablaufdatum"
+</th>
+<th>
+"Status"
+</th>
+</tr>
+</thead>
+<tbody id="stock-tbody">
+<tr class="il-paper-warn" data-low="true" data-search="Cable Tester TL-CABLE Workbench" data-type="Reusable">
+<td class="fw-semibold">
+"Cable Tester"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="il-kind il-boxed">
+<i aria-hidden="true" class="bi bi-arrow-repeat">
+</i>
+"Mehrweg"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"TL-CABLE"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Workbench"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold il-warn il-paper-bad">
+"1"
+</td>
+<td class="text-end il-paper-warn d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end il-paper-bad d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="il-st il-st-warn il-boxed">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+"Knapp"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="Cable Ties 200 mm CT-200 Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"Cable Ties 200 mm"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="il-kind il-boxed">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Verbrauch"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"CT-200"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"900"
+</td>
+<td class="text-end fw-semibold il-paper-ok">
+"900"
+</td>
+<td class="text-end il-paper-warn d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end il-paper-bad d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="il-st il-st-ok il-boxed">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"OK"
+</span>
+</td>
+</tr>
+<tr class="il-paper-warn" data-low="true" data-search="Label Tape 12 mm LT-12 Workbench" data-type="Consumable">
+<td class="fw-semibold">
+"Label Tape 12 mm"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="il-kind il-boxed">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Verbrauch"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"LT-12"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Workbench"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold il-warn il-paper-bad">
+"3"
+</td>
+<td class="text-end il-paper-warn d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end il-paper-bad d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="il-st il-st-warn il-boxed">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+"Knapp"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="Network Kit KIT-NET Workbench" data-type="Kit">
+<td class="fw-semibold">
+"Network Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="il-kind il-boxed">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"KIT-NET"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Workbench"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold il-paper-ok">
+"1"
+</td>
+<td class="text-end il-paper-warn d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end il-paper-bad d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="il-st il-st-ok il-boxed">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"OK"
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="il-inv-pager no-print" id="stock-pg-bar">
+<span id="stock-pg-range">
+</span>
+<div>
+<select class="form-select" onchange="pgSz('stock-pg',this.value)">
+<option value="5">
+"5 / Seite"
+</option>
+<option value="10">
+"10 / Seite"
+</option>
+<option selected="" value="50">
+"50 / Seite"
+</option>
+<option value="100">
+"100 / Seite"
+</option>
+</select>
+<button class="btn il-btn il-btn-sq" id="stock-pg-prev" onclick="pgGo('stock-pg',-1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+<span class="visually-hidden">
+"Vorherige Seite"
+</span>
+</button>
+<span id="stock-pg-lbl">
+</span>
+<button class="btn il-btn il-btn-sq" id="stock-pg-next" onclick="pgGo('stock-pg',1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+<span class="visually-hidden">
+"Nächste Seite"
+</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>

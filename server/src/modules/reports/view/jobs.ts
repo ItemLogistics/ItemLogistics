@@ -8,6 +8,7 @@ import type { PageTexts } from '../../../pages/texts.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { spanMs } from '../../../lib/zone.ts';
 import { JOB_LINES, type JobLines } from '../query.ts';
+import { mark, standing } from './marks.ts';
 import { standingText } from './pagers.ts';
 
 function linesText({ t }: PageTexts, lines: JobLines): string {
@@ -25,31 +26,29 @@ function linesText({ t }: PageTexts, lines: JobLines): string {
 function form(ctx: PageContext, filter: JobFilter): Html {
     const { t } = ctx.texts;
     return html`
-<form method="get" class="card card-body py-2 mb-3 no-print">
+<form method="get" class="il-sheet il-rep-form mb-3 no-print">
     <input type="hidden" name="tab" value="jobs" />
-    <div class="row g-2 align-items-end">
-        <div class="col-6 col-lg">
-            <label class="form-label small mb-1" for="jobs-client">${t('Client')}</label>
-            <input type="search" id="jobs-client" name="client" class="form-control form-control-sm"${attrs({ value: filter.client })} autocomplete="off" />
-        </div>
-        <div class="col-6 col-lg">
-            <label class="form-label small mb-1" for="jobs-job">${t('Job number')}</label>
-            <input type="search" id="jobs-job" name="job" class="form-control form-control-sm"${attrs({ value: filter.jobNumber })} autocomplete="off" />
-        </div>
-        <div class="col-6 col-lg">
-            <label class="form-label small mb-1" for="jobs-item">${t('Item or SKU')}</label>
-            <input type="search" id="jobs-item" name="item" class="form-control form-control-sm"${attrs({ value: filter.item })} autocomplete="off" />
-        </div>
-        <div class="col-6 col-lg">
-            <label class="form-label small mb-1" for="jobs-show">${t('Show')}</label>
-            <select id="jobs-show" name="show" class="form-select form-select-sm" autocomplete="off">${join(JOB_LINES.map((lines) => html`
-                <option value="${lines}"${attrs({ selected: lines === filter.show ? 'selected' : null })}>${linesText(ctx.texts, lines)}</option>`))}
-            </select>
-        </div>
-        <div class="col-12 col-lg-auto d-flex gap-2">
-            <button type="submit" class="btn btn-sm btn-primary">${t('Apply')}</button>${isEmptyFilter(filter) ? '' : html`
-            <a href="/Reports?tab=jobs" class="btn btn-sm btn-outline-secondary">${t('Clear')}</a>`}
-        </div>
+    <div>
+        <label for="jobs-client">${t('Client')}</label>
+        <input type="search" id="jobs-client" name="client" class="form-control"${attrs({ value: filter.client })} autocomplete="off" />
+    </div>
+    <div>
+        <label for="jobs-job">${t('Job number')}</label>
+        <input type="search" id="jobs-job" name="job" class="form-control"${attrs({ value: filter.jobNumber })} autocomplete="off" />
+    </div>
+    <div>
+        <label for="jobs-item">${t('Item or SKU')}</label>
+        <input type="search" id="jobs-item" name="item" class="form-control"${attrs({ value: filter.item })} autocomplete="off" />
+    </div>
+    <div>
+        <label for="jobs-show">${t('Show')}</label>
+        <select id="jobs-show" name="show" class="form-select" autocomplete="off">${join(JOB_LINES.map((lines) => html`
+            <option value="${lines}"${attrs({ selected: lines === filter.show ? 'selected' : null })}>${linesText(ctx.texts, lines)}</option>`))}
+        </select>
+    </div>
+    <div class="il-rep-go">
+        <button type="submit" class="btn il-btn il-btn-go">${t('Apply')}</button>${isEmptyFilter(filter) ? '' : html`
+        <a href="/Reports?tab=jobs" class="btn il-btn">${t('Clear')}</a>`}
     </div>
 </form>`;
 }
@@ -71,7 +70,7 @@ function* consumables(ctx: PageContext, job: JobSummary): Generator<Html> {
             <h6 class="fw-semibold">${t('Consumables used')}</h6>
             <div class="table-responsive">
                 <table class="table table-sm">
-                    <thead><tr><th>${t('Item')}</th><th class="text-end">${t('Quantity')}</th></tr></thead>
+                    <thead class="table-light"><tr><th>${t('Item')}</th><th class="text-end">${t('Quantity')}</th></tr></thead>
                     <tbody>`;
     yield* job.consumables.values().map((used) => html`
                         <tr>
@@ -91,7 +90,7 @@ function checkoutRow(ctx: PageContext, c: JobCheckout): Html {
     const { texts } = ctx;
     const duration = durationText(texts, spanMs(c.duration));
     return html`
-                        <tr class="${c.standing === 'Lost' || c.standing === 'Written off' ? 'table-danger' : ''}">
+                        <tr class="${c.standing === 'Lost' || c.standing === 'Written off' ? 'il-paper-bad' : ''}">
                             <td>
                                 ${c.who}${c.client === null || c.client === c.who ? '' : html`
                                 <div class="text-muted">${c.client}</div>`}
@@ -100,7 +99,7 @@ function checkoutRow(ctx: PageContext, c: JobCheckout): Html {
                             <td>${utcTime(c.checkedOutAt, 'datetime-short')}</td>
                             <td>${c.endedAt === null ? html`<span>-</span>` : utcTime(c.endedAt, 'datetime-short')}</td>
                             <td>${c.endedAt === null ? texts.t('{0} so far', duration) : duration}</td>
-                            <td>${standingText(texts, c.standing)}</td>
+                            <td>${standing(ctx, c.standing)}</td>
                         </tr>`;
 }
 
@@ -116,7 +115,7 @@ function* reusable(ctx: PageContext, item: JobReusable): Generator<Html> {
             </div>
             <div class="table-responsive">
                 <table class="table table-sm small mb-0">
-                    <thead><tr><th>${t('Who')}</th><th class="text-end">${t('Qty')}</th><th>${t('Out')}</th><th>${t('Ended')}</th><th>${t('Duration')}</th><th>${t('Status')}</th></tr></thead>
+                    <thead class="table-light"><tr><th>${t('Who')}</th><th class="text-end">${t('Qty')}</th><th>${t('Out')}</th><th>${t('Ended')}</th><th>${t('Duration')}</th><th>${t('Status')}</th></tr></thead>
                     <tbody>`;
     yield* item.checkouts.values().map((c) => checkoutRow(ctx, c));
     yield html`
@@ -133,8 +132,8 @@ function* card(ctx: PageContext, job: JobSummary): Generator<Html> {
     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <span class="fw-semibold">${t('Job {0}', job.jobNumber)}</span>
         <span class="small text-muted">${lost > 0 ? html`
-            <span class="badge bg-danger me-2">${t('{0} lost', lost)}</span>` : ''}${writtenOff > 0 ? html`
-            <span class="badge bg-dark me-2">${t('{0} written off', writtenOff)}</span>` : ''}
+            ${mark('bad', 'x-circle', t('{0} lost', lost), 'il-boxed me-2')}` : ''}${writtenOff > 0 ? html`
+            ${mark('bad', 'dash-circle', t('{0} written off', writtenOff), 'il-boxed me-2')}` : ''}
             ${t('Last activity')} ${utcTime(job.lastActivityAt, 'date')}
         </span>
     </div>

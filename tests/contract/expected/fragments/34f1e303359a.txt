@@ -1,0 +1,375 @@
+<div class="il-inv-head no-print">
+<h1 class="mb-0">
+"Reports"
+</h1>
+<div>
+<a class="btn il-btn" href="/Reports?handler=ExportCsv">
+<i aria-hidden="true" class="bi bi-download">
+</i>
+"Export inventory (CSV)"
+</a>
+<button class="btn il-btn" id="print-report" onclick="printReport()" type="button">
+<i aria-hidden="true" class="bi bi-printer">
+</i>
+"Print"
+</button>
+</div>
+</div>
+<div class="page-layout">
+<select aria-label="Reports" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Stock Levels"
+</option>
+<option value="/Reports?tab=checkout">
+"Checked Out"
+</option>
+<option value="/Reports?tab=lost">
+"Lost Items"
+</option>
+<option value="/Reports?tab=inventory">
+"Take Inventory"
+</option>
+<option selected="selected" value="/Reports?tab=kits">
+"Incomplete Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Reconciliation"
+</option>
+<option value="/Reports?tab=expiry">
+"Expiry"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode Sheet"
+</option>
+<option value="/Reports?tab=activity">
+"Activity Log"
+</option>
+<option value="/Reports?tab=maintenance">
+"Maintenance Due"
+</option>
+<option value="/Reports?tab=jobs">
+"Jobs"
+</option>
+</select>
+<nav aria-label="Reports" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Reports?tab=stock">
+<i aria-hidden="true" class="bi bi-bar-chart">
+</i>
+<span>
+"Stock Levels"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=checkout">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+<span>
+"Checked Out"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=lost">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+<span>
+"Lost Items"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=inventory">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Take Inventory"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Reports?tab=kits">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+<span>
+"Incomplete Kits"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=reconcile">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Reconciliation"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=expiry">
+<i aria-hidden="true" class="bi bi-calendar-x">
+</i>
+<span>
+"Expiry"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=barcodes">
+<i aria-hidden="true" class="bi bi-upc">
+</i>
+<span>
+"Barcode Sheet"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=activity">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+<span>
+"Activity Log"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=maintenance">
+<i aria-hidden="true" class="bi bi-tools">
+</i>
+<span>
+"Maintenance Due"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=jobs">
+<i aria-hidden="true" class="bi bi-hash">
+</i>
+<span>
+"Jobs"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep">
+<div class="print-title">
+"Incomplete Kits -"
+<time class="js-dt" data-fmt="datetime" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<p class="text-muted small no-print">
+"Kits that can't be assembled right now. Each one is missing stock for at least one of its items (or has no items yet)."
+</p>
+<div class="il-sheet il-figs mb-3 no-print">
+<div>
+<b class="il-num">
+"5"
+</b>
+<span>
+"Incomplete Kits"
+</span>
+</div>
+<div>
+<b class="il-num">
+"5"
+</b>
+<span>
+"Items Short"
+</span>
+</div>
+</div>
+<div class="il-sheet">
+<div class="table-responsive">
+<table class="table table-sm mb-0" id="kits-table">
+<thead class="table-light">
+<tr>
+<th>
+"Kit"
+</th>
+<th class="d-none d-md-table-cell">
+"SKU"
+</th>
+<th class="d-none d-md-table-cell">
+"Location"
+</th>
+<th class="text-end">
+"Buildable"
+</th>
+<th>
+"Missing Items"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="fw-semibold align-middle">
+"<script>alert(1)</script>"
+</td>
+<td class="text-muted small d-none d-md-table-cell align-middle">
+"\"><img src=x onerror=alert(2)>"
+</td>
+<td class="text-muted small d-none d-md-table-cell align-middle">
+"</script><script>alert(4)</script>"
+</td>
+<td class="text-end align-middle">
+<span class="il-boxed">
+"0"
+</span>
+</td>
+<td>
+<ul class="list-unstyled mb-0 small">
+<li>
+<span class="il-kind il-boxed">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Consumable"
+</span>
+<span class="fw-semibold">
+"\"><img src=x onerror=alert(2)>"
+</span>
+<span class="text-muted">
+"- need 5, 3 available"
+</span>
+<span class="il-st il-st-bad il-boxed">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+"short 2"
+</span>
+</li>
+</ul>
+</td>
+</tr>
+<tr>
+<td class="fw-semibold align-middle">
+"P Link Kit"
+</td>
+<td class="text-muted small d-none d-md-table-cell align-middle">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell align-middle">
+"-"
+</td>
+<td class="text-end align-middle">
+<span class="il-boxed">
+"0"
+</span>
+</td>
+<td>
+<span class="text-muted small">
+"No items linked to this kit yet."
+</span>
+</td>
+</tr>
+<tr>
+<td class="fw-semibold align-middle">
+"R Field Kit"
+</td>
+<td class="text-muted small d-none d-md-table-cell align-middle">
+"R-KIT-FIELD"
+</td>
+<td class="text-muted small d-none d-md-table-cell align-middle">
+"Shelf A"
+</td>
+<td class="text-end align-middle">
+<span class="il-boxed">
+"0"
+</span>
+</td>
+<td>
+<ul class="list-unstyled mb-0 small">
+<li>
+<span class="il-kind il-boxed">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Consumable"
+</span>
+<span class="fw-semibold">
+"R Battery"
+</span>
+<span class="text-muted">
+"- need 4, 3 available"
+</span>
+<span class="il-st il-st-bad il-boxed">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+"short 1"
+</span>
+</li>
+</ul>
+</td>
+</tr>
+<tr>
+<td class="fw-semibold align-middle">
+"R Minus Kit"
+</td>
+<td class="text-muted small d-none d-md-table-cell align-middle">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell align-middle">
+"Zange"
+</td>
+<td class="text-end align-middle">
+<span class="il-boxed">
+"-3"
+</span>
+</td>
+<td>
+<ul class="list-unstyled mb-0 small">
+<li>
+<span class="il-kind il-boxed">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Consumable"
+</span>
+<span class="fw-semibold">
+"R Minus Fuel"
+</span>
+<span class="text-muted">
+"- need 1, -3 available"
+</span>
+<span class="il-st il-st-bad il-boxed">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+"short 4"
+</span>
+</li>
+</ul>
+</td>
+</tr>
+<tr>
+<td class="fw-semibold align-middle">
+"R Zero Kit"
+</td>
+<td class="text-muted small d-none d-md-table-cell align-middle">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell align-middle">
+"Shelf A"
+</td>
+<td class="text-end align-middle">
+<span class="il-boxed">
+"0"
+</span>
+</td>
+<td>
+<ul class="list-unstyled mb-0 small">
+<li>
+<span class="il-kind il-boxed">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Consumable"
+</span>
+<span class="fw-semibold">
+"R Zero Fuel"
+</span>
+<span class="text-muted">
+"- Quantity per kit is not set"
+</span>
+</li>
+<li>
+<span class="il-kind il-boxed">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Consumable"
+</span>
+<span class="fw-semibold">
+"R Zero Spare"
+</span>
+<span class="text-muted">
+"- Quantity per kit is not set"
+</span>
+</li>
+</ul>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p class="text-muted small mt-3 no-print">
+"5 incomplete kits"
+</p>
+</div>
+</div>

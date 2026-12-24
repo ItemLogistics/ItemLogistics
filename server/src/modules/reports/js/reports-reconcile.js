@@ -20,10 +20,10 @@ async function openReconcile(kitCheckoutId) {
             return '<div class="d-flex align-items-center justify-content-between mb-2" data-id="' + l.consumableItemId + '" data-alloc="' + l.allocatedQuantity + '">' +
                 '<div><div class="fw-semibold">' + recEsc(l.name) + '</div>' +
                 '<div class="text-muted small">' + t('{0} went out', l.allocatedQuantity) + '</div></div>' +
-                '<div class="input-group input-group-sm" style="width:140px">' +
-                '<button type="button" class="btn btn-outline-secondary" onclick="recStep(this,-1)">&minus;</button>' +
-                '<input type="number" class="form-control text-center rec-input" value="0" min="0" max="' + l.allocatedQuantity + '" />' +
-                '<button type="button" class="btn btn-outline-secondary" onclick="recStep(this,1)">+</button>' +
+                '<div class="il-step" style="width:140px">' +
+                '<button type="button" onclick="recStep(this,-1)">&minus;</button>' +
+                '<input type="number" class="rec-input" value="0" min="0" max="' + l.allocatedQuantity + '" />' +
+                '<button type="button" onclick="recStep(this,1)">+</button>' +
                 '</div></div>';
         }).join('') + '<div class="form-text">' + t('Enter how many of each item came back unused.') + '</div>';
     } catch (msg) {

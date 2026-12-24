@@ -4,13 +4,14 @@ import type { ExpiryRow } from '../data/stock.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { shortDate } from '../../../pages/dates.ts';
 import { html, type Html } from '../../../pages/html.ts';
+import { mark } from './marks.ts';
 import { pager, PAGERS } from './pagers.ts';
 
 const about = ({ item }: ExpiryRow): Html => html`
                             <td class="fw-semibold">${item.name}</td>
-                            <td class="small text-muted">${item.category ?? '-'}</td>
+                            <td class="small text-muted d-none d-md-table-cell">${item.category ?? '-'}</td>
                             <td class="small text-muted">${item.location ?? '-'}</td>
-                            <td class="small text-muted">${item.sku ?? '-'}</td>
+                            <td class="small text-muted d-none d-md-table-cell">${item.sku ?? '-'}</td>
                             <td class="text-end">${item.quantity}</td>`;
 
 function* expiredItems(ctx: PageContext, rows: readonly ExpiryRow[]): Generator<Html> {
@@ -21,17 +22,17 @@ function* expiredItems(ctx: PageContext, rows: readonly ExpiryRow[]): Generator<
         return;
     }
     yield html`
-        <h5 class="text-danger mb-2"><i class="bi bi-x-circle me-1"></i>${t('Expired')} (${rows.length})</h5>
-        <div class="card mb-4">
+        <h2 class="h5 mb-2 il-paper-bad"><i class="bi bi-x-circle me-1 il-bad" aria-hidden="true"></i>${t('Expired')} (${rows.length})</h2>
+        <div class="il-sheet mb-4">
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
                     <thead class="table-light">
-                        <tr><th>${t('Name')}</th><th>${t('Category')}</th><th>${t('Location')}</th><th>${t('SKU')}</th><th class="text-end">${t('Qty')}</th><th>${t('Expired')}</th></tr>
+                        <tr><th>${t('Name')}</th><th class="d-none d-md-table-cell">${t('Category')}</th><th>${t('Location')}</th><th class="d-none d-md-table-cell">${t('SKU')}</th><th class="text-end">${t('Qty')}</th><th>${t('Expired')}</th></tr>
                     </thead>
                     <tbody id="rexp-tbody">`;
     yield* rows.values().map((row) => html`
-                        <tr class="table-danger">${about(row)}
-                            <td class="small"><span class="badge bg-danger">${shortDate(ctx.texts, row.expiry)}</span></td>
+                        <tr class="il-paper-bad">${about(row)}
+                            <td class="small">${mark('bad', 'calendar-x', shortDate(ctx.texts, row.expiry))}</td>
                         </tr>`);
     yield html`
                     </tbody>
@@ -44,18 +45,18 @@ function* expiringItems(ctx: PageContext, rows: readonly ExpiryRow[]): Generator
     const { t, tn } = ctx.texts;
     if (rows.length === 0) return;
     yield html`
-        <h5 class="text-warning mb-2"><i class="bi bi-exclamation-triangle me-1"></i>${t('Expiring within 90 days')} (${rows.length})</h5>
-        <div class="card">
+        <h2 class="h5 mb-2 il-paper-warn"><i class="bi bi-exclamation-triangle me-1 il-warn" aria-hidden="true"></i>${t('Expiring within 90 days')} (${rows.length})</h2>
+        <div class="il-sheet">
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
                     <thead class="table-light">
-                        <tr><th>${t('Name')}</th><th>${t('Category')}</th><th>${t('Location')}</th><th>${t('SKU')}</th><th class="text-end">${t('Qty')}</th><th>${t('Expires')}</th><th>${t('Days Left')}</th></tr>
+                        <tr><th>${t('Name')}</th><th class="d-none d-md-table-cell">${t('Category')}</th><th>${t('Location')}</th><th class="d-none d-md-table-cell">${t('SKU')}</th><th class="text-end">${t('Qty')}</th><th>${t('Expires')}</th><th>${t('Days Left')}</th></tr>
                     </thead>
                     <tbody id="rexpiring-tbody">`;
     yield* rows.values().map((row) => html`
-                        <tr class="${row.days <= 30 ? 'table-warning' : ''}">${about(row)}
+                        <tr class="${row.days <= 30 ? 'il-paper-warn' : ''}">${about(row)}
                             <td class="small">${shortDate(ctx.texts, row.expiry)}</td>
-                            <td><span class="badge ${row.days <= 7 ? 'bg-danger' : row.days <= 30 ? 'bg-warning text-dark' : 'bg-secondary'}">${tn(row.days, '{0} day', '{0} days')}</span></td>
+                            <td>${mark(row.days <= 7 ? 'bad' : row.days <= 30 ? 'warn' : null, 'clock-history', tn(row.days, '{0} day', '{0} days'))}</td>
                         </tr>`);
     yield html`
                     </tbody>

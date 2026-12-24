@@ -5,7 +5,8 @@ import type { PageContext } from '../../../pages/context.ts';
 import { html, type Html } from '../../../pages/html.ts';
 import { daysBetween } from '../../../lib/zone.ts';
 import { typeName, type StockReport, type StockRow } from '../data/stock.ts';
-import { inCheckLine, kitOption, pager, PAGERS, typeText } from './pagers.ts';
+import { figures, kind, mark } from './marks.ts';
+import { inCheckLine, kitOption, pager, PAGERS } from './pagers.ts';
 
 /** An expiry up to so many days ahead is marked. */
 const SOON_DAYS = 30;
@@ -13,8 +14,8 @@ const SOON_DAYS = 30;
 function expiry(ctx: PageContext, day: string | null, today: string): Html | string {
     if (day === null) return html`<span class="text-muted">-</span>`;
     const days = daysBetween(today, day);
-    if (days < 0) return html`<span class="badge bg-danger">${ctx.texts.t('Expired')}</span>`;
-    return days <= SOON_DAYS ? html`<span class="badge bg-warning text-dark">${dayMonth(ctx.texts, day)}</span>` : shortDate(ctx.texts, day);
+    if (days < 0) return mark('bad', 'calendar-x', ctx.texts.t('Expired'));
+    return days <= SOON_DAYS ? mark('warn', 'clock-history', dayMonth(ctx.texts, day)) : shortDate(ctx.texts, day);
 }
 
 function row(ctx: PageContext, { item, available, low }: StockRow, today: string, inCheck: number): Html {
@@ -22,57 +23,42 @@ function row(ctx: PageContext, { item, available, low }: StockRow, today: string
     const out = item.checkedOut - inCheck;
     const type = typeName(item.type);
     return html`
-                    <tr class="${low ? 'table-warning' : ''}"
+                    <tr class="${low ? 'il-paper-warn' : ''}"
                         data-type="${type}"
                         data-low="${low ? 'true' : 'false'}"
                         data-search="${item.name} ${item.sku ?? ''} ${item.location ?? ''}">
                         <td class="fw-semibold">${item.name}</td>
-                        <td class="d-none d-md-table-cell"><span class="badge ${type === 'Reusable' ? 'bg-info' : 'bg-secondary'}">${typeText(ctx.texts, type)}</span></td>
+                        <td class="d-none d-md-table-cell">${kind(ctx, type)}</td>
                         <td class="text-muted small d-none d-lg-table-cell">${item.sku ?? '-'}</td>
                         <td class="text-muted small d-none d-md-table-cell">${item.location ?? '-'}</td>
                         <td class="text-end d-none d-lg-table-cell">${item.quantity}</td>
-                        <td class="text-end fw-semibold ${low ? 'text-danger' : 'text-success'}">${available}${inCheckLine(ctx.texts, inCheck)}</td>
-                        <td class="text-end text-warning d-none d-lg-table-cell">${out > 0 ? out : '-'}</td>
-                        <td class="text-end text-danger d-none d-lg-table-cell">${item.lost > 0 ? item.lost : '-'}</td>
+                        <td class="text-end fw-semibold ${low ? 'il-warn il-paper-bad' : 'il-paper-ok'}">${available}${inCheckLine(ctx.texts, inCheck)}</td>
+                        <td class="text-end il-paper-warn d-none d-lg-table-cell">${out > 0 ? out : '-'}</td>
+                        <td class="text-end il-paper-bad d-none d-lg-table-cell">${item.lost > 0 ? item.lost : '-'}</td>
                         <td class="small text-nowrap d-none d-md-table-cell">${expiry(ctx, item.expiry, today)}</td>
-                        <td><span class="${low ? 'badge bg-warning text-dark' : 'badge bg-success'}">${low ? t('Low Stock') : t('OK')}</span></td>
+                        <td>${low ? mark('warn', 'exclamation-triangle', t('Low Stock')) : mark('ok', 'check-circle', t('OK'))}</td>
                     </tr>`;
 }
 
 /** inCheck: the pieces in check by the Id of the item, which are not shown as out. */
 export function* stockTab(ctx: PageContext, report: StockReport, today: string, inCheck: ReadonlyMap<number, number>): Generator<Html> {
     const { t } = ctx.texts;
+    yield figures([report.totalItems, t('Total Items')], [report.totalQuantity, t('In Stock')], [report.lowStockCount, t('Low Stock')]);
     yield html`
-    <div class="row g-2 g-sm-3 mb-4 no-print">
-        <div class="col-4"><div class="card text-center p-2 p-sm-3"><div class="fs-4 fs-sm-1 fw-bold text-primary">${report.totalItems}</div><div class="text-muted small">${t('Total Items')}</div></div></div>
-        <div class="col-4"><div class="card text-center p-2 p-sm-3"><div class="fs-4 fw-bold text-success">${report.totalQuantity}</div><div class="text-muted small">${t('In Stock')}</div></div></div>
-        <div class="col-4"><div class="card text-center p-2 p-sm-3"><div class="fs-4 fw-bold text-warning">${report.lowStockCount}</div><div class="text-muted small">${t('Low Stock')}</div></div></div>
-    </div>
-
-    <div class="row g-2 mb-3 no-print">
-        <div class="col-12 col-sm-auto flex-sm-grow-1">
-            <input type="search" id="f-stock-q" aria-label="${t('Search')}" class="form-control form-control-sm w-100"
-                   placeholder="${t('Search name, SKU, location...')}">
-        </div>
-        <div class="col-6 col-sm-auto">
-            <select id="f-stock-type" aria-label="${t('Type')}" class="form-select form-select-sm w-100">
+    <div class="il-sheet">
+        <div class="il-rep-bar no-print">
+            <input type="search" id="f-stock-q" aria-label="${t('Search')}" class="form-control" placeholder="${t('Search name, SKU, location...')}">
+            <select id="f-stock-type" aria-label="${t('Type')}" class="form-select">
                 <option value="">${t('All Types')}</option>
                 <option value="Reusable">${t('Reusable')}</option>
                 <option value="Consumable">${t('Consumable')}</option>${kitOption(ctx, report.rows.values().map((r) => r.item))}
             </select>
-        </div>
-        <div class="col-6 col-sm-auto d-flex align-items-center">
-            <div class="form-check mb-0">
+            <div class="form-check">
                 <input class="form-check-input" type="checkbox" id="f-stock-low">
-                <label class="form-check-label small" for="f-stock-low">${t('Low Stock Only')}</label>
+                <label class="form-check-label" for="f-stock-low">${t('Low Stock Only')}</label>
             </div>
+            <span id="f-stock-count"></span>
         </div>
-        <div class="col-12 col-sm-auto ms-sm-auto">
-            <span class="text-muted small" id="f-stock-count"></span>
-        </div>
-    </div>
-
-    <div class="card">
         <div class="table-responsive">
             <table class="table table-sm mb-0" id="stock-table">
                 <thead class="table-light">

@@ -36,8 +36,8 @@ function sizeSelect(ctx: PageContext, { sizes: { sizes } }: SheetSizes): Html {
                     <option value="${name}" data-width="${width}" data-height="${height}">${name} (${mm.format(width)} × ${mm.format(height)} mm)</option>`);
     return html`
             <div class="label-size d-none">
-                <label class="form-label small mb-1" for="label-format">${t('Label size')}</label>
-                <select id="label-format" class="form-select form-select-sm" autocomplete="off">
+                <label for="label-format">${t('Label size')}</label>
+                <select id="label-format" class="form-select" autocomplete="off">
                     <option value="">${t('Own size')}</option>${join(options)}
                 </select>
             </div>`;
@@ -46,49 +46,43 @@ function sizeSelect(ctx: PageContext, { sizes: { sizes } }: SheetSizes): Html {
 function settings(ctx: PageContext, shared: SheetSizes): Html {
     const { t } = ctx.texts;
     return html`
-    <div class="card card-body py-2 mb-3 no-print">
-        <div class="d-flex gap-3 align-items-end flex-wrap">
+        <div class="il-rep-form">
             <div>
-                <label class="form-label small mb-1" for="label-paper">${t('Print as')}</label>
-                <select id="label-paper" class="form-select form-select-sm" autocomplete="off">
+                <label for="label-paper">${t('Print as')}</label>
+                <select id="label-paper" class="form-select" autocomplete="off">
                     <option value="list">${t('List on A4')}</option>
                     <option value="a4">${t('Labels on A4')}</option>
                     <option value="printer">${t('Label printer')}</option>
                 </select>
             </div>
             <div>
-                <label class="form-label small mb-1" for="label-code">${t('Code')}</label>
-                <select id="label-code" class="form-select form-select-sm" autocomplete="off">
+                <label for="label-code">${t('Code')}</label>
+                <select id="label-code" class="form-select" autocomplete="off">
                     <option value="barcode">${t('Barcode')}</option>
                     <option value="qr">${t('QR code')}</option>
                 </select>
             </div>${shared.sizes.sizes.length === 0 ? '' : sizeSelect(ctx, shared)}
             <div class="label-size d-none">
-                <label class="form-label small mb-1" for="label-width">${t('Width (mm)')}</label>
-                <input type="number" id="label-width" class="form-control form-control-sm" style="width:6.5rem" min="15" max="200" step="any" autocomplete="off" />
+                <label for="label-width">${t('Width (mm)')}</label>
+                <input type="number" id="label-width" class="form-control" style="width:6.5rem" min="15" max="200" step="any" autocomplete="off" />
             </div>
             <div class="label-size d-none">
-                <label class="form-label small mb-1" for="label-height">${t('Height (mm)')}</label>
-                <input type="number" id="label-height" class="form-control form-control-sm" style="width:6.5rem" min="15" max="200" step="any" autocomplete="off" />
+                <label for="label-height">${t('Height (mm)')}</label>
+                <input type="number" id="label-height" class="form-control" style="width:6.5rem" min="15" max="200" step="any" autocomplete="off" />
             </div>${shared.categoryList === null ? '' : html`
             <div class="label-size d-none">
-                <button type="button" id="label-sizes-edit" class="btn btn-sm btn-outline-secondary">${t('Edit label sizes')}</button>
+                <button type="button" id="label-sizes-edit" class="btn il-btn">${t('Edit label sizes')}</button>
             </div>`}
         </div>
-        <div class="text-danger small mt-1 d-none" id="label-size-error" role="alert"></div>
-    </div>
-    <div class="alert alert-warning py-2 d-none no-print" id="label-missing">
-        <span id="label-missing-text"></span>
-        <button type="button" class="btn btn-sm btn-outline-dark ms-2" id="label-use-qr">${t('Use QR codes')}</button>
-    </div>`;
+        <div class="il-bad il-rep-wrong d-none" id="label-size-error" role="alert"></div>`;
 }
 
 export function* barcodesTab(ctx: PageContext, { locations, labels, withoutSku, shared }: BarcodeData): Generator<Html> {
     const { t, tn, THtml } = ctx.texts;
     yield html`
-<div class="btn-group btn-group-sm mb-3 no-print" role="group" aria-label="${t('Labels for')}">
-    <a href="/Reports?tab=barcodes" class="btn ${locations ? 'btn-outline-primary' : 'btn-primary'}"><i class="bi bi-box-seam me-1"></i>${t('Items')}</a>
-    <a href="/Reports?tab=barcodes&show=locations" class="btn ${locations ? 'btn-primary' : 'btn-outline-primary'}"><i class="bi bi-geo-alt me-1"></i>${t('Locations')}</a>
+<div class="il-chips no-print" role="group" aria-label="${t('Labels for')}">
+    <a href="/Reports?tab=barcodes" class="il-chip"${attrs({ 'aria-current': locations ? null : 'true' })}><i class="bi bi-box-seam" aria-hidden="true"></i>${t('Items')}</a>
+    <a href="/Reports?tab=barcodes&show=locations" class="il-chip"${attrs({ 'aria-current': locations ? 'true' : null })}><i class="bi bi-geo-alt" aria-hidden="true"></i>${t('Locations')}</a>
 </div>`;
     if (labels.length === 0) {
         yield html`
@@ -100,20 +94,26 @@ export function* barcodesTab(ctx: PageContext, { locations, labels, withoutSku, 
     }
     const places = placeOptions(ctx, labels.map((label) => label.place));
     // labels.js fills #label-groups and shows it by taking d-none away
-    yield html`${settings(ctx, shared)}${labels.some((label) => label.size !== null) ? html`
-    <div id="label-groups" class="d-none d-flex gap-2 mb-3 align-items-center flex-wrap no-print"></div>` : ''}
-    <div class="d-flex gap-2 mb-3 align-items-center flex-wrap no-print">
-        <input type="search" id="f-bc-q" aria-label="${t('Search')}" class="form-control form-control-sm" style="max-width:220px"
-               placeholder="${locations ? t('Search by name…') : t('Search name or SKU...')}">${places.length === 0 ? '' : html`
-        <select id="f-bc-location" aria-label="${t('Location')}" class="form-select form-select-sm" style="max-width:180px">
-            <option value="">${t('All Locations')}</option>${join(places)}
-        </select>`}
-        <span class="small d-none" id="label-ticked">
-            <span id="label-ticked-text"></span>
-            <button type="button" class="btn btn-sm btn-link py-0" id="label-clear">${t('Clear selection')}</button>
-        </span>
-        <span class="text-muted small ms-auto" id="f-bc-count"></span>
-    </div>${withoutSku === 0 ? '' : html`
+    yield html`
+    <div class="il-sheet mb-3 no-print">${settings(ctx, shared)}
+        <div class="il-rep-bar">
+            <input type="search" id="f-bc-q" aria-label="${t('Search')}" class="form-control" placeholder="${locations ? t('Search by name…') : t('Search name or SKU...')}">${places.length === 0 ? '' : html`
+            <select id="f-bc-location" aria-label="${t('Location')}" class="form-select">
+                <option value="">${t('All Locations')}</option>${join(places)}
+            </select>`}
+            <div class="d-none" id="label-ticked">
+                <span id="label-ticked-text"></span>
+                <button type="button" class="btn btn-link" id="label-clear">${t('Clear selection')}</button>
+            </div>
+            <span id="f-bc-count"></span>
+        </div>
+    </div>
+    <div class="il-note align-items-center mb-3 d-none no-print" id="label-missing">
+        <i class="bi bi-exclamation-triangle il-warn" aria-hidden="true"></i>
+        <span id="label-missing-text"></span>
+        <button type="button" class="btn il-btn" id="label-use-qr">${t('Use QR codes')}</button>
+    </div>${labels.some((label) => label.size !== null) ? html`
+    <div id="label-groups" class="d-none d-flex gap-2 mb-3 align-items-center flex-wrap no-print"></div>` : ''}${withoutSku === 0 ? '' : html`
     <p class="text-muted small no-print">${tn(withoutSku, '{0} item has no SKU and is not shown.', '{0} items have no SKU and are not shown.')}</p>`}
     <div id="barcode-grid" class="barcode-grid">`;
     yield* labels.values().map((label) => card(ctx, label));

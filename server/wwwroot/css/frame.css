@@ -232,7 +232,7 @@
 
 .page-content { flex-grow: 1; min-width: 0; }
 
-@media (max-width: 767px) {
+@media (max-width: 899.98px) {
     .page-layout { flex-direction: column; gap: 0; }
     /* Keeps wide tables scrolling in their own box instead of widening the page */
     .page-content { width: 100%; }
@@ -244,11 +244,12 @@
     .page-sidenav-select {
         display: block;
         width: 100%;
+        min-height: 44px;
         margin-bottom: 1rem;
     }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 900px) {
     .page-sidenav-select { display: none; }
 }
 

@@ -44,7 +44,7 @@ const enable = (seed: Seed, ...keys: string[]): void => {
 };
 const allModules = (seed: Seed): void => enable(seed, ...GATED.map((m) => `module.${m}.enabled`), 'module.kits.reconcile');
 const titleOf = (page: string): string => page.match(/<title>(.*?) - ItemLogistics<\/title>/)?.[1] ?? '';
-const activeOf = (page: string): string[] => [...page.matchAll(/<a href="\/Reports\?tab=(\w+)" class="nav-link active">/g)].map((m) => m[1]!);
+const activeOf = (page: string): string[] => [...page.matchAll(/<a href="\/Reports\?tab=(\w+)" class="nav-link il-line active" aria-current="page">/g)].map((m) => m[1]!);
 
 const TITLES: Readonly<Record<string, string>> = {
     stock: 'Stock Levels Report', checkout: 'Checked Out Items', lost: 'Lost Items Report', inventory: 'Take Inventory', kits: 'Incomplete Kits',
@@ -142,7 +142,7 @@ test('the export link holds the filter as .NET writes it, and the print names it
     const seed = reportDb(t);
     enable(seed, 'module.jobs.enabled');
     const get = serve(seed);
-    const link = async (query: string): Promise<string> => (await (await get(query)).text()).match(/<a href="([^"]*)" class="btn btn-sm btn-outline-success">/)![1]!;
+    const link = async (query: string): Promise<string> => (await (await get(query)).text()).match(/<a href="([^"]*)" class="btn il-btn">/)![1]!;
     assert.equal(await link(''), '/Reports?handler=ExportCsv');
     assert.equal(await link('?tab=lost'), '/Reports?handler=ExportLostCsv');
     assert.equal(await link('?tab=lost&show=writtenoff&from=2026-01-02'), '/Reports?handler=ExportLostCsv&amp;show=writtenoff&amp;from=2026-01-02&amp;to=');
@@ -350,19 +350,19 @@ test('the rows: marked, escaped and with the dates of the site\'s zone', async (
     const text = async (query: string, options?: Ask): Promise<string> => (await (await get(query, options)).text()).replace(/\s+/g, ' ');
 
     const stock = await text('');
-    assert.match(stock, /<tr class="table-warning" data-type="Consumable" data-low="true" data-search="Gone &lt;b&gt;Shelf&lt;\/b&gt;">/);
-    assert.match(stock, /<span class="badge bg-danger">Expired<\/span>/);
-    assert.match(stock, /<span class="badge bg-warning text-dark">Dec 22<\/span>/);
+    assert.match(stock, /<tr class="il-paper-warn" data-type="Consumable" data-low="true" data-search="Gone &lt;b&gt;Shelf&lt;\/b&gt;">/);
+    assert.match(stock, /<span class="il-st il-st-bad il-boxed"><i class="bi bi-calendar-x" aria-hidden="true"><\/i>Expired<\/span>/);
+    assert.match(stock, /<span class="il-st il-st-warn il-boxed"><i class="bi bi-clock-history" aria-hidden="true"><\/i>Dec 22<\/span>/);
     // Before midnight in the zone of the site, nothing has expired yet
-    assert.doesNotMatch(await text('', { shell: { zone: 'UTC' } }), /bg-danger">Expired/);
-    assert.match(await text('?tab=expiry', { lang: 'de' }), /<span class="badge bg-danger">21\. Dez\. 2026<\/span>/);
+    assert.doesNotMatch(await text('', { shell: { zone: 'UTC' } }), /<\/i>Expired<\/span>/);
+    assert.match(await text('?tab=expiry', { lang: 'de' }), /<span class="il-st il-st-bad il-boxed"><i class="bi bi-calendar-x" aria-hidden="true"><\/i>21\. Dez\. 2026<\/span>/);
     const inventory = await text('?tab=inventory');
     assert.match(inventory, /<option value="">All Locations<\/option> <option value="&lt;b&gt;Shelf&lt;\/b&gt;">&lt;b&gt;Shelf&lt;\/b&gt;<\/option> <\/select>/);
     const out = await text('?tab=checkout');
-    assert.equal([...out.matchAll(/<tr class="table-warning" style="display:none!important">/g)].length, 1);
-    assert.equal([...out.matchAll(/<tr class="table-warning">/g)].length, 50);
+    assert.equal([...out.matchAll(/<tr class="il-paper-warn" style="display:none!important">/g)].length, 1);
+    assert.equal([...out.matchAll(/<tr class="il-paper-warn">/g)].length, 50);
     assert.match(out, /<strong>51 pieces<\/strong> currently checked out \(checkouts: 51\)\./);
-    assert.match(await text('?tab=kits'), /need 2, 1 available<\/span> <span class="badge[^"]*">short 1<\/span>/);
+    assert.match(await text('?tab=kits'), /need 2, 1 available<\/span> <span class="il-st il-st-bad il-boxed"><i class="[^"]*" aria-hidden="true"><\/i>short 1<\/span>/);
     assert.match(await text('?tab=reconcile'), new RegExp(`onclick="openReconcile\\(${back}\\)"`));
     assert.match(await text('?tab=jobs', { lang: 'de' }), /51 Ausleihen, insgesamt \d+ T\. \d+ Std\./);
     assert.match(await text('?tab=barcodes'), /data-sku-val="S-1" data-location="" data-pick="">/);

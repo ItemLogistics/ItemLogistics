@@ -30,14 +30,14 @@
     }
 
     function build() {
-        const modal = el('div', 'modal fade no-print');
+        const modal = el('div', 'modal fade no-print il-win');
         modal.id = 'labelSizesModal';
         modal.tabIndex = -1;
         modal.setAttribute('aria-labelledby', 'labelSizesTitle');
         const content = modal.appendChild(el('div', 'modal-dialog modal-lg modal-dialog-scrollable')).appendChild(el('div', 'modal-content'));
 
         const header = content.appendChild(el('div', 'modal-header'));
-        header.appendChild(el('h5', 'modal-title', t('Label sizes'))).id = 'labelSizesTitle';
+        header.appendChild(el('h2', 'modal-title', t('Label sizes'))).id = 'labelSizesTitle';
         const close = header.appendChild(button('btn-close'));
         close.setAttribute('aria-label', t('Close'));
         close.dataset.bsDismiss = 'modal';
@@ -45,18 +45,18 @@
         const body = content.appendChild(el('div', 'modal-body'));
         body.appendChild(el('p', 'text-muted small', t('Everyone can choose these sizes when printing labels.')));
         const list = body.appendChild(el('div'));
-        const add = body.appendChild(button('btn btn-sm btn-outline-secondary mb-4', t('Add size')));
+        const add = body.appendChild(button('btn il-btn mb-4', t('Add size')));
         add.id = 'label-sizes-add';
-        body.appendChild(el('h6', '', t('Which labels use which size')));
+        body.appendChild(el('h3', '', t('Which labels use which size')));
         const uses = body.appendChild(el('div', 'row g-2'));
-        const alert = content.appendChild(el('div', 'alert alert-danger mx-3 mb-2 py-2 small d-none'));
+        const alert = content.appendChild(el('div', 'alert alert-danger mx-3 mb-2 py-2 d-none'));
         alert.id = 'label-sizes-error';
         alert.setAttribute('role', 'alert');
 
         const footer = content.appendChild(el('div', 'modal-footer'));
-        const cancel = footer.appendChild(button('btn btn-outline-secondary', t('Cancel')));
+        const cancel = footer.appendChild(button('btn il-btn', t('Cancel')));
         cancel.dataset.bsDismiss = 'modal';
-        const save = footer.appendChild(button('btn btn-primary', t('Save')));
+        const save = footer.appendChild(button('btn il-btn il-btn-go', t('Save')));
         save.id = 'label-sizes-save';
 
         // The sizes. A select refers to the row of a size, not to its name, so a renamed size keeps its labels.
@@ -64,18 +64,18 @@
         const optionText = row => row.name.value.trim() || '…';
 
         function number(value) {
-            const input = el('input', 'form-control form-control-sm');
+            const input = el('input', 'form-control');
             Object.assign(input, { type: 'number', min: '15', max: '200', step: '0.1', autocomplete: 'off', value });
             input.style.width = '6.5rem';
             return input;
         }
 
         function addRow(size) {
-            const name = el('input', 'form-control form-control-sm');
+            const name = el('input', 'form-control');
             Object.assign(name, { type: 'text', maxLength: 40, autocomplete: 'off', value: size.name });
             const row = { key: String(rows.length + 1), name, width: number(size.width), height: number(size.height), gone: false };
             const box = list.appendChild(el('div', 'label-sizes-row d-flex flex-wrap gap-2 align-items-end mb-2'));
-            const remove = button('btn btn-sm btn-outline-danger', t('Remove'));
+            const remove = button('btn il-btn il-btn-risk', t('Remove'));
             box.append(labelled(name, t('Name'), 'flex-grow-1'), labelled(row.width, t('Width (mm)')), labelled(row.height, t('Height (mm)')), remove);
             rows.push(row);
             selects.forEach(({ select }) => select.add(new Option(optionText(row), row.key)));
@@ -97,7 +97,7 @@
 
         // id: 'locations', 'uncategorized' or the number of a category
         function addSelect(id, text, name) {
-            const select = el('select', 'form-select form-select-sm');
+            const select = el('select', 'form-select');
             select.autocomplete = 'off';
             select.dataset.use = id;
             select.add(new Option(t('No size set'), ''));
