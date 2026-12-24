@@ -17,7 +17,7 @@ import { SEED_TIME } from './fixtures.mjs';
 
 // The modules of the app (server/src/modules/registry.ts), in the order of modules.json, which is the run order.
 export const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance',
-    'email', 'lookup', 'reports', 'labels'];
+    'email', 'lookup', 'reports', 'labels', 'search'];
 
 // readModules(): the records of modules.json, one per module, see modules.md.
 export const readModules = () => JSON.parse(readFileSync(new URL('../modules.json', import.meta.url), 'utf8'));

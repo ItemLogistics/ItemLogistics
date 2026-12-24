@@ -3,6 +3,7 @@
     "module": "sds",
     "node": [
       "modules/inventory/data.ts",
+      "modules/search/find.ts",
       "pages/layout/tail.ts",
       "routes/table.ts"
     ],
@@ -151,6 +152,8 @@
     "node": [
       "modules/reports/routes.ts",
       "modules/reports/tabs.ts",
+      "modules/search/find.ts",
+      "modules/search/past.ts",
       "modules/terminal/view.ts",
       "pages/layout/flags.ts",
       "pages/layout/tail.ts",
@@ -277,6 +280,7 @@
     "node": [
       "modules/inventory/view/add-window.ts",
       "modules/inventory/view/page.ts",
+      "modules/search/find.ts",
       "pages/layout/flags.ts",
       "routes/table.ts"
     ],
@@ -303,6 +307,7 @@
     "node": [
       "modules/kits/kit-count.ts",
       "modules/labels/routes.ts",
+      "modules/search/past.ts",
       "modules/settings/locations.ts",
       "pages/layout/flags.ts",
       "routes/table.ts"
@@ -365,6 +370,26 @@
       "reports/reports-barcodes-locations",
       "settings/settings-locations",
       "settings/settings-modules"
+    ]
+  },
+  {
+    "module": "search",
+    "node": [
+      "modules/search/find.ts",
+      "modules/search/keep.ts",
+      "pages/layout/tail.ts",
+      "routes/table.ts"
+    ],
+    "routes": [
+      "GET /api/search/items",
+      "GET /api/search/past",
+      "GET /api/inventory/search",
+      "POST /Settings?handler=SaveModule"
+    ],
+    "pages": [
+      "fingerprints/error",
+      "settings/settings-modules",
+      "settings/settings-modules-search"
     ]
   }
 ]

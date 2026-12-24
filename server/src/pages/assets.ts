@@ -31,7 +31,7 @@ export const ASSETS = [
     '/js/metadata-explorer.js', '/js/notifications.js', '/js/own-number.js', '/js/phone-bar.js', '/js/public-view.js', '/js/pwa.js',
     '/js/reports-forecast.js', '/js/reports-reconcile.js', '/js/reports-valuation.js', '/js/reports.js',
     '/js/scan-feedback.js', '/js/scan-keys.js', '/js/scan-list-core.js', '/js/scan-list.js', '/js/scan-several.js',
-    '/js/scanner-add.js', '/js/scanner-book.js', '/js/scanner-item.js', '/js/scanner.js',
+    '/js/scanner-add.js', '/js/scanner-book.js', '/js/scanner-item.js', '/js/scanner.js', '/js/search-text.js',
     '/js/settings-apikeys.js', '/js/settings-catalog.js', '/js/settings-cost.js', '/js/settings-database.js', '/js/settings-forecast.js',
     '/js/settings-info.js', '/js/settings-locations.js', '/js/settings-lookups.js', '/js/settings-network.js', '/js/settings-numbers.js', '/js/settings-public-view.js',
     '/js/settings-sds.js', '/js/settings-users.js', '/js/settings-vendors.js', '/js/settings-webhooks.js',

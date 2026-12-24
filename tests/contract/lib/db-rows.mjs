@@ -13,6 +13,7 @@
 //     with timing; what was sent is recorded from the receiver instead (deliveries, pushes in lib/writes.mjs)
 //   - the tables of the audit history, AuditEntries, AuditValues and AuditCuts (#236): a line follows from the rows that are
 //     compared here, or tells of an action that changes none, as an export
+//   - the tables of the full-text search (#237) and those SQLite keeps behind them: made from the rows that are compared here
 //   - Notifications.CreatedAt: the time a message was queued
 // Tables that do not exist (an older database) are simply not read.
 // Left out by db-writes.mjs only (phase A), as the sign-in of the four users at the start of a run sets and writes them:
@@ -29,6 +30,8 @@ import { W } from './write-fixtures.mjs';
 
 export const IGNORED = { ApiKeys: ['LastUsedAt'], Notifications: ['CreatedAt'] };
 export const IGNORED_TABLES = ['Sessions', 'NodeState', 'NotificationDeliveries', 'AuditEntries', 'AuditValues', 'AuditCuts'];
+/** SearchItems, SearchCheckouts, SearchLog, SearchState, SearchQueue and SearchItems_data and so on. */
+const SEARCH = /^Search[A-Z]/;
 const SIGN_IN_COLUMNS = { Users: ['LastLoginAt'] };
 export const signInRow = (table, row) => (table === 'ActivityLogs' && row.Action === 'Login')
     || (table === 'Notifications' && row.Kind === 'notice' && row.Name === 'login');
@@ -42,7 +45,7 @@ export function readRows(file, { signIns = false } = {}) {
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     try {
         const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-            .all().map(t => t.name).filter(name => !IGNORED_TABLES.includes(name));
+            .all().map(t => t.name).filter(name => !IGNORED_TABLES.includes(name) && !SEARCH.test(name));
         const tables = {}, keys = {}, sequence = {}, top = {};
         for (const name of names) {
             const info = db.prepare(`PRAGMA table_info("${name}")`).all();

@@ -1,6 +1,7 @@
 // What the audit history (#236) stores of each table: every table and every column of the database is here, in the order of
 // the database, so that a value of a changeset finds its column by its position. test/audit-tables.test.ts fails for a table
-// or a column that is missing, until somebody decides whether it is recorded.
+// or a column that is missing, until somebody decides whether it is recorded. The tables SQLite keeps behind the index of the
+// search are not here (db/search-names.ts isBehindIndex): their changes are left out like those of the index (things.ts).
 
 const N = (text: string): string => text;
 
@@ -42,6 +43,7 @@ export interface LeftOut {
 
 const TOKENS = 'only hashes and times; the sign-in, sign-out or reset is an event of its own';
 const WORKING = 'working data of the server, not of a person';
+const SEARCH = 'the index of the full-text search, made from the other tables by the server; the change itself is recorded there';
 const OWN = 'the server\'s own; an update is an event of its own';
 
 export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
@@ -190,6 +192,11 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
     },
     ScanRequests: { leftOut: WORKING },
     SchemaMigrations: { leftOut: OWN },
+    SearchCheckouts: { leftOut: SEARCH },
+    SearchItems: { leftOut: SEARCH },
+    SearchLog: { leftOut: SEARCH },
+    SearchQueue: { leftOut: SEARCH },
+    SearchState: { leftOut: SEARCH },
     Sessions: { leftOut: TOKENS },
     StockMovements: {
         thing: 'InventoryItem', owner: 'InventoryItemId',

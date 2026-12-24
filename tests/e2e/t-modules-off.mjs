@@ -10,7 +10,7 @@
 // A control of a module that is off must not be there either: found by the function in its onclick, onchange or oninput, not
 // when a script binds it with addEventListener. With kits off a kit that is out can still come back, and its edit window saves
 // the rest of the kit; both are done at the end.
-// A module missing from the settings is off or on as its default, so all thirteen are written, and put back at the end.
+// A module missing from the settings is off or on as its default, so all fourteen are written, and put back at the end.
 import { open, ok, summary, dbFile, settled, until, watchCalls } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -19,7 +19,7 @@ const db = (sql, ...args) => {
   const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
-const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance', 'email', 'lookup', 'reports', 'labels'];
+const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance', 'email', 'lookup', 'reports', 'labels', 'search'];
 const KEYS = [...MODULES.map(m => `module.${m}.enabled`), 'module.kits.reconcile'];
 const before = KEYS.map(k => [k, db('select Value from AppSettings where Key=?', k)[0]]);
 const set = (key, value) => db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", key, value);
@@ -65,6 +65,7 @@ const loaded = async (content, message) => ok(await page.locator(content).first(
 
 async function tour(on) {
   await go('/');
+  at = 'desk field'; await page.fill('#desk-q', items[0][1].name); await shown('shows hits', '#desk-list li'); await done(); await page.keyboard.press('Escape');
   at = 'scan window'; await page.evaluate(() => openScannerModal()); await shown('opens', '#scannerModal.show');
   for (const [what, item] of items) {
     at = `scan window, ${what}`; await page.fill('#modal-manual-sku', item.sku); await page.press('#modal-manual-sku', 'Enter');
@@ -111,7 +112,7 @@ async function tour(on) {
   for (const path of [...TABS, '/Account', '/Public']) await go(path);
 }
 
-const OWN = /^\/(?:api\/)?(Reports|label-sizes|sds|cost|forecast|webhooks|apikeys|inventory\/kit|jobs|number-templates|vendors|inventory\/maintenance|mail|barcode-lookup|metadata)\b/;
+const OWN = /^\/(?:api\/)?(Reports|label-sizes|sds|cost|forecast|webhooks|apikeys|inventory\/kit|jobs|number-templates|vendors|inventory\/maintenance|mail|barcode-lookup|metadata|search\/(?:items|past))\b/;
 const run = async on => {
   for (const m of MODULES) set(`module.${m}.enabled`, String(on));
   asked = []; errors = []; controls = new Map();
@@ -146,7 +147,7 @@ try {
   const reached = new Set(on.asked.map(r => r.path.match(OWN)?.[1]).filter(Boolean));
   ok(on.errors.length === 0, 'all on: no script error', on.errors.join(' | '));
   ok(['sds', 'cost', 'forecast', 'jobs', 'inventory/maintenance', 'number-templates', 'webhooks', 'apikeys', 'mail', 'vendors',
-    'inventory/kit', 'barcode-lookup', 'metadata'].every(m => reached.has(m)),
+    'inventory/kit', 'barcode-lookup', 'metadata', 'search/past'].every(m => reached.has(m)),
     'all on: the tour reaches the scripts of the modules', [...reached].join());
   const off = await run(false);
   ok(await page.evaluate(() => !Object.values(window.modules ?? {}).includes(true)), 'all off: the pages say so');

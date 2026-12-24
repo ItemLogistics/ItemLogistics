@@ -87,7 +87,7 @@ function step7aDb(t: { after(fn: () => void): void }): { file: string; keeper: D
         run(db, "INSERT INTO Users (Id, Username, Email, PasswordHash, Role, IsActive, CreatedAt) VALUES (7, 'gone', 'g@example.test', 'x', 2, 1, '2026-01-01 00:00:00')");
         run(db, "INSERT INTO ChatConversations (Id, CreatedAt, LastMessageAt, UserId) VALUES (5, 'x', 'x', 7)");
         run(db, `INSERT INTO ChatMessages (ConversationId, Role, Content, CreatedAt) VALUES (5, 0, '${CASCADED} ${'.'.repeat(3000)}', 'x')`);
-        run(db, `INSERT INTO ChatMessages (ConversationId, Role, Content, CreatedAt) VALUES (5, 1, '${`${OVERFLOW} ${'.'.repeat(300)} `.repeat(300)}', 'x')`);
+        run(db, `INSERT INTO ChatMessages (ConversationId, Role, Content, CreatedAt) VALUES (5, 1, '${`${OVERFLOW} ${'.'.repeat(300)} `.repeat(3_000)}', 'x')`);
         run(db, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.ai.enabled', 'true', 'x'), ('module.ai.model', 'm', 'x')");
         run(db, `INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.ai.apiKey', '${OLD_KEY}', 'x')`);
         run(db, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('general.later', 'x', 'x')");

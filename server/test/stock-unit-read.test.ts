@@ -33,7 +33,7 @@ function database(t: TestContext) {
         scan: (code: string) => plain(scanned(db, code, true)),
         found: async (query: string): Promise<number[]> => {
             const ids = plain(searchItems(db, query)).map((r: { id: number }) => r.id) as number[];
-            assert.deepEqual([...await matchingIds(db, query)].sort(), [...ids].sort(), 'the Inventory page finds the same');
+            assert.deepEqual([...(await matchingIds(db, query)).ids].sort(), [...ids].sort(), 'the Inventory page finds the same');
             return ids;
         },
     };

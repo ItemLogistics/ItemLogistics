@@ -343,6 +343,24 @@ CREATE TABLE "SchemaMigrations" (
     "AppliedAt" TEXT NOT NULL
 );
 
+CREATE VIRTUAL TABLE "SearchCheckouts" USING fts5("Who", "Job", "Notes", tokenize = 'trigram case_sensitive 1');
+
+CREATE VIRTUAL TABLE "SearchItems" USING fts5("Name", "Sku", "More", "Product", "Hazard", "Serials", "Who", "Job", "Notes", tokenize = 'trigram case_sensitive 1');
+
+CREATE VIRTUAL TABLE "SearchLog" USING fts5("Entry", tokenize = 'trigram case_sensitive 1');
+
+CREATE TABLE "SearchQueue" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_SearchQueue" PRIMARY KEY,
+    "Part" TEXT NOT NULL,
+    "Kind" TEXT NOT NULL,
+    "Of" INTEGER NOT NULL
+);
+
+CREATE TABLE "SearchState" (
+    "Part" TEXT NOT NULL CONSTRAINT "PK_SearchState" PRIMARY KEY,
+    "Version" INTEGER NOT NULL
+);
+
 CREATE TABLE "Sessions" (
     "Id" TEXT NOT NULL CONSTRAINT "PK_Sessions" PRIMARY KEY,
     "UserId" INTEGER NOT NULL,
@@ -500,6 +518,8 @@ CREATE INDEX "IX_ScanRequests_CreatedAt" ON "ScanRequests" ("CreatedAt");
 
 CREATE UNIQUE INDEX "IX_ScanRequests_UserId_RequestId" ON "ScanRequests" ("UserId", "RequestId");
 
+CREATE INDEX "IX_SearchQueue_Part" ON "SearchQueue" ("Part");
+
 CREATE INDEX "IX_Sessions_EndedAt" ON "Sessions" ("EndedAt");
 
 CREATE INDEX "IX_Sessions_ExpiresAt" ON "Sessions" ("ExpiresAt");
@@ -532,6 +552,84 @@ CREATE TRIGGER "TR_AuditValues_Insert" BEFORE INSERT ON "AuditValues" WHEN EXIST
 
 CREATE TRIGGER "TR_AuditValues_Update" BEFORE UPDATE ON "AuditValues" BEGIN SELECT RAISE(ABORT, 'the audit history is only added to'); END;
 
+CREATE TRIGGER "TR_Search_ActivityLogs_Delete" AFTER DELETE ON "ActivityLogs" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'log', OLD."Id" FROM "SearchState" WHERE "Part" IN ('log'); END;
+
+CREATE TRIGGER "TR_Search_ActivityLogs_Insert" AFTER INSERT ON "ActivityLogs" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'log', NEW."Id" FROM "SearchState" WHERE "Part" IN ('log'); END;
+
+CREATE TRIGGER "TR_Search_ActivityLogs_Update" AFTER UPDATE OF "Username", "Details" ON "ActivityLogs" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'log', NEW."Id" FROM "SearchState" WHERE "Part" IN ('log'); END;
+
+CREATE TRIGGER "TR_Search_Categories_Delete" AFTER DELETE ON "Categories" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'category', OLD."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_Categories_Insert" AFTER INSERT ON "Categories" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'category', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_Categories_Update" AFTER UPDATE OF "Name" ON "Categories" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'category', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_CheckRecords_Delete" AFTER DELETE ON "CheckRecords" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'record', OLD."CheckoutRecordId" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); END;
+
+CREATE TRIGGER "TR_Search_CheckRecords_Insert" AFTER INSERT ON "CheckRecords" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'record', NEW."CheckoutRecordId" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); END;
+
+CREATE TRIGGER "TR_Search_CheckRecords_Update" AFTER UPDATE OF "LocationId" ON "CheckRecords" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'record', NEW."CheckoutRecordId" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); END;
+
+CREATE TRIGGER "TR_Search_CheckoutRecords_Delete" AFTER DELETE ON "CheckoutRecords" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'record', OLD."Id" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', OLD."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_CheckoutRecords_Insert" AFTER INSERT ON "CheckoutRecords" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'record', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); END;
+
+CREATE TRIGGER "TR_Search_CheckoutRecords_Update" AFTER UPDATE OF "CheckedOutBy", "CheckedInAt", "IsLost", "Notes", "ClientId", "JobNumber", "WrittenOffAt" ON "CheckoutRecords" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'record', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); END;
+
+CREATE TRIGGER "TR_Search_Clients_Delete" AFTER DELETE ON "Clients" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'client', OLD."Id" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); END;
+
+CREATE TRIGGER "TR_Search_Clients_Insert" AFTER INSERT ON "Clients" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'client', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); END;
+
+CREATE TRIGGER "TR_Search_Clients_Update" AFTER UPDATE OF "FirstName", "LastName", "Number" ON "Clients" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'client', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); END;
+
+CREATE TRIGGER "TR_Search_InventoryItemTags_Delete" AFTER DELETE ON "InventoryItemTags" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', OLD."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_InventoryItemTags_Insert" AFTER INSERT ON "InventoryItemTags" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_InventoryItemTags_Update" AFTER UPDATE OF "TagId" ON "InventoryItemTags" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_InventoryItems_Delete" AFTER DELETE ON "InventoryItems" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', OLD."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_InventoryItems_Insert" AFTER INSERT ON "InventoryItems" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_InventoryItems_Update" AFTER UPDATE OF "Name", "SKU", "Location", "Description", "CategoryId", "SelectedMetadataId", "ItemType" ON "InventoryItems" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_ItemUnits_Delete" AFTER DELETE ON "ItemUnits" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', OLD."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_ItemUnits_Insert" AFTER INSERT ON "ItemUnits" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_ItemUnits_Update" AFTER UPDATE OF "SerialNumber", "LocationId", "RetiredAt" ON "ItemUnits" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_KitCheckouts_Delete" AFTER DELETE ON "KitCheckouts" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', OLD."KitItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_KitCheckouts_Insert" AFTER INSERT ON "KitCheckouts" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."KitItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_KitCheckouts_Update" AFTER UPDATE OF "CheckedOutBy", "CheckedInAt", "IsLost", "Notes", "ClientId", "JobNumber" ON "KitCheckouts" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."KitItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_Locations_Delete" AFTER DELETE ON "Locations" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'location', OLD."Id" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); END;
+
+CREATE TRIGGER "TR_Search_Locations_Insert" AFTER INSERT ON "Locations" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'location', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); END;
+
+CREATE TRIGGER "TR_Search_Locations_Update" AFTER UPDATE OF "Name" ON "Locations" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'location', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items', 'checkouts'); END;
+
+CREATE TRIGGER "TR_Search_ProductMetadata_Delete" AFTER DELETE ON "ProductMetadata" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'product', OLD."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_ProductMetadata_Insert" AFTER INSERT ON "ProductMetadata" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'product', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_ProductMetadata_Update" AFTER UPDATE OF "Name", "Brand", "Description" ON "ProductMetadata" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'product', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_SafetyDataSheets_Delete" AFTER DELETE ON "SafetyDataSheets" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', OLD."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_SafetyDataSheets_Insert" AFTER INSERT ON "SafetyDataSheets" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_SafetyDataSheets_Update" AFTER UPDATE OF "ChemicalName", "CasNumber" ON "SafetyDataSheets" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_Tags_Delete" AFTER DELETE ON "Tags" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'tag', OLD."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_Tags_Insert" AFTER INSERT ON "Tags" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'tag', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
+CREATE TRIGGER "TR_Search_Tags_Update" AFTER UPDATE OF "Name" ON "Tags" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'tag', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
 INSERT INTO "NodeState" ("Key", "Value") VALUES ('notify.expanded-to', '0');
 
 INSERT INTO "AppSettings" ("Key", "Value", "UpdatedAt")
@@ -551,3 +649,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0011_item_units', '
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0012_audit', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0013_accent_color', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0014_location_parent', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0015_search', '2000-01-01 00:00:00');

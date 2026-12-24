@@ -11,7 +11,7 @@ import type { SpaceProbe } from '../src/db/backup.ts';
 import { runner, spawnServer, type Spawn } from '../src/restore/children.ts';
 import { restoreInto, type Limits, type Outcome } from '../src/restore/run.ts';
 import { consume } from '../src/stock/consume.ts';
-import { fileHash } from './db-helpers.ts';
+import { fileHash, NO_SEARCH } from './db-helpers.ts';
 import { open } from './signin-helpers.ts';
 import { stock } from './stock-helpers.ts';
 
@@ -64,7 +64,7 @@ export function change(file: string, sql: string): void {
     }
 }
 /** Makes a file one of the last release before the migrator: without its tables, so that it is brought up to date from there. */
-export const BEFORE_MIGRATOR = `DROP TABLE SchemaMigrations; DROP TABLE Sessions; DROP TABLE NodeState; DROP TABLE NotificationDeliveries;
+export const BEFORE_MIGRATOR = `${NO_SEARCH} DROP TABLE SchemaMigrations; DROP TABLE Sessions; DROP TABLE NodeState; DROP TABLE NotificationDeliveries;
     DROP TABLE Notifications; DROP TABLE LookupCache; DROP TABLE CheckRecords; DROP TABLE CheckPlaces; DROP INDEX IF EXISTS IX_ActivityLogs_Timestamp;
     DROP INDEX IX_CheckoutRecords_UnitId; DROP INDEX IX_CheckoutRecords_UnitId_Open; ALTER TABLE CheckoutRecords DROP COLUMN UnitId; DROP TABLE ItemUnits;
     DROP TABLE AuditCuts; DROP TABLE AuditValues; DROP TABLE AuditEntries;

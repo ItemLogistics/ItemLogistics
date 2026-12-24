@@ -142,6 +142,8 @@
 {"method":"GET","path":"/api/sds/item/{itemId:int}","kind":"minimal","handler":"modules/sds/routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/sds/lookup","kind":"minimal","handler":"modules/sds/routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/sds/{id:int}/delete","kind":"minimal","handler":"modules/sds/routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
+{"method":"GET","path":"/api/search/items","kind":"minimal","handler":"modules/search/routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
+{"method":"GET","path":"/api/search/past","kind":"minimal","handler":"modules/search/routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/updates/check","kind":"minimal","handler":"lib/update-check.ts","auth":"cookie","roles":[],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/v1/consumables","kind":"minimal","handler":"modules/public-api/v1.ts","auth":"none","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/v1/consumables/by-sku/{sku}","kind":"minimal","handler":"modules/public-api/v1.ts","auth":"none","roles":[],"antiforgery":false,"group":null,"aliases":[]},

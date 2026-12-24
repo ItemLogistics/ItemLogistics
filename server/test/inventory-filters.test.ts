@@ -11,6 +11,7 @@ import { summaryData } from '../src/notify/mail-summary.ts';
 import { join } from '../src/pages/html.ts';
 import { expiryDue, maintenanceDue, overdueItems } from '../src/stock/due.ts';
 import { allOn, context } from './pages-helpers.ts';
+import { ready, set, touch } from './search-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 import { add, addItem, addPart, addRecord, addTag, addUnit, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
 
@@ -116,6 +117,9 @@ test('the search finds every row the field shows while someone types, and what e
     addItem(file, 3, REUSABLE, { Name: 'Tape', Description: 'Über alles' });
     addTag(file, 1, 'Grün', 2);
     addUnit(file, 1, 'ÖX-7');
+    // Without the full-text search nothing but the text as a whole is found; with it the same rows, and more
+    const db = dbAccess(file);
+    await set(db, 'module.search.enabled', false);
     const all = (await read(file, '')).list.rows.map((r) => [r.item.name, rowText(r.item, r.tags, r.serials).toLowerCase()] as const);
     for (const [typed, wanted] of [
         ['über', ['Überspannungsschutz']], ['ÜBER', ['Überspannungsschutz']], ['öllager', ['Überspannungsschutz']], ['ä-1', ['Überspannungsschutz']], ['öx-7', ['Überspannungsschutz']],
@@ -124,8 +128,35 @@ test('the search finds every row the field shows while someone types, and what e
         const q = `?${new URLSearchParams({ q: typed })}`;
         assert.deepEqual(all.filter(([, text]) => text.includes(typed.toLowerCase().trim())).map(([name]) => name), [...wanted], `typed: ${typed}`);
         for (const more of ['', '&sort=-name', '&type=reusable']) assert.deepEqual(names((await read(file, q + more)).list), [...wanted], q + more);
+        await set(db, 'module.search.enabled', true);
+        await ready(file);
+        const found = names((await read(file, q)).list);
+        for (const name of wanted) assert.ok(found.includes(name), `the full-text search on, ${typed}: ${name}`);
+        await set(db, 'module.search.enabled', false);
     }
     assert.deepEqual(names((await read(file, '?q=alles')).list), ['Tape'], 'the description, which the row does not have');
+});
+
+test('beside what the full-text search finds stand the rows that hold the text; similar ones only when there is neither', async (t) => {
+    const file = signinDb(t);
+    addItem(file, 1, REUSABLE, { Name: 'Coax cable', SKU: 'C-1' });
+    addItem(file, 2, REUSABLE, { Name: 'Tester', Description: 'for coax' });
+    addItem(file, 3, REUSABLE, { Name: 'Drill', SKU: 'D-3' });
+    addUnit(file, 3, 'COAL-7');
+    const db = dbAccess(file);
+    await touch(db);
+    await ready(file);
+    const seen = async (q: string): Promise<[string[], boolean]> => { const { list } = await read(file, `?q=${encodeURIComponent(q)}`); return [names(list), list.similar]; };
+    assert.deepEqual([await seen('coax'), await seen('coax tester'), await seen('cable coax')], [[['Coax cable', 'Tester'], false], [['Tester'], false], [['Coax cable'], false]]);
+    assert.deepEqual(await seen('coaxx'), [['Coax cable', 'Tester'], true]);
+    // The number of a piece is not searched, but its row holds it: that is what the text finds, and nothing similar
+    await set(db, 'module.search.serials', false);
+    assert.deepEqual([await seen('coal'), await seen('xylophon')], [[['Drill'], false], [[], false]]);
+    // So does the row for either form of a product code
+    addUnit(file, 3, '036000291452');
+    await touch(db);
+    await ready(file);
+    for (const code of ['036000291452', '0036000291452']) assert.deepEqual(await seen(code), [['Drill'], false], code);
 });
 
 test('an unknown value counts as none, and so does the state of a module that is off', async (t) => {

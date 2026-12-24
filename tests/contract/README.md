@@ -405,10 +405,11 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   in an answer a member more that its list `MEMBERS` names, with whatever value it has, in an object that also has the
   member named with it. So a green run does not prove an answer unchanged while `MEMBERS` has an entry. The body of a page
   may change in three ways: by a text that `BODIES` names; in any way where `NAMES` has the record; or in what `BODY_KEPT`
-  leaves out of it (null: nothing). `NAMES` also has the assets and the records that come or go, and the new columns of a
-  table, which may only be empty. It prints the lines the shells lost and gained. Each list holds only what the change at
-  hand needs, so the next change empties what is left of the one before. Any other difference is named, and the records of
-  both sides are compared all the same.
+  leaves out of it (null: nothing). `NAMES` also has the assets, the records and the files of records that come or go, and the
+  new columns of a table, which may only be empty. `CHANGED` has the records whose answer changes, with how: the order of a
+  list, or the body of a page. It prints the lines the shells lost and gained. Each list holds only what the change at hand
+  needs, so the next change empties what is left of the one before. Any other difference is named, and the records of both
+  sides are compared all the same.
 - **Outside effects.** The routes that act outside the database on any request that gets through (restart, update check)
   have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason for each. The
   HTTPS and Let's Encrypt forms, which stop at the lock of the reverse proxy in phase B, are written in the direct

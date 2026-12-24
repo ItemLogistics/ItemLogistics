@@ -81,7 +81,7 @@ export function backupBeforeMigrate(db: Db, file: string, head: string, now: Dat
     const temporary = `${target}.tmp`;
     try {
         run(db, 'VACUUM INTO ?', temporary);
-        const copy = openDb(temporary, { readOnly: true });
+        const copy = openDb(temporary);    // to be written to: integrityProblem changes and takes back a damaged index
         try {
             const problem = integrityProblem(copy);
             if (problem) throw new Error(`the backup ${target} is not intact: ${problem}`);

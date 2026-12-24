@@ -97,6 +97,17 @@
 #desk-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; color: var(--il-mute); overflow-wrap: anywhere; }
 #desk-note:empty { display: none; }
 
+/* What the full-text search (#237) finds in the past, below everything else */
+.desk-past { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--il-edge); }
+.desk-past-title { padding: 4px 12px; color: var(--il-mute); font-size: 13px; font-weight: 600; }
+.desk-past-hit { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 14px; padding: 4px 12px; border: 0; border-radius: 6px; background: none; color: inherit; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.desk-past-hit:hover { background: var(--il-sunk); }
+.desk-past-hit .bi { width: 20px; flex-shrink: 0; color: var(--il-mute); font-size: 18px; line-height: 1; }
+.desk-past-hit > span { min-width: 0; }
+.desk-past-hit b { font-weight: 600; }
+.desk-past-hit small { display: block; color: var(--il-mute); font-size: 13px; }
+.desk-past-hit mark { padding: 0; background: none; color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
 /* No room for columns: place and SKU below the name */
 @container (max-width: 700px) {
     .desk-hit { grid-template-columns: 20px minmax(0, 1fr) auto; min-height: 52px; }

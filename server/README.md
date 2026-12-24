@@ -44,7 +44,7 @@ properties), and imports name the `.ts` file.
 items), `stock` (the routes of the bookings and items), `clients`, `terminal`, `public-view`, `reports`,
 `labels` (the label sizes), `settings`, `kits`, `maintenance` (with the vendors), `numbers` (the number templates), `jobs`, `email` (the mail
 server and who gets mails), `webhooks` (their endpoints), `cost`, `forecast`, `lookup` (product data), `sds` (safety data sheets),
-`public-api` and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
+`public-api`, `search` (the full-text search) and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
 of each names its settings, from which `settings/module-screen.ts` makes its screen under Settings > Modules; the part written by
 hand is its `panel.ts`, and a tab of its own on that page its `tab.ts`. The rules the APIs share, the online lookups and
 a benchmark: [docs/simple-apis.md](docs/simple-apis.md).
@@ -340,6 +340,7 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   | `m0012_audit` | adds `AuditEntries`, `AuditValues` and `AuditCuts`, the audit history, still empty, and the triggers that let it only be added to. An older release writes nothing to it, and refuses a backup made with it |
   | `m0013_accent_color` | adds the column `Users.AccentColor`, the colour of the app an account chose; NULL is petrol. An older release ignores it, but refuses a backup made with it |
   | `m0014_location_parent` | adds the column `Locations.ParentId`, the location a location is in, empty for all, and its index. An older release ignores it, but refuses a backup made with it; where it deletes a location, those in it keep an Id that is gone, which counts as none |
+  | `m0015_search` | adds the index of the full-text search (#237), still empty: `SearchItems`, `SearchCheckouts` and `SearchLog`, with `SearchState`, `SearchQueue` and the triggers that note what a write changed. An older release ignores it, but refuses a backup made with it |
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
   index problem, otherwise a restore), the free space (three times the database, plus 16 MB; for `--for-restore` a
   refusal for lack of it has `code` `restore-room`, with `folder`, `free` and `need` in MB, for the app's restore page),
@@ -352,6 +353,11 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   check and names damage in a warning (`damaged`). Views and triggers are dropped before a rebuild and made again from
   their text after it. A trigger of the audit history that is missing or changed is made again at the next start, with a
   backup first (event `audit-triggers-repaired`).
+- **The index of the search** is made of the other tables, so it can be thrown away at any time: a restore, an update of the
+  words (`VERSION` in `modules/search/keep.ts`) and damage of its content make it empty, and the server fills it again in small
+  steps while bookings go on. Damage of a page counts as damage of the data, also in the index, as a table can have the same
+  page. Until the index is there, and while the module is off, the search is the simple one. Every write through
+  `lib/db-access.ts` brings the index up to date in the same transaction.
 - **`--for-restore`** ends with every account's `SecurityStamp` new and every sign-in in the copy ended (event
   `signins-ended`): a backup brings back old stamps and sign-ins ended since. Everybody signs in again; the device that
   restores gets a new sign-in from the restored account. Open deliveries in the copy are dropped (event

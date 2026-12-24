@@ -1,0 +1,42 @@
+// The live filter of the Inventory page (inventory-list.js): which rows a text leaves while the full-text search is off, and while
+// it is on but cannot say, as its index is not ready. Run with: node --test tests/scripts/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { inBoth } from '../../server/src/stock/code-forms.ts';
+import { load, webPath } from './script-page.mjs';
+
+const UPC = '036000291452', EAN = `0${UPC}`;
+const ROWS = { short: `Drill ${UPC} Shelf 1`, long: `Saw ${EAN} Shelf 2`, box: `Box of ${UPC}-B Shelf 3`, other: 'Tape 036000291453 Shelf 4', wrong: 'Glue 0036000291453 Shelf 5', maker: 'Lamp 4006381333931 Shelf 6' };
+
+// filter(text): the names of the rows that text leaves. scripts: those of the page beside its own.
+function filterOf(scripts) {
+    const page = load(['site.js', ...scripts]), rows = Object.entries(ROWS).map(([name, search]) => ({ name, dataset: { search } }));
+    page.apiGet = async () => ({ ids: null, similar: false });
+    page.setTimeout = work => work();
+    const parts = { 'inv-filters': { addEventListener() {} }, 'inv-q': { value: '' }, 'inv-none': { content: { cloneNode: () => null } },
+        'inv-tbody': { children: rows, addEventListener() {}, parentNode: { classList: { toggle() {} }, after() {} } } };
+    page.document.getElementById = id => parts[id] ?? null;
+    vm.runInContext(readFileSync(webPath('js/inventory-list.js'), 'utf8'), page);
+    return text => new Promise(resolve => {
+        page.pgFilter = (id, fits) => resolve(rows.filter(row => !fits || fits(row)).map(row => row.name));
+        page.filterInventoryRows(text);
+    });
+}
+
+for (const [when, scripts] of [['with the full-text search off', []], ['while its index is not ready', ['search-text.js']]]) test(`${when} the filter finds both forms of a product code`, async () => {
+    const filter = filterOf(scripts);
+    for (const code of [UPC, EAN, ` ${EAN} `]) assert.deepEqual(await filter(code), ['short', 'long', 'box'], code);
+    for (const [text, wanted] of [['036000291453', ['other', 'wrong']], ['0036000291453', ['wrong']], ['4006381333931', ['maker']], ['DRILL', ['short']], ['', Object.keys(ROWS)]])
+        assert.deepEqual(await filter(text), wanted, `"${text}"`);
+    // With another word beside it only word by word
+    assert.deepEqual(await filter(`drill ${EAN}`), scripts.length ? ['short'] : []);
+});
+
+test('the filter takes the same code for one as the server does', async () => {
+    const filter = filterOf([]);
+    for (const code of [EAN, '0036000291453', '0012345678905', '0400638133393', '00036000291452', '0000000000000', '4006381333931', '01234565'])
+        assert.equal((await filter(code)).includes('short'), ROWS.short.includes(inBoth(code)), code);
+    for (let last = 0; last < 10; last++) assert.equal((await filter(EAN.slice(0, 12) + last)).includes('short'), last === 2, String(last));
+});

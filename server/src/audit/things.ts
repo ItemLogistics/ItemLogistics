@@ -2,6 +2,7 @@
 // its key and the changed columns, and a deletion takes parent and child in one transaction, so what a row does not say itself is
 // looked up, first among the rows the transaction added or deleted, then in the database. It must be asked inside the
 // transaction: the names it reads may be gone later.
+import { isBehindIndex } from '../db/search-names.ts';
 import { get, ident, int, type Db } from '../db/sqlite.ts';
 import type { Change, Value } from './changeset.ts';
 import { TABLES, type Recorded, type Thing } from './tables.ts';
@@ -44,6 +45,7 @@ export const OWN_TABLE = new Map(Object.entries(TABLES).flatMap(([table, listed]
  * throws: its values would be read by the wrong names, and a secret could be stored.
  */
 export function recordedAs({ table, old, new: added }: Change): Recorded | null {
+    if (isBehindIndex(table)) return null;
     const listed = TABLES[table];
     if (listed === undefined) throw new Error(`The audit history does not know the table ${table}`);
     const known = POSITIONS.get(table)!.size;

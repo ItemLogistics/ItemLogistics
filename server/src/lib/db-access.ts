@@ -7,6 +7,8 @@
 // on with the event loop free in between, up to the deadline: 12 s by default. Then the
 // visitor gets an answer instead of waiting on, as nothing after it does: the front has no time limit for an answer of the app.
 //
+// Every write ends with the index of the full-text search (modules/search/keep.ts), so it is committed with what it was made from.
+//
 // Reads open the file read-only, so a read never creates a missing file (a write would; stepDbAccess keeps the step-7 routes
 // away from a file that is missing or has no tables at the start).
 //
@@ -23,6 +25,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openDb, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
 import { errorText } from '../log.ts';
+import { goOn, refreshSearch, writesWith } from '../modules/search/keep.ts';
 import { isBusy, type Log, type SessionStore } from '../signin/store.ts';
 
 /** One try for the write lock, as the notification sender's (sender.ts LOCK_TRY_MS). */
@@ -81,11 +84,13 @@ export interface DbAccess {
 }
 
 export function dbAccess(file: string): DbAccess {
-    return {
+    const more = (body: (db: Db) => boolean): Promise<boolean> => access.write(body);
+    const access: DbAccess = {
         file,
         read<T>(body: (db: Db) => T): T {
             const db = openDb(file, { readOnly: true, timeoutMs: READ_TIMEOUT_MS });
             try {
+                writesWith(db, more);
                 return body(db);
             } finally {
                 db.close();
@@ -94,6 +99,7 @@ export function dbAccess(file: string): DbAccess {
         async readPaged<T>(body: (db: Db) => Promise<T>): Promise<T> {
             const db = openDb(file, { readOnly: true, timeoutMs: READ_TIMEOUT_MS });
             try {
+                writesWith(db, more);
                 run(db, 'BEGIN');
                 try {
                     return await body(db);
@@ -114,15 +120,20 @@ export function dbAccess(file: string): DbAccess {
                 try {
                     if (held) throw notMade('writes are held back while a backup is restored');
                     const db = openDb(file, { timeoutMs: TRY_MS });
+                    const path = db.location() ?? '';
+                    let left = false;
                     try {
+                        writesWith(db, more);
                         return withImmediate(db, () => {
                             const result = body(db);
+                            left = refreshSearch(db);
                             // Node may have stood still while BEGIN waited for the lock
                             if (signal !== null && performance.now() >= until) throw notMade('the deadline passed during the write');
                             return result;
                         }, 0);
                     } finally {
                         db.close();
+                        if (left) goOn(path);
                     }
                 } catch (error) {
                     if (!isBusy(error) || performance.now() >= until) throw error;
@@ -132,6 +143,7 @@ export function dbAccess(file: string): DbAccess {
             }
         },
     };
+    return access;
 }
 
 /**

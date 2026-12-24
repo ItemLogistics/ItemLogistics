@@ -9,6 +9,7 @@ import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { addDays } from '../../lib/zone.ts';
 import { textOrNull } from '../../stock/dto.ts';
 import { inCheckByItem } from '../../stock/check-places.ts';
+import { inBoth } from '../../stock/code-forms.ts';
 import { EXPIRY_DAYS, expiryDue, kitsOut, maintenanceDue, overdueItems } from '../../stock/due.ts';
 import { byCulture } from '../../stock/item-row.ts';
 import { formCategories, type FormCategory } from '../../stock/item-form.ts';
@@ -93,6 +94,8 @@ export interface InventoryList {
     readonly hasKits: boolean;
     /** The items there are, or those the search finds, in every category */
     readonly total: number;
+    /** Nothing has the words of the search; these items have similar ones (#237) */
+    readonly similar: boolean;
     /** Whether the import can give numbers: the module is on and has a template for items */
     readonly ownNumbers: boolean;
 }
@@ -132,11 +135,14 @@ export async function inventoryList(db: Db, query: InventoryQuery, { modules, ca
     const tags = await itemTags(db);
     const serials = await serialNumbers(db);
     const matching = query.search === null ? null : await matchingIds(db, query.search);
-    // What the field shows while someone types is found as well (every letter in either case, a text across two columns), so
-    // that no row goes when a chip or an order sends the same text here
-    const typed = (query.search ?? '').toLowerCase().trim();
-    const found = matching === null ? items : items.filter((i) =>
-        matching.has(i.id) || rowText(i, tags.get(i.id) ?? NONE, serials.get(i.id) ?? NONE).toLowerCase().includes(typed));
+    // What the field shows while someone types is found as well (every letter in either case, a text across two columns, both
+    // forms of a product code), so that no row goes when a chip or an order sends the same text here
+    const typed = inBoth((query.search ?? '').trim()).toLowerCase();
+    const holds = (i: ReportItem): boolean => rowText(i, tags.get(i.id) ?? NONE, serials.get(i.id) ?? NONE).toLowerCase().includes(typed);
+    const whole = new Set(matching === null ? [] : items.filter(holds).map((i) => i.id));
+    // Items with similar words are shown only when nothing holds the text
+    const similar = matching?.similar === true && whole.size === 0;
+    const found = matching === null ? items : items.filter((i) => whole.has(i.id) || (similar || !matching.similar) && matching.ids.has(i.id));
     const shown = query.category === null ? found : found.filter((i) => i.categoryId === query.category);
     const inCheck = inCheckByItem(db), away = kitsOut(db), soon = addDays(today, EXPIRY_DAYS);
     const hazards = modules['sds'] === true ? pictograms(db) : new Map<number, string[]>();
@@ -163,7 +169,7 @@ export async function inventoryList(db: Db, query: InventoryQuery, { modules, ca
     const ofKind = query.type === null ? rows : rows.filter((row) => row.item.type === KINDS[query.type!]);
     const count = (list: readonly InventoryRow[], fits: (row: InventoryRow) => boolean): number => list.reduce((n, row) => n + Number(fits(row)), 0);
     return {
-        categories, total: found.length, hasKits: items.some((i) => i.type === KIT),
+        categories, total: found.length, similar, hasKits: items.some((i) => i.type === KIT),
         rows: await sortRows(query.type === null ? inState : inState.filter((row) => row.item.type === KINDS[query.type!]), sortOf(query.sort), texts),
         states: new Map<State | null, number>([[null, ofKind.length], ...STATES.map((state) => [state, count(ofKind, (row) => has(row, state))] as const)]),
         kinds: new Map((Object.keys(KINDS) as Kind[]).map((kind) => [kind, count(inState, (row) => row.item.type === KINDS[kind])])),

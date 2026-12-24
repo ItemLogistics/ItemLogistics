@@ -1,8 +1,11 @@
 // The shape of a database as SQLite keeps it: the CREATE text of every table, index, view and trigger in sqlite_master.
 // "Same shape" means the same text, which is stricter than comparing PRAGMA table_info: it also covers defaults,
 // constraints, foreign keys, collations and the order of the columns. SQLite's own objects (sqlite_sequence,
-// sqlite_stat*, the automatic indexes of UNIQUE and PRIMARY KEY constraints) follow from these and are left out.
-import { all, ident, type Db } from './sqlite.ts';
+// sqlite_stat*, the automatic indexes of UNIQUE and PRIMARY KEY constraints, the tables behind a virtual table) follow from
+// these and are left out. The rows of the full-text search are made from the other tables, so nobody counts them, and damage in
+// them alone is none (search-index.ts).
+import { FORMAT, INDEX_NAMES, isDerived } from './search-names.ts';
+import { all, ident, run, type Db } from './sqlite.ts';
 
 export type Kind = 'table' | 'index' | 'view' | 'trigger';
 
@@ -16,7 +19,8 @@ export interface SchemaObject {
 /** Every object of the main schema that has a CREATE text of its own, tables first, each kind by name. */
 export function readSchema(db: Db): SchemaObject[] {
     const order: Kind[] = ['table', 'index', 'view', 'trigger'];
-    return all(db, "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'")
+    return all(db, "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' "
+        + "AND name NOT IN (SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'shadow')")
         .map((r) => ({ type: r.type as Kind, name: String(r.name), table: String(r.tbl_name), sql: String(r.sql) }))
         .sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
@@ -47,10 +51,10 @@ export const describe = (objects: readonly SchemaObject[]): string =>
 export const columnsOf = (db: Db, table: string): string[] =>
     all(db, `PRAGMA table_xinfo(${ident(table)})`).map((c) => String(c.name));
 
-/** Rows per table, for every table of the main schema. */
+/** Rows per table, for every table of the main schema but those of the search. */
 export function rowCounts(db: Db): Map<string, number> {
     const counts = new Map<string, number>();
-    for (const o of readSchema(db).filter((x) => x.type === 'table')) {
+    for (const o of readSchema(db).filter((x) => x.type === 'table' && !isDerived(x.name))) {
         counts.set(o.name, Number(all(db, `SELECT count(*) AS n FROM ${ident(o.name)}`)[0]!.n));
     }
     return counts;
@@ -75,12 +79,39 @@ export function foreignKeyViolations(db: Db): Map<string, number> {
     return found;
 }
 
-/** The first lines of PRAGMA integrity_check, or null when it says ok. A check SQLite cannot even run is a problem. */
+/** What SQLite says of an index of the search whose content does not fit together; its pages are checked as those of any table. */
+const ONLY_INDEX = /^(malformed inverted index for FTS5 table |unable to validate the inverted index for FTS5 table |fts5: )/;
+/** What it says when it cannot even open one, as the number of its format is another; then it checks nothing. */
+const NOT_OPENED = /^invalid fts5 file format /;
+
+/**
+ * The first lines of PRAGMA integrity_check, or null when it says ok, or names nothing but the content of an index of the search,
+ * which the app makes again. A line about a page counts always, also of an index: the page can belong to a table as well, and
+ * making the index again would then destroy rows. A check SQLite cannot even run is a problem.
+ */
 export function integrityProblem(db: Db): string | null {
     try {
-        const said = all(db, 'PRAGMA integrity_check(20)').map((r) => String(Object.values(r)[0]));
-        return said.length === 1 && said[0] === 'ok' ? null : said.slice(0, 5).join('; ').slice(0, 400);
+        return checked(db);
+    } catch (error) {
+        if (!NOT_OPENED.test((error as Error).message)) return (error as Error).message;
+    }
+    // Checked with the number it should have, which is then taken back
+    try {
+        run(db, 'SAVEPOINT integrity');
+        db.enableDefensive(false);
+        try {
+            for (const name of INDEX_NAMES) run(db, `UPDATE ${ident(`${name}_config`)} SET v = ${FORMAT} WHERE k = 'version'`);
+            return checked(db);
+        } finally {
+            db.enableDefensive(true);
+            for (const back of ['ROLLBACK TO integrity', 'RELEASE integrity']) run(db, back);
+        }
     } catch (error) {
         return (error as Error).message;
     }
+}
+
+function checked(db: Db): string | null {
+    const said = all(db, 'PRAGMA integrity_check(20)').map((r) => String(Object.values(r)[0])).filter((line) => line !== 'ok' && !ONLY_INDEX.test(line));
+    return said.length === 0 ? null : said.slice(0, 5).join('; ').slice(0, 400);
 }

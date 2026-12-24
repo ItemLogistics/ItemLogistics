@@ -7,7 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { readSchema } from '../src/db/schema.ts';
+import { isDerived } from '../src/db/search-names.ts';
 import { ident, int, roundTripDate, runScript } from '../src/db/sqlite.ts';
+import { SEARCH_TABLES } from '../src/db/migrations/m0015-search.ts';
 import type { Running } from './helpers.ts';
 
 export const FIXTURES = new URL('fixtures/db/', import.meta.url).pathname;
@@ -16,6 +18,9 @@ export const CURRENT_SQL = new URL('../../schema/sqlite/current.sql', import.met
 
 /** The shapes of earlier releases in fixtures/db/history (schema only, from the public history; see README.md). */
 export const HISTORY = readdirSync(join(FIXTURES, 'history')).filter((n) => n.endsWith('.sql')).map((n) => n.slice(0, -4)).sort();
+
+/** Takes the full-text search out of a database (m0015), as a release before it has none. */
+export const NO_SEARCH = [...SEARCH_TABLES.matchAll(/^CREATE (?:VIRTUAL )?(TABLE|TRIGGER) ("\w+")/gm)].reverse().map(([, type, name]) => `DROP ${type} ${name};`).join(' ');
 
 type Test = { after(fn: () => void): void };
 type Program = Pick<Running, 'kill' | 'exited'>;
@@ -135,12 +140,12 @@ export interface Digest {
 /**
  * The shape (sqlite_master text, SchemaMigrations left out) and the data of every table: rows in rowid order with
  * each value's storage class, columns by name (so a rebuild that changes their order gives the same digest). The time
- * of the flag rows m0001 writes is left out.
+ * of the flag rows m0001 writes is left out, and so are the rows of the full-text search, which are made from the others.
  */
 export function digest(db: DatabaseSync, options: { ignoreColumns?: string[] } = {}): Digest {
     const objects = readSchema(db).filter((o) => o.table !== 'SchemaMigrations');
     const out: Digest = { schema: sha256(objects.map((o) => `${o.type} ${o.name}\n${o.sql}`).join('\n')), tables: {}, sequences: {} };
-    for (const { name } of objects.filter((o) => o.type === 'table')) {
+    for (const { name } of objects.filter((o) => o.type === 'table' && !isDerived(o.name))) {
         const cols = columns(db, name).filter((c) => !(options.ignoreColumns ?? []).includes(`${name}.${c}`)).sort();
         const select = cols.map((c) => `typeof(${ident(c)}) || ':' || quote(${ident(c)})`).join(', ');
         const lines = (db.prepare(`SELECT ${select} FROM ${ident(name)} ORDER BY rowid`).all() as Record<string, string>[])
@@ -204,4 +209,18 @@ export function usageFlag(db: DatabaseSync): void {
 export function noAssistant(db: DatabaseSync): void {
     db.prepare("DELETE FROM AppSettings WHERE Key IN ('module.ai.enabled', 'module.ai.apiKey', 'module.ai.model')").run();
     for (const table of ['ChatMessages', 'ChatConversations']) db.prepare(`DROP TABLE IF EXISTS "${table}"`).run();
+}
+
+/** What a database keeps of the full-text search (m0015): its parts, what is still to do, and the rows of the three indexes. */
+export function indexState(file: string): { parts: string[]; queue: number; items: number; checkouts: number; log: number } {
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 10_000 });
+    try {
+        const count = (table: string): number => Number(db.prepare(`SELECT count(*) AS n FROM ${table}`).get()!['n']);
+        return {
+            parts: db.prepare('SELECT Part FROM SearchState ORDER BY Part').all().map((r) => String(r['Part'])),
+            queue: count('SearchQueue'), items: count('SearchItems_docsize'), checkouts: count('SearchCheckouts_docsize'), log: count('SearchLog_docsize'),
+        };
+    } finally {
+        db.close();
+    }
 }

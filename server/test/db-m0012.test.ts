@@ -9,6 +9,7 @@ import { headSchema, migrate, type Log, type Mode } from '../src/db/migrator.ts'
 import { MIGRATIONS } from '../src/db/migrations/index.ts';
 import type { Migration } from '../src/db/migrations/types.ts';
 import { readSchema } from '../src/db/schema.ts';
+import { isOfSearch } from '../src/db/search-names.ts';
 import { openDb } from '../src/db/sqlite.ts';
 import { currentShape, digest, fileHash, HISTORY, historyDb, shapeOf, tempFolder, type Digest } from './db-helpers.ts';
 
@@ -80,8 +81,9 @@ test('m0012 adds the three tables, their indexes and triggers, nothing else', ()
         ...['At', 'EntityType_EntityId_At', 'UserId_At'].map((name) => `index IX_AuditEntries_${name}`),
         ...TABLES.map((name) => `table ${name}`), ...TRIGGERS.map((name) => `trigger ${name}`)].sort());
     assert.deepEqual(now.filter((o) => !added.includes(o)), was);
-    // Their only triggers, so a later trigger of another kind has to look at what a repair and a restore say about it
-    assert.deepEqual(headSchema().filter((o) => o.type === 'trigger').map((o) => o.name).sort(), [...TRIGGERS].sort());
+    // Those of the search (m0015) are repaired without a word about the history; a later trigger of another kind has to look at
+    // what a repair and a restore say about it
+    assert.deepEqual(headSchema().filter((o) => o.type === 'trigger' && !isOfSearch(o)).map((o) => o.name).sort(), [...TRIGGERS].sort());
 });
 
 for (const mode of ['start', 'restore'] as const) for (const name of HISTORY)

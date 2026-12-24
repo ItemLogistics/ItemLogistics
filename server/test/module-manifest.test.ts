@@ -95,6 +95,13 @@ test('the settings: the keys, the kinds, the defaults and the limits; how a swit
         'lookup.openlibrary switch privacy.lookup.openlibrary true',
         'lookup.upcitemdb switch privacy.lookup.upcitemdb true',
         'lookup.openfoodfacts switch privacy.lookup.openfoodfacts true',
+        'search.product switch module.search.product true',
+        'search.hazard switch module.search.hazard true',
+        'search.serials switch module.search.serials true',
+        'search.checkouts switch module.search.checkouts true',
+        'search.closed switch module.search.closed false',
+        'search.log switch module.search.log false',
+        'search.similar switch module.search.similar true',
     ]);
     assert.equal(new Set(SETTINGS.map(({ setting: s }) => s.key)).size, SETTINGS.length, 'a key twice');
     for (const { module, name, setting: s } of SETTINGS) {

@@ -210,7 +210,7 @@ test('the Inventory page (#65 step 10h): no text of an item, a category, a tag, 
     const page = (more: Partial<typeof VALUES>): string => {
         const v = { ...VALUES, ...more };
         const row = { item: { ...reportItem('x'), name: v.name, sku: v.sku, location: v.location, category: v.category }, available: 3, states: ['low', 'lost', 'check'] as const, tags: [v.tag], serials: [v.serial], pictograms: ['Flammable'] };
-        const list = { categories: [{ id: 1, name: v.choice, color: null, locationRequired: false, numberTemplateId: null }], rows: [row], total: 2, ownNumbers: true, states: new Map([[null, 1]]), kinds: new Map(), hasKits: true };
+        const list = { categories: [{ id: 1, name: v.choice, color: null, locationRequired: false, numberTemplateId: null }], rows: [row], total: 2, similar: true, ownNumbers: true, states: new Map([[null, 1]]), kinds: new Map(), hasKits: true };
         const query = { search: v.search, category: 1, state: 'low', type: 'kit', sort: '-qty', open: 1, message: `ok:${v.message}` } as const;
         return join([...inventoryBody(ctx, { query, list, canWrite: true })]).toString();
     };
