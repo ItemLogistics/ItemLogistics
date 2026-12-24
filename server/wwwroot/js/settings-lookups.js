@@ -5,7 +5,7 @@ function clearSavedLookups(module) {
     var button = document.getElementById('saved-lookups-clear');
     var alert = document.getElementById('saved-lookups-alert');
     function show(kind, message) {
-        alert.className = 'alert alert-' + kind + ' py-2 small mt-2 mb-0';
+        alert.className = 'alert alert-' + kind + ' mt-3 mb-0';
         fillAlert(alert, message);
         button.disabled = false;
     }

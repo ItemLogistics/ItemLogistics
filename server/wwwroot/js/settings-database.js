@@ -10,7 +10,7 @@
     form.appendChild(note);
 
     function show(kind, text) {
-        note.className = 'alert alert-' + kind + ' py-2 small mt-3 mb-0';
+        note.className = 'alert alert-' + kind + ' mt-3 mb-0';
         note.textContent = text;
     }
     function failed(text) {

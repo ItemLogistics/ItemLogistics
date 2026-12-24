@@ -6,12 +6,13 @@ import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import type { PageContext } from '../../pages/context.ts';
 import { attrs, html, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
+import { emptyList, tabHead, windowFoot, windowHead } from '../../pages/sheet.ts';
 import { setItemLocation as placeItem } from '../../stock/item-location.ts';
 import * as places from '../../stock/locations.ts';
 import { language } from '../../visitor.ts';
 import { flag, jsonAnswer, number, textOrNull } from './answer.ts';
 import { bookClick, bookForm } from './booking.ts';
-import { pageSizes, twoLists } from './item-list.ts';
+import { itemWindow, pager, PAGERS, twoLists } from './item-list.ts';
 import type { Run, TabContent } from './types.ts';
 
 const TAB = 'locations';
@@ -19,65 +20,48 @@ const TAB = 'locations';
 function row(ctx: PageContext, raw: Uint8Array | null, { id, name, items, pieces, check }: places.LocationRow): Html {
     const { t, tn } = ctx.texts;
     return html`
-                        <tr>
-                            <td class="fw-semibold">${name}</td>
-                            <td class="text-end text-muted">${items}${pieces === 0 ? '' : html`
-                                <div class="small">${tn(pieces, '{0} piece with a serial number', '{0} pieces with a serial number')}</div>`}</td>
-                            <td class="text-center">
-                                <div class="form-check form-switch d-inline-block mb-0">
-                                    <input type="checkbox" class="form-check-input" role="switch" autocomplete="off" data-check-place="${id}"
-                                           data-name="${name}" onchange="setCheckPlace(this)" aria-label="${t('Check place')}"${attrs({ checked: check })}>
-                                </div>
-                            </td>
-                            <td class="text-end">
-                                <button class="btn btn-sm btn-outline-primary me-1"
-                                        data-name="${name}" onclick="openManageLocationModal(this.dataset.name)"
-                                        title="${t('Manage items')}">
-                                    <i class="bi bi-list-ul"></i>
-                                </button>${ctx.modules['reports'] !== true || ctx.modules['labels'] !== true ? '' : html`
-                                <a class="btn btn-sm btn-outline-secondary me-1" href="/Reports?tab=barcodes&amp;show=locations&amp;pick=${id}"
-                                   title="${t('Print label')}" aria-label="${t('Print label')}">
-                                    <i class="bi bi-printer"></i>
-                                </a>`}
-                                <button class="btn btn-sm btn-outline-secondary me-1"
-                                        data-id="${id}" data-name="${name}" onclick="openRenameLocationModal(this.dataset)"
-                                        title="${t('Rename')}">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <form method="post" class="d-inline" data-name="${name}" data-count="${items}"${pieces === 0 ? '' : html` data-pieces="${pieces}"`}
-                                      onsubmit="return confirmDeleteLocation(this.dataset)" action="/Settings?handler=DeleteLocation">
-                                    <input type="hidden" name="id" value="${id}">
-                                    <input type="hidden" name="items" value="${items}">${pieces === 0 ? '' : html`
-                                    <input type="hidden" name="pieces" value="${pieces}">`}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="${t('Delete')}">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                    ${tokenField(raw)}
-                                </form>
-                            </td>
-                        </tr>`;
+                    <tr>
+                        <td class="fw-semibold">${name}</td>
+                        <td class="text-end"><span class="il-num">${items}</span>${pieces === 0 ? '' : html`
+                            <small>${tn(pieces, '{0} piece with a serial number', '{0} pieces with a serial number')}</small>`}</td>
+                        <td>
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" role="switch" autocomplete="off" data-check-place="${id}"
+                                       data-name="${name}" onchange="setCheckPlace(this)" aria-label="${t('Check place')}"${attrs({ checked: check })}>
+                            </div>
+                        </td>
+                        <td class="il-set-acts">
+                            <button type="button" class="btn il-btn il-btn-quiet il-btn-sq" data-name="${name}" onclick="openManageLocationModal(this.dataset.name)" title="${t('Manage items')}"><i class="bi bi-list-ul" aria-hidden="true"></i></button>${ctx.modules['reports'] !== true || ctx.modules['labels'] !== true ? '' : html`
+                            <a class="btn il-btn il-btn-quiet il-btn-sq" href="/Reports?tab=barcodes&amp;show=locations&amp;pick=${id}" title="${t('Print label')}" aria-label="${t('Print label')}"><i class="bi bi-printer" aria-hidden="true"></i></a>`}
+                            <button type="button" class="btn il-btn il-btn-quiet il-btn-sq" data-id="${id}" data-name="${name}" onclick="openRenameLocationModal(this.dataset)" title="${t('Rename')}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                            <form method="post" data-name="${name}" data-count="${items}"${pieces === 0 ? '' : html` data-pieces="${pieces}"`}
+                                  onsubmit="return confirmDeleteLocation(this.dataset)" action="/Settings?handler=DeleteLocation">
+                                <input type="hidden" name="id" value="${id}">
+                                <input type="hidden" name="items" value="${items}">${pieces === 0 ? '' : html`
+                                <input type="hidden" name="pieces" value="${pieces}">`}
+                                <button type="submit" class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="${t('Delete')}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                ${tokenField(raw)}
+                            </form>
+                        </td>
+                    </tr>`;
 }
 
 function* list(ctx: PageContext, raw: Uint8Array | null, rows: readonly places.LocationRow[]): Generator<Html> {
     const { t } = ctx.texts;
     if (rows.length === 0) {
-        yield html`
-    <div class="text-center py-5 text-muted">
-        <i class="bi bi-geo-alt display-4"></i>
-        <p class="mt-2">${t('There are no locations yet.')}</p>
-    </div>`;
+        yield emptyList('bi-geo-alt', t('There are no locations yet.'));
         return;
     }
     yield html`
     <div id="check-place-note" class="d-none" role="status"></div>
-    <div class="card">
+    <div class="il-sheet il-set-sheet">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+            <table class="table">
+                <thead>
                     <tr>
                         <th>${t('Location')}</th>
                         <th class="text-end">${t('Items')}</th>
-                        <th class="text-center">${t('Check place')}</th>
+                        <th>${t('Check place')}</th>
                         <th class="text-end no-print">${t('Actions')}</th>
                     </tr>
                 </thead>
@@ -86,137 +70,87 @@ function* list(ctx: PageContext, raw: Uint8Array | null, rows: readonly places.L
     yield html`
                 </tbody>
             </table>
-        </div>
-        <div class="d-flex align-items-center justify-content-between px-3 py-2 border-top small text-muted" id="locs-pg-bar">
-            <span id="locs-pg-range"></span>
-            <div class="d-flex align-items-center gap-1">
-                <select class="form-select form-select-sm py-0" style="width:auto" onchange="pgSz('locs-pg',this.value)">${pageSizes(ctx.texts, 10)}
-                </select>
-                <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="locs-pg-prev" onclick="pgGo('locs-pg',-1)">&#8249;</button>
-                <span class="px-1" id="locs-pg-lbl"></span>
-                <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="locs-pg-next" onclick="pgGo('locs-pg',1)">&#8250;</button>
-            </div>
-        </div>
+        </div>${pager(ctx.texts, PAGERS.locations, 10)}
     </div>
-    <p class="text-muted small mt-2 mb-0"><strong>${t('Check place')}</strong>: ${t('Returned items wait here until they are released. Until then they are not available.')}</p>`;
+    <p class="il-set-say"><strong>${t('Check place')}</strong>: ${t('Returned items wait here until they are released. Until then they are not available.')}</p>`;
 }
 
-const windows = ({ texts: { t, THtml } }: PageContext, raw: Uint8Array | null): Html => html`
+const manageWindow = ({ texts }: PageContext): Html => itemWindow(texts, {
+    id: 'manageLocationModal', prefix: 'mgr', list: 'mgr-at-list', title: texts.THtml('Items at {0}', html`<span id="mgr-loc-name"></span>`),
+    inside: texts.t('Currently here'), others: texts.t('Add an item to this location'),
+    add: html`<button type="button" class="btn il-btn" onclick="mgrAddItem()">`,
+});
 
-<div class="modal fade" id="addLocationModal" tabindex="-1">
-    <div class="modal-dialog modal-sm">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">${t('Add Location')}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+const windows = (ctx: PageContext, raw: Uint8Array | null): Html => {
+    const { texts } = ctx, { t } = texts;
+    return html`
+
+    <div class="modal fade il-win" id="addLocationModal" tabindex="-1" aria-labelledby="add-location-title">
+        <div class="modal-dialog">
+            <div class="modal-content">${windowHead(texts, 'add-location-title', t('Add Location'))}
+                <form method="post" action="/Settings?handler=CreateLocation">
+                    <div class="modal-body">
+                        <div class="il-form">
+                            <label for="add-loc-name">${t('Location Name')} <span class="text-danger">*</span></label>
+                            <input type="text" name="name" id="add-loc-name" class="form-control" required maxlength="200" placeholder="${t('e.g. Shelf A3, Bin 12')}" autocomplete="off">
+                        </div>
+                    </div>${windowFoot(texts, t('Add'))}
+                    ${tokenField(raw)}
+                </form>
             </div>
-            <form method="post" action="/Settings?handler=CreateLocation">
+        </div>
+    </div>
+
+    <div class="modal fade il-win" id="renameLocationModal" tabindex="-1" aria-labelledby="rename-location-title">
+        <div class="modal-dialog">
+            <div class="modal-content">${windowHead(texts, 'rename-location-title', t('Rename Location'))}
+                <form method="post" action="/Settings?handler=RenameLocation">
+                    <div class="modal-body">
+                        <input type="hidden" name="id" id="renameLocId">
+                        <input type="hidden" name="mergeInto" id="renameLocMerge" disabled>
+                        <div class="il-form">
+                            <label for="renameLocFromDisplay">${t('Current name')}</label>
+                            <input id="renameLocFromDisplay" class="form-control" readonly>
+                            <label for="renameLocTo">${t('New name')} <span class="text-danger">*</span></label>
+                            <input name="name" id="renameLocTo" class="form-control" required maxlength="200" autocomplete="off" oninput="checkNewLocationName()">
+                        </div>
+                        <p class="il-set-say mt-3 mb-0" id="renameLocHint">${t('All items currently at this location will be updated. The printed label stays valid.')}</p>
+                        <div class="alert alert-warning mt-3 mb-0 d-none" id="renameLocWarning" role="status"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn il-btn" data-bs-dismiss="modal">${t('Cancel')}</button>
+                        <button type="submit" class="btn il-btn il-btn-go" id="renameLocSubmit">${t('Rename')}</button>
+                    </div>
+                    ${tokenField(raw)}
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade il-win" id="checkPlaceModal" tabindex="-1" aria-labelledby="check-place-title">
+        <div class="modal-dialog">
+            <div class="modal-content">${windowHead(texts, 'check-place-title', t('Check place'))}
                 <div class="modal-body">
-                    <label class="form-label" for="add-loc-name">${t('Location Name')} <span class="text-danger">*</span></label>
-                    <input type="text" name="name" id="add-loc-name" class="form-control" required maxlength="200" placeholder="${t('e.g. Shelf A3, Bin 12')}" autocomplete="off">
+                    <p id="check-place-why"></p>
+                    <ul id="check-place-items" class="small text-break"></ul>
+                    <div class="il-form">
+                        <label for="check-place-to">${t('New place for these items')}</label>
+                        <select id="check-place-to" class="form-select" autocomplete="off"></select>
+                    </div>
+                    <div id="check-place-error" class="text-danger small mt-2 d-none" role="alert"></div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('Cancel')}</button>
-                    <button type="submit" class="btn btn-primary">${t('Add')}</button>
+                    <button type="button" class="btn il-btn" data-bs-dismiss="modal">${t('Cancel')}</button>
+                    <button type="button" class="btn il-btn il-btn-go" id="check-place-save" onclick="moveAndSetCheckPlace()">${t('Save')}</button>
                 </div>
-                ${tokenField(raw)}
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="renameLocationModal" tabindex="-1">
-    <div class="modal-dialog modal-sm">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">${t('Rename Location')}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <form method="post" action="/Settings?handler=RenameLocation">
-                <div class="modal-body">
-                    <input type="hidden" name="id" id="renameLocId">
-                    <input type="hidden" name="mergeInto" id="renameLocMerge" disabled>
-                    <div class="mb-3">
-                        <label class="form-label">${t('Current name')}</label>
-                        <input id="renameLocFromDisplay" class="form-control" readonly>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">${t('New name')} <span class="text-danger">*</span></label>
-                        <input name="name" id="renameLocTo" class="form-control" required maxlength="200" autocomplete="off" oninput="checkNewLocationName()">
-                    </div>
-                    <p class="text-muted small mb-0" id="renameLocHint">${t('All items currently at this location will be updated. The printed label stays valid.')}</p>
-                    <div class="alert alert-warning small py-2 mb-0 d-none" id="renameLocWarning"></div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('Cancel')}</button>
-                    <button type="submit" class="btn btn-primary" id="renameLocSubmit">${t('Rename')}</button>
-                </div>
-                ${tokenField(raw)}
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="checkPlaceModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">${t('Check place')}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <p id="check-place-why"></p>
-                <ul id="check-place-items" class="small text-break"></ul>
-                <label class="form-label" for="check-place-to">${t('New place for these items')}</label>
-                <select id="check-place-to" class="form-select" autocomplete="off"></select>
-                <div id="check-place-error" class="text-danger small mt-2 d-none"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('Cancel')}</button>
-                <button type="button" class="btn btn-primary" id="check-place-save" onclick="moveAndSetCheckPlace()">${t('Save')}</button>
             </div>
         </div>
-    </div>
-</div>
-
-<div class="modal fade" id="manageLocationModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">${THtml('Items at {0}', html`<span id="mgr-loc-name"></span>`)}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div id="mgr-loading" class="text-center py-4">
-                    <div class="spinner-border text-primary" role="status"></div>
-                </div>
-                <div id="mgr-content" class="d-none">
-                    <h6 class="fw-semibold mb-2">${t('Currently here')}</h6>
-                    <div id="mgr-at-list" class="mb-4"></div>
-                    <h6 class="fw-semibold mb-2">${t('Add an item to this location')}</h6>
-                    <div class="d-flex gap-2">
-                        <select id="mgr-add-select" class="form-select form-select-sm"></select>
-                        <button type="button" class="btn btn-sm btn-primary flex-shrink-0" onclick="mgrAddItem()">
-                            <i class="bi bi-plus-lg me-1"></i>${t('Add')}
-                        </button>
-                    </div>
-                </div>
-                <div id="mgr-error" class="text-danger small mt-2 d-none"></div>
-            </div>
-        </div>
-    </div>
-</div>`;
+    </div>${manageWindow(ctx)}`;
+};
 
 function* page(ctx: PageContext, raw: Uint8Array | null, rows: readonly places.LocationRow[]): Generator<Html> {
     const { t } = ctx.texts;
-    yield html`
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h5 class="mb-0">${t('Locations')}</h5>
-    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addLocationModal">
-        <i class="bi bi-plus-lg me-1"></i> ${t('Add Location')}
-    </button>
-</div>
-`;
+    yield tabHead(t('Locations'), html`<button type="button" class="btn il-btn il-btn-go" data-bs-toggle="modal" data-bs-target="#addLocationModal"><i class="bi bi-plus-lg" aria-hidden="true"></i>${t('Add Location')}</button>`);
     yield* list(ctx, raw, rows);
     yield windows(ctx, raw);
 }

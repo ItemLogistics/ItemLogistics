@@ -9,6 +9,7 @@ import { setting, switchOn } from '../../lib/settings.ts';
 import { UPDATES_KEY, updatesConfigured } from '../../lib/update-check.ts';
 import { attrs, html, join, localUrl, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
+import { onOff, sheet } from '../../pages/sheet.ts';
 import { read, type Connection, type Module } from '../manifest.ts';
 import { MODULES } from '../registry.ts';
 import type { View } from './types.ts';
@@ -56,43 +57,39 @@ interface Switch {
     readonly label: string;
     readonly hint: string;
     readonly more?: string;
-    readonly margin: 'mb-2' | 'mb-3';
 }
 
-const switchRow = ({ name, on, label, hint, more, margin }: Switch): Html => html`
-                        <div class="form-check form-switch ${margin}">
-                            <input class="form-check-input" type="checkbox" id="inet-${name}" name="${name}" value="true"${attrs({ checked: on ? 'checked' : null })} />
-                            <label class="form-check-label" for="inet-${name}">${label}</label>
-                            <div class="form-text mt-0">${hint}${more === undefined ? '' : ` ${more}`}</div>
-                        </div>`;
+const switchRow = ({ name, on, label, hint, more }: Switch): Html => html`
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="inet-${name}" name="${name}" value="true"${attrs({ checked: on ? 'checked' : null })} aria-describedby="inet-${name}-hint" />
+                    <div>
+                        <label class="form-check-label" for="inet-${name}">${label}</label>
+                        <div class="form-text" id="inet-${name}-hint">${hint}${more === undefined ? '' : ` ${more}`}</div>
+                    </div>
+                </div>`;
 
 export function internetList(v: View): Html {
     const { ctx, db, raw, deps } = v;
     const { t } = ctx.texts;
-    return html`
-            <div class="card">
-                <div class="card-header fw-semibold">${t('Connections to the internet')}</div>
-                <div class="card-body">
-                    <p class="text-muted small mb-3">
-                        ${t('The app works without internet. Only these functions contact other servers.')}
-                        ${t('Map links and the update check are switched here, the others where their name leads.')}
-                    </p>
-                    <form method="post" action="/Settings?handler=SaveInternet">${switchRow({
-                        name: 'maps', on: switchOn(db, MAPS_KEY), label: t('Map links'), margin: 'mb-2',
-                        hint: t("Opens a client's address in Google Maps. When off, the address is plain text."),
-                    })}${switchRow({
-                        name: 'updates', on: switchOn(db, UPDATES_KEY), label: t('Update check'), margin: 'mb-3',
-                        hint: t('Asks GitHub once a day for a newer version.'),
-                        ...(updatesConfigured(deps.app) ? {} : { more: t('Not used in this version.') }),
-                    })}
-                        <button type="submit" class="btn btn-primary">${t('Save')}</button>
-                    ${tokenField(raw)}</form>
-                </div>
-                <ul class="list-group list-group-flush border-top small">${join(rows(v).map(({ name, servers, link, on }) => html`
-                    <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
-                        <span class="text-break"><a href="${localUrl(link)}">${name}</a><span class="text-muted d-block">${servers}</span></span>
-                        <span class="badge ${on ? 'bg-success' : 'bg-secondary'}">${on ? t('On') : t('Off')}</span>
-                    </li>`))}
-                </ul>
-            </div>`;
+    return sheet(t('Connections to the internet'), html`
+            <p class="il-set-say">
+                ${t('The app works without internet. Only these functions contact other servers.')}
+                ${t('Map links and the update check are switched here, the others where their name leads.')}
+            </p>
+            <form method="post" action="/Settings?handler=SaveInternet">${switchRow({
+                name: 'maps', on: switchOn(db, MAPS_KEY), label: t('Map links'),
+                hint: t("Opens a client's address in Google Maps. When off, the address is plain text."),
+            })}${switchRow({
+                name: 'updates', on: switchOn(db, UPDATES_KEY), label: t('Update check'),
+                hint: t('Asks GitHub once a day for a newer version.'),
+                ...(updatesConfigured(deps.app) ? {} : { more: t('Not used in this version.') }),
+            })}
+                <div class="il-set-go"><button type="submit" class="btn il-btn il-btn-go">${t('Save')}</button></div>
+            ${tokenField(raw)}</form>
+            <ul class="il-set-rows" id="connections">${join(rows(v).map(({ name, servers, link, on }) => html`
+                <li class="il-line">
+                    <span><a href="${localUrl(link)}">${name}</a><small>${servers}</small></span>
+                    ${onOff(on, on ? t('On') : t('Off'))}
+                </li>`))}
+            </ul>`);
 }

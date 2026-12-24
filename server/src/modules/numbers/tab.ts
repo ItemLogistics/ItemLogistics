@@ -7,6 +7,7 @@ import { tryParseEnum } from '../../lib/dotnet-enum.ts';
 import type { PageContext } from '../../pages/context.ts';
 import { html, join, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
+import { emptyList, tabHead, windowFoot, windowHead } from '../../pages/sheet.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';
 import { addTemplate, deleteTemplate, editTemplate, MAXIMUM_LENGTH } from './number-templates.ts';
 import { CLIENT_NUMBER, freeNumbers, ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
@@ -35,37 +36,29 @@ function templateRows(db: Db): TemplateRow[] {
 }
 
 const row = ({ texts: { t } }: PageContext, raw: Uint8Array | null, { id, kind, next, categories }: TemplateRow): Html => html`
-                        <tr data-template="${next}">
-                            <td class="fw-semibold font-monospace">${next}</td>
-                            <td>${kind === CLIENT_NUMBER ? t('Clients') : t('Items')}</td>
-                            <td class="text-muted small d-none d-md-table-cell">${categories.length > 0 ? categories.join(', ') : '–'}</td>
-                            <td class="text-end text-nowrap">
-                                <button class="btn btn-sm btn-outline-secondary me-1" data-id="${id}" data-next="${next}"
-                                        onclick="openEditNumberTemplate(this.dataset)" title="${t('Edit')}" aria-label="${t('Edit')}">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <form method="post" class="d-inline" data-next="${next}"
-                                      onsubmit="return confirm(t('Delete the template {0}? The numbers already given stay.', this.dataset.next))" action="/Settings?handler=DeleteNumberTemplate">
-                                    <input type="hidden" name="id" value="${id}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="${t('Delete')}" aria-label="${t('Delete')}">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                    ${tokenField(raw)}
-                                </form>
-                            </td>
-                        </tr>`;
+                    <tr data-template="${next}">
+                        <td class="fw-semibold font-monospace">${next}</td>
+                        <td>${kind === CLIENT_NUMBER ? t('Clients') : t('Items')}</td>
+                        <td class="d-none d-md-table-cell">${categories.length > 0 ? categories.join(', ') : '–'}</td>
+                        <td class="il-set-acts">
+                            <button type="button" class="btn il-btn il-btn-quiet il-btn-sq" data-id="${id}" data-next="${next}"
+                                    onclick="openEditNumberTemplate(this.dataset)" title="${t('Edit')}" aria-label="${t('Edit')}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                            <form method="post" data-next="${next}"
+                                  onsubmit="return confirm(t('Delete the template {0}? The numbers already given stay.', this.dataset.next))" action="/Settings?handler=DeleteNumberTemplate">
+                                <input type="hidden" name="id" value="${id}">
+                                <button type="submit" class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="${t('Delete')}" aria-label="${t('Delete')}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                ${tokenField(raw)}
+                            </form>
+                        </td>
+                    </tr>`;
 
 const list = (ctx: PageContext, raw: Uint8Array | null, rows: readonly TemplateRow[]): Html => {
     const { t } = ctx.texts;
-    return rows.length === 0 ? html`
-    <div class="text-center py-5 text-muted">
-        <i class="bi bi-123 display-4"></i>
-        <p class="mt-2">${t('There are no templates yet.')}</p>
-    </div>` : html`
-    <div class="card">
+    return rows.length === 0 ? emptyList('bi-123', t('There are no templates yet.')) : html`
+    <div class="il-sheet il-set-sheet">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+            <table class="table">
+                <thead>
                     <tr>
                         <th>${t('Next number')}</th>
                         <th>${t('For')}</th>
@@ -81,77 +74,59 @@ const list = (ctx: PageContext, raw: Uint8Array | null, rows: readonly TemplateR
 };
 
 const page = (ctx: PageContext, raw: Uint8Array | null, rows: readonly TemplateRow[]): Html => {
-    const { t } = ctx.texts;
-    return html`
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h5 class="mb-0">${t('Number Templates')}</h5>
-    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addNumberTemplateModal">
-        <i class="bi bi-plus-lg me-1"></i> ${t('Add Template')}
-    </button>
-</div>
-<p class="text-muted small">
-    ${t('A template is written as its next number, such as K-0001. The number at the end counts up, and leading zeros stay: K-0099 is followed by K-0100. Numbers already in use are skipped.')}
-    ${t('The template of an item is chosen where its category is edited.')}
-</p>
+    const { texts } = ctx, { t } = texts;
+    return html`${tabHead(t('Number Templates'), html`<button type="button" class="btn il-btn il-btn-go" data-bs-toggle="modal" data-bs-target="#addNumberTemplateModal"><i class="bi bi-plus-lg" aria-hidden="true"></i>${t('Add Template')}</button>`)}
+    <p class="il-set-say">
+        ${t('A template is written as its next number, such as K-0001. The number at the end counts up, and leading zeros stay: K-0099 is followed by K-0100. Numbers already in use are skipped.')}
+        ${t('The template of an item is chosen where its category is edited.')}
+    </p>
 ${list(ctx, raw, rows)}
 
-<div class="modal fade" id="addNumberTemplateModal" tabindex="-1">
-    <div class="modal-dialog modal-sm">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">${t('Add Template')}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${t('Close')}"></button>
+    <div class="modal fade il-win" id="addNumberTemplateModal" tabindex="-1" aria-labelledby="add-template-title">
+        <div class="modal-dialog">
+            <div class="modal-content">${windowHead(texts, 'add-template-title', t('Add Template'))}
+                <form method="post" action="/Settings?handler=AddNumberTemplate">
+                    <div class="modal-body">
+                        <div class="il-form">
+                            <span class="il-set-label" id="add-template-for">${t('For')}</span>
+                            <div class="il-set-ticks" role="radiogroup" aria-labelledby="add-template-for">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="kind" id="add-template-client" value="${KINDS[CLIENT_NUMBER]}" checked>
+                                    <label class="form-check-label" for="add-template-client">${t('Clients')}</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="kind" id="add-template-item" value="${KINDS[ITEM_NUMBER]}">
+                                    <label class="form-check-label" for="add-template-item">${t('Items')}</label>
+                                </div>
+                            </div>
+                            <label for="add-template-next">${t('Next number')} <span class="text-danger">*</span></label>
+                            <input type="text" name="next" id="add-template-next" class="form-control font-monospace" required
+                                   maxlength="${MAXIMUM_LENGTH}" placeholder="K-0001" autocomplete="off">
+                        </div>
+                    </div>${windowFoot(texts, t('Add'))}
+                    ${tokenField(raw)}
+                </form>
             </div>
-            <form method="post" action="/Settings?handler=AddNumberTemplate">
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <div class="form-label">${t('For')}</div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="radio" name="kind" id="add-template-client" value="${KINDS[CLIENT_NUMBER]}" checked>
-                            <label class="form-check-label" for="add-template-client">${t('Clients')}</label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="radio" name="kind" id="add-template-item" value="${KINDS[ITEM_NUMBER]}">
-                            <label class="form-check-label" for="add-template-item">${t('Items')}</label>
-                        </div>
-                    </div>
-                    <label class="form-label" for="add-template-next">${t('Next number')} <span class="text-danger">*</span></label>
-                    <input type="text" name="next" id="add-template-next" class="form-control font-monospace" required
-                           maxlength="${MAXIMUM_LENGTH}" placeholder="K-0001" autocomplete="off">
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('Cancel')}</button>
-                    <button type="submit" class="btn btn-primary">${t('Add')}</button>
-                </div>
-                ${tokenField(raw)}
-            </form>
         </div>
     </div>
-</div>
 
-<div class="modal fade" id="editNumberTemplateModal" tabindex="-1">
-    <div class="modal-dialog modal-sm">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">${t('Edit Template')}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${t('Close')}"></button>
+    <div class="modal fade il-win" id="editNumberTemplateModal" tabindex="-1" aria-labelledby="edit-template-title">
+        <div class="modal-dialog">
+            <div class="modal-content">${windowHead(texts, 'edit-template-title', t('Edit Template'))}
+                <form method="post" action="/Settings?handler=EditNumberTemplate">
+                    <div class="modal-body">
+                        <input type="hidden" name="id" id="edit-template-id">
+                        <div class="il-form">
+                            <label for="edit-template-next">${t('Next number')} <span class="text-danger">*</span></label>
+                            <input type="text" name="next" id="edit-template-next" class="form-control font-monospace" required
+                                   maxlength="${MAXIMUM_LENGTH}" autocomplete="off">
+                        </div>
+                    </div>${windowFoot(texts, t('Save'))}
+                    ${tokenField(raw)}
+                </form>
             </div>
-            <form method="post" action="/Settings?handler=EditNumberTemplate">
-                <div class="modal-body">
-                    <input type="hidden" name="id" id="edit-template-id">
-                    <label class="form-label" for="edit-template-next">${t('Next number')} <span class="text-danger">*</span></label>
-                    <input type="text" name="next" id="edit-template-next" class="form-control font-monospace" required
-                           maxlength="${MAXIMUM_LENGTH}" autocomplete="off">
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('Cancel')}</button>
-                    <button type="submit" class="btn btn-primary">${t('Save')}</button>
-                </div>
-                ${tokenField(raw)}
-            </form>
         </div>
-    </div>
-</div>`;
+    </div>`;
 };
 
 export const numbersTab: TabContent = {

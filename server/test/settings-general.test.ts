@@ -98,7 +98,7 @@ test('the saved values are shown as text, the token never, only that there is on
     setting(file, 'ntfy.notify.login', 'True');
     const general = await (await ask(GENERAL)).text(), notifications = await (await ask(NOTIFICATIONS)).text();
     assert.ok(general.includes(`value="https://a.example.test/${escaped}"`));
-    assert.ok(general.includes(`<span class="text-muted d-block">https://b.example.test/${escaped}</span>`));
+    assert.ok(general.includes(`<small>https://b.example.test/${escaped}</small>`));
     assert.ok(notifications.includes(`value="https://b.example.test/${escaped}"`) && notifications.includes(`name="ntfyTopic" class="form-control" value="${escaped}"`));
     assert.deepEqual([...notifications.matchAll(/id="ntfy-(\w+)"[^>]*? checked/g)].map((m) => m[1]), ['lost']);
     assert.ok(notifications.includes('onclick="clearToken()"') && notifications.includes('Token is set.'));
@@ -116,9 +116,9 @@ async function card(ask: (query: string) => Promise<Response>) {
     const page = await (await ask(GENERAL)).text();
     return {
         page,
-        on: Object.fromEntries([...page.matchAll(/<a href="([^"]*)">([^<]*)<\/a><span class="text-muted d-block">([^<]*)<\/span><\/span>\s*<span class="badge (bg-\w+)">([^<]*)</g)]
+        on: Object.fromEntries([...page.matchAll(/<a href="([^"]*)">([^<]*)<\/a><small>([^<]*)<\/small><\/span>\s*<span class="il-st( il-st-ok)?"><i class="bi [\w-]+" aria-hidden="true"><\/i>([^<]*)</g)]
             .map(([, link, name, servers, color, state]) => {
-                assert.equal(color, state === 'On' ? 'bg-success' : 'bg-secondary', name);
+                assert.equal(color, state === 'On' ? ' il-st-ok' : undefined, name);
                 // The product lookup has a row for each service, which is named by its server
                 const row = name === 'Online Product Lookup' ? servers! : name!;
                 return [row.replaceAll('&#39;', "'").replaceAll('&amp;', '&'), [state === 'On', servers, link!.replaceAll('&amp;', '&')]];

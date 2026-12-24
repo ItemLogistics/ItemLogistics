@@ -6,8 +6,9 @@ import { queryValues } from '../../lib/aspnet-query.ts';
 import { trimNet } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import type { PageContext } from '../../pages/context.ts';
-import { html, join, type Html } from '../../pages/html.ts';
+import { attrs, html, join, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
+import { emptyList, tabHead, windowFoot, windowHead } from '../../pages/sheet.ts';
 import * as categories from '../../stock/categories.ts';
 import { flag as truth, intOrNull, textOrNull as columnText } from '../../stock/dto.ts';
 import { setItemCategory as putItem } from '../../stock/item-fields.ts';
@@ -15,7 +16,7 @@ import { int32 } from '../../stock/items.ts';
 import { freeNumbers, isOn, ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
 import { flag, jsonAnswer, number, textOrNull } from './answer.ts';
 import { bookClick, bookForm } from './booking.ts';
-import { itemWindow, pageSizes, twoLists } from './item-list.ts';
+import { itemWindow, pager, PAGERS, twoLists } from './item-list.ts';
 import type { Request, Run, TabContent } from './types.ts';
 
 const TAB = 'categories';
@@ -49,164 +50,120 @@ const templates = (db: Db): Template[] => (!isOn(db) ? [] : numberTemplates(db).
 
 // The colour is written as on the other pages
 const row = ({ texts: { t } }: PageContext, raw: Uint8Array | null, c: CategoryRow, template: Template | undefined): Html => html`
-                            <tr>
-                                <td class="fw-semibold">${c.color === null || c.color === '' ? '' : html`
-                                    <span class="me-2 d-inline-block rounded-circle" style="width:12px;height:12px;background:${c.color};vertical-align:middle"></span>`}
-                                    ${c.name}${template === undefined ? '' : html`
-                                    <span class="text-muted small ms-2 text-nowrap" title="${t('Number template')}"><i class="bi bi-123"></i> ${template.next}</span>`}
-                                </td>
-                                <td class="text-muted small">${c.color ?? '—'}</td>
-                                <td class="text-end">
-                                    <button class="btn btn-sm btn-outline-primary me-1 js-manage-category"
-                                            data-id="${c.id}" data-name="${c.name}"
-                                            title="${t('Manage items')}">
-                                        <i class="bi bi-list-ul"></i>
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-secondary me-1 js-edit-category"
-                                            data-id="${c.id}" data-name="${c.name}" data-color="${c.color ?? ''}" data-template="${c.templateId ?? ''}"
-                                            data-location-required="${c.locationRequired ? 'true' : 'false'}"
-                                            title="${t('Edit')}">
-                                        <i class="bi bi-pencil"></i>
-                                    </button>
-                                    <form method="post" class="d-inline" data-name="${c.name}"
-                                          onsubmit="return confirm(t('Delete category \\'{0}\\'? Items in this category will become uncategorized.', this.dataset.name))" action="/Settings?handler=DeleteCategory">
-                                        <input type="hidden" name="categoryId" value="${c.id}">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="${t('Delete')}">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                        ${tokenField(raw)}
-                                    </form>
-                                </td>
-                            </tr>`;
+                    <tr>
+                        <td class="fw-semibold"><span class="il-set-dot"${attrs({ style: c.color === null || c.color === '' ? null : `background:${c.color}` })}></span>${c.name}${template === undefined ? '' : html`
+                            <span class="text-muted small fw-normal ms-2 text-nowrap" title="${t('Number template')}"><i class="bi bi-123" aria-hidden="true"></i> ${template.next}</span>`}
+                        </td>
+                        <td class="text-muted d-none d-sm-table-cell">${c.color ?? '—'}</td>
+                        <td class="il-set-acts">
+                            <button type="button" class="btn il-btn il-btn-quiet il-btn-sq js-manage-category" data-id="${c.id}" data-name="${c.name}" title="${t('Manage items')}"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+                            <button type="button" class="btn il-btn il-btn-quiet il-btn-sq js-edit-category"
+                                    data-id="${c.id}" data-name="${c.name}" data-color="${c.color ?? ''}" data-template="${c.templateId ?? ''}"
+                                    data-location-required="${c.locationRequired ? 'true' : 'false'}"
+                                    title="${t('Edit')}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                            <form method="post" data-name="${c.name}"
+                                  onsubmit="return confirm(t('Delete category \\'{0}\\'? Items in this category will become uncategorized.', this.dataset.name))" action="/Settings?handler=DeleteCategory">
+                                <input type="hidden" name="categoryId" value="${c.id}">
+                                <button type="submit" class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="${t('Delete')}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                ${tokenField(raw)}
+                            </form>
+                        </td>
+                    </tr>`;
 
 function* list(ctx: PageContext, raw: Uint8Array | null, rows: readonly CategoryRow[], known: readonly Template[]): Generator<Html> {
     const { t } = ctx.texts;
     if (rows.length === 0) {
-        yield html`
-        <div class="text-center py-5 text-muted">
-            <i class="bi bi-tags display-4"></i>
-            <p class="mt-2">${t('No categories yet. Add one to start organizing your inventory.')}</p>
-        </div>`;
+        yield emptyList('bi-tags', t('No categories yet. Add one to start organizing your inventory.'));
         return;
     }
     yield html`
-        <div class="card">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>${t('Name')}</th>
-                            <th>${t('Color')}</th>
-                            <th class="text-end">${t('Actions')}</th>
-                        </tr>
-                    </thead>
-                    <tbody id="cats-tbody">`;
+    <div class="il-sheet il-set-sheet">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>${t('Name')}</th>
+                        <th class="d-none d-sm-table-cell">${t('Color')}</th>
+                        <th class="text-end">${t('Actions')}</th>
+                    </tr>
+                </thead>
+                <tbody id="cats-tbody">`;
     for (const category of rows) yield row(ctx, raw, category, known.find((template) => template.id === category.templateId));
     yield html`
-                    </tbody>
-                </table>
-            </div>
-            <div class="d-flex align-items-center justify-content-between px-3 py-2 border-top small text-muted" id="cats-pg-bar">
-                <span id="cats-pg-range"></span>
-                <div class="d-flex align-items-center gap-1">
-                    <select class="form-select form-select-sm py-0" style="width:auto" onchange="pgSz('cats-pg',this.value)">${pageSizes(ctx.texts, 10)}
-                    </select>
-                    <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="cats-pg-prev" onclick="pgGo('cats-pg',-1)">&#8249;</button>
-                    <span class="px-1" id="cats-pg-lbl"></span>
-                    <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="cats-pg-next" onclick="pgGo('cats-pg',1)">&#8250;</button>
-                </div>
-            </div>
-        </div>`;
+                </tbody>
+            </table>
+        </div>${pager(ctx.texts, PAGERS.categories, 10)}
+    </div>`;
 }
 
 /** The colours to pick from; the hidden field color holds the chosen one. */
 const colorField = ({ texts: { t } }: PageContext, prefix: 'addCat' | 'editCat'): Html => html`
-                        <div class="mb-3">
-                            <label class="form-label">${t('Color')} <span class="text-muted small">${t('(optional)')}</span></label>
-                            <input type="hidden" name="color" id="${prefix}Color" value="">
-                            <div class="d-flex flex-wrap gap-1" id="${prefix}Swatches">
-                                <button type="button" class="swatch-btn" data-color="" title="${t('None')}"
-                                        style="width:28px;height:28px;border-radius:4px;background:#f8f9fa;border:2px solid #dee2e6;"></button>${join(COLORS.map((color) => html`
-                                <button type="button" class="swatch-btn" data-color="${color}" title="${color}"
-                                        style="width:28px;height:28px;border-radius:4px;background:${color};border:2px solid transparent;"></button>`))}
-                            </div>
-                        </div>`;
+                            <span class="il-set-label" id="${prefix}ColorLabel">${t('Color')} <small>${t('(optional)')}</small></span>
+                            <div>
+                                <input type="hidden" name="color" id="${prefix}Color" value="">
+                                <div class="il-set-colors" id="${prefix}Swatches" role="group" aria-labelledby="${prefix}ColorLabel">
+                                    <button type="button" class="swatch-btn" data-color="" title="${t('None')}" aria-pressed="true"><i class="bi bi-slash-lg" aria-hidden="true"></i></button>${join(COLORS.map((color) => html`
+                                    <button type="button" class="swatch-btn" data-color="${color}" title="${color}" aria-pressed="false" style="background:${color}"></button>`))}
+                                </div>
+                            </div>`;
 
 /** The number template of the category. Only sent when it is shown, so a category keeps its own while the module is off. */
 const templateField = ({ texts: { t } }: PageContext, id: string, forItems: readonly Template[]): Html => (forItems.length === 0 ? html`` : html`
-<div class="mt-3">
-    <label class="form-label" for="${id}">${t('Number template')}</label>
-    <select name="numberTemplateId" id="${id}" class="form-select">
-        <option value="">${t('None')}</option>${join(forItems.map((template) => html`
-        <option value="${template.id}">${template.next}</option>`))}
-    </select>
-    <div class="form-text">${t('New items in this category are offered the next number.')}</div>
-</div>`);
+                            <label for="${id}">${t('Number template')}</label>
+                            <div>
+                                <select name="numberTemplateId" id="${id}" class="form-select" aria-describedby="${id}-hint">
+                                    <option value="">${t('None')}</option>${join(forItems.map((template) => html`
+                                    <option value="${template.id}">${template.next}</option>`))}
+                                </select>
+                                <div class="form-text" id="${id}-hint">${t('New items in this category are offered the next number.')}</div>
+                            </div>`);
 
-const manageWindow = ({ texts: { t, THtml } }: PageContext): Html => itemWindow({
-    id: 'manageCategoryModal', prefix: 'mgr-cat', title: THtml('Items in {0}', html`<span id="mgr-cat-name"></span>`),
-    inside: t('Currently in this category'), others: t('Add an item to this category'),
-    add: html`<button type="button" class="btn btn-sm btn-primary flex-shrink-0" onclick="mgrCatAddItem()">
-                                <i class="bi bi-plus-lg me-1"></i>${t('Add')}
-                            </button>`,
+const manageWindow = ({ texts }: PageContext): Html => itemWindow(texts, {
+    id: 'manageCategoryModal', prefix: 'mgr-cat', list: 'mgr-cat-in-list', title: texts.THtml('Items in {0}', html`<span id="mgr-cat-name"></span>`),
+    inside: texts.t('Currently in this category'), others: texts.t('Add an item to this category'),
+    add: html`<button type="button" class="btn il-btn" onclick="mgrCatAddItem()">`,
 });
 
 const windows = (ctx: PageContext, raw: Uint8Array | null, forItems: readonly Template[]): Html => {
-    const { t } = ctx.texts;
+    const { texts } = ctx, { t } = texts;
     return html`${manageWindow(ctx)}
 
-    <div class="modal fade" id="addCategoryModal" tabindex="-1">
-        <div class="modal-dialog modal-sm">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">${t('Add Category')}</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
+    <div class="modal fade il-win" id="addCategoryModal" tabindex="-1" aria-labelledby="add-category-title">
+        <div class="modal-dialog">
+            <div class="modal-content">${windowHead(texts, 'add-category-title', t('Add Category'))}
                 <form method="post" action="/Settings?handler=AddCategory">
                     <div class="modal-body">
-                        <div class="mb-3">
-                            <label class="form-label">${t('Name')} <span class="text-danger">*</span></label>
-                            <input name="name" class="form-control" required maxlength="100">
-                        </div>${colorField(ctx, 'addCat')}
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="locationRequired" value="true" id="addCatLocationRequired">
-                            <label class="form-check-label" for="addCatLocationRequired">${t('Items need a location')}</label>
-                        </div>${templateField(ctx, 'addCatNumberTemplate', forItems)}
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('Cancel')}</button>
-                        <button type="submit" class="btn btn-primary">${t('Create')}</button>
-                    </div>
+                        <div class="il-form">
+                            <label for="add-category-name">${t('Name')} <span class="text-danger">*</span></label>
+                            <input name="name" id="add-category-name" class="form-control" required maxlength="100">${colorField(ctx, 'addCat')}
+                            <div class="form-check il-full">
+                                <input class="form-check-input" type="checkbox" name="locationRequired" value="true" id="addCatLocationRequired">
+                                <label class="form-check-label" for="addCatLocationRequired">${t('Items need a location')}</label>
+                            </div>${templateField(ctx, 'addCatNumberTemplate', forItems)}
+                        </div>
+                    </div>${windowFoot(texts, t('Create'))}
                     ${tokenField(raw)}
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="modal fade" id="editCategoryModal" tabindex="-1">
-        <div class="modal-dialog modal-sm">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">${t('Edit Category')}</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
+    <div class="modal fade il-win" id="editCategoryModal" tabindex="-1" aria-labelledby="edit-category-title">
+        <div class="modal-dialog">
+            <div class="modal-content">${windowHead(texts, 'edit-category-title', t('Edit Category'))}
                 <form method="post" action="/Settings?handler=EditCategory">
                     <input type="hidden" name="categoryId" id="editCatId">
                     <div class="modal-body">
-                        <div class="mb-3">
-                            <label class="form-label">${t('Name')} <span class="text-danger">*</span></label>
-                            <input name="name" id="editCatName" class="form-control" required maxlength="100">
-                        </div>${colorField(ctx, 'editCat')}
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="locationRequired" value="true" id="editCatLocationRequired">
-                            <input type="hidden" name="locationRequired" value="false">
-                            <label class="form-check-label" for="editCatLocationRequired">${t('Items need a location')}</label>
-                        </div>${templateField(ctx, 'editCatNumberTemplate', forItems)}
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('Cancel')}</button>
-                        <button type="submit" class="btn btn-primary">${t('Save')}</button>
-                    </div>
+                        <div class="il-form">
+                            <label for="editCatName">${t('Name')} <span class="text-danger">*</span></label>
+                            <input name="name" id="editCatName" class="form-control" required maxlength="100">${colorField(ctx, 'editCat')}
+                            <div class="form-check il-full">
+                                <input class="form-check-input" type="checkbox" name="locationRequired" value="true" id="editCatLocationRequired">
+                                <input type="hidden" name="locationRequired" value="false">
+                                <label class="form-check-label" for="editCatLocationRequired">${t('Items need a location')}</label>
+                            </div>${templateField(ctx, 'editCatNumberTemplate', forItems)}
+                        </div>
+                    </div>${windowFoot(texts, t('Save'))}
                     ${tokenField(raw)}
                 </form>
             </div>
@@ -216,14 +173,7 @@ const windows = (ctx: PageContext, raw: Uint8Array | null, forItems: readonly Te
 
 function* page(ctx: PageContext, raw: Uint8Array | null, rows: readonly CategoryRow[], known: readonly Template[]): Generator<Html> {
     const { t } = ctx.texts;
-    yield html`
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5 class="mb-0">${t('Categories')}</h5>
-        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
-            <i class="bi bi-plus-lg me-1"></i> ${t('Add Category')}
-        </button>
-    </div>
-`;
+    yield tabHead(t('Categories'), html`<button type="button" class="btn il-btn il-btn-go" data-bs-toggle="modal" data-bs-target="#addCategoryModal"><i class="bi bi-plus-lg" aria-hidden="true"></i>${t('Add Category')}</button>`);
     yield* list(ctx, raw, rows, known);
     yield windows(ctx, raw, known.filter((template) => template.forItems));
 }

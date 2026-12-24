@@ -8,8 +8,8 @@ function copyEmbedCode(btn) {
     var input = document.getElementById('embed-code');
     if (!input) return;
     navigator.clipboard.writeText(input.value).then(function () {
-        btn.innerHTML = '<i class="bi bi-check"></i> ' + t('Copied');
-        setTimeout(function () { btn.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 2000);
+        btn.innerHTML = '<i class="bi bi-check" aria-hidden="true"></i>' + t('Copied');
+        setTimeout(function () { btn.innerHTML = '<i class="bi bi-clipboard" aria-hidden="true"></i>'; }, 2000);
     });
 }
 
@@ -27,7 +27,7 @@ function copyEmbedCode(btn) {
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
                     if (!d.success) { chk.checked = !isPublic; }
-                    var countEl = document.querySelector('.card-header .text-muted.small');
+                    var countEl = document.getElementById('pubview-count');
                     if (countEl) {
                         var checks = document.querySelectorAll('.public-item-toggle:checked').length;
                         var total  = document.querySelectorAll('.public-item-toggle').length;

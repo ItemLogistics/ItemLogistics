@@ -150,15 +150,23 @@ await go('publicview');
 const toggle = page.locator('.public-item-toggle').first(), was = await toggle.isChecked(), id = await toggle.getAttribute('data-item-id');
 const shown = () => page.locator('.public-item-toggle:checked').count(), n = await shown();
 await Promise.all([page.waitForResponse(r => r.url().includes('TogglePublicItem')), toggle.click()]);
-ok(await soon(async () => (await page.locator('.card-header .text-muted.small').first().innerText()).startsWith(String(n + (was ? -1 : 1)))), 'the counter of the public view follows the switch');
+ok(await soon(async () => (await page.locator('#pubview-count').innerText()).startsWith(String(n + (was ? -1 : 1)))), 'the counter of the public view follows the switch');
 await go('publicview'); ok(await page.locator(`.public-item-toggle[data-item-id="${id}"]`).isChecked() !== was, 'and the switch is saved');
+await page.locator('#pubview-tbody tr').first().locator('td').nth(1).click();
+ok(await page.locator('.public-item-toggle').first().isChecked() !== was, 'a click on the name does not show or hide the item');
+// The chosen colour is marked, and has the ring of the keyboard like every other
+await go('categories'); await page.locator('[data-bs-target="#addCategoryModal"]').click(); await modal('addCategoryModal');
+const ring = () => page.evaluate(() => { const e = document.activeElement, s = getComputedStyle(e); return `${e.className} ${e.getAttribute('aria-pressed')} ${s.outlineStyle} ${s.outlineWidth} ${s.borderTopWidth}`; });
+await page.locator('#addCatSwatches .swatch-btn').nth(1).focus(); await page.keyboard.press('Shift+Tab'); const none = await ring();
+await page.keyboard.press('Tab'); const plain = await ring(); await page.keyboard.press('Space'); const chosen = await ring();
+ok(none === 'swatch-btn true solid 3px 2px' && plain === 'swatch-btn false solid 3px 0px' && chosen === none, 'the ring of the keyboard is seen on the chosen colour, too', [none, plain, chosen].join(' | '));
 
 // Vendors, webhooks and the tables of the modules
 await go('vendors'); await page.locator('button[onclick="openVendorEdit(null)"]').click(); await modal('vendorEditModal');
 await page.fill('#vendor-name', 'E2E <b>Vendor</b>'); await page.click('#vendor-save-btn');
 const vendor = page.locator('#vendors-tbody tr', { hasText: 'E2E <b>Vendor</b>' });
 ok(await soon(async () => await vendor.count() === 1), 'a vendor is added, its name only text');
-await vendor.locator('button[onclick*="Delete"], button.btn-outline-danger').first().click(); await modal('vendorDeleteModal');
+await vendor.locator('button[onclick*="Delete"]').first().click(); await modal('vendorDeleteModal');
 await page.locator('button[onclick="deleteVendor()"]').click(); ok(await soon(async () => await vendor.count() === 0), 'and deleted');
 await go('modules&section=webhooks'); await page.fill('#wh-url', 'http://127.0.0.1:9/e2e-hook'); await page.locator('button[onclick="addWebhook()"]').click();
 const hook = page.locator('#wh-tbody tr', { hasText: 'e2e-hook' });
@@ -196,11 +204,37 @@ for (const [section, link, to] of [['numbers', 'Manage Number Templates', '/Sett
 // On a phone. #content-wrapper is what scrolls in this layout: the document keeps its width, however wide the page is
 await page.setViewportSize({ width: 390, height: 844 });
 db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.email.enabled', 'true', '2026-01-01 00:00:00')");
-for (const section of ['', 'sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'numbers', 'maintenance', 'email', 'lookup']) {
-  await go(section === '' ? 'modules' : `modules&section=${section}`); await page.waitForLoadState('networkidle');
-  const wide = await page.evaluate(() => Math.max(...[document.documentElement, document.getElementById('content-wrapper')].map(e => e.scrollWidth - e.clientWidth)));
-  ok(wide <= 0 && await page.locator('.alert-warning a[href="/Settings?tab=modules"]').count() === 0, `${section || 'the list'}: no sideways scrolling at 390 px`, `${wide} px`);
+const tabs = ['general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags', 'locations', 'numbers', 'vendors', 'info', 'account'];
+for (const where of [...tabs, ...['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'numbers', 'maintenance', 'email', 'lookup'].map(section => `modules&section=${section}`)]) {
+  await go(where); await page.waitForLoadState('networkidle');
+  const got = await page.evaluate(() => {
+    const main = document.querySelector('.page-content'), shown = [...main.querySelectorAll('.il-btn')].filter(e => e.checkVisibility());
+    return {
+      wide: Math.max(...[document.documentElement, document.getElementById('content-wrapper')].map(e => e.scrollWidth - e.clientWidth)),
+      low: shown.filter(e => e.getBoundingClientRect().height < 43.5).map(e => e.innerText.trim() || e.title),
+      empty: shown.filter(e => !e.innerText.trim() && ![...e.querySelectorAll('.bi')].some(i => i.checkVisibility())).map(e => e.outerHTML.slice(0, 90)),
+    };
+  });
+  ok(got.wide <= 0 && !got.low.length && !got.empty.length && await page.locator('.alert-warning a[href="/Settings?tab=modules"]').count() === 0,
+    `${where}: at 390 px no sideways scrolling, buttons for a finger, none without a text or an icon`, JSON.stringify(got));
 }
+// What has no column there stands below the name
+await go('modules&section=api');
+await page.evaluate(async () => {
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  await post('/api/apikeys', { name: 'E2E Phone' }); await post('/api/webhooks', { url: 'http://127.0.0.1:9/e2e-phone', secret: 'x', events: 'item.lost,item.found' });
+});
+const [{ Prefix: prefix }] = db("SELECT Prefix FROM ApiKeys WHERE Name='E2E Phone'");
+for (const [section, name, wanted] of [['api', 'E2E Phone', [prefix, 'Created: ', 'Last used: never']], ['webhooks', 'e2e-phone', ['item.lost, item.found', 'Signed']]]) {
+  await go(`modules&section=${section}`); const line = page.locator('.page-content tbody tr', { hasText: name }); await line.waitFor({ timeout: WAIT_MS });
+  const text = await line.innerText();    // only what is shown
+  ok(wanted.every(w => text.includes(w)), `${section}: on a phone a row still says ${section === 'api' ? 'which key it is' : 'what it gets'}`, text);
+}
+db("DELETE FROM ApiKeys WHERE Name='E2E Phone'"); db("DELETE FROM WebhookEndpoints WHERE Url LIKE '%e2e-phone'");
+// The side list is a select there, and goes to the tab
+await go('general'); const side = page.locator('select:has(option[value="/Settings?tab=tags"])');
+await side.selectOption('/Settings?tab=tags'); await page.waitForURL('**/Settings?tab=tags');
+ok(await side.isVisible() && await side.inputValue() === '/Settings?tab=tags' && !await page.locator('a.il-line[href="/Settings?tab=tags"]').isVisible(), 'on a phone the list of the tabs is a select');
 db("DELETE FROM AppSettings WHERE Key='module.email.enabled'");
 await page.setViewportSize({ width: 1280, height: 720 });
 // A module that is off: the section says only that, with the way to switch it on

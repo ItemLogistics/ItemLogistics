@@ -2,7 +2,7 @@
 // The server is ../mail-routes.ts (site.js adds the token). The page never gets the stored password, only whether there
 // is one; an empty field keeps it, but not for another server name. The checks here only help with the form: the server
 // makes them all again and says what is wrong. The test mail uses the saved settings, so changes not saved yet are named
-// beside its button. The card below (mail-notify.js) hears of a save and of a test mail that got through.
+// beside its button. The sheet below (mail-notify.js) hears of a save and of a test mail that got through.
 (function () {
     var box = document.getElementById('mail-settings');
     if (!box) return;
@@ -16,29 +16,24 @@
         return e;
     }
 
-    function card(title, icon) {
-        var c = el('div', 'card mb-3'), head = el('div', 'card-header fw-semibold');
-        if (icon) head.appendChild(el('i', 'bi ' + icon + ' me-2'));
-        head.appendChild(document.createTextNode(title));
-        c.appendChild(head);
-        c.body = c.appendChild(el('div', 'card-body'));
+    // A sheet with its name; "body" is what goes below that
+    function sheet(title) {
+        var c = el('section', 'il-sheet il-set-sheet');
+        c.appendChild(el('div', 'il-grp')).appendChild(el('h2', '', title));
+        c.body = c.appendChild(el('div', 'il-set-body'));
         return c;
     }
 
-    // A labelled field in the form, with an optional line under it
-    function field(form, id, label, input, hint) {
-        var row = el('div', 'mb-3'), l = el('label', 'form-label small mb-1', label);
+    // A label and its field in the grid of the form, with an optional line under the field
+    function field(grid, id, label, input, hint) {
+        var l = grid.appendChild(el('label', '', label)), cell = hint ? grid.appendChild(el('div', '')) : grid;
         l.htmlFor = input.id = 'mail-' + id;
-        input.style.maxWidth = '420px';
-        row.appendChild(l);
-        row.appendChild(input);
+        cell.appendChild(input);
         if (hint) {
-            var h = el('div', 'form-text', hint);
+            var h = cell.appendChild(el('div', 'form-text', hint));
             h.id = input.id + '-hint';
             input.setAttribute('aria-describedby', h.id);
-            row.appendChild(h);
         }
-        form.appendChild(row);
         return input;
     }
 
@@ -58,7 +53,7 @@
         return function (kind, message) {
             status.textContent = '';
             if (!message) return;
-            var alert = status.appendChild(el('div', 'alert alert-' + kind + ' py-2 small mt-3 mb-0 text-break'));
+            var alert = status.appendChild(el('div', 'alert alert-' + kind + ' mt-3 mb-0 text-break'));
             fillAlert(alert, message);
         };
     }
@@ -77,12 +72,13 @@
     function draw(saved, message) {
         var smtp = saved.smtp;
         box.textContent = '';
-        var settings = box.appendChild(card(t('Email Delivery'), 'bi-envelope'));
-        settings.body.appendChild(el('p', 'text-muted small', t("Sends emails through your own mail server or your provider's: password reset links, notifications and the summary.")));
+        var settings = box.appendChild(sheet(t('Email Delivery')));
+        settings.body.appendChild(el('p', 'il-set-say', t("Sends emails through your own mail server or your provider's: password reset links, notifications and the summary.")));
         var form = settings.body.appendChild(el('form', ''));
         form.id = 'mail-form';
+        var grid = form.appendChild(el('div', 'il-form'));
 
-        var host = field(form, 'host', t('Server'), text('text', smtp.host, 253, 'mail.example.com'));
+        var host = field(grid, 'host', t('Server'), text('text', smtp.host, 253, 'mail.example.com'));
         host.required = true;
         host.spellcheck = false;
         host.autocapitalize = 'off';
@@ -93,36 +89,35 @@
             security.appendChild(option);
         });
         security.value = smtp.security;
-        field(form, 'security', t('Encryption'), security);
-        var port = field(form, 'port', t('Port'), text('number', String(smtp.port)));
+        field(grid, 'security', t('Encryption'), security);
+        var port = field(grid, 'port', t('Port'), text('number', String(smtp.port)));
         port.min = 1;
         port.max = 65535;
         port.required = true;
-        var user = field(form, 'user', t('User name (optional)'), text('text', smtp.user, 320), t('Leave the user name empty for a server without a login.'));
+        var user = field(grid, 'user', t('User name (optional)'), text('text', smtp.user, 320), t('Leave the user name empty for a server without a login.'));
         user.autocomplete = 'off';
         user.spellcheck = false;
         user.autocapitalize = 'off';
-        var password = field(form, 'password', t('Password'), text('password', '', 1024),
+        var password = field(grid, 'password', t('Password'), text('password', '', 1024),
             t('The password is stored as plain text and is part of every backup. Use an account that can only send.'));
         password.autocomplete = 'new-password';
-        var from = field(form, 'from', t('From address'), text('email', saved.fromAddress, 320, 'no-reply@example.com'));
+        var from = field(grid, 'from', t('From address'), text('email', saved.fromAddress, 320, 'no-reply@example.com'));
         from.required = true;
-        var name = field(form, 'name', t('From name') + ' ' + t('(optional)'), text('text', saved.fromName, 200, 'ItemLogistics'));
+        var name = field(grid, 'name', t('From name') + ' ' + t('(optional)'), text('text', saved.fromName, 200, 'ItemLogistics'));
         baseUrl.classList.remove('d-none');
-        form.appendChild(baseUrl);
-        var save = form.appendChild(el('button', 'btn btn-primary', t('Save')));
+        grid.appendChild(baseUrl);
+        var save = form.appendChild(el('div', 'il-set-go')).appendChild(el('button', 'btn il-btn il-btn-go', t('Save')));
         save.type = 'submit';
         save.id = 'mail-save';
         var say = alertIn(form);
 
-        var test = box.appendChild(card(t('Send test email')));
-        var testForm = test.body.appendChild(el('form', 'd-flex gap-2 flex-wrap align-items-center'));
+        var test = box.appendChild(sheet(t('Send test email')));
+        var testForm = test.body.appendChild(el('form', 'il-set-add'));
         var to = testForm.appendChild(text('email', '', 320, 'you@example.com'));
         to.id = 'mail-to';
         to.required = true;
-        to.style.maxWidth = '320px';
         to.setAttribute('aria-label', t('Send test email'));
-        var go = testForm.appendChild(el('button', 'btn btn-outline-primary', t('Send test')));
+        var go = testForm.appendChild(el('button', 'btn il-btn', t('Send test')));
         go.type = 'submit';
         go.id = 'mail-test';
         var unsaved = testForm.appendChild(el('span', 'small text-muted d-none', t('Save first. The test uses the saved settings.')));

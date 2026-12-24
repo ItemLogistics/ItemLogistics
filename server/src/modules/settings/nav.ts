@@ -1,7 +1,9 @@
-// The Settings page around its tab (#65 step 11), a 1:1 port of the first 120 lines of Index.cshtml: the title, the two
-// messages the address carries, and the navigation (a select on a phone). The two list the same tabs in the same order.
+// The Settings page around its tab (#65 step 11): the title, the list of the tabs (pages/side-list.ts), and above the tab the
+// two messages the address carries.
 import type { PageContext } from '../../pages/context.ts';
-import { attrs, html, join, type Html } from '../../pages/html.ts';
+import { html, type Html } from '../../pages/html.ts';
+import { settingsStyle } from '../../pages/sheet.ts';
+import { sideList } from '../../pages/side-list.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import type { ModuleMap } from '../registry.ts';
 import { isAdmin, isWriter } from './roles.ts';
@@ -49,33 +51,24 @@ function groups({ t }: PageTexts, visitor: Visitor, modules: ModuleMap): Group[]
     ];
 }
 
-const message = (kind: 'success' | 'danger', text: string | null): Html => (text === null ? html`` : html`
+const message = (t: PageTexts['t'], kind: 'success' | 'danger', text: string | null): Html => (text === null ? html`` : html`
     <div class="alert alert-${kind} alert-dismissible fade show">
-        ${text}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <i class="bi ${kind === 'success' ? 'bi-check-circle' : 'bi-exclamation-triangle'}" aria-hidden="true"></i>${text}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="${t('Close')}"></button>
     </div>`);
 
 /** Everything before the tab. */
 export function settingsHead(ctx: PageContext, visitor: Visitor, { tab, success, error }: NavState): Html {
-    const shown = groups(ctx.texts, visitor, ctx.modules);
-    return html`
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h1 class="h3 mb-0">${ctx.texts.t('Settings')}</h1>
+    const { t } = ctx.texts;
+    return html`${settingsStyle(ctx)}
+<div class="il-inv-head">
+    <h1 class="mb-0">${t('Settings')}</h1>
 </div>
-${message('success', success)}${message('danger', error)}
 
-<select class="form-select page-sidenav-select" onchange="location.href=this.value">${join(shown.flatMap(({ links }) => links).map((link) => html`
-    <option value="/Settings?tab=${link.tab}"${attrs({ selected: link.tab === tab ? 'selected' : null })}>${link.label}</option>`))}
-</select>
-
-<div class="page-layout">
-<nav class="page-sidenav">${join(shown.map(({ title, links }) => html`${title === null ? '' : html`
-    <div class="page-sidenav-section">${title}</div>`}${join(links.map((link) => html`
-    <a href="/Settings?tab=${link.tab}" class="nav-link ${link.tab === tab ? 'active' : ''}">
-        <i class="bi ${link.icon}"></i> ${link.label}
-    </a>`))}`))}
-</nav>
-<div class="page-content">
+<div class="page-layout">${sideList(t('Settings'), groups(ctx.texts, visitor, ctx.modules).map(({ title, links }) => ({
+        title, links: links.map((link) => ({ href: `/Settings?tab=${link.tab}`, icon: link.icon, label: link.label, active: link.tab === tab })),
+    })))}
+<div class="page-content il-rep il-set">${message(t, 'success', success)}${message(t, 'danger', error)}
 `;
 }
 

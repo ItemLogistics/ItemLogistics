@@ -9,6 +9,7 @@
 import { changeOwnPassword, MIN_PASSWORD, ownPassword } from '../../accounts/users.ts';
 import { html, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
+import { sheet } from '../../pages/sheet.ts';
 import { isRefused } from '../../signin/brake.ts';
 import { candidateTokens } from '../../signin/logout.ts';
 import { waitText } from '../../signin/pages/login.ts';
@@ -20,32 +21,19 @@ import type { Request, Run, TabContent, View } from './types.ts';
 const TAB = 'account';
 
 function body({ ctx: { texts: { t } }, raw }: View): Html {
-    return html`
-    <div class="row g-4" style="max-width: 520px;">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header fw-semibold">${t('Change Password')}</div>
-                <div class="card-body">
-                    <form method="post" action="/Settings?handler=ChangePassword">
-                        <div class="mb-3">
-                            <label class="form-label">${t('Current Password')}</label>
-                            <input name="CurrentPassword" class="form-control" type="password" required />
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">${t('New Password')}</label>
-                            <input name="NewPassword" class="form-control" type="password" minlength="8" required />
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">${t('Confirm Password')}</label>
-                            <input name="ConfirmPassword" class="form-control" type="password" required />
-                        </div>
-                        <button type="submit" class="btn btn-primary">${t('Update Password')}</button>
-                        ${tokenField(raw)}
-                    </form>
+    return sheet(t('Change Password'), html`
+            <form method="post" action="/Settings?handler=ChangePassword">
+                <div class="il-form">
+                    <label for="own-password">${t('Current Password')}</label>
+                    <input id="own-password" name="CurrentPassword" class="form-control" type="password" required />
+                    <label for="own-password-new">${t('New Password')}</label>
+                    <input id="own-password-new" name="NewPassword" class="form-control" type="password" minlength="8" required />
+                    <label for="own-password-again">${t('Confirm Password')}</label>
+                    <input id="own-password-again" name="ConfirmPassword" class="form-control" type="password" required />
                 </div>
-            </div>
-        </div>
-    </div>`;
+                <div class="il-set-go"><button type="submit" class="btn il-btn il-btn-go">${t('Update Password')}</button></div>
+                ${tokenField(raw)}
+            </form>`);
 }
 
 export const accountTab: TabContent = { body };

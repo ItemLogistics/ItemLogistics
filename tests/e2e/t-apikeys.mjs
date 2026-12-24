@@ -59,7 +59,7 @@ const second = await reveal();
 ok(second !== first && second.startsWith('inv_'), 'rotate: a new key');
 ok(await use(second) === '200' && await use(first) === '200', 'rotate: the new and, for 1 hour, the old key work',
   `${await use(second)} / ${await use(first)}`);
-ok(await shows('#ak-tbody tr:has-text("E2E Key") .badge.text-bg-warning'), 'rotate: the grace is shown');
+ok(await shows('#ak-tbody tr:has-text("E2E Key") .il-st-warn'), 'rotate: the grace is shown');
 // The answer to the prompt is used: 1 hour, not the page's 24 (seconds, from the stored times)
 const secs = text => Date.parse(text.slice(0, 19).replace(' ', 'T') + 'Z') / 1000;
 const [kept] = db("SELECT RotatedAt, PreviousKeyExpiresAt FROM ApiKeys WHERE Name = 'E2E Key'");
@@ -72,11 +72,11 @@ ok(/keeps working until|funktioniert noch bis/.test(await page.textContent('#ak-
 await click('setApiKeyEnabled');
 ok(await use(second) === '403 API_KEY_DISABLED' && await use(first) === '403 API_KEY_DISABLED', 'disable: 403',
   `${await use(second)} / ${await use(first)}`);
-ok(await shows('#ak-tbody tr:has-text("E2E Key") .badge.text-bg-secondary'), 'disable: shown as disabled');
+ok(await shows('#ak-tbody tr:has-text("E2E Key") .il-st:has(.bi-pause-circle)'), 'disable: shown as disabled');
 
 await click('setApiKeyEnabled');
 ok(await use(second) === '200', 'enable: works again', await use(second));
-ok(await shows('#ak-tbody tr:has-text("E2E Key") .badge.text-bg-success'), 'enable: shown as active');
+ok(await shows('#ak-tbody tr:has-text("E2E Key") .il-st-ok'), 'enable: shown as active');
 
 await click('deleteApiKey', '');
 ok(await use(second) === '401 INVALID_API_KEY' && await use(first) === '401 INVALID_API_KEY', 'delete: 401',

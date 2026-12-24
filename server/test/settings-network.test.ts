@@ -91,7 +91,7 @@ test('behind a reverse proxy the page is the recorded one, and no form saves any
         assert.ok(port > 0, 'the port it listens on');
         assert.deepEqual(got.with(port, '"<port>"'), want.map((line) => (/^"(?:<port>|\d+)"$/.test(line) ? '"<port>"' : line)), lang);
     }
-    assert.match(await network(t, { host: host({ proxy: { enabled: true, redirectToTls: true }, httpPort: 8080 }) }).page(), />8080 <[^]*Redirect to TLS<\/dt>\s*<dd class="col-7">Enabled</);
+    assert.match(await network(t, { host: host({ proxy: { enabled: true, redirectToTls: true }, httpPort: 8080 }) }).page(), />8080 <[^]*Redirect to TLS<\/dt>\s*<dd>Enabled</);
     const before = saved(file);
     const refused = ['error', 'Network settings are disabled when in a hosted environment. The reverse proxy owns the public address and TLS.'];
     for (const handler of ['SaveHttps', 'SaveLetsEncrypt', 'ClearHttpsCert']) {

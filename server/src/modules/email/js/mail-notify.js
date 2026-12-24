@@ -1,5 +1,5 @@
-// The card "Email notifications" (Settings > Modules > Email Delivery, admins only; #13), below the mail server. The server
-// is ../mail-notify-routes.ts (site.js adds the token). The card says who gets mails about what; the server makes every
+// The sheet "Email notifications" (Settings > Modules > Email Delivery, admins only; #13), below the mail server. The server
+// is ../mail-notify-routes.ts (site.js adds the token). It says who gets mails about what; the server makes every
 // check again and says what is wrong. "Send summary now" uses the saved settings. Without a mail server it only says so, and
 // draws the form once one is saved above it (mail-settings.js, the event mail-server-changed).
 (function () {
@@ -14,13 +14,12 @@
         return e;
     }
 
-    // The empty card; returns its body
-    function card() {
+    // The empty sheet; returns its body
+    function sheet() {
         box.textContent = '';
-        var c = box.appendChild(el('div', 'card mb-3')), head = c.appendChild(el('div', 'card-header fw-semibold'));
-        head.appendChild(el('i', 'bi bi-envelope me-2'));
-        head.appendChild(document.createTextNode(t('Email notifications')));
-        return c.appendChild(el('div', 'card-body'));
+        var c = box.appendChild(el('section', 'il-sheet il-set-sheet'));
+        c.appendChild(el('div', 'il-grp')).appendChild(el('h2', '', t('Email notifications')));
+        return c.appendChild(el('div', 'il-set-body'));
     }
 
     // role=status is in the page before its text, so a screen reader says it
@@ -30,7 +29,7 @@
         return function (kind, message) {
             status.textContent = '';
             if (!message) return;
-            var alert = status.appendChild(el('div', 'alert alert-' + kind + ' py-2 small mt-3 mb-0 text-break'));
+            var alert = status.appendChild(el('div', 'alert alert-' + kind + ' mt-3 mb-0 text-break'));
             fillAlert(alert, message);
         };
     }
@@ -52,13 +51,13 @@
     }
 
     function group(form, title) {
-        var set = form.appendChild(el('fieldset', 'mb-3'));
-        set.appendChild(el('legend', 'form-label fs-6', title));
+        var set = form.appendChild(el('fieldset', ''));
+        set.appendChild(el('legend', '', title));
         return set;
     }
 
     function tick(parent, id, label, on, more) {
-        var row = parent.appendChild(el('div', 'form-check mb-1' + (more === undefined ? ' form-switch' : '')));
+        var row = parent.appendChild(el('div', 'form-check' + (more === undefined ? ' form-switch' : '')));
         var input = row.appendChild(el('input', 'form-check-input'));
         input.type = 'checkbox';
         input.id = 'mail-notify-' + id;
@@ -67,13 +66,13 @@
         l.htmlFor = input.id;
         if (more) {
             l.appendChild(document.createTextNode(' '));
-            l.appendChild(el('span', 'text-muted small ms-1', more));
+            l.appendChild(el('small', '', more));
         }
         return input;
     }
 
     function field(form, id, label, input, hint) {
-        var row = form.appendChild(el('div', 'mb-3')), l = row.appendChild(el('label', 'form-label', label));
+        var grid = form.appendChild(el('div', 'il-form')), l = grid.appendChild(el('label', '', label)), row = grid.appendChild(el('div', ''));
         l.htmlFor = input.id = 'mail-notify-' + id;
         row.appendChild(input);
         var h = row.appendChild(el('div', 'form-text', hint));
@@ -83,7 +82,7 @@
     }
 
     function notReady() {
-        card().appendChild(el('p', 'mb-0', t('Email is not set up yet.')));
+        sheet().appendChild(el('p', 'mb-0', t('Email is not set up yet.')));
     }
 
     // How the last mail did, as the form's last line
@@ -97,7 +96,7 @@
 
     function draw(saved, message) {
         if (!saved.ready) return notReady();
-        var form = card().appendChild(el('form', ''));
+        var form = sheet().appendChild(el('form', ''));
         form.id = 'mail-notify-form';
 
         var to = group(form, t('Send to'));
@@ -131,11 +130,11 @@
         field(form, 'summary', t('Summary'), summary,
             t('Lists low stock, due maintenance and expiring items. Without anything to report no email is sent.'));
 
-        var buttons = form.appendChild(el('div', 'd-flex flex-wrap gap-2 align-items-center'));
-        var save = buttons.appendChild(el('button', 'btn btn-primary', t('Save')));
+        var buttons = form.appendChild(el('div', 'il-set-go'));
+        var save = buttons.appendChild(el('button', 'btn il-btn il-btn-go', t('Save')));
         save.type = 'submit';
         save.id = 'mail-notify-save';
-        var now = buttons.appendChild(el('button', 'btn btn-outline-secondary', t('Send summary now')));
+        var now = buttons.appendChild(el('button', 'btn il-btn', t('Send summary now')));
         now.type = 'button';
         now.id = 'mail-notify-now';
         var unsaved = buttons.appendChild(el('span', 'small text-muted d-none', t('Save first. The summary uses the saved settings.')));
@@ -186,7 +185,7 @@
 
     // site.js (apiFetch, apiGet, fillAlert) comes after the page's body
     function start() {
-        load().catch(function (why) { alertIn(card())('danger', String(why)); });
+        load().catch(function (why) { alertIn(sheet())('danger', String(why)); });
     }
     // Another mail server, or a test mail that got through: whether mail is set up, and how the last mail did. What is not
     // saved yet stays

@@ -11,14 +11,17 @@ async function loadWebhooks() {
         if (!rows.length) { empty.classList.remove('d-none'); return; }
         tbody.innerHTML = rows.map(function(r){
             var last = r.lastStatus ? whEsc(r.lastStatus === 'error' ? t('error') : r.lastStatus) : '<span class="text-muted">'+t('never')+'</span>';
+            var events = whEsc(r.events).replace(/,/g,', ');
+            // On a small screen the columns that have no room stand below the address
             return '<tr>'+
-                '<td class="text-break small">'+whEsc(r.url)+'</td>'+
-                '<td class="small">'+whEsc(r.events)+'</td>'+
-                '<td>'+(r.signed?'<i class="bi bi-shield-check text-success"></i>':'<span class="text-muted">'+t('no')+'</span>')+'</td>'+
-                '<td class="small">'+last+'</td>'+
-                '<td class="text-end text-nowrap">'+
-                    '<button class="btn btn-sm btn-outline-secondary me-1" onclick="testWebhook('+r.id+')" title="'+whEsc(t('Send test'))+'"><i class="bi bi-send"></i></button>'+
-                    '<button class="btn btn-sm btn-outline-danger" onclick="deleteWebhook('+r.id+')" title="'+whEsc(t('Delete'))+'"><i class="bi bi-trash"></i></button>'+
+                '<td class="text-break">'+whEsc(r.url)+
+                    '<small class="d-sm-none">'+events+'</small><small class="d-sm-none">'+t('Signed')+(r.signed?'':': '+t('no'))+'</small></td>'+
+                '<td class="d-none d-sm-table-cell">'+events+'</td>'+
+                '<td class="d-none d-sm-table-cell">'+(r.signed?'<span class="il-st il-st-ok"><i class="bi bi-shield-check" role="img" aria-label="'+whEsc(t('Signed'))+'"></i></span>':t('no'))+'</td>'+
+                '<td>'+last+'</td>'+
+                '<td class="il-set-acts">'+
+                    '<button type="button" class="btn il-btn il-btn-quiet il-btn-sq" onclick="testWebhook('+r.id+')" title="'+whEsc(t('Send test'))+'"><i class="bi bi-send" aria-hidden="true"></i></button>'+
+                    '<button type="button" class="btn il-btn il-btn-quiet il-btn-sq il-btn-risk" onclick="deleteWebhook('+r.id+')" title="'+whEsc(t('Delete'))+'"><i class="bi bi-trash" aria-hidden="true"></i></button>'+
                 '</td></tr>';
         }).join('');
     } catch { err.textContent=t('Could not load endpoints.'); err.classList.remove('d-none'); }

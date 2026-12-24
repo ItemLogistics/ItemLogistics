@@ -26,11 +26,11 @@ const contentOf = (page: string): { hash: string; text: string } => {
 };
 const ownScripts = (page: string): string[] => [...page.matchAll(/<script src="(\/js\/(?:settings|mail)-[a-z-]+\.js)\?v=/g)].map((m) => m[1]!);
 /** What the list shows of each module: the value its switch sends, whether it stands on, its label, and the text in place of the button */
-const switchesOf = (page: string): Record<string, unknown> => Object.fromEntries(page.split('<div class="col-12 col-md-6 col-xl-4">').slice(1).map((card) => [
+const switchesOf = (page: string): Record<string, unknown> => Object.fromEntries(page.split('<li class="il-line il-mod"').slice(1).map((card) => [
     /name="key" value="([^"]*)"/.exec(card)?.[1],
     { sends: /name="enabled" value="([^"]*)"/.exec(card)?.[1], checked: /<input class="form-check-input"[^>]*? checked/.test(card),
-        label: /<label class="form-check-label">([^<]*)</.exec(card)?.[1], button: /<\/form>\s*<a href="[^"]*&amp;section=/.test(card),
-        hint: /<\/form>\s*<span class="text-muted small">([^<]*)<\/span>/.exec(card)?.[1] ?? null },
+        label: /<label class="form-check-label" for="module-[a-z]+">([^<]*)</.exec(card)?.[1], button: /<\/form>\s*<a href="[^"]*&amp;section=/.test(card),
+        hint: /<small class="il-mod-hint">([^<]*)<\/small>/.exec(card)?.[1] ?? null },
 ]));
 /** The value of an AppSettings row: undefined without the row, null for NULL */
 const stored = (file: string, key: string): unknown => rows(file, 'SELECT Value FROM AppSettings WHERE Key = ?', key)[0]?.['Value'];

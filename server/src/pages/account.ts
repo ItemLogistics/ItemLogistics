@@ -29,6 +29,7 @@ import { tokenHeaders } from './headers.ts';
 import { attrs, html, join, pageResponse, type Html } from './html.ts';
 import { layout } from './layout/index.ts';
 import { tokenField } from './layout/nav.ts';
+import { settingsStyle, sheet } from './sheet.ts';
 import type { PageTexts } from './texts.ts';
 
 const ACCOUNT_PATH = '/Account';
@@ -91,44 +92,33 @@ function label({ t }: PageTexts, topic: MailTopic, summary: SummaryMode): string
 function mails(ctx: PageContext, mine: MyMails, raw: Uint8Array | null): Html {
     const { t } = ctx.texts;
     if (mine.topics.length === 0) {
-        return html`<p class="text-muted mb-0">${mine.note === 'extra' ? t('The address of this account is listed under More addresses in the settings, so it gets all emails.')
+        return html`<p class="il-set-say mb-0">${mine.note === 'extra' ? t('The address of this account is listed under More addresses in the settings, so it gets all emails.')
             : mine.note === 'no-address' ? t('No email address is stored for this account. An admin can add it.')
             : t('This account gets no emails at the moment.')}</p>`;
     }
     return html`
-                <p class="text-muted small">${t('Only what is switched on here arrives by email.')}${mine.note === 'shared'
-                    ? ` ${t('Another account has the same email address: an email arrives as long as it is switched on for one of them.')}` : ''}</p>
-                <form method="post" action="/Account" id="account-mails">
-                    <input type="hidden" name="shown" value="${mine.topics.map((m) => m.topic).join(',')}">
-                    ${join(mine.topics.map(({ topic, on }) => html`
-                    <div class="form-check form-switch mb-2">
-                        <input class="form-check-input" type="checkbox" role="switch" id="mail-${topic}" name="${topic}" value="true"${attrs({ checked: on })}>
-                        <label class="form-check-label" for="mail-${topic}">${label(ctx.texts, topic, mine.summary)}</label>
-                    </div>`))}
-                    <button type="submit" class="btn btn-primary mt-2">${t('Save')}</button>
-                    ${tokenField(raw)}
-                </form>`;
+            <p class="il-set-say">${t('Only what is switched on here arrives by email.')}${mine.note === 'shared'
+                ? ` ${t('Another account has the same email address: an email arrives as long as it is switched on for one of them.')}` : ''}</p>
+            <form method="post" action="/Account" id="account-mails">
+                <input type="hidden" name="shown" value="${mine.topics.map((m) => m.topic).join(',')}">
+                ${join(mine.topics.map(({ topic, on }) => html`
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="mail-${topic}" name="${topic}" value="true"${attrs({ checked: on })}>
+                    <label class="form-check-label" for="mail-${topic}">${label(ctx.texts, topic, mine.summary)}</label>
+                </div>`))}
+                <div class="il-set-go"><button type="submit" class="btn il-btn il-btn-go">${t('Save')}</button></div>
+                ${tokenField(raw)}
+            </form>`;
 }
 
 export function accountPage(ctx: PageContext, mine: MyMails, raw: Uint8Array | null, saved: boolean): Html {
     const { t } = ctx.texts;
-    const body = html`
-<div style="max-width: 520px;">
-    <h1 class="h3 mb-4">${t('My Account')}</h1>
-    ${saved ? html`<div class="alert alert-success" role="status">${t('Changes saved.')}</div>` : ''}
-    <div class="card mb-3">
-        <h2 class="card-header h6 fw-semibold mb-0">${t('My emails')}</h2>
-        <div class="card-body">${mails(ctx, mine, raw)}
-        </div>
-    </div>
-    ${accentCard(ctx, raw)}
-    <div class="card">
-        <h2 class="card-header h6 fw-semibold mb-0">${t('Password')}</h2>
-        <div class="card-body">
-            ${isInRole(ctx, 'Staff') ? html`<p class="text-muted mb-0">${t('An admin can set a new password.')}</p>`
-                : html`<a class="btn btn-outline-primary" href="/Settings?tab=account">${t('Change Password')}</a>`}
-        </div>
-    </div>
+    const body = html`${settingsStyle(ctx)}
+<div class="il-rep il-set il-set-own">
+    <div class="il-inv-head"><h1 class="mb-0">${t('My Account')}</h1></div>
+    ${saved ? html`<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i>${t('Changes saved.')}</div>` : ''}${sheet(t('My emails'), mails(ctx, mine, raw))}${accentCard(ctx, raw)}${sheet(t('Password'), isInRole(ctx, 'Staff')
+        ? html`<p class="il-set-say mb-0">${t('An admin can set a new password.')}</p>`
+        : html`<a class="btn il-btn" href="/Settings?tab=account">${t('Change Password')}</a>`)}
 </div>
 `;
     return layout(ctx, { title: t('My Account'), active: null, body });

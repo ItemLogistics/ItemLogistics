@@ -149,20 +149,19 @@ h3, .h3, h4, .h4 { font-size: 16px; }
 
 /* ── The focus: a ring of 3px for whoever uses the keyboard, and on every field; Bootstrap's shadow goes ─── */
 :where(:focus-visible) { outline: 3px solid var(--il-ring); outline-offset: 2px; }
-.btn, .btn-close, .pagination, .accordion {
+.btn, .btn-close, .pagination {
     --bs-btn-focus-box-shadow:           none;
     --bs-btn-close-focus-shadow:         none;
     --bs-pagination-focus-box-shadow:    none;
-    --bs-accordion-btn-focus-box-shadow: none;
 }
 .btn:focus-visible, .btn-check:focus-visible + .btn, .btn-close:focus-visible, .form-check-input:focus-visible,
-.form-control:focus, .form-select:focus, .nav-link:focus-visible, .page-link:focus-visible, .accordion-button:focus-visible {
+.form-control:focus, .form-select:focus, .nav-link:focus-visible, .page-link:focus-visible {
     outline: 3px solid var(--il-ring);
     outline-offset: 2px;
     box-shadow: none;
 }
 .form-control:focus, .form-select:focus { outline-offset: 0; border-color: var(--il-ring); }
-.nav-link:focus-visible, .page-link:focus-visible, .accordion-button:focus-visible, .dropdown-item:focus-visible,
+.nav-link:focus-visible, .page-link:focus-visible, .dropdown-item:focus-visible,
 .list-group-item:focus-visible { outline-offset: -3px; }
 .form-check-input:focus { border-color: var(--il-ring); box-shadow: none; }
 
@@ -282,20 +281,14 @@ body.bg-body-tertiary { background-color: var(--il-ground) !important; }
     --bs-list-group-active-border-color: var(--il-fill);
 }
 .alert, .toast { --bs-alert-border-radius: 8px; --bs-toast-border-radius: 8px; --bs-toast-font-size: 13px; }
-.accordion {
-    --bs-accordion-bg:        var(--il-sheet);
-    --bs-accordion-active-bg: var(--il-pick);
-    --bs-accordion-active-color: var(--il-ink);
-    --bs-accordion-btn-active-icon: var(--bs-accordion-btn-icon);
-}
 
 /* ── Tables ─── */
 .table {
     --bs-table-bg:       var(--il-sheet);
     --bs-table-hover-bg: var(--il-pick);
 }
-/* The head of a table, and the row of a suspended user */
-.table-light, .table-secondary {
+/* The head of a table */
+.table-light {
     --bs-table-color:        var(--il-ink);
     --bs-table-bg:           var(--il-sunk);
     --bs-table-border-color: var(--il-line);

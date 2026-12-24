@@ -1,0 +1,138 @@
+/* ── Settings and My Account (U4e, #199) ───
+   Only these pages load it, at the start of their body (pages/sheet.ts) and so after all others: what phone.css gives a finger
+   is said here again where a rule of this file changes it. .il-set stands beside .il-rep, whose tables and messages it shares;
+   the windows of a tab are inside it, too. Sizes are in px. */
+/* relative: what only screen readers read (visually-hidden) scrolls with the page and does not make the document longer */
+.il-set { position: relative; max-width: 960px; font-size: 14px; }
+.il-set-own { max-width: 640px; }
+.il-set h3 { margin: 0 0 6px; font-size: 14.5px; font-weight: 650; }
+.il-set h3.il-set-next { margin-top: 24px; }
+.il-set > .alert { margin-bottom: 16px; }
+.il-set .alert > .bi:first-child, .il-set .alert > div > .bi:first-child { margin-right: 8px; }
+.il-set .alert p { margin: 4px 0 10px; }
+
+/* The name of a tab with a list and the button beside it; the way back to the list of the modules */
+.il-set-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; min-height: 36px; margin-bottom: 12px; }
+.il-set-head h2 { margin: 0; }
+.il-set-back { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; margin-bottom: 6px; font-weight: 550; text-decoration: none; }
+
+/* A sheet: its name, at the right of it a state, a number or a button, and what is in it */
+.il-set-sheet { margin-bottom: 20px; }
+.il-set-sheet > .il-grp { min-height: 52px; padding: 10px 20px 4px; }
+.il-set-sheet > .il-grp > .bi { font-size: 17px; color: var(--il-mute); }
+.il-set-sheet > .il-grp > h2 ~ * { margin-left: auto; }
+.il-set-sheet > .il-grp > .btn { margin-right: -8px; }
+.il-set-sheet > .il-grp > span { color: var(--il-mute); }
+.il-set-sheet > .il-grp > .il-st-ok { color: var(--il-ok); }
+.il-set-sheet > .il-grp > .il-st-warn { color: var(--il-warn); }
+.il-set-body { padding: 4px 20px 20px; }
+.il-set-sheet > .alert { margin: 8px 20px 16px; }
+.il-set-sheet > .table-responsive:has(tbody:empty) { display: none; }
+.il-set .il-set-sheet > #val-summary { margin: 0; padding-bottom: 14px; }
+.il-set .il-inv-none { margin: 0; }
+.il-set .il-inv-none > .bi { font-size: 30px; line-height: 1; }
+.il-set .il-inv-none > p { margin: 10px 0 0; }
+.il-set-body > .il-kv dd { overflow-wrap: anywhere; }
+.il-set .il-note { margin-bottom: 16px; }
+.il-set .il-note-alarm > .bi { color: var(--il-bad); }
+.il-set .il-note code { overflow-wrap: anywhere; }
+
+/* Sentences between the parts, and the actions below a form with what they say */
+.il-set-say { max-width: 76ch; margin: 0 0 14px; line-height: 1.5; color: var(--il-mute); }
+.il-set-say strong { color: var(--il-ink); }
+.il-set-in { padding: 0 20px; }
+.il-set-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+.il-set form > .il-sheet + .il-set-go { margin: 0 0 20px; }
+
+/* The fields. A label with a line under its field stands beside the field, not beside both */
+.il-set .il-form > .il-set-label { font-size: 13.5px; font-weight: 550; }
+.il-set .il-form small { font-size: 13px; font-weight: 400; color: var(--il-mute); }
+.il-set .form-text { margin-top: 5px; font-size: 13px; line-height: 1.4; color: var(--il-mute); }
+.il-set .il-form + .il-form { margin-top: 12px; }
+.il-set-under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; }
+.il-set-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.il-set-add > :is(.form-control, .form-select) { flex: 1 1 200px; width: auto; min-width: 0; min-height: 40px; }
+.il-set-add > .btn { min-height: 40px; }
+.il-set fieldset + fieldset, .il-set .il-form + fieldset { margin-top: 18px; }
+.il-set fieldset + .il-form { margin-top: 12px; }
+.il-set legend { margin: 0 0 4px; font-size: 14.5px; font-weight: 650; }
+
+/* A switch or a box: it stands before its label, and a line under that is in one column with it */
+.il-set .form-check { display: flex; align-items: flex-start; gap: 10px; min-height: 0; margin: 0; padding: 6px 0; }
+.il-set .form-check .form-check-input { flex: none; float: none; margin: 3px 0 0; }
+.il-set .form-check-label { line-height: 1.45; }
+.il-set .form-check-label > .bi { margin-right: 8px; color: var(--il-mute); }
+.il-set .form-check-label > small { font-size: 13px; color: var(--il-mute); }
+.il-set .form-check .form-text { margin-top: 2px; }
+.il-set td .form-check { padding: 0; }
+.il-set-ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 14px; }
+
+/* The colours of a category; the chosen one has a border of the ink, as the ring outside is the one of the keyboard */
+.il-set-colors { display: flex; flex-wrap: wrap; gap: 8px; }
+.il-set-colors .swatch-btn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--il-sheet); color: var(--il-mute); }
+.il-set-colors .swatch-btn[aria-pressed="true"] { border: 2px solid var(--il-ink); box-shadow: inset 0 0 0 2px var(--il-sheet); }
+.il-set-dot { display: inline-block; width: 12px; height: 12px; margin-right: 9px; border-radius: 50%; background: var(--il-line); box-shadow: 0 0 0 1px var(--il-edge); vertical-align: -1px; }
+
+/* Tables: what a row can do stands at its end; a small line under a name */
+.il-set-acts { text-align: right; white-space: nowrap; }
+.il-set-acts form { display: inline; }
+.il-set td small { display: block; font-size: 13px; font-weight: 400; color: var(--il-mute); }
+.il-set td { overflow-wrap: break-word; }
+.il-set tr.il-set-off td { color: var(--il-mute); }
+.il-set td > .il-st + .il-st { display: flex; margin-top: 2px; }
+/* The icon is all such a button has, on a phone, too */
+.il-set .table .il-btn { --bs-btn-padding-x: 0; }
+.il-set .table .il-btn .bi { display: inline-block; }
+.il-set th.il-set-switch { width: 84px; }
+
+/* The last row shown has a line, too, as the rows of the other pages stand below it */
+.il-set .table-responsive + .il-inv-pager { margin-top: -1px; }
+
+/* Lists of rows: the modules, where the app connects to, and the items in a window */
+.il-set-rows { margin: 0; padding: 0; list-style: none; }
+.il-set-rows > .il-line:hover { background: none; }
+.il-set-rows small { display: block; font-size: 13px; line-height: 1.4; color: var(--il-mute); }
+.il-set-body > .il-set-rows { margin: 20px -8px -8px; padding-top: 8px; border-top: 1px solid var(--il-line); }
+.il-set-body > .il-set-rows > .il-line { grid-template-columns: minmax(0, 1fr) auto; min-height: 52px; padding-block: 6px; }
+.il-set-sheet > .il-set-rows { padding: 6px 12px; }
+.il-mod.il-line { grid-template-columns: 22px minmax(0, 1fr) 128px 36px; min-height: 64px; padding-block: 10px; }
+.il-mod > .bi { font-size: 19px; color: var(--il-mute); }
+.il-mod b { font-weight: 600; }
+.il-set .il-mod small.il-mod-hint { font-size: 13px; font-style: italic; }
+.il-mod-lock { grid-column: 3 / -1; color: var(--il-mute); }
+.il-set-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 6px 0; }
+.il-set-item + .il-set-item { border-top: 1px solid var(--il-line); }
+.il-set-item > div { min-width: 0; overflow-wrap: anywhere; }
+.il-set-item b { font-weight: 600; }
+.il-set-item small { display: block; font-size: 13px; color: var(--il-mute); }
+
+@media (min-width: 900px) {
+    .il-set .il-form { grid-template-columns: 190px minmax(0, 1fr); align-items: start; gap: 12px 16px; }
+    .il-set .il-win .il-form { grid-template-columns: 146px minmax(0, 1fr); gap: 12px; }
+    .il-set .il-form > :is(label, .il-set-label) { padding-top: 10px; line-height: 1.45; }
+    .il-set-body .il-form :is(.form-control, .form-select) { max-width: 460px; }
+    .il-set-body .il-form input[type="number"] { max-width: 150px; }
+    .il-set .il-form > label > small { display: block; }
+}
+@media (max-width: 899.98px), (pointer: coarse) {
+    .il-set .form-check { align-items: center; min-height: 44px; }
+    .il-set .form-check:has(.form-text) { align-items: flex-start; padding: 8px 0; }
+    .il-set .form-switch .form-check-input { width: 48px; height: 26px; }
+    .il-set-back { min-height: 44px; }
+    .il-set-add > :is(.form-control, .form-select, .btn) { min-height: 44px; }
+    .il-set-colors .swatch-btn { width: 44px; height: 44px; }
+    .il-mod.il-line { grid-template-columns: 22px minmax(0, 1fr) 140px 44px; }
+}
+@media (max-width: 639.98px) {
+    .il-set-sheet > .il-grp { padding-inline: 14px; }
+    .il-set-body { padding: 4px 14px 16px; }
+    .il-set-in { padding-inline: 14px; }
+    .il-set-sheet > .alert { margin-inline: 14px; }
+    .il-set-sheet > .il-set-rows { padding-inline: 6px; }
+    .il-set .il-kv { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .il-set .il-kv dd { margin-bottom: 10px; }
+    /* The switch says it with its place; its word stays for screen readers */
+    .il-mod.il-line { grid-template-columns: 22px minmax(0, 1fr) 48px 44px; gap: 10px; }
+    .il-mod .form-check-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .il-mod-lock { grid-column: 2 / -1; }
+}

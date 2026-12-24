@@ -1,0 +1,265 @@
+<link href="/css/settings.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Settings"
+</h1>
+</div>
+<div class="page-layout">
+<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Change Password"
+</option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option value="/Settings?tab=tags">
+"Tags"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option selected="selected" value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
+<option value="/Settings?tab=info">
+"App Info"
+</option>
+</select>
+<nav aria-label="Settings" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Settings?tab=account">
+<i aria-hidden="true" class="bi bi-person">
+</i>
+<span>
+"Change Password"
+</span>
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=categories">
+<i aria-hidden="true" class="bi bi-tags">
+</i>
+<span>
+"Categories"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=tags">
+<i aria-hidden="true" class="bi bi-tag">
+</i>
+<span>
+"Tags"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=locations">
+<i aria-hidden="true" class="bi bi-geo-alt">
+</i>
+<span>
+"Locations"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Settings?tab=numbers">
+<i aria-hidden="true" class="bi bi-123">
+</i>
+<span>
+"Number Templates"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=vendors">
+<i aria-hidden="true" class="bi bi-truck">
+</i>
+<span>
+"Vendors"
+</span>
+</a>
+<div class="page-sidenav-section">
+"About"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=info">
+<i aria-hidden="true" class="bi bi-info-circle">
+</i>
+<span>
+"App Info"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep il-set">
+<div class="il-set-head">
+<h2>
+"Number Templates"
+</h2>
+<button class="btn il-btn il-btn-go" data-bs-target="#addNumberTemplateModal" data-bs-toggle="modal" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Add Template"
+</button>
+</div>
+<p class="il-set-say">
+"A template is written as its next number, such as K-0001. The number at the end counts up, and leading zeros stay: K-0099 is followed by K-0100. Numbers already in use are skipped. The template of an item is chosen where its category is edited."
+</p>
+<div class="il-sheet il-set-sheet">
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th>
+"Next number"
+</th>
+<th>
+"For"
+</th>
+<th class="d-none d-md-table-cell">
+"Categories"
+</th>
+<th class="text-end">
+"Actions"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr data-template="C-0002">
+<td class="fw-semibold font-monospace">
+"C-0002"
+</td>
+<td>
+"Clients"
+</td>
+<td class="d-none d-md-table-cell">
+"–"
+</td>
+<td class="il-set-acts">
+<button aria-label="Edit" class="btn il-btn il-btn-quiet il-btn-sq" data-id="2" data-next="C-0002" onclick="openEditNumberTemplate(this.dataset)" title="Edit" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+</button>
+<form action="/Settings?handler=DeleteNumberTemplate" data-next="C-0002" method="post" onsubmit="return confirm(t('Delete the template {0}? The numbers already given stay.', this.dataset.next))">
+<input name="id" type="hidden" value="2">
+<button aria-label="Delete" class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</td>
+</tr>
+<tr data-template="IT-0001">
+<td class="fw-semibold font-monospace">
+"IT-0001"
+</td>
+<td>
+"Items"
+</td>
+<td class="d-none d-md-table-cell">
+"–"
+</td>
+<td class="il-set-acts">
+<button aria-label="Edit" class="btn il-btn il-btn-quiet il-btn-sq" data-id="1" data-next="IT-0001" onclick="openEditNumberTemplate(this.dataset)" title="Edit" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+</button>
+<form action="/Settings?handler=DeleteNumberTemplate" data-next="IT-0001" method="post" onsubmit="return confirm(t('Delete the template {0}? The numbers already given stay.', this.dataset.next))">
+<input name="id" type="hidden" value="1">
+<button aria-label="Delete" class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div aria-labelledby="add-template-title" class="modal fade il-win" id="addNumberTemplateModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="add-template-title">
+"Add Template"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<form action="/Settings?handler=AddNumberTemplate" method="post">
+<div class="modal-body">
+<div class="il-form">
+<span class="il-set-label" id="add-template-for">
+"For"
+</span>
+<div aria-labelledby="add-template-for" class="il-set-ticks" role="radiogroup">
+<div class="form-check">
+<input checked="" class="form-check-input" id="add-template-client" name="kind" type="radio" value="Client">
+<label class="form-check-label" for="add-template-client">
+"Clients"
+</label>
+</div>
+<div class="form-check">
+<input class="form-check-input" id="add-template-item" name="kind" type="radio" value="Item">
+<label class="form-check-label" for="add-template-item">
+"Items"
+</label>
+</div>
+</div>
+<label for="add-template-next">
+"Next number"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control font-monospace" id="add-template-next" maxlength="40" name="next" placeholder="K-0001" required="" type="text">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-go" type="submit">
+"Add"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<div aria-labelledby="edit-template-title" class="modal fade il-win" id="editNumberTemplateModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="edit-template-title">
+"Edit Template"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<form action="/Settings?handler=EditNumberTemplate" method="post">
+<div class="modal-body">
+<input id="edit-template-id" name="id" type="hidden">
+<div class="il-form">
+<label for="edit-template-next">
+"Next number"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control font-monospace" id="edit-template-next" maxlength="40" name="next" required="" type="text">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-go" type="submit">
+"Save"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+</div>
+</div>

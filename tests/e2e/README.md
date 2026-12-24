@@ -90,7 +90,8 @@ attributes (edit and suspend a user, categories and tags with their items, a num
 webhook endpoints, and the tables of the safety data sheets, the valuation and the forecast. The screens of the modules
 (#65 step 15d): the forms of the kits and of the forecast are saved, and 0 days are refused with the name of the field and
 nothing saved; the way from the list of the modules over the screens of the number templates and of maintenance to their
-tabs; no sideways scrolling of the list and of every module's screen at 390 px; and the line of a module that is off.
+tabs; at 390 px every tab and every module's screen without sideways scrolling, with buttons of 44 px that all show a text or an
+icon, and the list of the tabs as a select (#199); and the line of a module that is off.
 `t-check` covers the check place (#9): a location becomes one in Settings, pieces go into check from the card and from the
 list of the Terminal, every page says so, and they come back into stock by the button or by the scan of a shelf; a viewer may
 do none of it.

@@ -17,11 +17,12 @@ async function loadValuation() {
             '<div class="col-auto"><div class="text-muted small">'+t('Items costed')+'</div><div class="fs-5 fw-semibold">'+d.itemsCosted+'</div></div>';
         if (!d.items.length) { empty.classList.remove('d-none'); return; }
         tbody.innerHTML = d.items.map(function(r){
+            // On a small screen the columns that have no room stand below the name
             return '<tr>'+
-                '<td>'+modEsc(r.name)+'</td>'+
-                '<td>'+modEsc(r.category)+'</td>'+
+                '<td>'+modEsc(r.name)+'<small class="d-sm-none">'+modEsc(r.category)+'</small><small class="d-sm-none">'+t('Unit Cost')+': '+money(cur,r.unitCost)+'</small></td>'+
+                '<td class="d-none d-sm-table-cell">'+modEsc(r.category)+'</td>'+
                 '<td class="text-end">'+r.quantity+'</td>'+
-                '<td class="text-end">'+money(cur,r.unitCost)+'</td>'+
+                '<td class="text-end d-none d-sm-table-cell">'+money(cur,r.unitCost)+'</td>'+
                 '<td class="text-end">'+money(cur,r.lineValue)+'</td>'+
                 '<td class="text-end">'+money(cur,r.bookValue)+'</td>'+
                 '</tr>';

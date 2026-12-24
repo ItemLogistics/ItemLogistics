@@ -15,13 +15,13 @@ const look = page => page.evaluate(() => {
   const style = (selector, name) => { const e = document.querySelector(selector); return e && getComputedStyle(e)[name]; };
   return {
     accent: document.documentElement.dataset.accent ?? null, icon: new URL(document.querySelector('link[rel=icon]').href).pathname,
-    button: style('main .btn-primary, .btn-primary', 'backgroundColor'), crate: style('#topnav .brand-mark path', 'fill'), scan: style('.phone-bar-scan', 'backgroundColor'),
+    button: style('main .il-btn-go, .btn-primary', 'backgroundColor'), crate: style('#topnav .brand-mark path', 'fill'), scan: style('.phone-bar-scan', 'backgroundColor'),
     link: getComputedStyle(document.documentElement).getPropertyValue('--il-accent').trim(),
   };
 });
 const theme = (page, name) => page.evaluate(name => { document.documentElement.setAttribute('data-bs-theme', name); }, name);
 // A button has a transition of its colour: its end
-const buttonIs = (page, hex) => page.waitForFunction(want => getComputedStyle(document.querySelector('main .btn-primary')).backgroundColor === want, rgb(hex), { timeout: WAIT_MS }).then(() => true, () => false);
+const buttonIs = (page, hex) => page.waitForFunction(want => getComputedStyle(document.querySelector('main .il-btn-go')).backgroundColor === want, rgb(hex), { timeout: WAIT_MS }).then(() => true, () => false);
 const save = page => Promise.all([page.waitForURL('**/Account?success=saved', { timeout: WAIT_MS }), page.locator('#account-accent button[type=submit]').click()]);
 const signInAs = async (name, options = {}) => {
   const browser = await launch('chromium'), context = await browser.newContext({ baseURL: base, locale: 'en-US', ...options }), page = await context.newPage(); watch(page);

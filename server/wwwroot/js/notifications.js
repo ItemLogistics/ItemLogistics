@@ -8,9 +8,9 @@ function testNtfy() {
         .then(function (r) { return r.json(); })
         .then(function (d) {
             res.textContent = d.ok ? t('✓ Sent (HTTP {0})', d.code) : t('✗ Failed (HTTP {0})', d.code);
-            res.className = 'ms-1 small ' + (d.ok ? 'text-success' : 'text-danger');
+            res.className = 'small ' + (d.ok ? 'text-success' : 'text-danger');
         })
-        .catch(function () { res.textContent = t('✗ Network error'); res.className = 'ms-1 small text-danger'; })
+        .catch(function () { res.textContent = t('✗ Network error'); res.className = 'small text-danger'; })
         .finally(function () { btn.disabled = false; });
 }
 

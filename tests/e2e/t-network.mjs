@@ -17,12 +17,7 @@ page.on('pageerror', e => errors.push(e.message));
 let accept = true;
 page.on('dialog', d => { asked.push(d.message()); return accept ? d.accept() : d.dismiss(); });
 const network = () => page.goto('/Settings?tab=network');
-// Waits until the section is open: while it still opens, its buttons move away under a click
-const section = async () => {
-  const shown = page.locator('#https-section.show');
-  if (!await shown.count()) await page.locator('[data-bs-target="#https-section"]').click();
-  await shown.waitFor();
-};
+const section = () => page.locator('#https-section').waitFor();
 
 // Certificate: made here, with its key and a password
 const cert = dir + 'https.pfx', remove = page.locator('button[onclick="clearHttpsCert()"]'), made = dir + 'made/', PASSWORD = 'e2e-cert-password';

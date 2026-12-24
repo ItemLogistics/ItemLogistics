@@ -58,7 +58,7 @@ function atLeast(least: number, what: string, colour: string | undefined, ground
     assert.match(colour ?? '', /^#[0-9a-f]{6}$/, what);
     for (const ground of grounds) assert.ok(contrast(colour!, ground) >= least, `${what} ${colour} on ${ground}: ${contrast(colour!, ground).toFixed(2)}, wanted ${least}`);
 }
-const NAMES = ['site', 'accents', 'frame', 'parts', 'print', 'windows', 'ui', 'phone'] as const;
+const NAMES = ['site', 'accents', 'frame', 'parts', 'print', 'windows', 'ui', 'phone', 'settings'] as const;
 const CSS = Object.fromEntries(NAMES.map((name) => [name, source(`server/wwwroot/css/${name}.css`)])) as Record<(typeof NAMES)[number], string>;
 const THEMES = { light: block(CSS.site, ':root, [data-bs-theme="light"]'), dark: block(CSS.site, '[data-bs-theme="dark"]') };
 /** The two blocks of an accent colour; the light one also has the colours of the desk, which is dark in both themes. */
@@ -133,7 +133,7 @@ test('contrast: text 4.5, icons and borders 3, in the light and in the dark them
 test('every coloured row or head of a table that a page uses has a ground of ours, or it stays light in the dark theme', () => {
     const used = new Set(['server/src', 'server/wwwroot/js'].flatMap(files).filter((path) => /\.[tj]s$/.test(path))
         .flatMap((path) => [...source(path).matchAll(/\btable-(primary|secondary|success|info|warning|danger|light|dark|active)\b/g)].map((m) => m[1]!)));
-    assert.ok(used.has('light') && used.has('secondary'));
+    assert.ok(used.has('light') && used.has('warning'));
     for (const name of used) {
         const rules = [...CSS.site.matchAll(new RegExp(`(?:^|\\n)[^{}\\n]*\\.table-${name}\\b[^{}]*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join('');
         assert.match(rules, /--bs-table-bg:\s*var\(--/, `.table-${name}`);
