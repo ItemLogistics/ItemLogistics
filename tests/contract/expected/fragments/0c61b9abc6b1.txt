@@ -794,7 +794,7 @@
 </ul>
 </div>
 </section>
-<div class="il-side">
+<div class="il-beside">
 <section id="avail">
 <div class="il-bar">
 <h2>
@@ -853,7 +853,7 @@
 </div>
 </div>
 </section>
-<div class="il-side" data-fresh="side">
+<div class="il-beside" data-fresh="side">
 <section>
 <div class="il-bar">
 <h2>

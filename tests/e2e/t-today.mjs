@@ -68,6 +68,14 @@ ok(await row('Today Kit').count() === 1 && (await said('Today Kit')).includes('2
 ok(await row('Today Saw').count() === 1 && !await row('Today Away').count(), 'what is away for maintenance is not listed');
 ok(await count('late') === 9 && await figure() === 12, 'the numbers', [await count('late'), await figure()]);
 await page.screenshot({ path: O + 'today.png', fullPage: true });
+// The lists beside it, and those in it that are read again, take the whole width of their column
+for (const width of [1360, 820, 390]) {
+  await page.setViewportSize({ width, height: 900 });
+  const wide = await page.evaluate(() => { const list = document.querySelector('[data-fresh=side]'), beside = list.parentElement, cols = getComputedStyle(beside.parentElement).gridTemplateColumns.split(' ').map(parseFloat);
+    return [list, beside].map(e => Math.round(e.getBoundingClientRect().width - cols.at(-1))); });
+  ok(wide.every(more => Math.abs(more) <= 1), `the lists beside it have the width of their column at ${width} px`, wide);
+}
+await page.setViewportSize({ width: 1360, height: 900 });
 
 // ── Returns ──
 const place = () => row('Today Plain').evaluate(el => [...el.parentElement.children].indexOf(el)), before = await place();

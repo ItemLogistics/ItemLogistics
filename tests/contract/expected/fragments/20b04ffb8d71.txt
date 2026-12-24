@@ -2,7 +2,7 @@
 <div class="il-day">
 <div>
 <h1>
-"To do today"
+"Heute zu tun"
 </h1>
 <p>
 <time datetime="<date>" id="day">
@@ -16,7 +16,7 @@
 "4"
 </b>
 <span>
-"Items"
+"Artikel"
 </span>
 </div>
 <div>
@@ -24,7 +24,7 @@
 "906"
 </b>
 <span>
-"In Stock"
+"Auf Lager"
 </span>
 </div>
 <a href="/Inventory?state=low">
@@ -32,7 +32,7 @@
 "2"
 </b>
 <span>
-"Low Stock"
+"Knapp"
 </span>
 </a>
 <a href="/Inventory?state=out">
@@ -40,13 +40,13 @@
 "1"
 </b>
 <span>
-"Checked Out"
+"Ausgeliehen"
 </span>
 </a>
 </div>
 </div>
 <div class="il-cols il-over">
-<section aria-label="To do today" class="il-sheet il-todo" id="todo">
+<section aria-label="Heute zu tun" class="il-sheet il-todo" id="todo">
 <p class="visually-hidden" id="todo-said" role="status">
 </p>
 <div id="todo-list">
@@ -56,13 +56,13 @@
 </i>
 </span>
 <h2>
-"Overdue"
+"Überfällig"
 </h2>
 <span class="il-cnt" data-fresh="late">
 "1"
 </span>
 <a href="/Reports?tab=checkout&overdue=true">
-"View report"
+"Bericht anzeigen"
 </a>
 </div>
 <ul>
@@ -72,7 +72,7 @@
 "<days>"
 </b>
 <small>
-"days"
+"Tage"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(3)" type="button">
@@ -81,7 +81,7 @@
 </b>
 <small>
 <span>
-"With Ada Example"
+"Bei Ada Example"
 </span>
 "·"
 <span>
@@ -89,23 +89,10 @@
 </span>
 "·"
 <span>
-"Job J-100"
+"Auftrag J-100"
 </span>
 </small>
 </button>
-<div class="il-act">
-<button aria-controls="note-2" aria-expanded="false" aria-label="Notes: Cable Tester" class="btn il-btn il-btn-quiet" data-note="" type="button">
-<i aria-hidden="true" class="bi bi-pencil">
-</i>
-<span>
-"Notes"
-</span>
-</button>
-<button aria-label="Check In: Cable Tester" class="btn il-btn" data-book="2" type="button">
-"Check In"
-</button>
-</div>
-<input aria-label="Note for the return: Cable Tester" autocomplete="off" class="form-control il-remark" hidden="" id="note-2" placeholder="Note for the return" type="text">
 </li>
 </ul>
 <div class="il-grp">
@@ -114,13 +101,13 @@
 </i>
 </span>
 <h2>
-"Low Stock"
+"Knapp"
 </h2>
 <span class="il-cnt" data-fresh="low">
 "2"
 </span>
 <a href="/Reports?tab=stock">
-"View report"
+"Bericht anzeigen"
 </a>
 </div>
 <ul>
@@ -130,7 +117,7 @@
 "1"
 </b>
 <small>
-"Min 1"
+"Min. 1"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(3)" type="button">
@@ -154,7 +141,7 @@
 "3"
 </b>
 <small>
-"Min 4"
+"Min. 4"
 </small>
 </div>
 <button class="il-open" onclick="openItemModal(2)" type="button">
@@ -171,47 +158,37 @@
 </span>
 </small>
 </button>
-<div class="il-act">
-<button aria-label="Refill: Label Tape 12 mm" class="btn il-btn" data-refill="2" type="button">
-"Refill"
-</button>
-</div>
 </li>
 </ul>
 </div>
 </section>
-<div class="il-side">
-<section data-can-book="" id="avail">
+<div class="il-beside">
+<section id="avail">
 <div class="il-bar">
 <h2>
-"Available to Checkout"
+"Zum Ausleihen verfügbar"
 </h2>
 <span class="il-all" data-fresh="free">
 <a href="/Inventory?type=reusable&state=free">
-"All 1"
+"Alle 1"
 </a>
 </span>
 </div>
-<input aria-label="Filter by name or category…" autocomplete="off" class="form-control no-print" id="avail-filter" oninput="filterAvailItems()" placeholder="Filter by name or category…" type="search">
+<input aria-label="Name oder Kategorie…" autocomplete="off" class="form-control no-print" id="avail-filter" oninput="filterAvailItems()" placeholder="Name oder Kategorie…" type="search">
 <p class="il-none" id="avail-loading">
 <span aria-hidden="true" class="spinner-border spinner-border-sm">
 </span>
-"Loading…"
+"Wird geladen…"
 </p>
 <p class="il-none il-bad d-none" id="avail-error" role="alert">
 <i aria-hidden="true" class="bi bi-exclamation-circle">
 </i>
-"Could not load items."
+"Artikel konnten nicht geladen werden."
 </p>
 <div class="il-none d-none" id="avail-empty">
 <span role="status">
-"No reusable items match the filter."
+"Keine passenden Mehrwegartikel gefunden."
 </span>
-<button class="btn il-btn" onclick="openScannerModal(document.getElementById('avail-filter').value.trim() || null)" type="button">
-<i aria-hidden="true" class="bi bi-plus-lg">
-</i>
-"Add Item"
-</button>
 </div>
 <div class="d-none" id="avail-results">
 <ul id="avail-rows">
@@ -221,39 +198,39 @@
 </span>
 <select class="form-select" id="avail-page-size" onchange="changeAvailPageSize(this.value)">
 <option selected="" value="5">
-"5 / page"
+"5 / Seite"
 </option>
 <option value="10">
-"10 / page"
+"10 / Seite"
 </option>
 <option value="50">
-"50 / page"
+"50 / Seite"
 </option>
 <option value="100">
-"100 / page"
+"100 / Seite"
 </option>
 </select>
-<button aria-label="Previous page" class="btn il-btn il-btn-sq" id="avail-prev" onclick="changeAvailPage(-1)" type="button">
+<button aria-label="Vorherige Seite" class="btn il-btn il-btn-sq" id="avail-prev" onclick="changeAvailPage(-1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-left">
 </i>
 </button>
-<button aria-label="Next page" class="btn il-btn il-btn-sq" id="avail-next" onclick="changeAvailPage(1)" type="button">
+<button aria-label="Nächste Seite" class="btn il-btn il-btn-sq" id="avail-next" onclick="changeAvailPage(1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-right">
 </i>
 </button>
 </div>
 </div>
 </section>
-<div class="il-side" data-fresh="side">
+<div class="il-beside" data-fresh="side">
 </div>
 </div>
 <section class="il-log" data-fresh="activity">
 <div class="il-bar">
 <h2>
-"Recent Activity"
+"Letzte Aktivitäten"
 </h2>
 <a href="/Reports?tab=activity">
-"Full log"
+"Ganzes Protokoll"
 </a>
 </div>
 <ul>

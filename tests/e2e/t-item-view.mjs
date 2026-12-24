@@ -165,7 +165,7 @@ await page.locator('#actions-kit .il-out', { hasText: 'Enter 0' }).getByRole('bu
   await until(() => Date.now() > start + 700); await page.keyboard.press('Enter'); await until(() => posts.length); await settled(page); ok(posts.join() === 'kit/checkin', 'the next one books', posts); }
 // Two clicks meant as two, half a second and more apart
 await show(page, wipes.id); { const start = Date.now(), use = inWindow('#adjust-form', 'Consume stock'), place = await middle(use), n = wipe(); posts.length = 0;
-  await clickAt(page, place, start); await until(() => wipe() === n - 1); await until(() => Date.now() > start + 600); await clickAt(page, place, Date.now());
+  await clickAt(page, place, start); await until(() => wipe() === n - 1); await settled(page); await until(() => Date.now() > start + 600); await clickAt(page, place, Date.now());
   ok(await until(() => wipe() === n - 2) && posts.join() === 'consume,consume', 'pressed again a moment later the next one is used', [posts, n, wipe()]); await settled(page); }
 const noDouble = async () => { const at = Date.now(); await until(() => Date.now() > at + 600); };    // the next click is no second one
 // Another booking while the first one is on its way: not sent, the window says so, and what is typed for it stays

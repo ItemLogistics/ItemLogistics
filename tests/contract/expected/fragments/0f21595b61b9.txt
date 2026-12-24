@@ -64,6 +64,9 @@
 <span class="il-cnt" data-fresh="late">
 "15"
 </span>
+<a href="/Reports?tab=checkout&overdue=true">
+"View report"
+</a>
 </div>
 <ul>
 <li class="il-job">
@@ -774,6 +777,11 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Send Out: D Meter" class="btn il-btn" data-service="190" type="button">
+"Send Out"
+</button>
+</div>
 </li>
 </ul>
 <div class="il-grp">
@@ -787,6 +795,9 @@
 <span class="il-cnt" data-fresh="low">
 "7"
 </span>
+<a href="/Reports?tab=stock">
+"View report"
+</a>
 </div>
 <ul>
 <li class="il-job">
@@ -808,6 +819,11 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Refill: 9 bolts" class="btn il-btn" data-refill="117" type="button">
+"Refill"
+</button>
+</div>
 </li>
 <li class="il-job">
 <div class="il-much">
@@ -872,6 +888,11 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Refill: D Fuel" class="btn il-btn" data-refill="189" type="button">
+"Refill"
+</button>
+</div>
 </li>
 <li class="il-job">
 <div class="il-much">
@@ -896,6 +917,11 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Refill: Label Tape 12 mm" class="btn il-btn" data-refill="2" type="button">
+"Refill"
+</button>
+</div>
 </li>
 <li class="il-job">
 <div class="il-much">
@@ -916,6 +942,11 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Refill: Zebra" class="btn il-btn" data-refill="109" type="button">
+"Refill"
+</button>
+</div>
 </li>
 <li class="il-job">
 <div class="il-much">
@@ -936,11 +967,16 @@
 </span>
 </small>
 </button>
+<div class="il-act">
+<button aria-label="Refill: apple" class="btn il-btn" data-refill="106" type="button">
+"Refill"
+</button>
+</div>
 </li>
 </ul>
 </div>
 </section>
-<div class="il-side">
+<div class="il-beside">
 <section data-can-book="" id="avail">
 <div class="il-bar">
 <h2>
@@ -967,6 +1003,11 @@
 <span role="status">
 "No reusable items match the filter."
 </span>
+<button class="btn il-btn" onclick="openScannerModal(document.getElementById('avail-filter').value.trim() || null)" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Add Item"
+</button>
 </div>
 <div class="d-none" id="avail-results">
 <ul id="avail-rows">
@@ -999,7 +1040,7 @@
 </div>
 </div>
 </section>
-<div class="il-side" data-fresh="side">
+<div class="il-beside" data-fresh="side">
 <section>
 <div class="il-bar">
 <h2>
@@ -1099,6 +1140,9 @@
 "Lost Items"
 </h2>
 <span class="il-all">
+<a href="/Reports?tab=lost">
+"View report"
+</a>
 <a href="/Inventory?state=lost">
 "All 3"
 </a>
@@ -1234,6 +1278,9 @@
 <h2>
 "Recent Activity"
 </h2>
+<a href="/Reports?tab=activity">
+"Full log"
+</a>
 </div>
 <ul>
 <li>

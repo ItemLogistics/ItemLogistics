@@ -17,9 +17,9 @@
 
 /* What to do at the left, the lists beside it, the activity below the first */
 .il-over { grid-template-rows: auto 1fr; }
-.il-over > .il-side { grid-column: 2; grid-row: 1 / span 2; }
-.il-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
-.il-side:empty { display: none; }
+.il-over > .il-beside { grid-column: 2; grid-row: 1 / span 2; }
+.il-beside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
+.il-beside:empty { display: none; }
 .il-over ul { margin: 0; padding: 0; list-style: none; }
 .il-over :is(.il-grp, .il-bar) h2 { font-size: 17px; }
 .il-over :is(.il-grp, .il-bar) a { font-size: 14px; font-weight: 550; }
@@ -74,7 +74,7 @@ button.il-open:focus-visible::after { outline: 3px solid var(--il-ring); outline
 
 @media (max-width: 1199.98px) {
     .il-over { gap: 26px; }
-    .il-over > .il-side { grid-column: 1; grid-row: auto; }
+    .il-over > .il-beside { grid-column: 1; grid-row: auto; }
 }
 /* A phone: the four figures in one row, a number above its word, and the buttons of a row below its text */
 @media (max-width: 899.98px) {
