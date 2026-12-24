@@ -1,4 +1,4 @@
-// The frame after the page's body (_Layout.cshtml from </main>): the footer and the phone bar of a signed-in visitor, then for everybody
+// The frame after the page's body (_Layout.cshtml from </main>): the footer, the key bar and the phone bar of a signed-in visitor, then for everybody
 // the toasts, what the scripts read (app-config) and the frame's scripts, then for a signed-in visitor the second token,
 // the windows every page opens and their scripts, up to scanner.js. The page's own Scripts part follows it.
 import { APP_NAME } from '../brand.ts';
@@ -10,6 +10,7 @@ import type { Active, Page } from './index.ts';
 import { installApp } from './install-app.ts';
 import { itemWindow } from './item-detail.ts';
 import { itemEdit } from './item-edit.ts';
+import { keyBar } from './keys.ts';
 import { menuModal, phoneBar } from './phone-bar.ts';
 import { scanModals } from './scan-modals.ts';
 import { frameFlags, type FrameFlags } from './flags.ts';
@@ -20,7 +21,7 @@ function footer(ctx: PageContext, active: Active | null): Html {
             <footer class="py-2 px-4 text-muted small border-top">
                 ${APP_NAME} &copy; ${ctx.shell.year}
             </footer>
-        </div>
+        </div>${keyBar(ctx, active)}
 ${phoneBar(ctx, active)}
     </div>
 `;
@@ -45,6 +46,7 @@ function signedInTail(ctx: PageContext, { active, itemPanel }: Page, flags: Fram
     <script src="${a.asset('/js/tag-input.js')}"></script>
     ${flags.numbersOn ? html`<script src="${a.asset('/js/own-number.js')}"></script>` : ''}
     <script src="${a.asset('/js/client-pick.js')}"></script>
+    <script src="${a.asset('/js/kept-client.js')}"></script>
     <script src="${a.asset('/js/item-level.js')}"></script>
     <script src="${a.asset('/js/check-in-undo.js')}"></script>
     <script src="${a.asset('/js/inventory-book.js')}"></script>
@@ -71,6 +73,7 @@ function signedInTail(ctx: PageContext, { active, itemPanel }: Page, flags: Fram
     ${ctx.modules['search'] === true ? html`<script src="${a.asset('/js/search-text.js')}"></script>` : ''}
     <script src="${a.asset('/js/desk-field.js')}"></script>
     <script src="${a.asset('/js/desk-scan.js')}"></script>
+    <script src="${a.asset('/js/desk-keys.js')}"></script>
     <script src="${a.asset('/js/scanner-item.js')}"></script>
     <script src="${a.asset('/js/scanner-book.js')}"></script>
     <script src="${a.asset('/js/scanner-add.js')}"></script>

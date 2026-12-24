@@ -43,6 +43,8 @@ export default [
     odd('item', `/Inventory?item=${F.item.tester}`, { identities: ['admin', 'viewer', 'staff'] }),
     odd('item-missing', `/Inventory?item=${F.missing}`),
     odd('item-text', '/Inventory?item=abc'),
+    // The add window with what is known of the new item (#199, U7): the scripts read it from the address, the page is the same
+    odd('add', '/Inventory?add=1&sku=4006381333931&name=Lamp%20%3Cb%3E%22', { identities: ['admin', 'staff'] }),
     // Only the row of an item and the numbers of the chips, whatever the filters say about it: no page, the same headers
     part('row', `row=${F.item.tester}`, { identities: ['anonymous', 'admin', 'viewer', 'staff', 'apikey'] }),
     part('row-kit', `q=nothing-has-this&row=${F.item.kit}`, { module: 'kits' }),

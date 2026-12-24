@@ -77,7 +77,7 @@ await page.locator('#btn-switch-edit').waitFor(); await page.locator('#btn-switc
 await closed(); ok(await until(() => page.evaluate(() => document.activeElement.id === 'btn-switch-edit')), 'its edit window closed, the cursor is on the button that opened it');
 await page.keyboard.press('Escape'); ok(await focused() === list[1], 'and Escape leads to the name in the list', await focused());
 // Else the Enter of the next scan would open the item again
-await page.getByRole('button', { name: 'Add Item' }).click(); await inside('#addItemModal');
+await page.locator('main').getByRole('button', { name: 'Add Item' }).click(); await inside('#addItemModal');
 await closed(); ok(await focused() === undefined, 'another window opened with the mouse leaves the names alone', await focused());
 await page.locator('#btn-switch-edit').click(); await inside('#editItemModal'); await closed(); ok(await focused() === undefined, 'so does the edit window', await focused());
 

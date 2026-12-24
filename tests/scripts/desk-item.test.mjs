@@ -86,8 +86,8 @@ test('a code nobody knows stays in the field of a borrower only, where clients a
     }
 });
 
-test('a customer number goes into the open form, else into the scan window; the window of the item closes for it', async () => {
-    for (const [view, log] of [['window', ['item 1', 'client Ada']], ['panel', ['item 1', 'client Ada']]]) {
+test('a customer number goes into the open form, else it is kept, and the item stays; one let go of meanwhile is not taken', async () => {
+    for (const view of ['window', 'panel']) {
         const page = desk({ 'K-1': [20, { client: { id: 5, displayName: 'Ada' } }] }, { view });
         page.openItemModal(1);
         await page.wait(1000);
@@ -99,7 +99,12 @@ test('a customer number goes into the open form, else into the scan window; the 
         page.form = false;
         await page.scan('K-1');
         await page.wait(1000);
-        assert.deepEqual(page.log, log, view);
+        assert.deepEqual([page.log, page._currentItemId], [['item 1', 'kept Ada'], 1], view);
+        page.log.splice(1);
+        await page.scan('K-1');
+        page.letGo++;    // the cross in the bar, before the answer is here
+        await page.wait(1000);
+        assert.deepEqual(page.log, ['item 1', 'toast: K-1: ignored, the client was removed.'], view);
     }
 });
 
@@ -218,4 +223,46 @@ test('a client chosen by hand while an item waits, which is gone then: no scan i
     page.goOn();
     await page.wait(100);
     assert.deepEqual(page.log.slice(3), []);
+});
+
+test('each scan and each Enter in the desk keeps the client for 10 minutes more', async () => {
+    const page = desk({ AAAA: [20, item(1)], XXXX: [20, {}] }, { view: 'panel' }), counts = [];
+    for (const code of ['AAAA', 'XXXX']) { await page.scan(code); await page.wait(1000); counts.push(page.touched); }
+    const field = inView(page, 'co-qty', '1');
+    await page.scan('AAAA');
+    await page.wait(1000);
+    assert.deepEqual([...counts, page.touched, field.value], [1, 2, 3, '1']);
+});
+
+test('a code nobody knows that was scanned in the view is there for F8, until the next item is shown', async () => {
+    for (const view of ['window', 'panel']) {
+        const page = desk({ AAAA: [20, item(2)], XXXX: [20, {}] }, { view });
+        page.openItemModal(1);
+        await page.wait(1000);
+        inView(page, 'co-qty', '1');
+        await page.scan('XXXX');
+        await page.wait(1000);
+        assert.deepEqual([page.coded, page.log.at(-1)], ['XXXX', 'view: XXXX: No item found.'], view);
+        await page.scan('AAAA');
+        await page.wait(1000);
+        assert.deepEqual([page.coded, page.log.at(-1)], [null, 'item 2'], view);
+    }
+});
+
+test('a key pressed while a scan is being looked up waits for what it shows: an item, or none after a scan that was lost', async () => {
+    const answers = { AAAA: [500, item(2)], 'K-1': [500, { client: { id: 5, displayName: 'Ada' } }], XXXX: [500, {}], FAIL: [500, 'No connection to the server.'], BOTH: [500, { items: [{ id: 2 }, { id: 3 }] }] };
+    for (const view of ['window', 'panel']) for (const [code, isThere, isTyped] of [['AAAA', true], ['K-1', true], ['XXXX', false], ['FAIL', false], ['BOTH', false], ['AAAA', false, true]]) {
+        const page = desk(answers, { view }), said = [];
+        page.openItemModal(1);
+        await page.wait(1000);
+        page.form = true;
+        page.typed = isTyped;
+        assert.equal(page.deskScan(), null, 'nothing is looked up');
+        await page.scan(code);
+        page.deskScan().then(is => said.push(is));
+        await page.wait(300);
+        assert.deepEqual(said, [], 'not before the answer');
+        await page.wait(1000);
+        assert.deepEqual([said, page.deskScan()], [[isThere], null], `${view}, ${code}${isTyped ? ', which waits for "Discard"' : ''}`);
+    }
 });

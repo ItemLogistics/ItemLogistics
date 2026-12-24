@@ -2,7 +2,7 @@
 // booking whose answer comes while the next item is typed (what was typed stays), a client looked up while the button is
 // pressed (booked for that client), a customer number that is also an SKU, a scan into a quantity field (not added to the
 // quantity), double presses (booked once), a client let go of while a scanned one is on its way (8t, 8w, 8l: not picked;
-// 8lc, 8li: also when the client still shown in "Where to" was released by closing the window or by the 10 minutes;
+// 8lc, 8li: also when the client still shown in "Where to" was let go of in the desk while the window was closed, or by the 10 minutes;
 // 8le: also when "Where to" is emptied or typed in and keeps the cursor, and the note goes when that client is picked;
 // 8ls: a scanner that types into "Where to" is no change by hand, and a name typed where no client was is not "removed").
 // Clients by number: A-100 Muster GmbH, B-200 Beispiel AG, 7 Praxis Dr. Probe, Z-900 Stadtwerke Demo.
@@ -199,7 +199,7 @@ for (const [n, url] of [['8lt', '/Terminal'], ['8lw', '/Inventory']]) await t(n,
   await scan('B-200', 1800); v = await V(who);
   ok(v === 'Beispiel AG', `${n}: list: scanned again, it is picked`, v);
 });
-// The list's client released by closing the scan window (it stays in "Where to") or by 10 minutes without a scan, then
+// The list's client let go of in the desk while the scan window is closed (it stays in "Where to") or released after 10 minutes without a scan, then
 // "Where to" emptied while B-200 is on its way: dropped and named all the same, as with the window left open (8lw)
 for (const [n, url] of [['8lc', '/Inventory'], ['8li', '/Inventory'], ['8li', '/Terminal']]) await t(n, url, async () => {
   const T8 = url === '/Terminal', box = T8 ? '#term-list-box' : '#scan-list-box', scan = T8 ? S : W, alert = T8 ? '#term-alert' : '#scanner-action-alert';
@@ -208,7 +208,7 @@ for (const [n, url] of [['8lc', '/Inventory'], ['8li', '/Inventory'], ['8li', '/
   if (!T8) await openW();
   await page.click(T8 ? '#term-list-btn' : '#scan-list-btn'); await w(300);
   await scan('A-100'); await scan('SSD-480-SATA');
-  if (n === '8lc') { await page.click('#scannerModal .btn-close'); await w(700); await openW(); }
+  if (n === '8lc') { await page.click('#scannerModal .btn-close'); await w(700); await page.click('#desk-for button'); await w(300); await openW(); }
   else { await page.clock.fastForward('10:30'); await w(300); }
   let v = await V(who); ok(v === 'Muster GmbH', `${n} ${T8 ? 'Terminal' : 'window'}: "Where to" still shows the client released`, v);
   await delay('**/api/scan?code=B-200', 900); await scan('B-200', 200);

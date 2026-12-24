@@ -10,6 +10,7 @@
 //     new column it names
 //   - a page with a frame of its own from now on (NAMES has its link in the navigation as `apart`): it is drawn anew as well, and each
 //     shell of before is replaced by exactly one more there
+//   - a page of which only the frame is one of its own from now on (NAMES has its link as `frames`): its shell as above, its body stays
 //   - in a record of CHANGED what stands there, with the parts of a page that came or went with it
 //   - a page drawn anew, in the records NAMES has as `anew`: its h1, the entries of its digest, its script parts and its body, but
 //     not its status, headers, title, shell and what else its record holds
@@ -29,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 /** What a page digest may lose and gain in this change, and what may move, by part: the exact entries, a form as its JSON text. */
 export const ENTRIES = {
     nav: { lost: [], gained: [] },
-    buttons: { lost: ['Close', 'Schließen'], gained: ['Keep editing #item-keep', 'Weiter bearbeiten #item-keep', 'Discard #item-discard', 'Verwerfen #item-discard'] },
+    buttons: { lost: [], gained: [] },
     headings: { lost: [], gained: [] },
     forms: { lost: [], gained: [] },
     tabs: { lost: [], gained: [] },
@@ -37,23 +38,20 @@ export const ENTRIES = {
 };
 
 /** The members an answer may gain in this change, each only in an object that also has the member named after it. */
-export const MEMBERS = { search: 'returnUrl' };
+export const MEMBERS = {};
 
 /**
  * The assets, the records ("file: record", or "file: name|" for a case with every identity) and the files of records that came
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    assets: { lost: [], gained: ['/css/inventory.css', '/js/item-panel.js'] },
-    records: { lost: [], gained: ['item', 'item-missing', 'item-text', 'row', 'row-kit', 'row-missing', 'row-text'].map(name => `inventory-page.json: ${name}|`)
-        .concat(['all-inventory-page', 'kits'].map(off => `modules-off-${off}.json: inventory-page/row-kit|`)) },
+    assets: { lost: [], gained: ['/js/desk-keys.js', '/js/kept-client.js'] },
+    records: { lost: [], gained: ['inventory-page.json: add|'] },
     files: { lost: [], gained: [] },
-    // The digests of the inventory (U6); its fingerprints are those of `apart`
-    anew: [...['inventory', 'inventory-category', 'inventory-search', 'inventory-open'].map(name => `pages.json: ${name}|`), 'modules-off-all-pages.json: pages/inventory|',
-        ...['kits', 'lookup', 'numbers', 'sds'].map(off => `modules-off-${off}.json: pages/inventory|`)],
-    bodies: [], columns: {},
-    // The list of the inventory (U6): the item stands beside it, so its frame has no window for one, and the desk field is its search
-    apart: ['/Inventory'],
+    anew: [], bodies: [], columns: {},
+    apart: [],
+    // The overview (U7): it has the key bar, as the inventory, whose frame is its own already
+    frames: ['/'],
 };
 const listed = (list, name) => list.some(n => n === name || (n.endsWith('|') && name.startsWith(n)));
 
@@ -118,19 +116,21 @@ function withoutNew(row, path, columns) {
  * The problems between two values of a record; shells collects each shell hash of before with those of now. Its members, if
  * it has them: `replaced` holds the bodies that may change everywhere (changedBodies), `bodies` collects those of the others,
  * which then may change as compareBodies says. named, if given, collects the hashes of both bodies of a page that may have any
- * other one (NAMES); anew: whether the page is drawn anew (NAMES); columns: the new ones of each table; members: those an answer may gain.
+ * other one (NAMES); anew: whether the page is drawn anew (NAMES); columns: the new ones of each table; members: those an answer may gain;
+ * own: the pages with a frame of their own (`apart` and `frames` of NAMES).
  */
-export function compareValue(was, now, shells, entries = ENTRIES, path = '', { named = null, anew = false, columns = {}, members = MEMBERS } = {}) {
+export function compareValue(was, now, shells, entries = ENTRIES, path = '', { named = null, anew = false, columns = {}, members = MEMBERS, own = {} } = {}) {
     if (JSON.stringify(was) === JSON.stringify(now)) return note(was, shells);
     if (!isObject(was) || !isObject(now)) return Array.isArray(was) && Array.isArray(now) && was.length === now.length
-        ? was.flatMap((v, i) => compareValue(v, now[i], shells, entries, `${path}[${i}]`, { named, anew, columns, members })) : [`${path || 'the record'} changed`];
+        ? was.flatMap((v, i) => compareValue(v, now[i], shells, entries, `${path}[${i}]`, { named, anew, columns, members, own })) : [`${path || 'the record'} changed`];
     now = withoutNew(now, path, columns);
     const more = Object.keys(now).filter(key => !(key in was) && members[key] in now);
     if (Object.keys(was).join('\n') !== Object.keys(now).filter(key => !more.includes(key)).join('\n')) return [`${path || 'the record'}: other fields`];
     const digest = isDigest(was) && isDigest(now);
     return Object.keys(was).flatMap(key => {
-        const at = path ? `${path}.${key}` : key, apart = shells.apart && /(^|\.)fingerprint$/.test(path) && now.page?.active.some(link => NAMES.apart?.includes(link));
-        if (apart && key === 'shell') return pair(was[key], now[key], shells.apart);
+        const at = path ? `${path}.${key}` : key, isOf = links => shells.apart && /(^|\.)fingerprint$/.test(path) && now.page?.active.some(link => links?.includes(link));
+        const apart = isOf(own.apart);
+        if ((apart || isOf(own.frames)) && key === 'shell') return pair(was[key], now[key], shells.apart);
         if (apart && (key === 'body' || key === 'scripts')) { shells.drawn.add(was[key]).add(now[key]); return []; }
         if (key === 'shell' && /(^|\.)fingerprint$/.test(path)) return pair(was[key], now[key], shells);
         if (key === 'body' && /(^|\.)fingerprint$/.test(path)) {
@@ -143,7 +143,7 @@ export function compareValue(was, now, shells, entries = ENTRIES, path = '', { n
         // shown: the alerts of the page after a write (lib/writes.mjs)
         if (key === 'shown' && Array.isArray(was[key]) && Array.isArray(now[key])) return comparePart('alerts', was[key], now[key], entries).map(p => `${at}: ${p}`);
         if (digest && key in entries) return comparePart(key, was[key], now[key], entries).map(p => `${path}: ${p}`);
-        return compareValue(was[key], now[key], shells, entries, at, { named, anew, columns, members });
+        return compareValue(was[key], now[key], shells, entries, at, { named, anew, columns, members, own });
     });
 }
 const pair = (was, now, shells) => { shells.set(was, (shells.get(was) ?? new Set()).add(now)); return []; };
@@ -197,7 +197,7 @@ export function compareFile(file, was, now, shells, entries = ENTRIES, names = N
         ...compareNames(Object.keys(before), Object.keys(after), names.records, `${file}: `).map(p => `${file}: ${p}`),
         ...both.flatMap(key => (file === 'first-run.json' && key.startsWith('setup-assets|') ? assets(before[key], after[key], `${file}: ${key}`)
             : compareValue(before[key], after[key], shells, entries, '', { anew: isAnew(key),
-                named: isAnew(key) || listed(names.bodies ?? [], `${file}: ${key}`) ? named : null, columns: names.columns }).map(p => `${file}: ${key}: ${p}`))),
+                named: isAnew(key) || listed(names.bodies ?? [], `${file}: ${key}`) ? named : null, columns: names.columns, own: names }).map(p => `${file}: ${key}: ${p}`))),
     ];
 }
 

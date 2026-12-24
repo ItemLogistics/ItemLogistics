@@ -28,15 +28,18 @@ test('refused: a shell that is split, two that become one, a shell file nobody n
 
 test('a page with a frame of its own has one more shell and another body; the other pages keep theirs', () => {
     const own = (shell, body, active) => { const p = print(shell, body); p.fingerprint.page.active = [active]; return p; };
-    const run = now => {
+    const run = (now, links = { apart: ['/Inventory'] }) => {
         const shells = Object.assign(new Map(), { apart: new Map(), drawn: new Set() }), was = { i: own('old', 'b1', '/Inventory'), c: own('old', 'b2', '/Clients') };
-        return { problems: compareFile('pages.json', JSON.stringify(was), JSON.stringify(now), shells), shells };
+        return { problems: compareFile('pages.json', JSON.stringify(was), JSON.stringify(now), shells, undefined, { ...NAMES, ...links }), shells };
     };
     const good = run({ i: own('list', 'n1', '/Inventory'), c: own('new', 'b2', '/Clients') });
     assert.deepEqual([good.problems, compareShells(good.shells, ['old'], ['list', 'new'])], [[], []]);
     assert.deepEqual([...good.shells.drawn].sort(), ['b1', 'n1', 's1']);
     assert.equal(run({ i: own('list', 'n1', '/Inventory'), c: own('new', 'n2', '/Clients') }).problems.length, 1, 'another page keeps its body');
     assert.match(compareShells(run({ i: own('new', 'n1', '/Inventory'), c: own('new', 'b2', '/Clients') }).shells, ['old'], ['new']).join(), /became one, new/);
+    const frames = { frames: ['/Inventory'] }, framed = run({ i: own('list', 'b1', '/Inventory'), c: own('new', 'b2', '/Clients') }, frames);
+    assert.deepEqual([framed.problems, compareShells(framed.shells, ['old'], ['list', 'new']), [...framed.shells.drawn]], [[], [], []], 'only its frame is its own');
+    assert.equal(run({ i: own('list', 'n1', '/Inventory'), c: own('new', 'b2', '/Clients') }, frames).problems.length, 1, 'then its body stays');
 });
 
 test('refused: a changed body part, status, value or number of records', () => {

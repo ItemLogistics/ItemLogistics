@@ -21,7 +21,8 @@
 //
 // On /Inventory it is the search of the list (inventory-list.js): what is typed filters the rows, the arrows go through them, and no
 // hits lie over them. A code that was scanned leaves the list as it is: list.keep(text) forgets it as a search, text is what was
-// searched for before it, and clear() puts that back. code(text): text is such a code; text(): what is searched for in the list;
+// searched for before it, and clear() puts that back. code(text): text is such a code, scanned(): the last one, null once something else
+// is typed; text(): what is searched for in the list;
 // list: that one, null on any other page.
 (function () {
     var MOST = 7;       // hits shown
@@ -200,6 +201,7 @@
         list: inList ? { hit: function (text) { return inventoryList.hit(text); }, ask: function (text) { return inventoryList.ask(text); },
             text: function () { return inventoryList.text(); }, keep: function (text) { inventoryList.keep(text); } } : null,
         code: function (text) { scanned = text; },
+        scanned: function () { return scanned; },
         text: function () { var text = field.value.trim(); return inList && text === scanned ? inventoryList.text() : text; }
     };
 }());

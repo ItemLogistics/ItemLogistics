@@ -169,6 +169,8 @@ function populateView(s) {
         populateKitView(s);
     }
     for (const part of itemParts) part.view?.(s);
+    if (!isSame) keptClient.fill(true);
+    window.deskKeys?.viewed(s);
 
     document.getElementById('modal-content').classList.remove('d-none');
 }

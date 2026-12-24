@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { ITEM_WINDOW, load } from './script-page.mjs';
 
-const WINDOW = ['site.js', 'scan-keys.js', 'client-pick.js', ...ITEM_WINDOW];
+const WINDOW = ['site.js', 'scan-keys.js', ...ITEM_WINDOW];
 const later = () => new Promise(done => setImmediate(done));
 
 // A window with the keys typed into one element of it; press() says whether the page may go on with the key
@@ -93,7 +93,9 @@ function desk(delay) {
         if (goesOn) page[work.name ?? work]();
         return goesOn;
     };
-    return { page, el, at, type, press, sent, answers: f => { answer = f; }, said: () => alert };
+    return { page, el, at, type, press, sent, answers: f => { answer = f; }, said: () => alert,
+        // The timers of the page on this clock, and a key that types something
+        later: page => { page.setTimeout = (work, ms) => { due.push([now + ms, work]); }; }, key: c => tell('keydown', { key: c }) };
 }
 const FORM = { 'co-by': 'Ada', 'adjust-qty': '5', 'kit-co-by': 'Ada', 'maint-qty': '1' };
 const BOOKINGS = [['handleCheckOut', 'success: Checked out successfully.'], ['handleConsume', ''], ['handleRestock', ''], ['handleKitCheckout', 'success: Kit checked out.'],
@@ -302,4 +304,45 @@ test('a scanned client goes into the form of the item, where there is one', () =
     }
     show('Consumable'); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), true); assert.deepEqual([...page.set], [7]);
     vm.runInContext('_canBook = false', page); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), false, 'a Viewer');
+});
+
+test('the client kept was released: nothing is booked for the person before, neither an item nor a kit nor a consumable', async () => {
+    for (const [name, field] of [['handleCheckOut', 'co-by'], ['handleKitCheckout', 'kit-co-by'], ['handleConsume', undefined]]) {
+        const { page, el, at, type, press, sent, said } = desk(20), asked = [];
+        type(FORM); page.keptClient.lapsed = of => { asked.push(of); return true; }; press(name); await at(1000);
+        assert.deepEqual([sent.length, said()], [0, 'warning: The client was released because nothing was scanned for 10 minutes. Nothing was booked.'], name);
+        assert.deepEqual(asked, [field && el(field)]);
+        page.keptClient.lapsed = () => false; press(name); await at(3000); assert.equal(sent.length, 1, name);
+    }
+});
+
+test('a kit that is short asked for the client kept: once that one was released, going on books nothing', async () => {
+    const RELEASED = 'warning: The client was released because nothing was scanned for 10 minutes. Nothing was booked.', NOBODY = 'warning: Enter a borrower name first.';
+    for (const [isKept, now, byHand, books, message] of [[true, null, false, 0, RELEASED], [true, null, true, 0, NOBODY], [true, { id: 7 }, false, 1, 'success: Kit checked out.'], [false, null, false, 1, 'success: Kit checked out.']]) {
+        const { page, el, at, type, press, sent, said, answers } = desk(20);
+        answers((path, body) => [200, body.allowPartialFallback ? {} : { needsConfirmation: true, allowPartial: true, shortages: [] }]);
+        page.keptClient.isIn = () => isKept; page.keptClient.fill = () => {};
+        type({ 'kit-co-by': 'Ada' }); press('handleKitCheckout'); await at(1000); assert.equal(sent.length, 1);
+        page.keptClient.get = () => now; page.keptClient.late = () => byHand; if (isKept && !now) type({ 'kit-co-by': '' });
+        el('kit-partial-go').onclick(); await at(2000);
+        assert.deepEqual([sent.length - 1, said()], [books, message], JSON.stringify([isKept, now, byHand]));
+    }
+});
+
+test('each booking keeps the client for 10 minutes more', async () => {
+    for (const [name, , call = `${name}()`] of BOOKINGS) {
+        const { page, at, type, press, sent } = desk(20); let touched = 0; type(FORM); page.keptClient.touch = () => { touched++; };
+        page.run = () => vm.runInContext(call, page); press('run'); await at(1000); assert.deepEqual([sent.length, touched], [1, 1], name);
+    }
+});
+
+test('an answer in the middle of a scan typed into the form finds it as it was sent: nothing is said to be left in it', async () => {
+    for (const [book, kind, done] of [['handleCheckOut', 'co', 'Checked out successfully.'], ['handleKitCheckout', 'kit-co', 'Kit checked out.']]) for (const delay of [120, 160, 180, 199, 230, 400]) {
+        const { page, el, at, type, press, sent, said, later, key } = desk(delay); later(page);
+        type({ [kind + '-by']: 'Ada', [kind + '-qty']: '3' }); press(book, { detail: 0 });
+        for (const [i, c] of [...'37054'].entries()) { await at(150 + 10 * i); key(c); const field = el(kind + '-qty'); type({ [kind + '-qty']: field.value + c }); }
+        await at(200); el(kind + '-qty').value = delay < 150 ? '1' : '3';    // desk-scan.js gives back what was there before the scan
+        assert.equal(vm.runInContext(`isBooking('${kind}-qty')`, page), delay > 150, `answer after ${delay} ms: until then it is no text that waits`);
+        await at(3000); assert.deepEqual([sent.length, el(kind + '-by').value, el(kind + '-qty').value, said()], [1, '', '1', `success: ${done}`], `${book}, ${delay}`);
+    }
 });

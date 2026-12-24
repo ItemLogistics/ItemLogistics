@@ -149,4 +149,16 @@ test('the scan list of a signed-in frame keeps its bookings under the account as
     assert.ok(page.includes(`data-keep="it-scan-open-${account}"`), page.match(/data-keep="[^"]*"/)?.[0]);
     assert.ok(page.includes(`data-account="${account}"`), page.match(/data-account="[^"]*"/)?.[0]);
     assert.ok(page.includes('data-name="kim doe"'), page.match(/data-name="[^"]*"/)?.[0]);
+    assert.ok(page.includes(`<div id="desk-for" data-keep="it-client-${account}"></div>`), 'the client who is kept, too');
+});
+
+test('the client who is kept has a place for the roles that may book, the key bar on the overview and the inventory', () => {
+    const page = (role: string | null, active: Active | null): string =>
+        layout(context({ user: role === null ? null : {}, roles: role === null ? [] : [role] }), { title: 'T', active, body: html`` }).toString();
+    for (const role of ['Admin', 'Manager', 'Staff', 'Viewer', null])
+        for (const active of ['Dashboard', 'Inventory', 'Clients', null] as const) {
+            const has = (id: string): number => page(role, active).split(`id="${id}"`).length - 1;
+            assert.equal(has('desk-for'), role === null || role === 'Viewer' ? 0 : 1, `${role} ${active}`);
+            assert.equal(has('key-bar'), role !== null && (active === 'Dashboard' || active === 'Inventory') ? 1 : 0, `${role} ${active}`);
+        }
 });
