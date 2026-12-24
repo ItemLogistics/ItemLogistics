@@ -132,6 +132,8 @@ test('a return offers to be undone, with the note from before it; one that was r
         assert.deepEqual(JSON.parse(JSON.stringify(offers)), [[{ recordId: 7, itemId: 5, checkedInAt: RECORD.checkedInAt, notes, name: 'Drill', check }, !isLate]], `${call} ${isLate}`);
         assert.deepEqual([toasts, said()], [[], isLate ? '' : `success: ${check ? 'Back in stock.' : 'Checked in successfully.'}`], 'said once');
     }
+    const piece = desk(80), named = []; Object.assign(piece.page, { offerUndo: offer => named.push(offer.name), run: () => vm.runInContext('handleCheckIn(7)', piece.page) });
+    piece.answers(() => [200, { ...RECORD, unit: { id: 3, serialNumber: 'FXC' } }]); piece.press('run'); await piece.at(1000); assert.deepEqual(named, ['Drill (S/N FXC)'], 'its number once');
     const part = desk(80), none = []; Object.assign(part.page, { offerUndo: offer => none.push(offer), run: () => vm.runInContext('handleCheckIn(7)', part.page) });
     part.answers(() => [200, { ...RECORD, kitCheckoutId: 3 }]); part.press('run'); await part.at(1000); assert.deepEqual([none, part.said()], [[], 'success: Checked in successfully.']);
     const { page, at, press, answers, said } = desk(80), offers = []; page.offerUndo = offer => offers.push(offer); page.run = () => vm.runInContext('handleCheckIn(7)', page);
