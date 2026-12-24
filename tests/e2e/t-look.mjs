@@ -112,7 +112,8 @@ for (const theme of ['light', 'dark']) {
   // The public page as another site shows it (127.0.0.1 is another site than localhost), on a phone whose visitor has the dark
   // theme: light, its states with an icon and words that can be read, and a pager for a finger
   const db = new DatabaseSync(dbFile(port), { timeout: 20000 });
-  db.exec("insert or replace into AppSettings(Key, Value, UpdatedAt) values ('public.view.enabled', 'true', '2026-01-01 00:00:00'); update InventoryItems set IsPublic = 1"); db.close();
+  db.exec("insert or replace into AppSettings(Key, Value, UpdatedAt) values ('public.view.enabled', 'true', '2026-01-01 00:00:00'); update InventoryItems set IsPublic = 1;"
+    + 'update InventoryItems set Quantity = 0 where Id = (select min(Id) from InventoryItems where ItemType = 0)'); db.close();
   const site = createServer((_, res) => res.setHeader('Content-Type', 'text/html').end(`<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe src="${base}/Public" style="border:0;width:100%;height:800px"></iframe>`));
   await new Promise(done => site.listen(0, '127.0.0.1', done));
   await visitor.context().addInitScript(measure);

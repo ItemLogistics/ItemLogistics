@@ -116,7 +116,7 @@ function typeIcon(ctx: PageContext, type: ItemType): Html {
 function row(ctx: PageContext, item: PublicItem): Html {
     const { t } = ctx.texts;
     const [state, icon] = item.available === 0 ? ['qty-zero', 'bi-x-circle'] : item.low ? ['qty-low', 'bi-exclamation-triangle'] : ['qty-ok', 'bi-check-circle'];
-    const label = item.type === REUSABLE ? t('{0} available', item.available) : t('{0} in stock', item.available);
+    const label = item.type === CONSUMABLE ? t('{0} in stock', item.available) : t('{0} available', item.available);
     return html`
         <div class="item-row">
           ${typeIcon(ctx, item.type)}

@@ -2,7 +2,7 @@
 // each recorded page are read back from its record, put in another order and rendered again; the page must give the same
 // whole fingerprint, so the groups come in the recorded order (the language's collation, the items without a category
 // last), with every row, label and class. Its own style (#199). The route: for everybody,
-// switched on only by exactly "true", the items marked public by name (binary, then Id), a kit at 0, the headers of
+// switched on only by exactly "true", the items marked public by name (binary, then Id), a kit with what its parts allow, the headers of
 // the record (a frame on any site, no token, no cache headers), 503 without the database, the error page after a failure.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -136,7 +136,7 @@ function addItem(file: string, name: string, v: { type?: number; quantity?: numb
     return Number(rows(file, 'SELECT max(Id) AS Id FROM InventoryItems')[0]!['Id']);
 }
 
-test('GET /Public: switched on only by "true", the public items by name, a kit at 0, with the recorded headers', async (t) => {
+test('GET /Public: switched on only by "true", the public items by name, with the recorded headers', async (t) => {
     const file = signinDb(t);
     sql(file, `INSERT INTO Categories (Id, Name, Color, LocationRequired) VALUES (1, 'Tools', '#123456', 0), (2, 'Bags', NULL, 0)`);
     const stakes = addItem(file, 'Stakes', { quantity: 7, category: 1 });
@@ -167,7 +167,7 @@ test('GET /Public: switched on only by "true", the public items by name, a kit a
     const states = (html: string) => [...html.matchAll(/<div class="qty (qty-[a-z]+)"><i class="bi (bi-[a-z-]+)" aria-hidden="true"><\/i><div>([^<]*)(?:<div>([^<]*)<\/div>)?<\/div><\/div>/g)]
         .map((m) => m.slice(1).filter((part) => part !== undefined).join(' '));
     assert.deepEqual(states(on), ['qty-low bi-exclamation-triangle 1 in stock Low Stock', 'qty-low bi-exclamation-triangle 1 available Low Stock',
-        'qty-zero bi-x-circle 0 in stock', 'qty-ok bi-check-circle 7 in stock', 'qty-ok bi-check-circle -2 in stock']);
+        'qty-ok bi-check-circle 7 available', 'qty-ok bi-check-circle 7 in stock', 'qty-ok bi-check-circle -2 in stock']);
     const types = (html: string) => [...html.matchAll(/<i class="bi (bi-[a-z-]+) item-type" role="img" title="([^"]*)"><\/i>/g)].map((m) => `${m[1]} ${m[2]}`);
     // The rows, then the footer that explains the icons
     assert.deepEqual(types(on), ['bi-box Consumable', 'bi-arrow-repeat Reusable', 'bi-box-seam Kit', 'bi-box Consumable', 'bi-box Consumable',
@@ -182,6 +182,28 @@ test('GET /Public: switched on only by "true", the public items by name, a kit a
     assert.doesNotMatch(await page(), /box-seam/);
     sql(file, 'UPDATE InventoryItems SET IsPublic = 0');
     assert.match(await page(), /No items are marked as public yet\./);
+});
+
+test('GET /Public: a kit shows how many can be put together from its parts, which need not be public', async (t) => {
+    const file = signinDb(t);
+    setting(file, 'public.view.enabled', 'true');
+    const lamp = addItem(file, 'Lamp', { type: REUSABLE, quantity: 9, isPublic: false }), fuse = addItem(file, 'Fuse', { quantity: 7, isPublic: false });
+    const part = (kit: number, item: number, quantity: number): void =>
+        sql(file, 'INSERT INTO KitComponents (KitItemId, ComponentItemId, Quantity) VALUES (?, ?, ?)', kit, item, quantity);
+    const light = addItem(file, 'Light Kit', { type: KIT, quantity: 0, minimum: 3 });
+    part(light, lamp, 1);
+    part(light, fuse, 2);
+    // A file changed by hand can have a kit in a kit
+    const stage = addItem(file, 'Stage Kit', { type: KIT, quantity: 0 });
+    part(stage, addItem(file, 'Inner Kit', { type: KIT, quantity: 0, isPublic: false }), 1);
+    part(stage + 1, fuse, 1);
+    addItem(file, 'Empty Kit', { type: KIT, quantity: 4 });
+    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const shown = async () => [...(await (await app.request(request())).text())
+        .matchAll(/<div class="item-name" title="([^"]*)">[^]*?<div class="qty (qty-[a-z]+)"><i [^>]*><\/i><div>([^<]*)/g)].map((m) => m.slice(1).join(' '));
+    assert.deepEqual(await shown(), ['Empty Kit qty-zero 0 available', 'Light Kit qty-low 3 available', 'Stage Kit qty-ok 7 available']);
+    sql(file, 'UPDATE InventoryItems SET Quantity = 1 WHERE Id = ?', fuse);
+    assert.deepEqual(await shown(), ['Empty Kit qty-zero 0 available', 'Light Kit qty-zero 0 available', 'Stage Kit qty-ok 1 available']);
 });
 
 test('GET /Public: a serial number is not shown, and an item with single pieces looks as without', async (t) => {
