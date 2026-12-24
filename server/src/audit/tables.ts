@@ -1,0 +1,223 @@
+// What the audit history (#236) stores of each table: every table and every column of the database is here, in the order of
+// the database, so that a value of a changeset finds its column by its position. test/audit-tables.test.ts fails for a table
+// or a column that is missing, until somebody decides whether it is recorded.
+
+const N = (text: string): string => text;
+
+/** What an entry is about: AuditEntries.EntityType. InventoryItem and User are the names the activity log has for them. */
+export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'NumberTemplate' | 'Client' | 'Vendor' | 'ProductMetadata'
+    | 'User' | 'ApiKey' | 'WebhookEndpoint' | 'AppSetting';
+
+/**
+ * A stored column whose value is not always stored, or not as it is:
+ * - without-client: only in a row without a client, as a client is stored by Id only, never by name
+ * - own-booking: the borrower's name, only in a record without a client that this very booking made. A deleted client leaves
+ *   its name in its records, and a later copy or deletion of such a record would bring it back
+ * - typed: not when the template gave a number away in the same transaction
+ * - address: scheme, host and port only, as the rest of an address often holds a token
+ * - known-key: only for settings known to be harmless; of any other one only that it changed
+ */
+export type Only = 'without-client' | 'own-booking' | 'typed' | 'address' | 'known-key';
+
+/**
+ * label: stored, and called so where it is shown. key: names the row or its thing, which every entry holds anyway.
+ * secret: neither the value nor anything made from it is ever stored, only that it changed. skip: not stored.
+ */
+export type Column = { readonly label: string; readonly only?: Only } | 'key' | 'secret' | 'skip';
+
+export interface Recorded {
+    readonly thing: Thing;
+    /** The column with the Id of the thing. With parent: with the Id of the row of that table, which leads to the thing. */
+    readonly owner: string;
+    readonly parent?: string;
+    readonly columns: Readonly<Record<string, Column>>;
+}
+
+export interface LeftOut {
+    /** Why its changes are in no entry */
+    readonly leftOut: string;
+}
+
+const TOKENS = 'only hashes and times; the sign-in, sign-out or reset is an event of its own';
+const WORKING = 'working data of the server, not of a person';
+const OWN = 'the server\'s own; an update is an event of its own';
+
+export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
+    ActivityLogs: { leftOut: 'a summary of the same change; the names of its actions are read' },
+    ApiKeys: {
+        thing: 'ApiKey', owner: 'Id',
+        columns: {
+            Id: 'key', Name: { label: N('Name') }, KeyHash: 'secret', Prefix: { label: N('Start of the key') }, Enabled: { label: N('Enabled') },
+            CreatedAt: { label: N('Created on') }, LastUsedAt: 'skip', RotatedAt: { label: N('Key rotated on') }, PreviousKeyHash: 'secret',
+            PreviousKeyExpiresAt: { label: N('Old key valid until') },
+        },
+    },
+    AppSettings: {
+        thing: 'AppSetting', owner: 'Id',
+        columns: { Id: 'key', Key: { label: N('Setting') }, Value: { label: N('Value'), only: 'known-key' }, UpdatedAt: 'skip' },
+    },
+    AuditCuts: { leftOut: OWN },
+    AuditEntries: { leftOut: OWN },
+    AuditValues: { leftOut: OWN },
+    Categories: {
+        thing: 'Category', owner: 'Id',
+        columns: {
+            Id: 'key', Name: { label: N('Name') }, Color: { label: N('Color') }, LocationRequired: { label: N('Items need a location') },
+            NumberTemplateId: { label: N('Number template') },
+        },
+    },
+    // Its only column leads to the location, and the row alone says that it is a check place, so the column is stored
+    CheckPlaces: { thing: 'Location', owner: 'LocationId', columns: { LocationId: { label: N('Check place') } } },
+    CheckRecords: {
+        thing: 'InventoryItem', owner: 'CheckoutRecordId', parent: 'CheckoutRecords',
+        columns: { CheckoutRecordId: 'key', LocationId: { label: N('Check place') } },
+    },
+    CheckoutRecords: {
+        thing: 'InventoryItem', owner: 'InventoryItemId',
+        columns: {
+            Id: 'key', InventoryItemId: 'key', CheckedOutBy: { label: N('Borrower'), only: 'own-booking' }, Quantity: { label: N('Quantity') },
+            CheckedOutAt: { label: N('Date Out') }, CheckedInAt: { label: N('Returned on') }, IsLost: { label: N('Lost') },
+            Notes: { label: N('Notes') }, ClientId: { label: N('Client') }, JobNumber: { label: N('Job number') },
+            WrittenOffAt: { label: N('Written off on') }, WrittenOffBy: { label: N('Written off by') },
+            KitCheckoutId: { label: N('Checkout of the kit') }, UnitId: { label: N('Serial number') },
+        },
+    },
+    Clients: {
+        thing: 'Client', owner: 'Id',
+        columns: {
+            Id: 'key', Number: { label: N('Customer number') }, FirstName: { label: N('First Name') }, LastName: { label: N('Last Name') },
+            Phone: { label: N('Phone') }, Email: { label: N('Email') }, DateOfBirth: { label: N('Date of Birth') },
+            Address: { label: N('Address') }, Notes: { label: N('Notes') }, CreatedAt: { label: N('Created on') }, UpdatedAt: 'skip',
+        },
+    },
+    InventoryItemTags: {
+        thing: 'InventoryItem', owner: 'InventoryItemId', columns: { InventoryItemId: 'key', TagId: { label: N('Tag') } },
+    },
+    // The three counters are left out, as the records of the same booking say it
+    InventoryItems: {
+        thing: 'InventoryItem', owner: 'Id',
+        columns: {
+            Id: 'key', Name: { label: N('Name') }, Quantity: { label: N('Quantity') }, Description: { label: N('Description') },
+            Location: { label: N('Location') }, LocationRequired: { label: N('Location required') }, SKU: { label: N('SKU') },
+            MinimumQuantity: { label: N('Minimum Quantity') }, ScanWarning: { label: N('Scan Warning') }, ExpiryDate: { label: N('Expiry Date') },
+            CategoryId: { label: N('Category') }, IsPublic: { label: N('Shown in the public view') }, IsMetadataMatched: { label: N('Product matched') },
+            SelectedMetadataId: { label: N('Product Metadata') }, CreatedAt: 'skip', UpdatedAt: 'skip', CreatedByUserId: { label: N('Created by') },
+            ItemType: { label: N('Item Type') }, AllowPartial: { label: N('Partial kits allowed') }, CheckedOutCount: 'skip', LostCount: 'skip',
+            OutForMaintenanceCount: 'skip',
+        },
+    },
+    ItemCosts: {
+        thing: 'InventoryItem', owner: 'InventoryItemId',
+        columns: {
+            Id: 'key', InventoryItemId: 'key', UnitCost: { label: N('Unit Cost') }, PurchaseDate: { label: N('Purchase Date') },
+            UsefulLifeMonths: { label: N('Useful life (months)') }, UpdatedAt: 'skip',
+        },
+    },
+    ItemUnits: {
+        thing: 'InventoryItem', owner: 'InventoryItemId',
+        columns: {
+            Id: 'key', InventoryItemId: 'key', SerialNumber: { label: N('Serial number') }, SerialKey: 'skip', LocationId: { label: N('Location') },
+            CreatedAt: { label: N('Created on') }, RetiredAt: { label: N('Removed on') }, LeftStock: { label: N('Taken out of the stock') },
+        },
+    },
+    KitCheckouts: {
+        thing: 'InventoryItem', owner: 'KitItemId',
+        columns: {
+            Id: 'key', KitItemId: 'key', CheckedOutBy: { label: N('Borrower'), only: 'without-client' }, Quantity: { label: N('Number of kits') },
+            CheckedOutAt: { label: N('Date Out') }, CheckedInAt: { label: N('Returned on') }, IsLost: { label: N('Lost') },
+            Notes: { label: N('Notes') }, ClientId: { label: N('Client') }, JobNumber: { label: N('Job number') },
+            NeedsReconciliation: { label: N('To be reconciled') }, ReconciledAt: { label: N('Reconciled on') },
+        },
+    },
+    KitComponents: {
+        thing: 'InventoryItem', owner: 'KitItemId',
+        columns: { Id: 'key', KitItemId: 'key', ComponentItemId: { label: N('Item') }, Quantity: { label: N('Per Kit') } },
+    },
+    KitConsumableAllocations: {
+        thing: 'InventoryItem', owner: 'KitCheckoutId', parent: 'KitCheckouts',
+        columns: {
+            Id: 'key', KitCheckoutId: 'key', ConsumableItemId: { label: N('Item') }, AllocatedQuantity: { label: N('Quantity taken along') },
+            UsedQuantity: { label: N('Quantity used') }, ReconciledAt: { label: N('Reconciled on') },
+        },
+    },
+    Locations: { thing: 'Location', owner: 'Id', columns: { Id: 'key', Name: { label: N('Name') } } },
+    LookupCache: { leftOut: WORKING },
+    MaintenanceSchedules: {
+        thing: 'InventoryItem', owner: 'InventoryItemId',
+        columns: {
+            Id: 'key', InventoryItemId: 'key', LastMaintainedDate: { label: N('Last Maintained') }, IntervalValue: { label: N('Service Every') },
+            IntervalUnit: { label: N('Unit of the interval') }, Notes: { label: N('Maintenance Notes') }, UpdatedAt: 'skip',
+        },
+    },
+    MaintenanceVisits: {
+        thing: 'InventoryItem', owner: 'InventoryItemId',
+        columns: {
+            Id: 'key', InventoryItemId: 'key', Quantity: { label: N('Quantity') }, VendorId: { label: N('Vendor') },
+            OutForMaintenanceAt: { label: N('Out for maintenance since') }, ReturnedAt: { label: N('Returned on') },
+            Notes: { label: N('Maintenance Notes') },
+        },
+    },
+    NodeState: { leftOut: WORKING },
+    NotificationDeliveries: { leftOut: WORKING },
+    Notifications: { leftOut: WORKING },
+    NumberTemplates: {
+        thing: 'NumberTemplate', owner: 'Id',
+        columns: {
+            Id: 'key', Kind: { label: N('Type') }, Prefix: { label: N('Start of the number') }, NextNumber: { label: N('Next number'), only: 'typed' },
+            Digits: { label: N('Number of digits') },
+        },
+    },
+    PasswordResetTokens: { leftOut: TOKENS },
+    ProductMetadata: {
+        thing: 'ProductMetadata', owner: 'Id',
+        columns: {
+            Id: 'key', Barcode: { label: N('Barcode') }, Source: { label: N('Source') }, Name: { label: N('Name') },
+            Description: { label: N('Description') }, ImageUrl: { label: N('Product image') }, Brand: { label: N('Brand') },
+            Category: { label: N('Category') }, Size: { label: N('Size') }, Weight: { label: N('Weight') }, FetchedAt: 'skip',
+        },
+    },
+    SafetyDataSheets: {
+        thing: 'InventoryItem', owner: 'InventoryItemId',
+        columns: {
+            Id: 'key', InventoryItemId: 'key', Source: { label: N('Source') }, ChemicalName: { label: N('Chemical name') },
+            Cid: { label: N('PubChem number') }, CasNumber: { label: N('CAS number') }, SignalWord: { label: N('Signal') },
+            Pictograms: { label: N('Hazard pictograms') }, HazardStatements: { label: N('Hazard statements') },
+            PrecautionaryStatements: { label: N('Precautionary statements') }, SdsUrl: { label: N('Link to the data sheet') },
+            FetchedAt: { label: N('Fetched') },
+        },
+    },
+    ScanRequests: { leftOut: WORKING },
+    SchemaMigrations: { leftOut: OWN },
+    Sessions: { leftOut: TOKENS },
+    StockMovements: {
+        thing: 'InventoryItem', owner: 'InventoryItemId',
+        columns: {
+            Id: 'key', InventoryItemId: 'key', ChangeType: { label: N('Action') }, Quantity: { label: N('Quantity') }, Timestamp: { label: N('Date') },
+            UserId: { label: N('User') }, Username: { label: N('Username') }, Notes: { label: N('Notes') }, JobNumber: { label: N('Job number') },
+            ClientId: { label: N('Client') }, UsedBy: { label: N('Used by'), only: 'without-client' }, KitCheckoutId: { label: N('Checkout of the kit') },
+        },
+    },
+    Tags: { thing: 'Tag', owner: 'Id', columns: { Id: 'key', Name: { label: N('Name') } } },
+    Users: {
+        thing: 'User', owner: 'Id',
+        columns: {
+            Id: 'key', Username: { label: N('Username') }, FirstName: { label: N('First Name') }, LastName: { label: N('Last Name') },
+            Email: { label: N('Email') }, PasswordHash: 'secret', Role: { label: N('Role') }, IsActive: { label: N('Active') },
+            CreatedAt: { label: N('Created on') }, LastLoginAt: 'skip', SecurityStamp: 'secret',
+        },
+    },
+    Vendors: {
+        thing: 'Vendor', owner: 'Id',
+        columns: {
+            Id: 'key', Name: { label: N('Name') }, Phone: { label: N('Phone') }, Email: { label: N('Email') }, Address: { label: N('Address') },
+            Notes: { label: N('Notes') }, CreatedAt: { label: N('Created on') }, UpdatedAt: 'skip',
+        },
+    },
+    WebhookEndpoints: {
+        thing: 'WebhookEndpoint', owner: 'Id',
+        columns: {
+            Id: 'key', Url: { label: N('Payload URL'), only: 'address' }, Events: { label: N('Events') }, Secret: 'secret',
+            Enabled: { label: N('Enabled') }, CreatedAt: { label: N('Created on') }, LastStatus: 'skip', LastSentAt: 'skip',
+        },
+    },
+};

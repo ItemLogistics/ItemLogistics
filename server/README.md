@@ -34,6 +34,7 @@ properties), and imports name the `.ts` file.
 | `pages/` | the page kit and the frame of the pages ([docs/pages.md](docs/pages.md)) |
 | `stock/` | the rules of the bookings, the items and numbers; every write of the stock but those of the kits, the maintenance and the number templates |
 | `signin/`, `accounts/` | sign-ins, passwords and the pages for them; the accounts |
+| `audit/` | the audit history: reading what SQLite noted of a change, and the list of what is stored of each table; nothing uses it yet |
 | `notify/` | the queue of the pushes, webhooks and mails, and what sends them |
 | `lib/` | helpers: answers, dates, numbers, the calls to other servers (`outbound/`) |
 | `db/`, `restore/` | the tables and their migrations; backup and restore |
