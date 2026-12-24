@@ -129,6 +129,17 @@ export async function until(f, ms = WAIT_MS) {
   for (const end = Date.now() + ms; ; await new Promise(r => setTimeout(r, 50))) { const found = await f(); if (found || Date.now() > end) return found; }
 }
 
+// watchToasts(context): every message in the corner (toast) of the pages opened from now on is kept, as it goes by itself after some
+// seconds; toasts(page) gives those since it was asked last. The one with "Undo" stays for WAIT_MS instead of 8 s, so that a slow
+// computer can press it.
+export const watchToasts = context => context.addInitScript(wait => {
+  const seen = window.__toasts = [], start = window.setTimeout;
+  new MutationObserver(changes => { for (const { addedNodes } of changes) for (const el of addedNodes) if (el.classList?.contains('toast')) seen.push(el.textContent.replace(/\s+/g, ' ').trim()); })
+    .observe(document, { childList: true, subtree: true });
+  window.setTimeout = (f, ms, ...rest) => start(f, ms > 4000 && ms <= 8000 ? wait : ms, ...rest);
+}, WAIT_MS);
+export const toasts = page => page.evaluate(() => window.__toasts.splice(0));
+
 // openMenu(page): opens the entries of the account, wherever the width of the screen has them: the user menu of the desk, or up
 // to 899 px the menu of the phone bar, which also has the pages that are not in the bar.
 export async function openMenu(page) {

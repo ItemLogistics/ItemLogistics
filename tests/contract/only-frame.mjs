@@ -42,14 +42,12 @@ export const MEMBERS = {};
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    assets: { lost: [], gained: ['/css/dashboard.css', '/js/dashboard-todo.js'] },
-    records: { lost: [], gained: ['admin', 'manager', 'staff', 'viewer', 'anonymous', 'tray', 'apikey'].map(who => `modules-off-maintenance.json: pages/dashboard|${who}|`) },
+    assets: { lost: [], gained: ['/js/check-in-undo.js'] },
+    // A return taken back (#199, U8)
+    records: { lost: [], gained: [...['checkin-undo-empty', 'checkin-undo-old'].flatMap(name => [`unsafe-inventory.json: ${name}|`, `unsafe-inventory.json: ${name}-no-csrf|`]),
+        ...['checkin-undo', 'checkin-undo-again', 'checkin-undo-again-de', 'checkin-undo-check', 'unit-checkin-undo', 'unit-checkin-undo-taken', 'unit-checkin-undo-taken-de'].map(name => `writes-units.json: ${name}|`)] },
     files: { lost: [], gained: [] },
-    // The overview (U4a), wherever it is read, and its section in the guide
-    anew: ['static.json: guide|', 'static.json: guide-index-upper|', 'fingerprints.json: dashboard|', 'heads.json: alias-index|', 'pages.json: dashboard|',
-        ...['reports', 'lookup', 'all-pages'].map(off => `modules-off-${off}.json: pages/dashboard|`),
-        ...['admin', 'admin-de', 'staff', 'staff-de', 'viewer', 'viewer-de'].map(who => `writes-pages-data.json: dashboard-${who}|`), 'writes-pages-data.json: hostile-dashboard|'],
-    bodies: [], columns: {},
+    anew: [], bodies: [], columns: {},
 };
 const listed = (list, name) => list.some(n => n === name || (n.endsWith('|') && name.startsWith(n)));
 

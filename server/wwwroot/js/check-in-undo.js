@@ -1,0 +1,96 @@
+// "Undo" after a return or a release from check (#199): a message with the button for 8 seconds, and the booking that takes the
+// return back (POST /api/inventory/checkin/undo). Whoever booked calls offerUndo with what the server answered. The overview
+// (dashboard-todo.js) has the button in the row as well: it takes the event checkin-undone and shows the row as it was. On any other
+// page the window of the item is read again, or the page.
+//
+// An offer: { recordId, itemId, checkedInAt, notes, name, check }. checkedInAt is the time of the return as the answer has it,
+// notes the note of the record from before the return, name that of the item, check whether the pieces were in check.
+(function () {
+    const STAYS = 8000, KEPT = 'it-undo';
+    const BRAKE = 700;    // ms after the message came in which a click still belongs to the one that booked
+    const booking = new Map();    // the records on their way, with their answer: whoever presses meanwhile gets the same
+    let last = null;    // the message shown last
+
+    const undone = offer => (offer.check ? t('In check again.') : t('Check-in undone.'));
+    const toastOf = id => document.querySelector(`#toast-container [data-undone="${id}"]`);
+    const keep = value => { try { if (value) sessionStorage.setItem(KEPT, JSON.stringify(value)); else sessionStorage.removeItem(KEPT); } catch { /* no storage */ } };
+
+    // answer: that of the return; typed: the note that was sent with it; before: the note the page showed until then. null: it
+    // cannot be undone, as a piece of a kit
+    window.undoOffer = (answer, { name, check, typed, before }) => (!answer?.checkedInAt || answer.kitCheckoutId ? null
+        : { recordId: answer.id, itemId: answer.inventoryItemId, checkedInAt: answer.checkedInAt, notes: typed ? before || null : answer.notes, name, check: !!check });
+
+    // Shows the message. isSaid: the page has said it already, so a screen reader does not hear it twice. The window of an item loads its
+    // page again when it closes: the message is there again for the rest of its time
+    window.offerUndo = function (offer, isSaid, stays = STAYS) {
+        const text = `${offer.name}: ${offer.check ? t('Back in stock.') : t('Checked in.')}`, from = performance.now();
+        const el = document.createElement('div');
+        el.className = 'toast align-items-center text-bg-success border-0';
+        if (!isSaid) el.setAttribute('role', 'alert');
+        el.dataset.undone = offer.recordId;
+        el.innerHTML = `<div class="d-flex align-items-center"><div class="toast-body">${escHtml(text)}</div>
+            <button type="button" class="btn il-btn ms-auto" data-undo aria-label="${escHtml(t('Undo'))}: ${escHtml(offer.name)}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>${escHtml(t('Undo'))}</button>
+            <button type="button" class="btn-close btn-close-white mx-2" data-bs-dismiss="toast" aria-label="${escHtml(t('Close'))}"></button></div>`;
+        // An open window holds the cursor; in this message it may be
+        el.addEventListener('focusin', e => e.stopPropagation());
+        el.querySelector('[data-undo]').addEventListener('click', async e => {
+            if (performance.now() - from < BRAKE) return;
+            const button = e.currentTarget;
+            button.disabled = true;
+            try { await undoCheckIn(offer); } catch (message) { button.disabled = false; showToast(`${offer.name}: ${message}`, 'danger'); }
+        });
+        el.addEventListener('hidden.bs.toast', () => { el.remove(); if (last === el) keep(null); });
+        toastOf(offer.recordId)?.remove();
+        document.getElementById('toast-container').append(el);
+        new bootstrap.Toast(el, { delay: stays }).show();
+        last = el;
+        keep({ offer, page: location.href, until: Date.now() + stays });
+    };
+
+    // The item as it is by now; null: nothing can be read
+    async function itemNow(id) {
+        try { const answer = await apiFetch(`/api/inventory/item/${id}`, { cache: 'no-store' }); return answer.ok ? await answer.json() : null; } catch { return null; }
+    }
+
+    // Takes the return back, once however often it is pressed; throws the message of a refusal, to everybody who pressed
+    window.undoCheckIn = function (offer) {
+        const id = offer.recordId;
+        if (!booking.has(id)) booking.set(id, takeBack(offer).finally(() => booking.delete(id)));
+        return booking.get(id);
+    };
+
+    async function takeBack(offer) {
+        const { recordId, checkedInAt, notes } = offer;
+        try { await apiSend('/api/inventory/checkin/undo', { recordId, checkedInAt, notes }); } catch (message) {
+            // The answer got lost, or somebody else was faster: when the record is open again, it is undone. Else what the page shows
+            // is read again, as something else has changed
+            const item = await itemNow(offer.itemId);
+            if (!item?.activeCheckouts?.some(record => record.id === recordId)) {
+                if (item) {
+                    document.dispatchEvent(new CustomEvent('checkin-not-undone'));
+                    if (_currentItemId === offer.itemId) refreshModal();
+                }
+                throw message;
+            }
+        }
+        toastOf(recordId)?.remove();
+        keep(null);
+        const said = `${offer.name}: ${undone(offer)}`;
+        showToast(said);
+        let isShown = !document.dispatchEvent(new CustomEvent('checkin-undone', { detail: offer, cancelable: true }));
+        // The window of an item (inventory-detail.js) loads the page behind it again when it closes
+        if (_currentItemId !== null) {
+            _needsReload = isShown = true;
+            if (_currentItemId === offer.itemId) refreshModal();
+        }
+        if (!isShown) reloadPage(said);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        let kept = null;
+        try { kept = JSON.parse(sessionStorage.getItem(KEPT)); } catch { /* no storage */ }
+        keep(null);
+        const left = kept?.page === location.href ? kept.until - Date.now() : 0;
+        if (left > 1000) offerUndo(kept.offer, false, Math.min(left, STAYS));
+    });
+}());

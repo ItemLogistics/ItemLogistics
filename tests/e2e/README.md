@@ -102,7 +102,9 @@ phone, paper with every row and all ten columns, and a viewer without a button t
 `t-today` checks the overview (#199, #197): a return with and without a note, a double click that books once, a row somebody else has
 booked, a lost connection, the release from check, "Refill" and "Send Out" into the item's window, the arrow keys, a kit with two members
 that is one row and comes back as a whole, 101 overdue rows of which 100 are listed and the link shows the rest, an item away for
-maintenance that is not listed, the figures, a phone, and a Viewer without a button.
+maintenance that is not listed, the figures, a phone, and a Viewer without a button. A return and a release are undone by the row, by the
+message and by the keyboard: once for a double click, with the note from before, also when the answer gets lost, and not after ten
+minutes, which the row says; refused without an answer, both buttons work again.
 `t-scan-window` checks "Scan several" in the scan window with a barcode scanner and a replaced barcode detector (#68): scans
 typed into "Where to" while a customer number is still being looked up, scans whose first keys come slowly, names typed by
 hand just before a scan, a sticker the detector reports in turns with the label, a carton's code, and the colours of the message.
@@ -158,6 +160,7 @@ the next one, nor do the late costs, safety data and maintenance; its booking sa
 is typed for the open item stays; a double click books once, also when the answer is there before its second click (10 and
 80 ms, the click 120 ms after the first, by the times the events carry), as does Enter pressed twice in the form of a kit, and the next booking waits only for the answer to
 the one before; one pressed while another is on its way is not sent, which the window says, and what was typed for it stays;
+a return is undone by its message, by keyboard too, also after the window was closed or another item was opened;
 a whole checkout by keyboard; an Enter held back says so, in the count of a kit as well; the Enter of a scanner chooses a client and never books, in a field or on a button, also with a
 slow scanner or a short code; the bar and its numbers; the full screen on a phone; what Staff may book and may not see.
 

@@ -1,7 +1,7 @@
 // Phase B, pieces with a serial number (#10): the bookings of single items (writes/stock.mjs) with one piece named, and which piece
 // a record is about; then lists of scanned items
 // (writes/scan.mjs) with one piece named, the numbers entered, changed and removed, and what the reads say about them. The rows are those of lib/unit-fixtures.mjs. A refusal writes nothing, so it is sent in both languages.
-import { U, setUpUnits } from '../lib/unit-fixtures.mjs';
+import { U, setUpUnits, undoFrom } from '../lib/unit-fixtures.mjs';
 
 const { item, unit, record, place } = U;
 const post = (name, action, json, more = {}) => ({ name, path: `/api/inventory/${action}`, json, identity: 'staff', ...more });
@@ -19,6 +19,9 @@ const scan = (name, code) => get(name, `/api/scan?code=${code}`);
 const EAN = '4042448563446';
 const edit = (name, action, json) => post(name, `units/${action}`, json, manager);
 const add = (name, itemId, serialNumber, answers = {}) => edit(name, 'add', { itemId, serialNumber, ...answers });
+
+// A return taken back (#199): its time is that of the start of the area
+const undo = (name, recordId, more) => post(name, 'checkin/undo', () => ({ recordId, checkedInAt: undoFrom.at, notes: 'Fragile' }), more);
 
 export const setUp = setUpUnits;
 
@@ -42,6 +45,14 @@ export default [
     // The id of the answer is that of the piece; the record is a new one
     post('unit-link-part', 'units/link', { id: unit.linkPart, recordId: record.linkPart }, { ...manager, idTable: 'ItemUnits' }),
     ...both(post('unit-link-twice', 'units/link', { id: unit.spare, recordId: record.linked }, manager)),
+
+    undo('checkin-undo', record.undo),
+    ...both(undo('checkin-undo-again', record.undo, { after: 'checkin-undo' })),
+    // Released from check: in check again, and nobody is told
+    undo('checkin-undo-check', record.undoCheck),
+    undo('unit-checkin-undo', record.undoPiece),
+    // The piece is out again
+    ...both(undo('unit-checkin-undo-taken', record.undoTaken)),
 
     move('unit-list-out', { itemId: item.scanOut, unitId: unit.scanOut }, { to: 'Ada Example', jobNumber: 'J-901' }),
     // Only this piece gets the shelf

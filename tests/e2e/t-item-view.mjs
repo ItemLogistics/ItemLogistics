@@ -1,10 +1,10 @@
 // t-item-view.mjs <port>: the item window (#199, U5). An answer that comes after another item was opened changes nothing in it:
 // neither the late status of the item before, nor its booking, which says so in a toast with its name while what is typed for the
 // open item stays; nor what the modules answer late. A double click books once, however fast the answer comes; a booking pressed while
-// another one is on its way is not sent, and the window says so. A whole checkout by keyboard; the Enter of a
+// another one is on its way is not sent, and the window says so. A return is undone by its message. A whole checkout by keyboard; the Enter of a
 // scanner chooses a client and never books, whatever has the cursor, and a number field keeps what it had. The bar and its numbers, "Show all", the description, the full screen on a phone with its way back. Staff hand a kit
 // out and take it back, and see neither "Refill" nor "Mark Lost".
-import { open, ok, summary, until, settled, watchCalls, addUsers, dbFile, out, PASS } from './lib.mjs'; import { clickAt, sendKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, addUsers, dbFile, out, PASS } from './lib.mjs'; import { clickAt, sendKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port), base = `http://localhost:${port}`;
 const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const item = sku => db('select Id id, Name name from InventoryItems where SKU=?', sku)[0];
@@ -17,7 +17,7 @@ const wipe = () => db('select Quantity q from InventoryItems where Id=?', wipes.
 db('update InventoryItems set Quantity=40 where Id in (?, ?)', dock.id, wipes.id);
 db("insert or replace into AppSettings (Key, Value, UpdatedAt) values ('module.sds.enabled', 'true', '2026-01-01 00:00:00')");
 
-const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: watchCalls });
+const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: async c => { await watchCalls(c); await watchToasts(c); } });
 const errors = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; }; watch(page);
 // Every message the window has shown since heard() was asked last: a success goes by itself after 3 s, on a slow computer before a check looks
 await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
@@ -195,6 +195,32 @@ await show(page, dock.id); await page.click('#view-tab-maintenance-btn'); await 
 // Enter on the button right after typing
 await show(page, wipes.id); { const n = wipe(), start = Date.now(); await page.focus('#adjust-notes'); await sendKeys(page, [['x', start]]); await inWindow('#adjust-form', 'Consume stock').focus(); await sendKeys(page, [['Enter', start + 250]]);
   await settled(page); ok(wipe() === n && await said() === 'Press Enter again to book.', 'an Enter held back on a button says so', [n, wipe(), await said()]); }
+
+// A return and its way back: by the message, whose button can have the cursor while the window is open, after the window was closed,
+// which loads the page anew, and after another item was opened
+await show(page, dock.id); {
+  const record = id => db('select CheckedInAt back, Notes notes from CheckoutRecords where Id=?', id)[0];
+  const { id } = db('select Id id from CheckoutRecords where InventoryItemId=? and CheckedInAt is null and KitCheckoutId is null order by CheckedOutAt desc, Id desc', dock.id)[0];
+  db("update CheckoutRecords set Notes='with its cable' where Id=?", id); await show(page, dock.id);
+  const back = page.locator(`[onclick="handleCheckIn(${id}, false)"]`), undo = page.locator(`[data-undone="${id}"] [data-undo]`), all = page.locator('#active-checkouts-list button', { hasText: 'Show all' });
+  const giveBack = async note => { if (await all.count()) await all.click(); if (note) await page.fill(`#ci-notes-${id}`, note); await noDouble(); await back.click(); await until(() => record(id).back); };
+  const taken = press => until(async () => { if (await undo.and(page.locator(':enabled')).count()) await press().catch(() => {}); return !record(id).back; });
+  await heard(); await giveBack('scratched'); await settled(page);
+  ok(await heard() === 'Checked in successfully.' && record(id).notes === 'scratched' && await undo.count() === 1 && !await back.count(), 'a return says so, and has "Undo"', record(id));
+  await page.screenshot({ path: shots + 'undo.png' });
+  await toasts(page); await undo.focus(); ok(await undo.evaluate(el => el === document.activeElement), 'which can have the cursor while the window is open');
+  await taken(async () => { await undo.focus(); await page.keyboard.press('Enter'); }); await settled(page);
+  ok(!record(id).back && record(id).notes === 'with its cable' && await back.count() === 1 && await page.locator('#itemDetailModal.show').count() === 1, 'it is out again with the note from before, and the window shows it', record(id));
+  let shown = await toasts(page); ok(shown.join() === `${dock.name}: Check-in undone.`, 'and a message says it', shown);
+  // Its 8 seconds count on over the new page: here a minute more, for a slow computer
+  await giveBack(); await settled(page); await page.evaluate(() => { const kept = JSON.parse(sessionStorage.getItem('it-undo')); sessionStorage.setItem('it-undo', JSON.stringify({ ...kept, until: kept.until + 60000 })); });
+  await Promise.all([page.waitForEvent('load'), page.keyboard.press('Escape')]);
+  await undo.waitFor(); await Promise.all([page.waitForEvent('load'), taken(() => undo.click({ timeout: 2000 }))]);
+  ok(await until(async () => (await toasts(page)).includes(`${dock.name}: Check-in undone.`)) && !record(id).back && !await undo.count(), 'the window closed and the page loaded anew, it can still be undone', record(id));
+  await show(page, dock.id); free = await hold(page, '**/api/inventory/checkin'); await giveBack(); await page.evaluate(id => openItemModal(id), wipes.id); await page.locator('#adjust-qty').waitFor(); await toasts(page); await free(); shown = await toasts(page);
+  ok(await undo.count() === 1 && shown.length === 1 && shown[0].startsWith(`${dock.name}: Checked in.`), 'answered when another item is open, one message says it and has "Undo"', shown);
+  await taken(() => undo.click({ timeout: 2000 })); await settled(page); ok(await text(page, '#modal-item-name') === wipes.name && !record(id).back, 'which leaves the open item alone');
+}
 
 // A scanner types fast and ends with Enter, some send two; a slow one takes 60 ms for a key. It types into what has the cursor.
 const scan = async (p, field, code, gap = 8) => {

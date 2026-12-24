@@ -1,5 +1,6 @@
 // The list "To do today" of the overview (server/src/modules/dashboard/view/todo.ts): checks a piece in or releases it from
-// check, opens an item where there is something to do, and moves between the rows with the keys. After dashboard.js.
+// check, and takes that back again (check-in-undo.js), opens an item where there is something to do, and moves between the rows
+// with the keys. After dashboard.js.
 //
 // A row that is booked says so and stays where it is, so that nothing moves under the finger; then the page is read again for
 // every part with data-fresh. When a booking fails, the list itself is drawn anew as well: somebody else may have been faster, or
@@ -9,6 +10,7 @@
     if (!todo) return;
     const BRAKE = 700;    // ms in which a second click belongs to the first one
     const booking = new Set(), failed = new Map();    // the records on their way, and what went wrong with others
+    const done = new Map();    // the records booked here: { offer, row: as it was before }
     let pressed = { row: null, at: -Infinity };       // the booking pressed last; without a row: the list was drawn anew
     let reads = 0, whole = false;
     const CALM = 300;     // ms without a character before an Enter in a note books (as holdScans, inventory-book.js)
@@ -31,10 +33,13 @@
         failed.delete(id);
         rowOf(button).querySelector('.il-wrong')?.remove();
         pressed = { row: rowOf(button), at: performance.now() };
+        const row = rowOf(button).cloneNode(true), before = row.querySelector('.il-open i')?.textContent;
         button.disabled = true;
+        let offer;
         try {
             // Without a note none is sent, so that the record keeps the one it has
-            await apiSend('/api/inventory/checkin', notes ? { recordId: Number(id), notes } : { recordId: Number(id) });
+            const answer = await apiSend('/api/inventory/checkin', notes ? { recordId: Number(id), notes } : { recordId: Number(id) });
+            offer = undoOffer(await answer.json().catch(() => null), { name, check: 'check' in button.dataset, typed: notes, before });
         } catch (message) {
             booking.delete(id);
             failed.set(id, { name, message });
@@ -43,7 +48,9 @@
             return;
         }
         booking.delete(id);
+        if (offer) done.set(id, { offer, row });
         booked(id, name, notes, byKey);
+        if (offer) offerUndo(offer, true);
         await readAgain(false);
     }
 
@@ -55,11 +62,39 @@
         row.querySelector('.il-much').innerHTML = '<i class="bi bi-check-lg il-ok" aria-hidden="true"></i>';
         row.querySelector('.il-open small').textContent = notes ? `${text} · ${notes}` : text;
         noteOf(id)?.remove();
-        row.querySelector('.il-act').remove();
+        if (done.has(id)) row.querySelector('.il-act').innerHTML = `<button type="button" class="btn il-btn" data-undo="${id}" aria-label="${escHtml(t('Undo'))}: ${escHtml(name)}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>${escHtml(t('Undo'))}</button>`;
+        else row.querySelector('.il-act').remove();
+        pressed = { row, at: performance.now() };    // a click too many is not for "Undo"
         row.querySelector('.il-wrong')?.remove();    // the hint of an Enter in the note meanwhile
         document.getElementById('todo-said').textContent = `${name}: ${text}`;
         if (byKey && free()) row.querySelector('.il-open').focus();
     }
+
+    // ── Taken back ───────────────────────────────────────────────────────
+    async function takeBack(button, byKey) {
+        const id = button.dataset.undo, row = rowOf(button);
+        row.querySelector('.il-wrong')?.remove();
+        button.disabled = true;
+        try { await undoCheckIn(done.get(id).offer); } catch (message) {
+            button.disabled = false;
+            if (row.isConnected) sayAt(row, message, 'il-bad'); else showToast(message, 'danger');
+            if (byKey && free()) button.focus();
+            return;
+        }
+        if (byKey && free()) (buttonOf(id) ? rowOf(buttonOf(id)).querySelector('.il-open') : names()[0])?.focus();
+    }
+    // By the button of the row or of the message: the row is as it was; without one the list is drawn anew
+    document.addEventListener('checkin-undone', e => {
+        e.preventDefault();
+        const id = String(e.detail.recordId), now = todo.querySelector(`[data-undo="${id}"]`), was = done.get(id)?.row;
+        done.delete(id);
+        if (!now || !was) { readAgain(true); return; }
+        rowOf(now).replaceWith(was);
+        pressed = { row: was, at: performance.now() };
+        readAgain(false);
+    });
+    // Refused: the row stays and says why, the rest of the page may have changed
+    document.addEventListener('checkin-not-undone', () => { readAgain(false); });
 
     // Says at each row what went wrong with it; one that is gone by now says it as a note of the page
     function tell() {
@@ -152,8 +187,9 @@
     todo.addEventListener('click', e => {
         const button = e.target.closest('button');
         if (!button) return;
-        const { book: record, refill: low, service: due } = button.dataset;
+        const { book: record, undo, refill: low, service: due } = button.dataset;
         if (record) book(button, e.detail === 0);
+        else if (undo) takeBack(button, e.detail === 0);
         else if (low) openAt(Number(low), refill);
         else if (due) openAt(Number(due), service);
         else if ('note' in button.dataset) {

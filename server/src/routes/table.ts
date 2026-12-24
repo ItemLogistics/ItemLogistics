@@ -98,6 +98,8 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/v1/consumables/{id:int}/restock', roles: null },
     { method: 'POST', pattern: '/api/inventory/checkout', roles: 'Admin,Manager,Staff' },
     { method: 'POST', pattern: '/api/inventory/checkin', roles: 'Admin,Manager,Staff' },
+    // A return is taken back (#199)
+    { method: 'POST', pattern: '/api/inventory/checkin/undo', roles: 'Admin,Manager,Staff' },
     { method: 'POST', pattern: '/api/inventory/lost', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/found', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/writeoff', roles: WRITERS },

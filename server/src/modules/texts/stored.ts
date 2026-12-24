@@ -8,7 +8,7 @@ export const STORED_TEXTS: readonly string[] = [
     N('Consumable'), N('Reusable'), N('Kit'), N('Admin'), N('Manager'), N('Viewer'), N('Staff'), N('Days'), N('Months'), N('Years'),
     N('Lost'), N('Written off'), N('Returned'), N('Checked out'),
     // Actions of the activity log
-    N('CategoryChanged'), N('CheckIn'), N('CheckOut'), N('Consume'), N('Created'), N('Deleted'), N('Found'), N('LocationChanged'),
+    N('CategoryChanged'), N('CheckIn'), N('CheckInUndone'), N('CheckOut'), N('Consume'), N('Created'), N('Deleted'), N('Found'), N('LocationChanged'),
     N('LocationCleared'), N('LocationCreated'), N('LocationDeleted'), N('LocationMerged'), N('LocationMoved'), N('LocationRenamed'), N('Login'),
     N('PasswordReset'), N('PasswordResetCompleted'), N('PasswordResetRequested'), N('Restock'), N('System'), N('TypeConverted'), N('Updated'), N('KitCheckIn'),
     N('KitCheckOut'), N('KitComponentLinked'), N('KitComponentQuantity'), N('KitComponentUnlinked'), N('KitLost'), N('KitReconcile'),
