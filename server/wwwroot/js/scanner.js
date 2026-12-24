@@ -22,11 +22,13 @@ var listed            = {};   // the location and the client in the list of matc
 window.currentScannedSku = null;
 var pendingAddQuery   = '';
 var _scannerDidAction = false;
+var actionSays        = null;  // what the page says after the reload, if not that an action was completed
 var lookupNo          = 0;    // the answer to an earlier lookup is ignored
 var pickNo            = 0;    // the lookup the picked client is from
 var skuInput          = document.getElementById('modal-manual-sku');
 var modalEl           = document.getElementById('scannerModal');
 var closing           = false; // the scan window is being closed
+var windowUsed        = -Infinity; // when it last looked something up or had a key or a press (performance.now(), desk-scan.js)
 
 if (!window.isSecureContext) {
     document.getElementById('scanner-idle-label').textContent = t('Tap to take a photo of the barcode');
@@ -70,13 +72,24 @@ modalEl.addEventListener('hidden.bs.modal', function () {
 
 // Something was booked in the scan window: the page shows it after a reload, once the window closes with no list, no scans
 // being looked up (they may go into it) and none named as not taken. Those stay in the page for when it opens again.
+// After another window (reloadPage) as well.
 function afterAction() {
     if (!_scannerDidAction || modalEl.classList.contains('show')) return;
     if (scans && scans.waiting()) { scans.settled().then(afterAction); return; }
     if (scans && (scans.list.size() || scans.list.locked() || scans.listing())) return;
+    // The next scan came into the desk field already, or another window was opened meanwhile
+    if (deskBusy() || document.querySelector('.modal.show, body.modal-open')) { setTimeout(afterAction, 200); return; }
     _scannerDidAction = false;
-    showFlashToast(t('Action completed.'));
+    showFlashToast(actionSays || t('Action completed.'));
     location.reload();
+}
+
+// The same for what was booked or saved in the window of an item, which is closed now (inventory-detail.js): a scan made while
+// it closed opens the scan window first.
+function reloadPage(message) {
+    _scannerDidAction = true;
+    actionSays = message;
+    afterAction();
 }
 
 scanBtn.addEventListener('click', function () {
@@ -169,7 +182,9 @@ var picked = clientPick(document.getElementById('scan-for'), {
 });
 
 // A customer number was scanned. If an item was scanned just before, it is for this client. Let go of by hand (×) meanwhile: named (#51).
+// Whoever may not book has nothing to do for the client here, and gets the client itself.
 function takeClient(client, no, before, since, code) {
+    if (!scans) { location.href = '/Clients?open=' + client.id; return; }
     if (no > pickNo && picked.late(since)) showActionAlert(t('{0}: ignored, the client was removed.', code || client.displayName), 'warning');
     else if (no > pickNo) { picked.set(client); pickNo = no; }
     if (no !== lookupNo) return;
@@ -226,6 +241,7 @@ window.doManualSearch = function () {
 function lookUp(title, query, search) {
     if (listOn()) { scans.take(search(), query); return; }
     picked.touch();
+    windowUsed = performance.now();
     var no = ++lookupNo, at = switches(), since = picked.hand();
     var before = unbooked, find = search();
     unbooked = unbookedAfter(find, before);
@@ -236,6 +252,7 @@ function lookUp(title, query, search) {
     document.getElementById('scanner-action-alert').classList.add('d-none');
     find.then(function (found) {
         // Also if the next item was scanned meanwhile, otherwise it is booked on the client of before
+        if (found && found.displayName && !scans && no !== lookupNo) { missed(t('Not taken. Scan it again.')); return; }
         if (found && found.displayName) { takeClient(found, no, before, since, query); return; }
         if (no !== lookupNo && at !== switches()) { scans.switchedAway(query || found && (found.sku || found.name)); return; }
         if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length ? t('Several matches. Scan it again.') : t('No item found.')); return; }
@@ -311,18 +328,19 @@ function showPickDialog(results, query, before) {
         var avail = r.availableQuantity > 0
             ? '<span class="badge bg-success ms-1">' + t('{0} avail', r.availableQuantity) + '</span>'
             : '<span class="badge bg-secondary ms-1">' + t('{0} avail', 0) + '</span>';
-        return '<button class="btn btn-sm btn-outline-secondary w-100 text-start mb-1 py-1" onclick="lookupById(' + r.id + ')">' +
+        return '<button class="btn btn-sm btn-outline-secondary w-100 text-start mb-1 py-1" onclick="lookupById(' + r.id + (r.unit ? ', { id: ' + r.unit.id + ' }' : '') + ')">' +
             '<span class="fw-semibold">' + escHtml(r.name) + '</span>' + avail +
             (r.location ? '<span class="text-muted ms-2 small">' + escHtml(r.location) + '</span>' : '') +
             '</button>';
     }).join('');
 }
 
-window.lookupById = function (id) {
+// unit: the piece of the item that was scanned (itemStatus)
+window.lookupById = function (id, unit) {
     // A choice in the list of matches goes into the list. Opened for one item: one at a time.
     if (listOn() && modalEl.classList.contains('show')) {
         var chosen = (listed.items || []).find(function (r) { return r.id === id && !r.contents && !r.displayName; });
-        scans.take(itemStatus(id), chosen && chosen.name, { chosen: true });
+        scans.take(itemStatus(id, unit), chosen && chosen.name, { chosen: true });
         return;
     }
     var one = !modalEl.classList.contains('show');
@@ -330,7 +348,7 @@ window.lookupById = function (id) {
     bsModal = bsModal || new bootstrap.Modal(modalEl);
     bsModal.show();
     currentScannedSku = null;
-    lookUp(t('Loading…'), '', function () { return itemStatus(id); });
+    lookUp(t('Loading…'), '', function () { return itemStatus(id, unit); });
     if (one && scans) scans.held();
 };
 

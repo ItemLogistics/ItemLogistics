@@ -157,34 +157,34 @@ if (masterPort && part(4)) {
     await page.goto('/Settings?tab=general');
     const sw = await page.evaluate(() => [...document.querySelectorAll('.form-switch .form-check-input')].filter(e => e.offsetParent).map(e => { const b = e.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}`; }).join(','));
     await page.goto('/');
-    const sku = await page.evaluate(() => { const b = document.getElementById('quick-sku').parentElement.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)} ${getComputedStyle(document.getElementById('quick-sku')).fontSize}`; });
+    const sku = await page.evaluate(() => { const b = document.querySelector('.desk-field').getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)} ${getComputedStyle(document.getElementById('desk-q')).fontSize}`; });
     await browser.close();
     return { links, sw, sku };
   };
   const now = await look(port), before = await look(masterPort);
-  check(JSON.stringify(now) === JSON.stringify(before), 'desktop with a mouse (1280 px): top links, switches and SKU field as on master', JSON.stringify({ now, before }));
+  check(JSON.stringify(now) === JSON.stringify(before), 'desktop with a mouse (1280 px): top links, switches and desk field as on master', JSON.stringify({ now, before }));
 }
 
-// ── 5. Dashboard SKU field: the whole hint is visible ─────────────────────────
+// ── 5. The desk field: the whole hint is visible ─────────────────────────
 if (part(5)) {
   for (const w of [390, 768, 1024]) {
     const { browser, page } = await touch(port, { viewport: { width: w, height: 900 } });
     await page.goto('/');
     const m = await page.evaluate(() => {
-      const f = document.getElementById('quick-sku'), s = getComputedStyle(f);
+      const f = document.getElementById('desk-q'), s = getComputedStyle(f);
       const ctx = document.createElement('canvas').getContext('2d'); ctx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
       const text = Math.ceil(ctx.measureText(f.placeholder).width);
       const room = Math.floor(f.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight));
       return { text, room, font: s.fontSize, placeholder: f.placeholder, page: document.documentElement.scrollWidth <= innerWidth };
     });
-    check(m.text <= m.room && m.page, `${w} px, touch: the SKU hint "${m.placeholder}" is whole`, JSON.stringify(m));
+    check(m.text <= m.room && m.page, `${w} px, touch: the hint of the desk field "${m.placeholder}" is whole`, JSON.stringify(m));
     await page.screenshot({ path: `${out(port)}fix-sku-${w}.png`, clip: { x: 0, y: 40, width: w, height: 120 } });
     await browser.close();
   }
   const { browser, page } = await touch(port, { viewport: { width: 360, height: 780 } });
   await page.goto('/');
-  const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('quick-sku').parentElement.getBoundingClientRect().right <= innerWidth);
-  check(fits, '360 px, touch: the SKU field fits the screen');
+  const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.desk-field').getBoundingClientRect().right <= innerWidth);
+  check(fits, '360 px, touch: the desk field fits the screen');
   await browser.close();
 }
 

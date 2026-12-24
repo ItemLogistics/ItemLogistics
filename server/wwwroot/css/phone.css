@@ -51,10 +51,6 @@ body #term-app {
     select, textarea {
         font-size: 16px !important;
     }
-
-    /* The search field of the overview grows with its text, so the whole hint stays readable. */
-    .quick-sku-bar { min-width: 0; max-width: 100%; }
-    .quick-sku { width: 260px !important; min-width: 0; flex-shrink: 1; }
 }
 
 /* ── Tables keep to the width of a phone, and the buttons beside the name of a page go below it when there is no room. Only on a

@@ -1,0 +1,165 @@
+// The desk field on every page (#199, server/src/pages/layout/desk.ts): what is typed shows the first hits, items, clients
+// and the location of a label; the arrows choose one. desk-scan.js decides which keys come here, takes Enter and a scan, and
+// opens a hit: deskOpen(hit).
+//
+// A hit: { item }, { client } or { location }, as the server answers them. window.deskField:
+//   find(text)                 a promise of what the text finds: { hits, more: how many are not shown, 0 if nobody knows,
+//                              rest: where all of them are, [[text, address], ...] }
+//   show(text, found, keep, add, message)
+//                              shows it, the first hit chosen; keep: after Enter or a scan, the text stands selected in the
+//                              field, so that the next one replaces it; message, add: as for say, below the hits
+//   say(message, add)          the line in place of hits; add: what "Add Item" beside it does
+//   marked(text)               the chosen hit if the hits shown are those of this text; picked(): it was chosen with the
+//                              arrows, or the hits are those of an Enter, so that the next Enter opens it
+//   quiet()                    forgets a search on its way and closes the hits. clear(): the text goes as well
+(function () {
+    var MOST = 7;       // hits shown
+    var CLIENTS = 2;    // of them kept for clients, when items fill the list
+    var ASKED = 50;     // the most the server gives
+    var PAUSE = 200, LEAST = 2;
+    var field = document.getElementById('desk-q'), box = document.getElementById('desk-hits');
+    var list = document.getElementById('desk-list'), note = document.getElementById('desk-note'), said = document.getElementById('desk-said');
+    var hits = [], at = -1, of = null, byHand = false, timer = null;
+    var no = 0;         // only the answer to the last question counts
+
+    function open(is) {
+        box.hidden = !is;
+        field.setAttribute('aria-expanded', String(is && hits.length > 0));
+        if (!is) field.removeAttribute('aria-activedescendant');
+    }
+    function quiet() { clearTimeout(timer); no++; open(false); }
+    function clear() { quiet(); field.value = ''; hits = []; of = null; }
+
+    function mark(next) {
+        at = next;
+        Array.from(list.children).forEach(function (row, i) { row.setAttribute('aria-selected', String(i === at)); });
+        field.setAttribute('aria-activedescendant', 'desk-hit-' + at);
+        list.children[at].scrollIntoView({ block: 'nearest' });
+    }
+
+    // What was typed is underlined in the text of a hit
+    function lit(text, query) {
+        text = text || '';
+        var from = text.toLowerCase().indexOf(query.toLowerCase()), to = from + query.length;
+        return from < 0 ? escHtml(text) : escHtml(text.slice(0, from)) + '<mark>' + escHtml(text.slice(from, to)) + '</mark>' + escHtml(text.slice(to));
+    }
+    var KINDS = { 0: ['bi-box', t('Consumable')], 1: ['bi-arrow-repeat', t('Reusable')], 2: ['bi-box-seam', t('Kit')] };
+    // icon, kind, name, number, place, what is available
+    function cells(hit) {
+        var item = hit.item, client = hit.client, place = hit.location;
+        if (client) return ['bi-person', t('Client'), client.displayName, client.number, client.phone, ''];
+        if (place) return ['bi-geo-alt', t('Location'), place.name, place.code, '', ''];
+        return KINDS[item.itemType].concat([item.name, item.unit ? item.unit.serialNumber : item.sku, item.location, t('{0} available', item.availableQuantity)]);
+    }
+    function row(hit, i, query) {
+        var c = cells(hit), below = [c[4], c[3]].filter(Boolean).map(function (text) { return lit(text, query); }).join(' · ');
+        return '<li class="desk-hit" role="option" id="desk-hit-' + i + '" aria-selected="false" data-hit="' + i + '"><i class="bi ' + c[0] + '" title="' + escHtml(c[1]) + '"></i>' +
+            '<span><span class="visually-hidden">' + escHtml(c[1]) + '</span> <b>' + lit(c[2], query) + '</b>' + (below ? '<small>' + below + '</small>' : '') + '</span>' +
+            '<span class="desk-hit-sku">' + lit(c[3], query) + '</span><span class="desk-hit-place">' + lit(c[4], query) + '</span><span>' + escHtml(c[5]) + '</span></li>';
+    }
+
+    // The one search of this field. A location is known by its label only.
+    function find(text) {
+        var q = encodeURIComponent(text);
+        return Promise.all([apiGet('/api/inventory/search?q=' + q + '&limit=' + ASKED), apiGet('/api/clients/search?q=' + q),
+            isLocationLabel(text) ? findLocation(text) : null]).then(function (found) {
+            var items = found[0], clients = found[1], place = found[2] ? [{ location: found[2] }] : [], room = MOST - place.length;
+            var shown = items.slice(0, room - Math.min(clients.length, CLIENTS)), people = clients.slice(0, room - shown.length);
+            var left = items.length - shown.length, others = clients.length - people.length;
+            var inventory = '/Inventory?q=' + q, list = '/Clients?q=' + q;
+            return {
+                hits: place.concat(shown.map(function (item) { return { item: item }; }), people.map(function (client) { return { client: client }; })),
+                // How many more there are is not known when the server gave all it gives
+                more: left && items.length >= ASKED ? 0 : left + others,
+                rest: left && others ? [[t('Inventory'), inventory], [t('Clients'), list]] : left || others ? [[t('Show all hits'), left ? inventory : list]] : []
+            };
+        });
+    }
+
+    // The line below the hits, or in place of them
+    function line(message, more, rest, add) {
+        note.innerHTML = '';
+        if (message) fillAlert(note.appendChild(document.createElement('span')), message);
+        said.textContent = message || '';
+        note.insertAdjacentHTML('beforeend', (more ? '<span>' + escHtml(tn(more, '{0} more hit', '{0} more hits')) + '</span>' : '') +
+            rest.map(function (part) { return '<a href="' + escHtml(part[1]) + '">' + escHtml(part[0]) + '</a>'; }).join(''));
+        if (!add) return;
+        note.insertAdjacentHTML('beforeend', '<button type="button" class="btn il-btn"><i class="bi bi-plus-lg"></i> ' + escHtml(t('Add Item')) + '</button>');
+        note.lastChild.addEventListener('click', add);
+    }
+
+    function show(text, found, keep, add, message) {
+        clearTimeout(timer);
+        no++;
+        hits = found.hits;
+        of = text;
+        byHand = !!keep;
+        list.innerHTML = hits.map(function (hit, i) { return row(hit, i, text); }).join('');
+        line(message, found.more, found.rest, add);
+        open(true);
+        mark(0);
+        if (keep) { field.value = text; field.select(); }
+    }
+
+    function say(message, add) {
+        clearTimeout(timer);
+        no++;
+        hits = [];
+        of = null;
+        list.innerHTML = '';
+        line(message, 0, [], add);
+        open(true);
+    }
+
+    // The two forms of a UPC-A, with and without a zero in front, are one code (server/src/stock/code-forms.ts)
+    function plain(code) { return code.toLowerCase().replace(/^0(?=\d{12}$)/, ''); }
+
+    function search() {
+        var text = field.value.trim(), mine = ++no;
+        clearTimeout(timer);
+        if (text.length < LEAST) { open(false); return; }
+        find(text).then(function (found) {
+            if (mine !== no) return;
+            // "Add Item" also below hits, as the text can be the SKU of a new item that is part of others; not if an item has it
+            var taken = found.hits.some(function (hit) { return hit.item && plain(hit.item.sku || '') === plain(text); });
+            if (found.hits.length) show(text, found, false, taken ? null : deskAdd(text)); else say(t('No item found: {0}', text), deskAdd(text));
+        }).catch(function (message) { if (mine === no) say(message); });
+    }
+
+    field.addEventListener('input', function () {
+        clearTimeout(timer);
+        no++;
+        if (field.value.trim().length < LEAST) open(false); else timer = setTimeout(search, PAUSE);
+    });
+    function again() { if (!box.hidden) return; if (of !== null && of === field.value.trim()) { open(true); mark(at); } else search(); }
+    field.addEventListener('click', again);
+    field.addEventListener('keydown', function (e) {
+        if (e.isComposing) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (box.hidden) again();
+            else if (hits.length) { mark((at + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length); byHand = true; }
+        }
+    });
+    // Escape closes the hits, a second one empties the field
+    field.parentNode.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || box.hidden && !field.value) return;
+        e.preventDefault();
+        if (box.hidden) clear(); else { quiet(); field.focus(); }
+    });
+
+    // The cursor stays in the field while a hit is pressed
+    box.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    list.addEventListener('click', function (e) {
+        var chosen = e.target.closest('[data-hit]');
+        if (chosen) deskOpen(hits[+chosen.dataset.hit]);
+    });
+    field.parentNode.addEventListener('focusout', function (e) { if (!field.parentNode.contains(e.relatedTarget)) quiet(); });
+    document.addEventListener('pointerdown', function (e) { if (!box.hidden && !field.parentNode.contains(e.target)) quiet(); });
+
+    window.deskField = {
+        find: find, show: show, say: say, quiet: quiet, clear: clear,
+        marked: function (text) { return !box.hidden && of === text ? hits[at] : undefined; },
+        picked: function () { return byHand; }
+    };
+}());

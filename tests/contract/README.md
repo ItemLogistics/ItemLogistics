@@ -402,9 +402,10 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   `expected/` with that commit and accepts only: shells, each replaced by exactly one other in every record that names it;
   the versions in `assets.json` and in `setup-assets` of `first-run.json`; and in the digests the entries of its list
   `ENTRIES`, compared as sets. It prints the lines the shells lost and gained. A change of the frame's own links, buttons,
-  headings, forms or tabs writes them into `ENTRIES`, and an asset or a record that comes or goes with it into `NAMES`: any
-  other is named as a difference, and the records of both sides are compared all the same. `NAMES` also has the pages whose
-  body changes with it, and the new columns of a table, which may only be empty.
+  headings, forms or tabs writes them into `ENTRIES`, and an asset or a record that comes or goes with it into `NAMES`, and a
+  text that changes in the body of a page into `BODIES`: any other is named as a difference, and the records of both sides
+  are compared all the same. `NAMES` also has the pages whose body changes with it in more than such a text, and the new
+  columns of a table, which may only be empty.
 - **Outside effects.** The routes that act outside the database on any request that gets through (restart, update check)
   have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason for each. The
   HTTPS and Let's Encrypt forms, which stop at the lock of the reverse proxy in phase B, are written in the direct

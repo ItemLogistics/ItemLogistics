@@ -40,7 +40,7 @@
 /* The list of the user menu is a sheet like every other */
 #topnav .dropdown-menu { --il-ring: var(--il-accent); }
 
-/* First line: the mark, the name, the place of the scan field, the tools */
+/* First line: the mark, the name, the scan field (desk.css), the tools */
 .desk-lead { display: flex; align-items: center; gap: 20px; padding: 14px 24px 10px; }
 
 .topnav-brand {
@@ -57,25 +57,6 @@
     white-space: nowrap;
 }
 .topnav-brand:hover { color: #fff; text-decoration: none; }
-
-.desk-scan {
-    flex: 1;
-    min-width: 0;
-    height: 56px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 8px;
-    background: #fff;
-    color: var(--il-desk);
-    font-family: var(--il-font-head);
-    font-size: 20px;
-    font-weight: 600;
-    white-space: nowrap;
-}
-.desk-scan .bi { color: var(--il-fill); font-size: 26px; line-height: 1; }
 
 .desk-tools { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .topnav-btn {
@@ -175,8 +156,6 @@
 @media (max-width: 899.98px) {
     #topnav-links, .desk-tools, #content-wrapper > footer { display: none; }
     .desk-lead { gap: 10px; padding: 10px 12px; }
-    .desk-scan { height: 50px; padding: 0 12px; gap: 10px; font-size: 17px; }
-    .desk-scan .bi { font-size: 22px; }
     #phone-bar { display: grid; }
     /* A message stands above the bar, never on it */
     #app-wrapper ~ #toast-container { bottom: 62px !important; }
@@ -258,7 +237,6 @@
     #app-wrapper { overflow-y: auto; }
     #topnav { display: flex; align-items: center; }
     .desk-lead { flex: 1; min-width: 0; gap: 12px; padding-block: 4px; }
-    .desk-scan { height: 44px; font-size: 17px; }
     #topnav-links { align-self: flex-end; padding-left: 0; gap: 0; }
     .topnav-link { padding: 0 10px; }
     .topnav-link i { display: none; }

@@ -1,4 +1,4 @@
-// The desk of a signed-in visitor's frame: first the mark, the name, the place of the scan field and the tools, below them
+// The desk of a signed-in visitor's frame: first the mark, the name, the field to scan and search (desk.ts) and the tools, below them
 // the pages. phone-bar.ts has what stands in its place up to 899px. Reports and Settings are not for Staff, and Reports is
 // there only while its module is on; the Terminal is for Admin and Manager only.
 import { LANGUAGES } from '../../modules/texts/catalog.ts';
@@ -6,6 +6,7 @@ import { APP_NAME, mark } from '../brand.ts';
 import { html, join, type Html } from '../html.ts';
 import { isInRole, type PageContext } from '../context.ts';
 import { FIELD_NAME, mask } from '../../signin/csrf.ts';
+import { deskField } from './desk.ts';
 import { frameFlags } from './flags.ts';
 import type { Active } from './index.ts';
 
@@ -86,9 +87,7 @@ export function nav(ctx: PageContext, active: Active | null, raw: Uint8Array | n
                     ${mark(42)}
                     <span>${APP_NAME}</span>
                 </a>
-                <button type="button" class="desk-scan" onclick="quickScan()">
-                    <i class="bi bi-upc-scan"></i> ${t('Quick Scan')}
-                </button>
+                ${deskField(ctx)}
                 <div class="desk-tools">
                     ${update === null ? '' : html`
                     <a href="${update.url}" target="_blank" class="topnav-btn topnav-update" title="${t('v{0} available', update.version)}">

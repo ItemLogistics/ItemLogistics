@@ -164,7 +164,8 @@ window.fillAlert = function (el, msg) {
 
 // ── Finding and scanning items ───────────────────────────────────────────────
 // One exact hit is returned as the item with its status, everything else as a list to choose from.
-window.itemStatus = function (id) { return apiGet('/api/inventory/status/' + id); };
+// unit: the piece with a serial number that was scanned, as /api/scan names it (#10); the status then has it too.
+window.itemStatus = function (id, unit) { return apiGet('/api/inventory/status/' + id + (unit ? '?unit=' + unit.id : '')); };
 
 window.findItemsByName = function (text) {
     return apiGet('/api/inventory/search?q=' + encodeURIComponent(text)).then(function (found) {
@@ -178,7 +179,7 @@ window.findItems = function (code) {
         var others = [found.client, found.location].filter(Boolean);
         if (found.items.length + others.length > 1) return others.concat(found.items);
         if (others.length) return others[0];
-        if (found.items.length) return itemStatus(found.items[0].id);
+        if (found.items.length) return itemStatus(found.items[0].id, found.items[0].unit);
         if (found.locationGone) throw t('This location no longer exists.');
         return findItemsByName(code);
     });
@@ -350,17 +351,6 @@ document.addEventListener('DOMContentLoaded', function () {
             if (bsAlert) bsAlert.close();
         }, 4000);
     });
-
-    // Quick SKU field - press Enter to open scanner modal
-    var quickSku = document.getElementById('quick-sku');
-    if (quickSku) {
-        quickSku.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' && this.value.trim()) {
-                if (typeof openScannerModal === 'function') openScannerModal(this.value.trim());
-                this.value = '';
-            }
-        });
-    }
 });
 
 // ── Generic client-side row pager ────────────────────────────────────────────

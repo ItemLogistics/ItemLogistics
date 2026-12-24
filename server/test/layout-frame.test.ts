@@ -78,3 +78,15 @@ test('a visitor who is not signed in has no desk, no phone bar and no menu', () 
     const page = layout(context({ user: null }), { title: 'x', active: null, body: html`` }).toString();
     assert.doesNotMatch(page, /topnav|phone-bar|menuModal|skip-link/);
 });
+
+test('the desk field is one on a page, for every role; "Scan several" is there for those who may book', () => {
+    for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) {
+        const { page, desk } = frame({ roles: [role] });
+        assert.equal(page.split('role="combobox"').length, 2, role);
+        for (const [name, value] of [['type', 'search'], ['aria-expanded', 'false'], ['aria-controls', 'desk-list'], ['aria-label', 'Search or scan']])
+            assert.match(desk, new RegExp(`<input [^>]*id="desk-q"[^>]* ${name}="${value}"|<input type="${value}" id="desk-q"`), `${role}: ${name}`);
+        assert.match(desk, /<ul id="desk-list" role="listbox" aria-label="Hits"><\/ul>/);
+        assert.equal(desk.includes('onclick="scanSeveralNow()"'), role !== 'Viewer', role);
+        assert.doesNotMatch(desk, /autofocus/);
+    }
+});

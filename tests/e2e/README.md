@@ -107,7 +107,12 @@ around the entries of the user menu, the row of a suspended user, the stock numb
 is low, the public page in a frame of another site, and no movement with `prefers-reduced-motion`. `t-frame` checks the frame (#199): for every role each link and entry on
 the desk and on a phone, signing out from both, no sideways scrolling at 360 px in German and English, the skip link, Escape, a window that gets
 narrow or wide while a menu is open, the menu at 899 and at 900 px, the end of a page and a message above the phone bar, a phone on its side
-(also the side navigation and the notice of a new version), and paper.
+(also the side navigation, the notice of a new version, and the desk field between the rounded sides of a large phone), and paper.
+`t-desk` checks the desk field (#199) with a barcode scanner, the keyboard, a mouse and a finger: who gets the keys (the field, an open
+window, one that is closing, another field, a menu, a button), what an item, a piece of one, a client, a location and an unknown code do, two items
+with one code, a scanner that sends Enter twice, scans and searches whose first answer comes late (their order to the millisecond is in
+`tests/scripts/desk-scan.test.mjs`), the hits by keyboard, what a Viewer sees, and that a phone does not
+open its keyboard by itself.
 `t-accent` checks the accent colour of an account: a choice shows at once and is kept only when saved, on every page with the icon of the
 tab, on a second device, in the dark theme and at the Terminal; paper, other accounts and the sign-in page stay petrol.
 `t-printrep-gh` prints the reports: a title and no navigation, and on

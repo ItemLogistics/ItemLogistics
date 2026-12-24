@@ -64,6 +64,13 @@ test('a code finds its item, its location, its client, or the choice between the
     assert.deepEqual([...await found({ client, items: [{ id: 7 }] })].map(one => one.id), [3, 7]);
 });
 
+test('a scanned piece of an item is asked for as that piece', async () => {
+    const page = answering({ '/api/scan': { ...nothing, items: [{ id: 7, unit: { id: 31, serialNumber: 'SN-1' } }] }, '/api/inventory/': { id: 7 } });
+
+    await page.findItems('SN-1');
+    assert.deepEqual(page.asked, ['/api/scan?code=SN-1', '/api/inventory/status/7?unit=31']);
+});
+
 test('the label of a deleted location says so and is not looked up by name', async () => {
     const page = answering({ '/api/scan': { ...nothing, locationGone: true } });
 
