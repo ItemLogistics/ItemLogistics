@@ -26,7 +26,7 @@ function row(ctx: PageContext, { item, available, low }: StockRow, today: string
                     <tr class="${low ? 'il-paper-warn' : ''}"
                         data-type="${type}"
                         data-low="${low ? 'true' : 'false'}"
-                        data-search="${item.name} ${item.sku ?? ''} ${item.location ?? ''}">
+                        data-search="${item.name} ${item.sku ?? ''} ${ctx.place(item.location)}">
                         <td class="fw-semibold">${item.name}</td>
                         <td class="d-none d-md-table-cell">${kind(ctx, type)}</td>
                         <td class="text-muted small d-none d-lg-table-cell">${item.sku ?? '-'}</td>

@@ -23,6 +23,7 @@ window.checkLine = function (item) {
 // A piece with a serial number (item.unit, #10) moves alone, and pieces with their own shelf here are listed by their number.
 // look: the classes of the buttons. on.open(id, unit): an item of the list was chosen, or one piece of it. on.moved(message): done; without a message the item
 // was moved. on.failed(message): not done. on.scans: "Scan several" of the page (scan-several.js), if it has it.
+// on.box: the location scanned directly before, for the offer to put it here, and what that offer and the list of boxes need (box-card.js).
 window.showLocationCard = function (box, location, item, look, on) {
     var unit = item && item.unit, place = unit ? unit.location : item && item.location;
     var isHere = item && !location.check && place === location.name, isOut = unit ? unit.state === 'out' : item && outCount(item) > 0;
@@ -52,11 +53,13 @@ window.showLocationCard = function (box, location, item, look, on) {
     }).join('');
     var n = home.length;
     var heading = location.check ? (n ? tn(n, '{0} item is in check here:', '{0} items are in check here:') : t('Nothing is in check here.'))
-        : n ? tn(n, '{0} item has its place here:', '{0} items have their place here:') : pieces.length ? '' : t('Nothing has its place here.');
+        : n ? tn(n, '{0} item has its place here:', '{0} items have their place here:') : pieces.length || location.boxes ? '' : t('Nothing has its place here.');
+    var inside = location.inside && placeText({ location: location.inside[0].name, locationIn: location.inside.slice(1).map(function (place) { return place.name; }) });
 
     box.classList.add('text-break');
-    box.innerHTML = '<div class="' + look.title + ' mb-2"><i class="bi bi-geo-alt text-primary me-1"></i>' + escHtml(location.name) +
+    box.innerHTML = '<div class="' + look.title + (inside ? '' : ' mb-2') + '"><i class="bi bi-geo-alt text-primary me-1"></i>' + escHtml(location.name) +
         (location.check ? ' <span class="badge bg-info text-dark fs-6">' + t('Check place') + '</span>' : '') + '</div>' +
+        (inside ? '<div class="text-muted mb-2" data-inside>' + t('on {0}', escHtml(inside)) + '</div>' : '') +
         offer +
         '<div class="text-muted small mb-1' + (heading ? '' : ' d-none') + '" data-heading>' + heading + '</div>' +
         '<div class="d-grid gap-1">' + rows + '</div>' +
@@ -78,6 +81,10 @@ window.showLocationCard = function (box, location, item, look, on) {
             .then(function () { on.moved(); }, function (message) { move.disabled = false; on.failed(message); });
     });
     if (item && location.canMove && (location.check || (unit ? unit.state === 'check' : item.inCheck))) box.querySelector('[data-heading]').before(checkOffer(location, item, look, on));
+    // Below what is offered for the item that was scanned before both labels
+    var into = boxOffer(location, look, on, !!box.querySelector('[data-move], [data-check], [data-choose]')), boxes = boxList(location, look, on);
+    if (into) box.querySelector('[data-heading]').before(into);
+    if (boxes) box.append(boxes);
 };
 
 // The offer for one item on the label of a check place, or for its pieces in check on any other label: what a row of "Scan

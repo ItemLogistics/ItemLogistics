@@ -44,7 +44,7 @@ window.changeAvailPage = function (delta) {
 function availShown() {
     return availAllItems.filter(function (item) {
         if (!availFilterStr) return item.availableQuantity > 0;
-        return [item.name, item.categoryName, item.location].some(function (text) { return text && text.toLowerCase().indexOf(availFilterStr) >= 0; });
+        return [item.name, item.categoryName, placeText(item)].some(function (text) { return text && text.toLowerCase().indexOf(availFilterStr) >= 0; });
     });
 }
 

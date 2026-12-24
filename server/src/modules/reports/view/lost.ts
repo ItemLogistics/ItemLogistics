@@ -49,7 +49,7 @@ function lostHead(ctx: PageContext, total: number): Html {
 }
 
 const rowOf = (ctx: PageContext, row: LostRow, writtenOff: boolean): Html => html`
-                    <tr data-search="${row.itemName} ${row.lastCheckedOutBy} ${row.clientName ?? ''} ${row.itemLocation ?? ''} ${row.writtenOffBy ?? ''}${row.serial === null ? '' : ` ${row.serial}`}">
+                    <tr data-search="${row.itemName} ${row.lastCheckedOutBy} ${row.clientName ?? ''} ${ctx.place(row.itemLocation)} ${row.writtenOffBy ?? ''}${row.serial === null ? '' : ` ${row.serial}`}">
                         <td class="fw-semibold">
                             ${row.itemName}${serialLine(row.serial)}${writtenOff && !isBlank(row.notes) ? html`
                             <div class="text-muted small fw-normal text-break" style="min-width:10rem">${row.notes}</div>` : ''}

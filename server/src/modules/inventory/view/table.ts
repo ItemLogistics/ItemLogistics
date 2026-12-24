@@ -53,7 +53,7 @@ export function itemRow(ctx: PageContext, shown: InventoryRow): Html {
     const type = typeWord(texts, item.type), wrap = place === (item.location ?? '') ? '' : ' text-wrap text-break';
     return html`
                     <tr class="inventory-row il-row" data-item-id="${item.id}"
-                        data-search="${rowText(item, shown.tags, shown.serials)}">
+                        data-search="${rowText(item, place, shown.tags, shown.serials)}">
                         <td class="il-c-name"><button type="button" class="il-inv-name">
                             <span class="il-inv-kind" title="${type}"><i class="bi bi-${icon(item.type)}" aria-hidden="true"></i><span class="visually-hidden">${type}</span></span>
                             <span class="il-inv-text">

@@ -4,6 +4,7 @@ import type { PageContext } from '../../../pages/context.ts';
 import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import { cultureCompare, sortBy } from '../../../lib/collate.ts';
 import type { ReportItem } from '../../../stock/items.ts';
+import type { Above } from '../../../stock/place-tree.ts';
 import { typeName } from '../data/stock.ts';
 import { kind, placeCell } from './marks.ts';
 import { inCheckLine, kitOption, pager, PAGERS, placeOptions } from './pagers.ts';
@@ -17,14 +18,14 @@ export interface CountRow {
 type Shelves = ReadonlyMap<string, number>;
 const NO_SHELVES: Shelves = new Map();
 
-function row(ctx: PageContext, { item, available }: CountRow, inCheck: number, own: Shelves): Html {
+function row(ctx: PageContext, { item, available }: CountRow, inCheck: number, own: Shelves, around: readonly string[]): Html {
     const out = item.checkedOut - inCheck;
     const type = typeName(item.type);
     const byText = cultureCompare(ctx.lang), shelves = sortBy(own, ([a], [b]) => byText(a, b));
     return html`
                     <tr data-type="${type}"
-                        data-location="${item.location ?? ''}"${attrs({ 'data-shelves': own.size === 0 ? null : JSON.stringify([...own.keys()]) })}
-                        data-search="${[item.name, item.sku ?? '', item.location ?? '', ...own.keys()].join(' ')}">
+                        data-location="${item.location ?? ''}"${attrs({ 'data-shelves': own.size === 0 ? null : JSON.stringify([...own.keys()]), 'data-within': around.length === 0 ? null : JSON.stringify(around) })}
+                        data-search="${[item.name, item.sku ?? '', ctx.place(item.location), ...own.keys().map((shelf) => ctx.place(shelf))].join(' ')}">
                         <td class="fw-semibold">${item.name}</td>
                         <td class="text-muted small d-none d-md-table-cell">${item.sku ?? '-'}</td>
                         <td class="text-muted small d-none d-md-table-cell">${placeCell(ctx, item.location)}${join(shelves.map(([shelf, pieces]) => html`<div>${ctx.place(shelf)}: ${pieces}</div>`))}</td>
@@ -40,11 +41,13 @@ function row(ctx: PageContext, { item, available }: CountRow, inCheck: number, o
 
 /**
  * inCheck: the pieces in check by the Id of the item: they are in the house, but not available and not out. own: how many
- * pieces have which shelf of their own, by the Id of the item; the filter by location finds them there too.
+ * pieces have which shelf of their own, by the Id of the item; the filter by location finds them there too. above: the places each
+ * location is in; the filter finds what is in a box by its shelf as well (data-within).
  */
-export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[], inCheck: ReadonlyMap<number, number>, own: ReadonlyMap<number, Shelves>): Generator<Html> {
-    const { t, tn } = ctx.texts;
-    const places = placeOptions(ctx, [...rows.map((r) => r.item.location), ...own.values().flatMap((shelves) => shelves.keys())]);
+export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[], inCheck: ReadonlyMap<number, number>, own: ReadonlyMap<number, Shelves>, above: Above): Generator<Html> {
+    const { t, tn } = ctx.texts, shelvesOf = (item: ReportItem): Shelves => own.get(item.id) ?? NO_SHELVES;
+    const around = (item: ReportItem): string[] => [...new Set([item.location ?? '', ...shelvesOf(item).keys()].flatMap((place) => above.get(place) ?? []).map((p) => p.name))];
+    const places = placeOptions(ctx, [...rows.flatMap((r) => [r.item.location, ...around(r.item)]), ...own.values().flatMap((shelves) => shelves.keys())]);
     yield html`
     <p class="text-muted small no-print">${t('Print this page and walk the warehouse to confirm quantities.')}</p>
 
@@ -78,7 +81,7 @@ export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[], inChe
                     </tr>
                 </thead>
                 <tbody id="rinv-tbody">`;
-    yield* rows.values().map((r) => row(ctx, r, inCheck.get(r.item.id) ?? 0, own.get(r.item.id) ?? NO_SHELVES));
+    yield* rows.values().map((r) => row(ctx, r, inCheck.get(r.item.id) ?? 0, shelvesOf(r.item), around(r.item)));
     yield html`
                 </tbody>
             </table>

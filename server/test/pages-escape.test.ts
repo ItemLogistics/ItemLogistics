@@ -129,7 +129,7 @@ const lostRow = (v: string): LostRow => ({
 });
 const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
     stock: (v) => stockTab(ctx, { rows: [{ item: reportItem(v), available: 3, low: true }], totalItems: 1, totalQuantity: 5, lowStockCount: 1 }, DAY, new Map([[1, 1]])),
-    inventory: (v) => inventoryTab(ctx, [{ item: reportItem(v), available: 3 }], new Map(), new Map([[1, new Map([[v, 2]])]])),
+    inventory: (v) => inventoryTab(ctx, [{ item: reportItem(v), available: 3 }], new Map(), new Map([[1, new Map([[v, 2]])]]), new Map([[v, [{ id: 1, name: v }]]])),
     kits: (v) => kitsTab(ctx, [{ kit: reportItem(v), buildable: 0, memberCount: 1, shortfalls: [{ item: reportItem(v), perKit: 2, available: 1, short: 1 }], withoutQuantity: [reportItem(v)] }]),
     reconcile: (v) => reconcileTab(ctx, [{ kitCheckoutId: 1, kitItemId: 1, kitName: v, checkedOutBy: v, checkedOutAt: TIME, checkedInAt: TIME, lines: [] }]),
     expiry: (v) => expiryTab(ctx, { expired: [{ item: reportItem(v), expiry: DAY, days: -1 }], expiring: [{ item: reportItem(v), expiry: DAY, days: 3 }] }),

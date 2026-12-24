@@ -1,6 +1,6 @@
-// The scan window: camera, search, what was found and "Scan several". Its parts come before this file: the card of an item
-// (scanner-item.js), what is booked on it (scanner-book.js) and a new item (scanner-add.js). They use what is declared here, so
-// these names are global, and no other script of a page may declare one of them.
+// The scan window: camera, search, what was found and "Scan several". Its parts come before this file: the cards of an item and
+// of a location (scanner-item.js), what is booked on an item (scanner-book.js) and a new item (scanner-add.js). They use what is
+// declared here, so these names are global, and no other script of a page may declare one of them.
 
 var scanBtn       = document.getElementById('scanBtn');
 var scanStopBtn   = document.getElementById('scanStopBtn');
@@ -16,6 +16,7 @@ var scanCtl           = null;
 var scanning          = false;
 var currentItem       = null;
 var lastItem          = null; // stays after its card is gone, so that a location scanned next can take it
+var trail             = placeTrail(); // the locations scanned one after the other (box-card.js)
 var unbooked          = nothingUnbooked; // the item scanned last if nothing was done with it yet
 var cardItem          = null; // the item the fields were filled in for
 var listed            = {};   // the location and the client in the list of matches, with the item of before
@@ -61,6 +62,7 @@ function passOver(code) { if (!isLocationLabel(code)) passedNo = lookupNo; }
 function letGoPassed() {
     if (passedNo !== lookupNo) return;
     lastItem = null;
+    trail.end();
     unbooked = nothingUnbooked;
 }
 
@@ -73,6 +75,7 @@ if (!window.isSecureContext) {
 window.openScannerModal = function (sku, from) {
     resetScanner();
     lastItem = from && from.item || null;
+    trail.end();
     unbooked = nothingUnbooked;
     bsModal = bsModal || new bootstrap.Modal(modalEl);
     bsModal.show();
@@ -308,7 +311,8 @@ function lookUp(title, query, search) {
     lookupCode = query;
     forgetMissed(query);
     unbooked = unbookedAfter(find, before);
-    if (!isLocationLabel(query)) lastItem = null;    // now, because a label can be scanned before the answer is here
+    // Now, because a label can be scanned before the answer is here
+    if (isLocationLabel(query)) trail.scanned(query, find); else { lastItem = null; trail.end(); }
     clearCard(title);
     scannerIdle.classList.add('d-none');
     scannerResult.classList.remove('d-none');
@@ -351,28 +355,6 @@ function showNotFound(query) {
     document.getElementById('not-found').classList.remove('d-none');
 }
 
-function showLocation(location) {
-    clearCard('');
-    var box = document.getElementById('scan-location');
-    box.classList.remove('d-none');
-    var item = lastItem, no = lookupNo, mine = unbooked;
-    showLocationCard(box, location, item,
-        { title: 'fw-bold fs-5', move: 'btn il-btn il-btn-go w-100', row: 'btn il-btn text-start' },
-        {
-            open: lookupById, scans: scans,
-            moved: function (message) {
-                _scannerDidAction = true;
-                showActionAlert(message || t('{0} moved to {1}.', scanPieces.title(item), location.name), 'success');
-                if (lastItem === item) lastItem = null;
-                if (unbooked === mine) unbooked = nothingUnbooked;
-                if (no !== lookupNo) return;    // the next item was scanned meanwhile
-                findLocation(location.code)
-                    .then(function (now) { if (no === lookupNo && now) showLocation(now); })
-                    .catch(function () {});
-            },
-            failed: function (message) { showActionAlert(message || t('Action failed.')); }
-        });
-}
 window.pickListedLocation = function () { if (listed.location) listOn() ? scans.take(Promise.resolve(listed.location), listed.location.name, { chosen: true }) : showLocation(listed.location); };
 window.pickListedClient = function () { if (listed.client) listOn() ? scans.take(Promise.resolve(listed.client), listed.client.displayName, { chosen: true }) : takeClient(listed.client, ++lookupNo, listed.before); };
 
@@ -472,6 +454,7 @@ var scans = listBox && scanSeveral(listBox,
             lookupCode = '';
             forgetMissed();
             lastItem = null;
+            trail.end();
             unbooked = nothingUnbooked;
             if (!scanning) scannerIdle.classList.remove('d-none');
             document.getElementById('scan-list').classList.toggle('d-none', !on);

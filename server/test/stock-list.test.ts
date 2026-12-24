@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { openDb, type Db } from '../src/db/sqlite.ts';
 import { toJson, type Json } from '../src/lib/dotnet-json.ts';
-import { firstItems, idBySku, reusableItems, scanned, searchItems } from '../src/stock/list.ts';
+import { firstItems, idBySku, matchingIds, reusableItems, scanned, searchItems } from '../src/stock/list.ts';
 import { signinDb, write } from './signin-helpers.ts';
-import { add, addClient, addItem, addPart, addRecord, addTag, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
+import { add, addClient, addItem, addPart, addRecord, addTag, addUnit, AT, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
 
 function database(t: TestContext): { file: string; db: Db } {
     const file = signinDb(t);
@@ -151,6 +151,36 @@ function nested(file: string): void {
     for (const [Id, Name] of [[1, 'Shelf A'], [2, 'Box 7'], [3, 'Box 3'], [4, 'Shelf B']] as const) add(file, 'Locations', { Id, Name });
     write(file, ['UPDATE Locations SET ParentId = Id - 1 WHERE Id IN (2, 3)']);
 }
+
+test('a search for a place also finds what is in the boxes there, at any depth, by the usual place and by the own shelf of a piece (#23)', async (t) => {
+    const { file, db } = database(t);
+    for (const [id, type, name, Location] of [[1, REUSABLE, 'shelf', 'Shelf A'], [2, CONSUMABLE, 'box', 'Box 7'], [3, REUSABLE, 'small', 'Box 3'], [4, REUSABLE, 'piece', 'Attic'], [5, REUSABLE, 'gone', 'Attic'], [6, CONSUMABLE, 'other', 'Shelf B'], [7, CONSUMABLE, 'none', null]] as const)
+        addItem(file, id, type, { Name: name, Location });
+    nested(file);
+    add(file, 'Locations', { Id: 5, Name: 'Südraum [%_] Ü' });
+    write(file, ['UPDATE Locations SET ParentId = 5 WHERE Id = 4']);
+    addUnit(file, 4, 'P-1', { LocationId: 3 });
+    addUnit(file, 5, 'P-2', { LocationId: 3, RetiredAt: AT });
+    // More than one page of items (pagedRows)
+    const many = Array.from({ length: 1_100 }, (_, i) => 100 + i);
+    write(file, [`INSERT INTO InventoryItems (Id, Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType, Location)
+        SELECT value, 'mass', 1, 0, 0, 0, 0, 'x', 'x', 1, 0, 'Box 3' FROM json_each(?)`, JSON.stringify(many)]);
+    const all = async (query: string): Promise<string[]> => {
+        const found = plain(searchItems(db, query)).map((r: { id: number }) => r.id) as number[], id = (a: number, b: number) => a - b;
+        assert.deepEqual([...(await matchingIds(db, query)).ids].sort(id), [...found].sort(id), 'the Inventory page finds the same');
+        assert.deepEqual(plain(firstItems(db, query, 5_000, true)).map((r: { id: number }) => r.id).sort(id), [...found].sort(id), 'and the desk field');
+        assert.ok([0, many.length].includes(found.filter((i) => i >= 100).length));
+        return [...new Set(names(searchItems(db, query)))].sort();
+    };
+    assert.deepEqual(await all('sHELF a'), ['box', 'mass', 'piece', 'shelf', 'small']);
+    assert.deepEqual(await all('box 7'), ['box', 'mass', 'piece', 'small']);
+    assert.deepEqual(await all('box 3'), ['mass', 'piece', 'small'], 'not what is around it');
+    assert.deepEqual([await all('shelf b'), await all('SÜDRAUM [%_]'), await all('[%_] ü')], [['other'], ['other'], []], 'letters as in every other column');
+    assert.deepEqual(await all('attic'), ['gone', 'piece']);
+    assert.equal(idBySku(db, 'Shelf A'), null);
+    write(file, ['UPDATE Locations SET ParentId = 4 WHERE Id = 2']);
+    assert.deepEqual([await all('shelf a'), await all('shelf b')], [['shelf'], ['box', 'mass', 'other', 'piece', 'small']], 'after a move of the box');
+});
 
 test('an item whose place is inside another one names the places above, the nearest first; every other row is as ever', (t) => {
     const { file, db } = database(t);

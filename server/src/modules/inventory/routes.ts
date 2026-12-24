@@ -53,7 +53,7 @@ export function registerInventoryRoutes(app: Hono, deps: PageDeps, now: () => nu
         const time = now(), day = today(zoneOfPage(ctx.shell), time);
         const list = await db!.readPaged((d) => {
             stopWith(d, signal);
-            return inventoryList(d, query, { modules: ctx.modules, canWrite, today: day, now: time, texts: ctx.texts });
+            return inventoryList(d, query, { modules: ctx.modules, canWrite, today: day, now: time, texts: ctx.texts, place: ctx.place });
         });
         const view = { query, list, canWrite };
         if (query.row !== null) {

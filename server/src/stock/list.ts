@@ -13,7 +13,7 @@ import { textOrNull, type RecordUnit } from './dto.ts';
 import { byCulture } from './item-row.ts';
 import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, pagedRows, REUSABLE, stockItem, type StockItem } from './items.ts';
 import { labelledId, locationLabel } from './location-label.ts';
-import { boxesIn, itemsWithin, locationIn, placesAbove, type Above } from './place-tree.ts';
+import { boxesIn, itemsWithin, locationIn, namesInside, placesAbove, type Above } from './place-tree.ts';
 import { ranked } from './search-rank.ts';
 import { checkedAt, shelvedAt } from './unit-status.ts';
 import { unitsBySerial, type Unit } from './units.ts';
@@ -63,21 +63,23 @@ function itemRows(db: Db, items: readonly ListedItem[], above: Above): Json[] {
 
 /**
  * Name, SKU, location, description, category or a tag holds the query (the parameter), or the serial number of one of its
- * pieces or the name of that piece's own shelf (#10). SQLite lowers only A to Z in the columns.
+ * pieces or the name of that piece's own shelf (#10). SQLite lowers only A to Z in the columns. inside: the parameter with the
+ * locations inside one that holds the query (asked), whose items and pieces are found too; without it they are not.
  */
-function matches(query: '?1' | '?2'): string {
+function matches(query: '?1' | '?2', inside?: '?2' | '?3'): string {
     const has = (column: string): string => `instr(lower(${column}), ${query}) > 0`;
+    const orInside = (column: string): string => (inside === undefined ? '' : ` OR ${column} IN (SELECT "value" FROM json_each(${inside}))`);
     return `(${has('"i"."Name"')} OR ("i"."SKU" IS NOT NULL AND ${has('"i"."SKU"')})
-    OR ("i"."Location" IS NOT NULL AND ${has('"i"."Location"')}) OR ("i"."Description" IS NOT NULL AND ${has('"i"."Description"')})
+    OR ("i"."Location" IS NOT NULL AND (${has('"i"."Location"')}${orInside('"i"."Location"')})) OR ("i"."Description" IS NOT NULL AND ${has('"i"."Description"')})
     OR ("c"."Id" IS NOT NULL AND ${has('"c"."Name"')})
     OR EXISTS (SELECT 1 FROM "InventoryItemTags" AS "it" INNER JOIN "Tags" AS "t" ON "it"."TagId" = "t"."Id"
         WHERE "i"."Id" = "it"."InventoryItemId" AND ${has('"t"."Name"')})
     OR ("i"."ItemType" = ${REUSABLE} AND (EXISTS (SELECT 1 FROM "ItemUnits" AS "u"
         WHERE "u"."InventoryItemId" = "i"."Id" AND "u"."RetiredAt" IS NULL AND ${has('"u"."SerialNumber"')})
     OR EXISTS (SELECT 1 FROM "ItemUnits" AS "u" INNER JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
-        WHERE "u"."InventoryItemId" = "i"."Id" AND "u"."RetiredAt" IS NULL AND ${has('"l"."Name"')}))))`;
+        WHERE "u"."InventoryItemId" = "i"."Id" AND "u"."RetiredAt" IS NULL AND (${has('"l"."Name"')}${orInside('"l"."Name"')})))))`;
 }
-const MATCHES = matches('?1');
+const MATCHES = matches('?1', '?2');
 
 /**
  * The query as string.ToLower() gave it here, in the visitor's language (de or en), not in the invariant culture:
@@ -85,15 +87,24 @@ const MATCHES = matches('?1');
  */
 const lowered = (query: string): string => toLowerNet(query.replaceAll('\u0130', 'i'));
 
+/** What matches() is asked with: the query, and as one JSON text the locations inside one whose name holds it (#23), as the columns are compared. */
+function asked(above: Above, query: string): [string, string] {
+    const text = lowered(inBoth(query));
+    return [text, JSON.stringify(namesInside(above, (name) => name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase()).includes(text)))];
+}
+
 /**
  * The items the query finds as a whole, also with the full-text search: a scanned code that no item has is looked for here. An
  * EAN-13 that is a UPC-A with a zero in front is looked for without it, as in the lists below (code-forms.ts inBoth).
  */
-export const searchItems = (db: Db, query: string): Json[] => itemRows(db, listed(db, MATCHES, lowered(inBoth(query))), placesAbove(db));
+export function searchItems(db: Db, query: string): Json[] {
+    const above = placesAbove(db);
+    return itemRows(db, listed(db, MATCHES, ...asked(above, query)), above);
+}
 
 /** The Ids of the first items the query finds as a whole, the best first (search-rank.ts), those with the code as it is before its other form. */
 function firstIds(db: Db, query: string, limit: number): number[] {
-    const found = all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU" FROM ${FROM} WHERE ${MATCHES}`, lowered(inBoth(query)))
+    const found = all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU" FROM ${FROM} WHERE ${MATCHES}`, ...asked(placesAbove(db), query))
         .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']), sku: textOrNull(r['SKU']) }));
     return ranked(found, lowered(query)).slice(0, limit).map(({ id }) => id);
 }
@@ -120,14 +131,14 @@ export async function matchingIds(db: Db, query: string): Promise<{ readonly ids
 /** Those that hold the query as a whole: 1,000 items are looked at in one go (pagedRows). */
 async function wholeIds(db: Db, query: string): Promise<Set<number>> {
     const found = new Set<number>();
-    await pagedRows(db, `SELECT "i"."Id", ${matches('?2')} AS "Found" FROM ${FROM} WHERE "i"."Id" > ?1 ORDER BY "i"."Id" LIMIT ?3`,
-        (r) => void (Number(r['Found']) === 1 && found.add(int32(r['Id'], 'Id'))), lowered(inBoth(query)));
+    await pagedRows(db, `SELECT "i"."Id", ${matches('?2', '?3')} AS "Found" FROM ${FROM} WHERE "i"."Id" > ?1 ORDER BY "i"."Id" LIMIT ?4`,
+        (r) => void (Number(r['Found']) === 1 && found.add(int32(r['Id'], 'Id'))), ...asked(placesAbove(db), query));
     return found;
 }
 
 /** The Id of the first item the search for this SKU finds whose SKU equals it ignoring case, in either form of a UPC-A; null without one. */
 export function idBySku(db: Db, sku: string): number | null {
-    const [found] = inEitherForm(sku, (form) => all(db, `SELECT "i"."Id", "i"."SKU" FROM ${FROM} WHERE "i"."SKU" IS NOT NULL AND ${MATCHES}
+    const [found] = inEitherForm(sku, (form) => all(db, `SELECT "i"."Id", "i"."SKU" FROM ${FROM} WHERE "i"."SKU" IS NOT NULL AND ${matches('?1')}
         ORDER BY "i"."Name", "i"."Id"`, lowered(form)).filter((r) => equalsIgnoreCase(String(r['SKU']), form)));
     return found === undefined ? null : int32(found['Id'], 'Id');
 }

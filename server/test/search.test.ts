@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { all } from '../src/db/sqlite.ts';
 import { dbAccess, holdWrites, releaseWrites } from '../src/lib/db-access.ts';
-import { nearest } from '../src/modules/search/find.ts';
+import { findItems, nearest } from '../src/modules/search/find.ts';
 import { fold, isLong, wordsOf } from '../src/modules/search/fold.ts';
 import { searchItems } from '../src/stock/list.ts';
 import { indexState } from './db-helpers.ts';
-import { fill, mass, PLACES, ready, searchDb } from './search-helpers.ts';
+import { fill, LATER, mass, PLACES, ready, searchDb } from './search-helpers.ts';
 import { addItem, CONSUMABLE } from './stock-read-helpers.ts';
 import { sql, stepApp, stepDb } from './step7-helpers.ts';
 
@@ -154,6 +154,37 @@ test('similar words: a text of a length nobody types finds none, and only the be
 test('the distance of a word to the nearest part of a text', () => {
     for (const [word, text, want] of [['kabel', 'ein netzkabel', 0], ['kable', 'kabel', 1], ['kbel', 'kabel', 1], ['kaabel', 'kabel', 1], ['kobel', 'kabel', 1], ['', 'x', 0], ['abc', '', 3], ['schraube', 'schrabue m4', 1]] as const)
         assert.equal(nearest(word, text), want, `${word} in ${text}`);
+});
+
+test('what is in a box is found by the places around it, every word somewhere, and moving the box writes nothing to the index (#23)', async (t) => {
+    const { file, db, best, found, write } = await searchDb(t);
+    for (const [id, name] of [[20, 'Kellerregal Süd'], [21, 'Kiste 7'], [22, 'Schachtel']] as const) await write('INSERT INTO Locations (Id, Name) VALUES (?, ?)', id, name);
+    await write("UPDATE InventoryItems SET Location = 'Schachtel' WHERE Id = 1");
+    await write("UPDATE InventoryItems SET Location = 'Kellerregal Süd' WHERE Id = 2");
+    await write('UPDATE ItemUnits SET LocationId = 22 WHERE InventoryItemId = 10');
+    await ready(file);
+    assert.deepEqual([found('kellerregal'), found('schachtel')], [[2], [1, 10]]);
+    const index = indexState(file);
+    await write('UPDATE Locations SET ParentId = 21 WHERE Id = 22');
+    await write('UPDATE Locations SET ParentId = 20 WHERE Id = 21');
+    assert.deepEqual(indexState(file), index);
+    assert.deepEqual([found('kellerregal'), found('KELLERREGAL sud'), found('kiste'), found('schachtel')], [[1, 2, 10], [1, 2, 10], [1, 10], [1, 10]]);
+    assert.deepEqual([found('zebraname kellerregal'), found('zebraserial 7 süd'), found('zebraname zebrasku-2'), found('kellerregal nothing-5')], [[1], [10], [], []], 'one word there and one of the item');
+    assert.deepEqual([best('kellerregal')[0], best('kellerregal').toSorted((a, b) => a - b), best('kellerregal', 1)], [2, [1, 2, 10], [2]], 'after what lies there itself, each once');
+    // Short words and long ones, each there or in the item, in two places that are not the same
+    for (const [query, ids] of [['7 5', [1]], ['7 sud ke', [1, 10]], ['5 ke kiste zebraname', [1]], ['m2 kellerregal zz', []], ['zz 7 ke', []], ['kiste 2 ke', [1]], ['kiste 9 ke', []]] as const) assert.deepEqual(found(query), ids, query);
+    // Nothing else runs meanwhile, so many words cost no more statements than one
+    const statements = (query: string): number => db.read((d) => {
+        let n = 0;
+        const counted = new Proxy(d, { get: (on, name) => { if (name === 'prepare') n++; const value: unknown = Reflect.get(on, name); return typeof value === 'function' ? value.bind(on) : value; } });
+        findItems(counted, query);
+        return n;
+    });
+    assert.equal(statements('k i s t e 7 l r g ke er kiste kellerregal'), statements('kiste'));
+    await write('UPDATE ItemUnits SET RetiredAt = ? WHERE InventoryItemId = 10', LATER);
+    await write('UPDATE Locations SET ParentId = NULL WHERE Id = 21');
+    await ready(file);
+    assert.deepEqual([found('kellerregal'), found('kiste')], [[2], [1]]);
 });
 
 test('the filter of the Inventory page gets the items its search shows', async (t) => {

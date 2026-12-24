@@ -5,6 +5,7 @@ import { sortInTurns } from '../../../lib/event-loop.ts';
 import { daysBetween } from '../../../lib/zone.ts';
 import { isLowStock, KIT, REUSABLE, type ItemType, type ReportItem, type ReportItems } from '../../../stock/items.ts';
 import { membersByKit, shortfalls, withoutQuantity, type Shortfall } from '../../../stock/kits.ts';
+import type { Above } from '../../../stock/place-tree.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 
 /** ItemType.ToString, the untranslated text. */
@@ -36,10 +37,24 @@ export function stockReport(stock: ReportItems): StockReport {
     };
 }
 
-/** Take Inventory: by location and then name in the language, items without a location first. */
-export async function takeInventory(stock: ReportItems, lang: string): Promise<{ item: ReportItem; available: number }[]> {
+/**
+ * Take Inventory: by location and then name in the language, items without a location first. What is in a box comes after what
+ * is on its shelf beside it (#23), so that the sheet follows the way of whoever counts.
+ */
+export async function takeInventory(stock: ReportItems, lang: string, above: Above): Promise<{ item: ReportItem; available: number }[]> {
     const byText = cultureCompare(lang);
-    return (await sortInTurns(stock.items, (a, b) => byText(a.location, b.location), (a, b) => byText(a.name, b.name)))
+    // From the outermost place inwards
+    const paths = new Map<string, readonly string[]>([...above].map(([name, places]) => [name, [name, ...places.map((p) => p.name)].reverse()]));
+    const path = (place: string | null): readonly (string | null)[] => (place === null ? [null] : paths.get(place) ?? [place]);
+    const byPlace = (a: string | null, b: string | null): number => {
+        const [from, to] = [path(a), path(b)];
+        for (let i = 0; i < from.length && i < to.length; i++) {
+            const order = byText(from[i]!, to[i]!);
+            if (order !== 0) return order;
+        }
+        return from.length - to.length;
+    };
+    return (await sortInTurns(stock.items, (a, b) => byPlace(a.location, b.location), (a, b) => byText(a.name, b.name)))
         .map((item) => ({ item, available: stock.available.of(item) }));
 }
 

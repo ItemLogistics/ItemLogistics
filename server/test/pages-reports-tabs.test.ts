@@ -46,7 +46,7 @@ const lost = (ctx: PageContext, writtenOff: boolean, rows: readonly LostRow[] = 
 const stock = (ctx: PageContext, items: readonly ReportItem[]): string => text(stockTab(ctx,
     { rows: items.map((i) => ({ item: i, available: 1, low: false })), totalItems: items.length, totalQuantity: 1, lowStockCount: 0 }, TODAY, new Map()));
 const inventory = (ctx: PageContext, items: readonly ReportItem[], own: ReadonlyMap<number, ReadonlyMap<string, number>> = new Map()): string =>
-    text(inventoryTab(ctx, items.map((i) => ({ item: i, available: 1 })), new Map(), own));
+    text(inventoryTab(ctx, items.map((i) => ({ item: i, available: 1 })), new Map(), own, new Map()));
 
 test('what is out, what is lost and what is counted, with one and with more', () => {
     const cases: [string, number, string, string, string][] = [

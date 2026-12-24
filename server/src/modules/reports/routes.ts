@@ -27,6 +27,7 @@ import { partsResponse, renderParts, type Html } from '../../pages/html.ts';
 import { holderIn, inCheckByItem, type Holder } from '../../stock/check-places.ts';
 import { itemTags, reportItems, stopWith } from '../../stock/items.ts';
 import { pendingReconciliations } from '../../stock/kits.ts';
+import { placesAbove } from '../../stock/place-tree.ts';
 import { anyPiece, ownShelves, serialNumbers } from '../../stock/units.ts';
 import { language, roles } from '../../visitor.ts';
 import { kits } from '../kits/module.ts';
@@ -79,7 +80,10 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
             return checkoutsTab(ctx, { filter: query.checkouts, rows, clients: clientNames(db) });
         }
         case 'lost': return lostTab(ctx, query.lost, await lost(db, query, zone, { unknown, holder }));
-        case 'inventory': return inventoryTab(ctx, await takeInventory(await reportItems(db), lang), inCheckByItem(db), await ownShelves(db));
+        case 'inventory': {
+            const above = placesAbove(db);
+            return inventoryTab(ctx, await takeInventory(await reportItems(db), lang, above), inCheckByItem(db), await ownShelves(db), above);
+        }
         case 'kits': return kitsTab(ctx, incompleteKits(await reportItems(db), lang));
         case 'reconcile': return reconcileTab(ctx, pendingReconciliations(db));
         case 'expiry': return expiryTab(ctx, expiryReport(await reportItems(db), day));

@@ -181,7 +181,7 @@ window.addEventListener('beforeprint', function () {
             filterTable('inventory-table', 'f-inv-count', function (row) {
                 return matches(row, q)
                     && (!typ || (row.dataset.type || '').toLowerCase() === typ)
-                    && (!loc || row.dataset.location === loc || JSON.parse(row.dataset.shelves || '[]').includes(loc));
+                    && (!loc || row.dataset.location === loc || [row.dataset.shelves, row.dataset.within].some(function (names) { return JSON.parse(names || '[]').includes(loc); }));
             }, applyInventory);
         }
         function applyInventoryAndSave() { applyInventory(); saveFilters(); }

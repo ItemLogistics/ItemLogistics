@@ -7,7 +7,7 @@ import type { Json } from '../src/lib/dotnet-json.ts';
 import { scanned } from '../src/stock/list.ts';
 import { locationLabel } from '../src/stock/location-label.ts';
 import { locationRows, setCheckPlace } from '../src/stock/locations.ts';
-import { boxCounts, boxesIn, itemsWithin, locationIn, placesAbove, placeText, within } from '../src/stock/place-tree.ts';
+import { boxCounts, boxesIn, itemsWithin, locationIn, namesInside, placesAbove, placeText, within } from '../src/stock/place-tree.ts';
 import { change as unlinked } from './restore-helpers.ts';
 import { list, row, scans } from './scan-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -129,4 +129,14 @@ test('a check place that is still the usual place of an item, as an older releas
     sql(s.file, 'INSERT INTO CheckPlaces (LocationId) VALUES (?)', returns);
     assert.deepEqual([s.items(returns), s.card(returns)], [0, 0]);
     assert.equal(rows(s.file, 'SELECT * FROM CheckRecords').length, 0);
+});
+
+test('the names of the places inside one that fits: at any depth, not the one itself, each once', (t) => {
+    const s = tree(t), [shelf, box, small, other] = [s.shelf('Shelf A'), s.shelf('Box 7'), s.shelf('Box 3'), s.shelf('Shelf B')];
+    const inside = (part: string): string[] => s.read((db) => namesInside(placesAbove(db), (name) => name.includes(part))).sort();
+    assert.deepEqual(inside('Shelf A'), []);
+    s.put(small, box); s.put(box, shelf);
+    assert.deepEqual([inside('Shelf A'), inside('Box 7'), inside('Box 3'), inside('Shelf B'), inside('')], [['Box 3', 'Box 7'], ['Box 3'], [], [], ['Box 3', 'Box 7']]);
+    s.put(box, other);
+    assert.deepEqual([inside('Shelf A'), inside('Shelf B')], [[], ['Box 3', 'Box 7']]);
 });

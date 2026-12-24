@@ -6,6 +6,7 @@
 
 var currentItem = null;
 var lastItem = null;       // stays after its card is gone, so that a location scanned next can take it
+var trail = placeTrail();  // the locations scanned one after the other (box-card.js)
 var unbooked = nothingUnbooked;    // the item scanned last if nothing was done with it yet
 var cardItem = null;       // the item the fields were filled in for
 var listed = {};           // the location and the client in the list of matches, with the item of before
@@ -77,7 +78,7 @@ function liveSearch(q) {
             if (results && results.length) {
                 showPicker(results);
                 // While a label is typed by hand, the item before it is still needed
-                if (!/^LOC?\d*$/i.test(q)) lastItem = null;
+                if (!/^LOC?\d*$/i.test(q)) { lastItem = null; trail.end(); }
             }
             else { hideAllCards(); }
         })
@@ -91,7 +92,8 @@ function lookUp(find, query) {
     var no = ++lookupNo, at = scans.switches(), since = picked.hand();
     var before = unbooked;
     unbooked = unbookedAfter(find, before);
-    if (!isLocationLabel(query)) lastItem = null;    // now, because a label can be scanned before the answer is here
+    // Now, because a label can be scanned before the answer is here
+    if (isLocationLabel(query)) trail.scanned(query, find); else { lastItem = null; trail.end(); }
     hideAlert();
     currentItem = null;    // an action that is still being sent must not bring the old card back
     find.then(function (found) {
@@ -218,24 +220,37 @@ function loadItemKeepingTyped(item) {
 }
 
 function showLocation(location) {
+    var no = lookupNo;
+    trail.show(location, function (box) { if (no === lookupNo) drawLocation(location, box); });
+}
+// before: the location scanned directly before this one, or null (box-card.js)
+function drawLocation(location, before) {
     hideAllCards();
     $('term-location').classList.remove('d-none');
     var item = lastItem, no = lookupNo, mine = unbooked;
     showLocationCard($('term-location-box'), location, item,
-        { title: 'fw-bold fs-3 lh-sm', move: 'btn btn-primary term-btn term-btn-lg w-100', row: 'btn btn-outline-secondary term-btn text-start' },
+        { title: 'fw-bold fs-3 lh-sm', move: 'btn btn-primary term-btn term-btn-lg w-100', second: 'btn btn-outline-primary term-btn term-btn-lg w-100', row: 'btn btn-outline-secondary term-btn text-start' },
         {
-            open: termPick, scans: scans,
+            open: termPick, scans: scans, box: before,
+            openBox: function (inner) { trail.end(); lookUp(findLocation(inner.code), inner.code); },
+            sending: function () { trail.used(location); },
             moved: function (message) {
-                showAlert(message || t('{0} moved to {1}.', scanPieces.title(item), location.name), 'success');
                 if (lastItem === item) lastItem = null;
                 if (unbooked === mine) unbooked = nothingUnbooked;
-                if (no !== lookupNo) return;    // the next item was scanned meanwhile
-                findLocation(location.code)
-                    .then(function (now) { if (no === lookupNo && now) showLocation(now); })
-                    .catch(function () {});
+                trail.changed();
+                done(message || t('{0} moved to {1}.', scanPieces.title(item), location.name));
             },
+            boxMoved: done,
             failed: function (message) { showAlert(message || t('Action failed.')); }
         });
+    // Said, and the card is drawn with what is there now
+    function done(message) {
+        showAlert(message, 'success');
+        if (no !== lookupNo) return;    // the next item was scanned meanwhile
+        findLocation(location.code)
+            .then(function (now) { if (no === lookupNo && now) showLocation(now); })
+            .catch(function () {});
+    }
 }
 
 window.termReset = function () {
@@ -244,6 +259,7 @@ window.termReset = function () {
     hideAllCards();
     hideAlert();
     currentItem = lastItem = null;
+    trail.end();
     unbooked = nothingUnbooked;
     searchInput.value = '';
     searchInput.focus();
@@ -353,6 +369,7 @@ var scans = scanSeveral($('term-list-box'),
             hideAllCards();
             hideAlert();
             currentItem = lastItem = null;
+            trail.end();
             unbooked = nothingUnbooked;
             $('term-list').classList.toggle('d-none', !on);
             $('term-for').classList.toggle('d-none', on);    // "Where to" of the list says to whom, only once on the screen
