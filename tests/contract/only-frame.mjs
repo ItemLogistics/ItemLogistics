@@ -23,8 +23,9 @@ export const ENTRIES = {
 
 /** The assets and the records ("file: record") that came and went in this change. */
 export const NAMES = {
-    assets: { lost: [], gained: ['/css/frame.css', '/css/parts.css', '/css/print.css', '/css/windows.css'] },
-    records: { lost: [], gained: [] },
+    assets: { lost: [], gained: ['/css/ui.css'] },
+    // The licences beside the fonts are the first .txt files among the static files
+    records: { lost: [], gained: ['hosting.json: plain|static/kind-txt|anonymous', 'hosting.json: plain|static/kind-txt-head|anonymous'] },
 };
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);

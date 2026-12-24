@@ -10,7 +10,7 @@ import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
 import { context, REPOSITORY_WEBROOT } from './pages-helpers.ts';
 
-const ORDER = ['site.css', 'frame.css', 'parts.css', 'print.css', 'windows.css', 'phone.css'];
+const ORDER = ['site.css', 'frame.css', 'parts.css', 'print.css', 'windows.css', 'ui.css', 'phone.css'];
 const files = readdirSync(join(REPOSITORY_WEBROOT, 'css')).sort();
 
 test('no style sheet has more than 500 lines', () => {
@@ -18,6 +18,21 @@ test('no style sheet has more than 500 lines', () => {
         const lines = readFileSync(join(REPOSITORY_WEBROOT, 'css', name), 'utf8').split('\n').length - 1;
         assert.ok(lines <= 500, `${name}: ${lines}`);
     }
+});
+
+test('no text of the screen is below 12.5 px, also on a phone, where a rem is 14 px', () => {
+    const REM = 14;
+    let seen = 0;
+    for (const name of files) {
+        const css = readFileSync(join(REPOSITORY_WEBROOT, 'css', name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        const paper = css.indexOf('@media print {'), screen = paper === -1 ? css : css.slice(0, paper);
+        if (paper !== -1) assert.match(css.slice(paper), /^[^\n]*\n(?: [^\n]*\n|\n)*\}\s*$/, `${name}: the rules for paper are its last block`);
+        for (const [rule, size, unit] of screen.matchAll(/font(?:-size)?:[^;{}]*?(\d*\.?\d+)(px|rem)\b/g)) {
+            seen++;
+            assert.ok(Number(size) * (unit === 'rem' ? REM : 1) >= 12.5, `${name}: ${rule}`);
+        }
+    }
+    assert.ok(seen > 30, String(seen));
 });
 
 test('every style sheet is linked, with its version, in one order: the colours first, the phone last', () => {
@@ -32,5 +47,16 @@ test('every style sheet is linked, with its version, in one order: the colours f
         const linked = [...page.toString().matchAll(/<link rel="stylesheet" href="([^"?]+)(\?v=[\w-]{43})?" \/>/g)];
         assert.deepEqual(linked.map((m) => m[1]).filter((path) => !path!.startsWith('/lib/')), ORDER.map((name) => `/css/${name}`), name);
         for (const m of linked) assert.equal(m[2] !== undefined, !m[1]!.startsWith('/lib/'), `${name}: ${m[0]}`);
+        const early = [...page.toString().matchAll(/<link rel="preload" href="([^"]+)" as="font" type="font\/woff2" crossorigin \/>/g)].map((m) => m[1]);
+        assert.deepEqual(early, ['/fonts/Inter-latin.woff2'], name);
     }
+});
+
+test('the fonts come from here: each file the style sheets name is there, the same as in the user guide, with its licence', () => {
+    const named = files.flatMap((name) => [...readFileSync(join(REPOSITORY_WEBROOT, 'css', name), 'utf8').matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]!))
+        .filter((url) => !url.startsWith('data:'));
+    assert.deepEqual(named, ['../fonts/Inter-latin.woff2', '../fonts/Manrope-latin.woff2']);
+    const fonts = readdirSync(join(REPOSITORY_WEBROOT, 'fonts')).sort();
+    assert.deepEqual(fonts, ['Inter-OFL.txt', 'Inter-latin.woff2', 'Manrope-OFL.txt', 'Manrope-latin.woff2']);
+    for (const name of fonts) assert.deepEqual(readFileSync(join(REPOSITORY_WEBROOT, 'fonts', name)), readFileSync(new URL(`../../docs/fonts/${name}`, import.meta.url)), name);
 });

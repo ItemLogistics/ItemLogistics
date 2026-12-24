@@ -1,110 +1,128 @@
 /* ── Colours of ItemLogistics (docs/brand.md) ───
-   Petrol instead of Bootstrap's blue, set once here. --brand-fill: buttons and every other filled part, white stands on it.
-   --brand-accent: links, icons, borders and text in our colour. --brand-crate and --brand-cat: the two colours of the mark
-   (server/src/pages/brand.ts), nothing else. Success, danger, warning and info keep Bootstrap's colours. */
+   Set once here for the light and the dark theme; no other file writes a colour of its own but labels, the ground under a
+   picture and the mark. --il-ground: the page. --il-sheet: cards, windows, lists. --il-sunk: notes, quiet buttons, heads of
+   tables. --il-pick: the chosen row, a quiet part under the pointer. --il-line: dividers. --il-edge: borders of fields and
+   buttons. --il-ink, --il-mute: text and second text. --il-fill: the main button and every other filled part, white stands on
+   it. --il-accent: links, icons and text in our colour. --il-ring: the focus. --il-ok, -warn, -bad, -info: the states, always
+   with an icon or a word. --il-desk: the bar at the top, dark in both themes. --brand-crate and --brand-cat: the two colours
+   of the mark (server/src/pages/brand.ts), nothing else.
+   On --il-pick a field or button takes --il-ink as its border; in the dark a filled part on --il-sunk or --il-pick takes
+   --il-accent. server/test/brand.test.ts checks the contrasts. */
 :root, [data-bs-theme="light"] {
-    --brand-fill:           #0f5561;
-    --brand-fill-hover:     #0b4550;
-    --brand-fill-active:    #083842;
-    --brand-accent:         #0f5561;
-    --brand-accent-rgb:     15, 85, 97;
+    --il-ground:            #f4f6f9;
+    --il-sheet:             #ffffff;
+    --il-sunk:              #eaeff2;
+    --il-pick:              #dbe8ea;
+    --il-line:              #dbe1e6;
+    --il-edge:              #7f8b96;
+    --il-ink:               #1e2530;
+    --il-mute:              #4b5563;
+    --il-fill:              #0f5561;
+    --il-fill-hover:        #0b4550;
+    --il-fill-active:       #083842;
+    --il-accent:            #0f5561;
+    --il-accent-rgb:        15, 85, 97;
+    --il-ring:              #0f5561;
+    --il-ok:                #146c43;
+    --il-warn:              #7a5200;
+    --il-bad:               #b02a37;
+    --il-info:              #055160;
+    --il-desk:              #1e2530;
+    --il-desk-2:            #2a3442;
+    --il-desk-text:         #c3ccd4;
     --brand-crate:          #0f5561;
     --brand-cat:            #a8763e;
-    --bs-primary:               #0f5561;
+    --bs-body-bg-rgb:           244, 246, 249;
+    --bs-body-color-rgb:        30, 37, 48;
+    --bs-secondary-color-rgb:   75, 85, 99;
+    --bs-secondary-bg-rgb:      234, 239, 242;
+    --bs-tertiary-bg-rgb:       234, 239, 242;
     --bs-primary-rgb:           15, 85, 97;
     --bs-primary-text-emphasis: #0b4550;
     --bs-primary-bg-subtle:     #dbe8ea;
     --bs-primary-border-subtle: #9fbbc0;
-    --bs-link-color:            #0f5561;
     --bs-link-color-rgb:        15, 85, 97;
     --bs-link-hover-color:      #0b4550;
     --bs-link-hover-color-rgb:  11, 69, 80;
-    --bs-focus-ring-color:      rgba(15, 85, 97, .3);
 }
 [data-bs-theme="dark"] {
-    --brand-fill:           #1f7a8a;
-    --brand-fill-hover:     #196775;
-    --brand-fill-active:    #145562;
-    --brand-accent:         #7dbbc6;
-    --brand-accent-rgb:     125, 187, 198;
+    --il-ground:            #171c24;
+    --il-sheet:             #1e2530;
+    --il-sunk:              #28313d;
+    --il-pick:              #17404a;
+    --il-line:              #343f4c;
+    --il-edge:              #7d8a97;
+    --il-ink:               #f4f6f9;
+    --il-mute:              #b9c3cc;
+    --il-fill:              #1f7a8a;
+    --il-fill-hover:        #196775;
+    --il-fill-active:       #145562;
+    --il-accent:            #7dbbc6;
+    --il-accent-rgb:        125, 187, 198;
+    --il-ring:              #7dbbc6;
+    --il-ok:                #75b798;
+    --il-warn:              #ffda6a;
+    --il-bad:               #f1a3aa;
+    --il-info:              #6edff6;
+    --il-desk:              #10141a;
+    --il-desk-2:            #28313d;
+    --il-desk-text:         #c3ccd4;
     --brand-crate:          #eaf1f2;
     --brand-cat:            #d9a76c;
-    --bs-primary:               #1f7a8a;
+    --bs-body-bg-rgb:           23, 28, 36;
+    --bs-body-color-rgb:        244, 246, 249;
+    --bs-secondary-color-rgb:   185, 195, 204;
+    --bs-secondary-bg-rgb:      40, 49, 61;
+    --bs-tertiary-bg-rgb:       40, 49, 61;
     --bs-primary-rgb:           31, 122, 138;
     --bs-primary-text-emphasis: #7dbbc6;
     --bs-primary-bg-subtle:     #0c2b31;
     --bs-primary-border-subtle: #1d5a66;
-    --bs-link-color:            #7dbbc6;
     --bs-link-color-rgb:        125, 187, 198;
     --bs-link-hover-color:      #a9d3db;
     --bs-link-hover-color-rgb:  169, 211, 219;
-    --bs-focus-ring-color:      rgba(125, 187, 198, .4);
 }
 
-/* What Bootstrap writes with its blue instead of a variable */
-.btn-primary {
-    --bs-btn-bg:                    var(--brand-fill);
-    --bs-btn-border-color:          var(--brand-fill);
-    --bs-btn-hover-bg:              var(--brand-fill-hover);
-    --bs-btn-hover-border-color:    var(--brand-fill-hover);
-    --bs-btn-active-bg:             var(--brand-fill-active);
-    --bs-btn-active-border-color:   var(--brand-fill-active);
-    --bs-btn-disabled-bg:           var(--brand-fill);
-    --bs-btn-disabled-border-color: var(--brand-fill);
-    --bs-btn-focus-shadow-rgb:      var(--brand-accent-rgb);
+/* ── The fonts, served from here (licence: NOTICES.md) ─── */
+@font-face {
+    font-family: Inter;
+    src: url("../fonts/Inter-latin.woff2") format("woff2");
+    font-weight: 400 700;
+    font-display: swap;
 }
-.btn-outline-primary {
-    --bs-btn-color:                 var(--brand-accent);
-    --bs-btn-border-color:          var(--brand-accent);
-    --bs-btn-hover-bg:              var(--brand-fill);
-    --bs-btn-hover-border-color:    var(--brand-fill);
-    --bs-btn-active-bg:             var(--brand-fill);
-    --bs-btn-active-border-color:   var(--brand-fill);
-    --bs-btn-disabled-color:        var(--brand-accent);
-    --bs-btn-disabled-border-color: var(--brand-accent);
-    --bs-btn-focus-shadow-rgb:      var(--brand-accent-rgb);
-}
-.btn-link { --bs-btn-focus-shadow-rgb: var(--brand-accent-rgb); }
-.text-primary, .link-primary { color: rgba(var(--brand-accent-rgb), var(--bs-text-opacity, 1)) !important; }
-.border-primary { border-color: rgba(var(--brand-accent-rgb), var(--bs-border-opacity, 1)) !important; }
-
-.form-control:focus, .form-select:focus, .form-check-input:focus {
-    border-color: var(--brand-accent);
-    box-shadow: 0 0 0 .25rem var(--bs-focus-ring-color);
-}
-.form-check-input:checked, .form-check-input[type="checkbox"]:indeterminate {
-    background-color: var(--brand-fill);
-    border-color: var(--brand-fill);
-}
-.form-switch .form-check-input:focus:not(:checked) {
-    --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%231f7a8a'/%3e%3c/svg%3e");
-}
-.nav-link:focus-visible { box-shadow: 0 0 0 .25rem var(--bs-focus-ring-color); }
-.btn-close { --bs-btn-close-focus-shadow: 0 0 0 .25rem var(--bs-focus-ring-color); }
-.nav-pills { --bs-nav-pills-link-active-bg: var(--brand-fill); }
-.dropdown-menu { --bs-dropdown-link-active-bg: var(--brand-fill); }
-.list-group { --bs-list-group-active-bg: var(--brand-fill); --bs-list-group-active-border-color: var(--brand-fill); }
-.progress, .progress-stacked { --bs-progress-bar-bg: var(--brand-fill); }
-.pagination {
-    --bs-pagination-active-bg:           var(--brand-fill);
-    --bs-pagination-active-border-color: var(--brand-fill);
-    --bs-pagination-focus-box-shadow:    0 0 0 .25rem var(--bs-focus-ring-color);
-}
-.accordion {
-    --bs-accordion-btn-focus-box-shadow: 0 0 0 .25rem var(--bs-focus-ring-color);
-    --bs-accordion-btn-active-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230b4550' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
-}
-[data-bs-theme="dark"] .accordion-button::after {
-    --bs-accordion-btn-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%237dbbc6'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708'/%3e%3c/svg%3e");
-    --bs-accordion-btn-active-icon: var(--bs-accordion-btn-icon);
+@font-face {
+    font-family: Manrope;
+    src: url("../fonts/Manrope-latin.woff2") format("woff2");
+    font-weight: 500 800;
+    font-display: swap;
 }
 
-:root {
-    --topnav-bg:        #1e2530;
-    --topnav-text:      #adb5bd;
-    --topnav-active-bg: #1f7a8a;
-    --topnav-hover-bg:  rgba(255,255,255,0.08);
-    --topnav-height:    52px;
+/* ── What Bootstrap reads, from the colours above ─── */
+:root, [data-bs-theme] {
+    --il-font:               Inter, system-ui, sans-serif;
+    --il-font-head:          Manrope, Inter, system-ui, sans-serif;
+    /* The open page in the bar, and the focus there: the bar is dark in both themes */
+    --il-desk-on:            #1f7a8a;
+    --il-desk-ring:          #7dbbc6;
+    --topnav-height:         52px;
+    --bs-body-font-family:   var(--il-font);
+    --bs-body-line-height:   1.45;
+    --bs-body-bg:            var(--il-ground);
+    --bs-body-color:         var(--il-ink);
+    --bs-emphasis-color:     var(--il-ink);
+    --bs-emphasis-color-rgb: var(--bs-body-color-rgb);
+    --bs-secondary-color:    var(--il-mute);
+    --bs-secondary-bg:       var(--il-sunk);
+    --bs-tertiary-bg:        var(--il-sunk);
+    --bs-border-color:       var(--il-line);
+    --bs-border-color-translucent: var(--il-line);
+    --bs-border-radius:      6px;
+    --bs-border-radius-sm:   6px;
+    --bs-border-radius-lg:   8px;
+    --bs-primary:            var(--il-fill);
+    --bs-link-color:         var(--il-accent);
+    --bs-code-color:         var(--il-ink);
+    --bs-focus-ring-color:   var(--il-ring);
 }
 
 html, body {
@@ -112,8 +130,219 @@ html, body {
     margin: 0;
     font-size: 14px;
 }
-
+/* The sizes in rem of the older parts hang on that of html */
 @media (min-width: 768px) {
     html { font-size: 15px; }
 }
+body { font-size: 15px; }
 
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6, .modal-title {
+    font-family: var(--il-font-head);
+    font-weight: 750;
+    letter-spacing: -.01em;
+}
+h1, .h1, h1.h3 { font-size: 24px; }
+h2, .h2, .modal-title { font-size: 17px; }
+h3, .h3, h4, .h4 { font-size: 16px; }
+.small, small { font-size: 13px; }
+/* Figures of one width below each other. Not in names: Inter has a wider hyphen for them ("USB-C") */
+:is(th, td).text-end, input[type="number"] { font-feature-settings: "tnum"; }
+
+/* ── The focus: a ring of 3px for whoever uses the keyboard, and on every field; Bootstrap's shadow goes ─── */
+:where(:focus-visible) { outline: 3px solid var(--il-ring); outline-offset: 2px; }
+.btn, .btn-close, .pagination, .accordion {
+    --bs-btn-focus-box-shadow:           none;
+    --bs-btn-close-focus-shadow:         none;
+    --bs-pagination-focus-box-shadow:    none;
+    --bs-accordion-btn-focus-box-shadow: none;
+}
+.btn:focus-visible, .btn-check:focus-visible + .btn, .btn-close:focus-visible, .form-check-input:focus-visible,
+.form-control:focus, .form-select:focus, .nav-link:focus-visible, .page-link:focus-visible, .accordion-button:focus-visible {
+    outline: 3px solid var(--il-ring);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+.form-control:focus, .form-select:focus { outline-offset: 0; border-color: var(--il-ring); }
+.nav-link:focus-visible, .page-link:focus-visible, .accordion-button:focus-visible, .dropdown-item:focus-visible,
+.list-group-item:focus-visible { outline-offset: -3px; }
+.form-check-input:focus { border-color: var(--il-ring); box-shadow: none; }
+
+/* ── Buttons: one filled one in our colour, the others with a border ─── */
+.btn { --bs-btn-font-weight: 600; }
+.btn-link { --bs-btn-font-weight: 400; }
+.btn-sm, .btn-group-sm > .btn { --bs-btn-font-size: 13px; }
+.btn-primary, .modal .btn-success {
+    --bs-btn-color:                 #fff;
+    --bs-btn-bg:                    var(--il-fill);
+    --bs-btn-border-color:          var(--il-fill);
+    --bs-btn-hover-color:           #fff;
+    --bs-btn-hover-bg:              var(--il-fill-hover);
+    --bs-btn-hover-border-color:    var(--il-fill-hover);
+    --bs-btn-active-color:          #fff;
+    --bs-btn-active-bg:             var(--il-fill-active);
+    --bs-btn-active-border-color:   var(--il-fill-active);
+    --bs-btn-disabled-color:        #fff;
+    --bs-btn-disabled-bg:           var(--il-fill);
+    --bs-btn-disabled-border-color: var(--il-fill);
+}
+[data-bs-theme="dark"] :is(.bg-body-secondary, .bg-body-tertiary, .card-header, .table-light) .btn-primary { --bs-btn-border-color: var(--il-accent); }
+.btn-secondary, .btn-outline-secondary, .btn-outline-dark {
+    --bs-btn-color:                 var(--il-ink);
+    --bs-btn-border-color:          var(--il-edge);
+    --bs-btn-hover-color:           var(--il-ink);
+    --bs-btn-hover-bg:              var(--il-pick);
+    --bs-btn-hover-border-color:    var(--il-ink);
+    --bs-btn-active-color:          #fff;
+    --bs-btn-active-bg:             var(--il-fill);
+    --bs-btn-active-border-color:   var(--il-fill);
+    --bs-btn-disabled-color:        var(--il-ink);
+    --bs-btn-disabled-border-color: var(--il-edge);
+}
+.btn-secondary { --bs-btn-bg: var(--il-sunk); --bs-btn-disabled-bg: var(--il-sunk); }
+.btn-outline-primary { --il-tone: var(--il-accent); }
+.btn-outline-success { --il-tone: var(--il-ok); }
+.btn-outline-danger  { --il-tone: var(--il-bad); }
+.btn-outline-warning { --il-tone: var(--il-warn); }
+.btn-outline-info    { --il-tone: var(--il-info); }
+.btn-outline-primary, .btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info {
+    --bs-btn-color:                 var(--il-tone);
+    --bs-btn-border-color:          var(--il-edge);
+    --bs-btn-hover-color:           var(--il-tone);
+    --bs-btn-hover-bg:              var(--il-sunk);
+    --bs-btn-hover-border-color:    var(--il-tone);
+    --bs-btn-active-color:          var(--il-tone);
+    --bs-btn-active-bg:             var(--il-pick);
+    --bs-btn-active-border-color:   var(--il-tone);
+    --bs-btn-disabled-color:        var(--il-tone);
+    --bs-btn-disabled-border-color: var(--il-edge);
+}
+
+/* ── Text and borders in the colours of the states, which are read on every ground ─── */
+.text-primary, .link-primary { color: rgba(var(--il-accent-rgb), var(--bs-text-opacity, 1)) !important; }
+.border-primary { border-color: rgba(var(--il-accent-rgb), var(--bs-border-opacity, 1)) !important; }
+.text-success   { color: var(--il-ok) !important; }
+.text-danger    { color: var(--il-bad) !important; }
+.text-warning   { color: var(--il-warn) !important; }
+.text-info      { color: var(--il-info) !important; }
+.text-secondary { color: var(--il-mute) !important; }
+.border-success { border-color: var(--il-ok) !important; }
+.border-danger  { border-color: var(--il-bad) !important; }
+.border-warning { border-color: var(--il-warn) !important; }
+.border-info    { border-color: var(--il-info) !important; }
+
+/* A state as a badge: its word in its colour on a quiet ground, with a border, so that it is seen on every row */
+.badge { --bs-badge-font-size: 12.5px; --bs-badge-font-weight: 600; }
+.badge:where(.bg-success, .text-bg-success)     { --il-tone: var(--il-ok); }
+.badge:where(.bg-danger, .text-bg-danger)       { --il-tone: var(--il-bad); }
+.badge:where(.bg-warning, .text-bg-warning)     { --il-tone: var(--il-warn); }
+.badge:where(.bg-info, .text-bg-info)           { --il-tone: var(--il-info); }
+.badge:where(.bg-primary, .text-bg-primary)     { --il-tone: var(--il-accent); }
+.badge:where(.bg-secondary, .text-bg-secondary, .bg-dark, .bg-light, .text-bg-light) { --il-tone: var(--il-mute); }
+.badge:where(.bg-success, .bg-danger, .bg-warning, .bg-info, .bg-primary, .bg-secondary, .bg-dark, .bg-light,
+    .text-bg-success, .text-bg-danger, .text-bg-warning, .text-bg-info, .text-bg-primary, .text-bg-secondary, .text-bg-light) {
+    color: var(--il-tone) !important;
+    background-color: var(--il-sunk) !important;
+    border: 1px solid var(--il-tone) !important;
+    padding-block: calc(var(--bs-badge-padding-y) - 1px);
+}
+/* The colours somebody chose for a category or a tag, and those of the persons, carry white text: a shade below it, so that
+   it is read on each of them */
+.badge[style*="background"]:not(.text-dark), .client-list-avatar { box-shadow: inset 0 0 0 5rem rgb(0 0 0 / .45); }
+
+/* The colours to choose from: each is seen on a light and on a dark sheet */
+.swatch-btn { box-shadow: 0 0 0 1px var(--il-edge); }
+
+/* ── Sheets: what lies on the page ─── */
+/* Pages without the frame (the Terminal, the first setup) have the same ground as the others */
+body.bg-body-tertiary, .min-vh-100.bg-body-tertiary { background-color: var(--il-ground) !important; }
+.card {
+    --bs-card-bg:                  var(--il-sheet);
+    --bs-card-border-color:        var(--il-line);
+    --bs-card-border-radius:       10px;
+    --bs-card-inner-border-radius: 9px;
+}
+.modal {
+    --bs-modal-bg:                  var(--il-sheet);
+    --bs-modal-border-color:        var(--il-edge);
+    --bs-modal-border-radius:       12px;
+    --bs-modal-inner-border-radius: 11px;
+}
+.dropdown-menu {
+    --bs-dropdown-bg:                var(--il-sheet);
+    --bs-dropdown-border-color:      var(--il-edge);
+    --bs-dropdown-border-radius:     8px;
+    --bs-dropdown-link-hover-bg:     var(--il-pick);
+    --bs-dropdown-link-active-bg:    var(--il-fill);
+    --bs-dropdown-header-color:      var(--il-mute);
+}
+.dropdown-header { font-size: 13px; }
+.position-absolute.bg-body { background-color: var(--il-sheet) !important; }
+.list-group {
+    --bs-list-group-bg:                  var(--il-sheet);
+    --bs-list-group-action-hover-bg:     var(--il-pick);
+    --bs-list-group-active-bg:           var(--il-fill);
+    --bs-list-group-active-border-color: var(--il-fill);
+}
+.alert, .toast { --bs-alert-border-radius: 8px; --bs-toast-border-radius: 8px; --bs-toast-font-size: 13px; }
+.accordion {
+    --bs-accordion-bg:        var(--il-sheet);
+    --bs-accordion-active-bg: var(--il-pick);
+    --bs-accordion-active-color: var(--il-ink);
+    --bs-accordion-btn-active-icon: var(--bs-accordion-btn-icon);
+}
+
+/* ── Tables ─── */
+.table {
+    --bs-table-bg:       var(--il-sheet);
+    --bs-table-hover-bg: var(--il-pick);
+}
+/* The head of a table, and the row of a suspended user */
+.table-light, .table-secondary {
+    --bs-table-color:        var(--il-ink);
+    --bs-table-bg:           var(--il-sunk);
+    --bs-table-border-color: var(--il-line);
+    --bs-table-striped-bg:   var(--il-sunk);
+    --bs-table-hover-bg:     var(--il-sunk);
+}
+.table-warning, .table-danger {
+    --bs-table-color:        var(--il-ink);
+    --bs-table-border-color: var(--il-line);
+    --bs-table-hover-color:  var(--il-ink);
+}
+.table-warning { --bs-table-bg: var(--bs-warning-bg-subtle); --bs-table-hover-bg: var(--bs-warning-bg-subtle); }
+.table-danger  { --bs-table-bg: var(--bs-danger-bg-subtle);  --bs-table-hover-bg: var(--bs-danger-bg-subtle); }
+
+/* ── Fields ─── */
+.form-control, .form-control:focus, .form-select, .form-select:focus { background-color: var(--il-sheet); }
+.form-control, .form-select, .input-group-text { border-color: var(--il-edge); }
+.form-control:disabled, .form-select:disabled { background-color: var(--il-sunk); }
+.form-control.is-invalid, .form-select.is-invalid { border-color: var(--il-bad); }
+.form-check-input { --bs-form-check-bg: var(--il-sheet); border-color: var(--il-edge); }
+.form-check-input:checked, .form-check-input[type="checkbox"]:indeterminate {
+    background-color: var(--il-fill);
+    border-color: var(--il-fill);
+}
+[data-bs-theme="dark"] .form-check-input:checked { border-color: var(--il-accent); }
+/* The dot of a switch that is off, in the colour of its border */
+.form-switch .form-check-input:not(:checked) {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%237f8b96'/%3e%3c/svg%3e");
+}
+
+/* ── Parts that mark the open or chosen one ─── */
+.nav-pills { --bs-nav-pills-link-active-bg: var(--il-fill); }
+.nav-tabs  { --bs-nav-tabs-link-active-bg: var(--il-sheet); --bs-nav-tabs-link-active-color: var(--il-ink); }
+.progress, .progress-stacked { --bs-progress-bg: var(--il-sunk); --bs-progress-bar-bg: var(--il-fill); }
+.pagination {
+    --bs-pagination-bg:                  var(--il-sheet);
+    --bs-pagination-hover-bg:            var(--il-pick);
+    --bs-pagination-disabled-bg:         var(--il-sheet);
+    --bs-pagination-active-bg:           var(--il-fill);
+    --bs-pagination-active-border-color: var(--il-fill);
+}
+
+/* ── Movement: a short fade, and for whoever wants none, nothing moves ─── */
+.fade { transition: opacity .12s linear; }
+.modal.fade .modal-dialog { transform: none; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+}

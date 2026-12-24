@@ -97,6 +97,10 @@ do none of it.
 `t-scan-window` checks "Scan several" in the scan window with a barcode scanner and a replaced barcode detector (#68): scans
 typed into "Where to" while a customer number is still being looked up, scans whose first keys come slowly, names typed by
 hand just before a scan, a sticker the detector reports in turns with the label, a carton's code, and the colours of the message.
+`t-look` checks what the look of the pages (#199) promises beyond the colours, in the light and in the dark theme: the ring
+around the entries of the user menu, the row of a suspended user, the stock number that shows a booking also while the stock
+is low, and no movement with `prefers-reduced-motion`. `t-printrep-gh` prints the reports: a title and no navigation, and on
+A4 upright no table wider than the sheet.
 `t-network` checks Settings > Network of an app as installed, without a reverse proxy in front: `t-network.sh` stops the
 app that `suite.sh` started and starts it again on the same data with `NOPROXY=1`, in a network namespace of its own (see
 below; where none can be made, as in the CI's container, on port 5051 of the machine, and it fails when something listens

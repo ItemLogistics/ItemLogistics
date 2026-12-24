@@ -16,15 +16,17 @@ export const pwaScript = (ctx: PageContext): Html =>
 
 /**
  * The app's own style sheets, after Bootstrap: here and on the Terminal. The order counts: a rule of a later file wins over
- * an equal one before it, and phone.css stays last.
+ * an equal one before it, and phone.css stays last. The font of the text is asked for at once, not only when site.css is read.
  */
 export function styleSheets(ctx: PageContext): Html {
     const a = ctx.assets;
-    return html`<link rel="stylesheet" href="${a.asset('/css/site.css')}" />
+    return html`<link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="${a.asset('/css/site.css')}" />
     <link rel="stylesheet" href="${a.asset('/css/frame.css')}" />
     <link rel="stylesheet" href="${a.asset('/css/parts.css')}" />
     <link rel="stylesheet" href="${a.asset('/css/print.css')}" />
     <link rel="stylesheet" href="${a.asset('/css/windows.css')}" />
+    <link rel="stylesheet" href="${a.asset('/css/ui.css')}" />
     <link rel="stylesheet" href="${a.asset('/css/phone.css')}" />`;
 }
 

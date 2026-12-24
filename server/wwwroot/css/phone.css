@@ -81,6 +81,14 @@ body #term-app {
     #theme-toggle + .topnav-divider { display: none !important; }
 }
 
+/* ── Tables keep to the width of a phone, and the buttons beside the name of a page go below it when there is no room. Only on a
+   screen: a sheet of A4 is no wider than a phone here, and print.css has the sizes for paper. */
+@media screen and (max-width: 767.98px) {
+    .table { font-size: 14px; }
+    .table .badge { --bs-badge-padding-x: .4em; }
+    .d-flex:has(> h1) { flex-wrap: wrap; gap: 8px 12px; }
+}
+
 /* ── Settings, Locations: the switch of the check place and the four buttons need the width, the count is in the list of
    items its first button opens. */
 @media (max-width: 575.98px) {
@@ -142,7 +150,7 @@ body #term-app {
         align-items: center;
         justify-content: center;
     }
-    .input-group-sm > .btn {
+    .input-group-sm > .btn, .btn-group-sm > .btn {
         padding-top: calc((44px - 2 * var(--bs-btn-border-width) - var(--bs-btn-font-size) * var(--bs-btn-line-height)) / 2);
         padding-bottom: calc((44px - 2 * var(--bs-btn-border-width) - var(--bs-btn-font-size) * var(--bs-btn-line-height)) / 2);
     }
@@ -237,7 +245,7 @@ body #term-app {
     border-radius: 10px;
     border: 1px solid var(--bs-border-color);
     background: var(--bs-tertiary-bg);
-    color: var(--brand-accent);
+    color: var(--il-accent);
     font-size: 1.4rem;
     display: flex;
     align-items: center;
