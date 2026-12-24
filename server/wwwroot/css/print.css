@@ -94,13 +94,13 @@
     /* Browsers leave out background colors, and white text alone would be unreadable */
     .badge              { color: #000 !important; background: none !important; border: 1px solid #999 !important; box-shadow: none !important; }
     /* Reports: a state is its word, without the icon of the screen; one that marks a row, and the type of an item, in a box */
-    .il-rep .il-st, .il-rep .il-kind { display: inline; font: inherit; color: inherit; }
-    .il-rep :is(.il-st, .il-kind) > .bi { display: none; }
+    .il-rep .il-st, .il-rep .il-rep-kind { display: inline; font: inherit; color: inherit; }
+    .il-rep :is(.il-st, .il-rep-kind) > .bi { display: none; }
     .il-rep .il-boxed {
         display: inline-block; padding: calc(.35em - 1px) .65em; border: 1px solid #999; border-radius: 6px;
         font-size: .75em; font-weight: 600; line-height: 1; white-space: nowrap; color: #000;
     }
-    .il-rep li .il-kind { margin-right: .25rem; }
+    .il-rep li .il-rep-kind { margin-right: .25rem; }
     .il-rep li .il-st   { margin-left: .25rem; padding-block: .35em; }
     .il-rep tr.il-paper-warn { --bs-table-bg: var(--bs-warning-bg-subtle); }
     .il-rep tr.il-paper-bad  { --bs-table-bg: var(--bs-danger-bg-subtle); }
