@@ -6,8 +6,13 @@ import { read } from '../manifest.ts';
 import type { View } from '../settings/types.ts';
 import { lookup } from './module.ts';
 
-/** `module`: whose route the button asks (wwwroot/js/settings-lookups.js). */
-export function savedLookupsCard(v: View, module: 'lookup' | 'sds'): Html {
+/** The button of each module: whose route it asks (wwwroot/js/settings-lookups.js). Written whole, as no value is inside an on* handler. */
+const CLEAR = {
+    lookup: html`<button type="button" class="btn btn-outline-secondary" id="saved-lookups-clear" onclick="clearSavedLookups('lookup')">`,
+    sds: html`<button type="button" class="btn btn-outline-secondary" id="saved-lookups-clear" onclick="clearSavedLookups('sds')">`,
+} as const satisfies Record<string, Html>;
+
+export function savedLookupsCard(v: View, module: keyof typeof CLEAR): Html {
     const { t } = v.ctx.texts;
     return html`
     <div class="card mt-3" style="max-width: 720px;">
@@ -16,7 +21,7 @@ export function savedLookupsCard(v: View, module: 'lookup' | 'sds'): Html {
             <p class="text-muted small">
                 ${t('The server keeps the answers of the lookup services for a while: one day when a service found nothing, 30 days for the safety data from PubChem. Clearing deletes the answers of all services, and the next lookup asks them again. Stored product data and safety data sheets stay.')}
             </p>
-            <button type="button" class="btn btn-outline-secondary" id="saved-lookups-clear" onclick="clearSavedLookups('${module}')">${t('Clear saved lookups')}</button>
+            ${CLEAR[module]}${t('Clear saved lookups')}</button>
             <div id="saved-lookups-alert" class="d-none" role="status"></div>
         </div>
     </div>`;

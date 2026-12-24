@@ -2,23 +2,22 @@
 // (#65 step 9). run.sh runs it last. It fills each database up to 20,000 items (each with an SKU and three of 40 tags,
 // 300 locations, 5,000 with an expiry date), 50,000 checkouts (5,000 of them lost or written off) and 50,000 movements on 2,000 jobs, 500
 // kits of 5, 2,000 maintenance schedules and 300,000 activity rows, with every module on. The first server is the
-// baseline (the build whose Reports page is .NET's), the second must run under loop-node.sh.
+// baseline (another build, started with app.sh too), the second must run under loop-node.sh.
 //   1. Each report one request after the other, BENCH_REPORTS times (default 20) after 2 that warm up. Limits of the
 //      second: p95 at most the baseline's, no answer over 10 s (a file 5 s), the event loop delay p99 under 20 ms and
 //      never over 100 ms, Node's memory at most 300 MB above idle, the WAL at most 64 MB larger; the newest activity
 //      within 200 ms and with no delay over 20 ms.
-//   2. The activity since 2020, all 300,000 rows, 5 times: as above, the memory at most what the baseline's app takes.
+//   2. The activity since 2020, all 300,000 rows, 5 times: as above, the memory at most what the baseline takes.
 //   3. At once: one of those, the barcode sheet and the file of all checkouts; then three of those (after the mixed
 //      ones, as Node gives memory back late); then one whose client goes away and the same again. Every answer within
 //      15 s, and a signed-in request every 250 ms beside them within 200 ms (p99); the memory above idle at most the
 //      sum of what each took alone.
-// With BENCH_MORE_MS (run.sh, two builds with different fronts) Node makes the page on both sides, and only what the front adds
-// counts: p95 at most that many ms, or a tenth, above the baseline's; the event loop and the memory of the baseline's Node
-// count as limits too, where they are above those of 1 and 2.
+// With BENCH_MORE_MS (run.sh; both servers under loop-node.sh) p95 may be that many ms, or a tenth, above the baseline's,
+// and the event loop and the memory of the baseline count as limits too, where they are above those of 1 and 2.
 // Exits 1 when a limit is missed.
 import { fork } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { signIn } from '../contract/lib/identities.mjs';
 import { FIXTURES, USERS } from '../contract/lib/fixtures.mjs';
@@ -89,19 +88,13 @@ function seed(dataDir) {
     return found;
 }
 
-// The process a server's answers are made in: the app of the baseline, the Node of the second (beside its own log), which is
-// the app itself when Node is in front
-const appPid = dataDir => Number(readFileSync(join(dirname(dataDir), `pid-${basename(dataDir)}`), 'utf8'));
-const stat = pid => {
-    const text = existsSync(`/proc/${pid}/stat`) ? readFileSync(`/proc/${pid}/stat`, 'utf8') : '';
-    return Number(text.slice(text.lastIndexOf(')') + 2).split(' ')[1] ?? -1);
-};
-const mode = (pid, name) => { try { return readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').includes(name); } catch { return false; } };
-function nodePid(app) {
-    if (mode(app, 'start')) return app;
-    const node = readdirSync('/proc').filter(p => /^\d+$/.test(p)).find(p => stat(p) === app && mode(p, 'serve'));
-    if (!node) throw new Error(`no Node beside the app ${app}`);
-    return Number(node);
+// The process a server runs in (app.sh writes it down); an error when it is gone
+function serverPid(dataDir) {
+    const pid = Number(readFileSync(join(dirname(dataDir), `pid-${basename(dataDir)}`), 'utf8'));
+    let words = [];
+    try { words = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0'); } catch { /* it has ended */ }
+    if (!words.includes('start')) throw new Error(`no server runs as process ${pid}`);
+    return pid;
 }
 const rss = pid => Number(readFileSync(`/proc/${pid}/status`, 'utf8').match(/VmRSS:\s+(\d+)/)[1]) * 1024;
 const wal = s => statSync(join(s.dataDir, 'inventory-dev.db-wal'), { throwIfNoEntry: false })?.size ?? 0;
@@ -141,9 +134,9 @@ const limit = (ok, text) => { if (!ok) { missed++; console.log(`  MISSED: ${text
 const servers = [];
 for (const i of [0, 2]) {
     const [base, dataDir] = [args[i], args[i + 1]];
+    const pid = serverPid(dataDir); // before the rows are added: none for a server this script cannot measure
     console.log(`${base}: ${JSON.stringify(seed(dataDir))}`);
-    const pid = appPid(dataDir);
-    servers.push({ base, dataDir, pid: i === 0 && !MORE ? pid : nodePid(pid), loop: join(dataDir, 'loop'), cookie: (await signIn(base, USERS.admin.username)).header });
+    servers.push({ base, dataDir, pid, loop: join(dataDir, 'loop'), cookie: (await signIn(base, USERS.admin.username)).header });
 }
 const [before, after] = servers;
 await must(after, '');
@@ -215,5 +208,5 @@ const [again] = await beside('a wide period given up, then the same again', asyn
     return [await get(after, WIDE)];
 }, null);
 limit(again.ms < 1.5 * alone[WIDE].ms, 'after one that was given up, the next takes as long as alone');
-limit(nodePid(appPid(after.dataDir)) === after.pid, 'Node was not started again');
+limit(serverPid(after.dataDir) === after.pid, 'Node was not started again');
 process.exit(missed ? 1 : 0);

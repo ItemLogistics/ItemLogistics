@@ -87,11 +87,11 @@ export const emptyInventory = ({ t }: PageTexts, canWrite: boolean): Html => htm
     </button>` : ''}
 </div>`;
 
-/** The search or the category has no item; who may add one gets the link that opens the window. */
-export const noItems = ({ t }: PageTexts, canWrite: boolean): Html => html`
+/** The search or the category has no item. */
+export const noItems = ({ t }: PageTexts): Html => html`
 <div class="text-center py-5 text-muted">
     <i class="bi bi-inbox display-4"></i>
-    <p class="mt-2">${t('No items found.')}${canWrite ? html` <a href="#" onclick="openAddItemModal();return false;">${t('Add your first item.')}</a>` : ''}</p>
+    <p class="mt-2">${t('Nothing matches the filter.')} <a href="/Inventory">${t('Clear filters')}</a></p>
 </div>`;
 
 /** The card with the table and its bar. */

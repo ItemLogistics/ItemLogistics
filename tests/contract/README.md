@@ -254,9 +254,10 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   module) runs after the reports, adds the rows of `lib/inventory-fixtures.mjs` and removes them at its end.
   `page-items-edge` (odd values, items changed or gone meanwhile) and `page-import` (the CSV import) run after
   `page-items`; each adds its rows of `lib/item-write-fixtures.mjs` in its `setUp`, with ids far above the seed's, so
-  they move no other record. Both are Node's since step 10i, recorded again when it took over. One record went with the page
-  itself (step 10h): on an empty list the 18 records of Viewer and Staff no longer have the link "Add your first item.",
-  which did nothing for them.
+  they move no other record. Both are Node's since step 10i, recorded again when it took over. A search or a
+  category without a hit was recorded again for every role, here and for Clients: the page says "Nothing matches the
+  filter." with the link "Clear filters", where Inventory had "No items found." and, for Admin and Manager, "Add your
+  first item.".
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
   them at its end; it also keeps the users and the categories tab of Settings with the rows phase A has not (suspended

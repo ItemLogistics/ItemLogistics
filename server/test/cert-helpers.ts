@@ -198,7 +198,8 @@ export async function certServer(dir: string, { database = true } = {}): Promise
         },
         cert: (args, extra) => t.update(['cert', ...args], extra),
         update: (args, extra = {}) => run(args, {
-            keys: [], root, now: NOW, host: HOST, systemctl: t.sc, httpPort, healthTimeoutMs: PATIENT_MS,
+            // A question has no limit of its own: when this process stands still, its timer would come before the answer that is there
+            keys: [], root, now: NOW, host: HOST, systemctl: t.sc, httpPort, healthTimeoutMs: PATIENT_MS, askMs: 0,
             io: { out: (line) => t.out.push(line), err: (line) => t.err.push(line) }, ...extra,
         }),
         close: async () => {

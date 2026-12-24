@@ -164,10 +164,13 @@ export async function startTimeout(sc: Systemctl): Promise<number> {
     return parseTimespan(await show(sc, 'TimeoutStartUSec')) ?? 15 * 60_000;
 }
 
-/** GET http://127.0.0.1:<port>/health?node=1; the body, or null when nothing answers within 5 seconds. */
-export function health(port: number): Promise<string | null> {
+/** How long one question to the app (its health, the certificate it serves) may take. */
+export const ASK_MS = 5000;
+
+/** GET http://127.0.0.1:<port>/health?node=1; the body, or null when nothing answers within askMs (0: no limit). */
+export function health(port: number, askMs = ASK_MS): Promise<string | null> {
     return new Promise((resolve) => {
-        const req = request({ host: '127.0.0.1', port, path: '/health?node=1', timeout: 5000, agent: false }, (res) => {
+        const req = request({ host: '127.0.0.1', port, path: '/health?node=1', timeout: askMs, agent: false }, (res) => {
             let body = '';
             res.setEncoding('utf8');
             res.on('data', (chunk: string) => {
@@ -186,14 +189,15 @@ export interface HealthWait {
     readonly port: number;
     readonly timeoutMs: number;
     readonly intervalMs?: number;
+    readonly askMs?: number;
 }
 
 /** Waits for Healthy; stops early when the unit has failed or crash-loops. The reason when it never comes, else null. */
-export async function waitHealthy(sc: Systemctl, { port, timeoutMs, intervalMs = 1000 }: HealthWait): Promise<string | null> {
+export async function waitHealthy(sc: Systemctl, { port, timeoutMs, intervalMs = 1000, askMs }: HealthWait): Promise<string | null> {
     const deadline = Date.now() + timeoutMs;
     let last: string | null = null;
     for (;;) {
-        last = await health(port);
+        last = await health(port, askMs);
         if (last === 'Healthy') return null;
         const down = await crashed(sc);
         if (down) return down;

@@ -20,20 +20,15 @@
 </button>
 </div>
 </div>
-<div class="alert alert-success alert-dismissible fade show">
-"<b>bold</b>"
-<button class="btn-close" data-bs-dismiss="alert" type="button">
-</button>
-</div>
 <div class="card mb-3">
 <div class="card-body py-2">
 <form class="d-flex gap-2 flex-wrap" method="get">
-<input autocomplete="off" class="form-control" id="inv-q" name="q" oninput="filterInventoryRows(this.value)" placeholder="Name, SKU, Lagerort, Kategorie…" style="max-width: 300px" type="search" value="nothing at all">
+<input autocomplete="off" class="form-control" id="inv-q" name="q" oninput="filterInventoryRows(this.value)" placeholder="Name, SKU, Lagerort, Kategorie…" style="max-width: 300px" type="search" value="i tagged">
 <select autocomplete="off" class="form-select" name="category" onchange="this.form.submit()" style="max-width: 180px">
 <option value="">
 "Alle Kategorien"
 </option>
-<option value="9002">
+<option selected="selected" value="9002">
 "<script>alert(1)</script>"
 </option>
 <option value="1">
@@ -88,9 +83,9 @@
 <i class="bi bi-inbox display-4">
 </i>
 <p class="mt-2">
-"Keine Artikel gefunden."
-<a href="#" onclick="openAddItemModal();return false;">
-"Ersten Artikel anlegen."
+"Nichts passt zum Filter."
+<a href="/Inventory">
+"Filter zurücksetzen"
 </a>
 </p>
 </div>

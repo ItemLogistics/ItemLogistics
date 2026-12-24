@@ -30,14 +30,21 @@ function loadVendors() {
         })
         .catch(function () {
             document.getElementById('vendors-tbody').innerHTML = '<tr><td colspan="4" class="text-danger text-center py-4">' + t('Failed to load vendors.') + '</td></tr>';
-        });
+        })
+        .then(filterVendorRows);    // the list is new, the search is still there
 }
 
-window.filterVendorRows = function (val) {
-    var q = (val || '').toLowerCase().trim();
-    document.querySelectorAll('#vendors-tbody tr').forEach(function (row) {
-        var s = row.dataset.search || '';
-        row.style.display = (!q || s.indexOf(q) !== -1) ? '' : 'none';
+// The rows of the vendors only: "No vendors yet." stays whatever is typed
+window.filterVendorRows = function () {
+    var field = document.getElementById('vendor-search');
+    var q = field.value.toLowerCase().trim();
+    var rows = Array.from(document.querySelectorAll('#vendors-tbody tr[data-search]'));
+    var shown = rows.filter(function (row) { return row.dataset.search.indexOf(q) !== -1; });
+    rows.forEach(function (row) { row.style.display = shown.includes(row) ? '' : 'none'; });
+    showNoMatch(document.getElementById('vendors-tbody').closest('.table-responsive'), rows.length > 0 && !shown.length, function () {
+        field.value = '';
+        filterVendorRows();
+        field.focus();
     });
 };
 

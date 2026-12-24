@@ -39,7 +39,11 @@ test('start: the bundle sets up an empty data folder with its own migrate, opens
     const running = start(join(node, 'server.mjs'), { env: {
         INVENTORYSTORE_DATA: join(folder, 'data'), INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback',
     } });
-    t.after(() => running.kill());
+    // Before the folder is removed at the end of the file
+    t.after(async () => {
+        running.kill();
+        await running.exited;
+    });
     assert.equal((await running.ready).port, port);
     assert.ok(existsSync(join(folder, 'data', 'inventory.db')));
     await (await fetch(`http://127.0.0.1:${port}/health`)).arrayBuffer();

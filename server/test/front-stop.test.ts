@@ -9,9 +9,9 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { crash, stopServer, type Running as Stopping } from '../src/front/stop.ts';
 import type { Log } from '../src/signin/store.ts';
-import { tempFolder } from './db-helpers.ts';
+import { endsFirst, tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-helpers.ts';
-import { exitWithin, freePort, PATIENT_MS, start, START_MS } from './helpers.ts';
+import { exitWithin, freePort, PATIENT_MS, start, START_MS, type Exit } from './helpers.ts';
 import { addEndpoint, deliveries, notify, receiver, rows, until } from './notify-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 
@@ -88,8 +88,7 @@ test('an error nobody caught in the running server: one line, no stack, 1', asyn
     for (const [path, origin, error] of [['/throw', 'uncaughtException', 'thrown later'], ['/reject', 'unhandledRejection', 'rejected later']] as const) {
         const { data } = dataFolder(t);
         const port = await freePort();
-        const running = start(CHILD, { args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
-        t.after(() => running.kill());
+        const running = endsFirst(t, start(CHILD, { args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } }));
         await running.ready;
         assert.equal((await fetch(`http://127.0.0.1:${port}${path}`)).status, 404);
         assert.deepEqual(await exitWithin(running), { code: 1, signal: null });
@@ -104,8 +103,7 @@ test('SIGTERM with a webhook on its way and a client that sent half a request: g
     const target = await receiver(t, [{ hang: true }]);
     addEndpoint(db, `${target.base}/hook`);
     const port = await freePort();
-    const running = start(CHILD, { args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
-    t.after(() => running.kill());
+    const running = endsFirst(t, start(CHILD, { args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } }));
     await running.ready;
     notify(db, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
     await until(() => target.got.length > 0);
@@ -138,10 +136,10 @@ test('SIGTERM while a name server never answers a webhook: it does not wait for 
     const child = spawn('unshare', inNamespace(folder, process.execPath, CHILD), {
         env: { ...process.env, ...settings(data, 5050), SILENT_DNS: '1' }, stdio: ['ignore', 'pipe', 'inherit'],
     });
-    t.after(() => void child.kill('SIGKILL'));
     let out = '';
     child.stdout.setEncoding('utf8').on('data', (s: string) => (out += s));
-    const ended = new Promise<[number | null, string | null]>((resolve) => child.once('exit', (code, signal) => resolve([code, signal])));
+    const exited = new Promise<Exit>((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
+    endsFirst(t, { kill: () => void child.kill('SIGKILL'), exited });
     await until(() => out.includes('"event":"ready"') || child.exitCode !== null, START_MS);
     assert.ok(out.includes('"event":"ready"'), out);
     notify(db, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
@@ -149,10 +147,10 @@ test('SIGTERM while a name server never answers a webhook: it does not wait for 
     assert.equal(deliveries(db)[0]?.['State'], 'sending', out);
     const from = performance.now();
     child.kill('SIGTERM');
-    const end = await ended;
+    const end = await exited;
     const took = performance.now() - from;
     assert.ok(took < PATIENT_MS, `${took} ms`); // the lookup takes 150 s (resolv.conf above)
-    assert.deepEqual(end, [null, 'SIGKILL'], out);
+    assert.deepEqual(end, { code: null, signal: 'SIGKILL' }, out);
     assert.match(out, /"msg":"stopped"/);
     assert.equal(deliveries(db).length, 1);
     assert.equal(rows(db, 'PRAGMA integrity_check')[0]!['integrity_check'], 'ok');

@@ -37,12 +37,24 @@ document.addEventListener('DOMContentLoaded', function () {
         clearTimeout(_filterTimer);
         _filterTimer = setTimeout(function() {
             var q = (val || '').toLowerCase().trim();
-            pgFilter('inv-pg', q ? function(row) {
+            var fits = q ? function(row) {
                 var search = (row.dataset.search || row.textContent).toLowerCase();
                 return search.includes(q);
-            } : null);
+            } : null;
+            pgFilter('inv-pg', fits);
+            var tbody = document.getElementById('inv-tbody');
+            if (tbody) showNoMatch(tbody.closest('.table-responsive'), fits && !Array.from(tbody.children).some(fits), clearFilter);
         }, 120);
     };
+
+    // The server left some out as well (?q=, ?category=): then all of them come with the page
+    function clearFilter() {
+        var asked = new URLSearchParams(location.search), field = document.getElementById('inv-q');
+        if (asked.get('q') || asked.get('category')) { location.assign('/Inventory'); return; }
+        field.value = '';
+        filterInventoryRows('');
+        field.focus();
+    }
 }());
 
 // ── Delete window ────────────────────────────────────────────────────────────

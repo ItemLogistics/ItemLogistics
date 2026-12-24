@@ -83,9 +83,9 @@
 <i class="bi bi-inbox display-4">
 </i>
 <p class="mt-2">
-"No items found."
-<a href="#" onclick="openAddItemModal();return false;">
-"Add your first item."
+"Nothing matches the filter."
+<a href="/Inventory">
+"Clear filters"
 </a>
 </p>
 </div>

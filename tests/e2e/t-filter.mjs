@@ -1,8 +1,9 @@
 // t-filter.mjs <port> [browser]: the action filter of the activity report is remembered for the tab (sessionStorage): after
 // a link, the back button and a reload it is the same. A date range that does not offer the remembered action shows all
 // actions. The filters belong to the tab that is shown: an address that names no tab shows the stock levels with their
-// search, also after the back button, when the choice of the tab still says where the page went. In Chromium and Firefox,
-// or only in the browser given.
+// search, also after the back button, when the choice of the tab still says where the page went. A search
+// without a hit says so and can be taken back: in the reports, the inventory, the clients and the vendors. In Chromium and
+// Firefox, or only in the browser given.
 import { open, ok, summary, until } from './lib.mjs';
 const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 for (const b of process.argv[3] ? [process.argv[3]] : ['chromium', 'firefox']) {
@@ -40,6 +41,50 @@ for (const b of process.argv[3] ? [process.argv[3]] : ['chromium', 'firefox']) {
   await search.fill('MON-27');
   ok(await until(async () => (await kept()).includes('MON-27')), b + ': and a new search is kept for them', await kept());
   ok(!await page.evaluate(() => (sessionStorage.getItem('report-filters-activity') ?? '').includes('f-stock-q')), b + ': not for the tab left before');
+
+  // A search or filter without a hit says so, with the way to take it back, in every list that has one
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const NONE = 'Nichts passt zum Filter.', note = page.locator('.no-match');
+  const left = rows => page.locator(rows).evaluateAll(all => all.filter(r => r.style.display !== 'none').length);
+  // Types what no row has, then takes all filters back; more: another filter that is set as well, and how it looks when it is not
+  const clears = async (what, path, field, rows, more) => {
+    await page.goto(path); await page.locator(rows).first().waitFor({ state: 'attached' });
+    const before = await left(rows);
+    if (more) await more.set();
+    await page.fill(field, 'zzz-nothing');
+    ok(await until(async () => await note.count() === 1 && await left(rows) === 0) && (await note.innerText()).startsWith(NONE), `${b}: ${what}: a search without a hit says so`, before);
+    await note.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+    ok(await until(async () => await left(rows) === before && await note.count() === 0) && before > 0 && await page.inputValue(field) === '' && (!more || await more.off()),
+      `${b}: ${what}: taken back, every row is there again`, await left(rows));
+    ok(await page.evaluate(id => '#' + document.activeElement.id === id, field), `${b}: ${what}: the cursor is in the search`);
+  };
+  await page.goto('/Inventory'); await page.evaluate(() => sessionStorage.clear());    // no filter of the checks before
+  await clears('stock levels', '/Reports?tab=stock', '#f-stock-q', '#stock-tbody tr', { set: () => page.check('#f-stock-low'), off: async () => !await page.isChecked('#f-stock-low') });
+  ok(!/zzz|true/.test(await kept()), b + ': and not kept for the next visit', await kept());
+  await clears('take inventory', '/Reports?tab=inventory', '#f-inv-q', '#rinv-tbody tr');
+  await clears('activity', '/Reports?tab=activity', '#f-act-q', '#ract-tbody tr', { set: () => page.selectOption('#f-act-action', 'Login'), off: async () => await page.inputValue('#f-act-action') === '' });
+  await clears('labels', '/Reports?tab=barcodes', '#f-bc-q', '#barcode-grid .barcode-card');
+  await clears('inventory', '/Inventory', '#inv-q', '#inv-tbody tr');
+  // The search of the server, and one typed into a list the server has already narrowed
+  for (const path of ['/Inventory', '/Clients']) {
+    await page.goto(path + '?q=zzz-nothing');
+    const main = await page.innerText('main');
+    ok(main.includes(NONE) && !/Ersten Artikel|Keine Kunden/.test(main), `${b}: ${path}: the search of the server says it too`);
+    await page.getByRole('link', { name: 'Filter zurücksetzen' }).click(); await page.waitForURL(u => u.pathname === path && u.search === '');
+    ok(await page.locator('main tbody tr').count() > 0, `${b}: ${path}: and its link shows the list`);
+  }
+  const category = await page.goto('/Inventory').then(() => page.locator('select[name=category] option').nth(1).getAttribute('value'));
+  await page.goto('/Inventory?category=' + category); await page.fill('#inv-q', 'zzz-nothing'); await note.getByRole('button').click();
+  await page.waitForURL(u => u.pathname === '/Inventory' && u.search === ''); ok(await page.inputValue('#inv-q') === '', b + ': the category of the address is taken back too');
+  // The vendors: none yet is no search without a hit; the search stays when the list is loaded again
+  const vendors = '#vendors-tbody tr';
+  await page.route('**/api/vendors', route => route.fulfill({ json: [] }));
+  await page.goto('/Settings?tab=vendors'); await page.getByText('Noch keine Dienstleister.').waitFor(); await page.fill('#vendor-search', 'zzz-nothing');
+  ok(await page.getByText('Noch keine Dienstleister.').isVisible() && await note.count() === 0, b + ': without a vendor a search changes nothing');
+  await page.unroute('**/api/vendors');
+  await clears('vendors', '/Settings?tab=vendors', '#vendor-search', vendors + '[data-search]');
+  await page.fill('#vendor-search', 'zzz-nothing'); await note.waitFor(); await page.evaluate(() => loadVendors());
+  ok(await until(async () => await page.locator(vendors + '[data-search]').count() > 0 && await left(vendors) === 0 && await note.count() === 1), b + ': a list loaded again keeps the search');
   ok(!errs.length, b + ': no script errors', errs.join(' | '));
   await browser.close();
 }

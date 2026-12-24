@@ -4,7 +4,7 @@
 </h1>
 </div>
 <div class="alert alert-success alert-dismissible fade show">
-"<b>bold</b>"
+"3 items: imported"
 <button class="btn-close" data-bs-dismiss="alert" type="button">
 </button>
 </div>
@@ -71,6 +71,9 @@
 <i class="bi bi-inbox display-4">
 </i>
 <p class="mt-2">
-"Keine Artikel gefunden."
+"Nichts passt zum Filter."
+<a href="/Inventory">
+"Filter zurücksetzen"
+</a>
 </p>
 </div>
