@@ -336,6 +336,7 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   | `m0009_check_places` | adds `CheckPlaces`, the locations where returned items wait until they are released, and `CheckRecords`, the checkout records such a place holds instead of a person. An older release ignores both and shows those pieces as lent to "In check: <place>" until they are checked in, but refuses a backup made with it |
   | `m0010_no_tunnels` | deletes the settings of the removed tunnels: `tunnel.autostart`, `tunnel.token`, `tunnel.url`, `tunnel.lt.subdomain`, `tunnel.serveo.subdomain`, `serveo.ssh.public`, `serveo.ssh.private` and `privacy.tunnels` (event `tunnels-removed` with the count `settings`, and `token` and `key` as 1 where one was saved, never the text), with `secure_delete` on, and asks for the wipe. An older release takes the tunnels as never set up |
   | `m0011_item_units` | adds `ItemUnits`, the single pieces of an item that have a serial number, and the column `CheckoutRecords.UnitId`, the piece a record is about, which at most one open or lost record may name. An older release ignores both and books by count, but refuses a backup made with it |
+  | `m0012_audit` | adds `AuditEntries`, `AuditValues` and `AuditCuts`, the audit history, still empty, and the triggers that let it only be added to. An older release writes nothing to it, and refuses a backup made with it |
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
   index problem, otherwise a restore), the free space (three times the database, plus 16 MB; for `--for-restore` a
   refusal for lack of it has `code` `restore-room`, with `folder`, `free` and `need` in MB, for the app's restore page),
@@ -346,7 +347,8 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   `schema/sqlite/current.sql`. Anything else rolls back, the file is unchanged, and the copy is removed again. A start
   with nothing to do reads no more than the schema (no integrity check, which reads the whole file); `--check` runs the
   check and names damage in a warning (`damaged`). Views and triggers are dropped before a rebuild and made again from
-  their text after it.
+  their text after it. A trigger of the audit history that is missing or changed is made again at the next start, with a
+  backup first (event `audit-triggers-repaired`).
 - **`--for-restore`** ends with every account's `SecurityStamp` new and every sign-in in the copy ended (event
   `signins-ended`): a backup brings back old stamps and sign-ins ended since. Everybody signs in again; the device that
   restores gets a new sign-in from the restored account. Open deliveries in the copy are dropped (event
@@ -363,7 +365,8 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   migration deleted that is back (an admin switched the assistant on there and saved a key) is deleted again, both
   counted (event `dropped-again`), then wiped, also with no migration pending. A column or table nobody here knows of is not touched: tables and indexes of an admin's own are kept
   with a warning (`extra-objects`), at a start and in a restore; views and triggers too at a start, but `--for-restore`
-  refuses a backup with views or triggers this app never makes (they run code on reads and writes). A rebuild that
+  refuses a backup with views or triggers this app never makes (they run code on reads and writes), also one of its own
+  triggers with another text or on another table. A rebuild that
   would lose a column of unknown origin is refused.
 - **The wipe** (`src/db/wipe.ts`): after the `COMMIT` of a migration that asks for it (m0006, m0010) or of a table dropped
   again or a setting deleted again, `VACUUM` writes the file anew and `PRAGMA wal_checkpoint(TRUNCATE)` empties the `-wal` file, so text freed

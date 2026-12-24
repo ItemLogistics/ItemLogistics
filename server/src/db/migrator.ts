@@ -22,8 +22,9 @@
 //
 // Modes: start (the app's start), restore (an uploaded backup, before it replaces the data: no backup copy, always the
 // integrity check, refuses a file that is no backup (upload-check.ts), one of a newer release and views or triggers this
-// app never makes; at the end every account gets a new stamp and every sign-in in the copy ends, signin-data.ts, its open
-// notifications are dropped, notify-data.ts, the copy is rebuilt, wipe.ts, and the line "restore-ready" says it is done)
+// app never makes, its own ones with another text too; at the end every account gets a new stamp and every sign-in in the
+// copy ends, signin-data.ts, its open notifications are dropped, notify-data.ts, the copy is rebuilt, wipe.ts, and the
+// line "restore-ready" says it is done)
 // and check (the whole migration on an in-memory copy; the file is not touched; names damage it finds without refusing).
 // At a start with the database ready (not one of a newer release), the sign-ins the updater carried over a data rollback
 // are put in (sessions-carry-file.ts), only the ended ones when this start found that an older release had run on the
@@ -44,7 +45,7 @@ import {
     compareSchema, describe, foreignKeyViolations, integrityProblem, readSchema, rowCounts, sequences, type SchemaObject,
 } from './schema.ts';
 import { all, efDate, openDb, run, scalar, withImmediate, type Db } from './sqlite.ts';
-import { hasLocations, notABackup } from './upload-check.ts';
+import { hasLocations, notABackup, strangeCode } from './upload-check.ts';
 import { owedWipe, wipe } from './wipe.ts';
 
 export type Mode = 'start' | 'restore' | 'check';
@@ -188,7 +189,8 @@ function change(db: Db, p: Plan, head: readonly SchemaObject[], log: Log): Chang
     if (drift.length) {
         const tables = head.filter((o) => o.type === 'table');
         const indexes = head.filter((o) => o.type === 'index');
-        converge(db, { tables, indexes }, { mayDrop: MAY_DROP, orphansToNull: ORPHANS_TO_NULL, note: context.note });
+        const triggers = head.filter((o) => o.type === 'trigger');
+        converge(db, { tables, indexes, triggers }, { mayDrop: MAY_DROP, orphansToNull: ORPHANS_TO_NULL, note: context.note });
     }
 
     const problems: string[] = [];
@@ -299,8 +301,8 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
         return EXIT.wipeSkipped;
     }
     // A view or trigger runs code on reads and writes; an own table or index is only data
-    const strange = p.extra.filter((o) => o.type === 'view' || o.type === 'trigger');
-    if (mode === 'restore' && strange.length) {
+    const strange = mode === 'restore' ? strangeCode(db, head) : [];
+    if (strange.length) {
         throw new RefusedError(`the backup has objects this app never makes: ${describe(strange)}`);
     }
     // Not the tables a pending migration drops or that are dropped again: those go
@@ -352,7 +354,11 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
             run(db, 'COMMIT');
             state.committed = true;
             logDropped(log, dropped);
-            if (repaired.length) log('warn', 'drift-repaired', { objects: describe(repaired) });
+            // The only triggers of this app guard the audit history: while one was missing, lines could be changed
+            const triggers = repaired.filter((o) => o.type === 'trigger');
+            const others = repaired.filter((o) => o.type !== 'trigger');
+            if (others.length) log('warn', 'drift-repaired', { objects: describe(others) });
+            if (triggers.length) log('warn', 'audit-triggers-repaired', { objects: describe(triggers) });
             const journal = useWal(db, log);
             const asked = p.pending.some((m) => m.wipe) || repairs(p);
             const wiped = mode === 'start' ? finalWipe(db, file, options, asked) : true;

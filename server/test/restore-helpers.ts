@@ -66,7 +66,8 @@ export function change(file: string, sql: string): void {
 /** Makes a file one of the last release before the migrator: without its tables, so that it is brought up to date from there. */
 export const BEFORE_MIGRATOR = `DROP TABLE SchemaMigrations; DROP TABLE Sessions; DROP TABLE NodeState; DROP TABLE NotificationDeliveries;
     DROP TABLE Notifications; DROP TABLE LookupCache; DROP TABLE CheckRecords; DROP TABLE CheckPlaces; DROP INDEX IF EXISTS IX_ActivityLogs_Timestamp;
-    DROP INDEX IX_CheckoutRecords_UnitId; DROP INDEX IX_CheckoutRecords_UnitId_Open; ALTER TABLE CheckoutRecords DROP COLUMN UnitId; DROP TABLE ItemUnits;`;
+    DROP INDEX IX_CheckoutRecords_UnitId; DROP INDEX IX_CheckoutRecords_UnitId_Open; ALTER TABLE CheckoutRecords DROP COLUMN UnitId; DROP TABLE ItemUnits;
+    DROP TABLE AuditCuts; DROP TABLE AuditValues; DROP TABLE AuditEntries;`;
 export const intact = (file: string): void => assert.equal(value(file, 'PRAGMA integrity_check'), 'ok', file);
 
 /** Overwrites the first page of a table, as a bad disk does; the -wal file is emptied first. */

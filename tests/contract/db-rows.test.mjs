@@ -122,6 +122,11 @@ test('readRows: rows in key order, the primary keys, the counters, and the sign-
             "INSERT INTO Users (Id, Username, LastLoginAt) VALUES (2, 'b', 'x'), (1, 'a', NULL)",
             "INSERT INTO ActivityLogs (Action) VALUES ('Login'), ('Consume')",
             'INSERT INTO Tags VALUES (2, 1), (1, 3)',
+            // The audit history is never compared, its counter neither
+            'CREATE TABLE AuditEntries (Id INTEGER PRIMARY KEY AUTOINCREMENT, Action TEXT)',
+            'CREATE TABLE AuditValues (EntryId INTEGER PRIMARY KEY, Data TEXT)',
+            'CREATE TABLE AuditCuts (Id INTEGER PRIMARY KEY AUTOINCREMENT, LastId INTEGER)',
+            "INSERT INTO AuditEntries (Action) VALUES ('Exported')", "INSERT INTO AuditValues VALUES (1, '{}')", 'INSERT INTO AuditCuts (LastId) VALUES (1)',
         ]) db.prepare(sql).run();
         db.close();
         const { tables, keys, sequence } = readRows(file);

@@ -3,7 +3,7 @@
 // the earlier .bak goes only for a restore that was done; nothing is left over; the writes go on.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
@@ -136,8 +136,8 @@ const small = mount ? undefined : ['/small-disk', '/dev/shm'].find((disk) => exi
 // In the CI it must not go missing without a word
 test('a disk that is really full, for the safety copy and for the copy', { skip: mount || small || process.env['CI'] ? false : 'no small disk can be made here' }, async (t) => {
     assert.ok(mount || small, 'no small disk can be made here');
-    // The data in use has about 300 KB, its .bak too, the backup 1.5 MB
-    for (const [size, kept] of [['800', false], ['1600', true]] as const) {
+    // The data in use has about 400 KB, its .bak too, the backup 1.9 MB: room for half a safety copy, then for one and no more
+    for (const [times, kept] of [[2.5, false], [4, true]] as const) {
         const s = site(t);
         await s.consume();
         const old = s.oldBak();
@@ -149,6 +149,7 @@ test('a disk that is really full, for the safety copy and for the copy', { skip:
         const live = join(home, 'inventory.db');
         value(s.live, 'PRAGMA wal_checkpoint(TRUNCATE)');
         copyFileSync(s.live, live);
+        const size = String(Math.ceil((statSync(live).size * times) / 1024));
         copyFileSync(s.bak, `${live}.bak`);
         const run = spawnSync(mount ? 'unshare' : process.execPath, [...(mount ? ['-rm', process.execPath] : []), PARENT, live, upload, size, mount ? 'mount' : 'fill'], { encoding: 'utf8' });
         rmSync(home, { recursive: true, force: true });

@@ -11,6 +11,8 @@
 //     for them; NodeState holds Node's own facts about them
 //   - the table NotificationDeliveries (step 6 of #65): the send state of each push and webhook delivery, which changes
 //     with timing; what was sent is recorded from the receiver instead (deliveries, pushes in lib/writes.mjs)
+//   - the tables of the audit history, AuditEntries, AuditValues and AuditCuts (#236): a line follows from the rows that are
+//     compared here, or tells of an action that changes none, as an export
 //   - Notifications.CreatedAt: the time a message was queued
 // Tables that do not exist (an older database) are simply not read.
 // Left out by db-writes.mjs only (phase A), as the sign-in of the four users at the start of a run sets and writes them:
@@ -26,7 +28,7 @@ import { API_KEY, SEED_TIME, SEED_TIME_LATER } from './fixtures.mjs';
 import { W } from './write-fixtures.mjs';
 
 export const IGNORED = { ApiKeys: ['LastUsedAt'], Notifications: ['CreatedAt'] };
-export const IGNORED_TABLES = ['Sessions', 'NodeState', 'NotificationDeliveries'];
+export const IGNORED_TABLES = ['Sessions', 'NodeState', 'NotificationDeliveries', 'AuditEntries', 'AuditValues', 'AuditCuts'];
 const SIGN_IN_COLUMNS = { Users: ['LastLoginAt'] };
 export const signInRow = (table, row) => (table === 'ActivityLogs' && row.Action === 'Login')
     || (table === 'Notifications' && row.Kind === 'notice' && row.Name === 'login');
