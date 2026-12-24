@@ -4,12 +4,13 @@ import type { MaintenanceReport, MaintenanceRow } from '../data/maintenance.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { shortDate } from '../../../pages/dates.ts';
 import { html, type Html } from '../../../pages/html.ts';
+import { figures, mark } from './marks.ts';
 
 function status(ctx: PageContext, row: MaintenanceRow): Html {
     const { t } = ctx.texts;
-    if (row.out) return html`<span class="badge bg-info text-dark">${t('Out for maintenance')}</span>`;
-    if (row.overdue) return html`<span class="badge bg-danger">${t('Overdue')}</span>`;
-    return row.dueSoon ? html`<span class="badge bg-warning text-dark">${t('Due soon')}</span>` : html`<span class="badge bg-success">${t('OK')}</span>`;
+    if (row.out) return mark('info', 'tools', t('Out for maintenance'));
+    if (row.overdue) return mark('bad', 'exclamation-triangle', t('Overdue'));
+    return row.dueSoon ? mark('warn', 'clock-history', t('Due soon')) : mark('ok', 'check-circle', t('OK'));
 }
 
 function itemRow(ctx: PageContext, row: MaintenanceRow): Html {
@@ -29,12 +30,7 @@ function itemRow(ctx: PageContext, row: MaintenanceRow): Html {
 
 export function* maintenanceTab(ctx: PageContext, report: MaintenanceReport): Generator<Html> {
     const { t, tn } = ctx.texts;
-    yield html`
-    <div class="row g-2 g-sm-3 mb-4 no-print">
-        <div class="col-4"><div class="card text-center p-2 p-sm-3"><div class="fs-4 fw-bold text-danger">${report.overdueCount}</div><div class="text-muted small">${t('Overdue')}</div></div></div>
-        <div class="col-4"><div class="card text-center p-2 p-sm-3"><div class="fs-4 fw-bold text-warning">${report.dueSoonCount}</div><div class="text-muted small">${t('Due Soon')}</div></div></div>
-        <div class="col-4"><div class="card text-center p-2 p-sm-3"><div class="fs-4 fw-bold text-info">${report.outCount}</div><div class="text-muted small">${t('Out for Maintenance')}</div></div></div>
-    </div>`;
+    yield figures([report.overdueCount, t('Overdue')], [report.dueSoonCount, t('Due Soon')], [report.outCount, t('Out for Maintenance')]);
     if (report.rows.length === 0) {
         yield html`
         <div class="text-center py-5 text-muted">
@@ -44,7 +40,7 @@ export function* maintenanceTab(ctx: PageContext, report: MaintenanceReport): Ge
         return;
     }
     yield html`
-        <div class="card">
+        <div class="il-sheet">
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
                     <thead class="table-light">

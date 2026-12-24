@@ -27,38 +27,32 @@ export function* activityTab(ctx: PageContext, days: Days, entries: readonly Log
     const chosen = days.from !== null || days.to !== null;
     yield zoneNote(ctx);
     yield html`
-    <form method="get" class="card card-body py-2 mb-3 no-print">
+    <form method="get" class="il-sheet il-rep-form mb-3 no-print">
         <input type="hidden" name="tab" value="activity" />
-        <div class="d-flex gap-3 align-items-end flex-wrap">
-            <div>
-                <label class="form-label small mb-1">${t('From')}</label>
-                <input type="date" name="from" autocomplete="off" class="form-control form-control-sm" value="${days.from ?? ''}" />
-            </div>
-            <div>
-                <label class="form-label small mb-1">${t('To')}</label>
-                <input type="date" name="to" autocomplete="off" class="form-control form-control-sm" value="${days.to ?? ''}" />
-            </div>
-            <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-sm btn-primary">${t('Apply')}</button>${chosen ? html`
-                <a href="/Reports?tab=activity" class="btn btn-sm btn-outline-secondary">${t('Clear')}</a>` : ''}
-            </div>${chosen ? html`
-            <span class="text-muted small align-self-center">
-                ${resultText(ctx, days, entries.length)}
-            </span>` : ''}
+        <div>
+            <label for="act-from">${t('From')}</label>
+            <input type="date" id="act-from" name="from" autocomplete="off" class="form-control" value="${days.from ?? ''}" />
         </div>
+        <div>
+            <label for="act-to">${t('To')}</label>
+            <input type="date" id="act-to" name="to" autocomplete="off" class="form-control" value="${days.to ?? ''}" />
+        </div>
+        <div class="il-rep-go">
+            <button type="submit" class="btn il-btn il-btn-go">${t('Apply')}</button>${chosen ? html`
+            <a href="/Reports?tab=activity" class="btn il-btn">${t('Clear')}</a>` : ''}
+        </div>${chosen ? html`
+        <p>${resultText(ctx, days, entries.length)}</p>` : ''}
     </form>
 
-    <div class="d-flex gap-2 mb-3 align-items-center flex-wrap no-print">
-        <input type="search" id="f-act-q" aria-label="${t('Search')}" class="form-control form-control-sm" style="max-width:260px"
-               placeholder="${t('Search user or details...')}">${actions.length === 0 ? '' : html`
-        <select id="f-act-action" aria-label="${t('Action')}" class="form-select form-select-sm" style="max-width:160px">
-            <option value="">${t('All Actions')}</option>${join(actions.map(([action, text]) => html`
-            <option value="${action}">${text}</option>`))}
-        </select>`}
-        <span class="text-muted small ms-auto" id="f-act-count"></span>
-    </div>
-
-    <div class="card">
+    <div class="il-sheet">
+        <div class="il-rep-bar no-print">
+            <input type="search" id="f-act-q" aria-label="${t('Search')}" class="form-control" placeholder="${t('Search user or details...')}">${actions.length === 0 ? '' : html`
+            <select id="f-act-action" aria-label="${t('Action')}" class="form-select">
+                <option value="">${t('All Actions')}</option>${join(actions.map(([action, text]) => html`
+                <option value="${action}">${text}</option>`))}
+            </select>`}
+            <span id="f-act-count"></span>
+        </div>
         <div class="table-responsive">
             <table class="table table-sm mb-0" id="activity-table">
                 <thead class="table-light">
@@ -70,7 +64,7 @@ export function* activityTab(ctx: PageContext, days: Days, entries: readonly Log
                         data-search="${e.username} ${e.details ?? ''}">
                         <td class="text-muted small text-nowrap">${utcTime(e.timestamp, 'date')}</td>
                         <td class="fw-semibold small">${e.username}</td>
-                        <td><span class="badge bg-secondary">${actionText.get(e.action)!}</span></td>
+                        <td><span class="il-boxed">${actionText.get(e.action)!}</span></td>
                         <td class="small">${e.details ?? ''}</td>
                     </tr>`);
     yield html`

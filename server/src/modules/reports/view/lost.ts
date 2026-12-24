@@ -12,22 +12,20 @@ function writtenOffHead(ctx: PageContext, days: Days, total: number): Html {
     const { t, tn } = ctx.texts;
     const period = periodText(ctx.texts, days);
     return html`${zoneNote(ctx)}
-<form method="get" class="card card-body py-2 mb-3 no-print">
+<form method="get" class="il-sheet il-rep-form mb-3 no-print">
     <input type="hidden" name="tab" value="lost" />
     <input type="hidden" name="show" value="writtenoff" />
-    <div class="d-flex gap-3 align-items-end flex-wrap">
-        <div>
-            <label class="form-label small mb-1" for="wo-from">${t('From')}</label>
-            <input type="date" id="wo-from" name="from" autocomplete="off" class="form-control form-control-sm"${attrs({ value: days.from })} />
-        </div>
-        <div>
-            <label class="form-label small mb-1" for="wo-to">${t('To')}</label>
-            <input type="date" id="wo-to" name="to" autocomplete="off" class="form-control form-control-sm"${attrs({ value: days.to })} />
-        </div>
-        <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-sm btn-primary">${t('Apply')}</button>${period === null ? '' : html`
-            <a href="/Reports?tab=lost&show=writtenoff" class="btn btn-sm btn-outline-secondary">${t('Clear')}</a>`}
-        </div>
+    <div>
+        <label for="wo-from">${t('From')}</label>
+        <input type="date" id="wo-from" name="from" autocomplete="off" class="form-control"${attrs({ value: days.from })} />
+    </div>
+    <div>
+        <label for="wo-to">${t('To')}</label>
+        <input type="date" id="wo-to" name="to" autocomplete="off" class="form-control"${attrs({ value: days.to })} />
+    </div>
+    <div class="il-rep-go">
+        <button type="submit" class="btn il-btn il-btn-go">${t('Apply')}</button>${period === null ? '' : html`
+        <a href="/Reports?tab=lost&show=writtenoff" class="btn il-btn">${t('Clear')}</a>`}
     </div>
 </form>
 <p class="d-none d-print-block small mb-2">${period ?? ''}</p>
@@ -58,7 +56,7 @@ const rowOf = (row: LostRow, writtenOff: boolean): Html => html`
                         <td class="text-muted small">${row.itemLocation ?? '-'}</td>
                         <td>${row.lastCheckedOutBy}</td>
                         <td class="text-muted small d-none d-md-table-cell">${row.clientName ?? '-'}</td>
-                        <td class="text-end text-danger fw-bold">${row.quantity}</td>
+                        <td class="text-end fw-bold il-paper-bad">${row.quantity}</td>
                         <td class="small">${utcTime(row.lostAt, 'date')}</td>${row.writtenOffAt === null ? '' : html`
                         <td class="small">${utcTime(row.writtenOffAt, 'date')}<div class="text-muted">${row.writtenOffBy ?? ''}</div></td>`}
                     </tr>`;
@@ -67,23 +65,18 @@ export function* lostTab(ctx: PageContext, view: Days & { readonly writtenOff: b
     const { t } = ctx.texts;
     const { writtenOff } = view;
     yield html`
-<div class="btn-group btn-group-sm mb-3 no-print" role="group" aria-label="${t('Lost Items')}">
-    <a href="/Reports?tab=lost" class="btn ${writtenOff ? 'btn-outline-primary' : 'btn-primary'}">${t('Lost')}</a>
-    <a href="/Reports?tab=lost&show=writtenoff" class="btn ${writtenOff ? 'btn-primary' : 'btn-outline-primary'}">${t('Written off')}</a>
+<div class="il-chips no-print" role="group" aria-label="${t('Lost Items')}">
+    <a href="/Reports?tab=lost" class="il-chip"${attrs({ 'aria-current': writtenOff ? null : 'true' })}>${t('Lost')}</a>
+    <a href="/Reports?tab=lost&show=writtenoff" class="il-chip"${attrs({ 'aria-current': writtenOff ? 'true' : null })}>${t('Written off')}</a>
 </div>`;
     yield writtenOff ? writtenOffHead(ctx, view, report.total) : lostHead(ctx, report.total);
     if (report.rows.length === 0) return;
     yield html`
-    <div class="row g-2 mb-3 no-print">
-        <div class="col-12 col-sm-auto flex-sm-grow-1">
-            <input type="search" id="f-lost-q" aria-label="${t('Search')}" class="form-control form-control-sm w-100"
-                   placeholder="${t('Search item or person...')}">
+    <div class="il-sheet">
+        <div class="il-rep-bar no-print">
+            <input type="search" id="f-lost-q" aria-label="${t('Search')}" class="form-control" placeholder="${t('Search item or person...')}">
+            <span id="f-lost-count"></span>
         </div>
-        <div class="col-12 col-sm-auto ms-sm-auto">
-            <span class="text-muted small" id="f-lost-count"></span>
-        </div>
-    </div>
-    <div class="card">
         <div class="table-responsive">
             <table class="table table-sm mb-0" id="lost-table">
                 <thead class="table-light">

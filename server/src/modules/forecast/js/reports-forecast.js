@@ -10,7 +10,8 @@ function fcEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){ret
         tbody.innerHTML=rows.map(function(r){
             var days=r.daysRemaining==null?'∞':Math.round(r.daysRemaining);
             var runout=r.runOutDate?new Date(r.runOutDate).toLocaleDateString(APP_LOCALE):'<span class="text-muted">-</span>';
-            var cls=(r.daysRemaining!=null&&r.daysRemaining<=14)?' class="text-danger fw-semibold"':'';
+            var soon=r.daysRemaining!=null&&r.daysRemaining<=14, cls=soon?' class="fw-semibold"':'';
+            if(soon) days='<span class="il-st il-st-bad"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>'+days+'</span>';
             return '<tr'+cls+'><td>'+fcEsc(r.name)+'</td><td class="text-end">'+r.quantity+'</td><td class="text-end">'+Number(r.avgDailyUse.toFixed(2)).toLocaleString(APP_LOCALE,{minimumFractionDigits:2,useGrouping:false})+'</td><td class="text-end">'+days+'</td><td>'+runout+'</td></tr>';
         }).join('');
     } catch { err.textContent=t('Could not load forecast.'); err.classList.remove('d-none'); }

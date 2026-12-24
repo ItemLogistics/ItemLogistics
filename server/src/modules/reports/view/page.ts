@@ -1,11 +1,12 @@
 // The Reports page around its tab (#65 step 9), a 1:1 port of Index.cshtml: the title with the export and print
-// buttons, the navigation (a select on a phone), the lines only the print shows, and the scripts. The tab's own markup
+// buttons, the list of the tabs (pages/side-list.ts), the lines only the print shows, and the scripts. The tab's own markup
 // comes in pieces from the file of the tab, so a page with many rows is rendered and sent in parts (pages/html.ts).
 import { efDate } from '../../../db/sqlite.ts';
 import { urlEncode } from '../../../lib/url-encode.ts';
 import type { PageContext } from '../../../pages/context.ts';
-import { attrs, html, join, type Html } from '../../../pages/html.ts';
+import { html, type Html } from '../../../pages/html.ts';
 import { layout } from '../../../pages/layout/index.ts';
+import { sideList } from '../../../pages/side-list.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { ACTIVITY_LIMIT } from '../data/activity.ts';
 import type { ReportQuery } from '../query.ts';
@@ -36,27 +37,22 @@ function head(ctx: PageContext, query: ReportQuery, tabs: readonly Tab[], now: n
     const { t } = ctx.texts;
     const { tab } = query;
     return html`
-<div class="d-flex justify-content-between align-items-center mb-4 no-print">
-    <h1 class="h3 mb-0">${t('Reports')}</h1>
-    <div class="d-flex gap-2">
-        <a href="/Reports?${exportQuery(query)}" class="btn btn-sm btn-outline-success">
-            <i class="bi bi-download me-1"></i> ${tab.export === 'ExportCsv' ? t('Export inventory (CSV)') : t('Export CSV')}
+<div class="il-inv-head no-print">
+    <h1 class="mb-0">${t('Reports')}</h1>
+    <div>
+        <a href="/Reports?${exportQuery(query)}" class="btn il-btn">
+            <i class="bi bi-download" aria-hidden="true"></i>${tab.export === 'ExportCsv' ? t('Export inventory (CSV)') : t('Export CSV')}
         </a>
-        <button id="print-report" class="btn btn-sm btn-outline-secondary" onclick="printReport()">
-            <i class="bi bi-printer me-1"></i> ${t('Print')}
+        <button type="button" id="print-report" class="btn il-btn" onclick="printReport()">
+            <i class="bi bi-printer" aria-hidden="true"></i>${t('Print')}
         </button>
     </div>
 </div>
 
-<select class="form-select page-sidenav-select no-print" onchange="location.href=this.value">${join(tabs.map((entry) => html`
-    <option value="/Reports?tab=${entry.name}"${attrs({ selected: entry === tab ? 'selected' : null })}>${entry.label(ctx.texts)}</option>`))}
-</select>
-
-<div class="page-layout">
-<nav class="page-sidenav no-print">${join(tabs.map((entry) => html`
-    <a href="/Reports?tab=${entry.name}" class="nav-link ${entry === tab ? 'active' : ''}"><i class="bi ${entry.icon}"></i> ${entry.label(ctx.texts)}</a>`))}
-</nav>
-<div class="page-content">
+<div class="page-layout">${sideList(t('Reports'), [{ title: null, links: tabs.map((entry) => ({
+        href: `/Reports?tab=${entry.name}`, icon: entry.icon, label: entry.label(ctx.texts), active: entry === tab,
+    })) }])}
+<div class="page-content il-rep">
 
 <div class="print-title">${titleOf(ctx, query)} - ${utcTime(efDate(new Date(now)), tab.name === 'inventory' || tab.name === 'kits' ? 'datetime' : 'date')}</div>${tab.name === 'activity' ? html`
 <p class="d-none d-print-block small mb-2">${periodText(ctx.texts, query.activity) ?? t('Latest {0} entries', ACTIVITY_LIMIT)}</p>` : ''}
