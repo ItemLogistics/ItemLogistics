@@ -1,0 +1,36 @@
+// The serial numbers of an item's pieces (#10), for Admin and Manager; the rules are in stock/unit-edit.ts:
+//   POST /api/inventory/units/add      {itemId, serialNumber, sameOnEvery, raise}
+//        {id, serialNumber, quantity, active}, and restored: true for a removed number that is back. outWithout: the open records
+//        without a serial number that may be about this piece, each {recordId, holder, quantity}, in check with check: true and
+//        the name of the place as its holder; units/link (book-routes.ts) says that one is
+//   POST /api/inventory/units/rename   {id, serialNumber, sameOnEvery}   {id, serialNumber}
+//   POST /api/inventory/units/remove   {id, gone}                        {quantity, active}
+// booking.ts has what every booking checks. A question is 409 {"error": text, "ask": ..., "quantity": ...}, and nothing is
+// written. The same request with every answer given so far goes on:
+//   product    probably the number of the product                      sameOnEvery: true
+//   quantity   more numbers than pieces; quantity: what it would be    raise: true
+//   back       a piece that left the quantity is back; quantity: same  raise: true or false
+import type { Hono } from 'hono';
+import type { DbAccess } from '../../lib/db-access.ts';
+import type { Log } from '../../signin/store.ts';
+import { addSerial, removeSerial, renameSerial } from '../../stock/unit-edit.ts';
+import type { Texts } from '../texts/catalog.ts';
+import { bookingRoutes, WRITERS } from './booking.ts';
+
+const ADD = { itemId: 'int', serialNumber: 'string?', sameOnEvery: 'bool?', raise: 'bool?' } as const;
+const RENAME = { id: 'int', serialNumber: 'string?', sameOnEvery: 'bool?' } as const;
+// Whether the piece is gone changes the quantity, so a request must say it
+const REMOVE = { id: 'int', gone: { type: 'bool', required: true } } as const;
+
+export function registerUnitRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): void {
+    const route = bookingRoutes(app, db, texts, now, log);
+    route('/api/inventory/units/add', WRITERS, ADD, (change, input) => {
+        const { restored, outWithout, ...added } = addSerial(change, input);
+        return {
+            ...added, ...(restored ? { restored } : {}),
+            ...(outWithout.length === 0 ? {} : { outWithout: outWithout.map(({ check, ...record }) => ({ ...record, ...(check ? { check } : {}) })) }),
+        };
+    });
+    route('/api/inventory/units/rename', WRITERS, RENAME, renameSerial);
+    route('/api/inventory/units/remove', WRITERS, REMOVE, (change, input) => removeSerial(change, input.id, input.gone));
+}

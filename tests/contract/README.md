@@ -261,7 +261,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   filter." with the link "Clear filters", where Inventory had "No items found." and, for Admin and Manager, "Add your
   first item.".
 - **Pieces with a serial number (#10).** `units` books single pieces: out, back, lost, found, written off, onto a shelf of
-  their own, a record that is told later which piece it is about, and lists of scanned items with a piece in them. Then it
+  their own, a record that is told later which piece it is about, and lists of scanned items with a piece in them. It enters,
+  changes and removes serial numbers, with the questions an add can ask (409). Then it
   reads: the status of an item and of a piece in each state, the pieces of an item, the search, and the scan of a serial
   number, a shelf and a check place. Its `setUp` adds the rows of `lib/unit-fixtures.mjs`, with ids far above the seed's, so
   no list of another area shows a serial number.

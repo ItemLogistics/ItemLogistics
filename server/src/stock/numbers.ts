@@ -1,7 +1,7 @@
 // The numbers a number template gives (#65 steps 10b, 10f and 10i; NumberTemplateService, NumberTemplateText and
 // NumberTemplateRepository.NumbersInUseAsync): the prefix and the next number, filled with zeros to the template's
-// digits, without those a client or an item has already, ignoring case. takeMany gives numbers away, in the caller's stock
-// change, so that nobody else gives away the same one.
+// digits, without those a client, an item or a piece of one (its serial number, #10) has already, ignoring case.
+// takeMany gives numbers away, in the caller's stock change, so that nobody else gives away the same one.
 import { all, get, int, run, type Db, type Row } from '../db/sqlite.ts';
 import { upperOrdinal } from '../lib/dotnet-case.ts';
 import * as registry from '../modules/registry.ts';
@@ -39,7 +39,7 @@ export const formatNumber = (t: NumberTemplate, value: number): string => t.pref
 
 const ASCII = /^[\x00-\x7f]*$/;
 
-/** Those of the numbers that a client or an item has, in upper case (upperOrdinal). */
+/** Those of the numbers that a client, an item or a piece has, in upper case (upperOrdinal). A removed piece may still have its label. */
 function numbersInUse(db: Db, numbers: readonly string[]): Set<string> {
     // Without this, a list whose own numbers fill a whole look would read every number, once for each look
     if (numbers.length === 0) return new Set();
@@ -50,13 +50,14 @@ function numbersInUse(db: Db, numbers: readonly string[]): Set<string> {
     const used = [
         ...all(db, `SELECT "c"."Number" AS "Text" FROM "Clients" AS "c" WHERE ${only('"c"."Number"')}`, ...asked),
         ...all(db, `SELECT "i"."SKU" AS "Text" FROM "InventoryItems" AS "i" WHERE ${only('"i"."SKU"')}`, ...asked),
+        ...all(db, `SELECT "u"."SerialKey" AS "Text" FROM "ItemUnits" AS "u" WHERE "u"."SerialKey" IN (${numbers.map(() => '?').join(', ')})`, ...numbers.map(upperOrdinal)),
     ];
     return new Set(used.map((r) => upperOrdinal(String(r['Text']))));
 }
 
-/** Every number a client or an item has, in upper case (upperOrdinal). */
+/** Every number a client, an item or a piece has, in upper case (upperOrdinal). */
 export const allNumbersInUse = (db: Db): Set<string> => new Set(all(db, `SELECT "c"."Number" AS "Text" FROM "Clients" AS "c" WHERE "c"."Number" IS NOT NULL
-    UNION ALL SELECT "i"."SKU" FROM "InventoryItems" AS "i" WHERE "i"."SKU" IS NOT NULL`).map((r) => upperOrdinal(String(r['Text']))));
+    UNION ALL SELECT "i"."SKU" FROM "InventoryItems" AS "i" WHERE "i"."SKU" IS NOT NULL UNION ALL SELECT "u"."SerialKey" FROM "ItemUnits" AS "u"`).map((r) => upperOrdinal(String(r['Text']))));
 
 /**
  * The next numbers of a template that nobody has yet. It asks only about the numbers it would give. alsoInUse: numbers that

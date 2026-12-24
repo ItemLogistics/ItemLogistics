@@ -6,8 +6,8 @@
 //   2. the body: one over MAX_BYTES 413 without being parsed; the JSON null 400 empty; one that cannot be read, or has a field of the wrong type, 400 {"error": ...}
 //      (#80, was a 500)
 //   3. the booking (src/stock) in one transaction: its answer as JSON, or 200 without a body. A rule that says no answers
-//      400 with its text as text/plain; a database busy or held back to the end answers 503, nothing booked; so does a
-//      request sent on more than 12 s ago, or without that time (guard.ts bookingTime)
+//      400 with its text as text/plain, and one that asks first 409 (unit-routes.ts); a database busy or held back to the
+//      end answers 503, nothing booked; so does a request sent on more than 12 s ago, or without that time (guard.ts bookingTime)
 import type { Context, Hono } from 'hono';
 import type { Db } from '../../db/sqlite.ts';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
@@ -17,7 +17,7 @@ import { bookingTime, refused } from '../../lib/guard.ts';
 import { bindBody, isJsonNull, type Bound, type Fields } from '../../lib/json-body.ts';
 import { errorText } from '../../log.ts';
 import { isBusy, type Log } from '../../signin/store.ts';
-import { bookStock, Refused, type StockChange } from '../../stock/change.ts';
+import { bookStock, Question, Refused, type StockChange } from '../../stock/change.ts';
 import { language, user } from '../../visitor.ts';
 import type { Texts } from '../texts/catalog.ts';
 
@@ -52,6 +52,7 @@ export const bookingRoutes = (app: Hono, db: DbAccess | null, texts: Texts, now:
             const answer = await bookStock(db!, visitor, t, now, (change) => book(change, input), { request: bookingTime(c) });
             return answer === undefined ? empty(c, 200) : ok(c, answer);
         } catch (error) {
+            if (error instanceof Question) return ok(c, { error: error.message, ask: error.ask, ...(error.quantity === undefined ? {} : { quantity: error.quantity }) }, 409);
             if (error instanceof Refused) return refusal(c, error.message);
             if (!isBusy(error)) throw error;
             log('warn', 'a booking was not made in time', { path: c.req.path, error: errorText(error) });

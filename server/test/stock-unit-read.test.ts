@@ -142,6 +142,10 @@ test('a piece may be out only while something went out before it got its number,
     assert.equal(maybe(1, plain), false, 'out since, back, lost, or with a number');
     s.record(6, 1, { CheckedOutAt: BEFORE });
     assert.deepEqual([plain, shelved, known, late].map((id) => maybe(1, id)), [true, false, false, false]);
+    const out = s.unit(1, 'F'), lost = s.unit(1, 'G');
+    s.record(7, 1, { UnitId: out, CheckedOutAt: LATER });
+    s.record(8, 1, { UnitId: lost, CheckedOutAt: '2026-01-02 08:00:00', CheckedInAt: '2026-01-03 08:00:00', IsLost: 1 });
+    assert.deepEqual([out, lost].map((id) => maybe(1, id)), [false, false], 'itself out, and lost before the loan began');
     assert.equal(maybe(2, other), false, 'another item');
     write(s.file, ["UPDATE ItemUnits SET RetiredAt = 'x' WHERE Id = ?", plain]);
     assert.equal(maybe(1, plain), false);

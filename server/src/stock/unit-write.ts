@@ -1,6 +1,6 @@
 // What is written about the numbered pieces of the items (#10): their own shelves, the record a piece belongs to, and its
-// end; and what a booking of one piece is refused for. Foreign keys are off on Node's connections (db/sqlite.ts), so what
-// the database would do with a location that goes is done here.
+// end; and what a booking of one piece is refused for. Entering and removing the numbers is in unit-edit.ts. Foreign keys are
+// off on Node's connections (db/sqlite.ts), so what the database would do with a location that goes is done here.
 import { int, run } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
 import { isMarked } from './check-places.ts';
@@ -29,10 +29,10 @@ export function clearShelf(change: StockChange, locationId: number): void {
     run(change.db, 'UPDATE "ItemUnits" SET "LocationId" = NULL WHERE "LocationId" = ?', int(locationId));
 }
 
-/** The piece of this item with this Id; refused when there is none, or its number was removed. */
-export function pieceOf(change: StockChange, itemId: number, unitId: number): Unit {
+/** The piece of this item (null: of any) with this Id; refused when there is none, or its number was removed. */
+export function pieceOf(change: StockChange, itemId: number | null, unitId: number): Unit {
     const piece = unitById(change.db, unitId);
-    if (piece === null || piece.itemId !== itemId) throw new Refused(change.t('This serial number no longer exists.'));
+    if (piece === null || (itemId !== null && piece.itemId !== itemId)) throw new Refused(change.t('This serial number no longer exists.'));
     if (piece.retired) throw new Refused(change.t('S/N {0} was removed from this item.', piece.serialNumber));
     return piece;
 }

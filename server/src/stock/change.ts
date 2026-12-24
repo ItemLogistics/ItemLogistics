@@ -39,6 +39,17 @@ interface Message {
 /** A rule said no: nothing is written, and the message, in the language of the change, is the answer. */
 export class Refused extends Error {}
 
+/** A rule needs an answer first: nothing is written, and the same request comes again with it (unit-edit.ts). */
+export class Question extends Refused {
+    readonly ask: 'product' | 'quantity' | 'back';
+    /** The quantity a yes leaves the item with; undefined when the question is not about it. */
+    readonly quantity: number | undefined;
+    constructor(message: string, ask: Question['ask'], quantity?: number) {
+        super(message);
+        [this.ask, this.quantity] = [ask, quantity];
+    }
+}
+
 /** Less in stock than was asked for. */
 export class NotEnough extends Refused {
     readonly requested: number;

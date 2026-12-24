@@ -1,4 +1,4 @@
-// The unsafe routes of single items (/api/inventory: move, quick-add, checkout, checkin, lost, consume, restock, units/link), sent
+// The unsafe routes of single items (/api/inventory: move, quick-add, checkout, checkin, lost, consume, restock, units/link, units/add, units/rename, units/remove), sent
 // so that nothing is changed: the first case of a route goes to all seven identities (the refused ones get 401 or 403),
 // the further ones only to the roles that are let through. Every body is refused by the handler before it writes: a
 // quantity below 1, an id that does not exist, an item of the wrong kind, or a record that is already returned (see the
@@ -39,6 +39,13 @@ export default [...withoutCsrf([
     post('move-unit-missing', '/api/inventory/move', { itemId: item.tester, locationId: 1, unitId: missing }, { identities: BOOKERS }),
     post('units-link-empty', '/api/inventory/units/link', {}),
     post('units-link-returned', '/api/inventory/units/link', { id: missing, recordId: F.returnedRecord }, { identities: MANAGERS }),
+    post('units-add-empty', '/api/inventory/units/add', {}),
+    post('units-add-consumable', '/api/inventory/units/add', { itemId: item.ties, serialNumber: 'FXC' }, { identities: MANAGERS }),
+    post('units-rename-empty', '/api/inventory/units/rename', {}),
+    post('units-rename-missing', '/api/inventory/units/rename', { id: missing, serialNumber: 'FXC' }, { identities: MANAGERS }),
+    // Without gone: 400 with a JSON error
+    post('units-remove-empty', '/api/inventory/units/remove', {}),
+    post('units-remove-missing', '/api/inventory/units/remove', { id: missing, gone: true }, { identities: MANAGERS }),
 
     post('checkin-empty', '/api/inventory/checkin', {}),
     post('checkin-returned', '/api/inventory/checkin', { recordId: F.returnedRecord }, { identities: BOOKERS }),

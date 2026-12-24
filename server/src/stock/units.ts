@@ -9,7 +9,7 @@
 // pieces on a consumable or of an item that is gone, and a shelf that is gone: these are clamped or left out here.
 import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
 import { upperOrdinal } from '../lib/dotnet-case.ts';
-import { intOrNull, RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
+import { flag, intOrNull, RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
 import { Availability, int32, pagedRows, REUSABLE, type StockItem } from './items.ts';
 
 export interface Unit {
@@ -20,6 +20,8 @@ export interface Unit {
     readonly locationId: number | null;
     /** The number was removed, or the piece is gone. */
     readonly retired: boolean;
+    /** Retired, and the piece left the quantity too. */
+    readonly leftStock: boolean;
 }
 
 export interface PieceCounts {
@@ -33,7 +35,9 @@ export interface PieceCounts {
 
 const N = (text: string): string => text;
 /** What the activity log calls a change of a piece, translated where it is shown. */
-export const UNIT_LOG = { linked: N('UnitLinked'), moved: N('UnitMoved') };
+export const UNIT_LOG = {
+    added: N('UnitAdded'), renamed: N('UnitRenamed'), removed: N('UnitRemoved'), restored: N('UnitRestored'), linked: N('UnitLinked'), moved: N('UnitMoved'),
+};
 
 /** The name of an item in a message or the activity log, with the serial number when it is about one piece: Drill (S/N FXC). */
 export const itemText = (item: { readonly name: string }, { unit }: { readonly unit: Pick<RecordUnit, 'serialNumber'> | null }): string =>
@@ -43,12 +47,12 @@ export const itemText = (item: { readonly name: string }, { unit }: { readonly u
 export const serialKey = (text: string): string => upperOrdinal(text);
 
 // A piece of an item that is gone is none; a shelf that is gone is no shelf
-const UNITS = `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "l"."Id" AS "LocationId", "u"."RetiredAt" FROM "ItemUnits" AS "u"
+const UNITS = `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "l"."Id" AS "LocationId", "u"."RetiredAt", "u"."LeftStock" FROM "ItemUnits" AS "u"
     INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" LEFT JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"`;
 
 const unit = (r: Row): Unit => ({
     id: int32(r['Id'], 'Id'), itemId: int32(r['InventoryItemId'], 'InventoryItemId'), serialNumber: String(r['SerialNumber']),
-    locationId: intOrNull(r['LocationId'], 'LocationId'), retired: r['RetiredAt'] !== null,
+    locationId: intOrNull(r['LocationId'], 'LocationId'), retired: r['RetiredAt'] !== null, leftStock: flag(r['LeftStock']),
 });
 
 export function unitById(db: Db, id: number): Unit | null {
@@ -110,12 +114,16 @@ export const cameBackSince = (db: Db, unitId: number, since: string): boolean =>
 /**
  * Whether a free piece may be among those that are out without a number: something of its item went out before the piece got
  * its number and is still out, and nothing has been said about the piece since, neither by a record nor by a shelf of its own.
+ * A number that was removed and entered again counts from then: what the piece did before a loan began says nothing about it.
+ * A piece that is itself out or lost is known to be, whenever the loan began.
  */
 export const maybeOut = (db: Db, piece: Unit): boolean => !piece.retired && piece.locationId === null
-    && get(db, 'SELECT 1 FROM "CheckoutRecords" WHERE "UnitId" = ? LIMIT 1', int(piece.id)) === undefined
     && get(db, `SELECT 1 FROM "ItemUnits" AS "p" INNER JOIN "CheckoutRecords" AS "r" ON "r"."InventoryItemId" = "p"."InventoryItemId"
         LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
-        WHERE "p"."Id" = ? AND "r"."CheckedInAt" IS NULL AND NOT "r"."IsLost" AND "u"."Id" IS NULL AND "r"."CheckedOutAt" < "p"."CreatedAt" LIMIT 1`,
+        WHERE "p"."Id" = ? AND "r"."CheckedInAt" IS NULL AND NOT "r"."IsLost" AND "u"."Id" IS NULL AND "r"."CheckedOutAt" < "p"."CreatedAt"
+            AND NOT EXISTS (SELECT 1 FROM "CheckoutRecords" AS "x" WHERE "x"."UnitId" = "p"."Id"
+                AND ("x"."CheckedInAt" IS NULL OR "x"."IsLost" OR "x"."CheckedInAt" >= "r"."CheckedOutAt"))
+        LIMIT 1`,
     int(piece.id)) !== undefined;
 
 /** Whether a record is about a piece that has its number still. */
