@@ -10,7 +10,7 @@ import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
 import { context, REPOSITORY_WEBROOT } from './pages-helpers.ts';
 
-const ORDER = ['site.css', 'accents.css', 'frame.css', 'parts.css', 'print.css', 'windows.css', 'ui.css', 'phone.css'];
+const ORDER = ['site.css', 'accents.css', 'frame.css', 'parts.css', 'print.css', 'windows.css', 'ui.css', 'desk.css', 'phone.css'];
 /** Loaded by its own pages only, at the start of their body and so after the others (pages/sheet.ts, the page of the reports) */
 const OWN = ['reports.css', 'settings.css'];
 const files = readdirSync(join(REPOSITORY_WEBROOT, 'css')).sort();

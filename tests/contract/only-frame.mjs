@@ -6,25 +6,22 @@
 //   - in the digest of a page the entries of ENTRIES, and those only: the frame's own links, buttons, headings, forms and
 //     tabs. Each may come or go as often as the list has it; one of `moved` only stands in another place, as often as before
 //   - a record more or less that NAMES has, another body of a page it names, and an empty value in a new column it names
+//   - a body of a page (fragments/) in which nothing but a text of BODIES became the other, once, in every record that names it
 // Everything else fails: a body or script part of a page, a status, a header, a value, a part file more or less. A record or
 // an asset that came or went is named, and those of both sides are compared all the same.
 // Prints the lines of the shells that came and went, each with the number of shells, so a review sees what the frame
 // changed. Exit 1 on any other difference. A pull request that changes the entries of the frame writes them into ENTRIES, and
-// the assets and records that come or go with it into NAMES.
+// the assets and records that come or go with it into NAMES, and what changes in the body of a page into BODIES.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** The form of the card "Accent colour", as its JSON text. */
-const FORM = JSON.stringify({ method: 'post', action: '/Account?handler=Accent', fields: [...Array(7).fill('accent'), '__RequestVerificationToken'] });
-
 /** What a page digest may lose and gain in this change, and what may move, by part: the exact entries, a form as its JSON text. */
 export const ENTRIES = {
-    // The card "Accent colour" of My Account
-    nav: { lost: [], gained: [] }, tabs: { lost: [], gained: [] },
-    buttons: { lost: [], gained: ['Save', 'Speichern'] },
-    headings: { lost: [], gained: ['Accent colour', 'Akzentfarbe'] },
-    forms: { lost: [], gained: [FORM] },
+    nav: { lost: [], gained: [] },
+    // The desk field in place of the scan button, with two buttons of its own
+    buttons: { lost: ['Quick Scan', 'Schnellscan'], gained: ['Open Camera', 'Kamera öffnen', 'Scan several', 'Mehrere scannen'] },
+    headings: { lost: [], gained: [] }, forms: { lost: [], gained: [] }, tabs: { lost: [], gained: [] },
 };
 
 /**
@@ -32,13 +29,32 @@ export const ENTRIES = {
  * change, the records whose page has another body, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    assets: { lost: [], gained: ['/css/accents.css'] },
-    records: { lost: [], gained: ['unsafe-pages-settings.json: account-accent-unknown|', 'unsafe-pages-settings.json: account-accent-unknown-no-csrf|',
-        'writes-page-config.json: account-accent|', 'writes-page-config.json: account-accent-petrol|'] },
-    bodies: ['fingerprints.json: account|', 'writes-page-config.json: account-page|', 'writes-page-config.json: account-page-de|', 'writes-page-config.json: account-page-saved|'],
-    columns: { Users: ['AccentColor'] },
+    assets: { lost: [], gained: ['/css/desk.css', '/js/desk-field.js', '/js/desk-scan.js'] },
+    records: { lost: [], gained: ['search-limit|', 'search-limit-wrong|'].map(name => `inventory.json: ${name}`) },
+    bodies: [], columns: {},
 };
 const listed = (list, name) => list.some(n => n === name || (n.endsWith('|') && name.startsWith(n)));
+
+/** What changed in the body of a page: [the text of before, the text of now], as the fragments have it. */
+export const BODIES = ['Enter SKU / scan', 'SKU eingeben / scannen'].map(hint => {
+    // The overview loses its scan field, and with it the box around the field and the scan button
+    const button = `<button class="btn btn-sm btn-primary" onclick="openScannerModal(null)" title="${hint[0] === 'E' ? 'Scan barcode' : 'Barcode scannen'}">
+<i class="bi bi-upc-scan me-1">
+</i>
+"${hint[0] === 'E' ? 'Scan' : 'Scannen'}"
+</button>
+`;
+    return [`<div class="d-flex gap-2 align-items-center quick-sku-bar">
+<div class="input-group input-group-sm quick-sku" style="width:220px">
+<input class="form-control" id="quick-sku" placeholder="${hint}" type="text">
+<button class="btn btn-outline-secondary" onclick="openScannerModal(document.getElementById('quick-sku').value)">
+<i class="bi bi-search">
+</i>
+</button>
+</div>
+${button}</div>
+`, button];
+});
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isDigest = v => isObject(v) && Array.isArray(v.nav) && Array.isArray(v.buttons) && Array.isArray(v.forms);
@@ -61,6 +77,16 @@ export function comparePart(part, was, now, entries = ENTRIES) {
     return extra.length || rest(before) === rest(after) ? extra : [`${part}: another order`];
 }
 
+/** The bodies that changed as BODIES says: a Map of the name before to the name now. was, now: { name: text } of the fragments. */
+export function changedBodies(was, now, bodies = BODIES) {
+    const names = new Map(Object.entries(now).map(([name, text]) => [text, name])), changed = new Map();
+    for (const [name, text] of Object.entries(was)) for (const [before, after] of bodies) {
+        const parts = text.split(before), other = parts.length === 2 && names.get(parts.join(after));
+        if (other) changed.set(name, other);
+    }
+    return changed;
+}
+
 /** A row without the new columns of its table, if they are empty: db.<table>.added[0], or removed. */
 function withoutNew(row, path, columns) {
     const added = columns?.[/^db\.(\w+)\.\w+\[\d+\]$/.exec(path)?.[1]] ?? [];
@@ -68,8 +94,9 @@ function withoutNew(row, path, columns) {
 }
 
 /**
- * The problems between two values of a record; shells collects each shell hash of before with those of now. bodies, if given,
- * collects the hashes of both bodies of a page that may have another one; columns: the new ones of each table.
+ * The problems between two values of a record; shells collects each shell hash of before with those of now, and its member
+ * `replaced`, if it has one, holds the bodies that may change everywhere (changedBodies). bodies, if given, collects the
+ * hashes of both bodies of a page that may have another one; columns: the new ones of each table.
  */
 export function compareValue(was, now, shells, entries = ENTRIES, path = '', { bodies = null, columns = {} } = {}) {
     if (JSON.stringify(was) === JSON.stringify(now)) return note(was, shells);
@@ -81,7 +108,10 @@ export function compareValue(was, now, shells, entries = ENTRIES, path = '', { b
     return Object.keys(was).flatMap(key => {
         const at = path ? `${path}.${key}` : key;
         if (key === 'shell' && /(^|\.)fingerprint$/.test(path)) return pair(was[key], now[key], shells);
-        if (key === 'body' && bodies && /(^|\.)fingerprint$/.test(path)) { bodies.add(was[key]).add(now[key]); return []; }
+        if (key === 'body' && /(^|\.)fingerprint$/.test(path)) {
+            if (now[key] && shells.replaced?.get(was[key]) === now[key]) return [];
+            if (bodies) { bodies.add(was[key]).add(now[key]); return []; }
+        }
         if (digest && key in entries) return comparePart(key, was[key], now[key], entries).map(p => `${path}: ${p}`);
         return compareValue(was[key], now[key], shells, entries, at, { bodies, columns });
     });
@@ -143,6 +173,9 @@ export function lineChanges(was, now) {
     return [...count].filter(([, n]) => n !== 0).map(([line, n]) => `${n < 0 ? '-' : '+'} ${line}`);
 }
 
+/** fragments/<name>.txt */
+const nameOf = file => file.slice('fragments/'.length, -'.txt'.length);
+
 function main(ref) {
     if (!ref) { console.error('usage: node tests/contract/only-frame.mjs <git ref>'); process.exit(2); }
     const dir = fileURLToPath(new URL('expected/', import.meta.url));
@@ -153,12 +186,14 @@ function main(ref) {
     const before = file => (tracked.includes(file) ? git('show', `${ref}:./${file}`) : null);
     const now = file => (files.includes(file) ? readFileSync(`${dir}/${file}`, 'utf8') : null);
     const cameOrWent = file => tracked.includes(file) !== files.includes(file);
-    const shells = new Map(), problems = [], bodies = new Set();
+    const fragments = (list, read) => Object.fromEntries(list.filter(f => f.startsWith('fragments/')).map(f => [nameOf(f), read(f)]));
+    const replaced = changedBodies(fragments(tracked.filter(f => !files.includes(f)), before), fragments(files.filter(f => !tracked.includes(f)), now));
+    const shells = Object.assign(new Map(), { replaced }), problems = [], bodies = new Set(), known = new Set([...replaced].flat());
     // The parts of the pages last: which of them may come and go is in the records
     for (const file of [...new Set([...tracked, ...files])].sort((a, b) => Number(b.endsWith('.json')) - Number(a.endsWith('.json')))) {
         if (file.startsWith('shells/')) continue;
         if (file.endsWith('.json')) problems.push(...compareFile(file, before(file), now(file), shells, ENTRIES, NAMES, bodies));
-        else if (before(file) !== now(file) && !(cameOrWent(file) && bodies.has(file.replace(/^fragments\/|\.txt$/g, ''))))
+        else if (before(file) !== now(file) && !(cameOrWent(file) && (bodies.has(nameOf(file)) || known.has(nameOf(file)))))
             problems.push(`${file}: a part of a page came, went or changed`);
     }
     const names = list => list.filter(f => f.startsWith('shells/')).map(f => f.slice('shells/'.length, -'.txt'.length));
@@ -169,7 +204,7 @@ function main(ref) {
     for (const [was, is] of changed)
         for (const line of lineChanges(before(`shells/${was}.txt`), now(`shells/${is}.txt`))) lines.set(line, (lines.get(line) ?? 0) + 1);
     for (const [line, n] of [...lines].sort()) console.log(`${n} shells ${line.slice(0, 200)}`);
-    console.log(`only-frame: ${changed.length} of ${shells.size} shells changed, compared with ${ref}; nothing outside the frame but what NAMES has: ${bodies.size} bodies of before and now`);
+    console.log(`only-frame: ${changed.length} of ${shells.size} shells changed, compared with ${ref}; nothing outside the frame but ${replaced.size} bodies as BODIES says and what NAMES has: ${bodies.size} bodies of before and now`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv[2]);

@@ -9,7 +9,8 @@
 //   GET /api/inventory/item/{id:int}   the same for the item window, itemType as its name; no such item: 404 with a text
 //   GET /api/inventory/kit/status/{id:int}   the status, for the module kits
 //   GET /api/inventory/search?q=, GET /api/inventory/available, GET /api/scan?code=   the lists of stock/list.ts; a blank
-//                                    q finds nothing, a blank code is 400 without a body
+//                                    q finds nothing, a blank code is 400 without a body. The search with ?limit= (1 to 50)
+//                                    gives the first hits, the best first; any other limit is 400 without a body
 //   GET /api/jobs/item/{id:int}   the jobs of an item, for the module jobs
 //   GET /api/number-templates?kind=   Admin, Manager: the next free number of every template (stock/numbers.ts), for the
 //                                    module numbers; a kind that is none: 400 without a body
@@ -26,7 +27,7 @@ import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import { bindQuery } from '../../lib/query.ts';
 import { jobHistory } from '../jobs/job-history.ts';
-import { idBySku, reusableItems, scanned, searchItems } from '../../stock/list.ts';
+import { firstItems, idBySku, reusableItems, scanned, searchItems } from '../../stock/list.ts';
 import { CLIENT_NUMBER, freeNumbers, ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
 import { itemStatus } from '../../stock/status.ts';
 import { itemUnits } from '../../stock/unit-status.ts';
@@ -34,6 +35,8 @@ import { language, roles } from '../../visitor.ts';
 import type { Texts } from '../texts/catalog.ts';
 
 const WRITERS = ['Admin', 'Manager'];
+/** The most hits a search with a limit gives. */
+const MOST_HITS = 50;
 /** Who may move items (the "Move here" button of a scanned location). */
 const MOVERS = [...WRITERS, 'Staff'];
 const KINDS: ReadonlyMap<string, number> = new Map([['Client', CLIENT_NUMBER], ['Item', ITEM_NUMBER]]);
@@ -105,7 +108,9 @@ export function registerStockReadRoutes(app: Hono, db: DbAccess | null, texts: T
         const stop = refused(c, db, SIGNED_IN);
         if (stop !== null) return stop;
         const q = queryValue(c.req.url, 'q') ?? null;
-        return ok(c, isBlank(q) ? [] : read((d) => searchItems(d, q!)));
+        const query = bindQuery(c.req.url, { limit: 'int?' }), limit = query?.limit ?? null;
+        if (query === null || limit !== null && (limit < 1 || limit > MOST_HITS)) return empty(c, 400);
+        return ok(c, isBlank(q) ? [] : read((d) => (limit === null ? searchItems(d, q!) : firstItems(d, q!, limit))));
     });
 
     app.get('/api/inventory/available', (c) => refused(c, db, SIGNED_IN) ?? ok(c, read(reusableItems)));

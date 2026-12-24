@@ -1,4 +1,4 @@
-// The dashboard's body, a 1:1 port of Index.cshtml (#65 step 8g): the quick SKU field, the four counts, the card of
+// The dashboard's body, a 1:1 port of Index.cshtml (#65 step 8g): the four counts, the card of
 // the items available to check out (dashboard.js fills it from /api/inventory/available), and the cards of low stock,
 // the open checkouts, the lost items and the recent activity, each with the pager dashboard.js drives. "Add Item" in
 // the empty card is for Admin and Manager.
@@ -252,17 +252,9 @@ export function dashboardBody(ctx: PageContext, s: DashboardSummary): Html {
     return html`
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <h1 class="h3 mb-0">${t('Dashboard')}</h1>
-    <div class="d-flex gap-2 align-items-center quick-sku-bar">
-        <div class="input-group input-group-sm quick-sku" style="width:220px">
-            <input type="text" id="quick-sku" class="form-control" placeholder="${t('Enter SKU / scan')}" />
-            <button class="btn btn-outline-secondary" onclick="openScannerModal(document.getElementById('quick-sku').value)">
-                <i class="bi bi-search"></i>
-            </button>
-        </div>
-        <button class="btn btn-sm btn-primary" onclick="openScannerModal(null)" title="${t('Scan barcode')}">
-            <i class="bi bi-upc-scan me-1"></i> ${t('Scan')}
-        </button>
-    </div>
+    <button class="btn btn-sm btn-primary" onclick="openScannerModal(null)" title="${t('Scan barcode')}">
+        <i class="bi bi-upc-scan me-1"></i> ${t('Scan')}
+    </button>
 </div>
 ${counts(ctx, s)}
 ${available(ctx)}

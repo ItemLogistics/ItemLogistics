@@ -2,7 +2,7 @@
 // node --test tests/contract/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareFile, compareNames, comparePart, compareShells, lineChanges } from './only-frame.mjs';
+import { changedBodies, compareFile, compareNames, comparePart, compareShells, lineChanges } from './only-frame.mjs';
 
 const print = (shell, body = 'b1') => ({ status: 200, type: 'text/html', fingerprint: { shell, body, scripts: 's1', page: { title: 'T' } } });
 const digest = (nav, buttons) => ({ status: 200, body: { title: 'T', nav, forms: [], headings: [], tabs: [], buttons } });
@@ -49,6 +49,15 @@ test('an entry that moves is in another place, never more or less often', () => 
     assert.deepEqual(comparePart('nav', ['/', '/A', '/B'], ['/', '/B', '/A'], entries), []);
     assert.deepEqual(comparePart('nav', ['/', '/A', '/B'], ['/', '/B'], entries), ['nav lost /A']);
     assert.deepEqual(comparePart('nav', ['/', '/A'], ['/A', '/', '/A'], entries), ['nav gained /A']);
+});
+
+test('a body changes as the list says and nowhere else, in every record that names it', () => {
+    const list = [['<old>\n', '']], was = { b1: 'a\n<old>\nz\n', b2: 'x\n' };
+    assert.deepEqual([...changedBodies(was, { n1: 'a\nz\n' }, list)], [['b1', 'n1']]);
+    for (const text of ['a\nzz\n', 'a\n', 'z\na\n']) assert.equal(changedBodies(was, { n1: text }, list).size, 0, text);
+    assert.equal(changedBodies({ b1: '<old>\n<old>\n' }, { n1: '<old>\n' }, list).size, 0, 'once only');
+    const now = body => compareFile('pages.json', JSON.stringify(WAS), JSON.stringify({ ...WAS, 'a|admin|en': print('old1', body) }), Object.assign(new Map(), { replaced: new Map([['b1', 'n1']]) }));
+    assert.deepEqual([now('n1'), now('n2')], [[], ['pages.json: a|admin|en: fingerprint.body changed']]);
 });
 
 const NAMES = { assets: { lost: ['/old.css'], gained: ['/b.css'] }, records: { lost: [], gained: ['pages.json: e|admin|en'] } };

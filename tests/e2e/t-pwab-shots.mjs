@@ -25,7 +25,7 @@ const measure = () => {
     .map(e => (e.id || e.className || e.tagName).toString().slice(0, 40));
   const fields = [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]):not([type=color]), select, textarea')]
     .filter(e => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) < 16).map(e => `${e.id || e.name}:${getComputedStyle(e).fontSize}`);
-  const small = [...document.querySelectorAll('.btn:not(.btn-link), .topnav-btn, .topnav-link, .desk-scan, .phone-bar-item, .dropdown-toggle, .page-link, .nav-link, .btn-close')]
+  const small = [...document.querySelectorAll('.btn:not(.btn-link), .topnav-btn, .topnav-link, .desk-btn, .phone-bar-item, .dropdown-toggle, .page-link, .nav-link, .btn-close')]
     .filter(e => e.offsetParent && !e.disabled && !e.classList.contains('disabled') && !e.closest('.modal:not(.show), .dropdown-menu:not(.show)'))
     .filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.height < 43.5 || b.width < 43.5); })
     .map(e => `${(e.id || e.getAttribute('title') || e.textContent.trim() || e.className).toString().slice(0, 24)}:${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`);

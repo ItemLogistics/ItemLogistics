@@ -58,7 +58,7 @@ function atLeast(least: number, what: string, colour: string | undefined, ground
     assert.match(colour ?? '', /^#[0-9a-f]{6}$/, what);
     for (const ground of grounds) assert.ok(contrast(colour!, ground) >= least, `${what} ${colour} on ${ground}: ${contrast(colour!, ground).toFixed(2)}, wanted ${least}`);
 }
-const NAMES = ['site', 'accents', 'frame', 'parts', 'print', 'windows', 'ui', 'phone', 'reports', 'settings'] as const;
+const NAMES = ['site', 'accents', 'frame', 'parts', 'print', 'windows', 'ui', 'desk', 'phone', 'reports', 'settings'] as const;
 const CSS = Object.fromEntries(NAMES.map((name) => [name, source(`server/wwwroot/css/${name}.css`)])) as Record<(typeof NAMES)[number], string>;
 const THEMES = { light: block(CSS.site, ':root, [data-bs-theme="light"]'), dark: block(CSS.site, '[data-bs-theme="dark"]') };
 /** The two blocks of an accent colour; the light one also has the colours of the desk, which is dark in both themes. */
@@ -87,8 +87,9 @@ test('the accent colours: each has its two blocks with the same names, petrol is
     const rules = CSS.accents.replace(/\/\*[\s\S]*?\*\//g, '').trim();
     assert.ok(rules.startsWith('@media screen {') && rules.endsWith('}'));
     assert.deepEqual([...rules.slice('@media screen {'.length).matchAll(/([^{}]+)\{/g)].map((m) => m[1]!.trim()), ACCENTS.flatMap((accent) => [`[data-accent="${accent}"]`, darkOf(accent)]));
-    // Paper has white grounds, and the desk the colours for dark ground (the crate and the ring); no other file sets one of them
-    const allowed = ['print --il-pick', 'frame --il-ring', 'frame --brand-crate'];
+    // Paper has white grounds, and the desk the colours for dark ground (the crate and the ring), but its field is white and its
+    // hits are a sheet; no other file sets one of them
+    const allowed = ['print --il-pick', 'frame --il-ring', 'frame --brand-crate', 'desk --il-ring'];
     const elsewhere = NAMES.filter((n) => n !== 'site' && n !== 'accents').flatMap((n) => [...names, ...DESK_NAMES].filter((name) => new RegExp(`${name}\\s*:`).test(CSS[n])).map((name) => `${n} ${name}`));
     assert.deepEqual(elsewhere.sort(), allowed.sort());
 });
@@ -108,6 +109,8 @@ test('contrast: text 4.5, icons and borders 3, in the light and in the dark them
         atLeast(SHAPE, `${theme} ${accent} --il-edge`, get('--il-edge'), [ground, sheet, sunk]);
         atLeast(SHAPE, `${theme} ${accent} --il-ring`, get('--il-ring'), grounds);
         for (const name of ['--brand-crate', '--brand-cat', '--il-fill']) atLeast(SHAPE, `${theme} ${accent} ${name}`, get(name), [ground, sheet]);
+        // The desk field is white in both themes: its icon, and the ring of its buttons, black at 7 and 14 % on it
+        atLeast(SHAPE, `${theme} ${accent} --il-fill in the desk field`, get('--il-fill'), ['#ffffff', '#ededed', '#dbdbdb']);
         // The desk and the phone bar
         const desk = [get('--il-desk')!, get('--il-desk-2')!];
         atLeast(TEXT, `${theme} ${accent} --il-desk-text`, get('--il-desk-text'), desk);

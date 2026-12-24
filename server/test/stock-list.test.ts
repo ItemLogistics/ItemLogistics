@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { openDb, type Db } from '../src/db/sqlite.ts';
 import { toJson, type Json } from '../src/lib/dotnet-json.ts';
-import { idBySku, reusableItems, scanned, searchItems } from '../src/stock/list.ts';
+import { firstItems, idBySku, reusableItems, scanned, searchItems } from '../src/stock/list.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { add, addClient, addItem, addPart, addRecord, addTag, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
 
@@ -98,6 +98,16 @@ test('the SKU of a UPC-A is found with its EAN-13 too and the other way round, o
     assert.deepEqual([scan(db, ean).client.id, scan(db, ean).items, scan(db, upc).client], [4, [], null]);
 });
 
+test('the search of the desk field finds a UPC-A by its EAN-13 as well, the code as it is first', (t) => {
+    const { file, db } = database(t), upc = '036000291452', ean = `0${upc}`, first = (query: string) => names(plain(firstItems(db, query, 7)));
+    addItem(file, 1, REUSABLE, { Name: 'Drill', SKU: upc });
+    addItem(file, 2, REUSABLE, { Name: 'Saw', SKU: '036000291453' });
+    assert.deepEqual([first(ean), first(upc), first('0036000291453')], [['Drill'], ['Drill'], []], 'the last has no check digit');
+    addItem(file, 3, REUSABLE, { Name: 'Axe', SKU: ean });
+    addItem(file, 4, REUSABLE, { Name: `A box of ${ean}` });
+    assert.deepEqual([first(ean), first(upc)], [['Axe', `A box of ${ean}`, 'Drill'], ['Drill', `A box of ${ean}`, 'Axe']]);
+});
+
 test('a scan finds every item with the SKU, ignoring case for every letter and spaces around it', (t) => {
     const { file, db } = database(t);
     for (const [id, Name, SKU] of [[1, 'Saw', 'ä-1'], [2, 'Drill', 'Ä-1'], [3, 'Other', 'Ä-10']] as const) addItem(file, id, REUSABLE, { Name, SKU });
@@ -153,6 +163,7 @@ test('an item whose place is inside another one names the places above, the near
     write(file, ['UPDATE Locations SET ParentId = Id - 1 WHERE Id IN (2, 3)']);
     const above = [undefined, ['Shelf A'], ['Box 7', 'Shelf A'], undefined, undefined, undefined], after = rowsOf();
     assert.deepEqual(after.map((rows) => rows.map((r) => r['locationIn'])), [above, above, [above[2]]]);
+    assert.deepEqual(plain(firstItems(db, 'item', 3)), after[0]!.slice(0, 3), 'the first hits for the desk field too');
     assert.deepEqual(after[0]!.map((r) => r['location']), ['Shelf A', 'Box 7', 'Box 3', 'Shelf B', null, 'Attic'], 'the name of the place alone');
     for (const rows of after) for (const r of rows) delete r['locationIn'];
     assert.equal(JSON.stringify(after), before);

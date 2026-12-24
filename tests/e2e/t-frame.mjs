@@ -2,7 +2,8 @@
 // Per role every link and entry is found and leads to its page on both, nothing scrolls sideways at 360 px in either language, and
 // signing out works from both. Then as Admin: the theme and "Install as app" from the menu, the first stop of the Tab key, Escape, a
 // screen that is turned while a menu is open, both sides of the width where the frame changes, a message above the bar, the end of a long page above it, a phone on its side
-// (the desk scrolls away, the bar and the side navigation stay, the notice of a new version fits), and paper without either.
+// (the desk scrolls away, the bar and the side navigation stay, the notice of a new version and the desk field between the
+// rounded sides of a large phone fit), and paper without either.
 import { open, ok, openMenu, settled, summary, dbFile, watchCalls, WAIT_MS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
@@ -43,7 +44,7 @@ for (const [role, name] of [[0, 'Admin'], [1, 'Manager'], [2, 'Viewer'], [3, 'St
       }
       ok(!wrong.length, `${what}: each page and entry is found and opens`, wrong.join(' | '));
       await page.goto('/Clients');
-      await page.locator(i ? '#phone-bar .phone-bar-scan' : '.desk-scan').click();
+      await page.locator(i ? '#phone-bar .phone-bar-scan' : '#topnav [onclick="quickScan()"]').click();
       ok(await shown(page, '#scannerModal.show'), `${what}: the scan button opens the scan window`);
       if (i) {
         await page.setViewportSize({ width: 360, height: 640 });
@@ -142,13 +143,37 @@ setRole(0);
   await page.setViewportSize({ width: 900, height: 412 });
   const scan = await page.evaluate(() => {
     document.querySelector('.desk-tools').insertAdjacentHTML('afterbegin', '<a href="#" class="topnav-btn topnav-update"><i class="bi bi-arrow-up-circle-fill"></i> <span>v26.1224.0900-il</span></a>');
-    const e = document.querySelector('.desk-scan'), text = document.createRange(); text.selectNodeContents(e);
-    return { text: text.getBoundingClientRect().right, button: e.getBoundingClientRect().right, notice: document.querySelector('.topnav-update').getBoundingClientRect().left };
+    const box = s => document.querySelector(s).getBoundingClientRect();
+    return { input: box('#desk-q').width, button: box('#topnav [onclick="quickScan()"]').right, field: box('.desk-field').right, notice: document.querySelector('.topnav-update').getBoundingClientRect().left };
   });
-  ok(scan.text <= scan.button && scan.button <= scan.notice, 'a low window with a notice of a new version: the words of the scan button stay in it', scan);
+  ok(scan.input >= 60 && scan.button <= scan.field && scan.field <= scan.notice, 'a low window with a notice of a new version: the desk field still has room', scan);
   await page.goto('/Reports?tab=stock');
   const side = await page.evaluate(() => { for (const id of ['content-wrapper', 'app-wrapper']) document.getElementById(id).scrollTop = 300; return { top: document.querySelector('.page-sidenav').getBoundingClientRect().top, desk: document.getElementById('topnav').getBoundingClientRect().bottom }; });
   ok(side.top >= 0 && side.desk <= 0, 'a low window: the desk scrolls away, the side navigation of a page stays', side);
+  await browser.close();
+}
+// A large iPhone on its side: wider than 899 px, but its rounded sides take 47 to 62 px each
+for (const [width, side] of [[926, 47], [956, 62]]) {
+  // Playwright's Chromium sometimes leaves a page without touch, and the rules for a finger do not apply: then another one
+  let browser, page;
+  for (let i = 0; i < 20; i++) {
+    ({ browser, page } = await open(port, { locale: 'de-DE', viewport: { width, height: 440 }, isMobile: true, hasTouch: true }));
+    if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) break;
+    await browser.close(); browser = null;
+  }
+  if (!browser) throw new Error('no pointer: coarse');
+  watch(page);
+  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side } });
+  await page.goto('/Inventory'); await settled(page);
+  const m = await page.evaluate(() => {
+    const box = e => e.getBoundingClientRect(), field = document.getElementById('desk-q'), s = getComputedStyle(field);
+    const ink = document.createElement('canvas').getContext('2d'); ink.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    return { inset: parseFloat(getComputedStyle(document.getElementById('topnav')).paddingLeft), high: document.getElementById('topnav').offsetHeight, input: box(field).width, words: ink.measureText(field.placeholder).width,
+      field: box(document.querySelector('.desk-field')).right, camera: box(document.querySelector('#topnav [onclick="quickScan()"]')).right, tools: box(document.querySelector('.desk-tools')).left,
+      small: [...document.querySelectorAll('#topnav :is(a, button):not(.topnav-brand)')].filter(e => e.checkVisibility() && (box(e).height < 43.5 || box(e).width < 43.5)).map(e => e.title || e.textContent.trim()) };
+  });
+  ok(m.inset >= side && m.high <= 60 && m.input >= m.words && m.camera <= m.field && m.field <= m.tools && !m.small.length && !(await wider(page)).length,
+    `${width} px with ${side} px at each side: the desk field fits, its words are whole, every button is as large as a finger needs`, [m, await wider(page)]);
   await browser.close();
 }
 ok(!errs.length, 'no script errors', errs.join(' | ')); summary();

@@ -7,12 +7,13 @@ import { equalsIgnoreCase, toLowerNet, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { clientByNumber } from './borrower.ts';
 import { heldAt, isCheckPlace } from './check-places.ts';
-import { inEitherForm } from './code-forms.ts';
+import { codeForms, inEitherForm } from './code-forms.ts';
 import { textOrNull, type RecordUnit } from './dto.ts';
 import { byCulture } from './item-row.ts';
 import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, pagedRows, REUSABLE, stockItem, type StockItem } from './items.ts';
 import { labelledId, locationLabel } from './location-label.ts';
 import { boxesIn, itemsWithin, locationIn, placesAbove, type Above } from './place-tree.ts';
+import { ranked } from './search-rank.ts';
 import { checkedAt, shelvedAt } from './unit-status.ts';
 import { unitsBySerial, type Unit } from './units.ts';
 
@@ -85,6 +86,19 @@ const lowered = (query: string): string => toLowerNet(query.replaceAll('\u0130',
 
 /** The items the query finds. */
 export const searchItems = (db: Db, query: string): Json[] => itemRows(db, listed(db, MATCHES, lowered(query)), placesAbove(db));
+
+/**
+ * The first of the items the query finds, the best first (search-rank.ts), for the desk field. An EAN-13 that is a UPC-A with a
+ * zero in front (code-forms.ts) is looked for without it, which finds both forms: the field must not say that nobody has it.
+ */
+export function firstItems(db: Db, query: string, limit: number): Json[] {
+    const text = lowered(query), inBoth = codeForms(query).find((form) => form.length === 12) ?? text;
+    const found = all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU" FROM ${FROM} WHERE ${MATCHES}`, inBoth)
+        .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']), sku: textOrNull(r['SKU']) }));
+    const place = new Map(ranked(found, text).slice(0, limit).map((item, at) => [item.id, at]));
+    if (place.size === 0) return [];
+    return itemRows(db, listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify([...place.keys()])).sort((a, b) => place.get(a.id)! - place.get(b.id)!), placesAbove(db));
+}
 
 /** The Ids of the items the query finds, for the Inventory page: 1,000 items are looked at in one go (pagedRows). */
 export async function matchingIds(db: Db, query: string): Promise<Set<number>> {

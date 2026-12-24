@@ -15,6 +15,9 @@ export default [
     { name: 'available', path: '/api/inventory/available' },
     { name: 'search', path: '/api/inventory/search?q=cable' },
     { name: 'search-empty', path: '/api/inventory/search' },
+    // The desk field asks for the best hits only (#199)
+    { name: 'search-limit', path: '/api/inventory/search?q=cable&limit=2' },
+    { name: 'search-limit-wrong', path: '/api/inventory/search?q=cable&limit=51' },
     { name: 'status-by-sku', path: `/api/inventory/status?sku=${sku.tester}` },
     { name: 'status-by-sku-unknown', path: '/api/inventory/status?sku=NOPE' },
     { name: 'status', path: `/api/inventory/status/${item.tester}`, route: '/api/inventory/status/{id:int}' },

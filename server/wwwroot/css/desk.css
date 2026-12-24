@@ -1,0 +1,133 @@
+/* ── The desk field (#199, server/src/pages/layout/desk.ts): one field to scan and search, white in both themes, and its hits
+   on a sheet over the page ─── */
+
+.desk-field {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 6px 0 16px;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--il-desk);
+}
+.desk-field:has(#desk-q:focus) { outline: 3px solid var(--il-desk-ring); outline-offset: 2px; }
+.desk-field > .bi { color: var(--il-fill); font-size: 26px; line-height: 1; }
+
+#desk-q {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font-family: var(--il-font-head);
+    font-size: 20px;
+    font-weight: 600;
+    outline: none;
+    appearance: none;
+    text-overflow: ellipsis;
+}
+#desk-q::placeholder { color: inherit; font-weight: 500; opacity: .72; }
+#desk-q::-webkit-search-cancel-button { display: none; }
+
+.desk-btn {
+    height: 44px;
+    min-width: 44px;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, .07);
+    color: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color .12s;
+    --il-ring: var(--il-fill);
+}
+.desk-btn:hover { background: rgba(0, 0, 0, .14); }
+.desk-btn .bi { font-size: 16px; line-height: 1; }
+
+/* The hits, and below them what there is to say: nothing found, more hits */
+#desk-hits {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    max-height: min(60vh, 460px);
+    overflow: auto;
+    padding: 6px;
+    border: 1px solid var(--il-edge);
+    border-radius: 8px;
+    background: var(--il-sheet);
+    color: var(--il-ink);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .22);
+    container-type: inline-size;
+    --il-ring: var(--il-accent);
+}
+#desk-list { list-style: none; margin: 0; padding: 0; }
+.desk-hit {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) 120px 140px 120px;
+    gap: 14px;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px 12px;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+.desk-hit:hover { background: var(--il-sunk); }
+.desk-hit[aria-selected="true"] { background: var(--il-pick); }
+.desk-hit .bi, .desk-hit-sku, .desk-hit small { color: var(--il-mute); }
+.desk-hit .bi { font-size: 18px; line-height: 1; }
+.desk-hit b { font-weight: 650; }
+.desk-hit small { display: none; font-size: 13px; }
+.desk-hit mark { padding: 0; background: none; color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+#desk-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; color: var(--il-mute); overflow-wrap: anywhere; }
+#desk-note:empty { display: none; }
+
+/* No room for columns: place and SKU below the name */
+@container (max-width: 700px) {
+    .desk-hit { grid-template-columns: 20px minmax(0, 1fr) auto; min-height: 52px; }
+    .desk-hit-sku, .desk-hit-place { display: none; }
+    .desk-hit small { display: block; }
+}
+
+/* Whoever may not book finds and opens an item in the scan window, but has nothing to book it with */
+#scannerModal:not(:has(#scan-list-box)) :is(#scan-for, #consumable-actions, #reusable-actions > :not(#active-checkouts), #active-checkouts button) { display: none !important; }
+
+@media (max-width: 1199.98px) {
+    .desk-btn { padding: 0; }
+    .desk-btn span { display: none; }
+}
+@media (max-width: 899.98px) {
+    /* The phone bar has the scan button, its window has "Scan several" */
+    .desk-btn { display: none; }
+    .desk-field { height: 50px; padding: 0 12px; gap: 10px; }
+    .desk-field > .bi { font-size: 22px; }
+    #desk-q { font-size: 17px; }
+    /* As wide as the screen: also below the mark */
+    #desk-hits { left: -52px; }
+}
+/* A phone on its side: the desk is one line, so the field needs the room of the words of the pages */
+@media screen and (max-height: 480px) {
+    .desk-field { height: 44px; padding-right: 0; gap: 8px; }
+    .desk-field > .bi { font-size: 20px; }
+    #desk-q { font-size: 17px; }
+    .desk-several { display: none; }
+}
+@media screen and (max-height: 480px) and (max-width: 1199.98px) {
+    .topnav-link { min-width: 44px; justify-content: center; gap: 0; font-size: 0; }
+    .topnav-link i { display: inline; font-size: 18px; }
+}

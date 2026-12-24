@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
         _canWrite = el.dataset.canWrite === '1';
         if (_canWrite) clientField(document.getElementById('co-by'), document.getElementById('co-client-id'), document.getElementById('co-client-dd'),
             { failed: message => showAlert('modal-alert', message, 'danger') });
-        const reload = () => { if (_needsReload) { showFlashToast(t('Changes saved.')); location.reload(); } };
+        const reload = () => { if (_needsReload) reloadPage(t('Changes saved.')); };
         // On the way to the edit window the reload waits until that one closes
         el.addEventListener('hidden.bs.modal', () => {
             const id = _editNext;
