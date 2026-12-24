@@ -182,6 +182,28 @@ test('a search for a place also finds what is in the boxes there, at any depth, 
     assert.deepEqual([await all('shelf a'), await all('shelf b')], [['shelf'], ['box', 'mass', 'other', 'piece', 'small']], 'after a move of the box');
 });
 
+test('a search that no place around a box fits asks what it asked without boxes, so it costs no more (#23)', async (t) => {
+    const { file, db } = database(t), asked: string[] = [];
+    addItem(file, 1, REUSABLE, { Name: 'drill', Location: 'Box 3' });
+    const counted = new Proxy(db, { get: (on, name) => {
+        const value: unknown = Reflect.get(on, name);
+        return name === 'prepare' ? (sql: string) => { asked.push(sql); return on.prepare(sql); } : typeof value === 'function' ? value.bind(on) : value;
+    } });
+    // Only the search itself, not what is read about the items it found
+    const searches = async (query: string): Promise<string[]> => {
+        asked.length = 0;
+        searchItems(counted, query);
+        firstItems(counted, query, 5, true);
+        await matchingIds(counted, query);
+        return asked.filter((sql) => sql.includes('instr('));
+    };
+    const flat = await searches('shelf a');
+    assert.deepEqual([flat.length, flat.some((sql) => sql.includes('json_each'))], [3, false]);
+    nested(file);
+    assert.deepEqual(await searches('drill'), flat);
+    assert.ok((await searches('shelf a')).every((sql) => sql.split('json_each').length === 3), 'the usual place and the own shelf of a piece');
+});
+
 test('an item whose place is inside another one names the places above, the nearest first; every other row is as ever', (t) => {
     const { file, db } = database(t);
     const rowsOf = () => [plain(searchItems(db, 'item')), plain(reusableItems(db)), scan(db, 'S-3').items] as Record<string, unknown>[][];

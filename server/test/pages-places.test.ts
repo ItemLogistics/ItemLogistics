@@ -1,6 +1,8 @@
 // Where something is, on the pages of the server (#23): a location inside another one is read as "Box 7, on Shelf A" in the
 // inventory list, the overview and the reports. Each page is asked for before and after the locations are put into each other
-// and must be the same but for that text. The names stay alone wherever they are a key: attributes, filters, labels and files.
+// and must be the same but for that text and what a search or a filter looks in: data-search has the place in full, a row of Take
+// Inventory names the places around it in data-within, and its filter also offers a shelf that has only boxes. Everywhere else the
+// names stay alone: the other attributes, the values of the filters, labels and files.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
