@@ -107,9 +107,17 @@ export function openRecordOf(db: Db, unitId: number): RecordRow | null {
     return row === undefined ? null : recordRow(row);
 }
 
+/** When the piece last came back from anybody; null: never. */
+export function lastBack(db: Db, unitId: number): string | null {
+    const last = get(db, 'SELECT max("CheckedInAt") AS "Last" FROM "CheckoutRecords" WHERE "UnitId" = ?', int(unitId))!['Last'];
+    return last === null ? null : String(last);
+}
+
+/** Whether a piece that last came back then can be one of those a loan that began at this time still has out. */
+export const stillOutSince = (back: string | null, since: string): boolean => back === null || back < since;
+
 /** Whether the piece came back from anybody at or after this time: then it is not among the pieces a loan from before still has out. */
-export const cameBackSince = (db: Db, unitId: number, since: string): boolean =>
-    get(db, 'SELECT 1 FROM "CheckoutRecords" WHERE "UnitId" = ? AND "CheckedInAt" >= ?', int(unitId), since) !== undefined;
+export const cameBackSince = (db: Db, unitId: number, since: string): boolean => !stillOutSince(lastBack(db, unitId), since);
 
 /**
  * Whether a free piece may be among those that are out without a number: something of its item went out before the piece got

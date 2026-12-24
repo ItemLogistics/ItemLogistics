@@ -283,6 +283,7 @@ export function terminalPage(ctx: PageContext): Html {
     <script src="${a.asset('/js/tag-input.js')}"></script>
     <script src="${a.asset('/js/location-card.js')}"></script>
     <script src="${a.asset('/js/client-pick.js')}"></script>
+    <script src="${a.asset('/js/scan-pieces.js')}"></script>
     <script src="${a.asset('/js/scan-list-core.js')}"></script>
     <script src="${a.asset('/js/scan-list.js')}"></script>
     <script src="${a.asset('/js/scan-keys.js')}"></script>

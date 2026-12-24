@@ -152,7 +152,7 @@ function showPicker(results, before) {
             ? '<div class="d-flex flex-wrap gap-1 mt-1">' +
                 r.tags.map(function (t) { return window.tagPillHtml(t); }).join('') + '</div>'
             : '';
-        return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPick(' + r.id + ')">' +
+        return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPick(' + r.id + (r.unit ? ', { id: ' + r.unit.id + ' }' : '') + ')">' +
             '<span class="fw-semibold">' + esc(r.name) + '</span>' + avail +
             (r.location ? '<span class="text-muted ms-2">' + esc(r.location) + '</span>' : '') +
             tags +
@@ -160,10 +160,10 @@ function showPicker(results, before) {
     }).join('');
     $('term-picker').classList.remove('d-none');
 }
-// In the list, a choice the list cannot take now is named like a scanned code
-window.termPick = function (id) {
+// In the list, a choice the list cannot take now is named like a scanned code. unit: the piece that was scanned (itemStatus)
+window.termPick = function (id, unit) {
     var chosen = (listed.items || []).find(function (r) { return r.id === id && !r.contents && !r.displayName; });
-    if (scans.on()) scans.take(itemStatus(id), chosen && chosen.name, { chosen: true }); else lookUp(itemStatus(id));
+    if (scans.on()) scans.take(itemStatus(id, unit), chosen && chosen.name, { chosen: true }); else lookUp(itemStatus(id, unit));
 };
 window.termPickLocation = function () { if (listed.location) scans.on() ? scans.take(Promise.resolve(listed.location), listed.location.name, { chosen: true }) : showLocation(listed.location); };
 window.termPickClient = function () { if (listed.client) scans.on() ? scans.take(Promise.resolve(listed.client), listed.client.displayName, { chosen: true }) : takeClient(listed.client, ++lookupNo, listed.before); };
@@ -349,8 +349,8 @@ window.termStartScan = function () {
     scanCtl = BarcodeScanner.scanFromVideo(videoEl, {
         // In the list the camera stays on: one label after the other, each counted once while it is in the picture
         continuous: scans.on,
-        onResult: function (text, picture, near, format) {
-            if (scans.on()) { scans.camera(text, picture, near, format); return; }
+        onResult: function (text, picture, near, format, counted) {
+            if (scans.on()) { scans.camera(text, picture, near, format, counted); return; }
             termStopScan();
             searchInput.value = text;
             termSearch();

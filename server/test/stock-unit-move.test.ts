@@ -367,6 +367,56 @@ books('of a group in check, a record of a piece whose number was removed is the 
     assert.deepEqual(s.records(drill), [[old, 1, x, 'out'], [plain, 1, y, 'back']]);
 });
 
+books('two pieces of one group in check, one of which fits only one record: each gets its own in either order', async (s) => {
+    const l = lists(s);
+    for (const locationId of [null, l.shelf, l.second]) for (const wideFirst of [false, true]) {
+        // R1 is that of a removed number, so it is the last choice; X came back after R1 began, so only R2 can be its own
+        const drill = s.drill('Drill', 4), old = s.add(drill, `OLD${drill}`);
+        await l.intoCheck(drill, old);
+        const x = s.add(drill, `X${drill}`), y = s.add(drill, `Y${drill}`, LATER);
+        await l.intoCheck(drill, null, { recordId: 0 });
+        const [r1, r2] = s.recordsOf(drill).map((r) => Number(r['Id'])) as [number, number];
+        sql(s.file, 'UPDATE ItemUnits SET RetiredAt = ? WHERE Id = ?', AT, old);
+        sql(s.file, 'UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = ?', AT, r1);
+        sql(s.file, 'UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = ?', '2026-12-10 08:00:00', r2);
+        sql(s.file, `INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, UnitId) VALUES (?, 'Kim', 1, ?, '2026-12-05 08:00:00', 0, ?)`, drill, AT, x);
+        const both = [y, x].map((unitId) => row(drill, 1, { unitId, recordId: r1 }));
+        assert.equal((await s.move(list(wideFirst ? both : both.toReversed(), { locationId }))).rows, 2);
+        assert.deepEqual(s.records(drill).filter((r) => r[0] === r1 || r[0] === r2).map((r) => [r[0], r[2]]), [[r1, y], [r2, x]]);
+        assert.deepEqual(l.away(drill).map((r) => (r as unknown[])[0]), locationId === l.second ? [SECOND, SECOND] : []);
+    }
+});
+
+books('what a row put into check is no choice for a later row of the list: booked in either order', async (s) => {
+    const l = lists(s);
+    for (const pieceFirst of [false, true]) {
+        const drill = s.drill('Drill', 2);
+        await s.out(drill, null, { by: 'Anna', quantity: 2 });
+        const a = s.add(drill, `A${drill}`, LATER), scanned = [row(drill), row(drill, 1, { unitId: a })];
+        await s.move(list(pieceFirst ? scanned.toReversed() : scanned, { locationId: s.returns }));
+        assert.deepEqual(new Set(l.away(drill).map((r) => JSON.stringify(r))), new Set([[RETURNS, 1, null], [RETURNS, 1, a]].map((r) => JSON.stringify(r))));
+    }
+    // Both rows mean the only one Anna has: refused in either order, not taken from somewhere else
+    for (const pieceFirst of [false, true]) {
+        const saw = s.drill('Saw', 1);
+        await s.out(saw, null, { by: 'Anna' });
+        const x = s.add(saw, `X${saw}`, LATER), scanned = [row(saw), row(saw, 1, { unitId: x })];
+        const error = await s.move(list(pieceFirst ? scanned.toReversed() : scanned, { locationId: l.second })).catch((e: unknown) => e);
+        assert.ok(error instanceof RowRefused && error.row === 1, String(error));
+        assert.deepEqual(l.away(saw), [['Anna', 1, null]]);
+    }
+});
+
+books('a piece that came back since the only loan began was on the shelf, also when nothing is available', async (s) => {
+    const l = lists(s), drill = s.drill('Drill', 3), a = s.add(drill, 'A');
+    await s.out(drill, null, { by: 'Anna' });
+    await s.back(await s.out(drill, a));
+    await l.maintain(drill, 2);
+    await s.refuses(() => l.back(drill, a), 'Drill (S/N A) is not checked out. Scan a shelf or enter who gets it.');
+    await l.onto(drill, a);
+    assert.deepEqual([l.shelfOf(a), l.away(drill)], [l.shelf, [['Anna', 1, null]]]);
+});
+
 books('what was on the shelf is decided before the list: every piece of a kit comes back in one list', async (s) => {
     const l = lists(s);
     for (const locationId of [null, l.shelf, s.returns]) {

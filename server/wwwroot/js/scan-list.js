@@ -10,13 +10,15 @@
 // (scanKeys.field); decided gives back true if "Where to" was typed over or emptied by hand before. on.person(client):
 // optional, the person in "Where to" was changed by hand: the client chosen, or null for a typed name or an empty field.
 // on.typed(): optional, each key in it; what it gives back is undone for a scan. on.notice(message): optional, news that
-// is not an error. options.jobs: with the field for the job number. options.keep: the key under which the bookings on
+// is not an error. on.twice(message): optional, a piece with a serial number was scanned that is in the list; it counts
+// once. options.jobs: with the field for the job number. options.keep: the key under which the bookings on
 // their way or without an answer are kept on this device (see keeping).
 // options.account, options.name: the account the page is for and its name. Every request about a list names the account;
 // the server refuses it (409) when another account signed in on this device meanwhile.
 (function () {
     var core = window.scanListCore, MAX = core.MAX, keeping = core.keeping;
     var meaning = core.meaning, count = core.count, buttonText = core.buttonText, doneText = core.doneText, newId = core.newId, h = core.h;
+    var pieces = window.scanPieces;    // pieces with a serial number (#10)
     function icon(name) { return h('i', { class: 'bi ' + name }); }
 
     window.scanList = function (box, look, on, options) {
@@ -138,7 +140,7 @@
                 case 'clear': emptyList(); return;
                 case 'undo': undo(); return;
                 case 'remove': rows.splice(rows.indexOf(row), 1); break;
-                case 'minus': row.quantity = Math.max(1, row.quantity - 1); break;
+                case 'minus': core.setQuantity(row, row.quantity - 1); break;
                 case 'plus': row.quantity++; break;
                 case 'whose': row.recordId = +button.dataset.record; break;
                 case 'moveall': row.moveAll = !row.moveAll; break;
@@ -148,7 +150,7 @@
         });
         box.addEventListener('change', function (e) {
             if (!e.target.matches('[data-qty]') || busy() || e.target.hasAttribute('data-settled')) return;
-            drawn[+e.target.closest('[data-i]').dataset.i].quantity = core.quantity(e.target.value);
+            core.setQuantity(drawn[+e.target.closest('[data-i]').dataset.i], e.target.value);
             changed();
         });
 
@@ -188,7 +190,7 @@
         function changed() {
             requestId = newId();
             refused = null;
-            rows.forEach(function (row) { row.error = null; if (!row.recordId && !(target && target.place && target.place.check)) row.recordId = null; });    // 0, from the shelf: only into check
+            rows.forEach(function (row) { row.error = null; if (!row.recordId && !row.item.unit && !(target && target.place && target.place.check)) row.recordId = null; });    // 0, from the shelf: only into check, or a numbered piece
             draw();
         }
 
@@ -247,7 +249,7 @@
                     (on.notice || on.failed)(t('Not saved. The list can be changed again.'));
                     // Show what is out now, in case something changed meanwhile
                     rows.forEach(function (row) {
-                        itemStatus(row.item.id).then(function (item) {
+                        itemStatus(row.item.id, row.item.unit).then(function (item) {
                             if (!item || rows.indexOf(row) < 0) return;
                             row.item = item;
                             draw();
@@ -277,11 +279,12 @@
         }
 
         function draw() {
-            countBadge.textContent = rows.length;
             empty.classList.toggle('d-none', rows.length > 0 || !!emptied);
             undoBox.classList.toggle('d-none', !emptied);
             // The last scan on top, where it is seen. A quantity still being typed is kept.
             core.settle(rowsBox, drawn, !!busy());
+            pieces.lower(rows, target);
+            countBadge.textContent = rows.filter(isCounted).length;
             drawn = rows.slice();
             rowsBox.replaceChildren.apply(rowsBox, rows.map(rowNode).reverse());
             rowsBox.classList.toggle('opacity-75', !!busy());
@@ -301,27 +304,20 @@
             if (again) {
                 var node = rowsBox.querySelector('[data-i="' + rows.indexOf(again) + '"]');
                 again = null;
-                if (node) {
-                    node.setAttribute('data-again', '');
-                    node.style.boxShadow = '0 0 0 .3rem rgba(var(--bs-primary-rgb), .45)';
-                    setTimeout(function () { node.style.boxShadow = ''; node.removeAttribute('data-again'); }, 1500);
-                }
+                if (node) core.flash(node);
             }
         }
 
+        // Not a row that is in the list by serial number altogether: one line says so
+        function isCounted(row) { return row.quantity > 0; }
         function rowNode(row, i) {
+            if (!isCounted(row)) return h('div', { class: 'text-muted small mb-2', 'data-i': i, 'data-less': true }, row.item.name + ': ' + pieces.lessText(row));
             var item = row.item, m = meaning(row, target), problem = row.error || m.problem, failed = !!row.error || !!m.problem && !m.question;
             var maintenance = maintenanceWarning(item);
-            var whose = m.ask ? h.apply(null, ['div', { class: 'd-grid gap-1 my-1' }].concat(m.ask.map(function (r) {
-                var chosen = m.record === r;
-                return h('button', { type: 'button', class: (chosen ? look.chosen || look.btn + ' active' : look.btn) + ' text-start', 'data-act': 'whose', 'data-record': r.id, 'aria-pressed': String(chosen) },
-                    chosen ? icon('bi-check-circle-fill me-2') : null,
-                    h('span', { class: 'fw-semibold' }, r.checkedOutBy), h('span', { class: 'ms-1' }, '×' + r.quantity),
-                    h('span', { class: 'small ms-2' + (chosen ? '' : ' text-muted') }, (r.checkedOutAt ? fmtUtc(r.checkedOutAt, 'date') : '') + (r.jobNumber ? ' · ' + r.jobNumber : '')));
-            }))) : null;
+            var whose = m.ask ? core.choices(m, look) : null, less = pieces.lessText(row);
             var moveAll = m.canMoveAll ? h('button', { type: 'button', class: look.btn + ' w-100 my-1', 'data-act': 'moveall' },
                 row.moveAll ? t('Keep usual place {0}', item.location) : t('Move all pieces to {0} instead', target.place.name)) : null;
-            var quantity = m.kind === 'move' || m.kind === 'refused' ? null : h('div', { class: 'd-flex align-items-center gap-2 mt-1' },
+            var quantity = m.kind === 'move' || m.kind === 'refused' || item.unit ? null : h('div', { class: 'd-flex align-items-center gap-2 mt-1' },
                 h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'minus', 'aria-label': '−' }, '−'),
                 h('input', { type: 'number', min: '1', class: look.input + ' text-center', style: 'max-width:7rem', value: String(row.quantity), 'data-qty': true, readonly: !!busy(), 'aria-label': t('Quantity') }),
                 h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'plus', 'aria-label': '+' }, '+'));
@@ -330,12 +326,12 @@
                 h('div', { class: 'd-flex align-items-start gap-2' },
                     h('div', { class: 'flex-grow-1 text-break' },
                         h('div', { class: 'fw-semibold fs-5 lh-sm' }, item.name),
-                        h('div', { class: 'text-muted small' }, [item.sku, item.location].filter(Boolean).join(' · '))),
-                    h('button', { type: 'button', class: look.remove, 'data-act': 'remove', title: t('Remove'), 'aria-label': t('Remove {0} from the list', item.name) }, icon('bi-x-lg'))),
+                        h('div', { class: 'text-muted small' }, [item.unit && 'S/N ' + item.unit.serialNumber, item.sku, item.unit ? item.unit.location : item.location].filter(Boolean).join(' · '))),
+                    h('button', { type: 'button', class: look.remove, 'data-act': 'remove', title: t('Remove'), 'aria-label': t('Remove {0} from the list', pieces.title(item)) }, icon('bi-x-lg'))),
                 item.scanWarning ? h('div', { class: 'alert alert-warning py-1 px-2 my-1' }, icon('bi-exclamation-triangle-fill me-1'), item.scanWarning) : null,
                 maintenance ? h('div', { class: 'alert ' + maintenance.cls + ' py-1 px-2 my-1' }, icon('bi-tools me-1'), maintenance.text) : null,
                 h('div', { class: 'fw-semibold ' + (failed ? 'text-danger' : problem ? 'text-warning-emphasis' : 'text-primary-emphasis'), 'data-meaning': true }, problem || m.text),
-                whose, moveAll, quantity);
+                less ? h('div', { class: 'text-muted small', 'data-less': true }, less) : null, whose, moveAll, quantity);
         }
 
         function signedOut() { return t('You have been signed out. Nothing was saved.'); }
@@ -365,7 +361,7 @@
         }
 
         // at: when it was first sent
-        function build() { return { at: Date.now(), n: count(rows, target), target: target, body: core.request(requestId, rows, target, job ? job.value.trim() : null) }; }
+        function build() { rows = rows.filter(isCounted); return { at: Date.now(), n: count(rows, target), target: target, body: core.request(requestId, rows, target, job ? job.value.trim() : null) }; }
 
         function send() {
             if (sending || checking) return;
@@ -426,16 +422,16 @@
         }
 
         var list = {
-            // An item with its status. The same item again counts one more.
-            add: function (item) {
+            // An item with its status. The same item again counts one more; a piece with a serial number is there only once.
+            add: function (item, scan) {
                 if (busy()) { on.failed(busy()); return false; }
                 if (item.itemType === 2) { on.kit(item); return false; }
                 core.settle(rowsBox, drawn, false);    // before it counts one more
                 emptied = null;
-                var row = rows.find(function (r) { return r.item.id === item.id; });
+                var row = rows.find(function (r) { return pieces.same(r, item); }), twice = !!row && !!item.unit;
                 if (row) {
                     row.item = item;
-                    if (meaning(row, target).kind !== 'move') row.quantity++;
+                    if (!twice) { if (row.less || meaning(row, target).kind !== 'move') row.quantity++; else { row.moved = (row.moved || 0) + 1; if (scan) scan.isIdle = true; } }
                     // On top again, where it is seen
                     rows.splice(rows.indexOf(row), 1);
                     rows.push(row);
@@ -445,7 +441,16 @@
                     rows.push({ item: item, quantity: 1, recordId: null, moveAll: false, error: null });
                 }
                 changed();
+                if (twice && on.twice) on.twice(t('S/N {0} is already in the list.', item.unit.serialNumber));
                 return true;
+            },
+            // The label with the SKU on the box of a piece that is in the list: it was the same scan, so it counts one less, or
+            // nothing if that scan added none (scan: the camera's count of it, as add got it). row.moved: how many such scans the row has, one of them keeps it
+            uncount: function (item, scan) {
+                var row = rows.find(function (r) { return r.item.id === item.id && !r.item.unit; });
+                if (!row || busy()) return;
+                if (!scan.isIdle && row.quantity + (row.less || 0) > 1) row.quantity--; else if (row.moved) row.moved--; else rows.splice(rows.indexOf(row), 1);
+                changed();
             },
             setPlace: function (location) {
                 if (busy()) { on.failed(busy()); return false; }

@@ -8,6 +8,7 @@ import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
 import type { Json } from '../src/lib/dotnet-json.ts';
 import { openGroups } from '../src/stock/check.ts';
 import { itemById } from '../src/stock/item-row.ts';
+import { bookList } from '../src/stock/move.ts';
 import { checkOut, release } from '../src/stock/records.ts';
 import { list, row } from './scan-helpers.ts';
 import { NOW_TEXT, rows, sql } from './stock-helpers.ts';
@@ -321,4 +322,32 @@ books('several want the same piece: one gets it, the others read who has it', as
     assert.equal(answers.filter((r) => r.status === 'fulfilled').length, 1);
     assert.deepEqual([...new Set(answers.flatMap((r) => (r.status === 'rejected' ? [(r.reason as Error).message] : [])))], ['S/N A is already checked out to Sam.']);
     assert.deepEqual(s.counters(drill), { quantity: 5, checkedOut: 1, lost: 0 });
+});
+
+books('a long list of pieces of one group in check: the work for a row does not grow with the list', async (s) => {
+    const perRow: number[] = [];
+    for (const n of [10, 40]) {
+        const drill = s.drill('Drill', n);
+        for (let i = 0; i < n; i++) {
+            await s.out(drill, null, { by: 'Anna' });
+            await s.check(drill);
+        }
+        const units = Array.from({ length: n }, (_, i) => s.add(drill, `L${n}-${i}`, { CreatedAt: '2026-12-16 08:00:00' }));
+        await s.book((c) => {
+            const { db } = c, prepare = db.prepare;
+            let statements = 0;
+            db.prepare = (text) => {
+                statements++;
+                return prepare.call(db, text);
+            };
+            try {
+                bookList(c, list(units.map((unitId) => row(drill, 1, { unitId }))));
+            } finally {
+                db.prepare = prepare;
+            }
+            perRow.push(statements / n);
+        }, { batch: true });
+        assert.deepEqual([s.counters(drill).checkedOut, s.counts(drill)], [0, [n, 0, 0]]);
+    }
+    assert.ok(perRow[1]! <= perRow[0]!, `statements for each row: ${perRow.join(', ')}`);
 });

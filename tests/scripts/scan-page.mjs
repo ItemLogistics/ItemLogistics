@@ -89,7 +89,8 @@ export function several({ locked = '', answers = {}, target = null } = {}) {
     });
     const played = [], taken = [], alerts = [];
     const list = {
-        add: item => { if (item.itemType === 2) { on.kit(item); return false; } taken.push(item.name); return true; },
+        add: item => { if (item.itemType === 2) { on.kit(item); return false; } taken.push(item.unit ? item.name + ' ' + item.unit.serialNumber : item.name); return true; },
+        uncount: item => { const at = taken.lastIndexOf(item.name); if (at >= 0) taken.splice(at, 1); },
         setPlace: place => { taken.push('@' + place.name); return true; },
         setClient(client, keep) {
             base = client ? { person: client.displayName, clientId: client.id } : null;
@@ -135,16 +136,17 @@ export function several({ locked = '', answers = {}, target = null } = {}) {
 // from there], to the listeners in the browser's order. empty(field): emptied by hand. ms.at is the time of the page (event.timeStamp, performance.now()). A field that is
 // left tells of its change. settled() fails after a minute and the page stops waiting, so that the run ends.
 export const GONE = {};
-export function whole(codes) {
+export function whole(codes, { statuses = () => null, more = {} } = {}) {
     const end = Date.now() + 60000, ms = { at: 10000 }, asked = [], find = code => { asked.push(code); return Promise.resolve(codes[code]); };
     const played = [], messages = [], known = found => !found ? {} : found.displayName ? { client: found } : found.contents ? { location: found } : { items: [found] };
-    load(['client-pick.js', 'scan-list-core.js', 'scan-list.js', 'scan-keys.js', 'scan-several.js'], {
+    load(['client-pick.js', 'scan-pieces.js', 'scan-list-core.js', 'scan-list.js', 'scan-keys.js', 'scan-several.js'], {
         setTimeout: (f, after) => after < 60000 && Date.now() < end ? setTimeout(f, after) : 0,    // nor the 10 minutes of the client
         performance: { now: () => ms.at }, escHtml: text => text, modules: { jobs: true }, maintenanceWarning: () => null,
+        fmtUtc: date => date.slice(0, 10), itemStatus: (id, unit) => { asked.push([id, unit && unit.id]); return Promise.resolve(statuses(id, unit)); },
         isLocationLabel: code => /^LOC\d{5,}$/i.test(code),
         findItems: code => find(code).then(found => { if (found === GONE) throw 'This location no longer exists.'; return found ?? []; }),
         apiGet: url => find(decodeURIComponent(url.split('=')[1])).then(found => ({ items: [], client: null, location: null, locationGone: found === GONE, ...(found === GONE ? {} : known(found)) })),
-        scanFeedback: { play: kind => played.push(kind), wake() {} }
+        scanFeedback: { play: kind => played.push(kind), wake() {} }, ...more
     });
     const box = element(), alertBox = element(), field = element('input', 'text'), pickBox = element();
     pickBox.querySelector = () => element('button');
@@ -179,7 +181,16 @@ export function whole(codes) {
     };
     const empty = el => type(el, [...el.value].map(() => ['Backspace', 150]));
     scans.toggle();
-    return { scans, picked, who, job, type, empty, ms, asked, played, messages, alertBox, find };
+    // A button of the list by its act, or of a row by its number; the rows as they are shown, the last scan first
+    const row = el => 'data-i' in el.attributes, inRows = () => all(box).filter(row);
+    const click = (act, i) => {
+        const at = i === undefined ? null : inRows().find(el => el.attributes['data-i'] === String(i));
+        const button = all(at || box).find(el => el.attributes['data-act'] === act), dataset = { act, record: button.attributes['data-record'] };
+        const target = { dataset, disabled: button.disabled, closest: selector => selector === '[data-act]' ? target : at && { dataset: { i } } };
+        box.listeners.click.forEach(listener => listener({ target }));
+    };
+    const rows = () => inRows().map(el => el.textContent), button = act => all(box).find(el => el.attributes['data-act'] === act);
+    return { page, box, scans, picked, who, job, type, empty, ms, asked, played, messages, alertBox, find, click, rows, button };
 }
 // The keys of a scanner: gaps between the first keys, 8 ms between the others, then Enter
 export const scanned = (code, slow = [], first = 1000) => [...code, 'Enter'].map((key, i) => [key, i === 0 ? first : slow[i - 1] ?? 8]);
