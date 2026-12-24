@@ -48,7 +48,7 @@ test('Admin and Manager import, as themselves; the box gives numbers; the log ha
     assert.deepEqual(await f.send(form(FILE)), result('ok:1 item imported successfully.'));
     const numbered = `${HEADER}Reusable,Saw,1,,,Shelf,Tools\nTable,Secret name,1\n`;
     assert.deepEqual(await f.send(form(numbered, { giveNumbers: 'true' }), { roles: 'Admin' }), result("warn:1 imported, 1 failed. Row 3: Type must be 'Reusable' or 'Consumable' (got 'Table')."));
-    assert.deepEqual(await f.send(form(numbered, { giveNumbers: 'false' }), { culture: 'de' }), result("warn:1 importiert, 1 fehlgeschlagen. Zeile 3: In der Spalte „Type“ muss „Reusable“ oder „Consumable“ stehen (gefunden: „Table“)."));
+    assert.deepEqual(await f.send(form(numbered, { giveNumbers: 'false' }), { culture: 'de' }), result("warn:1 importiert, 1 fehlgeschlagen. Zeile 3: Die Art muss „Mehrweg“ (Reusable) oder „Verbrauch“ (Consumable) sein (gefunden: „Table“)."));
     assert.deepEqual([1, 2, 3].map((id) => [f.item(id)['SKU'], f.item(id)['CreatedByUserId']]), [[null, 2], ['IT-007', 2], [null, 2]]);
     assert.deepEqual([...new Set(f.logs().map((l) => `${String(l['UserId'])} ${String(l['Username'])}`))], ['2 kim-ü']);
     assert.deepEqual(f.lines[1], ['info', 'items imported from a file', { imported: 1, refused: 1 }]);

@@ -982,7 +982,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <pre><code>Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags</code></pre>
       <table>
         <tr><th>Column</th><th>Required</th><th>Notes</th></tr>
-        <tr><td>Type</td><td>Yes</td><td><code>Reusable</code> or <code>Consumable</code> (case-insensitive). Kits cannot be imported from CSV; build them in the app instead.</td></tr>
+        <tr><td>Type</td><td>Yes</td><td><code>Reusable</code> or <code>Consumable</code>, or in German <code>Mehrweg</code> or <code>Verbrauch</code> (case-insensitive). Kits cannot be imported from CSV; build them in the app instead.</td></tr>
         <tr><td>Name</td><td>Yes</td><td>Item name</td></tr>
         <tr><td>Quantity</td><td>Yes</td><td>Whole number, 0 or higher. If the row ends before this column, the quantity is 0</td></tr>
         <tr><td>MinimumQuantity</td><td>No</td><td>Defaults to 0</td></tr>

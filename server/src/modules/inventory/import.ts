@@ -12,13 +12,13 @@
 // A quotation mark in the wrong place refuses the whole file (lib/item-csv.ts): it can swallow the rows behind it.
 import { short } from '../../lib/csv-columns.ts';
 import { parseDateInput } from '../../lib/date-input.ts';
-import { equalsIgnoreCase, isBlank, trimNet, upperOrdinal } from '../../lib/dotnet-case.ts';
+import { equalsIgnoreCase, isBlank, toLowerNet, trimNet, upperOrdinal } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { turn } from '../../lib/event-loop.ts';
 import { BadQuote, itemCsvForm, itemCsvRecords, type ItemCsvRecord, type Separator } from '../../lib/item-csv.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';
 import { checkNew, insertNew, type NewItem } from '../../stock/item-write.ts';
-import { CONSUMABLE, REUSABLE } from '../../stock/items.ts';
+import { CONSUMABLE, REUSABLE, type ItemType } from '../../stock/items.ts';
 import { Names } from '../../stock/names.ts';
 import type { Translate, TranslatePlural } from '../texts/catalog.ts';
 import { columnNotes, itemColumns, MINIMUM, type ItemColumns } from './import-columns.ts';
@@ -58,7 +58,10 @@ export interface ImportFile {
 // The export puts an apostrophe before a cell a spreadsheet would run, or that would read like one with it (reports/csv.ts)
 const cellText = (cell: string): string => trimNet(cell.replace(/^'(?='*[=+\-@\t\r\n＝＋－＠])/, ''));
 
-const isType = (text: string): boolean => ['Consumable', 'Reusable', 'Kit'].some((type) => equalsIgnoreCase(type, trimNet(text.replaceAll('"', ''))));
+/** The kinds an import takes, by the names of the file format and as the German pages call them. */
+const KINDS = new Map<string, ItemType>([['consumable', CONSUMABLE], ['verbrauch', CONSUMABLE], ['reusable', REUSABLE], ['mehrweg', REUSABLE]]);
+const kindOf = (text: string): ItemType | undefined => KINDS.get(toLowerNet(text));
+const isType = (text: string): boolean => { const type = trimNet(text.replaceAll('"', '')); return kindOf(type) !== undefined || equalsIgnoreCase(type, 'Kit'); };
 
 /** Whether a cell holds rows: a mark was left out, and one further down closed the cell. Every good row has its type at this place. */
 const swallowed = (cell: string, separator: Separator, type = 0): boolean => /[\r\n]/.test(cell) && cell.split(/\r\n|\r|\n/).slice(1).some((line) =>
@@ -107,8 +110,8 @@ function rowOf({ line, cells: written }: ItemCsvRecord, cells: readonly (string 
     if (written.length < 2) return t('Row {0}: too few columns.', line);
     if (name === '') return t('Row {0}: Name is required.', line);
     if (equalsIgnoreCase(type, 'Kit')) return t("Row {0}: Kits can't be imported from CSV; build them in the app.", line);
-    const reusable = equalsIgnoreCase(type, 'Reusable');
-    if (!reusable && !equalsIgnoreCase(type, 'Consumable'))
+    const kind = kindOf(type);
+    if (kind === undefined)
         return t("Row {0}: Type must be 'Reusable' or 'Consumable' (got '{1}').", line, short(type, CELL));
     const quantity = tryParseInt(cells[2] ?? '0');
     if (quantity === null || quantity < 0) return t('Row {0}: Quantity must be a non-negative integer.', line);
@@ -117,7 +120,7 @@ function rowOf({ line, cells: written }: ItemCsvRecord, cells: readonly (string 
     return {
         line, category: at(6) || null,
         item: {
-            name, quantity, minimum: tryParseInt(at(3)) ?? 0, type: reusable ? REUSABLE : CONSUMABLE, sku: at(4) || null, location: at(5) || null,
+            name, quantity, minimum: tryParseInt(at(3)) ?? 0, type: kind, sku: at(4) || null, location: at(5) || null,
             locationRequired: false, metadataId: null, expiry: expiry || null, description: at(8) || null, scanWarning: at(9) || null,
             tags: at(10).split(/[;,]/).map(trimNet).filter((tag) => tag !== ''), allowPartial: false,
         },
