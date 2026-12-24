@@ -63,7 +63,7 @@ export const inventoryFrame = (ctx: PageContext, view: InventoryView) => (body: 
 /** What ?row= answers: the chips with their numbers and the rows, none if the item is gone. inventory-list.js puts them in their places. */
 export const rowAnswer = (ctx: PageContext, { query, list }: InventoryView): Html => html`${chips(ctx, query, list)}
 <table>
-    <tbody>${join(list.asked.map((row) => itemRow(ctx.texts, row)))}
+    <tbody>${join(list.asked.map((row) => itemRow(ctx, row)))}
     </tbody>
 </table>
 `;

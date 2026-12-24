@@ -1,8 +1,15 @@
 // Pieces in check (#9): a check place has them instead of a person until somebody releases them. The texts for them, on every
 // page that shows checkouts.
+// A location can be inside another one (#23). Where a person reads where something is, all of them are named, as in
+// place-tree.ts: "Box 3, on Box 7, on Shelf A". at: { location, locationIn } of an answer, an item or one piece; '' for none.
+window.placeText = function (at) {
+    return !at.location ? '' : [at.location].concat(at.locationIn || []).reduceRight(function (outer, inner) { return t('{0}, on {1}', inner, outer); });
+};
+// The check place a record is at, with the places that is in; '' when it is gone
+window.checkPlace = function (record) { return placeText({ location: record.check.name, locationIn: record.check.locationIn }); };
 // Who has the pieces of a checkout, and what the button beside it says.
 window.holderText = function (record) {
-    return !record.check ? record.checkedOutBy : record.check.name ? t('In check: {0}', record.check.name) : t('In check');
+    return !record.check ? record.checkedOutBy : record.check.name ? t('In check: {0}', checkPlace(record)) : t('In check');
 };
 window.returnText = function (record) { return record.check ? t('OK, back to stock') : t('Check In'); };
 // What is with people, without the pieces in check, and the line under the numbers that names those.
@@ -26,7 +33,7 @@ window.showLocationCard = function (box, location, item, look, on) {
     } else if (item && location.canMove && !location.check && !(unit && unit.state === 'removed')) {
         offer = '<div class="alert alert-primary py-2 px-3 mb-3">' +
             '<div><span class="fw-semibold">' + name + '</span> ' +
-            '<span class="small">(' + (place ? t('now: {0}', escHtml(place)) : t('no location yet')) + ')</span></div>' +
+            '<span class="small">(' + (place ? t('now: {0}', escHtml(placeText(unit || item))) : t('no location yet')) + ')</span></div>' +
             (isOut ? '<div class="small">' + t('This changes its usual place. What is checked out stays checked out.') + '</div>' : '') +
             '<button type="button" class="' + look.move + ' mt-2" data-move><i class="bi bi-geo-alt me-1"></i>' +
             t('Move to {0}', escHtml(location.name)) + '</button></div>';

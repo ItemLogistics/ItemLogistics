@@ -5,6 +5,7 @@ import { test, type TestContext } from 'node:test';
 import { openDb, type Db } from '../src/db/sqlite.ts';
 import { toJson } from '../src/lib/dotnet-json.ts';
 import { jobHistory } from '../src/modules/jobs/job-history.ts';
+import { itemForm } from '../src/stock/item-form.ts';
 import { itemStatus, type TypeAs } from '../src/stock/status.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { add, addItem, addPart, addRecord, addTag, addUnit, AT, CONSUMABLE, KIT, REUSABLE, type Cells } from './stock-read-helpers.ts';
@@ -168,6 +169,8 @@ test('the places above that of an item, and above a check place only for what is
     write(file, ['UPDATE Locations SET ParentId = 2 WHERE Id = 3'], ['UPDATE Locations SET ParentId = 1 WHERE Id IN (2, 4)']);
     const after = status(db, 1);
     assert.deepEqual([after.location, after.locationIn], ['Box 7', ['Shelf A', 'Workshop']]);
+    const { item } = itemForm(db, 'en', 1) as { item: { locationIn?: string[] } };
+    assert.deepEqual([item.locationIn, 'locationIn' in (itemForm(db, 'en', 2) as { item: object }).item], [['Shelf A', 'Workshop'], false], 'the edit window has them too');
     assert.deepEqual(after.activeCheckouts.map((r: { check?: object }) => r.check),
         [{ id: 4, name: 'Returns', locationIn: ['Workshop'] }, undefined, { id: null, name: null }]);
     assert.deepEqual(after.lostCheckouts[0].check, { id: 4, name: 'Returns' }, 'where it was last');

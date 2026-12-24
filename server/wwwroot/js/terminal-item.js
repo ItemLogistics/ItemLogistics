@@ -6,7 +6,7 @@ function loadItem(item) {
     hideAllCards();
     $('term-result').classList.remove('d-none');
     $('term-item-name').textContent = item.name;
-    $('term-item-meta').textContent = item.unit ? item.sku || '' : (item.location || '') + (item.sku ? ' · ' + item.sku : '');
+    $('term-item-meta').textContent = item.unit ? item.sku || '' : placeText(item) + (item.sku ? ' · ' + item.sku : '');
 
     // Scan warning
     if (item.scanWarning) {

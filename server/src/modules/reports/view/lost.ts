@@ -6,7 +6,7 @@ import { attrs, html, type Html } from '../../../pages/html.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { isBlank } from '../../../lib/dotnet-case.ts';
 import type { Days } from '../query.ts';
-import { serialLine } from './marks.ts';
+import { placeCell, serialLine } from './marks.ts';
 import { pager, PAGERS, periodText, zoneNote } from './pagers.ts';
 
 function writtenOffHead(ctx: PageContext, days: Days, total: number): Html {
@@ -48,13 +48,13 @@ function lostHead(ctx: PageContext, total: number): Html {
 </div>`;
 }
 
-const rowOf = (row: LostRow, writtenOff: boolean): Html => html`
+const rowOf = (ctx: PageContext, row: LostRow, writtenOff: boolean): Html => html`
                     <tr data-search="${row.itemName} ${row.lastCheckedOutBy} ${row.clientName ?? ''} ${row.itemLocation ?? ''} ${row.writtenOffBy ?? ''}${row.serial === null ? '' : ` ${row.serial}`}">
                         <td class="fw-semibold">
                             ${row.itemName}${serialLine(row.serial)}${writtenOff && !isBlank(row.notes) ? html`
                             <div class="text-muted small fw-normal text-break" style="min-width:10rem">${row.notes}</div>` : ''}
                         </td>
-                        <td class="text-muted small">${row.itemLocation ?? '-'}</td>
+                        <td class="text-muted small">${placeCell(ctx, row.itemLocation)}</td>
                         <td>${row.lastCheckedOutBy}</td>
                         <td class="text-muted small d-none d-md-table-cell">${row.clientName ?? '-'}</td>
                         <td class="text-end fw-bold il-paper-bad">${row.quantity}</td>
@@ -84,7 +84,7 @@ export function* lostTab(ctx: PageContext, view: Days & { readonly writtenOff: b
                     <tr><th>${t('Item')}</th><th>${t('Location')}</th><th>${t('Last With')}</th><th class="d-none d-md-table-cell">${t('Client')}</th><th class="text-end">${t('Qty')}</th><th>${t('Date Lost')}</th>${writtenOff ? html`<th>${t('Written off')}</th>` : ''}</tr>
                 </thead>
                 <tbody id="rlost-tbody">`;
-    yield* report.rows.values().map((row) => rowOf(row, writtenOff));
+    yield* report.rows.values().map((row) => rowOf(ctx, row, writtenOff));
     yield html`
                 </tbody>
             </table>

@@ -7,10 +7,11 @@ import type { PageContext } from '../../../pages/context.ts';
 import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../../../lib/collate.ts';
+import { holderIn } from '../../../stock/check-places.ts';
 import { endedAt } from '../../../stock/checkouts.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import { CHECKOUT_STATES, type CheckoutState } from '../query.ts';
-import { mark, serialLine, standing } from './marks.ts';
+import { mark, placeCell, serialLine, standing } from './marks.ts';
 import { pager, PAGERS, periodText, standingText, zoneNote } from './pagers.ts';
 
 /** The rows the pager shows first. The browser is much faster if the others start hidden. */
@@ -113,9 +114,9 @@ function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boole
                             <div class="text-muted small fw-normal">${t('Kit: {0}', row.kitName)}</div>`}${row.jobNumber === null ? '' : html`
                             <div class="text-muted small fw-normal">${t('Job {0}', row.jobNumber)}</div>`}
                         </td>${onlyOut ? html`
-                        <td class="text-muted small d-none d-md-table-cell">${row.itemLocation ?? '-'}</td>` : ''}
+                        <td class="text-muted small d-none d-md-table-cell">${placeCell(ctx, row.itemLocation)}</td>` : ''}
                         <td class="text-muted small d-none d-lg-table-cell">${row.sku ?? '-'}</td>
-                        <td>${row.checkedOutBy}</td>
+                        <td>${row.checkPlace === null ? row.checkedOutBy : holderIn(t)(ctx.place(row.checkPlace))}</td>
                         <td class="text-muted small d-none d-md-table-cell">${row.clientName ?? '-'}</td>
                         <td class="text-end d-none d-sm-table-cell">${row.quantity}</td>
                         <td class="small d-none d-md-table-cell">${utcTime(row.checkedOutAt, 'date')}</td>${onlyOut ? html`

@@ -5,7 +5,7 @@ import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import { cultureCompare, sortBy } from '../../../lib/collate.ts';
 import type { ReportItem } from '../../../stock/items.ts';
 import { typeName } from '../data/stock.ts';
-import { kind } from './marks.ts';
+import { kind, placeCell } from './marks.ts';
 import { inCheckLine, kitOption, pager, PAGERS, placeOptions } from './pagers.ts';
 
 export interface CountRow {
@@ -27,7 +27,7 @@ function row(ctx: PageContext, { item, available }: CountRow, inCheck: number, o
                         data-search="${[item.name, item.sku ?? '', item.location ?? '', ...own.keys()].join(' ')}">
                         <td class="fw-semibold">${item.name}</td>
                         <td class="text-muted small d-none d-md-table-cell">${item.sku ?? '-'}</td>
-                        <td class="text-muted small d-none d-md-table-cell">${item.location ?? '-'}${join(shelves.map(([shelf, pieces]) => html`<div>${shelf}: ${pieces}</div>`))}</td>
+                        <td class="text-muted small d-none d-md-table-cell">${placeCell(ctx, item.location)}${join(shelves.map(([shelf, pieces]) => html`<div>${ctx.place(shelf)}: ${pieces}</div>`))}</td>
                         <td class="d-none d-md-table-cell">${kind(ctx, type)}</td>
                         <td class="text-end d-none d-sm-table-cell">${item.quantity}</td>
                         <td class="text-end">${available}${inCheckLine(ctx.texts, inCheck)}</td>

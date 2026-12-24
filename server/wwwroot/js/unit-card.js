@@ -52,7 +52,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
         var parts = ['<div><span class="fw-bold fs-5">' + escHtml(serialText({ unit: unit })) + '</span>' +
             (unit.state === 'removed' ? '' : ' <span class="ms-2" data-state="' + unit.state + '">' + unitState(unit) + '</span>') + '</div>'];
         if (unit.state === 'removed') parts.push('<div class="mt-1">' + t('This number was removed from the item.') + '</div>');
-        else parts.push('<div class="text-muted" data-place><i class="bi bi-geo-alt me-1"></i>' + escHtml(unit.location || t('no location yet')) + '</div>');
+        else parts.push('<div class="text-muted" data-place><i class="bi bi-geo-alt me-1"></i>' + escHtml(placeText(unit) || t('no location yet')) + '</div>');
 
         if (unit.state === 'out' || unit.state === 'check')
             parts.push(row('<span data-holder><b>' + escHtml(holderText(record)) + '</b> <span class="text-muted">' + withJob(record, [day(record.checkedOutAt)]) + '</span></span>',
@@ -66,7 +66,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
         if (unit.state === 'free' && can.book) {
             if (item.availableQuantity < 1) parts.push('<div class="mt-2" data-problem>' + escHtml(scanPieces.notThere(item)) + '</div>');
             mayBe(item).forEach(function (r) {
-                parts.push('<div data-one>' + row(escHtml(r.check ? t('It was in check at {0}', r.check.name || '-') : t('This is the one from {0}', r.checkedOutBy)) +
+                parts.push('<div data-one>' + row(escHtml(r.check ? t('It was in check at {0}', checkPlace(r) || '-') : t('This is the one from {0}', r.checkedOutBy)) +
                     ' <span class="text-muted">' + withJob(r, [day(r.checkedOutAt)]) + '</span>', button('link-back', r, returnText(r), 'box-arrow-in-down')) + '</div>');
             });
             var lost = can.manage ? (item.lostCheckouts || []).filter(function (r) { return !r.unit; }) : [];

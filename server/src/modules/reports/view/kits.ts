@@ -5,7 +5,7 @@ import type { PageContext } from '../../../pages/context.ts';
 import { html, join, type Html } from '../../../pages/html.ts';
 import type { ReportItem } from '../../../stock/items.ts';
 import type { Shortfall } from '../../../stock/kits.ts';
-import { figures, kind, mark } from './marks.ts';
+import { figures, kind, mark, placeCell } from './marks.ts';
 
 /** A line of what is missing: the item, what about it, and the pieces it is short of. */
 function line(ctx: PageContext, item: ReportItem, text: string, short: Html | string): Html {
@@ -31,7 +31,7 @@ const row = (ctx: PageContext, incomplete: IncompleteKit): Html => {
                         <tr>
                             <td class="fw-semibold align-middle">${kit.name}</td>
                             <td class="text-muted small d-none d-md-table-cell align-middle">${kit.sku ?? '-'}</td>
-                            <td class="text-muted small d-none d-md-table-cell align-middle">${kit.location ?? '-'}</td>
+                            <td class="text-muted small d-none d-md-table-cell align-middle">${placeCell(ctx, kit.location)}</td>
                             <td class="text-end align-middle"><span class="il-boxed">${buildable}</span></td>
                             <td>${memberCount === 0 ? html`
                                 <span class="text-muted small">${ctx.texts.t('No items linked to this kit yet.')}</span>` : html`

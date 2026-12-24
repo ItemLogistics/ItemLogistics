@@ -390,7 +390,7 @@ function showPickDialog(results, query, before) {
         if (r.displayName) return '<button type="button" class="btn il-btn text-start" onclick="pickListedClient()">' +
             '<i class="bi bi-person"></i><span>' + escHtml(r.displayName) + '</span></button>';
         return '<button type="button" class="btn il-btn text-start" onclick="lookupById(' + r.id + (r.unit ? ', { id: ' + r.unit.id + ' }' : '') + ')">' +
-            '<span>' + escHtml(r.name) + '</span>' + (r.unit ? '<span class="il-pick-say">' + escHtml(serialText(r)) + '</span>' : '') + (r.location ? '<span class="il-pick-say">' + escHtml(r.location) + '</span>' : '') +
+            '<span>' + escHtml(r.name) + '</span>' + (r.unit ? '<span class="il-pick-say">' + escHtml(serialText(r)) + '</span>' : '') + (r.location ? '<span class="il-pick-say">' + escHtml(placeText(r)) + '</span>' : '') +
             '<span class="il-pick-say ms-auto">' + t('{0} avail', Math.max(0, r.availableQuantity)) + '</span></button>';
     }).join('') + (results.first ? '<p class="small text-muted mt-2 mb-0">' + escHtml(t('These are the first {0} hits. More words narrow the search down.', results.first)) + '</p>' : '');
 }

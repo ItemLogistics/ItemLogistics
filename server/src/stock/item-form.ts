@@ -9,6 +9,7 @@ import { flag, intOrNull, textOrNull } from './dto.ts';
 import { inCheckOf } from './check-places.ts';
 import { availableOf, itemById } from './item-row.ts';
 import { int32, isLowStock, KIT } from './items.ts';
+import { locationIn, placesAbove } from './place-tree.ts';
 import { kitLines, typeJson } from './status.ts';
 import { pieceCounts } from './units.ts';
 
@@ -29,7 +30,7 @@ export const formCategories = (db: Db): FormCategory[] =>
 
 /**
  * InventoryItemDto; null without the item. Only while something of it is in check (#9) there is inCheck, the number of those pieces,
- * and only with numbered pieces (#10) serials, as in its status.
+ * only with numbered pieces (#10) serials, and only when its place is inside another one (#23) locationIn, as in its status.
  */
 function itemJson(db: Db, id: number): Json | null {
     const item = itemById(db, id);
@@ -47,6 +48,7 @@ function itemJson(db: Db, id: number): Json | null {
         metadataCategory: item.product?.category ?? null, metadataDescription: item.product?.description ?? null,
         allowPartial: item.allowPartial, buildableQuantity: kit ? available : 0, components: kit ? kitLines(item, 'name') : null,
         locationRequired: item.locationRequired, ...(inCheck === 0 ? {} : { inCheck }), ...(serials === null ? {} : { serials: { ...serials } }),
+        ...locationIn(placesAbove(db), item.location),
     };
 }
 

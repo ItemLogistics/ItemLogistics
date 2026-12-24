@@ -120,7 +120,7 @@ const reportItem = (v: string): ReportItem => ({
     description: v, scanWarning: v,
 });
 const checkoutRow = (v: string): CheckoutRow => ({
-    id: 1, itemId: 1, itemName: v, itemLocation: v, sku: v, kitName: v, checkedOutBy: v, storedBy: v, clientId: 7, clientName: v, quantity: 1, checkedOutAt: TIME,
+    id: 1, itemId: 1, itemName: v, itemLocation: v, sku: v, kitName: v, checkedOutBy: v, checkPlace: null, storedBy: v, clientId: 7, clientName: v, quantity: 1, checkedOutAt: TIME,
     checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v,
 });
 const lostRow = (v: string): LostRow => ({
@@ -143,7 +143,7 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
         overdueCount: 1, dueSoonCount: 0, outCount: 1,
     }),
     checkout: (v) => checkoutsTab(ctx, {
-        filter: { show: 'Out', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false }, rows: [checkoutRow(v)],
+        filter: { show: 'Out', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false }, rows: [checkoutRow(v), { ...checkoutRow(v), standing: 'In check', checkPlace: v }],
         clients: new Map([[7, { name: v, number: v }]]),
     }),
     jobs: (v) => jobsTab(ctx, { client: v, jobNumber: v, item: v, show: 'All' }, [{

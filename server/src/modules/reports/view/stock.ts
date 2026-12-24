@@ -5,7 +5,7 @@ import type { PageContext } from '../../../pages/context.ts';
 import { html, type Html } from '../../../pages/html.ts';
 import { daysBetween } from '../../../lib/zone.ts';
 import { typeName, type StockReport, type StockRow } from '../data/stock.ts';
-import { figures, kind, mark } from './marks.ts';
+import { figures, kind, mark, placeCell } from './marks.ts';
 import { inCheckLine, kitOption, pager, PAGERS } from './pagers.ts';
 
 /** An expiry up to so many days ahead is marked. */
@@ -30,7 +30,7 @@ function row(ctx: PageContext, { item, available, low }: StockRow, today: string
                         <td class="fw-semibold">${item.name}</td>
                         <td class="d-none d-md-table-cell">${kind(ctx, type)}</td>
                         <td class="text-muted small d-none d-lg-table-cell">${item.sku ?? '-'}</td>
-                        <td class="text-muted small d-none d-md-table-cell">${item.location ?? '-'}</td>
+                        <td class="text-muted small d-none d-md-table-cell">${placeCell(ctx, item.location)}</td>
                         <td class="text-end d-none d-lg-table-cell">${item.quantity}</td>
                         <td class="text-end fw-semibold ${low ? 'il-warn il-paper-bad' : 'il-paper-ok'}">${available}${inCheckLine(ctx.texts, inCheck)}</td>
                         <td class="text-end il-paper-warn d-none d-lg-table-cell">${out > 0 ? out : '-'}</td>

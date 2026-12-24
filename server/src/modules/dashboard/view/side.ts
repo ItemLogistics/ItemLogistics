@@ -43,14 +43,14 @@ function available(ctx: PageContext, s: DashboardSummary): Html {
 
 const PREV = html`<i class="bi bi-chevron-left" aria-hidden="true"></i></button>`, NEXT = html`<i class="bi bi-chevron-right" aria-hidden="true"></i></button>`;
 
-function otherOut(texts: Texts, s: DashboardSummary): Html | string {
-    const { t, tn } = texts, { otherOut: list } = s;
+function otherOut(ctx: PageContext, s: DashboardSummary): Html | string {
+    const { texts } = ctx, { t, tn } = texts, { otherOut: list } = s;
     if (list.count === 0) return '';
     return html`
     <section>
         <div class="il-bar"><h2>${t('Other checkouts')}</h2><span class="il-cnt">${list.count}</span><span class="il-all">${all(texts, s.items.out, html`state=out`)}</span></div>
         <ul id="co-rows">${join(list.rows.map((r) => html`
-            <li class="il-line">${opener(r.itemId, r.itemName, line(r.isKit ? t('Kit') : null, serialPart(r.serial), holder(texts, r), pieces(texts, r.quantity), r.itemLocation))}<span class="il-when">${
+            <li class="il-line">${opener(r.itemId, r.itemName, line(r.isKit ? t('Kit') : null, serialPart(r.serial), holder(texts, r), pieces(texts, r.quantity), ctx.place(r.itemLocation)))}<span class="il-when">${
         r.daysOut <= 0 ? t('today') : tn(r.daysOut, '{0} day ago', '{0} days ago')}</span></li>`))}
         </ul>
         <div class="il-turn" id="co-pg-bar"><span id="co-pg-range"></span>${list.rows.length <= 10 ? '' : html`
@@ -66,7 +66,7 @@ function lost(ctx: PageContext, s: DashboardSummary): Html | string {
     <section>
         <div class="il-bar"><h2>${t('Lost Items')}</h2><span class="il-all">${reports(ctx) ? html`<a href="/Reports?tab=lost">${t('View report')}</a>` : ''}${all(texts, s.items.lost, html`state=lost`)}</span></div>
         <ul id="lost-rows">${join(list.rows.map((r) => html`
-            <li class="il-line">${opener(r.itemId, r.itemName, line(serialPart(r.serial), html`${t('Last With')}: <span>${r.lastCheckedOutBy}</span>`, r.itemLocation, THtml('Since {0}', utcTime(r.lostAt, 'date'))))}<b class="il-bad">${
+            <li class="il-line">${opener(r.itemId, r.itemName, line(serialPart(r.serial), html`${t('Last With')}: <span>${r.lastCheckedOutBy}</span>`, ctx.place(r.itemLocation), THtml('Since {0}', utcTime(r.lostAt, 'date'))))}<b class="il-bad">${
         tn(r.quantity, '{0} piece', '{0} pieces')}</b></li>`))}
         </ul>
         <div class="il-turn" id="lost-pg-bar"><span id="lost-pg-range"></span>${list.rows.length <= 10 ? '' : html`
@@ -77,7 +77,7 @@ function lost(ctx: PageContext, s: DashboardSummary): Html | string {
 
 export const side = (ctx: PageContext, s: DashboardSummary): Html => html`
 <div class="il-beside">${available(ctx, s)}
-    <div class="il-beside" data-fresh="side">${otherOut(ctx.texts, s)}${lost(ctx, s)}
+    <div class="il-beside" data-fresh="side">${otherOut(ctx, s)}${lost(ctx, s)}
     </div>
 </div>`;
 

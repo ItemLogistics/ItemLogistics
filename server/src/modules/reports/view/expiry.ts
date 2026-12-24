@@ -4,13 +4,13 @@ import type { ExpiryRow } from '../data/stock.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { shortDate } from '../../../pages/dates.ts';
 import { html, type Html } from '../../../pages/html.ts';
-import { mark } from './marks.ts';
+import { mark, placeCell } from './marks.ts';
 import { pager, PAGERS } from './pagers.ts';
 
-const about = ({ item }: ExpiryRow): Html => html`
+const about = (ctx: PageContext, { item }: ExpiryRow): Html => html`
                             <td class="fw-semibold">${item.name}</td>
                             <td class="small text-muted d-none d-md-table-cell">${item.category ?? '-'}</td>
-                            <td class="small text-muted">${item.location ?? '-'}</td>
+                            <td class="small text-muted">${placeCell(ctx, item.location)}</td>
                             <td class="small text-muted d-none d-md-table-cell">${item.sku ?? '-'}</td>
                             <td class="text-end">${item.quantity}</td>`;
 
@@ -31,7 +31,7 @@ function* expiredItems(ctx: PageContext, rows: readonly ExpiryRow[]): Generator<
                     </thead>
                     <tbody id="rexp-tbody">`;
     yield* rows.values().map((row) => html`
-                        <tr class="il-paper-bad">${about(row)}
+                        <tr class="il-paper-bad">${about(ctx, row)}
                             <td class="small">${mark('bad', 'calendar-x', shortDate(ctx.texts, row.expiry))}</td>
                         </tr>`);
     yield html`
@@ -54,7 +54,7 @@ function* expiringItems(ctx: PageContext, rows: readonly ExpiryRow[]): Generator
                     </thead>
                     <tbody id="rexpiring-tbody">`;
     yield* rows.values().map((row) => html`
-                        <tr class="${row.days <= 30 ? 'il-paper-warn' : ''}">${about(row)}
+                        <tr class="${row.days <= 30 ? 'il-paper-warn' : ''}">${about(ctx, row)}
                             <td class="small">${shortDate(ctx.texts, row.expiry)}</td>
                             <td>${mark(row.days <= 7 ? 'bad' : row.days <= 30 ? 'warn' : null, 'clock-history', tn(row.days, '{0} day', '{0} days'))}</td>
                         </tr>`);

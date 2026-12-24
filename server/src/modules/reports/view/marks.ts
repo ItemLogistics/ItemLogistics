@@ -29,6 +29,9 @@ export const standing = (ctx: PageContext, state: Standing): Html => mark(...STA
 export const serialLine = (serial: string | null): Html | string => (serial === null ? '' : html`
                             <div class="text-muted small fw-normal text-break">S/N ${serial}</div>`);
 
+/** Where something is, with the places that place is in (#23), in a cell of a table; a dash without a place. */
+export const placeCell = (ctx: PageContext, name: string | null): string => (name === null ? '-' : ctx.place(name));
+
 /** The figures above a list: a number and what it counts. */
 export const figures = (...all: readonly (readonly [number, string])[]): Html => html`
     <div class="il-sheet il-rep-figs mb-3 no-print">${join(all.map(([number, text]) => html`

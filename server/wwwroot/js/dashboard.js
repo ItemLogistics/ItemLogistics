@@ -56,7 +56,7 @@ function renderAvailItems() {
     var start = (availPage - 1) * availPageSize, end = Math.min(start + availPageSize, total);
     document.getElementById('avail-rows').innerHTML = shown.slice(start, end).map(function (item) {
         var name = escHtml(item.name), free = Math.max(0, item.availableQuantity);
-        var below = [item.location, item.categoryName].filter(Boolean).map(function (text) { return '<span>' + escHtml(text) + '</span>'; }).join(' · ');
+        var below = [placeText(item), item.categoryName].filter(Boolean).map(function (text) { return '<span>' + escHtml(text) + '</span>'; }).join(' · ');
         return '<li class="il-line"><button type="button" class="il-open" onclick="openItemModal(' + item.id + ')"><b>' + name + '</b><small>' + below + '</small></button>' +
             '<b class="il-num' + (free ? '' : ' il-bad') + '" title="' + escHtml(t('Available')) + '">' + free + '</b>' +
             (mayBook ? '<button type="button" class="btn il-btn"' + (free ? '' : ' disabled') + ' onclick="lookupById(' + item.id + ')" aria-label="' +

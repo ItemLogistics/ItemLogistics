@@ -41,9 +41,9 @@ const row = (number: Html, name: Html, act: Html | string = '', below: Html | st
     html`
             <li class="il-job">${number}${name}${act === '' ? '' : html`<div class="il-act">${act}</div>`}${below}</li>`;
 
-function overdueRow(texts: Texts, canBook: boolean, r: OutRow): Html {
-    const { t } = texts, name = namedPiece(r.itemName, r.serial);
-    const below = line(r.isKit ? t('Kit') : null, serialPart(r.serial), holder(texts, r), pieces(texts, r.quantity), r.itemLocation, r.jobNumber === null ? null : t('Job {0}', r.jobNumber)), said = html`${below}${notes(r.notes)}`;
+function overdueRow(ctx: PageContext, canBook: boolean, r: OutRow): Html {
+    const { texts } = ctx, { t } = texts, name = namedPiece(r.itemName, r.serial);
+    const below = line(r.isKit ? t('Kit') : null, serialPart(r.serial), holder(texts, r), pieces(texts, r.quantity), ctx.place(r.itemLocation), r.jobNumber === null ? null : t('Job {0}', r.jobNumber)), said = html`${below}${notes(r.notes)}`;
     let act: Html | string = '', note: Html | string = '';
     if (canBook && r.isKit && r.itemId !== null)
         act = html`<button type="button" class="btn il-btn" onclick="openItemModal(${num(r.itemId)})" aria-label="${t('Open kit')}: ${name}">${t('Open kit')}</button>`;
@@ -55,27 +55,29 @@ function overdueRow(texts: Texts, canBook: boolean, r: OutRow): Html {
     return row(much('bad', ...days(texts, r.daysOut), ' il-when'), opener(r.itemId, r.itemName, said), act, note);
 }
 
-function inCheckRow(texts: Texts, canBook: boolean, r: InCheckRow): Html {
-    const { t } = texts;
+function inCheckRow(ctx: PageContext, canBook: boolean, r: InCheckRow): Html {
+    const { texts } = ctx, { t } = texts;
     const when: [string, string] = r.days === 0 ? [t('today'), ''] : days(texts, r.days);
-    return row(much('info', ...when, ' il-when'), opener(r.itemId, r.itemName, html`${line(serialPart(r.serial), texts.tn(r.quantity, '{0} piece', '{0} pieces'), r.place)}${notes(r.notes)}`),
+    return row(much('info', ...when, ' il-when'), opener(r.itemId, r.itemName, html`${line(serialPart(r.serial), texts.tn(r.quantity, '{0} piece', '{0} pieces'), ctx.place(r.place))}${notes(r.notes)}`),
         canBook && r.recordId !== null ? html`<button type="button" class="btn il-btn" data-book="${r.recordId}" data-check${pieceAttr(r.itemName, r.serial)} aria-label="${t('OK, back to stock')}: ${namedPiece(r.itemName, r.serial)}">${t('OK, back to stock')}</button>` : '');
 }
 
-const expiringRow = (texts: Texts, today: string, r: DueRow): Html =>
-    row(much(r.isPast ? 'bad' : 'warn', date(texts, r.date, today), r.isPast ? texts.t('Expired') : texts.t('Expiring soon'), ' il-when il-date'),
-        opener(r.itemId, r.itemName, line(r.itemLocation, texts.tn(r.quantity, '{0} piece', '{0} pieces'), r.sku)));
+const expiringRow = (ctx: PageContext, today: string, r: DueRow): Html => {
+    const { texts } = ctx;
+    return row(much(r.isPast ? 'bad' : 'warn', date(texts, r.date, today), r.isPast ? texts.t('Expired') : texts.t('Expiring soon'), ' il-when il-date'),
+        opener(r.itemId, r.itemName, line(ctx.place(r.itemLocation), texts.tn(r.quantity, '{0} piece', '{0} pieces'), r.sku)));
+};
 
-function maintenanceRow(texts: Texts, canWrite: boolean, today: string, r: DueRow): Html {
-    const { t } = texts;
+function maintenanceRow(ctx: PageContext, canWrite: boolean, today: string, r: DueRow): Html {
+    const { texts } = ctx, { t } = texts;
     return row(much(r.isPast ? 'bad' : 'warn', date(texts, r.date, today), r.isPast ? t('Overdue') : t('Due soon'), ' il-when il-date'),
-        opener(r.itemId, r.itemName, line(r.itemLocation, r.sku)),
+        opener(r.itemId, r.itemName, line(ctx.place(r.itemLocation), r.sku)),
         canWrite ? html`<button type="button" class="btn il-btn" data-service="${r.itemId}" aria-label="${t('Send Out')}: ${r.itemName}">${t('Send Out')}</button>` : '');
 }
 
-function lowRow(texts: Texts, canWrite: boolean, r: LowStockRow): Html {
-    const { t } = texts;
-    return row(much(r.available <= 0 ? 'bad' : 'warn', String(r.available), `${t('Min')} ${r.minimum}`), opener(r.itemId, r.itemName, line(r.itemLocation, r.sku)),
+function lowRow(ctx: PageContext, canWrite: boolean, r: LowStockRow): Html {
+    const { texts } = ctx, { t } = texts;
+    return row(much(r.available <= 0 ? 'bad' : 'warn', String(r.available), `${t('Min')} ${r.minimum}`), opener(r.itemId, r.itemName, line(ctx.place(r.itemLocation), r.sku)),
         canWrite && r.isConsumable ? html`<button type="button" class="btn il-btn" data-refill="${r.itemId}" aria-label="${t('Refill')}: ${r.itemName}">${t('Refill')}</button>` : '');
 }
 
@@ -93,15 +95,15 @@ export function todo(ctx: PageContext, s: DashboardSummary, today: string): Html
     const { texts } = ctx, { t } = texts, { canWrite, canBookList: canBook } = frameFlags(ctx);
     const groups = [
         group(ctx, { state: 'late', title: t('Overdue'), icon: html`<i class="bi bi-clock-history" aria-hidden="true"></i>`, tone: 'bad', list: s.overdue,
-            report: 'checkout&overdue=true', row: (r) => overdueRow(texts, canBook, r) }),
+            report: 'checkout&overdue=true', row: (r) => overdueRow(ctx, canBook, r) }),
         group(ctx, { state: 'check', title: t('In check'), icon: html`<i class="bi bi-clipboard-check" aria-hidden="true"></i>`, tone: 'info', list: s.inCheck,
-            row: (r) => inCheckRow(texts, canBook, r) }),
+            row: (r) => inCheckRow(ctx, canBook, r) }),
         group(ctx, { state: 'exp', title: t('Expired or expiring soon'), icon: html`<i class="bi bi-calendar-x" aria-hidden="true"></i>`, tone: s.expiring.rows[0]?.isPast ? 'bad' : 'warn',
-            list: s.expiring, row: (r) => expiringRow(texts, today, r) }),
+            list: s.expiring, row: (r) => expiringRow(ctx, today, r) }),
         group(ctx, { state: 'maint', title: t('Maintenance due'), icon: html`<i class="bi bi-tools" aria-hidden="true"></i>`, tone: s.maintenance.rows[0]?.isPast ? 'bad' : 'warn',
-            list: s.maintenance, row: (r) => maintenanceRow(texts, canWrite, today, r) }),
+            list: s.maintenance, row: (r) => maintenanceRow(ctx, canWrite, today, r) }),
         group(ctx, { state: 'low', title: t('Low Stock'), icon: html`<i class="bi bi-exclamation-triangle" aria-hidden="true"></i>`, tone: 'warn', list: s.lowStock,
-            report: 'stock', row: (r) => lowRow(texts, canWrite, r) }),
+            report: 'stock', row: (r) => lowRow(ctx, canWrite, r) }),
     ].filter((g) => g !== '');
     return html`
 <section class="il-sheet il-todo" id="todo" aria-label="${t('To do today')}">

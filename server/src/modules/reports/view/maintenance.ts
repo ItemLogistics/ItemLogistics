@@ -4,7 +4,7 @@ import type { MaintenanceReport, MaintenanceRow } from '../data/maintenance.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { shortDate } from '../../../pages/dates.ts';
 import { html, type Html } from '../../../pages/html.ts';
-import { figures, mark } from './marks.ts';
+import { figures, mark, placeCell } from './marks.ts';
 
 function status(ctx: PageContext, row: MaintenanceRow): Html {
     const { t } = ctx.texts;
@@ -20,7 +20,7 @@ function itemRow(ctx: PageContext, row: MaintenanceRow): Html {
                         <tr>
                             <td class="fw-semibold">${row.name}</td>
                             <td class="text-muted small d-none d-lg-table-cell">${row.sku ?? '-'}</td>
-                            <td class="text-muted small d-none d-md-table-cell">${row.location ?? '-'}</td>
+                            <td class="text-muted small d-none d-md-table-cell">${placeCell(ctx, row.location)}</td>
                             <td class="text-muted small d-none d-md-table-cell">${row.lastMaintained === null ? t('Never') : shortDate(texts, row.lastMaintained)}</td>
                             <td class="small">${row.nextDue === null ? t('Not scheduled') : shortDate(texts, row.nextDue)}</td>
                             <td>${status(ctx, row)}</td>

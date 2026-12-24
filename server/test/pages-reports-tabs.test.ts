@@ -29,7 +29,7 @@ const item = (more: Partial<ReportItem> = {}): ReportItem => ({
 });
 const KIT = item({ id: 2, name: 'Set', type: 2 });
 const checkoutRow = (quantity: number): CheckoutRow => ({
-    id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', storedBy: 'Sam', clientId: null, clientName: null, quantity,
+    id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', checkPlace: null, storedBy: 'Sam', clientId: null, clientName: null, quantity,
     checkedOutAt: TIME, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 1, serial: null,
 });
 const lostRow = (quantity: number): LostRow => ({
