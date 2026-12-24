@@ -7,7 +7,7 @@
 // its own connection: BEGIN IMMEDIATE, read the quantity, write it and a StockMovements row, COMMIT, with a short busy
 // timeout and retries. The different amounts show which side lost a change. With UNSAFE=1 the workers read before
 // BEGIN, so the check must find lost changes (to see that it can). Then a second process saves an item while the app checks it out over
-// HTTP, books lists of scanned items that are sent twice (step 10c) and kits (race-kits.mjs, step 10e), and after the rounds a backup is restored under
+// HTTP, books lists of scanned items that are sent twice (step 10c) and kits (race-kits.mjs, step 10e), ten people want the same piece (#10), and after the rounds a backup is restored under
 // load (race-http.mjs, step 10a).
 // Notifications are on all the while (#65 step 6c): ntfy and one webhook for every event, both a receiver on 127.0.0.1
 // here. Each consume of the app queues one notification (item.consumed) with its change; per round the check wants as many
@@ -33,7 +33,7 @@ import http from 'node:http';
 import { join } from 'node:path';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 import { PASSWORD, USERS } from '../contract/lib/fixtures.mjs';
-import { httpRound, restoreUnderLoad, scanRound, seedDrill } from './race-http.mjs';
+import { httpRound, pieceRound, restoreUnderLoad, scanRound, seedDrill } from './race-http.mjs';
 import { kitRound, seedKit } from './race-kits.mjs';
 import { LIMIT_MS, WAIT_MS, clock, repeatedRequests, request } from './standstill.mjs';
 
@@ -395,6 +395,7 @@ async function race(dir, baseUrl) {
         const k = await kitRound(file, baseUrl, admin, n, deliveries.got);
         if (!k.ok) failed = true;
         mostKitSaves = Math.max(mostKitSaves, k.during);
+        if (!await pieceRound(file, baseUrl, admin, n, deliveries.got)) failed = true;
     }
     if (mostSaves < 10) { console.log(`FAIL the second process hardly saved during the checkouts (at most ${mostSaves} saves in a round)`); failed = true; }
     if (mostScanSaves < 10) { console.log(`FAIL the second process hardly saved during the scanned lists (at most ${mostScanSaves} saves in a round)`); failed = true; }

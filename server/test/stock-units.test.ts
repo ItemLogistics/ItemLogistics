@@ -6,6 +6,7 @@ import { openDb, type Db } from '../src/db/sqlite.ts';
 import { itemById } from '../src/stock/item-row.ts';
 import { CONSUMABLE } from '../src/stock/items.ts';
 import { checkIn, checkOut, markLost, writeOff } from '../src/stock/records.ts';
+import { checkOutKit } from '../src/modules/kits/kit-book.ts';
 import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
 import { freeAndAvailable, hasPiece, openRecordOf, pieceCounts, piecesAt, piecesByLocation, serialKey, unitById, unitsBySerial, unitsOf } from '../src/stock/units.ts';
 import { items } from './item-helpers.ts';
@@ -22,16 +23,18 @@ function pieces(t: TestContext) {
             db.close();
         }
     };
-    const out = async (item: number, quantity = 1): Promise<number> =>
-        (await s.book((c) => checkOut(c, { itemId: item, checkedOutBy: 'Sam', quantity, notes: null }))).record.id;
+    const out = async (item: number, quantity = 1, unitId: number | null = null): Promise<number> =>
+        (await s.book((c) => checkOut(c, { itemId: item, checkedOutBy: 'Sam', quantity, notes: null, unitId }))).record.id;
     return {
         ...s, read, out,
         add: (item: number, serial: string, row: Cells = {}): number => addUnit(s.file, item, serial, row),
         /** One piece out, on a record of its own */
-        outWith: async (item: number, unit: number): Promise<number> => {
-            const record = await out(item);
-            sql(s.file, 'UPDATE CheckoutRecords SET UnitId = ? WHERE Id = ?', unit, record);
-            return record;
+        outWith: (item: number, unit: number): Promise<number> => out(item, 1, unit),
+        /** Out with a kit, which takes its members by count; the record */
+        inKit: async (item: number, quantity: number): Promise<number> => {
+            const kit = s.kit('Case', [[item, quantity]]);
+            await s.book((c) => checkOutKit(c, { kitId: kit, quantity: 1, checkedOutBy: 'Bea', clientId: null, notes: null, allowPartialFallback: false, jobNumber: null }));
+            return s.lastId('CheckoutRecords');
         },
         lose: (record: number) => s.book((c) => markLost(c, record, null)),
         counts: (item: number): number[] | null => read((db) => {
@@ -85,11 +88,11 @@ test('a kit and maintenance take pieces by count: never more without a number th
     s.add(drill, 'A');
     s.add(drill, 'B');
     assert.deepEqual(s.counts(drill), [2, 1, 0]);
-    const kit = s.reusable('Saw', 3);
-    s.add(kit, 'A');
-    s.add(kit, 'B');
-    await s.out(kit, 3);
-    assert.deepEqual(s.counts(kit), [2, 0, 3], 'all three went into a kit');
+    const saw = s.reusable('Saw', 3);
+    s.add(saw, 'A');
+    s.add(saw, 'B');
+    await s.inKit(saw, 3);
+    assert.deepEqual(s.counts(saw), [2, 0, 3], 'all three went into a kit');
     const away = async (quantity: number): Promise<number[] | null> => {
         await s.book((c) => sendOut(c, { itemId: drill, quantity, vendorId: null, notes: null }));
         const counts = s.counts(drill);
@@ -151,7 +154,7 @@ test('the open or lost record of a piece, and whether it may leave the shelf', a
     const record = await s.outWith(drill, a);
     assert.deepEqual([s.read((db) => openRecordOf(db, a))?.id, s.read((db) => openRecordOf(db, b)), free(drill, a), free(drill, b)], [record, null, false, true]);
     // The other one went by count: B has no record, but nothing is available
-    const plain = await s.out(drill);
+    const plain = await s.inKit(drill, 1);
     assert.deepEqual([free(drill, b), s.read((db) => [hasPiece(db, record), hasPiece(db, plain)])], [false, [true, false]]);
     await s.lose(record);
     assert.equal(s.read((db) => openRecordOf(db, a))?.isLost, true);

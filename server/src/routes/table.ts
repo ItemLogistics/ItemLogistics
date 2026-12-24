@@ -103,6 +103,8 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/inventory/writeoff', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/consume', roles: 'Admin,Manager,Staff' },
     { method: 'POST', pattern: '/api/inventory/restock', roles: WRITERS },
+    // Which piece with a serial number a checkout is about (#10)
+    { method: 'POST', pattern: '/api/inventory/units/link', roles: WRITERS },
     // Scan lists and moves (step 10c). Every role: Node first answers a page of another account (409), then the role (403)
     { method: 'POST', pattern: '/api/inventory/move', roles: 'Admin,Manager,Staff' },
     { method: 'POST', pattern: '/api/scan/move', roles: SIGNED_IN },

@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { all } from '../src/db/sqlite.ts';
 import { RECORD_COLUMNS, recordRow } from '../src/stock/dto.ts';
 import { checkInKit, checkOutKit, linkMember, markKitLost, setMemberQuantity, unlinkMember, type CheckOutKit } from '../src/modules/kits/kit-book.ts';
-import { checkIn, splitOff } from '../src/stock/records.ts';
+import { splitOff } from '../src/stock/record-rows.ts';
+import { checkIn } from '../src/stock/records.ts';
 import { NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';
 
 const wanted = (kitId: number, more: Partial<CheckOutKit> = {}): CheckOutKit =>

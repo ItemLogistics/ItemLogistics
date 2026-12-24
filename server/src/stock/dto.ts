@@ -21,11 +21,19 @@ export interface RecordRow {
     readonly writtenOffBy: string | null;
     /** The kit checkout this record is a member of; not part of the JSON. */
     readonly kitCheckoutId: number | null;
+    /** The numbered piece the record is about (#10), also one that was removed since; null: none is known. */
+    readonly unit: RecordUnit | null;
+}
+
+export interface RecordUnit {
+    readonly id: number;
+    readonly serialNumber: string;
 }
 
 /** The columns recordRow reads, for a SELECT from "CheckoutRecords" AS "r". */
 export const RECORD_COLUMNS = '"r"."Id", "r"."InventoryItemId", "r"."CheckedOutBy", "r"."Quantity", "r"."CheckedOutAt", "r"."CheckedInAt", '
-    + '"r"."IsLost", "r"."Notes", "r"."ClientId", "r"."JobNumber", "r"."WrittenOffAt", "r"."WrittenOffBy", "r"."KitCheckoutId"';
+    + '"r"."IsLost", "r"."Notes", "r"."ClientId", "r"."JobNumber", "r"."WrittenOffAt", "r"."WrittenOffBy", "r"."KitCheckoutId", "r"."UnitId", '
+    + '(SELECT "u"."SerialNumber" FROM "ItemUnits" AS "u" WHERE "u"."Id" = "r"."UnitId") AS "SerialNumber"';
 
 /** A TEXT column that may be NULL. */
 export const textOrNull = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
@@ -50,14 +58,16 @@ export function recordRow(r: Row): RecordRow {
         isLost: flag(r['IsLost']), notes: textOrNull(r['Notes']), clientId: intOrNull(r['ClientId'], 'ClientId'),
         jobNumber: textOrNull(r['JobNumber']), writtenOffAt: textOrNull(r['WrittenOffAt']), writtenOffBy: textOrNull(r['WrittenOffBy']),
         kitCheckoutId: intOrNull(r['KitCheckoutId'], 'KitCheckoutId'),
+        unit: r['SerialNumber'] === null ? null : { id: int32(r['UnitId'], 'UnitId'), serialNumber: String(r['SerialNumber']) },
     };
 }
 
-/** CheckoutRecordDto (CheckoutService.MapRecord). */
+/** CheckoutRecordDto (CheckoutService.MapRecord). Only a record of a numbered piece has unit, at the end. */
 export function recordJson(record: RecordRow, itemName: string): Json {
     return {
         id: record.id, inventoryItemId: record.itemId, itemName, checkedOutBy: record.checkedOutBy, quantity: record.quantity,
         checkedOutAt: apiDate(record.checkedOutAt), checkedInAt: apiDate(record.checkedInAt), isLost: record.isLost, notes: record.notes,
         clientId: record.clientId, jobNumber: record.jobNumber, writtenOffAt: apiDate(record.writtenOffAt), writtenOffBy: record.writtenOffBy,
+        ...(record.unit === null ? {} : { unit: { ...record.unit } }),
     };
 }

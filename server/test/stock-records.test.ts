@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bookStock, Refused, type StockChange } from '../src/stock/change.ts';
 import { jobNumber, JOB_NUMBER_LENGTH } from '../src/stock/borrower.ts';
-import { checkIn, checkOut, markFound, markLost, splitOff, writeOff } from '../src/stock/records.ts';
+import { splitOff } from '../src/stock/record-rows.ts';
+import { checkIn, checkOut, markFound, markLost, writeOff } from '../src/stock/records.ts';
 import { isBusy } from '../src/signin/store.ts';
 import { open } from './signin-helpers.ts';
 import { patient } from './step7-helpers.ts';
@@ -275,10 +276,10 @@ test('bookStock hands the change its own time and language', async (t) => {
 test('writeOff: without a serial number only while enough pieces are left for those that have one', async (t) => {
     const s = stock(t);
     const drill = s.reusable('Drill', 4);
+    const two = await lose(s, drill, 2), one = await lose(s, drill);
     const unit = addUnit(s.file, drill, 'A');
     addUnit(s.file, drill, 'B');
     const removed = addUnit(s.file, drill, 'C', { RetiredAt: NOW_TEXT });
-    const two = await lose(s, drill, 2), one = await lose(s, drill);
     const why = 'This cannot be written off without a serial number: more pieces would have one than are left. Say first which piece was lost.';
     await s.book((c) => writeOff(c, two, null));
     assert.equal(s.counters(drill).quantity, 2);

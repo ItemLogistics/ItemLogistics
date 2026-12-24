@@ -14,7 +14,8 @@ import { RECORD_COLUMNS, recordRow } from '../../stock/dto.ts';
 import { availableOf, itemById, type KitPart, type StockItem } from '../../stock/item-row.ts';
 import { CONSUMABLE, isLowStock, KIT, REUSABLE } from '../../stock/items.ts';
 import { count, kitLabel, kitOutOr, setsKitsAside, uncounted, type KitOut, type Usage } from './kit-count.ts';
-import { atLeastOne, insertRecord, setCheckedOut, setCounters } from '../../stock/records.ts';
+import { insertRecord } from '../../stock/record-rows.ts';
+import { atLeastOne, setCheckedOut, setCounters } from '../../stock/records.ts';
 
 // ---- the members of a kit ----
 
@@ -108,7 +109,7 @@ function takeConsumable(change: StockChange, item: StockItem, quantity: number, 
 function takeReusable(change: StockChange, item: StockItem, quantity: number, { kitCheckoutId, clientId, name, job, notes }: Taking): void {
     insertRecord(change, {
         itemId: item.id, checkedOutBy: name, quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes, clientId, jobNumber: job,
-        writtenOffAt: null, writtenOffBy: null, kitCheckoutId,
+        writtenOffAt: null, writtenOffBy: null, kitCheckoutId, unit: null,
     });
     setCheckedOut(change, item, item.checkedOut + quantity);
 }

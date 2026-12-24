@@ -9,6 +9,7 @@ import { SENT_HEADER, USER_HEADER } from '../src/visitor.ts';
 import { timed } from './helpers.ts';
 import { answer, JSON_TYPE, rows, sentAgo, stepApp, type Call } from './step7-helpers.ts';
 import { stock } from './stock-helpers.ts';
+import { addUnit } from './stock-read-helpers.ts';
 
 const encode = (value: unknown): string => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url');
 const KIM = { id: 7, username: 'kim-ü', account: '7:2026' };
@@ -52,7 +53,7 @@ test('all seven book as the visitor, each with its answer', async (t) => {
 test('the roles: staff take, return and use; only managers and admins do the rest; the right ones pass', async (t) => {
     const f = fixture(t);
     const before = f.everything();
-    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock']) {
+    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock', 'units/link']) {
         const staff = ['checkout', 'checkin', 'consume'].includes(action);
         for (const [roles, allowed] of [[null, false], ['Viewer', false], ['Staff', staff], ['Manager', true], ['Admin', true]] as const) {
             const [status, , text] = await f.post(action, {}, { roles });
@@ -61,6 +62,39 @@ test('the roles: staff take, return and use; only managers and admins do the res
         assert.equal((await stepApp(null).call(`/api/inventory/${action}`, { method: 'POST', body: {} })).status, 503, 'no database');
     }
     assert.equal(f.everything(), before);
+});
+
+test('one piece with a serial number: taken, moved, returned, and said later which one a record is about', async (t) => {
+    const f = fixture(t);
+    const a = addUnit(f.file, f.drill, 'FXC'), b = addUnit(f.file, f.drill, 'GYD');
+    rows(f.file, "INSERT INTO Locations (Name) VALUES ('Shelf B') RETURNING Id");
+    const staff = { roles: 'Staff' }, unit = { id: a, serialNumber: 'FXC' };
+    const body = { itemId: f.drill, checkedOutBy: 'Sam', quantity: 1, unitId: a };
+    const answered = async (action: string, json: unknown): Promise<Record<string, unknown>> => {
+        const [status, type, text] = await f.post(action, json, staff);
+        assert.deepEqual([status, type], [200, JSON_TYPE], text);
+        return JSON.parse(text) as Record<string, unknown>;
+    };
+    const out = await answered('checkout', body);
+    assert.deepEqual([out['unit'], Object.keys(out).at(-1)], [unit, 'unit']);
+    assert.deepEqual(await f.post('checkout', body, { ...staff, culture: 'de' }), [400, 'text/plain', 'S/N FXC ist schon an Sam ausgeliehen.']);
+    assert.deepEqual(await f.post('move', { itemId: f.drill, locationId: 1, unitId: a }, staff), [200, null, '']);
+    assert.deepEqual([rows(f.file, 'SELECT LocationId FROM ItemUnits ORDER BY Id').map((r) => r['LocationId']), f.item(f.drill)['Location']], [[1, null], null]);
+    assert.deepEqual((await answered('checkin', { recordId: out['id'] }))['unit'], unit);
+    // The tests' clock stands still: that return was before the next loan
+    rows(f.file, "UPDATE CheckoutRecords SET CheckedInAt = '2026-01-02 08:00:00' WHERE Id = 1 RETURNING Id");
+    // A record from before: a member of staff who takes a piece of it back may say which one it is
+    const three = Number((await answered('checkout', { ...body, quantity: 3, unitId: null }))['id']);
+    const back = await answered('checkin', { recordId: three, unitId: a });
+    assert.deepEqual([back['quantity'], back['unit'], f.counters(f.drill).checkedOut], [1, unit, 2]);
+    // Sent again, it takes no second piece back
+    assert.deepEqual(await f.post('checkin', { recordId: three, unitId: a }, { ...staff, culture: 'de' }),
+        [400, 'text/plain', 'S/N FXC ist seit Beginn dieser Ausleihe zurückgekommen und gehört nicht mehr zu den ausgeliehenen Stücken.']);
+    // Without taking it back only managers and admins; the answer names the new record of the piece
+    assert.equal((await f.post('units/link', { id: b, recordId: three }, staff))[0], 403);
+    assert.deepEqual(await f.post('units/link', { id: b, recordId: three }), [200, JSON_TYPE, `{"id":${b},"recordId":4}`]);
+    assert.deepEqual(f.records().map((r) => [r['Quantity'], r['UnitId'], r['CheckedInAt'] === null]), [[1, a, false], [1, null, true], [1, a, false], [1, b, true]]);
+    assert.deepEqual(await f.post('units/link', { id: b, recordId: 4 }, { culture: 'de' }), [400, 'text/plain', 'Diese Ausleihe hat schon eine Seriennummer.']);
 });
 
 test('without a readable user 503, and nothing is booked', async (t) => {
@@ -79,9 +113,9 @@ test('without a readable user 503, and nothing is booked', async (t) => {
 test('bodies: null is 400 empty, one that cannot be read 400 with the text; missing members are 0 or none', async (t) => {
     const f = fixture(t);
     const invalid = [400, JSON_TYPE, '{"error":"The request is not valid."}'];
-    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock']) {
+    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock', 'units/link']) {
         assert.deepEqual(await f.post(action, 'null'), [400, null, ''], action);
-        for (const bad of ['', '{', '[]', '{"notes":5}', '{"itemId":"x","recordId":"x"}']) assert.deepEqual(await f.post(action, bad), invalid, `${action} ${bad}`);
+        for (const bad of ['', '{', '[]', ...(action === 'units/link' ? [] : ['{"notes":5}']), '{"itemId":"x","recordId":"x"}', ...(['checkout', 'checkin'].includes(action) ? ['{"unitId":"x"}'] : [])]) assert.deepEqual(await f.post(action, bad), invalid, `${action} ${bad}`);
         assert.deepEqual(await f.post(action, '{}', { type: 'text/plain' }), invalid);
         assert.deepEqual(await f.post(action, '{}', { culture: 'de' }), [400, 'text/plain',
             ['checkout', 'consume', 'restock'].includes(action) ? 'Die Menge muss mindestens 1 sein.' : 'Ausleihe nicht gefunden.'], action);

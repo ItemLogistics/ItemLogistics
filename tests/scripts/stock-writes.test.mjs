@@ -27,7 +27,7 @@ test('every Node write to a stock table is allowed, with a reason, and the list 
         'server/src/modules/maintenance/vendors/store.ts :: MaintenanceVisits :: UPDATE(VendorId)',
         'server/src/modules/lookup/explorer.ts :: InventoryItems :: UPDATE(IsMetadataMatched,SelectedMetadataId)'])
         assert.ok(found.some(w => w.key === key), key);
-    for (const key of ['stock/records.ts :: CheckoutRecords :: INSERT', 'stock/records.ts :: InventoryItems :: UPDATE(CheckedOutCount,UpdatedAt)',
+    for (const key of ['stock/record-rows.ts :: CheckoutRecords :: INSERT', 'stock/unit-write.ts :: ItemUnits :: UPDATE(LeftStock,LocationId,RetiredAt)', 'stock/records.ts :: InventoryItems :: UPDATE(CheckedOutCount,UpdatedAt)',
         'stock/consume.ts :: StockMovements :: INSERT', 'stock/item-location.ts :: InventoryItems :: UPDATE(Location,UpdatedAt)',
         'stock/scan-requests.ts :: ScanRequests :: INSERT', 'modules/kits/kit-book.ts :: KitConsumableAllocations :: INSERT',
         'modules/kits/kit-count.ts :: KitConsumableAllocations :: UPDATE(ReconciledAt,UsedQuantity)',
