@@ -1,5 +1,6 @@
 // t-a17.mjs <port> <step>: #52 on Android 17 (inv-test-37) in Chrome as shipped in the image. Helpers in a17lib.mjs.
 import { adb, ui, shot, sleep, check, info, connect, pageAt, appPage, top, H } from './a17lib.mjs';
+import { openMenu } from './lib.mjs';
 import { execFileSync } from 'child_process';
 const [port, step] = [+process.argv[2], process.argv[3]];
 const base = `http://localhost:${port}`;
@@ -24,9 +25,9 @@ if (step === 'signin') {
   const sw = await page.evaluate(async () => ({ secure: isSecureContext, ctrl: navigator.serviceWorker.controller?.scriptURL, keys: await caches.keys(), ua: navigator.userAgent }));
   ck(sw.secure && /sw\.js\?v=/.test(sw.ctrl || '') && sw.keys.length === 1, 'secure context over adb reverse, the service worker controls the page', JSON.stringify(sw));
   await page.waitForTimeout(3000);
-  await page.click('button[title="User menu"], button[title="Benutzermenü"]');
+  await openMenu(page);
   const entry = page.locator('#install-app-entry');
-  ck(await entry.isVisible(), 'user menu shows "Install as app"', (await entry.textContent()).trim());
+  ck(await entry.isVisible(), 'the menu shows "Install as app"', (await entry.textContent()).trim());
   shot('11-user-menu');
   await page.click('#install-app-entry button');
   await sleep(2500);
@@ -206,22 +207,22 @@ if (step === 'layout') {
   }
   // The menu.
   await page.goto(base + '/'); await sleep(800);
-  if (await page.locator('#topnav-toggle').isVisible()) {
-    await page.click('#topnav-toggle'); await sleep(600);
-    const m = await page.evaluate(() => { const n = document.getElementById('mobile-nav'); const links = [...n.querySelectorAll('a, button')].filter(a => a.offsetParent);
-      return { open: n.classList.contains('open'), sh: n.scrollHeight, ch: n.clientHeight, oy: getComputedStyle(n).overflowY, vh: innerHeight, bottom: Math.round(n.getBoundingClientRect().bottom), last: links.at(-1)?.textContent.trim() }; });
+  if (await page.locator('#phone-bar').isVisible()) {
+    await openMenu(page); await sleep(600);
+    const m = await page.evaluate(() => { const n = document.querySelector('#menuModal .modal-body'); const links = [...n.querySelectorAll('a, button')].filter(a => a.offsetParent);
+      return { open: n.closest('.modal').classList.contains('show'), sh: n.scrollHeight, ch: n.clientHeight, oy: getComputedStyle(n).overflowY, vh: innerHeight, bottom: Math.round(n.getBoundingClientRect().bottom), last: links.at(-1)?.textContent.trim() }; });
     shot(`8${tag}-menu-top`);
     // Swipe the menu up with a real touch and see that the last entry comes into view.
     const [W, Hh] = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number);
     const [sw, sh] = orient === 'landscape' ? [Math.max(W, Hh), Math.min(W, Hh)] : [Math.min(W, Hh), Math.max(W, Hh)];
     adb('shell', 'input', 'swipe', String(sw / 2), String(Math.round(sh * 0.85)), String(sw / 2), String(Math.round(sh * 0.3)), '400'); await sleep(800);
-    const after = await page.evaluate(() => { const n = document.getElementById('mobile-nav'); const links = [...n.querySelectorAll('a, button')].filter(a => a.offsetParent); const r = links.at(-1).getBoundingClientRect();
+    const after = await page.evaluate(() => { const n = document.querySelector('#menuModal .modal-body'); const links = [...n.querySelectorAll('a, button')].filter(a => a.offsetParent); const r = links.at(-1).getBoundingClientRect();
       return { scrollTop: Math.round(n.scrollTop), lastVisible: r.bottom <= innerHeight && r.top >= 0, lastBottom: Math.round(r.bottom) }; });
     shot(`8${tag}-menu-scrolled`);
     const needs = m.sh > m.ch + 1;
     ck(m.open && m.bottom <= m.vh + 1 && (!needs || (m.oy === 'auto' && after.lastVisible)), `${orient}: the menu fits or scrolls, its last entry reachable by swiping`, JSON.stringify({ ...m, ...after }));
-    await page.click('#topnav-toggle').catch(() => {});
-  } else info(`${orient}: no menu button (wide layout)`);
+    await page.click('#menuModal .btn-close').catch(() => {});
+  } else info(`${orient}: no phone bar (wide layout)`);
   // Terminal: every visible button inside the screen, big enough, and the one hit at its centre.
   await page.goto(base + '/Terminal'); await sleep(1500);
   const t = await page.evaluate(() => [...document.querySelectorAll('button, a.btn, input')].filter(b => b.offsetParent && getComputedStyle(b).visibility !== 'hidden').map(b => {

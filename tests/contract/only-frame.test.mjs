@@ -37,9 +37,18 @@ test('a page digest changes by the entries of the list only; the others keep the
     const now = digest(['/', '/New'], ['Open', 'Save', 'Menu', 'Save']);
     assert.deepEqual(compare({ 'd|admin|en': now }, ENTRIES).problems, []);
     assert.equal(compare({ 'd|admin|en': now }).problems.length, 3);
-    assert.deepEqual(comparePart('buttons', ['Save', 'Menu', 'Save'], ['Save', 'Menu'], ENTRIES), ['buttons: another order or number of entries']);
+    assert.deepEqual(comparePart('buttons', ['Save', 'Menu', 'Save'], ['Save', 'Menu'], ENTRIES), ['buttons lost Save']);
+    assert.deepEqual(comparePart('buttons', ['Save', 'Menu'], ['Menu', 'Save'], ENTRIES), ['buttons: another order']);
+    assert.deepEqual(comparePart('buttons', ['Open'], ['Open', 'Open', 'Open'], ENTRIES), ['buttons gained Open'], 'once is in the list, twice is not');
     assert.deepEqual(comparePart('nav', ['/'], ['/', '/Other'], ENTRIES), ['nav gained /Other']);
     assert.deepEqual(comparePart('alerts', ['x'], [], ENTRIES), ['alerts changed']);
+});
+
+test('an entry that moves is in another place, never more or less often', () => {
+    const entries = { nav: { lost: [], gained: [], moved: ['/A'] } };
+    assert.deepEqual(comparePart('nav', ['/', '/A', '/B'], ['/', '/B', '/A'], entries), []);
+    assert.deepEqual(comparePart('nav', ['/', '/A', '/B'], ['/', '/B'], entries), ['nav lost /A']);
+    assert.deepEqual(comparePart('nav', ['/', '/A'], ['/A', '/', '/A'], entries), ['nav gained /A']);
 });
 
 const NAMES = { assets: { lost: ['/old.css'], gained: ['/b.css'] }, records: { lost: [], gained: ['pages.json: e|admin|en'] } };

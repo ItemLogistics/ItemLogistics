@@ -3,6 +3,7 @@
 //   browser    sign in, service worker, "Install as app" opens Chrome's install dialog
 //   app        the installed app: standalone, no entry, manifest shortcuts, offline page, back online
 import { createRequire } from 'module'; import { execFileSync } from 'child_process';
+import { openMenu } from './lib.mjs';
 const require = createRequire(import.meta.url);
 const pw = require('playwright-core');
 const [port, step] = [+process.argv[2], process.argv[3]];
@@ -43,8 +44,8 @@ if (step === 'browser') {
   check(sw.secure && /sw\.js\?v=/.test(sw.ctrl || '') && sw.keys.length === 1, 'localhost through adb reverse is secure, the service worker runs', JSON.stringify(sw));
   // Chrome decides by itself whether the page can be installed, and then sends beforeinstallprompt.
   await page.reload(); await page.waitForTimeout(3000);
-  await page.click('button[title="User menu"], button[title="Benutzermenü"]');
-  check(await page.locator('#install-app-entry').isVisible(), 'in the browser: "Install as app" in the user menu');
+  await openMenu(page);
+  check(await page.locator('#install-app-entry').isVisible(), 'in the browser: "Install as app" in the menu');
   await page.click('#install-app-entry button');
   await sleep(2500);
   const dialog = ui('list');

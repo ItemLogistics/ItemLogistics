@@ -252,12 +252,14 @@ export function fingerprint(html, options = {}) {
 export const TITLE = '{{title}}', RETURN = '{{return}}', USER_MENU = '{{user-menu}}', USER_NAME = '{{user-name}}';
 const LANGUAGE_LINK = /( href="\/language\/[^"?]*\?returnUrl=)([^"]*)"/;
 const ACTIVE_LINK = /^<a (?:.* )?class="([^"]*)"(?: .*)? href="(\/[^"]*)"/;
+// What marks the link of the open page for a screen reader, on a link that is marked active too
+const CURRENT = ' aria-current="page"';
 const LINE_ATTR = / ([^\s=]+)=("(?:[^"\\]|\\.)*")/g;
 
 // framePage(shell): the shell with what the frame takes from the page and the sign-in lifted out, so that one shell
 // serves every page and every user of a role, language and module state: the title (the text in <title>, {{title}}),
 // the page the language links return to ({{return}}), the links marked active (the class "active" taken off a link to
-// a page), and the signed-in user's name: the text of the user menu (the first <span class="dropdown-header">,
+// a page, and its aria-current="page"), and the signed-in user's name: the text of the user menu (the first <span class="dropdown-header">,
 // {{user-menu}}) and data-name of #scan-list-box ({{user-name}}). They are kept in the record as page: { title,
 // active: [hrefs], returnUrl[, user: { menu, name }] } (user only when the frame shows a name, each null where it does
 // not), so they are compared all the same.
@@ -293,7 +295,7 @@ export function framePage(lines) {
         const link = out.match(ACTIVE_LINK);
         if (link && link[1].split(' ').includes('active')) {
             page.active.push(link[2]);
-            out = out.replace(`class="${link[1]}"`, `class="${link[1].split(' ').filter(c => c !== 'active').join(' ')}"`);
+            out = out.replace(`class="${link[1]}"`, `class="${link[1].split(' ').filter(c => c !== 'active').join(' ')}"`).replace(CURRENT, '');
         }
         return out;
     });

@@ -17,7 +17,7 @@
 // page and files an empty 404 to a script; opened in the browser, that page and an address without a page show the page "not found" (#170), also
 // through the service worker; not signed in the browser shows its own error page. Switched on again, all of it is back. The settings
 // and items it changes are put back at the end.
-import { open, launch, ok, out, summary, dbFile, WAIT_MS } from './lib.mjs';
+import { open, launch, ok, openMenu, out, summary, dbFile, WAIT_MS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
 const port = +process.argv[2], base = `http://localhost:${port}`;
@@ -79,7 +79,7 @@ const shown = (page, selector) => page.locator(selector).waitFor({ state: 'visib
 // The language link of the page or of the user menu; returns the address and the language it leads to
 async function switchLanguage(page, code) {
   if (!await page.locator(`a[hreflang=${code}]`).first().isVisible() && await page.locator('header .dropdown-toggle').count())
-    await page.click('header .dropdown-toggle');
+    await openMenu(page);
   await Promise.all([page.waitForNavigation(), page.locator(`a[hreflang=${code}]`).filter({ visible: true }).first().click()]);
   const at = new URL(page.url());
   return { address: at.pathname + at.search, lang: await page.evaluate(() => document.documentElement.lang) };
@@ -103,7 +103,7 @@ async function signedIn(role, name) {
       mark: document.querySelector('.topnav-brand svg').getBoundingClientRect().width,
       icons: await Promise.all([...document.querySelectorAll('link[rel~=icon], link[rel=apple-touch-icon]')].map(async l => {
         const r = await fetch(l.href); return `${r.status} ${r.headers.get('content-type')} ${l.getAttribute('href').replace(/=.+/, '')}`; })) }));
-    ok(brand.title.endsWith('ItemLogistics') && brand.bar === 'ItemLogistics' && brand.mark === 28 && brand.icons.length === 3
+    ok(brand.title.endsWith('ItemLogistics') && brand.bar === 'ItemLogistics' && brand.mark === 42 && brand.icons.length === 3
       && brand.icons.every(i => /^200 image\/\S+ \/\S+\?v$/.test(i)), `${name}: the name, the mark and the icons`, brand);
 
     w.at = 'page values'; await page.goto('/Inventory');
@@ -139,7 +139,7 @@ async function signedIn(role, name) {
     w.at = 'dashboard'; await page.goto('/');
     ok(await page.waitForFunction(() => ['avail-results', 'avail-empty'].some(id => !document.getElementById(id).classList.contains('d-none')),
       null, { timeout: WAIT_MS }).then(() => true, () => false), `${name}: the dashboard loads the items to check out`);
-    ok(!await page.locator('#topnav a[target=_blank]').count(), `${name}: no update link`);
+    ok(!await page.locator(':is(#topnav, #menuModal) a[target=_blank]').count(), `${name}: no update link`);
     await page.click('button[onclick="openScannerModal(null)"]');
     ok(await shown(page, '#scannerModal'), `${name}: the scan window opens from the dashboard`);
     w.at = 'scan shortcut'; await page.goto('/?scan=1');
@@ -151,12 +151,12 @@ async function signedIn(role, name) {
 
     w.at = 'theme'; await page.goto('/Inventory');
     const before = await page.evaluate(() => document.documentElement.getAttribute('data-bs-theme') || 'light');
-    await page.click('#theme-toggle'); await page.reload();
+    await openMenu(page); await page.click('#theme-toggle'); await page.reload();
     const after = await page.evaluate(() => document.documentElement.getAttribute('data-bs-theme'));
     ok(after === (before === 'dark' ? 'light' : 'dark'), `${name}: the theme is kept over a reload`, `${before} -> ${after}`);
-    await page.click('#theme-toggle');
+    await openMenu(page); await page.click('#theme-toggle');
 
-    w.at = 'install'; await page.click('header .dropdown-toggle'); await page.click('#install-app-entry button');
+    w.at = 'install'; await openMenu(page); await page.click('#install-app-entry button');
     ok(await shown(page, '#installAppModal'), `${name}: the install window opens from the user menu`);
 
     w.at = 'language'; await page.goto('/Clients?q=zz');

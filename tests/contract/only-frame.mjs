@@ -3,8 +3,8 @@
 // with the same folder at <git ref>. Allowed:
 //   - the shells (shells/): each one of before is replaced by exactly one of now, in every record that names it
 //   - the versions in assets.json and in the entry setup-assets of first-run.json; an asset more or less only if NAMES has it
-//   - in the digest of a page the entries of ENTRIES, and those only, compared as sets: the frame's own links, buttons,
-//     headings, forms and tabs
+//   - in the digest of a page the entries of ENTRIES, and those only: the frame's own links, buttons, headings, forms and
+//     tabs. Each may come or go as often as the list has it; one of `moved` only stands in another place, as often as before
 //   - a record more or less that NAMES has
 // Everything else fails: a body or script part of a page, a status, a header, a value, a part file more or less. A record or
 // an asset that came or went is named, and those of both sides are compared all the same.
@@ -15,35 +15,45 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** What a page digest may lose and gain in this change, by part: the exact entries, a form as its JSON text. */
+/** What a page digest may lose and gain in this change, and what may move, by part: the exact entries, a form as its JSON text. */
 export const ENTRIES = {
-    nav: { lost: [], gained: [] }, buttons: { lost: [], gained: [] }, headings: { lost: [], gained: [] },
-    forms: { lost: [], gained: [] }, tabs: { lost: [], gained: [] },
+    // The tools and the user menu now stand before the pages, which the phone bar has too
+    nav: { lost: [], gained: [], moved: ['/Inventory', '/Clients', '/Reports', '/Settings'] },
+    // The menu of the phone, with its window; the theme is an entry of the user menu
+    buttons: {
+        lost: ['Open menu #topnav-toggle', 'Menü öffnen #topnav-toggle'],
+        gained: ['Menu', 'Menü', 'Scan', 'Scannen', 'Close', 'Schließen'],
+        moved: ['Toggle theme #theme-toggle', 'Hell/Dunkel umschalten #theme-toggle'],
+    },
+    headings: { lost: [], gained: [] }, forms: { lost: [], gained: [] },
+    tabs: { lost: [], gained: ['#main', '#menuModal'] },
 };
 
 /** The assets and the records ("file: record") that came and went in this change. */
 export const NAMES = {
-    assets: { lost: [], gained: ['/css/ui.css'] },
-    // The licences beside the fonts are the first .txt files among the static files
-    records: { lost: [], gained: ['hosting.json: plain|static/kind-txt|anonymous', 'hosting.json: plain|static/kind-txt-head|anonymous'] },
+    assets: { lost: [], gained: ['/js/phone-bar.js'] },
+    records: { lost: [], gained: [] },
 };
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isDigest = v => isObject(v) && Array.isArray(v.nav) && Array.isArray(v.buttons) && Array.isArray(v.forms);
 const textOf = v => (typeof v === 'string' ? v : JSON.stringify(v));
 
+const count = list => list.reduce((n, e) => n.set(e, (n.get(e) ?? 0) + 1), new Map());
+
 /** The problems of one part of a digest: what it lost or gained beyond the allowed entries. */
 export function comparePart(part, was, now, entries = ENTRIES) {
-    const before = new Set(was.map(textOf)), after = new Set(now.map(textOf)), allowed = entries[part];
+    const before = was.map(textOf), after = now.map(textOf), allowed = entries[part];
     if (!allowed) return [`${part} changed`];
-    const extra = [
-        ...[...before].filter(e => !after.has(e) && !allowed.lost.includes(e)).map(e => `${part} lost ${e}`),
-        ...[...after].filter(e => !before.has(e) && !allowed.gained.includes(e)).map(e => `${part} gained ${e}`),
-    ];
-    const either = new Set([...allowed.lost, ...allowed.gained]);
-    const rest = list => list.map(textOf).filter(e => !either.has(e)).join('\n');
-    // The entries that are not the frame's keep their order and their number
-    return extra.length || rest(was) === rest(now) ? extra : [`${part}: another order or number of entries`];
+    const [had, has, mayGo, mayCome] = [before, after, allowed.lost, allowed.gained].map(count);
+    const extra = [...new Set([...before, ...after])].flatMap(e => {
+        const more = (has.get(e) ?? 0) - (had.get(e) ?? 0);
+        return more < -(mayGo.get(e) ?? 0) ? [`${part} lost ${e}`] : more > (mayCome.get(e) ?? 0) ? [`${part} gained ${e}`] : [];
+    });
+    const either = new Set([...allowed.lost, ...allowed.gained, ...allowed.moved ?? []]);
+    const rest = list => list.filter(e => !either.has(e)).join('\n');
+    // The entries that are not the frame's keep their order
+    return extra.length || rest(before) === rest(after) ? extra : [`${part}: another order`];
 }
 
 /** The problems between two values of a record; shells collects each shell hash of before with those of now. */

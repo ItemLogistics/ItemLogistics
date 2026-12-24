@@ -1,6 +1,6 @@
 // t-pwab.mjs <port>: #52 parts B and C in real browsers. Install entry, iOS dialog, http note, QR code,
 // manifests per language, offline page, failed sends keep what was typed, downloads with the service worker.
-import { open, launch } from './lib.mjs';
+import { open, openMenu, launch } from './lib.mjs';
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const pw = require('playwright-core');
@@ -21,7 +21,7 @@ async function signIn(context, at = base) {
   return page;
 }
 async function openMenuEntry(page) {
-  await page.click('button[title="User menu"], button[title="Benutzermenü"]');
+  await openMenu(page);
   return page.locator('#install-app-entry');
 }
 // A beforeinstallprompt as Chrome sends it, with a prompt that records being called.

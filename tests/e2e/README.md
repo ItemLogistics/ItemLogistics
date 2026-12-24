@@ -99,7 +99,11 @@ typed into "Where to" while a customer number is still being looked up, scans wh
 hand just before a scan, a sticker the detector reports in turns with the label, a carton's code, and the colours of the message.
 `t-look` checks what the look of the pages (#199) promises beyond the colours, in the light and in the dark theme: the ring
 around the entries of the user menu, the row of a suspended user, the stock number that shows a booking also while the stock
-is low, the public page in a frame of another site, and no movement with `prefers-reduced-motion`. `t-printrep-gh` prints the reports: a title and no navigation, and on
+is low, the public page in a frame of another site, and no movement with `prefers-reduced-motion`. `t-frame` checks the frame (#199): for every role each link and entry on
+the desk and on a phone, signing out from both, no sideways scrolling at 360 px in German and English, the skip link, Escape, a window that gets
+narrow or wide while a menu is open, the menu at 899 and at 900 px, the end of a page and a message above the phone bar, a phone on its side
+(also the side navigation and the notice of a new version), and paper.
+`t-printrep-gh` prints the reports: a title and no navigation, and on
 A4 upright no table wider than the sheet.
 `t-network` checks Settings > Network of an app as installed, without a reverse proxy in front: `t-network.sh` stops the
 app that `suite.sh` started and starts it again on the same data with `NOPROXY=1`, in a network namespace of its own (see
@@ -154,7 +158,8 @@ three in the item window without a control.
 - `lib.mjs`: `open(port, options)` gives a browser page signed in as the test admin; `launch()` a browser without a
   sign-in; `ok()`, `summary()`, `addUsers()`, `signIn()` (the sign-in form without a browser: the `inv_session` token),
   `out(port)`, `session(dbFile(port), token)` (the sign-in's row), `ageSession(dbFile(port), token, ms)` (moves its last
-  renewal and expiry back, as if it had been made that long ago), `apiPost(page, url, data)` (`page.request.post` with
+  renewal and expiry back, as if it had been made that long ago), `openMenu(page)` (the user menu, or the menu
+  of the phone bar up to 899 px), `apiPost(page, url, data)` (`page.request.post` with
   the page's token), `settled(page, { except, text })` (waits until every `fetch` of the page is answered and dealt with, and
   returns what the element `text` shows then; the pages are watched with `open(port, { onContext: watchCalls })`), `until(f)`
   (asks until `f()` is true, at most `WAIT_MS`, a minute).

@@ -74,7 +74,7 @@ test('the links to the reports, in the cards and in the frame, are there while t
     const page = (modules: ReturnType<typeof allOn>): string => dashboardPage(context({ user: {}, modules }), { ...EMPTY, lowStockCount: 5 }).toString();
     const on = page(allOn()), off = page(allOn('reports'));
     assert.deepEqual([...on.matchAll(/<a href="(\/Reports[^"]*)"/g)].map((m) => m[1]),
-        ['/Reports', '/Reports', '/Reports?tab=stock', '/Reports?tab=checkout', '/Reports?tab=stock', '/Reports?tab=checkout', '/Reports?tab=lost', '/Reports?tab=activity']);
+        ['/Reports', '/Reports?tab=stock', '/Reports?tab=checkout', '/Reports?tab=stock', '/Reports?tab=checkout', '/Reports?tab=lost', '/Reports?tab=activity', '/Reports']);
     assert.doesNotMatch(off.replace(/window\.modules[^\n]*/, ''), /\/Reports/);
     // The cards stay, as cards that lead nowhere
     assert.match(off, /<div class="stat-card h-100 border-start border-warning border-4">\s*<div class="stat-icon text-warning"><i class="bi bi-exclamation-triangle"><\/i><\/div>\s*<div><div class="stat-value">5<\/div>/);

@@ -13,7 +13,7 @@
 // There too the window of a kit to reconcile: signed out it leads to the sign-in, any other failure says that the kit could
 // not be loaded.
 // Console errors are listed for information; the failed load of /Activity (404) is expected.
-import { open, ok, summary, dbFile, session, apiPost, WAIT_MS } from './lib.mjs';
+import { open, openMenu, ok, summary, dbFile, session, apiPost, WAIT_MS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
 const { devices } = createRequire(import.meta.url)('playwright-core');
@@ -71,10 +71,10 @@ async function visible(page, selector) {
   return await l.count() ? l : null;
 }
 
-// In the user menu of the header if it is not shown on the page itself (the Terminal shows both on the page).
+// In the user menu, or the menu of the phone bar, if it is not shown on the page itself (the Terminal shows both on the page).
 async function inUserMenu(page, selector) {
   let l = await visible(page, selector);
-  if (!l && await visible(page, 'header .dropdown-toggle')) { await page.click('header .dropdown-toggle'); l = await visible(page, selector); }
+  if (!l && await page.locator('#user-menu').count()) { await openMenu(page); l = await visible(page, selector); }
   return l;
 }
 

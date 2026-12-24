@@ -15,7 +15,7 @@ Everyday use, settings, HTTPS, the data and its backup, updates and passwords. I
 Everyone opens `http://<server>:5050` (or the HTTPS address) and signs in. The user menu switches the language.
 
 - **Front desk tablet:** open `/terminal` and sign in with a Staff, Manager or Admin account.
-- **Phones:** the user menu has "Install as app". The app then starts from the home screen like any other app. On an
+- **Phones:** "Menu" at the bottom of the screen has "Install as app". The app then starts from the home screen like any other app. On an
   iPhone, use Share > Add to Home Screen. Phones only install from an `https://` address.
 - **Camera scanning** needs HTTPS too. Over plain HTTP, type the SKU instead.
 - **Help:** the built-in guide at `/UserGuide` works without internet.

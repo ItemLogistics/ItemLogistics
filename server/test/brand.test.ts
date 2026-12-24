@@ -17,7 +17,7 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const source = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 
 test('the mark: inline, skipped by a screen reader, its colours from variables, every size on its grid', () => {
-    for (const size of [28, 56, 84, 112] as const) {
+    for (const size of [28, 42, 56, 84, 112] as const) {
         const svg = mark(size).toString();
         assert.ok(svg.startsWith(`<svg class="brand-mark" width="${size}" height="${size}" viewBox="4 4 56 56" aria-hidden="true"`), svg);
         assert.deepEqual([...svg.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]), ['var(--brand-crate, #0f5561)', 'var(--brand-cat, #a8763e)']);
@@ -76,17 +76,17 @@ test('contrast: text 4.5, icons and borders 3, in the light and in the dark them
         atLeast(SHAPE, `${theme} --il-edge`, get('--il-edge'), [ground, sheet, sunk]);
         atLeast(SHAPE, `${theme} --il-ring`, get('--il-ring'), grounds);
         for (const name of ['--brand-crate', '--brand-cat', '--il-fill']) atLeast(SHAPE, `${theme} ${name}`, get(name), [ground, sheet]);
-        // The bar at the top
+        // The desk and the phone bar
         const desk = [get('--il-desk')!, get('--il-desk-2')!];
         atLeast(TEXT, `${theme} --il-desk-text`, get('--il-desk-text'), desk);
         atLeast(TEXT, `${theme} white on the desk`, '#ffffff', desk);
         const [on, ring] = ['--il-desk-on', '--il-desk-ring'].map((name) => new RegExp(`${name}:\\s*(#[0-9a-f]{6});`).exec(CSS.site)?.[1]);
-        atLeast(TEXT, `${theme} the open page in the bar`, '#ffffff', [on!]);
-        atLeast(SHAPE, `${theme} the open page in the bar`, on, [desk[0]!]);
+        atLeast(TEXT, `${theme} the scan button of the phone bar`, '#ffffff', [on!]);
+        atLeast(SHAPE, `${theme} the scan button of the phone bar`, on, [desk[0]!]);
         atLeast(TEXT, `${theme} --il-desk-ring`, ring, desk);
-        assert.match(CSS.frame, /#topnav \.dropdown-menu \{ --il-ring: var\(--il-accent\); \}/, 'the menu of the bar is a sheet, with the ring of a sheet');
-        const top = block(CSS.frame, '#topnav');
-        for (const name of ['--brand-crate', '--brand-cat']) atLeast(SHAPE, `${theme} ${name} in the bar`, top.get(name), [desk[0]!]);
+        assert.match(CSS.frame, /#topnav \.dropdown-menu \{ --il-ring: var\(--il-accent\); \}/, 'the user menu is a sheet, with the ring of a sheet');
+        const top = block(CSS.frame, '\n#topnav');
+        for (const name of ['--brand-crate', '--brand-cat']) atLeast(SHAPE, `${theme} ${name} on the desk`, top.get(name), [desk[0]!]);
         // Bootstrap reads some colours as numbers: the same colours
         const numbers = (hex: string): string => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ');
         for (const [name, of] of [['--il-accent', '--il-accent'], ['--bs-primary', '--il-fill'], ['--bs-link-color', '--il-accent'], ['--bs-link-hover-color', '--bs-link-hover-color'],
@@ -108,7 +108,7 @@ test('every coloured row or head of a table that a page uses has a ground of our
     }
 });
 
-test('the colours stand in site.css: the others have black and white, the mark in the bar and what is printed', () => {
+test('the colours stand in site.css: the others have black and white, the mark on the desk and what is printed', () => {
     const PAPER = /#(?:999|bbb)\b/;
     for (const name of NAMES.filter((n) => n !== 'site')) {
         const css = CSS[name].replace(/\/\*[\s\S]*?\*\//g, '').replace(/--brand-(?:crate|cat):[^;]*;/g, '');

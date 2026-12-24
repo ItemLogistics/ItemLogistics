@@ -11,6 +11,6 @@ export const APP_NAME = 'ItemLogistics';
 export const THEME_COLOR = '#0f5561';
 
 /** Its grid is 14 x 14 cells, so at a multiple of 14 px every edge is on a pixel. */
-export type MarkSize = 28 | 56 | 84 | 112;
+export type MarkSize = 28 | 42 | 56 | 84 | 112;
 
 export const mark = (size: MarkSize): Html => html`<svg class="brand-mark" width="${size}" height="${size}" viewBox="4 4 56 56" aria-hidden="true" focusable="false"><path fill="var(--brand-crate, #0f5561)" fill-rule="evenodd" d="M4 36H60V44H56V60H8V44H4ZM24 48V52H40V48Z"/><path fill="var(--brand-cat, #a8763e)" fill-rule="evenodd" d="M12 32V4H16L24 12H40L48 4H52V32ZM20 20V24H24V20ZM40 20V24H44V20Z"/></svg>`;

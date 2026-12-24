@@ -11,7 +11,7 @@ import { head } from './head.ts';
 import { nav } from './nav.ts';
 import { tail } from './tail.ts';
 
-/** The link of the bar the page belongs to: Dashboard, Inventory, Clients, Reports, Settings, UserGuide (ViewData["Active"]). */
+/** The link of the frame the page belongs to: Dashboard, Inventory, Clients, Reports, Settings, UserGuide (ViewData["Active"]). */
 export type Active = 'Dashboard' | 'Inventory' | 'Clients' | 'Reports' | 'Settings' | 'UserGuide';
 
 export interface Frame {
@@ -32,7 +32,7 @@ export function layout(ctx: PageContext, page: Page): Html {
         ? html`
     <main class="container-fluid">`
         : nav(ctx, page.active, raw);
-    return html`${head(ctx, page.title)}${top}${page.body}${tail(ctx, raw)}${page.scripts ?? ''}</body>
+    return html`${head(ctx, page.title)}${top}${page.body}${tail(ctx, page.active, raw)}${page.scripts ?? ''}</body>
 </html>
 `;
 }

@@ -115,6 +115,13 @@ export async function until(f, ms = WAIT_MS) {
   for (const end = Date.now() + ms; ; await new Promise(r => setTimeout(r, 50))) { const found = await f(); if (found || Date.now() > end) return found; }
 }
 
+// openMenu(page): opens the entries of the account, wherever the width of the screen has them: the user menu of the desk, or up
+// to 899 px the menu of the phone bar, which also has the pages that are not in the bar.
+export async function openMenu(page) {
+  await page.locator('#topnav .dropdown-toggle, #phone-bar [data-bs-target="#menuModal"]').filter({ visible: true }).click();
+  await page.locator('#topnav #user-menu.show, #menuModal.show #user-menu').waitFor({ timeout: WAIT_MS });
+}
+
 // ok(condition, what, detail): prints "  ok" or "FAIL" and the detail on one line. Any FAIL makes the exit code 1.
 export let failures = 0;
 export function ok(c, what, detail = '') {

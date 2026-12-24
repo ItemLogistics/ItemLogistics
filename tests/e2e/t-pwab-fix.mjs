@@ -2,7 +2,7 @@
 // Download loop of the offline page, Terminal sizes (against master), landscape menu, touch sizes of the top
 // links and switches, the dashboard SKU hint, the install dialog over http, classic forms with the server down.
 // ONLY=1,3 runs some parts.
-import { open, launch, out } from './lib.mjs';
+import { open, openMenu, launch, out } from './lib.mjs';
 import { execFileSync } from 'child_process';
 const H = new URL('.', import.meta.url).pathname.replace(/\/$/, '');
 import { readFileSync } from 'fs';
@@ -125,10 +125,10 @@ if (masterPort && part(2)) {
 if (part(3)) for (const [w, h] of [[667, 375], [740, 360]]) {
   const { browser, page } = await touch(port, { viewport: { width: w, height: h } }); watch(page);
   await page.goto('/Inventory');
-  await page.click('#topnav-toggle'); await page.waitForTimeout(300);
-  const r = await page.locator('#mobile-nav').evaluate(n => ({ scroll: n.scrollHeight, client: n.clientHeight, overflow: getComputedStyle(n).overflowY }));
-  await page.mouse.move(w / 2, h - 20); await page.mouse.wheel(0, 800); await page.waitForTimeout(400);
-  const last = await page.evaluate(() => { const as = [...document.querySelectorAll('#mobile-nav a, #mobile-nav button')].filter(a => a.offsetParent); const b = as[as.length - 1].getBoundingClientRect(); return { text: as[as.length - 1].textContent.trim(), top: Math.round(b.top), bottom: Math.round(b.bottom) }; });
+  await openMenu(page);
+  const r = await page.locator('#menuModal .modal-body').evaluate(n => ({ scroll: n.scrollHeight, client: n.clientHeight, overflow: getComputedStyle(n).overflowY }));
+  await page.mouse.move(w / 2, h / 2); await page.mouse.wheel(0, 800); await page.waitForTimeout(400);
+  const last = await page.evaluate(() => { const as = [...document.querySelectorAll('#menuModal .modal-body :is(a, button)')].filter(a => a.offsetParent); const b = as[as.length - 1].getBoundingClientRect(); return { text: as[as.length - 1].textContent.trim(), top: Math.round(b.top), bottom: Math.round(b.bottom) }; });
   check(r.overflow === 'auto' && last.bottom <= h && last.top >= 0, `${w}x${h}: the open menu scrolls, its last entry can be reached`, JSON.stringify({ ...r, last }));
   await page.screenshot({ path: `${out(port)}fix-menu-${w}x${h}.png` });
   await browser.close();
@@ -138,12 +138,13 @@ if (part(3)) for (const [w, h] of [[667, 375], [740, 360]]) {
 if (part(4)) for (const w of [768, 1024, 1180]) {
   const { browser, page } = await touch(port, { viewport: { width: w, height: 900 } }); watch(page);
   await page.goto('/Inventory');
-  const links = await page.evaluate(() => [...document.querySelectorAll('.topnav-link')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height)));
+  // Up to 899 px the phone bar has the links, from 900 px the desk its two lines
+  const links = await page.evaluate(() => [...document.querySelectorAll('.topnav-link, .phone-bar-item')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height)));
   const nav = await page.evaluate(() => Math.round(document.getElementById('topnav').getBoundingClientRect().height));
   await page.goto('/Settings?tab=general');
   const sw = await page.evaluate(() => [...document.querySelectorAll('.form-switch .form-check-input')].filter(e => e.offsetParent).map(e => { const b = e.getBoundingClientRect(); return `${e.id}:${Math.round(b.width)}x${Math.round(b.height)}`; }));
   const swOk = sw.length > 0 && sw.every(s => { const [x, y] = s.split(':')[1].split('x').map(Number); return x >= 44 && y >= 24; });
-  check(links.length > 0 && links.every(x => x >= 44) && nav === 52, `${w} px, touch: top links at least 44 px high, bar still 52 px`, `${links.join(',')} bar ${nav}`);
+  check(links.length > 0 && links.every(x => x >= 44) && nav === (w < 900 ? 70 : 124), `${w} px, touch: the links of the frame at least 44 px high, the desk as high as it is meant to be`, `${links.join(',')} desk ${nav}`);
   check(swOk, `${w} px, touch: switches large enough for a finger`, sw.slice(0, 4).join(' '));
   if (w === 768) await page.screenshot({ path: `${out(port)}fix-switches-768.png` });
   await browser.close();
@@ -195,7 +196,7 @@ if (part(6)) {
   await page.goto(`http://inventar.test:${port}/Auth/Login`);
   await page.fill('#username', 'testadmin'); await page.fill('#password', 'Local-Test-Only-42!');
   await Promise.all([page.waitForURL(u => !u.pathname.startsWith('/Auth/')), page.click('#login-btn')]);
-  await page.click('button[title="Benutzermenü"]'); await page.click('#install-app-entry button');
+  await openMenu(page); await page.click('#install-app-entry button');
   await page.locator('#installAppModal.show').waitFor(); await page.waitForTimeout(300);
   const d = await page.evaluate(() => ({ code: !document.getElementById('install-app-code').hidden, http: !document.querySelector('[data-install=http]').hidden,
     text: document.querySelector('#installAppModal .modal-body').innerText }));

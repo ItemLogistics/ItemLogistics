@@ -1,165 +1,186 @@
-/* ── App shell ───────────────────────────────── */
+/* ── The shell of a signed-in visitor (server/src/pages/layout): the desk, the page, and up to 899px the phone bar.
+   Only the page scrolls. phone-bar.js knows the same width, phone.css keeps the bars out of the areas a phone covers. ─── */
 
 #app-wrapper {
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
 }
 
-/* ── Top navigation bar ──────────────────────── */
+/* The first stop of the Tab key; it is seen only while it has the focus */
+.skip-link {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 110;
+    padding: 10px 16px;
+    border-radius: 6px;
+    background: var(--il-sheet);
+    color: var(--il-accent);
+    font-weight: 600;
+}
+.skip-link:not(:focus) { clip-path: inset(50%); pointer-events: none; }
+#main:focus { outline: none; }
 
-#topnav {
+/* ── The desk: dark in both themes ─── */
+
+#topnav, #phone-bar {
     background: var(--il-desk);
     color: var(--il-desk-text);
-    height: var(--topnav-height);
     flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    padding: 0 1rem;
-    gap: 0.15rem;
     z-index: 100;
-    /* The bar is dark in both themes */
     --il-ring: var(--il-desk-ring);
+}
+#topnav {
     --brand-crate: #eaf1f2;
     --brand-cat:   #d9a76c;
 }
 /* The list of the user menu is a sheet like every other */
 #topnav .dropdown-menu { --il-ring: var(--il-accent); }
 
+/* First line: the mark, the name, the place of the scan field, the tools */
+.desk-lead { display: flex; align-items: center; gap: 20px; padding: 14px 24px 10px; }
+
 .topnav-brand {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    color: #fff;
-    text-decoration: none;
-    font-weight: 600;
-    font-size: 0.95rem;
-    white-space: nowrap;
-    margin-right: 0.75rem;
+    gap: 10px;
     flex-shrink: 0;
+    border-radius: 4px;
+    color: #fff;
+    font-family: var(--il-font-head);
+    font-size: 17px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
 }
-.topnav-brand .brand-mark { flex-shrink: 0; }
 .topnav-brand:hover { color: #fff; text-decoration: none; }
 
-#topnav-links {
+.desk-scan {
+    flex: 1;
+    min-width: 0;
+    height: 56px;
     display: flex;
     align-items: center;
-    gap: 0.1rem;
-    flex-shrink: 0;
-}
-
-.topnav-link {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.35rem 0.65rem;
-    border-radius: 6px;
-    color: var(--il-desk-text);
-    text-decoration: none;
-    font-size: 13px;
+    gap: 12px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--il-desk);
+    font-family: var(--il-font-head);
+    font-size: 20px;
+    font-weight: 600;
     white-space: nowrap;
-    transition: background 0.15s, color 0.15s;
 }
-.topnav-link:hover  { background: var(--il-desk-2); color: #fff; text-decoration: none; }
-.topnav-link.active { background: var(--il-desk-on); color: #fff; }
+.desk-scan .bi { color: var(--il-fill); font-size: 26px; line-height: 1; }
 
-.topnav-sep { flex-grow: 1; }
-
-.topnav-divider {
-    width: 1px;
-    height: 20px;
-    background: var(--il-desk-2);
-    margin: 0 0.25rem;
-    flex-shrink: 0;
-}
-
+.desk-tools { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .topnav-btn {
-    background: none;
-    border: none;
-    color: var(--il-desk-text);
-    padding: 0.35rem 0.5rem;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 1rem;
-    line-height: 1;
-    transition: color 0.15s, background 0.15s;
-    flex-shrink: 0;
-}
-.topnav-btn:hover { color: #fff; background: var(--il-desk-2); }
-
-.topnav-username {
-    font-size: 13px;
-    color: var(--il-desk-text);
-    padding: 0 0.25rem;
-    white-space: nowrap;
-}
-
-.topnav-logout {
-    background: none;
-    border: none;
-    color: var(--il-desk-text);
-    font-size: 13px;
-    padding: 0.3rem 0.5rem;
-    border-radius: 6px;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: color 0.15s, background 0.15s;
-    display: flex;
+    min-width: 40px;
+    height: 40px;
+    display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    flex-shrink: 0;
-}
-.topnav-logout:hover { color: #fff; background: var(--il-desk-2); }
-
-#topnav-toggle {
-    display: none;
-    background: none;
-    border: none;
-    color: var(--il-desk-text);
-    font-size: 1.35rem;
-    padding: 0.3rem 0.5rem;
-    cursor: pointer;
+    justify-content: center;
+    gap: 6px;
+    border: 0;
     border-radius: 6px;
-    line-height: 1;
-}
-#topnav-toggle:hover { color: #fff; }
-
-/* Longer words, as in German, do not fit next to the icons on a tablet */
-@media (max-width: 899px) {
-    .topnav-link i   { display: none; }
-}
-
-@media (max-width: 767px) {
-    #topnav-links    { display: none !important; }
-    .topnav-username { display: none; }
-    #topnav-toggle   { display: block; }
-}
-
-/* ── Mobile nav panel ────────────────────────── */
-
-#mobile-nav {
-    background: var(--il-desk);
-    border-bottom: 1px solid var(--il-desk-2);
-    padding: 0.5rem 1rem 0.75rem;
-    flex-shrink: 0;
-    display: none;
-}
-#mobile-nav.open { display: block; }
-#mobile-nav a {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    background: none;
     color: var(--il-desk-text);
+    font-size: 17px;
+    line-height: 1;
     text-decoration: none;
-    border-radius: 6px;
-    font-size: 0.9rem;
-    margin-bottom: 2px;
+    transition: color .12s, background-color .12s;
 }
-#mobile-nav a .bi     { margin-right: 0 !important; }
-#mobile-nav a:hover  { color: #fff; background: var(--il-desk-2); text-decoration: none; }
-#mobile-nav a.active { color: #fff; background: var(--il-desk-on); }
+.topnav-btn:hover, .topnav-btn.active { background: var(--il-desk-2); color: #fff; }
+.topnav-btn.dropdown-toggle::after { display: none; }
+.topnav-update { padding: 0 10px; color: var(--il-desk-ring); font-size: 13px; }
+
+/* Second line: the pages; the open one is a tab of the page below it */
+#topnav-links { display: flex; gap: 4px; padding: 0 16px; }
+.topnav-link {
+    height: 42px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    border-radius: 6px 6px 0 0;
+    color: var(--il-desk-text);
+    font-weight: 550;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color .12s;
+}
+.topnav-link:hover { color: #fff; }
+.topnav-link.active { background: var(--il-ground); color: var(--il-ink); font-weight: 650; --il-ring: var(--il-accent); }
+.topnav-link:focus-visible { outline-offset: -3px; }
+
+/* ── The phone bar and its menu ─── */
+
+#phone-bar { display: none; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px; }
+.phone-bar-item {
+    position: relative;
+    height: 54px;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 4px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font-size: 12.5px;
+    font-weight: 550;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.phone-bar-item .bi { font-size: 19px; line-height: 1; }
+.phone-bar-item:hover { color: #fff; }
+.phone-bar-item.active { background: var(--il-desk-2); color: #fff; }
+.phone-bar-item:focus-visible { outline-offset: -3px; }
+.phone-bar-scan { margin: 0 4px; background: var(--il-desk-on); color: #fff; }
+/* There is a new version: the menu says which */
+.phone-bar-dot { position: absolute; top: 7px; left: calc(50% + 11px); width: 8px; height: 8px; border-radius: 50%; background: var(--il-desk-ring); }
+
+#menuModal .modal-body { padding-block: 0; }
+#menuModal ul { list-style: none; margin: 0; padding: 0; }
+#menuModal :is(.menu-item, .dropdown-item) {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 4px;
+    border-top: 1px solid var(--il-line);
+    color: var(--il-ink);
+    font-weight: 550;
+    text-decoration: none;
+    white-space: normal;
+}
+#menuModal .modal-body > .menu-item:first-child { border-top: 0; }
+#menuModal :is(.menu-item, .dropdown-item):hover { background: var(--il-sunk); }
+#menuModal .menu-item.active { font-weight: 700; color: var(--il-accent); }
+#menuModal :is(.menu-item, .dropdown-item) .bi { width: 20px; margin: 0 !important; font-size: 18px; text-align: center; }
+#menuModal .menu-item:focus-visible { outline-offset: -3px; }
+#menuModal .dropdown-header { display: block; padding: 18px 4px 6px; color: var(--il-mute); font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+#menuModal .dropdown-divider { display: none; }
+#menuModal .modal-footer { justify-content: flex-start; color: var(--il-mute); font-size: 13px; }
+
+/* The name of the app goes, but a screen reader still reads it */
+@media (max-width: 1199.98px) {
+    .topnav-brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 899.98px) {
+    #topnav-links, .desk-tools, #content-wrapper > footer { display: none; }
+    .desk-lead { gap: 10px; padding: 10px 12px; }
+    .desk-scan { height: 50px; padding: 0 12px; gap: 10px; font-size: 17px; }
+    .desk-scan .bi { font-size: 22px; }
+    #phone-bar { display: grid; }
+    /* A message stands above the bar, never on it */
+    #app-wrapper ~ #toast-container { bottom: 62px !important; }
+}
 
 /* ── Content wrapper ─────────────────────────── */
 
@@ -231,3 +252,17 @@
     .page-sidenav-select { display: none; }
 }
 
+/* A phone on its side: the desk is one line and scrolls away with the page. Last in the file: it changes rules from all of it */
+@media screen and (max-height: 480px) {
+    #app-wrapper { overflow-y: auto; }
+    #topnav { display: flex; align-items: center; }
+    .desk-lead { flex: 1; min-width: 0; gap: 12px; padding-block: 4px; }
+    .desk-scan { height: 44px; font-size: 17px; }
+    #topnav-links { align-self: flex-end; padding-left: 0; gap: 0; }
+    .topnav-link { padding: 0 10px; }
+    .topnav-link i { display: none; }
+    /* No room for the version: a screen reader still reads it, and the notice shows it as its title */
+    .topnav-update span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #content-wrapper { flex: 1 0 auto; overflow: visible; }
+    #phone-bar { position: sticky; bottom: 0; }
+}
