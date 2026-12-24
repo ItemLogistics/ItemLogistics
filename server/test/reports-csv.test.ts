@@ -13,6 +13,7 @@ import { jobReport, type JobSummary } from '../src/modules/reports/data/jobs.ts'
 import { lostReport, writtenOffReport, type LostRow } from '../src/modules/reports/data/lost.ts';
 import { reportQuery } from '../src/modules/reports/query.ts';
 import { itemTags, reportItems } from '../src/stock/items.ts';
+import { serialNumbers } from '../src/stock/units.ts';
 import { contract, recorded } from './contract-records.ts';
 import { KIT, LANGUAGES, reportDb, reusable, textsOf, type Seed, type Values } from './report-helpers.ts';
 
@@ -64,7 +65,11 @@ test('the lost pieces have one line for each record', async () => {
     assert.equal((await lostCsv([lamp], 'de')).join('').split('\n')[1], 'Lamp;;;1;Kai;Acme;;2026-03-02 09:05;;;');
 });
 
-test('the inventory lists every item by name with its tags, always with commas', async (t) => {
+/** The inventory file of a database, as the route makes it. */
+const inventory = async (seed: Seed): Promise<string> =>
+    (await seed.read(async (db) => inventoryCsv((await reportItems(db)).items, await itemTags(db), await serialNumbers(db)))).join('');
+
+test('the inventory lists every item by name with its tags, always with commas and with the empty column for serial numbers', async (t) => {
     const seed = reportDb(t);
     seed.add('Categories', { Id: 1, Name: 'Tools, big' });
     for (const [Id, Name] of [[1, 'zebra'], [2, 'alpha; "b"'], [3, 'mid']] as const) seed.add('Tags', { Id, Name });
@@ -73,12 +78,34 @@ test('the inventory lists every item by name with its tags, always with commas',
     seed.add('InventoryItems', { Id: 3, Name: 'Äpfel', ItemType: KIT, CategoryId: 9 });
     seed.add('InventoryItems', { Id: 4, Name: 'Zange', SKU: '=1+1', Location: 'a;b', Description: '\rx', ScanWarning: 'y\rz' });
     for (const [InventoryItemId, TagId] of [[1, 3], [1, 1], [4, 2]] as const) seed.add('InventoryItemTags', { InventoryItemId, TagId });
-    const parts = await seed.read(async (db) => inventoryCsv((await reportItems(db)).items, await itemTags(db)));
-    assert.equal(parts.join(''), 'Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags\n'
-        + 'Consumable,Zange,-3,0,,,,,,,\n'
-        + 'Consumable,Zange,0,0,\'=1+1,a;b,,,"\'\rx","y\rz","alpha; ""b"""\n'
-        + 'Reusable,drill,5,1,DR-1,A1,"Tools, big",2026-04-05,"two\nlines","say ""hi""",zebra; mid\n'
-        + 'Kit,Äpfel,0,0,,,,,,,\n');
+    assert.equal(await inventory(seed), 'Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags,SerialNumbers\n'
+        + 'Consumable,Zange,-3,0,,,,,,,,\n'
+        + 'Consumable,Zange,0,0,\'=1+1,a;b,,,"\'\rx","y\rz","alpha; ""b""",\n'
+        + 'Reusable,drill,5,1,DR-1,A1,"Tools, big",2026-04-05,"two\nlines","say ""hi""",zebra; mid,\n'
+        + 'Kit,Äpfel,0,0,,,,,,,,\n');
+});
+
+test('the serial numbers of an item are in the last column in the order they were entered, without the removed ones', async (t) => {
+    const seed = reportDb(t);
+    const pieces = (InventoryItemId: number, ...serials: string[]): void =>
+        seed.addAll('ItemUnits', serials.map((SerialNumber) => ({ InventoryItemId, SerialNumber, SerialKey: SerialNumber.toUpperCase() })));
+    for (const [i, Name] of ['Amp', 'Beamer', 'Cable', 'Drill', 'Easel', 'Fan', 'Glue'].entries()) seed.add('InventoryItems', reusable(Name, { Id: i + 1, Quantity: 5 }));
+    seed.add('InventoryItemTags', { InventoryItemId: 1, TagId: seed.add('Tags', { Name: 'loud' }) });
+    pieces(1, 'FXC-2', 'fxc-1');
+    pieces(2, '=1+1', '=2');
+    // A comma inside a number, and a quotation mark
+    pieces(3, 'A,1', 'B 27"');
+    pieces(4, "'=7");
+    pieces(5, '00012345678901234567');
+    seed.add('ItemUnits', { InventoryItemId: 1, SerialNumber: 'OLD', SerialKey: 'OLD', RetiredAt: MONDAY });
+    seed.add('ItemUnits', { InventoryItemId: 6, SerialNumber: 'GONE', SerialKey: 'GONE', RetiredAt: MONDAY, LeftStock: 1 });
+    // An older release made the item a consumable, which has no pieces
+    pieces(7, 'LEFT');
+    seed.run('UPDATE InventoryItems SET ItemType = 0 WHERE Id = 7');
+    assert.deepEqual((await inventory(seed)).split('\n').slice(1), [
+        'Reusable,Amp,5,0,,,,,,,loud,FXC-2; fxc-1', "Reusable,Beamer,5,0,,,,,,,,'=1+1; =2", 'Reusable,Cable,5,0,,,,,,,,"A,1; B 27"""', "Reusable,Drill,5,0,,,,,,,,''=7",
+        'Reusable,Easel,5,0,,,,,,,,00012345678901234567', 'Reusable,Fan,5,0,,,,,,,,', 'Consumable,Glue,5,0,,,,,,,,', '',
+    ]);
 });
 
 test('a long file comes in parts that end at line ends', async () => {

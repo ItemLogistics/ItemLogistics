@@ -4,10 +4,10 @@
 // its files are an empty 404 (lib/module-guard.ts).
 //
 // One request reads in one read transaction, only what its tab or file shows; the transaction ends before anything is
-// rendered. The tables that grow with the stock and its use (items, tags, checkouts, movements, activity) are read in
-// pages of at most 1,000 rows, and the markup and the lines of a file are made in parts of at most 1,000: between two
-// of them the event loop is free, and a request given up stops there. Sorting and grouping in memory leave the event
-// loop free too, but go on to their end. Read in one go are the clients, one client's records, the kits' members, the
+// rendered. The tables that grow with the stock and its use (items, tags, serial numbers, checkouts, movements,
+// activity) are read in pages of at most 1,000 rows, and the markup and the lines of a file are made in parts of at most
+// 1,000: between two of them the event loop is free, and a request given up stops there. Sorting and grouping in memory
+// leave the event loop free too, but go on to their end. Read in one go are the clients, one client's records, the kits' members, the
 // locations, the maintenance schedules and the kits to reconcile.
 //
 // The page holds the sign-in's token (the layout), so tokenHeaders; a failure shows the error page in the frame. A file
@@ -27,6 +27,7 @@ import { partsResponse, renderParts, type Html } from '../../pages/html.ts';
 import { holderIn, inCheckByItem, type Holder } from '../../stock/check-places.ts';
 import { itemTags, reportItems, stopWith } from '../../stock/items.ts';
 import { pendingReconciliations } from '../../stock/kits.ts';
+import { serialNumbers } from '../../stock/units.ts';
 import { language, roles } from '../../visitor.ts';
 import { kits } from '../kits/module.ts';
 import { read } from '../manifest.ts';
@@ -128,8 +129,8 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
     });
     switch (handler) {
         case 'ExportCsv': {
-            const { items, tags } = await read(async (db) => ({ items: (await reportItems(db)).items, tags: await itemTags(db) }));
-            return csvDownload(c, fileName('inventory', day), await inventoryCsv(items, tags, signal));
+            const { items, tags, serials } = await read(async (db) => ({ items: (await reportItems(db)).items, tags: await itemTags(db), serials: await serialNumbers(db) }));
+            return csvDownload(c, fileName('inventory', day), await inventoryCsv(items, tags, serials, signal));
         }
         case 'ExportCheckoutsCsv': {
             const rows = await read((db, query) => checkoutList(db, query.checkouts, { zone, now, unknown, holder }));
