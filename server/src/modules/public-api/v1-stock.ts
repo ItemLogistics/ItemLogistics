@@ -9,6 +9,7 @@
 // The item is read and changed in one transaction, so previousQuantity is exact. The change is logged as api:<name of the
 // key>, without an account. English only, like all of /api/v1.
 import type { Context } from 'hono';
+import { whoKey } from '../../audit/who.ts';
 import { ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
@@ -20,7 +21,7 @@ import { bookStock, NotEnough, Refused } from '../../stock/change.ts';
 import { consume, restock } from '../../stock/consume.ts';
 import { itemById } from '../../stock/item-row.ts';
 import { CONSUMABLE, isLowStock, type ItemType } from '../../stock/items.ts';
-import { apiError } from './check.ts';
+import { apiError, type Key } from './check.ts';
 
 const MAX_NOTES = 500;
 const TYPE_NAMES: Readonly<Record<number, string>> = { 1: 'reusable', 2: 'kit' };
@@ -34,7 +35,7 @@ export const notConsumable = (c: Context, name: string, type: ItemType | number)
 export interface ApiChange {
     readonly change: 'consume' | 'restock';
     readonly id: number;
-    readonly keyName: string;
+    readonly key: Key;
     readonly now: () => number;
     readonly log: Log;
 }
@@ -50,7 +51,7 @@ function readableType(type: string | undefined): boolean {
     }
 }
 
-export async function changeStock(c: Context, db: DbAccess, { change, id, keyName, now, log }: ApiChange): Promise<Response> {
+export async function changeStock(c: Context, db: DbAccess, { change, id, key, now, log }: ApiChange): Promise<Response> {
     const invalid = (message: string): Response => apiError(c, 400, 'INVALID_REQUEST', message);
     if (!readableType(c.req.header('Content-Type'))) return invalid('Content-Type must be application/json.');
     if (await isJsonNull(c)) return invalid('A JSON request body is required.');
@@ -60,7 +61,7 @@ export async function changeStock(c: Context, db: DbAccess, { change, id, keyNam
     if (input.notes !== null && input.notes.length > MAX_NOTES) return invalid(`notes must be ${MAX_NOTES} characters or fewer.`);
     const booking = { itemId: id, quantity: input.quantity, notes: isBlank(input.notes) ? null : trimNet(input.notes!) };
     try {
-        return await bookStock(db, { id: null, username: `api:${keyName}` }, english, now, (stock) => {
+        return await bookStock(db, whoKey(key), english, now, (stock) => {
             const item = itemById(stock.db, id);
             if (item === null) return itemNotFound(c);
             if (item.type !== CONSUMABLE) return notConsumable(c, item.name, item.type);

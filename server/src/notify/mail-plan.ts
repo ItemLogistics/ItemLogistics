@@ -7,6 +7,7 @@
 //   3. the summary: once a slot is due (mail-summary.ts), its data is read, then its mark and mails are written together.
 // 2 and 3 are apart, so an error in one never stops the other. An error is logged as mail-plan-failed and tried again
 // at the next tick, as is a busy database, after the tries the sender makes (LOCK_WAIT_MS). No tick throws.
+import { SERVER } from '../audit/who.ts';
 import { MAIL_PLANNED_TO, MAIL_SUMMARY_DAY } from '../db/notify-data.ts';
 import { get, int, openDb, run, scalar, type Db } from '../db/sqlite.ts';
 import { dbAccess } from '../lib/db-access.ts';
@@ -79,7 +80,7 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
             db.close();
         }
     }
-    const write = (body: (db: Db) => void): Promise<void> => access.write((db) => stopped ? undefined : body(db), { deadlineMs: LOCK_WAIT_MS });
+    const write = (body: (db: Db) => void): Promise<void> => access.write(SERVER, (db) => stopped ? undefined : body(db), { deadlineMs: LOCK_WAIT_MS });
 
     async function step(work: () => Promise<void>): Promise<void> {
         try {

@@ -9,6 +9,7 @@
 // before anything of the request is read (lib/module-guard.ts). The switches of the services are the form of the module
 // (switches.ts). Here: the barcode is bound first (missing: an empty 400), then the route's own checks.
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
@@ -50,7 +51,7 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
         if (query instanceof Response) return query;
         const barcode = trimNet(query.barcode);
         if (isBlank(barcode)) return ok(c, 'barcode required', 400);
-        const answer = await lookUp!(barcode);
+        const answer = await lookUp!(barcode, whoOf(c));
         // Every source asked failed to connect: said as the refresh says it (#65 step 8e, owner decision O3)
         if (answer === 'offline') return ok(c, { success: false, error: texts.translator(language(c))('Lookup failed: no connection.') });
         return ok(c, answer.map(barcodeJson));
@@ -80,10 +81,10 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
             return ANSWERED.has(got.failure) ? noData : ok(c, { success: false, error: t('Lookup failed: no connection.') });
         if (got.kind !== 'found') {
             const miss = { source: service, barcode };
-            if (got.kind === 'miss') await db!.write((d) => saveRefreshMiss(d, miss, new Date(now()), cacheLog), left());
+            if (got.kind === 'miss') await db!.write(whoOf(c), (d) => saveRefreshMiss(d, miss, new Date(now()), cacheLog), left());
             return noData;
         }
-        const item = await db!.write((d) => updateMetadata(d, id, got.product, new Date(now()), cacheLog), left());
+        const item = await db!.write(whoOf(c), (d) => updateMetadata(d, id, got.product, new Date(now()), cacheLog), left());
         return item === undefined ? jsonError(c, 404, t('Metadata not found.')) : ok(c, { success: true, item });
     });
 
@@ -92,7 +93,7 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
         if (stop !== null) return stop;
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
-        const unlinked = await db!.write((d) => {
+        const unlinked = await db!.write(whoOf(c), (d) => {
             const row = metadataById(d, id);
             return deleteMetadata(d, id, row === undefined ? undefined : serviceOf(String(row['Source'])), cacheLog);
         });
@@ -100,5 +101,5 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
         return ok(c, { success: true, unlinked });
     });
 
-    app.post('/api/lookup/cache/clear', async (c) => refused(c, db, ADMIN) ?? ok(c, { success: true, removed: await db!.write(clearCache) }));
+    app.post('/api/lookup/cache/clear', async (c) => refused(c, db, ADMIN) ?? ok(c, { success: true, removed: await db!.write(whoOf(c), clearCache) }));
 }

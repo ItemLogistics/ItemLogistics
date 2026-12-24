@@ -16,6 +16,9 @@ export const USER_HEADER = 'X-Internal-User';
 // When the front sent the request on: nanoseconds of the machine's monotonic clock (process.hrtime).
 export const SENT_HEADER = 'X-Internal-Sent';
 
+// The host the visitor's browser asked for, with its port, as the front resolved it behind a proxy too.
+export const SITE_HEADER = 'X-Internal-Site';
+
 /** How long ago the front sent the request on, in ms, however long the server stood still since; null: no readable header. */
 export function sentMsAgo(c: Context): number | null {
     const header = c.req.header(SENT_HEADER);

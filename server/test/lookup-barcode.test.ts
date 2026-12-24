@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import { DOWN_S } from '../src/lib/outbound/get.ts';
+import type { Writer } from '../src/lib/db-access.ts';
 import { asks, publicImage, readAnswer, sendable } from '../src/modules/lookup/sources.ts';
+import { USER_HEADER } from '../src/visitor.ts';
 import { BARCODE_UA, BOOK, clockedApp, ended, FIELDS, FOOD, lookupApp, SECOND, UPC, type Reply } from './lookup-helpers.ts';
 import { answered, LIMIT, reached } from './outbound-clock.ts';
 import { rows, setting, sql } from './step7-helpers.ts';
@@ -127,9 +129,16 @@ test('a barcode is escaped; ".", ".." and one over 128 characters are never sent
     assert.deepEqual(rows(app.file, "SELECT * FROM LookupCache WHERE Query IN ('.', '..')"), []);
 });
 
-test('lookups of one barcode at the same time ask each source once and save its products once', async (t) => {
-    const app = await lookupApp(t, { upcitemdb: async () => (await sleep(100), [200, UPC()]) });
-    const answers = await Promise.all([app.lookUp('4000000000024'), app.lookUp('4000000000024'), app.lookUp(' 4000000000024')]);
+test('lookups of one barcode at the same time ask each source once and save its products once, in the name of the first', async (t) => {
+    const named: Writer[] = [];
+    const app = await lookupApp(t, { upcitemdb: async () => (await sleep(100), [200, UPC()]) },
+        { wrap: (db) => ({ ...db, write: (who, body, options) => (named.push(who), db.write(who, body, options)) }) });
+    const lookUp = (id: number, username: string, barcode: string) => app.call(`/api/barcode-lookup?barcode=${encodeURIComponent(barcode)}`, {
+        method: 'POST', roles: 'Staff', type: null,
+        headers: { [USER_HEADER]: Buffer.from(JSON.stringify({ id, username, account: `${id}-1` })).toString('base64url') },
+    });
+    const answers = await Promise.all([lookUp(7, 'kim', '4000000000024'), lookUp(8, 'sam', '4000000000024'), lookUp(9, 'max', ' 4000000000024')]);
+    assert.deepEqual(named, [{ id: 7, username: 'kim', origin: 'page' }]);
     const bodies = await Promise.all(answers.map((r) => r.json()));
     assert.deepEqual(bodies[1], bodies[0]);
     assert.deepEqual(bodies[2], bodies[0]);

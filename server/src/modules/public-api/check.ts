@@ -10,6 +10,7 @@
 // Authorization (any letter case); never a cookie. No log line holds a key or its hash: an invalid key gives one warning
 // a minute, with the count.
 import type { Context } from 'hono';
+import { SERVER, type Who } from '../../audit/who.ts';
 import { efDate, get, int, run, type Db } from '../../db/sqlite.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { toJson } from '../../lib/dotnet-json.ts';
@@ -58,6 +59,9 @@ function keyByHash(db: Db, hash: string, now: Date) {
         : { id: Number(row['Id']), enabled: Number(row['Enabled']) !== 0, lastUsedAt: row['LastUsedAt'] as string | null, name: String(row['Name']) };
 }
 
+/** The key of a request that may go on: what the history keeps of it. */
+export type Key = NonNullable<Who['key']>;
+
 export class KeyCheck {
     private readonly db: DbAccess;
     private readonly now: () => number;
@@ -70,8 +74,8 @@ export class KeyCheck {
         [this.db, this.now, this.log, this.rate] = [db, now, log, rate];
     }
 
-    /** The key's name when the request may go on (LastUsedAt touched), else the refusal. */
-    async check(c: Context, apiKey: string | null | undefined, authorization: string | null | undefined): Promise<{ name: string } | Response> {
+    /** The key when the request may go on (LastUsedAt touched), else the refusal. */
+    async check(c: Context, apiKey: string | null | undefined, authorization: string | null | undefined): Promise<Key | Response> {
         const raw = readKey(apiKey, authorization);
         if (raw === null)
             return apiError(c, 401, 'MISSING_API_KEY', 'No API key supplied. Send it in the X-Api-Key header or as a Bearer token.');
@@ -88,7 +92,7 @@ export class KeyCheck {
         if (!this.db.read((d) => isOn(d, 'api')))
             return apiError(c, 404, 'API_DISABLED', 'The Public API is turned off. An administrator can enable it under Settings > Modules.');
         await this.touch(key.id, key.lastUsedAt, at);
-        return { name: key.name };
+        return { id: key.id, name: key.name };
     }
 
     // As PublicApiFilter: when it was never used or more than a minute ago. A busy database does not fail the request: the
@@ -97,7 +101,7 @@ export class KeyCheck {
         // A date that cannot be read is written anew
         if (at - (lastUsedAt === null ? Number.NaN : efTime(lastUsedAt)) <= TOUCH_INTERVAL_MS) return;
         try {
-            await this.db.write((d) => run(d, 'UPDATE "ApiKeys" SET "LastUsedAt" = ? WHERE "Id" = ?', efDate(new Date(at)), int(id)),
+            await this.db.write(SERVER, (d) => run(d, 'UPDATE "ApiKeys" SET "LastUsedAt" = ? WHERE "Id" = ?', efDate(new Date(at)), int(id)),
                 { deadlineMs: TOUCH_DEADLINE_MS });
         } catch (error) {
             this.log('debug', 'the last use of an API key was not saved', { error: errorText(error) });

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
 import { int, runScript } from '../src/db/sqlite.ts';
-import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import { dbAccess, type DbAccess, type Writer } from '../src/lib/db-access.ts';
 import type { SessionRow } from '../src/signin/rules.ts';
 import { CURRENT_SQL, tempFolder } from './db-helpers.ts';
 
@@ -101,10 +101,10 @@ db.prepare('COMMIT').run();
 db.close();`;
 
 /** The access of a file that notes how long each of its writes may wait. */
-export function notedAccess(file: string): { access: DbAccess; waits: (number | undefined)[] } {
-    const waits: (number | undefined)[] = [];
+export function notedAccess(file: string): { access: DbAccess; waits: (number | undefined)[]; named: Writer[] } {
+    const waits: (number | undefined)[] = [], named: Writer[] = [];
     const db = dbAccess(file);
-    return { access: { ...db, write: (body, o) => (waits.push(o?.deadlineMs), db.write(body, o)) }, waits };
+    return { access: { ...db, write: (who, body, o) => (waits.push(o?.deadlineMs), named.push(who), db.write(who, body, o)) }, waits, named };
 }
 
 /** A write lock of another program: `gone` resolves once it ended, and so does release(), which ends it. */

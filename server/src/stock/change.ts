@@ -7,16 +7,20 @@
 //
 // The messages of a change (push notices, webhook events) are collected in order and written into the outbox of the
 // notifications after the body, before the commit: a message exists if and only if its change is saved.
+import type { Who } from '../audit/who.ts';
 import { efDate, int, keepStatements, run, type Db } from '../db/sqlite.ts';
 import { enqueue, type Kind } from '../db/notify-queue.ts';
 import type { DbAccess, WriteOptions } from '../lib/db-access.ts';
 import { toJson, type Json } from '../lib/dotnet-json.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 
-/** Who books: the account's Id (null for the Public API) and its login name, which logs and movements keep. */
-export interface Actor {
-    readonly id: number | null;
-    readonly username: string;
+/** Who books, as logs and movements keep it: the account's Id and login name; for the Public API null and api:<name of the key>. */
+type Actor = { readonly id: number | null; readonly username: string };
+
+function actorOf({ id, username, key }: Who): Actor {
+    if (key !== undefined) return { id: null, username: `api:${key.name}` };
+    if (username === null) throw new Error('a booking needs the name of who makes it');
+    return { id, username };
 }
 
 /** A push message about one item. A batch sends one message with a line for each. */
@@ -109,8 +113,9 @@ export type { StockChange };
  * bookingTime(c), so that one its client has left, or that waited too long, is not booked, as it may be sent again (null: no request).
  * batch: its pushes become one message (ItemPush). many: thousands of rows, so each statement is prepared only once.
  */
-export function bookStock<T>(access: DbAccess, actor: Actor, t: Translate, now: () => number, body: (change: StockChange) => T,
+export function bookStock<T>(access: DbAccess, who: Who, t: Translate, now: () => number, body: (change: StockChange) => T,
     options: { readonly request: WriteOptions | null; readonly batch?: boolean; readonly many?: boolean }): Promise<T> {
+    const actor = actorOf(who);
     const work = (db: Db): T => {
         const at = now();
         const messages: Message[] = [];
@@ -121,5 +126,5 @@ export function bookStock<T>(access: DbAccess, actor: Actor, t: Translate, now: 
         for (const m of messages) enqueue(db, m.kind, m.name, toJson(m.payload, 'default'), at);
         return result;
     };
-    return access.write(options.many === true ? (db) => keepStatements(db, () => work(db)) : work, options.request ?? {});
+    return access.write(who, options.many === true ? (db) => keepStatements(db, () => work(db)) : work, options.request ?? {});
 }

@@ -10,6 +10,7 @@
 // meanwhile stays as it is. Stored is what is off (email.off.<id>, notify/mail-options.ts). The front checks the token.
 import type { Context, Hono } from 'hono';
 import { accentNamed, saveAccent } from '../accounts/accent.ts';
+import { whoOf } from '../audit/who.ts';
 import { get, int, run, type Db } from '../db/sqlite.ts';
 import { empty } from '../lib/answers.ts';
 import { queryValues } from '../lib/aspnet-query.ts';
@@ -154,14 +155,14 @@ export function registerAccountPage(app: Hono, deps: PageDeps, sessions: Session
         if (pageHandler(c, ['Accent']) !== null) {
             const accent = accentNamed(form('accent')[0]);
             if (accent === null) return empty(c, 400);
-            return done(c, await deps.db!.write((d) => saveAccent(d, user, accent)));
+            return done(c, await deps.db!.write(whoOf(c), (d) => saveAccent(d, user, accent)));
         }
         // Only the fixed topics are looked up: each look walks the whole form, so names from the request would let a small
         // body keep the one thread busy for long
         const listed = new Set((form('shown')[0] ?? '').split(','));
         const shown = MAIL_TOPICS.filter((topic) => listed.has(topic));
         const wanted = new Set(shown.filter((topic) => form(topic)[0] === 'true'));
-        const saved = await deps.db!.write((d) => saveMine(d, user, shown, wanted, new Date(now())));
+        const saved = await deps.db!.write(whoOf(c), (d) => saveMine(d, user, shown, wanted, new Date(now())));
         return done(c, saved);
     });
 }

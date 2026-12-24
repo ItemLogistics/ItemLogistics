@@ -9,6 +9,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
+import { SERVER } from '../src/audit/who.ts';
 import { efDate } from '../src/db/sqlite.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { NO_ZONES, timeZones, type TimeZones } from '../src/lib/time-zones.ts';
@@ -183,7 +184,7 @@ test('the hash runs in the turns of the sign-in page with no lock held; no turn 
     const s = setUp(t, { hash: async (pw) => {
         // a write lock taken now is not blocked by the setup
         const db = dbAccess(s.file);
-        free.push(await db.write(() => true, { deadlineMs: 50 }));
+        free.push(await db.write(SERVER, () => true, { deadlineMs: 50 }));
         return `fast:${pw}`;
     } });
     assert.equal((await s.app.request(post(account()))).status, 302);

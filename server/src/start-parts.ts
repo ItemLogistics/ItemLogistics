@@ -3,6 +3,7 @@
 // them and starts the clean-ups, first of all that of a restore that was stopped (restore/settle.ts); begin starts what
 // sends by itself, and stop ends that first when the server stops.
 import { existsSync } from 'node:fs';
+import { SERVER } from './audit/who.ts';
 import { stepDbAccess, type DbAccess } from './lib/db-access.ts';
 import { createLookups, type Lookups } from './lib/outbound/get.ts';
 import type { Outbound } from './lib/outbound/http.ts';
@@ -64,7 +65,7 @@ export function openParts({ db: file, env, texts, log, cleanUp, notify: times, l
         begin() {
             // The index of the search: the module can be new here, or one of its switches (modules/search/keep.ts)
             if (!stopped && db !== null)
-                db.write(() => undefined).catch((error: unknown) => log('warn', 'the index of the search is not looked at yet', { event: 'search-index', error: errorText(error) }));
+                db.write(SERVER, () => undefined).catch((error: unknown) => log('warn', 'the index of the search is not looked at yet', { event: 'search-index', error: errorText(error) }));
             if (stopped || notify === null || sender !== null) return;
             sender = startSender(notify, cleanUp ?? CLEANUP_TIMES);
             mailPlan = startMailPlan(notify, texts);

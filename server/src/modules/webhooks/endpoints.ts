@@ -14,6 +14,7 @@
 //     sender, which writes how that send went but no target state for the gone endpoint.
 // Without the queue tables (no --db) every route answers 503.
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { dropTarget, targetUp } from '../../db/notify-queue.ts';
 import { all, efDate, int, type Db } from '../../db/sqlite.ts';
 import { apiDate, empty, ok, routeInt } from '../../lib/answers.ts';
@@ -33,7 +34,7 @@ const WEBHOOK_INPUT = { url: 'string?', events: 'string?', secret: 'string?' } a
 export function registerEndpointRoutes(app: Hono, ctx: NotifyContext | null, texts: Texts, log: Log): void {
     // A create or delete waits up to 12 s for the write lock (lib/db-access.ts), then it answers 503
     const read = <T>(body: (db: Db) => T): T => dbAccess(ctx!.file).read(body);
-    const write = <T>(body: (db: Db) => T): Promise<T> => dbAccess(ctx!.file).write(body);
+    const write = <T>(c: Context, body: (db: Db) => T): Promise<T> => dbAccess(ctx!.file).write(whoOf(c), body);
     const refused = (c: Context): Response | null =>
         ctx === null ? empty(c, 503) : (roles(c)?.includes('Admin') ?? false) ? null : empty(c, 403);
 
@@ -57,7 +58,7 @@ export function registerEndpointRoutes(app: Hono, ctx: NotifyContext | null, tex
         const refusal = urlRefusal(input.url);
         if (refusal === 'not-absolute') return ok(c, { error: t('A valid absolute URL is required.') }, 400);
         if (refusal === 'not-http') return ok(c, { error: t('The URL must start with http:// or https://.') }, 400);
-        const id = await write((db) => Number(db.prepare(`INSERT INTO WebhookEndpoints (Url, Events, Secret, Enabled, CreatedAt, LastStatus,
+        const id = await write(c, (db) => Number(db.prepare(`INSERT INTO WebhookEndpoints (Url, Events, Secret, Enabled, CreatedAt, LastStatus,
             LastSentAt) VALUES (?, ?, ?, ?, ?, NULL, NULL)`).run(trimNet(input.url!), isBlank(input.events) ? 'all' : trimNet(input.events!),
         isBlank(input.secret) ? null : trimNet(input.secret!), int(1), efDate(new Date(ctx!.now()))).lastInsertRowid));
         return ok(c, { success: true, id });
@@ -68,7 +69,7 @@ export function registerEndpointRoutes(app: Hono, ctx: NotifyContext | null, tex
         if (no !== null) return no;
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
-        const dropped = await write((db) => {
+        const dropped = await write(c, (db) => {
             db.prepare('DELETE FROM WebhookEndpoints WHERE Id = ?').run(int(id));
             const count = dropTarget(db, { now: ctx!.now(), leaseMaxMs: maxLeaseMs(ctx!.second, ctx!.limitMs) }, 'webhook', String(id), 'endpoint-gone');
             targetUp(db, `webhook:${id}`);

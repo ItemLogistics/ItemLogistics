@@ -2,16 +2,17 @@
 // left behind: the counters, the records, the log, the ledger, the messages, and whether counters and records agree
 // (the check of the start, src/stock/counter-check.ts).
 import assert from 'node:assert/strict';
+import { SERVER, type Who } from '../src/audit/who.ts';
 import type { Json } from '../src/lib/dotnet-json.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import type { Db } from '../src/db/sqlite.ts';
-import { bookStock, type Actor, type StockChange } from '../src/stock/change.ts';
+import { bookStock, type StockChange } from '../src/stock/change.ts';
 import { CONSUMABLE, KIT, REUSABLE } from '../src/stock/items.ts';
 import { addItem, NOW, rows, sql } from './step7-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 
 export { rows, sql };
-export const ALEX: Actor = { id: 1, username: 'alex' };
+export const ALEX: Who = { id: 1, username: 'alex', origin: 'page' };
 /** NOW as EF writes it. */
 export const NOW_TEXT = '2026-12-15 12:00:00';
 /** The texts as they are, with their values. */
@@ -47,12 +48,12 @@ export function stock(t: { after(fn: () => void): void }) {
             return id;
         },
         /** Items that are gone while rows still name them, as a file from an older version can hold. */
-        gone: (...ids: number[]): Promise<void> => access.write((db) => ids.forEach((id) => db.prepare('DELETE FROM InventoryItems WHERE Id = ?').run(BigInt(id)))),
+        gone: (...ids: number[]): Promise<void> => access.write(SERVER, (db) => ids.forEach((id) => db.prepare('DELETE FROM InventoryItems WHERE Id = ?').run(BigInt(id)))),
         client: (id: number, number: string | null, first: string, last: string | null): void =>
             sql(file, `INSERT INTO Clients (Id, Number, FirstName, LastName, CreatedAt, UpdatedAt)
                 VALUES (?, ?, ?, ?, '2026-01-01 00:00:00', '2026-01-01 00:00:00')`, id, number, first, last),
         /** Books on the tests' clock. */
-        book: <T>(body: (change: StockChange) => T, options: { actor?: Actor; batch?: boolean; access?: DbAccess; now?: number } = {}): Promise<T> =>
+        book: <T>(body: (change: StockChange) => T, options: { actor?: Who; batch?: boolean; access?: DbAccess; now?: number } = {}): Promise<T> =>
             bookStock(options.access ?? access, options.actor ?? ALEX, english, () => options.now ?? NOW, body, { request: null, batch: options.batch ?? false }),
         counters: (id: number): Counters => {
             const r = item(id);

@@ -12,6 +12,7 @@
 // decision 31: EF failed on the foreign key, a 500, and Node has foreign keys off) and the row is inserted, or the
 // columns that changed are written, with UpdatedAt, as EF wrote them. The unit cost is stored as EF stores a decimal.
 import type { Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { all, efDate, get, int, type Db, type Row } from '../../db/sqlite.ts';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -95,7 +96,7 @@ export function registerCostRoutes(app: Hono, db: DbAccess | null, texts: Texts,
         if (input instanceof Response) return input;
         if (input.unitCost.compare(Decimal.fromInt(0)) < 0) return jsonError(c, 400, t('Unit cost cannot be negative.'));
         const purchaseDate = parseDateInput(input.purchaseDate);
-        const saved = await db!.write((d) => saveCost(d, itemId, input.unitCost, purchaseDate, input.usefulLifeMonths, new Date(now())));
+        const saved = await db!.write(whoOf(c), (d) => saveCost(d, itemId, input.unitCost, purchaseDate, input.usefulLifeMonths, new Date(now())));
         return saved === 'no-item' ? jsonError(c, 404, t('Item not found.')) : ok(c, { success: true });
     });
 

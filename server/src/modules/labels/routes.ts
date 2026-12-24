@@ -9,6 +9,7 @@
 // While the Labels module is off (lib/module-guard.ts) or the Reports module, whose page has the sheet, an empty 404.
 // The body is nested, so it is read here and not by bindBody, which binds flat fields.
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { jsonError, ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { refused } from '../../lib/guard.ts';
@@ -55,7 +56,7 @@ export function registerLabelRoutes(app: Hono, db: DbAccess | null, texts: Texts
         if ('text' in sizes) return jsonError(c, 400, problemText(sizes, t));
         const { rev } = body as { rev?: unknown };
         if (typeof rev !== 'string') return jsonError(c, 400, t('The request is not valid.'));
-        const saved = await db!.write((d) => saveSizes(d, sizes, rev, new Date(now())));
+        const saved = await db!.write(whoOf(c), (d) => saveSizes(d, sizes, rev, new Date(now())));
         return saved ? ok(c, { success: true })
             : jsonError(c, 409, t('The label sizes were changed in the meantime. Reload the page and try again.'));
     });

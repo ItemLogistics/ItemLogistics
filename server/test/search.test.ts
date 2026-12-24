@@ -2,6 +2,7 @@
 // index, and the search of before while the module is off or its index is not there. How the index is kept is in search-index.test.ts.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { SERVER } from '../src/audit/who.ts';
 import { all } from '../src/db/sqlite.ts';
 import { dbAccess, holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { findItems, nearest } from '../src/modules/search/find.ts';
@@ -63,14 +64,14 @@ test('the best first: the order of the desk field for the whole text, then for t
         addItem(file, id, CONSUMABLE, { Name, SKU, Description });
     const { call } = stepApp(file);
     const ids = async (query: string): Promise<number[]> => (await (await call(`/api/inventory/search?${query}`)).json() as { id: number }[]).map((r) => r.id);
-    await dbAccess(file).write(() => undefined);
+    await dbAccess(file).write(SERVER, () => undefined);
     assert.deepEqual(await ids('q=Kabel%20rot&limit=50'), [4, 2, 6, 3, 1, 5]);
     assert.deepEqual(await ids('q=rot%20kabel&limit=2'), (await ids('q=rot%20kabel&limit=50')).slice(0, 2));
     assert.deepEqual((await ids('q=kabel%20rot')).toSorted(), [1, 2, 4, 6], 'without a limit as ever: the text as a whole');
     // A word that comes twice is twice in the text that is compared with the SKU
     addItem(file, 20, CONSUMABLE, { Name: 'A', SKU: '10' });
     addItem(file, 21, CONSUMABLE, { Name: 'B', SKU: '10 10' });
-    await dbAccess(file).write(() => undefined);
+    await dbAccess(file).write(SERVER, () => undefined);
     assert.deepEqual([await ids('q=10%20%2010&limit=9'), await ids('q=10&limit=9')], [[21, 20], [20, 21]]);
 });
 
@@ -293,10 +294,10 @@ test('a new switch or a new module: made in the background, with the search of b
     mass(file, 100, 899);
     const { call } = stepApp(file), db = dbAccess(file);
     const ids = async (q: string): Promise<number> => (await (await call(`/api/inventory/search?q=${q}&limit=50`)).json() as unknown[]).length;
-    await db.write(() => undefined);
+    await db.write(SERVER, () => undefined);
     assert.ok(indexState(file).queue > 0);
     assert.deepEqual([await ids('Teil%20100'), await ids('Mass%20100')], [0, 1], 'the search of before');
-    await db.write((d) => void d.exec("UPDATE InventoryItems SET Name = 'Changed meanwhile' WHERE Id = 899"));
+    await db.write(SERVER, (d) => void d.exec("UPDATE InventoryItems SET Name = 'Changed meanwhile' WHERE Id = 899"));
     await ready(file);
     assert.deepEqual([await ids('Teil%20100'), await ids('meanwhile%20chang'), await ids('teil%20899')], [1, 1, 0]);
     assert.equal(indexState(file).items, 815);

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { ACCENTS, accentNamed, accentOf, saveAccent } from '../src/accounts/accent.ts';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
+import { SERVER } from '../src/audit/who.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { terminalPage } from '../src/modules/terminal/view.ts';
 import { publicPage } from '../src/modules/public-view/view.ts';
@@ -124,7 +125,7 @@ test('a colour that is not on the list, none at all, and a visitor without an ac
     assert.equal((await call('POST', null, 'Viewer', { path: SAVE, form: { accent: 'blue' } })).status, 403);
     sql(db, 'UPDATE Users SET IsActive = 0 WHERE Id = 12');
     assert.equal((await call('POST', token, 'Viewer', { path: SAVE, form: { accent: 'blue' } })).status, 403);
-    assert.equal(await dbAccess(db).write((d) => saveAccent(d, 12, 'blue')), false, 'suspended between the check and the write');
+    assert.equal(await dbAccess(db).write(SERVER, (d) => saveAccent(d, 12, 'blue')), false, 'suspended between the check and the write');
     assert.deepEqual(stored(), kept);
 });
 

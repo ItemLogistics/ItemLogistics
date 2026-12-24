@@ -10,6 +10,7 @@
 import { dirname } from 'node:path';
 import type { Hono } from 'hono';
 import { firstAdmin } from '../activity/recent.ts';
+import { CLI } from '../audit/who.ts';
 import { get, int, type Db } from '../db/sqlite.ts';
 import { empty, ok } from '../lib/answers.ts';
 import type { DbAccess } from '../lib/db-access.ts';
@@ -46,7 +47,7 @@ export function registerLocalReset(app: Hono, db: DbAccess | null, { turns, hash
         if (password.length < MIN_PASSWORD) return ok(c, 'Password must be at least 8 characters.', 400);
         try {
             const hashed = await turns.run('local', () => hash(password));
-            const username = await db.write((d) => resetAdmin(d, hashed, new Date(now())), bookingTime(c));
+            const username = await db.write(CLI, (d) => resetAdmin(d, hashed, new Date(now())), bookingTime(c));
             return username === null ? ok(c, 'No admin account found.', 400) : ok(c, { username });
         } catch (error) {
             if (!(error instanceof NoTurn) && !isBusy(error)) throw error;

@@ -18,6 +18,7 @@
 // may have come in between: 404, nothing written); .NET deleted and saved in two steps, so a failure between them lost
 // the old sheet.
 import type { Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { apiDate, empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
@@ -133,7 +134,7 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
         // Saving a result the request does not need (a miss, a preview) never fails it
         const save = async (entry: CacheEntry): Promise<void> => {
             try {
-                await db!.write((d) => writeCache(d, [entry], written, cacheLog), left);
+                await db!.write(whoOf(c), (d) => writeCache(d, [entry], written, cacheLog), left);
             } catch (error) {
                 cacheLog.failed('write', error);
             }
@@ -152,7 +153,7 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
         let row = sheetRow(itemId, name, sheet, fetchedAt);
         // itemId <= 0 is a preview (the Add modal, before the item exists): nothing but the saved answer is written
         if (itemId > 0) {
-            const attached = await db!.write((d) => attach(d, row, entries, written, cacheLog), left);
+            const attached = await db!.write(whoOf(c), (d) => attach(d, row, entries, written, cacheLog), left);
             if (attached === undefined) return jsonError(c, 404, t('Item not found.'));
             row = attached;
         } else if (entries.length > 0) await save(entries[0]!);
@@ -178,7 +179,7 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
         // The saved PubChem answer for its name goes with it (D14), so the next lookup of the name asks PubChem again
-        await db!.write((d) => {
+        await db!.write(whoOf(c), (d) => {
             const sheet = get(d, 'SELECT ChemicalName FROM SafetyDataSheets WHERE Id = ?', int(id));
             run(d, 'DELETE FROM SafetyDataSheets WHERE Id = ?', int(id));
             if (sheet !== undefined) deleteCache(d, 'pubchem', toLowerNet(trimNet(String(sheet['ChemicalName']))), cacheLog);
@@ -186,5 +187,5 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
         return ok(c, { success: true });
     });
 
-    app.post('/api/sds/cache/clear', async (c) => refused(c, db, ADMIN) ?? ok(c, { success: true, removed: await db!.write(clearCache) }));
+    app.post('/api/sds/cache/clear', async (c) => refused(c, db, ADMIN) ?? ok(c, { success: true, removed: await db!.write(whoOf(c), clearCache) }));
 }

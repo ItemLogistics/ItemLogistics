@@ -18,6 +18,7 @@
 // The values are stored as the .NET setup page stored them before 8j: trimmed, a blank first name, last name or email
 // as NULL.
 import type { Context, Hono } from 'hono';
+import { whoIs, whoOf, type Who } from '../../audit/who.ts';
 import { efDate, int, run, scalar, type Db } from '../../db/sqlite.ts';
 import { empty } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -78,6 +79,10 @@ export function createFirst(db: Db, account: SetupAccount, replaces: readonly st
     if (token === null) throw new Error('the first account could not be signed in');
     return token;
 }
+
+/** The account that createFirst has just made: the request cannot name it before. */
+const firstOf = (c: Context, db: Db, username: string): Who =>
+    whoIs(c, Number(scalar(db, 'SELECT Id FROM Users WHERE Username = ?', username)), username);
 
 export function registerSetupPage(app: Hono, deps: PageDeps, sessions: SessionStore | null, zones: TimeZones, log: Log, parts: SignInParts,
     now: () => number): void {
@@ -148,9 +153,14 @@ export function registerSetupPage(app: Hono, deps: PageDeps, sessions: SessionSt
             zone: zone !== null && zones.has(zone) ? zone : null,
         };
         const cookieHeader = c.req.header('Cookie');
-        let token: string | null;
+        let token: string | null, made = false;
         try {
-            token = await db.write((d) => createFirst(d, account, candidateTokens(cookieHeader), now(), sessions.now()), {
+            // Nobody when another request was first, also one with the same name: this one made no account
+            token = await db.write((d) => (made ? firstOf(c, d, account.username) : whoOf(c)), (d) => {
+                const signedIn = createFirst(d, account, candidateTokens(cookieHeader), now(), sessions.now());
+                made = signedIn !== null;
+                return signedIn;
+            }, {
                 // whole milliseconds, as the lock waits take no fractions
                 deadlineMs: Math.max(0, Math.floor(Math.min(parts.writeMs, parts.budgetMs - (performance.now() - started)))),
             });

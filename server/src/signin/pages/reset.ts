@@ -17,6 +17,7 @@
 // forgets its failures and waits (decision 63), so the new password signs in at once.
 import { createHash } from 'node:crypto';
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { empty } from '../../lib/answers.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { urlEncode } from '../../lib/url-encode.ts';
@@ -96,7 +97,7 @@ export function registerResetPage(app: Hono, deps: PageDeps, log: Log, parts: Si
         }
         let done;
         try {
-            done = await db.write((d) => useToken(d, token, hash, now()), {
+            done = await db.write(whoOf(c), (d) => useToken(d, token, hash, now()), {
                 // whole milliseconds, as the lock waits take no fractions
                 deadlineMs: Math.max(0, Math.floor(Math.min(parts.writeMs, parts.budgetMs - (performance.now() - started)))),
             });

@@ -15,6 +15,7 @@
 // No log line holds a key, a hash or a prefix (public-api-secrets.test.ts).
 import { createHash, randomBytes } from 'node:crypto';
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { all, efDate, get, int, run, type Db, type Row } from '../../db/sqlite.ts';
 import { apiDate, empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -102,7 +103,7 @@ export function registerKeyRoutes(app: Hono, db: DbAccess | null, texts: Texts, 
         if (name === '') return jsonError(c, 400, t('Give the key a name so you can tell it apart later.'));
         if (name.length > MAX_NAME_LENGTH) return jsonError(c, 400, t('Name must be {0} characters or fewer.', MAX_NAME_LENGTH));
         const { key, hash, prefix } = newKey();
-        const id = await db!.write((d) => insertKey(d, name, hash, prefix, new Date(now())));
+        const id = await db!.write(whoOf(c), (d) => insertKey(d, name, hash, prefix, new Date(now())));
         return ok(c, { success: true, id, key });
     });
 
@@ -116,7 +117,7 @@ export function registerKeyRoutes(app: Hono, db: DbAccess | null, texts: Texts, 
         const graceMs = Math.min(Math.max(input.graceHours, 0), MAX_GRACE_HOURS) * HOUR;
         const { key, hash, prefix } = newKey();
         const t = texts.translator(language(c));
-        if (!await db!.write((d) => rotateKey(d, id, hash, prefix, graceMs, new Date(now())))) return jsonError(c, 404, t('Key not found.'));
+        if (!await db!.write(whoOf(c), (d) => rotateKey(d, id, hash, prefix, graceMs, new Date(now())))) return jsonError(c, 404, t('Key not found.'));
         // A second clock read, as the .NET handler made
         return ok(c, { success: true, id, key, oldKeyValidUntil: graceMs > 0 ? new Date(now() + graceMs).toISOString() : null });
     });
@@ -128,7 +129,7 @@ export function registerKeyRoutes(app: Hono, db: DbAccess | null, texts: Texts, 
         if (id === null) return empty(c, 404);
         const input = await body(c, ENABLED_INPUT);
         if (input instanceof Response) return input;
-        await db!.write((d) => run(d, 'UPDATE "ApiKeys" SET "Enabled" = ? WHERE "Id" = ?', input.enabled ? 1 : 0, int(id)));
+        await db!.write(whoOf(c), (d) => run(d, 'UPDATE "ApiKeys" SET "Enabled" = ? WHERE "Id" = ?', input.enabled ? 1 : 0, int(id)));
         return ok(c, { success: true });
     });
 
@@ -137,7 +138,7 @@ export function registerKeyRoutes(app: Hono, db: DbAccess | null, texts: Texts, 
         if (stop !== null) return stop;
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
-        await db!.write((d) => run(d, 'DELETE FROM "ApiKeys" WHERE "Id" = ?', int(id)));
+        await db!.write(whoOf(c), (d) => run(d, 'DELETE FROM "ApiKeys" WHERE "Id" = ?', int(id)));
         return ok(c, { success: true });
     });
 }

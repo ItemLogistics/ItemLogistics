@@ -3,6 +3,7 @@
 // low stock notice, and the refusals.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { whoKey } from '../src/audit/who.ts';
 import { NotEnough, type StockChange } from '../src/stock/change.ts';
 import { consume, restock } from '../src/stock/consume.ts';
 import { NOW_TEXT, refusal, rows, stock } from './stock-helpers.ts';
@@ -50,7 +51,7 @@ test('restock: the quantity, the ledger, the log and the event', async (t) => {
     const s = stock(t);
     const screws = s.consumable('Screws', 5, 10);
     assert.equal((await add(s, screws, 3, 'delivery')).quantity, 8);
-    await s.book((c) => restock(c, { itemId: screws, quantity: 1, notes: null }), { actor: { id: null, username: 'api:shop' } });
+    await s.book((c) => restock(c, { itemId: screws, quantity: 1, notes: null }), { actor: whoKey({ id: 1, name: 'shop' }) });
     assert.equal(s.item(screws)['Quantity'], 9);
     assert.deepEqual(s.movements().map((m) => [m['ChangeType'], m['Quantity'], m['UserId'], m['Username'], m['Notes'], m['JobNumber'], m['ClientId'], m['UsedBy']]),
         [['Restock', 3, 1, 'alex', 'delivery', null, null, null], ['Restock', 1, null, 'api:shop', null, null, null, null]]);

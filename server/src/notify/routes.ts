@@ -7,6 +7,7 @@
 // The test mail and the mail settings are in modules/email/mail-routes.ts (#12).
 // Without the queue tables (no --db) every route answers 503.
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../audit/who.ts';
 import { newKey, targetUp } from '../db/notify-queue.ts';
 import { efDate, int, run, type Db } from '../db/sqlite.ts';
 import { empty, ok, routeInt } from '../lib/answers.ts';
@@ -28,9 +29,9 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
     // between), for up to waitMs: the opening of a target 50 ms, the status of a webhook test, which the page shows
     // next, 2 s (a sign-in's wait, as .NET's save waited for it; nothing holds the stock changes' Gate for this route).
     // When still busy it is left out and logged.
-    const write = async (what: string, body: (db: Db) => void, waitMs = LOCK_WAIT_MS): Promise<void> => {
+    const write = async (c: Context, what: string, body: (db: Db) => void, waitMs = LOCK_WAIT_MS): Promise<void> => {
         try {
-            await dbAccess(ctx!.file).write(body, { deadlineMs: waitMs });
+            await dbAccess(ctx!.file).write(whoOf(c), body, { deadlineMs: waitMs });
         } catch (error) {
             log(isBusy(error) ? 'warn' : 'error', `${what} not written`, { event: 'notify-test', error: errorText(error) });
         }
@@ -48,7 +49,7 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
             log('warn', 'ntfy test failed', { event: 'notify-test', target: ntfyName(settings), result: answer.error });
             return ok(c, { ok: false, code: 0 });
         }
-        if (answer.status < 300) await write('target state', (db) => void targetUp(db, `ntfy:${NTFY_TARGET}`));
+        if (answer.status < 300) await write(c, 'target state', (db) => void targetUp(db, `ntfy:${NTFY_TARGET}`));
         return ok(c, { ok: answer.status < 300, code: answer.status });
     });
 
@@ -69,7 +70,7 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
             return ok(c, { ok: false, status: 0, error: answer.error });
         }
         const sentAt = efDate(new Date(ctx.now()));
-        await write('webhook status', (db) => {
+        await write(c, 'webhook status', (db) => {
             run(db, 'UPDATE WebhookEndpoints SET LastStatus = ?, LastSentAt = ? WHERE Id = ?', String(answer.status), sentAt, int(id));
             if (answer.status < 300) targetUp(db, `webhook:${id}`);
         }, 2_000);

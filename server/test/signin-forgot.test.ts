@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
+import { SERVER } from '../src/audit/who.ts';
 import { efDate } from '../src/db/sqlite.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
@@ -36,12 +37,12 @@ async function setUp(t: { after(fn: () => Promise<void> | void): void }, options
     let at = 0;
     const brakes = new Brakes(log, { now: () => at, sweepEvery: false });
     const notify: NotifyContext = { file, second: options.second ?? SECOND, outbound: 'loopback', now: () => NOW, log };
-    const { access, waits } = notedAccess(file);
+    const { access, waits, named } = notedAccess(file);
     const app = createApp(KEY, texts, log, {
         assets, db: options.db === false ? null : access, notify: options.notify === false ? null : notify, now: () => NOW, signin: { brakes, own: (host) => host === 'localhost', ...options.signin },
     });
     const mails = () => mailer.mails.map((m) => ({ to: m.to, ...readMail(m.text) }));
-    return { file, app, mailer, lines, brakes, mails, waits, wait: (ms: number) => (at += ms) };
+    return { file, app, mailer, lines, brakes, mails, waits, named, wait: (ms: number) => (at += ms) };
 }
 
 interface Send { client?: string; cookie?: string; lang?: string; host?: string; https?: boolean }
@@ -129,6 +130,13 @@ test('POST: a blank field shows the form again, not counted; a known user gets o
     assert.equal(mails().length, 2);
     assert.deepEqual(tokens(file).map((r) => r['UsedAt']), [efDate(new Date(NOW)), null]);
     assert.ok(!JSON.stringify(lines).includes(code), 'no link in the log');
+});
+
+test('POST: the link and the row of the log are written by nobody: whoever types a name is not proven to be the account', async (t) => {
+    const { app, file, named } = await setUp(t);
+    await app.request(post('alex'));
+    assert.deepEqual([tokens(file).length, activity(file).length], [1, 1]);
+    assert.deepEqual(named, Array(2).fill({ id: null, username: null, origin: 'page' }));
 });
 
 test('POST: the field in bracket notation binds as MVC bound it; a file named Input keeps the prefix', async (t) => {
@@ -261,7 +269,7 @@ test('20 requests at once from one address: exactly 5 mails', async (t) => {
 
 test('a browser that signed in to the typed username has its own counter while its address waits', async (t) => {
     const { app, file, mails, lines } = await setUp(t);
-    const secret = await dbAccess(file).write((d) => ensureSecret(d));
+    const secret = await dbAccess(file).write(SERVER, (d) => ensureSecret(d));
     const known = knownCookie(secret, 'alex', NOW, false).split(';')[0]!;
     for (let i = 0; i < 5; i++) await app.request(post('alex'));
     assert.equal((await app.request(post('alex'))).status, 429);

@@ -5,6 +5,7 @@
 // the time for a booking was over (guard.ts bookingTime: 12 s after the front sent the request on, or the client left);
 // nothing was imported then.
 import type { Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
 import { fileText } from '../../lib/csv-read.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -40,7 +41,7 @@ export function registerItemImportRoute(app: Hono, db: DbAccess | null, texts: T
         try {
             const file = await readImport(fileText(upload.file), t);
             const booked = file.rows.length === 0 ? { imported: 0, errors: [] }
-                : await bookStock(db!, visitor, t, now, (change) => bookImport(change, file, giveNumbers), { request: bookingTime(c, upload.waitedAt), many: true });
+                : await bookStock(db!, whoOf(c), t, now, (change) => bookImport(change, file, giveNumbers), { request: bookingTime(c, upload.waitedAt), many: true });
             const errors = [...file.errors, ...booked.errors];
             log('info', 'items imported from a file', { imported: booked.imported, refused: errors.length });
             return ok(c, { result: resultText(booked.imported, errors, file.columns, t, tn) });

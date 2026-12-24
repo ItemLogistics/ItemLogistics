@@ -10,6 +10,7 @@
 // log says how it ended. A restore ends every sign-in: this device gets a new one when its account is in the restored data.
 import { closeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { SERVER } from '../../audit/who.ts';
 import { databaseBytes, type SpaceProbe } from '../../db/backup.ts';
 import { zoneOfPage } from '../../lib/zone.ts';
 import { errorText } from '../../log.ts';
@@ -186,7 +187,7 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
         r.saved();
         log('info', 'all data was replaced by a backup', { event: 'restore-ended', result: 'restored', user: r.visitor.id });
         // The index of the search is not in a backup: this write begins it (modules/search/keep.ts); should it fail, the next write or search does
-        r.deps.db!.write(() => undefined).catch(() => {});
+        r.deps.db!.write(SERVER, () => undefined).catch(() => {});
         return signedInAnew(r, own);
     }
 

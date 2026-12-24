@@ -1,9 +1,9 @@
 // "Scan several" (#65 step 10c) on a database file of this release: shelves, kits that are out, a list booked or asked about
 // as alex, and the lists that were saved.
+import type { Who } from '../src/audit/who.ts';
 import { discardUnlessBooked, bookList, type ScanList, type ScanRow } from '../src/stock/move.ts';
 import type { ScanResult } from '../src/stock/scan-requests.ts';
 import { KIT } from '../src/stock/items.ts';
-import type { Actor } from '../src/stock/change.ts';
 import type { DbAccess } from '../src/lib/db-access.ts';
 import { rows, sql, stock } from './stock-helpers.ts';
 
@@ -13,7 +13,7 @@ export const list = (scanned: ScanList['rows'], more: Partial<ScanList> = {}): S
     ({ requestId: `list-${++lists}`, rows: scanned, locationId: null, check: null, to: null, clientId: null, jobNumber: null, ...more });
 
 export interface Options {
-    readonly actor?: Actor;
+    readonly actor?: Who;
     readonly access?: DbAccess;
     readonly now?: number;
 }

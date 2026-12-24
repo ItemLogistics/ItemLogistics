@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { SERVER } from '../src/audit/who.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import {
     KEY, MAX_MM, MIN_MM, NONE, parseSizes, readSizes, saveSizes, sizeOf, type LabelSizes,
@@ -99,7 +100,7 @@ test('no row, a row without a value and a broken value read as no sizes', (t) =>
 test('saving keeps the row, drops a category that is gone, and refuses an older revision without writing', async (t) => {
     const file = stepDb(t, 'maintenance');
     const db = dbAccess(file);
-    const save = (value: unknown, rev: string) => db.write((d) => saveSizes(d, parsed(value), rev, new Date(NOW)));
+    const save = (value: unknown, rev: string) => db.write(SERVER, (d) => saveSizes(d, parsed(value), rev, new Date(NOW)));
     sql(file, "INSERT INTO Categories (Id, Name, LocationRequired) VALUES (901, 'Tools', 0), (902, 'Paint', 0)");
     sql(file, 'DELETE FROM Categories WHERE Id = 902');
     assert.equal(await save(given(undefined, { categories: { 901: 'Small', 902: 'Box' } }), ''), true);

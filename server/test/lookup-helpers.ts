@@ -104,7 +104,7 @@ export const ended = (lines: readonly LogLine[]): [unknown, unknown][] =>
 /** For stepApp's wrap: the deadline each write of the app is given. */
 export function writeDeadlines(): { readonly given: (number | undefined)[]; readonly wrap: (db: DbAccess) => DbAccess } {
     const given: (number | undefined)[] = [];
-    return { given, wrap: (db) => ({ ...db, write: (body, options) => (given.push(options?.deadlineMs), db.write(body, options)) }) };
+    return { given, wrap: (db) => ({ ...db, write: (who, body, options) => (given.push(options?.deadlineMs), db.write(who, body, options)) }) };
 }
 
 /** A database with the lookup module as it comes (on), and the app with the sources' lookups. */

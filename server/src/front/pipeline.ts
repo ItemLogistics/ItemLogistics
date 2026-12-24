@@ -16,7 +16,7 @@ import { errorText } from '../log.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { ERROR_PATH } from '../pages/error-page.ts';
 import type { Log, SessionStore, SignedIn } from '../signin/store.ts';
-import { CULTURE_HEADER, SENT_HEADER } from '../visitor.ts';
+import { CULTURE_HEADER, SENT_HEADER, SITE_HEADER } from '../visitor.ts';
 import { clientHeaders, isInternal, type ProxySettings, type RequestAddress, type requestAddress } from './addresses.ts';
 import { checkHead } from './limits.ts';
 import { readTarget, type Match, type Matcher } from './match.ts';
@@ -109,6 +109,7 @@ function appHeaders(call: FrontCall, parts: FrontParts, steps: Steps): Headers {
     if (NAMES_NO_BODY.has(call.request.method) && !headers.has('Content-Length') && !headers.has('Transfer-Encoding')) headers.set('Content-Length', '0');
     headers.set(KEY_HEADER, parts.key);
     headers.set(CULTURE_HEADER, call.language);
+    headers.set(SITE_HEADER, call.address.host);
     for (const [name, value] of Object.entries(steps.visitorHeaders(call, parts))) headers.set(name, value);
     return headers;
 }

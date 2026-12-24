@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { Hono } from 'hono';
+import { SERVER } from '../src/audit/who.ts';
 import { get, type Db } from '../src/db/sqlite.ts';
 import { setValue, setting as stored } from '../src/lib/settings.ts';
 import { done, failed, flag, jsonAnswer, number, SETTINGS_PATH, signInAgain, textOrNull } from '../src/modules/settings/answer.ts';
@@ -167,7 +168,7 @@ test('a busy database after something was saved is no 503: the visitor is not to
     const ways: Record<string, (r: Request) => Promise<unknown> | void> = {
         write: (r) => r.write((db) => setValue(db, 'k', 'v', new Date(r.deps.now()))),
         // As a function that is given the database, a stock change
-        access: (r) => r.deps.db!.write((db) => setValue(db, 'k', 'v', new Date(r.deps.now()))),
+        access: (r) => r.deps.db!.write(SERVER, (db) => setValue(db, 'k', 'v', new Date(r.deps.now()))),
         // As a restore
         saved: (r) => r.saved(),
     };

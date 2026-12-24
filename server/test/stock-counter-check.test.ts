@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { SERVER } from '../src/audit/who.ts';
 import { reportCounters } from '../src/stock/counter-check.ts';
 import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
 import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
@@ -109,7 +110,7 @@ test('a checkout that names two machines, and one that is open in a machine that
     const laptop = s.reusable('Laptop', 1), unit = addUnit(s.file, laptop, 'L1'), ram = s.reusable('RAM', 9), usb = s.reusable('USB', 9);
     s.client(4, null, 'Ada', null);
     sql(s.file, "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (7, 4, 'PC', 'P1', 'P1', 'x')");
-    const record = (id: number, item: number, own: number | null, client: number | null, more = 'NULL, 0'): Promise<void> => s.access.write((db) => {
+    const record = (id: number, item: number, own: number | null, client: number | null, more = 'NULL, 0'): Promise<void> => s.access.write(SERVER, (db) => {
         db.exec(`INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, InstalledInUnitId, InstalledInClientMachineId)
             VALUES (${id}, ${item}, 'x', 1, 'x', ${more}, ${own}, ${client})`);
         db.exec(`UPDATE InventoryItems SET CheckedOutCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.CheckedInAt IS NULL),

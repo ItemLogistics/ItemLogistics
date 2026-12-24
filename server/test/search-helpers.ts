@@ -1,6 +1,7 @@
 // A database for the tests of the full-text search (#237): one item for each place the search looks into, so that a word in
 // only one of them finds only that item.
 import assert from 'node:assert/strict';
+import { SERVER } from '../src/audit/who.ts';
 import { indexState } from './db-helpers.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import { int, run } from '../src/db/sqlite.ts';
@@ -78,13 +79,13 @@ export async function searchDb(t: { after(fn: () => void): void }, ...modules: s
         }),
         best: (query: string, limit = 50): number[] => db.read((d) => firstItems(d, query, limit).map((row) => (row as { id: number }).id)),
         set: (key: string, value: boolean) => set(db, `module.${key}`, value),
-        write: (sql: string, ...values: (string | number | null)[]) => db.write((d) => run(d, sql, ...values.map((v) => (typeof v === 'number' ? int(v) : v)))),
+        write: (sql: string, ...values: (string | number | null)[]) => db.write(SERVER, (d) => run(d, sql, ...values.map((v) => (typeof v === 'number' ? int(v) : v)))),
     };
 }
 
 /** A write of the app that changes nothing: it brings the index up to date. */
-export const touch = (db: DbAccess): Promise<void> => db.write(() => undefined);
-export const set = (db: DbAccess, key: string, value: boolean): Promise<unknown> => db.write((d) => run(d,
+export const touch = (db: DbAccess): Promise<void> => db.write(SERVER, () => undefined);
+export const set = (db: DbAccess, key: string, value: boolean): Promise<unknown> => db.write(SERVER, (d) => run(d,
     "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value", key, String(value)));
 
 /** Waits until the parts are there and nothing is left for the background. Far more time than it takes: then it names what is left. */

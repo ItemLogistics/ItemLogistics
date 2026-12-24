@@ -77,14 +77,14 @@ test('the app gets its key, the language, the time and the visitor from the fron
     const answer = await fetch(`${base}/api/vendors?a=%2F&b=1`, { headers: {
         'X-Internal-Key': 'mine', 'X-Internal-User': 'mine', 'X-Internal-Roles': 'mine', 'X-Internal-Shell': 'mine', 'X-Forwarded-For': '1.2.3.4',
         X_Forwarded_Proto: 'https', 'X-Original-Host': 'h', Forwarded: 'for=1', 'X-Forwards': 'kept', Cookie: 'a=b', X_Internal_Roles: 'Admin',
-        'X-Internal_User': 'x', 'X-Internal-New': '1', 'X-Internal-Sent': '1', 'X-Api-Key': 'inv_1',
+        'X-Internal_User': 'x', 'X-Internal-New': '1', 'X-Internal-Site': 'mine', 'X-Internal-Sent': '1', 'X-Api-Key': 'inv_1',
     } });
     const seen = await answer.json() as Seen;
     assert.deepEqual([seen.method, seen.path, seen.query], ['GET', '/api/vendors', '?a=%2F&b=1']);
     const { 'x-internal-sent': sent, ...rest } = seen.headers;
     assert.ok(BigInt(sent!) >= before && BigInt(sent!) <= process.hrtime.bigint());
     assert.deepEqual(Object.fromEntries(Object.entries(rest).filter(([n]) => /^(x[-_]|forwarded|cookie)/.test(n))),
-        { 'x-internal-key': KEY, 'x-internal-culture': 'de', 'x-internal-roles': 'Admin', 'x-forwards': 'kept', cookie: 'a=b', 'x-api-key': 'inv_1' });
+        { 'x-internal-key': KEY, 'x-internal-culture': 'de', 'x-internal-site': new URL(base).host, 'x-internal-roles': 'Admin', 'x-forwards': 'kept', cookie: 'a=b', 'x-api-key': 'inv_1' });
 });
 
 test('nosniff goes with a type only: without one a browser would save an empty 404 as a file', () => {

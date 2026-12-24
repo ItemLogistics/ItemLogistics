@@ -34,10 +34,10 @@ export const sentAgo = (ms = 0): Record<string, string> => ({ [SENT_HEADER]: Str
 /** How long the writes of tests wait that are not about the deadline: a busy machine may stand still for the 12 s of the server. */
 export const LONG_WRITE_MS = 180_000;
 /** An access whose every write has that long. */
-export const patient = (db: DbAccess): DbAccess => ({ ...db, write: (body, o) => db.write(body, { ...o, deadlineMs: LONG_WRITE_MS }) });
+export const patient = (db: DbAccess): DbAccess => ({ ...db, write: (who, body, o) => db.write(who, body, { ...o, deadlineMs: LONG_WRITE_MS }) });
 /** The same for the writes with the server's own 12 s; one that a test gave less time keeps it. Together with a request of `justSent`. */
 export const longer = (db: DbAccess): DbAccess => ({
-    ...db, write: (body, o) => db.write(body, (o?.deadlineMs ?? WRITE_DEADLINE_MS) > 10_000 ? { ...o, deadlineMs: LONG_WRITE_MS } : o),
+    ...db, write: (who, body, o) => db.write(who, body, (o?.deadlineMs ?? WRITE_DEADLINE_MS) > 10_000 ? { ...o, deadlineMs: LONG_WRITE_MS } : o),
 });
 /** X-Internal-Sent of a request that keeps its 12 s until its write begins, however long the machine stands still before. */
 export const justSent = (): Record<string, string> => sentAgo(-LONG_WRITE_MS);

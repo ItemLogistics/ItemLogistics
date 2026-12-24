@@ -2,6 +2,7 @@
 // list sent again is booked once, also after a restart and at the same time; a question either finds it booked or discards it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { Who } from '../src/audit/who.ts';
 import { Worker } from 'node:worker_threads';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { ListDiscarded } from '../src/stock/move.ts';
@@ -10,7 +11,7 @@ import { NOW, patient } from './step7-helpers.ts';
 import { rows } from './stock-helpers.ts';
 import { open } from './signin-helpers.ts';
 
-const SAM = { id: 2, username: 'sam' };
+const SAM: Who = { id: 2, username: 'sam', origin: 'page' };
 const DAY = 86_400_000;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
