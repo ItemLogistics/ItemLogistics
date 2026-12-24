@@ -1,9 +1,10 @@
 // t-look.mjs <port>: what the look of the pages (#199) promises beyond the colours server/test/brand.test.ts measures, in the
 // light and in the dark theme: the ring around the entries of the user menu, the row of a suspended user, the stock number
 // that shows a booking also while the stock is low, that the box to tick on a barcode card covers no name on a phone,
-// the size and the middle of the buttons and fields with a finger on the pages with one sheet, and that nothing moves for
-// whoever wants no movement.
+// the size and the middle of the buttons and fields with a finger on the pages with one sheet, the public page in a frame of
+// another site, and that nothing moves for whoever wants no movement.
 import { open, ok, addUsers, settled, summary, watchCalls, dbFile } from './lib.mjs';
+import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
 
@@ -107,7 +108,35 @@ for (const theme of ['light', 'dark']) {
     + '<button class="btn il-btn il-btn-go">Ausgabe bestätigen</button><button class="btn il-btn">Zurücksetzen</button><button class="btn il-btn il-btn-sq"><i class="bi bi-trash"></i></button><button class="btn il-btn"><i class="bi bi-x"></i></button></div>'; });
   const row = await look(visitor);
   ok(row.length === 4 && !row.some(wrong), 'phone: in a row that is too narrow a button is no narrower than its text, or than 44px', row);
-  await browser.close();
+
+  // The public page as another site shows it (127.0.0.1 is another site than localhost), on a phone whose visitor has the dark
+  // theme: light, its states with an icon and words that can be read, and a pager for a finger
+  const db = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  db.exec("insert or replace into AppSettings(Key, Value, UpdatedAt) values ('public.view.enabled', 'true', '2026-01-01 00:00:00'); update InventoryItems set IsPublic = 1"); db.close();
+  const site = createServer((_, res) => res.setHeader('Content-Type', 'text/html').end(`<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe src="${base}/Public" style="border:0;width:100%;height:800px"></iframe>`));
+  await new Promise(done => site.listen(0, '127.0.0.1', done));
+  await visitor.context().addInitScript(measure);
+  await visitor.evaluate(() => localStorage.setItem('it-theme', 'dark')); await visitor.emulateMedia({ colorScheme: 'dark' });
+  await visitor.goto(`http://127.0.0.1:${site.address().port}/`);
+  const frame = visitor.frames().find(f => f.url() === `${base}/Public`);
+  ok(!!frame, 'the public page opens in a frame of another site', visitor.frames().map(f => f.url()));
+  await frame.locator('#pub-range').filter({ hasText: /\d/ }).waitFor();
+  const shown = await frame.evaluate(async () => { await document.fonts.ready;
+    const texts = [...document.body.querySelectorAll('*')].filter(e => e.checkVisibility() && !e.closest('svg, option') && !e.matches('button:disabled') && (e.matches('i') || [...e.childNodes].some(c => c.nodeType === 3 && c.data.trim())));
+    return { ground: getComputedStyle(document.body).backgroundColor, font: document.fonts.check('15px Inter') && [...document.fonts].some(f => f.family === 'Inter' && f.status === 'loaded'),
+      aside: document.documentElement.scrollWidth - innerWidth, links: document.querySelectorAll('a[hreflang]').length,
+      faint: texts.map(e => ({ what: e.className || e.innerText, contrast: window.contrast(e, 'color') })).filter(e => e.contrast < 4.5),
+      small: [...document.querySelectorAll('.pub-pager :is(select, button)')].map(e => e.getBoundingClientRect()).filter(b => b.width < 43.9 || b.height < 43.9).length,
+      states: Object.fromEntries(['ok', 'low', 'zero'].map(s => { const all = [...document.querySelectorAll('.qty-' + s)];
+        return [s, all.length && all.every(e => getComputedStyle(e.querySelector('i'), '::before').content.length > 2 && e.innerText.trim()) ? all[0].innerText.replace(/\s+/g, ' ') : null]; })) }; });
+  ok(shown.ground === 'rgb(244, 246, 249)' && shown.font && !shown.links, 'there it is light, in its own letters and without the links to other languages', shown);
+  ok(!shown.faint.length && !shown.small && shown.aside <= 0, 'its texts and icons have a contrast of 4.5, its pager is at least 44px high and wide, and nothing is cut off at the side', shown);
+  ok(/^\d+ .+/.test(shown.states.ok) && shown.states.low?.endsWith('Knapp') && /^0 /.test(shown.states.zero), 'every state has its icon and its words', shown.states);
+  await frame.locator('#pub-size').selectOption('5');
+  const names = () => frame.locator('.item-name').evaluateAll(all => all.filter(e => e.checkVisibility()).map(e => e.textContent));
+  const first = await names(); await frame.locator('#pub-next').click(); const second = await names();
+  ok(first.length === 5 && second.length === 5 && !second.some(n => first.includes(n)), 'its pager goes on to the next items', { first, second });
+  site.close(); await browser.close();
 }
 
 const { browser, page } = await open(port, { reducedMotion: 'reduce' });

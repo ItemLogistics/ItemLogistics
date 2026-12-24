@@ -1,7 +1,7 @@
-// The public stock page in Node (#65 step 8g, modules/public-view) against what the contract test recorded from the
-// .NET page: the items of each recorded page are read back from its record, put in another order and rendered again;
-// the page must give the same whole fingerprint, so the groups come in the recorded order (the language's collation,
-// the items without a category last) and every row, label and class is as .NET wrote it. The route: for everybody,
+// The public stock page in Node (#65 step 8g, modules/public-view) against what the contract test recorded: the items of
+// each recorded page are read back from its record, put in another order and rendered again; the page must give the same
+// whole fingerprint, so the groups come in the recorded order (the language's collation, the items without a category
+// last), with every row, label and class. Its own style (#199). The route: for everybody,
 // switched on only by exactly "true", the items marked public by name (binary, then Id), a kit at 0, the headers of
 // the record (a frame on any site, no token, no cache headers), 503 without the database, the error page after a failure.
 import assert from 'node:assert/strict';
@@ -42,21 +42,22 @@ function recordedItems(lines: string[]): PublicItem[] {
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!;
         const next = () => JSON.parse(lines[++i]!) as string;
-        if (line === '<div class="category-label d-flex align-items-center gap-1">') {
+        if (line === '<h2 class="category-label">') {
             group = { name: null, color: null };
             if (lines[i + 1]!.startsWith('<span class="cat-swatch"')) {
                 group.color = attr(lines[i + 1]!, 'style')!.replace(/^background:/, '');
                 i += 2;
             }
             if (lines[i + 1]!.startsWith('"')) group.name = next();
-        } else if (line.startsWith('<span class="type-dot type-') && !line.includes('d-inline-block')) {
+        } else if (/^<i class="bi bi-[a-z-]+ item-type"/.test(line) && lines[i - 1] === '<div class="item-row">') {
             item = { name: '', type: TYPES[attr(line, 'title')!]!, location: null };
         } else if (line.startsWith('<div class="item-name"') && item !== null) item.name = next();
-        else if (line === '<i class="bi bi-geo-alt">' && item !== null) {
+        else if (line === '<i aria-hidden="true" class="bi bi-geo-alt">' && item !== null) {
             i++;
             item.location = next();
-        } else if (line.startsWith('<span class="qty-pill') && item !== null) {
+        } else if (line.startsWith('<div class="qty ') && item !== null) {
             const cls = attr(line, 'class')!;
+            i += 3; // the icon and the text's <div>
             items.push({ ...item, available: Number(next().match(/^-?\d+/)![0]), low: cls.endsWith('qty-low'),
                 categoryName: group.name, categoryColor: group.color });
             item = null;
@@ -89,6 +90,33 @@ test('the time of the page: seven digits of the second in datetime, the "u" form
     assert.deepEqual(stamp(new Date(Date.UTC(2026, 0, 2, 3, 4, 5, 60))), { round: '2026-01-02T03:04:05.0600000Z', universal: '2026-01-02 03:04:05Z' });
     const page = publicPage(context(), [], new Date(Date.UTC(2026, 0, 2, 3, 4, 5, 60))).toString();
     assert.match(page, /Updated <time class="js-dt" datetime="2026-01-02T03:04:05\.0600000Z" data-fmt="datetime-short">2026-01-02 03:04:05Z<\/time>/);
+});
+
+test('the page has its own style: the colours of the light theme of site.css, and no theme script or other style sheet of the app', () => {
+    const one: PublicItem = { name: 'A', type: KIT, location: null, available: 0, low: false, categoryName: null, categoryColor: null };
+    const site = readFileSync(new URL('../wwwroot/css/site.css', import.meta.url), 'utf8');
+    // The light theme's block, then what both themes share
+    const start = site.indexOf(':root, [data-bs-theme="light"] {'), shared = site.indexOf(':root, [data-bs-theme] {');
+    assert.ok(start > 0 && shared > start);
+    const colours = (css: string) => new Map([...css.matchAll(/(--(?:il|brand)-[\w-]+):\s*(#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]));
+    const light = new Map([...colours(site.slice(start, site.indexOf('}', start))), ...colours(site.slice(shared, site.indexOf('}', shared)))]);
+    for (const list of [null, [], [one]]) {
+        const page = publicPage(context(), list, new Date(0)).toString();
+        const style = page.slice(page.indexOf('<style>'), page.indexOf('</style>')), body = page.slice(page.indexOf('<body>'));
+        const own = new Map([...colours(style)].filter(([name]) => name.startsWith('--il-')));
+        assert.ok(own.size > 10);
+        for (const [name, colour] of own) assert.equal(colour, light.get(name), name);
+        for (const [, name] of style.matchAll(/var\((--[\w-]+)/g)) assert.ok(own.has(name!), name);
+        // Beside them only white on the bar and the two colours of the mark on dark ground (docs/brand.md)
+        assert.deepEqual([...style.matchAll(/(?<!--il-[\w-]+: )#[0-9a-f]{3,8}\b/g)].map((m) => m[0]), ['#fff', '#eaf1f2', '#d9a76c']);
+        for (const [, size] of style.matchAll(/font-size: ([\d.]+)px/g)) assert.ok(Number(size) >= 12.5, size);
+        assert.doesNotMatch(style, /text-transform|prefers-color-scheme/);
+        assert.doesNotMatch(body, /style="/);
+        assert.doesNotMatch(page, /theme\.js|data-bs-theme/);
+        assert.deepEqual([...page.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]),
+            ['/lib/bootstrap/css/bootstrap.min.css', '/lib/bootstrap-icons/font/bootstrap-icons.min.css']);
+        assert.equal([...body.matchAll(/<h1[ >]/g)].length, 1);
+    }
 });
 
 const KEY = 'public-test-'.padEnd(43, 'k');
@@ -135,13 +163,23 @@ test('GET /Public: switched on only by "true", the public items by name, a kit a
     const shown = [...on.matchAll(/<div class="item-name" title="([^"]*)">/g)].map((m) => m[1]);
     // Bags (Bag, Drill), then Tools (Camp Kit, Stakes), then the item without a category
     assert.deepEqual(shown, ['Bag', 'Drill', 'Camp Kit', 'Stakes', 'Loose']);
-    assert.deepEqual([...on.matchAll(/<span class="qty-pill (qty-[a-z]+)">([^<]*)<\/span>/g)].map((m) => `${m[1]} ${m[2]}`),
-        ['qty-low 1 in stock', 'qty-low 1 available', 'qty-zero 0 in stock', 'qty-ok 7 in stock', 'qty-ok -2 in stock']);
+    // Each state has its colour, its own icon and its words
+    const states = (html: string) => [...html.matchAll(/<div class="qty (qty-[a-z]+)"><i class="bi (bi-[a-z-]+)" aria-hidden="true"><\/i><div>([^<]*)(?:<div>([^<]*)<\/div>)?<\/div><\/div>/g)]
+        .map((m) => m.slice(1).filter((part) => part !== undefined).join(' '));
+    assert.deepEqual(states(on), ['qty-low bi-exclamation-triangle 1 in stock Low Stock', 'qty-low bi-exclamation-triangle 1 available Low Stock',
+        'qty-zero bi-x-circle 0 in stock', 'qty-ok bi-check-circle 7 in stock', 'qty-ok bi-check-circle -2 in stock']);
+    const types = (html: string) => [...html.matchAll(/<i class="bi (bi-[a-z-]+) item-type" role="img" title="([^"]*)"><\/i>/g)].map((m) => `${m[1]} ${m[2]}`);
+    // The rows, then the footer that explains the icons
+    assert.deepEqual(types(on), ['bi-box Consumable', 'bi-arrow-repeat Reusable', 'bi-box-seam Kit', 'bi-box Consumable', 'bi-box Consumable',
+        'bi-arrow-repeat Reusable', 'bi-box Consumable', 'bi-box-seam Kit']);
     assert.match(on, /<span class="cat-swatch" style="background:#123456"><\/span>\s*Tools/);
-    assert.match(on, /<span class="me-1">5 items<\/span>/);
+    assert.match(on, /<span>5 items<\/span>/);
     const de = await page({ lang: 'de' });
-    assert.match(de, /<span class="qty-pill qty-low">1 verfügbar<\/span>/);
+    assert.ok(states(de).includes('qty-low bi-exclamation-triangle 1 verfügbar Knapp'));
     assert.match(de, /title="Verbrauch"/);
+    // Without a kit the footer does not name one
+    sql(file, 'UPDATE InventoryItems SET IsPublic = 0 WHERE Id = ?', kit);
+    assert.doesNotMatch(await page(), /box-seam/);
     sql(file, 'UPDATE InventoryItems SET IsPublic = 0');
     assert.match(await page(), /No items are marked as public yet\./);
 });
