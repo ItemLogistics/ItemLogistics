@@ -4,7 +4,8 @@
 //   checked out     the pieces of records that are not returned and not lost
 //   lost            the pieces of records that are lost
 //   in maintenance  the pieces of visits that are not returned
-// Also reported: an item with more numbered pieces (#10) than its quantity, as a release that works by count can leave it.
+// Also reported: an item with more numbered pieces (#10) than its quantity, as a release that works by count can leave it;
+// and a checkout that names two machines (#11), or is open in one that is gone, as a release before the machines can leave it.
 // Only reusable items have these counters. A NULL, as in a row that was converted from a consumable, counts as 0.
 import { all, openDb, type Db } from '../db/sqlite.ts';
 import { errorText } from '../log.ts';
@@ -30,15 +31,26 @@ const SUMS = `SELECT "i"."Id", "i"."Name", coalesce("i"."CheckedOutCount", 0) AS
         GROUP BY "InventoryItemId") AS "u" ON "u"."InventoryItemId" = "i"."Id"
     WHERE "i"."ItemType" = ${REUSABLE} ORDER BY "i"."Id"`;
 
-/** One sentence for each counter that says something else than the records, and for more serial numbers than pieces. */
-export const counterDifferences = (db: Db): string[] => all(db, SUMS).flatMap((row) => {
+// A numbered piece whose number was removed is no machine any more
+const LINKS = `SELECT "i"."Id", "i"."Name", "r"."Id" AS "RecordId", "r"."InstalledInUnitId" IS NOT NULL AND "r"."InstalledInClientMachineId" IS NOT NULL AS "Both"
+    FROM "CheckoutRecords" AS "r" INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "r"."InventoryItemId"
+    LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."InstalledInUnitId" AND "u"."RetiredAt" IS NULL AND "u"."InventoryItemId" IN (SELECT "Id" FROM "InventoryItems")
+    LEFT JOIN "ClientMachines" AS "m" ON "m"."Id" = "r"."InstalledInClientMachineId"
+    WHERE ("r"."InstalledInUnitId" IS NOT NULL AND "r"."InstalledInClientMachineId" IS NOT NULL)
+        OR ("r"."CheckedInAt" IS NULL AND NOT "r"."IsLost" AND (("r"."InstalledInUnitId" IS NOT NULL AND "u"."Id" IS NULL)
+            OR ("r"."InstalledInClientMachineId" IS NOT NULL AND "m"."Id" IS NULL))) ORDER BY "i"."Id", "r"."Id"`;
+const wrongLinks = (db: Db): string[] => all(db, LINKS).map((row) => `Item ${String(row['Id'])} '${String(row['Name'])}': checkout ${String(row['RecordId'])} ${
+    row['Both'] === 0 ? 'is installed in a machine that is gone' : 'names two machines'}.`);
+
+/** One sentence for each counter that says something else than the records, for more serial numbers than pieces, and for a wrong machine. */
+export const counterDifferences = (db: Db): string[] => [...all(db, SUMS).flatMap((row) => {
     const item = `Item ${String(row['Id'])} '${String(row['Name'])}'`;
     const found = COMPARED.filter(([, counter, records]) => row[counter] !== row[records])
         .map(([what, counter, records]) => `${item}: counter says ${String(row[counter])} ${what}, records say ${String(row[records])}.`);
     if (Number(row['Active']) > 0 && Number(row['Active']) > Number(row['Quantity']))
         found.push(`${item}: quantity is ${String(row['Quantity'])}, pieces with a serial number are ${String(row['Active'])}.`);
     return found;
-});
+}), ...wrongLinks(db)];
 
 /** Writes one warning per difference. An error in it is a warning too, as a report must not keep the server from starting. */
 export function reportCounters(file: string, log: Log): void {

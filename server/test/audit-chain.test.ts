@@ -181,7 +181,7 @@ test('an end that was cut off is no fault: only the last number and hash, noted 
     assert.notEqual(after.last?.hash, last?.hash);
 });
 
-test('the values of a client and of an account may go behind a later ValuesErased about them', async (t) => {
+test('the values of a client, of its machine and of an account may go behind a later ValuesErased about them', async (t) => {
     const erased = (type: string, id: number): Addition => about(type, id, 'ValuesErased', { entries: 2 });
     const file = history(t, about('Client', 7), about('User', 7), about('Client', 7), erased('Client', 7), about('Client', 7, 'Deleted'), erased('User', 7), item());
     // As the app does it: the triggers allow it
@@ -190,6 +190,9 @@ test('the values of a client and of an account may go behind a later ValuesErase
     assert.deepEqual([result.entries, result.erased, result.fault], [7, 3, null]);
     tamper(file, 'DELETE FROM AuditValues WHERE EntryId = 5');
     assert.deepEqual(await faultOf(file), { id: 5, kind: 'values-missing' });
+    const machine = history(t, about('ClientMachine', 7), erased('ClientMachine', 7), about('ClientMachine', 7, 'Deleted'));
+    withDb(machine, (db) => db.exec(ERASED));
+    assert.deepEqual([(await check(machine)).erased, await faultOf(machine)], [1, null]);
 });
 
 test('the last ValuesErased about a client counts, not the first', async (t) => {
@@ -205,6 +208,7 @@ for (const [name, entries, statements] of [
     ['an item', [item(7), about('InventoryItem', 7, 'ValuesErased')], [ERASED]],
     ['another client', [about('Client', 7), about('Client', 8, 'ValuesErased')], [ERASED]],
     ['an account with the number of the client', [about('Client', 7), about('User', 7, 'ValuesErased')], [ERASED]],
+    ["a client's machine with the number of the client", [about('Client', 7), about('ClientMachine', 7, 'ValuesErased')], [ERASED]],
     ['no thing', [about(null, null), about(null, null, 'ValuesErased')], [ERASED]],
 ] as const)
     test(`ValuesErased about ${name} is no reason for missing values`, async (t) => {

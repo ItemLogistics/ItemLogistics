@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
 import { run } from '../src/db/sqlite.ts';
-import { currentShape, digest, events, migrateProcess, noAssistant, shapeOf, tempFolder, usageFlag } from './db-helpers.ts';
+import { currentShape, digest, events, INSTALLED, migrateProcess, noAssistant, shapeOf, tempFolder, usageFlag } from './db-helpers.ts';
 
 const folder = process.env.ITEMLOGISTICS_REAL_DBS;
 const files = folder ? readdirSync(folder).filter((n) => /\.db(\.bak)?$/.test(n)).sort() : [];
@@ -59,8 +59,8 @@ test('real databases', { skip: folder ? false : 'ITEMLOGISTICS_REAL_DBS is not s
             const db = new DatabaseSync(file, { readOnly: true });
             try {
                 assert.equal(shapeOf(db), currentShape());
-                // empty columns that were added later: m0011 to the checkouts, m0013 to the accounts, m0014 to the locations
-                const got = digest(db, { ignoreColumns: ['CheckoutRecords.UnitId', 'Users.AccentColor', 'Locations.ParentId'] });
+                // empty columns that were added later: m0011 and m0016 to the checkouts, m0013 to the accounts, m0014 to the locations
+                const got = digest(db, { ignoreColumns: [...INSTALLED, 'CheckoutRecords.UnitId', 'Users.AccentColor', 'Locations.ParentId'] });
                 for (const table of Object.keys(want.tables)) {
                     assert.equal(got.tables[table]?.rows, want.tables[table]!.rows, `${table}: rows`);
                     assert.equal(got.tables[table]?.sha256, want.tables[table]!.sha256, `${table}: data`);

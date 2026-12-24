@@ -44,9 +44,9 @@ test('the keys, the columns of the log and the Ids of other rows are those of th
             if (!('columns' in listed)) continue;
             const key = all(db, `PRAGMA table_xinfo(${ident(table)})`).filter((c) => Number(c['pk']) > 0).sort((a, b) => Number(a['pk']) - Number(b['pk']));
             assert.deepEqual(keyOf(table), key.map((c) => String(c['name'])), table);
-            // A new Id gets the name of its row, unless somebody says here that it is stored without: a client, an account, a checkout
+            // A new Id gets the name of its row, unless somebody says here that it is stored without: a client, its machine, an account, a checkout
             const ids = Object.keys(listed.columns).filter((column) => /Id$/.test(column) && typeof listed.columns[column] === 'object' && !(column in NAMED));
-            assert.deepEqual(ids.filter((column) => !['ClientId', 'CreatedByUserId', 'KitCheckoutId', 'UserId'].includes(column)), [], table);
+            assert.deepEqual(ids.filter((column) => !['ClientId', 'CreatedByUserId', 'InstalledInClientMachineId', 'KitCheckoutId', 'UserId'].includes(column)), [], table);
         }
     });
 });
@@ -154,7 +154,7 @@ test('random rows through every table: no error, every recorded row is in one en
             const must = changes.filter(({ table, op, new: now }) => {
                 const listed = TABLES[table]!;
                 return 'columns' in listed && (op !== 'update' || Object.entries(listed.columns).some(([name, column], i) => now[i] !== undefined
-                    && (column === 'secret' || (typeof column === 'object' && column.only === undefined && name !== 'ClientId' && name !== 'FetchedAt'))));
+                    && (column === 'secret' || (typeof column === 'object' && column.only === undefined && !['ClientId', 'InstalledInClientMachineId', 'FetchedAt'].includes(name)))));
             });
             assert.ok(must.length > 40);
             assert.deepEqual(must.map((c) => `${c.table} ${JSON.stringify(keyOf(c.table).length === 1 ? keyValues(c)[0] : keyValues(c))}`).filter((row) => !kept.includes(row)), []);

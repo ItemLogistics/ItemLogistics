@@ -109,7 +109,7 @@ function takeConsumable(change: StockChange, item: StockItem, quantity: number, 
 function takeReusable(change: StockChange, item: StockItem, quantity: number, { kitCheckoutId, clientId, name, job, notes }: Taking): void {
     insertRecord(change, {
         itemId: item.id, checkedOutBy: name, quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes, clientId, jobNumber: job,
-        writtenOffAt: null, writtenOffBy: null, kitCheckoutId, unit: null,
+        writtenOffAt: null, writtenOffBy: null, kitCheckoutId, unit: null, installedIn: null, comesBack: null,
     });
     setCheckedOut(change, item, item.checkedOut + quantity);
 }

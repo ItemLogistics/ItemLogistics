@@ -3,7 +3,8 @@
 // nothing. An unusual value never throws, as that would stop the change itself; what the list does not know does.
 //
 // Beside what the list says of each column (tables.ts):
-// - deleting a client takes it out of all its loans. Nobody touched those items, so the entry of the client counts them.
+// - deleting a client takes it out of all its loans, and deleting its machine (#11) out of all the parts that were once in it.
+//   Nobody touched those items, so the entry of the client or the machine counts them.
 // - a safety data sheet that was fetched again and says the same is no change.
 // - an entry is called as the activity log calls the change, where it has a line about the thing.
 import { createHash } from 'node:crypto';
@@ -52,7 +53,7 @@ export interface Entry {
         readonly name: string | null;
         /** Every action the log names, in order, when there is more than one; the last is the entry's own. */
         readonly steps?: readonly string[];
-        /** Only of a deleted client: how many checkouts no longer point to it. */
+        /** Only of a deleted client or client's machine: how many checkouts no longer point to it. */
         readonly unlinked?: number;
         readonly rows: readonly EntryRow[];
     };
@@ -82,9 +83,10 @@ const hiddenAs = (old: Value, now: Value): Hidden => (isEmpty(old) === isEmpty(n
 interface Facts {
     /** The times of its lines in the log, which are those of its bookings */
     readonly times: ReadonlySet<Value>;
-    /** A template gave an item or a client its number */
+    /** A template gave an item, a client or its machine its number */
     readonly gaveNumber: boolean;
-    readonly deletedClients: ReadonlySet<Value>;
+    /** The Ids of the deleted rows, by each table of LINKS */
+    readonly deleted: ReadonlyMap<string, ReadonlySet<Value>>;
     readonly renewed: ReadonlySet<Change>;
 }
 
@@ -108,18 +110,24 @@ function renewedSheets(changes: readonly Change[]): Set<Change> {
 
 const gives = (change: Change, table: string, column: string): boolean => change.table === table && !isEmpty(valueOf(change, 'new', column));
 
+/** The links of a checkout that go with their target, and the table of it. */
+const LINKS: Readonly<Record<string, string>> = { ClientId: 'Clients', InstalledInClientMachineId: 'ClientMachines' };
+const LINKED: ReadonlySet<string | undefined> = new Set(Object.values(LINKS));
+
 const factsOf = (changes: readonly Change[], lines: readonly Line[]): Facts => ({
     times: new Set(lines.map((line) => line.at)),
-    gaveNumber: changes.some((change) => gives(change, 'InventoryItems', 'SKU') || gives(change, 'Clients', 'Number')),
-    deletedClients: new Set(changes.filter((change) => change.table === 'Clients' && change.op === 'delete').map((change) => valueOf(change, 'old', 'Id'))),
+    gaveNumber: changes.some((change) => gives(change, 'InventoryItems', 'SKU') || gives(change, 'Clients', 'Number') || gives(change, 'ClientMachines', 'Number')),
+    deleted: new Map(Object.values(LINKS).map((table) =>
+        [table, new Set(changes.filter((change) => change.table === table && change.op === 'delete').map((change) => valueOf(change, 'old', 'Id')))])),
     renewed: renewedSheets(changes),
 });
 
-/** The client whose deletion took it out of this loan; undefined for every other change. */
-const unlinkedFrom = (change: Change, { deletedClients }: Facts): Value => {
-    if (change.table !== 'CheckoutRecords' || change.op !== 'update' || valueOf(change, 'new', 'ClientId') !== null) return undefined;
-    const client = valueOf(change, 'old', 'ClientId');
-    return deletedClients.has(client) ? client : undefined;
+/** The client or the machine whose deletion emptied this link of a checkout; undefined for every other change. */
+const unlinkedFrom = (change: Change, link: string, { deleted }: Facts): Value => {
+    const table = LINKS[link];
+    if (table === undefined || change.table !== 'CheckoutRecords' || change.op !== 'update' || valueOf(change, 'new', link) !== null) return undefined;
+    const target = valueOf(change, 'old', link);
+    return deleted.get(table)!.has(target) ? target : undefined;
 };
 
 type Kept = 'value' | 'address' | 'hidden' | 'nothing';
@@ -141,7 +149,8 @@ function keptAs(only: Only, change: Change, rows: Rows, facts: Facts): Kept {
             return withoutClient(change, rows) || !namesUser(change, rows) ? 'value' : 'hidden';
         // A copy of an older record keeps its time, and so does one that is changed or deleted
         case 'own-booking':
-            return change.op === 'insert' && valueOf(change, 'new', 'ClientId') === null && facts.times.has(valueOf(change, 'new', 'CheckedOutAt')) ? 'value' : 'nothing';
+            return change.op === 'insert' && Object.keys(LINKS).every((link) => valueOf(change, 'new', link) === null)
+                && facts.times.has(valueOf(change, 'new', 'CheckedOutAt')) ? 'value' : 'nothing';
         case 'typed':
             return change.op === 'update' && facts.gaveNumber ? 'nothing' : 'value';
         case 'address':
@@ -159,7 +168,7 @@ function kept(column: Column, name: string, change: Change, rows: Rows, facts: F
     if (column === 'secret') return 'hidden';
     // The key says which row it is; a row that gets another thing would else change without a word
     if (column === 'key') return change.op === 'update' && !keyOf(change.table).includes(name) ? 'value' : 'nothing';
-    if (name === 'ClientId' && unlinkedFrom(change, facts) !== undefined) return 'nothing';
+    if (unlinkedFrom(change, name, facts) !== undefined) return 'nothing';
     return column.only === undefined ? 'value' : keptAs(column.only, change, rows, facts);
 }
 
@@ -260,7 +269,7 @@ export const entriesOf = (db: Db, changes: readonly Change[]): Entry[] => keepSt
     const recorded = new Map(listed.flatMap(({ change, as }) => (as === null ? [] : [[change, as] as const])));
     const lines = linesOf(changes), facts = factsOf(changes, lines), rows = new Rows(db, [...recorded.keys()]);
     const groups = new Map<string, Group>(), lost: { readonly table: string; readonly row: EntryRow; readonly own: Change['op'] }[] = [];
-    const unlinked = new Map<Value, number>();
+    const unlinked = new Map<string, number>();
     const groupOf = ({ type, id }: Subject): Group => {
         const key = `${type} ${id}`;
         let group = groups.get(key);
@@ -268,8 +277,10 @@ export const entriesOf = (db: Db, changes: readonly Change[]): Entry[] => keepSt
         return group;
     };
     for (const change of inOrder([...recorded.keys()])) {
-        const client = unlinkedFrom(change, facts);
-        if (client !== undefined) unlinked.set(client, (unlinked.get(client) ?? 0) + 1);
+        for (const [link, table] of Object.entries(LINKS)) {
+            const target = unlinkedFrom(change, link, facts), key = `${table} ${String(target)}`;
+            if (target !== undefined) unlinked.set(key, (unlinked.get(key) ?? 0) + 1);
+        }
         const as = recorded.get(change)!, row = facts.renewed.has(change) ? null : rowOf(change, as, rows, facts);
         if (row === null) continue;
         const subject = rows.subject(change, as);
@@ -295,7 +306,7 @@ export const entriesOf = (db: Db, changes: readonly Change[]): Entry[] => keepSt
             action: steps.at(-1) ?? OWN_ACTION[own ?? 'update'], entityType: type, entityId: id,
             data: {
                 name: type === 'WebhookEndpoint' ? addressOf(name) : shortName(name),
-                ...(steps.length > 1 ? { steps } : {}), ...(type === 'Client' && own === 'delete' ? { unlinked: unlinked.get(id) ?? 0 } : {}), rows: changed,
+                ...(steps.length > 1 ? { steps } : {}), ...(own === 'delete' && LINKED.has(table) ? { unlinked: unlinked.get(`${table} ${id}`) ?? 0 } : {}), rows: changed,
             },
         };
     });

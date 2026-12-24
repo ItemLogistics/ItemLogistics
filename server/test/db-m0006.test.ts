@@ -22,7 +22,7 @@ import { CARRY_FILE, carryText } from '../src/db/sessions-carry-file.ts';
 import { openDb, run, runScript } from '../src/db/sqlite.ts';
 import { pendingFile, sqliteTempFolder } from '../src/db/wipe.ts';
 import { session, signInDb } from './carry-helpers.ts';
-import { currentShape, digest, events, historyDb, MAIN, migrateProcess, shapeOf, tempFolder, type Digest } from './db-helpers.ts';
+import { currentShape, digest, events, historyDb, INSTALLED, MAIN, migrateProcess, shapeOf, tempFolder, type Digest } from './db-helpers.ts';
 
 type Line = Record<string, unknown>;
 const before = (id: string): readonly Migration[] => MIGRATIONS.slice(0, MIGRATIONS.findIndex((m) => m.id === id));
@@ -110,9 +110,9 @@ function step7aDb(t: { after(fn: () => void): void }): { file: string; keeper: D
 
 /** Every table but the assistant's and AppSettings, the sequences without the assistant's, and the shape. */
 function othersOf(d: Digest): unknown {
-    // LookupCache, CheckPlaces, CheckRecords, ItemUnits, Audit...: the empty tables of m0007, m0009, m0011 and m0012, which run after m0006
+    // LookupCache, CheckPlaces, CheckRecords, ItemUnits, Audit..., ClientMachines: the empty tables of m0007, m0009, m0011, m0012 and m0016, which run after m0006
     const { AppSettings: _s, ChatConversations: _c, ChatMessages: _m, LookupCache: _l, CheckPlaces: _p, CheckRecords: _r, ItemUnits: _u,
-        AuditEntries: _ae, AuditValues: _av, AuditCuts: _ac, ...tables } = d.tables;
+        AuditEntries: _ae, AuditValues: _av, AuditCuts: _ac, ClientMachines: _cm, ...tables } = d.tables;
     const { ChatConversations: _cs, ChatMessages: _ms, ...sequences } = d.sequences;
     return { tables, sequences };
 }
@@ -145,7 +145,7 @@ test('at a start: tables dropped, settings deleted, counted; every other row kep
     keeper.close();
     assert.deepEqual(tableNames(file), []);
     assert.deepEqual(settingKeys(file), keys.filter((k) => !k.startsWith('module.ai.')));
-    const now = withDb(file, (db) => digest(db, { ignoreColumns: ['CheckoutRecords.UnitId', 'Users.AccentColor', 'Locations.ParentId'] }));
+    const now = withDb(file, (db) => digest(db, { ignoreColumns: [...INSTALLED, 'CheckoutRecords.UnitId', 'Users.AccentColor', 'Locations.ParentId'] }));
     assert.deepEqual(othersOf(now), othersOf(was));
     withDb(file, (db) => assert.equal(shapeOf(db), currentShape()));
     assert.ok(!owed(file), 'no wipe owed');

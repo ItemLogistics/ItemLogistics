@@ -103,3 +103,31 @@ test('more serial numbers than pieces: one warning, after those of the counters;
     assert.deepEqual(sentences(s.file), [`Item ${drill} 'Drill': counter says 1 lost, records say 0.`, `Item ${drill} 'Drill': quantity is 1, pieces with a serial number are 2.`]);
     assert.equal(s.everything(), before);
 });
+
+test('a checkout that names two machines, and one that is open in a machine that is gone (#11)', async (t) => {
+    const s = stock(t);
+    const laptop = s.reusable('Laptop', 1), unit = addUnit(s.file, laptop, 'L1'), ram = s.reusable('RAM', 9), usb = s.reusable('USB', 9);
+    s.client(4, null, 'Ada', null);
+    sql(s.file, "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (7, 4, 'PC', 'P1', 'P1', 'x')");
+    const record = (id: number, item: number, own: number | null, client: number | null, more = 'NULL, 0'): Promise<void> => s.access.write((db) => {
+        db.exec(`INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, InstalledInUnitId, InstalledInClientMachineId)
+            VALUES (${id}, ${item}, 'x', 1, 'x', ${more}, ${own}, ${client})`);
+        db.exec(`UPDATE InventoryItems SET CheckedOutCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.CheckedInAt IS NULL),
+            LostCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.IsLost)`);
+    });
+    await record(1, ram, unit, null);
+    await record(2, ram, null, 7);
+    assert.deepEqual(sentences(s.file), []);
+    // A lost or ended record can name one that is gone: the piece is in nothing any more
+    await record(3, usb, 99, null, "'x', 0");
+    await record(4, usb, null, 99, "'x', 1");
+    assert.deepEqual(sentences(s.file), []);
+    await record(5, usb, 99, null);
+    await record(6, usb, null, 99);
+    await record(7, ram, unit, 7, "'x', 0");
+    const gone = (id: number): string => `Item ${usb} 'USB': checkout ${id} is installed in a machine that is gone.`;
+    const two = `Item ${ram} 'RAM': checkout 7 names two machines.`;
+    assert.deepEqual(sentences(s.file), [two, gone(5), gone(6)]);
+    sql(s.file, "UPDATE ItemUnits SET RetiredAt = 'x'");
+    assert.deepEqual(sentences(s.file), [`Item ${ram} 'RAM': checkout 1 is installed in a machine that is gone.`, two, gone(5), gone(6)]);
+});

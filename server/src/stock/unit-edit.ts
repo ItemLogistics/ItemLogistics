@@ -8,6 +8,7 @@ import { Question, Refused, type StockChange } from './change.ts';
 import { groupWithout, openGroups } from './check.ts';
 import { codeForms, inEitherForm, isProductCode } from './code-forms.ts';
 import { INT_MAX, setQuantity } from './consume.ts';
+import { refuseFilled } from './install.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
 import { itemOr, itemPayload } from './records.ts';
@@ -167,12 +168,13 @@ export function renameSerial(change: StockChange, { id, serialNumber, sameOnEver
 
 /**
  * The number of a piece on the shelf goes; its row stays for the history. gone: the piece itself is gone, so the quantity is one
- * less. Otherwise it is one of those without a number from now on.
+ * less. Otherwise it is one of those without a number from now on. A piece with parts installed in it (#11) keeps its number.
  */
 export function removeSerial(change: StockChange, id: number, gone: boolean): { quantity: number; active: number } {
     const { db, t } = change, piece = pieceOf(change, null, id), item = itemOr(change, piece.itemId);
     refuseUnlessReusable(change, item);
     if (openRecordOf(db, id) !== null) throw new Refused(t('S/N {0} cannot be removed: it is not in stock.', piece.serialNumber));
+    refuseFilled(change, { kind: 'own', id });
     const { active } = pieceCounts(db, item)!;
     // It may be one of those a kit or maintenance took by count. An older release can leave more numbers than pieces: then one of
     // them belongs to no piece, and may always go

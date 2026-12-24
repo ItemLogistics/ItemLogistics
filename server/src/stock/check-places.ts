@@ -43,12 +43,6 @@ export const inCheckOf = (db: Db, item: number): number => int32(get(db, `SELECT
     FROM "CheckRecords" AS "m" INNER JOIN "CheckoutRecords" AS "r" ON "m"."CheckoutRecordId" = "r"."Id"
     WHERE "r"."InventoryItemId" = ? AND "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0`, int(item))!['Pieces'], 'Quantity');
 
-/** The pieces an item counts as checked out, for a refusal: what people have, and what is in check. */
-export function checkedOutOf(db: Db, item: { readonly id: number; readonly checkedOut: number }): { out: number; inCheck: number } {
-    const inCheck = Math.min(item.checkedOut, inCheckOf(db, item.id));
-    return { out: item.checkedOut - inCheck, inCheck };
-}
-
 /** How many pieces are in check at all places, by the Id of the item; an item without any is not in it. */
 export const inCheckByItem = (db: Db): Map<number, number> => new Map(all(db, `SELECT "r"."InventoryItemId", sum("r"."Quantity") AS "Pieces"
     FROM "CheckRecords" AS "m" INNER JOIN "CheckoutRecords" AS "r" ON "m"."CheckoutRecordId" = "r"."Id"

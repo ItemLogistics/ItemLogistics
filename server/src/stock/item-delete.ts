@@ -3,9 +3,11 @@
 // the references of the database and fails when a table is missing in ITEM_TABLES.
 import { get, int, run } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
-import { checkedOutOf } from './check-places.ts';
+import { refuseFilled } from './install.ts';
 import { KIT } from './items.ts';
+import { checkedOutOf } from './machines.ts';
 import { itemOr, itemPayload } from './records.ts';
+import { unitsOf } from './units.ts';
 
 const ITS_CHECKOUTS = 'SELECT "Id" FROM "KitCheckouts" WHERE "KitItemId" = ?1';
 
@@ -28,7 +30,8 @@ export const ITEM_TABLES: Readonly<Record<string, string>> = {
 
 /**
  * Deletes an item with everything that hangs on it. A kit that is out is refused: its members would stay checked out with no
- * way to return them. An item with pieces out is refused too, as their checkouts would go with it. The records of a kit's
+ * way to return them. An item with pieces out is refused too, as their checkouts would go with it, and one with parts in
+ * a piece of it (#11). The records of a kit's
  * members stay, as some may still be lost and the members' counters include them.
  */
 export function deleteItem(change: StockChange, id: number): void {
@@ -36,12 +39,18 @@ export function deleteItem(change: StockChange, id: number): void {
     const item = itemOr(change, id);
     if (item.type === KIT && get(db, 'SELECT "Id" FROM "KitCheckouts" WHERE "KitItemId" = ? AND "CheckedInAt" IS NULL AND NOT "IsLost"', int(id)) !== undefined)
         throw new Refused(change.t('This kit is currently checked out. Check it in before deleting.'));
-    const { out, inCheck } = checkedOutOf(db, item);
+    const { out, inCheck, installed } = checkedOutOf(db, item);
     if (out === 1) throw new Refused(change.t('This item cannot be deleted: {0} piece is checked out. Check it in first.', out));
     if (out > 1) throw new Refused(change.t('This item cannot be deleted: {0} pieces are checked out. Check them in first.', out));
     if (inCheck === 1) throw new Refused(change.t('This item cannot be deleted: {0} piece is in check. Release it first.', inCheck));
     if (inCheck > 1) throw new Refused(change.t('This item cannot be deleted: {0} pieces are in check. Release them first.', inCheck));
+    if (installed === 1) throw new Refused(change.t('This item cannot be deleted: {0} piece is installed in a machine. Take it out first.', installed));
+    if (installed > 1) throw new Refused(change.t('This item cannot be deleted: {0} pieces are installed in machines. Take them out first.', installed));
+    for (const piece of unitsOf(db, id)) refuseFilled(change, { kind: 'own', id: piece.id });
     run(db, `UPDATE "CheckoutRecords" SET "KitCheckoutId" = NULL WHERE "KitCheckoutId" IN (${ITS_CHECKOUTS})`, int(id));
+    // What was once installed in one of its pieces keeps the text of it
+    run(db, `UPDATE "CheckoutRecords" SET "InstalledInUnitId" = NULL WHERE "InstalledInUnitId" IN (SELECT "Id" FROM "ItemUnits" WHERE "InventoryItemId" = ?)
+        AND "InventoryItemId" <> ?`, int(id), int(id));
     for (const [table, rows] of Object.entries(ITEM_TABLES)) run(db, `DELETE FROM "${table}" WHERE ${rows}`, int(id));
     run(db, 'DELETE FROM "InventoryItems" WHERE "Id" = ?', int(id));
     change.log('Deleted', id, `Deleted item '${item.name}'`);

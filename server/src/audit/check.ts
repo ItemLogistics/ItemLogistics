@@ -8,7 +8,7 @@
 //
 // The oldest entries may be gone, up to the newest row of AuditCuts, but only when an entry behind it says the same
 // (HistoryShortened): else anybody could add a row there and delete everything before it. The values of an entry may be gone
-// only when they were about a person and a later entry says so (ValuesErased).
+// only when they were about a person or a client's machine and a later entry says so (ValuesErased).
 import type { StatementSync } from 'node:sqlite';
 import { int, type Db } from '../db/sqlite.ts';
 import { turn } from '../lib/event-loop.ts';
@@ -44,8 +44,8 @@ export interface HistoryCheck {
 /** Read at a time, with a turn of the event loop after it. */
 const PAGE = 1_000;
 
-/** The things whose values may be erased: people. */
-const PEOPLE: readonly unknown[] = ['Client', 'User'] satisfies Thing[];
+/** The things whose values may be erased: people, and a client's machine (#11), whose name often says whose it is. */
+const PEOPLE: readonly unknown[] = ['Client', 'ClientMachine', 'User'] satisfies Thing[];
 
 /** Read as BigInt, as a changed file can hold any number and node:sqlite throws for one beyond 2^53. */
 function prepared(db: Db, sql: string): StatementSync {
@@ -93,7 +93,7 @@ function startOf(db: Db, first: unknown): Start | null {
     return same ? { after: { id, hash }, saidBy: cut['EntryId'] as number } : null;
 }
 
-/** Whether the values of an entry were erased: it is about a person, and a later entry about the same one says so. */
+/** Whether the values of an entry were erased: it is about one of PEOPLE, and a later entry about the same one says so. */
 function erasures(db: Db): (entry: Line) => boolean {
     const find = prepared(db, `SELECT max(Id) AS Id FROM AuditEntries WHERE EntityType = ? AND EntityId = ? AND Action = '${ERASED}' AND TakenFrom IS NULL`);
     const known = new Map<string, unknown>();

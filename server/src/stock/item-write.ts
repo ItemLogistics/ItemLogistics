@@ -8,11 +8,11 @@ import { get, insert, int, run } from '../db/sqlite.ts';
 import { parseDateInput } from '../lib/date-input.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
-import { checkedOutOf } from './check-places.ts';
 import { codeForms } from './code-forms.ts';
 import { addLocation, ensureLocation, findLocation } from './item-location.ts';
 import type { StockItem } from './item-row.ts';
 import { KIT, REUSABLE, type ItemType } from './items.ts';
+import { checkedOutOf } from './machines.ts';
 import { addItemTag, findOrCreateTags, insertCategory, Names, setTags, type CategoryRow } from './names.ts';
 import { ITEM_NUMBER, takeMany } from './numbers.ts';
 import { itemOr, itemPayload } from './records.ts';
@@ -163,7 +163,10 @@ export function newQuantity(change: StockChange, item: StockItem, quantity: numb
     // Only lowering is refused: an item that is already below can still be renamed or corrected upwards
     if (quantity >= item.quantity) return quantity;
     if (item.type === REUSABLE && quantity < item.checkedOut + item.lost + item.maintenance) {
-        const { out, inCheck } = checkedOutOf(change.db, item);
+        const { out, inCheck, installed } = checkedOutOf(change.db, item);
+        if (installed > 0)
+            throw new Refused(change.t('Cannot set Quantity to {0}: {1} checked out, {2} in check, {3} installed, {4} lost, {5} in maintenance.',
+                quantity, out, inCheck, installed, item.lost, item.maintenance));
         throw new Refused(inCheck === 0
             ? change.t('Cannot set Quantity to {0}: {1} checked out, {2} lost, {3} in maintenance.', quantity, out, item.lost, item.maintenance)
             : change.t('Cannot set Quantity to {0}: {1} checked out, {2} in check, {3} lost, {4} in maintenance.', quantity, out, inCheck, item.lost, item.maintenance));

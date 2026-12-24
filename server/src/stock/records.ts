@@ -16,6 +16,7 @@ import { CHECK_LOG, isMarked, marksOf } from './check-places.ts';
 import { RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
+import { refuseFilled } from './install.ts';
 import { insertRecord } from './record-rows.ts';
 import { linkUnit, pieceOf, refuseUnlessTakeable, retire } from './unit-write.ts';
 import { hasPiece, itemText, pieceCounts } from './units.ts';
@@ -117,7 +118,7 @@ export function checkOut(change: StockChange, input: CheckOut): Booked {
     const job = jobNumber(input.jobNumber);
     const record = insertRecord(change, {
         itemId: item.id, checkedOutBy: name, quantity: input.quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false,
-        notes: input.notes, clientId, jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit,
+        notes: input.notes, clientId, jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null,
     }), what = itemText(item, record);
     setCheckedOut(change, item, item.checkedOut + input.quantity);
     change.log('CheckOut', item.id, `'${name}' checked out ${input.quantity}x '${what}'${jobSuffix(job)}`);
@@ -199,7 +200,7 @@ export function markFound(change: StockChange, recordId: number, notes: string |
     return { record, item };
 }
 
-/** Lost pieces are given up: they leave the quantity, and the record is closed for good. A numbered piece leaves with its number. */
+/** Lost pieces are given up: they leave the quantity, and the record is closed for good. A numbered piece leaves with its number, but not while parts are installed in it (#11). */
 export function writeOff(change: StockChange, recordId: number, notes: string | null): Booked {
     const old = openRecord(change, recordId);
     if (!old.isLost) throw new Refused(change.t('This item is not marked lost.'));
@@ -207,6 +208,7 @@ export function writeOff(change: StockChange, recordId: number, notes: string | 
     // Else more pieces would have a serial number than there are (#10)
     const pieces = pieceCounts(change.db, item);
     const known = hasPiece(change.db, old.id);
+    if (known) refuseFilled(change, { kind: 'own', id: old.unit!.id });
     if (pieces !== null && item.quantity - old.quantity < pieces.active && !known)
         throw new Refused(change.t('This cannot be written off without a serial number: more pieces would have one than are left. Say first which piece was lost.'));
     const record = { ...old, isLost: false, writtenOffAt: change.at, writtenOffBy: change.actor.username, notes: notes ?? old.notes };

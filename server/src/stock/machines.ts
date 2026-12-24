@@ -1,0 +1,270 @@
+// Parts installed in machines (#11, read only). A machine is a piece with a serial number (#10), or a client's machine that is
+// not in the inventory (ClientMachines). A part is any reusable item in one; a part with a number can be a machine itself. What
+// is written about them is in install.ts.
+//
+// An installed part is an open checkout record with a link to its machine, as a piece in check is an open record with a mark
+// (check-places.ts). The link stays when the record ends, as its history. A lost part still counts as inside, one that was
+// written off does not: INSIDE is that condition everywhere.
+//
+// Where a part is, is never stored: it is read from the outermost machine, the last one on the way from a part upwards. A lost
+// machine ends that way, as nobody knows where it is. The file can have been changed by hand or by an older release: a machine
+// that is gone, or has no number any more, counts as none, its parts then have only the text in CheckedOutBy, and a circle ends
+// at the first machine seen twice.
+import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
+import { displayName } from '../modules/dashboard/summary.ts';
+import { inCheckOf, MARK_COLUMNS, markJoin } from './check-places.ts';
+import { flag, intOrNull, linkOf, textOrNull, type MachineRef, type RecordUnit } from './dto.ts';
+import { byCulture } from './item-row.ts';
+import { Availability, int32, ITEM_COLUMNS, stockItem } from './items.ts';
+import { itemText, serialKey } from './units.ts';
+
+export type { MachineRef };
+
+export interface Machine {
+    readonly ref: MachineRef;
+    /** null for a client's machine */
+    readonly itemId: number | null;
+    readonly name: string;
+    readonly number: string;
+    /** Laptop T14 (S/N 5CG123) */
+    readonly text: string;
+}
+
+export interface MachineClient {
+    readonly id: number;
+    readonly name: string;
+}
+
+export interface ClientMachine extends Machine {
+    /** null when an older release deleted the client. */
+    readonly client: MachineClient | null;
+}
+
+/** Where a machine is, and so everything in it. */
+export interface Whereabouts {
+    /** This machine first, then the one it is in and so on: the last one is the outermost, or the first lost one. Empty: it is gone. */
+    readonly chain: readonly Machine[];
+    /** Of the last one in the chain; a client's machine is always out. */
+    readonly state: 'free' | 'out' | 'check' | 'maintenance' | 'lost';
+    /** Who has it, while it is out */
+    readonly holder: string | null;
+    readonly client: MachineClient | null;
+    /** Its shelf while it is free, the check place while it is in check */
+    readonly location: string | null;
+    /** When it went out, as stored; null for a client's machine. */
+    readonly since: string | null;
+}
+
+/** A part in a machine. Pieces without a serial number of one item are one part, those that are lost another. */
+export interface Part {
+    readonly itemId: number;
+    /** The name of the item */
+    readonly name: string;
+    readonly unit: RecordUnit | null;
+    readonly quantity: number;
+    readonly lost: boolean;
+    /** What is installed in this piece */
+    readonly parts: readonly Part[];
+}
+
+const LINK = { own: 'InstalledInUnitId', client: 'InstalledInClientMachineId' } as const;
+const INSIDE = '("r"."CheckedInAt" IS NULL OR "r"."IsLost")';
+const INSTALLED = '("r"."InstalledInUnitId" IS NOT NULL OR "r"."InstalledInClientMachineId" IS NOT NULL) AND "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0';
+
+const machine = (ref: MachineRef, itemId: number | null, name: string, number: string): Machine =>
+    ({ ref, itemId, name, number, text: itemText({ name }, { unit: { serialNumber: number } }) });
+
+const clientOf = (r: Row): MachineClient | null => (r['ClientId'] === null ? null
+    : { id: int32(r['ClientId'], 'ClientId'), name: displayName(String(r['FirstName']), textOrNull(r['LastName'])) });
+
+const clientMachines = (db: Db, where: string, ...values: readonly (bigint | string)[]): ClientMachine[] =>
+    all(db, `SELECT "k"."Id", "k"."Name", "k"."Number", "c"."Id" AS "ClientId", "c"."FirstName", "c"."LastName"
+        FROM "ClientMachines" AS "k" LEFT JOIN "Clients" AS "c" ON "c"."Id" = "k"."ClientId" ${where} ORDER BY "k"."Id"`, ...values)
+        .map((r) => ({ ...machine({ kind: 'client', id: int32(r['Id'], 'Id') }, null, String(r['Name']), String(r['Number'])), client: clientOf(r) }));
+
+const clientMachine = (db: Db, id: number): ClientMachine | null => clientMachines(db, 'WHERE "k"."Id" = ?', int(id))[0] ?? null;
+
+/** The machines of all clients with this number. */
+export const clientMachinesByNumber = (db: Db, number: string): ClientMachine[] => clientMachines(db, 'WHERE "k"."NumberKey" = ?', serialKey(number));
+
+/** The machines of a client. */
+export const machinesOfClient = (db: Db, clientId: number): ClientMachine[] => clientMachines(db, 'WHERE "k"."ClientId" = ?', int(clientId));
+
+/** null: it is gone, or its number was removed. */
+export function machineOf(db: Db, ref: MachineRef): Machine | null {
+    if (ref.kind === 'client') {
+        const found = clientMachine(db, ref.id);
+        return found === null ? null : machine(found.ref, null, found.name, found.number);
+    }
+    const r = get(db, `SELECT "i"."Id", "i"."Name", "u"."SerialNumber" FROM "ItemUnits" AS "u" INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "u"."InventoryItemId"
+        WHERE "u"."Id" = ? AND "u"."RetiredAt" IS NULL`, int(ref.id));
+    return r === undefined ? null : machine(ref, int32(r['Id'], 'Id'), String(r['Name']), String(r['SerialNumber']));
+}
+
+type Standing = Omit<Whereabouts, 'chain'>;
+/** A numbered piece, where it is by its own record, and the machine it is in. */
+interface OwnMachine {
+    readonly machine: Machine;
+    readonly standing: Standing;
+    readonly next: MachineRef | null;
+}
+const FREE: Standing = { state: 'free', holder: null, client: null, location: null, since: null };
+
+/**
+ * Maintenance takes pieces by count and does not say which. It has this one for certain when the piece has no record of its own,
+ * nothing of its item is available, and nothing of it is out or lost without a number.
+ */
+const inMaintenance = (r: Row): boolean => {
+    const item = stockItem(r);
+    return item.maintenance > 0 && !flag(r['Unknown']) && new Availability(new Map(), []).of(item) === 0;
+};
+
+function standingOf(r: Row): Standing {
+    if (r['RecordId'] === null)
+        return inMaintenance(r) ? { ...FREE, state: 'maintenance' } : { ...FREE, location: textOrNull(r['Shelf'] ?? r['Location']) };
+    if (flag(r['IsLost'])) return { ...FREE, state: 'lost' };
+    if (r['Marked'] !== null) return { ...FREE, state: 'check', location: textOrNull(r['CheckName']) };
+    // Also of a piece in a machine: it stands when that machine is gone, as an older release shows it
+    return { ...FREE, state: 'out', holder: String(r['CheckedOutBy']), client: clientOf(r), since: String(r['CheckedOutAt']) };
+}
+
+/** Numbered pieces by their Id; which: their Ids, as the right side of IN. */
+const ownMachines = (db: Db, start: string, which: string, ...values: readonly bigint[]): Map<number, OwnMachine> =>
+    new Map(all(db, `${start} SELECT ${ITEM_COLUMNS}, "u"."Id" AS "UnitId", "u"."SerialNumber", "s"."Name" AS "Shelf", "r"."Id" AS "RecordId", "r"."IsLost",
+            "r"."CheckedOutBy", "r"."CheckedOutAt", "r"."InstalledInUnitId", "r"."InstalledInClientMachineId", ${MARK_COLUMNS},
+            "c"."Id" AS "ClientId", "c"."FirstName", "c"."LastName",
+            CASE WHEN "r"."Id" IS NULL AND "i"."OutForMaintenanceCount" > 0 THEN EXISTS (SELECT 1 FROM "CheckoutRecords" AS "x"
+                LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "x"."UnitId" AND "n"."RetiredAt" IS NULL
+                WHERE "x"."InventoryItemId" = "i"."Id" AND ("x"."CheckedInAt" IS NULL OR "x"."IsLost") AND "n"."Id" IS NULL) END AS "Unknown"
+        FROM "ItemUnits" AS "u" INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "u"."InventoryItemId"
+        LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId" LEFT JOIN "CheckoutRecords" AS "r" ON "r"."UnitId" = "u"."Id" AND ${INSIDE}
+        ${markJoin('r')} LEFT JOIN "Clients" AS "c" ON "c"."Id" = "r"."ClientId"
+        WHERE "u"."RetiredAt" IS NULL AND "u"."Id" IN (${which})`, ...values)
+        .map((r) => {
+            const id = int32(r['UnitId'], 'UnitId'), lost = flag(r['IsLost']);
+            return [id, {
+                machine: machine({ kind: 'own', id }, int32(r['Id'], 'Id'), String(r['Name']), String(r['SerialNumber'])),
+                standing: standingOf(r), next: lost ? null : linkOf(r),
+            }];
+        }));
+
+/** Goes from a machine to the one it is in and so on, by the links, to the first one that is in none, lost or gone. */
+function follow(own: ReadonlyMap<number, OwnMachine>, client: (id: number) => ClientMachine | null | undefined, ref: MachineRef): Whereabouts {
+    const chain: Machine[] = [], seen = new Set<number>();
+    let standing = FREE;
+    for (let next: MachineRef | null = ref; next !== null;) {
+        if (next.kind === 'client') {
+            const found = client(next.id);
+            if (found === null || found === undefined) break;
+            const { client: owner, ...rest } = found;
+            chain.push(rest);
+            standing = { ...FREE, state: 'out', holder: owner?.name ?? null, client: owner };
+            break;
+        }
+        const at: OwnMachine | undefined = seen.has(next.id) ? undefined : own.get(next.id);
+        if (at === undefined) break;
+        seen.add(next.id);
+        chain.push(at.machine);
+        ({ standing, next } = at);
+    }
+    return { chain, ...standing };
+}
+
+/** "up": the Ids of a piece, the first parameter, and of every machine it is in, also over lost ones. UNION, not UNION ALL, ends on a circle. */
+const UP = `WITH RECURSIVE "up" ("Id") AS (SELECT ?1 UNION SELECT "r"."InstalledInUnitId" FROM "up"
+    INNER JOIN "CheckoutRecords" AS "r" ON "r"."UnitId" = "up"."Id" WHERE "r"."InstalledInUnitId" IS NOT NULL AND ${INSIDE})`;
+
+/** Where a machine is; for a list of parts machineIndex. */
+export const whereIs = (db: Db, ref: MachineRef): Whereabouts =>
+    follow(ref.kind === 'own' ? ownMachines(db, UP, 'SELECT "Id" FROM "up"', int(ref.id)) : new Map(), (id) => clientMachine(db, id), ref);
+
+const ANY_LINK = `SELECT 1 WHERE EXISTS (SELECT 1 FROM "CheckoutRecords" WHERE "InstalledInUnitId" IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM "CheckoutRecords" WHERE "InstalledInClientMachineId" IS NOT NULL)`;
+
+/** whereIs for a list: every machine that has or had something in it is read once. */
+export function machineIndex(db: Db): (ref: MachineRef) => Whereabouts {
+    // Without machines this is all it costs
+    if (get(db, ANY_LINK) === undefined) return (ref) => whereIs(db, ref);
+    const own = ownMachines(db, '', 'SELECT "InstalledInUnitId" FROM "CheckoutRecords" WHERE "InstalledInUnitId" IS NOT NULL');
+    const clients = new Map(clientMachines(db, '').map((found) => [found.ref.id, found]));
+    return (ref) => (ref.kind === 'own' && !own.has(ref.id) ? whereIs(db, ref) : follow(own, (id) => clients.get(id), ref));
+}
+
+/** Everything in a machine, at any depth, by name; what is lost is still listed. */
+export function partsIn(db: Db, ref: MachineRef): Part[] {
+    const rows = all(db, `WITH RECURSIVE "in" ("Id") AS (
+            SELECT "r"."UnitId" FROM "CheckoutRecords" AS "r" WHERE "r"."${LINK[ref.kind]}" = ?1 AND "r"."UnitId" IS NOT NULL AND ${INSIDE}
+            UNION SELECT "r"."UnitId" FROM "in" INNER JOIN "CheckoutRecords" AS "r" ON "r"."InstalledInUnitId" = "in"."Id" WHERE "r"."UnitId" IS NOT NULL AND ${INSIDE})
+        SELECT "r"."${LINK[ref.kind]}" = ?1 AS "Direct", "r"."InstalledInUnitId", "r"."Quantity", "r"."IsLost", "i"."Id", "i"."Name", "u"."Id" AS "UnitId", "u"."SerialNumber"
+        FROM "CheckoutRecords" AS "r" INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "r"."InventoryItemId"
+        LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
+        WHERE ("r"."${LINK[ref.kind]}" = ?1 OR "r"."InstalledInUnitId" IN (SELECT "Id" FROM "in")) AND ${INSIDE} ORDER BY "r"."Id"`, int(ref.id));
+    const seen = new Set(ref.kind === 'own' ? [ref.id] : []);
+    const list = (inside: readonly Row[]): Part[] => {
+        const parts: Part[] = [], without = new Map<string, number>();
+        for (const r of inside) {
+            const itemId = int32(r['Id'], 'Id'), name = String(r['Name']), quantity = int32(r['Quantity'], 'Quantity'), lost = flag(r['IsLost']);
+            const unitId = intOrNull(r['UnitId'], 'UnitId');
+            if (unitId === null) {
+                const key = `${itemId} ${lost}`, at = without.get(key);
+                if (at === undefined) without.set(key, parts.push({ itemId, name, unit: null, quantity, lost, parts: [] }) - 1);
+                else parts[at] = { ...parts[at]!, quantity: parts[at]!.quantity + quantity };
+                continue;
+            }
+            const again = seen.has(unitId);
+            seen.add(unitId);
+            parts.push({
+                itemId, name, unit: { id: unitId, serialNumber: String(r['SerialNumber']) }, quantity, lost,
+                parts: again ? [] : list(rows.filter((x) => Number(x['InstalledInUnitId']) === unitId)),
+            });
+        }
+        return parts.sort((a, b) => byCulture(a.name, b.name) || byCulture(a.unit?.serialNumber ?? '', b.unit?.serialNumber ?? '') || Number(a.lost) - Number(b.lost));
+    };
+    return list(rows.filter((r) => flag(r['Direct'])));
+}
+
+/** The pieces directly in a machine: those installed, those lost in it, and the text its records have for it. */
+export function countsIn(db: Db, ref: MachineRef): { readonly installed: number; readonly lost: number; readonly text: string } {
+    const r = get(db, `SELECT coalesce(sum(CASE WHEN "r"."IsLost" THEN 0 ELSE "r"."Quantity" END), 0) AS "Installed",
+        coalesce(sum(CASE WHEN "r"."IsLost" THEN "r"."Quantity" ELSE 0 END), 0) AS "Lost", max("r"."CheckedOutBy") AS "Text"
+        FROM "CheckoutRecords" AS "r" WHERE "r"."${LINK[ref.kind]}" = ? AND ${INSIDE}`, int(ref.id))!;
+    return { installed: int32(r['Installed'], 'Installed'), lost: int32(r['Lost'], 'Lost'), text: String(r['Text'] ?? '') };
+}
+
+/** How many pieces are directly in a machine, the lost ones too. */
+export function partCount(db: Db, ref: MachineRef): number {
+    const { installed, lost } = countsIn(db, ref);
+    return installed + lost;
+}
+
+/** The numbered pieces that are out to a client and have something inside, with their names. */
+export const filledWith = (db: Db, clientId: number): Machine[] =>
+    all(db, `SELECT "o"."UnitId", "i"."Id", "i"."Name", "u"."SerialNumber" FROM "CheckoutRecords" AS "o"
+        INNER JOIN "ItemUnits" AS "u" ON "u"."Id" = "o"."UnitId" INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "u"."InventoryItemId"
+        WHERE "o"."ClientId" = ? AND "o"."CheckedInAt" IS NULL AND "o"."IsLost" = 0
+            AND EXISTS (SELECT 1 FROM "CheckoutRecords" AS "r" WHERE "r"."InstalledInUnitId" = "o"."UnitId" AND ${INSIDE}) ORDER BY "o"."Id"`, int(clientId))
+        .map((r) => machine({ kind: 'own', id: int32(r['UnitId'], 'UnitId') }, int32(r['Id'], 'Id'), String(r['Name']), String(r['SerialNumber'])));
+
+/** How many pieces of an item are installed, in all machines; not the lost ones. */
+export const installedOf = (db: Db, item: number): number => int32(get(db, `SELECT coalesce(sum("r"."Quantity"), 0) AS "Pieces" FROM "CheckoutRecords" AS "r"
+    WHERE "r"."InventoryItemId" = ? AND ${INSTALLED}`, int(item))!['Pieces'], 'Quantity');
+
+/** How many pieces are installed, by the Id of the item; an item without any is not in it. */
+export const installedByItem = (db: Db): Map<number, number> => new Map(all(db, `SELECT "r"."InventoryItemId", sum("r"."Quantity") AS "Pieces" FROM "CheckoutRecords" AS "r"
+    WHERE ${INSTALLED} GROUP BY "r"."InventoryItemId"`)
+    .map((r) => [int32(r['InventoryItemId'], 'InventoryItemId'), int32(r['Pieces'], 'Quantity')]));
+
+/** The pieces an item counts as checked out, for a refusal: what people have, what is in check, and what is installed. */
+export function checkedOutOf(db: Db, item: { readonly id: number; readonly checkedOut: number }): { out: number; inCheck: number; installed: number } {
+    const inCheck = Math.min(item.checkedOut, inCheckOf(db, item.id)), installed = Math.min(item.checkedOut - inCheck, installedOf(db, item.id));
+    return { out: item.checkedOut - inCheck - installed, inCheck, installed };
+}
+
+/** Joins a checkout record ("i" is its alias) to its machine, whose name and number installedText reads. */
+export const INSTALLED_COLUMNS = 'coalesce("mi"."Name", "mc"."Name") AS "MachineName", coalesce("mu"."SerialNumber", "mc"."Number") AS "MachineNumber"';
+export const installedJoin = (record: string): string => `LEFT JOIN "ItemUnits" AS "mu" ON "mu"."Id" = "${record}"."InstalledInUnitId" AND "mu"."RetiredAt" IS NULL
+    LEFT JOIN "InventoryItems" AS "mi" ON "mi"."Id" = "mu"."InventoryItemId" LEFT JOIN "ClientMachines" AS "mc" ON "mc"."Id" = "${record}"."InstalledInClientMachineId"`;
+
+/** The machine of a row with INSTALLED_COLUMNS, as machineOf names it; null: it is in none, or that one is gone. */
+export const installedText = (r: Row): string | null => (r['MachineName'] === null || r['MachineNumber'] === null ? null
+    : itemText({ name: String(r['MachineName']) }, { unit: { serialNumber: String(r['MachineNumber']) } }));

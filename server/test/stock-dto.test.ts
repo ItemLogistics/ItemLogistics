@@ -10,7 +10,7 @@ import { addUnit } from './stock-read-helpers.ts';
 
 const OUT: RecordRow = {
     id: 12, itemId: 7, checkedOutBy: 'Ada Example', quantity: 2, checkedOutAt: '2026-12-22 08:05:09.1239876', checkedInAt: null, isLost: false,
-    notes: 'Süd "B"', clientId: 1, jobNumber: 'J-320', writtenOffAt: null, writtenOffBy: null, kitCheckoutId: 4, unit: null,
+    notes: 'Süd "B"', clientId: 1, jobNumber: 'J-320', writtenOffAt: null, writtenOffBy: null, kitCheckoutId: 4, unit: null, installedIn: null, comesBack: null,
 };
 
 test('recordJson: every member in its order, null written out, the kit checkout left out', () => {
@@ -41,7 +41,7 @@ test('recordRow: a row with every column, and one with only the required ones', 
     });
     assert.deepEqual(read(13), {
         id: 13, itemId: 7, checkedOutBy: '', quantity: 1, checkedOutAt: '2026-12-22 08:05:09', checkedInAt: null, isLost: false, notes: null,
-        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit: null,
+        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit: null, installedIn: null, comesBack: null,
     });
 });
 
@@ -57,6 +57,21 @@ test('the numbered piece of a record: read with its serial number, and the last 
     assert.deepEqual([read(12).unit, read(13).unit], [{ id: unit, serialNumber: 'FXC "ü"' }, null]);
     assert.ok(toJson(recordJson(read(12), 'W Drill'), 'relaxed').endsWith(`"writtenOffBy":null,"unit":{"id":${unit},"serialNumber":"FXC \\"ü\\""}}`));
     assert.ok(!('unit' in (recordJson(read(13), 'W Drill') as object)));
+});
+
+test('the machine a piece is installed in (#11): read from its link, and not in the JSON', (t) => {
+    const file = signinDb(t);
+    const at = '2026-12-22 08:05:09', link = (id: number, unit: number | null, client: number | null, back: number | null): [string, ...(string | number | null)[]] => [
+        `INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, InstalledInUnitId, InstalledInClientMachineId, ComesBack)
+            VALUES (?, 7, 'Laptop (S/N L1)', 1, ?, 0, ?, ?, ?)`, id, at, unit, client, back];
+    write(file, link(12, 4, null, null), link(13, null, 5, 1), link(14, null, 5, 0));
+    const db = openDb(file, { readOnly: true });
+    t.after(() => db.close());
+    const read = (id: number) => recordRow(get(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."Id" = ${id}`)!);
+    assert.deepEqual([12, 13, 14].map(read).map((r) => [r.installedIn, r.comesBack]),
+        [[{ kind: 'own', id: 4 }, null], [{ kind: 'client', id: 5 }, true], [{ kind: 'client', id: 5 }, false]]);
+    const { installedIn: _i, comesBack: _c, ...rest } = read(13);
+    assert.equal(toJson(recordJson(read(13), 'RAM'), 'relaxed'), toJson(recordJson({ ...rest, installedIn: null, comesBack: null }, 'RAM'), 'relaxed'));
 });
 
 test('dateOnly and flag: a day without a time, NULL as null and as false', () => {
