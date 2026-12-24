@@ -1,5 +1,5 @@
-// The camera of "Scan several": makers' codes of cartons, codes reported in turns, the colours of the message (#68), run
-// with: node --test tests/scripts/*.test.mjs
+// The camera of "Scan several": makers' codes of cartons, codes reported in turns, the colours of the message
+// (#68), the formats the camera reads (#10). Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -19,23 +19,67 @@ test('an ITF-14 of a carton and a DataBar beside a label are makers\' codes; ITF
     assert.deepEqual(played, ['ok']);
 });
 
-test('the zbar library names an ITF-14 as the page expects it', async () => {
+// Reads one line of bars and gaps, given as their widths (the first is a bar), with the zbar library the app ships
+async function zbarReads(widths) {
     const lib = new URL('../../server/wwwroot/lib/zbar-wasm/', import.meta.url), wasm = readFileSync(new URL('zbar.wasm', lib));
     const page = { console, TextDecoder, setTimeout, document: { currentScript: { src: '/lib/zbar-wasm/index.js' } }, fetch: async () => ({ ok: true, arrayBuffer: async () => wasm }) };
     page.window = page;
     vm.createContext(page);
     vm.runInContext('delete WebAssembly.instantiateStreaming;' + readFileSync(new URL('index.js', lib), 'utf8'), page);
-    // Interleaved 2 of 5: two digits as five bars and five gaps, wide (1) or narrow (0)
-    const wide = ['00110', '10001', '01001', '11000', '00101', '10100', '01100', '00011', '10010', '01010'];
-    const widths = [1, 1, 1, 1, ...ITF14.match(/../g).flatMap(([a, b]) => [...wide[a]].flatMap((w, i) => [w, wide[b][i]])).map(w => w === '1' ? 3 : 1), 3, 1, 1];
     const line = [...Array(30).fill(255), ...widths.flatMap((w, i) => Array(w * 3).fill(i % 2 ? 255 : 0)), ...Array(30).fill(255)];
     const width = line.length, height = 80, data = new Uint8ClampedArray(width * height * 4);
     for (let i = 0; i < width * height; i++) data.set([line[i % width], line[i % width], line[i % width], 255], i * 4);
     const found = await page.zbarWasm.scanImageData({ data, width, height });
     const { zbarFormat } = load(['barcode-scanner.js']).BarcodeScanner;
-    assert.deepEqual(plain(found.map(s => [s.decode(), zbarFormat(s.typeName)])), [[ITF14, 'itf']]);
-    const types = page.zbarWasm.ZBarSymbolType;
+    return { read: plain(found.map(s => [s.decode(), zbarFormat(s.typeName)])), types: page.zbarWasm.ZBarSymbolType, zbarFormat };
+}
+
+test('the zbar library names an ITF-14 as the page expects it', async () => {
+    // Interleaved 2 of 5: two digits as five bars and five gaps, wide (1) or narrow (0)
+    const wide = ['00110', '10001', '01001', '11000', '00101', '10100', '01100', '00011', '10010', '01010'];
+    const widths = [1, 1, 1, 1, ...ITF14.match(/../g).flatMap(([a, b]) => [...wide[a]].flatMap((w, i) => [w, wide[b][i]])).map(w => w === '1' ? 3 : 1), 3, 1, 1];
+    const { read, types, zbarFormat } = await zbarReads(widths);
+    assert.deepEqual(read, [[ITF14, 'itf']]);
     assert.deepEqual([types[34], types[35]].map(zbarFormat), ['databar', 'databar_exp']);
+});
+
+test('the zbar library reads a serial number in Code 39', async () => {
+    // Code 39: a character is five bars and four gaps in turns, wide (1) or narrow (0), then a narrow gap; * starts and ends
+    const wide = { '*': '010010100', S: '001000110', N: '000010011', '-': '010000101', 4: '000110001', 7: '000100101', 1: '100100001' };
+    const widths = [...'*SN-4711*'].flatMap(c => [...wide[c], '0']).slice(0, -1).map(w => w === '1' ? 3 : 1);
+    assert.deepEqual((await zbarReads(widths)).read, [['SN-4711', 'code_39']]);
+});
+
+test('the browser is asked for Code 39 and Data Matrix, but only for formats it knows', async () => {
+    const all = ['upc_a', 'upc_e', 'ean_13', 'ean_8', 'code_128', 'code_39', 'qr_code', 'data_matrix'];
+    for (const [supported, asked] of [[[...all, 'aztec', 'pdf417'], all], [['ean_13', 'code_128', 'qr_code'], ['ean_13', 'code_128', 'qr_code']]]) {
+        const page = load(['barcode-scanner.js'], { navigator: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } }, requestAnimationFrame() {} });
+        const formats = await new Promise((resolve, reject) => {
+            page.BarcodeDetector = class {
+                static getSupportedFormats = async () => supported;
+                constructor(options) { resolve(options.formats); }
+            };
+            page.BarcodeScanner.scanFromVideo({ readyState: 0, setAttribute() {}, play: async () => {} }, { onError: reject });
+        });
+        assert.deepEqual(plain(formats), asked);
+    }
+});
+
+test('a code read as Code 39 or Data Matrix is never a maker\'s code: beside a label it is a sticker, alone it is named', async () => {
+    const EAN = '4006381333931';    // digits with the check digit of an EAN-13, printed as a serial number
+    for (const [format, beside] of [['code_39', ''], ['data_matrix', ''], ['ean_13', EAN + QUIET]]) {
+        const { scans, alertBox, played } = several({ answers: answers([EAN]) });
+        scans.camera('PSU-800', ['PSU-800']);
+        scans.camera(EAN, [EAN, 'PSU-800'], undefined, format);
+        await scans.settled();
+        assert.deepEqual([alertBox.textContent, played], [beside, ['ok']], format);
+    }
+    for (const format of ['code_39', 'data_matrix']) {
+        const { scans, alertBox, played } = several({ answers: answers(['SN-1']) });
+        scans.camera('SN-1', ['SN-1'], undefined, format);
+        await scans.settled();
+        assert.deepEqual([alertBox.textContent, played], ['SN-1: No item found.', ['bad']], format);
+    }
 });
 
 // The pictures of a camera through sightings and into the list, as BarcodeScanner.scanFromVideo does it
