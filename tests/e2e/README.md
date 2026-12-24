@@ -149,8 +149,10 @@ work in the windows once; in every state an item and a kit are saved, and a kit 
 three in the item window without a control.
 `t-item-view` is the item window itself (#199): the late answer of an item opened before changes nothing in the window of
 the next one, nor do the late costs, safety data and maintenance; its booking says so in a toast with its name while what
-is typed for the open item stays; a double click books once, and the next booking waits only for the answer to the one before;
-a whole checkout by keyboard; the Enter of a scanner chooses a client and never books, in a field or on a button, also with a
+is typed for the open item stays; a double click books once, also when the answer is there before its second click (10 and
+80 ms, the click 120 ms after the first, by the times the events carry), as does Enter pressed twice in the form of a kit, and the next booking waits only for the answer to
+the one before; one pressed while another is on its way is not sent, which the window says, and what was typed for it stays;
+a whole checkout by keyboard; an Enter held back says so, in the count of a kit as well; the Enter of a scanner chooses a client and never books, in a field or on a button, also with a
 slow scanner or a short code; the bar and its numbers; the full screen on a phone; what Staff may book and may not see.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: run one copy of the server (`server.mjs start`). Its

@@ -1,5 +1,5 @@
 // Booking in the item window (server/wwwroot/js/inventory-book.js, client-pick.js): the Enter of a scanner, the same booking sent
-// twice, the count of a kit. Run with: node --test tests/scripts/*.test.mjs
+// twice, two bookings one after the other, the count of a kit. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -9,11 +9,12 @@ const WINDOW = ['site.js', 'scan-keys.js', 'client-pick.js', ...ITEM_WINDOW];
 const later = () => new Promise(done => setImmediate(done));
 
 // A window with the keys typed into one element of it; press() says whether the page may go on with the key
-function typing(tag, type = 'text') {
+function typing(tag, type = 'text', alertId) {
     let listen, now = 5000; const hints = [], page = load(WINDOW);
-    page.showAlert = (id, text) => hints.push(text);
-    page.holdScans({ addEventListener: (name, work) => { listen = work; } });
-    const at = { id: 'it', type, value: '1', matches: selector => tag === 'input' && selector.startsWith('input:not'), form: { querySelector: () => null },
+    page.showAlert = (id, text) => { assert.equal(id, alertId ?? 'modal-alert'); hints.push(text); }; const client = { value: '' };
+    page.holdScans({ addEventListener: (name, work) => { listen = work; } }, alertId);
+    const at = { id: 'it', type, value: '1', matches: selector => tag === (selector.startsWith('input:not') ? 'input' : 'button'),
+        form: { querySelector: selector => (!at.isBorrower ? null : selector === '[role=combobox]' ? at : client) },
         hasAttribute: () => false, setAttribute() {}, removeAttribute() {} };
     const press = (key, wait, more = {}) => {
         let goesOn = true; now += wait;
@@ -21,7 +22,7 @@ function typing(tag, type = 'text') {
         if (goesOn && key.length === 1 && tag === 'input') at.value += key;
         return goesOn;
     };
-    return { at, hints, press, scan: (code, gap, enters = 1) => { [...code].forEach((key, i) => press(key, i ? gap : 1000)); return Array.from({ length: enters }, () => press('Enter', gap)); } };
+    return { at, client, hints, press, scan: (code, gap, enters = 1) => { [...code].forEach((key, i) => press(key, i ? gap : 1000)); return Array.from({ length: enters }, () => press('Enter', gap)); } };
 }
 
 test('the Enter of a scanner books nothing: in a field and on a button, fast, slow, with a short code, or sent twice', () => {
@@ -40,21 +41,181 @@ test('a person books with Enter; right after typing the window asks for a second
     assert.equal(press('Enter', 500, { repeat: true }), false, 'held down');
     press('3', 1000); assert.equal(press('Enter', 150), false); assert.deepEqual(hints, ['Press Enter again to book.']);
     assert.equal(press('Enter', 400), true);
-    const button = typing('button'); assert.deepEqual([button.press('Enter', 1000), button.press('Enter', 150)], [true, true], 'pressed twice on purpose');
+    const button = typing('button'); assert.deepEqual([button.press('Enter', 1000), button.press('Enter', 150)], [true, true], 'pressed twice: only the booking knows whether it is the same');
 });
 
-test('the same booking is not sent while its answer is on the way; after it the next one is, although the item is still being read', async () => {
-    const run = async once => {
-        const page = load(WINDOW), sent = [];
-        page.showAlert = () => {}; page.showToast = () => {}; page.refreshModal = () => new Promise(() => {});    // an answer that never comes
-        vm.runInContext('_currentItemId = 5', page);
-        const book = () => { page.forItem('checkout', async item => { await new Promise(done => sent.push(done)); await item.done('Done.'); }, once); };
-        book(); book(); assert.equal(sent.length, 1, 'pressed twice');
-        sent[0](); await later(); book(); book();
-        return sent.length;
+test('an Enter held back says so, also on a button and in the field of a client already chosen', () => {
+    const held = (tag, type, change = () => {}, alertId) => {
+        const w = typing(tag, type, alertId); change(w);
+        w.press('n', 1000); assert.equal(w.press('Tab', 100), true); assert.equal(w.press('Enter', 150), false);
+        w.press('Enter', 50, { repeat: true }); return w.hints.join();
     };
-    assert.equal(await run(false), 2, 'the next one, and that one only once');
-    assert.equal(await run(true), 1, 'a record comes back only once');
+    assert.equal(held('input', 'text'), 'Press Enter again to book.');
+    assert.equal(held('button', 'submit'), 'Press Enter again to book.');
+    assert.equal(held('button', 'button'), 'Press Enter again.', 'Check In, Refill');
+    assert.equal(held('button', 'submit', w => { w.at.form = null; }), 'Press Enter again.');
+    assert.equal(held('input', 'text', w => { w.at.form = null; }), '', 'an Enter that does nothing there');
+    assert.equal(held('input', 'text', w => { w.at.isBorrower = true; }), '', 'this one looks for the client');
+    assert.equal(held('input', 'text', w => { w.at.isBorrower = true; w.client.value = '3'; }), 'Press Enter again to book.');
+    for (const [type, hint] of [['submit', 'Press Enter again to book.'], ['button', 'Press Enter again.']]) assert.equal(held('button', type, undefined, 'kit-recon-alert'), hint, 'in the count of a kit');
+});
+
+// The window of item 5 with the real scripts and a clock of its own. Each answer comes after `delay` ms. press() clicks a button at a
+// place, or runs what it does without a click (as Enter in a form); it says whether the click got through. Each press finds a new
+// element with the markup of the button, as the form of a kit is made anew after a booking.
+function desk(delay) {
+    const page = load([...WINDOW, 'item-kits.js', 'item-maintenance.js']), els = {}, on = [], sent = [], due = []; let now = 5000, alert = '';
+    const el = page.document.getElementById = id => els[id] ??= { value: '', dataset: {}, hidden: new Set(['d-none']), focus() {},
+        get classList() { return { add: n => this.hidden.add(n), remove: n => this.hidden.delete(n), toggle: (n, isOn) => { if (isOn) this.hidden.add(n); else this.hidden.delete(n); }, contains: n => this.hidden.has(n) }; } };
+    Object.assign(page, { performance: { now: () => now }, navigator: { onLine: true }, showToast() {}, flashStat() {},
+        showAlert: (id, text, type) => { alert = `${type}: ${text}`; el(id).hidden.clear(); }, clearAlert: id => { alert = ''; el(id).hidden.add('d-none'); } });
+    const wait = () => new Promise(done => due.push([now + delay, done]));
+    page.refreshModal = wait;
+    let answer = () => [200, {}];
+    page.fetch = async (url, options) => {
+        const path = url.split('/inventory/')[1], body = options?.body && JSON.parse(options.body); if (body) sent.push([path, body]);
+        const [status, json] = answer(path, body); await wait(); return new Response(JSON.stringify(json), { status });
+    };
+    page.document.addEventListener = (name, work) => on.push([name, work]); page.holdDoubleClicks?.(); page.plus = () => {}; page.confirm = () => true;
+    const tell = (name, event) => { for (const [of, work] of on) if (of === name) work(event); };
+    vm.runInContext('_currentItemId = 5; _currentItemData = { id: 5, name: "Drill", quantity: 9 }', page);
+    const at = async time => {
+        const calm = async () => { for (let i = 0; i < 6; i++) await later(); };
+        for (await calm(); due.length && Math.min(...due.map(d => d[0])) <= 5000 + time; await calm()) { due.sort((a, b) => a[0] - b[0]); now = due[0][0]; due.shift()[1](); }
+        now = 5000 + time;
+    };
+    const type = values => { for (const [id, value] of Object.entries(values)) { el(id).value = value; tell('input', { target: { id } }); } };
+    const press = (work, { button = work.name ?? work, x = 100, y = 100, detail = 1 } = {}) => {
+        let goesOn = true;
+        tell('click', { timeStamp: now, detail, clientX: x, clientY: y, target: { closest: () => ({ outerHTML: String(button) }) }, preventDefault() {}, stopImmediatePropagation() { goesOn = false; } });
+        if (goesOn) page[work.name ?? work]();
+        return goesOn;
+    };
+    return { page, el, at, type, press, sent, answers: f => { answer = f; }, said: () => alert };
+}
+const FORM = { 'co-by': 'Ada', 'adjust-qty': '5', 'kit-co-by': 'Ada', 'maint-qty': '1' };
+const BOOKINGS = [['handleCheckOut', 'success: Checked out successfully.'], ['handleConsume', ''], ['handleRestock', ''], ['handleKitCheckout', 'success: Kit checked out.'],
+    ['handleKitCheckin', 'success: Kit checked in.', 'handleKitCheckin(7)'], ['handleKitLost', 'success: Kit marked as lost.', 'handleKitLost(7)'], ['handleCheckIn', 'success: Checked in successfully.', 'handleCheckIn(7)'],
+    ['handleMaintenanceOut', 'success: Sent out for maintenance.'], ['handleMaintenanceReturn', 'success: Returned from maintenance.']];
+
+test('pressed twice it is booked once, however fast the answer comes, and nothing takes the place of its result', async () => {
+    for (const [name, result, call = `${name}()`] of BOOKINGS)
+        for (const delay of [10, 80, 300, 3000])
+            for (const [gap, detail] of [[120, 0], [120, 1], [500, 1], [120, null], [480, null]]) {    // by Enter, by mouse, and without the page knowing how
+                const { page, el, at, type, press, sent, said } = desk(delay), run = () => vm.runInContext(call, page); page.run = run;
+                const book = () => (detail === null ? run() : press('run', { detail }));
+                type(FORM); book(); await at(gap); book(); await at(20000);
+                assert.equal(sent.length, 1, `${name}, answer after ${delay} ms, again after ${gap} ms`);
+                assert.equal(el('co-client-err').hidden.has('d-none'), true, 'no error about the emptied form');
+                if (detail !== 0 || result) assert.equal(said(), result, `${name}, ${delay} ms, ${gap} ms`);
+            }
+});
+
+test('an Enter pressed twice on a booking without a message of its own says that it was booked once', async () => {
+    for (const name of ['handleConsume', 'handleRestock']) for (const delay of [10, 80, 300, 3000]) {
+        const { at, press, type, said, sent } = desk(delay); type({ 'adjust-qty': '5' });
+        press(name, { detail: 0 }); await at(120); press(name, { detail: 0 }); await at(delay + 200);
+        assert.deepEqual([sent.length, said()], [1, 'success: Booked once: the second Enter does not count.'], `${name} ${delay}`);
+        await at(9000); press(name, { detail: 0 }); await at(19000); assert.deepEqual([sent.length, said()], [2, ''], 'a later one is a booking of its own');
+    }
+});
+
+test('what can be booked only once is booked once until the item was read again, also by another button of the same record', async () => {
+    const BUSY = 'info: The booking before is still on its way. This one was not sent: try again after the answer.';
+    const once = [['handleCheckIn(7)', 'checkin', 'Checked in successfully.'], ['handleMarkLost(7)', 'lost', 'Marked as lost.'], ['handleMarkFound(7)', 'found', 'Marked as found.'], ['handleWriteOff(7, 1)', 'writeoff', 'Written off.'],
+        ['handleKitLost(7)', 'kit/lost', 'Kit marked as lost.'], ['handleMaintenanceOut()', 'maintenance/out', 'Sent out for maintenance.'], ['handleMaintenanceReturn()', 'maintenance/return', 'Returned from maintenance.'],
+        ['handleKitCheckin(7)', 'kit/checkin', 'Kit checked in.', 3000]];    // this one first asks whether to count
+    for (const [call, path, done, asks = 0] of once) {
+        const { page, at, press, sent, said } = desk(3000), run = other => { page.run = () => vm.runInContext(other, page); press('run', { button: other, x: other === call ? 100 : 300 }); };
+        run(call); await at(asks + 1000); if (!asks) { run(call); assert.equal(said(), BUSY, `${call}, on its way`); }
+        await at(3600); run(call); await at(asks + 3700);
+        assert.deepEqual([sent.map(s => s[0]).join(), said()], [path, `success: ${done}`], `${call}, answered, and the item is still being read`);
+        if (/^handle(Check|Mark|Write)/.test(call)) for (const [other] of once.slice(0, 4)) { run(other); await at(4900); }
+        if (path.startsWith('kit/')) { run('handleKitLost(7)'); await at(asks + 4900); }
+        assert.equal(sent.length, 1, `${call}, then another button of the record`);
+        await at(20000); run(call); await at(30000); assert.equal(sent.length, 2, `${call}, after that it is free`);
+    }
+});
+
+test('two bookings wanted are two: later, after typing or by another button; the second click never lands on what is there now', async () => {
+    const { at, type, press, sent } = desk(10), names = () => sent.map(([path, { quantity, checkedOutBy }]) => `${path} ${checkedOutBy ?? quantity}`).join();
+    press('handleConsume'); await at(520); press('handleConsume'); await at(600);
+    assert.equal(names(), 'consume 1,consume 1', 'the next click half a second later');
+    press('handleRestock', { x: 300 }); await at(700); press('handleConsume'); await at(800);
+    assert.equal(names(), 'consume 1,consume 1,restock 1,consume 1', 'one button after the other');
+    type({ 'co-by': 'Ada' }); press('handleCheckOut', { x: 500 }); await at(900); type({ 'co-by': 'Ben' }); press('handleCheckOut', { x: 500 }); await at(1000);
+    assert.ok(names().endsWith('checkout Ada,checkout Ben'), names());
+    const n = sent.length; press('handleRestock', { x: 300 }); await at(1050); press('plus', { x: 200 }); await at(1100); press('handleRestock', { x: 300 }); await at(1200);
+    assert.equal(sent.length, n + 2, 'a button that books nothing in between');
+    press('handleCheckOut', { x: 500 }); await at(1300);
+    assert.equal(press('handleConsume', { button: 'the row below', x: 505, y: 96 }), false, 'moved under the pointer');
+    assert.equal(press('handleConsume', { button: 'the row below', y: 300 }), true, 'pressed on purpose');
+});
+
+test('while a booking is on its way another one is not sent, which the window says, and what was typed for it stays', async () => {
+    const waits = 'info: The booking before is still on its way. This one was not sent: try again after the answer.', open = 'What is in the form now is not booked yet. The booking before: {0}';
+    for (const [book, field, path] of [['handleCheckOut', 'co-by', 'checkout'], ['handleKitCheckout', 'kit-co-by', 'kit/checkout'], ['handleConsume', 'adjust-qty', 'consume']])
+        for (const status of [200, 409]) {
+            const { el, at, type, press, sent, said, answers } = desk(3000); answers(() => [status, status === 200 ? {} : { error: 'Refused.' }]);
+            type({ [field]: '3' }); press(book); await at(1000); type({ [field]: '4' }); press(book);
+            assert.deepEqual([sent.length, said()], [1, waits], book);
+            await at(3500); assert.deepEqual([el(field).value, said()], ['4', `${status === 200 ? 'info' : 'danger'}: ${open}`], `${book} ${status}`);
+            press(book); await at(9000); assert.deepEqual(sent.map(s => s[0]), [path, path]);
+            assert.equal(el(field).value, status === 200 ? (field === 'adjust-qty' ? '1' : '') : '4', 'emptied by its own answer only');
+        }
+    // Pressed again without a change, or by the other button of the same form: it stays as well
+    for (const [first, second, field, message] of [['handleConsume', 'handleRestock', 'adjust-qty', 'Changes saved.'], ['handleConsume', 'handleConsume', 'adjust-qty', 'Changes saved.'], ['handleCheckOut', 'handleCheckOut', 'co-by'], ['handleKitCheckout', 'handleKitCheckout', 'kit-co-by']]) {
+        const { page, el, at, type, press, sent, said } = desk(3000); page.t = (text, ...values) => values.reduce((all, value, i) => all.replace(`{${i}}`, value), text);
+        type(FORM); press(first); await at(1000); press(second, { x: first === second ? 100 : 300 }); assert.deepEqual([sent.length, said()], [1, waits]);
+        await at(3500); assert.deepEqual([el(field).value, said()], [FORM[field], 'info: ' + open.replace('{0}', message ?? (first === 'handleCheckOut' ? 'Checked out successfully.' : 'Kit checked out.'))], `${first}, ${second}`);
+        press(second, { x: 300 }); await at(9000); assert.deepEqual([sent.length, el(field).value], [2, field === 'adjust-qty' ? '1' : '']);
+    }
+    const { at, type, press, sent, said } = desk(3000);
+    type(FORM); press('handleConsume'); await at(1000); press('handleRestock', { x: 300 }); assert.deepEqual([sent.length, said()], [1, waits], 'both read the same form');
+    await at(9000); press('handleMaintenanceOut', { x: 500 }); await at(10000); press('handleMaintenanceOut', { x: 500 }); assert.deepEqual([sent.length, said()], [2, waits]);
+    await at(12500); press('handleMaintenanceOut', { x: 500 }); assert.deepEqual([sent.length, said()], [2, 'success: Sent out for maintenance.'], 'done, and the item is still being read');
+});
+
+test('a client the page puts in while the booking is on its way is not the next booking', async () => {
+    for (const [book, by, id, done] of [['handleCheckOut', 'co-by', 'co-client-id', 'Checked out successfully.'], ['handleKitCheckout', 'kit-co-by', 'kit-co-client-id', 'Kit checked out.']]) {
+        const { el, at, type, press, sent, said } = desk(3000);
+        type({ [by]: 'A-100' }); press(book); await at(1000); el(by).value = 'Ada Lovelace'; el(id).value = '3';    // client-pick.js, choose()
+        type({ 'maint-notes': 'loose cable', 'ci-notes-7': 'one scratch' });    // typed, but not for this booking
+        await at(3500); assert.deepEqual([el(by).value, el(id).value, said(), sent.length], ['', '', `success: ${done}`, 1]);
+        assert.equal(el('maint-notes').value, 'loose cable');
+    }
+});
+
+test('signed out while the next borrower is typed: the message keeps its way back in', async () => {
+    const { page, el, at, type, press, said } = desk(3000), fetch = page.fetch; page.fetch = async (...call) => { await fetch(...call); return new Response('', { status: 401 }); };
+    type({ 'co-by': 'Ada' }); press('handleCheckOut'); await at(1000); type({ 'co-by': 'Ben' }); await at(3500);
+    assert.deepEqual([el('co-by').value, said()], ['Ben', 'danger: You have been signed out. Nothing was saved.']);    // fillAlert adds the link to exactly this
+});
+
+test('a kit that is short asks, and going on with what is there books what was asked for', async () => {
+    const { el, at, type, press, sent, said, answers } = desk(80);
+    answers((path, body) => [200, body.allowPartialFallback ? {} : { needsConfirmation: true, allowPartial: true, shortages: [] }]);
+    type({ 'kit-co-by': 'Ada', 'kit-co-qty': '9' }); press('handleKitCheckout'); await at(100);
+    type({ 'kit-co-by': 'Ben' }); el('kit-partial-go').onclick(); await at(1000);
+    assert.deepEqual(sent.map(([, body]) => [body.checkedOutBy, body.allowPartialFallback]), [['Ada', undefined], ['Ada', true]]);
+    assert.deepEqual([el('kit-co-by').value, said()], ['Ben', 'info: What is in the form now is not booked yet. The booking before: {0}']);
+});
+
+test('a client the page puts in while a kit that is short asks is not the next booking either', async () => {
+    const { page, el, at, type, press, sent, said, answers } = desk(80);
+    answers((path, body) => [200, body.allowPartialFallback ? {} : { needsConfirmation: true, allowPartial: true, shortages: [] }]);
+    type({ 'kit-co-by': 'Ada' }); press('handleKitCheckout'); await at(100);
+    el('kit-co-by').value = 'Ada Lovelace'; el('kit-co-client-id').value = '3';
+    page.goOn = () => el('kit-partial-go').onclick(); press('goOn', { x: 300 }); await at(1000);
+    assert.deepEqual([sent.length, el('kit-co-by').value, el('kit-co-client-id').value, said()], [2, '', '', 'success: Kit checked out.']);
+});
+
+test('a second kit pressed before the first one asks is not forgotten either', async () => {
+    const { el, at, type, press, sent, said, answers } = desk(3000);
+    answers((path, body) => [200, body.allowPartialFallback ? {} : { needsConfirmation: true, allowPartial: true, shortages: [] }]);
+    type({ 'kit-co-by': 'Ada' }); press('handleKitCheckout'); await at(1000); press('handleKitCheckout'); await at(3500);
+    el('kit-partial-go').onclick(); await at(9000);
+    assert.deepEqual([sent.length, el('kit-co-by').value, said()], [2, 'Ada', 'info: What is in the form now is not booked yet. The booking before: {0}']);
 });
 
 test('a kit is not checked in without its count when the server cannot say whether it wants one', async () => {
@@ -69,6 +230,14 @@ test('a kit is not checked in without its count when the server cannot say wheth
     for (const [status, body, message] of [[503, '{"error":"The data is in use right now."}', 'The data is in use right now.'], [500, '', 'Something went wrong ({0}).'],
         [200, '<html>', 'Check in failed.'], [null, '', 'No connection to the server.']])
         assert.deepEqual(await checkIn(status, body), ['reconcile/meta/5', `danger: ${message}`], `${status}`);
+});
+
+test('pressed again while the window asks whether a kit has to be counted: no booking is on its way, so nothing says so', async () => {
+    const { page, at, press, sent, said, answers } = desk(1500); let counts = 0;
+    vm.runInContext('itemParts.find(part => part.module === "kits").countDialog = () => { window.counts(); }', page); page.counts = () => { counts++; };
+    answers(() => [200, { enabled: true, lines: [{}] }]); page.run = () => page.handleKitCheckin(7);
+    press('run'); await at(1000); press('run'); assert.equal(said(), '');
+    await at(9000); assert.deepEqual([counts, sent.length, said()], [1, 0, '']);
 });
 
 test('the arrow opens the list of clients also after the cursor was elsewhere', async () => {

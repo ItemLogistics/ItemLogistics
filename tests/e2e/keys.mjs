@@ -1,4 +1,4 @@
-// keys.mjs: keys with the times a scanner sends them at, for the parts of t-n7.mjs and t-item-view.mjs.
+// keys.mjs: keys with the times a scanner sends them at, and clicks with those of a hand, for the parts of t-n7.mjs and t-item-view.mjs.
 // A scanner's keys carry the time the scanner sent them, 4 ms apart, as the page reads them (event.timeStamp). Typed
 // one by one through the browser's remote protocol, a busy test machine could put more than 50 ms between them, and
 // the page would rightly take the first keys as typed by a person (#68). So the keys go out with fixed time stamps.
@@ -10,10 +10,15 @@ export async function scanKeys(page,code,gap=4){
   await page.waitForTimeout(Math.max(0,(lastKey.get(page)??0)+250-Date.now()));
   const t0=Date.now(); await sendKeys(page,[...code,'Enter'].map((key,i)=>[key,t0+2*i*gap]),gap);
 }
+async function cdpOf(page){ if(!cdps.has(page)) cdps.set(page,await page.context().newCDPSession(page)); return cdps.get(page); }
+// clickAt(page, [x, y], at, count): a click at that place and time (Date.now()); count: 2 for the second one of a double click
+export async function clickAt(page,[x,y],at,count=1){
+  const cdp=await cdpOf(page);
+  for(const [type,buttons] of [['mousePressed',1],['mouseReleased',0]]) await cdp.send('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons,clickCount:count,timestamp:at/1000});
+}
 // sendKeys(page, [[key, its time in ms (Date.now())], ...], held): the keys at their times, each held down for `held` ms
 export async function sendKeys(page,keys,held=4){
-  if(!cdps.has(page)) cdps.set(page,await page.context().newCDPSession(page));
-  const cdp=cdps.get(page), sent=[];
+  const cdp=await cdpOf(page), sent=[];
   for(const [c,at] of keys){
     const k=c==='Enter'?{code:'Enter',vk:13}:keyOf(c); if(!k) throw new Error('scanKeys: no key for '+JSON.stringify(c));
     const base={key:c,code:k.code,windowsVirtualKeyCode:k.vk,nativeVirtualKeyCode:k.vk}, text=c==='Enter'?'\r':c;

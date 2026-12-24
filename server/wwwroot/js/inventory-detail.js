@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
         _canWrite = el.dataset.canWrite === '1';
         _canBook = el.dataset.canBook === '1';
         if (_canBook) {
+            holdDoubleClicks();
             holdScans(el);
             clientField(document.getElementById('co-by'), document.getElementById('co-client-id'), document.getElementById('co-client-dd'),
                 { failed: message => showAlert('modal-alert', message, 'danger') });
@@ -41,6 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!button) return;
             const field = button.parentElement.querySelector('input');
             field.value = Math.max(1, (parseInt(field.value) || 0) + Number(button.dataset.step));
+            field.dispatchEvent(new Event('input', { bubbles: true }));    // counts as typed
         });
         const reload = () => { if (_needsReload) reloadPage(t('Changes saved.')); };
         // Bootstrap opens the window again before it says that it was closed. By then it belongs to the next item
@@ -69,8 +71,8 @@ async function openItemModal(id) {
     clearAlert('modal-alert');
     document.getElementById('modal-item-name').textContent = t('Loading...');
     ['modal-image-col', 'modal-info-col', 'btn-switch-edit'].forEach(id => document.getElementById(id).classList.add('d-none'));
-    ['active-checkouts-list', 'lost-checkouts-list', 'actions-kit'].forEach(id => { document.getElementById(id).innerHTML = ''; });
-    // The fields are missing for a Viewer
+    // The fields are missing for a Viewer, the maintenance while its module is off
+    ['active-checkouts-list', 'lost-checkouts-list', 'actions-kit', 'modal-maintenance-actions'].forEach(id => document.getElementById(id)?.replaceChildren());
     Object.entries({ 'co-qty': '1', 'adjust-qty': '1', 'co-notes': '', 'adjust-notes': '', 'co-by': '', 'co-client-id': '' }).forEach(([id, value]) => {
         const field = document.getElementById(id);
         if (field) field.value = value;
