@@ -9,7 +9,7 @@
 // pieces on a consumable or of an item that is gone, and a shelf that is gone: these are clamped or left out here.
 import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
 import { upperOrdinal } from '../lib/dotnet-case.ts';
-import { intOrNull, RECORD_COLUMNS, recordRow, type RecordRow } from './dto.ts';
+import { intOrNull, RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
 import { Availability, int32, REUSABLE, type StockItem } from './items.ts';
 
 export interface Unit {
@@ -30,6 +30,14 @@ export interface PieceCounts {
     /** Out or in check on a record without a piece, not the lost ones */
     readonly outWithout: number;
 }
+
+const N = (text: string): string => text;
+/** What the activity log calls a change of a piece, translated where it is shown. */
+export const UNIT_LOG = { linked: N('UnitLinked'), moved: N('UnitMoved') };
+
+/** The name of an item in a message or the activity log, with the serial number when it is about one piece: Drill (S/N FXC). */
+export const itemText = (item: { readonly name: string }, { unit }: { readonly unit: Pick<RecordUnit, 'serialNumber'> | null }): string =>
+    (unit === null ? item.name : `${item.name} (S/N ${unit.serialNumber})`);
 
 /** How a serial number is compared: in upper case, as every other name of the app. */
 export const serialKey = (text: string): string => upperOrdinal(text);
@@ -81,6 +89,10 @@ export function openRecordOf(db: Db, unitId: number): RecordRow | null {
         WHERE "r"."UnitId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")`, int(unitId));
     return row === undefined ? null : recordRow(row);
 }
+
+/** Whether the piece came back from anybody at or after this time: then it is not among the pieces a loan from before still has out. */
+export const cameBackSince = (db: Db, unitId: number, since: string): boolean =>
+    get(db, 'SELECT 1 FROM "CheckoutRecords" WHERE "UnitId" = ? AND "CheckedInAt" >= ?', int(unitId), since) !== undefined;
 
 /** Whether a record is about a piece that has its number still. */
 export const hasPiece = (db: Db, recordId: number): boolean => get(db, `SELECT 1 FROM "CheckoutRecords" AS "r"

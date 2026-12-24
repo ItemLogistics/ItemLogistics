@@ -1,4 +1,4 @@
-// The unsafe routes of single items (/api/inventory: move, quick-add, checkout, checkin, lost, consume, restock), sent
+// The unsafe routes of single items (/api/inventory: move, quick-add, checkout, checkin, lost, consume, restock, units/link), sent
 // so that nothing is changed: the first case of a route goes to all seven identities (the refused ones get 401 or 403),
 // the further ones only to the roles that are let through. Every body is refused by the handler before it writes: a
 // quantity below 1, an id that does not exist, an item of the wrong kind, or a record that is already returned (see the
@@ -32,6 +32,13 @@ export default [...withoutCsrf([
         { identities: BOOKERS }),
     // Wrong types: 400 with a JSON error (#80)
     post('checkout-wrong-type', '/api/inventory/checkout', { itemId: 'one', quantity: 'two' }, { identities: BOOKERS }),
+
+    // A piece with a serial number (#10) that is not there; phase A has none
+    post('checkout-unit-missing', '/api/inventory/checkout', { itemId: item.tester, checkedOutBy: 'Ada Example', quantity: 1, unitId: missing },
+        { identities: BOOKERS }),
+    post('move-unit-missing', '/api/inventory/move', { itemId: item.tester, locationId: 1, unitId: missing }, { identities: BOOKERS }),
+    post('units-link-empty', '/api/inventory/units/link', {}),
+    post('units-link-returned', '/api/inventory/units/link', { id: missing, recordId: F.returnedRecord }, { identities: MANAGERS }),
 
     post('checkin-empty', '/api/inventory/checkin', {}),
     post('checkin-returned', '/api/inventory/checkin', { recordId: F.returnedRecord }, { identities: BOOKERS }),

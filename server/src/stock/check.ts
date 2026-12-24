@@ -8,11 +8,13 @@
 import { all, int, run, type Db } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
 import { CHECK_LOG, marksOf, storedHolder, type Mark } from './check-places.ts';
-import { RECORD_COLUMNS, recordRow, type RecordRow } from './dto.ts';
+import { RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
 import type { Place } from './item-location.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
-import { checkIn, insertRecord, itemOr, setCheckedOut, splitOff } from './records.ts';
+import { insertRecord, splitOff } from './record-rows.ts';
+import { checkIn, itemOr, setCheckedOut } from './records.ts';
+import { itemText } from './units.ts';
 
 export interface Group {
     /** The oldest first */
@@ -97,11 +99,11 @@ function sourceOf(change: StockChange, item: StockItem, row: { readonly quantity
 }
 
 /** Pieces of nobody go into check: a record of their own. No message, as nobody takes them. */
-function startCheck(change: StockChange, itemId: number, quantity: number, place: Place): void {
+function startCheck(change: StockChange, itemId: number, quantity: number, place: Place, unit: RecordUnit | null): void {
     const item = itemOr(change, itemId);
     const { id } = insertRecord(change, {
         itemId, checkedOutBy: storedHolder(place.name), quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes: null,
-        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null,
+        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit,
     });
     run(change.db, 'INSERT INTO "CheckRecords" ("CheckoutRecordId", "LocationId") VALUES (?, ?)', int(id), int(place.id));
     setCheckedOut(change, item, item.checkedOut + quantity);
@@ -114,19 +116,20 @@ function startCheck(change: StockChange, itemId: number, quantity: number, place
 export function handIn(change: StockChange, item: StockItem, row: { readonly quantity: number; readonly recordId: number | null }, place: Place): number | null {
     if (item.type !== REUSABLE) throw new Refused(change.t('{0} is a consumable. Only reusable items can go into check.', item.name));
     const { quantity } = row, source = sourceOf(change, item, row, place);
-    let kit: number | null = null;
+    let kit: number | null = null, unit: RecordUnit | null = null;
     if (source !== null) {
         if (quantity > source.quantity) throw tooMany(change, source);
         const records = takeFrom(change, source, quantity, row.recordId);
+        if (records.length === 1) unit = records[0]!.unit; // a person's group is one record
         if (source.mark === null) for (const record of records) {
-            checkIn(change, record.id, null, place.name);
+            checkIn(change, record.id, null, { intoCheck: place.name });
             kit = record.kitCheckoutId;
         } else for (const { id } of records) {
             run(change.db, 'UPDATE "CheckRecords" SET "LocationId" = ? WHERE "CheckoutRecordId" = ?', int(place.id), int(id));
             run(change.db, 'UPDATE "CheckoutRecords" SET "CheckedOutBy" = ? WHERE "Id" = ?', storedHolder(place.name), int(id));
         }
     }
-    if (source === null || source.mark === null) startCheck(change, item.id, quantity, place);
-    change.log(CHECK_LOG.start, item.id, `${quantity}x '${item.name}' put into check at '${place.name}'`);
+    if (source === null || source.mark === null) startCheck(change, item.id, quantity, place, unit);
+    change.log(CHECK_LOG.start, item.id, `${quantity}x '${itemText(item, { unit })}' put into check at '${place.name}'`);
     return kit;
 }

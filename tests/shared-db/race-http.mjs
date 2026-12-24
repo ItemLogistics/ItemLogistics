@@ -12,6 +12,8 @@
 //   does that got no answer, every third one also asked about (GET, which discards a list that is not booked), and every
 //   fourth brought back by another list, beside the same saves and edits of the item. Wanted: both copies and the question agree, a
 //   list is booked once or never, and the counter, the records and the messages count each list once.
+// pieces (#10): 10 people check out the same piece with a serial number at the same time, while others lie on the shelf. Wanted: one is
+//   answered 200, the others 400 with its name; one record, one push and one webhook. Then it comes back, sent twice: once 200.
 // restore: a backup is downloaded, then checkouts go on, 10 at a time, while it is restored through the Settings page
 //   (the server holds its own writes back, server/src/restore/run.ts). Every checkout carries a note of its own. Wanted: each one answered 200 is in <db>.bak or in the live file, none answered otherwise is in either,
 //   those answered before the restore began are all in <db>.bak, and the counters of both files match their open records.
@@ -24,7 +26,7 @@ import { isBusy } from '../../server/src/signin/store.ts';
 import { bookStock } from '../../server/src/stock/change.ts';
 import { setItemCategory, setItemPublic, setItemTag } from '../../server/src/stock/item-fields.ts';
 
-export const DRILL = 'Shared drill race';
+export const DRILL = 'Shared drill race', PIECE = 'Shared piece race', SERIAL = 'RACE-1';
 const CATEGORIES = ['Race one', 'Race two'], TAG = 'race';
 const START = 100_000, AT_ONCE = 10, SAVES = 30, CHANGES = 10, LISTS = 40, SCAN_SAVES = 20, PACE_MS = 15;
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -36,6 +38,10 @@ export function seedDrill(db, now, userId) {
     db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
         CreatedAt, UpdatedAt, CreatedByUserId, ItemType, CheckedOutCount, LostCount, OutForMaintenanceCount)
         VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, 1, 0, 0, 0)`).run(DRILL, START, now, now, userId);
+    const piece = db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
+        CreatedAt, UpdatedAt, CreatedByUserId, ItemType, CheckedOutCount, LostCount, OutForMaintenanceCount)
+        VALUES (?, 20, 0, 0, 0, 0, ?, ?, ?, 1, 0, 0, 0)`).run(PIECE, now, now, userId).lastInsertRowid;
+    db.prepare('INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (?, ?, ?, ?)').run(piece, SERIAL, SERIAL, now);
     for (const name of CATEGORIES) db.prepare('INSERT INTO Categories (Name, LocationRequired) VALUES (?, 0)').run(name);
     db.prepare('INSERT INTO Tags (Name) VALUES (?)').run(TAG);
 }
@@ -259,6 +265,35 @@ export async function scanRound(file, baseUrl, admin, n, got) {
     console.log(`round ${n}, scanned lists: ${booked} of ${LISTS} booked once, ${LISTS - booked} discarded, ${back} brought back (max ${slowest(answers)} ms), ${saves.length} saves and ${edits.length} edits of the item, `
         + `${during} of the saves before the last list; checked out ${before} -> ${after.out}` + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
     return { ok: problems.length === 0, during };
+}
+
+export async function pieceRound(file, baseUrl, admin, n, got) {
+    const db = open(file), problems = [], seen = got.length;
+    const { Id: itemId, Quantity: quantity } = db.prepare('SELECT Id, Quantity FROM InventoryItems WHERE Name = ?').get(PIECE);
+    const unitId = db.prepare('SELECT Id FROM ItemUnits WHERE InventoryItemId = ?').get(itemId).Id;
+    const out = () => db.prepare('SELECT CheckedOutCount AS out FROM InventoryItems WHERE Id = ?').get(itemId).out;
+    const visitor = await browser(baseUrl, admin), mark = db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id;
+    const list = answers => answers.map(r => `${r.status} ${r.text}`).join(' | ').slice(0, 400);
+    const answers = await Promise.all(Array.from({ length: AT_ONCE }, (_, k) =>
+        visitor.post('/api/inventory/checkout', { json: { itemId, checkedOutBy: `Piece ${n}-${k}`, quantity: 1, unitId } })));
+    const records = db.prepare('SELECT Id, CheckedOutBy AS who FROM CheckoutRecords WHERE UnitId = ? AND CheckedInAt IS NULL').all(unitId);
+    const refused = `S/N ${SERIAL} is already checked out to ${records[0]?.who}.`;
+    if (records.length !== 1 || out() !== 1) problems.push(`${records.length} records of the piece, checked out ${out()}`);
+    if (answers.filter(r => r.status === 200).length !== 1 || answers.some(r => r.status !== 200 && !(r.status === 400 && r.text === refused)))
+        problems.push(`one 200 and "${refused}" expected: ${list(answers)}`);
+    const back = await Promise.all([1, 2].map(() => visitor.post('/api/inventory/checkin', { json: { recordId: records[0]?.Id ?? 0, unitId } })));
+    if (back.map(r => r.status).sort().join() !== '200,400' || out() !== 0) problems.push(`returned twice, checked out ${out()}: ${list(back)}`);
+    const end = performance.now();
+    const queued = db.prepare('SELECT Name FROM Notifications WHERE Id > ? ORDER BY Id').all(mark).map(r => r.Name).join();
+    if (queued !== 'checkout,item.checkout,checkin,item.checkin') problems.push(`messages: ${queued}`);
+    const sent = path => got.slice(seen).filter(r => r.path === path).length;
+    while ((sent('/hook') < 2 || sent('/ntfy/race') < 2) && performance.now() - end < WAIT_MS) await sleep(50);
+    await sleep(300); // a delivery sent twice would come now, not in the next round
+    if (sent('/hook') - repeated(got.slice(seen)) !== 2 || sent('/ntfy/race') !== 2) problems.push(`${sent('/hook')} webhooks and ${sent('/ntfy/race')} pushes, expected 2 each`);
+    db.close();
+    console.log(`round ${n}, one piece for ${AT_ONCE}: ${answers.filter(r => r.status === 200).length} got it (max ${slowest(answers)} ms), ${quantity} pieces in all`
+        + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
+    return problems.length === 0;
 }
 
 // The notes of an item's records (those of a scanned list have none), and where its counters differ from its open and lost records (as server/src/stock/counter-check.ts)

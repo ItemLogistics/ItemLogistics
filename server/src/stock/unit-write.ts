@@ -1,7 +1,13 @@
-// What is written about the numbered pieces of the items (#10): their own shelves. Foreign keys are off on Node's
-// connections (db/sqlite.ts), so what the database would do with a location that goes is done here.
+// What is written about the numbered pieces of the items (#10): their own shelves, the record a piece belongs to, and its
+// end; and what a booking of one piece is refused for. Foreign keys are off on Node's connections (db/sqlite.ts), so what
+// the database would do with a location that goes is done here.
 import { int, run } from '../db/sqlite.ts';
-import type { StockChange } from './change.ts';
+import { Refused, type StockChange } from './change.ts';
+import { isMarked } from './check-places.ts';
+import type { RecordRow } from './dto.ts';
+import type { StockItem } from './items.ts';
+import { splitOff } from './record-rows.ts';
+import { cameBackSince, freeAndAvailable, hasPiece, itemText, openRecordOf, pieceCounts, UNIT_LOG, unitById, type Unit } from './units.ts';
 
 // A piece is where its item is
 const AT_HOME = `"LocationId" IN (SELECT "l"."Id" FROM "Locations" AS "l" INNER JOIN "InventoryItems" AS "i" ON "i"."Location" = "l"."Name"
@@ -21,4 +27,59 @@ export function movePieces(change: StockChange, from: number, to: number): void 
 /** The location goes: its pieces are then where their item is. */
 export function clearShelf(change: StockChange, locationId: number): void {
     run(change.db, 'UPDATE "ItemUnits" SET "LocationId" = NULL WHERE "LocationId" = ?', int(locationId));
+}
+
+/** The piece of this item with this Id; refused when there is none, or its number was removed. */
+export function pieceOf(change: StockChange, itemId: number, unitId: number): Unit {
+    const piece = unitById(change.db, unitId);
+    if (piece === null || piece.itemId !== itemId) throw new Refused(change.t('This serial number no longer exists.'));
+    if (piece.retired) throw new Refused(change.t('S/N {0} was removed from this item.', piece.serialNumber));
+    return piece;
+}
+
+/** Refuses a piece that is out, in check or lost. */
+function refuseUnlessFree(change: StockChange, { id, serialNumber }: Unit): void {
+    const { t } = change, record = openRecordOf(change.db, id);
+    if (record === null) return;
+    if (record.isLost) throw new Refused(t('S/N {0} is marked as lost. Mark it as found first.', serialNumber));
+    if (isMarked(change.db, record.id)) throw new Refused(t('S/N {0} is in check. Release it first.', serialNumber));
+    throw new Refused(t('S/N {0} is already checked out to {1}.', serialNumber, record.checkedOutBy));
+}
+
+/** The piece, refused unless it may leave the shelf. */
+export function refuseUnlessTakeable(change: StockChange, item: StockItem & { readonly name: string }, piece: Unit): Unit {
+    const { db, t } = change;
+    refuseUnlessFree(change, piece);
+    if (freeAndAvailable(db, item, piece)) return piece;
+    // Returning helps only if something is out that may be this piece; not after maintenance or a loss
+    throw new Refused((pieceCounts(db, item)?.outWithout ?? 0) > 0
+        ? t('S/N {0} cannot be handed out: nothing of {1} is available. Return the piece first.', piece.serialNumber, item.name)
+        : t('S/N {0} cannot be handed out: nothing of {1} is available.', piece.serialNumber, item.name));
+}
+
+/**
+ * Says which piece an open or lost record is about. Of several pieces this one gets a record of its own, which is the
+ * answer. The kit it went out with and its check stay, and no counter changes. That nothing is available does not matter:
+ * the piece is the one that is away. A piece that came back since the loan began is refused, or a return sent twice would take
+ * back a second piece; not for a lost record, where nothing comes back, and which must get its piece to be written off.
+ */
+export function linkUnit(change: StockChange, item: StockItem & { readonly name: string }, record: RecordRow, unitId: number): RecordRow {
+    if (hasPiece(change.db, record.id)) throw new Refused(change.t('This checkout already has a serial number.'));
+    const piece = pieceOf(change, item.id, unitId);
+    refuseUnlessFree(change, piece);
+    if (!record.isLost && cameBackSince(change.db, piece.id, record.checkedOutAt))
+        throw new Refused(change.t('S/N {0} has come back since this checkout began, so it is not one of the pieces still out.', piece.serialNumber));
+    const one = record.quantity > 1 ? splitOff(change, record, 1) : record;
+    run(change.db, 'UPDATE "CheckoutRecords" SET "UnitId" = ? WHERE "Id" = ?', int(piece.id), int(one.id));
+    const linked = { ...one, unit: { id: piece.id, serialNumber: piece.serialNumber } };
+    change.log(UNIT_LOG.linked, item.id, `'${itemText(item, linked)}' is the piece ${record.isLost ? 'lost' : 'held'} by '${record.checkedOutBy}'`);
+    return linked;
+}
+
+/**
+ * The number of a piece is gone from its item. leftStock: the piece left the quantity too, so it raises it again if it comes
+ * back. It has no shelf of its own any more: it would come back where its item is.
+ */
+export function retire(change: StockChange, unitId: number, leftStock: boolean): void {
+    run(change.db, 'UPDATE "ItemUnits" SET "RetiredAt" = ?, "LeftStock" = ?, "LocationId" = NULL WHERE "Id" = ?', change.at, int(leftStock ? 1 : 0), int(unitId));
 }

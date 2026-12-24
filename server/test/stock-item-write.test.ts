@@ -320,12 +320,12 @@ test('serial numbers: no quantity below them, and no new SKU that is one of them
     assert.equal(await refusal(edit({ sku: ' fxc-Ö ' })), 'fxc-Ö is a serial number of this item. It cannot be its SKU too.');
     assert.equal(s.whole(), before);
     await edit({ quantity: 1 });
-    for (const serial of ['B', 'C']) addUnit(s.file, id, serial);
+    const numbered = ['B', 'C'].map((serial) => addUnit(s.file, id, serial));
     // Below the pieces already, as an older release can leave it: it can still be renamed and raised, not lowered
     await s.edit(id, { sku: 'DR-1', quantity: 1, openingQuantity: 1 });
     await s.edit(id, { sku: 'DR-1', quantity: 2, openingQuantity: 1 });
     assert.equal(await refusal(s.edit(id, { sku: 'DR-1', quantity: 1, openingQuantity: 2 })), 'Cannot set Quantity to 1: 3 pieces have a serial number. Remove the numbers of the pieces that are gone first.');
-    await s.book((c) => checkOut(c, { itemId: id, checkedOutBy: 'Sam', quantity: 2, notes: null }));
+    for (const unitId of numbered) await s.book((c) => checkOut(c, { itemId: id, checkedOutBy: 'Sam', quantity: 1, notes: null, unitId }));
     assert.equal(await refusal(s.edit(id, { sku: 'DR-1', quantity: 1, openingQuantity: 2 })), 'Cannot set Quantity to 1: 2 checked out, 0 lost, 0 in maintenance.', 'the first refusal is the one there was');
     // A removed number, the number of another item, and a SKU that was there before
     await s.edit(id, { sku: 'gone', quantity: 2, openingQuantity: 2 });

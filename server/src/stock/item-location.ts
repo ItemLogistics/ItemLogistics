@@ -7,7 +7,8 @@ import { isCheckPlace } from './check-places.ts';
 import { itemById } from './item-row.ts';
 import { int32, KIT, type ItemType } from './items.ts';
 import type { Names } from './names.ts';
-import { tidyPlaces } from './unit-write.ts';
+import { pieceOf, tidyPlaces } from './unit-write.ts';
+import { itemText, UNIT_LOG } from './units.ts';
 
 export interface Place {
     readonly id: number;
@@ -80,4 +81,17 @@ export function setItemLocation(change: StockChange, itemId: number, location: s
 /** Makes a location the usual place of an item. What is checked out stays checked out. */
 export function moveItem(change: StockChange, itemId: number, locationId: number): void {
     setItemLocation(change, itemId, placeOr(change, locationId).name);
+}
+
+/** Gives one numbered piece a shelf of its own; none, if that is where its item is. What is checked out stays checked out. */
+export function setUnitPlace(change: StockChange, itemId: number, unitId: number, locationId: number): void {
+    const item = itemById(change.db, itemId);
+    if (item === null) throw new Refused(change.t('Item {0} not found.', itemId));
+    const piece = pieceOf(change, item.id, unitId), place = placeOr(change, locationId);
+    if (isCheckPlace(change.db, place.id)) refuseCheckPlace(change, place.name);
+    const old = piece.locationId === null ? item.location : placeOr(change, piece.locationId).name;
+    if (place.name === old) return;
+    run(change.db, 'UPDATE "ItemUnits" SET "LocationId" = ? WHERE "Id" = ?', int(place.id), int(piece.id));
+    tidyPlaces(change, item.id);
+    change.log(UNIT_LOG.moved, item.id, `'${itemText(item, { unit: piece })}' moved from '${old ?? 'none'}' to '${place.name}'`);
 }

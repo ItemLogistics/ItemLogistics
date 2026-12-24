@@ -6,10 +6,11 @@ import { efDate, get, openDb } from '../src/db/sqlite.ts';
 import { toJson } from '../src/lib/dotnet-json.ts';
 import { dateOnly, flag, RECORD_COLUMNS, recordJson, recordRow, type RecordRow } from '../src/stock/dto.ts';
 import { signinDb, write } from './signin-helpers.ts';
+import { addUnit } from './stock-read-helpers.ts';
 
 const OUT: RecordRow = {
     id: 12, itemId: 7, checkedOutBy: 'Ada Example', quantity: 2, checkedOutAt: '2026-12-22 08:05:09.1239876', checkedInAt: null, isLost: false,
-    notes: 'Süd "B"', clientId: 1, jobNumber: 'J-320', writtenOffAt: null, writtenOffBy: null, kitCheckoutId: 4,
+    notes: 'Süd "B"', clientId: 1, jobNumber: 'J-320', writtenOffAt: null, writtenOffBy: null, kitCheckoutId: 4, unit: null,
 };
 
 test('recordJson: every member in its order, null written out, the kit checkout left out', () => {
@@ -40,8 +41,22 @@ test('recordRow: a row with every column, and one with only the required ones', 
     });
     assert.deepEqual(read(13), {
         id: 13, itemId: 7, checkedOutBy: '', quantity: 1, checkedOutAt: '2026-12-22 08:05:09', checkedInAt: null, isLost: false, notes: null,
-        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null,
+        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit: null,
     });
+});
+
+test('the numbered piece of a record: read with its serial number, and the last member of the JSON', (t) => {
+    const file = signinDb(t);
+    const unit = addUnit(file, 7, 'FXC "ü"');
+    write(file, ['INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, UnitId) VALUES (12, 7, ?, 1, ?, 0, ?)', 'Sam', '2026-12-22 08:05:09', unit],
+        // A piece an older release left without a row
+        ['INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, UnitId) VALUES (13, 7, ?, 1, ?, 0, 999)', 'Sam', '2026-12-22 08:05:09']);
+    const db = openDb(file, { readOnly: true });
+    t.after(() => db.close());
+    const read = (id: number) => recordRow(get(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."Id" = ${id}`)!);
+    assert.deepEqual([read(12).unit, read(13).unit], [{ id: unit, serialNumber: 'FXC "ü"' }, null]);
+    assert.ok(toJson(recordJson(read(12), 'W Drill'), 'relaxed').endsWith(`"writtenOffBy":null,"unit":{"id":${unit},"serialNumber":"FXC \\"ü\\""}}`));
+    assert.ok(!('unit' in (recordJson(read(13), 'W Drill') as object)));
 });
 
 test('dateOnly and flag: a day without a time, NULL as null and as false', () => {
