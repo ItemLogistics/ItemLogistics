@@ -477,7 +477,7 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
 - **D11 CA parameters:** CA 10 years, server certificate 397 days, renewal at 60 days, name constraints critical
   unless a client fails the device test (then non-critical). Recommend yes; confirm after PH1's device test.
 - **D12 (P0):** the product name in file names and the manifest is `itemlogistics`, after the renamed repository;
-  the test instance's generic package keeps the name `inventory-store-plus` until old versions are pruned (#100).
+  the test instance's generic package has the same name since #65 step 14.
 
 ## 10. Remaining concerns
 

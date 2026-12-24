@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,36 +12,34 @@ import { fileURLToPath } from 'node:url';
 const DEPLOYER = fileURLToPath(new URL('../../.forgejo/deploy/deployer.sh', import.meta.url));
 const SHA = 'c'.repeat(40);
 const TARBALL = `app-${SHA}.tar.gz`;
-
-const OLD = 'inventory-store-plus';
-const NEW = 'itemlogistics';
+const PREVIOUS = 'b'.repeat(40);
+const PACKAGE = 'itemlogistics';
 
 // The answers of the API are bare values, so jq only passes them on. A download is a file of the state folder, below the
-// name of its package; a file named <package>.code holds the HTTP status that answers for the whole package instead.
+// name of its package; the file code holds an HTTP status that answers for all of them instead. With the file unhealthy
+// the new release never answers.
 const STUBS = {
     jq: 'cat',
     systemctl: 'echo "$*" >>"$FILES/systemctl"',
-    curl: `out=; url=; code=200
-while [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; --max-time | --max-redirs | -H | -w) shift 2 ;; -*) shift ;; *) url=$1; shift ;; esac; done
+    curl: `out=; url=
+while [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; --max-time | --max-redirs | -H) shift 2 ;; -*) shift ;; *) url=$1; shift ;; esac; done
 case $url in
   *"commits?limit=1"*) echo ${SHA} ;;
   */status) echo success ;;
-  */health*) exit 0 ;;
-  *) path=\${url#*/generic/}; package=\${path%%/*}
+  */health*) [ ! -f "$FILES/unhealthy" ] || [ "$(readlink "$BASE/current")" != releases/${SHA} ] || exit 22 ;;
+  *) path=\${url#*/generic/}
     echo "$path" >>"$FILES/downloads"
-    if [ -f "$FILES/$package.code" ]; then code=$(cat "$FILES/$package.code"); elif [ ! -f "$FILES/$path" ]; then code=404; fi
-    printf %s "$code"
-    [ "$code" = 200 ] || exit 22
+    [ ! -f "$FILES/code" ] && [ -f "$FILES/$path" ] || { echo "error $(cat "$FILES/code" 2>/dev/null || echo 404)" >&2; exit 22; }
     cp "$FILES/$path" "$out" ;;
 esac`,
 };
 
 /**
  * Lets the deployer install a package of the files (path: [text, mode]) and returns its result and what it left. The
- * package is published under the names of `published`; `codes` are packages that answer with an HTTP status instead, and
- * `without` are downloads that are missing.
+ * package is published under the name `published`; `code` is an HTTP status that answers every download instead, `without`
+ * are downloads that are missing, `running` is the release that runs before, and without `healthy` the new one never answers.
  */
-function deploy(files, { published = [OLD], codes = {}, without = [] } = {}) {
+function deploy(files, { published = PACKAGE, code, without = [], running, healthy = true } = {}) {
     const work = mkdtempSync(join(tmpdir(), 'deployer-'));
     try {
         const at = (...path) => join(work, ...path);
@@ -55,15 +53,19 @@ function deploy(files, { published = [OLD], codes = {}, without = [] } = {}) {
             writeFileSync(at('pkg', 'app', path), text);
             chmodSync(at('pkg', 'app', path), mode);
         }
-        for (const name of published) {
-            mkdirSync(at('state', name, SHA), { recursive: true });
-            const tarball = at('state', name, SHA, TARBALL);
-            assert.equal(spawnSync('tar', ['-czf', tarball, '-C', at('pkg'), 'app']).status, 0);
-            const sum = createHash('sha256').update(readFileSync(tarball)).digest('hex');
-            writeFileSync(`${tarball}.sha256`, `${sum}  ${TARBALL}\n`);
-        }
+        mkdirSync(at('state', published, SHA), { recursive: true });
+        const tarball = at('state', published, SHA, TARBALL);
+        assert.equal(spawnSync('tar', ['-czf', tarball, '-C', at('pkg'), 'app']).status, 0);
+        const sum = createHash('sha256').update(readFileSync(tarball)).digest('hex');
+        writeFileSync(`${tarball}.sha256`, `${sum}  ${TARBALL}\n`);
         for (const path of without) rmSync(at('state', path));
-        for (const [name, code] of Object.entries(codes)) writeFileSync(at('state', `${name}.code`), code);
+        if (code) writeFileSync(at('state', 'code'), code);
+        if (!healthy) writeFileSync(at('state', 'unhealthy'), '');
+        if (running) {
+            mkdirSync(at('base', 'releases', running), { recursive: true });
+            writeFileSync(at('base', 'releases', running, 'COMMIT'), `${running}\n`);
+            symlinkSync(`releases/${running}`, at('base', 'current'));
+        }
         const result = spawnSync('sh', [DEPLOYER], {
             encoding: 'utf8',
             env: {
@@ -71,11 +73,12 @@ function deploy(files, { published = [OLD], codes = {}, without = [] } = {}) {
                 FORGEJO_HOST: 'forge.invalid', FORGEJO_OWNER: 'o', FORGEJO_TOKEN: 't', SYSTEMCTL: 'systemctl', HEALTH_TIMEOUT: '2',
             },
         });
+        const restarts = existsSync(at('state', 'systemctl')) ? readFileSync(at('state', 'systemctl'), 'utf8').trim().split('\n').length : 0;
         const release = at('base', 'releases', SHA);
         return {
             status: result.status, output: result.stdout + result.stderr, installed: existsSync(join(release, 'COMMIT')),
             current: existsSync(at('base', 'current')) ? readlinkSync(at('base', 'current')) : null,
-            restarted: existsSync(at('state', 'systemctl')),
+            restarted: restarts > 0, restarts,
             downloads: readFileSync(at('state', 'downloads'), 'utf8').trim().split('\n'),
         };
     } finally {
@@ -110,32 +113,30 @@ test('a package of another commit, or without a runnable Node server, is refused
     }
 });
 
-const both = (name) => [`${name}/${SHA}/${TARBALL}`, `${name}/${SHA}/${TARBALL}.sha256`];
+const DOWNLOADS = [`${PACKAGE}/${SHA}/${TARBALL}`, `${PACKAGE}/${SHA}/${TARBALL}.sha256`];
 
-test('the package itemlogistics is taken first; only a commit without one gets the package of the old name', () => {
-    for (const published of [[NEW], [NEW, OLD]]) {
-        const run = deploy(NODE_ONLY, { published });
-        assert.equal(run.status, 0, run.output);
-        assert.deepEqual([run.current, run.downloads], [`releases/${SHA}`, both(NEW)], run.output);
+test('the release comes from the package CI publishes and prunes; no other name is tried', () => {
+    const ci = readFileSync(new URL('../../.forgejo/workflows/ci.yml', import.meta.url), 'utf8');
+    assert.deepEqual([...ci.matchAll(/^ +PACKAGE: (.+)$/gm)].map((m) => m[1]), [PACKAGE, PACKAGE]);
+    const run = deploy(NODE_ONLY);
+    assert.equal(run.status, 0, run.output);
+    assert.deepEqual([run.current, run.downloads], [`releases/${SHA}`, DOWNLOADS], run.output);
+    for (const [options, downloads] of [
+        [{ published: 'inventory-store-plus' }, [DOWNLOADS[0]]],
+        [{ code: '500' }, [DOWNLOADS[0]]],
+        [{ without: [DOWNLOADS[1]] }, DOWNLOADS],
+    ]) {
+        const failed = deploy(NODE_ONLY, options);
+        assert.equal(failed.status, 1, failed.output);
+        assert.match(failed.output, /download of app-c{40}\.tar\.gz(\.sha256)? failed/);
+        assert.deepEqual([failed.downloads, failed.installed, failed.current, failed.restarted], [downloads, false, null, false], failed.output);
     }
-    const old = deploy(NODE_ONLY, { published: [OLD] });
-    assert.equal(old.status, 0, old.output);
-    assert.match(old.output, /no package itemlogistics for c{40}, taking inventory-store-plus/);
-    assert.deepEqual([old.current, old.downloads], [`releases/${SHA}`, [both(NEW)[0], ...both(OLD)]], old.output);
 });
 
-test('any other error, a missing checksum and no package at all stay errors: nothing is installed', () => {
-    const cases = [
-        ...['401', '403', '500', '503', '000'].map((code) => [{ published: [NEW, OLD], codes: { [NEW]: code } }, code, [both(NEW)[0]]]),
-        // The checksum of the other package is not asked for
-        [{ published: [NEW, OLD], without: [both(NEW)[1]] }, '404', both(NEW)],
-        [{ published: [] }, '404', [both(NEW)[0], both(OLD)[0]]],
-        [{ published: [OLD], codes: { [OLD]: '500' } }, '500', [both(NEW)[0], both(OLD)[0]]],
-    ];
-    for (const [options, code, downloads] of cases) {
-        const run = deploy(NODE_ONLY, options);
-        assert.equal(run.status, 1, run.output);
-        assert.match(run.output, new RegExp(`download of app-c{40}\\.tar\\.gz(\\.sha256)? failed: HTTP ${code} `));
-        assert.deepEqual([run.downloads, run.installed, run.current, run.restarted], [downloads, false, null, false], run.output);
-    }
+test('a release that does not start goes back to the previous one on the disk, without a download of it', () => {
+    const run = deploy(NODE_ONLY, { running: PREVIOUS, healthy: false });
+    assert.equal(run.status, 1, run.output);
+    assert.match(run.output, /back on b{40}/);
+    // Restarted into the new release and into the previous one; everything downloaded is the new one
+    assert.deepEqual([run.current, run.restarts, run.downloads], [`releases/${PREVIOUS}`, 2, DOWNLOADS], run.output);
 });

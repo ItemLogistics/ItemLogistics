@@ -1,7 +1,7 @@
 // Deletes old versions of the generic package the test instance installs from (#100). ci.yml runs it after each
 // successful publish; it needs nothing but Node:
 //
-//   FORGEJO_API=<server>/api/v1 OWNER=<owner> PACKAGE=inventory-store-plus SHA=<just published> \
+//   FORGEJO_API=<server>/api/v1 OWNER=<owner> PACKAGE=itemlogistics SHA=<just published> \
 //     RELEASE_TOKEN=<token> node .forgejo/scripts/prune-packages.mjs
 //
 // Optional: KEEP (newest versions kept, default 10, below 5 refused), DRY_RUN=1 (only lists), REQUEST_TIMEOUT and
