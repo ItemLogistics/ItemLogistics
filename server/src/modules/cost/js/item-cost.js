@@ -56,7 +56,7 @@ function setupViewCost(s) {
     block.classList.add('d-none');
     setTabVisible('view-tab-cost', false);
     fetch(`/api/cost/item/${s.id}`).then(r => r.ok ? r.json() : null).then(c => {
-        if (!c || c.unitCost == null) return;
+        if (!c || c.unitCost == null || s.id !== _currentItemId) return;    // another item is open by now
         document.getElementById('modal-cost-unit').textContent = fmtMoney(c.unitCost);
         document.getElementById('modal-cost-line').textContent = fmtMoney(c.unitCost * (s.quantity || 0));
         block.classList.remove('d-none');

@@ -41,7 +41,7 @@ test('itemById: a full row with its category, product data and tags by name', (t
     add(file, 'Categories', { Id: 3, Name: 'Tools', Color: '#dc3545', LocationRequired: 1 });
     add(file, 'ProductMetadata', { Id: 5, Barcode: '1', Source: 'test', Name: 'Pen', Description: 'Blue', ImageUrl: '/p.png', Brand: 'B', Category: 'Pens', FetchedAt: '2026-01-01 00:00:00' });
     addItem(file, 7, REUSABLE, {
-        Name: 'Drill', Quantity: 9, Location: 'Shelf A', LocationRequired: 1, SKU: 'W-1', MinimumQuantity: 2, ScanWarning: 'Heavy', ExpiryDate: '2027-02-28',
+        Name: 'Drill', Quantity: 9, Location: 'Shelf A', LocationRequired: 1, SKU: 'W-1', Description: 'With two batteries', MinimumQuantity: 2, ScanWarning: 'Heavy', ExpiryDate: '2027-02-28',
         CategoryId: 3, SelectedMetadataId: 5, CheckedOutCount: 3, LostCount: 1, OutForMaintenanceCount: 2, AllowPartial: 1,
     });
     addItem(file, 8, CONSUMABLE);
@@ -51,7 +51,7 @@ test('itemById: a full row with its category, product data and tags by name', (t
 
     assert.deepEqual(itemById(db, 7), {
         id: 7, name: 'Drill', type: REUSABLE, quantity: 9, minimum: 2, location: 'Shelf A', checkedOut: 3, lost: 1, maintenance: 2,
-        sku: 'W-1', scanWarning: 'Heavy', expiryDate: '2027-02-28', locationRequired: true,
+        sku: 'W-1', description: 'With two batteries', scanWarning: 'Heavy', expiryDate: '2027-02-28', locationRequired: true,
         category: { id: 3, name: 'Tools', color: '#dc3545', locationRequired: true },
         product: { imageUrl: '/p.png', brand: 'B', category: 'Pens', description: 'Blue' },
         tags: [{ id: 4, name: 'a' }, { id: 2, name: 'Ä' }, { id: 1, name: 'b' }, { id: 3, name: 'B' }],
@@ -68,7 +68,7 @@ test('itemById: an unknown Id is null; empty columns and links whose row is gone
     assert.equal(itemById(db, -1), null);
     assert.deepEqual(itemById(db, 1), {
         id: 1, name: 'item 1', type: CONSUMABLE, quantity: 1, minimum: 0, location: null, checkedOut: 0, lost: 0, maintenance: 0,
-        sku: null, scanWarning: null, expiryDate: '2027-02-28', locationRequired: false, category: null, product: null, tags: [],
+        sku: null, description: null, scanWarning: null, expiryDate: '2027-02-28', locationRequired: false, category: null, product: null, tags: [],
         allowPartial: false, members: [],
     });
 });

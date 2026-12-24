@@ -147,6 +147,11 @@ module off, and with each of kits, sds, cost, maintenance and jobs alone (#49): 
 modules that are on are there, no script fails, and nothing asks for a module that is off. Alone, each module does its
 work in the windows once; in every state an item and a kit are saved, and a kit that is out comes back. A Viewer sees the
 three in the item window without a control.
+`t-item-view` is the item window itself (#199): the late answer of an item opened before changes nothing in the window of
+the next one, nor do the late costs, safety data and maintenance; its booking says so in a toast with its name while what
+is typed for the open item stays; a double click books once, and the next booking waits only for the answer to the one before;
+a whole checkout by keyboard; the Enter of a scanner chooses a client and never books, in a field or on a button, also with a
+slow scanner or a short code; the bar and its numbers; the full screen on a phone; what Staff may book and may not see.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: run one copy of the server (`server.mjs start`). Its
   data is in `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`, and `.data/wt-<port>` holds the

@@ -5,99 +5,87 @@ itemParts.push({ module: 'kits', view: setupViewKit, edit: setupEditKit, lostBut
     countDialog: showKitReconcileModal });
 
 function kitLostButton(k) {
-    return `<button class="btn btn-sm btn-outline-danger" onclick="handleKitLost(${k.id})"><i class="bi bi-x-circle me-1"></i>${t('Mark Lost')}</button>`;
+    return `<button type="button" class="btn btn-link il-link-risk" onclick="handleKitLost(${k.id})">${t('Mark Lost')}</button>`;
 }
 
 function kitCheckOutPanel() {
-    return `
-        <div id="kit-shortage" class="alert alert-warning d-none"></div>
-        <h6 class="fw-semibold mb-2">${t('Check Out Kit')}</h6>
-        ${window.modules && window.modules.jobs ? `<div class="mb-2"><label class="form-label small mb-1" for="kit-co-job">${t('Job number')}</label>
-            <input type="text" id="kit-co-job" class="form-control form-control-sm" maxlength="50" placeholder="${esc(t('Optional'))}" autocomplete="off"></div>` : ''}
-        <div class="row g-2 mb-3 align-items-end">
-            <div class="col"><label class="form-label small mb-1">${t('Borrower')}</label>
-                <div class="position-relative"><input type="text" id="kit-co-by" class="form-control form-control-sm" placeholder="${esc(t('Search by name…'))}" autocomplete="off">
+    const hasJobs = window.modules && window.modules.jobs;
+    return `<section class="il-work-do">
+        <h3>${t('Check Out Kit')}</h3>
+        <form id="kit-co-form" class="il-book" novalidate autocomplete="off">
+            <div class="il-f il-full"><label for="kit-co-by">${t('Borrower')}</label>
+                <div class="position-relative"><input type="text" id="kit-co-by" class="form-control" placeholder="${esc(t('Search by name…'))}" autocomplete="off">
                 <input type="hidden" id="kit-co-client-id"><div id="kit-co-dd" class="client-list d-none"></div></div></div>
-            <div class="col-2"><label class="form-label small mb-1">${t('Kits')}</label>
-                <input type="number" id="kit-co-qty" class="form-control form-control-sm" value="1" min="1"></div>
-            <div class="col-auto"><button class="btn btn-sm btn-primary" onclick="handleKitCheckout()">
-                <i class="bi bi-box-arrow-up-right me-1"></i>${t('Check Out')}</button></div>
-        </div>
-    `;
+            <div class="il-f${hasJobs ? '' : ' il-full'}"><label for="kit-co-qty">${t('Kits')}</label>
+                <div class="il-step"><button type="button" data-step="-1" tabindex="-1" aria-hidden="true"><i class="bi bi-dash-lg"></i></button>
+                    <input type="number" id="kit-co-qty" value="1" min="1" inputmode="numeric">
+                    <button type="button" data-step="1" tabindex="-1" aria-hidden="true"><i class="bi bi-plus-lg"></i></button></div></div>
+            ${hasJobs ? `<div class="il-f"><label for="kit-co-job">${t('Job number')}</label>
+                <input type="text" id="kit-co-job" class="form-control" maxlength="50" placeholder="${esc(t('Optional'))}" autocomplete="off"></div>` : ''}
+            <div id="kit-shortage" class="il-note il-full d-none" role="alert"></div>
+            <button type="submit" class="btn il-btn il-btn-go il-full"><i class="bi bi-box-arrow-up-right"></i>${t('Check Out')}</button>
+        </form></section>`;
 }
 
-// The borrower field of the panel, which is made anew each time the kit is shown. A Viewer has no panel.
+// The form of the panel, which is made anew each time the kit is shown. A Viewer has no panel.
 function setupViewKit(s) {
-    if (s.itemType !== 'Kit' || !_canWrite) return;
+    if (s.itemType !== 'Kit' || !_canBook) return;
     clientField(document.getElementById('kit-co-by'), document.getElementById('kit-co-client-id'), document.getElementById('kit-co-dd'),
         { failed: message => showAlert('modal-alert', message, 'danger') });
+    bookForm(document.getElementById('kit-co-form'), handleKitCheckout);
 }
 
 function kitShortageHtml(result) {
     const lines = (result.shortages || []).map(sh =>
         `<li>${t('{0}: need {1}, {2} available', esc(sh.name), sh.required, sh.available)}</li>`).join('');
-    return `<div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1"></i>${t('Some items are short')}</div>
-        <ul class="mb-0 small">${lines}</ul>`;
+    return `<i class="bi bi-exclamation-triangle il-st-bad"></i><div><strong>${t('Some items are short')}</strong>
+        <ul class="mb-0 ps-3">${lines}</ul>`;
 }
 
-// Runs a kit checkout/consume, handling the "needs confirmation" shortage flow. `path` is
-// 'checkout' or 'consume'; `body` carries the kit id/qty (+ borrower for checkout).
-async function runKitAction(path, body, successMsg) {
-    const box = document.getElementById('kit-shortage');
-    try {
-        let result = await kitApiPost(path, body);
-        if (result.needsConfirmation) {
-            if (!result.allowPartial) {
-                // Whole-only kit: block and explain. Cancel is the only way out.
-                box.className = 'alert alert-danger';
-                box.innerHTML = kitShortageHtml(result) +
-                    `<div class="small mt-1">${t('This kit must be complete to proceed.')}</div>`;
-                box.classList.remove('d-none');
-                return;
-            }
-            // Partials allowed: offer to proceed with what's available.
-            box.className = 'alert alert-warning';
-            box.innerHTML = kitShortageHtml(result) +
-                `<div class="mt-2 d-flex gap-2">
-                    <button class="btn btn-sm btn-warning" id="kit-partial-go"><i class="bi bi-check2 me-1"></i>${t('Proceed with available')}</button>
-                    <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('kit-shortage').classList.add('d-none')">${t('Cancel')}</button>
-                </div>`;
-            box.classList.remove('d-none');
-            document.getElementById('kit-partial-go').onclick = async () => {
-                box.classList.add('d-none');
-                try {
-                    await kitApiPost(path, Object.assign({}, body, { allowPartialFallback: true }));
-                    showAlert('modal-alert', successMsg, 'success');
-                    _needsReload = true;
-                    await refreshModal();
-                } catch (msg) { showAlert('modal-alert', msg || t('Action failed.'), 'danger'); }
-            };
+// Runs a kit checkout, handling the "needs confirmation" shortage flow. body carries the kit's id and number and the borrower.
+function runKitAction(path, body, successMsg) {
+    return forItem(path, async item => {
+        let result;
+        try { result = await kitApiPost(path, { ...body, kitId: item.id }); }
+        catch (msg) { item.failed(msg || t('Action failed.')); return; }
+        if (!result.needsConfirmation) {
+            if (item.isOpen()) resetFields({ 'kit-co-by': '', 'kit-co-client-id': '', 'kit-co-job': '', 'kit-co-qty': '1' });
+            await item.done(successMsg);
             return;
         }
-        box.classList.add('d-none');
-        showAlert('modal-alert', successMsg, 'success');
-        _needsReload = true;
-        await refreshModal();
-    } catch (msg) {
-        showAlert('modal-alert', msg || t('Action failed.'), 'danger');
-    }
+        // Nothing was booked. With another item open there is no place to ask
+        if (!item.isOpen()) { item.failed(t('Some items are short')); return; }
+        const box = document.getElementById('kit-shortage');
+        box.classList.toggle('il-note-alarm', !result.allowPartial);
+        // Whole-only kit: block and explain, cancel is the only way out. Partials allowed: offer to go on with what is there.
+        box.innerHTML = kitShortageHtml(result) + (!result.allowPartial ? `<div>${t('This kit must be complete to proceed.')}</div></div>`
+            : `<div class="d-flex flex-wrap gap-2 mt-2">
+                <button type="button" class="btn il-btn" id="kit-partial-go"><i class="bi bi-check2"></i>${t('Proceed with available')}</button>
+                <button type="button" class="btn il-btn il-btn-quiet" id="kit-partial-no">${t('Cancel')}</button></div></div>`);
+        box.classList.remove('d-none');
+        if (!result.allowPartial) return;
+        document.getElementById('kit-partial-no').onclick = () => box.classList.add('d-none');
+        document.getElementById('kit-partial-go').onclick = () => {
+            box.classList.add('d-none');
+            runKitAction(path, { ...body, allowPartialFallback: true }, successMsg);
+        };
+    });
 }
 
 window.handleKitCheckout = function () {
     const by  = (document.getElementById('kit-co-by').value || '').trim();
     const clientId = parseInt(document.getElementById('kit-co-client-id').value) || null;
     const qty = parseInt(document.getElementById('kit-co-qty').value) || 1;
-    if (!by) { showAlert('modal-alert', t('Enter a borrower name first.'), 'warning'); return; }
-    runKitAction('checkout', { kitId: _currentItemId, quantity: qty, checkedOutBy: by, clientId, jobNumber: jobNumberFrom('kit-co-job') }, t('Kit checked out.'));
+    if (!by) { showAlert('modal-alert', t('Enter a borrower name first.'), 'warning'); document.getElementById('kit-co-by').focus(); return; }
+    document.getElementById('kit-shortage').classList.add('d-none');
+    runKitAction('checkout', { quantity: qty, checkedOutBy: by, clientId, jobNumber: jobNumberFrom('kit-co-job') }, t('Kit checked out.'));
 };
 
-window.handleKitLost = async function (kitCheckoutId) {
-    try {
-        await kitApiPost('lost', { kitCheckoutId });
-        showAlert('modal-alert', t('Kit marked as lost.'), 'success');
-        _needsReload = true;
-        await refreshModal();
-    } catch (msg) { showAlert('modal-alert', msg || t('Action failed.'), 'danger'); }
+window.handleKitLost = function (kitCheckoutId) {
+    return forItem(`lost ${kitCheckoutId}`, async item => {
+        try { await kitApiPost('lost', { kitCheckoutId }); } catch (msg) { item.failed(msg || t('Action failed.')); return; }
+        await item.done(t('Kit marked as lost.'));
+    }, true);
 };
 
 // Modal listing each consumable with a +/- stepper. The user counts up from zero. "used" mode
@@ -137,6 +125,7 @@ function showKitReconcileModal(kitCheckoutId, mode, lines) {
 
     const el = document.getElementById('kit-recon-modal');
     const modal = bootstrap.Modal.getOrCreateInstance(el);
+    holdScans(el);
     el.addEventListener('hidden.bs.modal', () => el.parentNode.removeChild(el));
 
     document.getElementById('kit-recon-confirm').onclick = () => {

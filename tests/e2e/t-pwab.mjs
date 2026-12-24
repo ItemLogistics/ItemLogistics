@@ -140,7 +140,7 @@ const qrDrawn = page => page.evaluate(() => {
   await page.locator('#adjust-qty').waitFor({ state: 'visible' });
   await page.fill('#adjust-qty', '3'); await page.fill('#adjust-notes', 'Halle 3');
   await context.setOffline(true);
-  await page.click('#actions-consumable button.btn-outline-danger');
+  await page.click('#adjust-form button[type=submit]');
   await page.locator('#modal-alert.alert-danger').waitFor();
   const kept2 = await page.evaluate(() => [document.getElementById('modal-alert').textContent, ['adjust-qty', 'adjust-notes'].map(id => document.getElementById(id).value)]);
   check(kept2[0].startsWith(NO_CONN_DE) && kept2[1].join('|') === '3|Halle 3', 'consume without a connection: clear message, typed values stay', JSON.stringify(kept2));

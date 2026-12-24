@@ -108,7 +108,7 @@ for (const tab of ['stock', 'inventory']) {
 await page.goto('/Inventory?q=CHK-1'); ok(/ In check\s*$/.test((await page.locator('#inv-tbody tr').innerText()).replace(/\s+/g, ' ')), 'the item list', await page.locator('#inv-tbody tr').innerText());
 const openItem = async (p, id) => { await p.goto('/Inventory?open=' + id); await p.locator('#modal-content').waitFor(); await settled(p); };
 await openItem(page, drill);
-ok((await page.locator('#modal-stats [data-in-check]').innerText()) === 'In check: 2' && await page.innerText('#modal-stat-out') === '0' && await page.innerText('#modal-stat-available') === '1',
+ok((await page.locator('#stat-check-col').innerText()).split(/\s*\n\s*/).join(': ') === 'In check: 2' && await page.innerText('#modal-stat-out') === '0' && await page.innerText('#modal-stat-available') === '1',
   'the item window: in check, not out, not available');
 await page.screenshot({ path: shots + 'item.png' });
 await page.click('#btn-switch-edit'); await page.locator('#edit-quantity-help').waitFor(); await settled(page);
@@ -119,7 +119,7 @@ ok((await page.innerText('#edit-quantity-help')) === '0 checked out · 0 lost ·
 const german = await signed('testadmin', 'de-DE');
 await openItem(german, saw);
 const entry = german.locator('#active-checkouts-list > div', { hasText: 'In Prüfung: Returns' });
-ok(await entry.count() === 1 && (await german.locator('#modal-stats [data-in-check]').innerText()) === 'In Prüfung: 1', 'German: the item window');
+ok(await entry.count() === 1 && (await german.locator('#stat-check-col').innerText()).split(/\s*\n\s*/).join(': ') === 'In Prüfung: 1', 'German: the item window');
 await german.screenshot({ path: shots + 'item-de.png' });
 await entry.getByRole('button', { name: 'OK, zurück ins Lager' }).click(); const said = await settled(german, { text: '#modal-alert' });
 ok(await until(() => held(saw) === 'Anna 4') && said.includes('Wieder auf Lager.'), 'released with the button', said);

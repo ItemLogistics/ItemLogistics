@@ -59,15 +59,7 @@
     text-overflow: ellipsis;
 }
 
-/* Modal item-detail stat cells — keep all labels on one line */
-#modal-content .row.g-2 .text-muted.small {
-    font-size: 12.5px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* ── Detail-modal stat cells ─────────────────── */
+/* ── Stat cells of the scan window  ─────────────────── */
 
 .stat-cell {
     flex: 0 0 auto;
@@ -110,7 +102,7 @@
     background: var(--il-sheet);
 }
 
-/* Consume / restock stepper in the detail modal */
+/* Consume / restock stepper of the scan window */
 .stock-stepper .form-control {
     font-weight: 600;
 }

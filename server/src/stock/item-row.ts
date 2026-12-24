@@ -35,6 +35,7 @@ export interface KitPart {
 
 export interface StockItem extends CountedItem {
     readonly sku: string | null;
+    readonly description: string | null;
     readonly scanWarning: string | null;
     /** yyyy-MM-dd */
     readonly expiryDate: string | null;
@@ -57,7 +58,7 @@ const collator = new Intl.Collator('und');
  */
 export const byCulture = (a: string, b: string): number => collator.compare(a, b);
 
-const COLUMNS = `${ITEM_COLUMNS}, "i"."SKU", "i"."ScanWarning", "i"."ExpiryDate", "i"."LocationRequired", "i"."AllowPartial",
+const COLUMNS = `${ITEM_COLUMNS}, "i"."SKU", "i"."Description", "i"."ScanWarning", "i"."ExpiryDate", "i"."LocationRequired", "i"."AllowPartial",
     "c"."Id" AS "cId", "c"."Name" AS "cName", "c"."Color" AS "cColor", "c"."LocationRequired" AS "cLocationRequired",
     "p"."Id" AS "pId", "p"."ImageUrl" AS "pImageUrl", "p"."Brand" AS "pBrand", "p"."Category" AS "pCategory", "p"."Description" AS "pDescription"`;
 
@@ -92,7 +93,7 @@ export function itemById(db: Db, id: number): StockItem | null {
     const item = stockItem(r);
     const kit = item.type === KIT;
     return {
-        ...item, sku: textOrNull(r['SKU']), scanWarning: textOrNull(r['ScanWarning']), expiryDate: dateOnly(r['ExpiryDate']),
+        ...item, sku: textOrNull(r['SKU']), description: textOrNull(r['Description']), scanWarning: textOrNull(r['ScanWarning']), expiryDate: dateOnly(r['ExpiryDate']),
         locationRequired: flag(r['LocationRequired']), category: category(r), product: product(r), tags: itemTags(db, item.id),
         allowPartial: kit && flag(r['AllowPartial']), members: kit ? kitParts(db, item.id) : [],
     };

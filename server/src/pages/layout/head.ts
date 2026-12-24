@@ -30,6 +30,7 @@ export function styleSheets(ctx: PageContext): Html {
     <link rel="stylesheet" href="${a.asset('/css/windows.css')}" />
     <link rel="stylesheet" href="${a.asset('/css/ui.css')}" />
     <link rel="stylesheet" href="${a.asset('/css/desk.css')}" />
+    <link rel="stylesheet" href="${a.asset('/css/item.css')}" />
     <link rel="stylesheet" href="${a.asset('/css/phone.css')}" />`;
 }
 

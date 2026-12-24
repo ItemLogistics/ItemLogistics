@@ -148,8 +148,8 @@ async function checkOutAndIn(page, who) {
   const itemId = db("select Id from InventoryItems where SKU='SFP-1G-LX'")[0].Id, [out0, in0] = [stillOut(who), checkedIn(who)];
   await page.goto('/Inventory'); await page.waitForTimeout(500);
   await page.evaluate(id => openItemModal(id), itemId); await page.locator('#co-by').waitFor({ state: 'visible' });
-  await page.fill('#co-by', who); await page.click('button[onclick="handleCheckOut()"]');
-  const row = page.locator('#active-checkouts-list .border', { hasText: who });
+  await page.fill('#co-by', who); await page.click('#co-form button[type=submit]');
+  const row = page.locator('#active-checkouts-list .il-out', { hasText: who });
   await row.waitFor({ timeout: WAIT_MS }).catch(() => {});
   const out = stillOut(who) - out0;
   if (await row.count()) { await row.locator('button[onclick^="handleCheckIn"]').click(); await row.waitFor({ state: 'detached', timeout: WAIT_MS }).catch(() => {}); }

@@ -51,8 +51,8 @@ for (const theme of ['light', 'dark']) {
   await page.evaluate(() => { const e = document.getElementById('modal-stat-qty'); window.flashes = [];
     new MutationObserver(() => { const way = /stat-flash-(up|down)/.exec(e.className)?.[1]; if (!way) return; const s = getComputedStyle(e);
       window.flashes.push({ way, low: e.matches('.text-warning, .text-danger'), ground: s.backgroundColor, contrast: window.contrast(e, 'webkitTextFillColor') }); }).observe(e, { attributeFilter: ['class'] }); });
-  for (const [way, button] of [['down', 'handleConsume()'], ['up', 'handleRestock()']]) {
-    await page.locator(`#itemDetailModal button[onclick="${button}"]`).click();
+  for (const [way, button] of [['down', '#adjust-form button[type=submit]'], ['up', 'button[onclick="handleRestock()"]']]) {
+    await page.locator('#itemDetailModal ' + button).click();
     await page.waitForFunction(way => window.flashes.some(f => f.way === way), way);
     const f = await page.evaluate(way => window.flashes.find(f => f.way === way), way);
     ok(f.low && !/, 0\)$/.test(f.ground) && f.contrast >= 4.5, `${theme}: a low stock number shows that it went ${way}`, f);

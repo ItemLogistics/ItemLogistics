@@ -82,7 +82,7 @@ test('the frame links the part of a module in the item window right after the wi
             const linked = parts.filter((key) => modules[key]).map((key) => `item-${key}`);
             assert.ok(window > 0);
             assert.deepEqual(scripts.slice(window + 1, window + 1 + linked.length), linked, JSON.stringify(modules));
-            assert.equal(scripts.filter((name) => name.startsWith('item-')).length, linked.length, JSON.stringify(modules));
+            assert.equal(scripts.filter((name) => name.startsWith('item-') && name !== 'item-level').length, linked.length, JSON.stringify(modules));
         }
     assert.doesNotMatch(layout(context({ user: null, modules: allOn() }), { title: 'T', active: null, body: html`` }).toString(), /\/js\/item-/);
 });
@@ -92,7 +92,7 @@ test('the parts of the item window and of the scan window come right before the 
         for (const modules of [allOn(), Object.fromEntries(MODULES.map((m) => [m.key, false]))]) {
             const page = layout(context({ user: {}, roles: [role], modules }), { title: 'T', active: null, body: html`` }).toString();
             const scripts = [...page.matchAll(/<script src="\/js\/([\w-]+)\.js/g)].map((m) => m[1]!);
-            for (const own of [['inventory-book', 'inventory-edit', 'inventory-detail'], ['scanner-item', 'scanner-book', 'scanner-add', 'scanner']]) {
+            for (const own of [['item-level', 'inventory-book', 'inventory-edit', 'inventory-detail'], ['scanner-item', 'scanner-book', 'scanner-add', 'scanner']]) {
                 const last = scripts.indexOf(own.at(-1)!);
                 assert.deepEqual(scripts.slice(last + 1 - own.length, last + 1), own, role);
             }

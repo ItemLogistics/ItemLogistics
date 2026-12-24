@@ -150,7 +150,7 @@ await t('13', '/Terminal', async () => {
 await t('4i', '/Inventory', async () => {
   await page.evaluate(() => openItemModal(15)); await w(900); await delay('**/api/clients/search**', 900);
   await page.fill('#co-by', 'A-100'); await page.press('#co-by', 'Enter'); await w(80); const c0 = lastC();
-  await page.locator('#co-by').evaluate(e => { const m = e.closest('.modal'); [...m.querySelectorAll('button')].filter(x => /checkout/i.test(x.id + x.getAttribute('onclick')))[0].click(); });
+  await page.evaluate(() => document.querySelector('#co-form button[type=submit]').click());
   await w(1500); const c = lastC();
   ok(c.Id !== c0.Id && c.i === 15 && c.c === 1, '4i: item window: customer number typed, its lookup slow, button pressed: booked for A-100', JSON.stringify(c));
 });

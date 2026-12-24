@@ -8,12 +8,14 @@
 const itemParts = [];
 const kitsPart = () => itemParts.find(part => part.module === 'kits');
 
-let _currentItemId = null;
-let _needsReload = false;
+let _currentItemId = null;    // null while the window is closed
+let _needsReload = false;    // something was booked since the page was loaded, for whichever item
 let _editNext = null;    // the item to edit once the view window has closed
 let _detailModal = null;
-let _canWrite = false;
+let _canWrite = false;   // Admin and Manager
+let _canBook = false;    // and Staff: hand out, take back, use
 let _currentItemData = null;
+let _allOut = false;     // all checkouts of the item are shown, not only the first ones
 
 document.addEventListener('DOMContentLoaded', () => {
     // Row click -> open modal in view mode
@@ -26,13 +28,31 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el) {
         _detailModal = new bootstrap.Modal(el);
         _canWrite = el.dataset.canWrite === '1';
-        if (_canWrite) clientField(document.getElementById('co-by'), document.getElementById('co-client-id'), document.getElementById('co-client-dd'),
-            { failed: message => showAlert('modal-alert', message, 'danger') });
+        _canBook = el.dataset.canBook === '1';
+        if (_canBook) {
+            holdScans(el);
+            clientField(document.getElementById('co-by'), document.getElementById('co-client-id'), document.getElementById('co-client-dd'),
+                { failed: message => showAlert('modal-alert', message, 'danger') });
+            bookForm(document.getElementById('co-form'), handleCheckOut);
+            bookForm(document.getElementById('adjust-form'), handleConsume);
+        }
+        el.addEventListener('click', e => {
+            const button = e.target.closest('[data-step]');
+            if (!button) return;
+            const field = button.parentElement.querySelector('input');
+            field.value = Math.max(1, (parseInt(field.value) || 0) + Number(button.dataset.step));
+        });
         const reload = () => { if (_needsReload) reloadPage(t('Changes saved.')); };
+        // Bootstrap opens the window again before it says that it was closed. By then it belongs to the next item
+        let isLeft = false;
+        el.addEventListener('hide.bs.modal', () => { isLeft = true; });
+        el.addEventListener('show.bs.modal', () => { isLeft = false; _editNext = null; });
         // On the way to the edit window the reload waits until that one closes
         el.addEventListener('hidden.bs.modal', () => {
+            if (!isLeft) return;
             const id = _editNext;
             _editNext = null;
+            _currentItemId = null;    // an answer that comes now has no window to say so in
             if (id) openEditModal(id); else reload();
         });
         document.getElementById('editItemModal')?.addEventListener('hidden.bs.modal', reload);
@@ -41,11 +61,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function openItemModal(id) {
     _currentItemId = id;
-    _needsReload = false;
+    _currentItemData = null;
+    _allOut = false;
     clearJobNumber('co-job');
     clearJobNumber('adjust-job');
-    // Nothing of the item before: neither its message nor what was typed for it
+    // Nothing of the item before: neither its message, its name and its buttons nor what was typed for it
     clearAlert('modal-alert');
+    document.getElementById('modal-item-name').textContent = t('Loading...');
+    ['modal-image-col', 'modal-info-col', 'btn-switch-edit'].forEach(id => document.getElementById(id).classList.add('d-none'));
+    ['active-checkouts-list', 'lost-checkouts-list', 'actions-kit'].forEach(id => { document.getElementById(id).innerHTML = ''; });
     // The fields are missing for a Viewer
     Object.entries({ 'co-qty': '1', 'adjust-qty': '1', 'co-notes': '', 'adjust-notes': '', 'co-by': '', 'co-client-id': '' }).forEach(([id, value]) => {
         const field = document.getElementById(id);
@@ -60,168 +84,65 @@ async function openItemModal(id) {
     await refreshModal();
 }
 
+let _reading = 0;
+// Reads the item that is open and shows it. An answer that comes after another item was opened, or after a later one, is left out.
 async function refreshModal() {
+    const id = _currentItemId, mine = ++_reading;
+    if (id === null) return;
+    const isLate = () => id !== _currentItemId || mine !== _reading;
     try {
-        const res = await fetch(`/api/inventory/item/${_currentItemId}`);
+        const res = await fetch(`/api/inventory/item/${id}`);
         if (!res.ok) throw new Error('Failed to load item');
         const status = await res.json();
+        if (isLate()) return;
         populateView(status);
         setLoading(false);
+        keepCursor();
     } catch (e) {
+        if (isLate()) return;
         showAlert('modal-alert', t('Failed to load item details.'), 'danger');
         setLoading(false);
     }
 }
 
+// The button just pressed can be gone. The window then takes the cursor, or Escape would no longer close it.
+function keepCursor() {
+    const el = document.getElementById('itemDetailModal'), at = document.activeElement;
+    if ((!at || at === document.body || at.checkVisibility && el.contains(at) && !at.checkVisibility()) && el.classList.contains('show')) el.focus();
+}
+
+// Draws a part of the window anew: what is typed in its fields and the cursor stay.
+function redraw(el, markup) {
+    const typed = [...el.querySelectorAll('input[id]')].map(field => [field.id, field.value]), at = document.activeElement?.id;
+    el.innerHTML = markup;
+    for (const [id, value] of typed) {
+        const field = document.getElementById(id);
+        if (!field) continue;
+        field.value = value;
+        if (id === at) field.focus();
+    }
+}
+
+const TYPES = { Reusable: 'bi-arrow-repeat', Consumable: 'bi-box', Kit: 'bi-box-seam' };
+
 function populateView(s) {
+    const isSame = _currentItemData?.id === s.id;
     _currentItemData = s;
-    activateTab('view-tab-general-btn');
-    const isReusable = s.itemType === 'Reusable';
-    const isKit = s.itemType === 'Kit';
-
-    // Header
-    document.getElementById('modal-item-name').textContent = s.name;
-    const typeBadge = document.getElementById('modal-type-badge');
-    typeBadge.textContent = t(s.itemType);
-    typeBadge.className = `badge ms-2 ${isReusable ? 'bg-info' : isKit ? 'bg-dark' : 'bg-secondary'}`;
-    // Title stock badge: red when nothing is available, yellow when low.
-    const stockBadge = document.getElementById('modal-stock-badge');
-    // For kits the "stock" is how many whole kits can be built (availableQuantity).
-    const availForBadge = (isReusable || isKit) ? s.availableQuantity : s.quantity;
-    if (availForBadge <= 0) {
-        stockBadge.className = 'badge bg-danger ms-1';
-        stockBadge.textContent = t('Out of Stock');
-        stockBadge.classList.remove('d-none');
-    } else if (s.isLowStock) {
-        stockBadge.className = 'badge bg-warning text-dark ms-1';
-        stockBadge.textContent = t('Low Stock');
-        stockBadge.classList.remove('d-none');
-    } else {
-        stockBadge.classList.add('d-none');
-    }
-    if (_canWrite) {
-        var editBtn = document.getElementById('btn-switch-edit');
-        editBtn.onclick = function(e) {
-            e.preventDefault();
-            // Close the view modal first so the two never stack, then open edit.
-            _editNext = s.id;
-            _detailModal.hide();
-        };
-        editBtn.classList.remove('d-none');
-    }
-
-    // Stats - labelled differently per type. For consumables the single
-    // quantity is "In Stock"; reusables break it into Total/Available/Out/Lost.
-    // Kits show their buildable count as the headline number; consumables/reusables show stock.
-    document.getElementById('modal-stat-qty').textContent = isKit ? s.buildableQuantity : s.quantity;
-    document.getElementById('modal-stat-qty-label').textContent = isReusable ? t('Total') : isKit ? t('Kits Available') : t('In Stock');
-    document.getElementById('modal-stat-min').textContent = s.minimumQuantity;
-
-    const availCol = document.getElementById('stat-available-col');
-    const outCol   = document.getElementById('stat-out-col');
-    const lostCol  = document.getElementById('stat-lost-col');
-    availCol.classList.toggle('d-none', !isReusable);
-    outCol.classList.toggle('d-none', !isReusable);
-    lostCol.classList.toggle('d-none', !isReusable); lostCol.parentElement.querySelector('[data-in-check]')?.remove();
-    if (isReusable) {
-        document.getElementById('modal-stat-available').textContent = s.availableQuantity;
-        document.getElementById('modal-stat-out').textContent = outCount(s);
-        document.getElementById('modal-stat-lost').textContent = s.lostCount; lostCol.parentElement.insertAdjacentHTML('beforeend', checkLine(s));
-    }
-
-    // Colour the headline stock number by health (Available for reusables, In Stock for consumables).
-    const available = (isReusable || isKit) ? s.availableQuantity : s.quantity;
-    const headlineEl = isReusable
-        ? document.getElementById('modal-stat-available')
-        : document.getElementById('modal-stat-qty');
-    headlineEl.classList.remove('text-success', 'text-warning', 'text-danger');
-    let healthClass;
-    if (available <= 0)    healthClass = 'text-danger';
-    else if (s.isLowStock) healthClass = 'text-warning';
-    else                   healthClass = 'text-success';
-    // Reusables and kits always tint the headline; consumables stay neutral when healthy.
-    if (isReusable || isKit || available <= 0 || s.isLowStock) headlineEl.classList.add(healthClass);
-
-    // Product image drives the two-column top layout: when present the image takes
-    // the left column and info fills the remaining 8 cols; otherwise info is full width.
-    const imageCol  = document.getElementById('modal-image-col');
-    const infoCol   = document.getElementById('modal-info-col');
-    const itemImage = document.getElementById('modal-item-image');
-    if (window.modules && window.modules.lookup && s.metadataImageUrl) {
-        itemImage.src = s.metadataImageUrl;
-        imageCol.classList.remove('d-none');
-        infoCol.classList.add('col-md-8');
-    } else {
-        imageCol.classList.add('d-none');
-        infoCol.classList.remove('col-md-8');
-    }
-
-    // Details
-    document.getElementById('modal-detail-location').textContent = s.location || '-';
-    document.getElementById('modal-detail-sku').textContent = s.sku || '-';
-
-    // Category - show as a coloured pill when set
-    const catDt = document.getElementById('lbl-category');
-    const catDd = document.getElementById('modal-detail-category');
-    if (s.categoryName) {
-        const color = s.categoryColor || '#6c757d';
-        catDd.innerHTML = `<span class="badge rounded-pill" style="background:${esc(color)}">${esc(s.categoryName)}</span>`;
-        catDt.classList.remove('d-none');
-        catDd.classList.remove('d-none');
-    } else {
-        catDt.classList.add('d-none');
-        catDd.classList.add('d-none');
-    }
-
-    // Expiry - a consumable concern; colour-code expired / expiring soon
-    const expDt = document.getElementById('lbl-expiry');
-    const expDd = document.getElementById('modal-detail-expiry');
-    if (!isReusable && s.expiryDate) {
-        expDd.innerHTML = formatExpiry(s.expiryDate);
-        expDt.classList.remove('d-none');
-        expDd.classList.remove('d-none');
-    } else {
-        expDt.classList.add('d-none');
-        expDd.classList.add('d-none');
-    }
-
-    // Tags - coloured pills; hide the whole section when the item has none.
-    const tagsBlock = document.getElementById('modal-tags-block');
-    const tagsEl    = document.getElementById('modal-detail-tags');
-    if (tagsBlock && tagsEl) {
-        if (s.tags && s.tags.length) {
-            tagsEl.innerHTML = s.tags.map(t => window.tagPillHtml(t.name)).join('');
-            tagsBlock.classList.remove('d-none');
-        } else {
-            tagsBlock.classList.add('d-none');
-        }
-    }
-
-    const descBlock = document.getElementById('modal-desc-block');
-    const descDd    = document.getElementById('modal-detail-desc');
-    if (s.description) {
-        descDd.textContent = s.description;
-        descBlock.classList.remove('d-none');
-    } else {
-        descBlock.classList.add('d-none');
-    }
-
-    // Scan warning is safety-relevant: surface it as a banner at the top, not a quiet row.
-    const warnBanner = document.getElementById('modal-warning-banner');
-    const warnText   = document.getElementById('modal-warning-text');
-    if (s.scanWarning) {
-        warnText.textContent = s.scanWarning;
-        warnBanner.classList.remove('d-none');
-    } else {
-        warnBanner.classList.add('d-none');
-    }
+    if (!isSame) activateTab('view-tab-general-btn');
+    showHead(s);
+    showWarnings(s);
+    showStock(s);
+    showDetails(s);
 
     // Actions - one section per item type.
+    const isReusable = s.itemType === 'Reusable', isKit = s.itemType === 'Kit';
     document.getElementById('actions-reusable').classList.toggle('d-none', !isReusable);
-    document.getElementById('actions-consumable').classList.toggle('d-none', !(!isReusable && !isKit));
+    document.getElementById('actions-consumable').classList.toggle('d-none', isReusable || isKit || !_canBook);
     document.getElementById('actions-kit').classList.toggle('d-none', !isKit);
 
     if (isReusable) {
+        document.getElementById('co-form')?.classList.toggle('d-none', s.availableQuantity <= 0);
+        document.getElementById('co-none')?.classList.toggle('d-none', s.availableQuantity > 0);
         buildActiveCheckouts(s.activeCheckouts || []);
         buildLostCheckouts(s.lostCheckouts || []);
     }
@@ -233,80 +154,138 @@ function populateView(s) {
     document.getElementById('modal-content').classList.remove('d-none');
 }
 
-function buildActiveCheckouts(checkouts) {
-    const list = document.getElementById('active-checkouts-list');
-    if (!checkouts.length) {
-        list.innerHTML = '<p class="text-muted small">' + t('No active checkouts.') + '</p>';
-        return;
+const categoryPill = s => `<span class="badge rounded-pill" style="background:${esc(s.categoryColor || '#6c757d')}">${esc(s.categoryName)}</span>`;
+const tagPills = s => (s.tags || []).map(tag => window.tagPillHtml(tag.name)).join('');
+
+// The picture, the name and the line below it
+function showHead(s) {
+    document.getElementById('modal-item-name').textContent = s.name;
+    document.getElementById('modal-type-badge').innerHTML = `<i class="bi ${TYPES[s.itemType]}"></i>${t(s.itemType)}`;
+    // For kits the "stock" is how many whole kits can be built (availableQuantity).
+    const badge = document.getElementById('modal-stock-badge'), isEmpty = inStock(s) <= 0;
+    badge.className = `il-st ${isEmpty ? 'il-st-bad' : s.isLowStock ? 'il-st-warn' : 'd-none'}`;
+    badge.innerHTML = `<i class="bi bi-exclamation-triangle"></i>${isEmpty ? t('Out of Stock') : t('Low Stock')}`;
+    document.getElementById('item-line').innerHTML = `<span class="fw-semibold"><i class="bi bi-geo-alt"></i>${esc(s.location || '-')}</span>` +
+        (s.categoryName ? categoryPill(s) : '') + (s.sku ? `<span>${esc(s.sku)}</span>` : '') + tagPills(s);
+    document.getElementById('modal-info-col').classList.remove('d-none');
+
+    const hasPicture = !!(window.modules && window.modules.lookup && s.metadataImageUrl);
+    if (hasPicture) document.getElementById('modal-item-image').src = s.metadataImageUrl;
+    for (const id of ['modal-image-col', 'item-product']) document.getElementById(id).classList.toggle('d-none', !hasPicture);
+
+    if (_canWrite) {
+        const edit = document.getElementById('btn-switch-edit');
+        edit.onclick = function (e) {
+            e.preventDefault();
+            // Close the view modal first so the two never stack, then open edit.
+            _editNext = s.id;
+            _detailModal.hide();
+        };
+        edit.classList.remove('d-none');
     }
-    list.innerHTML = checkouts.map(c => {
+}
+
+// The warnings the window knows itself; those of maintenance and safety data come from the parts of these modules
+function showWarnings(s) {
+    document.getElementById('modal-warning-text').textContent = s.scanWarning || '';
+    document.getElementById('modal-warning-banner').classList.toggle('d-none', !s.scanWarning);
+    const left = s.itemType !== 'Reusable' && s.expiryDate ? daysLeft(s.expiryDate) : NaN, banner = document.getElementById('modal-expiry-banner');
+    banner.className = `il-note ${left < 0 ? 'il-note-alarm' : left <= 30 ? '' : 'd-none'}`;
+    banner.innerHTML = left <= 30 ? `<div>${formatExpiry(s.expiryDate)}</div>` : '';
+}
+
+// What is there to be handed out or used
+const inStock = s => (s.itemType === 'Consumable' ? s.quantity : s.availableQuantity);
+
+// The bar and the numbers. A consumable has one number, "In Stock", a kit how many whole ones its items give.
+function showStock(s) {
+    const isReusable = s.itemType === 'Reusable', isKit = s.itemType === 'Kit';
+    const bar = document.getElementById('modal-level');
+    bar.innerHTML = isReusable ? levelHtml(s) : '';
+    document.getElementById('modal-stats').classList.toggle('il-figs-level', bar.innerHTML !== '');
+    document.getElementById('modal-stat-qty-label').textContent = isReusable ? t('Total') : isKit ? t('Kits Available') : t('In Stock');
+    const numbers = { qty: isKit ? s.buildableQuantity : s.quantity, min: s.minimumQuantity, available: s.availableQuantity, out: outCount(s),
+        check: s.inCheck || 0, maint: s.outForMaintenanceCount, lost: s.lostCount };
+    for (const [name, number] of Object.entries(numbers)) {
+        const col = document.getElementById(`stat-${name}-col`);
+        document.getElementById('modal-stat-' + name).textContent = number;
+        col.classList.toggle('il-figs-none', number === 0);
+        const isShown = name === 'qty' || name === 'min' || isReusable && (number > 0 || name !== 'check' && name !== 'maint');
+        col.classList.toggle('d-none', !isShown);
+    }
+    document.getElementById('modal-stat-lost').classList.toggle('text-danger', s.lostCount > 0);
+
+    // The number that counts has the colour of the stock; that of a consumable only when it is low
+    const headline = document.getElementById(isReusable ? 'modal-stat-available' : 'modal-stat-qty');
+    document.getElementById('modal-stat-qty').classList.remove('text-success', 'text-warning', 'text-danger');
+    headline.classList.remove('text-success', 'text-warning', 'text-danger');
+    if (inStock(s) <= 0) headline.classList.add('text-danger');
+    else if (s.isLowStock) headline.classList.add('text-warning');
+    else if (isReusable || isKit) headline.classList.add('text-success');
+}
+
+function showDetails(s) {
+    const show = (value, ...ids) => ids.forEach(id => document.getElementById(id).classList.toggle('d-none', !value));
+    document.getElementById('modal-detail-sku').textContent = s.sku || '-';
+    document.getElementById('modal-detail-location').textContent = s.location || '-';
+    document.getElementById('modal-detail-category').innerHTML = s.categoryName ? categoryPill(s) : '';
+    show(s.categoryName, 'lbl-category', 'modal-detail-category');
+    const expiry = s.itemType !== 'Reusable' && s.expiryDate;    // a consumable concern
+    document.getElementById('modal-detail-expiry').innerHTML = expiry ? formatExpiry(expiry) : '';
+    show(expiry, 'lbl-expiry', 'modal-detail-expiry');
+    document.getElementById('modal-detail-tags').innerHTML = tagPills(s);
+    show(s.tags?.length, 'modal-tags-block');
+    document.getElementById('modal-detail-desc').textContent = s.description || '';
+    show(s.description, 'modal-desc-block');
+}
+
+// One checkout: who has how many since when, with the controls of the role. All texts are escaped here, controls are markup.
+function outRow({ who, quantity, when, jobNumber, notes }, extra = '', controls = '') {
+    const row = controls && `<div class="il-out-do">${controls}</div>`, isBeside = !extra && !controls.includes('<input');
+    return `<div class="il-out">
+        <div class="il-out-say"><p><b>${esc(who)}</b> <span>x${quantity}</span> <span class="text-muted">${esc(when)}</span>
+            ${jobNumber ? `<span class="text-muted">${t('Job {0}', esc(jobNumber))}</span>` : ''}
+            ${notes ? `<span class="text-muted">${esc(notes)}</span>` : ''}</p>${isBeside ? row : extra}</div>
+        ${isBeside ? '' : row}
+    </div>`;
+}
+
+// The first three; from four on a button shows them all
+function outRows(rows) {
+    if (_allOut || rows.length < 4) return rows.join('');
+    return rows.map((row, i) => (i < 3 ? row : row.replace('class="il-out"', 'class="il-out d-none"'))).join('') +
+        `<button type="button" class="btn btn-link px-0" onclick="showAllOut(this)">${t('Show all {0}', rows.length)}</button>`;
+}
+window.showAllOut = function (button) {
+    _allOut = true;
+    const rows = [...button.parentElement.querySelectorAll('.il-out.d-none')];
+    rows.forEach(row => row.classList.remove('d-none'));
+    button.remove();
+    (rows[0]?.querySelector('button') || document.getElementById('itemDetailModal')).focus();
+};
+
+const noteField = id => `<input type="text" id="${id}" class="form-control" placeholder="${esc(t('Notes'))}" aria-label="${esc(t('Notes'))}">`;
+
+function buildActiveCheckouts(checkouts) {
+    redraw(document.getElementById('active-checkouts-list'), checkouts.length ? outRows(checkouts.map(c => {
         const daysOut = Math.floor((Date.now() - new Date(c.checkedOutAt)) / 86400000);
-        const dayLabel = daysOut === 0 ? t('today') : tn(daysOut, '{0} day ago', '{0} days ago');
-        return `
-        <div class="border rounded p-2 mb-2">
-            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-                <div>
-                    <strong>${esc(holderText(c))}</strong>
-                    <span class="badge bg-secondary ms-1">x${c.quantity}</span>
-                    <span class="text-muted small ms-2">${dayLabel}</span>
-                    ${c.jobNumber ? `<span class="badge text-bg-light border ms-2">${t('Job {0}', esc(c.jobNumber))}</span>` : ''}
-                    ${c.notes ? `<span class="text-muted small ms-2">${esc(c.notes)}</span>` : ''}
-                </div>
-                ${_canWrite ? `
-                <div class="d-flex gap-2 align-items-center flex-wrap">
-                    <input type="text" id="ci-notes-${c.id}" class="form-control form-control-sm"
-                           style="width:140px" placeholder="${esc(t('Notes'))}">
-                    <button class="btn btn-sm btn-outline-success"
-                            onclick="handleCheckIn(${c.id}, ${!!c.check})">
-                        <i class="bi bi-box-arrow-in-down me-1"></i>${returnText(c)}
-                    </button>
-                    <button class="btn btn-sm btn-outline-danger"
-                            onclick="handleMarkLost(${c.id})">
-                        <i class="bi bi-x-circle me-1"></i>${t('Mark Lost')}
-                    </button>
-                </div>` : ''}
-            </div>
-        </div>`;
-    }).join('');
+        const when = daysOut === 0 ? t('today') : tn(daysOut, '{0} day ago', '{0} days ago');
+        return outRow({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, notes: c.notes },
+            _canWrite ? `<button type="button" class="btn btn-link il-link-risk" onclick="handleMarkLost(${c.id})">${t('Mark Lost')}</button>` : '',
+            _canBook ? `${noteField('ci-notes-' + c.id)}
+                <button type="button" class="btn il-btn" onclick="handleCheckIn(${c.id}, ${!!c.check})"><i class="bi bi-box-arrow-in-down"></i>${returnText(c)}</button>` : '');
+    })) : `<p class="text-muted mt-2">${t('No active checkouts.')}</p>`);
 }
 
 function buildLostCheckouts(checkouts) {
-    const section = document.getElementById('lost-checkouts-section');
-    if (!section) return;
-    if (!checkouts.length) {
-        section.classList.add('d-none');
-        return;
-    }
-    section.classList.remove('d-none');
-    const list = document.getElementById('lost-checkouts-list');
-    list.innerHTML = checkouts.map(c => {
-        const lostAt = c.checkedInAt ? window.fmtUtc(c.checkedInAt, 'date') : '-';
-        return `
-        <div class="border rounded p-2 mb-2 border-danger-subtle">
-            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-                <div>
-                    <strong>${esc(holderText(c))}</strong>
-                    <span class="badge bg-secondary ms-1">x${c.quantity}</span>
-                    <span class="text-muted small ms-2">${t('lost {0}', lostAt)}</span>
-                    ${c.jobNumber ? `<span class="badge text-bg-light border ms-2">${t('Job {0}', esc(c.jobNumber))}</span>` : ''}
-                    ${c.notes ? `<span class="text-muted small ms-2">${esc(c.notes)}</span>` : ''}
-                </div>
-                ${_canWrite ? `
-                <div class="d-flex gap-2 align-items-center flex-wrap">
-                    <input type="text" id="found-notes-${c.id}" class="form-control form-control-sm"
-                           style="width:140px" placeholder="${esc(t('Notes'))}">
-                    <button class="btn btn-sm btn-outline-success"
-                            onclick="handleMarkFound(${c.id})">
-                        <i class="bi bi-check-circle me-1"></i>${t('Mark Found')}
-                    </button>
-                    <button class="btn btn-sm btn-outline-danger"
-                            onclick="handleWriteOff(${c.id}, ${c.quantity})">
-                        <i class="bi bi-trash me-1"></i>${t('Write off')}
-                    </button>
-                </div>` : ''}
-            </div>
-        </div>`;
-    }).join('');
+    document.getElementById('lost-checkouts-section').classList.toggle('d-none', !checkouts.length);
+    redraw(document.getElementById('lost-checkouts-list'), checkouts.map(c => {
+        const when = t('lost {0}', c.checkedInAt ? window.fmtUtc(c.checkedInAt, 'date') : '-');
+        return outRow({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, notes: c.notes },
+            _canWrite ? `<button type="button" class="btn btn-link il-link-risk" onclick="handleWriteOff(${c.id}, ${c.quantity})">${t('Write off')}</button>` : '',
+            _canWrite ? `${noteField('found-notes-' + c.id)}
+                <button type="button" class="btn il-btn" onclick="handleMarkFound(${c.id})"><i class="bi bi-check-circle"></i>${t('Mark Found')}</button>` : '');
+    }).join(''));
 }
 
 function showViewMode() {
@@ -341,14 +320,14 @@ function showAlert(elId, msg, type) {
     const el = document.getElementById(elId);
     if (!el) return;
     clearTimeout(_alertTimer);
-    el.className = `alert alert-${type} mb-3`;
+    el.className = `alert alert-${type}`;
     fillAlert(el, msg);
     if (type === 'success') _alertTimer = setTimeout(() => clearAlert(elId), 3000);
 }
 
 function clearAlert(elId) {
     const el = document.getElementById(elId);
-    if (el) el.className = 'alert d-none mb-3';
+    if (el) el.className = 'alert d-none';
 }
 
 // Briefly pulse a stat number to signal a change: green for an increase, red for a decrease.
@@ -370,21 +349,20 @@ function esc(str) {
         .replace(/"/g, '&quot;');
 }
 
-// Render an expiry date (yyyy-MM-dd) with a colour-coded badge when it is
-// expired or expiring within 30 days, otherwise plain text.
-function formatExpiry(dateStr) {
-    const d = new Date(dateStr + 'T00:00:00');
-    if (isNaN(d)) return esc(dateStr);
+// Whole days from today to a date (yyyy-MM-dd), below 0 in the past; NaN when it is none
+function daysLeft(dateStr) {
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    const daysLeft = Math.round((d - today) / 86400000);
-    const pretty = d.toLocaleDateString(APP_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' });
-    if (daysLeft < 0) {
-        return `<span class="badge bg-danger">${t('Expired')}</span> <span class="text-muted small">${esc(pretty)}</span>`;
-    }
-    if (daysLeft <= 30) {
-        return `<span class="badge bg-warning text-dark">${tn(daysLeft, 'Expires in {0} day', 'Expires in {0} days')}</span> <span class="text-muted small">${esc(pretty)}</span>`;
-    }
-    return esc(pretty);
+    return Math.round((new Date(dateStr + 'T00:00:00') - today) / 86400000);
+}
+
+// An expiry date, with its state when it is expired or expires within 30 days
+function formatExpiry(dateStr) {
+    const left = daysLeft(dateStr);
+    if (isNaN(left)) return esc(dateStr);
+    const pretty = esc(new Date(dateStr + 'T00:00:00').toLocaleDateString(APP_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' }));
+    if (left > 30) return pretty;
+    return left < 0 ? `<span class="il-st il-st-bad"><i class="bi bi-calendar-x"></i>${t('Expired')}</span> <span class="text-muted">${pretty}</span>`
+        : `<span class="il-st il-st-warn"><i class="bi bi-clock-history"></i>${tn(left, 'Expires in {0} day', 'Expires in {0} days')}</span> <span class="text-muted">${pretty}</span>`;
 }
 
 // Show/hide a nav-tab list item by id. The tabs of the modules are hidden in the page; the parts show them.

@@ -1,0 +1,24 @@
+// keys.mjs: keys with the times a scanner sends them at, for the parts of t-n7.mjs and t-item-view.mjs.
+// A scanner's keys carry the time the scanner sent them, 4 ms apart, as the page reads them (event.timeStamp). Typed
+// one by one through the browser's remote protocol, a busy test machine could put more than 50 ms between them, and
+// the page would rightly take the first keys as typed by a person (#68). So the keys go out with fixed time stamps.
+// Nobody scans twice within a quarter of a second: keys less than 200 ms after the last one would go on with its code
+// (scan-keys.js), so the next scan starts 250 ms after it at the earliest, also when the answer came sooner.
+const cdps=new WeakMap(), lastKey=new WeakMap();
+const keyOf=c=>/[a-z]/i.test(c)?{code:'Key'+c.toUpperCase(),vk:c.toUpperCase().charCodeAt(0)}:/[0-9]/.test(c)?{code:'Digit'+c,vk:c.charCodeAt(0)}:c==='-'?{code:'Minus',vk:189}:c==='.'?{code:'Period',vk:190}:c===' '?{code:'Space',vk:32}:c==='/'?{code:'Slash',vk:191}:null;
+export async function scanKeys(page,code,gap=4){
+  await page.waitForTimeout(Math.max(0,(lastKey.get(page)??0)+250-Date.now()));
+  const t0=Date.now(); await sendKeys(page,[...code,'Enter'].map((key,i)=>[key,t0+2*i*gap]),gap);
+}
+// sendKeys(page, [[key, its time in ms (Date.now())], ...], held): the keys at their times, each held down for `held` ms
+export async function sendKeys(page,keys,held=4){
+  if(!cdps.has(page)) cdps.set(page,await page.context().newCDPSession(page));
+  const cdp=cdps.get(page), sent=[];
+  for(const [c,at] of keys){
+    const k=c==='Enter'?{code:'Enter',vk:13}:keyOf(c); if(!k) throw new Error('scanKeys: no key for '+JSON.stringify(c));
+    const base={key:c,code:k.code,windowsVirtualKeyCode:k.vk,nativeVirtualKeyCode:k.vk}, text=c==='Enter'?'\r':c;
+    sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyDown',text,unmodifiedText:text,...base,timestamp:at/1000}));
+    sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyUp',...base,timestamp:(at+held)/1000}));
+  }
+  await Promise.all(sent); lastKey.set(page,Math.max(Date.now(),keys.at(-1)[1]+2*held));
+}

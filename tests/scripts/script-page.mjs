@@ -9,11 +9,12 @@ const WEBROOT = fileURLToPath(new URL('../../server/wwwroot', import.meta.url)),
 export const webPath = name => webFile(WEBROOT, MODULE_SCRIPTS, name);
 
 // The item window and the edit window in the order of the page (pages/layout/tail.ts)
-export const ITEM_WINDOW = ['inventory-book.js', 'inventory-edit.js', 'inventory-detail.js'];
+export const ITEM_WINDOW = ['item-level.js', 'inventory-book.js', 'inventory-edit.js', 'inventory-detail.js'];
 
 // Loads scripts by their names under /js/ into an empty page. Every element exists and has the given value; elements: those given whole.
 export function load(scripts, values = {}, elements = {}) {
-    const element = id => elements[id] ?? ({ value: values[id] ?? '', dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {} });
+    const element = id => elements[id] ?? ({ value: values[id] ?? '', dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {},
+        setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [] });
     const page = { console, setTimeout, clearTimeout, URL, location: { search: '' }, APP_LOCALE: 'en', t: text => text, tn: (n, one, many) => many };
     page.window = page;
     page.addEventListener = () => {};

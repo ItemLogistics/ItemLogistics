@@ -4,57 +4,55 @@
 //   - the shells (shells/): each one of before is replaced by exactly one of now, in every record that names it
 //   - the versions in assets.json and in the entry setup-assets of first-run.json; an asset more or less only if NAMES has it
 //   - in the digest of a page the entries of ENTRIES, and those only: the frame's own links, buttons, headings, forms and
-//     tabs. Each may come or go as often as the list has it; one of `moved` only stands in another place, as often as before
+//     tabs, and alerts. Each may come or go as often as the list has it; one of `moved` only stands in another place, as often as before
+//   - a member more in an answer that MEMBERS has
 //   - a record more or less that NAMES has, another body of a page it names, and an empty value in a new column it names
 //   - a body of a page (fragments/) in which nothing but a text of BODIES became the other, once, in every record that names it
 // Everything else fails: a body or script part of a page, a status, a header, a value, a part file more or less. A record or
 // an asset that came or went is named, and those of both sides are compared all the same.
 // Prints the lines of the shells that came and went, each with the number of shells, so a review sees what the frame
-// changed. Exit 1 on any other difference. A pull request that changes the entries of the frame writes them into ENTRIES, and
-// the assets and records that come or go with it into NAMES, and what changes in the body of a page into BODIES.
+// changed. Exit 1 on any other difference. A pull request that changes the entries of the frame writes them into ENTRIES, a
+// member more in an answer into MEMBERS, the assets and records that come or go with it into NAMES, and what changes in the
+// body of a page into BODIES.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+const FORM = '{"method":"get","action":null,"fields":[]}';
 /** What a page digest may lose and gain in this change, and what may move, by part: the exact entries, a form as its JSON text. */
 export const ENTRIES = {
     nav: { lost: [], gained: [] },
-    // The desk field in place of the scan button, with two buttons of its own
-    buttons: { lost: ['Quick Scan', 'Schnellscan'], gained: ['Open Camera', 'Kamera öffnen', 'Scan several', 'Mehrere scannen'] },
-    headings: { lost: [], gained: [] }, forms: { lost: [], gained: [] }, tabs: { lost: [], gained: [] },
+    // The item window (U5): the way back on a phone, two ways to the product data, buttons with a word in place of a sign
+    buttons: {
+        lost: ['Product Details', 'Produktdetails', 'Consume (use stock)', 'Verbrauchen (Bestand verringern)', 'Restock (add stock)', 'Auffüllen (Bestand erhöhen)'],
+        gained: ['Back', 'Zurück', 'Product Details #modal-image-col', 'Produktdetails #modal-image-col', 'Product Details #item-product', 'Produktdetails #item-product',
+            'Consume stock', 'Verbrauchen', 'Refill', 'Auffüllen', 'Close', 'Schließen',
+            'Check Out', 'Ausleihen'],    // the form that Staff has now too
+    },
+    // Its name and the parts of its tab "General" are headings now, and what books is a form that Enter sends
+    headings: { lost: [], gained: ['Loading...', 'Wird geladen…', 'Check Out', 'Ausleihen', 'Active Checkouts', 'Aktive Ausleihen', 'Lost Items', 'Verlorene Artikel', 'Adjust Stock', 'Bestand anpassen'] },
+    forms: { lost: [], gained: [FORM, FORM] },
+    tabs: { lost: [], gained: [] },
+    // Its scan warning is a hint of ours, no alert of Bootstrap
+    alerts: { lost: ['Warning:', 'Achtung:'], gained: [] },
 };
+
+/** The members an answer may gain in this change, each only in an object that also has the member named after it. */
+export const MEMBERS = { description: 'metadataDescription' };
 
 /**
  * The assets and the records ("file: record", or "file: name|" for a case with every identity) that came and went in this
  * change, the records whose page has another body, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    assets: { lost: [], gained: ['/css/desk.css', '/js/desk-field.js', '/js/desk-scan.js'] },
-    records: { lost: [], gained: ['search-limit|', 'search-limit-wrong|'].map(name => `inventory.json: ${name}`) },
+    assets: { lost: [], gained: ['/css/item.css', '/js/item-level.js'] },
+    records: { lost: [], gained: [] },
     bodies: [], columns: {},
 };
 const listed = (list, name) => list.some(n => n === name || (n.endsWith('|') && name.startsWith(n)));
 
 /** What changed in the body of a page: [the text of before, the text of now], as the fragments have it. */
-export const BODIES = ['Enter SKU / scan', 'SKU eingeben / scannen'].map(hint => {
-    // The overview loses its scan field, and with it the box around the field and the scan button
-    const button = `<button class="btn btn-sm btn-primary" onclick="openScannerModal(null)" title="${hint[0] === 'E' ? 'Scan barcode' : 'Barcode scannen'}">
-<i class="bi bi-upc-scan me-1">
-</i>
-"${hint[0] === 'E' ? 'Scan' : 'Scannen'}"
-</button>
-`;
-    return [`<div class="d-flex gap-2 align-items-center quick-sku-bar">
-<div class="input-group input-group-sm quick-sku" style="width:220px">
-<input class="form-control" id="quick-sku" placeholder="${hint}" type="text">
-<button class="btn btn-outline-secondary" onclick="openScannerModal(document.getElementById('quick-sku').value)">
-<i class="bi bi-search">
-</i>
-</button>
-</div>
-${button}</div>
-`, button];
-});
+export const BODIES = [];
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isDigest = v => isObject(v) && Array.isArray(v.nav) && Array.isArray(v.buttons) && Array.isArray(v.forms);
@@ -103,7 +101,8 @@ export function compareValue(was, now, shells, entries = ENTRIES, path = '', { b
     if (!isObject(was) || !isObject(now)) return Array.isArray(was) && Array.isArray(now) && was.length === now.length
         ? was.flatMap((v, i) => compareValue(v, now[i], shells, entries, `${path}[${i}]`, { bodies, columns })) : [`${path || 'the record'} changed`];
     now = withoutNew(now, path, columns);
-    if (Object.keys(was).join('\n') !== Object.keys(now).join('\n')) return [`${path || 'the record'}: other fields`];
+    const more = Object.keys(now).filter(key => !(key in was) && MEMBERS[key] in now);
+    if (Object.keys(was).join('\n') !== Object.keys(now).filter(key => !more.includes(key)).join('\n')) return [`${path || 'the record'}: other fields`];
     const digest = isDigest(was) && isDigest(now);
     return Object.keys(was).flatMap(key => {
         const at = path ? `${path}.${key}` : key;
@@ -112,6 +111,8 @@ export function compareValue(was, now, shells, entries = ENTRIES, path = '', { b
             if (now[key] && shells.replaced?.get(was[key]) === now[key]) return [];
             if (bodies) { bodies.add(was[key]).add(now[key]); return []; }
         }
+        // shown: the alerts of the page after a write (lib/writes.mjs)
+        if (key === 'shown' && Array.isArray(was[key]) && Array.isArray(now[key])) return comparePart('alerts', was[key], now[key], entries).map(p => `${at}: ${p}`);
         if (digest && key in entries) return comparePart(key, was[key], now[key], entries).map(p => `${path}: ${p}`);
         return compareValue(was[key], now[key], shells, entries, at, { bodies, columns });
     });
