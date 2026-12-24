@@ -244,16 +244,15 @@ h3, .h3, h4, .h4 { font-size: 16px; }
     border: 1px solid var(--il-tone) !important;
     padding-block: calc(var(--bs-badge-padding-y) - 1px);
 }
-/* The colours somebody chose for a category or a tag, and those of the persons, carry white text: a shade below it, so that
-   it is read on each of them */
-.badge[style*="background"]:not(.text-dark), .client-list-avatar { box-shadow: inset 0 0 0 5rem rgb(0 0 0 / .45); }
+/* The colours somebody chose for a category or a tag carry white text: a shade below it, so that it is read on each of them */
+.badge[style*="background"]:not(.text-dark) { box-shadow: inset 0 0 0 5rem rgb(0 0 0 / .45); }
 
 /* The colours to choose from: each is seen on a light and on a dark sheet */
 .swatch-btn { box-shadow: 0 0 0 1px var(--il-edge); }
 
 /* ── Sheets: what lies on the page ─── */
 /* Pages without the frame (the Terminal, the first setup) have the same ground as the others */
-body.bg-body-tertiary, .min-vh-100.bg-body-tertiary { background-color: var(--il-ground) !important; }
+body.bg-body-tertiary { background-color: var(--il-ground) !important; }
 .card {
     --bs-card-bg:                  var(--il-sheet);
     --bs-card-border-color:        var(--il-line);

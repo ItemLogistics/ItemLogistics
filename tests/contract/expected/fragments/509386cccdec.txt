@@ -1,0 +1,281 @@
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Kunden"
+</h1>
+<div>
+<button class="btn il-btn" data-bs-target="#clientImportModal" data-bs-toggle="modal" type="button">
+<i aria-hidden="true" class="bi bi-upload">
+</i>
+"Importieren"
+</button>
+<button class="btn il-btn il-btn-go" onclick="openClientEdit(null)" type="button">
+<i aria-hidden="true" class="bi bi-person-plus">
+</i>
+"Kunde hinzufügen"
+</button>
+</div>
+</div>
+<div aria-labelledby="client-import-title" class="modal fade il-win" id="clientImportModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="client-import-title">
+"Kunden aus CSV importieren"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<form action="/Clients?handler=ImportCsv" enctype="multipart/form-data" method="post">
+<div class="modal-body">
+<p class="text-muted small mb-3">
+"CSV-Spalten (Kopfzeile erforderlich):"
+<br>
+<code>
+"FirstName, LastName, Number, Phone, Email, DateOfBirth, Address, Notes"
+</code>
+<br>
+"Die Spalten sind durch Kommas oder durch Semikolons getrennt. Auch deutsche Spaltennamen sind möglich, und die Meldung nach dem Import nennt die nicht verwendeten Spalten."
+<br>
+"Nur ein Name ist nötig, auch eine einzelne Spalte"
+<code>
+"Name"
+</code>
+"reicht aus. Datumsangaben in der Form <date> oder <date>. Kunden, deren Name bereits vorhanden ist, werden übersprungen."
+<code>
+"Number"
+</code>
+"ist die Kundennummer. Jede gehört nur zu einem Kunden."
+</p>
+<div class="il-form">
+<label for="client-csv">
+"CSV-Datei"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input accept=".csv,text/csv" class="form-control" id="client-csv" name="csvFile" required="" type="file">
+<div class="il-full">
+<div class="form-check">
+<input class="form-check-input" id="client-csv-numbers" name="giveNumbers" onchange="document.getElementById('client-csv-template').disabled = !this.checked" type="checkbox" value="true">
+<label class="form-check-label" for="client-csv-numbers">
+"Einträgen ohne Nummer eine Nummer geben"
+</label>
+</div>
+<select aria-label="Nummernvorlage" class="form-select mt-1 d-none" disabled="" id="client-csv-template" name="numberTemplateId">
+<option value="2">
+"C-0002"
+</option>
+</select>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn il-btn il-btn-go" type="submit">
+"Importieren"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<section aria-label="Kunden" class="il-sheet il-inv">
+<form class="il-inv-order" method="get">
+<div class="il-inv-search">
+<input aria-label="Suche" autocomplete="off" class="form-control" name="q" placeholder="Name, Telefon oder Kundennummer…" type="search">
+<button aria-label="Suche" class="btn il-btn il-btn-sq" title="Suche" type="submit">
+<i aria-hidden="true" class="bi bi-search">
+</i>
+</button>
+</div>
+<span class="il-inv-count">
+<span>
+"1 Kunde"
+</span>
+</span>
+</form>
+<table class="il-cl">
+<thead>
+<tr>
+<th scope="col">
+"Name"
+</th>
+<th scope="col">
+"Telefon"
+</th>
+<th class="il-cl-more" scope="col">
+"Adresse"
+</th>
+<th class="il-cl-more" scope="col">
+"Geburtsdatum"
+</th>
+</tr>
+</thead>
+<tbody id="clients-tbody">
+<tr class="il-line" data-client-id="1">
+<td>
+<button class="il-cl-name" type="button">
+<span aria-hidden="true" class="client-list-avatar" data-name="Ada Example">
+</span>
+<span>
+<b>
+"Ada Example"
+</b>
+<small>
+"C-0001"
+</small>
+</span>
+</button>
+</td>
+<td class="il-cl-phone">
+"+49 30 1234567"
+</td>
+<td class="il-cl-more">
+</td>
+<td class="il-cl-more">
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<div aria-labelledby="view-title" class="modal fade il-win il-cl-win" id="clientViewModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<span aria-hidden="true" class="client-list-avatar d-none" id="view-avatar">
+</span>
+<h2 class="modal-title" id="view-title">
+"Kunde"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body" id="view-modal-body">
+</div>
+<div class="modal-footer">
+<button class="btn il-btn il-btn-risk" id="view-delete-btn" type="button">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+"Löschen"
+</button>
+<button class="btn il-btn" id="view-edit-btn" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+"Bearbeiten"
+</button>
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Schließen"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="edit-modal-title" class="modal fade il-win" id="clientEditModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="edit-modal-title">
+"Kunde"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="d-none alert py-2 px-3 mb-3" id="client-edit-alert" role="alert">
+</div>
+<div class="il-form">
+<label for="edit-firstname">
+"Vorname"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<div>
+<input class="form-control" id="edit-firstname" type="text">
+<div class="text-danger small d-none mt-1" id="edit-firstname-err">
+"Erforderlich."
+</div>
+</div>
+<label for="edit-lastname">
+"Nachname"
+</label>
+<input class="form-control" id="edit-lastname" type="text">
+<label for="edit-number">
+"Kundennummer"
+</label>
+<div>
+<input autocomplete="off" class="form-control" id="edit-number" maxlength="50" placeholder="Eingeben oder scannen…" type="text">
+<select aria-label="Nummernvorlage" class="form-select mt-1 d-none" id="edit-number-template">
+</select>
+</div>
+<label for="edit-phone">
+"Telefon"
+</label>
+<input class="form-control" id="edit-phone" type="tel">
+<label for="edit-email">
+"E-Mail"
+</label>
+<input class="form-control" id="edit-email" type="email">
+<label for="edit-address">
+"Adresse"
+</label>
+<input class="form-control" id="edit-address" type="text">
+<label for="edit-dob">
+"Geburtsdatum"
+</label>
+<input class="form-control" id="edit-dob" type="date">
+<label for="edit-notes">
+"Notizen"
+</label>
+<textarea class="form-control" id="edit-notes" rows="3">
+</textarea>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn il-btn il-btn-go" id="btn-save-client" onclick="saveClient()" type="button">
+<i aria-hidden="true" class="bi bi-floppy">
+</i>
+"Speichern"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="client-delete-title" class="modal fade il-win" id="clientDeleteModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="client-delete-title">
+"Kunde löschen"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="d-none alert alert-danger py-2 px-3 mb-3" id="client-delete-alert" role="alert">
+</div>
+<p class="il-cl-question">
+<strong id="delete-client-name">
+</strong>
+"löschen? Das lässt sich nicht rückgängig machen."
+</p>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn il-btn il-btn-risk" id="btn-delete-client" onclick="deleteClient()" type="button">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+"Löschen"
+</button>
+</div>
+</div>
+</div>
+</div>

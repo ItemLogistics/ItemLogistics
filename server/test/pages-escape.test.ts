@@ -194,7 +194,7 @@ test('the Clients page (#65 step 10f): no text of a client, the search or a mess
     for (const [field, change] of Object.entries(CLIENTS)) {
         const page = (v: string): string => {
             const { client, view } = change(v);
-            const rows = join([...clientRows(ctx, true, [{ ...CLIENT, ...client }])]);
+            const rows = join([...clientRows(ctx, [{ ...CLIENT, ...client }])]);
             return clientsPage(ctx, { ...VIEW, ...view }, rows).toString();
         };
         const plain = structure(page(PLAIN));

@@ -149,7 +149,7 @@ export function registerClientRoutes(app: Hono, deps: PageDeps, texts: Texts, no
                 ? numberTemplates(d).filter((n) => n.kind === CLIENT_NUMBER).map((n) => ({ id: n.id, next: freeNumbers(d, n, 1)[0]!.number })) : [],
         }));
         const view = { ...shown, canManage, query, count: clients.length, open: routeInt(first('open') ?? ''), imported: text('imported'), problem: text('problem') };
-        const parts = await renderParts((rows) => clientsPage(ctx, view, rows), clientRows(ctx, canManage, clients), c.req.raw.signal);
+        const parts = await renderParts((rows) => clientsPage(ctx, view, rows), clientRows(ctx, clients), c.req.raw.signal);
         tokenHeaders(c);
         return partsResponse(c, parts);
     });

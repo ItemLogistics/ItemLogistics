@@ -32,8 +32,8 @@ await scan('GIBTSNICHT'); await page.waitForTimeout(700);
 ok(await vis('#not-found') && !(await vis('#item-edit-link')) && !(await vis('#item-stock-badge').catch(()=>false)),'not found: nothing left of the last item');
 await page.evaluate(()=>bootstrap.Modal.getInstance(document.getElementById('scannerModal')).hide()); await page.waitForTimeout(500);
 // clients page delete
-await page.goto('/Clients'); await page.locator('[onclick^="confirmDeleteClient"][data-name*="Neil"]').click(); await page.waitForTimeout(500);
-ok((await page.locator('.modal.show, body').first().innerText()).includes('O\'Neil "<b>x</b>"')||dlg.some(d=>d.includes("O'Neil")),'client delete question', dlg.join());
+await page.goto('/Clients'); await page.locator('#clients-tbody button',{hasText:"O'Neil"}).click(); await page.click('#view-delete-btn'); await page.waitForTimeout(500);
+ok((await page.locator('#clientDeleteModal').innerText()).includes('O\'Neil "<b>x</b>"')||dlg.some(d=>d.includes("O'Neil")),'client delete question', dlg.join());
 // settings: names
 for (const [tab,h] of [['categories','AddCategory'],['tags','AddTag']]) {
   await page.goto('/Settings?tab='+tab); const tok=await page.locator('input[name=__RequestVerificationToken]').first().inputValue();

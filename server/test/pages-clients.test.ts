@@ -41,7 +41,7 @@ function database(t: TestContext): string {
     addClient(file, 2, 'Özgür', null);
     return file;
 }
-const names = (page: string): string[] => [...page.matchAll(/<div class="client-list-avatar" data-name="([^"]*)">/g)].map((m) => m[1]!);
+const names = (page: string): string[] => [...page.matchAll(/<span class="client-list-avatar" data-name="([^"]*)" aria-hidden="true">/g)].map((m) => m[1]!);
 const block = (page: string, id: string): unknown => JSON.parse(page.match(new RegExp(`<script type="application/json" id="${id}">(.*?)</script>`, 's'))![1]!);
 
 function form(csv: string | Uint8Array | null, fields: Record<string, string> = {}): FormData {
@@ -65,9 +65,13 @@ test('every signed-in role reads the list; only Admin and Manager can change it'
         const text = await page('/Clients', { roles });
         assert.deepEqual(names(text), ['Özgür', 'Ada Example'], roles);
         const manages = roles === 'Admin' || roles === 'Manager';
-        for (const part of ['openClientEdit(null)', 'id="clientImportModal"', 'confirmDeleteClient(', 'id="view-edit-btn"', 'name="__RequestVerificationToken"'])
+        for (const part of ['openClientEdit(null)', 'id="clientImportModal"', 'id="view-delete-btn"', 'id="view-edit-btn"', 'id="clientEditModal"', 'id="clientDeleteModal"', 'name="__RequestVerificationToken"'])
             assert.equal(text.includes(part), manages || (part.startsWith('name=') && /Auth\/Logout/.test(text)), `${roles} ${part}`);
         assert.ok(text.includes('2 clients'));
+        // A row only opens its client: one button for the keyboard, the name; nobody deletes from the list
+        const rows = [...text.matchAll(/<tr class="il-line" data-client-id="(\d+)">(.*?)<\/tr>/gs)];
+        assert.deepEqual(rows.map((r) => [r[1], r[2]!.match(/<button/g)!.length]), [['2', 1], ['1', 1]], roles);
+        assert.match(rows[1]![2]!, /<b>Ada Example<\/b> <small>C-1<\/small>.*>555-1<.*>Main St 1<.*>Feb 3, 1990</s);
     }
     assert.match(await page('/Clients', { lang: 'de' }), /<title>Kunden - ItemLogistics<\/title>/);
 });
@@ -77,8 +81,11 @@ test('the search: the clients found, the text kept in its field, and what a blan
     for (const [query, found] of [['?q=c-1', ['Ada Example']], ['?q=%C3%B6zg', ['Özgür']], ['?Q=555', ['Ada Example']], ['?q=nobody', []], ['?q=%20', ['Özgür', 'Ada Example']], ['?q=', ['Özgür', 'Ada Example']]] as const)
         assert.deepEqual(names(await page(`/Clients${query}`)), [...found], query);
     const none = await page('/Clients?q=%22%3E%3Cb%3E');
-    assert.ok(none.includes('value="&quot;&gt;&lt;b&gt;"') && none.includes('Nothing matches the filter. <a href="/Clients">Clear filters</a>') && !none.includes('No clients found.')
+    assert.ok(none.includes('value="&quot;&gt;&lt;b&gt;"') && /Nothing matches the filter\.<\/p>\s*<div><a class="btn il-btn" href="\/Clients">Clear filters<\/a>/.test(none) && !none.includes('No clients found.')
         && !none.includes('"><b>'));
+    // With a hit the way back stands beside the number of clients
+    assert.match(await page('/Clients?q=c-1'), /<span>1 client<\/span>\s*<a href="\/Clients">Clear filters<\/a>/);
+    assert.ok(!(await page('/Clients')).includes('Clear filters'));
     // Without a client and without a search it stays the empty list
     const empty = await serve(signinDb(t)).page('/Clients');
     assert.ok(empty.includes('No clients found.') && !empty.includes('Nothing matches'));
