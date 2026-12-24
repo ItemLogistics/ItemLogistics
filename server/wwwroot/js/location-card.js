@@ -52,15 +52,15 @@ window.showLocationCard = function (box, location, item, look, on) {
     }).join('');
     var n = home.length;
     var heading = location.check ? (n ? tn(n, '{0} item is in check here:', '{0} items are in check here:') : t('Nothing is in check here.'))
-        : n ? tn(n, '{0} item has its place here:', '{0} items have their place here:') : t('Nothing has its place here.');
+        : n ? tn(n, '{0} item has its place here:', '{0} items have their place here:') : pieces.length ? '' : t('Nothing has its place here.');
 
     box.classList.add('text-break');
     box.innerHTML = '<div class="' + look.title + ' mb-2"><i class="bi bi-geo-alt text-primary me-1"></i>' + escHtml(location.name) +
         (location.check ? ' <span class="badge bg-info text-dark fs-6">' + t('Check place') + '</span>' : '') + '</div>' +
         offer +
-        '<div class="text-muted small mb-1" data-heading>' + heading + '</div>' +
+        '<div class="text-muted small mb-1' + (heading ? '' : ' d-none') + '" data-heading>' + heading + '</div>' +
         '<div class="d-grid gap-1">' + rows + '</div>' +
-        (pieces.length ? '<div class="text-muted small mt-3 mb-1">' + t('Single pieces here:') + '</div><div class="d-grid gap-1" data-pieces>' + pieceRows + '</div>' : '');
+        (pieces.length ? '<div class="text-muted small mb-1' + (n ? ' mt-3' : '') + '">' + t('Single pieces here:') + '</div><div class="d-grid gap-1" data-pieces>' + pieceRows + '</div>' : '');
 
     box.querySelectorAll('[data-item]').forEach(function (button) {
         var held = location.contents.find(function (r) { return r.id === +button.dataset.item; });
