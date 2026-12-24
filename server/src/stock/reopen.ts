@@ -6,16 +6,21 @@
 // name it has by now. locations.ts lets no place go, or be no check place any more, that something is in check at; a record just
 // released does not hold it, so it is not opened again without its check place. Its release sent no event, so its way back sends
 // none either; for any other record a receiver gets the checkout again, marked as undone.
-import { get, int, run } from '../db/sqlite.ts';
+//
+// A return can also have said which numbered piece came back (#10, linkUnit in unit-write.ts). Its way back takes that away again
+// (unlink), or a click on the wrong person would leave the piece with somebody who never had it; the record then names again what
+// it named before, a piece whose number was removed or none. Of several pieces this one was split off for it, and it stays a checkout of its own: the same person has as many as before.
+import { all, get, int, run } from '../db/sqlite.ts';
 import { apiDate } from '../lib/answers.ts';
 import { moment } from '../lib/ef-date.ts';
 import { Refused, type StockChange } from './change.ts';
 import { isCheckPlace, isMarked, marksOf, storedHolder } from './check-places.ts';
-import { RECORD_COLUMNS, recordRow, type RecordRow } from './dto.ts';
+import { RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
 import { itemPayload, setCheckedOut, type Booked } from './records.ts';
-import { freeAndAvailable, hasPiece, itemText, pieceCounts, unitById } from './units.ts';
+import { linkedText } from './unit-write.ts';
+import { freeAndAvailable, hasPiece, itemText, pieceCounts, UNIT_LOG, unitById, unitsOf } from './units.ts';
 
 /** How long after a return it can be undone. */
 export const UNDO_MS = 10 * 60_000;
@@ -26,6 +31,8 @@ export interface Reopen {
     readonly checkedInAt: string | null;
     /** The note of the record from before the return. */
     readonly notes: string | null;
+    /** The return said which piece came back: the record does not name it any more. Refused if it was known before. */
+    readonly unlink?: boolean | null;
 }
 
 /** A return into a check place put the same pieces on a record there, at the same time: they would be out twice. */
@@ -42,6 +49,20 @@ function areThere(change: StockChange, item: StockItem, record: RecordRow): bool
     return Math.min(availableOf(item), pieceCounts(change.db, item)?.withoutNumber ?? Infinity) >= record.quantity;
 }
 
+/**
+ * If the return of the record was the booking that said which piece it is: what the record named before. Else undefined. The log line of
+ * that booking says it, with the time of the return. A list can have returned other pieces of the item then, so it must be this one.
+ */
+function namedBefore(change: StockChange, item: StockItem & { readonly name: string }, record: RecordRow): RecordUnit | null | undefined {
+    if (record.unit === null) return undefined;
+    const lines = new Set(all(change.db, `SELECT "Details" FROM "ActivityLogs" WHERE "Action" = ? AND "EntityType" = 'InventoryItem' AND "EntityId" = ? AND "Timestamp" = ?`,
+        UNIT_LOG.linked, int(record.itemId), record.checkedInAt).map((r) => r['Details']));
+    if (lines.has(linkedText(item, record, null))) return null;
+    const before = unitsOf(change.db, item.id).find((u) => lines.has(linkedText(item, record, u)));
+    // A number that was entered again meanwhile is a piece of its own now
+    return before && (before.retired ? { id: before.id, serialNumber: before.serialNumber } : null);
+}
+
 /** The check place a released record goes back to, null for a record that was not in check, undefined when it is none any more. */
 function checkPlaceOf(change: StockChange, record: RecordRow): string | null | undefined {
     if (!isMarked(change.db, record.id)) return null;
@@ -50,7 +71,7 @@ function checkPlaceOf(change: StockChange, record: RecordRow): string | null | u
 }
 
 /** The return of a record is undone. */
-export function reopen(change: StockChange, { recordId, checkedInAt, notes }: Reopen): Booked {
+export function reopen(change: StockChange, { recordId, checkedInAt, notes, unlink }: Reopen): Booked {
     const no = (): Refused => new Refused(change.t('This check-in can no longer be undone.'));
     const row = get(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."Id" = ?`, int(recordId));
     if (row === undefined) throw new Refused(change.t('Checkout record not found.'));
@@ -60,16 +81,19 @@ export function reopen(change: StockChange, { recordId, checkedInAt, notes }: Re
     const item = itemById(change.db, old.itemId);
     if (item === null || item.type !== REUSABLE || wentIntoCheck(change, old) || !areThere(change, item, old)) throw no();
     const place = checkPlaceOf(change, old);
-    if (place === undefined) throw no();
+    const unit = unlink === true ? namedBefore(change, item, old) : old.unit;
+    if (place === undefined || unit === undefined) throw no();
 
-    const record = { ...old, checkedInAt: null, notes, checkedOutBy: place === null ? old.checkedOutBy : storedHolder(place) }, what = itemText(item, record);
-    run(change.db, 'UPDATE "CheckoutRecords" SET "CheckedInAt" = NULL, "Notes" = ?, "CheckedOutBy" = ? WHERE "Id" = ?', notes, record.checkedOutBy, int(record.id));
+    const record = { ...old, unit, checkedInAt: null, notes, checkedOutBy: place === null ? old.checkedOutBy : storedHolder(place) }, what = itemText(item, record);
+    const without = unit === old.unit ? '' : `, without S/N ${old.unit!.serialNumber}`;
+    run(change.db, 'UPDATE "CheckoutRecords" SET "CheckedInAt" = NULL, "Notes" = ?, "CheckedOutBy" = ?, "UnitId" = ? WHERE "Id" = ?',
+        notes, record.checkedOutBy, unit === null ? null : int(unit.id), int(record.id));
     setCheckedOut(change, item, item.checkedOut + record.quantity);
     if (place !== null) {
-        change.log('CheckInUndone', item.id, `${record.quantity}x '${what}' in check again at '${place}'`);
+        change.log('CheckInUndone', item.id, `${record.quantity}x '${what}' in check again at '${place}'${without}`);
         return { record, item };
     }
-    change.log('CheckInUndone', item.id, `'${record.checkedOutBy}' has ${record.quantity}x '${what}' again`);
+    change.log('CheckInUndone', item.id, `'${record.checkedOutBy}' has ${record.quantity}x '${what}' again${without}`);
     change.event('item.checkout', {
         item: itemPayload(item), actor: change.actor.username, checkedOutBy: record.checkedOutBy, quantity: record.quantity,
         ...(record.unit === null ? {} : { serialNumber: record.unit.serialNumber }), undone: true,

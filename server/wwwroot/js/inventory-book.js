@@ -183,9 +183,12 @@ function handleCheckOut() {
         document.getElementById('co-client-err').classList.toggle('d-none', !!by);
         if (!by) { document.getElementById('co-by').focus(); return; }
 
-        const res = await bookItem('checkout', { itemId: item.id, checkedOutBy: by, clientId, quantity: qty, notes, jobNumber: jobNumberFrom('co-job') });
+        // The piece with a serial number that was chosen (#10, item-units.js)
+        const unitId = Number(document.getElementById('co-unit')?.value) || undefined;
+        const res = await bookItem('checkout', { itemId: item.id, checkedOutBy: by, clientId, quantity: qty, notes, jobNumber: jobNumberFrom('co-job'), unitId });
+        if (res.success && unitId) window.itemUnits?.booked(unitId);
         if (res.success) await item.done(t('Checked out successfully.')); else item.failed(res.error || t('Check out failed.'));
-    }, { fields: { 'co-by': '', 'co-client-id': '', 'co-notes': '', 'co-job': '', 'co-qty': '1' } });
+    }, { fields: { 'co-by': '', 'co-client-id': '', 'co-notes': '', 'co-job': '', 'co-qty': '1', 'co-unit': '', 'co-serial': '' } });
 }
 
 // Books on one record with the note typed beside it (field: ci-notes- or found-notes-), then shows what is true now.
@@ -201,8 +204,8 @@ function bookRecord(action, recordId, field, done, failed) {
 function handleCheckIn(recordId, check) {
     return forItem(`checkin ${recordId}`, async item => {
         const typed = (document.getElementById('ci-notes-' + recordId)?.value || '').trim(), { name, activeCheckouts } = _currentItemData;
-        const before = activeCheckouts?.find(c => c.id === recordId)?.notes, res = await bookItem('checkin', { recordId, notes: typed });
-        if (res.success) await item.done(check ? t('Back in stock.') : t('Checked in successfully.'), undoOffer(res.answer, { name, check, typed, before }));
+        const before = activeCheckouts?.find(c => c.id === recordId)?.notes, res = await bookItem('checkin', { recordId, notes: typed }), of = res.answer?.unit;
+        if (res.success) await item.done(check ? t('Back in stock.') : t('Checked in successfully.'), undoOffer(res.answer, { name: of ? `${name} (${serialText(res.answer)})` : name, check, typed, before }));
         else item.failed(res.error || t('Check in failed.'));
     }, { lock: `record ${recordId}`, once: true });
 }

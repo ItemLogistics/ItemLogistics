@@ -50,7 +50,11 @@
         else if (key === 'F4') returnOf(s.itemType).focus();
         else {
             const kind = s.itemType === 'Kit' ? 'kit-co' : 'co', hasClient = !!document.getElementById(kind + '-client-id').value;
-            into(document.getElementById(kind + (hasClient ? '-qty' : '-by')));
+            const qty = document.getElementById(kind + '-qty'), choose = document.querySelector('#serials-section [data-choose]');
+            // A piece with a serial number is one: nothing to count, Enter on the button books. Without one chosen the form may wait for it (item-units.js)
+            if (kind === 'co' && choose && document.getElementById('co-choose')) choose.focus();
+            else if (hasClient && qty.disabled) formOf(s.itemType).querySelector('[type=submit]').focus();
+            else into(hasClient ? qty : document.getElementById(kind + '-by'));
         }
     }
 

@@ -274,6 +274,7 @@ export function terminalPage(ctx: PageContext): Html {
 
     </div>
 
+    <div id="toast-container" class="position-fixed bottom-0 end-0 p-3" style="z-index:1200"></div>
     ${jsonData('app-config', { tz: ctx.shell.tz, modules: { ...ctx.modules } })}
     <script src="/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="${a.asset('/js/app-config.js')}"></script>
@@ -281,6 +282,8 @@ export function terminalPage(ctx: PageContext): Html {
     <script src="${a.asset('/js/site.js')}"></script>
     <script src="${a.asset('/js/tag-input.js')}"></script>
     <script src="${a.asset('/js/location-card.js')}"></script>
+    <script src="${a.asset('/js/unit-card.js')}"></script>
+    <script src="${a.asset('/js/check-in-undo.js')}"></script>
     <script src="${a.asset('/js/client-pick.js')}"></script>
     <script src="${a.asset('/js/scan-pieces.js')}"></script>
     <script src="${a.asset('/js/scan-list-core.js')}"></script>

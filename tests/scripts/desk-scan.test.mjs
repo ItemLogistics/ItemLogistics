@@ -225,7 +225,7 @@ test('a hit chosen while the window closes waits for it, and keys that come mean
     assert.equal(page.deskBusy(), true);
     await page.scan('CCCC');
     await page.wait(2000);
-    assert.deepEqual(page.log, ['item 7', 'desk: No item found: CCCC, add'], 'its scan is looked up after it');
+    assert.deepEqual(page.log, ['item 7 piece 31', 'desk: No item found: CCCC, add'], 'its scan is looked up after it');
 });
 
 test('the page is not loaded anew over a scan that came while the window closed, but over older text', async () => {

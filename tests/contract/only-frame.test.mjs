@@ -2,7 +2,7 @@
 // node --test tests/contract/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changedBodies, compareBodies, compareFile, compareNames, comparePart, compareShells, compareValue, lineChanges, withoutWindows } from './only-frame.mjs';
+import { changedBodies, compareBodies, compareFile, compareNames, comparePart, compareShells, compareValue, lineChanges, NAMES as IN_USE, withoutWindows } from './only-frame.mjs';
 
 const print = (shell, body = 'b1') => ({ status: 200, type: 'text/html', fingerprint: { shell, body, scripts: 's1', page: { title: 'T' } } });
 const digest = (nav, buttons) => ({ status: 200, body: { title: 'T', nav, forms: [], headings: [], tabs: [], buttons } });
@@ -26,7 +26,8 @@ test('refused: a shell that is split, two that become one, a shell file nobody n
     assert.match(compareShells(compare({}).shells, ['old1', 'old2'], ['old1', 'old2', 'more']).join(), /more: named and there do not agree now/);
 });
 
-test('a page with a frame of its own has one more shell and another body; the other pages keep theirs', () => {
+test('a page with a frame of its own has one more shell and another body; the other pages keep theirs', t => {
+    const { apart } = IN_USE; IN_USE.apart = ['/Inventory']; t.after(() => { IN_USE.apart = apart; });
     const own = (shell, body, active) => { const p = print(shell, body); p.fingerprint.page.active = [active]; return p; };
     const run = (now, links = { apart: ['/Inventory'] }) => {
         const shells = Object.assign(new Map(), { apart: new Map(), drawn: new Set() }), was = { i: own('old', 'b1', '/Inventory'), c: own('old', 'b2', '/Clients') };

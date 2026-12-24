@@ -12,6 +12,7 @@ const kitsPart = () => itemParts.find(part => part.module === 'kits');
 let _currentItemId = null;    // null while the window is closed or the panel empty
 let _needsReload = false;    // something was booked in the window since the page was loaded, for whichever item
 let _itemReady = Promise.resolve();    // when the item opened last is read
+let _currentUnit = null;    // the piece with a serial number the open item was scanned as (#10, item-units.js)
 let _editNext = null;    // the item to edit once the view window has closed
 let _detailModal = null;
 let _canWrite = false;   // Admin and Manager
@@ -66,14 +67,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// how: { wait: ms before the item is read, for who goes on through the list, isStep: item-panel.js }
+// how: { wait: ms before the item is read, for who goes on through the list, isStep: item-panel.js, unit: the piece of it that was scanned }
 function openItemModal(id, how) {
     return _itemReady = openItem(id, how);
 }
 async function openItem(id, how = {}) {
     // The same item again: what is typed for it stays
-    if (id === _currentItemId && _currentItemData?.id === id) { itemView.show(id, how); await refreshModal(); return; }
+    if (id === _currentItemId && how.unit) _currentUnit = how.unit;
+    if (id === _currentItemId && _currentItemData?.id === id) { window.itemUnits?.scanned(_currentItemData); itemView.show(id, how); await refreshModal(); return; }
     if (id !== _currentItemId && !itemView.mayLeave(() => openItemModal(id, how), id)) return;
+    if (id !== _currentItemId) _currentUnit = how.unit ?? null;
     _currentItemId = id;
     _currentItemData = null;
     _allOut = false;
@@ -85,7 +88,7 @@ async function openItem(id, how = {}) {
     ['modal-image-col', 'modal-info-col', 'btn-switch-edit', 'btn-delete-item'].forEach(id => document.getElementById(id)?.classList.add('d-none'));
     // The fields are missing for a Viewer, the maintenance while its module is off
     ['active-checkouts-list', 'lost-checkouts-list', 'actions-kit', 'modal-maintenance-actions'].forEach(id => document.getElementById(id)?.replaceChildren());
-    Object.entries({ 'co-qty': '1', 'adjust-qty': '1', 'co-notes': '', 'adjust-notes': '', 'co-by': '', 'co-client-id': '' }).forEach(([id, value]) => {
+    Object.entries({ 'co-qty': '1', 'adjust-qty': '1', 'co-notes': '', 'adjust-notes': '', 'co-by': '', 'co-client-id': '', 'co-unit': '', 'co-serial': '' }).forEach(([id, value]) => {
         const field = document.getElementById(id);
         if (field) field.value = value;
     });
@@ -265,10 +268,10 @@ function showDetails(s) {
 }
 
 // One checkout: who has how many since when, with the controls of the role. All texts are escaped here, controls are markup.
-function outRow({ who, quantity, when, jobNumber, notes }, extra = '', controls = '') {
+function outRow({ who, quantity, when, jobNumber, notes, serial }, extra = '', controls = '') {
     const row = controls && `<div class="il-out-do">${controls}</div>`, isBeside = !extra && !controls.includes('<input');
     return `<div class="il-out">
-        <div class="il-out-say"><p><b>${esc(who)}</b> <span>x${quantity}</span> <span class="text-muted">${esc(when)}</span>
+        <div class="il-out-say"><p><b>${esc(who)}</b> <span>${serial ? esc(serial) : `x${quantity}`}</span> <span class="text-muted">${esc(when)}</span>
             ${jobNumber ? `<span class="text-muted">${t('Job {0}', esc(jobNumber))}</span>` : ''}
             ${notes ? `<span class="text-muted">${esc(notes)}</span>` : ''}</p>${isBeside ? row : extra}</div>
         ${isBeside ? '' : row}
@@ -295,7 +298,7 @@ function buildActiveCheckouts(checkouts) {
     redraw(document.getElementById('active-checkouts-list'), checkouts.length ? outRows(checkouts.map(c => {
         const daysOut = Math.floor((Date.now() - new Date(c.checkedOutAt)) / 86400000);
         const when = daysOut === 0 ? t('today') : tn(daysOut, '{0} day ago', '{0} days ago');
-        return outRow({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, notes: c.notes },
+        return outRow({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, notes: c.notes, serial: serialText(c) },
             _canWrite ? `<button type="button" class="btn btn-link il-link-risk" onclick="handleMarkLost(${c.id})">${t('Mark Lost')}</button>` : '',
             _canBook ? `${noteField('ci-notes-' + c.id)}
                 <button type="button" class="btn il-btn" onclick="handleCheckIn(${c.id}, ${!!c.check})"><i class="bi bi-box-arrow-in-down"></i>${returnText(c)}</button>` : '');
@@ -306,7 +309,7 @@ function buildLostCheckouts(checkouts) {
     document.getElementById('lost-checkouts-section').classList.toggle('d-none', !checkouts.length);
     redraw(document.getElementById('lost-checkouts-list'), checkouts.map(c => {
         const when = c.checkedInAt ? t('lost {0}', window.fmtUtc(c.checkedInAt, 'date')) : '';    // imported data may have no day
-        return outRow({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, notes: c.notes },
+        return outRow({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, notes: c.notes, serial: serialText(c) },
             _canWrite ? `<button type="button" class="btn btn-link il-link-risk" onclick="handleWriteOff(${c.id}, ${c.quantity})">${t('Write off')}</button>` : '',
             _canWrite ? `${noteField('found-notes-' + c.id)}
                 <button type="button" class="btn il-btn" onclick="handleMarkFound(${c.id})"><i class="bi bi-check-circle"></i>${t('Mark Found')}</button>` : '');

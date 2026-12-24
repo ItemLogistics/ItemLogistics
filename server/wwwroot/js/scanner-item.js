@@ -31,7 +31,7 @@ function loadScanSafety(itemId) {
 
 function loadItemStatus(item) {
     // What was typed for one item must not be booked on the next one
-    if (!currentItem || currentItem.id !== item.id) {
+    if (!samePiece(currentItem, item)) {
         clearJobNumber('action-job');
         clearJobNumber('consume-job');
         ['action-qty', 'consume-qty'].forEach(function (id) { document.getElementById(id).value = '1'; });
@@ -41,7 +41,7 @@ function loadItemStatus(item) {
     currentItem = lastItem = cardItem = item;
     currentScannedSku = item.sku || null;
     document.getElementById('item-meta').textContent =
-        (item.location || '') + (item.sku ? ' · ' + item.sku : '');
+        item.unit ? item.sku || '' : (item.location || '') + (item.sku ? ' · ' + item.sku : '');
     var editLink = document.getElementById('item-edit-link');
     editLink.href = '/Inventory/Edit?id=' + item.id;
     editLink.classList.remove('d-none');
@@ -71,28 +71,54 @@ function loadItemStatus(item) {
     updateScanStockBadge(item);
     if (isReusable) renderReusableActions(item);
     else if (!isKit) document.getElementById('consumable-actions').classList.remove('d-none');
+    cameraScan.no = -1;    // the label was read for this card: drawn again after a booking, or stopped by hand, the camera stays off
 }
 
 function updateScanStockBadge(item) {
     var badge = document.getElementById('item-stock-badge');
     if (!badge) return;
+    if (item.unit) { badge.className = 'il-st d-none'; return; }    // its own card says where the piece is
     var isEmpty = (item.itemType === 0 ? item.quantity : item.availableQuantity) <= 0;
     badge.className = 'il-st ' + (isEmpty ? 'il-st-bad' : item.isLowStock ? 'il-st-warn' : 'd-none');
     badge.innerHTML = '<i class="bi bi-exclamation-triangle"></i>' + (isEmpty ? t('Out of Stock') : t('Low Stock'));
 }
 
 function renderReusableActions(item) {
-    document.getElementById('reusable-actions').classList.remove('d-none');
-    var checkouts = item.activeCheckouts || [];
+    var actions = document.getElementById('reusable-actions'), unit = item.unit, quantity = document.getElementById('action-qty');
+    actions.classList.remove('d-none');
+    actions.querySelectorAll('[data-unit], [data-need]').forEach(function (el) { el.remove(); });
+    // A piece (#10) is handed out alone, and only while it is there. Its card has its own checkout and no other
+    actions.querySelector('.il-book').classList.toggle('d-none', unit ? unit.state !== 'free' || item.availableQuantity < 1 : needsSerial(item));
+    quantity.disabled = !!unit;
+    if (unit) {
+        quantity.value = '1';
+        actions.prepend(unitCard(item, { book: !!scans, manage: !!window.canManage }, { btn: 'btn il-btn', risk: 'btn il-btn il-btn-quiet il-btn-risk' }, {
+            back: function (r, isLinked) { doCheckin(r.id, !!r.check, isLinked ? unit.id : null); },
+            lost: function (r) { doMarkLost(r.id); }, found: function (r) { doMarkFound(r.id); }, link: function (r) { doLinkPiece(r.id, unit.id); }
+        }));
+    } else if (needsSerial(item) && scans) askSerial(item, actions);
+    var checkouts = unit ? [] : item.activeCheckouts || [];
     document.getElementById('active-checkouts').classList.toggle('d-none', !checkouts.length);
     document.getElementById('checkout-list').innerHTML = checkouts.map(function (c) {
-        return '<div class="il-out"><div class="il-out-say"><p><b>' + escHtml(holderText(c)) + '</b> <span>x' + c.quantity + '</span> ' +
+        return '<div class="il-out"><div class="il-out-say"><p><b>' + escHtml(holderText(c)) + '</b> <span>' + (c.unit ? escHtml(serialText(c)) : 'x' + c.quantity) + '</span> ' +
             '<span class="text-muted">' + window.fmtUtc(c.checkedOutAt, 'date') + '</span></p></div>' +
             '<div class="il-out-do">' +
             '<button type="button" class="btn il-btn il-btn-quiet il-btn-risk" onclick="doMarkLost(' + c.id + ')">' + t('Mark Lost') + '</button>' +
             '<button type="button" class="btn il-btn" onclick="doCheckin(' + c.id + ',' + !!c.check + ')"><i class="bi bi-box-arrow-in-down"></i>' + escHtml(returnText(c)) + '</button>' +
             '</div></div>';
     }).join('');
+}
+
+// The label of the item was scanned, and every piece left has a serial number (#10). The next scan is that number: the cursor goes into
+// the field, but no keyboard of a screen opens for it (sendScansTo takes the keys there), and a camera that read the label goes on
+function askSerial(item, actions) {
+    var note = document.createElement('p');
+    note.className = 'il-note';
+    note.dataset.need = '';
+    note.textContent = needsSerialText(item);
+    actions.prepend(note);
+    if (window.matchMedia('(pointer: fine)').matches) { skuInput.focus(); skuInput.select(); }
+    if (cameraScan.no === lookupNo && !scanning) startLive(cameraScan.code);
 }
 
 window.showMetadataInfo = function () {

@@ -136,7 +136,7 @@
 }
 
 /* Whoever may not book finds and opens an item in the scan window, but has nothing to book it with */
-#scannerModal:not(:has(#scan-list-box)) :is(#scan-for, #consumable-actions, #reusable-actions > :not(#active-checkouts), #active-checkouts button) { display: none !important; }
+#scannerModal:not(:has(#scan-list-box)) :is(#scan-for, #consumable-actions, #reusable-actions > :not(#active-checkouts, [data-unit]), #active-checkouts button) { display: none !important; }
 
 @media (max-width: 1199.98px) {
     .desk-btn { padding: 0; }

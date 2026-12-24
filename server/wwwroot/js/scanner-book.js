@@ -29,7 +29,9 @@ window.doCheckout = function () {
     nameErr.classList.add('d-none');
     setBtn('btn-checkout', true);
     var no = lookupNo;
-    book('/api/inventory/checkout', { itemId: currentItem.id, checkedOutBy: name, clientId: clientId, quantity: qty, notes: notes, jobNumber: jobNumberFrom('action-job') })
+    var sent = { itemId: currentItem.id, checkedOutBy: name, clientId: clientId, quantity: qty, notes: notes, jobNumber: jobNumberFrom('action-job') };
+    if (currentItem.unit) sent.unitId = currentItem.unit.id;
+    book('/api/inventory/checkout', sent)
         .then(function () {
             if (no === lookupNo) {
                 document.getElementById('checkout-client-input').value = '';
@@ -46,38 +48,41 @@ window.doCheckout = function () {
         .finally(function () { setBtn('btn-checkout', false); });
 };
 
-window.doCheckin = function (recordId, check) {
-    var no = lookupNo;
-    document.querySelectorAll('#checkout-list button').forEach(function (b) { b.disabled = true; });
-    book('/api/inventory/checkin', { recordId: recordId, notes: null })
-        .then(function () {
-            showActionAlert(check ? t('Back in stock.') : t('Checked in successfully.'), 'success');
+// Books on one record, with the buttons of the records and of the card of a piece (unit-card.js) off until the answer is there
+function bookOne(url, body, said, failed) {
+    var no = lookupNo, buttons = document.querySelectorAll('#checkout-list button, #reusable-actions [data-act]');
+    buttons.forEach(function (b) { b.disabled = true; });
+    return book(url, body)
+        .then(function (answer) {
+            showActionAlert(said, 'success');
             _scannerDidAction = true;
             if (typeof loadAvailableItems === 'function') loadAvailableItems();
             refreshCurrentItem(no);
+            return answer.json().catch(function () { return null; });
         })
         .catch(function (msg) {
-            showActionAlert(msg || t('Check in failed.'));
-            document.querySelectorAll('#checkout-list button').forEach(function (b) { b.disabled = false; });
+            buttons.forEach(function (b) { b.disabled = false; });
+            showActionAlert(typeof msg === 'string' && msg || failed);
+            return null;
         });
+}
+
+// unitId: the piece that came back, when the record does not name it yet (#10). The return of a piece can be undone (check-in-undo.js)
+window.doCheckin = function (recordId, check, unitId) {
+    var item = currentItem, sent = { recordId: recordId, notes: null };
+    if (unitId) sent.unitId = unitId;
+    return bookOne('/api/inventory/checkin', sent, check ? t('Back in stock.') : t('Checked in successfully.'), t('Check in failed.'))
+        .then(function (record) { if (record && record.unit) offerPieceUndo(record, item.name, check, !!unitId); });
 };
 
 window.doMarkLost = function (recordId) {
     if (!confirm(t('Mark this item as lost?'))) return;
-    var no = lookupNo;
-    document.querySelectorAll('#checkout-list button').forEach(function (b) { b.disabled = true; });
-    book('/api/inventory/lost', { recordId: recordId, notes: null })
-        .then(function () {
-            showActionAlert(t('Item marked as lost.'), 'success');
-            _scannerDidAction = true;
-            if (typeof loadAvailableItems === 'function') loadAvailableItems();
-            refreshCurrentItem(no);
-        })
-        .catch(function (msg) {
-            showActionAlert(msg || t('Action failed.'));
-            document.querySelectorAll('#checkout-list button').forEach(function (b) { b.disabled = false; });
-        });
+    bookOne('/api/inventory/lost', { recordId: recordId, notes: null }, t('Item marked as lost.'), t('Action failed.'));
 };
+
+// For Admin and Manager, on the card of a piece: it turned up, or it is the one that was lost without its number
+function doMarkFound(recordId) { bookOne('/api/inventory/found', { recordId: recordId, notes: null }, t('Marked as found.'), t('Action failed.')); }
+function doLinkPiece(recordId, unitId) { bookOne('/api/inventory/units/link', { id: unitId, recordId: recordId }, t('Changes saved.'), t('Action failed.')); }
 
 window.doConsume = function () {
     if (!currentItem) return;

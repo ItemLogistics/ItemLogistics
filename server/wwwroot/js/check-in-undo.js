@@ -4,13 +4,17 @@
 // reads the row of the item again and the item beside it; on any other page the window of the item is read again, or the page.
 //
 // An offer: { recordId, itemId, checkedInAt, notes, name, check }. checkedInAt is the time of the return as the answer has it,
-// notes the note of the record from before the return, name that of the item, with the serial number of a piece, check whether the pieces were in check.
+// notes the note of the record from before the return, name that of the item, with the serial number of a piece, check whether the
+// pieces were in check, unlink (only where it is so) that the return said which piece it was (#10), which the record does not name any
+// more once it is undone.
 (function () {
     const STAYS = 8000, KEPT = 'it-undo';
     const BRAKE = 700;    // ms after the message came in which a click still belongs to the one that booked
     const booking = new Map();    // the records on their way, with their answer: whoever presses meanwhile gets the same
     let last = null;    // the message shown last
 
+    // The view of an item (item-panel.js, after this file); the Terminal has none, and reads the item of its card again (terminal.js)
+    const view = () => (typeof itemView === 'undefined' ? null : itemView);
     const undone = offer => (offer.check ? t('In check again.') : t('Check-in undone.'));
     const toastOf = id => document.querySelector(`#toast-container [data-undone="${id}"]`);
     const keep = value => { try { if (value) sessionStorage.setItem(KEPT, JSON.stringify(value)); else sessionStorage.removeItem(KEPT); } catch { /* no storage */ } };
@@ -19,6 +23,13 @@
     // cannot be undone, as a piece of a kit
     window.undoOffer = (answer, { name, check, typed, before }) => (!answer?.checkedInAt || answer.kitCheckoutId ? null
         : { recordId: answer.id, itemId: answer.inventoryItemId, checkedInAt: answer.checkedInAt, notes: typed ? before || null : answer.notes, name: answer.unit ? `${name} (S/N ${answer.unit.serialNumber})` : name, check: !!check });
+
+    // The return of a piece with a serial number, on the cards of the scan window and the Terminal, which have said it already.
+    // isLinked: it was "This is the one from ..."
+    window.offerPieceUndo = function (record, name, check, isLinked) {
+        const offer = undoOffer(record, { name, check });
+        if (offer) offerUndo(isLinked ? { ...offer, unlink: true } : offer, true);
+    };
 
     // Shows the message. isSaid: the page has said it already, so a screen reader does not hear it twice. The window of an item loads its
     // page again when it closes: the message is there again for the rest of its time
@@ -60,16 +71,17 @@
     };
 
     async function takeBack(offer) {
-        const { recordId, checkedInAt, notes } = offer;
-        try { await apiSend('/api/inventory/checkin/undo', { recordId, checkedInAt, notes }); } catch (message) {
+        const { recordId, checkedInAt, notes } = offer, sent = { recordId, checkedInAt, notes };
+        if (offer.unlink) sent.unlink = true;
+        try { await apiSend('/api/inventory/checkin/undo', sent); } catch (message) {
             // The answer got lost, or somebody else was faster: when the record is open again, it is undone. Else what the page shows
             // is read again, as something else has changed
             const item = await itemNow(offer.itemId);
             if (!item?.activeCheckouts?.some(record => record.id === recordId)) {
                 if (item) {
                     document.dispatchEvent(new CustomEvent('checkin-not-undone'));
-                    if (itemView.inPanel) itemView.changed(offer.itemId);
-                    if (_currentItemId === offer.itemId) refreshModal();
+                    if (view()?.inPanel) view().changed(offer.itemId);
+                    if (view() && _currentItemId === offer.itemId) refreshModal();
                 }
                 throw message;
             }
@@ -80,9 +92,9 @@
         showToast(said);
         let isShown = !document.dispatchEvent(new CustomEvent('checkin-undone', { detail: offer, cancelable: true }));
         // The list beside the item reads its row; the window of an item (inventory-detail.js) loads the page behind it again when it closes
-        if (itemView.inPanel || _currentItemId !== null) {
+        if (view() && (view().inPanel || _currentItemId !== null)) {
             isShown = true;
-            itemView.changed(offer.itemId);
+            view().changed(offer.itemId);
             if (_currentItemId === offer.itemId) refreshModal();
         }
         if (!isShown) reloadPage(said);

@@ -221,6 +221,25 @@ test('each part adds itself to the item window under the key of its module', () 
     assert.deepEqual(modules(load(['site.js', ...ITEM_WINDOW, ...PARTS.map(key => `item-${key}.js`)])), PARTS);
 });
 
+test('the serial numbers of an item are read only when it has some, and a late answer for the item before is left out', async () => {
+    const list = { classList: { hidden: true, add() { this.hidden = true; }, remove() { this.hidden = false; } }, innerHTML: '', replaceChildren() { this.innerHTML = ''; }, querySelectorAll: () => [], querySelector: () => null };
+    const page = load(['site.js', ...ITEM_WINDOW, 'item-units.js', 'location-card.js', 'unit-card.js']), asked = [];
+    page.document.getElementById = id => id === 'serials-section' ? list : null;    // a Viewer has no form
+    page.apiGet = url => new Promise(answer => asked.push([url, answer]));
+    page.keepCursor = () => {};
+    const view = item => vm.runInContext('itemParts.find(part => part.module === "units").view', page)(item);
+    const open = id => vm.runInContext(`_currentItemId = ${id}`, page), serials = { active: 1, withoutNumber: 0, outWithout: 0 };
+    const units = serialNumber => ({ outWithout: 0, pieces: [{ id: 1, serialNumber, state: 'free', location: 'Shelf <A>', record: null }] });
+    open(1); await view({ id: 1, availableQuantity: 1 });
+    assert.deepEqual([asked.length, list.innerHTML, list.classList.hidden], [0, '', true]);
+    const slow = view({ id: 1, availableQuantity: 1, serials }); open(2); const next = view({ id: 2, availableQuantity: 1, serials });
+    assert.deepEqual(asked.map(([url]) => url), ['/api/inventory/units/1', '/api/inventory/units/2']);
+    asked[1][1](units('<B>')); await next; asked[0][1](units('A')); await slow;
+    assert.deepEqual([list.innerHTML.includes('S/N &lt;B&gt;'), list.innerHTML.includes('S/N A'), list.innerHTML.includes('Shelf &lt;A&gt;'), list.innerHTML.includes('<button'), list.classList.hidden], [true, false, true, false, false], 'escaped, and no button for who may not book');
+    open(3); await view({ id: 3, availableQuantity: 1 });
+    assert.deepEqual([list.innerHTML, list.classList.hidden], ['', true]);
+});
+
 test('the item window names nothing of a part, and no part names anything of another, as it may not be there', () => {
     const own = text => [...text.matchAll(/^(?:(?:async )?function |(?:let|const|var) |window\.)(\w+)/gm)].map(m => m[1]);
     const names = Object.fromEntries(PARTS.map(key => [key, own(source(`item-${key}`))]));

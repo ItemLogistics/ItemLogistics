@@ -36,6 +36,7 @@ var searchInput = $('term-search-input');
 var liveTimer = null;
 var lookupNo = 0;    // the answer to an earlier lookup is ignored
 var pickNo = 0;      // the lookup the picked client is from
+var cameraScan = { no: -1, code: '' };    // the last lookup of a code the camera read, which stopped it
 
 window.termSearch = function () {
     var val = searchInput.value.trim();
@@ -116,7 +117,7 @@ function lookUp(find, query) {
 function refresh(no) {
     picked.touch();
     if (!currentItem || no !== lookupNo) return;
-    itemStatus(currentItem.id)
+    itemStatus(currentItem.id, currentItem.unit)
         .then(function (item) { if (no === lookupNo && item && item.id) loadItem(item); })
         .catch(function () {});
 }
@@ -124,9 +125,9 @@ function refresh(no) {
 // After a request without an answer: new numbers, and what was typed stays for another try.
 function refreshKeepingTyped(no) {
     if (!currentItem || no !== lookupNo) return;
-    var id = currentItem.id;
-    itemStatus(id)
-        .then(function (item) { if (no === lookupNo && currentItem && currentItem.id === id && item && item.id) loadItemKeepingTyped(item); })
+    var before = currentItem;
+    itemStatus(before.id, before.unit)
+        .then(function (item) { if (no === lookupNo && samePiece(currentItem, before) && item && item.id) loadItemKeepingTyped(item); })
         .catch(function () {});
 }
 
@@ -153,7 +154,7 @@ function showPicker(results, before) {
                 r.tags.map(function (t) { return window.tagPillHtml(t); }).join('') + '</div>'
             : '';
         return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPick(' + r.id + (r.unit ? ', { id: ' + r.unit.id + ' }' : '') + ')">' +
-            '<span class="fw-semibold">' + esc(r.name) + '</span>' + avail +
+            '<span class="fw-semibold">' + esc(r.name) + '</span>' + (r.unit ? '<span class="ms-2">' + esc(serialText(r)) + '</span>' : '') + avail +
             (r.location ? '<span class="text-muted ms-2">' + esc(r.location) + '</span>' : '') +
             tags +
             '</button>';
@@ -223,7 +224,7 @@ function showLocation(location) {
         {
             open: termPick, scans: scans,
             moved: function (message) {
-                showAlert(message || t('{0} moved to {1}.', item.name, location.name), 'success');
+                showAlert(message || t('{0} moved to {1}.', scanPieces.title(item), location.name), 'success');
                 if (lastItem === item) lastItem = null;
                 if (unbooked === mine) unbooked = nothingUnbooked;
                 if (no !== lookupNo) return;    // the next item was scanned meanwhile
@@ -273,20 +274,44 @@ window.termCheckout = function () {
     var qty = parseInt($('term-co-qty').value) || 1;
     if (!name) { showAlert(t('Enter a borrower name first.'), 'warning'); $('term-client-input').focus(); return; }
     var no = lookupNo;
-    apiPost('/api/inventory/checkout',
-        { itemId: currentItem.id, checkedOutBy: name, clientId: clientId, quantity: qty, notes: null, jobNumber: jobNumberFrom('term-co-job') },
-        $('term-checkout-btn'))
+    var sent = { itemId: currentItem.id, checkedOutBy: name, clientId: clientId, quantity: qty, notes: null, jobNumber: jobNumberFrom('term-co-job') };
+    if (currentItem.unit) sent.unitId = currentItem.unit.id;
+    apiPost('/api/inventory/checkout', sent, $('term-checkout-btn'))
         .then(function (r) { return r.json(); })
         .then(function (record) { if (no === lookupNo) clearJobNumber('term-co-job'); showAlert(t('Checked out to {0}.', record.checkedOutBy), 'success'); refresh(no); })
         .catch(function (msg) { showAlert(msg || t('Check out failed.')); });
 };
 
-window.termCheckin = function (recordId, check) {
-    var no = lookupNo;
-    apiPost('/api/inventory/checkin', { recordId: recordId, notes: null })
-        .then(function () { showAlert(check ? t('Back in stock.') : t('Checked in.'), 'success'); refresh(no); })
+// The buttons of the card of a piece (unit-card.js) are off until it is shown again
+function bookOne(url, body) {
+    var buttons = $('term-reusable').querySelectorAll('[data-act]');
+    buttons.forEach(function (b) { b.disabled = true; });
+    return apiPost(url, body).catch(function (msg) { buttons.forEach(function (b) { b.disabled = false; }); throw msg; });
+}
+
+// unitId: the piece that came back, when the record does not name it yet (#10). The return of a piece can be undone (check-in-undo.js)
+window.termCheckin = function (recordId, check, unitId) {
+    var no = lookupNo, item = currentItem, sent = { recordId: recordId, notes: null };
+    if (unitId) sent.unitId = unitId;
+    bookOne('/api/inventory/checkin', sent)
+        .then(function (r) { return r.json(); })
+        .then(function (record) {
+            showAlert(check ? t('Back in stock.') : t('Checked in.'), 'success');
+            refresh(no);
+            if (record.unit) offerPieceUndo(record, item.name, check, !!unitId);
+        })
         .catch(function (msg) { showAlert(msg || t('Check in failed.')); });
 };
+// Undone, or too late for it: the card says who has the piece now. By then it can be that of the next item, with something typed
+['checkin-undone', 'checkin-not-undone'].forEach(function (name) {
+    document.addEventListener(name, function (e) { e.preventDefault(); refreshKeepingTyped(lookupNo); });
+});
+
+// For Admin and Manager, on the card of a piece: it turned up, or it is the one that was lost without its number
+function termOnPiece(url, body, said) {
+    var no = lookupNo;
+    bookOne(url, body).then(function () { showAlert(said, 'success'); refresh(no); }).catch(function (msg) { showAlert(msg || t('Action failed.')); });
+}
 
 window.termConsume = function () {
     if (!currentItem) return;
@@ -339,7 +364,8 @@ window.termToggleList = scans.toggle;
 scans.start();
 
 // ── Camera scanning ───────────────────────────────────────────────
-window.termStartScan = function () {
+// ignored: a code in front of the camera that was read already (showPiece, terminal-item.js)
+window.termStartScan = function (ignored) {
     if (!window.isSecureContext) { showAlert(t('Camera needs HTTPS. Type the SKU instead.'), 'warning'); return; }
     // The scan button stays visible at all times, so guard against starting a second
     // camera session if one is already running.
@@ -348,12 +374,13 @@ window.termStartScan = function () {
     $('term-app').classList.add('term-camera');
     scanCtl = BarcodeScanner.scanFromVideo(videoEl, {
         // In the list the camera stays on: one label after the other, each counted once while it is in the picture
-        continuous: scans.on,
+        continuous: scans.on, ignore: ignored,
         onResult: function (text, picture, near, format, counted) {
             if (scans.on()) { scans.camera(text, picture, near, format, counted); return; }
             termStopScan();
             searchInput.value = text;
             termSearch();
+            cameraScan = { no: lookupNo, code: text };
         },
         onError: function (err) {
             termStopScan();
