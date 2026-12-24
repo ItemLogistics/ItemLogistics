@@ -98,7 +98,7 @@ export async function restoreInto(live: string, upload: string, parts: RestorePa
     const prepared = await run(['migrate', '--db', upload, '--for-restore'], work, limits.prepareMs);
     const ready = prepared.lines.find((l) => l.event === 'restore-ready');
     if (prepared.code !== 0 || ready === undefined) return refusal(prepared);
-    // Read here only now: it was checked and rebuilt, and holds no view or trigger
+    // Read here only now: it was checked and rebuilt, and holds no view and no triggers but our own
     const stamps = readStamps(upload, { untrusted: true });
     if (stamps === 'damaged' || stamps instanceof Error) {
         log('error', 'the prepared backup cannot be read', { event: 'restore-failed', error: stamps === 'damaged' ? stamps : stamps.message });

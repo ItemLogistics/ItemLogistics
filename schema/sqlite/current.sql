@@ -32,6 +32,39 @@ CREATE TABLE "AppSettings" (
     "UpdatedAt" TEXT NOT NULL
 );
 
+CREATE TABLE "AuditCuts" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_AuditCuts" PRIMARY KEY AUTOINCREMENT,
+    "EntryId" INTEGER NOT NULL,
+    "StartHash" TEXT NOT NULL,
+    "LastId" INTEGER NOT NULL,
+    "LastHash" TEXT NOT NULL,
+    "Entries" INTEGER NOT NULL,
+    "At" TEXT NOT NULL
+);
+
+CREATE TABLE "AuditEntries" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_AuditEntries" PRIMARY KEY AUTOINCREMENT,
+    "At" TEXT NOT NULL,
+    "Batch" INTEGER NOT NULL,
+    "UserId" INTEGER NULL,
+    "Username" TEXT NULL,
+    "Origin" TEXT NOT NULL,
+    "ApiKeyId" INTEGER NULL,
+    "ApiKeyName" TEXT NULL,
+    "Action" TEXT NOT NULL,
+    "EntityType" TEXT NULL,
+    "EntityId" INTEGER NULL,
+    "ValuesHash" TEXT NULL,
+    "TakenFrom" TEXT NULL,
+    "Hash" TEXT NOT NULL
+);
+
+CREATE TABLE "AuditValues" (
+    "EntryId" INTEGER NOT NULL CONSTRAINT "PK_AuditValues" PRIMARY KEY,
+    "Data" TEXT NOT NULL,
+    CONSTRAINT "FK_AuditValues_AuditEntries_EntryId" FOREIGN KEY ("EntryId") REFERENCES "AuditEntries" ("Id")
+);
+
 CREATE TABLE "Categories" (
     "Id" INTEGER NOT NULL CONSTRAINT "PK_Categories" PRIMARY KEY AUTOINCREMENT,
     "Name" TEXT NOT NULL,
@@ -387,6 +420,12 @@ CREATE UNIQUE INDEX "IX_ApiKeys_KeyHash" ON "ApiKeys" ("KeyHash");
 
 CREATE UNIQUE INDEX "IX_AppSettings_Key" ON "AppSettings" ("Key");
 
+CREATE INDEX "IX_AuditEntries_At" ON "AuditEntries" ("At");
+
+CREATE INDEX "IX_AuditEntries_EntityType_EntityId_At" ON "AuditEntries" ("EntityType", "EntityId", "At");
+
+CREATE INDEX "IX_AuditEntries_UserId_At" ON "AuditEntries" ("UserId", "At");
+
 CREATE UNIQUE INDEX "IX_Categories_Name" ON "Categories" ("Name");
 
 CREATE INDEX "IX_CheckRecords_LocationId" ON "CheckRecords" ("LocationId");
@@ -473,6 +512,24 @@ CREATE UNIQUE INDEX "IX_Tags_Name" ON "Tags" ("Name");
 
 CREATE UNIQUE INDEX "IX_Users_Username" ON "Users" ("Username");
 
+CREATE TRIGGER "TR_AuditCuts_Delete" BEFORE DELETE ON "AuditCuts" BEGIN SELECT RAISE(ABORT, 'the audit history is only added to'); END;
+
+CREATE TRIGGER "TR_AuditCuts_Insert" BEFORE INSERT ON "AuditCuts" WHEN EXISTS (SELECT 1 FROM "AuditCuts" WHERE "Id" = NEW."Id" OR "LastId" >= NEW."LastId") OR NOT EXISTS (SELECT 1 FROM "AuditEntries" WHERE "Id" = NEW."EntryId" AND "Id" > NEW."LastId" AND "Action" = 'HistoryShortened' AND "TakenFrom" IS NULL) BEGIN SELECT RAISE(ABORT, 'the audit history is only added to'); END;
+
+CREATE TRIGGER "TR_AuditCuts_Update" BEFORE UPDATE ON "AuditCuts" BEGIN SELECT RAISE(ABORT, 'the audit history is only added to'); END;
+
+CREATE TRIGGER "TR_AuditEntries_Delete" BEFORE DELETE ON "AuditEntries" WHEN OLD."Id" > ifnull((SELECT max("LastId") FROM "AuditCuts"), 0) BEGIN SELECT RAISE(ABORT, 'the audit history is only added to'); END;
+
+CREATE TRIGGER "TR_AuditEntries_Insert" BEFORE INSERT ON "AuditEntries" WHEN EXISTS (SELECT 1 FROM "AuditEntries" WHERE "Id" = NEW."Id") BEGIN SELECT RAISE(ABORT, 'the audit history is only added to'); END;
+
+CREATE TRIGGER "TR_AuditEntries_Update" BEFORE UPDATE ON "AuditEntries" BEGIN SELECT RAISE(ABORT, 'the audit history is only added to'); END;
+
+CREATE TRIGGER "TR_AuditValues_Delete" BEFORE DELETE ON "AuditValues" WHEN OLD."EntryId" > ifnull((SELECT max("LastId") FROM "AuditCuts"), 0) AND NOT EXISTS (SELECT 1 FROM "AuditEntries" AS "o" INNER JOIN "AuditEntries" AS "e" ON "e"."EntityType" = "o"."EntityType" AND "e"."EntityId" = "o"."EntityId" WHERE "o"."Id" = OLD."EntryId" AND "o"."TakenFrom" IS NULL AND "e"."TakenFrom" IS NULL AND "e"."Action" = 'ValuesErased' AND "e"."Id" > "o"."Id") BEGIN SELECT RAISE(ABORT, 'the audit history is only added to'); END;
+
+CREATE TRIGGER "TR_AuditValues_Insert" BEFORE INSERT ON "AuditValues" WHEN EXISTS (SELECT 1 FROM "AuditValues" WHERE "EntryId" = NEW."EntryId") BEGIN SELECT RAISE(ABORT, 'the audit history is only added to'); END;
+
+CREATE TRIGGER "TR_AuditValues_Update" BEFORE UPDATE ON "AuditValues" BEGIN SELECT RAISE(ABORT, 'the audit history is only added to'); END;
+
 INSERT INTO "NodeState" ("Key", "Value") VALUES ('notify.expanded-to', '0');
 
 INSERT INTO "AppSettings" ("Key", "Value", "UpdatedAt")
@@ -489,3 +546,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0008_activity_times
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0009_check_places', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0010_no_tunnels', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0011_item_units', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0012_audit', '2000-01-01 00:00:00');

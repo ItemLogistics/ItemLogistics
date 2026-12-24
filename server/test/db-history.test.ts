@@ -75,11 +75,12 @@ for (const name of [...HISTORY, 'empty']) {
             assert.equal(shapeOf(db), currentShape());
             // m0003 adds the empty tables of the sign-ins; m0004 the empty tables of the notifications and their mark;
             // m0007 the empty table of the saved lookups; m0009 the empty tables of the check places;
-            // m0011 the empty table of the numbered pieces and a column of the checkouts, empty too
+            // m0011 the empty table of the numbered pieces and a column of the checkouts, empty too; m0012 the empty tables of
+            // the audit history
             const got = digest(db, { ignoreColumns: ['CheckoutRecords.UnitId'] });
             assert.deepEqual(got.tables, {
                 ...want.tables, Sessions: EMPTY, NodeState: MARK_ONLY, Notifications: EMPTY, NotificationDeliveries: EMPTY, LookupCache: EMPTY,
-                CheckPlaces: EMPTY, CheckRecords: EMPTY, ItemUnits: EMPTY,
+                CheckPlaces: EMPTY, CheckRecords: EMPTY, ItemUnits: EMPTY, AuditEntries: EMPTY, AuditValues: EMPTY, AuditCuts: EMPTY,
             });
             assert.equal(db.prepare('SELECT count(UnitId) AS n FROM CheckoutRecords').get()?.n, 0);
             assert.deepEqual(got.sequences, want.sequences);

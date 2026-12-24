@@ -11,6 +11,7 @@ import { m0008 } from './m0008-activity-timestamp.ts';
 import { m0009 } from './m0009-check-places.ts';
 import { m0010 } from './m0010-no-tunnels.ts';
 import { m0011 } from './m0011-item-units.ts';
+import { m0012 } from './m0012-audit.ts';
 import type { Migration } from './types.ts';
 
-export const MIGRATIONS: readonly Migration[] = [m0001, m0002, m0003, m0004, m0005, m0006, m0007, m0008, m0009, m0010, m0011];
+export const MIGRATIONS: readonly Migration[] = [m0001, m0002, m0003, m0004, m0005, m0006, m0007, m0008, m0009, m0010, m0011, m0012];

@@ -1,4 +1,4 @@
-// converge(): brings the tables and indexes of a database to a target shape, the stored CREATE texts included, with
+// converge(): brings the tables, indexes and triggers of a database to a target shape, the stored CREATE texts included, with
 // SQLite's own way of changing a table (https://sqlite.org/lang_altertable.html#otheralter): create the new table under
 // another name, copy the rows, drop the old one, rename the new one. Runs inside the migrator's transaction with
 // foreign keys off; the migrator checks the whole result before it commits.
@@ -8,8 +8,9 @@
 // unless it is in `mayDrop` and empty, and a copy whose data differs from the old table's.
 // What it keeps: every row with its rowid and values, the sqlite_sequence row of a rebuilt table exactly as it was (a
 // copy would lower it to the highest id, and the id of a deleted row would be given out again), indexes of a rebuilt
-// table that are not in the target, and every view and trigger (made again from their stored text). Views and triggers
-// are dropped before the first table is rebuilt: RENAME checks every one of them, and one that names a table while it
+// table that are not in the target, and every view and trigger that is not in the target (made again from their stored
+// text). A trigger of the target that is missing or has another text is made from the target's. Views and triggers are
+// dropped before the first table is rebuilt: RENAME checks every one of them, and one that names a table while it
 // is dropped would stop the rebuild. One that cannot be made again on the new tables is a refusal; SQLite checks the
 // columns of a view only when it is read, so a view on the dropped MetadataSource comes back and fails when used.
 import { createHash } from 'node:crypto';
@@ -19,6 +20,7 @@ import { all, ident, int, run, scalar, type Db } from './sqlite.ts';
 export interface Target {
     readonly tables: readonly SchemaObject[];
     readonly indexes: readonly SchemaObject[];
+    readonly triggers?: readonly SchemaObject[];
 }
 
 export interface ConvergeOptions {
@@ -119,6 +121,9 @@ export function converge(db: Db, target: Target, options: ConvergeOptions): Conv
     const current = new Map(readSchema(db).map((o) => [`${o.type} ${o.name}`, o]));
     const sequenceBefore = sequences(db);
     const known = new Set(target.indexes.map((i) => i.name));
+    const triggers = target.triggers ?? [];
+    // SQLite takes names in any case for the same
+    const ours = new Set(triggers.map((o) => o.name.toLowerCase()));
     const rebuilt: string[] = [];
     for (const table of target.tables) {
         const now = current.get(`table ${table.name}`);
@@ -134,6 +139,7 @@ export function converge(db: Db, target: Target, options: ConvergeOptions): Conv
     // Before the views and triggers are back: a trigger of an admin's own must not fire on this clean-up.
     clearOrphans(db, options);
     for (const object of code) {
+        if (object.type === 'trigger' && ours.has(object.name.toLowerCase())) continue;
         try {
             runCreate(db, object.sql);
         } catch (error) {
@@ -155,6 +161,14 @@ export function converge(db: Db, target: Target, options: ConvergeOptions): Conv
         if (now) run(db, `DROP INDEX ${ident(index.name)}`);
         runCreate(db, index.sql);
         if (!rebuilt.includes(index.table)) indexes.push(index.name);
+    }
+    // Last, so that none fires on what is done above
+    const made = new Map(readSchema(db).filter((o) => o.type === 'trigger').map((o) => [o.name.toLowerCase(), o]));
+    for (const trigger of triggers) {
+        const now = made.get(trigger.name.toLowerCase());
+        if (now?.sql === trigger.sql) continue;
+        if (now) run(db, `DROP TRIGGER ${ident(now.name)}`);
+        runCreate(db, trigger.sql);
     }
     return { rebuilt, indexes };
 }

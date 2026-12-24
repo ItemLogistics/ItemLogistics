@@ -217,7 +217,9 @@ them, before phase B adds its rows. It leaves out what a run changes without any
 in `Notifications` (the sign-in of the four users; `signInRow` in `lib/db-rows.mjs`). A failed sign-in writes nothing,
 so the page posts need no more exceptions. The table `Sessions` of the new server (step 5 of #65) is left out of every
 read of the rows, in both phases: each sign-in and sign-out of the harness writes it, and so does the renewal before the
-sign-out of phase B, and the checks of the write cases (signs in, sign-in ended) already stand for it. The compare runs
+sign-out of phase B, and the checks of the write cases (signs in, sign-in ended) already stand for it. The tables of the
+audit history (`AuditEntries`, `AuditValues`, `AuditCuts`, #236) are left out in both phases too: an entry tells of a
+change that is compared here anyway, or of an action that changes none, as an export, which phase A may send. The compare runs
 only after a green phase A: a failed case stops run.sh first, and with `CONTRACT_TARGET=next`, where phase B still runs,
 the run prints that the compare was skipped. The CI job runs with `CHECK_WRITES=1`.
 
@@ -316,7 +318,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   Masked: the timestamps the server writes (`<ts>`; the seed's fixed ones stay), a date of today (`<today>`), GUIDs,
   hashes, security stamps and keys (`<guid>`, `<hex>`, `<apikey>`), password hashes (`<hash>`), the prefix of a new API
   key (`<prefix>`) and the address of the webhook receiver. The prefixes and hashes of the seeded API keys are fixed and
-  stay. Left out as in phase A: `ApiKeys.LastUsedAt` and the table `Sessions`; also the send state of the notification
+  stay. Left out as in phase A: `ApiKeys.LastUsedAt`, the table `Sessions` and the three tables of the audit history;
+  also the send state of the notification
   queue of step 6 (`NotificationDeliveries`, and `Notifications.CreatedAt`), as what was sent is recorded from the
   receiver; the id counters are not compared. The rows of `Notifications` are recorded like those of `ActivityLogs`
   (`LOG_TABLES` in `lib/write-ids.mjs`): `Kind`, `Name`, `Payload` and `Source` show what a change queued with it (#65
