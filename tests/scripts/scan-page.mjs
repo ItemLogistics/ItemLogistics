@@ -75,9 +75,21 @@ export function scanner(code, at, target) {
 }
 
 // A page with the list of "Scan several": the list is a stand-in that takes what it is given. Its "Where to" follows
-// the client as in scan-list.js. clock: the time Date.now() gives, to be moved on by the test.
-export function several({ locked = '', answers = {}, target = null } = {}) {
-    let on, base = null;
+// the client as in scan-list.js. clock: the time Date.now() gives, to be moved on by the test. timed: the timers of the page
+// go off only in pass(ms), which moves them on by so much, and in over(), which waits for all of them. However busy the
+// computer is, what is due after 800 ms has then happened after 850 and what is due after 1300 has not.
+export function several({ locked = '', answers = {}, target = null, timed = false } = {}) {
+    let on, base = null, at = 0;
+    const due = [], answered = () => new Promise(resolve => setImmediate(resolve));
+    const pass = async ms => {
+        for (const end = at + ms; ; ) {
+            await answered();
+            const next = due.sort((a, b) => a.at - b.at)[0];
+            if (!next || next.at > end) { at = end; return; }
+            at = due.shift().at;
+            next.work();
+        }
+    };
     const clock = { now: 1e12 }, sent = [];
     const send = { disabled: false, click: () => { if (on.canSend()) sent.push(taken.length); } };
     load(['scan-keys.js', 'scan-several.js'], {
@@ -85,12 +97,13 @@ export function several({ locked = '', answers = {}, target = null } = {}) {
         findItems: code => answers[code] ?? Promise.reject('No item found.'),
         scanFeedback: { play: kind => played.push(kind), wake() {} },
         clientPick: { IDLE: 10 * 60 * 1000 },
-        Date: { now: () => clock.now }
+        Date: { now: () => clock.now },
+        ...timed && { setTimeout: (work, ms) => { const timer = { work, at: at + ms }; due.push(timer); return timer; }, clearTimeout: timer => { if (due.includes(timer)) due.splice(due.indexOf(timer), 1); } }
     });
     const played = [], taken = [], alerts = [];
     const list = {
         add: item => { if (item.itemType === 2) { on.kit(item); return false; } taken.push(item.unit ? item.name + ' ' + item.unit.serialNumber : item.name); return true; },
-        uncount: item => { const at = taken.lastIndexOf(item.name); if (at >= 0) taken.splice(at, 1); },
+        uncount: item => { const last = taken.lastIndexOf(item.name); if (last >= 0) taken.splice(last, 1); },
         setPlace: place => { taken.push('@' + place.name); return true; },
         setClient(client, keep) {
             base = client ? { person: client.displayName, clientId: client.id } : null;
@@ -120,7 +133,7 @@ export function several({ locked = '', answers = {}, target = null } = {}) {
     });
     scans.toggle();
     const settled = () => new Promise(resolve => setTimeout(resolve, 30));
-    return { scans, played, taken, alerts, alertBox, box, clients, field, settled, clock, sent, send, events: () => on, target: () => target,
+    return { scans, played, taken, alerts, alertBox, box, clients, field, settled, clock, pass, over: async () => { await pass(60000); await scans.settled(); }, sent, send, events: () => on, target: () => target,
         setLocked: why => { locked = why; }, picked,
         // Typed into "Where to" (scan-list.js): a name, or emptied, while the field keeps the cursor. Gives back what
         // scan-list.js calls when the keys were a scanner's.
