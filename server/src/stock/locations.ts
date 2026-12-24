@@ -159,9 +159,9 @@ export function renameLocation(change: StockChange, id: number, entered: string 
 
 /**
  * Puts a location into another one, or into none (null). Its items, their pieces and what is in it go along without being
- * written. Where it is already: nothing happens.
+ * written. Where it is already: nothing happens, and the answer is false.
  */
-export function putInside(change: StockChange, id: number, parentId: number | null): void {
+export function putInside(change: StockChange, id: number, parentId: number | null): boolean {
     const { db, t } = change, { name } = placeOr(change, id);
     const target = parentId === null ? null : placeOr(change, parentId);
     if (target !== null) {
@@ -171,10 +171,11 @@ export function putInside(change: StockChange, id: number, parentId: number | nu
     }
     // A parent that is gone counts as none
     const old = get(db, 'SELECT "p"."Id", "p"."Name" FROM "Locations" AS "l" INNER JOIN "Locations" AS "p" ON "l"."ParentId" = "p"."Id" WHERE "l"."Id" = ?', int(id));
-    if ((old === undefined ? null : int32(old['Id'], 'Id')) === (target?.id ?? null)) return;
+    if ((old === undefined ? null : int32(old['Id'], 'Id')) === (target?.id ?? null)) return false;
     run(db, 'UPDATE "Locations" SET "ParentId" = ? WHERE "Id" = ?', target === null ? null : int(target.id), int(id));
     const items = itemsWithin(db, id), what = items === 0 ? '' : ` with ${items} ${items === 1 ? 'item' : 'items'}`;
     log(change, 'LocationMoved', `Location '${name}'${what} moved from '${old === undefined ? 'none' : String(old['Name'])}' to '${target?.name ?? 'none'}'`);
+    return true;
 }
 
 const NAMED = 5;

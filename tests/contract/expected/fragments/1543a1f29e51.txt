@@ -218,6 +218,10 @@
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
+<button class="btn il-btn il-btn-quiet il-btn-sq" data-above="" data-id="1" data-name="Shelf A" onclick="openPutLocationModal(this.dataset)" title="In einen anderen Lagerort legen" type="button">
+<i aria-hidden="true" class="bi bi-box-arrow-in-down">
+</i>
+</button>
 <form action="/Settings?handler=DeleteLocation" data-count="1" data-name="Shelf A" method="post" onsubmit="return confirmDeleteLocation(this.dataset)">
 <input name="id" type="hidden" value="1">
 <input name="items" type="hidden" value="1">
@@ -254,6 +258,10 @@
 </a>
 <button class="btn il-btn il-btn-quiet il-btn-sq" data-id="2" data-name="Workbench" onclick="openRenameLocationModal(this.dataset)" title="Umbenennen" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
+</i>
+</button>
+<button class="btn il-btn il-btn-quiet il-btn-sq" data-above="" data-id="2" data-name="Workbench" onclick="openPutLocationModal(this.dataset)" title="In einen anderen Lagerort legen" type="button">
+<i aria-hidden="true" class="bi bi-box-arrow-in-down">
 </i>
 </button>
 <form action="/Settings?handler=DeleteLocation" data-count="3" data-name="Workbench" method="post" onsubmit="return confirmDeleteLocation(this.dataset)">
@@ -387,6 +395,47 @@
 </button>
 <button class="btn il-btn il-btn-go" id="renameLocSubmit" type="submit">
 "Umbenennen"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<div aria-labelledby="put-location-title" class="modal fade il-win" id="putLocationModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="put-location-title">
+"In einen anderen Lagerort legen"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<form action="/Settings?handler=PutLocation" method="post">
+<div class="modal-body">
+<input id="putLocId" name="id" type="hidden">
+<div class="il-form">
+<label for="putLocName">
+"Lagerort"
+</label>
+<input class="form-control" id="putLocName" readonly="">
+<label for="putLocParent">
+"Liegt in"
+</label>
+<select autocomplete="off" class="form-select" id="putLocParent" name="parent">
+<option value="">
+"In keinem anderen Lagerort"
+</option>
+</select>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn il-btn il-btn-go" type="submit">
+"Speichern"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">

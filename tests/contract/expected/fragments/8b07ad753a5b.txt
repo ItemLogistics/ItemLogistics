@@ -1,172 +1,99 @@
 <link href="/css/settings.css?v=<v>" rel="stylesheet">
 <div class="il-inv-head">
 <h1 class="mb-0">
-"Settings"
+"Einstellungen"
 </h1>
 </div>
 <div class="page-layout">
-<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<select aria-label="Einstellungen" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Change Password"
-</option>
-<option value="/Settings?tab=general">
-"General"
-</option>
-<option value="/Settings?tab=users">
-"Users"
-</option>
-<option value="/Settings?tab=network">
-"Network"
-</option>
-<option value="/Settings?tab=publicview">
-"Public View"
-</option>
-<option value="/Settings?tab=database">
-"Database"
-</option>
-<option value="/Settings?tab=notifications">
-"Notifications"
-</option>
-<option value="/Settings?tab=modules">
-"Modules"
+"Passwort ändern"
 </option>
 <option value="/Settings?tab=categories">
-"Categories"
+"Kategorien"
 </option>
 <option value="/Settings?tab=tags">
-"Tags"
+"Schlagwörter"
 </option>
 <option selected="selected" value="/Settings?tab=locations">
-"Locations"
+"Lagerorte"
 </option>
 <option value="/Settings?tab=numbers">
-"Number Templates"
+"Nummernvorlagen"
 </option>
 <option value="/Settings?tab=vendors">
-"Vendors"
+"Dienstleister"
 </option>
 <option value="/Settings?tab=info">
-"App Info"
+"App-Info"
 </option>
 </select>
-<nav aria-label="Settings" class="page-sidenav il-side no-print">
+<nav aria-label="Einstellungen" class="page-sidenav il-side no-print">
 <a class="nav-link il-line" href="/Settings?tab=account">
 <i aria-hidden="true" class="bi bi-person">
 </i>
 <span>
-"Change Password"
+"Passwort ändern"
 </span>
 </a>
 <div class="page-sidenav-section">
-"ADMIN"
-</div>
-<a class="nav-link il-line" href="/Settings?tab=general">
-<i aria-hidden="true" class="bi bi-sliders">
-</i>
-<span>
-"General"
-</span>
-</a>
-<a class="nav-link il-line" href="/Settings?tab=users">
-<i aria-hidden="true" class="bi bi-people">
-</i>
-<span>
-"Users"
-</span>
-</a>
-<a class="nav-link il-line" href="/Settings?tab=network">
-<i aria-hidden="true" class="bi bi-diagram-3">
-</i>
-<span>
-"Network"
-</span>
-</a>
-<a class="nav-link il-line" href="/Settings?tab=publicview">
-<i aria-hidden="true" class="bi bi-eye">
-</i>
-<span>
-"Public View"
-</span>
-</a>
-<a class="nav-link il-line" href="/Settings?tab=database">
-<i aria-hidden="true" class="bi bi-database">
-</i>
-<span>
-"Database"
-</span>
-</a>
-<a class="nav-link il-line" href="/Settings?tab=notifications">
-<i aria-hidden="true" class="bi bi-bell">
-</i>
-<span>
-"Notifications"
-</span>
-</a>
-<a class="nav-link il-line" href="/Settings?tab=modules">
-<i aria-hidden="true" class="bi bi-puzzle">
-</i>
-<span>
-"Modules"
-</span>
-</a>
-<div class="page-sidenav-section">
-"Inventory"
+"Inventar"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=categories">
 <i aria-hidden="true" class="bi bi-tags">
 </i>
 <span>
-"Categories"
+"Kategorien"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=tags">
 <i aria-hidden="true" class="bi bi-tag">
 </i>
 <span>
-"Tags"
+"Schlagwörter"
 </span>
 </a>
 <a aria-current="page" class="nav-link il-line active" href="/Settings?tab=locations">
 <i aria-hidden="true" class="bi bi-geo-alt">
 </i>
 <span>
-"Locations"
+"Lagerorte"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=numbers">
 <i aria-hidden="true" class="bi bi-123">
 </i>
 <span>
-"Number Templates"
+"Nummernvorlagen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=vendors">
 <i aria-hidden="true" class="bi bi-truck">
 </i>
 <span>
-"Vendors"
+"Dienstleister"
 </span>
 </a>
 <div class="page-sidenav-section">
-"About"
+"Über"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=info">
 <i aria-hidden="true" class="bi bi-info-circle">
 </i>
 <span>
-"App Info"
+"App-Info"
 </span>
 </a>
 </nav>
 <div class="page-content il-rep il-set">
 <div class="il-set-head">
 <h2>
-"Locations"
+"Lagerorte"
 </h2>
 <button class="btn il-btn il-btn-go" data-bs-target="#addLocationModal" data-bs-toggle="modal" type="button">
 <i aria-hidden="true" class="bi bi-plus-lg">
 </i>
-"Add Location"
+"Lagerort hinzufügen"
 </button>
 </div>
 <div class="d-none" id="check-place-note" role="status">
@@ -177,16 +104,16 @@
 <thead>
 <tr>
 <th>
-"Location"
+"Lagerort"
 </th>
 <th class="text-end">
-"Items"
+"Artikel"
 </th>
 <th>
-"Check place"
+"Prüfplatz"
 </th>
 <th class="text-end no-print">
-"Actions"
+"Aktionen"
 </th>
 </tr>
 </thead>
@@ -202,26 +129,30 @@
 </td>
 <td>
 <div class="form-check form-switch">
-<input aria-label="Check place" autocomplete="off" class="form-check-input" data-check-place="1" data-name="Shelf A" onchange="setCheckPlace(this)" role="switch" type="checkbox">
+<input aria-label="Prüfplatz" autocomplete="off" class="form-check-input" data-check-place="1" data-name="Shelf A" onchange="setCheckPlace(this)" role="switch" type="checkbox">
 </div>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq" data-name="Shelf A" onclick="openManageLocationModal(this.dataset.name)" title="Manage items" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq" data-name="Shelf A" onclick="openManageLocationModal(this.dataset.name)" title="Artikel verwalten" type="button">
 <i aria-hidden="true" class="bi bi-list-ul">
 </i>
 </button>
-<a aria-label="Print label" class="btn il-btn il-btn-quiet il-btn-sq" href="/Reports?tab=barcodes&show=locations&pick=1" title="Print label">
+<a aria-label="Etikett drucken" class="btn il-btn il-btn-quiet il-btn-sq" href="/Reports?tab=barcodes&show=locations&pick=1" title="Etikett drucken">
 <i aria-hidden="true" class="bi bi-printer">
 </i>
 </a>
-<button class="btn il-btn il-btn-quiet il-btn-sq" data-id="1" data-name="Shelf A" onclick="openRenameLocationModal(this.dataset)" title="Rename" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq" data-id="1" data-name="Shelf A" onclick="openRenameLocationModal(this.dataset)" title="Umbenennen" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
+</i>
+</button>
+<button class="btn il-btn il-btn-quiet il-btn-sq" data-above="" data-id="1" data-name="Shelf A" onclick="openPutLocationModal(this.dataset)" title="In einen anderen Lagerort legen" type="button">
+<i aria-hidden="true" class="bi bi-box-arrow-in-down">
 </i>
 </button>
 <form action="/Settings?handler=DeleteLocation" data-count="1" data-name="Shelf A" method="post" onsubmit="return confirmDeleteLocation(this.dataset)">
 <input name="id" type="hidden" value="1">
 <input name="items" type="hidden" value="1">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -240,26 +171,30 @@
 </td>
 <td>
 <div class="form-check form-switch">
-<input aria-label="Check place" autocomplete="off" class="form-check-input" data-check-place="2" data-name="Workbench" onchange="setCheckPlace(this)" role="switch" type="checkbox">
+<input aria-label="Prüfplatz" autocomplete="off" class="form-check-input" data-check-place="2" data-name="Workbench" onchange="setCheckPlace(this)" role="switch" type="checkbox">
 </div>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq" data-name="Workbench" onclick="openManageLocationModal(this.dataset.name)" title="Manage items" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq" data-name="Workbench" onclick="openManageLocationModal(this.dataset.name)" title="Artikel verwalten" type="button">
 <i aria-hidden="true" class="bi bi-list-ul">
 </i>
 </button>
-<a aria-label="Print label" class="btn il-btn il-btn-quiet il-btn-sq" href="/Reports?tab=barcodes&show=locations&pick=2" title="Print label">
+<a aria-label="Etikett drucken" class="btn il-btn il-btn-quiet il-btn-sq" href="/Reports?tab=barcodes&show=locations&pick=2" title="Etikett drucken">
 <i aria-hidden="true" class="bi bi-printer">
 </i>
 </a>
-<button class="btn il-btn il-btn-quiet il-btn-sq" data-id="2" data-name="Workbench" onclick="openRenameLocationModal(this.dataset)" title="Rename" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq" data-id="2" data-name="Workbench" onclick="openRenameLocationModal(this.dataset)" title="Umbenennen" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
+</i>
+</button>
+<button class="btn il-btn il-btn-quiet il-btn-sq" data-above="" data-id="2" data-name="Workbench" onclick="openPutLocationModal(this.dataset)" title="In einen anderen Lagerort legen" type="button">
+<i aria-hidden="true" class="bi bi-box-arrow-in-down">
 </i>
 </button>
 <form action="/Settings?handler=DeleteLocation" data-count="3" data-name="Workbench" method="post" onsubmit="return confirmDeleteLocation(this.dataset)">
 <input name="id" type="hidden" value="2">
 <input name="items" type="hidden" value="3">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -276,23 +211,23 @@
 <div>
 <select class="form-select" onchange="pgSz('locs-pg',this.value)">
 <option value="5">
-"5 / page"
+"5 / Seite"
 </option>
 <option selected="" value="10">
-"10 / page"
+"10 / Seite"
 </option>
 <option value="50">
-"50 / page"
+"50 / Seite"
 </option>
 <option value="100">
-"100 / page"
+"100 / Seite"
 </option>
 </select>
 <button class="btn il-btn il-btn-sq" id="locs-pg-prev" onclick="pgGo('locs-pg',-1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-left">
 </i>
 <span class="visually-hidden">
-"Previous page"
+"Vorherige Seite"
 </span>
 </button>
 <span id="locs-pg-lbl">
@@ -301,7 +236,7 @@
 <i aria-hidden="true" class="bi bi-chevron-right">
 </i>
 <span class="visually-hidden">
-"Next page"
+"Nächste Seite"
 </span>
 </button>
 </div>
@@ -309,38 +244,38 @@
 </div>
 <p class="il-set-say">
 <strong>
-"Check place"
+"Prüfplatz"
 </strong>
-": Returned items wait here until they are released. Until then they are not available."
+": Zurückgegebene Artikel warten hier bis zur Freigabe. Bis dahin sind sie nicht verfügbar."
 </p>
 <div aria-labelledby="add-location-title" class="modal fade il-win" id="addLocationModal" tabindex="-1">
 <div class="modal-dialog">
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="add-location-title">
-"Add Location"
+"Lagerort hinzufügen"
 </h2>
-<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <form action="/Settings?handler=CreateLocation" method="post">
 <div class="modal-body">
 <div class="il-form">
 <label for="add-loc-name">
-"Location Name"
+"Name des Lagerorts"
 <span class="text-danger">
 "*"
 </span>
 </label>
-<input autocomplete="off" class="form-control" id="add-loc-name" maxlength="200" name="name" placeholder="e.g. Shelf A3, Bin 12" required="" type="text">
+<input autocomplete="off" class="form-control" id="add-loc-name" maxlength="200" name="name" placeholder="z. B. Regal A3, Fach 12" required="" type="text">
 </div>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Cancel"
+"Abbrechen"
 </button>
 <button class="btn il-btn il-btn-go" type="submit">
-"Add"
+"Hinzufügen"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -353,9 +288,9 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="rename-location-title">
-"Rename Location"
+"Lagerort umbenennen"
 </h2>
-<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <form action="/Settings?handler=RenameLocation" method="post">
@@ -364,11 +299,11 @@
 <input disabled="" id="renameLocMerge" name="mergeInto" type="hidden">
 <div class="il-form">
 <label for="renameLocFromDisplay">
-"Current name"
+"Aktueller Name"
 </label>
 <input class="form-control" id="renameLocFromDisplay" readonly="">
 <label for="renameLocTo">
-"New name"
+"Neuer Name"
 <span class="text-danger">
 "*"
 </span>
@@ -376,17 +311,58 @@
 <input autocomplete="off" class="form-control" id="renameLocTo" maxlength="200" name="name" oninput="checkNewLocationName()" required="">
 </div>
 <p class="il-set-say mt-3 mb-0" id="renameLocHint">
-"All items currently at this location will be updated. The printed label stays valid."
+"Alle Artikel an diesem Lagerort werden angepasst. Das gedruckte Etikett bleibt gültig."
 </p>
 <div class="alert alert-warning mt-3 mb-0 d-none" id="renameLocWarning" role="status">
 </div>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Cancel"
+"Abbrechen"
 </button>
 <button class="btn il-btn il-btn-go" id="renameLocSubmit" type="submit">
-"Rename"
+"Umbenennen"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<div aria-labelledby="put-location-title" class="modal fade il-win" id="putLocationModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="put-location-title">
+"In einen anderen Lagerort legen"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<form action="/Settings?handler=PutLocation" method="post">
+<div class="modal-body">
+<input id="putLocId" name="id" type="hidden">
+<div class="il-form">
+<label for="putLocName">
+"Lagerort"
+</label>
+<input class="form-control" id="putLocName" readonly="">
+<label for="putLocParent">
+"Liegt in"
+</label>
+<select autocomplete="off" class="form-select" id="putLocParent" name="parent">
+<option value="">
+"In keinem anderen Lagerort"
+</option>
+</select>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn il-btn il-btn-go" type="submit">
+"Speichern"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -399,9 +375,9 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="check-place-title">
-"Check place"
+"Prüfplatz"
 </h2>
-<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <div class="modal-body">
@@ -411,7 +387,7 @@
 </ul>
 <div class="il-form">
 <label for="check-place-to">
-"New place for these items"
+"Neuer Platz für diese Artikel"
 </label>
 <select autocomplete="off" class="form-select" id="check-place-to">
 </select>
@@ -421,10 +397,10 @@
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Cancel"
+"Abbrechen"
 </button>
 <button class="btn il-btn il-btn-go" id="check-place-save" onclick="moveAndSetCheckPlace()" type="button">
-"Save"
+"Speichern"
 </button>
 </div>
 </div>
@@ -435,11 +411,11 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="manageLocationModal-title">
-"Items at"
+"Artikel am Lagerort"
 <span id="mgr-loc-name">
 </span>
 </h2>
-<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <div class="modal-body">
@@ -449,19 +425,19 @@
 </div>
 <div class="d-none" id="mgr-content">
 <h3>
-"Add an item to this location"
+"Artikel zu diesem Lagerort hinzufügen"
 </h3>
 <div class="il-set-add">
-<select aria-label="Add an item to this location" class="form-select" id="mgr-add-select">
+<select aria-label="Artikel zu diesem Lagerort hinzufügen" class="form-select" id="mgr-add-select">
 </select>
 <button class="btn il-btn" onclick="mgrAddItem()" type="button">
 <i aria-hidden="true" class="bi bi-plus-lg">
 </i>
-"Add"
+"Hinzufügen"
 </button>
 </div>
 <h3 class="il-set-next">
-"Currently here"
+"Aktuell hier"
 </h3>
 <div id="mgr-at-list">
 </div>

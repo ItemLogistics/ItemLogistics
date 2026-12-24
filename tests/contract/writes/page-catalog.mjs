@@ -2,8 +2,8 @@
 // location, tags and public flag (Admin and Manager), each on rows of its own (lib/page-fixtures.mjs). The ones that
 // redirect with a message (in the query of Location) are sent in English and in German, each on rows of its own, as
 // the rows they write do not depend on the language; the item handlers answer JSON without a message, in English. The
-// refusals are in cases/unsafe-pages-settings.mjs and cases/unsafe-pages-users.mjs. At the end the /api route that puts one of
-// the new locations into another one (#23), and the refusal of the way round, which needs that.
+// refusals are in cases/unsafe-pages-settings.mjs and cases/unsafe-pages-users.mjs. At the end one of the new
+// locations in another one (#23), through the /api route and through Settings, and the refusal of the way round, which needs that.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { P } from '../lib/page-fixtures.mjs';
 
@@ -79,4 +79,8 @@ export default [
     post('set-check-place-off-de', 'SetCheckPlace', { id: '<create-location-en:Locations:1>', on: 'false' }, { ...de, after: 'set-check-place-en' }),
     move('move-location', '<create-location-de:Locations:1>', '<create-location-en:Locations:1>', { after: ['create-location-en', 'create-location-de', 'set-check-place-off-de'] }),
     move('move-location-circle', '<create-location-en:Locations:1>', '<create-location-de:Locations:1>', { after: 'move-location' }),
+    post('put-location-circle', 'PutLocation', { id: '<create-location-en:Locations:1>', parent: '<create-location-de:Locations:1>' }, { after: 'move-location' }),
+    // Out of the other one, and into it again
+    post('put-location-none-de', 'PutLocation', { id: '<create-location-de:Locations:1>', parent: '' }, { ...de, after: 'move-location' }),
+    post('put-location-en', 'PutLocation', { id: '<create-location-de:Locations:1>', parent: '<create-location-en:Locations:1>' }, { after: 'put-location-none-de' }),
 ];

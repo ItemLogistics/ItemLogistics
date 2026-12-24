@@ -5,7 +5,7 @@ import { changePassword } from './account.ts';
 import { addCategory, categoryItemsJson, deleteCategory, editCategory, setItemCategory } from './categories.ts';
 import { downloadBackup, restoreBackup } from './database.ts';
 import { saveGeneral, saveInternet, savePublicBaseUrl } from './general.ts';
-import { createLocation, deleteLocation, locationItemsJson, locationsJson, renameLocation, setCheckPlace, setItemLocation } from './locations.ts';
+import { createLocation, deleteLocation, locationItemsJson, locationsJson, putLocation, renameLocation, setCheckPlace, setItemLocation } from './locations.ts';
 import { saveModule } from './module-screen.ts';
 import { toggleModule } from './modules.ts';
 import { clearHttpsCert, saveHttps, saveLetsEncrypt } from './network-https.ts';
@@ -47,6 +47,7 @@ export const POST_HANDLERS: Readonly<Record<string, Handler>> = {
     EditNumberTemplate: { roles: WRITERS, run: editNumberTemplate, module: 'numbers' },
     EditTag: { roles: WRITERS, run: editTag },
     EditUser: { roles: ADMIN, run: editUser },
+    PutLocation: { roles: WRITERS, run: putLocation },
     RenameLocation: { roles: WRITERS, run: renameLocation },
     RestoreBackup: { roles: ADMIN, run: restoreBackup, body: 'raw' },
     SaveGeneral: { roles: ADMIN, run: saveGeneral },
