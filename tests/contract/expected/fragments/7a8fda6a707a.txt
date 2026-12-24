@@ -1,0 +1,21 @@
+<div class="il-sheet il-said">
+<i aria-hidden="true" class="bi bi-exclamation-triangle-fill">
+</i>
+<h1>
+"Something went wrong"
+</h1>
+<p>
+"An unexpected error occurred. Please try again or contact your administrator."
+</p>
+<p class="small">
+"Request ID:"
+<code>
+"<trace>"
+</code>
+</p>
+<div class="il-said-go">
+<a class="btn il-btn il-btn-go" href="/">
+"Go to Dashboard"
+</a>
+</div>
+</div>

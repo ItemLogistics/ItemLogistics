@@ -1,37 +1,38 @@
-<div class="min-vh-100 d-flex align-items-center justify-content-center bg-body">
-<div class="card shadow-sm" style="width: 400px;">
-<div class="card-body p-4">
-<div class="text-center mb-4">
+<div class="il-gate">
+<p class="il-gate-name">
 <svg aria-hidden="true" class="brand-mark" focusable="false" height="56" viewbox="4 4 56 56" width="56">
 <path d="M4 36H60V44H56V60H8V44H4ZM24 48V52H40V48Z" fill="var(--brand-crate, #0f5561)" fill-rule="evenodd">
 <path d="M12 32V4H16L24 12H40L48 4H52V32ZM20 20V24H24V20ZM40 20V24H44V20Z" fill="var(--brand-cat, #a8763e)" fill-rule="evenodd">
 </svg>
-<h2 class="mt-2">
 "ItemLogistics"
-</h2>
+</p>
+<div class="il-sheet">
+<div class="il-gate-head">
+<h1>
+"Passwort vergessen"
+</h1>
 </div>
 <p class="text-muted small mb-3">
-"Enter your username or email and we'll email you a link to reset your password."
+"Benutzername oder E-Mail-Adresse eingeben. Der Link zum Zurücksetzen kommt per E-Mail."
 </p>
 <form method="post">
 <div class="mb-3">
 <label class="form-label" for="Input_UsernameOrEmail">
-"Username or email"
+"Benutzername oder E-Mail"
 </label>
-<input autocomplete="username" autofocus="" class="form-control" data-val="true" data-val-required="This field is required." id="Input_UsernameOrEmail" name="Input.UsernameOrEmail" type="text" value="">
+<input autocomplete="username" autofocus="" class="form-control" data-val="true" data-val-required="Dieses Feld ist erforderlich." id="Input_UsernameOrEmail" name="Input.UsernameOrEmail" type="text" value="">
 <span class="text-danger small field-validation-valid" data-valmsg-for="Input.UsernameOrEmail" data-valmsg-replace="true">
 </span>
 </div>
-<button class="btn btn-primary w-100" type="submit">
-"Send reset link"
+<button class="btn il-btn il-btn-go w-100" type="submit">
+"Link senden"
 </button>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
 <p class="text-center text-muted small mt-3 mb-0">
 <a href="/Auth/Login">
-"Back to sign in"
+"Zurück zur Anmeldung"
 </a>
 </p>
-</div>
 </div>
 </div>

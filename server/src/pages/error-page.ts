@@ -4,6 +4,7 @@
 import type { Context, Hono } from 'hono';
 import { unescapeDataString } from '../lib/aspnet-query.ts';
 import { escapeDataString } from '../lib/dotnet-case.ts';
+import { APP_NAME } from './brand.ts';
 import { tokenHeaders } from './headers.ts';
 import { html, PAGE_TYPE, pageResponse, type Html } from './html.ts';
 import { pageContext, signedIn, type PageContext, type PageDeps, type ShellContext } from './context.ts';
@@ -12,14 +13,19 @@ import { layout } from './layout/index.ts';
 export function errorBody(ctx: PageContext): Html {
     const { t, THtml } = ctx.texts;
     const id = ctx.shell.trace;
-    return html`
-<div class="text-center py-5">
-    <i class="bi bi-exclamation-triangle-fill display-1 text-danger"></i>
-    <h1 class="mt-3">${t('Something went wrong')}</h1>
-    <p class="text-muted">${t('An unexpected error occurred. Please try again or contact your administrator.')}</p>
-    ${id === '' ? '' : html`<p class="small text-muted">${THtml('Request ID: <code>{0}</code>', id)}</p>`}
-    <a href="/" class="btn btn-primary mt-2">${t('Go to Dashboard')}</a>
+    const sheet = html`
+<div class="il-sheet il-said">
+    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+    <h1>${t('Something went wrong')}</h1>
+    <p>${t('An unexpected error occurred. Please try again or contact your administrator.')}</p>
+    ${id === '' ? '' : html`<p class="small">${THtml('Request ID: <code>{0}</code>', id)}</p>`}
+    <div class="il-said-go"><a href="/" class="btn il-btn il-btn-go">${t('Go to Dashboard')}</a></div>
 </div>
+`;
+    // Without a sign-in no bar above says which app this is; the name does, without the cat (docs/brand.md)
+    return ctx.shell.user !== null ? sheet : html`
+<div class="il-gate">
+    <p class="il-gate-name">${APP_NAME}</p>${sheet}</div>
 `;
 }
 

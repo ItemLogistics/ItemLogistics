@@ -61,7 +61,7 @@ test('an address without a page: the page in the frame, in the visitor\'s langua
         assert.deepEqual([...answer.headers.keys()].sort(), [...known.headers.keys()].sort(), 'the headers of every page');
         const page = await isPage(answer, lang);
         assert.ok(page.includes(`<html lang="${lang}"`) && page.includes(`<title>${title} - ItemLogistics</title>`));
-        for (const part of [`<h1 class="mt-3">${title}</h1>`, text, `<p class="text-muted">${cat}</p>`, '<svg class="brand-mark" width="112"', `<a href="/" class="btn btn-primary mt-2">${link}</a>`]) assert.ok(page.includes(part), part);
+        for (const part of [`<h1>${title}</h1>`, text, `<p>${cat}</p>`, '<svg class="brand-mark" width="112"', `<a href="/" class="btn il-btn il-btn-go">${link}</a>`]) assert.ok(page.includes(part), part);
         assert.ok(!page.includes('href="/Settings?tab=modules"'));
         // The language links come back to the address
         assert.ok(page.includes(`href="/language/${lang === 'en' ? 'de' : 'en'}?returnUrl=%2Fno%2Fsuch%3Fa%3D1"`));

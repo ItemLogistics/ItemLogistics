@@ -26,14 +26,15 @@ function language(texts: Texts, code: string): Html {
     const [none, unreachable, nothingBooked, again, back, start] = TEXTS.map((text) => t(text));
     return html`
     <main lang="${code}" hidden>
-        <div data-state="offline">
+        <p class="name">${APP_NAME}</p>
+        <div class="sheet" data-state="offline">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="${ICON}"/></svg>
             <h1>${none}</h1>
             <p>${unreachable}</p>
             <p class="muted">${nothingBooked}</p>
             <button type="button">${again}</button>
         </div>
-        <div data-state="back" hidden>
+        <div class="sheet" data-state="back" hidden>
             <h1>${back}</h1>
             <a class="button" href="/">${start}</a>
         </div>
@@ -51,23 +52,28 @@ export function offlinePage(texts: Texts): Html {
     <meta name="robots" content="noindex">
     <title>${APP_NAME}</title>
     <style>
-        :root { color-scheme: light dark; --bg: #f4f6f9; --fg: #212529; --muted: #6c757d; --card: #fff; --button: #0f5561; }
-        @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --bg: #1a1d21; --fg: #dee2e6; --muted: #adb5bd; --card: #212529; --button: #1f7a8a; } }
-        :root[data-theme=dark] { --bg: #1a1d21; --fg: #dee2e6; --muted: #adb5bd; --card: #212529; --button: #1f7a8a; }
-        html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg);
-                     font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+        /* The colours of css/site.css, written here as nothing else is loaded; test/brand.test.ts compares them */
+        :root { color-scheme: light dark; --ground: #f4f6f9; --sheet: #ffffff; --line: #dbe1e6; --ink: #1e2530; --mute: #4b5563; --button: #0f5561; --button-hover: #0b4550; --ring: #0f5561; }
+        @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --ground: #171c24; --sheet: #1e2530; --line: #343f4c; --ink: #f4f6f9; --mute: #b9c3cc; --button: #1f7a8a; --button-hover: #196775; --ring: #7dbbc6; } }
+        :root[data-theme=light] { color-scheme: light; }
+        :root[data-theme=dark] { color-scheme: dark; --ground: #171c24; --sheet: #1e2530; --line: #343f4c; --ink: #f4f6f9; --mute: #b9c3cc; --button: #1f7a8a; --button-hover: #196775; --ring: #7dbbc6; }
+        html, body { margin: 0; min-height: 100%; background: var(--ground); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
         body { display: flex; align-items: center; justify-content: center; min-height: 100vh; min-height: 100dvh;
                padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
                box-sizing: border-box; }
-        main { background: var(--card); border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.08);
-               margin: 1rem; padding: 2rem 1.5rem; max-width: 26rem; text-align: center; }
-        svg { width: 56px; height: 56px; color: var(--muted); }
-        h1 { font-size: 1.4rem; margin: .75rem 0 .5rem; }
-        p { margin: 0 0 .75rem; }
-        .muted { color: var(--muted); font-size: .95rem; }
+        main { width: 400px; max-width: 100%; box-sizing: border-box; padding: 24px 16px; text-align: center; }
+        .name { margin: 0 0 20px; font-size: 24px; font-weight: 750; line-height: 1.2; }
+        .sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; padding: 28px 24px; }
+        svg { width: 40px; height: 40px; color: var(--mute); }
+        h1 { font-size: 24px; font-weight: 750; line-height: 1.2; margin: 0 0 8px; }
+        svg + h1 { margin-top: 12px; }
+        p { margin: 0 0 12px; }
+        .muted { color: var(--mute); }
         button, a.button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
-                 font: inherit; min-height: 44px; padding: .5rem 1.25rem; margin-top: .5rem; border: 0; border-radius: 8px;
+                 font: inherit; font-weight: 600; min-height: 44px; padding: 0 20px; margin-top: 8px; border: 0; border-radius: 6px;
                  background: var(--button); color: #fff; cursor: pointer; text-decoration: none; }
+        :is(button, a.button):hover { background: var(--button-hover); }
+        :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
         [hidden] { display: none !important; }
     </style>
 </head>

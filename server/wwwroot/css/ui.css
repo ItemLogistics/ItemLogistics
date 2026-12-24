@@ -158,3 +158,49 @@
     .il-form { grid-template-columns: minmax(0, 1fr); gap: 4px; }
     .il-form > :not(label) { margin-bottom: 8px; }
 }
+
+/* ── Pages before the sign-in and pages with one message (U9a) ───
+   .il-gate: the mark and the name, below them one sheet: sign-in, password, first setup. .il-said: one sheet with a message
+   and one way on: "not found" and errors; without a sign-in it stands in .il-gate. */
+.il-gate {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: max(24px, env(safe-area-inset-top)) env(safe-area-inset-right) max(24px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+}
+.il-gate-name { display: flex; align-items: center; gap: 14px; margin: 0; font-family: var(--il-font-head); font-size: 28px; font-weight: 750; line-height: 1.2; letter-spacing: -.01em; }
+.il-gate > .il-sheet { width: 100%; max-width: 400px; padding: 24px; }
+.il-gate-wide > .il-sheet { max-width: 480px; }
+.il-gate-head { margin-bottom: 18px; }
+.il-gate-head h1 { margin: 0; }
+.il-gate-head p { margin: 4px 0 0; color: var(--il-mute); }
+.il-gate .form-label { margin-bottom: 4px; font-size: 13.5px; font-weight: 550; }
+.il-gate :is(.form-control, .form-select) { min-height: 40px; }
+.il-gate .input-validation-error { border-color: var(--il-bad); }
+.il-gate-foot { margin-top: -8px; }
+.il-gate-foot .il-btn { gap: 0; }
+/* What went well or wrong: the icon before the text, which login.js writes too */
+.il-gate .alert { display: flex; gap: 10px; padding: 10px 12px; font-size: 14px; }
+.il-gate .alert::before { font-family: bootstrap-icons; line-height: 1.45; content: "\f33a"; content: "\f33a" / ""; }
+.il-gate .alert-success::before { content: "\f26a"; content: "\f26a" / ""; }
+
+.il-said { max-width: 520px; margin: clamp(24px, 10vh, 96px) auto; padding: 32px 24px; text-align: center; }
+.il-gate > .il-said { margin: 0; }
+.il-said > .bi { font-size: 40px; line-height: 1; color: var(--il-bad); }
+.il-said h1 { margin: 16px 0 8px; }
+.il-said p { margin: 0 0 8px; color: var(--il-mute); }
+.il-said-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+
+/* phone.css widens a narrow button by an empty line above its text; in these, which are flex boxes, it would push the text aside.
+   No min-width in its place: a button in a full row would then become narrower than its text. One with only an icon (-sq) has
+   its width and keeps it. */
+.btn.il-btn:not(.btn-link)::before { display: none; }
+.il-btn-sq { flex-shrink: 0; }
+
+@media (max-width: 899.98px), (pointer: coarse) {
+    .il-gate :is(.form-control, .form-select) { min-height: 44px; }
+}

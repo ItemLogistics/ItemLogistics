@@ -7,8 +7,11 @@ import { extname, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { mark } from '../src/pages/brand.ts';
+import { errorBody } from '../src/pages/error-page.ts';
+import { notFoundPage } from '../src/pages/not-found.ts';
 import { offlinePage } from '../src/pages/offline.ts';
-import { texts } from './pages-helpers.ts';
+import { forgotBody, loginBody, resetBody, setupBody } from '../src/signin/pages/views.ts';
+import { context, texts } from './pages-helpers.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const source = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
@@ -127,9 +130,50 @@ test('contrast of the offline page and of the user guide, which have their own c
     const buttons = [...page.matchAll(/--button: (#[0-9a-f]{6})/g)].map((m) => m[1]!);
     assert.equal(buttons.length, 3);
     for (const colour of buttons) atLeast(TEXT, 'the button of the offline page', '#ffffff', [colour]);
+    // It loads no style sheet, so it repeats the colours of site.css: light, dark by the device, dark by the choice in the app
+    const sets = [...page.matchAll(/\{[^{}]*--ground:[^{}]*\}/g)].map((m) => new Map([...m[0].matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map((c) => [c[1]!, c[2]!])));
+    assert.equal(sets.length, 3);
+    for (const [i, set] of sets.entries()) {
+        const theme = i === 0 ? THEMES.light : THEMES.dark;
+        assert.deepEqual([...set], Object.entries({ ground: 'ground', sheet: 'sheet', line: 'line', ink: 'ink', mute: 'mute', button: 'fill', 'button-hover': 'fill-hover', ring: 'ring' })
+            .map(([name, of]) => [name, theme.get(`--il-${of}`)]));
+    }
+    assert.deepEqual([...page.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((m) => m[0]).filter((c) => c !== '#fff' && !sets.some((set) => [...set.values()].includes(c))), []);
     const guide = block(source('docs/site.css'), ':root');
     for (const name of ['--mk-primary', '--mk-primary-hover', '--mk-navy', '--mk-text']) atLeast(TEXT, name, guide.get(name), ['#ffffff', guide.get('--mk-tint')!, '#e9f0f1']);
     atLeast(SHAPE, '--mk-primary-bright', guide.get('--mk-primary-bright'), ['#ffffff', guide.get('--mk-tint')!]);
+});
+
+test('the pages before the sign-in and those with one message: one sheet, one heading, one main button, the cat only where it is at home', () => {
+    const ctx = context(), admin = context({ user: {}, roles: ['Admin'], modules: { reports: false } });
+    const field = { value: null, error: null }, token = 'x';
+    const count = (text: string, part: string): number => text.split(part).length - 1;
+    // Page: its body, how often the mark stands in it, and its main buttons
+    const pages: Record<string, [body: string, marks: number, buttons: number]> = {
+        login: [loginBody(ctx, { success: null, returnUrl: null, forgotLink: true, token }).toString(), 1, 1],
+        forgot: [forgotBody(ctx, { submitted: false, warning: null, field, token }).toString(), 1, 1],
+        sent: [forgotBody(ctx, { submitted: true, warning: null, field, token }).toString(), 1, 0],
+        reset: [resetBody(ctx, { invalid: false, error: null, token: field, password: field, confirm: field, antiforgery: token }).toString(), 1, 1],
+        invalid: [resetBody(ctx, { invalid: true, error: null, token: field, password: field, confirm: field, antiforgery: token }).toString(), 1, 0],
+        setup: [setupBody(ctx, { error: null, firstName: field, lastName: field, username: field, email: field, password: field, confirm: field,
+            zones: [], zone: null, antiforgery: token }).toString(), 1, 1],
+        error: [errorBody(ctx).toString(), 0, 1],
+        'error, signed in': [errorBody(admin).toString(), 0, 1],
+    };
+    for (const key of [null, 'reports']) {
+        const page = notFoundPage(admin, key).toString(), at = page.indexOf('id="page-not-found"');
+        pages[`not found ${key}`] = [page.slice(page.lastIndexOf('<div', at), page.indexOf('</main>')), 1, 1];
+    }
+    for (const [name, [body, marks, buttons]] of Object.entries(pages)) {
+        assert.deepEqual([/class="il-sheet[ "]/g, /<h1>/g, /class="brand-mark"/g, /\bil-btn-go\b/g].map((part) => (body.match(part) ?? []).length), [1, 1, marks, buttons], name);
+        // Nothing of the look before, and above the sheet the name, beside the mark if there is one; signed in, the bar has it
+        assert.doesNotMatch(body, /class="(?:card|btn btn-primary)|\bshadow|style="/, name);
+        const above = /<div class="il-gate(?: il-gate-wide)?">\s*<p class="il-gate-name">(<svg [\s\S]*?<\/svg>)?ItemLogistics<\/p>\s*<div class="il-sheet/.exec(body);
+        assert.deepEqual([above !== null, above?.[1] !== undefined], [!/signed in|not found/.test(name), !name.includes('error') && !name.includes('not found')], name);
+    }
+    const offline = offlinePage(texts).toString();
+    assert.equal(count(offline, '<p class="name">ItemLogistics</p>'), count(offline, '<main lang='));
+    assert.ok(!offline.includes('brand-mark'));
 });
 
 const READ = new Set(['.ts', '.js', '.json', '.css', '.html', '.md', '.svg']);
