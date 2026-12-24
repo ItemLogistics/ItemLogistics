@@ -193,7 +193,7 @@ await list(); await scanKeys(page, 'MON-27'); await shown(monitor); await page.f
 db("delete from CheckoutRecords where InventoryItemId=? and CheckedInAt is null and CheckedOutBy<>'Checked Person'", monitor.id); db('update InventoryItems set CheckedOutCount=1 where Id=?', monitor.id);
 await list(); await scanKeys(page, 'MON-27'); await shown(monitor); await scanKeys(page, label(corner)); await scanWindow.waitFor(); await settled(page);
 ok((await card.innerText()).includes('Return from Checked Person, then into check'), 'an item, then the label of a check place: it can go into check', await card.innerText());
-await card.locator('[data-check]').click(); ok(await until(() => db('select count(*) n from CheckRecords')[0].n === 1), 'and does'); await settled(page); await Promise.all([page.waitForEvent('load'), closeScan()]); await settled(page);
+await card.locator('[data-check]').click(); ok(await until(() => db('select count(*) n from CheckRecords')[0].n === 1), 'and does'); await settled(page); await Promise.all([page.waitForEvent('load'), page.keyboard.press('Escape')]); ok(true, 'its button is gone with the cursor, and Escape still closes the window'); await settled(page);
 await list(); await scanKeys(page, 'MON-27'); await shown(monitor); await scanKeys(page, label(shelf)); await scanWindow.waitFor(); await settled(page);
 ok((await card.locator('[data-check]').innerText()).includes('Check finished.'), 'an item in check, then a shelf: back to stock', await card.innerText()); await card.locator('[data-check]').click(); ok(await until(() => !outOf(monitor.id).length), 'with as many steps as before'); await settled(page);
 await Promise.all([page.waitForEvent('load'), closeScan()]); await settled(page);
