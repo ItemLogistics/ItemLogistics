@@ -42,9 +42,23 @@ export const launch = async (name = 'chromium', options = {}) => {
     ...(name === 'firefox' ? { firefoxUserPrefs: { ...noDirect, ...options.firefoxUserPrefs } } : {}),
   });
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = async (...args) => { const context = await newContext(...args); await patientForms(context); return context; };
+  browser.newContext = async (...args) => {
+    const context = await newContext(...args); await patientForms(context);
+    if (name === 'chromium' && args[0]?.hasTouch) withTouch(context);
+    return context;
+  };
   return browser;
 };
+// Chromium often forgets the touch screen of a new page on a busy computer: (pointer: coarse) is false then, and the rules for a
+// finger do not apply. Asked for once more it stays, also on the next pages.
+function withTouch(context) {
+  const newPage = context.newPage.bind(context);
+  context.newPage = async () => {
+    const page = await newPage();
+    await (await context.newCDPSession(page)).send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    return page;
+  };
+}
 export const launchPersistent = (dir, options = {}) =>
   pw.chromium.launchPersistentContext(dir, { headless: true, executablePath: exe.chromium, proxy: noNet, ...options });
 

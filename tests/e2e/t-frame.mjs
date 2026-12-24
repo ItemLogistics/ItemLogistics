@@ -154,14 +154,8 @@ setRole(0);
 }
 // A large iPhone on its side: wider than 899 px, but its rounded sides take 47 to 62 px each
 for (const [width, side] of [[926, 47], [956, 62]]) {
-  // Playwright's Chromium sometimes leaves a page without touch, and the rules for a finger do not apply: then another one
-  let browser, page;
-  for (let i = 0; i < 20; i++) {
-    ({ browser, page } = await open(port, { locale: 'de-DE', viewport: { width, height: 440 }, isMobile: true, hasTouch: true }));
-    if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) break;
-    await browser.close(); browser = null;
-  }
-  if (!browser) throw new Error('no pointer: coarse');
+  const { browser, page } = await open(port, { locale: 'de-DE', viewport: { width, height: 440 }, isMobile: true, hasTouch: true });
+  ok(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), `the browser of ${width} px has a touch screen`);
   watch(page);
   await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side } });
   await page.goto('/Inventory'); await settled(page);

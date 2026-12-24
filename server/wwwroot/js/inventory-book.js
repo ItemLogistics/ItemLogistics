@@ -6,7 +6,7 @@
 // something was typed since into one of its fields }
 const _booked = new Map();
 const TWICE = 500, NEAR = 24;    // ms and pixels between the two clicks of a double click
-let _click = null, _bookedBy = null;    // the last click, and the one that booked last
+let _click = null, _bookedBy = null;    // the last click, and the one that booked last; late: how long the page took to get to it
 
 // The second click of a double click is not for the window: the answer may be there already and another button under the
 // pointer. Anything else done in between, a key typed or another button pressed, makes the next press a booking of its own.
@@ -22,7 +22,7 @@ function holdDoubleClicks() {
         }
         const button = e.target.closest('button')?.outerHTML;    // the form of a kit is made anew after a booking: the same button is another element
         if (button !== _click?.button) isOver();
-        _click = { at: e.timeStamp, x: e.clientX, y: e.clientY, button, isKey };
+        _click = { at: e.timeStamp, late: performance.now() - e.timeStamp, x: e.clientX, y: e.clientY, button, isKey };
     }, true);
 }
 
@@ -37,7 +37,8 @@ function holdDoubleClicks() {
 // name of its item, and nothing of the item that is open now is touched. item.isOpen() asks for the same.
 async function forItem(what, work, { lock = what, once = false, fields = {}, after, asks = false } = {}) {
     const id = _currentItemId, name = _currentItemData?.name;
-    const key = `${id} ${lock}`, last = _booked.get(key), now = performance.now();
+    const key = `${id} ${lock}`, last = _booked.get(key);
+    const now = performance.now() - (_click?.late ?? 0);    // when it was pressed: a busy page gets to a click later
     if (last?.what === what && now - last.at <= TWICE) {
         // An Enter always gets an answer: the result of the booking, or that it was booked once, where the booking has no message
         if (!_click?.isKey) return;
