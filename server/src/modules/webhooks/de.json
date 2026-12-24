@@ -14,7 +14,6 @@
   "Leave blank for unsigned": "Leer lassen für Versand ohne Signatur",
   "no": "nein",
   "No endpoints yet.": "Noch keine Endpunkte.",
-  "Payload URL": "Ziel-URL",
   "Pick at least one event.": "Mindestens ein Ereignis auswählen.",
   "Send signed JSON to external URLs when inventory events happen.": "Bei Ereignissen im Inventar signiertes JSON an externe URLs senden.",
   "Sent: HTTP {0}": "Gesendet: HTTP {0}",
