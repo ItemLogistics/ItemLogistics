@@ -29,7 +29,6 @@ await page.fill('#adjust-qty','1'); await page.evaluate(()=>handleConsume()); aw
   await W(400); await page.evaluate(i=>openItemModal(i),ids[1]); await W(800);
   ok(!(await page.locator('#modal-alert').isVisible())&&await page.inputValue('#adjust-qty')==='1','next item is clean');
 await page.goto('/Inventory'); await page.fill('#inv-q','cable'); await page.goto('/'); await page.goBack(); await W(400); ok(await page.inputValue('#inv-q')==='','search empty after back');
-await page.goto('/Clients'); const n=await page.locator('[onclick^="confirmDeleteClient"]').count();
-  await page.locator('[onclick^="confirmDeleteClient"]').first().click(); await W(500); await context.clearCookies(); await page.evaluate(()=>deleteClient());
-  await W(600); ok(page.url().endsWith('/Clients'),'client delete signed out',await txt('#toast-container'));
+await page.goto('/Clients'); await page.locator('#clients-tbody button').first().click(); await page.click('#view-delete-btn'); await W(500); await context.clearCookies(); await page.evaluate(()=>deleteClient());
+  await W(600); ok(page.url().endsWith('/Clients')&&(await txt('#client-delete-alert')).includes('Anmeldung ist abgelaufen'),'client delete signed out',await txt('#client-delete-alert'));
 ok(!errs.length,'no script errors',errs.join()); await browser.close(); console.log(b,bad?bad+' FAILED':'all ok');

@@ -1,0 +1,86 @@
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Clients"
+</h1>
+</div>
+<section aria-label="Clients" class="il-sheet il-inv">
+<form class="il-inv-order" method="get">
+<div class="il-inv-search">
+<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name, phone or customer number…" type="search">
+<button aria-label="Search" class="btn il-btn il-btn-sq" title="Search" type="submit">
+<i aria-hidden="true" class="bi bi-search">
+</i>
+</button>
+</div>
+<span class="il-inv-count">
+<span>
+"1 client"
+</span>
+</span>
+</form>
+<table class="il-cl">
+<thead>
+<tr>
+<th scope="col">
+"Name"
+</th>
+<th scope="col">
+"Phone"
+</th>
+<th class="il-cl-more" scope="col">
+"Address"
+</th>
+<th class="il-cl-more" scope="col">
+"Date of Birth"
+</th>
+</tr>
+</thead>
+<tbody id="clients-tbody">
+<tr class="il-line" data-client-id="1">
+<td>
+<button class="il-cl-name" type="button">
+<span aria-hidden="true" class="client-list-avatar" data-name="Ada Example">
+</span>
+<span>
+<b>
+"Ada Example"
+</b>
+<small>
+"C-0001"
+</small>
+</span>
+</button>
+</td>
+<td class="il-cl-phone">
+"+49 30 1234567"
+</td>
+<td class="il-cl-more">
+</td>
+<td class="il-cl-more">
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<div aria-labelledby="view-title" class="modal fade il-win il-cl-win" id="clientViewModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<span aria-hidden="true" class="client-list-avatar d-none" id="view-avatar">
+</span>
+<h2 class="modal-title" id="view-title">
+"Client"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body" id="view-modal-body">
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Close"
+</button>
+</div>
+</div>
+</div>
+</div>

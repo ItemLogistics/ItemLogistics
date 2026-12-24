@@ -95,8 +95,8 @@ async function tour(on) {
     await loaded('#edit-form', '#edit-alert');
   }
   await go('/Clients?open=' + client.id); at = 'client';
-  await shown('shows the client', '#view-modal-body .contact-card-hero-name');
-  ok((await page.locator('#view-modal-body').innerText()).includes(`${client.first} ${client.last ?? ''}`.trim()), `${at}: the name`);
+  await shown('shows the client', '#view-avatar');
+  ok((await page.locator('#view-title').innerText()).includes(`${client.first} ${client.last ?? ''}`.trim()), `${at}: the name`);
   await loaded('#client-history tbody tr', '#view-modal-body p.text-danger');
   at = 'edit client'; await page.click('#view-edit-btn'); await shown('opens', '#edit-firstname'); await done();
   ok(await page.inputValue('#edit-firstname') === client.first, `${at}: shows the client`); await loaded('#edit-firstname', '#client-edit-alert');
