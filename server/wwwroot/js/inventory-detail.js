@@ -282,7 +282,7 @@ function buildActiveCheckouts(checkouts) {
 function buildLostCheckouts(checkouts) {
     document.getElementById('lost-checkouts-section').classList.toggle('d-none', !checkouts.length);
     redraw(document.getElementById('lost-checkouts-list'), checkouts.map(c => {
-        const when = t('lost {0}', c.checkedInAt ? window.fmtUtc(c.checkedInAt, 'date') : '-');
+        const when = c.checkedInAt ? t('lost {0}', window.fmtUtc(c.checkedInAt, 'date')) : '';    // imported data may have no day
         return outRow({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, notes: c.notes },
             _canWrite ? `<button type="button" class="btn btn-link il-link-risk" onclick="handleWriteOff(${c.id}, ${c.quantity})">${t('Write off')}</button>` : '',
             _canWrite ? `${noteField('found-notes-' + c.id)}

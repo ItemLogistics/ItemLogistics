@@ -46,14 +46,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // An EAN-13 that is a UPC-A with a zero in front without that zero, which is a part of both; any other text as it is. The same
-    // rule as on the server (stock/code-forms.ts inBoth)
-    function inBoth(code) {
-        if (!/^0\d{12}$/.test(code)) return code;
-        var sum = Array.from(code).reduce(function (total, digit, i) { return total + digit * (i % 2 ? 3 : 1); }, 0);
-        return sum % 10 ? code : code.slice(1);
-    }
-
     // Says above the list that its items only have words similar to those of the text, as the server does for ?q= (page.ts).
     // Without a text its own line stands there again, as its rows do.
     var _sent = document.getElementById('inv-similar');

@@ -193,6 +193,14 @@ window.findLocation = function (code) {
     return apiGet('/api/scan?code=' + encodeURIComponent(code)).then(function (found) { return found.location; });
 };
 
+// An EAN-13 that is a UPC-A with a zero in front without that zero, which is a part of both; any other text as it is. For the
+// filters of a list, by the rule of the server (stock/code-forms.ts inBoth)
+window.inBoth = function (code) {
+    if (!/^0\d{12}$/.test(code)) return code;
+    var sum = Array.from(code).reduce(function (total, digit, i) { return total + digit * (i % 2 ? 3 : 1); }, 0);
+    return sum % 10 ? code : code.slice(1);
+};
+
 // The same pattern as LocationLabel on the server
 window.isLocationLabel = function (code) { return /^LOC\d{5,}$/i.test((code || '').trim()); };
 
