@@ -1,5 +1,6 @@
 // t-pwab-ios.mjs <port> <shotDir>: "Install as app" on iPhone and iPad, in WebKit with the device profiles.
 // WebKit needs the libraries of Ubuntu: run it in the Playwright image, see run-pwab-ios.sh.
+import { openMenu } from './lib.mjs';
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const pw = require('playwright-core');
@@ -16,7 +17,6 @@ async function signIn(context) {
   await Promise.all([page.waitForURL(u => !u.pathname.startsWith('/Auth/')), page.click('#login-btn')]);
   return page;
 }
-const openMenu = page => page.click('button[title="User menu"], button[title="Benutzermenü"]');
 
 // iPadOS Safari asks for desktop pages by default: a Mac user agent, but a touch screen.
 const ipadDesktop = { ...pw.devices['iPad Pro 11'], isMobile: false,
@@ -29,7 +29,7 @@ for (const [device, locale] of [['iPhone 13', 'de-DE'], ['iPad (gen 7)', 'de-DE'
   const page = await signIn(context);
   await openMenu(page);
   const entry = page.locator('#install-app-entry');
-  check(await entry.isVisible(), `${device}: "Install as app" in the user menu`);
+  check(await entry.isVisible(), `${device}: "Install as app" in the menu`);
   await entry.click();
   await page.locator('#installAppModal.show').waitFor();
   await page.waitForTimeout(400);

@@ -3,27 +3,16 @@
 /* ── Camera cut-out and the bar at the bottom ───────────────────────────────
    The pages fill the whole screen (viewport-fit=cover). These parts keep out of the areas the phone covers;
    env() is 0 everywhere else. */
-#app-wrapper { height: 100vh; height: 100dvh; }
-
 #topnav {
-    height: calc(var(--topnav-height) + env(safe-area-inset-top));
     padding-top: env(safe-area-inset-top);
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
 }
 
-#mobile-nav {
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
-}
-
-/* The open menu scrolls when it is taller than the screen, as on a phone held sideways. */
-#mobile-nav.open {
-    max-height: calc(100vh - var(--topnav-height) - env(safe-area-inset-top));
-    max-height: calc(100dvh - var(--topnav-height) - env(safe-area-inset-top));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-bottom: max(.75rem, env(safe-area-inset-bottom));
+#phone-bar {
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+    padding-left: max(4px, env(safe-area-inset-left));
+    padding-right: max(4px, env(safe-area-inset-right));
 }
 
 #content-wrapper {
@@ -68,36 +57,26 @@ body #term-app {
     .quick-sku { width: 260px !important; min-width: 0; flex-shrink: 1; }
 }
 
-/* ── The bar at the top fits the screen ───────────────────────────────────
-   On a phone the guide, the theme and the Terminal are in the menu (☰) as well, so the bar keeps the scan
-   button, the user menu and the menu. The name gives way before anything is pushed off the screen. */
-.topnav-brand { flex-shrink: 1; min-width: 0; }
-.topnav-brand span { overflow: hidden; text-overflow: ellipsis; }
-
-@media (max-width: 767.98px) {
-    #topnav a.topnav-btn[href="/UserGuide"],
-    #topnav a.topnav-btn[href="/Terminal"],
-    #theme-toggle,
-    #theme-toggle + .topnav-divider { display: none !important; }
-}
-
 /* ── Tables keep to the width of a phone, and the buttons beside the name of a page go below it when there is no room. Only on a
    screen: a sheet of A4 is no wider than a phone here, and print.css has the sizes for paper. */
 @media screen and (max-width: 767.98px) {
     .table { font-size: 14px; }
     .table .badge { --bs-badge-padding-x: .4em; }
     .d-flex:has(> h1) { flex-wrap: wrap; gap: 8px 12px; }
+    /* Dashboard, "Available to Checkout": a category goes over two lines, and a longer word scrolls the list, not the page */
+    #avail-results { overflow-x: auto; }
+    #avail-tbody .badge { white-space: normal; }
+}
+/* On the smallest phones its "Checkout" fits with a little less air */
+@media screen and (max-width: 389.98px) {
+    #avail-results .table { font-size: 13px; }
+    #avail-results .table > * > tr > * { padding-inline: 3px; }
 }
 
 /* ── Settings, Locations: the switch of the check place and the four buttons need the width, the count is in the list of
    items its first button opens. */
 @media (max-width: 575.98px) {
     table:has([data-check-place]) :is(th, td):nth-child(2) { display: none; }
-}
-
-/* A tablet upright has the links and the larger buttons in the bar: the icon alone stands for the name. */
-@media (min-width: 768px) and (max-width: 1199.98px) and (pointer: coarse) {
-    .topnav-brand span { display: none; }
 }
 
 /* ── Large enough for a finger: 44 px, on touch screens ──────────────────────
@@ -114,8 +93,6 @@ body #term-app {
     .form-select,
     .topnav-btn,
     .topnav-link,
-    #topnav-toggle,
-    #mobile-nav a,
     .dropdown-item,
     .page-sidenav .nav-link,
     .nav-tabs .nav-link,
@@ -123,7 +100,7 @@ body #term-app {
         min-height: 44px;
     }
 
-    .topnav-btn, #topnav-toggle { min-width: 44px; }
+    .topnav-btn { min-width: 44px; }
 
     /* "Pick a client first" looks like a link, but it is the button to pick one: as tall as a button. Other text
        links keep their size. */
@@ -153,15 +130,6 @@ body #term-app {
     .input-group-sm > .btn, .btn-group-sm > .btn {
         padding-top: calc((44px - 2 * var(--bs-btn-border-width) - var(--bs-btn-font-size) * var(--bs-btn-line-height)) / 2);
         padding-bottom: calc((44px - 2 * var(--bs-btn-border-width) - var(--bs-btn-font-size) * var(--bs-btn-line-height)) / 2);
-    }
-    .topnav-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .topnav-link {
-        display: inline-flex;
-        align-items: center;
     }
 
     /* Switches: a larger switch, the text beside it moves along. */

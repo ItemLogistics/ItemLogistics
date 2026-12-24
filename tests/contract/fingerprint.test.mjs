@@ -97,11 +97,11 @@ test('collectAssets and referencedParts', () => {
 });
 
 test('framePage: the title, the active links and the return address of the language links go into page', () => {
-    const shell = ['<title>', '"Settings - ItemLogistics"', '</title>', '<a class="topnav-link active" href="/Settings">',
-        '<a class="" href="/">', '<a class="dropdown-item" href="/language/de?returnUrl=%2FSettings" hreflang="de">',
+    const shell = ['<title>', '"Settings - ItemLogistics"', '</title>', '<a aria-current="page" class="topnav-link active" href="/Settings">',
+        '<a class="" href="/">', '<a aria-current="page" class="x" href="/Clients">', '<a class="dropdown-item" href="/language/de?returnUrl=%2FSettings" hreflang="de">',
         '<a class="active" href="#tab">'];
     assert.deepEqual(framePage(shell), {
-        shell: ['<title>', '"{{title}}"', '</title>', '<a class="topnav-link" href="/Settings">', '<a class="" href="/">',
+        shell: ['<title>', '"{{title}}"', '</title>', '<a class="topnav-link" href="/Settings">', '<a class="" href="/">', '<a aria-current="page" class="x" href="/Clients">',
             '<a class="dropdown-item" href="/language/de?returnUrl={{return}}" hreflang="de">', '<a class="active" href="#tab">'],
         page: { title: 'Settings - ItemLogistics', active: ['/Settings'], returnUrl: '%2FSettings' },
     });

@@ -70,7 +70,7 @@
 @media print {
     /* The light theme, set by site.js before printing, on white paper */
     :root, [data-bs-theme] { --il-ground: #fff; --il-sunk: #fff; --il-pick: #fff; }
-    .no-print, #topnav, #mobile-nav, #content-wrapper > footer, #toast-container,
+    .no-print, #topnav, #phone-bar, #content-wrapper > footer, #toast-container,
     .modal, .modal-backdrop { display: none !important; }
     .print-title        { display: block !important; }
     /* Fixed height, scrolling and flex boxes would cut the report off after one page */

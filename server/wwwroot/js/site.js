@@ -329,11 +329,6 @@ window.quickScan = function () {
     else window.location.href = '/?scan=1';
 };
 
-window.toggleMobileNav = function () {
-    var nav = document.getElementById('mobile-nav');
-    if (nav) nav.classList.toggle('open');
-};
-
 window.toggleTheme = function () {
     var current = document.documentElement.getAttribute('data-bs-theme') || 'light';
     var next    = current === 'dark' ? 'light' : 'dark';
@@ -343,9 +338,8 @@ window.toggleTheme = function () {
 };
 
 function applyThemeButton(theme) {
-    document.querySelectorAll('#theme-icon, #mobile-theme-icon').forEach(function (icon) {
-        icon.className = theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon';
-    });
+    var icon = document.getElementById('theme-icon');
+    if (icon) icon.className = 'me-2 bi ' + (theme === 'dark' ? 'bi-sun' : 'bi-moon');
 }
 
 // ── Bootstrap DOMContentLoaded ────────────────────────────────────────────────
@@ -369,12 +363,6 @@ document.addEventListener('DOMContentLoaded', function () {
             var bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
             if (bsAlert) bsAlert.close();
         }, 4000);
-    });
-
-    // Mobile nav toggle
-    var mobileNav = document.getElementById('mobile-nav');
-    document.querySelectorAll('#mobile-nav a').forEach(function (link) {
-        link.addEventListener('click', function () { mobileNav.classList.remove('open'); });
     });
 
     // Quick SKU field - press Enter to open scanner modal

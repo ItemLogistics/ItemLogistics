@@ -4,8 +4,8 @@
    tables. --il-pick: the chosen row, a quiet part under the pointer. --il-line: dividers. --il-edge: borders of fields and
    buttons. --il-ink, --il-mute: text and second text. --il-fill: the main button and every other filled part, white stands on
    it. --il-accent: links, icons and text in our colour. --il-ring: the focus. --il-ok, -warn, -bad, -info: the states, always
-   with an icon or a word. --il-desk: the bar at the top, dark in both themes. --brand-crate and --brand-cat: the two colours
-   of the mark (server/src/pages/brand.ts), nothing else.
+   with an icon or a word. --il-desk: the desk at the top and the phone bar, dark in both themes. --brand-crate and
+   --brand-cat: the two colours of the mark (server/src/pages/brand.ts), nothing else.
    On --il-pick a field or button takes --il-ink as its border; in the dark a filled part on --il-sunk or --il-pick takes
    --il-accent. server/test/brand.test.ts checks the contrasts. */
 :root, [data-bs-theme="light"] {
@@ -101,10 +101,9 @@
 :root, [data-bs-theme] {
     --il-font:               Inter, system-ui, sans-serif;
     --il-font-head:          Manrope, Inter, system-ui, sans-serif;
-    /* The open page in the bar, and the focus there: the bar is dark in both themes */
+    /* The scan button of the phone bar, and the focus on the desk: both are dark in both themes */
     --il-desk-on:            #1f7a8a;
     --il-desk-ring:          #7dbbc6;
-    --topnav-height:         52px;
     --bs-body-font-family:   var(--il-font);
     --bs-body-line-height:   1.45;
     --bs-body-bg:            var(--il-ground);
