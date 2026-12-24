@@ -15,14 +15,14 @@ async function setupViewJobs(s) {
     }
     _jobHistory = [];
     document.getElementById('jobs-summary').innerHTML = '';
-    document.getElementById('jobs-list').innerHTML = `<p class="text-muted small">${t('Loading...')}</p>`;
-    const res = await fetch('/api/jobs/item/' + s.id);
+    document.getElementById('jobs-list').innerHTML = `<p class="text-muted">${t('Loading...')}</p>`;
+    const res = await fetch('/api/jobs/item/' + s.id), jobs = res.ok ? await res.json() : null;
     if (s.id !== _currentItemId) return;
-    if (!res.ok) {
-        document.getElementById('jobs-list').innerHTML = `<p class="text-danger small">${t('Could not load job history.')}</p>`;
+    if (!jobs) {
+        document.getElementById('jobs-list').innerHTML = `<p class="text-danger">${t('Could not load job history.')}</p>`;
         return;
     }
-    _jobHistory = await res.json();
+    _jobHistory = jobs;
     renderJobHistory();
 }
 
@@ -41,10 +41,10 @@ window.renderJobHistory = function () {
 
     const rows = _jobHistory.filter(e => !query || `${e.jobNumber} ${e.who}`.toLowerCase().includes(query));
     document.getElementById('jobs-list').innerHTML = rows.length
-        ? `<table class="table table-sm small mb-0">
+        ? `<table class="table table-sm mb-0">
             <thead><tr><th>${t('Job')}</th><th>${t('Date')}</th><th>${t('Who')}</th><th>${t('Action')}</th><th class="text-end">${t('Qty')}</th></tr></thead>
             <tbody>${rows.map(e => `<tr><td>${esc(e.jobNumber)}</td><td>${window.fmtUtc(e.at, 'date')}</td>
                 <td>${esc(e.who)}</td><td>${esc(t(e.action))}</td><td class="text-end">${e.quantity}</td></tr>`).join('')}</tbody>
           </table>`
-        : `<p class="text-muted small">${_jobHistory.length ? t('No matching entries.') : t('No job numbers recorded for this item yet.')}</p>`;
+        : `<p class="text-muted">${_jobHistory.length ? t('No matching entries.') : t('No job numbers recorded for this item yet.')}</p>`;
 };

@@ -401,11 +401,15 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   page, so a change of them gives every page another shell. `node tests/contract/only-frame.mjs <git ref>` compares
   `expected/` with that commit and accepts only: shells, each replaced by exactly one other in every record that names it;
   the versions in `assets.json` and in `setup-assets` of `first-run.json`; and in the digests the entries of its list
-  `ENTRIES`, compared as sets. It prints the lines the shells lost and gained. A change of the frame's own links, buttons,
-  headings, forms or tabs writes them into `ENTRIES`, and an asset or a record that comes or goes with it into `NAMES`, and a
-  text that changes in the body of a page into `BODIES`: any other is named as a difference, and the records of both sides
-  are compared all the same. `NAMES` also has the pages whose body changes with it in more than such a text, and the new
-  columns of a table, which may only be empty.
+  `ENTRIES`, compared as sets: links, buttons, headings, forms, tabs and alerts, the alerts also in `shown` of a write; and
+  in an answer a member more that its list `MEMBERS` names, with whatever value it has, in an object that also has the
+  member named with it. So a green run does not prove an answer unchanged while `MEMBERS` has an entry. It prints the lines
+  the shells lost and gained. A change of the frame's own links, buttons, headings, forms, tabs or alerts writes them into
+  `ENTRIES`, a member more into `MEMBERS`, an asset or a record that comes or goes with it into `NAMES`, and a text that
+  changes in the body of a page into `BODIES`. `NAMES` also has the pages whose body changes with it in more than such a
+  text, and the new columns of a table, which may only be empty. Each list holds only what the change at hand needs, so the
+  next change empties what is left of the one before. Any other difference is named, and the records of both sides are
+  compared all the same.
 - **Outside effects.** The routes that act outside the database on any request that gets through (restart, update check)
   have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason for each. The
   HTTPS and Let's Encrypt forms, which stop at the lock of the reverse proxy in phase B, are written in the direct

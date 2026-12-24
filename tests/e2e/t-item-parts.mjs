@@ -73,7 +73,7 @@ const WORK = {
   },
   async kits(at) {
     const out = () => db('select Id id from KitCheckouts where KitItemId=? and CheckedInAt is null and IsLost=0 order by Id desc', kit.id).map(k => k.id), before = out();
-    const win = await view(kit); await win.locator('#kit-co-by').fill('Sam'); await win.locator('button[onclick="handleKitCheckout()"]').click();
+    const win = await view(kit); await win.locator('#kit-co-by').fill('Sam'); await win.locator('#kit-co-form button[type=submit]').click();
     ok(await until(() => out().length === before.length + 1), `${at}: a kit goes out`); await win.locator(`button[onclick="handleKitLost(${out()[0]})"]`).click();
     ok(await until(() => out().length === before.length), `${at}: and is marked lost`); await settled(page);
     const form = await edit(kit); ok(await form.locator('#edit-kit-members > div').count() === 4, `${at}: the edit window shows what is in the kit`);
@@ -91,7 +91,7 @@ for (const [at, on] of [['all on', [...PARTS, ...OTHERS]], ['all off', []], ...P
     if (type === 'kit') ok(await win.locator('#kit-co-by').count() === +has('kits') && await win.locator('button[onclick^="handleKitLost("]').count() > 0 === has('kits') && await win.locator('#kit-co-job').count() === +(has('kits') && has('jobs')),
       `${at}, kit: can be checked out and marked lost only while kits is on`);
     if (type === 'tool') {
-      const parts = await page.evaluate(() => [[...document.scripts].map(s => s.src.match(/\/js\/item-([\w-]+)\.js/)?.[1]).filter(Boolean).join(), itemParts.map(p => p.module).join()]);
+      const parts = await page.evaluate(() => [[...document.scripts].map(s => s.src.match(/\/js\/item-([\w-]+)\.js/)?.[1]).filter(name => name && name !== 'level').join(), itemParts.map(p => p.module).join()]);
       ok(parts[0] === names(PARTS.filter(has)) && parts[1] === parts[0], `${at}: the scripts of the modules that are on, no other`, parts.join(' | '));
     }
     win = await edit(item); shown = await tabs('editItemModal');

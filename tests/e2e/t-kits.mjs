@@ -31,9 +31,9 @@ await page.screenshot({path:O+'kits-edit.png'}); await page.evaluate(id=>addKitM
 
 // The item window: out, then back with a count, once with Skip and once without
 const show=async(p=page)=>{await p.goto('/Inventory'); await p.evaluate(id=>openItemModal(id),kit); await p.waitForSelector('#kit-co-by',{state:'visible'});};
-const take=async()=>{await page.fill('#kit-co-by','Sam'); await page.click('button[onclick="handleKitCheckout()"]'); await page.locator('button[onclick^="handleKitCheckin("]').first().waitFor();};
+const take=async()=>{await page.fill('#kit-co-by','Sam'); await page.click('#kit-co-form button[type=submit]'); await page.locator('button[onclick^="handleKitCheckin("]').first().waitFor();};
 const plus=(where,n)=>page.evaluate(([where,n])=>{for(let i=0;i<n;i++) [...document.querySelectorAll(where+' .modal-body button')].at(-1).click();},[where,n]);
-await show(); await page.fill('#kit-co-qty','6'); await page.fill('#kit-co-by','Sam'); await page.click('button[onclick="handleKitCheckout()"]');
+await show(); await page.fill('#kit-co-qty','6'); await page.fill('#kit-co-by','Sam'); await page.click('#kit-co-form button[type=submit]');
 ok(await until(async()=>/E-Bohrer/.test(await page.innerText('#kit-shortage').catch(()=>'')))&&last()===undefined,'what is short is named, nothing booked',(await page.innerText('#kit-shortage')).replace(/\s+/g,' '));
 await show(); await take(); ok(left()===16&&away().o===1,'kit out',left());
 await page.locator('button[onclick^="handleKitCheckin("]').first().click(); await page.waitForSelector('#kit-recon-modal.show'); ok(await page.locator('#kit-recon-skip').isVisible(),'Skip while the reports are there');
@@ -68,7 +68,7 @@ await term.click('#term-recon-skip'); ok(await until(()=>last().NeedsReconciliat
 
 // Maintenance
 await page.goto('/Inventory'); await page.evaluate(id=>openItemModal(id),drill); const send=page.locator('button[onclick="handleMaintenanceOut()"]'), back=page.locator('button[onclick="handleMaintenanceReturn()"]');
-// Every booking shows the first tab again
+// The tab is there once the item is
 const seen=b=>until(async()=>{await page.locator('[data-bs-target="#view-pane-maintenance"]').click().catch(()=>{}); return b.isVisible();});
 await seen(send); await page.fill('#maint-qty','2'); await send.click(); ok(await seen(back)&&away().m===2,'two out for maintenance'); await page.screenshot({path:O+'kits-maint.png'});
 await back.click(); ok(await seen(send)&&away().m===0,'and back');

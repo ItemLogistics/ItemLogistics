@@ -232,24 +232,26 @@ test('the item window names nothing of a part, and no part names anything of ano
     }
 });
 
-test('a kit that is out: check-in with and without the kits part, the rest only with it, and nothing for a Viewer', () => {
+test('a kit that is out: check-in with and without the kits part, the rest only with it, lost not for Staff, and nothing for a Viewer', () => {
     const kit = { itemType: 'Kit', components: [], activeKitCheckouts: [{ id: 5, checkedOutBy: 'Kim <b>', quantity: 1, checkedOutAt: '2026-01-02T10:00:00Z' }] };
-    const show = (part, canWrite) => {
-        const actions = { dataset: { canWrite }, innerHTML: '' };
-        const page = load(['site.js', 'client-pick.js', ...ITEM_WINDOW, ...part], {}, { 'actions-kit': actions });
+    const show = (part, canWrite, canBook = canWrite) => {
+        const actions = { dataset: { canWrite, canBook }, innerHTML: '', querySelectorAll: () => [] };
+        const page = load(['site.js', 'scan-keys.js', 'client-pick.js', ...ITEM_WINDOW, ...part], {}, { 'actions-kit': actions });
         page.fmtUtc = () => 'today';
         page.populateKitView(kit);
         // The parts do their work on the fields that were made, and on no other: a Viewer has none
         const first = page.document.getElementById, bound = new Set();
-        page.document.getElementById = id => !id.startsWith('kit-co-') ? first(id) : !actions.innerHTML.includes(`id="${id}"`) ? null
+        page.document.getElementById = id => !/^kit-(?:co-|shortage)/.test(id) ? first(id) : !actions.innerHTML.includes(`id="${id}"`) ? null
             : { ...first(id), addEventListener: () => bound.add(id) };
         page.shownKit = kit;
-        vm.runInContext(`_canWrite = ${canWrite === '1'}; for (const part of itemParts) part.view(shownKit)`, page);
+        vm.runInContext(`_canWrite = ${canWrite === '1'}; _canBook = ${canBook === '1'}; for (const part of itemParts) part.view(shownKit)`, page);
         assert.equal(bound.has('kit-co-by'), actions.innerHTML.includes('kit-co-by'), 'the borrower field suggests names');
-        return ['handleKitCheckin(5)', 'handleKitLost(5)', 'handleKitCheckout()', 'Kim &lt;b&gt;', 'Use Edit to add some'].map(text => actions.innerHTML.includes(text));
+        assert.equal(bound.has('kit-co-form'), bound.has('kit-co-by'), 'and Enter books');
+        return ['handleKitCheckin(5)', 'handleKitLost(5)', 'id="kit-co-form"', 'Kim &lt;b&gt;', 'Use Edit to add some'].map(text => actions.innerHTML.includes(text));
     };
     assert.deepEqual(show([], '1'), [true, false, false, true, false], 'kits off');
     assert.deepEqual(show(['item-kits.js'], '1'), [true, true, true, true, true], 'kits on');
+    assert.deepEqual(show(['item-kits.js'], '0', '1'), [true, false, true, true, true], 'Staff');
     assert.deepEqual(show(['item-kits.js'], '0'), [false, false, false, true, true], 'a Viewer');
 });
 
@@ -267,4 +269,16 @@ test('a kit comes back at once unless the server wants a count, which only the k
     assert.deepEqual(await checkIn([], true), [['reconcile/meta/5'], [], ['This page is out of date. Reload it and try again.']], 'kits on again since the page was loaded: nothing is booked');
     assert.deepEqual(await checkIn(['item-kits.js'], false), booked, 'kits on, nothing to count');
     assert.deepEqual(await checkIn(['item-kits.js'], true), [['reconcile/meta/5'], ['5,remain,1'], []], 'kits on, to be counted');
+});
+
+test('the product details are those of the item in the window they are asked for in', () => {
+    const page = load(['site.js', ...ITEM_WINDOW, 'scanner-item.js']), byId = keepElements(page);
+    let isScanning = true;
+    Object.assign(page, { modules: { lookup: true }, currentItem: { metadataBrand: 'scanned' }, bootstrap: { Modal: { getOrCreateInstance: () => ({ show() {} }) } },
+        modalEl: { classList: { contains: () => isScanning } } });
+    vm.runInContext("_currentItemData = { metadataBrand: 'opened' }", page);
+    const brand = () => { page.showMetadataInfo(); return byId('metadata-info-brand').textContent; };
+    assert.equal(brand(), 'scanned');
+    isScanning = false;
+    assert.equal(brand(), 'opened', 'the scan window is closed and still has its item');
 });

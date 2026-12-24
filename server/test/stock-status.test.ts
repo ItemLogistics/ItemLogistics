@@ -31,7 +31,7 @@ test('a reusable item: every member, in the order the scripts and the records of
     add(file, 'Categories', { Id: 3, Name: 'Tools', Color: '#dc3545', LocationRequired: 0 });
     add(file, 'ProductMetadata', { Id: 5, Barcode: '1', Source: 'test', Name: 'Pen', Description: 'Blue', ImageUrl: '/p.png', Brand: 'B', Category: 'Pens', FetchedAt: AT });
     addItem(file, 7, REUSABLE, {
-        Name: 'Drill', Quantity: 9, Location: 'Shelf A', SKU: 'W-1', MinimumQuantity: 3, ScanWarning: 'Heavy', ExpiryDate: '2027-02-28',
+        Name: 'Drill', Quantity: 9, Location: 'Shelf A', SKU: 'W-1', Description: 'With two batteries', MinimumQuantity: 3, ScanWarning: 'Heavy', ExpiryDate: '2027-02-28',
         CategoryId: 3, SelectedMetadataId: 5, CheckedOutCount: 3, LostCount: 1, OutForMaintenanceCount: 2,
     });
     addTag(file, 1, 'b', 7);
@@ -46,7 +46,8 @@ test('a reusable item: every member, in the order the scripts and the records of
     };
     const expected = {
         id: 7, name: 'Drill', sku: 'W-1', location: 'Shelf A', itemType: 1, quantity: 9, availableQuantity: 3, checkedOutCount: 3, lostCount: 1,
-        isLowStock: true, minimumQuantity: 3, scanWarning: 'Heavy', activeCheckouts: [record], lostCheckouts: [], expiryDate: '2027-02-28',
+        isLowStock: true, minimumQuantity: 3, scanWarning: 'Heavy', description: 'With two batteries', activeCheckouts: [record], lostCheckouts: [],
+        expiryDate: '2027-02-28',
         categoryName: 'Tools', categoryColor: '#dc3545', tags: [{ id: 2, name: 'Ä' }, { id: 1, name: 'b' }], metadataImageUrl: '/p.png',
         metadataBrand: 'B', metadataCategory: 'Pens', metadataDescription: 'Blue', allowPartial: false, buildableQuantity: 0, components: null,
         activeKitCheckouts: null, outForMaintenanceCount: 2, nextMaintenanceDue: '2027-02-28', maintenanceOut: true,

@@ -1,0 +1,110 @@
+/* ── The window of an item (#199, U5): layout/item-detail.ts, layout/item-general.ts and the scripts that fill them.
+   The parts it shares with other pages are in ui.css. ─── */
+.il-item .modal-dialog { max-width: 880px; }
+.il-item .modal-body { padding: 0 20px 20px; container: il-item / inline-size; }
+.il-item h2 { flex: 1 1 0; min-width: 0; margin: 0; padding-top: 3px; font-size: 21px; overflow-wrap: anywhere; text-wrap: balance; }
+.il-item h3 { margin: 0 0 8px; font-size: 16px; }
+.il-item .btn-link { --bs-btn-padding-x: 4px; font-size: 14px; }
+.il-item .il-link-risk { --bs-btn-color: var(--il-bad); --bs-btn-hover-color: var(--il-bad); --bs-btn-active-color: var(--il-bad); }
+.il-item-back { display: none; }
+
+/* Head: the picture, the name, the buttons, below them one line. The ground under a picture is white in both themes */
+.il-item-head { flex-wrap: wrap; align-items: flex-start; gap: 0 12px; padding: 18px 20px 14px; border: 0; }
+.il-item-pic { flex: none; display: grid; place-items: center; width: 88px; height: 66px; padding: 4px; border: 1px solid var(--il-line); border-radius: 8px; background: #fff; }
+.il-item-pic:hover { border-color: var(--il-accent); }
+.il-item-pic img { width: 78px; height: 56px; object-fit: contain; }
+.il-item-btns { display: flex; align-items: center; gap: 12px; }
+.il-item-btns .btn-close { margin: 0; }
+.il-item-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 14px; }
+.il-item-line { width: 100%; margin-top: 10px; overflow-wrap: anywhere; }
+#item-line { display: contents; }
+.il-item-line :is(#modal-type-badge, #item-line) .bi { margin-right: 7px; color: var(--il-mute); }
+
+/* What a booking says stays in sight while the window scrolls */
+#modal-alert { position: sticky; top: 0; z-index: 5; margin: 0 0 12px; padding: 10px 12px; font-size: 14px; }
+.il-item .il-note { margin-bottom: 12px; }
+.il-item .il-note .bi { line-height: 1.5; }
+.il-note:not(.d-none) ~ #modal-level > .il-level { margin-top: 20px; }
+
+/* Where the pieces are, in the order of the numbers below, which carry the same patterns: together always the total */
+.il-level { position: relative; display: flex; gap: 2px; height: 14px; margin: 8px 0 14px; }
+.il-level > i { flex: 1 1 0; min-width: 3px; }
+.il-level > i, .il-sw { border-radius: 2px; }
+.il-sw { display: none; width: 11px; height: 14px; margin-right: 7px; }
+.il-figs-level .il-sw { display: inline-block; }
+.il-level-on    { background: var(--il-accent); }
+.il-level-out   { background: repeating-linear-gradient(135deg, var(--il-accent) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--il-accent); }
+.il-level-check { background: var(--il-pick); box-shadow: inset 0 0 0 1px var(--il-accent); }
+.il-level-maint { background: radial-gradient(circle at 2.5px 2.5px, var(--il-accent) 1.2px, transparent 1.5px) 0 0 / 5px 5px; box-shadow: inset 0 0 0 1px var(--il-accent); }
+.il-level-lost  { background: var(--il-bad); }
+.il-level-none  { box-shadow: inset 0 0 0 1px var(--il-edge); }
+.il-level-least { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--il-ink); box-shadow: 0 0 0 1.5px var(--il-sheet); }
+.il-sw.il-level-min { width: 2px; height: 20px; border-radius: 0; background: var(--il-ink); vertical-align: -3px; }
+
+.il-figs { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--il-line); }
+.il-figs > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.il-figs dt { font-size: 12.5px; font-weight: 400; color: var(--il-mute); }
+.il-figs dd { margin: 0; font: 750 24px/1.2 var(--il-font-head); font-feature-settings: "tnum"; }
+.il-figs-none dd span { font-weight: 500; color: var(--il-mute); }
+.il-figs dd span { padding: 0 2px; }
+
+.il-item .il-tabs { flex-wrap: nowrap; margin: 0 -9px 14px; overflow-x: auto; scrollbar-width: none; }
+.il-item .il-tabs .nav-link:focus-visible { outline-offset: -3px; }
+
+/* The tab "General": one column with what is out first, or two with the form at the left */
+.il-work { display: grid; gap: 24px; align-content: start; }
+.il-work > * { min-width: 0; }
+.il-work-out { order: -1; }
+#actions-consumable, .il-item #modal-maintenance-actions { max-width: 460px; }
+.il-book { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.il-full { grid-column: 1 / -1; }
+.il-f { min-width: 0; }
+.il-f label { display: block; margin-bottom: 4px; font-size: 13.5px; font-weight: 550; }
+.il-f .form-control { min-height: 40px; }
+.il-f .il-step input { width: 100%; }
+.il-err { margin-top: 4px; font-size: 13.5px; color: var(--il-bad); }
+.il-book > .il-note { margin: 0; }
+.il-item .il-kv + .il-kv { margin-top: 9px; }
+
+/* One checkout: who has it, with its link at the right, below it the note and the button */
+.il-out { padding: 10px 0 12px; border-top: 1px solid var(--il-line); }
+h3 + .il-out, h3 + div > .il-out:first-child { padding-top: 2px; border-top: 0; }
+#lost-checkouts-section { margin-top: 20px; }
+.il-out-say { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.il-out-say p { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; padding: 6px 0; overflow-wrap: anywhere; }
+.il-out-say .btn { flex: none; }
+.il-out-say > .il-out-do { flex: none; }
+.il-out-do { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.il-out-do .form-control { flex: 1 1 120px; width: 0; min-height: 36px; padding-block: 4px; font-size: 14px; }
+
+@container il-item (min-width: 700px) {
+    #actions-reusable:has(.il-work-do) { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 0 28px; }
+    #actions-reusable .il-work-do + .il-work-out { order: 0; padding-left: 28px; border-left: 1px solid var(--il-line); }
+    #actions-kit:has(.il-work-do) { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 24px 28px; }
+    #actions-kit .il-work-do { grid-row: 1 / span 2; }
+    #actions-kit .il-work-out { order: 0; }
+}
+@media (min-width: 1600px) {
+    .il-item .modal-dialog { max-width: 1000px; }
+    .il-item h2 { font-size: 28px; }
+    .il-figs dd { font-size: 30px; }
+    .il-level { height: 18px; }
+}
+/* On a phone and a small tablet the item fills the screen like a page of its own, with the way back at the top */
+@media (max-width: 899.98px) {
+    .il-item .modal-dialog { height: 100%; max-width: none; margin: 0; }
+    .il-item .modal-content { height: 100%; max-height: none; border: 0; border-radius: 0; overflow-y: auto; }
+    .il-item .modal-body { flex: none; padding: 0 16px 24px; overflow: visible; }
+    .il-item-back { position: sticky; top: 0; z-index: 6; display: block; padding: 4px 8px; background: var(--il-sheet); border-bottom: 1px solid var(--il-line); }
+    .il-item-head { padding: 14px 16px; }
+    .il-item-btns .btn-close { display: none; }
+    .il-item h2 { font-size: 22px; }
+    .il-figs { gap: 8px 16px; }
+    .il-figs dd { font-size: 22px; }
+    #modal-alert { top: 60px; }
+}
+@media (max-width: 899.98px), (pointer: coarse) {
+    .il-f .form-control, .il-out-do .form-control { min-height: 44px; font-size: 16px; }
+    .il-item .btn-link { min-height: 44px; }
+    .il-item .client-row { display: flex; align-items: center; min-height: 44px; font-size: 16px; }
+}

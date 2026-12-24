@@ -27,20 +27,17 @@ function applyMaintenanceBanner(s) {
     const text   = document.getElementById('modal-maintenance-text');
     banner.classList.add('d-none');
     if (s.maintenanceOut) {
-        banner.className = 'alert alert-info d-flex align-items-start gap-2 mb-3';
+        banner.className = 'il-note';
         text.innerHTML = `<strong>${t('Out for maintenance.')}</strong> ${t('This item is currently being serviced.')}`;
-        banner.classList.remove('d-none');
         return;
     }
     const state = maintenanceDueState(s.nextMaintenanceDue);
     if (state === 'overdue') {
-        banner.className = 'alert alert-danger d-flex align-items-start gap-2 mb-3';
+        banner.className = 'il-note il-note-alarm';
         text.innerHTML = `<strong>${t('Maintenance overdue.')}</strong> ${t('Service was due {0}.', fmtMaintDate(s.nextMaintenanceDue))}`;
-        banner.classList.remove('d-none');
     } else if (state === 'due') {
-        banner.className = 'alert alert-warning d-flex align-items-start gap-2 mb-3';
+        banner.className = 'il-note';
         text.innerHTML = `<strong>${t('Maintenance due.')}</strong> ${t('Service is due {0}.', fmtMaintDate(s.nextMaintenanceDue))}`;
-        banner.classList.remove('d-none');
     }
 }
 
@@ -55,15 +52,15 @@ function setupViewMaintenance(s) {
     document.getElementById('modal-maintenance-actions').innerHTML = '';
     fetch('/api/inventory/maintenance/status/' + s.id)
         .then(r => r.ok ? r.json() : null)
-        .then(m => { if (m) renderViewMaintenance(s, m); })
+        .then(m => { if (m && s.id === _currentItemId) renderViewMaintenance(s, m); })
         .catch(() => {});
 }
 
 function maintNextBadge(dateStr) {
     const state = maintenanceDueState(dateStr);
     const pretty = fmtMaintDate(dateStr);
-    if (state === 'overdue') return `<span class="badge bg-danger">${t('Overdue')}</span> <span class="text-muted small">${pretty}</span>`;
-    if (state === 'due')     return `<span class="badge bg-warning text-dark">${t('Due soon')}</span> <span class="text-muted small">${pretty}</span>`;
+    if (state === 'overdue') return `<span class="il-st il-st-bad"><i class="bi bi-tools"></i>${t('Overdue')}</span> <span class="text-muted">${pretty}</span>`;
+    if (state === 'due')     return `<span class="il-st il-st-warn"><i class="bi bi-tools"></i>${t('Due soon')}</span> <span class="text-muted">${pretty}</span>`;
     return esc(pretty);
 }
 
@@ -82,37 +79,34 @@ function renderViewMaintenance(s, m) {
         const since  = window.fmtUtc(visit.outForMaintenanceAt, 'date');
         const out    = visit.vendorName ? t('Out for maintenance to <strong>{0}</strong>', esc(visit.vendorName)) : t('Out for maintenance');
         actions.innerHTML = `
-            <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div><i class="bi bi-tools me-1"></i>${out}
-                    <span class="badge bg-secondary ms-1">x${visit.quantity}</span>
-                    <span class="text-muted small ms-2">${t('since {0}', since)}</span></div>
-                ${canWrite ? `<button class="btn btn-sm btn-outline-success" onclick="handleMaintenanceReturn()">
-                    <i class="bi bi-box-arrow-in-down me-1"></i>${t('Return from maintenance')}</button>` : ''}
+            <div class="il-out">
+                <div class="il-out-say"><p><span><i class="bi bi-tools me-1"></i>${out}</span> <span>x${visit.quantity}</span>
+                    <span class="text-muted">${t('since {0}', since)}</span></p></div>
+                ${canWrite ? `<div class="il-out-do"><button type="button" class="btn il-btn" onclick="handleMaintenanceReturn()">
+                    <i class="bi bi-box-arrow-in-down"></i>${t('Return from maintenance')}</button></div>` : ''}
             </div>`;
         return;
     }
 
-    if (!canWrite) { actions.innerHTML = `<p class="text-muted small mb-0">${t('This item is not out for maintenance.')}</p>`; return; }
+    if (!canWrite) { actions.innerHTML = `<p class="text-muted mb-0">${t('This item is not out for maintenance.')}</p>`; return; }
     if (s.availableQuantity <= 0) {
-        actions.innerHTML = `<p class="text-muted small mb-0">${t('No units available to send out for maintenance.')}</p>`;
+        actions.innerHTML = `<p class="text-muted mb-0">${t('No units available to send out for maintenance.')}</p>`;
         return;
     }
 
     actions.innerHTML = `
-        <h6 class="fw-semibold mb-2">${t('Send Out for Maintenance')}</h6>
-        <div class="mb-2">
-            <label class="form-label small mb-1">${t('Vendor')} <span class="text-muted">${t('(optional)')}</span></label>
-            <div class="position-relative">
-                <input type="text" id="maint-vendor-input" class="form-control form-control-sm" placeholder="${esc(t('Search vendors…'))}" oninput="onMaintVendorInput()" autocomplete="off" />
-                <input type="hidden" id="maint-vendor-id" />
-                <div id="maint-vendor-dd" class="d-none position-absolute w-100 border rounded bg-body shadow-sm"
-                     style="top:100%;z-index:1060;max-height:180px;overflow-y:auto;font-size:.875rem"></div>
+        <h3>${t('Send Out for Maintenance')}</h3>
+        <div class="il-book">
+            <div class="il-f il-full"><label for="maint-vendor-input">${t('Vendor')} <span class="text-muted">${t('(optional)')}</span></label>
+                <div class="position-relative">
+                    <input type="text" id="maint-vendor-input" class="form-control" placeholder="${esc(t('Search vendors…'))}" oninput="onMaintVendorInput()" autocomplete="off" />
+                    <input type="hidden" id="maint-vendor-id" />
+                    <div id="maint-vendor-dd" class="client-list d-none"></div>
+                </div>
             </div>
-        </div>
-        <div class="row g-2 mb-1 align-items-end">
-            <div class="col-3"><label class="form-label small mb-1">${t('Qty')}</label><input type="number" id="maint-qty" class="form-control form-control-sm" value="1" min="1" max="${s.availableQuantity}"></div>
-            <div class="col"><label class="form-label small mb-1">${t('Notes')}</label><input type="text" id="maint-notes" class="form-control form-control-sm" placeholder="${esc(t('Optional'))}"></div>
-            <div class="col-auto"><button class="btn btn-sm btn-primary" onclick="handleMaintenanceOut()"><i class="bi bi-tools me-1"></i>${t('Send Out')}</button></div>
+            <div class="il-f"><label for="maint-qty">${t('Qty')}</label><input type="number" id="maint-qty" class="form-control" value="1" min="1" max="${s.availableQuantity}"></div>
+            <div class="il-f"><label for="maint-notes">${t('Notes')}</label><input type="text" id="maint-notes" class="form-control" placeholder="${esc(t('Optional'))}"></div>
+            <button type="button" class="btn il-btn il-btn-go il-full" onclick="handleMaintenanceOut()"><i class="bi bi-tools"></i>${t('Send Out')}</button>
         </div>`;
 }
 
@@ -120,25 +114,21 @@ function maintApiPost(path, body) {
     return apiSend('/api/inventory/maintenance/' + path, body);
 }
 
-window.handleMaintenanceOut = async function () {
+window.handleMaintenanceOut = function () {
     const vendorId = parseInt(document.getElementById('maint-vendor-id').value) || null;
     const qty      = parseInt(document.getElementById('maint-qty').value) || 1;
     const notes    = (document.getElementById('maint-notes').value || '').trim();
-    try {
-        await maintApiPost('out', { itemId: _currentItemId, quantity: qty, vendorId, notes });
-        showAlert('modal-alert', t('Sent out for maintenance.'), 'success');
-        _needsReload = true;
-        await refreshModal();
-    } catch (msg) { showAlert('modal-alert', msg || t('Action failed.'), 'danger'); }
+    return forItem('maintenance', async item => {
+        try { await maintApiPost('out', { itemId: item.id, quantity: qty, vendorId, notes }); } catch (msg) { item.failed(msg || t('Action failed.')); return; }
+        await item.done(t('Sent out for maintenance.'));
+    });
 };
 
-window.handleMaintenanceReturn = async function () {
-    try {
-        await maintApiPost('return', { itemId: _currentItemId });
-        showAlert('modal-alert', t('Returned from maintenance.'), 'success');
-        _needsReload = true;
-        await refreshModal();
-    } catch (msg) { showAlert('modal-alert', msg || t('Action failed.'), 'danger'); }
+window.handleMaintenanceReturn = function () {
+    return forItem('maintenance', async item => {
+        try { await maintApiPost('return', { itemId: item.id }); } catch (msg) { item.failed(msg || t('Action failed.')); return; }
+        await item.done(t('Returned from maintenance.'));
+    });
 };
 
 // Vendor typeahead for the out-for-maintenance panel (mirrors the client typeahead).
@@ -159,14 +149,9 @@ window.onMaintVendorInput = function () {
 function showMaintVendorDd(vendors, query) {
     const dd = document.getElementById('maint-vendor-dd');
     if (!dd) return;
-    const rows = (vendors || []).map(v =>
-        '<div class="px-2 py-1" style="cursor:pointer" ' +
-        'data-name="' + escHtml(v.name) + '" onmousedown="selectMaintVendor(' + v.id + ', this.dataset.name)" ' +
-        'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
+    const rows = (vendors || []).map(v => '<div class="client-row" data-name="' + escHtml(v.name) + '" onmousedown="selectMaintVendor(' + v.id + ', this.dataset.name)">' +
         escHtml(v.name) + (v.phone ? '<span class="text-muted ms-2">' + escHtml(v.phone) + '</span>' : '') + '</div>');
-    rows.push('<div class="px-2 py-1 text-primary" style="cursor:pointer;border-top:1px solid var(--bs-border-color)" ' +
-        'data-name="' + escHtml(query) + '" onmousedown="quickCreateMaintVendor(this.dataset.name)" ' +
-        'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
+    rows.push('<div class="client-row text-primary border-top" data-name="' + escHtml(query) + '" onmousedown="quickCreateMaintVendor(this.dataset.name)">' +
         '<i class="bi bi-plus-circle me-1"></i>' + t('Create "{0}"', escHtml(query)) + '</div>');
     dd.innerHTML = rows.join('');
     dd.classList.remove('d-none');

@@ -1,47 +1,112 @@
 // What is booked in the item window: hand out, check in, lost, found, written off, use and restock, and a kit that is out. The
 // window itself is in inventory-detail.js, which comes after this file: here are only functions.
 
-async function handleCheckOut() {
-    const by       = document.getElementById('co-by').value.trim();
-    const clientId = parseInt(document.getElementById('co-client-id').value) || null;
-    const qty      = parseInt(document.getElementById('co-qty').value) || 1;
-    const notes    = document.getElementById('co-notes').value.trim();
-    const err      = document.getElementById('co-client-err');
+const _onTheWay = new Map();
+// Runs work(item) for the item that is open now. The same booking (what) is not sent again while its answer is on the way; once:
+// nor before the item was read again, for what can be booked only once, such as a record that comes back. The answer
+// can come when another item is open or none: then item.done() and item.failed() say the result as a toast with the name of its item, and nothing of the item
+// that is open now is touched. item.isOpen() asks for the same.
+async function forItem(what, work, once = false) {
+    const id = _currentItemId, name = _currentItemData?.name;
+    const key = `${id} ${what}`, mine = {};
+    if (_onTheWay.has(key)) return;
+    _onTheWay.set(key, mine);
+    const isOpen = () => id === _currentItemId, late = message => (name ? `${name}: ${message}` : message);
+    // The next booking of the same kind may be on its way by now: that one stays
+    const answered = () => { if (_onTheWay.get(key) === mine) _onTheWay.delete(key); };
+    try {
+        await work({
+            id, isOpen,
+            // message: null for a booking that shows its result in another way. The list behind the window is loaded again when it closes.
+            async done(message) {
+                _needsReload = true;
+                if (!once) answered();
+                if (!isOpen()) { showToast(late(message ?? t('Changes saved.'))); return; }
+                if (message === null) clearAlert('modal-alert'); else showAlert('modal-alert', message, 'success');
+                await refreshModal();
+            },
+            failed(message) {
+                if (isOpen()) showAlert('modal-alert', message, 'danger'); else showToast(late(message), 'danger');
+            }
+        });
+    } finally { answered(); }
+}
 
-    if (!by) {
-        err.classList.remove('d-none');
-        document.getElementById('co-by').focus();
-        return;
-    }
-    err.classList.add('d-none');
-
-    const res = await bookItem('checkout', { itemId: _currentItemId, checkedOutBy: by, clientId, quantity: qty, notes, jobNumber: jobNumberFrom('co-job') });
-    if (res.success) {
-        document.getElementById('co-by').value = '';
-        document.getElementById('co-client-id').value = '';
-        document.getElementById('co-client-dd').classList.add('d-none');
-        document.getElementById('co-notes').value = '';
-        clearJobNumber('co-job');
-        document.getElementById('co-qty').value = '1';
-        showAlert('modal-alert', t('Checked out successfully.'), 'success');
-        _needsReload = true;
-        await refreshModal();
-    } else {
-        showAlert('modal-alert', res.error || t('Check out failed.'), 'danger');
+// Fields a booking has used up: { id: value }. One that is not there (a module that is off) is left out.
+function resetFields(values) {
+    for (const [id, value] of Object.entries(values)) {
+        const field = document.getElementById(id);
+        if (field) field.value = value;
     }
 }
 
+// The Enter of a scanner books nothing in the window win, wherever the cursor is: in a field or on the button pressed last. Held
+// back are an Enter that ends a scan (scan-keys.js), one less than CALM after a character or after an Enter held back (a slow
+// scanner, a short code, a second Enter) and a key held down. A person who types that fast is told to press Enter again.
+// A number field gets back what it had before a scan, or 3 pieces become 3705; the code goes on to the borrower while nobody
+// is entered there.
+function holdScans(win) {
+    const CALM = 300, keys = scanKeys.reader();
+    let last = -Infinity;
+    win.addEventListener('keydown', e => {
+        const at = e.target, isField = scanKeys.kind(at) === 'field', isCalm = e.timeStamp - last >= CALM;
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        if (e.key !== 'Enter') {
+            if (e.key?.length !== 1) return;
+            if (e.key === ' ' && !isField && !isCalm) e.preventDefault();    // a space in a code presses no button either
+            last = e.timeStamp;
+            keys.key(e.key, e.timeStamp, at, isField ? at.value : null);
+            return;
+        }
+        const scan = keys.enter(e.timeStamp);
+        if (!scan && !e.repeat && isCalm) return;
+        e.preventDefault();
+        last = e.timeStamp;
+        const borrower = at.form?.querySelector('[role=combobox]');
+        if (!scan) {
+            if (!e.repeat && isField && at.form && at !== borrower) showAlert('modal-alert', t('Press Enter again to book.'), 'info');
+            return;
+        }
+        if (at.type !== 'number' || scan.before === null || scan.place.id !== at.id) return;
+        at.value = scan.before;
+        if (!borrower || borrower.value.trim()) return;
+        borrower.value = scan.code;
+        borrower.focus();
+        borrower.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    }, true);
+}
+
+// A form of the window: Enter in one of its fields books as its filled button does, with book().
+function bookForm(form, book) {
+    form.addEventListener('submit', e => { e.preventDefault(); book(); });
+}
+
+function handleCheckOut() {
+    return forItem('checkout', async item => {
+        const by       = document.getElementById('co-by').value.trim();
+        const clientId = parseInt(document.getElementById('co-client-id').value) || null;
+        const qty      = parseInt(document.getElementById('co-qty').value) || 1;
+        const notes    = document.getElementById('co-notes').value.trim();
+        document.getElementById('co-client-err').classList.toggle('d-none', !!by);
+        if (!by) { document.getElementById('co-by').focus(); return; }
+
+        const res = await bookItem('checkout', { itemId: item.id, checkedOutBy: by, clientId, quantity: qty, notes, jobNumber: jobNumberFrom('co-job') });
+        if (!res.success) { item.failed(res.error || t('Check out failed.')); return; }
+        if (item.isOpen()) {
+            resetFields({ 'co-by': '', 'co-client-id': '', 'co-notes': '', 'co-job': '', 'co-qty': '1' });
+            document.getElementById('co-client-dd').classList.add('d-none');
+        }
+        await item.done(t('Checked out successfully.'));
+    });
+}
+
 // Books on one record with the note typed beside it (field: ci-notes- or found-notes-), then shows what is true now.
-async function bookRecord(action, recordId, field, done, failed) {
-    const notes = (document.getElementById(field + recordId)?.value || '').trim();
-    const res = await bookItem(action, { recordId, notes });
-    if (res.success) {
-        showAlert('modal-alert', done, 'success');
-        _needsReload = true;
-        await refreshModal();
-    } else {
-        showAlert('modal-alert', res.error || failed, 'danger');
-    }
+function bookRecord(action, recordId, field, done, failed) {
+    return forItem(`${action} ${recordId}`, async item => {
+        const notes = (document.getElementById(field + recordId)?.value || '').trim();
+        const res = await bookItem(action, { recordId, notes });
+        if (res.success) await item.done(done); else item.failed(res.error || failed);
+    }, true);
 }
 
 function handleCheckIn(recordId, check) { return bookRecord('checkin', recordId, 'ci-notes-', check ? t('Back in stock.') : t('Checked in successfully.'), t('Check in failed.')); }
@@ -55,92 +120,53 @@ async function handleWriteOff(recordId, quantity) {
     await bookRecord('writeoff', recordId, 'found-notes-', t('Written off.'), t('Action failed.'));
 }
 
-// Consume (−) and restock (+) share one quantity/notes control in the detail modal.
-async function handleConsume() {
-    const qty   = parseInt(document.getElementById('adjust-qty').value) || 1;
-    const notes = document.getElementById('adjust-notes').value.trim();
-    const res = await bookItem('consume', { itemId: _currentItemId, quantity: qty, notes, jobNumber: jobNumberFrom('adjust-job') });
-    if (res.success) {
-        document.getElementById('adjust-notes').value = '';
-        clearJobNumber('adjust-job');
-        document.getElementById('adjust-qty').value = '1';
-        clearAlert('modal-alert');
-        _needsReload = true;
-        await refreshModal();
-        // Glow the stock number red instead of a banner that shifts the buttons.
-        flashStat('modal-stat-qty', 'down');
-    } else {
-        showAlert('modal-alert', res.error || t('Consume failed.'), 'danger');
-    }
+// Consume and refill share the quantity and the notes. The number glows red or green in place of a message that shifts the buttons.
+function adjustStock(action, values, failed, way) {
+    return forItem(action, async item => {
+        const quantity = parseInt(document.getElementById('adjust-qty').value) || 1;
+        const res = await bookItem(action, { itemId: item.id, quantity, notes: document.getElementById('adjust-notes').value.trim(), ...values });
+        if (!res.success) { item.failed(res.error || failed); return; }
+        if (item.isOpen()) resetFields({ 'adjust-notes': '', 'adjust-job': '', 'adjust-qty': '1' });
+        await item.done(null);
+        if (item.isOpen()) flashStat('modal-stat-qty', way);
+    });
 }
-
-async function handleRestock() {
-    const qty   = parseInt(document.getElementById('adjust-qty').value) || 1;
-    const notes = document.getElementById('adjust-notes').value.trim();
-    const res = await bookItem('restock', { itemId: _currentItemId, quantity: qty, notes });
-    if (res.success) clearJobNumber('adjust-job');
-    if (res.success) {
-        document.getElementById('adjust-notes').value = '';
-        document.getElementById('adjust-qty').value = '1';
-        clearAlert('modal-alert');
-        _needsReload = true;
-        await refreshModal();
-        // Glow the stock number green instead of a banner that shifts the buttons.
-        flashStat('modal-stat-qty', 'up');
-    } else {
-        showAlert('modal-alert', res.error || t('Restock failed.'), 'danger');
-    }
-}
+function handleConsume() { return adjustStock('consume', { jobNumber: jobNumberFrom('adjust-job') }, t('Consume failed.'), 'down'); }
+function handleRestock() { return adjustStock('restock', {}, t('Restock failed.'), 'up'); }
 
 // ── Kit detail view ───────────────────────────────────────────────────────────
 
-// Renders the read-only contents + whole-kit actions into #actions-kit. While the kits module is off a kit that is out can
+// Draws the form, the kits that are out and the contents into #actions-kit. While the kits module is off a kit that is out can
 // still be checked in, nothing else: the rest is in the part of that module.
 function populateKitView(s) {
-    const canWrite = document.getElementById('actions-kit').dataset.canWrite === '1', kits = kitsPart();
+    const el = document.getElementById('actions-kit'), canWrite = el.dataset.canWrite === '1', canBook = el.dataset.canBook === '1', kits = kitsPart();
     const comps = s.components || [];
     const checkouts = s.activeKitCheckouts || [];
 
-    const memberRows = comps.length ? comps.map(c => {
-        const typeBadge = c.itemType === 'Reusable'
-            ? `<span class="badge bg-info">${t('Reusable')}</span>`
-            : `<span class="badge bg-secondary">${t('Consumable')}</span>`;
-        const short = c.availableQuantity < c.perKitQuantity;
+    const memberRows = comps.map(c => {
+        const isShort = c.availableQuantity < c.perKitQuantity;
         return `<tr>
-            <td>${esc(c.name)}</td>
-            <td>${typeBadge}</td>
+            <td>${esc(c.name)}<small class="d-block text-muted">${c.itemType === 'Reusable' ? t('Reusable') : t('Consumable')}</small></td>
             <td class="text-end">${c.perKitQuantity}</td>
-            <td class="text-end ${short ? 'text-danger fw-semibold' : ''}">${c.availableQuantity}</td>
+            <td class="text-end fw-semibold ${isShort ? 'text-danger' : ''}">${isShort ? '<i class="bi bi-exclamation-triangle me-1"></i>' : ''}${c.availableQuantity}</td>
         </tr>`;
-    }).join('') : `<tr><td colspan="4" class="text-muted">${kits ? t('No items in this kit yet. Use Edit to add some.') : t('This kit has no items.')}</td></tr>`;
+    }).join('') || `<tr><td colspan="3" class="text-muted">${kits ? t('No items in this kit yet. Use Edit to add some.') : t('This kit has no items.')}</td></tr>`;
 
-    const membersTable = `
-        <h6 class="fw-semibold mb-2">${t('Kit Contents')}</h6>
-        <div class="table-responsive mb-3">
-            <table class="table table-sm align-middle mb-0">
-                <thead class="table-light"><tr>
-                    <th>${t('Item')}</th><th>${t('Type')}</th><th class="text-end">${t('Per Kit')}</th><th class="text-end">${t('Available')}</th>
-                </tr></thead>
-                <tbody>${memberRows}</tbody>
-            </table>
-        </div>`;
+    const contents = `<section class="il-work-in">
+        <h3>${t('Kit Contents')}</h3>
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>${t('Item')}</th><th class="text-end">${t('Per Kit')}</th><th class="text-end">${t('Available')}</th></tr></thead>
+            <tbody>${memberRows}</tbody>
+        </table></section>`;
 
-    const checkoutsHtml = checkouts.length ? `
-        <h6 class="fw-semibold mb-2">${t('Checked-out Kits')}</h6>
-        <div class="mb-3">${checkouts.map(k => {
-            const when = window.fmtUtc(k.checkedOutAt, 'date');
-            return `<div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div><strong>${esc(k.checkedOutBy)}</strong>
-                    <span class="badge bg-secondary ms-1">x${k.quantity}</span>
-                    <span class="text-muted small ms-2">${when}</span></div>
-                ${canWrite ? `<div class="d-flex gap-2">
-                    <button class="btn btn-sm btn-outline-success" onclick="handleKitCheckin(${k.id})"><i class="bi bi-box-arrow-in-down me-1"></i>${t('Check In')}</button>
-                    ${kits ? kits.lostButton(k) : ''}
-                </div>` : ''}
-            </div>`;
-        }).join('')}</div>` : '';
+    const out = checkouts.length ? `<section class="il-work-out">
+        <h3>${t('Checked-out Kits')}</h3>
+        ${outRows(checkouts.map(k => outRow({ who: k.checkedOutBy, quantity: k.quantity, when: window.fmtUtc(k.checkedOutAt, 'date'), jobNumber: k.jobNumber, notes: k.notes },
+            canWrite && kits ? kits.lostButton(k) : '',
+            canBook ? `<button type="button" class="btn il-btn" onclick="handleKitCheckin(${k.id})"><i class="bi bi-box-arrow-in-down"></i>${t('Check In')}</button>` : '')))}
+        </section>` : '';
 
-    document.getElementById('actions-kit').innerHTML = membersTable + checkoutsHtml + (canWrite && kits ? kits.checkOutPanel() : '');
+    redraw(el, (canBook && kits ? kits.checkOutPanel() : '') + out + contents);
 }
 
 // POSTs JSON to a /api/inventory/kit/* endpoint. Resolves to the parsed body, or throws the
@@ -150,25 +176,33 @@ async function kitApiPost(path, body) {
     try { return await res.json(); } catch { return {}; }
 }
 
+// null while the kits module is off (404); throws the message for any other answer that is none
 async function kitApiGet(path) {
-    const res = await fetch('/api/inventory/kit/' + path, { credentials: 'include' });
-    if (!res.ok) return null;
-    try { return await res.json(); } catch { return null; }
+    const res = await apiFetch('/api/inventory/kit/' + path);
+    if (res.status === 404) return null;
+    return (await throwIfFailed(res)).json();
 }
 
-async function doKitCheckin(kitCheckoutId, usage) {
-    try {
-        await kitApiPost('checkin', usage ? { kitCheckoutId, usage } : { kitCheckoutId });
-        showAlert('modal-alert', t('Kit checked in.'), 'success');
-        _needsReload = true;
-        await refreshModal();
-    } catch (msg) { showAlert('modal-alert', msg || t('Check in failed.'), 'danger'); }
+function doKitCheckin(kitCheckoutId, usage) {
+    return forItem(`checkin ${kitCheckoutId}`, async item => {
+        try { await kitApiPost('checkin', usage ? { kitCheckoutId, usage } : { kitCheckoutId }); }
+        catch (msg) { item.failed(msg || t('Check in failed.')); return; }
+        await item.done(t('Kit checked in.'));
+    }, true);
 }
 
 window.handleKitCheckin = async function (kitCheckoutId) {
+    let meta = null, opened = null;
     // When reconciliation is on, ask how many consumables were used before checking in. While kits is off the server wants no count.
-    const meta = await kitApiGet('reconcile/meta/' + kitCheckoutId), kits = kitsPart();
-    if (!meta || !meta.enabled || !(meta.lines || []).length) { doKitCheckin(kitCheckoutId, null); return; }
+    await forItem(`count ${kitCheckoutId}`, async item => {
+        try { meta = await kitApiGet('reconcile/meta/' + kitCheckoutId); opened = item; }
+        catch (msg) { item.failed(typeof msg === 'string' ? msg : t('Check in failed.')); }
+    });
+    if (!opened) return;    // no answer, or the button was pressed twice
+    // Another item is open by now: no dialog over it, and without the count nothing is booked
+    if (!opened.isOpen()) { opened.failed(t('Check in failed.')); return; }
+    if (!meta || !meta.enabled || !(meta.lines || []).length) { await doKitCheckin(kitCheckoutId, null); return; }
+    const kits = kitsPart();
     // Loaded while kits was off, which is on again: this page cannot ask for the count, and without one all of it counts as used
     if (!kits) { showAlert('modal-alert', t('This page is out of date. Reload it and try again.'), 'danger'); return; }
     kits.countDialog(kitCheckoutId, meta.mode || 'used', meta.lines);

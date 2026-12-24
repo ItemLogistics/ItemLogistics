@@ -125,7 +125,7 @@ if (step === 'offline') {
   await page.evaluate(() => openItemModal(1));
   await page.locator('#co-by').waitFor({ state: 'visible' });
   await page.fill('#co-by', 'Erika Muster'); await page.fill('#co-qty', '2');
-  const btn = page.locator('#actions-reusable button[onclick="handleCheckOut()"]');
+  const btn = page.locator('#co-form button[type=submit]');
   await btn.click();
   await page.locator('#modal-alert.alert-danger').waitFor({ timeout: 6000 }).catch(() => {});
   const kept = await page.evaluate(() => [document.getElementById('modal-alert')?.textContent.trim(), ['co-by', 'co-qty'].map(id => document.getElementById(id).value)]);

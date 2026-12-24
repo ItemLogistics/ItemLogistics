@@ -93,13 +93,15 @@ function sdsSuggest(name) {
     lookupSds();
 }
 
-// View modal: show the "View SDS Info" button only when this item has data attached.
+// View modal: the safety tab and the hazard line above the stock are there only when this item has data attached.
 function setupViewSds(s) {
-    const block = document.getElementById('modal-sds-block');
+    const block = document.getElementById('modal-sds-block'), banner = document.getElementById('modal-hazard-banner');
     _currentSdsRows = [];
     block.classList.add('d-none');
+    banner.classList.add('d-none');
     setTabVisible('view-tab-safety', false);
     fetchItemSds(s.id).then(rows => {
+        if (s.id !== _currentItemId) return;    // another item is open by now
         _currentSdsRows = rows || [];
         const has = _currentSdsRows.length > 0;
         block.classList.toggle('d-none', !has);
@@ -108,7 +110,11 @@ function setupViewSds(s) {
         const signal = (_currentSdsRows.find(r => r.signalWord) || {}).signalWord;
         window.applySignalBadge(document.getElementById('modal-sds-signal'), signal);
         const pics = _currentSdsRows.map(r => r.pictograms || '').filter(Boolean).join('; ');
-        window.renderPictograms(document.getElementById('modal-sds-pictograms'), pics, 30);
+        const shown = window.renderPictograms(document.getElementById('modal-sds-pictograms'), pics, 30);
+        if (!signal && !shown) return;
+        banner.innerHTML = (shown ? '<span class="d-flex gap-1"></span>' : '<i class="bi bi-exclamation-diamond il-st-warn"></i>') + (signal ? `<strong>${esc(t(signal))}</strong>` : '');
+        if (shown) window.renderPictograms(banner.firstChild, pics, 24);
+        banner.classList.remove('d-none');
     });
 }
 

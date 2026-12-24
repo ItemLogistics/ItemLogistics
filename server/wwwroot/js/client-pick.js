@@ -2,13 +2,42 @@
 
 // input: the visible field, idField: gets the id of the chosen client, list: the box for what was found.
 // on.chosen(client) is optional, on.failed(message) shows why a new client could not be created.
+// By keyboard: the arrows mark a row of the box, also "Create", Enter takes it, Escape closes the box. No row is marked before
+// an arrow is pressed: Enter then looks for a customer number, so that a scan is never taken for a choice. Once a client is
+// chosen, Enter sends the form the field is in.
 window.clientField = function (input, idField, list, on) {
     var timer = null, no = 0;    // the answer to an earlier search is ignored
+    var left = false;            // the cursor went on: the box does not open over the next field
+    var rows = [], marked = -1, found = null;    // the rows of the box, the marked one, and the text they were found for
+
+    if (!list.id) list.id = 'client-list-' + (window.clientField.count = (window.clientField.count || 0) + 1);
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', t('Clients'));
+    [['role', 'combobox'], ['aria-autocomplete', 'list'], ['aria-expanded', 'false'], ['aria-controls', list.id]].forEach(function (pair) {
+        input.setAttribute(pair[0], pair[1]);
+    });
+
+    function isOpen() { return !list.classList.contains('d-none'); }
+
+    function hide() {
+        list.classList.add('d-none');
+        input.setAttribute('aria-expanded', 'false');
+        mark(-1);
+    }
+
+    function mark(i) {
+        if (rows[marked]) rows[marked].setAttribute('aria-selected', 'false');
+        marked = i;
+        if (!rows[i]) { input.removeAttribute('aria-activedescendant'); return; }
+        rows[i].setAttribute('aria-selected', 'true');
+        rows[i].scrollIntoView({ block: 'nearest' });
+        input.setAttribute('aria-activedescendant', rows[i].id);
+    }
 
     function close() {
         clearTimeout(timer);
         no++;
-        list.classList.add('d-none');
+        hide();
     }
 
     function choose(client) {
@@ -33,15 +62,21 @@ window.clientField = function (input, idField, list, on) {
     function show(clients, query) {
         list.innerHTML = clients.map(function (c, i) {
             var details = [c.number, c.phone].filter(Boolean).join(' · ');
-            return '<div class="client-row" data-index="' + i + '">' + escHtml(c.displayName) +
+            return '<div class="client-row" role="option" data-index="' + i + '">' + escHtml(c.displayName) +
                 (details ? '<span class="text-muted ms-2">' + escHtml(details) + '</span>' : '') + '</div>';
         }).join('') +
-            '<div class="client-row text-primary border-top" data-create><i class="bi bi-person-plus me-1"></i>' + t('Create “{0}”', escHtml(query)) + '</div>';
+            '<div class="client-row text-primary border-top" role="option" data-create><i class="bi bi-person-plus me-1"></i>' + t('Create “{0}”', escHtml(query)) + '</div>';
         list.querySelectorAll('[data-index]').forEach(function (row) {
             row.addEventListener('mousedown', function () { choose(clients[+row.dataset.index]); });
         });
         list.querySelector('[data-create]').addEventListener('mousedown', function () { create(query); });
+        rows = [].slice.call(list.children);
+        rows.forEach(function (row, i) { row.id = list.id + '-' + i; row.setAttribute('aria-selected', 'false'); });
+        marked = -1;
+        input.removeAttribute('aria-activedescendant');
+        found = { query: query, clients: clients };
         list.classList.remove('d-none');
+        input.setAttribute('aria-expanded', 'true');
     }
 
     function search(entered) {
@@ -49,7 +84,7 @@ window.clientField = function (input, idField, list, on) {
         var query = input.value.trim(), mine = ++no;
         if (!query) { close(); return; }
         apiGet('/api/clients/search?q=' + encodeURIComponent(query)).then(function (clients) {
-            if (isLate(mine, query)) return;
+            if (isLate(mine, query) || left && !entered) return;
             var scanned = entered && clients.find(function (c) { return c.number && c.number.toUpperCase() === query.toUpperCase(); });
             if (scanned) choose(scanned); else show(clients, query);
         }).catch(function () { if (mine === no) close(); });
@@ -57,16 +92,36 @@ window.clientField = function (input, idField, list, on) {
 
     input.addEventListener('input', function () {
         idField.value = '';
+        left = false;
         no++;
         clearTimeout(timer);
         if (input.value.trim()) timer = setTimeout(search, 200); else close();
     });
-    // A scanner ends with Enter, so a complete customer number is taken at once
     input.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        if (!idField.value) search(true);
+        if (e.isComposing) return;
+        var open = isOpen();
+        if (e.key === 'Escape' && open) {
+            // Only the box, not the window it is in
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!input.value.trim() || idField.value) return;
+            e.preventDefault();
+            if (!open) search();
+            else mark((marked + (e.key === 'ArrowDown' ? 1 : marked < 0 ? rows.length : rows.length - 1)) % rows.length);
+        } else if (e.key === 'Enter') {
+            if (idField.value && input.form) { hide(); return; }
+            e.preventDefault();
+            if (idField.value) return;
+            if (!open || marked < 0 || found.query !== input.value.trim()) { search(true); return; }    // a complete customer number is taken at once
+            if (marked < found.clients.length) choose(found.clients[marked]); else create(found.query);
+        }
     });
+    // A row is taken on mousedown, before the field loses the cursor. The bar of a long box moves it and takes no cursor.
+    list.addEventListener('mousedown', function (e) { if (e.target === list) e.preventDefault(); });
+    input.addEventListener('blur', function () { left = true; hide(); });
+    input.addEventListener('focus', function () { left = false; });
     // close(): forget a search on its way, after the page put back what was in the field
     return { close: close };
 };

@@ -58,7 +58,7 @@ function atLeast(least: number, what: string, colour: string | undefined, ground
     assert.match(colour ?? '', /^#[0-9a-f]{6}$/, what);
     for (const ground of grounds) assert.ok(contrast(colour!, ground) >= least, `${what} ${colour} on ${ground}: ${contrast(colour!, ground).toFixed(2)}, wanted ${least}`);
 }
-const NAMES = ['site', 'accents', 'frame', 'parts', 'print', 'windows', 'ui', 'desk', 'phone', 'reports', 'settings'] as const;
+const NAMES = ['site', 'accents', 'frame', 'parts', 'print', 'windows', 'ui', 'desk', 'item', 'phone', 'reports', 'settings'] as const;
 const CSS = Object.fromEntries(NAMES.map((name) => [name, source(`server/wwwroot/css/${name}.css`)])) as Record<(typeof NAMES)[number], string>;
 const THEMES = { light: block(CSS.site, ':root, [data-bs-theme="light"]'), dark: block(CSS.site, '[data-bs-theme="dark"]') };
 /** The two blocks of an accent colour; the light one also has the colours of the desk, which is dark in both themes. */

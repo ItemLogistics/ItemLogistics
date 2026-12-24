@@ -129,7 +129,8 @@ function renderReusableActions(item) {
 
 window.showMetadataInfo = function () {
     if (!(window.modules && window.modules.lookup)) return;
-    var item = currentItem || (typeof _currentItemData !== 'undefined' ? _currentItemData : null);
+    // The window it is asked for in: the scan window keeps its item when it is closed
+    var item = modalEl.classList.contains('show') ? currentItem : _currentItemData;
     if (!item) return;
     var img = document.getElementById('metadata-info-image');
     var placeholder = document.getElementById('metadata-info-placeholder');

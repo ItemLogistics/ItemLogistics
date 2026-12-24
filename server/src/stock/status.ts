@@ -72,6 +72,7 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: nu
         id: item.id, name: item.name, sku: item.sku, location: item.location, itemType: typeJson(item.type, as),
         quantity: item.quantity, availableQuantity: available, checkedOutCount: item.checkedOut, lostCount: item.lost,
         isLowStock: isLowStock(item, available), minimumQuantity: item.minimum, scanWarning: item.scanWarning,
+        description: item.description,
         activeCheckouts: active.map(asJson),
         lostCheckouts: reusable ? records(db, item, '"r"."IsLost"', '"r"."CheckedInAt"').map(asJson) : [],
         expiryDate: item.expiryDate, categoryName: item.category?.name ?? null, categoryColor: item.category?.color ?? null,

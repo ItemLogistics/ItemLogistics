@@ -2,7 +2,7 @@
 // node --test tests/contract/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changedBodies, compareFile, compareNames, comparePart, compareShells, lineChanges } from './only-frame.mjs';
+import { changedBodies, compareFile, compareNames, comparePart, compareShells, compareValue, lineChanges } from './only-frame.mjs';
 
 const print = (shell, body = 'b1') => ({ status: 200, type: 'text/html', fingerprint: { shell, body, scripts: 's1', page: { title: 'T' } } });
 const digest = (nav, buttons) => ({ status: 200, body: { title: 'T', nav, forms: [], headings: [], tabs: [], buttons } });
@@ -97,4 +97,13 @@ test('versions may change in assets.json and in setup-assets of first-run.json, 
 
 test('the lines a shell lost and gained', () => {
     assert.deepEqual(lineChanges('a\nb\nc', 'a\nc\nd\nd'), ['- b', '+ d']);
+});
+
+test('an answer may have a member more only if the list has it, beside the member it goes with; its other values stay', () => {
+    const now = (was, is) => compareValue(was, is, new Map()), item = { id: 1, metadataDescription: null, quantity: 2 };
+    assert.deepEqual(now({ body: item }, { body: { id: 1, description: 'x', metadataDescription: null, quantity: 2 } }), []);
+    assert.deepEqual(now({ body: item }, { body: { id: 1, description: 'x', metadataDescription: null, quantity: 3 } }), ['body.quantity changed']);
+    assert.deepEqual(now({ body: { id: 1 } }, { body: { id: 1, description: 'x' } }), ['body: other fields']);
+    assert.deepEqual(now({ body: item }, { body: { ...item, other: 1 } }), ['body: other fields']);
+    assert.deepEqual(now({ body: item }, { body: { id: 1, metadataDescription: null } }), ['body: other fields']);
 });
