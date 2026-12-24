@@ -52,6 +52,23 @@ test('a page route reads the header, and a signed-in context needs the database'
     assert.equal(await signed.text(), 'other');
 });
 
+test('the text of a place on a page: with the places it is in, in the language of the visitor; nothing without a place', async (t) => {
+    const file = signinDb(t), app = new Hono();
+    write(file, ["INSERT INTO Locations (Id, Name) VALUES (1, 'Shelf A'), (2, 'Box 7')"]);
+    app.get('/', (c) => {
+        const ctx = buildContext(c, { texts, assets, db: dbAccess(file) }, requestShell(c));
+        return c.json([ctx.place('Box 7'), ctx.place('Shelf A'), ctx.place('No location'), ctx.place(null)]);
+    });
+    const places = async (signed: boolean, lang = 'en') => (await app.request('/', { headers:
+        { [SHELL_HEADER]: encodeShell(shell(signed ? { user: {} } : {})), [CULTURE_HEADER]: lang, [ROLES_HEADER]: 'Viewer' } })).json();
+    const plain = ['Box 7', 'Shelf A', 'No location', ''];
+    assert.deepEqual(await places(true), plain);
+    write(file, ['UPDATE Locations SET ParentId = 1 WHERE Id = 2']);
+    assert.deepEqual(await places(true), ['Box 7, on Shelf A', ...plain.slice(1)]);
+    assert.deepEqual(await places(true, 'de'), ['Box 7, in Shelf A', ...plain.slice(1)]);
+    assert.deepEqual(await places(false), plain, 'a visitor who is not signed in gets no places');
+});
+
 // The sign-in and forgot POSTs count by the client address of the context: without one they must not go on under one
 // address for everybody (#65 steps 8h and 8i); the reset POST needs it for its hash turns
 test('POST /Auth/Login, /Auth/ForgotPassword and /Auth/ResetPassword without a readable shell context: 500 and one error line, nothing counted', async (t) => {

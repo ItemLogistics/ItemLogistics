@@ -2,6 +2,7 @@
 // What may be put where is in locations.ts. The file can have been changed by hand or by an older release, so a location that is
 // gone counts as none, and a circle ends at the first location seen twice.
 import { all, get, int, type Db } from '../db/sqlite.ts';
+import type { Translate } from '../modules/texts/catalog.ts';
 import type { Place } from './item-location.ts';
 import { byCulture } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
@@ -11,7 +12,9 @@ const WITHIN = `WITH RECURSIVE "in" ("Id") AS (SELECT ?1 UNION
     SELECT "l"."Id" FROM "Locations" AS "l" INNER JOIN "in" ON "l"."ParentId" = "in"."Id")`;
 
 /** The places each location is in, the nearest first, by its name; a location in none is not in it. */
-export function placesAbove(db: Db): ReadonlyMap<string, readonly Place[]> {
+export type Above = ReadonlyMap<string, readonly Place[]>;
+
+export function placesAbove(db: Db): Above {
     const above = new Map<string, readonly Place[]>();
     // Without boxes this is all it costs
     if (get(db, 'SELECT 1 FROM "Locations" WHERE "ParentId" IS NOT NULL LIMIT 1') === undefined) return above;
@@ -32,6 +35,16 @@ export function placesAbove(db: Db): ReadonlyMap<string, readonly Place[]> {
     }
     return above;
 }
+
+/** locationIn beside the name of a place in an answer: the names of the places it is in, the nearest first; without any, no member. */
+export function locationIn(above: Above, name: string | null): { locationIn: string[] } | Record<string, never> {
+    const places = name === null ? undefined : above.get(name);
+    return places === undefined ? {} : { locationIn: places.map((p) => p.name) };
+}
+
+/** A place as a person reads it, with every place it is in: "Box 3, on Box 7, on Shelf A". */
+export const placeText = (t: Translate, name: string, above: readonly Place[]): string =>
+    [name, ...above.map((p) => p.name)].reduceRight((outer, inner) => t('{0}, on {1}', inner, outer));
 
 /** The Ids of a location and of everything in it, at any depth. */
 export const within = (db: Db, id: number): Set<number> =>

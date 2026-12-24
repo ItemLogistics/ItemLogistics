@@ -300,8 +300,9 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   except those of the cases that name it in `after`: the runner skips them (reported as skipped, not failed) when a
   case they need did not pass. These chains are inherent: the webhook endpoint points at the receiver, whose address
   changes with every run, so the test, the two consumes and the delete work on the endpoint `webhook-create` made (a
-  row of an earlier case is recorded as `<webhook-create:WebhookEndpoints:1>`, and a path names it the same way); the
-  delete is marked `cleanup` and is sent also when skipped, so that the endpoint never stays on. Every saved "Scan
+  row of an earlier case is recorded as `<webhook-create:WebhookEndpoints:1>`, and a path, a form value or a value of
+  the JSON body names it the same way; in JSON the whole value is the label, at the top level of the body, and is sent
+  as a number); the delete is marked `cleanup` and is sent also when skipped, so that the endpoint never stays on. Every saved "Scan
   several" list removes all lists older than 30 days, so `scan-ask-unknown` runs first and removes the six of the base
   seed, and the cases that save a list after it name it (booking the discarded id needs the ask anyway, and sending a
   list again needs the list). `after` names cases of the same area only, so the lists of `writes/ntfy.mjs` and
@@ -311,8 +312,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   import with numbers takes them from a client template that `add-client-template` makes first. The settings forms of
   `writes/page-config.mjs` save one row for the whole app: each saves fixed values in English, then the same form in
   German puts back the seed's values (`after` the English one, `cleanup`), so the cases after it find the
-  configuration they expect. `writes.test.mjs` checks that `after` names only earlier cases of the area and that a path
-  or a form value names only rows of cases it needs.
+  configuration they expect. `writes.test.mjs` checks that `after` names only earlier cases of the area and that a path,
+  a form value or a JSON body names only rows of cases it needs.
 - **Record.** Per key `case|identity|lang` in `expected/writes-<area>.json`: the answer, masked as in phase A, and `db`,
   the rows the request added, changed (the key and each changed column as `[before, after]`) and removed, per table,
   read before and after the request (`lib/db-rows.mjs`, tested in `db-rows.test.mjs`, shared with `db-writes.mjs`).

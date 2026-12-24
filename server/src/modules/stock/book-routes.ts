@@ -8,10 +8,12 @@
 //   POST /api/inventory/consume     Admin, Manager, Staff   {itemId, quantity, notes, jobNumber, clientId}
 //   POST /api/inventory/restock     Admin, Manager          {itemId, quantity, notes}
 //   POST /api/inventory/move        Admin, Manager, Staff   {itemId, locationId, unitId}: the usual place of the item (step 10c)
+//   POST /api/inventory/locations/move   Admin, Manager, Staff   {id, parentId}: a location with what is in it into another one
+//                                   (#23); where it is already, nothing is written. Out of every other one only in the settings
 //   POST /api/inventory/units/link  Admin, Manager          {id, recordId}: the piece a record is about (#10)
 // unitId and id are a piece with a serial number (stock/units.ts). With one, checkout takes it, checkin takes back only it, also
 // from a record that names no piece yet, and move gives only it another shelf.
-// The answer is the record, or 200 without a body for consume, restock and move; booking.ts has what every booking checks. That
+// The answer is the record, or 200 without a body for consume, restock and both moves; booking.ts has what every booking checks. That
 // of units/link names the piece and its record, which is a new one if the record had several pieces.
 import type { Hono } from 'hono';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -20,6 +22,7 @@ import type { Log } from '../../signin/store.ts';
 import { consume, restock } from '../../stock/consume.ts';
 import { recordJson } from '../../stock/dto.ts';
 import { moveItem, setUnitPlace } from '../../stock/item-location.ts';
+import { putInside } from '../../stock/locations.ts';
 import { checkIn, checkOut, linkRecord, markFound, markLost, writeOff, type Booked } from '../../stock/records.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { bookingRoutes, STAFF, WRITERS } from './booking.ts';
@@ -30,6 +33,7 @@ const RECORD = { recordId: 'int', notes: 'string?' } as const;
 const CONSUME = { itemId: 'int', quantity: 'int', notes: 'string?', jobNumber: 'string?', clientId: 'int?' } as const;
 const RESTOCK = { itemId: 'int', quantity: 'int', notes: 'string?' } as const;
 const MOVE = { itemId: 'int', locationId: 'int', unitId: 'int?' } as const;
+const PUT = { id: 'int', parentId: 'int' } as const;
 const LINK = { id: 'int', recordId: 'int' } as const;
 
 const recordOf = ({ record, item }: Booked): Json => recordJson(record, item.name);
@@ -45,5 +49,6 @@ export function registerBookRoutes(app: Hono, db: DbAccess | null, texts: Texts,
     route('/api/inventory/restock', WRITERS, RESTOCK, (change, input) => void restock(change, input));
     route('/api/inventory/move', STAFF, MOVE, (change, { itemId, locationId, unitId }) =>
         void (unitId === null ? moveItem(change, itemId, locationId) : setUnitPlace(change, itemId, unitId, locationId)));
+    route('/api/inventory/locations/move', STAFF, PUT, (change, input) => putInside(change, input.id, input.parentId));
     route('/api/inventory/units/link', WRITERS, LINK, (change, input) => ({ id: input.id, recordId: linkRecord(change, input.recordId, input.id).id }));
 }

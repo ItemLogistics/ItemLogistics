@@ -22,8 +22,8 @@ const areas = await loadWrites();
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE'];
 // A path that names a row of an earlier case (<case:Table:n>), with an id in its place
 const sample = c => ({ ...c, path: c.path.replace(/<[^>]+>/g, '1') });
-// The texts of a case that may name rows of earlier cases: the path and the form values
-const named = c => [c.path, ...Object.values(c.form ?? {})].flatMap(labelCases);
+// The texts of a case that may name rows of earlier cases: the path, the form values and those of the json
+const named = c => [c.path, ...Object.values(c.form ?? {}), ...(typeof c.json === 'object' ? Object.values(c.json ?? {}) : [])].flatMap(labelCases);
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 const covered = new Map(); // route -> write cases
@@ -111,7 +111,7 @@ test('write cases: names unique over all areas (they name the rows a case added)
             for (const name of c.after) assert.ok(needs.has(name), `${at}: after ${name}, which is no earlier case of the area`);
             const all = new Set(c.after.flatMap(name => [name, ...(needs.get(name) ?? [])]));
             for (const name of named(c))
-                assert.ok(all.has(name), `${at}: the path or form names a row of ${name}, so after must name it (or a case after it)`);
+                assert.ok(all.has(name), `${at}: the path, form or json names a row of ${name}, so after must name it (or a case after it)`);
             needs.set(c.name, all);
         }
     }

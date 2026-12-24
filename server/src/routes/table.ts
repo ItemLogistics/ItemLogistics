@@ -110,6 +110,8 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/inventory/units/remove', roles: WRITERS },
     // Scan lists and moves (step 10c). Every role: Node first answers a page of another account (409), then the role (403)
     { method: 'POST', pattern: '/api/inventory/move', roles: 'Admin,Manager,Staff' },
+    // A location with what is in it into another one (#23)
+    { method: 'POST', pattern: '/api/inventory/locations/move', roles: 'Admin,Manager,Staff' },
     { method: 'POST', pattern: '/api/scan/move', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/scan/move/{requestId}', roles: SIGNED_IN },
     // The user guide page, its files and the offline page (step 8f). /guide/{**path} is the one catch-all

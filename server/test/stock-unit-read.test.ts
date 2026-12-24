@@ -252,3 +252,33 @@ test('the label of a shelf lists the items with single pieces there too, and tha
     s.inCheck(8, 3);
     assert.deepEqual(contents('LOC00003').map((r: any) => [r.name, r.pieces, r.inCheck]), [['Axe', undefined, 1], ['Drill', [{ id: ids.check, serialNumber: 'C3' }], 1]]);
 });
+
+test('the places above that of a piece: its own shelf or the place of its item, and the check place it is at now', (t) => {
+    const s = database(t), ids = drill(s);
+    // One that came back from the check place
+    s.record(9, 1, { UnitId: ids.free, CheckedInAt: LATER });
+    s.inCheck(9, 3);
+    const before = JSON.stringify([s.units(1), s.status(1, ids.check), s.status(1, ids.free)]);
+    assert.ok(!before.includes('locationIn'));
+    s.shelf(4, 'Workshop');
+    s.shelf(5, 'House');
+    // Shelf A is the place of the item, Shelf B the own shelf of one piece, in Shelf A; Returns stands in the workshop
+    write(s.file, ['UPDATE Locations SET ParentId = 1 WHERE Id = 2'], ['UPDATE Locations SET ParentId = 4 WHERE Id = 3'], ['UPDATE Locations SET ParentId = 5 WHERE Id IN (1, 4)']);
+    const above = Object.fromEntries(s.units(1).pieces.map((p: any) => [p.serialNumber, [p.location, p.locationIn, p.record?.check?.locationIn]]));
+    assert.deepEqual(above, {
+        'b-2': ['Shelf B', ['Shelf A', 'House'], undefined], C3: ['Shelf A', ['House'], ['Workshop', 'House']],
+        D4: ['Shelf A', ['House'], undefined], FXC: ['Shelf A', ['House'], undefined],
+    });
+    const check = s.status(1, ids.check);
+    assert.deepEqual([check.locationIn, check.unit.locationIn, check.unit.record.check], [['House'], ['House'], { id: 3, name: 'Returns', locationIn: ['Workshop', 'House'] }]);
+    const free = s.status(1, ids.free);
+    assert.deepEqual([free.unit.location, free.unit.locationIn, free.unit.history[0].check], ['Shelf B', ['Shelf A', 'House'], { id: 3, name: 'Returns' }]);
+    assert.ok(!('locationIn' in s.status(1, ids.removed).unit), 'a removed one has no place');
+    // Lost at the check place: it says where it was
+    write(s.file, ['UPDATE CheckoutRecords SET IsLost = 1, CheckedInAt = ? WHERE Id = 2', LATER]);
+    assert.deepEqual(s.status(1, ids.check).unit.record.check, { id: 3, name: 'Returns' });
+    assert.deepEqual(s.scan('b-2').items[0].locationIn, ['House'], 'a scanned piece: its row is that of the item');
+    assert.deepEqual(s.scan('e5').items.map((r: any) => [r.unit.id, r.locationIn]), [[ids.removed, ['House']]], 'and so is that of a removed one');
+    write(s.file, ['UPDATE CheckoutRecords SET IsLost = 0, CheckedInAt = NULL WHERE Id = 2'], ['UPDATE Locations SET ParentId = NULL']);
+    assert.equal(JSON.stringify([s.units(1), s.status(1, ids.check), s.status(1, ids.free)]), before);
+});

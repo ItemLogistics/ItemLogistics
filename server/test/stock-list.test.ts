@@ -6,7 +6,7 @@ import { openDb, type Db } from '../src/db/sqlite.ts';
 import { toJson, type Json } from '../src/lib/dotnet-json.ts';
 import { idBySku, reusableItems, scanned, searchItems } from '../src/stock/list.ts';
 import { signinDb, write } from './signin-helpers.ts';
-import { add, addClient, addItem, addPart, addTag, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
+import { add, addClient, addItem, addPart, addRecord, addTag, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
 
 function database(t: TestContext): { file: string; db: Db } {
     const file = signinDb(t);
@@ -117,4 +117,55 @@ test('a code of an item and a client gives both', (t) => {
     addClient(file, 4, 'Hans', 'Müller', { Number: 'k-7' });
     const found = scan(db, 'K-7');
     assert.deepEqual([names(found.items), found.client], [['Drill'], { id: 4, displayName: 'Hans Müller', number: 'k-7' }]);
+});
+
+/** Shelf A (1), Box 7 (2) on it, Box 3 (3) in that one, and Shelf B (4) with nothing around it. */
+function nested(file: string): void {
+    for (const [Id, Name] of [[1, 'Shelf A'], [2, 'Box 7'], [3, 'Box 3'], [4, 'Shelf B']] as const) add(file, 'Locations', { Id, Name });
+    write(file, ['UPDATE Locations SET ParentId = Id - 1 WHERE Id IN (2, 3)']);
+}
+
+test('an item whose place is inside another one names the places above, the nearest first; every other row is as ever', (t) => {
+    const { file, db } = database(t);
+    const rowsOf = () => [plain(searchItems(db, 'item')), plain(reusableItems(db)), scan(db, 'S-3').items] as Record<string, unknown>[][];
+    for (const [id, Location] of [[1, 'Shelf A'], [2, 'Box 7'], [3, 'Box 3'], [4, 'Shelf B'], [5, null], [6, 'Attic']] as const)
+        addItem(file, id, REUSABLE, { Location, SKU: `S-${id}` });
+    for (const [Id, Name] of [[1, 'Shelf A'], [2, 'Box 7'], [3, 'Box 3'], [4, 'Shelf B']] as const) add(file, 'Locations', { Id, Name });
+    const before = JSON.stringify(rowsOf());
+    assert.ok(!before.includes('locationIn'));
+    write(file, ['UPDATE Locations SET ParentId = Id - 1 WHERE Id IN (2, 3)']);
+    const above = [undefined, ['Shelf A'], ['Box 7', 'Shelf A'], undefined, undefined, undefined], after = rowsOf();
+    assert.deepEqual(after.map((rows) => rows.map((r) => r['locationIn'])), [above, above, [above[2]]]);
+    assert.deepEqual(after[0]!.map((r) => r['location']), ['Shelf A', 'Box 7', 'Box 3', 'Shelf B', null, 'Attic'], 'the name of the place alone');
+    for (const rows of after) for (const r of rows) delete r['locationIn'];
+    assert.equal(JSON.stringify(after), before);
+});
+
+test('the label of a location says what it is in and what is directly in it, each with its items at any depth', (t) => {
+    const { file, db } = database(t);
+    nested(file);
+    addItem(file, 1, REUSABLE, { Name: 'Drill', Location: 'Box 7' });
+    addItem(file, 2, REUSABLE, { Name: 'Saw', Location: 'Box 3' });
+    addItem(file, 3, REUSABLE, { Name: 'Axe', Location: 'Shelf B' });
+    const card = (id: number) => scan(db, `LOC0000${id}`).location;
+    // A shelf that holds only a box
+    assert.equal(JSON.stringify(card(1)), JSON.stringify({
+        id: 1, name: 'Shelf A', code: 'LOC00001', contents: [], canMove: true, boxes: [{ id: 2, name: 'Box 7', code: 'LOC00002', items: 2 }], itemsWithin: 2,
+    }));
+    const { contents, ...box } = card(2);
+    assert.deepEqual([names(contents), 'locationIn' in contents[0]], [['Drill'], false], 'the card says already where they are');
+    assert.equal(JSON.stringify(box), JSON.stringify({
+        id: 2, name: 'Box 7', code: 'LOC00002', canMove: true, inside: [{ id: 1, name: 'Shelf A' }],
+        boxes: [{ id: 3, name: 'Box 3', code: 'LOC00003', items: 1 }], itemsWithin: 2,
+    }));
+    const small = card(3);
+    assert.deepEqual([small.inside, Object.keys(small).at(-1)], [[{ id: 2, name: 'Box 7' }, { id: 1, name: 'Shelf A' }], 'inside']);
+    assert.deepEqual(Object.keys(card(4)), ['id', 'name', 'code', 'contents', 'canMove'], 'beside all this, as ever');
+
+    // A check place can stand on a shelf too
+    add(file, 'CheckPlaces', { LocationId: 3 });
+    addRecord(file, 1, 3);
+    add(file, 'CheckRecords', { CheckoutRecordId: 1, LocationId: 3 });
+    assert.deepEqual(card(2).boxes, [{ id: 3, name: 'Box 3', code: 'LOC00003', items: 1, check: true }]);
+    assert.deepEqual([card(3).check, names(card(3).contents), card(3).inside.length], [true, ['Axe'], 2]);
 });

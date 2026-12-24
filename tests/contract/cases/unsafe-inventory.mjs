@@ -1,4 +1,4 @@
-// The unsafe routes of single items (/api/inventory: move, quick-add, checkout, checkin, lost, consume, restock, units/link, units/add, units/rename, units/remove), sent
+// The unsafe routes of single items (/api/inventory: move, locations/move, quick-add, checkout, checkin, lost, consume, restock, units/link, units/add, units/rename, units/remove), sent
 // so that nothing is changed: the first case of a route goes to all seven identities (the refused ones get 401 or 403),
 // the further ones only to the roles that are let through. Every body is refused by the handler before it writes: a
 // quantity below 1, an id that does not exist, an item of the wrong kind, or a record that is already returned (see the
@@ -21,6 +21,11 @@ export default [...withoutCsrf([
     post('move-item-missing', '/api/inventory/move', { itemId: missing, locationId: 1 }, { identities: BOOKERS }),
     // A form body to a JSON route: 400 with a JSON error (#80)
     { name: 'move-form', method: 'POST', path: '/api/inventory/move', form: { itemId: '1' }, identities: BOOKERS },
+
+    // A location into another one (#23)
+    post('move-location-empty', '/api/inventory/locations/move', {}),
+    post('move-location-null', '/api/inventory/locations/move', null, { identities: BOOKERS }),
+    post('move-location-missing', '/api/inventory/locations/move', { id: missing, parentId: 1 }, { identities: BOOKERS }),
 
     post('quick-add-empty', '/api/inventory/quick-add', {}),
 

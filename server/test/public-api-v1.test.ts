@@ -104,6 +104,17 @@ test('the list writes its items as ok() does, with the relaxed encoder of .NET: 
     assert.equal(list.text, `{"count":1,"items":[${one.text}]}`);
 });
 
+test('a location inside another one (#23): the API names it alone', async (t) => {
+    const { file, get } = fixture(t);
+    const id = addConsumable(file, 'Glue', { sku: 'G-1', location: 'Box 7' });
+    sql(file, "INSERT INTO Locations (Id, Name) VALUES (1, 'Shelf A'), (2, 'Box 7')");
+    const paths = [`/api/v1/consumables/${id}`, '/api/v1/consumables/by-sku/G-1', '/api/v1/consumables?q=Box%207'];
+    const all = () => Promise.all(paths.map(async (path) => (await get(path)).text)), before = await all();
+    sql(file, 'UPDATE Locations SET ParentId = 1 WHERE Id = 2');
+    assert.deepEqual(await all(), before);
+    assert.ok(before.every((text) => text.includes('"location":"Box 7"')));
+});
+
 test('by SKU: trimmed; the first search match by name decides, also when it is no consumable; lower() is ASCII only', async (t) => {
     const { file, get } = fixture(t);
     addConsumable(file, 'A Shared Anvil', { type: 1, sku: 'A-SHARED' });

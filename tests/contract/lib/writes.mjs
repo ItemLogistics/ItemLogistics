@@ -39,7 +39,7 @@
 // and for the page writes:
 //   identity    also a user of lib/page-fixtures.mjs (PAGE_USERS), signed in with a new jar right before the case;
 //               anonymous gets a new jar too, which the checks can look at afterwards
-//   form        values may name a row of an earlier case (<case:Table:n>) like path
+//   form, json  values may name a row of an earlier case (<case:Table:n>) like path
 //   files       { field: { name, type, content } } sent as a multipart upload with the form (a file named body: as the
 //               plain body), or a function of { dataDir } that makes them (the backup of the restore)
 //   user        the user of lib/page-fixtures.mjs the case is about (the checks sign in as it)
@@ -340,7 +340,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
     const { method, lang, owner, statusOnly, text, type } = c;
     const headers = caseHeaders(c.headers);
     const path = run.resolve(c.path);
-    const json = typeof c.json === 'function' ? c.json({ hook: receiver?.url }) : c.json;
+    const json = run.resolveJson(typeof c.json === 'function' ? c.json({ hook: receiver?.url }) : c.json);
     const form = c.form && Object.fromEntries(Object.entries(c.form).map(([k, v]) => [k, typeof v === 'string' ? run.resolve(v) : v]));
     const { jar, send } = await senderOf(who, c, baseUrl);
     const watch = c.watch ? await signIn(baseUrl, c.user) : null;

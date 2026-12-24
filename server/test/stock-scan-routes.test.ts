@@ -1,4 +1,4 @@
-// The routes of "Scan several" (src/modules/stock/scan-routes.ts, #65 step 10c) and the move of one item: the page of another
+// The routes of "Scan several" (src/modules/stock/scan-routes.ts, #65 step 10c), the move of one item and what a label says: the page of another
 // account before the role, the bodies, the refusals with their row, a discarded list, and a database that stays busy.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -189,4 +189,19 @@ test('one item is moved to a location: 200 without a body, a refusal as plain te
     assert.deepEqual(await move({ itemId: 999, locationId: shelfB }), [400, 'text/plain', 'Item 999 not found.']);
     assert.deepEqual(await move('null'), [400, null, '']);
     assert.deepEqual(await move('{"itemId":"x"}'), [400, JSON_TYPE, '{"error":"The request is not valid."}']);
+});
+
+test('GET /api/scan of a box after it was moved: where it is and what is in it, for a Viewer too', async (t) => {
+    const f = fixture(t);
+    const [shelf, box] = [f.shelf('Shelf A'), f.shelf('Box 7')] as const, code = (id: number) => `/api/scan?code=LOC${String(id).padStart(5, '0')}`;
+    const card = async (id: number, roles: string) => (JSON.parse((await f.send(code(id), { roles }))[2]) as { location: Record<string, unknown> }).location;
+    await f.send('/api/inventory/move', { method: 'POST', body: { itemId: f.drill, locationId: box } });
+    const plain = Object.keys(await card(box, 'Staff'));
+    assert.deepEqual(plain, ['id', 'name', 'code', 'contents', 'canMove']);
+    assert.deepEqual(await f.send('/api/inventory/locations/move', { method: 'POST', body: { id: box, parentId: shelf } }), [200, null, '']);
+    for (const [roles, canMove] of [['Staff', true], ['Viewer', false]] as const) {
+        const [on, there] = [await card(shelf, roles), await card(box, roles)];
+        assert.deepEqual([on['boxes'], on['itemsWithin'], on['contents'], on['canMove']], [[{ id: box, name: 'Box 7', code: code(box).slice(-8), items: 1 }], 1, [], canMove]);
+        assert.deepEqual([there['inside'], Object.keys(there)], [[{ id: shelf, name: 'Shelf A' }], [...plain, 'inside']]);
+    }
 });

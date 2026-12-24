@@ -197,6 +197,19 @@ test('GET /Public: a serial number is not shown, and an item with single pieces 
     assert.equal(after, before);
 });
 
+test('GET /Public: a location inside another one (#23) is named alone', async (t) => {
+    const file = signinDb(t);
+    setting(file, 'public.view.enabled', 'true');
+    sql(file, "UPDATE InventoryItems SET Location = 'Box 7' WHERE Id = ?", addItem(file, 'Drill'));
+    sql(file, "INSERT INTO Locations (Id, Name) VALUES (1, 'Shelf A'), (2, 'Box 7')");
+    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const page = async () => (await app.request(request())).text();
+    const before = await page();
+    sql(file, 'UPDATE Locations SET ParentId = 1 WHERE Id = 2');
+    assert.equal(await page(), before);
+    assert.match(before, /<div class="item-location"><i class="bi bi-geo-alt" aria-hidden="true"><\/i> Box 7<\/div>/);
+});
+
 test('GET /Public: every public item is read, also past the first page of 1,000, and put by name', async (t) => {
     const file = signinDb(t);
     setting(file, 'public.view.enabled', 'true');
