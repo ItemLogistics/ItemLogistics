@@ -1,0 +1,82 @@
+<div style="max-width: 520px;">
+<h1 class="h3 mb-4">
+"Mein Konto"
+</h1>
+<div class="card mb-3">
+<h2 class="card-header h6 fw-semibold mb-0">
+"Meine E-Mails"
+</h2>
+<div class="card-body">
+<p class="text-muted mb-0">
+"Dieses Konto erhält zurzeit keine E-Mails."
+</p>
+</div>
+</div>
+<div class="card mb-3">
+<h2 class="card-header h6 fw-semibold mb-0" id="accent-title">
+"Akzentfarbe"
+</h2>
+<div class="card-body">
+<form action="/Account?handler=Accent" autocomplete="off" id="account-accent" method="post">
+<div aria-labelledby="accent-title" class="il-swatches" onchange="document.documentElement.dataset.accent = event.target.value" role="radiogroup">
+<label class="il-swatch">
+<input checked="" class="form-check-input" name="accent" type="radio" value="petrol">
+<span aria-hidden="true" data-accent="petrol">
+</span>
+"Petrol"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="blue">
+<span aria-hidden="true" data-accent="blue">
+</span>
+"Blau"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="violet">
+<span aria-hidden="true" data-accent="violet">
+</span>
+"Violett"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="berry">
+<span aria-hidden="true" data-accent="berry">
+</span>
+"Beere"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="copper">
+<span aria-hidden="true" data-accent="copper">
+</span>
+"Kupfer"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="green">
+<span aria-hidden="true" data-accent="green">
+</span>
+"Grün"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="slate">
+<span aria-hidden="true" data-accent="slate">
+</span>
+"Schiefer"
+</label>
+</div>
+<button class="btn btn-primary mt-3" type="submit">
+"Speichern"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+<div class="card">
+<h2 class="card-header h6 fw-semibold mb-0">
+"Passwort"
+</h2>
+<div class="card-body">
+<a class="btn btn-outline-primary" href="/Settings?tab=account">
+"Passwort ändern"
+</a>
+</div>
+</div>
+</div>

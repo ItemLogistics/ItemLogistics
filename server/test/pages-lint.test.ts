@@ -7,7 +7,7 @@
 // 3. No ${ inside an on* handler but num(...).
 // 4. No ${ inside a <script> body but jsonData(...), which writes the whole block.
 // 5. An href, src or action that starts with a value takes it through localUrl() or the asset versions; the one
-//    external address is the update link's release address, written as .NET wrote it; serverUrl() is the app's own. A value after literal text, or
+//    external address is the update link's release address, written as .NET wrote it; serverUrl() is the app's own, favicon() one of the asset versions (pages/accent.ts). A value after literal text, or
 //    whatever follows such a first value, needs a literal start that keeps the address on this site.
 // 6. No src or href to an http(s) literal (also in internet-hosts.test.ts), but the links of FOLLOWED: pages of others that
 //    a visitor opens by a click, in a tab of its own.
@@ -148,7 +148,7 @@ const scriptValues = (t: string): string[] => [...t.matchAll(/<script\b(?:[^>"']
 // update link, or an address of the app itself from serverUrl() (lib/local-address.ts). Whatever follows must start with a fixed part of this site, as must an address that starts with literal
 // text: a path with its first segment ("/language/${code}"), a query or a fragment. "/${x}" could become
 // "//other.example", and so could "${localUrl(a)}${b}" when localUrl() gives "" for an address of another site.
-const FROM_VALUE = (p: string): boolean => wholeCall(p, 'localUrl') || wholeCall(p, 'serverUrl') || /^\$\{(?:a|ctx\.assets)\.asset\('[^'\\]*'\)\}$/.test(p)
+const FROM_VALUE = (p: string): boolean => wholeCall(p, 'localUrl') || wholeCall(p, 'serverUrl') || wholeCall(p, 'favicon') || /^\$\{(?:a|ctx\.assets)\.asset\('[^'\\]*'\)\}$/.test(p)
     || p === '${update.url}';
 const FIXED_START = /^(?:\/[A-Za-z0-9_.~-]|[?#])/;
 function address(value: string): boolean {

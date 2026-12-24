@@ -10,7 +10,7 @@ import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
 import { context, REPOSITORY_WEBROOT } from './pages-helpers.ts';
 
-const ORDER = ['site.css', 'frame.css', 'parts.css', 'print.css', 'windows.css', 'ui.css', 'phone.css'];
+const ORDER = ['site.css', 'accents.css', 'frame.css', 'parts.css', 'print.css', 'windows.css', 'ui.css', 'phone.css'];
 const files = readdirSync(join(REPOSITORY_WEBROOT, 'css')).sort();
 
 test('no style sheet has more than 500 lines', () => {

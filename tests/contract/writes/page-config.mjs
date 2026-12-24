@@ -7,7 +7,7 @@
 // (secrets). Nothing here reaches outside: ntfy is only asked by other routes,
 // and the mails (two test mails and the forgotten password, while email delivery is set up, #12) go to port 9 of this
 // computer, where nothing listens. The card's routes are here too: they save the same table; so are who gets mails
-// about what and the switches of My Account (#13), which show while mail is set up. The forms
+// about what and the switches of My Account (#13), which show while mail is set up, and its accent colour (#199). The forms
 // with an effect outside the database have a reason in NO_WRITE_CASE (lib/writes.mjs); the refusals are in
 // cases/unsafe-pages-admin.mjs.
 import { P } from '../lib/page-fixtures.mjs';
@@ -82,6 +82,9 @@ export default [
     account('account-save', { form: { shown: 'lost,login', login: 'true' } }),
     account('account-page-saved', { method: 'GET', path: '/Account?success=saved', fingerprint: true, after: 'account-save' }),
     account('account-save-all-on', { form: { shown: 'lost,login,summary', lost: 'true', login: 'true', summary: 'true' }, after: 'account-save' }),
+    // The accent colour (#199), and back to petrol, which keeps no value
+    account('account-accent', { path: '/Account?handler=Accent', form: { accent: 'berry' }, after: undefined }),
+    account('account-accent-petrol', { path: '/Account?handler=Accent', form: { accent: 'petrol' }, after: 'account-accent', cleanup: true }),
     // The summary now: queued once a minute
     { name: 'mail-summary-now', path: '/api/mail/summary', after: 'mail-notify-save' },
     { name: 'mail-summary-too-soon-de', path: '/api/mail/summary', lang: 'de', after: 'mail-summary-now' },

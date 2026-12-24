@@ -227,7 +227,7 @@ test('the frame of a page gets the request, the sign-in and the time zone as it 
     assert.deepEqual({ ...shell, trace: '', zone: '' }, {
         v: 1, path: '/account', returnUrl: '%2Faccount%3FTab%3Da%2520b%26n%3D%25C3%25A4%26x%3D', https: true, host: 'shop.test:81', client: '203.0.113.7',
         trace: '', year: new Date().getFullYear(), tz: '', zone: '', sw: '/sw.js?v=26.1222.0735-il-0a1b2c3d', update: null,
-        user: { displayName: "Sam O'neil", name: "sam O'NEIL", account: '7-8de49ab96c9d707', csrf: user.csrf },
+        user: { displayName: "Sam O'neil", name: "sam O'NEIL", account: '7-8de49ab96c9d707', csrf: user.csrf, accent: 'petrol' },
     });
     assert.equal(shell.zone, new Intl.DateTimeFormat().resolvedOptions().timeZone);
     const zone = (value: string): string[] => {

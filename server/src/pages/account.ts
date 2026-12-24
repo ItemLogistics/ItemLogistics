@@ -1,13 +1,15 @@
 // GET and POST /Account, "My Account" of the user menu (#13), for every role: which of the mails the admin has switched on
-// (Settings > Modules > Email Delivery) this person gets, and where the password is changed. A plain form, no script.
+// (Settings > Modules > Email Delivery) this person gets, the accent colour of the app (accent.ts, saved with
+// ?handler=Accent), and where the password is changed. Plain forms, no script file.
 //
 // The person is the account behind the session (signin/logout.ts sessionUser), never an id of the request, so nobody can
-// change another one's switches; without one: 403. The form lists the events and the summary that are on for the site,
-// for a person with a ticked role and an address, while mail is set up; else one sentence says why there is nothing. An
+// change what another one chose; without one: 403. The form of the mails lists the events and the summary that are on for
+// the site, for a person with a ticked role and an address, while mail is set up; else one sentence says why there is nothing. An
 // address that is also one of "More addresses" gets everything (mailRecipients), so it has no switches either.
 // `shown` names what the form listed: the POST changes only what it listed and is still on, so an event switched on
 // meanwhile stays as it is. Stored is what is off (email.off.<id>, notify/mail-options.ts). The front checks the token.
 import type { Context, Hono } from 'hono';
+import { accentNamed, saveAccent } from '../accounts/accent.ts';
 import { get, int, run, type Db } from '../db/sqlite.ts';
 import { empty } from '../lib/answers.ts';
 import { queryValues } from '../lib/aspnet-query.ts';
@@ -19,8 +21,10 @@ import { canSend } from '../notify/mail-write.ts';
 import { requestRaw } from '../signin/csrf.ts';
 import { readForm, sessionUser } from '../signin/logout.ts';
 import type { SessionStore } from '../signin/store.ts';
+import { accentCard } from './accent.ts';
 import { isInRole, pageContext, type PageContext, type PageDeps } from './context.ts';
 import { markPage } from './error-page.ts';
+import { pageHandler } from './handlers.ts';
 import { tokenHeaders } from './headers.ts';
 import { attrs, html, join, pageResponse, type Html } from './html.ts';
 import { layout } from './layout/index.ts';
@@ -117,6 +121,7 @@ export function accountPage(ctx: PageContext, mine: MyMails, raw: Uint8Array | n
         <div class="card-body">${mails(ctx, mine, raw)}
         </div>
     </div>
+    ${accentCard(ctx, raw)}
     <div class="card">
         <h2 class="card-header h6 fw-semibold mb-0">${t('Password')}</h2>
         <div class="card-body">
@@ -128,6 +133,10 @@ export function accountPage(ctx: PageContext, mine: MyMails, raw: Uint8Array | n
 `;
     return layout(ctx, { title: t('My Account'), active: null, body });
 }
+
+/** The answer to a save; false: the account is gone or suspended. */
+const done = (c: Context, saved: boolean): Response =>
+    (saved ? empty(c, 302, { Location: `${ACCOUNT_PATH}?success=saved` }) : empty(c, 403));
 
 export function registerAccountPage(app: Hono, deps: PageDeps, sessions: SessionStore | null, now: () => number): void {
     const userOf = (c: Context): number | null => (sessions === null ? null : sessionUser(c.req.header('Cookie'), sessions));
@@ -152,12 +161,17 @@ export function registerAccountPage(app: Hono, deps: PageDeps, sessions: Session
         if (user === null) return empty(c, 403);
         const form = await readForm(c);
         if (form === null) return empty(c, 413);
+        if (pageHandler(c, ['Accent']) !== null) {
+            const accent = accentNamed(form('accent')[0]);
+            if (accent === null) return empty(c, 400);
+            return done(c, await deps.db!.write((d) => saveAccent(d, user, accent)));
+        }
         // Only the fixed topics are looked up: each look walks the whole form, so names from the request would let a small
         // body keep the one thread busy for long
         const listed = new Set((form('shown')[0] ?? '').split(','));
         const shown = MAIL_TOPICS.filter((topic) => listed.has(topic));
         const wanted = new Set(shown.filter((topic) => form(topic)[0] === 'true'));
         const saved = await deps.db!.write((d) => saveMine(d, user, shown, wanted, new Date(now())));
-        return saved ? empty(c, 302, { Location: `${ACCOUNT_PATH}?success=saved` }) : empty(c, 403);
+        return done(c, saved);
     });
 }

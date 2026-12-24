@@ -1,11 +1,11 @@
 /* ── Colours of ItemLogistics (docs/brand.md) ───
-   Set once here for the light and the dark theme; no other file writes a colour of its own but labels, the ground under a
-   picture and the mark. --il-ground: the page. --il-sheet: cards, windows, lists. --il-sunk: notes, quiet buttons, heads of
+   Set once here for the light and the dark theme, in petrol; accents.css has our colour in the others an account can choose.
+   No other file writes a colour of its own but labels, the ground under a picture and the cat of the mark. --il-ground: the page. --il-sheet: cards, windows, lists. --il-sunk: notes, quiet buttons, heads of
    tables. --il-pick: the chosen row, a quiet part under the pointer. --il-line: dividers. --il-edge: borders of fields and
    buttons. --il-ink, --il-mute: text and second text. --il-fill: the main button and every other filled part, white stands on
    it. --il-accent: links, icons and text in our colour. --il-ring: the focus. --il-ok, -warn, -bad, -info: the states, always
    with an icon or a word. --il-desk: the desk at the top and the phone bar, dark in both themes. --brand-crate and
-   --brand-cat: the two colours of the mark (server/src/pages/brand.ts), nothing else.
+   --brand-cat: the two colours of the mark (server/src/pages/brand.ts), nothing else; the crate has our colour.
    On --il-pick a field or button takes --il-ink as its border; in the dark a filled part on --il-sunk or --il-pick takes
    --il-accent. server/test/brand.test.ts checks the contrasts. */
 :root, [data-bs-theme="light"] {
@@ -67,7 +67,7 @@
     --il-desk:              #10141a;
     --il-desk-2:            #28313d;
     --il-desk-text:         #c3ccd4;
-    --brand-crate:          #eaf1f2;
+    --brand-crate:          #7dbbc6;
     --brand-cat:            #d9a76c;
     --bs-body-bg-rgb:           23, 28, 36;
     --bs-body-color-rgb:        244, 246, 249;

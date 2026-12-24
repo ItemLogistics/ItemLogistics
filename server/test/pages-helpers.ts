@@ -2,6 +2,7 @@
 // language and module state, and the contract test's fingerprint (tests/contract/lib/fingerprint.mjs), which the
 // recorded shells of the .NET app's frame were made with.
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_ACCENT } from '../src/accounts/accent.ts';
 import { MODULES, type ModuleMap } from '../src/modules/registry.ts';
 import { loadAssets } from '../src/pages/assets.ts';
 import { moduleScripts, webFile } from '../src/pages/module-scripts.ts';
@@ -36,7 +37,7 @@ export interface ShellOptions {
 
 export function shell(options: ShellOptions = {}): ShellContext {
     const user = options.user === undefined || options.user === null ? null : {
-        displayName: 'Contract Admin', name: 'contract admin', account: '1:1', csrf: CLAIM, ...options.user,
+        displayName: 'Contract Admin', name: 'contract admin', account: '1:1', csrf: CLAIM, accent: DEFAULT_ACCENT, ...options.user,
     };
     return {
         v: 1, path: options.path ?? '/Error', returnUrl: options.returnUrl ?? '%2FError', https: false, host: 'localhost', client: '127.0.0.1',

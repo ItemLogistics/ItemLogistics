@@ -19,6 +19,8 @@ const id = String(F.missing);
 
 export default withoutCsrf([
     { name: 'account-save-nothing', method: 'POST', path: '/Account', form: { shown: '', lost: 'true' }, owner: '/Account' },
+    // A colour that is not on the list (#199)
+    { name: 'account-accent-unknown', method: 'POST', path: '/Account?handler=Accent', form: { accent: 'pink' }, owner: '/Account' },
     post('set-item-category-missing', 'SetItemCategory', { itemId: id, newCategoryId: String(F.category.tools) }),
     post('set-item-location-missing', 'SetItemLocation', { itemId: id, newLocation: F.location }),
     post('set-item-tag-missing', 'SetItemTag', { itemId: id, tagId: String(F.tag), assigned: 'true' }),

@@ -145,7 +145,7 @@ test('at a start: tables dropped, settings deleted, counted; every other row kep
     keeper.close();
     assert.deepEqual(tableNames(file), []);
     assert.deepEqual(settingKeys(file), keys.filter((k) => !k.startsWith('module.ai.')));
-    const now = withDb(file, (db) => digest(db, { ignoreColumns: ['CheckoutRecords.UnitId'] }));
+    const now = withDb(file, (db) => digest(db, { ignoreColumns: ['CheckoutRecords.UnitId', 'Users.AccentColor'] }));
     assert.deepEqual(othersOf(now), othersOf(was));
     withDb(file, (db) => assert.equal(shapeOf(db), currentShape()));
     assert.ok(!owed(file), 'no wipe owed');

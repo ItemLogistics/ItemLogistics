@@ -1,0 +1,262 @@
+/* ── The accent colour of an account ("My Account"), one of seven (server/src/accounts/accent.ts) ───
+   The head of a page writes data-accent on <html> for a signed-in visitor who chose another colour than petrol; the
+   swatches of the choice have it, too. Each colour has the lightness of petrol and another hue, so that every rule of
+   site.css holds for it; petrol has the values of site.css. A block of the light theme also sets what is dark in both
+   themes: --il-desk-on, the scan button of the phone bar, and --il-desk-ring, the focus and the crate on the desk.
+   Only on the screen: what is printed stays petrol. The states, the grounds and the cat never change.
+   server/test/brand.test.ts checks every colour, its names and its contrast. The icon of each, favicon-<key>.svg, has
+   --il-fill of its light block; server/test/accent.test.ts checks the icons. */
+@media screen {
+[data-accent="petrol"] {
+    --il-pick:                  #dbe8ea;
+    --il-fill:                  #0f5561;
+    --il-fill-hover:            #0b4550;
+    --il-fill-active:           #083842;
+    --il-accent:                #0f5561;
+    --il-accent-rgb:            15, 85, 97;
+    --il-ring:                  #0f5561;
+    --il-desk-on:               #1f7a8a;
+    --il-desk-ring:             #7dbbc6;
+    --brand-crate:              #0f5561;
+    --bs-primary-rgb:           15, 85, 97;
+    --bs-primary-text-emphasis: #0b4550;
+    --bs-primary-bg-subtle:     #dbe8ea;
+    --bs-primary-border-subtle: #9fbbc0;
+    --bs-link-color-rgb:        15, 85, 97;
+    --bs-link-hover-color:      #0b4550;
+    --bs-link-hover-color-rgb:  11, 69, 80;
+}
+[data-bs-theme="dark"][data-accent="petrol"], [data-bs-theme="dark"] [data-accent="petrol"] {
+    --il-pick:                  #17404a;
+    --il-fill:                  #1f7a8a;
+    --il-fill-hover:            #196775;
+    --il-fill-active:           #145562;
+    --il-accent:                #7dbbc6;
+    --il-accent-rgb:            125, 187, 198;
+    --il-ring:                  #7dbbc6;
+    --brand-crate:              #7dbbc6;
+    --bs-primary-rgb:           31, 122, 138;
+    --bs-primary-text-emphasis: #7dbbc6;
+    --bs-primary-bg-subtle:     #0c2b31;
+    --bs-primary-border-subtle: #1d5a66;
+    --bs-link-color-rgb:        125, 187, 198;
+    --bs-link-hover-color:      #a9d3db;
+    --bs-link-hover-color-rgb:  169, 211, 219;
+}
+[data-accent="blue"] {
+    --il-pick:                  #dee6f1;
+    --il-fill:                  #234b85;
+    --il-fill-hover:            #1b3c6d;
+    --il-fill-active:           #15315a;
+    --il-accent:                #234b85;
+    --il-accent-rgb:            35, 75, 133;
+    --il-ring:                  #234b85;
+    --il-desk-on:               #396ebc;
+    --il-desk-ring:             #85b1f1;
+    --brand-crate:              #234b85;
+    --bs-primary-rgb:           35, 75, 133;
+    --bs-primary-text-emphasis: #1b3c6d;
+    --bs-primary-bg-subtle:     #dee6f1;
+    --bs-primary-border-subtle: #a7b6ce;
+    --bs-link-color-rgb:        35, 75, 133;
+    --bs-link-hover-color:      #1b3c6d;
+    --bs-link-hover-color-rgb:  27, 60, 109;
+}
+[data-bs-theme="dark"][data-accent="blue"], [data-bs-theme="dark"] [data-accent="blue"] {
+    --il-pick:                  #263a58;
+    --il-fill:                  #396ebc;
+    --il-fill-hover:            #2d5b9e;
+    --il-fill-active:           #244b84;
+    --il-accent:                #85b1f1;
+    --il-accent-rgb:            133, 177, 241;
+    --il-ring:                  #85b1f1;
+    --brand-crate:              #85b1f1;
+    --bs-primary-rgb:           57, 110, 188;
+    --bs-primary-text-emphasis: #85b1f1;
+    --bs-primary-bg-subtle:     #18273c;
+    --bs-primary-border-subtle: #36527b;
+    --bs-link-color-rgb:        133, 177, 241;
+    --bs-link-hover-color:      #adccfa;
+    --bs-link-hover-color-rgb:  173, 204, 250;
+}
+[data-accent="violet"] {
+    --il-pick:                  #e7e3ef;
+    --il-fill:                  #553d7a;
+    --il-fill-hover:            #453164;
+    --il-fill-active:           #382752;
+    --il-accent:                #553d7a;
+    --il-accent-rgb:            85, 61, 122;
+    --il-ring:                  #553d7a;
+    --il-desk-on:               #7d5eb0;
+    --il-desk-ring:             #b9a1e4;
+    --brand-crate:              #553d7a;
+    --bs-primary-rgb:           85, 61, 122;
+    --bs-primary-text-emphasis: #453164;
+    --bs-primary-bg-subtle:     #e7e3ef;
+    --bs-primary-border-subtle: #b8b0ca;
+    --bs-link-color-rgb:        85, 61, 122;
+    --bs-link-hover-color:      #453164;
+    --bs-link-hover-color-rgb:  69, 49, 100;
+}
+[data-bs-theme="dark"][data-accent="violet"], [data-bs-theme="dark"] [data-accent="violet"] {
+    --il-pick:                  #3e3354;
+    --il-fill:                  #7d5eb0;
+    --il-fill-hover:            #664b91;
+    --il-fill-active:           #553e79;
+    --il-accent:                #b9a1e4;
+    --il-accent-rgb:            185, 161, 228;
+    --il-ring:                  #b9a1e4;
+    --brand-crate:              #b9a1e4;
+    --bs-primary-rgb:           125, 94, 176;
+    --bs-primary-text-emphasis: #b9a1e4;
+    --bs-primary-bg-subtle:     #2a2139;
+    --bs-primary-border-subtle: #584775;
+    --bs-link-color-rgb:        185, 161, 228;
+    --bs-link-hover-color:      #d1c1f1;
+    --bs-link-hover-color-rgb:  209, 193, 241;
+}
+[data-accent="berry"] {
+    --il-pick:                  #efe1e7;
+    --il-fill:                  #733153;
+    --il-fill-hover:            #5e2744;
+    --il-fill-active:           #4d1f37;
+    --il-accent:                #733153;
+    --il-accent-rgb:            115, 49, 83;
+    --il-ring:                  #733153;
+    --il-desk-on:               #a8507d;
+    --il-desk-ring:             #df95b8;
+    --brand-crate:              #733153;
+    --bs-primary-rgb:           115, 49, 83;
+    --bs-primary-text-emphasis: #5e2744;
+    --bs-primary-bg-subtle:     #efe1e7;
+    --bs-primary-border-subtle: #c9acb8;
+    --bs-link-color-rgb:        115, 49, 83;
+    --bs-link-hover-color:      #5e2744;
+    --bs-link-hover-color-rgb:  94, 39, 68;
+}
+[data-bs-theme="dark"][data-accent="berry"], [data-bs-theme="dark"] [data-accent="berry"] {
+    --il-pick:                  #502d3e;
+    --il-fill:                  #a8507d;
+    --il-fill-hover:            #893e65;
+    --il-fill-active:           #723354;
+    --il-accent:                #df95b8;
+    --il-accent-rgb:            223, 149, 184;
+    --il-ring:                  #df95b8;
+    --brand-crate:              #df95b8;
+    --bs-primary-rgb:           168, 80, 125;
+    --bs-primary-text-emphasis: #df95b8;
+    --bs-primary-bg-subtle:     #371d29;
+    --bs-primary-border-subtle: #703e57;
+    --bs-link-color-rgb:        223, 149, 184;
+    --bs-link-hover-color:      #eeb9d1;
+    --bs-link-hover-color-rgb:  238, 185, 209;
+}
+[data-accent="copper"] {
+    --il-pick:                  #efe2dc;
+    --il-fill:                  #723a1a;
+    --il-fill-hover:            #5e2f14;
+    --il-fill-active:           #4d250e;
+    --il-accent:                #723a1a;
+    --il-accent-rgb:            114, 58, 26;
+    --il-ring:                  #723a1a;
+    --il-desk-on:               #a55a30;
+    --il-desk-ring:             #de9e7e;
+    --brand-crate:              #723a1a;
+    --bs-primary-rgb:           114, 58, 26;
+    --bs-primary-text-emphasis: #5e2f14;
+    --bs-primary-bg-subtle:     #efe2dc;
+    --bs-primary-border-subtle: #caafa1;
+    --bs-link-color-rgb:        114, 58, 26;
+    --bs-link-hover-color:      #5e2f14;
+    --bs-link-hover-color-rgb:  94, 47, 20;
+}
+[data-bs-theme="dark"][data-accent="copper"], [data-bs-theme="dark"] [data-accent="copper"] {
+    --il-pick:                  #52301e;
+    --il-fill:                  #a55a30;
+    --il-fill-hover:            #894824;
+    --il-fill-active:           #723b1c;
+    --il-accent:                #de9e7e;
+    --il-accent-rgb:            222, 158, 126;
+    --il-ring:                  #de9e7e;
+    --brand-crate:              #de9e7e;
+    --bs-primary-rgb:           165, 90, 48;
+    --bs-primary-text-emphasis: #de9e7e;
+    --bs-primary-bg-subtle:     #381f12;
+    --bs-primary-border-subtle: #734329;
+    --bs-link-color-rgb:        222, 158, 126;
+    --bs-link-hover-color:      #edbfa8;
+    --bs-link-hover-color-rgb:  237, 191, 168;
+}
+[data-accent="green"] {
+    --il-pick:                  #dee9df;
+    --il-fill:                  #245832;
+    --il-fill-hover:            #1c4828;
+    --il-fill-active:           #163b20;
+    --il-accent:                #245832;
+    --il-accent-rgb:            36, 88, 50;
+    --il-ring:                  #245832;
+    --il-desk-on:               #3a7e4b;
+    --il-desk-ring:             #8abe94;
+    --brand-crate:              #245832;
+    --bs-primary-rgb:           36, 88, 50;
+    --bs-primary-text-emphasis: #1c4828;
+    --bs-primary-bg-subtle:     #dee9df;
+    --bs-primary-border-subtle: #a5bca9;
+    --bs-link-color-rgb:        36, 88, 50;
+    --bs-link-hover-color:      #1c4828;
+    --bs-link-hover-color-rgb:  28, 72, 40;
+}
+[data-bs-theme="dark"][data-accent="green"], [data-bs-theme="dark"] [data-accent="green"] {
+    --il-pick:                  #224229;
+    --il-fill:                  #3a7e4b;
+    --il-fill-hover:            #306b3f;
+    --il-fill-active:           #265833;
+    --il-accent:                #8abe94;
+    --il-accent-rgb:            138, 190, 148;
+    --il-ring:                  #8abe94;
+    --brand-crate:              #8abe94;
+    --bs-primary-rgb:           58, 126, 75;
+    --bs-primary-text-emphasis: #8abe94;
+    --bs-primary-bg-subtle:     #152c1a;
+    --bs-primary-border-subtle: #2f5d3a;
+    --bs-link-color-rgb:        138, 190, 148;
+    --bs-link-hover-color:      #b1d5b7;
+    --bs-link-hover-color-rgb:  177, 213, 183;
+}
+[data-accent="slate"] {
+    --il-pick:                  #e3e5e8;
+    --il-fill:                  #434c59;
+    --il-fill-hover:            #363e48;
+    --il-fill-active:           #2c323b;
+    --il-accent:                #434c59;
+    --il-accent-rgb:            67, 76, 89;
+    --il-ring:                  #434c59;
+    --il-desk-on:               #626f7f;
+    --il-desk-ring:             #a6b0be;
+    --brand-crate:              #434c59;
+    --bs-primary-rgb:           67, 76, 89;
+    --bs-primary-text-emphasis: #363e48;
+    --bs-primary-bg-subtle:     #e3e5e8;
+    --bs-primary-border-subtle: #b0b6bc;
+    --bs-link-color-rgb:        67, 76, 89;
+    --bs-link-hover-color:      #363e48;
+    --bs-link-hover-color-rgb:  54, 62, 72;
+}
+[data-bs-theme="dark"][data-accent="slate"], [data-bs-theme="dark"] [data-accent="slate"] {
+    --il-pick:                  #343a43;
+    --il-fill:                  #626f7f;
+    --il-fill-hover:            #525d6b;
+    --il-fill-active:           #444d59;
+    --il-accent:                #a6b0be;
+    --il-accent-rgb:            166, 176, 190;
+    --il-ring:                  #a6b0be;
+    --brand-crate:              #a6b0be;
+    --bs-primary-rgb:           98, 111, 127;
+    --bs-primary-text-emphasis: #a6b0be;
+    --bs-primary-bg-subtle:     #22272d;
+    --bs-primary-border-subtle: #49525d;
+    --bs-link-color-rgb:        166, 176, 190;
+    --bs-link-hover-color:      #c4cbd5;
+    --bs-link-hover-color-rgb:  196, 203, 213;
+}
+}

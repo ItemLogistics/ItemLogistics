@@ -8,6 +8,7 @@
 // X-Internal-* header a client sends). Missing, undecodable or of another version, a page that needs
 // it answers 500 and never goes on with an empty one.
 import type { Context } from 'hono';
+import { accentOf, type Accent } from '../accounts/accent.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { cost } from '../modules/cost/module.ts';
 import { read } from '../modules/manifest.ts';
@@ -29,6 +30,8 @@ export interface ShellUser {
     readonly account: string;
     /** The "csrf" claim: the raw antiforgery token of the sign-in */
     readonly csrf: string;
+    /** The colour the account chose (accounts/accent.ts) */
+    readonly accent: Accent;
 }
 
 export interface ShellContext {
@@ -67,7 +70,7 @@ type Shape = Readonly<Record<string, 'string' | 'boolean' | 'number'>>;
 const SHELL: Shape = { path: 'string', returnUrl: 'string', https: 'boolean', host: 'string', client: 'string', trace: 'string', year: 'number', tz: 'string', zone: 'string',
     sw: 'string' };
 const UPDATE: Shape = { version: 'string', url: 'string' };
-const USER: Shape = { displayName: 'string', name: 'string', account: 'string', csrf: 'string' };
+const USER: Shape = { displayName: 'string', name: 'string', account: 'string', csrf: 'string', accent: 'string' };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -94,7 +97,7 @@ export function parseShell(value: unknown): ShellContext {
         update: update === null ? null : { version: update['version'] as string, url: update['url'] as string },
         user: user === null ? null : {
             displayName: user['displayName'] as string, name: user['name'] as string, account: user['account'] as string,
-            csrf: user['csrf'] as string,
+            csrf: user['csrf'] as string, accent: accentOf(user['accent']),
         },
     };
 }

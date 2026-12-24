@@ -206,6 +206,7 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
             Id: 'key', Username: { label: N('Username') }, FirstName: { label: N('First Name') }, LastName: { label: N('Last Name') },
             Email: { label: N('Email') }, PasswordHash: 'secret', Role: { label: N('Role') }, IsActive: { label: N('Active') },
             CreatedAt: { label: N('Created on') }, LastLoginAt: 'skip', SecurityStamp: 'secret',
+            AccentColor: { label: N('Accent colour') },
         },
     },
     Vendors: {

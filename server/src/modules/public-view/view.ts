@@ -55,7 +55,7 @@ const STYLE = html`<style>
     :focus-visible { outline: 3px solid var(--il-ring); outline-offset: 2px; }
     h1, h2 { margin: 0; font-family: Manrope, Inter, system-ui, sans-serif; font-size: 17px; font-weight: 750; line-height: 1.2; }
     .pub-header {
-      background: var(--il-desk); color: #fff; --il-ring: var(--il-desk-ring); --brand-crate: #eaf1f2; --brand-cat: #d9a76c;
+      background: var(--il-desk); color: #fff; --il-ring: var(--il-desk-ring); --brand-crate: #7dbbc6; --brand-cat: #d9a76c;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 24px;
     }
     .pub-brand { display: flex; align-items: center; gap: 10px; }

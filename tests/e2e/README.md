@@ -103,6 +103,8 @@ is low, the public page in a frame of another site, and no movement with `prefer
 the desk and on a phone, signing out from both, no sideways scrolling at 360 px in German and English, the skip link, Escape, a window that gets
 narrow or wide while a menu is open, the menu at 899 and at 900 px, the end of a page and a message above the phone bar, a phone on its side
 (also the side navigation and the notice of a new version), and paper.
+`t-accent` checks the accent colour of an account: a choice shows at once and is kept only when saved, on every page with the icon of the
+tab, on a second device, in the dark theme and at the Terminal; paper, other accounts and the sign-in page stay petrol.
 `t-printrep-gh` prints the reports: a title and no navigation, and on
 A4 upright no table wider than the sheet.
 `t-network` checks Settings > Network of an app as installed, without a reverse proxy in front: `t-network.sh` stops the

@@ -94,7 +94,7 @@ test('adding an account: trimmed, the role by number or name, else a viewer; the
     const add = (more: Record<string, string>, lang = 'en') => post('AddUser', { 'Add.Username': ' vic ', 'Add.Password': PASSWORD, ...more }, { lang });
     assert.equal(await add({ 'Add.FirstName': ' Vic ', 'Add.LastName': ' ', 'Add.Email': ' v@example.test ', 'Add.Role': '1' }), "302 success=User 'vic' created.");
     const { Id, SecurityStamp, CreatedAt, ...vic } = user(4)!;
-    assert.deepEqual(vic, { Username: 'vic', FirstName: 'Vic', LastName: null, Email: 'v@example.test', PasswordHash: `h:${PASSWORD}`, Role: 1, IsActive: 1, LastLoginAt: null });
+    assert.deepEqual(vic, { Username: 'vic', FirstName: 'Vic', LastName: null, Email: 'v@example.test', PasswordHash: `h:${PASSWORD}`, Role: 1, IsActive: 1, LastLoginAt: null, AccentColor: null });
     assert.equal(await add({ 'add.username': 'x' }), "302 error=Username 'vic' is already taken.", 'the first name of the field counts');
     assert.equal(await add({}, 'de'), '302 error=Der Benutzername „vic“ ist bereits vergeben.');
     for (const [i, [role, number]] of ([['manager', 1], ['Staff', 3], ['0', 0], ['9', 2], ['', 2], ['Boss', 2]] as const).entries()) {

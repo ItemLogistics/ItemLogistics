@@ -10,6 +10,7 @@
 //
 // Tokens never leave this module towards a log: the rows hold only their hashes (rules.ts sessionId).
 import { existsSync } from 'node:fs';
+import { accentOf, type Accent } from '../accounts/accent.ts';
 import { enqueue } from '../db/notify-queue.ts';
 import { get, int, openDb, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
 import { toJson } from '../lib/dotnet-json.ts';
@@ -29,6 +30,8 @@ export interface SignedIn {
     readonly createdAt: string;
     readonly persistent: boolean;
     readonly csrf: string;
+    /** The colour the account chose; petrol without a choice */
+    readonly accent: Accent;
 }
 
 export interface StartInput {
@@ -80,13 +83,14 @@ const errcode = (error: unknown): number | undefined => (error as { errcode?: nu
 /** Whether an error is SQLITE_BUSY: another program held the lock longer than the busy timeout. */
 export const isBusy = (error: unknown): boolean => ((errcode(error) ?? 0) & 0xff) === SQLITE_BUSY;
 
-const USER_COLUMNS = 'Id, Username, FirstName, LastName, Role, IsActive, CreatedAt, SecurityStamp';
-const userById = (db: Db, id: number): UserRow | undefined =>
-    get(db, `SELECT ${USER_COLUMNS} FROM Users WHERE Id = ?`, int(id)) as UserRow | undefined;
+const USER_COLUMNS = 'Id, Username, FirstName, LastName, Role, IsActive, CreatedAt, SecurityStamp, AccentColor';
+type Account = UserRow & { readonly AccentColor: string | null };
+const userById = (db: Db, id: number): Account | undefined =>
+    get(db, `SELECT ${USER_COLUMNS} FROM Users WHERE Id = ?`, int(id)) as Account | undefined;
 const sessionById = (db: Db, id: string): SessionRow | undefined =>
     get(db, 'SELECT * FROM Sessions WHERE Id = ?', id) as SessionRow | undefined;
 
-function answer(row: SessionRow, user: UserRow, token: string): SignedIn {
+function answer(row: SessionRow, user: Account, token: string): SignedIn {
     return {
         sid: row.Id,
         userId: user.Id,
@@ -96,6 +100,7 @@ function answer(row: SessionRow, user: UserRow, token: string): SignedIn {
         createdAt: user.CreatedAt,
         persistent: row.Persistent === 1,
         csrf: csrfToken(token),
+        accent: accentOf(user.AccentColor),
     };
 }
 
@@ -104,7 +109,7 @@ function checkOn(db: Db, token: string, now: number): SignedIn | null {
     const row = sessionById(db, sessionId(token));
     if (row === undefined) return null;
     const user = userById(db, row.UserId);
-    if (!counts(row, user, now)) return null;
+    if (user === undefined || !counts(row, user, now)) return null;
     if (renewDue(row, now)) {
         run(db, `PRAGMA busy_timeout = ${RENEW_TIMEOUT_MS}`);
         try {
