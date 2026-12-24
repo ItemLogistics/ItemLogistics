@@ -45,6 +45,7 @@ function adjust(ctx: PageContext, { canWrite, jobsOn }: FrameFlags): Html {
     const { t } = ctx.texts;
     return html`<section class="il-work-do">
                     <h3>${t('Adjust Stock')}</h3>
+                    <div id="adjust-for" class="mb-3"></div>
                     <form id="adjust-form" class="il-book" novalidate autocomplete="off">
                       ${numberAndJob(ctx, jobsOn, 'adjust-qty', 'adjust-job')}
                       <div class="il-f il-full"><label for="adjust-notes">${t('Notes')}</label><input type="text" id="adjust-notes" class="form-control" placeholder="${t('Optional')}"></div>

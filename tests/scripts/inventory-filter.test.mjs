@@ -10,18 +10,22 @@ import { load, webPath } from './script-page.mjs';
 const UPC = '036000291452', EAN = `0${UPC}`;
 const ROWS = { short: `Drill ${UPC} Shelf 1`, long: `Saw ${EAN} Shelf 2`, box: `Box of ${UPC}-B Shelf 3`, other: 'Tape 036000291453 Shelf 4', wrong: 'Glue 0036000291453 Shelf 5', maker: 'Lamp 4006381333931 Shelf 6' };
 
-// filter(text): the names of the rows that text leaves. scripts: those of the page beside its own.
-function filterOf(scripts) {
+function pageOf(scripts) {
     const page = load(['site.js', ...scripts]), rows = Object.entries(ROWS).map(([name, search]) => ({ name, dataset: { search } }));
     page.apiGet = async () => ({ ids: null, similar: false });
     page.setTimeout = work => work();
-    const parts = { 'inv-filters': { addEventListener() {} }, 'inv-q': { value: '' }, 'inv-none': { content: { cloneNode: () => null } },
-        'inv-tbody': { children: rows, addEventListener() {}, parentNode: { classList: { toggle() {} }, after() {} } } };
+    const style = { display: '' }, parts = { 'inv-filters': { addEventListener() {} }, 'desk-q': { value: '', defaultValue: '' }, 'desk-said': {}, 'inv-none': { content: { cloneNode: () => null } },
+        'inv-tbody': { children: rows.map(row => Object.assign(row, { style, setAttribute() {}, removeAttribute() {} })), addEventListener() {}, closest: () => ({ classList: { toggle() {} }, after() {} }) } };
     page.document.getElementById = id => parts[id] ?? null;
     vm.runInContext(readFileSync(webPath('js/inventory-list.js'), 'utf8'), page);
+    return { page, rows };
+}
+// filter(text): the names of the rows that text leaves. scripts: those of the page beside its own.
+function filterOf(scripts) {
+    const { page, rows } = pageOf(scripts);
     return text => new Promise(resolve => {
         page.pgFilter = (id, fits) => resolve(rows.filter(row => !fits || fits(row)).map(row => row.name));
-        page.filterInventoryRows(text);
+        page.inventoryList.filter(text);
     });
 }
 
@@ -39,4 +43,18 @@ test('the filter takes the same code for one as the server does', async () => {
     for (const code of [EAN, '0036000291453', '0012345678905', '0400638133393', '00036000291452', '0000000000000', '4006381333931', '01234565'])
         assert.equal((await filter(code)).includes('short'), ROWS.short.includes(inBoth(code)), code);
     for (let last = 0; last < 10; last++) assert.equal((await filter(EAN.slice(0, 12) + last)).includes('short'), last === 2, String(last));
+});
+
+test('the keys of a scan do not filter: the rows stay those of the text before, also if that was still on its way', async () => {
+    const { page } = pageOf([]), timers = new Map(), left = [], list = page.inventoryList, go = async () => { for (const work of timers.values()) work(); timers.clear(); await new Promise(setImmediate); };
+    page.setTimeout = work => { timers.set(timers.size + 1, work); return timers.size; };
+    page.clearTimeout = timer => timers.delete(timer);
+    page.pgFilter = (id, fits) => left.push(fits ? 'some' : 'all');
+    list.filter('drill'); await go();
+    list.filter('drillMON-27'); list.keep('drill'); await go();
+    assert.deepEqual([left, list.text()], [['some'], 'drill']);
+    list.filter('saw'); list.filter('sawMON-27'); list.keep('saw');
+    assert.equal(list.text(), 'saw');
+    await go();
+    assert.deepEqual([left, list.text()], [['some', 'some'], 'saw']);
 });

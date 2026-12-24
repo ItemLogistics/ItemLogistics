@@ -116,8 +116,8 @@ const qrDrawn = page => page.evaluate(() => {
   const t0 = Date.now();
   await reloaded.then(() => check(true, 'back online: the page loads by itself', `${Date.now() - t0} ms`), e => check(false, 'back online: the page loads by itself', e.message.split('\n')[0]));
 
-  // Bookings without a connection: the modal of an item.
-  await page.goto('/Inventory');
+  // Bookings without a connection: the modal of an item, as on every page but the inventory.
+  await page.goto('/Clients');
   await page.evaluate(() => openItemModal(1));
   await page.locator('#co-by').waitFor({ state: 'visible' });
   await page.fill('#co-by', 'Erika Muster'); await page.fill('#co-qty', '2'); await page.fill('#co-notes', 'Für Halle 3');
@@ -128,6 +128,7 @@ const qrDrawn = page => page.evaluate(() => {
   check(kept[0].startsWith(NO_CONN_DE) && kept[1].join('|') === 'Erika Muster|2|Für Halle 3', 'checkout without a connection: clear message, typed values stay', JSON.stringify(kept));
   await context.setOffline(false);
   const before = await page.evaluate(() => fetch('/api/inventory/status/1').then(r => r.json()).then(s => (s.activeCheckouts || []).length));
+  const lost = await page.evaluate(() => performance.now()); await page.waitForFunction(at => performance.now() > at + 600, lost);    // sooner it is the second click of a double click
   await page.click('#actions-reusable button:has-text("Ausleihen")');
   await page.locator('#modal-alert.alert-success').waitFor();
   const after = await page.evaluate(() => fetch('/api/inventory/status/1').then(r => r.json()).then(s => (s.activeCheckouts || []).length));

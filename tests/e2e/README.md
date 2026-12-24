@@ -96,8 +96,8 @@ icon, and the list of the tabs as a select (#199); and the line of a module that
 list of the Terminal, every page says so, and they come back into stock by the button or by the scan of a shelf; a viewer may
 do none of it.
 `t-inventory` checks the list of the Inventory page (#199): each chip leads to as many items as its number says, chips, orders and
-the search are an address that the back button and a reload keep, the arrow keys, Enter and the cursor after the item's window, a
-search without a hit that offers a new item of that name, the columns that fit from 1440 down to 360 px, buttons of 44 px on a
+the search in the desk field are an address that the back button and a reload keep, the arrow keys that show the item beside the list, Enter and the cursor after a window, a
+search without a hit that offers a new item of that name, the columns that fit beside the item from 1920 down to 360 px, buttons of 44 px on a
 phone, paper with every row and all ten columns, and a viewer without a button that changes something.
 `t-today` checks the overview (#199, #197): a return with and without a note, a double click that books once, a row somebody else has
 booked, a lost connection, the release from check, "Refill" and "Send Out" into the item's window, the arrow keys, a kit with two members
@@ -115,7 +115,7 @@ the desk and on a phone, signing out from both, no sideways scrolling at 360 px 
 narrow or wide while a menu is open, the menu at 899 and at 900 px, the end of a page and a message above the phone bar, a phone on its side
 (also the side navigation, the notice of a new version, and the desk field between the rounded sides of a large phone), and paper.
 `t-desk` checks the desk field (#199) with a barcode scanner, the keyboard, a mouse and a finger: who gets the keys (the field, an open
-window, one that is closing, another field, a menu, a button), what an item, a piece of one, a client, a location and an unknown code do, two items
+window, one that is closing, another field, a menu, a button), that an item opens in its window and the next scan changes it there, what a piece of one, a client, a location and an unknown code do, two items
 with one code, a scanner that sends Enter twice, scans and searches whose first answer comes late (their order to the millisecond is in
 `tests/scripts/desk-scan.test.mjs`), the hits by keyboard, what a Viewer sees, and that a phone does not
 open its keyboard by itself.
@@ -155,12 +155,20 @@ list, out, back, into check and onto a shelf; a box with both labels counts once
 got its number asks where it was; a booking without an answer still knows its piece after a reload and "Discard". A number
 that two items share is chosen on the Terminal, and there and in the scan window a camera with a replaced barcode detector
 reads a box without a number and then one with both labels: two pieces.
-`t-item-parts` opens a tool, a consumable and a kit in the item window and the edit window with every module on, with every
+`t-item-parts` opens a tool, a consumable and a kit in the item view (beside the list and as the window over another page) and the edit window with every module on, with every
 module off, and with each of kits, sds, cost, maintenance and jobs alone (#49): only the scripts and the tabs of the
 modules that are on are there, no script fails, and nothing asks for a module that is off. Alone, each module does its
 work in the windows once; in every state an item and a kit are saved, and a kit that is out comes back. A Viewer sees the
-three in the item window without a control.
-`t-item-view` is the item window itself (#199): the late answer of an item opened before changes nothing in the window of
+three beside the list without a control.
+`t-item-windows` checks the windows of an item: a file dropped into the import, the categories the add window offers, and that after
+a booking and an edit the row in the list shows the new numbers without a reload.
+`t-item-panel` checks the item beside the list of the inventory (#199, U6): a click and the arrow keys show it, a late answer of an item
+passed on the way changes nothing, the address (also of an item on another page of the list) and the back button, "Show wide", an item
+that is gone, the row after a booking and an edit without a reload (also when the edit window was closed before the answer), the list
+after a delete, the question before typed text is lost, scans (an item, a client into the open form, a label, an unknown code, one into
+a field of the panel, one while another item waits for "Discard"), what a client takes of a consumable, the widths from 1440 down to 360 px in
+German with one scroll area on a phone, paper from a wide window, and a Viewer.
+`t-item-view` is the item window over the other pages (#199): the late answer of an item opened before changes nothing in the window of
 the next one, nor do the late costs, safety data and maintenance; its booking says so in a toast with its name while what
 is typed for the open item stays; a double click books once, also when the answer is there before its second click (10 and
 80 ms, the click 120 ms after the first, by the times the events carry), as does Enter pressed twice in the form of a kit, and the next booking waits only for the answer to

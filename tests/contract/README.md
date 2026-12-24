@@ -137,8 +137,8 @@ Since #65 step 8 a case with `fingerprint` (`cases/fingerprints.mjs`, `cases/rep
 `reports-zones.mjs` and `inventory-data.mjs`) records a page answered 200 by its whole normalized markup (`lib/fingerprint.mjs`,
 `fingerprint.test.mjs`): `{shell, body, scripts}` hash the frame with `{{body}}` and `{{scripts}}` in it, the inside of
 `<main>` and the page scripts (`expected/shells/`, `fragments/`). `framePage` lifts into `page` what varies by page or
-user, so one shell serves a role, language and module state: `title`, `active`, `returnUrl` and `user` (`menu`, `name`:
-the user menu, `data-name` of `#scan-list-box`); a shell built elsewhere (8c's `layout-shell.test.ts`) is compared after
+user, so one shell serves a role, language and module state: `title`, `active`, `returnUrl`, `search` (of the list, in the desk
+field) and `user` (`menu`, `name`: the user menu, `data-name` of `#scan-list-box`); a shell built elsewhere (8c's `layout-shell.test.ts`) is compared after
 the same lifting. Pages without the frame are `whole`; `bodyHashOnly` keeps a hash only; `maskTimes` masks clock dates,
 `maskPort` the listening port on the network tab of Settings.
 The reports count from the day of the run: `maskDays`, `relative` and `keepYear` mask that (`lib/report-masks.mjs`).

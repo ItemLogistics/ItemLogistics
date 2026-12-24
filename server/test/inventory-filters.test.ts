@@ -262,7 +262,7 @@ test('a row shows the two most urgent states and the number of the others, all o
     const cells = [...page.matchAll(/<td class="il-c-st"(?: title="([^"]*)")?>(.*?)<\/td>/gs)].map((m) => [m[1] ?? '', m[2]!.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()]);
     assert.deepEqual(cells, [['Expired, Low Stock, Lost, In check, Out for maintenance, Checked Out', 'Expired Low Stock +4'], ['Low Stock, Incomplete', 'Low Stock Incomplete'], ['', '']]);
     // Never by its colour alone
-    for (const [state] of page.matchAll(/<span class="il-st [^>]*>.*?<\/span>/g)) assert.match(state, /<i class="bi bi-[\w-]+" aria-hidden="true"><\/i>[A-Z]/);
+    for (const [state] of page.matchAll(/<span class="il-st [^>]*>.*?<\/span>/g)) assert.match(state, /<i class="bi bi-[\w-]+" aria-hidden="true"><\/i><span>[A-Z]/);
 });
 
 test('the mail and the list have the same items due; only the mail names one that is out for maintenance', async (t) => {

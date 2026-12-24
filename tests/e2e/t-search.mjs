@@ -15,7 +15,9 @@ const helpers = p => ({
   marks: () => p.locator('#desk-list li').first().locator('b mark').allInnerTexts(),
   past: () => p.locator('.desk-past').evaluateAll(all => all.map(g => [g.getAttribute('aria-label'), g.querySelectorAll('.desk-past-hit').length])),
   item: text => until(async () => await p.locator(scanWindow).count() && await p.innerText(name) === text),
-  live: async text => { await p.fill('#inv-q', text); return until(async () => { const all = await p.locator('#inv-tbody tr').evaluateAll(rows => rows.filter(r => r.checkVisibility()).map(r => r.querySelector('.il-inv-title').innerText.trim())); return all.length === 1 && all[0]; }, 5000); },
+  // The view of an item, in its window or beside the list
+  view: text => until(async () => await p.locator('#modal-item-name').isVisible() && await p.innerText('#modal-item-name') === text),
+  live: async text => { await p.fill(Q, text); return until(async () => { const all = await p.locator('#inv-tbody tr').evaluateAll(rows => rows.filter(r => r.checkVisibility()).map(r => r.querySelector('.il-inv-title').innerText.trim())); return all.length === 1 && all[0]; }, 5000); },
 });
 const last = db("select r.Id, i.Name item from CheckoutRecords r join InventoryItems i on i.Id=r.InventoryItemId where r.CheckedInAt is not null and r.IsLost=0 and r.ClientId is null and r.WrittenOffAt is null order by r.Id desc limit 1")[0];
 db("update CheckoutRecords set Notes='Rückgabe mit Kratzer' where Id=?", last.Id);
@@ -26,12 +28,12 @@ db("insert into ItemUnits(InventoryItemId,SerialNumber,SerialKey,CreatedAt) sele
 
 role(0);
 {
-  const { browser, page: p } = await start(), { at, type, rows, note, marks, past, item, live } = helpers(p);
+  const { browser, page: p } = await start(), { at, type, rows, note, marks, past, item, view, live } = helpers(p);
   // A search begins the index if nothing did, and until it is there the search of before answers
   await at('/'); ok(await until(async () => { await type('tester cable', ''); return (await rows())[0] === 'Cable Tester'; }), 'the words in another order find the item', await rows());
   ok((await marks()).join() === 'Cable,Tester', 'each word is marked', await marks());
   ok(await type('remote coax', 'Cable Tester') && await type('TOOLS testér', 'Cable Tester'), 'words of the description, the category and the name, with an accent and in capitals');
-  await p.locator(Q).press('Enter'); ok(await item('Cable Tester'), 'Enter opens the first hit');
+  await p.locator(Q).press('Enter'); ok(await view('Cable Tester'), 'Enter opens the first hit');
 
   // ── Similar words ──
   await at('/'); ok(await type('cabel testre', 'Cable Tester') && (await note()).startsWith('Nothing found for "cabel testre". These items have similar words.'),
@@ -40,7 +42,7 @@ role(0);
   await p.locator(Q).press('Enter'); await settled(p);
   ok(!await p.locator(scanWindow).count() && await until(async () => (await rows()).includes('Cable Tester')), 'Enter opens none of them by itself, they stay', await rows());
   const first = (await rows())[0]; await p.waitForTimeout(400); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
-  ok(await item(first), 'chosen with the arrows Enter opens it', first);
+  ok(await view(first), 'chosen with the arrows Enter opens it', first);
   await at('/'); await scanKeys(p, 'TL-CABEL'); await settled(p);
   ok(!await p.locator(scanWindow).count() && !(await rows()).length && (await note()).startsWith('No item found: TL-CABEL'), 'a scanned code is compared as a whole: one nobody has shows nothing similar', await note());
 
@@ -49,7 +51,7 @@ role(0);
   setting('module.search.closed', 'true'); setting('module.search.log', 'true');
   await at('/'); ok(await until(async () => { await type('kratzer', 'No item found: kratzer'); return (await past()).length === 2; }), 'on: both in groups of their own, also when no item is found', await past());
   ok(JSON.stringify(await past()) === '[["Closed checkouts",1],["Activity log",1]]' && !(await rows()).length, 'none of them is among the items', await past());
-  await p.locator('.desk-past button').click(); ok(await item(last.item), 'a closed checkout opens its item', last.item);
+  await p.locator('.desk-past button').click(); ok(await view(last.item), 'a closed checkout opens its item', last.item);
   await at('/'); await type('kratzer', 'Kratzer entfernt'); await Promise.all([p.waitForURL('**/Reports?tab=activity&from=2026-01-05&to=2026-01-05'), p.locator('.desk-past a').click()]); await settled(p);
   ok((await p.innerText('main')).includes('Kratzer entfernt'), 'an entry of the log opens the report of its day');
 
@@ -57,9 +59,9 @@ role(0);
   await at('/Inventory'); ok(await live('tools testér') === 'Cable Tester', 'the filter of the Inventory page: each word somewhere in the row', await live('tools testér'));
   const filter = () => p.locator('#inv-similar').allInnerTexts(), nothing = () => p.locator('.il-inv > .no-match').count();
   ok(await live('remote coax') === 'Cable Tester' && !(await filter()).length, 'words of the description, which the row does not show', await live('remote coax'));
-  await p.fill('#inv-q', 'cabel testre'); ok(await until(async () => (await filter()).join().startsWith('Nothing found for "cabel testre".')) && await until(async () => await live('cabel testre') === 'Cable Tester'), 'a typing mistake: similar items, named as such', await filter());
-  await p.fill('#inv-q', 'xylophon'); ok(await until(nothing) && !(await filter()).length, 'nothing at all: it says so');
-  await p.fill('#inv-q', ''); ok(await until(async () => !await nothing() && await p.locator('#inv-tbody tr').evaluateAll(rows => rows.filter(r => r.checkVisibility()).length) > 1), 'empty again: every item');
+  await p.fill(Q, 'cabel testre'); ok(await until(async () => (await filter()).join().startsWith('Nothing found for "cabel testre".')) && await until(async () => await live('cabel testre') === 'Cable Tester'), 'a typing mistake: similar items, named as such', await filter());
+  await p.fill(Q, 'xylophon'); ok(await until(nothing) && !(await filter()).length, 'nothing at all: it says so');
+  await p.fill(Q, ''); ok(await until(async () => !await nothing() && await p.locator('#inv-tbody tr').evaluateAll(rows => rows.filter(r => r.checkVisibility()).length) > 1), 'empty again: every item');
   setting('module.search.serials', 'false'); await at('/Inventory');
   ok(await live(piece.no) === piece.item && !(await filter()).length, 'a serial number the search does not look into: the row that holds it stays, without a word of similar ones', [piece, await live(piece.no), await filter()]);
   await at('/Inventory?q=' + encodeURIComponent(piece.no)); ok((await p.locator('#inv-tbody .il-inv-title').allInnerTexts()).join().trim() === piece.item && !(await filter()).length, 'and the same after Enter');
@@ -91,11 +93,11 @@ role(0);
   setting('module.search.enabled', 'false'); await at('/'); const asked = []; p.on('request', r => asked.push(r.url()));
   ok(await type('tester cable', 'No item found: tester cable') && await type('cable tester', 'Cable Tester'), 'off: the text as a whole, as before', await rows());
   ok(!await p.evaluate(() => 'searchText' in window) && !asked.some(u => u.includes('/api/search/')), 'off: no script of it and no question for it');
-  await at('/Inventory'); await p.fill('#inv-q', 'tools tester'); ok(await until(() => p.locator('.il-inv > .no-match').count()), 'off: the filter of the Inventory page as before');
+  await at('/Inventory'); await p.fill(Q, 'tools tester'); ok(await until(() => p.locator('.il-inv > .no-match').count()), 'off: the filter of the Inventory page as before');
   const upc = '036000291452'; db("update InventoryItems set SKU=? where Name='Cable Tester'", upc); await at('/Inventory');
   ok(await live('0' + upc) === 'Cable Tester' && !await p.locator('.il-inv > .no-match').count(), 'off: the filter finds a UPC-A by its EAN-13', await live('0' + upc));
-  await p.press('#inv-q', 'Enter'); await p.waitForURL('**/Inventory?q=0' + upc); await settled(p);
-  ok((await p.locator('#inv-tbody .il-inv-title').allInnerTexts()).join().trim() === 'Cable Tester', 'and so does Enter');
+  await p.press(Q, 'Enter'); ok(await view('Cable Tester'), 'and so does Enter');
+  await at('/Inventory?q=0' + upc); ok((await p.locator('#inv-tbody .il-inv-title').allInnerTexts()).join().trim() === 'Cable Tester', 'and the search of the server');
   setting('module.search.enabled', 'true');
   await browser.close();
 }

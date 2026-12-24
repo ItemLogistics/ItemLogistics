@@ -1,4 +1,4 @@
-// t-item-view.mjs <port>: the item window (#199, U5). An answer that comes after another item was opened changes nothing in it:
+// t-item-view.mjs <port>: the item window (#199, U5), here over the clients; beside the list of the inventory it is t-item-panel.mjs. An answer that comes after another item was opened changes nothing in it:
 // neither the late status of the item before, nor its booking, which says so in a toast with its name while what is typed for the
 // open item stays; nor what the modules answer late. A double click books once, however fast the answer comes; a booking pressed while
 // another one is on its way is not sent, and the window says so. A return is undone by its message. A whole checkout by keyboard; the Enter of a
@@ -26,7 +26,7 @@ await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
 }));
 const heard = () => page.evaluate(() => window.__said.splice(0).join(' | '));
 ok((await addUsers(page, [['sam', 'Staff']]))[0].includes('success='), 'Staff is there');
-const show = async (p, id) => { await p.goto('/Inventory'); await p.evaluate(id => openItemModal(id), id); await p.locator('#modal-content').waitFor(); await settled(p); };
+const show = async (p, id) => { await p.goto('/Clients'); await p.evaluate(id => openItemModal(id), id); await p.locator('#modal-content').waitFor(); await settled(p); };
 const text = (p, id) => p.locator(id).innerText();
 // Holds the answers of one address until the function it gives back is called
 const hold = async (p, address) => {
@@ -36,7 +36,7 @@ const hold = async (p, address) => {
 };
 
 // A, then B; the answer of A comes last
-await page.goto('/Inventory');
+await page.goto('/Clients');
 let free = await hold(page, `**/api/inventory/item/${monitor.id}`);
 await page.evaluate(id => { openItemModal(id); }, monitor.id); await page.evaluate(id => openItemModal(id), dock.id);
 await page.locator('#modal-content').waitFor(); ok(await text(page, '#modal-item-name') === dock.name, 'the item opened last is shown');
@@ -93,7 +93,7 @@ for (const [when, ms] of [['before', 0], ['after', 700]]) {
 db('update InventoryItems set Quantity=Quantity+2 where Id=?', wipes.id);    // for the tests below
 
 // The answers of the modules about the item before come last: its costs, its safety data and its maintenance stay out
-await page.goto('/Inventory'); ok(await page.evaluate(() => ['cost', 'sds', 'maintenance'].every(key => itemParts.some(part => part.module === key))), 'the three modules are on');
+await page.goto('/Clients'); ok(await page.evaluate(() => ['cost', 'sds', 'maintenance'].every(key => itemParts.some(part => part.module === key))), 'the three modules are on');
 let letGo; const gate = new Promise(done => { letGo = done; }), asked = [];
 const late = (address, first, then) => page.route(address, async route => {
   const isFirst = route.request().url().endsWith(`/${monitor.id}`); if (isFirst) { asked.push(address); await gate; }
@@ -236,7 +236,7 @@ await scan(page, '#co-qty', '4006381'); ok(await page.inputValue('#co-qty') === 
 await scan(page, '#co-notes', '4006381'); ok(outOf(dock.id).length === n, 'nor does one scanned into the notes');
 await show(page, dock.id);
 await scan(page, '#co-qty', '4006381');
-ok(await page.inputValue('#co-qty') === '1' && await page.inputValue('#co-by') === '4006381' && outOf(dock.id).length === n, 'a code scanned into the quantity leaves it as it was and books nothing', [await page.inputValue('#co-qty'), await page.inputValue('#co-by')]);
+ok(await page.inputValue('#co-qty') === '1' && await page.inputValue('#co-by') === '' && await text(page, '#modal-alert') === '4006381: No item found.' && outOf(dock.id).length === n, 'a code scanned into the quantity leaves it as it was, books nothing and is named', [await page.inputValue('#co-qty'), await text(page, '#modal-alert')]);
 
 // The same on a button pressed before, with a short code and with a slow scanner
 let left = wipe();

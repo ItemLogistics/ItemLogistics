@@ -131,8 +131,8 @@ await t('8t', '/Terminal', async () => {
   const s = await term(); ok(free(s) && s.name === 'HDD 4 TB SATA' && s.input === '', '8t: a client typed for the item before: its late answer lands neither on the next item nor in the bar', JSON.stringify(s));
 });
 await t('8i', '/Inventory', async () => {
-  await page.evaluate(() => openItemModal(23)); await w(800); await delay('**/api/clients/search**', 1000);
-  await page.fill('#co-by', 'A-100'); await page.press('#co-by', 'Enter'); await page.evaluate(() => openItemModal(12)); await w(1600);
+  await page.evaluate(() => { openItemModal(23); }); await w(800); await delay('**/api/clients/search**', 1000);
+  await page.fill('#co-by', 'A-100'); await page.press('#co-by', 'Enter'); await page.evaluate(() => { openItemModal(12); }); await page.click('#item-discard'); await w(1600);
   const v = [await page.inputValue('#co-by'), await page.inputValue('#co-client-id')];
   ok(v[0] === '' && v[1] === '', '8i: item window: the late client of item 23 does not land on item 12', v);
 });

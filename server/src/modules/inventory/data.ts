@@ -44,8 +44,11 @@ export interface InventoryQuery {
     readonly type: Kind | null;
     /** As the address has it (sort.ts), empty for the order without one */
     readonly sort: string;
-    /** The item whose window opens with the page */
+    /** The item that is shown beside the list, and the one that is shown wide */
+    readonly item: number | null;
     readonly open: number | null;
+    /** Only the row of this item is asked for, and the rows of the kits and the parts that share its stock */
+    readonly row: number | null;
     /** What an import or a delete came to: "ok:", "warn:" or "error:" and a finished text */
     readonly message: string | null;
 }
@@ -59,7 +62,7 @@ export function inventoryQuery(url: string, modules: ModuleMap = {}): InventoryQ
     const type = text('type'), state = STATES.find((s) => s === text('state') && (s !== 'maint' || modules['maintenance'] === true));
     return {
         search: text('q'), category: number('category'), state: state ?? null, type: isKind(type) ? type : null, sort: sortText(sortOf(text('sort'))),
-        open: number('open'), message: text('importResult'),
+        item: number('item'), open: number('open'), row: number('row'), message: text('importResult'),
     };
 }
 
@@ -96,6 +99,8 @@ export interface InventoryList {
     readonly total: number;
     /** Nothing has the words of the search; these items have similar ones (#237) */
     readonly similar: boolean;
+    /** The rows ?row= asks for, whether the filters leave them in the list or not */
+    readonly asked: readonly InventoryRow[];
     /** Whether the import can give numbers: the module is on and has a template for items */
     readonly ownNumbers: boolean;
 }
@@ -115,6 +120,10 @@ function pictograms(db: Db): Map<number, string[]> {
 }
 
 const NONE: readonly string[] = [];
+
+/** The item, the parts of it if it is a kit, and the kits that have one of these in them: a booking of one changes what is available of all. */
+const sharing = (db: Db, id: number): Set<number> => new Set([id, ...all(db, `WITH "Shared" AS (SELECT ? AS "Id" UNION SELECT "ComponentItemId" FROM "KitComponents" WHERE "KitItemId" = ?)
+    SELECT "Id" FROM "Shared" UNION SELECT "KitItemId" FROM "KitComponents" WHERE "ComponentItemId" IN (SELECT "Id" FROM "Shared")`, id, id).map((r) => int32(r['Id'], 'Id'))]);
 
 /** The text of a row that the search field of the page looks in while someone types (data-search), as inventory-list.js does. */
 export const rowText = (item: ReportItem, tags: readonly string[], serials: readonly string[]): string =>
@@ -146,7 +155,7 @@ export async function inventoryList(db: Db, query: InventoryQuery, { modules, ca
     const shown = query.category === null ? found : found.filter((i) => i.categoryId === query.category);
     const inCheck = inCheckByItem(db), away = kitsOut(db), soon = addDays(today, EXPIRY_DAYS);
     const hazards = modules['sds'] === true ? pictograms(db) : new Map<number, string[]>();
-    const rows = shown.map((item): InventoryRow => {
+    const rowOf = (item: ReportItem): InventoryRow => {
         const free = available.of(item), low = isLowStock(item, free), checked = inCheck.get(item.id) ?? 0;
         // By its date alone, whatever its kind and stock, as the reports have it
         const expired = item.expiry !== null && item.expiry < today;
@@ -158,7 +167,8 @@ export async function inventoryList(db: Db, query: InventoryQuery, { modules, ca
             item, available: free, states: ROW_STATES.filter((state) => is[state]), tags: tags.get(item.id) ?? NONE,
             serials: serials.get(item.id) ?? NONE, pictograms: hazards.get(item.id) ?? NONE,
         };
-    });
+    };
+    const rows = shown.map(rowOf), related = query.row === null ? new Set<number>() : sharing(db, query.row);
     // The items of a rule that not every page needs are read only for the state that asks for them
     const due = query.state === 'late' ? await overdueItems(db, now)
         : query.state === 'maint' ? new Set(maintenanceDue(db, today).filter((i) => !i.away).map((i) => i.id)) : new Set<number>();
@@ -169,7 +179,7 @@ export async function inventoryList(db: Db, query: InventoryQuery, { modules, ca
     const ofKind = query.type === null ? rows : rows.filter((row) => row.item.type === KINDS[query.type!]);
     const count = (list: readonly InventoryRow[], fits: (row: InventoryRow) => boolean): number => list.reduce((n, row) => n + Number(fits(row)), 0);
     return {
-        categories, total: found.length, similar, hasKits: items.some((i) => i.type === KIT),
+        asked: items.filter((i) => related.has(i.id)).map(rowOf), categories, total: found.length, similar, hasKits: items.some((i) => i.type === KIT),
         rows: await sortRows(query.type === null ? inState : inState.filter((row) => row.item.type === KINDS[query.type!]), sortOf(query.sort), texts),
         states: new Map<State | null, number>([[null, ofKind.length], ...STATES.map((state) => [state, count(ofKind, (row) => has(row, state))] as const)]),
         kinds: new Map((Object.keys(KINDS) as Kind[]).map((kind) => [kind, count(inState, (row) => row.item.type === KINDS[kind])])),

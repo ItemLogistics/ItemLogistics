@@ -1,6 +1,7 @@
 // What narrows and orders the list of the Inventory page (#199): the chips with their numbers, each a link, so that the back
-// button, a reload and an address that is sent on show the same list; and in the head of the list the search, the categories and
-// the order. inventory-list.js adds what stands in the search field to a link before it is followed (data-keep-search).
+// button, a reload and an address that is sent on show the same list; and in the head of the list the categories and the order. The
+// search is the desk field of the page (layout/desk.ts): inventory-list.js adds its text to a link before it is followed
+// (data-keep-search) and to the form.
 import type { PageContext } from '../../../pages/context.ts';
 import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import type { PageTexts } from '../../../pages/texts.ts';
@@ -49,7 +50,7 @@ const countLine = ({ t, tn, THtml }: PageTexts, { rows, total }: InventoryList, 
             <a href="/Inventory">${t('Clear filters')}</a>` : ''}
         </span>`;
 
-/** The head of the list: a form, so that Enter in the search and a choice ask the server for the list. */
+/** The head of the list: a form, so that a choice asks the server for the list. */
 export function order({ texts }: PageContext, query: InventoryQuery, list: InventoryList): Html {
     const { t } = texts, { search, category, state, type } = query;
     const sort = sortOf(query.sort), words = columnWords(texts);
@@ -58,11 +59,7 @@ export function order({ texts }: PageContext, query: InventoryQuery, list: Inven
                 <option value="${sortText(key === sort.key ? sort : { key, down: false })}"${attrs({ selected: key === sort.key ? 'selected' : null })}>${words[key]}</option>`);
     return html`
     <form method="get" id="inv-filters" class="il-inv-order">
-        <div class="il-inv-search">
-            <input type="search" id="inv-q" name="q" autocomplete="off"${attrs({ value: search })} class="form-control" aria-label="${t('Search')}"
-                   placeholder="${t('Search by name, SKU, location, category...')}" oninput="filterInventoryRows(this.value)" />
-            <button type="submit" class="btn il-btn il-btn-sq" title="${t('Search')}" aria-label="${t('Search')}"><i class="bi bi-search" aria-hidden="true"></i></button>
-        </div>${state === null ? '' : html`
+        <input type="hidden" name="q" value="${search ?? ''}" />${state === null ? '' : html`
         <input type="hidden" name="state" value="${state}" />`}${type === null ? '' : html`
         <input type="hidden" name="type" value="${type}" />`}${countLine(texts, list, search !== null || category !== null || state !== null || type !== null)}
         <div class="il-inv-sort">${list.categories.length === 0 ? '' : html`

@@ -239,10 +239,16 @@ function initEditCategoryWidget() {
 }
 
 // Waits for the edit modal to fully close, then reopens the refreshed view so the two never stack. The list is loaded again
-// when that one closes. If the window was opened again in the meantime, it stays and only a note is shown.
-function showSavedItem(opening) {
+// when that one closes; an item beside the list and its row are read again when the edit window closes (inventory-detail.js), or
+// here if it was closed before the answer. If the window was opened again in the meantime, it stays and only a note is shown.
+function showSavedItem(opening, id) {
+    if (itemView.inPanel && (opening !== _editOpening || !document.getElementById('editItemModal').classList.contains('show'))) {
+        itemView.changed(id);
+        if (id === _currentItemId) refreshModal();
+    }
     if (opening !== _editOpening) { showToast(t('Changes saved.'), 'success'); return; }
     setEditReady(false);
+    if (itemView.inPanel) { showToast(t('Changes saved.'), 'success'); _editModal.hide(); return; }
     document.getElementById('editItemModal').addEventListener('hidden.bs.modal', () => {
         openItemModal(_editItemId);
         _needsReload = true;
@@ -260,7 +266,7 @@ async function saveEditItem() {
 
     const name = document.getElementById('edit-name').value.trim();
     if (!name) { showEditAlert(t('Name is required.'), 'danger'); return; }
-    const opening = _editOpening;
+    const opening = _editOpening, id = _editItemId;
     _editSaving = true;
     setEditReady(true);
     document.getElementById('edit-alert').classList.add('d-none');
@@ -270,7 +276,7 @@ async function saveEditItem() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                id:                _editItemId,
+                id,
                 name,
                 quantity:          wholeNumber('edit-quantity'),
                 openingQuantity:   _editOpeningQuantity,
@@ -299,7 +305,7 @@ async function saveEditItem() {
         const data = await res.json();
         if (data.ownNumber) showToast(t('The item got the number {0}.', data.ownNumber), 'success');
         else if (data.keptNumber) showToast(t('The item already had the number {0} and keeps it.', data.keptNumber), 'warning');
-        showSavedItem(opening);
+        showSavedItem(opening, id);
     } catch (msg) {
         editRefused(opening, name, typeof msg === 'string' ? msg : t('Save failed.'));
     } finally {
@@ -344,12 +350,12 @@ function handleConvertTypeClick() {
 async function doConvertType() {
     const btn = document.getElementById('convert-type-btn');
     if (_converting || !_editReady || (btn && btn.disabled)) return;
-    const opening = _editOpening, name = document.getElementById('edit-name').value.trim();
+    const opening = _editOpening, id = _editItemId, name = document.getElementById('edit-name').value.trim();
     _converting = true;
     if (btn) btn.disabled = true;
     try {
-        await apiSend('/api/inventory/convert', { id: _editItemId });
-        showSavedItem(opening);
+        await apiSend('/api/inventory/convert', { id });
+        showSavedItem(opening, id);
     } catch (msg) {
         editRefused(opening, name, typeof msg === 'string' ? msg : t('Conversion failed.'));
         if (btn) {

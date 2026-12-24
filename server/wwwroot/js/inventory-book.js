@@ -1,10 +1,12 @@
-// What is booked in the item window: hand out, check in, lost, found, written off, use and restock, and a kit that is out. The
-// window itself is in inventory-detail.js, which comes after this file: here are only functions.
+// What is booked in the view of an item, in its window or beside the list: hand out, check in, lost, found, written off, use and
+// restock, and a kit that is out. The view itself is in inventory-detail.js, which comes after this file: here are only functions.
 
 // The last booking of each kind by item: { what, at: when it was pressed, isOn: the next one has to wait, said: its result,
 // isTwice: Enter was pressed twice for it, isRefused: another one was not sent because of it, sent: what its form had then, isTyped:
 // something was typed since into one of its fields }
 const _booked = new Map();
+// What is in this field is being booked: it is not waiting for anybody (item-panel.js)
+const isBooking = field => [..._booked.values()].some(b => b.isOn && !b.isTyped && b.fields.includes(field));
 const TWICE = 500, NEAR = 24;    // ms and pixels between the two clicks of a double click
 let _click = null, _bookedBy = null;    // the last click, and the one that booked last; late: how long the page took to get to it
 
@@ -65,10 +67,10 @@ async function forItem(what, work, { lock = what, once = false, fields = {}, aft
     try {
         await work({
             id, isOpen, booking: mine,
-            // message: null for a booking that shows its result in another way. The list behind the window is loaded again when it closes.
+            // message: null for a booking that shows its result in another way. The list shows it too: at once, or when the window closes.
             // offer: a toast that says it as well, with "Undo".
             async done(message, offer) {
-                _needsReload = true;
+                itemView.changed(id);
                 mine.said = message ?? t('Changes saved.');
                 mine.isOn = once;
                 if (offer) offerUndo(offer, isOpen());
@@ -79,6 +81,7 @@ async function forItem(what, work, { lock = what, once = false, fields = {}, aft
                     if (message ?? mine.isTwice) showAlert('modal-alert', message ?? bookedOnce(), 'success'); else clearAlert('modal-alert');
                 }
                 await refreshModal();
+                itemView.askNoMore();
             },
             failed(message) {
                 if (!isOpen()) { showToast(late(message), 'danger'); return; }
@@ -104,8 +107,8 @@ function resetFields(values) {
 // back are an Enter that ends a scan (scan-keys.js), one less than CALM after a character or after an Enter held back (a slow
 // scanner, a short code, a second Enter) and a key held down. A person who types that fast is told to press Enter again, in the
 // message alertId of the window, wherever that Enter would have done something.
-// A number field gets back what it had before a scan, or 3 pieces become 3705; the code goes on to the borrower while nobody
-// is entered there.
+// A number field gets back what it had before a scan, or 3 pieces become 3705. In the view of an item desk-scan.js takes a scan
+// before it comes here and deals with its code.
 function holdScans(win, alertId = 'modal-alert') {
     const CALM = 300, keys = scanKeys.reader();
     let last = -Infinity;
@@ -123,9 +126,9 @@ function holdScans(win, alertId = 'modal-alert') {
         if (!scan && !e.repeat && isCalm) return;
         e.preventDefault();
         last = e.timeStamp;
-        const borrower = at.form?.querySelector('[role=combobox]');
         if (!scan) {
             if (e.repeat) return;
+            const borrower = at.form?.querySelector('[role=combobox]');
             // In the field of the borrower an Enter looks for the client until one is chosen: that is not held back
             const books = at.form && (isField ? at !== borrower || !!at.form.querySelector('[type=hidden]')?.value : at.type === 'submit');
             if (books) showAlert(alertId, t('Press Enter again to book.'), 'info');
@@ -134,11 +137,26 @@ function holdScans(win, alertId = 'modal-alert') {
         }
         if (at.type !== 'number' || scan.before === null || scan.place.id !== at.id) return;
         at.value = scan.before;
-        if (!borrower || borrower.value.trim()) return;
-        borrower.value = scan.code;
-        borrower.focus();
-        borrower.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     }, true);
+}
+
+// The client a consumable is used for ("For: ..."), as in the scan window; made by inventory-detail.js for who may book
+let _forClient = null;
+
+// A customer number was scanned: the client goes into the form of the item that is open. False: there is no form for one.
+function bookFor(client) {
+    const type = _canBook && _currentItemData?.itemType, kind = { Reusable: 'co', Kit: 'kit-co' }[type];
+    const by = kind && document.getElementById(kind + '-by');
+    if (type !== 'Consumable' && (!by || by.closest('form').classList.contains('d-none'))) return false;
+    activateTab('view-tab-general-btn');
+    if (!by) { _forClient.set(client); return true; }
+    by.dispatchEvent(new Event('scan-taken'));    // client-pick.js: no hits for what was there
+    by.value = client.displayName;
+    document.getElementById(kind + '-client-id').value = client.id;
+    document.getElementById(kind + '-client-err')?.classList.add('d-none');
+    // For the next booking, if one is on its way: it stays when that one is done
+    for (const booking of _booked.values()) if (booking.isOn && booking.fields.includes(by.id)) booking.isTyped = true;
+    return true;
 }
 
 // A form of the window: Enter in one of its fields books as its filled button does, with book().
@@ -188,17 +206,23 @@ async function handleWriteOff(recordId, quantity) {
     await bookRecord('writeoff', recordId, 'found-notes-', t('Written off.'), t('Action failed.'));
 }
 
-// Consume and refill share the quantity and the notes. The number glows red or green in place of a message that shifts the buttons.
-function adjustStock(action, values, failed, way) {
+// Consume and refill share the quantity and the notes. The number glows red or green in place of a message that shifts the buttons;
+// used for a client the message names it.
+function adjustStock(action, values, failed, way, client = null) {
     return forItem(action, async item => {
         const quantity = parseInt(document.getElementById('adjust-qty').value) || 1;
         const res = await bookItem(action, { itemId: item.id, quantity, notes: document.getElementById('adjust-notes').value.trim(), ...values });
         if (!res.success) { item.failed(res.error || failed); return; }
-        await item.done(null);
+        await item.done(client && consumedText(quantity, client));
         if (item.isOpen()) flashStat('modal-stat-qty', way);
     }, { lock: 'stock', fields: { 'adjust-notes': '', 'adjust-job': '', 'adjust-qty': '1' } });
 }
-function handleConsume() { return adjustStock('consume', { jobNumber: jobNumberFrom('adjust-job') }, t('Consume failed.'), 'down'); }
+function handleConsume() {
+    if (_forClient.expired()) { showAlert('modal-alert', t('The client was released because nothing was scanned for 10 minutes. Nothing was booked.'), 'warning'); return; }
+    const client = _forClient.get();
+    _forClient.touch();
+    return adjustStock('consume', { jobNumber: jobNumberFrom('adjust-job'), clientId: client && client.id }, t('Consume failed.'), 'down', client);
+}
 function handleRestock() { return adjustStock('restock', {}, t('Restock failed.'), 'up'); }
 
 // ── Kit detail view ───────────────────────────────────────────────────────────

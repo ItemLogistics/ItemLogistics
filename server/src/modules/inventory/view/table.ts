@@ -35,7 +35,7 @@ function stateCell(texts: PageTexts, states: readonly RowState[]): Html {
     const words = stateWords(texts), more = states.length - MOST_STATES;
     return html`<td class="il-c-st" title="${states.map((state) => words[state][0]).join(', ')}">${join(states.slice(0, MOST_STATES).map((state) => {
         const [word, sign, colour] = words[state];
-        return html`<span class="il-st ${colour}"><i class="bi bi-${sign}" aria-hidden="true"></i>${word}</span> `;
+        return html`<span class="il-st ${colour}"><i class="bi bi-${sign}" aria-hidden="true"></i><span>${word}</span></span> `;
     }))}${more > 0 ? html`<small>+${more}</small>` : ''}</td>`;
 }
 
@@ -45,16 +45,9 @@ function availableCell({ THtml }: PageTexts, { item, available, states }: Invent
     return html`<td class="il-c-av">${item.type === REUSABLE ? THtml('{0} of {1} available', figure, item.quantity) : THtml('{0} available', figure)}</td>`;
 }
 
-const deleteCell = ({ t }: PageTexts, id: number, name: string): Html => html`<td class="il-c-del" onclick="event.stopPropagation()">
-                                <button type="button" class="btn il-btn il-btn-sq il-btn-quiet" data-item-id="${id}" data-item-name="${name}"
-                                        onclick="confirmDelete(this)" title="${t('Delete {0}', name)}" aria-label="${t('Delete {0}', name)}">
-                                    <i class="bi bi-trash" aria-hidden="true"></i>
-                                </button>
-                            </td>`;
-
 const joined = (...texts: (string | null)[]): string => texts.filter((text) => !isBlank(text)).join(' · ');
 
-function row(texts: PageTexts, shown: InventoryRow, canWrite: boolean): Html {
+export function itemRow(texts: PageTexts, shown: InventoryRow): Html {
     const { item } = shown;
     const type = typeWord(texts, item.type);
     return html`
@@ -76,7 +69,6 @@ function row(texts: PageTexts, shown: InventoryRow, canWrite: boolean): Html {
                         <td class="il-c-min">${item.minimum}</td>
                         <td class="il-c-exp">${item.expiry === null ? '-' : shortDate(texts, item.expiry)}</td>
                         ${stateCell(texts, shown.states)}
-                        ${canWrite ? deleteCell(texts, item.id, item.name) : html`<td class="il-c-del"></td>`}
                     </tr>`;
 }
 
@@ -109,17 +101,18 @@ export function* itemTable({ texts }: PageContext, query: InventoryQuery, rows: 
                     <th scope="col" class="sortable il-c-${key}"${attrs({ 'aria-sort': on ? (sort.down ? 'descending' : 'ascending') : null })}><a href="/Inventory${listQuery(query, { sort: sortText({ key, down: on && !sort.down }) })}" data-keep-search>${words[key]}</a></th>`;
     });
     yield html`
+    <div class="il-inv-rows">
     <table class="table il-inv-table">
         <thead>
             <tr>${join(head)}
-                <th class="il-c-del"></th>
             </tr>
         </thead>
         <tbody id="inv-tbody">`;
-    for (const r of rows) yield row(texts, r, canWrite);
+    for (const r of rows) yield itemRow(texts, r);
     yield html`
         </tbody>
     </table>
+    </div>
     <template id="inv-none">${noItems(texts, canWrite)}
     </template>
     <div class="il-inv-pager" id="inv-pg-bar">

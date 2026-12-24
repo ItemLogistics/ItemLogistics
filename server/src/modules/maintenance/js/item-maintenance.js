@@ -241,7 +241,7 @@ async function saveMaintenance() {
         await maintApiPost('schedule', payload);
         status.innerHTML = `<span class="text-success"><i class="bi bi-check-lg me-1"></i>${t('Saved.')}</span>`;
         updateEditMaintNext();
-        _needsReload = true;
+        itemView.changed(_editItemId);
     } catch (msg) {
         status.innerHTML = `<span class="text-danger">${esc(msg)}</span>`;
     } finally {

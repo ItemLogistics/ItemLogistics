@@ -15,12 +15,12 @@ const send = (path, body) => other.evaluate(async ([path, body]) => { const r = 
 const old = await send('/api/inventory/categories', { name: 'Old Shelf' }), id = (await send('/api/inventory/create',
   { name: 'Edit Test', quantity: 20, minimumQuantity: 2, itemType: 'Consumable', categoryId: old.id, tags: 'one, two' })).id;
 const item = () => db('select * from InventoryItems where Id=?', id)[0], logs = () => db("select Action a from ActivityLogs where EntityId=? and EntityType='InventoryItem' order by Id", id).map(r => r.a).join();
-const alert = page.locator('#edit-alert'), save = page.locator('#edit-save-btn'), view = page.locator('#itemDetailModal.show');
+const alert = page.locator('#edit-alert'), save = page.locator('#edit-save-btn'), view = page.locator('#editItemModal');
 // Opens a window with a function of the page and waits until it is open: Bootstrap closes no window that still opens
 const opened = (modal, call, arg) => page.evaluate(([modal, call, arg]) => new Promise(done => { document.getElementById(modal).addEventListener('shown.bs.modal', () => done(), { once: true }); window[call](arg); }), [modal, call, arg]);
 const openEdit = async (which = id) => { await page.goto('/Inventory'); await opened('editItemModal', 'openEditModal', which); await page.locator('#edit-form').waitFor({ state: 'visible' }); };
 const refused = async text => { await save.click(); await alert.filter({ hasText: text }).waitFor({ timeout: WAIT_MS }); return alert.innerText(); };
-const saved = async () => { await save.click(); await view.waitFor({ timeout: WAIT_MS }); };
+const saved = async () => { await save.click(); await view.waitFor({ state: 'hidden', timeout: WAIT_MS }); };
 
 let posts = 0; page.on('request', r => { if (r.method() === 'POST') posts++; });
 await openEdit(); await page.fill('#edit-quantity', '');
@@ -47,10 +47,10 @@ ok(item().Name === 'Edit Test 2' && item().CategoryId === db("select Id i from C
 ok(logs() === 'Created,Updated,Consume,Updated,Updated', 'one row of the activity log for each save, none for a refusal', logs());
 
 const convert = async () => { await openEdit(); await page.evaluate(() => doConvertType()); };
-await convert(); await view.waitFor({ timeout: WAIT_MS }); ok(item().ItemType === 1 && item().CheckedOutCount === 0 && item().Quantity === 30, 'converted to reusable, the stock stays');
+await convert(); await view.waitFor({ state: 'hidden', timeout: WAIT_MS }); ok(item().ItemType === 1 && item().CheckedOutCount === 0 && item().Quantity === 30, 'converted to reusable, the stock stays');
 await send('/api/inventory/checkout', { itemId: id, quantity: 1, checkedOutBy: 'Sam' }); await convert();
 await alert.filter({ hasText: 'Cannot convert: 1 unit is currently checked out.' }).waitFor({ timeout: WAIT_MS }); ok(item().ItemType === 1, 'one is checked out: not converted, and the window says why');
-await page.goto('/Inventory'); await page.locator(`[onclick="confirmDelete(this)"][data-item-id="${id}"]`).first().evaluate(b => new Promise(done => { document.getElementById('deleteModal').addEventListener('shown.bs.modal', () => done(), { once: true }); confirmDelete(b); }));
+await page.goto('/Inventory?item=' + id); const trashId = page.locator('#btn-delete-item'); await trashId.waitFor(); await trashId.evaluate(b => new Promise(done => { document.getElementById('deleteModal').addEventListener('shown.bs.modal', () => done(), { once: true }); confirmDelete(b); }));
 await page.evaluate(() => document.getElementById('deleteForm').requestSubmit()); const refusal = page.locator('.alert').filter({ hasText: 'This item cannot be deleted: 1 piece is checked out.' }); await refusal.waitFor({ timeout: WAIT_MS });
 await page.waitForTimeout(4500); ok(await refusal.isVisible(), 'the reason stays until it is closed');
 ok(item().CheckedOutCount === 1, 'nor deleted, and the page says why');
@@ -63,11 +63,11 @@ await page.goto('/Inventory'); await opened('addItemModal', 'openAddItemModal');
 await Promise.all([page.waitForNavigation(), page.evaluate(() => { saveAddItem(); saveAddItem(); })]);
 await once('add', '/api/inventory/create', () => rows('Twice').length === 1 && rows('Twice')[0].q === 4 && acts('Twice') === 'Created', () => acts('Twice'));
 const twice = rows('Twice')[0].i, edit = async () => { await openEdit(twice); sent.length = 0; };
-await edit(); await page.fill('#edit-quantity', '6'); await page.evaluate(() => { saveEditItem(); saveEditItem(); }); await view.waitFor({ timeout: WAIT_MS });
+await edit(); await page.fill('#edit-quantity', '6'); await page.evaluate(() => { saveEditItem(); saveEditItem(); }); await view.waitFor({ state: 'hidden', timeout: WAIT_MS });
 await once('save', '/api/inventory/edit', () => rows('Twice')[0].q === 6 && acts('Twice') === 'Created,Updated', () => acts('Twice'));
-await edit(); await page.evaluate(() => { doConvertType(); doConvertType(); }); await view.waitFor({ timeout: WAIT_MS });
+await edit(); await page.evaluate(() => { doConvertType(); doConvertType(); }); await view.waitFor({ state: 'hidden', timeout: WAIT_MS });
 await once('convert', '/api/inventory/convert', () => rows('Twice')[0].t === 1 && acts('Twice') === 'Created,Updated,TypeConverted', () => acts('Twice'));
-await page.goto('/Inventory'); await page.locator(`[onclick="confirmDelete(this)"][data-item-id="${twice}"]`).first().evaluate(b => new Promise(done => { document.getElementById('deleteModal').addEventListener('shown.bs.modal', () => done(), { once: true }); confirmDelete(b); })); sent.length = 0;
+await page.goto('/Inventory?item=' + twice); const trashTwice = page.locator('#btn-delete-item'); await trashTwice.waitFor(); await trashTwice.evaluate(b => new Promise(done => { document.getElementById('deleteModal').addEventListener('shown.bs.modal', () => done(), { once: true }); confirmDelete(b); })); sent.length = 0;
 await Promise.all([page.waitForNavigation(), page.evaluate(() => { const f = document.getElementById('deleteForm'); f.requestSubmit(); f.requestSubmit(); })]);
 await once('delete', '/api/inventory/delete', () => rows('Twice').length === 0 && !page.url().includes('importResult'), () => page.url());
 await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/inventory/quick-add')), page.evaluate(() => { document.getElementById('qa-name').value = 'Quick Twice'; document.getElementById('qa-qty').value = '3'; doQuickAdd(); doQuickAdd(); })]);

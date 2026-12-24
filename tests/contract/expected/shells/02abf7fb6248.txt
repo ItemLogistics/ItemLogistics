@@ -1,0 +1,43 @@
+<div class="il-chips">
+<div aria-label="Status" role="group">
+<a aria-current="true" class="il-chip" data-keep-search="" href="/Inventory">
+"Alle 4"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?state=low">
+"Knapp 2"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?state=exp">
+"Abgelaufen oder läuft bald ab 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?state=lost">
+"Verloren 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?state=check">
+"In Prüfung 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?state=out">
+"Ausgeliehen 1"
+</a>
+</div>
+<div aria-label="Art" role="group">
+<a class="il-chip" data-keep-search="" href="/Inventory?type=reusable">
+<i aria-hidden="true" class="bi bi-arrow-repeat">
+</i>
+"Mehrweg 1"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?type=consumable">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Verbrauch 2"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?type=kit">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+"Kit 1"
+</a>
+</div>
+</div>
+<table>
+<tbody>
+</tbody>
+</table>

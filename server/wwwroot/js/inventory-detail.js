@@ -1,5 +1,6 @@
-/* The window of an item. What is booked in it is in inventory-book.js, the edit window in inventory-edit.js: both come before this
-   file and are used by it, and they use its state and its helpers (showAlert, esc, the tabs). */
+/* The view of an item, in its window or in the panel beside the list (item-panel.js, which comes after this file). What is booked in
+   it is in inventory-book.js, the edit window in inventory-edit.js: both come before this file and are used by it, and they use its
+   state and its helpers (showAlert, esc, the tabs). */
 
 // The parts of the modules in both windows, one for each that is on: { module, view(status), edit(item) }, kits with pieces of
 // its actions as well (populateKitView, handleKitCheckin in inventory-book.js). Their scripts, item-<module>.js in the folder of
@@ -8,8 +9,9 @@
 const itemParts = [];
 const kitsPart = () => itemParts.find(part => part.module === 'kits');
 
-let _currentItemId = null;    // null while the window is closed
-let _needsReload = false;    // something was booked since the page was loaded, for whichever item
+let _currentItemId = null;    // null while the window is closed or the panel empty
+let _needsReload = false;    // something was booked in the window since the page was loaded, for whichever item
+let _itemReady = Promise.resolve();    // when the item opened last is read
 let _editNext = null;    // the item to edit once the view window has closed
 let _detailModal = null;
 let _canWrite = false;   // Admin and Manager
@@ -18,15 +20,8 @@ let _currentItemData = null;
 let _allOut = false;     // all checkouts of the item are shown, not only the first ones
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Row click -> open modal in view mode
-    document.querySelectorAll('.inventory-row').forEach(row => {
-        row.addEventListener('click', () => openItemModal(parseInt(row.dataset.itemId)));
-    });
-
-    // Close -> reload if data changed
-    const el = document.getElementById('itemDetailModal');
+    const el = itemView.el;
     if (el) {
-        _detailModal = new bootstrap.Modal(el);
         _canWrite = el.dataset.canWrite === '1';
         _canBook = el.dataset.canBook === '1';
         if (_canBook) {
@@ -34,6 +29,8 @@ document.addEventListener('DOMContentLoaded', () => {
             holdScans(el);
             clientField(document.getElementById('co-by'), document.getElementById('co-client-id'), document.getElementById('co-client-dd'),
                 { failed: message => showAlert('modal-alert', message, 'danger') });
+            _forClient = clientPick(document.getElementById('adjust-for'), { button: 'btn btn-link p-0', bar: 'mb-0 py-2 px-3', ask: 'il-join', input: 'form-control', close: 'btn il-btn il-btn-sq' },
+                { changed() {}, failed: message => showAlert('modal-alert', message, 'danger') });
             bookForm(document.getElementById('co-form'), handleCheckOut);
             bookForm(document.getElementById('adjust-form'), handleConsume);
         }
@@ -44,6 +41,14 @@ document.addEventListener('DOMContentLoaded', () => {
             field.value = Math.max(1, (parseInt(field.value) || 0) + Number(button.dataset.step));
             field.dispatchEvent(new Event('input', { bubbles: true }));    // counts as typed
         });
+        const editor = document.getElementById('editItemModal');
+        if (itemView.inPanel) {
+            // Saved or not: what is in a kit, its cost and its maintenance are changed at once in the edit window
+            editor?.addEventListener('hidden.bs.modal', () => { itemView.changed(_editItemId); if (_editItemId === _currentItemId) refreshModal(); });
+            return;
+        }
+        _detailModal = new bootstrap.Modal(el);
+        // Close -> reload if data changed
         const reload = () => { if (_needsReload) reloadPage(t('Changes saved.')); };
         // Bootstrap opens the window again before it says that it was closed. By then it belongs to the next item
         let isLeft = false;
@@ -57,11 +62,18 @@ document.addEventListener('DOMContentLoaded', () => {
             _currentItemId = null;    // an answer that comes now has no window to say so in
             if (id) openEditModal(id); else reload();
         });
-        document.getElementById('editItemModal')?.addEventListener('hidden.bs.modal', reload);
+        editor?.addEventListener('hidden.bs.modal', reload);
     }
 });
 
-async function openItemModal(id) {
+// how: { wait: ms before the item is read, for who goes on through the list, isStep: item-panel.js }
+function openItemModal(id, how) {
+    return _itemReady = openItem(id, how);
+}
+async function openItem(id, how = {}) {
+    // The same item again: what is typed for it stays
+    if (id === _currentItemId && _currentItemData?.id === id) { itemView.show(id, how); await refreshModal(); return; }
+    if (id !== _currentItemId && !itemView.mayLeave(() => openItemModal(id, how), id)) return;
     _currentItemId = id;
     _currentItemData = null;
     _allOut = false;
@@ -69,8 +81,8 @@ async function openItemModal(id) {
     clearJobNumber('adjust-job');
     // Nothing of the item before: neither its message, its name and its buttons nor what was typed for it
     clearAlert('modal-alert');
-    document.getElementById('modal-item-name').textContent = t('Loading...');
-    ['modal-image-col', 'modal-info-col', 'btn-switch-edit'].forEach(id => document.getElementById(id).classList.add('d-none'));
+    document.getElementById('modal-item-name').textContent = window.inventoryList?.name(id) || t('Loading...');
+    ['modal-image-col', 'modal-info-col', 'btn-switch-edit', 'btn-delete-item'].forEach(id => document.getElementById(id)?.classList.add('d-none'));
     // The fields are missing for a Viewer, the maintenance while its module is off
     ['active-checkouts-list', 'lost-checkouts-list', 'actions-kit', 'modal-maintenance-actions'].forEach(id => document.getElementById(id)?.replaceChildren());
     Object.entries({ 'co-qty': '1', 'adjust-qty': '1', 'co-notes': '', 'adjust-notes': '', 'co-by': '', 'co-client-id': '' }).forEach(([id, value]) => {
@@ -78,11 +90,15 @@ async function openItemModal(id) {
         if (field) field.value = value;
     });
     ['co-client-dd', 'co-client-err'].forEach(id => document.getElementById(id)?.classList.add('d-none'));
+    _forClient?.release();
 
     setLoading(true);
-    showViewMode(false);
 
-    _detailModal.show();
+    itemView.show(id, how);
+    if (how.wait) {
+        await new Promise(resolve => { setTimeout(resolve, how.wait); });
+        if (id !== _currentItemId) return;
+    }
     await refreshModal();
 }
 
@@ -94,6 +110,7 @@ async function refreshModal() {
     const isLate = () => id !== _currentItemId || mine !== _reading;
     try {
         const res = await fetch(`/api/inventory/item/${id}`);
+        if (res.status === 404 && !isLate()) { setLoading(false); itemView.gone(id); return; }
         if (!res.ok) throw new Error('Failed to load item');
         const status = await res.json();
         if (isLate()) return;
@@ -107,10 +124,10 @@ async function refreshModal() {
     }
 }
 
-// The button just pressed can be gone. The window then takes the cursor, or Escape would no longer close it.
+// The button just pressed can be gone. The window or the panel then takes the cursor, or Escape would no longer lead out of it.
 function keepCursor() {
-    const el = document.getElementById('itemDetailModal'), at = document.activeElement;
-    if ((!at || at === document.body || at.checkVisibility && el.contains(at) && !at.checkVisibility()) && el.classList.contains('show')) el.focus();
+    const el = itemView.el, at = document.activeElement;
+    if ((!at || at === document.body || at.checkVisibility && el.contains(at) && !at.checkVisibility()) && itemView.takesCursor()) el.focus({ preventScroll: true });
 }
 
 // Draws a part of the window anew: what is typed in its fields and the cursor stay.
@@ -179,11 +196,15 @@ function showHead(s) {
         const edit = document.getElementById('btn-switch-edit');
         edit.onclick = function (e) {
             e.preventDefault();
-            // Close the view modal first so the two never stack, then open edit.
-            _editNext = s.id;
-            _detailModal.hide();
+            itemView.edit(s.id);
         };
         edit.classList.remove('d-none');
+        // Only where the window that asks first is (confirmDelete, inventory-list.js)
+        const remove = document.getElementById('btn-delete-item');
+        if (remove) {
+            Object.assign(remove.dataset, { itemId: s.id, itemName: s.name });
+            remove.classList.remove('d-none');
+        }
     }
 }
 
@@ -263,7 +284,7 @@ window.showAllOut = function (button) {
     const rows = [...button.parentElement.querySelectorAll('.il-out.d-none')];
     rows.forEach(row => row.classList.remove('d-none'));
     button.remove();
-    (rows[0]?.querySelector('button') || document.getElementById('itemDetailModal')).focus();
+    (rows[0]?.querySelector('button') || itemView.el).focus();
 };
 
 const noteField = id => `<input type="text" id="${id}" class="form-control" placeholder="${esc(t('Notes'))}" aria-label="${esc(t('Notes'))}">`;
@@ -288,11 +309,6 @@ function buildLostCheckouts(checkouts) {
             _canWrite ? `${noteField('found-notes-' + c.id)}
                 <button type="button" class="btn il-btn" onclick="handleMarkFound(${c.id})"><i class="bi bi-check-circle"></i>${t('Mark Found')}</button>` : '');
     }).join(''));
-}
-
-function showViewMode() {
-    document.getElementById('modal-view-body').classList.remove('d-none');
-    document.getElementById('modal-view-footer').classList.add('d-none');
 }
 
 async function apiPost(handler, data) {

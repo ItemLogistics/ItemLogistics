@@ -1,7 +1,7 @@
 // "Undo" after a return or a release from check (#199): a message with the button for 8 seconds, and the booking that takes the
 // return back (POST /api/inventory/checkin/undo). Whoever booked calls offerUndo with what the server answered. The overview
-// (dashboard-todo.js) has the button in the row as well: it takes the event checkin-undone and shows the row as it was. On any other
-// page the window of the item is read again, or the page.
+// (dashboard-todo.js) has the button in the row as well: it takes the event checkin-undone and shows the row as it was. The inventory
+// reads the row of the item again and the item beside it; on any other page the window of the item is read again, or the page.
 //
 // An offer: { recordId, itemId, checkedInAt, notes, name, check }. checkedInAt is the time of the return as the answer has it,
 // notes the note of the record from before the return, name that of the item, check whether the pieces were in check.
@@ -68,6 +68,7 @@
             if (!item?.activeCheckouts?.some(record => record.id === recordId)) {
                 if (item) {
                     document.dispatchEvent(new CustomEvent('checkin-not-undone'));
+                    if (itemView.inPanel) itemView.changed(offer.itemId);
                     if (_currentItemId === offer.itemId) refreshModal();
                 }
                 throw message;
@@ -78,9 +79,10 @@
         const said = `${offer.name}: ${undone(offer)}`;
         showToast(said);
         let isShown = !document.dispatchEvent(new CustomEvent('checkin-undone', { detail: offer, cancelable: true }));
-        // The window of an item (inventory-detail.js) loads the page behind it again when it closes
-        if (_currentItemId !== null) {
-            _needsReload = isShown = true;
+        // The list beside the item reads its row; the window of an item (inventory-detail.js) loads the page behind it again when it closes
+        if (itemView.inPanel || _currentItemId !== null) {
+            isShown = true;
+            itemView.changed(offer.itemId);
             if (_currentItemId === offer.itemId) refreshModal();
         }
         if (!isShown) reloadPage(said);

@@ -46,13 +46,13 @@ for (const theme of ['light', 'dark']) {
   // The animation stands still at its first frame, and the page notes how the number looks when it starts
   const db = new DatabaseSync(dbFile(port), { readOnly: true });
   const low = db.prepare("SELECT Id FROM InventoryItems WHERE Name = 'Patch Cable Cat6A 3 m' AND Quantity < MinimumQuantity").get(); db.close();
-  await page.goto('/Inventory?open=' + low.Id); await page.locator('#itemDetailModal.show').waitFor(); await settled(page);
+  await page.goto('/Inventory?open=' + low.Id); await page.locator('#modal-content').waitFor(); await settled(page);
   await page.addStyleTag({ content: '.stat-flash-up, .stat-flash-down { animation-play-state: paused !important; }' });
   await page.evaluate(() => { const e = document.getElementById('modal-stat-qty'); window.flashes = [];
     new MutationObserver(() => { const way = /stat-flash-(up|down)/.exec(e.className)?.[1]; if (!way) return; const s = getComputedStyle(e);
       window.flashes.push({ way, low: e.matches('.text-warning, .text-danger'), ground: s.backgroundColor, contrast: window.contrast(e, 'webkitTextFillColor') }); }).observe(e, { attributeFilter: ['class'] }); });
   for (const [way, button] of [['down', '#adjust-form button[type=submit]'], ['up', 'button[onclick="handleRestock()"]']]) {
-    await page.locator('#itemDetailModal ' + button).click();
+    await page.locator('#item-panel ' + button).click();
     await page.waitForFunction(way => window.flashes.some(f => f.way === way), way);
     const f = await page.evaluate(way => window.flashes.find(f => f.way === way), way);
     ok(f.low && !/, 0\)$/.test(f.ground) && f.contrast >= 4.5, `${theme}: a low stock number shows that it went ${way}`, f);

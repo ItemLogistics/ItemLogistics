@@ -1,0 +1,85 @@
+/* ── Inventory: the list with the item beside it (#199, U6) ───
+   The rows are in ui.css, the view of the item in item.css, where the item is shown in item-panel.js. From 900px both are there and
+   scroll on their own; .is-wide is the item with a strip of the list. Below that there is one of them. */
+/* What only screen readers read scrolls with the list and does not make the page longer */
+.il-inv, .il-inv-rows { position: relative; }
+.il-inv-strip { display: none; }
+.il-row[data-hit] { box-shadow: inset 3px 0 var(--il-accent); }
+.il-inv-name:focus-visible { outline-offset: -2px; }
+
+.il-item-panel { position: relative; container: il-panel / inline-size; }
+.il-item-panel:focus { outline: none; }
+.il-item-panel > .modal-body { padding: 0 20px 20px; }
+.il-item-none { margin: 0; padding: 40px 20px; color: var(--il-mute); text-align: center; }
+.il-item-panel:not(.is-empty) > .il-item-none, .il-item-panel.is-empty > :not(.il-item-none) { display: none; }
+.il-split:not(.is-wide) #btn-item-beside, .is-wide #btn-item-wide { display: none; }
+.il-item-panel .il-item-btns { gap: 8px; }
+#item-typed .il-btn { background: var(--il-sheet); }
+
+@media screen and (min-width: 900px) {
+    .il-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; align-items: stretch; }
+    .il-item-panel .il-item-back { display: none; }
+    /* Beside the list there is room for the name, not for the word */
+    @container il-panel (max-width: 699.98px) {
+        #btn-switch-edit { width: 36px; padding-inline: 0; }
+        #btn-switch-edit .bi { margin: 0; }
+        #btn-switch-edit span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+        .il-item-panel .il-figs { gap: 8px 20px; }
+    }
+    @container il-panel (min-width: 700px) {
+        .il-item-panel h2 { font-size: 28px; }
+        .il-item-panel .il-item-head { padding: 22px 28px 14px; }
+        .il-item-panel > .modal-body { padding: 0 28px 28px; }
+    }
+
+    .is-wide { grid-template-columns: 350px minmax(0, 1fr); }
+    .is-wide .il-inv-order { display: none; }
+    .is-wide .il-inv-strip { display: flex; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--il-line); }
+    .il-inv-head:has(~ .is-wide), .il-chips:has(~ .is-wide), #inv-similar:has(~ .is-wide) { display: none; }
+
+    /* The short row: one state, as its icon. The word stays for screen readers, all of them are in the title */
+    @container (max-width: 639.98px) {
+        .il-row { grid-template-columns: minmax(0, 1fr) auto 28px; min-height: 52px; padding-block: 2px; }
+        .il-c-name { grid-row: auto; }
+        .il-row .il-c-av { grid-column: 2; }
+        .il-row .il-c-av b { display: block; }
+        .il-row .il-c-av { font-size: 0; }
+        .il-row .il-c-st { grid-column: 3; padding-left: 6px !important; }
+        .il-row .il-c-st .il-st + .il-st, .il-row .il-c-st small { display: none; }
+        .il-row .il-c-st .il-st > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+        .il-row .il-c-st .bi { font-size: 16px; }
+        .il-inv-title b, .il-inv-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .il-inv-title { flex-wrap: nowrap; }
+    }
+}
+@media screen and (min-width: 1200px) {
+    .il-split { gap: 20px; }
+    .il-split:not(.is-wide) { grid-template-columns: minmax(0, 1fr) clamp(410px, 32%, 560px); }
+}
+/* List and item end above the end of the window, so each scrolls on its own. A low window scrolls as a whole */
+@media screen and (min-width: 900px) and (min-height: 600px) {
+    #main { display: flex; flex-direction: column; min-height: 0; padding-bottom: 16px !important; }
+    #main > .il-split { flex: 1 1 0; min-height: 320px; }
+    .il-split > * { min-height: 0; }
+    .il-inv { display: flex; flex-direction: column; }
+    .il-inv-rows { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+    .il-inv-pager { margin-top: auto; }
+    .il-inv-table thead th { position: sticky; top: 0; z-index: 2; background: var(--il-sheet); }
+    .il-row { scroll-margin: 36px 0 4px; }
+    .il-item-panel { overflow-y: auto; }
+}
+@media screen and (max-width: 899.98px) {
+    .il-split:not(.is-wide) > .il-item-panel, .is-wide > .il-inv, .il-inv-head:has(~ .is-wide), .il-chips:has(~ .is-wide), #inv-similar:has(~ .is-wide) { display: none; }
+    .il-item-panel { border: 0; border-radius: 0; background: none; }
+    .il-item-panel .il-item-back { margin: -16px -12px 0; background: var(--il-ground); }
+    .il-item-panel .il-item-head { padding-inline: 0; }
+    .il-item-panel > .modal-body { padding: 0 0 24px; }
+    #btn-item-beside { display: none; }
+}
+@media screen and (pointer: coarse) {
+    #btn-switch-edit { min-width: 44px; }
+}
+@media print {
+    .il-item-panel, .il-inv-strip { display: none; }
+    .il-row { box-shadow: none !important; }
+}

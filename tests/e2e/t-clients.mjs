@@ -186,6 +186,8 @@ await page.emulateMedia({ reducedMotion: 'reduce' });    // the pictures show a 
 for (const [width, height, want] of [[1440, 900, 'Name,Phone,Address,Date of Birth'], [1360, 900, 'Name,Phone,Address,Date of Birth'], [1024, 800, 'Name,Phone'], [768, 1024, 'Name,Phone'], [390, 844, ''], [360, 740, '']]) {
   await page.setViewportSize({ width, height }); await page.goto('/Clients');
   ok(await heads() === want && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} px: the columns that fit`, await heads());
+  const bar = await page.evaluate(() => { const [form, field, button] = ['.il-inv-order', '.il-inv-order input', '.il-inv-order [type=submit]'].map(s => document.querySelector(s).getBoundingClientRect()); return { form: form.width, field: field.width, row: Math.abs(field.top - button.top), gap: button.left - field.right }; });
+  ok(bar.row < 2 && bar.gap >= 0 && bar.gap < 12 && (width > 600 ? bar.field > 260 : bar.field > bar.form - 90), `${width} px: the search button stands beside its field, which has its room`, bar);
   const flat = async () => width > 899 ? [] : page.locator('main :is(a, button, select, input, tbody tr):visible, .modal.show :is(a, button, select, input):visible').evaluateAll(all =>
     all.filter(el => el.getBoundingClientRect().height < 43.9 && !el.matches('.btn-close')).map(el => `${el.tagName} ${el.textContent.trim().slice(0, 20)} ${el.getBoundingClientRect().height}`));
   ok((await flat()).length === 0, `${width} px: every row and button can be hit with a finger`, await flat());
