@@ -62,6 +62,18 @@ export function itemEdit(ctx: PageContext, { lookupOn }: FrameFlags): Html {
                       <label for="edit-min-quantity">${t('Minimum Quantity')} <span class="text-muted">${t('(low-stock alert)')}</span></label>
                       <input type="number" id="edit-min-quantity" class="form-control" min="0" />
                     </div>
+                    <!-- The serial numbers of a reusable item (filled by item-units.js) -->
+                    <div class="il-f il-full d-none" id="edit-units-block">
+                      <label for="edit-serial">${t('Serial numbers')}</label>
+                      <div class="il-join">
+                        <input type="text" id="edit-serial" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="edit-serial-help" />
+                        <button type="button" class="btn il-btn" id="edit-serial-add">${t('Add')}</button>
+                      </div>
+                      <div class="form-text" id="edit-serial-help">${t('Scan or type a number and press Enter. It is saved at once.')}</div>
+                      <div id="edit-serial-ask" role="alert"></div>
+                      <div id="edit-serial-refused" role="log"></div>
+                      <div id="edit-serials"></div>
+                    </div>
                     <div class="il-f">
                       <label for="edit-location">${t('Location')} <span id="edit-location-star" class="text-danger d-none">*</span></label>
                       <input type="text" id="edit-location" class="form-control" list="edit-location-list" autocomplete="off" />

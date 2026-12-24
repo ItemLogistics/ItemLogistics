@@ -30,10 +30,10 @@ import { fileURLToPath } from 'node:url';
 /** What a page digest may lose and gain in this change, and what may move, by part: the exact entries, a form as its JSON text. */
 export const ENTRIES = {
     nav: { lost: [], gained: [] },
-    buttons: { lost: [], gained: [] },
-    headings: { lost: [], gained: [] },
+    buttons: { lost: [], gained: ['Add #edit-serial-add', 'Hinzufügen #edit-serial-add'] },
+    headings: { lost: [], gained: ['Serial Numbers', 'Entering them', 'Changing and removing them', 'Lending, returning and moving one piece'] },
     forms: { lost: [], gained: [] },
-    tabs: { lost: [], gained: [] },
+    tabs: { lost: [], gained: ['#serial-numbers'], moved: ['#scan-several'] },
     alerts: { lost: [], gained: [] },
 };
 
@@ -45,7 +45,7 @@ export const MEMBERS = {};
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    assets: { lost: [], gained: ['/js/item-units.js', '/js/unit-card.js'] },
+    assets: { lost: [], gained: [] },
     records: { lost: [], gained: [] },
     files: { lost: [], gained: [] },
     anew: [],
