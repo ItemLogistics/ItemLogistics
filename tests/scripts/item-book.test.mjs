@@ -85,9 +85,9 @@ function desk(delay) {
         now = 5000 + time;
     };
     const type = values => { for (const [id, value] of Object.entries(values)) { el(id).value = value; tell('input', { target: { id } }); } };
-    const press = (work, { button = work.name ?? work, x = 100, y = 100, detail = 1 } = {}) => {
+    const press = (work, { button = work.name ?? work, x = 100, y = 100, detail = 1, late = 0 } = {}) => {
         let goesOn = true;
-        tell('click', { timeStamp: now, detail, clientX: x, clientY: y, target: { closest: () => ({ outerHTML: String(button) }) }, preventDefault() {}, stopImmediatePropagation() { goesOn = false; } });
+        tell('click', { timeStamp: now - late, detail, clientX: x, clientY: y, target: { closest: () => ({ outerHTML: String(button) }) }, preventDefault() {}, stopImmediatePropagation() { goesOn = false; } });
         if (goesOn) page[work.name ?? work]();
         return goesOn;
     };
@@ -109,6 +109,13 @@ test('pressed twice it is booked once, however fast the answer comes, and nothin
                 assert.equal(el('co-client-err').hidden.has('d-none'), true, 'no error about the emptied form');
                 if (detail !== 0 || result) assert.equal(said(), result, `${name}, ${delay} ms, ${gap} ms`);
             }
+});
+
+test('two clicks count by when they were pressed, not by when a busy page got to them', async () => {
+    for (const [late, gap, lateAgain, count] of [[300, 600, 0, 2], [0, 620, 500, 1], [300, 420, 300, 1]]) {    // gap: between the two times the page got to them
+        const { at, press, sent } = desk(10); press('handleConsume', { late }); await at(gap); press('handleConsume', { late: lateAgain, x: 300 }); await at(9000);
+        assert.equal(sent.length, count, `${late} ms late, again after ${gap} ms, ${lateAgain} ms late`);
+    }
 });
 
 test('an Enter pressed twice on a booking without a message of its own says that it was booked once', async () => {
