@@ -433,6 +433,7 @@ function refreshCurrentItem(no) {
         if (!modalEl.classList.contains('show')) return;
         e.preventDefault();
         _scannerDidAction = true;
+        if (actionAlert.classList.contains('alert-success')) actionAlert.classList.add('d-none');    // what it says is no longer so
         refreshCurrentItem(lookupNo);
     });
 });
@@ -443,7 +444,8 @@ function showActionAlert(msg, type) {
     clearTimeout(alertTimer);
     el.className = 'alert alert-' + (type || 'danger') + ' py-2 px-3 mb-2';
     fillAlert(el, msg);
-    if (type === 'success') alertTimer = setTimeout(function () { el.classList.add('d-none'); }, 3000);
+    // On a card it stays until the next scan or booking: gone by itself it moved the buttons away under the finger
+    if (type === 'success' && listOn()) alertTimer = setTimeout(function () { el.classList.add('d-none'); }, 3000);
 }
 
 clientField(document.getElementById('checkout-client-input'), document.getElementById('checkout-client-id'), document.getElementById('checkout-client-dd'),

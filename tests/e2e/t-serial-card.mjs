@@ -1,7 +1,7 @@
 // t-serial-card.mjs <port>: one piece with a serial number (#10) on its card in the scan window and on the Terminal, and in the view of
 // its item: where it is, who has it and who had it; the one from Anna back with one scan and one tap, and undone; lost, found and which
 // piece it was; handed out from the list of the item; the label of the item asks for the number, by hand and with a camera (its barcode
-// detector is replaced); a serial number in the mode "Name"; the label of a shelf with single pieces; Staff, Viewer, German, a phone.
+// detector is replaced); a serial number in the mode "Name"; what a booking says stays, so nothing moves under the finger; the label of a shelf with single pieces; Staff, Viewer, German, a phone.
 import { open, launch, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port);
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
@@ -15,7 +15,7 @@ const add = (name, sku, quantity) => {
     values (?, ?, 1, ?, 0, 0, 0, 0, 'Home Shelf', 0, 0, 0, 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00')`, name, sku, quantity);
   return db('select Id from InventoryItems where SKU=?', sku)[0].Id;
 };
-const drill = add('Card Drill', 'CRD-1', 3), saw = add('Card Saw', 'CRD-2', 2), lamp = add('Card Lamp', 'CRD-3', 60), plain = add('Card Plain', 'CRD-4', 2), vise = add('Card Vise', 'CRD-5', 2);
+const drill = add('Card Drill', 'CRD-1', 3), saw = add('Card Saw', 'CRD-2', 2), lamp = add('Card Lamp', 'CRD-3', 60), plain = add('Card Plain', 'CRD-4', 2), vise = add('Card Vise', 'CRD-5', 2), clamp = add('Card Clamp', 'CRD-6', 9);
 const watching = async context => { await watchCalls(context); await watchToasts(context); };
 const { browser, page } = await open(port, { locale: 'en-US', onContext: watching });
 const errors = [], sent = [], read = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept());
@@ -68,6 +68,7 @@ for (const [w, serial, unit] of [[window_(staff), 'DR-A', a], [terminal(staff), 
   const had = has(drill, 'Anna') + 1; sent.length = 0; await undo(w.p, `S/N ${serial}`, () => has(drill, 'Anna') === had);
   ok(!held(drill).includes(serial) && sent[0][1].unlink === true && await until(async () => (await says(w)).startsWith(`S/N ${serial} On the shelf`)) && (await says(w)).includes('This is the one from Anna') && await w.card.locator('details').count() === 0,
     `${w.name}: undone, Anna has a piece again and nobody this one`, `${held(drill)} | ${await says(w)}`);
+  ok(!await w.p.locator(w.said).isVisible(), `${w.name}: and it is no longer said that it is back`, await w.p.innerText(w.said));
   await press(w, 'link-back'); ok(has(drill, 'Anna') === had - 1, `${w.name}: and it can come back from her again`, held(drill));
   // Undone while the next item is on the card: what is typed there stays
   await w.scan('CRD-4'); await w.p.fill(w.name_, 'Ben'); await undo(w.p, `S/N ${serial}`, () => has(drill, 'Anna') === had);
@@ -270,6 +271,15 @@ for (const [w, start, on] of [[window_(cam), () => cam.click('#scanBtn'), '#scan
   await cam.evaluate(() => { window.__show = ['CRD-4', 'PL-2']; }); await w.card.waitFor(); await settled(cam);
   ok((await says(w)).startsWith('S/N PL-2 On the shelf') && !await cam.locator(on).isVisible(), `${w.name}: the number beside it is taken, and the camera stops`, await says(w));
 }
+// What a booking says stays until the next scan. It went by itself after 3 seconds, the card moved up, and a tap on "Check In" hit nothing
+const calm = await as('cardstaff'); await calm.clock.install();
+for (const w of [window_(calm), terminal(calm)]) {
+  await w.open(); await w.scan('CRD-6'); await calm.fill(w.name_, 'Kim'); await calm.click(w.go); await calm.locator(w.said + '.alert-success').waitFor(); await settled(calm);
+  const top = () => calm.locator(w.go).evaluate(e => e.getBoundingClientRect().top), before = await top(); await calm.clock.fastForward(20000); await settled(calm);
+  ok(await calm.locator(w.said).isVisible() && await top() === before, `${w.name}: what a booking says stays, and no button moves`, `${before} -> ${await top()}`);
+  await w.scan('CRD-4'); ok(!await calm.locator(w.said).isVisible(), `${w.name}: gone with the next scan`, await calm.innerText(w.said));
+}
+ok(held(clamp) === 'Kim 1, Kim 1' || held(clamp) === 'Kim 2', 'both are booked', held(clamp));
 ok(db(`select i.Id from InventoryItems i where i.ItemType=1 and i.CheckedOutCount<>(select coalesce(sum(r.Quantity),0) from CheckoutRecords r where r.InventoryItemId=i.Id and r.CheckedInAt is null and r.IsLost=0)`).length === 0, 'the counters are those of the records');
 ok(errors.length === 0, 'no script error', errors.join(' | '));
 summary(); await eye.close(); await browser.close();

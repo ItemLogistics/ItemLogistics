@@ -21,9 +21,11 @@ function showAlert(msg, type) {
     clearTimeout(alertTimer);
     el.className = 'alert term-card fs-5 py-3 alert-' + (type || 'danger');
     fillAlert(el, msg);
-    if (type === 'success') alertTimer = setTimeout(function () { el.classList.add('d-none'); }, 2500);
+    // On a card it stays until the next scan or booking: gone by itself it moved the buttons away under the finger
+    if (type === 'success' && scans.on()) alertTimer = setTimeout(hideAlert, 2500);
 }
 function hideAlert() { $('term-alert').classList.add('d-none'); }
+function hideDone() { if ($('term-alert').classList.contains('alert-success')) hideAlert(); }    // what it says is no longer so
 
 function hideAllCards() {
     listed = {};
@@ -304,7 +306,7 @@ window.termCheckin = function (recordId, check, unitId) {
 };
 // Undone, or too late for it: the card says who has the piece now. By then it can be that of the next item, with something typed
 ['checkin-undone', 'checkin-not-undone'].forEach(function (name) {
-    document.addEventListener(name, function (e) { e.preventDefault(); refreshKeepingTyped(lookupNo); });
+    document.addEventListener(name, function (e) { e.preventDefault(); hideDone(); refreshKeepingTyped(lookupNo); });
 });
 
 // For Admin and Manager, on the card of a piece: it turned up, or it is the one that was lost without its number
