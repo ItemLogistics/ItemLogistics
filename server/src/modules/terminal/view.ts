@@ -114,10 +114,9 @@ export function terminalPage(ctx: PageContext): Html {
                 <button class="btn btn-outline-secondary term-btn px-3" onclick="termToggleTheme()" title="${t('Toggle theme')}">
                     <i id="term-theme-icon" class="bi bi-moon"></i>
                 </button>
-                ${canRestock ? html`
-                    <a href="/" class="btn btn-outline-primary term-btn px-3" title="${t('Go to main app')}">
-                        <i class="bi bi-house"></i>
-                    </a>` : ''}
+                <a href="/" class="btn btn-outline-primary term-btn px-3" title="${t('Go to main app')}">
+                    <i class="bi bi-house"></i>
+                </a>
                 <form method="post" action="/Auth/Logout" class="m-0" data-forget="${keep}">
                     <input type="hidden" name="returnUrl" value="/Terminal" />
                     <button type="submit" class="btn btn-outline-danger term-btn px-3" title="${t('Log out')}">

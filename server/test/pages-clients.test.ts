@@ -240,13 +240,14 @@ test('who may import: another role gets 403 and the reason, a post without the h
     assert.equal(rows(file, 'SELECT count(*) AS n FROM Clients')[0]!['n'], 2);
 });
 
-test('the Terminal: Admin, Manager and Staff; only the first two may restock and go to the app; the parts of the modules', async (t) => {
+test('the Terminal: Admin, Manager and Staff; only the first two may restock, all can go to the app; the parts of the modules', async (t) => {
     const file = database(t);
     const { send, page } = serve(file);
     for (const roles of ['Admin', 'Manager', 'Staff']) {
         const text = await page('/Terminal', { roles });
-        for (const part of ['id="term-restock-btn"', 'href="/" class="btn btn-outline-primary term-btn px-3"', 'data-can-restock="1"'])
+        for (const part of ['id="term-restock-btn"', 'data-can-restock="1"'])
             assert.equal(text.includes(part), roles !== 'Staff', `${roles} ${part}`);
+        assert.ok(text.includes('href="/" class="btn btn-outline-primary term-btn px-3"'), roles);
         assert.match(text, new RegExp(`kim · ${roles}`));
         // The account's open lists, forgotten when it signs out: the key scan-several.js keeps them under
         assert.match(text, /<form method="post" action="\/Auth\/Logout" class="m-0" data-forget="it-scan-open-7-2026">/);

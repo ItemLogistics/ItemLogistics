@@ -73,6 +73,6 @@
 "fingerprints/terminal|admin|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"12db5530ad68","body":"","scripts":""}},
 "fingerprints/terminal|manager|de|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"2055be215a06","body":"","scripts":""}},
 "fingerprints/terminal|manager|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"a671ce570749","body":"","scripts":""}},
-"fingerprints/terminal|staff|de|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"e7993b03820d","body":"","scripts":""}},
-"fingerprints/terminal|staff|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"538929dffab7","body":"","scripts":""}}
+"fingerprints/terminal|staff|de|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"7c6cd3cba9a5","body":"","scripts":""}},
+"fingerprints/terminal|staff|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"8ffe5e333217","body":"","scripts":""}}
 }

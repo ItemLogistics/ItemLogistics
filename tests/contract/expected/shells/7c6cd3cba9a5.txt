@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
 <head>
 <meta charset="utf-8">
 <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
@@ -7,6 +7,8 @@
 "Terminal - ItemLogistics"
 </title>
 <script src="/js/theme.js?v=<v>">
+</script>
+<script src="/i18n/de.js?v=<v>">
 </script>
 <script src="/js/i18n.js?v=<v>">
 </script>
@@ -46,23 +48,27 @@
 "Terminal"
 </div>
 <div class="text-muted small">
-"Staff Contract · Staff"
+"Staff Contract · Mitarbeiter"
 </div>
-<a class="text-muted small text-decoration-none" href="/language/de?returnUrl=%2FTerminal" hreflang="de" lang="de">
+<a class="text-muted small text-decoration-none" href="/language/en?returnUrl=%2FTerminal" hreflang="en" lang="en">
 <i class="bi bi-translate me-2">
 </i>
-"Deutsch"
+"English"
 </a>
 </div>
 </div>
 <div class="d-flex align-items-center gap-2">
-<button class="btn btn-outline-secondary term-btn px-3" onclick="termToggleTheme()" title="Toggle theme">
+<button class="btn btn-outline-secondary term-btn px-3" onclick="termToggleTheme()" title="Hell/Dunkel umschalten">
 <i class="bi bi-moon" id="term-theme-icon">
 </i>
 </button>
+<a class="btn btn-outline-primary term-btn px-3" href="/" title="Zur Hauptanwendung">
+<i class="bi bi-house">
+</i>
+</a>
 <form action="/Auth/Logout" class="m-0" data-forget="<acct>" method="post">
 <input name="returnUrl" type="hidden" value="/Terminal">
-<button class="btn btn-outline-danger term-btn px-3" title="Log out" type="submit">
+<button class="btn btn-outline-danger term-btn px-3" title="Abmelden" type="submit">
 <i class="bi bi-box-arrow-left">
 </i>
 </button>
@@ -73,12 +79,12 @@
 <div class="card term-card shadow-sm mb-3">
 <div class="card-body">
 <div class="d-flex gap-2">
-<input autocomplete="off" autofocus="" class="form-control term-input" id="term-search-input" placeholder="Scan or type SKU or name…" type="text">
-<button class="btn btn-success term-btn px-4" id="term-scan-btn" onclick="termStartScan()" title="Scan with camera">
+<input autocomplete="off" autofocus="" class="form-control term-input" id="term-search-input" placeholder="Scannen, SKU oder Name…" type="text">
+<button class="btn btn-success term-btn px-4" id="term-scan-btn" onclick="termStartScan()" title="Mit Kamera scannen">
 <i class="bi bi-camera">
 </i>
 </button>
-<button class="btn btn-primary term-btn px-4" onclick="termSearch()" title="Search">
+<button class="btn btn-primary term-btn px-4" onclick="termSearch()" title="Suche">
 <i class="bi bi-search">
 </i>
 </button>
@@ -89,7 +95,7 @@
 <i class="bi bi-list-check">
 </i>
 <span id="term-list-text">
-"Scan several"
+"Mehrere scannen"
 </span>
 </button>
 </div>
@@ -98,15 +104,15 @@
 <div class="card-body">
 <video autoplay="" id="term-scan-video" muted="" playsinline="">
 </video>
-<button class="btn btn-danger term-btn w-100 mt-2" id="term-scan-stop" onclick="termStopScan()" title="Stop camera">
+<button class="btn btn-danger term-btn w-100 mt-2" id="term-scan-stop" onclick="termStopScan()" title="Kamera stoppen">
 <i class="bi bi-stop-circle me-1">
 </i>
 <span>
-"Stop camera"
+"Kamera stoppen"
 </span>
 </button>
 <div class="text-muted mt-1" id="term-scan-hint">
-"Hold the labels in front of the camera one after the other. Each counts once while it stays in the picture. For one more piece, take it out of the picture briefly."
+"Etiketten nacheinander vor die Kamera halten. Jedes zählt einmal, solange es im Bild bleibt. Für ein weiteres Stück kurz aus dem Bild nehmen."
 </div>
 </div>
 </div>
@@ -152,10 +158,10 @@
 <div id="term-checkout-box">
 <div id="term-client">
 <label class="form-label fs-6 fw-semibold mb-1">
-"Borrower"
+"Ausgeliehen von"
 </label>
 <div class="position-relative mb-2">
-<input autocomplete="off" class="form-control term-input" id="term-client-input" placeholder="Search name…" type="text">
+<input autocomplete="off" class="form-control term-input" id="term-client-input" placeholder="Name suchen…" type="text">
 <input id="term-client-id" type="hidden">
 <div class="client-list d-none" id="term-client-dd">
 </div>
@@ -172,41 +178,38 @@
 </button>
 </div>
 </div>
-<input aria-label="Job number" autocomplete="off" class="form-control term-input mb-2" id="term-co-job" maxlength="50" placeholder="Job number (optional)" type="text">
 <button class="btn btn-primary term-btn term-btn-lg w-100" id="term-checkout-btn" onclick="termCheckout()">
 <i class="bi bi-box-arrow-up-right me-1">
 </i>
 <span class="text-break" id="term-checkout-text">
-"Check Out"
+"Ausleihen"
 </span>
 </button>
 </div>
 <div class="mt-3 d-none" id="term-active">
 <div class="fw-semibold fs-6 mb-1">
-"Currently out"
+"Derzeit ausgeliehen"
 </div>
 <div id="term-active-list">
 </div>
 </div>
 </div>
 <div class="d-none" id="term-consumable">
-<input aria-label="Job number" autocomplete="off" class="form-control term-input mb-2" id="term-adjust-job" maxlength="50" placeholder="Job number (optional)" type="text">
 <label class="form-label fs-6 fw-semibold mb-1">
-"Adjust stock"
+"Bestand anpassen"
 </label>
 <div class="input-group" style="max-width:300px">
-<button class="btn btn-danger term-step-btn" id="term-consume-btn" onclick="termConsume()" title="Consume (use stock)" type="button">
+<button class="btn btn-danger term-step-btn" id="term-consume-btn" onclick="termConsume()" title="Verbrauchen (Bestand verringern)" type="button">
 <i class="bi bi-dash-lg">
 </i>
 </button>
 <input class="form-control term-step-input" id="term-adjust-qty" min="1" type="number" value="1">
 </div>
 <div class="form-text">
-"Tap"
 <span class="text-danger fw-semibold">
 "−"
 </span>
-"to use stock."
+"verbraucht Bestand."
 </div>
 </div>
 <div class="d-none" data-can-restock="0" id="term-kit">
@@ -214,7 +217,7 @@
 <button class="btn btn-outline-secondary term-btn w-100 mt-3" onclick="termReset()">
 <i class="bi bi-arrow-left me-1">
 </i>
-"Next item"
+"Nächster Artikel"
 </button>
 </div>
 </div>
@@ -225,7 +228,7 @@
 <button class="btn btn-outline-secondary term-btn w-100 mt-3" onclick="termReset()">
 <i class="bi bi-arrow-left me-1">
 </i>
-"Next item"
+"Nächster Artikel"
 </button>
 </div>
 </div>
@@ -234,30 +237,30 @@
 <i class="bi bi-question-circle fs-1 text-muted d-block mb-2">
 </i>
 <div class="fs-5 mb-3">
-"No item found."
+"Kein Artikel gefunden."
 </div>
 <button class="btn btn-outline-secondary term-btn" onclick="termReset()">
 <i class="bi bi-arrow-left me-1">
 </i>
-"Try again"
+"Erneut versuchen"
 </button>
 </div>
 </div>
 <div class="card term-card shadow-sm d-none" id="term-picker">
 <div class="card-body">
 <div class="fw-semibold fs-5 mb-2">
-"Select an item"
+"Artikel auswählen"
 </div>
 <div class="d-grid gap-2" id="term-picker-list">
 </div>
 <button class="btn btn-outline-secondary term-btn w-100 mt-2" onclick="termReset()">
-"Cancel"
+"Abbrechen"
 </button>
 </div>
 </div>
 </div>
 <script id="app-config" type="application/json">
-"{\"tz\":\"Europe/Berlin\",\"modules\":{\"sds\":true,\"cost\":true,\"forecast\":true,\"webhooks\":true,\"api\":true,\"kits\":true,\"jobs\":true,\"numbers\":true,\"maintenance\":false,\"email\":true,\"lookup\":true,\"reports\":true,\"labels\":true,\"search\":true}}"
+"{\"tz\":\"Europe/Berlin\",\"modules\":{\"sds\":true,\"cost\":true,\"forecast\":true,\"webhooks\":true,\"api\":true,\"kits\":true,\"jobs\":false,\"numbers\":true,\"maintenance\":true,\"email\":true,\"lookup\":true,\"reports\":true,\"labels\":true,\"search\":true}}"
 </script>
 <script src="/lib/bootstrap/js/bootstrap.bundle.min.js">
 </script>

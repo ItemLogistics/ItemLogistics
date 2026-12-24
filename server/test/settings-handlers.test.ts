@@ -59,7 +59,7 @@ test('the role of each handler: who may, and what the others get', async (t) => 
     const admins = Object.entries(POST_HANDLERS).filter(([, h]) => h.roles.length === 1).map(([name]) => name).sort();
     assert.deepEqual(admins, ['AddUser', 'ClearHttpsCert', 'ClearNtfyToken', 'DeleteUser', 'EditUser', 'RestoreBackup', 'SaveGeneral',
         'SaveHttps', 'SaveInternet', 'SaveLetsEncrypt', 'SaveModule', 'SaveNotifications', 'SavePublicBaseUrl', 'SavePublicViewSetting',
-        'ToggleModule', 'ToggleSuspend']);
+        'ToggleModule', 'TogglePublicItem', 'ToggleSuspend']);
     assert.deepEqual(Object.entries({ ...GET_HANDLERS, ...POST_HANDLERS }).filter(([, h]) => h.roles.includes('Viewer')).map(([name]) => name).sort(),
         ['ChangePassword', 'LocationsJson']);
     assert.deepEqual(Object.entries(GET_HANDLERS).filter(([, h]) => h.roles.length === 1).map(([name]) => name), ['DownloadBackup']);

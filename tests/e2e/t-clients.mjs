@@ -239,7 +239,7 @@ for (const [name, path] of [['cl-view', '/Clients'], ['cl-staff', '/Clients'], [
     probing = true;
     const status = await p.evaluate(async () => (await apiFetch('/api/clients', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"firstName":"No"}' })).status);
     probing = false; ok(status === 403, 'and adds none', status);
-  } else ok(await p.locator('#term-search-input').isVisible() && await p.locator('#term-restock-btn, a[href="/"]').count() === 0, 'staff: no restock, no way to the app');
+  } else ok(await p.locator('#term-search-input').isVisible() && await p.locator('#term-restock-btn').count() === 0 && await p.locator('a[href="/"]').count() === 1, 'staff: no restock, but the way back to the app');
   await b.close();
 }
 ok(!errs.length, 'no script or console errors', errs.join(' | '));

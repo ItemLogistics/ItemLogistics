@@ -90,7 +90,7 @@ const head = ({ t }: PageTexts): Html => html`${tabHead(t('User Accounts'), html
 
 const roles = ({ t }: PageTexts): Html => html`
                                 <option value="2">${t('Viewer')}</option>
-                                <option value="3">${t('Staff (Terminal)')}</option>
+                                <option value="3">${t('Staff')}</option>
                                 <option value="1">${t('Manager')}</option>
                                 <option value="0">${t('Admin')}</option>`;
 

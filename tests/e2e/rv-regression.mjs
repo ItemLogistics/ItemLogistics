@@ -28,7 +28,7 @@ async function login(name, { stay = false, returnUrl = '', locale = 'en-US' } = 
 }
 const pages = ['/', '/Inventory', '/Clients', '/Terminal', '/Reports', '/Reports?tab=checkout', '/Reports?tab=stock', '/Settings?tab=account', '/Settings?tab=users', '/UserGuide', '/Public'];
 // where a page that the role may not open sends it
-const elsewhere = { 'rv-view': { '/Terminal': '/' }, 'rv-staff': { '/Reports': '/Terminal', '/Settings': '/Terminal' } };
+const elsewhere = { 'rv-view': { '/Terminal': '/' }, 'rv-staff': { '/Reports': '/', '/Settings': '/' } };
 for (const [n, stay] of [['testadmin', false], ['rv-mgr', false], ['rv-view', false], ['rv-staff', false], ['rv-staff', true]]) {
   const s = await login(n, { stay }), who = `${n}${stay ? ' (stay)' : ''}`;
   const cookie = (await s.ctx.cookies()).find(c => c.name === 'inv_session');
@@ -38,7 +38,7 @@ for (const [n, stay] of [['testadmin', false], ['rv-mgr', false], ['rv-view', fa
     const path = u.split('?')[0], want = elsewhere[n]?.[path] ?? path, got = new URL(s.page.url()).pathname;
     if (got !== want || (r && r.status() !== 200)) wrong.push(`${u}->${got} ${r?.status()}`);
   }
-  ok(s.landed === (n === 'rv-staff' ? '/Terminal' : '/'), who + ': lands on ' + (n === 'rv-staff' ? 'the Terminal' : 'the start page'), s.landed);
+  ok(s.landed === '/', who + ': lands on the overview', s.landed);
   ok(s.checked === false && s.label === 'Stay signed in on this device', who + ': "Stay signed in" is offered and off at first', s.label);
   ok(!wrong.length, who + ': every page opens, or sends to where the role belongs', wrong.join(' | '));
   const days = cookie ? (cookie.expires - Date.now() / 1000) / 86400 : null;

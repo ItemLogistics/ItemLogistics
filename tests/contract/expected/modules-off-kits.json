@@ -345,6 +345,6 @@
 "fingerprints/terminal|admin|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"f3fb7d5274c1","body":"","scripts":""}},
 "fingerprints/terminal|manager|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"a9d3b05990c4","body":"","scripts":""}},
 "fingerprints/terminal|manager|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"82e87accd27e","body":"","scripts":""}},
-"fingerprints/terminal|staff|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"e817f870a207","body":"","scripts":""}},
-"fingerprints/terminal|staff|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"89c2983d45a5","body":"","scripts":""}}
+"fingerprints/terminal|staff|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"5a00b59639ac","body":"","scripts":""}},
+"fingerprints/terminal|staff|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"35c2bea36781","body":"","scripts":""}}
 }

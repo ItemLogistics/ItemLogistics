@@ -1,172 +1,172 @@
 <link href="/css/settings.css?v=<v>" rel="stylesheet">
 <div class="il-inv-head">
 <h1 class="mb-0">
-"Einstellungen"
+"Settings"
 </h1>
 </div>
 <div class="page-layout">
-<select aria-label="Einstellungen" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Passwort ändern"
+"Change Password"
 </option>
 <option value="/Settings?tab=general">
-"Allgemein"
+"General"
 </option>
 <option selected="selected" value="/Settings?tab=users">
-"Benutzer"
+"Users"
 </option>
 <option value="/Settings?tab=network">
-"Netzwerk"
+"Network"
 </option>
 <option value="/Settings?tab=publicview">
-"Öffentliche Ansicht"
+"Public View"
 </option>
 <option value="/Settings?tab=database">
-"Datenbank"
+"Database"
 </option>
 <option value="/Settings?tab=notifications">
-"Benachrichtigungen"
+"Notifications"
 </option>
 <option value="/Settings?tab=modules">
-"Module"
+"Modules"
 </option>
 <option value="/Settings?tab=categories">
-"Kategorien"
+"Categories"
 </option>
 <option value="/Settings?tab=tags">
-"Schlagwörter"
+"Tags"
 </option>
 <option value="/Settings?tab=locations">
-"Lagerorte"
+"Locations"
 </option>
 <option value="/Settings?tab=numbers">
-"Nummernvorlagen"
+"Number Templates"
 </option>
 <option value="/Settings?tab=vendors">
-"Dienstleister"
+"Vendors"
 </option>
 <option value="/Settings?tab=info">
-"App-Info"
+"App Info"
 </option>
 </select>
-<nav aria-label="Einstellungen" class="page-sidenav il-side no-print">
+<nav aria-label="Settings" class="page-sidenav il-side no-print">
 <a class="nav-link il-line" href="/Settings?tab=account">
 <i aria-hidden="true" class="bi bi-person">
 </i>
 <span>
-"Passwort ändern"
+"Change Password"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Administration"
+"ADMIN"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=general">
 <i aria-hidden="true" class="bi bi-sliders">
 </i>
 <span>
-"Allgemein"
+"General"
 </span>
 </a>
 <a aria-current="page" class="nav-link il-line active" href="/Settings?tab=users">
 <i aria-hidden="true" class="bi bi-people">
 </i>
 <span>
-"Benutzer"
+"Users"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=network">
 <i aria-hidden="true" class="bi bi-diagram-3">
 </i>
 <span>
-"Netzwerk"
+"Network"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=publicview">
 <i aria-hidden="true" class="bi bi-eye">
 </i>
 <span>
-"Öffentliche Ansicht"
+"Public View"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=database">
 <i aria-hidden="true" class="bi bi-database">
 </i>
 <span>
-"Datenbank"
+"Database"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=notifications">
 <i aria-hidden="true" class="bi bi-bell">
 </i>
 <span>
-"Benachrichtigungen"
+"Notifications"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=modules">
 <i aria-hidden="true" class="bi bi-puzzle">
 </i>
 <span>
-"Module"
+"Modules"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Inventar"
+"Inventory"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=categories">
 <i aria-hidden="true" class="bi bi-tags">
 </i>
 <span>
-"Kategorien"
+"Categories"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=tags">
 <i aria-hidden="true" class="bi bi-tag">
 </i>
 <span>
-"Schlagwörter"
+"Tags"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=locations">
 <i aria-hidden="true" class="bi bi-geo-alt">
 </i>
 <span>
-"Lagerorte"
+"Locations"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=numbers">
 <i aria-hidden="true" class="bi bi-123">
 </i>
 <span>
-"Nummernvorlagen"
+"Number Templates"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=vendors">
 <i aria-hidden="true" class="bi bi-truck">
 </i>
 <span>
-"Dienstleister"
+"Vendors"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Über"
+"About"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=info">
 <i aria-hidden="true" class="bi bi-info-circle">
 </i>
 <span>
-"App-Info"
+"App Info"
 </span>
 </a>
 </nav>
 <div class="page-content il-rep il-set">
 <div class="il-set-head">
 <h2>
-"Benutzerkonten"
+"User Accounts"
 </h2>
 <button class="btn il-btn il-btn-go" data-bs-target="#addUserModal" data-bs-toggle="modal" type="button">
 <i aria-hidden="true" class="bi bi-person-plus">
 </i>
-"Benutzer hinzufügen"
+"Add User"
 </button>
 </div>
 <div class="il-sheet il-set-sheet">
@@ -175,22 +175,22 @@
 <thead>
 <tr>
 <th>
-"Benutzername"
+"Username"
 </th>
 <th class="d-none d-md-table-cell">
-"E-Mail"
+"Email"
 </th>
 <th>
-"Rolle"
+"Role"
 </th>
 <th class="d-none d-sm-table-cell">
 "Status"
 </th>
 <th class="d-none d-md-table-cell">
-"Letzte Anmeldung"
+"Last Login"
 </th>
 <th class="text-end">
-"Aktionen"
+"Actions"
 </th>
 </tr>
 </thead>
@@ -214,23 +214,23 @@
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="\"><img src=x onerror=alert(2)>" data-id="32" data-lastname="'><svg onload=alert(3)>" data-role="0" data-username="<script>alert(1)</script>" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="\"><img src=x onerror=alert(2)>" data-id="32" data-lastname="'><svg onload=alert(3)>" data-role="0" data-username="<script>alert(1)</script>" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="<script>alert(1)</script>" method="post">
 <input name="userId" type="hidden" value="32">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -238,7 +238,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="<script>alert(1)</script>" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="32">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -265,7 +265,7 @@
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
@@ -274,7 +274,7 @@
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="c-admin@example.test" data-firstname="Contract" data-id="1" data-lastname="Admin" data-role="0" data-username="c-admin" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="c-admin@example.test" data-firstname="Contract" data-id="1" data-lastname="Admin" data-role="0" data-username="c-admin" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
@@ -293,29 +293,29 @@
 "c-brake-mail@example.test"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="c-brake-mail@example.test" data-firstname="Brake" data-id="31" data-lastname="mail" data-role="2" data-username="c-brake-mail" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="c-brake-mail@example.test" data-firstname="Brake" data-id="31" data-lastname="mail" data-role="2" data-username="c-brake-mail" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="c-brake-mail" method="post">
 <input name="userId" type="hidden" value="31">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -323,7 +323,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="c-brake-mail" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="31">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -344,29 +344,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Brake" data-id="30" data-lastname="other" data-role="2" data-username="c-brake-other" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Brake" data-id="30" data-lastname="other" data-role="2" data-username="c-brake-other" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="c-brake-other" method="post">
 <input name="userId" type="hidden" value="30">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -374,7 +374,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="c-brake-other" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="30">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -395,29 +395,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Brake" data-id="29" data-lastname="wrong" data-role="2" data-username="c-brake-wrong" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Brake" data-id="29" data-lastname="wrong" data-role="2" data-username="c-brake-wrong" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="c-brake-wrong" method="post">
 <input name="userId" type="hidden" value="29">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -425,7 +425,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="c-brake-wrong" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="29">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -452,7 +452,7 @@
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
@@ -461,14 +461,14 @@
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="c-mgr@example.test" data-firstname="Manager" data-id="2" data-lastname="Contract" data-role="1" data-username="c-mgr" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="c-mgr@example.test" data-firstname="Manager" data-id="2" data-lastname="Contract" data-role="1" data-username="c-mgr" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="c-mgr" method="post">
 <input name="userId" type="hidden" value="2">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -476,7 +476,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="c-mgr" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="2">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -497,13 +497,13 @@
 "c-staff@example.test"
 </td>
 <td>
-"Mitarbeiter"
+"Staff"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
@@ -512,14 +512,14 @@
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="c-staff@example.test" data-firstname="Staff" data-id="4" data-lastname="Contract" data-role="3" data-username="c-staff" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="c-staff@example.test" data-firstname="Staff" data-id="4" data-lastname="Contract" data-role="3" data-username="c-staff" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="c-staff" method="post">
 <input name="userId" type="hidden" value="4">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -527,7 +527,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="c-staff" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="4">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -548,13 +548,13 @@
 "c-view@example.test"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
@@ -563,14 +563,14 @@
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="c-view@example.test" data-firstname="Viewer" data-id="3" data-lastname="Contract" data-role="2" data-username="c-view" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="c-view@example.test" data-firstname="Viewer" data-id="3" data-lastname="Contract" data-role="2" data-username="c-view" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="c-view" method="post">
 <input name="userId" type="hidden" value="3">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -578,7 +578,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="c-view" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="3">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -599,13 +599,13 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
@@ -614,14 +614,14 @@
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Dana" data-id="33" data-lastname="Times" data-role="2" data-username="d-times" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Dana" data-id="33" data-lastname="Times" data-role="2" data-username="d-times" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="d-times" method="post">
 <input name="userId" type="hidden" value="33">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -629,7 +629,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="d-times" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="33">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -650,29 +650,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="24" data-lastname="bystander" data-role="2" data-username="p-bystander" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="24" data-lastname="bystander" data-role="2" data-username="p-bystander" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-bystander" method="post">
 <input name="userId" type="hidden" value="24">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -680,7 +680,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-bystander" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="24">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -701,29 +701,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="19" data-lastname="deleteDe" data-role="2" data-username="p-delete-de" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="19" data-lastname="deleteDe" data-role="2" data-username="p-delete-de" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-delete-de" method="post">
 <input name="userId" type="hidden" value="19">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -731,7 +731,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-delete-de" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="19">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -752,29 +752,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="18" data-lastname="deleteEn" data-role="2" data-username="p-delete-en" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="18" data-lastname="deleteEn" data-role="2" data-username="p-delete-en" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-delete-en" method="post">
 <input name="userId" type="hidden" value="18">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -782,7 +782,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-delete-en" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="18">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -803,29 +803,29 @@
 "p-delete-with-token@example.test"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="p-delete-with-token@example.test" data-firstname="Page" data-id="28" data-lastname="deleteWithToken" data-role="2" data-username="p-delete-with-token" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="p-delete-with-token@example.test" data-firstname="Page" data-id="28" data-lastname="deleteWithToken" data-role="2" data-username="p-delete-with-token" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-delete-with-token" method="post">
 <input name="userId" type="hidden" value="28">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -833,7 +833,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-delete-with-token" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="28">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -854,29 +854,29 @@
 "p-forgot@example.test"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="p-forgot@example.test" data-firstname="Page" data-id="25" data-lastname="forgot" data-role="2" data-username="p-forgot" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="p-forgot@example.test" data-firstname="Page" data-id="25" data-lastname="forgot" data-role="2" data-username="p-forgot" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-forgot" method="post">
 <input name="userId" type="hidden" value="25">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -884,7 +884,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-forgot" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="25">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -905,29 +905,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="5" data-lastname="login" data-role="2" data-username="p-login" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="5" data-lastname="login" data-role="2" data-username="p-login" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-login" method="post">
 <input name="userId" type="hidden" value="5">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -935,7 +935,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-login" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="5">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -956,29 +956,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="6" data-lastname="logout" data-role="2" data-username="p-logout" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="6" data-lastname="logout" data-role="2" data-username="p-logout" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-logout" method="post">
 <input name="userId" type="hidden" value="6">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -986,7 +986,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-logout" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="6">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1007,29 +1007,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="8" data-lastname="nameDe" data-role="2" data-username="p-name-de" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="8" data-lastname="nameDe" data-role="2" data-username="p-name-de" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-name-de" method="post">
 <input name="userId" type="hidden" value="8">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1037,7 +1037,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-name-de" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="8">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1058,29 +1058,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="7" data-lastname="nameEn" data-role="2" data-username="p-name-en" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="7" data-lastname="nameEn" data-role="2" data-username="p-name-en" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-name-en" method="post">
 <input name="userId" type="hidden" value="7">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1088,7 +1088,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-name-en" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="7">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1109,29 +1109,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="27" data-lastname="ntfyLogin" data-role="2" data-username="p-ntfy-login" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="27" data-lastname="ntfyLogin" data-role="2" data-username="p-ntfy-login" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-ntfy-login" method="post">
 <input name="userId" type="hidden" value="27">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1139,7 +1139,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-ntfy-login" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="27">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1160,29 +1160,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="26" data-lastname="reactivateActive" data-role="2" data-username="p-reactivate-active" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="26" data-lastname="reactivateActive" data-role="2" data-username="p-reactivate-active" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-reactivate-active" method="post">
 <input name="userId" type="hidden" value="26">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1190,7 +1190,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-reactivate-active" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="26">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1210,7 +1210,7 @@
 <span class="il-st">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
-"Gesperrt"
+"Suspended"
 </span>
 </span>
 </td>
@@ -1218,29 +1218,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
-"Gesperrt"
+"Suspended"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="false" data-email="" data-firstname="Page" data-id="17" data-lastname="reactivateDe" data-role="2" data-username="p-reactivate-de" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="false" data-email="" data-firstname="Page" data-id="17" data-lastname="reactivateDe" data-role="2" data-username="p-reactivate-de" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="false" data-name="p-reactivate-de" method="post">
 <input name="userId" type="hidden" value="17">
 <input name="suspend" type="hidden" value="false">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Entsperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Reactivate" type="submit">
 <i aria-hidden="true" class="bi bi-play-circle">
 </i>
 </button>
@@ -1248,7 +1248,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-reactivate-de" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="17">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1268,7 +1268,7 @@
 <span class="il-st">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
-"Gesperrt"
+"Suspended"
 </span>
 </span>
 </td>
@@ -1276,29 +1276,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
-"Gesperrt"
+"Suspended"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="false" data-email="" data-firstname="Page" data-id="16" data-lastname="reactivateEn" data-role="2" data-username="p-reactivate-en" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="false" data-email="" data-firstname="Page" data-id="16" data-lastname="reactivateEn" data-role="2" data-username="p-reactivate-en" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="false" data-name="p-reactivate-en" method="post">
 <input name="userId" type="hidden" value="16">
 <input name="suspend" type="hidden" value="false">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Entsperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Reactivate" type="submit">
 <i aria-hidden="true" class="bi bi-play-circle">
 </i>
 </button>
@@ -1306,7 +1306,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-reactivate-en" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="16">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1327,29 +1327,29 @@
 "p-reset-de@example.test"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="p-reset-de@example.test" data-firstname="Page" data-id="21" data-lastname="resetDe" data-role="2" data-username="p-reset-de" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="p-reset-de@example.test" data-firstname="Page" data-id="21" data-lastname="resetDe" data-role="2" data-username="p-reset-de" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-reset-de" method="post">
 <input name="userId" type="hidden" value="21">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1357,7 +1357,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-reset-de" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="21">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1378,29 +1378,29 @@
 "p-reset-en@example.test"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="p-reset-en@example.test" data-firstname="Page" data-id="20" data-lastname="resetEn" data-role="2" data-username="p-reset-en" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="p-reset-en@example.test" data-firstname="Page" data-id="20" data-lastname="resetEn" data-role="2" data-username="p-reset-en" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-reset-en" method="post">
 <input name="userId" type="hidden" value="20">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1408,7 +1408,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-reset-en" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="20">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1429,29 +1429,29 @@
 "p-reset-used@example.test"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="p-reset-used@example.test" data-firstname="Page" data-id="22" data-lastname="resetUsed" data-role="2" data-username="p-reset-used" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="p-reset-used@example.test" data-firstname="Page" data-id="22" data-lastname="resetUsed" data-role="2" data-username="p-reset-used" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-reset-used" method="post">
 <input name="userId" type="hidden" value="22">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1459,7 +1459,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-reset-used" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="22">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1486,23 +1486,23 @@
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="23" data-lastname="restorer" data-role="0" data-username="p-restorer" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="23" data-lastname="restorer" data-role="0" data-username="p-restorer" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-restorer" method="post">
 <input name="userId" type="hidden" value="23">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1510,7 +1510,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-restorer" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="23">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1531,29 +1531,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="10" data-lastname="roleDe" data-role="2" data-username="p-role-de" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="10" data-lastname="roleDe" data-role="2" data-username="p-role-de" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-role-de" method="post">
 <input name="userId" type="hidden" value="10">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1561,7 +1561,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-role-de" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="10">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1582,29 +1582,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="9" data-lastname="roleEn" data-role="2" data-username="p-role-en" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="9" data-lastname="roleEn" data-role="2" data-username="p-role-en" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-role-en" method="post">
 <input name="userId" type="hidden" value="9">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1612,7 +1612,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-role-en" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="9">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1639,23 +1639,23 @@
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="13" data-lastname="selfDe" data-role="1" data-username="p-self-de" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="13" data-lastname="selfDe" data-role="1" data-username="p-self-de" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-self-de" method="post">
 <input name="userId" type="hidden" value="13">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1663,7 +1663,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-self-de" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="13">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1690,23 +1690,23 @@
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="12" data-lastname="selfEn" data-role="1" data-username="p-self-en" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="12" data-lastname="selfEn" data-role="1" data-username="p-self-en" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-self-en" method="post">
 <input name="userId" type="hidden" value="12">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1714,7 +1714,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-self-en" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="12">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1735,29 +1735,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="11" data-lastname="setPass" data-role="2" data-username="p-set-pass" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="11" data-lastname="setPass" data-role="2" data-username="p-set-pass" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-set-pass" method="post">
 <input name="userId" type="hidden" value="11">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1765,7 +1765,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-set-pass" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="11">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1786,29 +1786,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="15" data-lastname="suspendDe" data-role="2" data-username="p-suspend-de" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="15" data-lastname="suspendDe" data-role="2" data-username="p-suspend-de" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-suspend-de" method="post">
 <input name="userId" type="hidden" value="15">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1816,7 +1816,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-suspend-de" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="15">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1837,29 +1837,29 @@
 "—"
 </td>
 <td>
-"Betrachter"
+"Viewer"
 </td>
 <td class="d-none d-sm-table-cell">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Aktiv"
+"Active"
 </span>
 </td>
 <td class="d-none d-md-table-cell">
 <time>
-"Nie"
+"Never"
 </time>
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="14" data-lastname="suspendEn" data-role="2" data-username="p-suspend-en" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-user" data-active="true" data-email="" data-firstname="Page" data-id="14" data-lastname="suspendEn" data-role="2" data-username="p-suspend-en" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=ToggleSuspend" class="js-suspend-user" data-active="true" data-name="p-suspend-en" method="post">
 <input name="userId" type="hidden" value="14">
 <input name="suspend" type="hidden" value="true">
-<button class="btn il-btn il-btn-quiet il-btn-sq" title="Sperren" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-sq" title="Suspend" type="submit">
 <i aria-hidden="true" class="bi bi-pause-circle">
 </i>
 </button>
@@ -1867,7 +1867,7 @@
 </form>
 <form action="/Settings?handler=DeleteUser" data-name="p-suspend-en" method="post" onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
 <input name="userId" type="hidden" value="14">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -1884,52 +1884,52 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="add-user-title">
-"Benutzer hinzufügen"
+"Add User"
 </h2>
-<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <form action="/Settings?handler=AddUser" method="post">
 <div class="modal-body">
 <div class="il-form">
 <label for="add-user-first">
-"Vorname"
+"First Name"
 </label>
 <input autocomplete="off" class="form-control" id="add-user-first" name="Add.FirstName">
 <label for="add-user-last">
-"Nachname"
+"Last Name"
 </label>
 <input autocomplete="off" class="form-control" id="add-user-last" name="Add.LastName">
 <label for="add-user-name">
-"Benutzername"
+"Username"
 <span class="text-danger">
 "*"
 </span>
 </label>
 <input class="form-control" id="add-user-name" maxlength="100" minlength="3" name="Add.Username" required="">
 <label for="add-user-email">
-"E-Mail"
+"Email"
 <small>
 "(optional)"
 </small>
 </label>
 <input class="form-control" id="add-user-email" name="Add.Email" type="email">
 <label for="add-user-password">
-"Passwort"
+"Password"
 <span class="text-danger">
 "*"
 </span>
 </label>
 <input class="form-control" id="add-user-password" minlength="8" name="Add.Password" required="" type="password">
 <label for="add-user-role">
-"Rolle"
+"Role"
 </label>
 <select class="form-select" id="add-user-role" name="Add.Role">
 <option value="2">
-"Betrachter"
+"Viewer"
 </option>
 <option value="3">
-"Mitarbeiter (Terminal)"
+"Staff"
 </option>
 <option value="1">
 "Manager"
@@ -1942,10 +1942,10 @@
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Abbrechen"
+"Cancel"
 </button>
 <button class="btn il-btn il-btn-go" type="submit">
-"Benutzer anlegen"
+"Create User"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -1958,11 +1958,11 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="edit-user-title">
-"Benutzer bearbeiten —"
+"Edit User —"
 <span id="editModalUsername">
 </span>
 </h2>
-<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <form action="/Settings?handler=EditUser" method="post">
@@ -1970,29 +1970,29 @@
 <div class="modal-body">
 <div class="il-form">
 <label for="editFirstName">
-"Vorname"
+"First Name"
 </label>
 <input class="form-control" id="editFirstName" name="Edit.FirstName">
 <label for="editLastName">
-"Nachname"
+"Last Name"
 </label>
 <input class="form-control" id="editLastName" name="Edit.LastName">
 <label for="editEmail">
-"E-Mail"
+"Email"
 <small>
 "(optional)"
 </small>
 </label>
 <input class="form-control" id="editEmail" name="Edit.Email" type="email">
 <label for="editRole">
-"Rolle"
+"Role"
 </label>
 <select class="form-select" id="editRole" name="Edit.Role">
 <option value="2">
-"Betrachter"
+"Viewer"
 </option>
 <option value="3">
-"Mitarbeiter (Terminal)"
+"Staff"
 </option>
 <option value="1">
 "Manager"
@@ -2002,27 +2002,27 @@
 </option>
 </select>
 <label for="edit-user-password">
-"Neues Passwort"
+"New Password"
 <small>
-"(leer lassen, um das aktuelle zu behalten)"
+"(leave blank to keep current)"
 </small>
 </label>
-<input class="form-control" id="edit-user-password" minlength="8" name="Edit.NewPassword" placeholder="Leer lassen, um nichts zu ändern" type="password">
+<input class="form-control" id="edit-user-password" minlength="8" name="Edit.NewPassword" placeholder="Leave blank to keep unchanged" type="password">
 <div class="form-check il-full">
 <input name="Edit.IsActive" type="hidden" value="false">
 <input class="form-check-input" id="editIsActive" name="Edit.IsActive" type="checkbox" value="true">
 <label class="form-check-label" for="editIsActive">
-"Aktiv (ohne Haken gesperrt)"
+"Active (uncheck to suspend)"
 </label>
 </div>
 </div>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Abbrechen"
+"Cancel"
 </button>
 <button class="btn il-btn il-btn-go" type="submit">
-"Änderungen speichern"
+"Save Changes"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">

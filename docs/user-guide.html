@@ -681,11 +681,11 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <p>A list that is being sent or is locked is kept on the device, for your account only. After a reload, a closed tab, or a phone that closed the app, the Terminal opens it again under <strong>Scan several</strong>, locked; it is never sent by itself. If several are kept (for example from two tabs), the oldest opens first and the Terminal says how many more are waiting; the next one opens when the Terminal is opened again. If you were signed out, sign in again and the list is still there. If someone else signed in on the device meanwhile, the list cannot be sent or discarded until you sign in again as yourself. If you send or discard the same list in another tab, the other tabs say so and drop their copy; a discarded one can be brought back with <strong>Undo</strong>. If the server answers that the list was discarded, wherever that happened, nothing is saved and the list is emptied with <strong>Undo</strong> instead of being offered again: check whether it was booked another way before you scan it again. Only signing out on the Terminal removes your lists from the device, and it asks first; signing out on another page, or a sign-out held back without a connection, keeps them. After 30 days a list is removed with a note, because <strong>Send again</strong> could then book it twice: check whether it was saved. On a shared device, the lists of someone whose session ended without signing out stay on the device, never shown to anyone else, until that person opens the Terminal again or for at most 30 days. A list that has not been sent yet lives only in the open page: reloading or leaving the page loses it, so the browser asks first, also while scans are still being looked up. <strong>Empty the list</strong> can be undone for a few seconds.</p>
 
       <h3>The Staff role</h3>
-      <p>There is a user role called <strong>Staff</strong> made for the Terminal. A Staff user can check out, check in, consume stock, move items to another location and put them into and out of check, but cannot add items, restock, or open the reports or settings. When a Staff user logs in they are taken straight to the Terminal, and logging out brings them back to the Terminal sign-in so the device is always ready for the next person.</p>
-      <p>Create a Staff user the same way as any other - go to <strong>Settings → Users</strong>, click <strong>Add User</strong>, and choose <strong>Staff (Terminal)</strong> as the role.</p>
+      <p>There is a user role called <strong>Staff</strong> for people who lend and return, on the Terminal or in the app. A Staff user can check out, check in, consume stock, move items to another location and put them into and out of check, but cannot add items, restock, or open the reports or settings. After signing in, a Staff user sees the overview like everybody else. Whoever signs in on the Terminal comes back to the Terminal, and signing out there leads to its sign-in, so the device is always ready for the next person.</p>
+      <p>Create a Staff user the same way as any other - go to <strong>Settings → Users</strong>, click <strong>Add User</strong>, and choose <strong>Staff</strong> as the role.</p>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
-        Admins and Managers can open the Terminal any time from the tablet icon in the top bar, and they get the <strong>Restock</strong> button and a <strong>home</strong> button to return to the main app. Staff do not see the home button.
+        Admins, Managers and Staff can open the Terminal any time from the tablet icon in the top bar, and its <strong>home</strong> button leads back to the main app. Admins and Managers also get the <strong>Restock</strong> button.
       </div>
 
       <h3>Using it on a tablet</h3>
@@ -1074,7 +1074,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
         <tr><th>Role</th><th>Can do</th></tr>
         <tr><td><strong>Admin</strong></td><td>Everything - manage users, settings, categories, database backup/restore, and all inventory operations</td></tr>
         <tr><td><strong>Manager</strong></td><td>All inventory operations (checkout, consume, restock, add/edit/delete items, manage categories); run all reports; cannot manage users, remote access, or database settings</td></tr>
-        <tr><td><strong>Staff</strong></td><td>Terminal only. Can check out, check in, consume stock, move items to another location and use check places from the <a href="#terminal">Terminal</a>, but cannot restock, add/edit/delete items, or change settings. Sent straight to the Terminal at login.</td></tr>
+        <tr><td><strong>Staff</strong></td><td>Can check out, check in, consume stock, move items to another location and use check places, in the app and on the <a href="#terminal">Terminal</a>, but cannot restock, add/edit/delete items, or open the reports or settings.</td></tr>
         <tr><td><strong>Viewer</strong></td><td>View inventory and reports only. Can see item details and active checkouts but cannot check out, consume, edit, delete, or import items.</td></tr>
       </table>
     </section>
@@ -1399,7 +1399,7 @@ sudo systemctl restart itemlogistics</code></pre>
         <tr><td>Configure HTTPS / TLS (automatic or uploaded certificate)</td><td>✓</td><td></td><td></td><td></td></tr>
         <tr><td>Configure push and email notifications</td><td>✓</td><td></td><td></td><td></td></tr>
         <tr><td>Enable / disable public view</td><td>✓</td><td></td><td></td><td></td></tr>
-        <tr><td>Toggle item visibility in public view</td><td>✓</td><td>✓</td><td></td><td></td></tr>
+        <tr><td>Toggle item visibility in public view</td><td>✓</td><td></td><td></td><td></td></tr>
         <tr><td>Database backup &amp; restore</td><td>✓</td><td></td><td></td><td></td></tr>
         <tr><td>Change own password</td><td>✓</td><td>✓</td><td></td><td>✓</td></tr>
         <tr><td>Turn own emails off and on</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
