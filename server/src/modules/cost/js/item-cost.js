@@ -1,5 +1,5 @@
-// Costs in the item window and the edit window (server/wwwroot/js/inventory-detail.js). The page loads it only while the
-// module is on.
+// Costs in the item window (server/wwwroot/js/inventory-detail.js) and the edit window (inventory-edit.js beside it). The page
+// loads it only while the module is on.
 itemParts.push({ module: 'cost', view: setupViewCost, edit: setupEditCost });
 
 function moduleCurrency() { return window.costCurrency || '$'; }

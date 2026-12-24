@@ -87,6 +87,18 @@ test('the frame links the part of a module in the item window right after the wi
     assert.doesNotMatch(layout(context({ user: null, modules: allOn() }), { title: 'T', active: null, body: html`` }).toString(), /\/js\/item-/);
 });
 
+test('the parts of the item window and of the scan window come right before the script they belong to', () => {
+    for (const role of ['Admin', 'Manager', 'Staff', 'Viewer'])
+        for (const modules of [allOn(), Object.fromEntries(MODULES.map((m) => [m.key, false]))]) {
+            const page = layout(context({ user: {}, roles: [role], modules }), { title: 'T', active: null, body: html`` }).toString();
+            const scripts = [...page.matchAll(/<script src="\/js\/([\w-]+)\.js/g)].map((m) => m[1]!);
+            for (const own of [['inventory-book', 'inventory-edit', 'inventory-detail'], ['scanner-item', 'scanner-book', 'scanner-add', 'scanner']]) {
+                const last = scripts.indexOf(own.at(-1)!);
+                assert.deepEqual(scripts.slice(last + 1 - own.length, last + 1), own, role);
+            }
+        }
+});
+
 test('the offline page loads no script that changes something, and none that waits', () => {
     const scripts = [...offlinePage(texts).toString().matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
     assert.equal(scripts.length, 1);
@@ -167,7 +179,8 @@ test('the Clients page: clients.js last, after its values and site.js; none wait
     }
 });
 
-// terminal.js uses what the scripts before it define, and each of those the ones before itself
+// terminal.js uses what the scripts before it define, and each of those the ones before itself. Its own parts only define
+// functions, so nothing of them runs before terminal.js is there; the parts of inventory-detail.js and scanner.js are the same
 test('the Terminal: its scripts in their order, site.js before every one that changes something, none waits and none is inline', () => {
     for (const lang of ['en', 'de'])
         for (const role of ['Admin', 'Manager', 'Staff']) {
@@ -184,7 +197,7 @@ test('the Terminal: its scripts in their order, site.js before every one that ch
             });
             assert.deepEqual(scripts, ['/js/theme.js', ...(lang === 'en' ? [] : ['i18n']), '/js/i18n.js', 'json', '/lib/bootstrap/js/bootstrap.bundle.min.js',
                 ...['app-config', 'barcode-scanner', 'site', 'tag-input', 'location-card', 'client-pick', 'scan-list-core', 'scan-list', 'scan-keys', 'scan-feedback',
-                    'scan-several', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
+                    'scan-several', 'terminal-item', 'terminal-kits', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
             for (const src of scripts.slice(0, scripts.indexOf('/js/site.js')).filter((s) => s.startsWith('/js/')))
                 assert.equal(changes(readFileSync(webPath(src), 'utf8')), false, src);
         }

@@ -1,7 +1,7 @@
 // The Terminal, a 1:1 port of Terminal/Index.cshtml (#65 step 10f): a stripped-down, touch-first screen for front-desk and
 // shop-floor use, a page of its own (no frame). Staff accounts are limited to it; Admins and Managers can also reach it
-// from the main bar and, unlike Staff, may restock from here. terminal.js fills it; the scripts keep their order, as each
-// uses the ones before it.
+// from the main bar and, unlike Staff, may restock from here. terminal.js and its parts (terminal-*.js) fill it; the scripts keep
+// their order.
 import { APP_NAME, THEME_COLOR } from '../../pages/brand.ts';
 import { isInRole, type PageContext } from '../../pages/context.ts';
 import { html, jsonData, type Html } from '../../pages/html.ts';
@@ -234,7 +234,7 @@ export function terminalPage(ctx: PageContext): Html {
                         : THtml("Tap <span class='text-danger fw-semibold'>−</span> to use stock.")}</div>
                 </div>
 
-                <!-- Kit: built dynamically by terminal.js (renderKitTerminal). -->
+                <!-- Kit: built dynamically by terminal-kits.js (renderKitTerminal). -->
                 <div id="term-kit" class="d-none" data-can-restock="${canRestock ? '1' : '0'}"></div>
 
                 <button class="btn btn-outline-secondary term-btn w-100 mt-3" onclick="termReset()">
@@ -288,6 +288,8 @@ export function terminalPage(ctx: PageContext): Html {
     <script src="${a.asset('/js/scan-keys.js')}"></script>
     <script src="${a.asset('/js/scan-feedback.js')}"></script>
     <script src="${a.asset('/js/scan-several.js')}"></script>
+    <script src="${a.asset('/js/terminal-item.js')}"></script>
+    <script src="${a.asset('/js/terminal-kits.js')}"></script>
     <script src="${a.asset('/js/terminal.js')}"></script>
     ${pwaScript(ctx)}
 </body>

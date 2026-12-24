@@ -1,5 +1,5 @@
-// Safety data in the item window and the edit window (server/wwwroot/js/inventory-detail.js). The page loads it only while the
-// module is on. The window for a new item uses sdsCardHtml too (inventory-add.js).
+// Safety data in the item window (server/wwwroot/js/inventory-detail.js) and the edit window (inventory-edit.js beside it). The page
+// loads it only while the module is on. The window for a new item uses sdsCardHtml too (inventory-add.js).
 itemParts.push({ module: 'sds', view: setupViewSds, edit: setupEditSds });
 
 let _currentSdsRows = [];

@@ -1,5 +1,5 @@
 // The barcode lookup window of the item and scan windows: asks /api/barcode-lookup for a barcode and fills in the
-// product that is chosen. openUpcLookup, applyUpcMatch and _upcEsc are used by scanner.js and the edit window.
+// product that is chosen. openUpcLookup, applyUpcMatch and _upcEsc are used by scanner-add.js and the edit window.
 // Loaded by the layout for signed-in visitors, after the lookup window and the safety data sheet window.
 var _upcLookupConfig = null;
 var _upcResults = [];

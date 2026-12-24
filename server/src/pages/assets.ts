@@ -22,17 +22,18 @@ export const ASSETS = [
     '/favicon.ico', '/favicon.svg', '/img/apple-touch-icon.png', ...MANIFEST_ICONS,
     '/css/phone.css', '/css/site.css',
     '/js/app-config.js', '/js/barcode-scanner.js', '/js/client-pick.js', '/js/clients.js', '/js/dashboard.js', '/js/guide-frame.js',
-    '/js/i18n.js', '/js/inventory-add.js', '/js/inventory-detail.js', '/js/inventory-import.js', '/js/inventory-list.js',
+    '/js/i18n.js', '/js/inventory-add.js', '/js/inventory-book.js', '/js/inventory-detail.js', '/js/inventory-edit.js', '/js/inventory-import.js', '/js/inventory-list.js',
     '/js/item-cost.js', '/js/item-jobs.js', '/js/item-kits.js', '/js/item-maintenance.js', '/js/item-sds.js',
     '/js/label-sizes.js', '/js/labels.js', '/js/location-card.js', '/js/login.js', '/js/mail-notify.js', '/js/mail-settings.js',
     '/js/metadata-explorer.js', '/js/notifications.js', '/js/own-number.js', '/js/public-view.js', '/js/pwa.js',
     '/js/reports-forecast.js', '/js/reports-reconcile.js', '/js/reports-valuation.js', '/js/reports.js',
     '/js/scan-feedback.js', '/js/scan-keys.js', '/js/scan-list-core.js', '/js/scan-list.js', '/js/scan-several.js',
-    '/js/scanner.js',
+    '/js/scanner-add.js', '/js/scanner-book.js', '/js/scanner-item.js', '/js/scanner.js',
     '/js/settings-apikeys.js', '/js/settings-catalog.js', '/js/settings-cost.js', '/js/settings-database.js', '/js/settings-forecast.js',
     '/js/settings-info.js', '/js/settings-locations.js', '/js/settings-lookups.js', '/js/settings-network.js', '/js/settings-numbers.js', '/js/settings-public-view.js',
     '/js/settings-sds.js', '/js/settings-users.js', '/js/settings-vendors.js', '/js/settings-webhooks.js',
-    '/js/setup-zone.js', '/js/site.js', '/js/sku-scanner.js', '/js/tag-input.js', '/js/terminal.js', '/js/theme.js', '/js/upc-lookup.js',
+    '/js/setup-zone.js', '/js/site.js', '/js/sku-scanner.js', '/js/tag-input.js',
+    '/js/terminal-item.js', '/js/terminal-kits.js', '/js/terminal.js', '/js/theme.js', '/js/upc-lookup.js',
 ] as const;
 
 export type AssetPath = (typeof ASSETS)[number];

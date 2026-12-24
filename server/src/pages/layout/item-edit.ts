@@ -1,5 +1,5 @@
 // The edit window of an item and the two windows it opens (_Layout.cshtml, "Edit item modal", "UPC Product Lookup
-// Modal", "Safety Data Sheet info modal"); inventory-detail.js, the parts of the modules that are on (item-*.js) and
+// Modal", "Safety Data Sheet info modal"); inventory-edit.js, the parts of the modules that are on (item-*.js) and
 // upc-lookup.js fill them. The online lookup button only while the lookup module is on.
 import { html, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
