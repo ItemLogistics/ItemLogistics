@@ -6,8 +6,8 @@
 const N = (text: string): string => text;
 
 /** What an entry is about: AuditEntries.EntityType. InventoryItem and User are the names the activity log has for them. */
-export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'NumberTemplate' | 'Client' | 'Vendor' | 'ProductMetadata'
-    | 'User' | 'ApiKey' | 'WebhookEndpoint' | 'AppSetting';
+export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'NumberTemplate' | 'Client' | 'ClientMachine' | 'Vendor'
+    | 'ProductMetadata' | 'User' | 'ApiKey' | 'WebhookEndpoint' | 'AppSetting';
 
 /**
  * A stored column whose value is not always stored, or not as it is:
@@ -15,7 +15,8 @@ export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'NumberT
  * - without-name: a note, but of a row with a client only that there is one if the client's name is in it. The app itself writes
  *   'Taken by ...' into the movement of a scanned list, in the language of whoever books it
  * - own-booking: the borrower's name, only in a record without a client that this very booking made. A deleted client leaves
- *   its name in its records, and a later copy or deletion of such a record would bring it back
+ *   its name in its records, and a later copy or deletion of such a record would bring it back. Not of a part in a client's
+ *   machine (#11): the machine stands there then, and its name often says whose it is
  * - typed: not when the template gave a number away in the same transaction
  * - address: scheme, host and port only, as the rest of an address often holds a token
  * - known-key: only for settings known to be harmless; of any other one only that it changed
@@ -84,6 +85,15 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
             Notes: { label: N('Notes') }, ClientId: { label: N('Client') }, JobNumber: { label: N('Job number') },
             WrittenOffAt: { label: N('Written off on') }, WrittenOffBy: { label: N('Written off by') },
             KitCheckoutId: { label: N('Checkout of the kit') }, UnitId: { label: N('Serial number') },
+            InstalledInUnitId: { label: N('Installed in') }, InstalledInClientMachineId: { label: N('Installed in') }, ComesBack: { label: N('Comes back') },
+        },
+    },
+    // A thing of its own (#11); the client it belongs to is in it by Id
+    ClientMachines: {
+        thing: 'ClientMachine', owner: 'Id',
+        columns: {
+            Id: 'key', ClientId: { label: N('Client') }, Name: { label: N('Machine') }, Number: { label: N('Serial number') }, NumberKey: 'skip',
+            CreatedAt: { label: N('Created on') },
         },
     },
     Clients: {

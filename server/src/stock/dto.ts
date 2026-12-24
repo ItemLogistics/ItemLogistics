@@ -23,6 +23,10 @@ export interface RecordRow {
     readonly kitCheckoutId: number | null;
     /** The numbered piece the record is about (#10), also one that was removed since; null: none is known. */
     readonly unit: RecordUnit | null;
+    /** The machine its pieces are in (#11), or were when the record ended; not part of the JSON. */
+    readonly installedIn: MachineRef | null;
+    /** Whether they come back from a machine that is with a client; null: nobody was asked. */
+    readonly comesBack: boolean | null;
 }
 
 export interface RecordUnit {
@@ -30,9 +34,16 @@ export interface RecordUnit {
     readonly serialNumber: string;
 }
 
+/** A machine: a numbered piece of the inventory (ItemUnits), or a client's (ClientMachines). */
+export interface MachineRef {
+    readonly kind: 'own' | 'client';
+    readonly id: number;
+}
+
 /** The columns recordRow reads, for a SELECT from "CheckoutRecords" AS "r". */
 export const RECORD_COLUMNS = '"r"."Id", "r"."InventoryItemId", "r"."CheckedOutBy", "r"."Quantity", "r"."CheckedOutAt", "r"."CheckedInAt", '
     + '"r"."IsLost", "r"."Notes", "r"."ClientId", "r"."JobNumber", "r"."WrittenOffAt", "r"."WrittenOffBy", "r"."KitCheckoutId", "r"."UnitId", '
+    + '"r"."InstalledInUnitId", "r"."InstalledInClientMachineId", "r"."ComesBack", '
     + '(SELECT "u"."SerialNumber" FROM "ItemUnits" AS "u" WHERE "u"."Id" = "r"."UnitId") AS "SerialNumber"';
 
 /** A TEXT column that may be NULL. */
@@ -51,6 +62,12 @@ export function dateOnly(value: unknown): string | null {
     return text === null ? null : (text.match(/^\d{4}-\d\d-\d\d/)?.[0] ?? text);
 }
 
+/** The machine a row of CheckoutRecords points to; it can be gone. */
+export function linkOf(r: Row): MachineRef | null {
+    const own = intOrNull(r['InstalledInUnitId'], 'InstalledInUnitId'), client = intOrNull(r['InstalledInClientMachineId'], 'InstalledInClientMachineId');
+    return own !== null ? { kind: 'own', id: own } : client !== null ? { kind: 'client', id: client } : null;
+}
+
 export function recordRow(r: Row): RecordRow {
     return {
         id: int32(r['Id'], 'Id'), itemId: int32(r['InventoryItemId'], 'InventoryItemId'), checkedOutBy: String(r['CheckedOutBy']),
@@ -59,6 +76,7 @@ export function recordRow(r: Row): RecordRow {
         jobNumber: textOrNull(r['JobNumber']), writtenOffAt: textOrNull(r['WrittenOffAt']), writtenOffBy: textOrNull(r['WrittenOffBy']),
         kitCheckoutId: intOrNull(r['KitCheckoutId'], 'KitCheckoutId'),
         unit: r['SerialNumber'] === null ? null : { id: int32(r['UnitId'], 'UnitId'), serialNumber: String(r['SerialNumber']) },
+        installedIn: linkOf(r), comesBack: r['ComesBack'] === null ? null : flag(r['ComesBack']),
     };
 }
 

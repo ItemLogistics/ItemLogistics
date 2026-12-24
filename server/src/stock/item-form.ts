@@ -9,6 +9,7 @@ import { flag, intOrNull, textOrNull } from './dto.ts';
 import { inCheckOf } from './check-places.ts';
 import { availableOf, itemById } from './item-row.ts';
 import { int32, isLowStock, KIT } from './items.ts';
+import { installedOf } from './machines.ts';
 import { locationIn, placesAbove } from './place-tree.ts';
 import { kitLines, typeJson } from './status.ts';
 import { pieceCounts } from './units.ts';
@@ -30,13 +31,14 @@ export const formCategories = (db: Db): FormCategory[] =>
 
 /**
  * InventoryItemDto; null without the item. Only while something of it is in check (#9) there is inCheck, the number of those pieces,
- * only with numbered pieces (#10) serials, and only when its place is inside another one (#23) locationIn, as in its status.
+ * only while something is installed (#11) installed, only with numbered pieces (#10) serials, and only when its place is inside another
+ * one (#23) locationIn, as in its status.
  */
 function itemJson(db: Db, id: number): Json | null {
     const item = itemById(db, id);
     if (item === null) return null;
     const row = get(db, 'SELECT "i"."Description", "i"."CategoryId", "i"."IsPublic", "i"."CreatedAt", "i"."UpdatedAt" FROM "InventoryItems" AS "i" WHERE "i"."Id" = ?', int(id))!;
-    const available = availableOf(item), kit = item.type === KIT, inCheck = inCheckOf(db, id), serials = pieceCounts(db, item);
+    const available = availableOf(item), kit = item.type === KIT, inCheck = inCheckOf(db, id), installed = installedOf(db, id), serials = pieceCounts(db, item);
     return {
         id: item.id, name: item.name, quantity: item.quantity, availableQuantity: available, description: textOrNull(row['Description']),
         location: item.location, sku: item.sku, minimumQuantity: item.minimum, itemType: typeJson(item.type, 'name'),
@@ -47,8 +49,8 @@ function itemJson(db: Db, id: number): Json | null {
         metadataImageUrl: item.product?.imageUrl ?? null, metadataBrand: item.product?.brand ?? null,
         metadataCategory: item.product?.category ?? null, metadataDescription: item.product?.description ?? null,
         allowPartial: item.allowPartial, buildableQuantity: kit ? available : 0, components: kit ? kitLines(item, 'name') : null,
-        locationRequired: item.locationRequired, ...(inCheck === 0 ? {} : { inCheck }), ...(serials === null ? {} : { serials: { ...serials } }),
-        ...locationIn(placesAbove(db), item.location),
+        locationRequired: item.locationRequired, ...(inCheck === 0 ? {} : { inCheck }), ...(installed === 0 ? {} : { installed }),
+        ...(serials === null ? {} : { serials: { ...serials } }), ...locationIn(placesAbove(db), item.location),
     };
 }
 

@@ -2,8 +2,8 @@
 // not while pieces are out, lost or in maintenance, because a consumable has no counters for them, nor serial numbers (#10).
 import { int, run } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
-import { checkedOutOf } from './check-places.ts';
 import { CONSUMABLE, KIT, REUSABLE } from './items.ts';
+import { checkedOutOf } from './machines.ts';
 import { itemOr, itemPayload } from './records.ts';
 import { pieceCounts } from './units.ts';
 
@@ -14,9 +14,11 @@ export function convertItem(change: StockChange, id: number): 'Consumable' | 'Re
     const item = itemOr(change, id);
     if (item.type === KIT) throw new Refused(t('Kits cannot be converted to another item type.'));
     // The counters of a consumable are read as 0
-    const { out, inCheck } = checkedOutOf(change.db, item);
+    const { out, inCheck, installed } = checkedOutOf(change.db, item);
     if (out > 0) throw new Refused(tn(out, 'Cannot convert: {0} unit is currently checked out.', 'Cannot convert: {0} units are currently checked out.'));
     if (inCheck > 0) throw new Refused(tn(inCheck, 'Cannot convert: {0} unit is in check.', 'Cannot convert: {0} units are in check.'));
+    if (installed > 0)
+        throw new Refused(tn(installed, 'Cannot convert: {0} piece is installed in a machine.', 'Cannot convert: {0} pieces are installed in machines.'));
     if (item.lost > 0) throw new Refused(tn(item.lost, 'Cannot convert: {0} unit is marked as lost.', 'Cannot convert: {0} units are marked as lost.'));
     if (item.maintenance > 0)
         throw new Refused(tn(item.maintenance, 'Cannot convert: {0} unit is in maintenance.', 'Cannot convert: {0} units are in maintenance.'));

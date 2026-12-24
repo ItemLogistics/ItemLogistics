@@ -48,7 +48,7 @@ export function pieces(t: TestContext) {
         fresh: (): void => ['Notifications', 'ActivityLogs'].forEach((table) => sql(s.file, `DELETE FROM ${table}`)),
         /** Refused with this text, and nothing is written. */
         refuses: async (booking: () => Promise<unknown>, text: string): Promise<void> => {
-            const all = (): string => s.everything() + JSON.stringify(['ItemUnits', 'CheckRecords'].map((table) => rows(s.file, `SELECT * FROM ${table}`)));
+            const all = (): string => s.everything() + JSON.stringify(['ItemUnits', 'CheckRecords', 'Clients', 'ClientMachines'].map((table) => rows(s.file, `SELECT * FROM ${table}`)));
             const before = all();
             assert.equal(await refusal(booking()), text);
             assert.equal(all(), before);

@@ -6,7 +6,7 @@ import { test, type TestContext } from 'node:test';
 import { addUser, changeOwnPassword, editUser, ownPassword, setPassword, type By } from '../src/accounts/users.ts';
 import { resetAdmin } from '../src/accounts/local-reset.ts';
 import { readChangeset } from '../src/audit/changeset.ts';
-import { entriesOf, LONGEST, type Entry, type EntryRow, type Stored } from '../src/audit/entries.ts';
+import { entriesOf, LONGEST, type Entry, type EntryRow, type Stored, type Values } from '../src/audit/entries.ts';
 import { run, type Db } from '../src/db/sqlite.ts';
 import type { DbAccess } from '../src/lib/db-access.ts';
 import { bookImport, readImport } from '../src/modules/inventory/import.ts';
@@ -23,6 +23,7 @@ import { addCategory, deleteCategory } from '../src/stock/categories.ts';
 import type { StockChange } from '../src/stock/change.ts';
 import { handIn } from '../src/stock/check.ts';
 import { deleteClient } from '../src/stock/clients.ts';
+import type { MachineRef, RecordRow } from '../src/stock/dto.ts';
 import { deleteItem } from '../src/stock/item-delete.ts';
 import { setItemTag } from '../src/stock/item-fields.ts';
 import { createItem, updateItem, type ItemEdit, type NewItem } from '../src/stock/item-write.ts';
@@ -30,7 +31,8 @@ import { deleteLocation, renameLocation, setCheckPlace } from '../src/stock/loca
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { consume } from '../src/stock/consume.ts';
 import { bookList } from '../src/stock/move.ts';
-import { checkIn, checkOut, itemOr } from '../src/stock/records.ts';
+import { insertRecord, splitOff } from '../src/stock/record-rows.ts';
+import { checkIn, checkOut, itemOr, setCheckedOut } from '../src/stock/records.ts';
 import { deleteTag } from '../src/stock/tags.ts';
 import { list, row } from './scan-helpers.ts';
 import { ALEX, english, NOW_TEXT, rows, sql, stock } from './stock-helpers.ts';
@@ -393,6 +395,55 @@ test('a visit names its vendor and a loan its piece, also when they are deleted'
     assert.deepEqual(rowsOf(lent, 'CheckoutRecords')[0]!.new!['UnitId'], piece);
     const gone = only(await f.entries((db) => db.exec('UPDATE CheckoutRecords SET UnitId = NULL; DELETE FROM ItemUnits WHERE Id = 8')));
     assert.deepEqual(rowsOf(gone, 'CheckoutRecords')[0], { table: 'CheckoutRecords', id: 1, old: { UnitId: piece }, new: { UnitId: null } });
+});
+
+/** Installs a part, as the booking will write it: no page does it yet. */
+const into = (itemId: number, installedIn: MachineRef, checkedOutBy: string, quantity = 1) => (c: StockChange): RecordRow => {
+    setCheckedOut(c, itemOr(c, itemId), itemOr(c, itemId).checkedOut + quantity);
+    c.log('CheckOut', itemId, 'in');
+    return insertRecord(c, {
+        itemId, checkedOutBy, quantity, checkedOutAt: c.at, checkedInAt: null, isLost: false, notes: null, clientId: null, jobNumber: null,
+        writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit: null, installedIn, comesBack: installedIn.kind === 'client' ? true : null,
+    });
+};
+const MACHINE = "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (5, 3, 'PC of Geheim', 'p-1', 'P-1', 'x')";
+
+test("a part names its machine, a client's by its Id only, which is a thing of its own", async (t) => {
+    const f = fixture(t), laptop = f.reusable('Laptop', 1), ram = f.reusable('RAM', 5);
+    f.client(3, 'K-3', 'Rumpelstilz', 'Geheim');
+    sql(f.file, `INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (8, ${laptop}, 'SN-8', 'SN-8', '2026-01-01 00:00:00')`);
+    sql(f.file, 'INSERT INTO NumberTemplates VALUES (99, ?, ?, 1, 1)', CLIENT_NUMBER, 'p-');
+    // The template that gave the number is no entry
+    const added = only(await f.entries((db) => db.exec(`${MACHINE}; UPDATE NumberTemplates SET NextNumber = 2 WHERE Id = 99`)));
+    assert.deepEqual([...brief([added]), added.data.rows], [['Created', 'ClientMachine', 5, 'p-1'],
+        [{ table: 'ClientMachines', id: 5, new: { ClientId: 3, Name: 'PC of Geheim', Number: 'p-1', CreatedAt: 'x' } }]]);
+    let part!: RecordRow;
+    const own = only(await f.booked(into(ram, { kind: 'own', id: 8 }, 'Laptop (S/N SN-8)'))), theirs = only(await f.booked((c) => part = into(ram, { kind: 'client', id: 5 }, 'PC of Geheim (S/N p-1)', 3)(c)));
+    const [mine, his] = [own, theirs].map((entry) => rowsOf(entry, 'CheckoutRecords')[0]!.new!) as [Values, Values];
+    assert.deepEqual([own.entityId, mine['InstalledInUnitId'], mine['CheckedOutBy']], [ram, { id: 8, name: 'SN-8' }, 'Laptop (S/N SN-8)']);
+    assert.deepEqual([theirs.entityId, his['InstalledInClientMachineId'], his['ComesBack'], his['CheckedOutBy']], [ram, 5, 1, undefined]);
+    // The text is in a copy, too, and in what is deleted with the item
+    const later = await f.booked((c) => splitOff(c, part, 1));
+    for (const id of [1, 2, 3]) later.push(...await f.booked((c) => checkIn(c, id, null)));
+    assert.deepEqual(rows(f.file, "SELECT count(*) AS n FROM CheckoutRecords WHERE CheckedOutBy LIKE '%Geheim%'")[0]!['n'], 2);
+    later.push(...await f.booked((c) => deleteItem(c, ram)));
+    assert.deepEqual(later.map((e) => e.action), ['Updated', 'CheckIn', 'CheckIn', 'CheckIn', 'Deleted']);
+    assert.doesNotMatch(JSON.stringify([theirs, later]), /Geheim|p-1/);
+});
+
+test('a deleted client with a machine: both entries count what no longer points to them, and no part that was in it has one', async (t) => {
+    const f = fixture(t), parts = ['RAM', 'SSD', 'Fan'].map((name) => f.reusable(name, 5));
+    for (const id of [3, 4]) f.client(id, `K-${id}`, 'Rumpelstilz', 'Geheim');
+    sql(f.file, `${MACHINE}, (6, 4, 'Mac', 'm', 'M', 'x')`);
+    for (const [i, id] of [5, 5, 5, 6].entries()) await f.booked((c) => checkIn(c, into(parts[i % 3]!, { kind: 'client', id }, 'PC of Geheim (S/N p-1)')(c).id, null));
+    await f.booked(out(parts[0]!, { clientId: 3, checkedOutBy: 'Rumpelstilz Geheim' }));
+    const gone = await f.booked((c) => deleteClient(c, 3));
+    assert.deepEqual(gone.map((e) => [e.action, e.entityType, e.entityId, e.data.unlinked]).sort(), [['Deleted', 'Client', 3, 1], ['Deleted', 'ClientMachine', 5, 3]]);
+    // A machine alone. A link that is emptied while its machine stays is an entry
+    const empty = 'UPDATE CheckoutRecords SET InstalledInClientMachineId = NULL WHERE InstalledInClientMachineId = 6';
+    assert.deepEqual(only(await f.entries((db) => db.exec(empty))).data.rows[0]!.old, { InstalledInClientMachineId: 6 });
+    sql(f.file, 'UPDATE CheckoutRecords SET InstalledInClientMachineId = 6 WHERE Id = 4');
+    assert.equal(only(await f.entries((db) => db.exec(`${empty}; DELETE FROM ClientMachines WHERE Id = 6`))).data.unlinked, 1);
 });
 
 test('an address without what is behind the host, a key only by its start, a value that is long in parts', async (t) => {

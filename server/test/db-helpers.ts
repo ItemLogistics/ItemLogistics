@@ -19,6 +19,9 @@ export const CURRENT_SQL = new URL('../../schema/sqlite/current.sql', import.met
 /** The shapes of earlier releases in fixtures/db/history (schema only, from the public history; see README.md). */
 export const HISTORY = readdirSync(join(FIXTURES, 'history')).filter((n) => n.endsWith('.sql')).map((n) => n.slice(0, -4)).sort();
 
+/** The columns of the checkouts that m0016 adds, empty. */
+export const INSTALLED = ['CheckoutRecords.InstalledInUnitId', 'CheckoutRecords.InstalledInClientMachineId', 'CheckoutRecords.ComesBack'];
+
 /** Takes the full-text search out of a database (m0015), as a release before it has none. */
 export const NO_SEARCH = [...SEARCH_TABLES.matchAll(/^CREATE (?:VIRTUAL )?(TABLE|TRIGGER) ("\w+")/gm)].reverse().map(([, type, name]) => `DROP ${type} ${name};`).join(' ');
 
