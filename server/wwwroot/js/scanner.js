@@ -161,8 +161,8 @@ function startLive() {
     scanCtl = BarcodeScanner.scanFromVideo(videoEl, {
         // In the list the camera stays on: one label after the other, each counted once while it is in the picture
         continuous: listOn,
-        onResult: function (text, picture, near, format) {
-            if (listOn()) { scans.camera(text, picture, near, format); return; }
+        onResult: function (text, picture, near, format, counted) {
+            if (listOn()) { scans.camera(text, picture, near, format, counted); return; }
             stopLive(false); skuInput.value = codeInField = text; lookupBarcode(text);
         },
         onError: function (err) {

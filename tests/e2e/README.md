@@ -150,6 +150,11 @@ window saves a kit without a change to what is in it, and a kit that is out come
 with every module on comes first and has to meet an address of each module but reports and labels, whose scripts are on
 the Reports page only; a control that is there then and gone with the modules off must be one the test knows as a
 module's. It puts back the switches.
+`t-serial-list` covers pieces with a serial number in "Scan several" (#10): the label of the item and serial numbers in one
+list, out, back, into check and onto a shelf; a box with both labels counts once; a piece that may have been out before it
+got its number asks where it was; a booking without an answer still knows its piece after a reload and "Discard". A number
+that two items share is chosen on the Terminal, and there and in the scan window a camera with a replaced barcode detector
+reads a box without a number and then one with both labels: two pieces.
 `t-item-parts` opens a tool, a consumable and a kit in the item window and the edit window with every module on, with every
 module off, and with each of kits, sds, cost, maintenance and jobs alone (#49): only the scripts and the tabs of the
 modules that are on are there, no script fails, and nothing asks for a module that is off. Alone, each module does its

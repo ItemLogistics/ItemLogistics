@@ -112,13 +112,15 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
     if (saved !== null) return saved;
 
     const target = targetOf(change, list), kitCheckouts = new Set<number>();
-    const items = new Map([...new Set(rows.map((row) => row.itemId))].map((id) => [id, beforeList(change, id)]));
+    const items = new Map([...new Set(rows.map((row) => row.itemId))].map((id) =>
+        [id, beforeList(change, id, rows.filter((row) => row.itemId === id))]));
     // A row that names the open record of a numbered piece is about that piece; for a person the record means nothing
     const meant = target.person !== null ? rows : rows.map((row) => ({ ...row, unitId: row.unitId ?? pieceOn(items.get(row.itemId)!, row.recordId) }));
     refuseTwice(change, meant);
     meant.forEach((row, i) => {
         try {
-            bookRow(change, row, target, list.jobNumber, kitCheckouts, items.get(row.itemId)!);
+            bookRow(change, row, target, list.jobNumber, kitCheckouts, items.get(row.itemId)!,
+                meant.slice(i + 1).flatMap(({ itemId, unitId }) => (itemId === row.itemId && unitId !== null ? [unitId] : [])));
         } catch (error) {
             throw error instanceof Refused ? new RowRefused(i, error.message) : error;
         }
@@ -157,7 +159,8 @@ function targetOf(change: StockChange, list: ScanList): Target {
     return { shelf: null, check: false, person: name, clientId };
 }
 
-function bookRow(change: StockChange, row: ScanRow, target: Target, job: string | null, kitCheckouts: Set<number>, before: Before | null): void {
+function bookRow(change: StockChange, row: ScanRow, target: Target, job: string | null, kitCheckouts: Set<number>, before: Before | null,
+    later: readonly number[]): void {
     const { t } = change, { quantity, unitId } = row;
     const item = itemOr(change, row.itemId);
     if (item.type === KIT) throw new Refused(t('{0} is a kit. Open the kit to check it out or return it.', item.name));
@@ -172,7 +175,7 @@ function bookRow(change: StockChange, row: ScanRow, target: Target, job: string 
 
     const recordId = stillOpen(change, before, item.id, row.recordId);
     if (unitId !== null || target.check) {
-        const kit = unitId !== null ? returnUnit(change, item, { unitId, quantity, recordId }, target.shelf, target.check, before)
+        const kit = unitId !== null ? returnUnit(change, item, { unitId, quantity, recordId }, target.shelf, target.check, before, later)
             : handIn(change, item, { quantity, recordId }, target.shelf!);
         if (kit !== null) kitCheckouts.add(kit);
         return;

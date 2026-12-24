@@ -42,12 +42,11 @@ export const MEMBERS = {};
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    assets: { lost: [], gained: ['/js/check-in-undo.js'] },
-    // A return taken back (#199, U8)
-    records: { lost: [], gained: [...['checkin-undo-empty', 'checkin-undo-old'].flatMap(name => [`unsafe-inventory.json: ${name}|`, `unsafe-inventory.json: ${name}-no-csrf|`]),
-        ...['checkin-undo', 'checkin-undo-again', 'checkin-undo-again-de', 'checkin-undo-check', 'unit-checkin-undo', 'unit-checkin-undo-taken', 'unit-checkin-undo-taken-de'].map(name => `writes-units.json: ${name}|`)] },
+    assets: { lost: [], gained: ['/js/scan-pieces.js'] },
+    records: { lost: [], gained: [] },
     files: { lost: [], gained: [] },
-    anew: [], bodies: [], columns: {},
+    anew: [],
+    bodies: [], columns: {},
 };
 const listed = (list, name) => list.some(n => n === name || (n.endsWith('|') && name.startsWith(n)));
 

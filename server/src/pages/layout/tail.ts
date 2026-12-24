@@ -61,6 +61,7 @@ function signedInTail(ctx: PageContext, active: Active | null, flags: FrameFlags
     <script src="${a.asset('/js/barcode-scanner.js')}"></script>
     <script src="${a.asset('/js/location-card.js')}"></script>
     ${flags.canBookList ? html`
+        <script src="${a.asset('/js/scan-pieces.js')}"></script>
         <script src="${a.asset('/js/scan-list-core.js')}"></script>
         <script src="${a.asset('/js/scan-list.js')}"></script>
         <script src="${a.asset('/js/scan-keys.js')}"></script>

@@ -70,6 +70,12 @@ test('the status of an item: serials at the end, and the piece in each of its re
     assert.deepEqual(status.activeCheckouts.map((r: any) => [r.id, r.unit, 'unit' in r]),
         [[1, { id: ids.out, serialNumber: 'FXC' }, true], [2, { id: ids.check, serialNumber: 'C3' }, true], [4, undefined, false]]);
     assert.deepEqual(status.lostCheckouts[0].unit, { id: ids.lost, serialNumber: 'D4' });
+    // Its number was removed: the record counts as one without, and says so
+    write(s.file, ['UPDATE ItemUnits SET RetiredAt = ? WHERE Id = ?', AT, ids.check]);
+    const after = s.status(1);
+    assert.deepEqual([after.serials.outWithout, after.activeCheckouts.map((r: any) => r.unit)], [2, [{ id: ids.out, serialNumber: 'FXC' }, { id: ids.check, serialNumber: 'C3', removed: true }, undefined]]);
+    write(s.file, ['UPDATE ItemUnits SET RetiredAt = NULL WHERE Id = ?', ids.check]);
+    assert.deepEqual(s.status(1), status);
 
     s.item(2, { Quantity: 3 });
     const before = Object.keys(s.status(2));

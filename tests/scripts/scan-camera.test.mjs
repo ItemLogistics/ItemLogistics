@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { load, several, plain } from './scan-page.mjs';
+import { load, several, plain, later } from './scan-page.mjs';
 
 const QUIET = ': Unknown maker\'s code, not counted.', ITF14 = '15901234123454';
 const answers = codes => Object.fromEntries([['PSU-800', { id: 1, name: 'PSU' }], ...codes.map(code => [code, []])].map(([code, found]) => [code, Promise.resolve(found)]));
@@ -138,4 +138,66 @@ test('a loud line among quiet ones is the only red one, whichever came first', a
     assert.equal(t.alerts.at(-1)[1], 'info');
     assert.deepEqual(colours(t.alertBox).slice(1), [['XX-1: No item found.', red], [EAN + QUIET, '']]);
     assert.equal(t.scans.listing(), true);
+});
+
+// A box with the label of its item (DRL) and the sticker of its serial number (A, B), #10. known: ms until the server answers
+const drill = { id: 7, name: 'Drill', serials: { active: 2, withoutNumber: 3, outWithout: 0 } };
+const both = (known = {}) => several({ answers: Object.fromEntries(Object.entries({ DRL: drill, A: { ...drill, unit: { id: 1, serialNumber: 'A', state: 'free' } },
+    B: { ...drill, unit: { id: 2, serialNumber: 'B', state: 'free' } }, OLD: { ...drill, unit: { id: 3, serialNumber: 'OLD', state: 'removed' } },
+    'PSU-800': { id: 1, name: 'PSU' }, SAW: { ...drill, id: 8, name: 'Saw' } }).map(([code, found]) => [code, later(found, known[code] ?? 0)])) });
+// What the camera reads: [ms since the picture before, codes of the picture, more pictures of the same]
+async function filmed(t, ...takes) {
+    const shown = load(['barcode-scanner.js']).BarcodeScanner.sightings();
+    for (const [after, texts, times = 4] of takes) for (let i = 0; i < times; i++) {
+        t.clock.now += i ? 100 : after;
+        shown.seen(texts, t.clock.now).forEach(text => t.scans.camera(text, shown.beside(text), shown.near(), 'code_128', shown.counted(shown.beside(text))));
+        await new Promise(setImmediate);
+    }
+    await t.scans.settled();
+    return [t.taken, t.played.length];
+}
+
+test('a box with the label of its item and its serial number counts once, as the piece, in either order', async () => {
+    for (const known of [{}, { DRL: 30 }, { A: 30 }]) {
+        for (const texts of [['DRL', 'A'], ['A', 'DRL']]) assert.deepEqual(await filmed(both(known), [100, texts]), [['Drill A'], 1], 'one picture, one sound');
+        const taken = async (...takes) => (await filmed(both(known), ...takes))[0];
+        assert.deepEqual(await taken([100, ['DRL']], [100, ['A']]), ['Drill A'], 'one after the other within HOLD');
+        assert.deepEqual(await taken([100, ['A']], [100, ['DRL']]), ['Drill A']);
+        assert.deepEqual(await taken([100, ['DRL'], 30], [100, ['DRL', 'A']]), ['Drill A'], 'the label was held for long');
+        assert.deepEqual(await taken([100, ['A'], 30], [100, ['DRL', 'A']]), ['Drill A']);
+    }
+});
+
+test('two boxes of one item in one picture: two pieces, in every order of the codes', async () => {
+    for (const texts of [['DRL', 'A', 'B'], ['A', 'DRL', 'B'], ['A', 'B', 'DRL']]) {
+        const [taken] = await filmed(both({ DRL: 20 }), [100, texts]);
+        assert.deepEqual(taken.sort(), ['Drill A', 'Drill B'], texts.join());
+    }
+});
+
+test('a box without a serial number is not taken for the next one, nor the label of another item', async () => {
+    // The first box has gone; the second one has both labels, and its sticker or its label is read first. So also when the server
+    // answers only after the second box was read
+    for (const known of [{}, { DRL: 60 }, { A: 60 }, { DRL: 60, A: 60 }]) {
+        const taken = async (...takes) => (await filmed(both(known), ...takes))[0], slow = JSON.stringify(known);
+        for (const next of [[1500, ['DRL', 'A']], [1500, ['A', 'DRL']]]) assert.deepEqual(await taken([100, ['DRL']], next), ['Drill', 'Drill A'], slow);
+        assert.deepEqual(await taken([100, ['DRL']], [1500, ['A'], 2], [100, ['DRL', 'A']]), ['Drill', 'Drill A'], slow);
+        assert.deepEqual(await taken([100, ['DRL']], [2500, ['A']]), ['Drill', 'Drill A'], 'later than HOLD ' + slow);
+        // The first box has both labels, the second one none with a number
+        for (const first of [[[100, ['DRL', 'A']]], [[100, ['DRL']], [100, ['A']]], [[100, ['A']], [100, ['DRL']]]])
+            assert.deepEqual(await taken(...first, [1500, ['DRL']]), ['Drill A', 'Drill'], slow);
+    }
+    assert.deepEqual((await filmed(both(), [100, ['SAW', 'A', 'PSU-800']]))[0], ['Saw', 'Drill A', 'PSU']);
+    // The number of the sticker was removed from the item: the box has none, so it counts by its SKU. The list refuses the sticker
+    assert.deepEqual((await filmed(both(), [100, ['OLD', 'DRL']]))[0], ['Drill OLD', 'Drill']);
+    // Booked meanwhile: that label was a scan of the list before
+    const t = both(), shown = ['DRL', 'A'];
+    t.scans.camera('DRL', ['DRL'], ['DRL'], 'code_128', []);
+    await t.scans.settled();
+    t.taken.length = 0;
+    t.events().done('1 item returned.', []);
+    t.scans.code('DRL');
+    t.scans.camera('A', shown, shown, 'code_128', ['DRL']);
+    await t.scans.settled();
+    assert.deepEqual(t.taken, ['Drill', 'Drill A']);
 });

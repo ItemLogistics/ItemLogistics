@@ -6,9 +6,10 @@
 //       onResult: function (text) { ... },   // fires once, then the camera stops
 //       onError:  function (err)  { ... },
 //       continuous: function () { ... }      // optional: while true, the camera stays on and
-//   });                                      // onResult(text, picture, near, format) fires for each label shown
-//                                            // (see sightings), with the codes in the picture when it counted,
-//                                            // those read in the pictures of the last moment, and its format
+//   });                                      // onResult(text, picture, near, format, counted) fires for each label
+//                                            // shown (see sightings), with the codes in the picture when it counted,
+//                                            // those read in the pictures of the last moment, its format, and those of
+//                                            // the picture that have counted since they came into it
 //   ctl.stop();                               // stop the camera + decode loop
 //
 //   BarcodeScanner.scanFromImageFile(file)    // -> Promise<text> (photo capture)
@@ -125,7 +126,8 @@
                     var last = codes.get(other).picture;
                     return last === since.picture || last > since.before;
                 });
-            }
+            },
+            counted: function (texts) { return texts.filter(function (text) { return codes.get(text).counted; }); }
         };
     }
 
@@ -163,7 +165,10 @@
         function picture(texts, formats) {
             if (stopped || !texts.length) return;
             if (!isContinuous()) { found(texts[0]); return; }
-            shown.seen(texts, Date.now()).forEach(function (text) { if (!stopped) onResult(text, shown.beside(text), shown.near(), formats[texts.indexOf(text)]); });
+            shown.seen(texts, Date.now()).forEach(function (text) {
+                var beside = shown.beside(text);
+                if (!stopped) onResult(text, beside, shown.near(), formats[texts.indexOf(text)], shown.counted(beside));
+            });
         }
 
         function loop() {

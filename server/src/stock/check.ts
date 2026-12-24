@@ -4,7 +4,8 @@
 //
 // Every hand-in makes a record of its own, so that a button releases it, or marks it lost, alone. Nobody is asked to tell two of
 // them apart: all open records in check of one item at one place are one group, and every other open record is a group of its
-// own. A record named in a list stands for its whole group. scan-list-core.js has the same rules, to say what a row will do.
+// own. A record named in a list stands for its whole group. scan-list-core.js has the same rules, to say what a row will do,
+// and scan-pieces.js those for one piece.
 //
 // A piece with a serial number (#10) can be told apart: its record is always a group of its own, also in check, and only a row
 // that is about this piece books it (move-unit.ts). handIn is for the pieces without a number.
