@@ -27,6 +27,7 @@ import { registerReportsRoutes } from './modules/reports/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
 import { NO_HOST, registerSettings } from './modules/settings/index.ts';
 import { registerBookRoutes } from './modules/stock/book-routes.ts';
+import { registerUnitRoutes } from './modules/stock/unit-routes.ts';
 import { registerItemRoutes } from './modules/stock/item-routes.ts';
 import { registerKitRoutes } from './modules/kits/kit-routes.ts';
 import { registerMaintenanceRoutes } from './modules/maintenance/maintenance-routes.ts';
@@ -126,6 +127,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerForecastRoutes(app, db, now);
     registerLabelRoutes(app, db, texts, now);
     registerBookRoutes(app, db, texts, now, log);
+    registerUnitRoutes(app, db, texts, now, log);
     registerItemRoutes(app, db, texts, now, log);
     registerItemImportRoute(app, db, texts, now, log);
     registerStockReadRoutes(app, db, texts);

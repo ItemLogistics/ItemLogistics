@@ -8,7 +8,7 @@ import { allNumbersInUse, CLIENT_NUMBER, freeNumbers, isOn, ITEM_NUMBER, numberT
 import { signinDb } from './signin-helpers.ts';
 import { setting } from './step7-helpers.ts';
 import { refusal, rows, stock } from './stock-helpers.ts';
-import { add, addClient, addItem, CONSUMABLE } from './stock-read-helpers.ts';
+import { add, addClient, addItem, addUnit, AT, CONSUMABLE } from './stock-read-helpers.ts';
 
 const template = (prefix: string, next: number, digits: number): NumberTemplate => ({ id: 1, kind: ITEM_NUMBER, prefix, next, digits });
 const numbers = (db: Db, t: NumberTemplate, count = 1): string[] => freeNumbers(db, t, count).map((n) => n.number);
@@ -41,6 +41,14 @@ test('numbers of clients and items are left out, ignoring case', (t) => {
     assert.deepEqual(numbers(db, template('FULL', 1, 1)), ['FULL12'], 'the first number of the second look');
 });
 
+test('the serial number of a piece is left out too, also a removed one, which may still have its label', async (t) => {
+    const s = stock(t), drill = s.reusable('Drill', 5);
+    addUnit(s.file, drill, 'k-1');
+    addUnit(s.file, drill, 'K-3', { RetiredAt: AT });
+    addUnit(s.file, drill, 'ä-1');
+    assert.deepEqual(s.access.read((db) => [numbers(db, template('K-', 1, 1), 2), numbers(db, template('Ä-', 1, 1)), [...allNumbersInUse(db)].sort()]), [['K-2', 'K-4'], ['Ä-2'], ['K-1', 'K-3', 'Ä-1']]);
+});
+
 test('numbers not saved yet are left out too, ignoring case', (t) => {
     const file = signinDb(t);
     addClient(file, 1, 'Ada', null, { Number: 'K-2' });
@@ -54,7 +62,7 @@ test('numbers not saved yet are left out too, ignoring case', (t) => {
     const statements: string[] = [], prepare = db.prepare.bind(db);
     db.prepare = (sql: string) => { statements.push(sql); return prepare(sql); };
     assert.deepEqual(free('N', ...Array.from({ length: 24 }, (_, i) => `N${i + 1}`)), ['N25', 'N26']);
-    assert.equal(statements.length, 2, 'clients and items, in the third look only');
+    assert.equal(statements.length, 3, 'clients, items and pieces, in the third look only');
     assert.deepEqual(statements.filter((q) => q.includes('IS NOT NULL')), []);
 });
 

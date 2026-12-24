@@ -53,7 +53,7 @@ test('all seven book as the visitor, each with its answer', async (t) => {
 test('the roles: staff take, return and use; only managers and admins do the rest; the right ones pass', async (t) => {
     const f = fixture(t);
     const before = f.everything();
-    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock', 'units/link']) {
+    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock', 'units/link', 'units/add', 'units/rename', 'units/remove']) {
         const staff = ['checkout', 'checkin', 'consume'].includes(action);
         for (const [roles, allowed] of [[null, false], ['Viewer', false], ['Staff', staff], ['Manager', true], ['Admin', true]] as const) {
             const [status, , text] = await f.post(action, {}, { roles });
@@ -95,6 +95,41 @@ test('one piece with a serial number: taken, moved, returned, and said later whi
     assert.deepEqual(await f.post('units/link', { id: b, recordId: three }), [200, JSON_TYPE, `{"id":${b},"recordId":4}`]);
     assert.deepEqual(f.records().map((r) => [r['Quantity'], r['UnitId'], r['CheckedInAt'] === null]), [[1, a, false], [1, null, true], [1, a, false], [1, b, true]]);
     assert.deepEqual(await f.post('units/link', { id: b, recordId: 4 }, { culture: 'de' }), [400, 'text/plain', 'Diese Ausleihe hat schon eine Seriennummer.']);
+});
+
+test('serial numbers over HTTP: added, asked about with 409, changed and removed', async (t) => {
+    const f = fixture(t);
+    const saw = f.reusable('Saw', 1), manager = { roles: 'Manager' };
+    const send = async (action: string, body: unknown, more = {}) => {
+        const [status, type, text] = await f.post(`units/${action}`, body, { ...manager, ...more });
+        return [status, type === JSON_TYPE ? JSON.parse(text) : text] as [number, Record<string, unknown> | string];
+    };
+    const record = await taken(f, 2);
+    assert.deepEqual(await send('add', { itemId: f.drill, serialNumber: ' FXC ' }),
+        [200, { id: 1, serialNumber: 'FXC', quantity: 5, active: 1, outWithout: [{ recordId: record, holder: 'Sam', quantity: 2 }] }]);
+    assert.deepEqual(await send('add', { itemId: f.drill, serialNumber: 'fxc' }, { culture: 'de' }), [400, 'S/N FXC ist schon vorhanden.']);
+    // One question after the other, each with every answer so far
+    const ean = { itemId: saw, serialNumber: '4006381333931' };
+    assert.equal((await send('add', { itemId: saw, serialNumber: 'A' }))[0], 200);
+    const before = f.everything();
+    assert.deepEqual(await send('add', ean, { culture: 'de' }), [409, { error: 'Diese Nummer ist vermutlich auf jedem Stück gleich. Trotzdem hinzufügen?', ask: 'product' }]);
+    assert.deepEqual(await send('add', { ...ean, sameOnEvery: true }, { culture: 'de' }), [409, { error: 'Es gibt mehr Seriennummern als Stücke. Die Menge von 1 auf 2 erhöhen?', ask: 'quantity', quantity: 2 }]);
+    assert.equal(f.everything(), before);
+    assert.deepEqual(await send('add', { ...ean, sameOnEvery: true, raise: true }), [200, { id: 3, serialNumber: ean.serialNumber, quantity: 2, active: 2 }]);
+    assert.deepEqual(await send('rename', { id: 3, serialNumber: 'B' }), [200, { id: 3, serialNumber: 'B' }]);
+    assert.deepEqual(await send('remove', { id: 3, gone: true }), [200, { quantity: 1, active: 1 }]);
+    assert.deepEqual(await send('add', { itemId: saw, serialNumber: 'B', raise: true }), [200, { id: 3, serialNumber: 'B', quantity: 2, active: 2, restored: true }]);
+    // Whether the piece is gone must be said
+    assert.deepEqual(await send('remove', { id: 3 }), [400, { error: 'The request is not valid.' }]);
+    assert.deepEqual(await send('remove', { id: 3, gone: false }), [200, { quantity: 2, active: 1 }]);
+    // In check the holder is the place
+    await f.post('checkin', { recordId: record });
+    rows(f.file, "INSERT INTO Locations (Name) VALUES ('Returns') RETURNING Id");
+    rows(f.file, 'INSERT INTO CheckPlaces (LocationId) VALUES (1) RETURNING LocationId');
+    const held = await taken(f);
+    rows(f.file, 'INSERT INTO CheckRecords (CheckoutRecordId, LocationId) VALUES (?, 1) RETURNING LocationId', held);
+    const [, answered] = await send('add', { itemId: f.drill, serialNumber: 'GYD' });
+    assert.deepEqual((answered as Record<string, unknown>)['outWithout'], [{ recordId: held, holder: 'Returns', quantity: 1, check: true }]);
 });
 
 test('without a readable user 503, and nothing is booked', async (t) => {

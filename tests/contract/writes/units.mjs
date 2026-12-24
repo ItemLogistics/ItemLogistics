@@ -1,6 +1,6 @@
 // Phase B, pieces with a serial number (#10): the bookings of single items (writes/stock.mjs) with one piece named, and which piece
 // a record is about; then lists of scanned items
-// (writes/scan.mjs) with one piece named, and what the reads say about them. The rows are those of lib/unit-fixtures.mjs. A refusal writes nothing, so it is sent in both languages.
+// (writes/scan.mjs) with one piece named, the numbers entered, changed and removed, and what the reads say about them. The rows are those of lib/unit-fixtures.mjs. A refusal writes nothing, so it is sent in both languages.
 import { U, setUpUnits } from '../lib/unit-fixtures.mjs';
 
 const { item, unit, record, place } = U;
@@ -14,6 +14,11 @@ const move = (name, row, target = {}) => ({ name, path: '/api/scan/move', identi
 const get = (name, path, route) => ({ name, method: 'GET', path, identity: 'viewer', ...(route === undefined ? {} : { route }) });
 const status = (name, unitId) => get(name, `/api/inventory/status/${item.read}${unitId === undefined ? '' : `?unit=${unitId}`}`, '/api/inventory/status/{id:int}');
 const scan = (name, code) => get(name, `/api/scan?code=${code}`);
+
+// The numbers themselves; the questions (409) write nothing either
+const EAN = '4042448563446';
+const edit = (name, action, json) => post(name, `units/${action}`, json, manager);
+const add = (name, itemId, serialNumber, answers = {}) => edit(name, 'add', { itemId, serialNumber, ...answers });
 
 export const setUp = setUpUnits;
 
@@ -48,6 +53,21 @@ export default [
     // Two went out before the piece got its number, and it may be one of them: the row asks, and is told whose it was
     ...both(move('unit-list-ask', { itemId: item.scanAsk, unitId: unit.scanAsk })),
     move('unit-list-chosen', { itemId: item.scanChosen, unitId: unit.scanChosen, recordId: record.scanChosen }),
+
+    // Two are out without a number, and the new piece may be one of them
+    add('unit-add', item.add, ' U-new '),
+    ...both(add('unit-add-taken', item.add, 'u-ADD')),
+    ...both(add('unit-add-product', item.full, EAN)),
+    ...both(add('unit-add-quantity', item.full, EAN, { sameOnEvery: true })),
+    add('unit-add-raise', item.full, EAN, { sameOnEvery: true, raise: true }),
+    // Its piece had left the quantity
+    ...both(add('unit-add-back', item.gone, 'U-gone')),
+    add('unit-add-restore', item.gone, 'U-gone', { raise: true }),
+    ...both(edit('unit-rename-removed', 'rename', { id: unit.rename, serialNumber: 'u-renameremoved' })),
+    edit('unit-rename', 'rename', { id: unit.rename, serialNumber: 'U-renamed' }),
+    edit('unit-remove', 'remove', { id: unit.remove, gone: false }),
+    edit('unit-remove-gone', 'remove', { id: unit.removeGone, gone: true }),
+    ...both(edit('unit-remove-out', 'remove', { id: unit.out, gone: false })),
 
     status('unit-status'),
     status('unit-status-free', unit.read),

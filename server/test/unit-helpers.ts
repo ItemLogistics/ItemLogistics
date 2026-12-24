@@ -1,4 +1,4 @@
-// Pieces with a serial number (#10) on a database file of this release, for stock-unit-book and stock-unit-move: bookings of one
+// Pieces with a serial number (#10) on a database file of this release, for stock-unit-book, -move and -write: bookings of one
 // piece, lists that name one, and what the rows say then. books is a test that ends with sound data.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
@@ -27,7 +27,7 @@ export function pieces(t: TestContext) {
     const returns = s.shelf('Returns');
     sql(s.file, 'INSERT INTO CheckPlaces (LocationId) VALUES (?)', returns);
     return {
-        ...s, out, returns,
+        ...s, out, returns, read,
         add: (item: number, serial: string, more: Cells = {}): number => addUnit(s.file, item, serial, more),
         back: (record: number, unitId: number | null = null) => s.book((c) => checkIn(c, record, null, { unitId })),
         lose: (record: number) => s.book((c) => markLost(c, record, null)),
