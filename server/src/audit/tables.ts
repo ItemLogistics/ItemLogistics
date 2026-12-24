@@ -11,13 +11,15 @@ export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'NumberT
 /**
  * A stored column whose value is not always stored, or not as it is:
  * - without-client: only in a row without a client, as a client is stored by Id only, never by name
+ * - without-name: a note, but of a row with a client only that there is one if the client's name is in it. The app itself writes
+ *   'Taken by ...' into the movement of a scanned list, in the language of whoever books it
  * - own-booking: the borrower's name, only in a record without a client that this very booking made. A deleted client leaves
  *   its name in its records, and a later copy or deletion of such a record would bring it back
  * - typed: not when the template gave a number away in the same transaction
  * - address: scheme, host and port only, as the rest of an address often holds a token
  * - known-key: only for settings known to be harmless; of any other one only that it changed
  */
-export type Only = 'without-client' | 'own-booking' | 'typed' | 'address' | 'known-key';
+export type Only = 'without-client' | 'without-name' | 'own-booking' | 'typed' | 'address' | 'known-key';
 
 /**
  * label: stored, and called so where it is shown. key: names the row or its thing, which every entry holds anyway.
@@ -193,8 +195,8 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
         thing: 'InventoryItem', owner: 'InventoryItemId',
         columns: {
             Id: 'key', InventoryItemId: 'key', ChangeType: { label: N('Action') }, Quantity: { label: N('Quantity') }, Timestamp: { label: N('Date') },
-            UserId: { label: N('User') }, Username: { label: N('Username') }, Notes: { label: N('Notes') }, JobNumber: { label: N('Job number') },
-            ClientId: { label: N('Client') }, UsedBy: { label: N('Used by'), only: 'without-client' }, KitCheckoutId: { label: N('Checkout of the kit') },
+            UserId: { label: N('User') }, Username: { label: N('Username') }, Notes: { label: N('Notes'), only: 'without-name' },
+            JobNumber: { label: N('Job number') }, ClientId: { label: N('Client') }, UsedBy: { label: N('Used by'), only: 'without-client' }, KitCheckoutId: { label: N('Checkout of the kit') },
         },
     },
     Tags: { thing: 'Tag', owner: 'Id', columns: { Id: 'key', Name: { label: N('Name') } } },

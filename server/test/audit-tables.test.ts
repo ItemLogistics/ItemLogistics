@@ -103,6 +103,7 @@ test('what is not stored, or not always', () => {
         'WebhookEndpoints.LastStatus', 'WebhookEndpoints.LastSentAt']);
     assert.deepEqual(Object.fromEntries(columns.flatMap(([name, column]) => (typeof column === 'object' && column.only !== undefined ? [[name, column.only]] : []))), {
         'AppSettings.Value': 'known-key', 'CheckoutRecords.CheckedOutBy': 'own-booking', 'KitCheckouts.CheckedOutBy': 'without-client',
-        'NumberTemplates.NextNumber': 'typed', 'StockMovements.UsedBy': 'without-client', 'WebhookEndpoints.Url': 'address',
+        'NumberTemplates.NextNumber': 'typed', 'StockMovements.Notes': 'without-name', 'StockMovements.UsedBy': 'without-client',
+        'WebhookEndpoints.Url': 'address',
     });
 });
