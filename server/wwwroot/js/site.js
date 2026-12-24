@@ -470,3 +470,10 @@ window.clearJobNumber = function (inputId) { var input = document.getElementById
     document.addEventListener('focusin', function (e) { if (e.target.matches('.modal')) before = e.relatedTarget; });
     document.addEventListener('shown.bs.modal', function (e) { if (before && e.target.contains(before)) before.focus(); before = null; });
 }());
+// The button that had the cursor is often gone after its booking, and Bootstrap hears Escape only with the cursor in the window
+document.addEventListener('keydown', function (e) {
+    var win = e.key === 'Escape' && !e.defaultPrevented && document.activeElement === document.body && Array.from(document.querySelectorAll('.modal.show')).pop();
+    if (!win || win.dataset.bsKeyboard === 'false') return;
+    e.preventDefault();    // not for the page behind it as well
+    bootstrap.Modal.getInstance(win)?.hide();
+});

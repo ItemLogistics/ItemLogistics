@@ -48,6 +48,7 @@ ok(address() === '?state=out&type=reusable&sort=exp', 'the field orders too, and
 await page.goto('/Inventory?sort=exp'); const dated = await names(); ok(dated[0] === some[0].name && dated.indexOf(some[1].name) < dated.indexOf(some[2].name), 'the item that expired first comes first', dated[0]);
 // What is typed goes along, sent or not
 await page.goto('/Inventory'); await page.fill('#desk-q', 'cable'); await until(async () => await page.locator('#inv-tbody tr:visible').count() < 50);
+{ const n = await page.locator('#inv-tbody tr:visible').count(), said = (await page.innerText('.il-inv-count > span')).trim(); ok(said === `${n} items`, 'the number above the list is that of the rows', [n, said]); }
 await page.locator('th.il-c-name a').click(); await page.waitForURL(/sort=-name/);
 ok(address() === '?sort=-name&q=cable' && await page.inputValue('#desk-q') === 'cable', 'the search goes along with a link', address());
 await page.goto('/Inventory?state=out&type=reusable&sort=-name'); const lent = await names(); await page.fill('#desk-q', lent[0]);

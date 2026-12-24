@@ -16,9 +16,11 @@ function pageOf(scripts) {
     page.setTimeout = work => work();
     const style = { display: '' }, parts = { 'inv-filters': { addEventListener() {} }, 'desk-q': { value: '', defaultValue: '' }, 'desk-said': {}, 'inv-none': { content: { cloneNode: () => null } },
         'inv-tbody': { children: rows.map(row => Object.assign(row, { style, setAttribute() {}, removeAttribute() {} })), addEventListener() {}, closest: () => ({ classList: { toggle() {} }, after() {} }) } };
+    const counter = { said: [], childNodes: ['60 items'], set textContent(text) { this.said.push(text); }, replaceChildren(...nodes) { this.said.push(...nodes); } };
     page.document.getElementById = id => parts[id] ?? null;
+    page.document.querySelector = s => (s === '.il-inv-count > span' ? counter : null);
     vm.runInContext(readFileSync(webPath('js/inventory-list.js'), 'utf8'), page);
-    return { page, rows };
+    return { page, rows, counter };
 }
 // filter(text): the names of the rows that text leaves. scripts: those of the page beside its own.
 function filterOf(scripts) {
@@ -36,6 +38,14 @@ for (const [when, scripts] of [['with the full-text search off', []], ['while it
         assert.deepEqual(await filter(text), wanted, `"${text}"`);
     // With another word beside it only word by word
     assert.deepEqual(await filter(`drill ${EAN}`), scripts.length ? ['short'] : []);
+});
+
+test('the number above the list is that of the rows a text leaves, and without one what the server said', async () => {
+    const { page, counter } = pageOf([]);
+    page.tn = (n, one, many) => (n === 1 ? one : many).replace('{0}', n);
+    page.pgFilter = () => {};
+    for (const text of ['shelf', 'drill', 'nothing like it', '']) await page.inventoryList.filter(text);
+    assert.deepEqual(counter.said, ['6 items', '1 item', '0 items', '60 items']);
 });
 
 test('the filter takes the same code for one as the server does', async () => {

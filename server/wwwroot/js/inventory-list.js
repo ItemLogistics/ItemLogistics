@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', function() {
     var asked = desk.defaultValue.trim(), shown = asked, wanted = asked;    // the text the server has searched for, the one the rows have now, and the last one
     var over = null;    // says no to who waits for the text before
     var fitting = null, isSimilar = !!document.getElementById('inv-similar'), marked = null, READ_AFTER = 150;
+    var counter = document.querySelector('.il-inv-count > span'), counted = Array.from(counter?.childNodes ?? []);    // how many items the server found
 
     function filter(val) {
         var no = ++_filterNo, text = (val || '').trim();
@@ -47,6 +48,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     showSimilar(text, fits && fits.similar && !none);
                     if (text) hit(isSimilar ? null : visible()[0]);
                     document.getElementById('desk-said').textContent = text ? tn(all().length, '{0} item', '{0} items') : '';
+                    if (text && text !== asked) counter.textContent = tn(all().length, '{0} item', '{0} items'); else counter.replaceChildren.apply(counter, counted);
                     resolve(true);
                 });
             }, 120);
