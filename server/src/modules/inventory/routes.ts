@@ -1,7 +1,8 @@
 // The Inventory page (#65 step 10h; Pages/Inventory before), read only:
 //   GET /Inventory (alias /Inventory/Index)   every signed-in role   the list; ?q= searches, ?category=, ?state= and ?type= narrow
-//                                              it, ?sort= orders it (data.ts, sort.ts), ?open= opens an item's window,
-//                                              ?importResult= is the message of an import
+//                                              it, ?sort= orders it (data.ts, sort.ts), ?item= shows an item beside
+//                                              it, ?open= shows it wide, ?importResult= is the message of an import;
+//                                              ?row= answers only the row of an item, with the numbers of the filters
 //   GET /Inventory/Edit?id=                    Admin, Manager         to the list with the item opened (the scan window links here)
 //   GET /api/inventory/form-data[?item=]       every signed-in role   what the add and the edit window need: {categories,
 //                                              locations, tags}, with an item also {item}; 404 when it is gone
@@ -19,12 +20,12 @@ import { today, zoneOfPage } from '../../lib/zone.ts';
 import { isInRole, pageContext, type PageDeps } from '../../pages/context.ts';
 import { markPage } from '../../pages/error-page.ts';
 import { tokenHeaders } from '../../pages/headers.ts';
-import { partsResponse, renderParts } from '../../pages/html.ts';
+import { pageResponse, partsResponse, renderParts } from '../../pages/html.ts';
 import { itemForm } from '../../stock/item-form.ts';
 import { stopWith } from '../../stock/items.ts';
 import { language } from '../../visitor.ts';
 import { inventoryList, inventoryQuery } from './data.ts';
-import { inventoryBody, inventoryFrame } from './view/page.ts';
+import { inventoryBody, inventoryFrame, rowAnswer } from './view/page.ts';
 
 const WRITERS = ['Admin', 'Manager'] as const;
 
@@ -55,7 +56,11 @@ export function registerInventoryRoutes(app: Hono, deps: PageDeps, now: () => nu
             return inventoryList(d, query, { modules: ctx.modules, canWrite, today: day, now: time, texts: ctx.texts });
         });
         const view = { query, list, canWrite };
-        const parts = await renderParts(inventoryFrame(ctx, canWrite), inventoryBody(ctx, view), signal);
+        if (query.row !== null) {
+            tokenHeaders(c);
+            return pageResponse(c, rowAnswer(ctx, view));
+        }
+        const parts = await renderParts(inventoryFrame(ctx, view), inventoryBody(ctx, view), signal);
         tokenHeaders(c);
         return partsResponse(c, parts);
     });

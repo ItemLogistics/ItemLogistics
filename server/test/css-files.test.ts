@@ -12,8 +12,8 @@ import { layout } from '../src/pages/layout/index.ts';
 import { context, REPOSITORY_WEBROOT } from './pages-helpers.ts';
 
 const ORDER = ['site.css', 'accents.css', 'frame.css', 'parts.css', 'print.css', 'windows.css', 'ui.css', 'desk.css', 'item.css', 'phone.css'];
-/** Loaded by its own pages only, at the start of their body and so after the others (pages/sheet.ts, the pages of the reports and of the overview) */
-const OWN = ['dashboard.css', 'reports.css', 'settings.css'];
+/** Loaded by its own pages only, at the start of their body and so after the others (pages/sheet.ts, the pages of the reports, of the overview and of the inventory) */
+const OWN = ['dashboard.css', 'inventory.css', 'reports.css', 'settings.css'];
 const files = readdirSync(join(REPOSITORY_WEBROOT, 'css')).sort();
 
 test('no style sheet has more than 500 lines', () => {

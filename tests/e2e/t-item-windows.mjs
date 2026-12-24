@@ -25,11 +25,11 @@ for (const [role, p] of [['Viewer', viewer], ['Admin', page]]) {
   const names = () => p.locator('#inv-tbody tr:visible td:first-child').allInnerTexts();
   const all = await names(); await p.locator('th.sortable a').first().click(); await p.waitForURL(/[?&]sort=-name$/); await p.locator('#inv-tbody tr').first().waitFor();
   ok((await names()).join() !== all.join(), role + ': the list can be sorted');
-  await p.locator('#inv-q').fill('no such item'); await p.waitForFunction(() => ![...document.querySelectorAll('#inv-tbody tr')].some(r => r.offsetParent));
+  await p.locator('#desk-q').fill('no such item'); await p.waitForFunction(() => ![...document.querySelectorAll('#inv-tbody tr')].some(r => r.offsetParent));
   ok(true, role + ': the search box filters the list');
   await p.goto('/Inventory?open=' + item.id);
-  const title = p.locator('#itemDetailModal.show #modal-item-name');    // "Loading..." until the item is there
-  ok(await title.filter({ hasText: item.name }).waitFor({ timeout: WAIT_MS }).then(() => true, () => false), role + ': ?open= shows the item', item.name);
+  // The name is there at once, from the row; the rest once the item is read
+  ok(await p.locator('#item-panel:has(#modal-content:not(.d-none)) #modal-item-name', { hasText: item.name }).waitFor({ timeout: WAIT_MS }).then(() => true, () => false), role + ': ?open= shows the item', item.name);
 }
 ok(errors.length === 0, 'no script error', errors.join(' | '));
 
@@ -101,20 +101,20 @@ for (const wait of [0, 50, 150]) {
 await page.goto('/Inventory'); await page.evaluate(() => openAddItemModal());
 ok(await page.waitForFunction(() => document.activeElement?.id === 'add-name', null, { timeout: WAIT_MS }).then(() => true, () => false), 'add: the cursor starts in the name');
 
-// "Edit" after a booking in the window of an item: the edit window opens, and the list is loaded again when it closes
-const stock = () => db('select Quantity q from InventoryItems where Id=?', item.id)[0].q, editButton = page.locator('#itemDetailModal.show #btn-switch-edit');
+// "Edit" after a booking beside the list: the edit window opens, and the row shows the new number without a reload
+const stock = () => db('select Quantity q from InventoryItems where Id=?', item.id)[0].q, editButton = page.locator('#item-panel #btn-switch-edit');
 for (const way of ['cancelled', 'saved']) {
-  await page.goto('/Inventory?open=' + item.id); await editButton.waitFor(); await page.evaluate(() => { window.sameDocument = true; });
-  const before = stock(); await page.locator('#itemDetailModal button[onclick="handleRestock()"]').click();
+  await page.goto('/Inventory?item=' + item.id); await editButton.waitFor(); await page.evaluate(() => { window.sameDocument = true; });
+  const before = stock(); await page.locator('#item-panel button[onclick="handleRestock()"]').click();
   await page.locator('#modal-stat-qty', { hasText: new RegExp(`^${before + 1}$`) }).waitFor(); await editButton.click();
   const opened = await page.locator('#editItemModal.show #edit-form').waitFor({ timeout: WAIT_MS }).then(() => true, () => false);
   ok(opened, `edit after a booking: the edit window opens (${way})`); if (!opened) continue;
   if (way === 'saved') {
-    await page.locator('#edit-save-btn').click(); await editButton.waitFor();
-    ok(await page.evaluate(() => window.sameDocument === true), 'edit after a booking: saving leads back to the item');
-    await page.locator('#itemDetailModal .btn-close').first().click();
+    await page.locator('#edit-save-btn').click();
   } else await page.locator('#editItemModal [data-bs-dismiss=modal]').last().click();
-  await page.waitForFunction(() => !window.sameDocument && document.readyState === 'complete', null, { timeout: WAIT_MS }).catch(() => {});
+  await page.locator('#editItemModal').waitFor({ state: 'hidden' }); await editButton.waitFor();
+  await page.locator(`.inventory-row[data-item-id="${item.id}"] .il-c-av b`, { hasText: new RegExp(`^${before + 1}$`) }).waitFor({ timeout: WAIT_MS }).catch(() => {});
+  ok(await page.evaluate(() => window.sameDocument === true), `edit after a booking: no reload (${way})`);
   const row = await page.locator(`.inventory-row[data-item-id="${item.id}"]`).innerText();
   ok(stock() === before + 1 && row.split(/\s+/).includes(String(before + 1)), `edit after a booking: the list shows the new stock (${way})`, row.replace(/\s+/g, ' '));
 }

@@ -1,6 +1,7 @@
-// The window of an item, shown on every signed-in page: its frame, its head, the warnings, the stock and the tabs. The tab "General"
-// is in item-general.ts. inventory-detail.js and inventory-book.js fill it, with the parts of the modules that are on (item-*.js
-// in their folders).
+// The view of an item: its head, the warnings, the stock and the tabs, in one of two frames: the window that every signed-in page
+// opens over itself, or on /Inventory the panel beside the list. A page has one of them, so that no id is there twice. The tab
+// "General" is in item-general.ts. inventory-detail.js and inventory-book.js fill the view, with the parts of the modules that are on
+// (item-*.js in their folders); item-panel.js knows where it is shown.
 import { html, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
 import type { FrameFlags } from './flags.ts';
@@ -8,15 +9,23 @@ import { itemGeneral } from './item-general.ts';
 
 type Texts = PageContext['texts'];
 
+/** Closes the window. */
+const windowButtons = ({ t }: Texts): Html => html`<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${t('Close')}"></button>`;
+
+/** The panel shows the item over the whole width and back; the window that asks before an item is deleted is on its page only. */
+const panelButtons = ({ t }: Texts, canWrite: boolean): Html => html`${canWrite ? html`<button type="button" id="btn-delete-item" class="btn il-btn il-btn-sq d-none" onclick="confirmDelete(this)" title="${t('Delete')}" aria-label="${t('Delete')}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+              ` : ''}<button type="button" id="btn-item-wide" class="btn il-btn il-btn-sq" onclick="itemView.wide()" title="${t('Show wide')}" aria-label="${t('Show wide')}"><i class="bi bi-arrows-angle-expand" aria-hidden="true"></i></button>
+              <button type="button" id="btn-item-beside" class="btn il-btn il-btn-sq" onclick="itemView.back()" title="${t('Show beside the list')}" aria-label="${t('Show beside the list')}"><i class="bi bi-arrows-angle-contract" aria-hidden="true"></i></button>`;
+
 /** The picture with the way to the product data, the name, the buttons, and one line: kind, place, category, SKU, tags. */
-const itemHead = ({ t }: Texts): Html => html`<div class="modal-header il-item-head">
+const itemHead = ({ t }: Texts, buttons: Html): Html => html`<div class="modal-header il-item-head">
             <button type="button" id="modal-image-col" class="il-item-pic d-none" onclick="showMetadataInfo()" aria-label="${t('Product Details')}">
               <img id="modal-item-image" src="" alt="">
             </button>
             <h2 id="modal-item-name">${t('Loading...')}</h2>
             <div class="il-item-btns">
-              <a id="btn-switch-edit" class="btn il-btn d-none" href="#"><i class="bi bi-pencil"></i>${t('Edit')}</a>
-              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${t('Close')}"></button>
+              <a id="btn-switch-edit" class="btn il-btn d-none" href="#"><i class="bi bi-pencil"></i><span>${t('Edit')}</span></a>
+              ${buttons}
             </div>
             <div id="modal-info-col" class="il-item-line d-none">
               <span id="modal-stock-badge" class="il-st d-none"></span>
@@ -49,19 +58,19 @@ const itemStock = ({ t }: Texts): Html => html`<div id="modal-level"></div>
     figure('check', 'check', t('In check'), true)}${figure('maint', 'maint', t('In maintenance'), true)}${figure('lost', 'lost', t('Lost'), true)}${
     figure('min', 'min', t('Min Qty'), false)}</dl>`;
 
-export function itemDetail(ctx: PageContext, flags: FrameFlags): Html {
+/** What the scripts read of the role: Admin and Manager may write, they and Staff may book. */
+const rights = (flags: FrameFlags): Html => html`data-can-write="${flags.canWrite ? '1' : '0'}" data-can-book="${flags.canBookList ? '1' : '0'}"`;
+
+/** Below the head, the same in both frames. */
+function itemBody(ctx: PageContext, flags: FrameFlags): Html {
     const { t } = ctx.texts, canWrite = flags.canWrite ? '1' : '0';
-    return html`
-    <!-- Global item detail modal -->
-    <div class="modal fade il-item" id="itemDetailModal" tabindex="-1" aria-labelledby="modal-item-name" data-can-write="${canWrite}" data-can-book="${flags.canBookList ? '1' : '0'}">
-      <div class="modal-dialog modal-dialog-scrollable">
-        <div class="modal-content">
-          <div class="il-item-back">
-            <button type="button" class="btn il-btn il-btn-quiet" data-bs-dismiss="modal"><i class="bi bi-chevron-left"></i>${t('Back')}</button>
-          </div>
-          ${itemHead(ctx.texts)}
-          <div id="modal-view-body" class="modal-body">
+    return html`<div id="modal-view-body" class="modal-body">
             <div id="modal-alert" class="alert d-none" role="alert"></div>
+            <div id="item-typed" class="il-note d-none" role="alert"><i class="bi bi-pencil-square" aria-hidden="true"></i>
+              <div>${t('What was typed for this item is not booked yet.')}
+                <div class="d-flex flex-wrap gap-2 mt-2"><button type="button" id="item-keep" class="btn il-btn">${t('Keep editing')}</button><button type="button" id="item-discard" class="btn il-btn il-btn-quiet">${t('Discard')}</button></div>
+              </div>
+            </div>
             <div id="modal-loading">
               <div class="skeleton-block mb-3" style="height:18px"></div>
               <div class="skeleton-block mb-4" style="height:52px"></div>
@@ -154,12 +163,36 @@ export function itemDetail(ctx: PageContext, flags: FrameFlags): Html {
                 </div>
               </div>
             </div>
+          </div>`;
+}
+
+export function itemWindow(ctx: PageContext, flags: FrameFlags): Html {
+    return html`
+    <!-- Global item detail modal -->
+    <div class="modal fade il-item" id="itemDetailModal" tabindex="-1" aria-labelledby="modal-item-name" ${rights(flags)}>
+      <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="il-item-back">
+            <button type="button" class="btn il-btn il-btn-quiet" data-bs-dismiss="modal"><i class="bi bi-chevron-left"></i>${ctx.texts.t('Back')}</button>
           </div>
-          <div class="modal-footer d-none" id="modal-view-footer">
-            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('Close')}</button>
-          </div>
+          ${itemHead(ctx.texts, windowButtons(ctx.texts))}
+          ${itemBody(ctx, flags)}
         </div>
       </div>
     </div>
 `;
+}
+
+/** Beside the list of /Inventory. Until an item is chosen it says so; without the list (up to 899px) its first line leads back. */
+export function itemPanel(ctx: PageContext, flags: FrameFlags): Html {
+    const { t } = ctx.texts;
+    return html`
+    <section class="il-sheet il-item il-item-panel is-empty" id="item-panel" tabindex="-1" aria-label="${t('Item')}" ${rights(flags)}>
+          <div class="il-item-back">
+            <button type="button" class="btn il-btn il-btn-quiet" onclick="itemView.back()"><i class="bi bi-chevron-left"></i>${t('Back to the list')}</button>
+          </div>
+          <p class="il-item-none">${t('Choose an item from the list.')}</p>
+          ${itemHead(ctx.texts, panelButtons(ctx.texts, flags.canWrite))}
+          ${itemBody(ctx, flags)}
+    </section>`;
 }

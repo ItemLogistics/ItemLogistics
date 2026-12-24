@@ -109,6 +109,10 @@ test('framePage: the title, the active links and the return address of the langu
             '<a class="dropdown-item" href="/language/de?returnUrl={{return}}" hreflang="de">', '<a class="active" href="#tab">'],
         page: { title: 'Settings - ItemLogistics', active: ['/Settings'], returnUrl: '%2FSettings' },
     });
+    // The search of a list in the desk field: in page, only where there is one
+    const desk = value => framePage([`<input autocomplete="off" id="desk-q"${value} type="search">`]);
+    assert.deepEqual(desk(' value="a \\"b\\""'), { shell: desk('').shell, page: { title: null, active: [], returnUrl: null, search: 'a "b"' } });
+    assert.equal('search' in desk('').page, false);
     const html = title => page('').replace('<title>T</title>', `<title>${title}</title>`);
     const [a, b] = [fingerprint(html('A')), fingerprint(html('B'))];
     assert.equal(a.record.shell, b.record.shell, 'one shell for two titles');

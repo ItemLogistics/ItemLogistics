@@ -1,6 +1,6 @@
 // t-item-parts.mjs <port>: the item window and the edit window with the parts of the modules (#65 step 15j, #49). With all
 // modules on, with all off, and with each of kits, sds, cost, maintenance and jobs alone, a tool, a consumable and a kit are
-// opened in both: the page loads the scripts of the modules that are on and no other, each window shows their tabs and no
+// opened in both, the item window as the panel beside the list of the inventory and as the window over another page: the page loads the scripts of the modules that are on and no other, each window shows their tabs and no
 // other, no script fails and nothing asks for a module that is off. What a part does is done once while its module is alone
 // (a sheet shown, a cost and a schedule saved, a tool away for maintenance and back, a kit out and marked lost, the jobs of an
 // item filtered), and in every state an item and a kit are saved and a kit that is out comes back. A Viewer opens the three in
@@ -39,7 +39,12 @@ const kitOut = id => db('select CheckedInAt back, IsLost lost from KitCheckouts 
 
 const tabs = win => page.evaluate(win => [...document.querySelectorAll(`#${win} [data-bs-toggle=tab]`)].filter(b => b.checkVisibility()).map(b => b.id.match(/tab-(\w+)-btn/)[1]).join(), win);
 const start = async path => { await page.goto(path); await settled(page); };
-const view = async item => { await start('/Inventory?open=' + item.id); await page.locator('#modal-content').waitFor(); return page.locator('#itemDetailModal'); };
+// The view of an item: in the panel beside the list, or in the window over every other page
+let frame = 'item-panel';
+const view = async item => {
+  if (frame === 'item-panel') await start('/Inventory?open=' + item.id); else { await start('/Clients'); await page.evaluate(id => { openItemModal(id); }, item.id); }
+  await page.locator('#modal-content').waitFor(); await settled(page); return page.locator('#' + frame);
+};
 const edit = async item => { await start('/Inventory'); await page.evaluate(id => { openEditModal(id); }, item.id); await page.locator('#edit-form').waitFor(); await settled(page); return page.locator('#editItemModal'); };
 const tab = async (win, name) => { await win.locator(`[data-bs-toggle=tab][id$="-tab-${name}-btn"]`).click(); await win.locator(`.tab-pane.active[id$="-pane-${name}"]`).waitFor(); };
 
@@ -53,6 +58,7 @@ const WORK = {
     await start('/Inventory'); ok(await page.evaluate(() => typeof sdsCardHtml === 'function'), `${at}: the window for a new item has what it uses of this part`);
   },
   async cost(at) {
+    db("update ItemCosts set UnitCost='12.50' where InventoryItemId=?", tool.id);
     const form = await edit(tool); await tab(form, 'cost'); ok(await form.locator('#edit-cost-unit').inputValue() === '12.5', `${at}: the cost is in the form`, await form.locator('#edit-cost-unit').inputValue());
     await form.locator('#edit-cost-unit').fill('34.5'); await form.locator('#edit-cost-save-btn').click();
     ok(await until(() => Number(db('select UnitCost c from ItemCosts where InventoryItemId=?', tool.id)[0].c) === 34.5), `${at}: a cost is saved`);
@@ -80,18 +86,18 @@ const WORK = {
   },
 };
 
-for (const [at, on] of [['all on', [...PARTS, ...OTHERS]], ['all off', []], ...PARTS.map(m => [`${m} alone`, [m]])]) {
-  setModules(on); asked = []; errors = [];
+for (const [name, on] of [['all on', [...PARTS, ...OTHERS]], ['all off', []], ...PARTS.map(m => [`${m} alone`, [m]])]) for (const [where, id] of [['beside the list', 'item-panel'], ['window', 'itemDetailModal']]) {
+  const at = `${name}, ${where}`; frame = id; setModules(on); asked = []; errors = [];
   const has = m => on.includes(m), names = list => list.filter(Boolean).join();
   for (const [item, type] of [[tool, 'tool'], [consumable, 'consumable'], [kit, 'kit']]) {
     let win = await view(item);
     ok(await win.locator('#modal-item-name').innerText() === item.name && !await win.locator('#modal-alert').isVisible(), `${at}, ${type}: the item window shows it, no message`);
-    let shown = await tabs('itemDetailModal');
+    let shown = await tabs(frame);
     ok(shown === names(['general', 'details', has('sds') && 'safety', has('cost') && 'cost', has('maintenance') && type === 'tool' && 'maintenance', has('jobs') && type !== 'kit' && 'jobs']), `${at}, ${type}: its tabs are those of the modules that are on`, shown);
     if (type === 'kit') ok(await win.locator('#kit-co-by').count() === +has('kits') && await win.locator('button[onclick^="handleKitLost("]').count() > 0 === has('kits') && await win.locator('#kit-co-job').count() === +(has('kits') && has('jobs')),
       `${at}, kit: can be checked out and marked lost only while kits is on`);
     if (type === 'tool') {
-      const parts = await page.evaluate(() => [[...document.scripts].map(s => s.src.match(/\/js\/item-([\w-]+)\.js/)?.[1]).filter(name => name && name !== 'level').join(), itemParts.map(p => p.module).join()]);
+      const parts = await page.evaluate(() => [[...document.scripts].map(s => s.src.match(/\/js\/item-([\w-]+)\.js/)?.[1]).filter(name => name && !['level', 'panel'].includes(name)).join(), itemParts.map(p => p.module).join()]);
       ok(parts[0] === names(PARTS.filter(has)) && parts[1] === parts[0], `${at}: the scripts of the modules that are on, no other`, parts.join(' | '));
     }
     win = await edit(item); shown = await tabs('editItemModal');
@@ -103,8 +109,8 @@ for (const [at, on] of [['all on', [...PARTS, ...OTHERS]], ['all off', []], ...P
     await win.locator('#edit-min-quantity').fill(String(before.least + 1)); await win.locator('#edit-save-btn').click();
     ok(await until(() => row().least === before.least + 1) && row().q === before.q && row().partial === before.partial, `${at}, ${type}: is saved`, JSON.stringify(row())); await settled(page);
   }
-  const id = putOut(), win = await view(kit); await win.locator(`button[onclick="handleKitCheckin(${id})"]`).click();
-  ok(await until(() => kitOut(id).back !== null) && !kitOut(id).lost && await win.locator('#modal-alert.alert-success').waitFor({ timeout: 60000 }).then(() => true, () => false), `${at}: a kit that is out comes back`);
+  const away = putOut(), win = await view(kit); await win.locator(`button[onclick="handleKitCheckin(${away})"]`).click();
+  ok(await until(() => kitOut(away).back !== null) && !kitOut(away).lost && await win.locator('#modal-alert.alert-success').waitFor({ timeout: 60000 }).then(() => true, () => false), `${at}: a kit that is out comes back`);
   await settled(page);
   if (on.length === 1) await WORK[on[0]](at);
   const strange = asked.filter(({ path }) => { const m = path.match(OWN), key = m && (m[1] ?? m[2]); return key && !has(OWNER[key] ?? key); }), bad = asked.filter(r => r.status >= 400);
@@ -123,7 +129,7 @@ putOut();
 for (const [at, on] of [['all on', [...PARTS, ...OTHERS]], ['kits alone', ['kits']]]) {
   setModules(on);
   for (const [item, type] of [[tool, 'tool'], [consumable, 'consumable'], [kit, 'kit']]) {
-    await viewer.goto('/Inventory?open=' + item.id); await viewer.locator('#itemDetailModal.show').waitFor(); await settled(viewer);
+    await viewer.goto('/Inventory?open=' + item.id); await viewer.locator('#item-panel:not(.is-empty) #modal-content').waitFor(); await settled(viewer);
     ok(await viewer.locator('#modal-content').isVisible() && await viewer.locator('#modal-item-name').innerText() === item.name && !await viewer.locator('#modal-alert').isVisible(), `${at}, ${type}: a Viewer sees it, no message`);
     if (type === 'kit') ok((await viewer.locator('#actions-kit').innerText()).includes('Kim') && await viewer.locator('#actions-kit').locator('button, input').count() === 0, `${at}, kit: a Viewer sees who has one, without a control`);
   }

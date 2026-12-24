@@ -8,7 +8,7 @@ import { isInRole, type PageContext } from '../context.ts';
 import { FIELD_NAME, mask } from '../../signin/csrf.ts';
 import { deskField } from './desk.ts';
 import { frameFlags } from './flags.ts';
-import type { Active } from './index.ts';
+import type { Active, Page } from './index.ts';
 
 /** The name each language shows itself by (Texts.Languages). */
 export const LANGUAGE_NAMES: Readonly<Record<string, string>> = { en: 'English', de: 'Deutsch' };
@@ -74,7 +74,7 @@ function userMenu(ctx: PageContext, raw: Uint8Array | null): Html {
 }
 
 /** From <div id="app-wrapper"> to the opening <main> of a signed-in visitor's frame. */
-export function nav(ctx: PageContext, active: Active | null, raw: Uint8Array | null): Html {
+export function nav(ctx: PageContext, { active, search = null }: Page, raw: Uint8Array | null): Html {
     const { t } = ctx.texts;
     const update = ctx.shell.update;
     const pages = pageLinks(ctx, active, 'topnav-link');
@@ -87,7 +87,7 @@ export function nav(ctx: PageContext, active: Active | null, raw: Uint8Array | n
                     ${mark(42)}
                     <span>${APP_NAME}</span>
                 </a>
-                ${deskField(ctx)}
+                ${deskField(ctx, search)}
                 <div class="desk-tools">
                     ${update === null ? '' : html`
                     <a href="${update.url}" target="_blank" class="topnav-btn topnav-update" title="${t('v{0} available', update.version)}">

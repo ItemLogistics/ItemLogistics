@@ -1,0 +1,222 @@
+<div class="il-chips">
+<div aria-label="Status" role="group">
+<a aria-current="true" class="il-chip" data-keep-search="" href="/Inventory?q=nothing-has-this">
+"Alle 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing-has-this&state=low">
+"Knapp 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing-has-this&state=exp">
+"Abgelaufen oder läuft bald ab 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing-has-this&state=lost">
+"Verloren 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing-has-this&state=check">
+"In Prüfung 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing-has-this&state=out">
+"Ausgeliehen 0"
+</a>
+</div>
+<div aria-label="Art" role="group">
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing-has-this&type=reusable">
+<i aria-hidden="true" class="bi bi-arrow-repeat">
+</i>
+"Mehrweg 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing-has-this&type=consumable">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Verbrauch 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?q=nothing-has-this&type=kit">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+"Kit 0"
+</a>
+</div>
+</div>
+<table>
+<tbody>
+<tr class="inventory-row il-row" data-item-id="3" data-search="Cable Tester TL-CABLE Workbench Tools fragile">
+<td class="il-c-name">
+<button class="il-inv-name" type="button">
+<span class="il-inv-kind" title="Mehrweg">
+<i aria-hidden="true" class="bi bi-arrow-repeat">
+</i>
+<span class="visually-hidden">
+"Mehrweg"
+</span>
+</span>
+<span class="il-inv-text">
+<span class="il-inv-title">
+<b title="Cable Tester">
+"Cable Tester"
+</b>
+</span>
+<small class="il-inv-wide">
+"TL-CABLE · Tools"
+</small>
+<small class="il-inv-short">
+"Workbench · TL-CABLE"
+</small>
+</span>
+</button>
+</td>
+<td class="il-c-type">
+"Mehrweg"
+</td>
+<td class="il-c-cat">
+"Tools"
+</td>
+<td class="il-c-sku">
+"TL-CABLE"
+</td>
+<td class="il-c-loc">
+"Workbench"
+</td>
+<td class="il-c-qty">
+"2"
+</td>
+<td class="il-c-av">
+<b class="il-num il-warn">
+"1"
+</b>
+"von 2 verfügbar"
+</td>
+<td class="il-c-min">
+"1"
+</td>
+<td class="il-c-exp">
+"-"
+</td>
+<td class="il-c-st" title="Knapp, Ausgeliehen">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+<span>
+"Knapp"
+</span>
+</span>
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+<span>
+"Ausgeliehen"
+</span>
+</span>
+</td>
+</tr>
+<tr class="inventory-row il-row" data-item-id="1" data-search="Cable Ties 200 mm CT-200 Shelf A Cables">
+<td class="il-c-name">
+<button class="il-inv-name" type="button">
+<span class="il-inv-kind" title="Verbrauch">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+<span class="visually-hidden">
+"Verbrauch"
+</span>
+</span>
+<span class="il-inv-text">
+<span class="il-inv-title">
+<b title="Cable Ties 200 mm">
+"Cable Ties 200 mm"
+</b>
+</span>
+<small class="il-inv-wide">
+"CT-200 · Cables"
+</small>
+<small class="il-inv-short">
+"Shelf A · CT-200"
+</small>
+</span>
+</button>
+</td>
+<td class="il-c-type">
+"Verbrauch"
+</td>
+<td class="il-c-cat">
+"Cables"
+</td>
+<td class="il-c-sku">
+"CT-200"
+</td>
+<td class="il-c-loc">
+"Shelf A"
+</td>
+<td class="il-c-qty">
+"900"
+</td>
+<td class="il-c-av">
+<b class="il-num">
+"900"
+</b>
+"verfügbar"
+</td>
+<td class="il-c-min">
+"200"
+</td>
+<td class="il-c-exp">
+"-"
+</td>
+<td class="il-c-st">
+</td>
+</tr>
+<tr class="inventory-row il-row" data-item-id="4" data-search="Network Kit KIT-NET Workbench Tools">
+<td class="il-c-name">
+<button class="il-inv-name" type="button">
+<span class="il-inv-kind" title="Kit">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+<span class="visually-hidden">
+"Kit"
+</span>
+</span>
+<span class="il-inv-text">
+<span class="il-inv-title">
+<b title="Network Kit">
+"Network Kit"
+</b>
+</span>
+<small class="il-inv-wide">
+"KIT-NET · Tools"
+</small>
+<small class="il-inv-short">
+"Workbench · KIT-NET"
+</small>
+</span>
+</button>
+</td>
+<td class="il-c-type">
+"Kit"
+</td>
+<td class="il-c-cat">
+"Tools"
+</td>
+<td class="il-c-sku">
+"KIT-NET"
+</td>
+<td class="il-c-loc">
+"Workbench"
+</td>
+<td class="il-c-qty">
+"1"
+</td>
+<td class="il-c-av">
+<b class="il-num">
+"1"
+</b>
+"verfügbar"
+</td>
+<td class="il-c-min">
+"0"
+</td>
+<td class="il-c-exp">
+"-"
+</td>
+<td class="il-c-st">
+</td>
+</tr>
+</tbody>
+</table>

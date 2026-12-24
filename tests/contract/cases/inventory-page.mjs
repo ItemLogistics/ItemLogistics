@@ -6,6 +6,8 @@ import { FIXTURES as F } from '../lib/fixtures.mjs';
 const ADMIN = { identities: ['admin'] };
 const ROLES = { identities: ['admin', 'viewer'] };
 const odd = (name, path, more = {}) => ({ name, path, route: '/Inventory', fingerprint: true, ...ADMIN, ...more });
+// An answer without the frame, recorded as a whole
+const part = (name, query, more = {}) => odd(name, `/Inventory?${query}`, { fingerprint: { whole: true }, ...more });
 const head = (name, path) => ({ name: `head-${name}`, method: 'HEAD', path, statusOnly: true });
 
 export default [
@@ -37,6 +39,15 @@ export default [
     odd('open-missing', `/Inventory?open=${F.missing}`),
     odd('open-negative', '/Inventory?open=-1'),
     odd('open-viewer', `/Inventory?open=${F.item.tester}`, { identities: ['admin', 'viewer', 'staff'] }),
+    // The item beside the list (#199, U6); ?open= shows it wide
+    odd('item', `/Inventory?item=${F.item.tester}`, { identities: ['admin', 'viewer', 'staff'] }),
+    odd('item-missing', `/Inventory?item=${F.missing}`),
+    odd('item-text', '/Inventory?item=abc'),
+    // Only the row of an item and the numbers of the chips, whatever the filters say about it: no page, the same headers
+    part('row', `row=${F.item.tester}`, { identities: ['anonymous', 'admin', 'viewer', 'staff', 'apikey'] }),
+    part('row-kit', `q=nothing-has-this&row=${F.item.kit}`, { module: 'kits' }),
+    part('row-missing', `row=${F.missing}`),
+    part('row-text', 'row=abc'),
     // The import of a file with long refused cells sends the browser to such an address
     { name: 'result-too-long', path: `/Inventory?importResult=${'x'.repeat(9000)}`, route: '/Inventory', ...ADMIN, statusOnly: true },
 

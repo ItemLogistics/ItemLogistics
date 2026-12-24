@@ -361,7 +361,6 @@
     .il-inv-table th.il-c-loc { width: 150px; }
     .il-inv-table th.il-c-av { width: 128px; }
     .il-inv-table th.il-c-st { width: 190px; }
-    .il-inv-table th.il-c-del { width: 60px; }
     .il-inv-table .il-c-st { padding-left: 20px; }
 
     .il-row { height: 50px; cursor: pointer; transition: background-color .12s; }
@@ -391,18 +390,17 @@
     @container (max-width: 639.98px) {
         .il-inv-order { gap: 8px; }
         .il-inv-search, .il-inv-sort { flex: 1 0 100%; }
-        .il-inv-count { order: 1; padding: 0 4px; }
+        .il-inv-count { padding: 0 4px; }
         .il-inv-sort select[name="category"] { margin-right: 0; }
         .il-inv-sort .form-select { flex: 1 1 0; }
         .il-inv-sort label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
         .il-inv-table, .il-inv-table > tbody { display: block; }
         .il-inv-table > thead { display: none; }
-        .il-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; height: auto; min-height: 60px; padding: 6px 4px 6px 12px; border-top: 1px solid var(--il-line); }
+        .il-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: auto; min-height: 60px; padding: 6px 12px; border-top: 1px solid var(--il-line); }
         .il-inv-table > tbody > .il-row > td { padding: 0; border: 0; }
         .il-inv-table .il-c-loc { display: none; }
-        .il-c-name, .il-c-del { grid-row: 1 / 3; }
+        .il-c-name { grid-row: 1 / 3; }
         .il-c-name { grid-column: 1; }
-        .il-c-del { grid-column: 3; }
         .il-row .il-c-av, .il-row .il-c-st { grid-column: 2; padding-left: 10px !important; text-align: right; }
         .il-row .il-c-av:has(+ * + * + .il-c-st:empty) { grid-row: 1 / 3; }
         .il-row .il-c-st:empty { display: none; }
@@ -430,7 +428,7 @@
     .il-inv-head .il-btn { --bs-btn-padding-x: 11px; }
 }
 @media print {
-    .il-chips, .il-inv-head > div, .il-inv-order, .il-inv-pager, .il-inv-kind, .il-inv-text small, .il-c-del { display: none; }
+    .il-chips, .il-inv-head > div, .il-inv-order, .il-inv-pager, .il-inv-kind, .il-inv-text small { display: none; }
     .il-inv { border: 0; }
     .il-inv-table > * > tr > * { padding: 3px 5px; }
     .il-inv-table .ghs-pictogram { width: 14px; height: 14px; margin-left: 3px; }

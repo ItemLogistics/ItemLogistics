@@ -69,9 +69,10 @@ if (!window.isSecureContext) {
     scanBtn.innerHTML = '<i class="bi bi-camera"></i>' + t('Open Camera');
 }
 
-window.openScannerModal = function (sku) {
+// from.item: the item that was shown when the code was scanned, which the label of a location can take
+window.openScannerModal = function (sku, from) {
     resetScanner();
-    lastItem = null;
+    lastItem = from && from.item || null;
     unbooked = nothingUnbooked;
     bsModal = bsModal || new bootstrap.Modal(modalEl);
     bsModal.show();

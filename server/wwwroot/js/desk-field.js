@@ -18,6 +18,11 @@
 //                              with the arrows; picked(): it was chosen with the arrows, or the hits are those of an Enter,
 //                              so that the next Enter opens it
 //   quiet()                    forgets a search on its way and closes the hits. clear(): the text goes as well
+//
+// On /Inventory it is the search of the list (inventory-list.js): what is typed filters the rows, the arrows go through them, and no
+// hits lie over them. A code that was scanned leaves the list as it is: list.keep(text) forgets it as a search, text is what was
+// searched for before it, and clear() puts that back. code(text): text is such a code; text(): what is searched for in the list;
+// list: that one, null on any other page.
 (function () {
     var MOST = 7;       // hits shown
     var CLIENTS = 2;    // of them kept for clients, when items fill the list
@@ -27,6 +32,7 @@
     var list = document.getElementById('desk-list'), note = document.getElementById('desk-note'), said = document.getElementById('desk-said');
     var hits = [], at = -1, of = null, byHand = false, similar = false, timer = null;
     var no = 0;         // only the answer to the last question counts
+    var inList = !!document.querySelector('#inv-filters'), scanned = null;
 
     function open(is) {
         box.hidden = !is;
@@ -34,7 +40,13 @@
         if (!is) field.removeAttribute('aria-activedescendant');
     }
     function quiet() { clearTimeout(timer); no++; open(false); }
-    function clear() { quiet(); field.value = ''; hits = []; of = null; }
+    function clear() {
+        quiet();
+        hits = [];
+        of = scanned = null;
+        field.value = inList ? inventoryList.text() : '';
+        if (field.value && document.activeElement === field) field.select();    // the next scan replaces it
+    }
 
     function mark(next) {
         at = next;
@@ -148,15 +160,18 @@
     field.addEventListener('input', function () {
         clearTimeout(timer);
         no++;
+        scanned = null;
+        if (inList) { open(false); inventoryList.filter(field.value); return; }
         if (field.value.trim().length < LEAST) open(false); else timer = setTimeout(search, PAUSE);
     });
-    function again() { if (!box.hidden) return; if (of !== null && of === field.value.trim()) { open(true); if (at >= 0) mark(at); } else search(); }
+    function again() { if (!box.hidden || inList) return; if (of !== null && of === field.value.trim()) { open(true); if (at >= 0) mark(at); } else search(); }
     field.addEventListener('click', again);
     field.addEventListener('keydown', function (e) {
         if (e.isComposing) return;
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
-            if (box.hidden) again();
+            if (inList && box.hidden) inventoryList.move(e.key === 'ArrowDown' ? 1 : -1);
+            else if (box.hidden) again();
             else if (hits.length) { mark((e.key === 'ArrowDown' ? at + 1 : Math.max(at, 0) + hits.length - 1) % hits.length); byHand = true; }
         }
     });
@@ -164,7 +179,9 @@
     field.parentNode.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape' || box.hidden && !field.value) return;
         e.preventDefault();
-        if (box.hidden) clear(); else { quiet(); field.focus(); }
+        if (!box.hidden) { quiet(); field.focus(); return; }
+        clear();
+        if (inList) { field.value = ''; inventoryList.filter(''); }
     });
 
     // The cursor stays in the field while a hit is pressed
@@ -179,6 +196,10 @@
     window.deskField = {
         find: find, show: show, say: say, quiet: quiet, clear: clear,
         marked: function (text) { return !box.hidden && of === text && (byHand || !similar) ? hits[at] : undefined; },
-        picked: function () { return byHand; }
+        picked: function () { return byHand; },
+        list: inList ? { hit: function (text) { return inventoryList.hit(text); }, ask: function (text) { return inventoryList.ask(text); },
+            text: function () { return inventoryList.text(); }, keep: function (text) { inventoryList.keep(text); } } : null,
+        code: function (text) { scanned = text; },
+        text: function () { var text = field.value.trim(); return inList && text === scanned ? inventoryList.text() : text; }
     };
 }());

@@ -65,15 +65,15 @@ function cells(page: string, name: string): string[] {
     return [...row.matchAll(/<td\b[^>]*>(.*?)<\/td>/gs)].map((m) => m[1]!.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim());
 }
 
-test('every signed-in role reads the list; the windows, the buttons and the delete cell are for Admin and Manager', async (t) => {
+test('every signed-in role reads the list; the windows and the buttons are for Admin and Manager', async (t) => {
     const { page } = serve(database(t));
     for (const roles of ROLES) {
         const text = await page('/Inventory', { roles });
         assert.deepEqual(names(text), ['Drill', 'Glue', 'Saw', 'Set', 'Tape'], roles);
-        for (const part of ['openAddItemModal()', 'id="addItemModal"', 'id="importModal"', 'id="metadataExplorerModal"', 'id="deleteModal"', 'confirmDelete(this)', 'inventory-add.js'])
+        for (const part of ['openAddItemModal()', 'id="addItemModal"', 'id="importModal"', 'id="metadataExplorerModal"', 'id="deleteModal"', 'id="btn-delete-item"', 'inventory-add.js'])
             assert.equal(text.includes(part), WRITERS.includes(roles), `${roles} ${part}`);
         assert.ok(text.includes('<span>5 items</span>'));
-        assert.equal(cells(text, 'Glue').length, 11, 'the last cell is empty, not missing');
+        assert.equal(cells(text, 'Glue').length, 10);
     }
     assert.match(await page('/Inventory', { lang: 'de' }), /<title>Inventar - ItemLogistics<\/title>/);
 });
@@ -178,16 +178,55 @@ test('a hazard name gives its picture, the special words before the general ones
     assert.deepEqual(words('server/wwwroot/js/site.js'), ours);
 });
 
-test('?open= names the item of the window, ?importResult= shows a message as text', async (t) => {
+test('?item= and ?open= name the item beside the list or wide, ?importResult= shows a message as text', async (t) => {
     const { page } = serve(database(t));
     for (const [query, open] of [['', null], ['?open=2', '2'], ['?open=99', '99'], ['?open=-1', '-1'], ['?open=x', null], ['?open=2147483648', null], ['?open=1%22', null]] as const)
-        assert.equal((await page(`/Inventory${query}`)).match(/data-open-item="([^"]*)"/)?.[1] ?? null, open, query);
+        for (const [asked, isWide] of [[query, open !== null], [query.replace('open', 'item'), false]] as const) {
+            const split = /<div class="il-split( is-wide)?"(?: data-item="([^"]*)")?>/.exec(await page(`/Inventory${asked}`))!;
+            assert.deepEqual([split[2] ?? null, split[1] !== undefined], [open, isWide], asked);
+        }
     for (const [result, colour, text] of [['ok:3 items: imported', 'success', '3 items: imported'], ['warn:One', 'warning', 'One'], ['error:Two', 'danger', 'Two'], ['Three', 'danger', 'Three'],
         ['ok:<b>x</b>', 'success', '&lt;b&gt;x&lt;/b&gt;']] as const) {
         const shown = (await page(`/Inventory?importResult=${encodeURIComponent(result)}`)).match(/<div class="alert alert-(\w+) alert-dismissible fade show">\s*(.*?)\s*<button/s)!;
         assert.deepEqual(shown.slice(1), [colour, text], result);
     }
     assert.ok(!(await page('/Inventory?importResult=%20')).includes('alert-dismissible fade show'));
+});
+
+test('?row= answers the row of an item and those that share its stock, with the numbers of the chips, to who may read the page', async (t) => {
+    const file = database(t), { page, send } = serve(file);
+    const chips = (text: string) => [...text.matchAll(/<a class="il-chip"[^>]*>(?:<i[^>]*><\/i>)?([^<]*)<\/a>/g)].map((m) => m[1]!);
+    for (const roles of ROLES) {
+        const text = await page('/Inventory?row=2', { roles }), whole = await page('/Inventory', { roles });
+        assert.deepEqual([names(text), /<html|<script|af-token/.test(text)], [['Drill'], false], roles);
+        assert.deepEqual(cells(text, 'Drill'), cells(whole, 'Drill'), roles);
+        assert.deepEqual(chips(text), chips(whole), roles);
+    }
+    // The set is built from the glue: a booking of one changes what is available of the other
+    assert.deepEqual([names(await page('/Inventory?row=1')).toSorted(), names(await page('/Inventory?row=4')).toSorted()], [['Glue', 'Set'], ['Glue', 'Set']]);
+    // The filters decide on the numbers, not on the row: it stays until the next filter
+    const filtered = await page('/Inventory?q=tape&state=low&row=2'), list = await page('/Inventory?q=tape&state=low');
+    assert.deepEqual([names(filtered), chips(filtered)], [['Drill'], chips(list)]);
+    assert.deepEqual(names(await page('/Inventory?row=99')), [], 'an item that is gone has no row');
+    assert.deepEqual(names(await page('/Inventory?row=x')).length, 5, 'no number: the page');
+    const row = await send('/Inventory?row=2'), whole = await send('/Inventory');
+    for (const name of ['cache-control', 'content-type']) assert.equal(row.headers.get(name), whole.headers.get(name), name);
+    assert.equal((await send('/Inventory?row=2', { roles: null })).status, (await send('/Inventory', { roles: null })).status);
+    assert.match(await page('/Inventory?row=1', { lang: 'de' }), /Verbrauch/);
+});
+
+test('the item is shown in a panel beside the list, not in a window as well, and the search of the list is the desk field', async (t) => {
+    const { page } = serve(database(t));
+    for (const roles of ROLES) {
+        const text = await page('/Inventory?q=%22zeb%22', { roles });
+        assert.deepEqual([text.split('id="item-panel"').length, text.includes('id="itemDetailModal"'), text.split('id="modal-item-name"').length], [2, false, 2], roles);
+        assert.equal(/<input\b[^>]*\bid="desk-q"[^>]*>/.exec(text)?.[0].match(/\bvalue="([^"]*)"/)?.[1], '&quot;zeb&quot;', roles);
+        assert.equal(text.includes('id="inv-q"'), false);
+        assert.equal(/<section[^>]*id="item-panel"[^>]*>/.exec(text)![0].includes('data-can-write="1"'), WRITERS.includes(roles), roles);
+    }
+    const other = serve(signinDb(t));    // without an item there is no list, and the window as on every other page
+    const empty = await other.page('/Inventory');
+    assert.deepEqual([empty.includes('id="item-panel"'), empty.includes('id="itemDetailModal"')], [false, true]);
 });
 
 test('without an item: only who has the window is offered to add one', async (t) => {

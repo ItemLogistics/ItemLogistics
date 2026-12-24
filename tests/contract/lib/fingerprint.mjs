@@ -12,7 +12,7 @@
 //
 // Split: the shell is everything but the inside of the first <main> ({{body}}) and what follows the last script of the
 // frame (scanner.js signed in, else pwa.js) up to </body> ({{scripts}}), and but what the frame takes from the page and
-// the sign-in (framePage: the title, the active link, the return address of the language links, the user's name), kept
+// the sign-in (framePage: the title, the active link, the return address of the language links, the search in the desk field, the user's name), kept
 // in the record as page. A page without the frame (its template never calls layout()) is fingerprinted whole: the page is the shell, body and scripts are "".
 //
 // Options (the `fingerprint` of a case):
@@ -232,9 +232,9 @@ const LINE_ATTR = / ([^\s=]+)=("(?:[^"\\]|\\.)*")/g;
 // serves every page and every user of a role, language and module state: the title (the text in <title>, {{title}}),
 // the page the language links return to ({{return}}), the links marked active (the class "active" taken off a link to
 // a page, and its aria-current="page"), and the signed-in user's name: the text of the user menu (the first <span class="dropdown-header">,
-// {{user-menu}}) and data-name of #scan-list-box ({{user-name}}). They are kept in the record as page: { title,
-// active: [hrefs], returnUrl[, user: { menu, name }] } (user only when the frame shows a name, each null where it does
-// not), so they are compared all the same.
+// {{user-menu}}) and data-name of #scan-list-box ({{user-name}}), and the search of the list in the desk field (value of
+// #desk-q, the attribute is taken off). They are kept in the record as page: { title, active: [hrefs], returnUrl[, search]
+// [, user: { menu, name }] } (user only when the frame shows a name, each null where it does not), so they are compared all the same.
 export function framePage(lines) {
     const page = { title: null, active: [], returnUrl: null };
     const user = { menu: null, name: null };
@@ -257,6 +257,11 @@ export function framePage(lines) {
                 user.name = JSON.parse(name[2]);
                 out = out.replace(name[0], ` data-name=${JSON.stringify(USER_NAME)}`);
             }
+        }
+        const search = out.startsWith('<input ') && out.includes(' id="desk-q"') && [...out.matchAll(LINE_ATTR)].find(a => a[1] === 'value');
+        if (search) {
+            page.search = JSON.parse(search[2]);
+            out = out.replace(search[0], '');
         }
         const back = out.match(LANGUAGE_LINK);
         if (back) {

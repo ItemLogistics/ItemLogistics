@@ -73,7 +73,7 @@ function nodePage(path) {
     return { pattern, template: new URL(`../../server/src/${file}`, import.meta.url) };
 }
 
-test('fingerprints: whole for exactly the pages whose template has no frame', () => {
+test('fingerprints: whole for exactly the pages whose template has no frame, and for a row of the inventory alone', () => {
     const cases = [...areas.flatMap(a => a.cases), ...writes.flatMap(a => a.cases)].filter(c => c.fingerprint);
     assert.ok(cases.length > 0);
     for (const c of cases) {
@@ -83,7 +83,7 @@ test('fingerprints: whole for exactly the pages whose template has no frame', ()
         assert.ok(page, `${c.name}: ${c.path} is no page of the route table`);
         assert.ok(existsSync(page.template), `${c.name}: no template ${page.template.pathname}`);
         const noFrame = !/\blayout\(/.test(readFileSync(page.template, 'utf8'));
-        assert.equal(!!c.fingerprint.whole, noFrame, `${c.name}: ${c.path} ${noFrame ? 'has no frame, so whole' : 'has the frame, not whole'}`);
+        assert.equal(!!c.fingerprint.whole, noFrame || /[?&]row=/.test(c.path), `${c.name}: ${c.path} ${noFrame ? 'has no frame, so whole' : 'has the frame, not whole'}`);
     }
 });
 

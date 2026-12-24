@@ -8,6 +8,8 @@
 //   - a member more in an answer that MEMBERS has
 //   - a record or a file of records more or less that NAMES has, with the parts of a page only those name, and an empty value in a
 //     new column it names
+//   - a page with a frame of its own from now on (NAMES has its link in the navigation as `apart`): it is drawn anew as well, and each
+//     shell of before is replaced by exactly one more there
 //   - in a record of CHANGED what stands there, with the parts of a page that came or went with it
 //   - a page drawn anew, in the records NAMES has as `anew`: its h1, the entries of its digest, its script parts and its body, but
 //     not its status, headers, title, shell and what else its record holds
@@ -27,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 /** What a page digest may lose and gain in this change, and what may move, by part: the exact entries, a form as its JSON text. */
 export const ENTRIES = {
     nav: { lost: [], gained: [] },
-    buttons: { lost: [], gained: [] },
+    buttons: { lost: ['Close', 'Schließen'], gained: ['Keep editing #item-keep', 'Weiter bearbeiten #item-keep', 'Discard #item-discard', 'Verwerfen #item-discard'] },
     headings: { lost: [], gained: [] },
     forms: { lost: [], gained: [] },
     tabs: { lost: [], gained: [] },
@@ -35,18 +37,23 @@ export const ENTRIES = {
 };
 
 /** The members an answer may gain in this change, each only in an object that also has the member named after it. */
-export const MEMBERS = {};
+export const MEMBERS = { search: 'returnUrl' };
 
 /**
  * The assets, the records ("file: record", or "file: name|" for a case with every identity) and the files of records that came
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    assets: { lost: [], gained: ['/js/scan-pieces.js'] },
-    records: { lost: [], gained: [] },
+    assets: { lost: [], gained: ['/css/inventory.css', '/js/item-panel.js'] },
+    records: { lost: [], gained: ['item', 'item-missing', 'item-text', 'row', 'row-kit', 'row-missing', 'row-text'].map(name => `inventory-page.json: ${name}|`)
+        .concat(['all-inventory-page', 'kits'].map(off => `modules-off-${off}.json: inventory-page/row-kit|`)) },
     files: { lost: [], gained: [] },
-    anew: [],
+    // The digests of the inventory (U6); its fingerprints are those of `apart`
+    anew: [...['inventory', 'inventory-category', 'inventory-search', 'inventory-open'].map(name => `pages.json: ${name}|`), 'modules-off-all-pages.json: pages/inventory|',
+        ...['kits', 'lookup', 'numbers', 'sds'].map(off => `modules-off-${off}.json: pages/inventory|`)],
     bodies: [], columns: {},
+    // The list of the inventory (U6): the item stands beside it, so its frame has no window for one, and the desk field is its search
+    apart: ['/Inventory'],
 };
 const listed = (list, name) => list.some(n => n === name || (n.endsWith('|') && name.startsWith(n)));
 
@@ -122,7 +129,9 @@ export function compareValue(was, now, shells, entries = ENTRIES, path = '', { n
     if (Object.keys(was).join('\n') !== Object.keys(now).filter(key => !more.includes(key)).join('\n')) return [`${path || 'the record'}: other fields`];
     const digest = isDigest(was) && isDigest(now);
     return Object.keys(was).flatMap(key => {
-        const at = path ? `${path}.${key}` : key;
+        const at = path ? `${path}.${key}` : key, apart = shells.apart && /(^|\.)fingerprint$/.test(path) && now.page?.active.some(link => NAMES.apart?.includes(link));
+        if (apart && key === 'shell') return pair(was[key], now[key], shells.apart);
+        if (apart && (key === 'body' || key === 'scripts')) { shells.drawn.add(was[key]).add(now[key]); return []; }
         if (key === 'shell' && /(^|\.)fingerprint$/.test(path)) return pair(was[key], now[key], shells);
         if (key === 'body' && /(^|\.)fingerprint$/.test(path)) {
             if (now[key] && shells.replaced?.get(was[key]) === now[key]) return [];
@@ -170,7 +179,7 @@ export function compareNames(was, now, allowed, prefix = '') {
 
 /**
  * One file of records (the text of before and of now); null for a file that was not there. named collects the bodies that may come
- * or go: those of the records NAMES and CHANGED have; shells.more, if there, the shells of a file that came.
+ * or go: those of the records NAMES and CHANGED have; shells.more, if there, the shells of a file or a record that came.
  */
 export function compareFile(file, was, now, shells, entries = ENTRIES, names = NAMES, named = new Set(), changed = CHANGED) {
     if (was === null && now !== null && names.files?.gained.includes(file)) { partsOf(JSON.parse(now), 'shell', shells.more ?? new Set()); partsOf(JSON.parse(now), 'body', named); return []; }
@@ -179,7 +188,9 @@ export function compareFile(file, was, now, shells, entries = ENTRIES, names = N
     const assets = (a, b, at) => compareNames(Object.keys(a), Object.keys(b), names.assets).map(p => `${at}: ${p}`);
     if (file === 'assets.json') return assets(before, after, file);
     const both = Object.keys(before).filter(key => key in after), isAnew = key => listed(names.anew ?? [], `${file}: ${key}`);
-    for (const key of Object.keys(after)) if (!(key in before) && listed(names.records.gained, `${file}: ${key}`)) partsOf(after[key], 'body', named);
+    for (const key of Object.keys(after)) if (!(key in before) && listed(names.records.gained, `${file}: ${key}`)) {
+        partsOf(after[key], 'body', named); partsOf(after[key], 'shell', shells.more ?? new Set());
+    }
     for (const { record, by } of changed) for (const key of both.filter(k => `${file}: ${k}`.startsWith(record)))
         [before[key], after[key]] = without(by, before[key], after[key], named);
     return [
@@ -191,16 +202,16 @@ export function compareFile(file, was, now, shells, entries = ENTRIES, names = N
 }
 
 /** The shells: each of before has one of now, and the other way round, and the folder holds just those the records name;
- *  shells.more holds those a new file names. */
+ *  shells.more holds those a new file or record names, shells.apart the pairs of the pages with a frame of their own. */
 export function compareShells(shells, wasFiles, nowFiles) {
     const problems = [], back = new Map();
-    for (const [was, list] of shells) {
+    for (const [was, list] of [...shells, ...shells.apart ?? []]) {
         if (list.size !== 1) problems.push(`shell ${was} became ${[...list].join(' and ')}`);
         for (const now of list) back.set(now, [...(back.get(now) ?? []), was]);
     }
     for (const [now, list] of back) if (list.length !== 1) problems.push(`the shells ${list.join(' and ')} became one, ${now}`);
     const other = (named, files) => [...named].filter(n => !files.includes(n)).concat(files.filter(n => !named.has(n)));
-    for (const name of other(new Set(shells.keys()), wasFiles)) problems.push(`shell ${name}: named and there do not agree before`);
+    for (const name of other(new Set([...shells.keys(), ...shells.apart?.keys() ?? []]), wasFiles)) problems.push(`shell ${name}: named and there do not agree before`);
     for (const name of other(new Set([...back.keys(), ...shells.more ?? []]), nowFiles)) problems.push(`shell ${name}: named and there do not agree now`);
     return problems;
 }
@@ -238,7 +249,7 @@ function main(ref) {
     const cameOrWent = file => tracked.includes(file) !== files.includes(file);
     const fragments = (list, read) => Object.fromEntries(list.filter(f => f.startsWith('fragments/')).map(f => [nameOf(f), read(f)]));
     const replaced = changedBodies(fragments(tracked.filter(f => !files.includes(f)), before), fragments(files.filter(f => !tracked.includes(f)), now));
-    const shells = Object.assign(new Map(), { replaced, bodies: new Map(), more: new Set() }), problems = [], named = new Set(), parts = [];
+    const shells = Object.assign(new Map(), { replaced, bodies: new Map(), more: new Set(), apart: new Map(), drawn: new Set() }), problems = [], named = new Set(), parts = [];
     for (const file of [...new Set([...tracked, ...files])].sort()) {
         if (file.startsWith('shells/')) continue;
         if (file.endsWith('.json')) problems.push(...compareFile(file, before(file), now(file), shells, ENTRIES, NAMES, named));
@@ -246,17 +257,17 @@ function main(ref) {
         else if (before(file) !== now(file)) problems.push(`${file}: a part of a page came, went or changed`);
     }
     problems.push(...compareBodies(shells.bodies, (name, is) => (is ? now : before)(`fragments/${name}.txt`) ?? ''));
-    const bodies = [...shells.bodies].filter(([was, list]) => !list.has(was)), known = new Set([...[...replaced].flat(), ...named, ...bodies.flatMap(([was, list]) => [was, ...list])]);
+    const bodies = [...shells.bodies].filter(([was, list]) => !list.has(was)), known = new Set([...[...replaced].flat(), ...named, ...shells.drawn, ...bodies.flatMap(([was, list]) => [was, ...list])]);
     for (const file of parts) if (!known.has(nameOf(file))) problems.push(`${file}: a part of a page came or went`);
     const names = list => list.filter(f => f.startsWith('shells/')).map(f => f.slice('shells/'.length, -'.txt'.length));
     problems.push(...compareShells(shells, names(tracked), names(files)));
     for (const p of problems.slice(0, 50)) console.error(`FAIL ${p}`);
     if (problems.length) { console.error(`only-frame: ${problems.length} other differences`); process.exit(1); }
-    const lines = new Map(), changed = [...shells].map(([was, [is]]) => [was, is]).filter(([was, is]) => was !== is);
+    const lines = new Map(), changed = [...shells, ...shells.apart].map(([was, [is]]) => [was, is]).filter(([was, is]) => was !== is);
     for (const [was, is] of changed)
         for (const line of lineChanges(before(`shells/${was}.txt`), now(`shells/${is}.txt`))) lines.set(line, (lines.get(line) ?? 0) + 1);
     for (const [line, n] of [...lines].sort()) console.log(`${n} shells ${line.slice(0, 200)}`);
-    console.log(`only-frame: ${changed.length} of ${shells.size} shells changed, compared with ${ref}; nothing outside the frame but ${replaced.size} bodies as BODIES says, ${bodies.length} in what BODY_KEPT leaves out, and what NAMES has: ${named.size} bodies of before and now`);
+    console.log(`only-frame: ${changed.length} of ${shells.size + shells.apart.size} shells changed (${shells.apart.size} of them the pages with a frame of their own), compared with ${ref}; nothing outside the frame but ${replaced.size} bodies as BODIES says, ${bodies.length} in what BODY_KEPT leaves out, and what NAMES has: ${named.size + shells.drawn.size} bodies of before and now`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv[2]);

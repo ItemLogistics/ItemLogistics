@@ -122,6 +122,8 @@ window.clientField = function (input, idField, list, on) {
     list.addEventListener('mousedown', function (e) { if (e.target === list) e.preventDefault(); });
     input.addEventListener('blur', function () { left = true; hide(); });
     input.addEventListener('focus', function () { left = false; });
+    // A scan was typed into the field, which has again what it had before (desk-scan.js)
+    input.addEventListener('scan-taken', close);
     // close(): forget a search on its way, after the page put back what was in the field
     return { close: close };
 };

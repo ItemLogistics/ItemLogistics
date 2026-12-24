@@ -8,8 +8,9 @@ import { load } from './script-page.mjs';
 
 const OFFER = { recordId: 7, itemId: 5, checkedInAt: '2026-01-02T03:04:05.678Z', notes: 'before', name: 'Drill', check: false };
 
-// booking: throws, or not. open: the records of the item that are open by then, null when nothing can be read. shown: the item in the window
-function desk({ booking = () => {}, open = null, shown = null } = {}) {
+// booking: throws, or not. open: the records of the item that are open by then, null when nothing can be read. shown: the item in the window, or
+// beside the list (inPanel)
+function desk({ booking = () => {}, open = null, shown = null, inPanel = false } = {}) {
     const page = load(['check-in-undo.js']), sent = [], events = [], toasts = [], did = [], kept = new Map();
     Object.assign(page, {
         CustomEvent: class { constructor(type, init) { Object.assign(this, { type }, init); } },
@@ -17,7 +18,7 @@ function desk({ booking = () => {}, open = null, shown = null } = {}) {
         apiSend: async (url, body) => { sent.push([url, { ...body }]); await booking(); return {}; },
         apiFetch: async url => { did.push(url); if (!open) throw 'No connection'; return { ok: true, json: async () => ({ activeCheckouts: open.map(id => ({ id })) }) }; },
         showToast: text => toasts.push(text), refreshModal: () => did.push('window'), reloadPage: text => did.push(`page: ${text}`),
-        escHtml: text => text, _needsReload: false,
+        escHtml: text => text, itemView: { inPanel, changed: id => did.push(`changed ${id}`) },
     });
     vm.runInContext(`var _currentItemId = ${shown}`, page);
     page.document.dispatchEvent = e => { events.push(e.type); return !e.cancelable || !page.isTaken; };
@@ -45,6 +46,16 @@ test('refused, or no answer: the item is read. Open again it is undone, else the
     assert.deepEqual([await w.undo(), w.did], ['No answer', ['/api/inventory/item/5']], 'another item in the window is left alone');
     w = desk({ booking, shown: 5 });
     assert.deepEqual([await w.undo(), w.events, w.did], ['No answer', [], ['/api/inventory/item/5']], 'without a connection nothing is read again');
+});
+
+test('undone, the page shows it: the row of the inventory and the item beside it, the window of an item, else the page is loaded again', async () => {
+    for (const [how, did] of [[{ inPanel: true }, ['changed 5']], [{ inPanel: true, shown: 5 }, ['changed 5', 'window']], [{ inPanel: true, shown: 6 }, ['changed 5']],
+        [{ shown: 5 }, ['changed 5', 'window']], [{ shown: 6 }, ['changed 5']], [{}, ['page: Drill: Check-in undone.']]]) {
+        const w = desk(how);
+        assert.deepEqual([await w.undo(), w.did], ['undone', did], JSON.stringify(how));
+    }
+    const w = desk({ booking: () => { throw 'Too late'; }, open: [3], inPanel: true });
+    assert.deepEqual([await w.undo(), w.did], ['Too late', ['/api/inventory/item/5', 'changed 5']], 'refused, something else has changed');
 });
 
 test('the message stays for 8 seconds, on the next page for the rest of them', () => {

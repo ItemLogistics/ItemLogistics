@@ -75,7 +75,7 @@ for (const b of process.argv[3] ? [process.argv[3]] : ['chromium', 'firefox']) {
     ok(await until(async () => await left(rows) === 1) && await page.locator(rows, { hasText: item.name }).first().isVisible(), `${b}: ${path}: 13 digits find the code stored with 12`, await left(rows)); await page.fill(field, '');
   }
   store.prepare('update InventoryItems set SKU=? where Id=?').run(item.sku, item.id); store.close();
-  await clears('inventory', '/Inventory', '#inv-q', '#inv-tbody tr', undefined, [NO_ITEMS, 'link']);
+  await clears('inventory', '/Inventory', '#desk-q', '#inv-tbody tr', undefined, [NO_ITEMS, 'link']);
   // The search of the server, and one typed into a list the server has already narrowed
   for (const path of ['/Inventory', '/Clients']) {
     await page.goto(path + '?q=zzz-nothing');
@@ -85,8 +85,8 @@ for (const b of process.argv[3] ? [process.argv[3]] : ['chromium', 'firefox']) {
     ok(await page.locator('main tbody tr').count() > 0, `${b}: ${path}: and its link shows the list`);
   }
   const category = await page.goto('/Inventory').then(() => page.locator('select[name=category] option').nth(1).getAttribute('value'));
-  await page.goto('/Inventory?category=' + category); await page.fill('#inv-q', 'zzz-nothing'); await note.getByRole('link', back).click();
-  await page.waitForURL(u => u.pathname === '/Inventory' && u.search === ''); ok(await page.inputValue('#inv-q') === '', b + ': the category of the address is taken back too');
+  await page.goto('/Inventory?category=' + category); await page.fill('#desk-q', 'zzz-nothing'); await note.getByRole('link', back).click();
+  await page.waitForURL(u => u.pathname === '/Inventory' && u.search === ''); ok(await page.inputValue('#desk-q') === '', b + ': the category of the address is taken back too');
   // The vendors: none yet is no search without a hit; the search stays when the list is loaded again
   const vendors = '#vendors-tbody tr';
   await page.route('**/api/vendors', route => route.fulfill({ json: [] }));

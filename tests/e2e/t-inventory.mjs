@@ -47,15 +47,15 @@ await page.selectOption('#inv-sort', 'exp'); await page.waitForURL(/sort=exp/);
 ok(address() === '?state=out&type=reusable&sort=exp', 'the field orders too, and an empty search is left out of the address', address());
 await page.goto('/Inventory?sort=exp'); const dated = await names(); ok(dated[0] === some[0].name && dated.indexOf(some[1].name) < dated.indexOf(some[2].name), 'the item that expired first comes first', dated[0]);
 // What is typed goes along, sent or not
-await page.goto('/Inventory'); await page.fill('#inv-q', 'cable'); await until(async () => await page.locator('#inv-tbody tr:visible').count() < 50);
+await page.goto('/Inventory'); await page.fill('#desk-q', 'cable'); await until(async () => await page.locator('#inv-tbody tr:visible').count() < 50);
 await page.locator('th.il-c-name a').click(); await page.waitForURL(/sort=-name/);
-ok(address() === '?sort=-name&q=cable' && await page.inputValue('#inv-q') === 'cable', 'the search goes along with a link', address());
-await page.goto('/Inventory?state=out&type=reusable&sort=-name'); const lent = await names(); await page.fill('#inv-q', lent[0]);
-await page.locator('#inv-q').press('Enter'); await page.waitForURL(u => u.searchParams.has('q'));
-ok(['state=out', 'type=reusable', 'sort=-name', new URLSearchParams({ q: lent[0] }).toString()].every(part => address().slice(1).split('&').includes(part)) && (await names()).includes(lent[0]), 'Enter sends the search, and the chips and the order go along', address());
+ok(address() === '?sort=-name&q=cable' && await page.inputValue('#desk-q') === 'cable', 'the search goes along with a link', address());
+await page.goto('/Inventory?state=out&type=reusable&sort=-name'); const lent = await names(); await page.fill('#desk-q', lent[0]);
+await until(async () => await page.locator('#inv-tbody tr:visible').count() === 1); await page.selectOption('#inv-sort', 'sku'); await page.waitForURL(u => u.searchParams.has('q'));
+ok(['state=out', 'type=reusable', 'sort=sku', new URLSearchParams({ q: lent[0] }).toString()].every(part => address().slice(1).split('&').includes(part)) && (await names()).includes(lent[0]), 'and with the field for the order, and the chips go along', address());
 // The server finds what the field showed: small letters for an Ü, and a text that ends in the next column
 for (const typed of ['überspannung', 'schutz ü-7']) {
-  await page.goto('/Inventory'); await page.fill('#inv-q', typed); await until(async () => await page.locator('#inv-tbody tr:visible').count() === 1);
+  await page.goto('/Inventory'); await page.fill('#desk-q', typed); await until(async () => await page.locator('#inv-tbody tr:visible').count() === 1);
   await page.locator('th.il-c-name a').click(); await page.waitForURL(/sort=-name/);
   ok((await names()).join() === 'Überspannungsschutz', `"${typed}" keeps its row when the order changes`, (await names()).join());
 }
@@ -67,22 +67,22 @@ await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); 
 await page.keyboard.press('ArrowUp'); ok(await focused() === list[1], 'up');
 await page.keyboard.press('End'); ok(await focused() === list.at(-1), 'to the last'); await page.keyboard.press('ArrowDown'); ok(await focused() === list.at(-1), 'and no further');
 await page.keyboard.press('Home'); ok(await focused() === list[0], 'to the first'); await page.keyboard.press('ArrowDown');
-const title = page.locator('#itemDetailModal.show #modal-item-name'), inside = id => until(() => page.evaluate(id => !!document.activeElement.closest(id), id));
+const title = page.locator('#item-panel #modal-item-name'), inside = id => until(() => page.evaluate(id => !!document.activeElement.closest(id), id));
 // Escape counts only once the window has the cursor. Gone is a window when the page can scroll again: then the cursor is back too
 const closed = async () => { await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.body.classList.contains('modal-open') && !document.querySelector('.modal.show')); };
-const opened = async name => await until(async () => await title.count() === 1 && await title.innerText() === name) && await inside('#itemDetailModal');
-await page.keyboard.press('Enter'); ok(await opened(list[1]), 'Enter opens the item');
-await closed(); ok(await focused() === list[1], 'closed, the cursor is on its name again', await focused());
-await page.keyboard.press('Enter'); await opened(list[1]); await page.locator('#btn-switch-edit').click(); await inside('#editItemModal');
-await closed(); ok(await focused() === list[1], 'also when the way led through its edit window', await focused());
+const opened = async name => await until(async () => await title.count() === 1 && await title.innerText() === name && await page.locator('#item-panel #modal-content').isVisible());
+ok(await opened(list[1]), 'the item is shown beside the list');
+await page.locator('#btn-switch-edit').waitFor(); await page.locator('#btn-switch-edit').focus(); await page.keyboard.press('Enter'); await inside('#editItemModal');
+await closed(); ok(await until(() => page.evaluate(() => document.activeElement.id === 'btn-switch-edit')), 'its edit window closed, the cursor is on the button that opened it');
+await page.keyboard.press('Escape'); ok(await focused() === list[1], 'and Escape leads to the name in the list', await focused());
 // Else the Enter of the next scan would open the item again
 await page.getByRole('button', { name: 'Add Item' }).click(); await inside('#addItemModal');
 await closed(); ok(await focused() === undefined, 'another window opened with the mouse leaves the names alone', await focused());
-await first.click(); await opened(list[0]); await closed(); ok(await focused() === undefined, 'so does the item itself', await focused());
+await page.locator('#btn-switch-edit').click(); await inside('#editItemModal'); await closed(); ok(await focused() === undefined, 'so does the edit window', await focused());
 
 // ── Nothing found ──
 await page.goto('/Inventory'); const none = page.locator('.no-match');
-await page.fill('#inv-q', 'Brand new thing'); await none.waitFor();
+await page.fill('#desk-q', 'Brand new thing'); await none.waitFor();
 ok(await page.locator('.il-inv-table').isHidden() && /No items found\./.test(await none.innerText()), 'no hit while typing', await none.innerText());
 const adds = async what => {
   await none.getByRole('button', { name: 'Add Item' }).click(); await page.locator('#addItemModal.show').waitFor();
@@ -96,7 +96,7 @@ ok(await rows.count() === total, 'its link shows everything');
 // ── Widths ──
 const heads = () => page.locator('.il-inv-table th').evaluateAll(all => all.filter(th => th.offsetParent).map(th => th.innerText.trim()).join());
 const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-for (const [width, want] of [[1440, 'Name,Location,Available,Min,Expiry,Status,'], [1024, 'Name,Location,Available,Status,'], [768, 'Name,Location,Available,Status,'], [390, ''], [360, '']]) {
+for (const [width, want] of [[1920, 'Name,Location,Available,Min,Expiry,Status'], [1440, 'Name,Location,Available,Status'], [1024, ''], [768, 'Name,Location,Available,Status'], [390, ''], [360, '']]) {
   await page.setViewportSize({ width, height: 800 }); await page.goto('/Inventory');
   ok(await heads() === want && await wide() <= 0, `${width} px: the columns that fit`, await heads());
   if (width > 899) continue;
@@ -111,7 +111,7 @@ await page.goto('/Inventory?type=kit'); ok(await chip('Kit').evaluate(el => { co
 await page.setViewportSize({ width: 390, height: 800 }); await page.goto('/Inventory');
 await page.emulateMedia({ media: 'print' }); await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
 ok(await heads() === 'Name,Type,Category,SKU,Location,Qty,Available,Min,Expiry,Status' && await page.locator('#inv-tbody tr:visible').count() === total, 'paper: every row, all ten columns', await heads());
-ok(await page.locator('.il-chips, #inv-filters, #inv-pg-bar, .il-inv-short, .il-inv-wide, .il-c-del').filter({ visible: true }).count() === 0, 'paper: no chip, no field, no button, no line of the phone');
+ok(await page.locator('.il-chips, #inv-filters, #inv-pg-bar, .il-inv-short, .il-inv-wide, #item-panel').filter({ visible: true }).count() === 0, 'paper: no chip, no field, no button, no line of the phone');
 await page.evaluate(() => window.dispatchEvent(new Event('afterprint'))); await page.emulateMedia({ media: null });
 ok(await page.locator('#inv-tbody tr:visible').count() === 50, 'after printing the pages are back');
 

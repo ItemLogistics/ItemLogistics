@@ -79,6 +79,8 @@ function desk(delay) {
     page.document.addEventListener = (name, work) => on.push([name, work]); page.holdDoubleClicks?.(); page.plus = () => {}; page.confirm = () => true;
     const tell = (name, event) => { for (const [of, work] of on) if (of === name) work(event); };
     vm.runInContext('_currentItemId = 5; _currentItemData = { id: 5, name: "Drill", quantity: 9 }', page);
+    page.usedFor = () => page.client ?? null;    // the client chosen for a consumable (client-pick.js)
+    vm.runInContext('_forClient = { get: () => usedFor(), expired: () => !!window.isReleased, touch() {}, release() {} }', page);
     const at = async time => {
         const calm = async () => { for (let i = 0; i < 6; i++) await later(); };
         for (await calm(); due.length && Math.min(...due.map(d => d[0])) <= 5000 + time; await calm()) { due.sort((a, b) => a[0] - b[0]); now = due[0][0]; due.shift()[1](); }
@@ -272,4 +274,32 @@ test('the arrow opens the list of clients also after the cursor was elsewhere', 
     on.input(); on.blur(); assert.equal(await down(), false, 'not over the next field');
     on.focus(); assert.equal(await down(), true);
     on.blur(); assert.equal(list.hidden, true);
+});
+
+test('a consumable is used for the client that was scanned, and says so; once the client was released nothing is booked', async () => {
+    const { page, at, type, press, sent, said } = desk(20); page.consumedText = (quantity, client) => `${quantity} for ${client?.displayName}`;
+    page.client = { id: 7, displayName: 'Ada' };
+    type({ 'adjust-qty': '2' }); press('handleConsume'); await at(1000);
+    assert.deepEqual(sent.map(([path, body]) => [path, body.itemId, body.quantity, body.clientId]), [['consume', 5, 2, 7]]);
+    assert.equal(said(), 'success: 2 for Ada');
+    page.isReleased = true; press('handleConsume'); await at(3000);
+    assert.deepEqual([sent.length, said()], [1, 'warning: The client was released because nothing was scanned for 10 minutes. Nothing was booked.']);
+    page.isReleased = false; page.client = null; press('handleConsume'); await at(6000);
+    assert.equal(sent[1][1].clientId, null);
+});
+
+test('a scanned client goes into the form of the item, where there is one', () => {
+    const { page, el } = desk(10); page.activateTab = () => {}; page.Event = class {}; page.set = [];
+    vm.runInContext('_canBook = true; _forClient.set = client => { set.push(client.id); }', page);
+    const show = (itemType, isAway) => {
+        vm.runInContext(`_currentItemData = { id: 5, itemType: "${itemType}" }`, page);
+        for (const kind of ['co', 'kit-co']) { const form = el(kind + '-form'); form.hidden = new Set(isAway ? ['d-none'] : []); Object.assign(el(kind + '-by'), { value: '', closest: () => form, dispatchEvent() {} }); el(kind + '-client-id').value = ''; }
+    };
+    for (const [itemType, kind] of [['Reusable', 'co'], ['Kit', 'kit-co']]) {
+        show(itemType); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), true);
+        assert.deepEqual([el(kind + '-by').value, el(kind + '-client-id').value], ['Ada', 7], itemType);
+        show(itemType, true); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), false, `${itemType}: none is left`);
+    }
+    show('Consumable'); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), true); assert.deepEqual([...page.set], [7]);
+    vm.runInContext('_canBook = false', page); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), false, 'a Viewer');
 });

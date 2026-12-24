@@ -87,7 +87,7 @@ async function tour(on) {
   }
   for (const [what, item] of items) {
     await go('/Inventory?open=' + item.id); at = `item window, ${what}`;
-    ok(await page.locator('#itemDetailModal.show #modal-item-name', { hasText: item.name }).waitFor({ timeout: 60000 }).then(() => true, () => false), `${at}: shows the item`);
+    ok(await page.locator('#item-panel #modal-item-name', { hasText: item.name }).waitFor({ timeout: 60000 }).then(() => true, () => false), `${at}: shows the item`);
     await done(); await loaded('#modal-content', '#modal-alert');
     if (on && what === 'kit') {    // asks what to count; closed again, nothing is booked
       at = 'kit check-in'; await page.locator('button[onclick^="handleKitCheckin("]').first().click(); await shown('asks for the count', '#kit-recon-modal.show'); await done();

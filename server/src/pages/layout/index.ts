@@ -24,6 +24,10 @@ export interface Page extends Frame {
     readonly body: Html;
     /** The page's Scripts section: after scanner.js (signed in) or pwa.js */
     readonly scripts?: Html;
+    /** The body has the item in a panel (item-detail.ts), so the frame leaves out the window of an item */
+    readonly itemPanel?: boolean;
+    /** What the desk field holds at first, where it is the search of the page's own list */
+    readonly search?: string | null;
 }
 
 export function layout(ctx: PageContext, page: Page): Html {
@@ -31,8 +35,8 @@ export function layout(ctx: PageContext, page: Page): Html {
     const top = ctx.shell.user === null
         ? html`
     <main class="container-fluid">`
-        : nav(ctx, page.active, raw);
-    return html`${head(ctx, page.title)}${top}${page.body}${tail(ctx, page.active, raw)}${page.scripts ?? ''}</body>
+        : nav(ctx, page, raw);
+    return html`${head(ctx, page.title)}${top}${page.body}${tail(ctx, page, raw)}${page.scripts ?? ''}</body>
 </html>
 `;
 }

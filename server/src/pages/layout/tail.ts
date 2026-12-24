@@ -6,9 +6,9 @@ import { html, jsonData, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
 import { mask } from '../../signin/csrf.ts';
 import { pwaScript } from './head.ts';
-import type { Active } from './index.ts';
+import type { Active, Page } from './index.ts';
 import { installApp } from './install-app.ts';
-import { itemDetail } from './item-detail.ts';
+import { itemWindow } from './item-detail.ts';
 import { itemEdit } from './item-edit.ts';
 import { menuModal, phoneBar } from './phone-bar.ts';
 import { scanModals } from './scan-modals.ts';
@@ -34,14 +34,14 @@ function appConfig(ctx: PageContext, flags: FrameFlags): Html {
 }
 
 /** The windows and scripts of a signed-in visitor's frame, after pwa.js. */
-function signedInTail(ctx: PageContext, active: Active | null, flags: FrameFlags, raw: Uint8Array | null): Html {
+function signedInTail(ctx: PageContext, { active, itemPanel }: Page, flags: FrameFlags, raw: Uint8Array | null): Html {
     const a = ctx.assets;
     return html`
     <input type="hidden" id="af-token" value="${raw === null ? '' : mask(raw)}">
     ${menuModal(ctx, active)}
     <script src="${a.asset('/js/phone-bar.js')}"></script>
     ${installApp(ctx)}
-    ${itemDetail(ctx, flags)}
+    ${itemPanel === true ? '' : itemWindow(ctx, flags)}
     <script src="${a.asset('/js/tag-input.js')}"></script>
     ${flags.numbersOn ? html`<script src="${a.asset('/js/own-number.js')}"></script>` : ''}
     <script src="${a.asset('/js/client-pick.js')}"></script>
@@ -50,6 +50,7 @@ function signedInTail(ctx: PageContext, active: Active | null, flags: FrameFlags
     <script src="${a.asset('/js/inventory-book.js')}"></script>
     <script src="${a.asset('/js/inventory-edit.js')}"></script>
     <script src="${a.asset('/js/inventory-detail.js')}"></script>
+    <script src="${a.asset('/js/item-panel.js')}"></script>
     ${ctx.modules['kits'] === true ? html`<script src="${a.asset('/js/item-kits.js')}"></script>` : ''}
     ${ctx.modules['sds'] === true ? html`<script src="${a.asset('/js/item-sds.js')}"></script>` : ''}
     ${ctx.modules['cost'] === true ? html`<script src="${a.asset('/js/item-cost.js')}"></script>` : ''}
@@ -78,16 +79,16 @@ function signedInTail(ctx: PageContext, active: Active | null, flags: FrameFlags
 }
 
 /** From </main> through scanner.js (signed in) or pwa.js (anonymous). raw: the sign-in's token for #af-token. */
-export function tail(ctx: PageContext, active: Active | null, raw: Uint8Array | null): Html {
+export function tail(ctx: PageContext, page: Page, raw: Uint8Array | null): Html {
     const a = ctx.assets;
     const flags = frameFlags(ctx);
     const signed = ctx.shell.user !== null;
-    return html`${signed ? footer(ctx, active) : html`</main>
+    return html`${signed ? footer(ctx, page.active) : html`</main>
 `}<div id="toast-container" class="position-fixed bottom-0 end-0 p-3" style="z-index:1200"></div>
 ${appConfig(ctx, flags)}
 <script src="/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
 <script src="${a.asset('/js/app-config.js')}"></script>
 <script src="${a.asset('/js/site.js')}"></script>
 ${pwaScript(ctx)}
-${signed ? signedInTail(ctx, active, flags, raw) : ''}`;
+${signed ? signedInTail(ctx, page, flags, raw) : ''}`;
 }

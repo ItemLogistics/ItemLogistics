@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { html } from '../src/pages/html.ts';
 import { MODULES } from '../src/modules/registry.ts';
-import { layout, type Active } from '../src/pages/layout/index.ts';
+import { layout, type Active, type Page } from '../src/pages/layout/index.ts';
 import { allOn, context, fingerprintLib, type FingerprintRecord } from './pages-helpers.ts';
 
 const EXPECTED = new URL('../../tests/contract/expected/', import.meta.url);
@@ -40,13 +40,14 @@ for (const { area, cases: writes } of await loadWrites()) {
     }
 }
 
-interface Page {
+interface PageRecord {
     readonly title: string | null;
     readonly active: readonly string[];
     readonly returnUrl: string | null;
+    readonly search?: string;
     readonly user?: { readonly menu: string | null; readonly name: string | null };
 }
-interface Case { readonly file: string; readonly key: string; readonly record: FingerprintRecord & { page: Page } }
+interface Case { readonly file: string; readonly key: string; readonly record: FingerprintRecord & { page: PageRecord } }
 
 // Every recorded fingerprint whose shell is a frame; the shells of whole pages (terminal, public, offline: no body)
 // go to wholeShells.
@@ -56,7 +57,7 @@ function cases(): Case[] {
     for (const file of readdirSync(EXPECTED).filter((f) => f.endsWith('.json'))) {
         const walk = (value: unknown, key: string): void => {
             if (value === null || typeof value !== 'object') return;
-            const fp = (value as { fingerprint?: FingerprintRecord & { page: Page } }).fingerprint;
+            const fp = (value as { fingerprint?: FingerprintRecord & { page: PageRecord } }).fingerprint;
             if (fp !== undefined && typeof fp === 'object' && shells.has(fp.shell)) {
                 if (fp.body === '') wholeShells.add(fp.shell);
                 else out.push({ file, key, record: fp });
@@ -69,6 +70,11 @@ function cases(): Case[] {
 }
 
 const SUFFIX = ' - ItemLogistics';
+/** The page of the inventory has the item beside its list, not in a window, and its search in the desk field. The record says so. */
+function ownFrame({ shell, page: { search } }: Case['record']): Partial<Page> {
+    const text = readFileSync(new URL(`shells/${shell}.txt`, EXPECTED), 'utf8');
+    return { itemPanel: !text.includes('id="itemDetailModal"'), ...(search === undefined ? {} : { search }) };
+}
 
 function contextOf({ file, key, record }: Case) {
     // fingerprints/error|admin|de|off:jobs, hostile-frame|d-hostile|en/answer
@@ -106,7 +112,7 @@ test('the frame of each recorded page equals the .NET frame', () => {
     const wrong: string[] = [];
     for (const c of all) {
         const { ctx, title, active } = contextOf(c);
-        const page = layout(ctx, { title, active, body: html`<p>body</p>` }).toString();
+        const page = layout(ctx, { title, active, body: html`<p>body</p>`, ...(active === 'Inventory' ? ownFrame(c.record) : {}) }).toString();
         const { record } = fingerprintLib.fingerprint(page);
         if (record.shell !== c.record.shell || JSON.stringify(record.page) !== JSON.stringify(c.record.page))
             wrong.push(`${c.file} ${c.key}: shell ${record.shell} (recorded ${c.record.shell}), page ${JSON.stringify(record.page)}`);
@@ -124,7 +130,7 @@ test('every ?v= of each recorded frame equals the one .NET wrote for that path',
     const langs = new Set<string>();
     for (const c of all) {
         const { ctx, title, active } = contextOf(c);
-        const page = layout(ctx, { title, active, body: html`<p>body</p>` }).toString();
+        const page = layout(ctx, { title, active, body: html`<p>body</p>`, ...(active === 'Inventory' ? ownFrame(c.record) : {}) }).toString();
         const links = [...page.matchAll(VERSIONED)];
         assert.ok(links.length >= 5, `${c.file} ${c.key}: ${links.length} links with ?v=`);
         for (const [, path, v] of links) if (RECORDED_ASSETS[path!] !== v) wrong.add(`${path}?v=${v} (recorded ${RECORDED_ASSETS[path!]})`);

@@ -1,12 +1,15 @@
 // The Inventory page (#65 step 10h, #199): the buttons, the message of an import or a delete, the filters (filters.ts), the
-// table (table.ts) and, for Admin and Manager, the windows (add-window.ts, windows.ts).
+// table (table.ts) and beside it the item that is chosen (layout/item-detail.ts), and, for Admin and Manager, the windows
+// (add-window.ts, windows.ts). Its style sheet is linked first in the body, so that it touches no other page.
 import type { PageContext } from '../../../pages/context.ts';
-import { attrs, html, type Html } from '../../../pages/html.ts';
+import { attrs, html, join, type Html } from '../../../pages/html.ts';
+import { frameFlags } from '../../../pages/layout/flags.ts';
 import { layout } from '../../../pages/layout/index.ts';
+import { itemPanel } from '../../../pages/layout/item-detail.ts';
 import type { InventoryList, InventoryQuery } from '../data.ts';
 import { addWindow } from './add-window.ts';
 import { chips, order } from './filters.ts';
-import { emptyInventory, itemTable, noItems } from './table.ts';
+import { emptyInventory, itemRow, itemTable, noItems } from './table.ts';
 import { deleteWindow, importWindow, metadataWindow } from './windows.ts';
 
 export interface InventoryView {
@@ -15,9 +18,12 @@ export interface InventoryView {
     readonly list: InventoryList;
 }
 
-function top({ texts: { t }, modules }: PageContext, open: number | null, canWrite: boolean): Html {
+/** There is no item at all yet; without a search, total counts every one. */
+const isEmpty = ({ list, query }: InventoryView): boolean => list.total === 0 && query.search === null;
+
+function top({ texts: { t }, modules }: PageContext, canWrite: boolean): Html {
     return html`
-<div class="il-inv-head"${attrs({ 'data-open-item': open })}>
+<div class="il-inv-head">
     <h1 class="mb-0">${t('Inventory')}</h1>${canWrite ? html`
     <div>${modules['lookup'] === true ? html`
         <button type="button" class="btn il-btn" onclick="openMetadataExplorer()"><i class="bi bi-database" aria-hidden="true"></i>${t('Metadata')}</button>` : ''}
@@ -51,26 +57,38 @@ const scripts = (ctx: PageContext, canWrite: boolean): Html => html`${canWrite ?
 `;
 
 /** The frame around the body, for renderParts. */
-export const inventoryFrame = (ctx: PageContext, canWrite: boolean) => (body: Html): Html =>
-    layout(ctx, { title: ctx.texts.t('Inventory'), active: 'Inventory', body, scripts: scripts(ctx, canWrite) });
+export const inventoryFrame = (ctx: PageContext, view: InventoryView) => (body: Html): Html =>
+    layout(ctx, { title: ctx.texts.t('Inventory'), active: 'Inventory', body, scripts: scripts(ctx, view.canWrite), itemPanel: !isEmpty(view), search: view.query.search });
+
+/** What ?row= answers: the chips with their numbers and the rows, none if the item is gone. inventory-list.js puts them in their places. */
+export const rowAnswer = (ctx: PageContext, { query, list }: InventoryView): Html => html`${chips(ctx, query, list)}
+<table>
+    <tbody>${join(list.asked.map((row) => itemRow(ctx.texts, row)))}
+    </tbody>
+</table>
+`;
 
 /** Everything between the bar and the scripts, in pieces. */
 export function* inventoryBody(ctx: PageContext, view: InventoryView): Generator<Html> {
     const { query, list, canWrite } = view;
-    yield top(ctx, query.open, canWrite);
+    yield html`<link rel="stylesheet" href="${ctx.assets.asset('/css/inventory.css')}" />`;
+    yield top(ctx, canWrite);
     if (query.message !== null) yield message(query.message);
-    // Without a search, total counts every item there is
-    if (list.total === 0 && query.search === null) yield emptyInventory(ctx.texts, canWrite);
+    if (isEmpty(view)) yield emptyInventory(ctx.texts, canWrite);
     else {
         yield chips(ctx, query, list);
         if (list.similar && list.rows.length > 0) yield similarNote(ctx, query);
+        // item-panel.js goes on with the item of the address; wide it is there without the list from the start
         yield html`
-<section class="il-sheet il-inv" aria-label="${ctx.texts.t('Inventory')}">`;
+<div class="il-split${query.open === null ? '' : ' is-wide'}"${attrs({ 'data-item': query.open ?? query.item })}>
+<section class="il-sheet il-inv" aria-label="${ctx.texts.t('Inventory')}">
+    <div class="il-inv-strip"><button type="button" class="btn btn-link" onclick="itemView.back()"><i class="bi bi-chevron-left" aria-hidden="true"></i>${ctx.texts.t('Back to the list')}</button></div>`;
         yield order(ctx, query, list);
         if (list.rows.length === 0) yield noItems(ctx.texts, canWrite);
         else yield* itemTable(ctx, query, list.rows, canWrite);
         yield html`
-</section>`;
+</section>${itemPanel(ctx, frameFlags(ctx))}
+</div>`;
     }
     if (!canWrite) return;
     yield importWindow(ctx, list.ownNumbers);

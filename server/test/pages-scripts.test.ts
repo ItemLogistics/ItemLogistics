@@ -14,6 +14,7 @@ import { MODULES } from '../src/modules/registry.ts';
 import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
 import { clientsPage } from '../src/modules/clients/view.ts';
+import { inventoryQuery, type InventoryList } from '../src/modules/inventory/data.ts';
 import { inventoryFrame } from '../src/modules/inventory/view/page.ts';
 import { publicPage } from '../src/modules/public-view/view.ts';
 import { reportQuery } from '../src/modules/reports/query.ts';
@@ -78,11 +79,11 @@ test('the frame links the part of a module in the item window right after the wi
     for (const role of ['Admin', 'Manager', 'Staff', 'Viewer'])
         for (const modules of states) {
             const page = layout(context({ user: {}, roles: [role], modules }), { title: 'T', active: null, body: html`` }).toString();
-            const scripts = [...page.matchAll(/<script src="\/js\/([\w-]+)\.js/g)].map((m) => m[1]!), window = scripts.indexOf('inventory-detail');
+            const scripts = [...page.matchAll(/<script src="\/js\/([\w-]+)\.js/g)].map((m) => m[1]!), window = scripts.indexOf('item-panel');
             const linked = parts.filter((key) => modules[key]).map((key) => `item-${key}`);
             assert.ok(window > 0);
             assert.deepEqual(scripts.slice(window + 1, window + 1 + linked.length), linked, JSON.stringify(modules));
-            assert.equal(scripts.filter((name) => name.startsWith('item-') && name !== 'item-level').length, linked.length, JSON.stringify(modules));
+            assert.equal(scripts.filter((name) => name.startsWith('item-') && !['item-level', 'item-panel'].includes(name)).length, linked.length, JSON.stringify(modules));
         }
     assert.doesNotMatch(layout(context({ user: null, modules: allOn() }), { title: 'T', active: null, body: html`` }).toString(), /\/js\/item-/);
 });
@@ -92,7 +93,7 @@ test('the parts of the item window and of the scan window come right before the 
         for (const modules of [allOn(), Object.fromEntries(MODULES.map((m) => [m.key, false]))]) {
             const page = layout(context({ user: {}, roles: [role], modules }), { title: 'T', active: null, body: html`` }).toString();
             const scripts = [...page.matchAll(/<script src="\/js\/([\w-]+)\.js/g)].map((m) => m[1]!);
-            for (const own of [['item-level', 'check-in-undo', 'inventory-book', 'inventory-edit', 'inventory-detail'], ['scanner-item', 'scanner-book', 'scanner-add', 'scanner']]) {
+            for (const own of [['item-level', 'check-in-undo', 'inventory-book', 'inventory-edit', 'inventory-detail', 'item-panel'], ['scanner-item', 'scanner-book', 'scanner-add', 'scanner']]) {
                 const last = scripts.indexOf(own.at(-1)!);
                 assert.deepEqual(scripts.slice(last + 1 - own.length, last + 1), own, role);
             }
@@ -135,7 +136,7 @@ test('the Inventory page: its scripts in their order after site.js, those of the
         [true, allOn(), ['sku-scanner', 'inventory-list', 'inventory-add', 'inventory-import', 'metadata-explorer']],
         [true, allOn('lookup'), ['sku-scanner', 'inventory-list', 'inventory-add', 'inventory-import']],
     ] as const) {
-        const page = inventoryFrame(context({ user: {}, modules }), canWrite)(html``).toString();
+        const page = inventoryFrame(context({ user: {}, modules }), { canWrite, query: inventoryQuery('/Inventory?q=x'), list: {} as InventoryList })(html``).toString();
         const scripts = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([tag, attributes, inline]) => {
             assert.doesNotMatch(attributes!, /\b(?:defer|async)\b/, tag);
             assert.ok(inline === '' || /type="application\/json"/.test(attributes!), 'an inline script');
