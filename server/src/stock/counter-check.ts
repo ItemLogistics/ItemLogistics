@@ -4,6 +4,7 @@
 //   checked out     the pieces of records that are not returned and not lost
 //   lost            the pieces of records that are lost
 //   in maintenance  the pieces of visits that are not returned
+// Also reported: an item with more numbered pieces (#10) than its quantity, as a release that works by count can leave it.
 // Only reusable items have these counters. A NULL, as in a row that was converted from a consumable, counts as 0.
 import { all, openDb, type Db } from '../db/sqlite.ts';
 import { errorText } from '../log.ts';
@@ -18,19 +19,26 @@ const COMPARED = [
 
 const SUMS = `SELECT "i"."Id", "i"."Name", coalesce("i"."CheckedOutCount", 0) AS "CheckedOutCount", coalesce("i"."LostCount", 0) AS "LostCount",
         coalesce("i"."OutForMaintenanceCount", 0) AS "OutForMaintenanceCount",
+        "i"."Quantity", coalesce("u"."Active", 0) AS "Active",
         coalesce("r"."OutPieces", 0) AS "OutRecords", coalesce("r"."LostPieces", 0) AS "LostRecords", coalesce("m"."Pieces", 0) AS "MaintenanceRecords"
     FROM "InventoryItems" AS "i"
     LEFT JOIN (SELECT "InventoryItemId", sum(CASE WHEN "CheckedInAt" IS NULL AND NOT "IsLost" THEN "Quantity" ELSE 0 END) AS "OutPieces",
         sum(CASE WHEN "IsLost" THEN "Quantity" ELSE 0 END) AS "LostPieces" FROM "CheckoutRecords" GROUP BY "InventoryItemId") AS "r" ON "r"."InventoryItemId" = "i"."Id"
     LEFT JOIN (SELECT "InventoryItemId", sum("Quantity") AS "Pieces" FROM "MaintenanceVisits" WHERE "ReturnedAt" IS NULL
         GROUP BY "InventoryItemId") AS "m" ON "m"."InventoryItemId" = "i"."Id"
+    LEFT JOIN (SELECT "InventoryItemId", count(*) AS "Active" FROM "ItemUnits" WHERE "RetiredAt" IS NULL
+        GROUP BY "InventoryItemId") AS "u" ON "u"."InventoryItemId" = "i"."Id"
     WHERE "i"."ItemType" = ${REUSABLE} ORDER BY "i"."Id"`;
 
-/** One sentence for each counter that says something else than the records. */
-export const counterDifferences = (db: Db): string[] => all(db, SUMS).flatMap((row) => COMPARED
-    .filter(([, counter, records]) => row[counter] !== row[records])
-    .map(([what, counter, records]) =>
-        `Item ${String(row['Id'])} '${String(row['Name'])}': counter says ${String(row[counter])} ${what}, records say ${String(row[records])}.`));
+/** One sentence for each counter that says something else than the records, and for more serial numbers than pieces. */
+export const counterDifferences = (db: Db): string[] => all(db, SUMS).flatMap((row) => {
+    const item = `Item ${String(row['Id'])} '${String(row['Name'])}'`;
+    const found = COMPARED.filter(([, counter, records]) => row[counter] !== row[records])
+        .map(([what, counter, records]) => `${item}: counter says ${String(row[counter])} ${what}, records say ${String(row[records])}.`);
+    if (Number(row['Active']) > 0 && Number(row['Active']) > Number(row['Quantity']))
+        found.push(`${item}: quantity is ${String(row['Quantity'])}, pieces with a serial number are ${String(row['Active'])}.`);
+    return found;
+});
 
 /** Writes one warning per difference. An error in it is a warning too, as a report must not keep the server from starting. */
 export function reportCounters(file: string, log: Log): void {

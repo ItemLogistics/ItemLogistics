@@ -87,7 +87,7 @@ function step7aDb(t: { after(fn: () => void): void }): { file: string; keeper: D
         run(db, "INSERT INTO Users (Id, Username, Email, PasswordHash, Role, IsActive, CreatedAt) VALUES (7, 'gone', 'g@example.test', 'x', 2, 1, '2026-01-01 00:00:00')");
         run(db, "INSERT INTO ChatConversations (Id, CreatedAt, LastMessageAt, UserId) VALUES (5, 'x', 'x', 7)");
         run(db, `INSERT INTO ChatMessages (ConversationId, Role, Content, CreatedAt) VALUES (5, 0, '${CASCADED} ${'.'.repeat(3000)}', 'x')`);
-        run(db, `INSERT INTO ChatMessages (ConversationId, Role, Content, CreatedAt) VALUES (5, 1, '${`${OVERFLOW} ${'.'.repeat(300)} `.repeat(60)}', 'x')`);
+        run(db, `INSERT INTO ChatMessages (ConversationId, Role, Content, CreatedAt) VALUES (5, 1, '${`${OVERFLOW} ${'.'.repeat(300)} `.repeat(300)}', 'x')`);
         run(db, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.ai.enabled', 'true', 'x'), ('module.ai.model', 'm', 'x')");
         run(db, `INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.ai.apiKey', '${OLD_KEY}', 'x')`);
         run(db, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('general.later', 'x', 'x')");
@@ -110,8 +110,8 @@ function step7aDb(t: { after(fn: () => void): void }): { file: string; keeper: D
 
 /** Every table but the assistant's and AppSettings, the sequences without the assistant's, and the shape. */
 function othersOf(d: Digest): unknown {
-    // LookupCache, CheckPlaces, CheckRecords: the empty tables of m0007 and m0009, which run after m0006
-    const { AppSettings: _s, ChatConversations: _c, ChatMessages: _m, LookupCache: _l, CheckPlaces: _p, CheckRecords: _r, ...tables } = d.tables;
+    // LookupCache, CheckPlaces, CheckRecords, ItemUnits: the empty tables of m0007, m0009 and m0011, which run after m0006
+    const { AppSettings: _s, ChatConversations: _c, ChatMessages: _m, LookupCache: _l, CheckPlaces: _p, CheckRecords: _r, ItemUnits: _u, ...tables } = d.tables;
     const { ChatConversations: _cs, ChatMessages: _ms, ...sequences } = d.sequences;
     return { tables, sequences };
 }
@@ -144,7 +144,7 @@ test('at a start: tables dropped, settings deleted, counted; every other row kep
     keeper.close();
     assert.deepEqual(tableNames(file), []);
     assert.deepEqual(settingKeys(file), keys.filter((k) => !k.startsWith('module.ai.')));
-    const now = withDb(file, (db) => digest(db));
+    const now = withDb(file, (db) => digest(db, { ignoreColumns: ['CheckoutRecords.UnitId'] }));
     assert.deepEqual(othersOf(now), othersOf(was));
     withDb(file, (db) => assert.equal(shapeOf(db), currentShape()));
     assert.ok(!owed(file), 'no wipe owed');

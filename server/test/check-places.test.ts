@@ -26,6 +26,7 @@ import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
 import { itemStatus } from '../src/stock/status.ts';
 import { itemEdit, newItem } from './item-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
+import { addUnit } from './stock-read-helpers.ts';
 import { list, row, scans } from './scan-helpers.ts';
 import { stepApp } from './step7-helpers.ts';
 import { english, NOW_TEXT, refusal, rows, sql } from './stock-helpers.ts';
@@ -318,4 +319,28 @@ test('messages: a return into check says so, alone, in a list and in a mail; wit
     assert.deepEqual(lines('batch', { pushes: [held, back] }), ['Anna returned 1x Drill (in check: Returns)', 'Anna returned 1x Drill']);
     assert.deepEqual(lines('checkin', { item: 'Drill', by: 'Anna', quantity: 2, check: 'Returns' }), ['Anna returned 2x Drill (in check: Returns)']);
     assert.deepEqual(lines('lost', { item: 'Drill', by: 'In check: Returns', quantity: 1, check: 'Returns' }), ['1x Drill marked as lost, last with In check: Returns']);
+});
+
+test('single pieces with their own shelf there count like items: named once, moved in the same step, and not put into a check place', async (t) => {
+    const s = places(t), returns = s.shelf('Returns'), shelf = s.shelf('Shelf A'), other = s.shelf('Other');
+    const drill = s.drill('Drill', 3, 'Returns'), saw = s.drill('Saw', 3), axe = s.drill('Axe', 3, 'Other');
+    for (const [item, serial] of [[drill, 'D1'], [saw, 'S1'], [saw, 'S2'], [axe, 'A1']] as const) addUnit(s.file, item, serial, { LocationId: item === drill ? shelf : returns });
+    const shelves = (): unknown[] => rows(s.file, 'SELECT LocationId FROM ItemUnits ORDER BY Id').map((r) => r['LocationId']);
+    const error = await s.tick(returns).then(() => assert.fail('ticked'), (e: unknown) => e);
+    assert.ok(error instanceof ItemsThere);
+    assert.deepEqual([error.items, error.more], [[{ id: axe, name: 'Axe' }, { id: drill, name: 'Drill' }, { id: saw, name: 'Saw' }], 0]);
+    // Without an item that has its place there, only pieces
+    sql(s.file, 'UPDATE InventoryItems SET Location = NULL WHERE Id = ?', drill);
+    await s.tick(other, true, shelf);
+    const before = [shelves(), s.checks()];
+    assert.ok(await s.tick(returns).then(() => null, (e: unknown) => e) instanceof ItemsThere);
+    assert.equal(await refusal(s.tick(returns, true, other)), "'Other' is a check place. It cannot be the usual place of an item.");
+    assert.equal(await refusal(s.tick(returns, true, 999)), 'This location no longer exists.');
+    assert.equal(await refusal(s.book((c) => renameLocation(c, returns, 'Other', other))), "'Other' is a check place. It cannot be the usual place of an item.");
+    assert.deepEqual([shelves(), s.checks()], before);
+    sql(s.file, "UPDATE InventoryItems SET Location = 'Returns' WHERE Id = ?", drill);
+    sql(s.file, 'UPDATE InventoryItems SET Location = NULL WHERE Id = ?', axe);
+    await s.tick(returns, true, shelf);
+    assert.deepEqual([shelves(), s.place(drill), s.checks()], [[null, null, null, shelf], 'Shelf A', [returns, other]], 'who is at the place of its item has no own shelf');
+    s.sound();
 });

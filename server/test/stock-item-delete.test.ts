@@ -20,6 +20,7 @@ const RECIPES: Record<string, (s: Items, item: number) => void> = {
     CheckoutRecords: (s, item) => s.insert('CheckoutRecords', { InventoryItemId: item, CheckedOutBy: 'Sam', Quantity: 1, CheckedOutAt: AT, CheckedInAt: AT, IsLost: 0 }),
     InventoryItemTags: (s, item) => addTag(s.file, 100 + item, `tag ${item}`, item),
     ItemCosts: (s, item) => s.insert('ItemCosts', { InventoryItemId: item, UnitCost: '1.50', UpdatedAt: AT }),
+    ItemUnits: (s, item) => s.insert('ItemUnits', { InventoryItemId: item, SerialNumber: 'FXC', SerialKey: 'FXC', CreatedAt: AT }),
     KitCheckouts: (s, item) => kitCheckout(s, item),
     KitComponents: (s, item) => {
         addPart(s.file, item, 900, 1);

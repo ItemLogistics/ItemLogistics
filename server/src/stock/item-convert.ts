@@ -1,10 +1,11 @@
 // A consumable item made reusable and back (#65 step 10i), with the rules of the .NET app's InventoryService: not a kit, and
-// not while pieces are out, lost or in maintenance, because a consumable has no counters for them.
+// not while pieces are out, lost or in maintenance, because a consumable has no counters for them, nor serial numbers (#10).
 import { int, run } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
 import { checkedOutOf } from './check-places.ts';
 import { CONSUMABLE, KIT, REUSABLE } from './items.ts';
 import { itemOr, itemPayload } from './records.ts';
+import { pieceCounts } from './units.ts';
 
 /** Turns the item into the other kind, which is the answer. UpdatedAt stays, as in the .NET app. */
 export function convertItem(change: StockChange, id: number): 'Consumable' | 'Reusable' {
@@ -19,6 +20,10 @@ export function convertItem(change: StockChange, id: number): 'Consumable' | 'Re
     if (item.lost > 0) throw new Refused(tn(item.lost, 'Cannot convert: {0} unit is marked as lost.', 'Cannot convert: {0} units are marked as lost.'));
     if (item.maintenance > 0)
         throw new Refused(tn(item.maintenance, 'Cannot convert: {0} unit is in maintenance.', 'Cannot convert: {0} units are in maintenance.'));
+    // Only on the way to a consumable: pieces an older release left on one could not be removed there
+    const pieces = pieceCounts(change.db, item)?.active ?? 0;
+    if (pieces > 0)
+        throw new Refused(tn(pieces, 'Cannot convert: {0} piece has a serial number. Remove the serial numbers first.', 'Cannot convert: {0} pieces have a serial number. Remove the serial numbers first.'));
     const [from, to] = item.type === REUSABLE ? (['Reusable', 'Consumable'] as const) : (['Consumable', 'Reusable'] as const);
     // Older versions allowed converting while maintenance was open, so that count comes from the visits
     run(change.db, `UPDATE "InventoryItems" SET "ItemType" = ?2, "CheckedOutCount" = 0, "LostCount" = 0, "OutForMaintenanceCount" =

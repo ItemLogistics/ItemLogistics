@@ -15,6 +15,8 @@ import { KIT, REUSABLE, type ItemType } from './items.ts';
 import { addItemTag, findOrCreateTags, insertCategory, Names, setTags, type CategoryRow } from './names.ts';
 import { ITEM_NUMBER, takeMany } from './numbers.ts';
 import { itemOr, itemPayload } from './records.ts';
+import { tidyPlaces } from './unit-write.ts';
+import { pieceCounts, serialKey, unitsOf } from './units.ts';
 
 export interface NewItem {
     readonly name: string;
@@ -166,7 +168,20 @@ export function newQuantity(change: StockChange, item: StockItem, quantity: numb
             : change.t('Cannot set Quantity to {0}: {1} checked out, {2} in check, {3} lost, {4} in maintenance.', quantity, out, inCheck, item.lost, item.maintenance));
     }
     if (quantity < 0) throw new Refused(change.t('Quantity cannot be negative.'));
+    const numbered = pieceCounts(change.db, item)?.active ?? 0;
+    if (quantity < numbered)
+        throw new Refused(numbered === 1
+            ? change.t('Cannot set Quantity to {0}: {1} piece has a serial number. Remove the number of the piece that is gone first.', quantity, numbered)
+            : change.t('Cannot set Quantity to {0}: {1} pieces have a serial number. Remove the numbers of the pieces that are gone first.', quantity, numbered));
     return quantity;
+}
+
+/** A scan must name the item or one piece of it, not both (#10). A SKU that was not changed stays. */
+function refuseSerial(change: StockChange, item: StockItem, sku: string | null): void {
+    if (item.type !== REUSABLE || sku === null || sku === item.sku) return;
+    const key = serialKey(sku);
+    if (unitsOf(change.db, item.id).some((piece) => !piece.retired && serialKey(piece.serialNumber) === key))
+        throw new Refused(change.t('{0} is a serial number of this item. It cannot be its SKU too.', sku));
 }
 
 function editedQuantity(change: StockChange, item: StockItem, edit: ItemEdit): number {
@@ -201,9 +216,11 @@ export function updateItem(change: StockChange, id: number, edit: ItemEdit): { o
     const keptNumber = asks && !isBlank(item.sku) ? item.sku : null;
     const ownNumber = asks && keptNumber === null ? takeMany(change, edit.templateId, ITEM_NUMBER, 1)[0] ?? null : null;
     const name = trimNet(edit.name!), sku = typed ?? keptNumber ?? ownNumber;
+    refuseSerial(change, item, sku);
     run(db, `UPDATE "InventoryItems" SET "Name" = ?, "Description" = ?, "Location" = ?, "LocationRequired" = ?, "SKU" = ?, "MinimumQuantity" = ?,
         "ScanWarning" = ?, "CategoryId" = ?, "ExpiryDate" = ?, "UpdatedAt" = ? WHERE "Id" = ?`, name, textOf(edit.description), location,
     bit(locationRequired), sku, int(edit.minimum), textOf(edit.scanWarning), idOf(edit.categoryId), parseDateInput(edit.expiry), change.at, int(id));
+    if (location !== old) tidyPlaces(change, id);
     if (quantity !== item.quantity) run(db, 'UPDATE "InventoryItems" SET "Quantity" = ? WHERE "Id" = ?', int(quantity), int(id));
     if (item.type === KIT) run(db, 'UPDATE "InventoryItems" SET "AllowPartial" = ? WHERE "Id" = ?', bit(edit.allowPartial), int(id));
     if (edit.selectedMetadataId !== null)

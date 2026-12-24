@@ -129,10 +129,10 @@ test('a backup from before the labels takes the labels in use; no other table re
     assert.equal(await s.restore(upload), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
     addLocation(s.live, 'Y');
     assert.equal(locations(s.live), '2 D, 3 C, 5 B, 6 Y');
-    // The renumbering would have to carry such a table along. A backup without locations has no check places either: both
-    // tables are made after it, empty
-    assert.deepEqual(['CheckPlaces', 'CheckRecords'].map((name) => value(s.live, `SELECT count(*) FROM ${name}`)), [0, 0]);
-    for (const { name } of rows(s.live, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('CheckPlaces', 'CheckRecords')")) {
+    // The renumbering would have to carry such a table along. A backup without locations has no check places and no numbered
+    // pieces either: their tables are made after it, empty
+    assert.deepEqual(['CheckPlaces', 'CheckRecords', 'ItemUnits'].map((name) => value(s.live, `SELECT count(*) FROM ${name}`)), [0, 0, 0]);
+    for (const { name } of rows(s.live, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('CheckPlaces', 'CheckRecords', 'ItemUnits')")) {
         assert.ok(!rows(s.live, `PRAGMA foreign_key_list("${String(name)}")`).some((k) => k['table'] === 'Locations'), String(name));
         assert.ok(!rows(s.live, `PRAGMA table_info("${String(name)}")`).some((c) => c['name'] === 'LocationId'), String(name));
     }

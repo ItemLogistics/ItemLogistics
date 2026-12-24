@@ -1,0 +1,110 @@
+// The numbered pieces of the items (#10, read only): a row of ItemUnits is one piece with a serial number. An item without
+// one is counted as ever, and pieceCounts is the one place that says how many pieces of an item have no number.
+//
+// active <= Quantity, and a record with a piece has quantity 1. A piece has at most one record that is open or lost, and its
+// state (free, out, in check, lost) comes only from that record and its mark (check-places.ts). A removed piece keeps its row
+// for the history, without a shelf of its own.
+//
+// An older release books by count and knows nothing of all this. So there may be more numbered pieces than the quantity,
+// pieces on a consumable or of an item that is gone, and a shelf that is gone: these are clamped or left out here.
+import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
+import { upperOrdinal } from '../lib/dotnet-case.ts';
+import { intOrNull, RECORD_COLUMNS, recordRow, type RecordRow } from './dto.ts';
+import { Availability, int32, REUSABLE, type StockItem } from './items.ts';
+
+export interface Unit {
+    readonly id: number;
+    readonly itemId: number;
+    readonly serialNumber: string;
+    /** Its own shelf; null: it is where its item is. */
+    readonly locationId: number | null;
+    /** The number was removed, or the piece is gone. */
+    readonly retired: boolean;
+}
+
+export interface PieceCounts {
+    /** Pieces with a serial number, not removed */
+    readonly active: number;
+    /** Available for a booking by SKU */
+    readonly withoutNumber: number;
+    /** Out or in check on a record without a piece, not the lost ones */
+    readonly outWithout: number;
+}
+
+/** How a serial number is compared: in upper case, as every other name of the app. */
+export const serialKey = (text: string): string => upperOrdinal(text);
+
+// A piece of an item that is gone is none; a shelf that is gone is no shelf
+const UNITS = `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "l"."Id" AS "LocationId", "u"."RetiredAt" FROM "ItemUnits" AS "u"
+    INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" LEFT JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"`;
+
+const unit = (r: Row): Unit => ({
+    id: int32(r['Id'], 'Id'), itemId: int32(r['InventoryItemId'], 'InventoryItemId'), serialNumber: String(r['SerialNumber']),
+    locationId: intOrNull(r['LocationId'], 'LocationId'), retired: r['RetiredAt'] !== null,
+});
+
+export function unitById(db: Db, id: number): Unit | null {
+    const row = get(db, `${UNITS} WHERE "u"."Id" = ?`, int(id));
+    return row === undefined ? null : unit(row);
+}
+
+/** The pieces with this serial number, of whatever item; the removed ones too, last. */
+export const unitsBySerial = (db: Db, text: string): Unit[] =>
+    all(db, `${UNITS} WHERE "u"."SerialKey" = ? ORDER BY "u"."RetiredAt" IS NOT NULL, "u"."Id"`, serialKey(text)).map(unit);
+
+/** The pieces of an item by serial number, the removed ones too. */
+export const unitsOf = (db: Db, itemId: number): Unit[] =>
+    all(db, `${UNITS} WHERE "u"."InventoryItemId" = ? ORDER BY "u"."SerialKey"`, int(itemId)).map(unit);
+
+export interface PieceThere {
+    readonly itemId: number;
+    /** The name of the item */
+    readonly name: string;
+    readonly serialNumber: string;
+}
+
+/** The pieces that have their own shelf at a location, by the name of the item. */
+export const piecesAt = (db: Db, locationId: number): PieceThere[] => all(db, `SELECT "i"."Id", "i"."Name", "u"."SerialNumber" FROM "ItemUnits" AS "u"
+    INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id"
+    WHERE "u"."LocationId" = ? AND "u"."RetiredAt" IS NULL ORDER BY "i"."Name", "i"."Id", "u"."SerialKey"`, int(locationId))
+    .map((r) => ({ itemId: int32(r['Id'], 'Id'), name: String(r['Name']), serialNumber: String(r['SerialNumber']) }));
+
+/** How many pieces have their own shelf at each location, by its Id; a location without any is not in it. */
+export const piecesByLocation = (db: Db): Map<number, number> => new Map(all(db, `SELECT "u"."LocationId", count(*) AS "Pieces" FROM "ItemUnits" AS "u"
+    INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id"
+    WHERE "u"."LocationId" IS NOT NULL AND "u"."RetiredAt" IS NULL GROUP BY "u"."LocationId"`)
+    .map((r) => [int32(r['LocationId'], 'LocationId'), int32(r['Pieces'], 'Pieces')]));
+
+/** The one record of a piece that is open or lost; null: it is free, or removed. */
+export function openRecordOf(db: Db, unitId: number): RecordRow | null {
+    const row = get(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
+        WHERE "r"."UnitId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")`, int(unitId));
+    return row === undefined ? null : recordRow(row);
+}
+
+/** Whether a record is about a piece that has its number still. */
+export const hasPiece = (db: Db, recordId: number): boolean => get(db, `SELECT 1 FROM "CheckoutRecords" AS "r"
+    INNER JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL WHERE "r"."Id" = ?`, int(recordId)) !== undefined;
+
+const RECORDS_WITHOUT = `SELECT coalesce(sum(CASE WHEN "r"."CheckedInAt" IS NULL AND NOT "r"."IsLost" THEN "r"."Quantity" ELSE 0 END), 0) AS "Out",
+        coalesce(sum(CASE WHEN "r"."IsLost" THEN "r"."Quantity" ELSE 0 END), 0) AS "Lost"
+    FROM "CheckoutRecords" AS "r" LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
+    WHERE "r"."InventoryItemId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost") AND "u"."Id" IS NULL`;
+
+const availableOf = (item: StockItem): number => new Availability(new Map(), []).of(item);
+
+/** null for an item that is not reusable or has no active piece: then nothing about it changes. */
+export function pieceCounts(db: Db, item: StockItem): PieceCounts | null {
+    if (item.type !== REUSABLE) return null;
+    const active = int32(get(db, 'SELECT count(*) AS "Active" FROM "ItemUnits" WHERE "InventoryItemId" = ? AND "RetiredAt" IS NULL', int(item.id))!['Active'], 'Active');
+    if (active === 0) return null;
+    const row = get(db, RECORDS_WITHOUT, int(item.id))!;
+    const out = int32(row['Out'], 'Out'), lost = int32(row['Lost'], 'Lost');
+    // A kit or maintenance takes pieces by count, which may have been numbered ones: never more than are available
+    const withoutNumber = Math.min(availableOf(item), Math.max(0, item.quantity - active - out - lost - item.maintenance));
+    return { active, withoutNumber, outWithout: out };
+}
+
+/** Whether a piece of this item may leave the shelf: free itself, and not taken by count, by a kit or for maintenance. */
+export const freeAndAvailable = (db: Db, item: StockItem, piece: Unit): boolean =>
+    !piece.retired && piece.itemId === item.id && availableOf(item) >= 1 && openRecordOf(db, piece.id) === null;

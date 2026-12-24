@@ -1,7 +1,9 @@
 // Rows for the tests of the stock reads (stock-status, stock-list, stock-numbers, stock-read-routes, clients-read), written
 // straight into a database file of this release.
 import { CONSUMABLE, KIT, REUSABLE } from '../src/stock/items.ts';
+import { serialKey } from '../src/stock/units.ts';
 import { write } from './signin-helpers.ts';
+import { rows } from './step7-helpers.ts';
 
 export { CONSUMABLE, KIT, REUSABLE };
 export type Value = string | number | null;
@@ -32,4 +34,10 @@ export const addClient = (file: string, id: number, first: string, last: string 
 export function addTag(file: string, id: number, name: string, ...items: number[]): void {
     add(file, 'Tags', { Id: id, Name: name });
     for (const item of items) add(file, 'InventoryItemTags', { InventoryItemId: item, TagId: id });
+}
+
+/** A numbered piece of an item; its Id. */
+export function addUnit(file: string, item: number, serial: string, row: Cells = {}): number {
+    add(file, 'ItemUnits', { InventoryItemId: item, SerialNumber: serial, SerialKey: serialKey(serial), CreatedAt: AT, ...row });
+    return Number(rows(file, 'SELECT max(Id) AS n FROM ItemUnits')[0]!['n']);
 }

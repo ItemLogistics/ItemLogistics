@@ -8,7 +8,7 @@ import { CLIENT_NUMBER } from '../src/stock/numbers.ts';
 import { checkOut } from '../src/stock/records.ts';
 import { CONSUMABLE, itemEdit, items, newItem, REUSABLE, rows } from './item-helpers.ts';
 import { NOW_TEXT, refusal, sql } from './stock-helpers.ts';
-import { addTag } from './stock-read-helpers.ts';
+import { addTag, addUnit } from './stock-read-helpers.ts';
 
 const TOOLS = "Location is required for items in category 'Tools'.", ITEM = 'Location is required for this item.';
 const CATEGORY_GONE = 'This category no longer exists. Choose another one.', PRODUCT_GONE = 'This product data no longer exists. Look it up again.';
@@ -304,5 +304,50 @@ test('an edit undoes nothing booked while its form was open', async (t) => {
     await Promise.all(Array.from({ length: 12 }, (_, i) => (i % 2 === 0
         ? s.book((c) => checkOut(c, { itemId: id, checkedOutBy: 'Kim', quantity: 1, notes: null })) : s.edit(id, { name: `Drill ${i}`, quantity: 5, openingQuantity: 5 }))));
     assert.deepEqual(s.counters(id), { quantity: 9, checkedOut: 8, lost: 0 });
+    s.sound();
+});
+
+test('serial numbers: no quantity below them, and no new SKU that is one of them', async (t) => {
+    const s = fixture(t);
+    const id = s.reusable('Drill', 5, 'DR-1'), other = s.reusable('Saw', 5), glue = s.consumable('Glue', 5);
+    addUnit(s.file, id, 'FXC-ö');
+    addUnit(s.file, id, 'GONE', { RetiredAt: NOW_TEXT });
+    addUnit(s.file, glue, 'G1');
+    const edit = (more: Parameters<typeof itemEdit>[0]) => s.edit(id, { sku: 'DR-1', quantity: 5, openingQuantity: 5, ...more });
+    const before = s.whole();
+    assert.equal(await refusal(edit({ quantity: 0 })), 'Cannot set Quantity to 0: 1 piece has a serial number. Remove the number of the piece that is gone first.');
+    assert.equal(await refusal(edit({ quantity: -1 })), 'Cannot set Quantity to -1: 0 checked out, 0 lost, 0 in maintenance.', 'as before');
+    assert.equal(await refusal(edit({ sku: ' fxc-Ö ' })), 'fxc-Ö is a serial number of this item. It cannot be its SKU too.');
+    assert.equal(s.whole(), before);
+    await edit({ quantity: 1 });
+    for (const serial of ['B', 'C']) addUnit(s.file, id, serial);
+    // Below the pieces already, as an older release can leave it: it can still be renamed and raised, not lowered
+    await s.edit(id, { sku: 'DR-1', quantity: 1, openingQuantity: 1 });
+    await s.edit(id, { sku: 'DR-1', quantity: 2, openingQuantity: 1 });
+    assert.equal(await refusal(s.edit(id, { sku: 'DR-1', quantity: 1, openingQuantity: 2 })), 'Cannot set Quantity to 1: 3 pieces have a serial number. Remove the numbers of the pieces that are gone first.');
+    await s.book((c) => checkOut(c, { itemId: id, checkedOutBy: 'Sam', quantity: 2, notes: null }));
+    assert.equal(await refusal(s.edit(id, { sku: 'DR-1', quantity: 1, openingQuantity: 2 })), 'Cannot set Quantity to 1: 2 checked out, 0 lost, 0 in maintenance.', 'the first refusal is the one there was');
+    // A removed number, the number of another item, and a SKU that was there before
+    await s.edit(id, { sku: 'gone', quantity: 2, openingQuantity: 2 });
+    await s.edit(other, { sku: 'FXC-ö', quantity: 5, openingQuantity: 5 });
+    sql(s.file, "UPDATE InventoryItems SET SKU = 'B' WHERE Id = ?", id);
+    await s.edit(id, { sku: 'B', quantity: 2, openingQuantity: 2 });
+    await s.edit(glue, { sku: 'G1', quantity: 0, openingQuantity: 5 });
+    assert.deepEqual([id, other, glue].map((i) => s.item(i)['SKU']), ['B', 'FXC-ö', 'G1']);
+    s.sound();
+});
+
+test('a new place of the item: a piece whose own shelf it is has none of its own any more', async (t) => {
+    const s = fixture(t);
+    const [a, b] = ['Shelf A', 'Shelf B'].map((name) => s.insert('Locations', { Name: name })) as [number, number];
+    const id = s.reusable('Drill', 5), other = s.reusable('Saw', 5);
+    for (const [item, serial, shelf] of [[id, '1', a], [id, '2', b], [other, '3', a]] as const) addUnit(s.file, item, serial, { LocationId: shelf });
+    const shelves = (): unknown[] => rows(s.file, 'SELECT LocationId FROM ItemUnits ORDER BY Id').map((r) => r['LocationId']);
+    await s.edit(id, { quantity: 5, location: 'shelf a' });
+    assert.deepEqual([s.item(id)['Location'], shelves()], ['Shelf A', [null, b, a]]);
+    await s.edit(id, { quantity: 5, location: 'Shelf C' });
+    assert.deepEqual(shelves(), [null, b, a], 'the others stay where they are');
+    await s.edit(id, { quantity: 5, location: null });
+    assert.deepEqual(shelves(), [null, b, a]);
     s.sound();
 });

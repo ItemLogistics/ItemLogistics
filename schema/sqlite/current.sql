@@ -65,7 +65,7 @@ CREATE TABLE "CheckoutRecords" (
     "JobNumber" TEXT NULL,
     "WrittenOffAt" TEXT NULL,
     "WrittenOffBy" TEXT NULL,
-    "KitCheckoutId" INTEGER NULL,
+    "KitCheckoutId" INTEGER NULL, "UnitId" INTEGER NULL REFERENCES "ItemUnits" ("Id") ON DELETE SET NULL,
     CONSTRAINT "FK_CheckoutRecords_KitCheckouts_KitCheckoutId" FOREIGN KEY ("KitCheckoutId") REFERENCES "KitCheckouts" ("Id") ON DELETE CASCADE
 );
 
@@ -126,6 +126,19 @@ CREATE TABLE "ItemCosts" (
     "UsefulLifeMonths" INTEGER NULL,
     "UpdatedAt" TEXT NOT NULL,
     CONSTRAINT "FK_ItemCosts_InventoryItems_InventoryItemId" FOREIGN KEY ("InventoryItemId") REFERENCES "InventoryItems" ("Id") ON DELETE CASCADE
+);
+
+CREATE TABLE "ItemUnits" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_ItemUnits" PRIMARY KEY AUTOINCREMENT,
+    "InventoryItemId" INTEGER NOT NULL,
+    "SerialNumber" TEXT NOT NULL,
+    "SerialKey" TEXT NOT NULL,
+    "LocationId" INTEGER NULL,
+    "CreatedAt" TEXT NOT NULL,
+    "RetiredAt" TEXT NULL,
+    "LeftStock" INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT "FK_ItemUnits_InventoryItems_InventoryItemId" FOREIGN KEY ("InventoryItemId") REFERENCES "InventoryItems" ("Id") ON DELETE CASCADE,
+    CONSTRAINT "FK_ItemUnits_Locations_LocationId" FOREIGN KEY ("LocationId") REFERENCES "Locations" ("Id") ON DELETE SET NULL
 );
 
 CREATE TABLE "KitCheckouts" (
@@ -382,6 +395,10 @@ CREATE INDEX "IX_CheckoutRecords_InventoryItemId" ON "CheckoutRecords" ("Invento
 
 CREATE INDEX "IX_CheckoutRecords_KitCheckoutId" ON "CheckoutRecords" ("KitCheckoutId");
 
+CREATE INDEX "IX_CheckoutRecords_UnitId" ON "CheckoutRecords" ("UnitId");
+
+CREATE UNIQUE INDEX "IX_CheckoutRecords_UnitId_Open" ON "CheckoutRecords" ("UnitId") WHERE "UnitId" IS NOT NULL AND ("CheckedInAt" IS NULL OR "IsLost");
+
 CREATE INDEX "IX_Clients_Number" ON "Clients" ("Number" COLLATE NOCASE);
 
 CREATE INDEX "IX_InventoryItemTags_TagId" ON "InventoryItemTags" ("TagId");
@@ -393,6 +410,12 @@ CREATE INDEX "IX_InventoryItems_SKU" ON "InventoryItems" ("SKU" COLLATE NOCASE);
 CREATE INDEX "IX_InventoryItems_SelectedMetadataId" ON "InventoryItems" ("SelectedMetadataId");
 
 CREATE UNIQUE INDEX "IX_ItemCosts_InventoryItemId" ON "ItemCosts" ("InventoryItemId");
+
+CREATE UNIQUE INDEX "IX_ItemUnits_InventoryItemId_SerialKey" ON "ItemUnits" ("InventoryItemId", "SerialKey");
+
+CREATE INDEX "IX_ItemUnits_LocationId" ON "ItemUnits" ("LocationId");
+
+CREATE INDEX "IX_ItemUnits_SerialKey" ON "ItemUnits" ("SerialKey");
 
 CREATE INDEX "IX_KitCheckouts_KitItemId" ON "KitCheckouts" ("KitItemId");
 
@@ -465,3 +488,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0007_lookup_cache',
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0008_activity_timestamp', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0009_check_places', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0010_no_tunnels', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0011_item_units', '2000-01-01 00:00:00');

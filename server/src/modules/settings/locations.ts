@@ -16,12 +16,13 @@ import type { Run, TabContent } from './types.ts';
 
 const TAB = 'locations';
 
-function row(ctx: PageContext, raw: Uint8Array | null, { id, name, items, check }: places.LocationRow): Html {
-    const { t } = ctx.texts;
+function row(ctx: PageContext, raw: Uint8Array | null, { id, name, items, pieces, check }: places.LocationRow): Html {
+    const { t, tn } = ctx.texts;
     return html`
                         <tr>
                             <td class="fw-semibold">${name}</td>
-                            <td class="text-end text-muted">${items}</td>
+                            <td class="text-end text-muted">${items}${pieces === 0 ? '' : html`
+                                <div class="small">${tn(pieces, '{0} piece with a serial number', '{0} pieces with a serial number')}</div>`}</td>
                             <td class="text-center">
                                 <div class="form-check form-switch d-inline-block mb-0">
                                     <input type="checkbox" class="form-check-input" role="switch" autocomplete="off" data-check-place="${id}"
@@ -43,10 +44,11 @@ function row(ctx: PageContext, raw: Uint8Array | null, { id, name, items, check 
                                         title="${t('Rename')}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                <form method="post" class="d-inline" data-name="${name}" data-count="${items}"
+                                <form method="post" class="d-inline" data-name="${name}" data-count="${items}"${pieces === 0 ? '' : html` data-pieces="${pieces}"`}
                                       onsubmit="return confirmDeleteLocation(this.dataset)" action="/Settings?handler=DeleteLocation">
                                     <input type="hidden" name="id" value="${id}">
-                                    <input type="hidden" name="items" value="${items}">
+                                    <input type="hidden" name="items" value="${items}">${pieces === 0 ? '' : html`
+                                    <input type="hidden" name="pieces" value="${pieces}">`}
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="${t('Delete')}">
                                         <i class="bi bi-trash"></i>
                                     </button>
@@ -224,12 +226,16 @@ export const locationsTab: TabContent = {
     scripts: ['/js/settings-catalog.js', '/js/settings-locations.js'],
 };
 
-/** The items of a location, named exactly, and the others with where they are; without a name those that have no place. */
+/**
+ * The items of a location, named exactly, and the others with where they are; without a name those that have no place.
+ * pieces: the numbered pieces with their own shelf there, only when there are any.
+ */
 export const locationItemsJson: Run = async (r) => {
     const asked = queryValues(r.c.req.url, 'location')[0];
     const location = isBlank(asked) ? null : asked!;
     const { inside, others } = await twoLists(r, (item) => item.location === location, (item) => ({ location: item.location ?? '' }));
-    return jsonAnswer({ atLocation: inside, others });
+    const pieces = location === null ? [] : places.piecesAtPlace(r.db, location);
+    return jsonAnswer({ atLocation: inside, others, ...(pieces.length === 0 ? {} : { pieces: pieces.map((p) => ({ ...p })) }) });
 };
 
 /** The names an item can have as its usual place, so none of a check place. */
@@ -252,7 +258,7 @@ export const renameLocation: Run = (r) => {
 };
 
 export const deleteLocation: Run = (r) => bookForm(r, TAB, (change) => {
-    places.deleteLocation(change, number(r.form, 'id') ?? 0, number(r.form, 'items') ?? 0);
+    places.deleteLocation(change, number(r.form, 'id') ?? 0, number(r.form, 'items') ?? 0, number(r.form, 'pieces') ?? 0);
     return r.t('Location deleted.');
 });
 

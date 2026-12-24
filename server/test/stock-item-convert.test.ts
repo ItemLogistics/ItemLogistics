@@ -7,7 +7,7 @@ import { KIT } from '../src/stock/items.ts';
 import { checkOut } from '../src/stock/records.ts';
 import { CONSUMABLE, items, REUSABLE } from './item-helpers.ts';
 import { refusal, sql } from './stock-helpers.ts';
-import { AT, addItem } from './stock-read-helpers.ts';
+import { AT, addItem, addUnit } from './stock-read-helpers.ts';
 
 test('a consumable becomes reusable and back: the kind and the counters, nothing else', async (t) => {
     const s = items(t);
@@ -69,5 +69,26 @@ test('the maintenance count comes from the visits that are open', async (t) => {
     visit(2, null);
     await s.book((c) => convertItem(c, pump));
     assert.equal(s.item(pump)['OutForMaintenanceCount'], 3);
+    s.sound();
+});
+
+test('serial numbers: no consumable can have them, so they are removed first; the way back is always open', async (t) => {
+    const s = items(t);
+    const id = s.reusable('Drill', 5), one = addUnit(s.file, id, 'A');
+    addUnit(s.file, id, 'B', { RetiredAt: AT });
+    const convert = () => s.book((c) => convertItem(c, id));
+    const before = s.whole();
+    assert.equal(await refusal(convert()), 'Cannot convert: 1 piece has a serial number. Remove the serial numbers first.');
+    assert.equal(s.whole(), before);
+    addUnit(s.file, id, 'C');
+    assert.equal(await refusal(convert()), 'Cannot convert: 2 pieces have a serial number. Remove the serial numbers first.');
+    sql(s.file, 'UPDATE InventoryItems SET OutForMaintenanceCount = 1 WHERE Id = ?', id);
+    assert.equal(await refusal(convert()), 'Cannot convert: 1 unit is in maintenance.', 'the counters come first');
+    // As an older release leaves it, which knows no serial numbers
+    sql(s.file, 'UPDATE InventoryItems SET OutForMaintenanceCount = 0, ItemType = ? WHERE Id = ?', CONSUMABLE, id);
+    assert.equal(await convert(), 'Reusable');
+    sql(s.file, 'UPDATE ItemUnits SET RetiredAt = ?', AT);
+    assert.equal(await convert(), 'Consumable');
+    assert.equal(s.lastId('ItemUnits') > one, true, 'the removed ones stay as history');
     s.sound();
 });
