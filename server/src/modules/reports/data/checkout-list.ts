@@ -13,6 +13,7 @@ import { holderInEnglish, type Holder } from '../../../stock/check-places.ts';
 import { isOverdueAfter } from '../../../stock/due.ts';
 import { kitCheckouts } from '../../../stock/kits.ts';
 import { clientMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
+import { placesAbove } from '../../../stock/place-tree.ts';
 import type { CheckoutState } from '../query.ts';
 import { clientNames, itemNames } from './lookups.ts';
 
@@ -103,8 +104,10 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
             clientId: client, clientName: client === null ? null : clients.get(client)?.name ?? null,
         };
     };
+    // What is in a box is found by its shelf too (#23)
+    const above = placesAbove(db), around = (place: string | null): string[] => (place === null ? [] : above.get(place) ?? []).map((p) => p.name);
     const found = (row: CheckoutRow): boolean => text === null
-        || [row.itemName, row.kitName, row.sku, row.itemLocation, row.checkedOutBy, row.clientName, row.jobNumber, row.serial]
+        || [row.itemName, row.kitName, row.sku, row.itemLocation, row.checkedOutBy, row.clientName, row.jobNumber, row.serial, ...around(row.itemLocation), ...around(row.checkPlace)]
             .some((value) => value !== null && containsIgnoreCase(value, text));
     const listed: { row: CheckoutRow; out: bigint; ended: bigint | null }[] = [];
     const add = (row: CheckoutRow): void => {

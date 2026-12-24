@@ -6,14 +6,19 @@
 // The order: that of the desk field (stock/search-rank.ts) for the text as a whole, then for its words, the worst of them
 // counting; then SQLite's rank, for which a name and a number weigh more than a note; then by name.
 //
+// An item in a location that is inside another one (#23) is found by the names of the places around it too. The index does not
+// hold these, or moving one box would write it for every item in there: they are looked up for each search (inBoxes).
+//
 // null: the module is off, or its index is not ready, or damaged (keep.ts). Then the search of before answers (stock/list.ts).
 import { all, int, type Db } from '../../db/sqlite.ts';
 import { inBoth } from '../../stock/code-forms.ts';
+import { REUSABLE } from '../../stock/items.ts';
+import { namesInside, placesAbove } from '../../stock/place-tree.ts';
 import { searchRank } from '../../stock/search-rank.ts';
 import { read } from '../manifest.ts';
 import { isOn } from '../registry.ts';
 import { ITEM_COLUMNS, PARTS, type PartName } from './documents.ts';
-import { isLong, TRIGRAM, wholeOf, wordsOf } from './fold.ts';
+import { fold, isLong, TRIGRAM, wholeOf, wordsOf } from './fold.ts';
 import { goOn, isDamage, isReady, noteDamage } from './keep.ts';
 import { search } from './module.ts';
 
@@ -74,6 +79,39 @@ function hits(db: Db, names: readonly Column[], words: readonly string[]): Hit[]
     const { where, params, ranked } = holds(INDEX, names, words);
     return all(db, `SELECT "s".rowid AS "Id", "s"."Name", "s"."Sku", ${ranked ? RANK : '0'} AS "Rank" FROM "${INDEX}" AS "s" WHERE ${where}`, ...params)
         .map((r) => ({ id: Number(r['Id']), name: String(r['Name']), sku: String(r['Sku']), rank: Number(r['Rank']) }));
+}
+
+/**
+ * The items with every word that the index alone does not find (known: those it does), as a word is in the name of a place around
+ * their own: around their usual place, or around the own shelf of a piece. Only locations that are inside another one with such a
+ * name cost anything. One statement for all words, as nothing else runs meanwhile: the items there are looked through once.
+ */
+function inBoxes(db: Db, names: readonly Column[], words: readonly string[], known: readonly Hit[]): Hit[] {
+    const above = placesAbove(db), folded = new Map([...above.values()].flat().map(({ name }) => [name, fold(name)]));
+    // The words with the same places go together: an item is in one of these, or has them all itself
+    const groups = new Map<string, string[]>();
+    for (const word of words) {
+        const inside = JSON.stringify(namesInside(above, (name) => folded.get(name)!.includes(word))), group = groups.get(inside);
+        if (group === undefined) groups.set(inside, [word]);
+        else group.push(word);
+    }
+    const places = [...groups.keys()].filter((inside) => inside !== '[]');
+    if (places.length === 0) return [];
+    const params: string[] = [JSON.stringify([...new Set(places.flatMap((inside) => JSON.parse(inside) as string[]))]), JSON.stringify(known.map(({ id }) => id))];
+    const every = [...groups].map(([inside, group]) => {
+        const long = group.filter(isLong), short = holds(INDEX, names, group.filter((word) => !isLong(word)));
+        const itself = [...(long.length > 0 ? [`"s".rowid IN (SELECT rowid FROM "${INDEX}" WHERE "${INDEX}" MATCH ?)`] : []), ...(short.where === '' ? [] : [short.where])].join(' AND ');
+        params.push(...(inside === '[]' ? [] : [inside]), ...(long.length > 0 ? [within(names, long.map(phrase), 'AND')] : []), ...short.params);
+        return inside === '[]' ? itself : `("s".rowid IN (SELECT "Id" FROM "there" WHERE "Place" IN (SELECT "value" FROM json_each(?))) OR (${itself}))`;
+    });
+    return all(db, `WITH "names" AS MATERIALIZED (SELECT "value" AS "Name" FROM json_each(?)), "there" ("Id", "Place") AS MATERIALIZED (
+            SELECT "Id", "Location" FROM "InventoryItems" WHERE "Location" IN (SELECT "Name" FROM "names")
+            UNION SELECT "u"."InventoryItemId", "l"."Name" FROM "ItemUnits" AS "u" INNER JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
+                INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
+                WHERE "u"."RetiredAt" IS NULL AND "l"."Name" IN (SELECT "Name" FROM "names"))
+        SELECT "s".rowid AS "Id", "s"."Name", "s"."Sku" FROM "${INDEX}" AS "s"
+        WHERE "s".rowid IN (SELECT "Id" FROM "there") AND "s".rowid NOT IN (SELECT "value" FROM json_each(?)) AND ${every.join(' AND ')}`, ...params)
+        .map((r) => ({ id: Number(r['Id']), name: String(r['Name']), sku: String(r['Sku']), rank: 0 }));
 }
 
 /** The best first; only as many are put in order as are asked for, as a short word can be in every item. */
@@ -140,7 +178,8 @@ export function findItems(db: Db, query: string, limit: number | null = null): F
     const words = wordsOf(query);
     if (words.length === 0) return null;
     return asked(db, 'items', () => {
-        const names = columns(db), either = words.map(inBoth), found = hits(db, names, either);
+        const names = columns(db), either = words.map(inBoth), byIndex = hits(db, names, either);
+        const found = [...byIndex, ...inBoxes(db, names, either, byIndex)];
         if (found.length > 0 || !read(db, search.form.similar)) return { ids: limit === null ? found.map(({ id }) => id) : best(found, wholeOf(query), words, limit), similar: false };
         const ids = similar(db, names, either).slice(0, limit ?? MOST_SIMILAR);
         return { ids, similar: ids.length > 0 };

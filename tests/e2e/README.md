@@ -97,6 +97,9 @@ list of the Terminal, every page says so, and they come back into stock by the b
 do none of it.
 `t-boxes` puts a location into another one in Settings (#23): what the window offers, the item in the box with its new shelf and
 unchanged itself, the refusals of a circle, the question before a shelf with boxes is deleted, and the list and the window on a phone.
+`t-box-scan` puts a box on a shelf with two scans and one tap (#23), in the scan window and on the Terminal, as Staff on a
+phone: what is offered and when nothing is, the refusal of a card that is out of date, a double tap, a box in a box, labels
+faster than the answers, the hint of "Scan several", a Viewer; and that the list and Take Inventory find what is in a box by its shelf.
 `t-inventory` checks the list of the Inventory page (#199): each chip leads to as many items as its number says, chips, orders and
 the search in the desk field are an address that the back button and a reload keep, the arrow keys that show the item beside the list, Enter and the cursor after a window, a
 search without a hit that offers a new item of that name, the columns that fit beside the item from 1920 down to 360 px, buttons of 44 px on a

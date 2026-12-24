@@ -1,5 +1,5 @@
-// The card of the scanned item in the scan window: its numbers, picture, safety data and who has it. What it shows is in
-// scanner.js, which comes after this file: here are only functions.
+// The cards of the scan window: that of the scanned item with its numbers, picture, safety data and who has it, and that of a
+// scanned location. What they show is in scanner.js, which comes after this file: here are only functions.
 
 // SDS ("hazmat") module: show a Safety section (signal word + GHS pictograms) for the scanned item.
 function clearScanSafety() {
@@ -159,5 +159,41 @@ function updateItemImage(item) {
         container.classList.remove('d-none');
     } else {
         container.classList.add('d-none');
+    }
+}
+
+function showLocation(location) {
+    var no = lookupNo;
+    trail.show(location, function (box) { if (no === lookupNo) drawLocation(location, box); });
+}
+// before: the location scanned directly before this one, or null (box-card.js)
+function drawLocation(location, before) {
+    clearCard('');
+    var box = document.getElementById('scan-location');
+    box.classList.remove('d-none');
+    var item = lastItem, no = lookupNo, mine = unbooked;
+    showLocationCard(box, location, item,
+        { title: 'fw-bold fs-5', move: 'btn il-btn il-btn-go w-100', second: 'btn il-btn w-100', row: 'btn il-btn text-start' },
+        {
+            open: lookupById, scans: scans, box: before,
+            openBox: function (inner) { trail.end(); lookUp(t('Loading…'), inner.code, function () { return findLocation(inner.code); }); },
+            sending: function () { trail.used(location); },
+            moved: function (message) {
+                if (lastItem === item) lastItem = null;
+                if (unbooked === mine) unbooked = nothingUnbooked;
+                trail.changed();
+                done(message || t('{0} moved to {1}.', scanPieces.title(item), location.name));
+            },
+            boxMoved: done,
+            failed: function (message) { showActionAlert(message || t('Action failed.')); }
+        });
+    // Said, and the card is drawn with what is there now
+    function done(message) {
+        _scannerDidAction = true;
+        showActionAlert(message, 'success');
+        if (no !== lookupNo) return;    // the next item was scanned meanwhile
+        findLocation(location.code)
+            .then(function (now) { if (no === lookupNo && now) showLocation(now); })
+            .catch(function () {});
     }
 }

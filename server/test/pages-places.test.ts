@@ -78,7 +78,11 @@ for (const lang of ['en', 'de'] as const) test(`a place inside another one is re
     for (const path of Object.keys(PAGES)) before.set(path, await ask(path, lang));
     nest();
     for (const [path, counts] of Object.entries(PAGES)) {
-        const was = before.get(path)!, now = await ask(path, lang);
+        const was = before.get(path)!;
+        // What the search field and the filter of a list look in has the places too (#23), and that is all of it
+        let now = (await ask(path, lang)).replaceAll(/ data-within="[^"]*"/g, '');
+        if (path.endsWith('=inventory')) now = now.replace(/\s*<option value="Shelf A">Shelf A<\/option>/, '');
+        now = now.replaceAll(/ data-search="[^"]*"/g, (found) => Object.entries(READ[lang]).reduce((text, [name, full]) => text.replaceAll(escaped(full), escaped(name)), found));
         assert.ok(!was.includes(escaped(READ[lang]['Box <7>'])), path);
         // Only what a person reads: no attribute, no choice of a filter
         for (const [tag] of now.matchAll(/<[a-z][^>]*>|<option[^>]*>[^<]*/g)) assert.ok(!/, (?:on|in) (?:Box|Shelf)/.test(tag), `${path}: ${tag}`);
@@ -124,4 +128,52 @@ test('Checked Out: what is in check says where in the language of the page; a ch
     write(file, ['DELETE FROM CheckPlaces'], ['DELETE FROM Locations WHERE Id = ?', RETURNS], ['UPDATE CheckRecords SET LocationId = NULL']);
     assert.deepEqual((await rows()).filter((r) => r.checkPlace !== null), []);
     assert.ok((await ask('/Reports?tab=checkout')).includes('<td>In check</td>'));
+});
+
+test('the search of a list and the filter of Take Inventory also find what is in the boxes on a shelf, a piece by its own shelf (#23)', async (t) => {
+    const { file, ask, nest } = database(t), attribute = (html: string, name: string): string[] => [...html.matchAll(new RegExp(` data-${name}="([^"]*)"`, 'g'))].map((m) => m[1]!.replaceAll('&quot;', '"'));
+    // The saw is in the attic, but one of its pieces in the small box
+    addItem(file, 7, REUSABLE, { Name: 'Saw', Location: 'Attic', Quantity: 2 });
+    addUnit(file, 7, 'SAW-1', { LocationId: SMALL });
+    const options = (html: string): string[] => [...html.matchAll(/<option value="([^"]*)">\1</g)].map((m) => m[1]!).filter((name) => !['Reusable', 'Consumable', 'Kit'].includes(name)), BOTH = ['Box &lt;7&gt;', 'Small &lt;3&gt;'];
+    const flat = await ask('/Reports?tab=inventory');
+    assert.deepEqual([attribute(flat, 'within'), options(flat)], [[], ['Attic', ...BOTH]]);
+    nest();
+    const sheet = await ask('/Reports?tab=inventory'), rowOf = (name: string): string => sheet.split('<tr ').find((row) => row.includes(`>${name}</td>`))!;
+    assert.deepEqual(options(sheet), ['Attic', BOTH[0], 'Shelf A', BOTH[1]], 'a shelf that has only boxes can be chosen');
+    assert.deepEqual(['Drill', 'Glue', 'Saw', 'Loose'].map((name) => attribute(`<tr ${rowOf(name)}`, 'within').map((names) => names.replaceAll('&lt;', '<').replaceAll('&gt;', '>'))),
+        [['["Shelf A","Box <7>"]'], ['["Shelf A"]'], ['["Box <7>","Shelf A"]'], []]);
+    assert.ok(attribute(`<tr ${rowOf('Saw')}`, 'search')[0]!.endsWith('Attic Small &lt;3&gt;, on Box &lt;7&gt;, on Shelf A'));
+    for (const path of ['/Inventory', '/Reports?tab=stock', '/Reports?tab=lost']) {
+        const rows = attribute(await ask(path), 'search').filter((text) => /Drill|Glue/.test(text));
+        assert.ok(rows.length > 0 && rows.every((text) => text.includes('Box &lt;7&gt;, on Shelf A')), path);
+    }
+    // In words that only the page has, too: what the field shows stays after Enter
+    for (const [q, found] of [['Shelf A', ['Drill', 'Glue', 'Saw', 'Set', 'Tape']], ['7>, on Shelf A', ['Drill', 'Glue', 'Set', 'Tape']]] as const)
+        assert.deepEqual([...(await ask(`/Inventory?q=${encodeURIComponent(q)}`)).matchAll(/<b title="([^"]*)"/g)].map((m) => m[1]).sort(), [...found], q);
+});
+
+test('the page of Take Inventory lists what is in a box after what lies on its shelf (#23)', async (t) => {
+    const { file, ask, nest } = database(t);
+    for (const [id, Name, Location] of [[7, 'Cord', 'Attic'], [8, 'Rope', 'Shelf A'], [9, 'Wire', 'Small <3>']] as const) addItem(file, id, CONSUMABLE, { Name, Location });
+    const order = async () => [...(await ask('/Reports?tab=inventory')).matchAll(/>(Cord|Rope|Wire|Drill)<\/td>/g)].map((m) => m[1]);
+    assert.deepEqual(await order(), ['Cord', 'Drill', 'Rope', 'Wire']);
+    nest();
+    assert.deepEqual(await order(), ['Cord', 'Rope', 'Drill', 'Wire']);
+});
+
+test('Checked Out finds by the places around the item and around the check place; its file has the rows of the page and the names alone', async (t) => {
+    const { file, ask, nest } = database(t), people = (html: string): number => html.match(/<tr[ >]/g)?.length ?? 0;
+    const page = (text: string) => ask(`/Reports?tab=checkout&q=${encodeURIComponent(text)}`), lines = async (text: string) => (await ask(`/Reports?handler=ExportCheckoutsCsv&q=${encodeURIComponent(text)}`)).trim().split('\n').slice(1);
+    const none = [people(await page('shelf a')), (await lines('shelf a')).length];
+    nest();
+    const some = [people(await page('shelf a')), (await lines('shelf a')).length];
+    assert.deepEqual([none[1], some[1], some[0]! - none[0]!], [0, 3, 3 + (none[0] === 0 ? 1 : 0)]);
+    assert.ok((await lines('shelf a')).every((line) => !line.includes('Shelf A')));
+    // The place of the lamp is not on the shelf, only the check place where it waits
+    addItem(file, 7, REUSABLE, { Name: 'Lamp', Location: 'Attic', Quantity: 1, CheckedOutCount: 1 });
+    addRecord(file, 7, 7, { CheckedOutBy: 'In check: Returns', CheckedOutAt: RECENT });
+    add(file, 'CheckRecords', { CheckoutRecordId: 7, LocationId: RETURNS });
+    assert.equal((await lines('shelf a')).filter((line) => line.includes('Lamp')).length, 1);
+    assert.ok((await page('shelf a')).includes('Lamp'));
 });

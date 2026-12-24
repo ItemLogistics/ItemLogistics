@@ -6,6 +6,7 @@ import { NONE } from '../src/modules/labels/sizes.ts';
 import { itemLabels, locationCode, locationLabels, serialLabels, sheetSizes } from '../src/modules/reports/data/labels.ts';
 import { maintenanceReport } from '../src/modules/reports/data/maintenance.ts';
 import { nextDueDateOrFail } from '../src/stock/maintenance-due.ts';
+import type { Above } from '../src/stock/place-tree.ts';
 import { expiryReport, incompleteKits, stockReport, takeInventory } from '../src/modules/reports/data/stock.ts';
 import { dayColumn, reportItems, type ReportItems } from '../src/stock/items.ts';
 import { pendingReconciliations } from '../src/stock/kits.ts';
@@ -50,10 +51,22 @@ for (const lang of LANGUAGES)
         const seed = reportDb(t);
         for (const [Name, Location] of [['Zange', 'b'], ['Äpfel', 'B'], ['apple', 'B'], ['drill', null], ['Bohrer', ''], ['Amboss', null], ['x', 'Äußeres Lager'], ['y', 'Aussen']] as const)
             seed.add('InventoryItems', reusable(Name, { Location, Quantity: 5, CheckedOutCount: 2, LostCount: 1 }));
-        const rows = await takeInventory(await items(seed), lang);
+        const rows = await takeInventory(await items(seed), lang, new Map());
         assert.deepEqual(rows.map((r) => r.item.name), ['Amboss', 'drill', 'Bohrer', 'y', 'x', 'Zange', 'Äpfel', 'apple']);
         assert.ok(rows.every((r) => r.available === 2 && r.item.checkedOut === 2 && r.item.lost === 1));
     });
+
+test('Take Inventory: what is in a box comes after what lies on its shelf, before the next shelf (#23)', async (t) => {
+    const seed = reportDb(t);
+    for (const Location of ['Shelf B', 'Box 3', 'Attic', null, 'Box 7', 'Shelf A', 'Box 1']) for (const Name of ['b', 'a'])
+        seed.add('InventoryItems', reusable(Name, { Location, Quantity: 1 }));
+    const place = (name: string) => ({ id: 1, name }), stock = await items(seed);
+    const walk = async (above: Above) => (await takeInventory(stock, 'en', above)).map((r) => `${r.item.location} ${r.item.name}`).filter((_, i) => i % 2 === 0);
+    assert.deepEqual(await walk(new Map()), ['null a', 'Attic a', 'Box 1 a', 'Box 3 a', 'Box 7 a', 'Shelf A a', 'Shelf B a']);
+    // Box 3 in Box 7 on Shelf A, Box 1 on Shelf B
+    assert.deepEqual(await walk(new Map([['Box 7', [place('Shelf A')]], ['Box 3', [place('Box 7'), place('Shelf A')]], ['Box 1', [place('Shelf B')]]])),
+        ['null a', 'Attic a', 'Shelf A a', 'Box 7 a', 'Box 3 a', 'Shelf B a', 'Box 1 a']);
+});
 
 for (const lang of LANGUAGES)
     test(`Incomplete Kits names what each kit lacks, the largest gap first (${lang})`, async (t) => {

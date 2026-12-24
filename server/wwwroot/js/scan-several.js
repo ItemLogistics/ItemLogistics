@@ -35,6 +35,7 @@ window.scanSeveral = function (box, look, page) {
     var used = Date.now();  // when the list was last scanned into or got its client (a booking reopened: the page opened);
                             // the client goes after 10 minutes without
     var stale = null;       // the "Where to" whose client went so: it stays on the screen, but nothing is booked on it
+    var told = false;       // said once: how to move a location itself, for whoever scans a box and then a shelf (#23)
     var left = null;        // the scans not taken that were listed when the window was opened for one item: { lines }
     var keepKey = box.dataset.keep;
 
@@ -49,8 +50,7 @@ window.scanSeveral = function (box, look, page) {
         // Not now (a booking on its way or open) is a warning, not an error
         failed: function (message) { page.alert(message, message === list.locked() ? 'warning' : 'danger'); },
         notice: function (message) { page.alert(message, 'info'); },
-        // Named until the next scan; beside the scans the list did not take, if they are still listed
-        twice: function (message) { if (listing()) note(null, message, 'info'); else page.alert(message, 'info'); },
+        twice: say,
         // A scanner typed into "Where to" or the job number: it is a scan like any other
         scan: function (text, early, decided) { if (early) slowStart(text, early, decided); else code(text); },
         // The client in "Where to" is the client picked for everything, there is only one on the screen. Emptied or typed
@@ -161,6 +161,8 @@ window.scanSeveral = function (box, look, page) {
         show(lines.filter(function (l) { return l !== old && !(kitId && l.kitId === kitId); })
             .concat([{ names: names, message: message, kitId: kitId || null, type: type }]));
     }
+    // Named until the next scan; beside the scans the list did not take, if they are still listed
+    function say(message) { if (listing()) note(null, message, 'info'); else page.alert(message, 'info'); }
     // The message has the colour of its newest line. With quiet lines among them it has theirs, and each of the others its
     // own (#68).
     function show(lines) {
@@ -344,7 +346,7 @@ window.scanSeveral = function (box, look, page) {
             if (label === true) return;    // the piece is in the list, or comes with its own scan
             var taken = true;
             if (found && found.displayName) { if (!pick(found, query, since)) return; }
-            else if (found && found.contents) taken = list.setPlace(found);
+            else if (found && found.contents) { var first = list.size() ? null : (list.target() || {}).place; taken = list.setPlace(found); }
             else if (found && found.id) {
                 taken = list.add(found, from.seen);
                 if (taken && label) { label.list = null; list.uncount(found, label); }
@@ -356,6 +358,7 @@ window.scanSeveral = function (box, look, page) {
             if (taken) drop(function (l) { return quiet(l) && l.names.join() === query; });
             sound(taken ? 'ok' : 'bad');
             page.clear();
+            if (taken && first && first.id !== found.id && !found.check && !told) { told = true; say(t('To move {0} itself, tap “{1}” first.', first.name, t('One at a time'))); }
         }).catch(function (msg) { problem(from.code || query, typeof msg === 'string' ? msg : t('Action failed.'), 'danger'); })
             .then(function () { wait(-1); });
     }

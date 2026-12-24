@@ -15,7 +15,7 @@ const at = locationIn => ({ location: NAME, ...(locationIn ? { locationIn } : {}
 
 // The scripts in an empty page whose elements keep what is written into them; what a card asks of the rest of the page does nothing
 function cards(...scripts) {
-    const page = load(['site.js', 'location-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-list-core.js', ...scripts]), all = {}, first = page.document.getElementById;
+    const page = load(['site.js', 'location-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-list-core.js', ...scripts]), all = {}, first = page.document.getElementById;
     page.document.getElementById = id => all[id] ??= first(id);
     page.document.createElement = () => first('new');
     Object.assign(page, { t: filled, tn: (n, one, many, ...more) => filled(n === 1 ? one : many, n, ...more), fmtUtc: date => date.slice(0, 10), $: page.document.getElementById, esc: page.escHtml });
@@ -81,6 +81,9 @@ test('the lists of matches in the scan window and on the Terminal, and what can 
     Object.assign(page, { availFilterStr: '', availPage: 1, availPageSize: 5 });
     el('avail').hasAttribute = () => true;
     reads(above => { page.availAllItems = items(above); page.renderAvailItems(); return el('avail-rows').innerHTML; }, 1);
+    // Its filter finds what is in a box by the shelf
+    page.availFilterStr = 'shelf a';
+    assert.deepEqual([undefined, ONE, THREE].map(above => { page.availAllItems = items(above); return page.availShown().length; }), [0, 1, 1]);
 });
 
 test('one piece: on its card and in the question whose it is', () => {

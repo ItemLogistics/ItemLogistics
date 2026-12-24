@@ -370,3 +370,23 @@ test('the job number: the slow first keys of a scan leave it, a number typed by 
     await t.scans.settled();
     assert.deepEqual([t.job.value, names(t)], ['J78', 1]);
 });
+
+test('a label takes the place of another one while the list is empty: said once how to move the first one itself (#23)', async () => {
+    const at = (id, name, more = {}) => ({ id, name, contents: [], ...more }), hint = 'To move Box 7 itself, tap “One at a time” first.';
+    const start = () => whole({ LOC00007: at(7, 'Box 7'), LOC00001: at(1, 'Shelf A'), LOC00002: at(2, 'Shelf B'), LOC00003: at(3, 'Returns', { check: true }), 'CBL-1': cable });
+    const scan = async (t, ...codes) => { for (const code of codes) t.scans.code(code); await t.scans.settled(); };
+    let t = start();
+    await scan(t, 'LOC00007', 'LOC00007');
+    assert.deepEqual(t.messages, []);
+    await scan(t, 'LOC00001');
+    assert.deepEqual([t.messages, t.scans.list.target().place.name, t.played.at(-1)], [[hint], 'Shelf A', 'ok']);
+    await scan(t, 'LOC00002');
+    assert.deepEqual([t.messages, t.alertBox.classList.contains('d-none')], [[hint], true], 'only once, until the next scan');
+    // A list on its way to a shelf, a check place, and a camera that sees the labels of an aisle
+    t = start(); await scan(t, 'LOC00007', 'CBL-1', 'LOC00001');
+    assert.deepEqual(t.messages, []);
+    t = start(); await scan(t, 'LOC00007', 'LOC00003');
+    assert.deepEqual(t.messages, []);
+    t = start(); await scan(t, 'LOC00007'); t.scans.camera('LOC00001'); await t.scans.settled();
+    assert.deepEqual([t.messages, t.scans.list.target().place.name], [['LOC00001: “Where to” is already set.'], 'Box 7']);
+});

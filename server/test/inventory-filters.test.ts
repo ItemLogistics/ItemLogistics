@@ -72,7 +72,7 @@ function database(t: TestContext): string {
 const MODULES = allOn();
 const read = (file: string, address: string, modules = MODULES): Promise<{ query: InventoryQuery; list: InventoryList }> => {
     const query = inventoryQuery(`http://node/Inventory${address}`, modules);
-    return dbAccess(file).readPaged(async (db) => ({ query, list: await inventoryList(db, query, { modules, canWrite: true, today: TODAY, now: NOW, texts: context().texts }) }));
+    return dbAccess(file).readPaged(async (db) => ({ query, list: await inventoryList(db, query, { modules, canWrite: true, today: TODAY, now: NOW, texts: context().texts, place: context().place }) }));
 };
 const names = ({ rows }: InventoryList): string[] => rows.map((r) => r.item.name);
 
@@ -120,7 +120,7 @@ test('the search finds every row the field shows while someone types, and what e
     // Without the full-text search nothing but the text as a whole is found; with it the same rows, and more
     const db = dbAccess(file);
     await set(db, 'module.search.enabled', false);
-    const all = (await read(file, '')).list.rows.map((r) => [r.item.name, rowText(r.item, r.tags, r.serials).toLowerCase()] as const);
+    const all = (await read(file, '')).list.rows.map((r) => [r.item.name, rowText(r.item, r.item.location ?? '', r.tags, r.serials).toLowerCase()] as const);
     for (const [typed, wanted] of [
         ['über', ['Überspannungsschutz']], ['ÜBER', ['Überspannungsschutz']], ['öllager', ['Überspannungsschutz']], ['ä-1', ['Überspannungsschutz']], ['öx-7', ['Überspannungsschutz']],
         ['cable c-12', ['Cable']], ['öle', ['Cable']], ['grün', ['Cable']], [' cable ', ['Cable']], ['cable tape', []],

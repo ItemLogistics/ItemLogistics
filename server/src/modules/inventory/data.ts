@@ -125,9 +125,12 @@ const NONE: readonly string[] = [];
 const sharing = (db: Db, id: number): Set<number> => new Set([id, ...all(db, `WITH "Shared" AS (SELECT ? AS "Id" UNION SELECT "ComponentItemId" FROM "KitComponents" WHERE "KitItemId" = ?)
     SELECT "Id" FROM "Shared" UNION SELECT "KitItemId" FROM "KitComponents" WHERE "ComponentItemId" IN (SELECT "Id" FROM "Shared")`, id, id).map((r) => int32(r['Id'], 'Id'))]);
 
-/** The text of a row that the search field of the page looks in while someone types (data-search), as inventory-list.js does. */
-export const rowText = (item: ReportItem, tags: readonly string[], serials: readonly string[]): string =>
-    `${item.name} ${item.sku ?? ''} ${item.location ?? ''} ${item.category ?? ''} ${[[...tags].sort(byCulture).join(' '), ...serials].join(' ')}`;
+/**
+ * The text of a row that the search field of the page looks in while someone types (data-search), as inventory-list.js does.
+ * place: the location as the row shows it, with the places it is in (#23).
+ */
+export const rowText = (item: ReportItem, place: string, tags: readonly string[], serials: readonly string[]): string =>
+    `${item.name} ${item.sku ?? ''} ${place} ${item.category ?? ''} ${[[...tags].sort(byCulture).join(' '), ...serials].join(' ')}`;
 
 export interface ListOptions {
     readonly modules: ModuleMap;
@@ -136,9 +139,11 @@ export interface ListOptions {
     readonly today: string;
     readonly now: number;
     readonly texts: SortTexts;
+    /** A location as the page shows it (PageContext) */
+    place(name: string | null): string;
 }
 
-export async function inventoryList(db: Db, query: InventoryQuery, { modules, canWrite, today, now, texts }: ListOptions): Promise<InventoryList> {
+export async function inventoryList(db: Db, query: InventoryQuery, { modules, canWrite, today, now, texts, place }: ListOptions): Promise<InventoryList> {
     const categories = formCategories(db);
     const { items, available } = await reportItems(db);
     const tags = await itemTags(db);
@@ -147,7 +152,7 @@ export async function inventoryList(db: Db, query: InventoryQuery, { modules, ca
     // What the field shows while someone types is found as well (every letter in either case, a text across two columns, both
     // forms of a product code), so that no row goes when a chip or an order sends the same text here
     const typed = inBoth((query.search ?? '').trim()).toLowerCase();
-    const holds = (i: ReportItem): boolean => rowText(i, tags.get(i.id) ?? NONE, serials.get(i.id) ?? NONE).toLowerCase().includes(typed);
+    const holds = (i: ReportItem): boolean => rowText(i, place(i.location), tags.get(i.id) ?? NONE, serials.get(i.id) ?? NONE).toLowerCase().includes(typed);
     const whole = new Set(matching === null ? [] : items.filter(holds).map((i) => i.id));
     // Items with similar words are shown only when nothing holds the text
     const similar = matching?.similar === true && whole.size === 0;

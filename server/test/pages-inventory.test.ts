@@ -153,7 +153,7 @@ test('inventoryList: total before the category filter, pictograms only with the 
     for (const [id, item, names, at] of [[1, 1, 'Flammable; ;Corrosive', '2026-01-01 00:00:00'], [2, 1, 'flammable;Irritant', '2026-02-01 00:00:00'], [3, 2, null, AT]] as const)
         add(file, 'SafetyDataSheets', { Id: id, InventoryItemId: item, Source: 'Test', ChemicalName: 'Glue', Pictograms: names, FetchedAt: at });
     const read = (query: string, off: string | null = null) => dbAccess(file).readPaged((db) =>
-        inventoryList(db, inventoryQuery(`http://node/Inventory${query}`), { modules: allOn(off), canWrite: true, today: '2026-12-15', now: NOW, texts: { lang: 'en', t: (key) => key } }));
+        inventoryList(db, inventoryQuery(`http://node/Inventory${query}`), { modules: allOn(off), canWrite: true, today: '2026-12-15', now: NOW, texts: { lang: 'en', t: (key) => key }, place: (name) => name ?? '' }));
     const list = await read('?q=l&category=1');
     assert.deepEqual([list.rows.map((r) => r.item.name), list.total, list.categories.map((c) => c.name)], [['Drill', 'Glue'], 3, ['Cables', 'Tools']]);
     const glue = async (off: string | null) => (await read('', off)).rows.find((r) => r.item.name === 'Glue')!.pictograms;

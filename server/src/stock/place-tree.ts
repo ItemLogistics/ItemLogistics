@@ -42,6 +42,10 @@ export function locationIn(above: Above, name: string | null): { locationIn: str
     return places === undefined ? {} : { locationIn: places.map((p) => p.name) };
 }
 
+/** The names of the locations inside one whose name fits, at any depth: what is there is also found by the place around it. */
+export const namesInside = (above: Above, fits: (name: string) => boolean): string[] =>
+    [...above].filter(([, places]) => places.some((p) => fits(p.name))).map(([name]) => name);
+
 /** A place as a person reads it, with every place it is in: "Box 3, on Box 7, on Shelf A". */
 export const placeText = (t: Translate, name: string, above: readonly Place[]): string =>
     [name, ...above.map((p) => p.name)].reduceRight((outer, inner) => t('{0}, on {1}', inner, outer));

@@ -355,6 +355,7 @@
     function scanWindow() {
         resetScanner();
         lastItem = null;
+        trail.end();
         unbooked = nothingUnbooked;
         opening(true);
         bsModal = bsModal || new bootstrap.Modal(modalEl);
