@@ -120,7 +120,9 @@ role(0);
 
   // ── What a code can stand for ──
   await at('/Clients'); await scanKeys(p, 'K-100');
-  ok(await until(async () => await p.locator(scanWindow).count() && (await p.innerText('#scan-for')).includes(client)), 'a customer number picks its client in the scan window');
+  const kept = () => until(async () => (await p.innerText('#desk-for')).includes(client));
+  ok(await kept() && !await p.locator(scanWindow).count(), 'the client of a customer number is kept, which the desk shows; no window opens');
+  await p.click('#desk-for button'); ok(await p.innerText('#desk-for') === '', 'the cross lets go of the client');
   await at('/'); await scanKeys(p, LOC);
   ok(await until(async () => await p.locator(scanWindow).count() && (await p.innerText('#scan-location')).includes('Shelf A1')), 'the label of a location opens its card');
   await at('/'); await scanKeys(p, 'LOC99999');
@@ -181,7 +183,7 @@ role(0);
   await at('/'); await p.locator(Q).fill('cable'); await p.keyboard.press('Enter');
   ok(await until(async () => (await rows()).length === 7) && !(await note()).includes('No item found') && await p.locator('#desk-note button').count() === 1, 'words ended with Enter before their hits are there: the hits, and not that there are none', await note());
   await at('/'); await p.locator(Q).fill(client); await shows(client); await p.locator('#desk-list li', { hasText: client }).click();
-  ok(await until(async () => await p.locator(scanWindow).count() && (await p.innerText('#scan-for')).includes(client)), 'a client among the hits is picked in the scan window');
+  ok(await kept() && !await p.locator(scanWindow).count() && await value() === '', 'a client among the hits is kept'); await p.click('#desk-for button');
   await at('/'); await p.locator(Q).fill('cable'); await shows('Show all hits'); await Promise.all([p.waitForURL('**/Inventory?q=cable'), p.click('#desk-note a')]);
   ok(true, '"Show all hits" leads to the inventory');
   // 10 items and 5 clients of one word: 5 and 2 are shown, and both lists can be reached
@@ -236,8 +238,8 @@ role(0);
   await at('/'); await scanKeys(p, 'SFP-1G-LX'); await view('SFP 1G LX'); await shown(); await scanKeys(p, LOC); ok(await place() && await until(async () => await offer() === 1) && !await p.locator('#itemDetailModal.show').count(), 'the label of a location after an item: its card is about that item too');
   for (const [code, then, why] of [['XX-88', undefined, 'No item found: XX-88'], ['MON-27', r => r.abort(), `MON-27: ${NO}`]]) {
     off = await three(then, undefined, ['SFP-1G-LX', code, LOC]); ok(await place() && !await offer() && await named(why), `the same with ${code} lost in between: the card is about no item`); await off();
-    off = await three(then, undefined, ['SFP-1G-LX', code, 'K-100']); const his = await until(async () => (await p.innerText('#scan-for')).includes(client)); await settled(p);
-    ok(his && !await card() && await named(why), `nor is there an item to check out to the client scanned after ${code}`); await off();
+    off = await three(then, undefined, ['SFP-1G-LX', code, 'K-100']); const his = await kept(); await settled(p);
+    ok(his && !await card() && await p.inputValue('#co-by') === '' && await named(why), `nor is the item before it checked out to the client scanned after ${code}, who is kept for the next one`); await p.locator('#desk-for button').dispatchEvent('click'); await off();
   }
   off = await three(r => r.abort(), r => r.abort()); ok(await until(async () => (await missed()).join() === `MON-27: ${NO},SFP-10G-SR: ${NO}`) && await place(), 'two of them: both are named', await missed());
   await off(); await p.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('scannerModal')).hide()); await until(async () => !await p.locator('#scannerModal').isVisible());

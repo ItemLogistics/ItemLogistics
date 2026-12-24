@@ -33,6 +33,7 @@
     var win = document.querySelector('#itemDetailModal');        // the window of an item, not on /Inventory
     var own = null;             // the keys typed into the view of an item: { code, at, place, before, client }
     var passedAt = -Infinity;   // when a code was scanned that is no item: the label scanned next is not for the item before it
+    var led = false;            // the last Enter led to one thing: not to a message, and not to a choice between several
 
     function types(e) { return !!e.key && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey; }
     function windowOpen() { return Array.from(document.querySelectorAll('.modal.show')).some(function (el) { return el !== win; }); }
@@ -138,11 +139,12 @@
     ['pointerdown', 'blur'].forEach(function (type) { field.addEventListener(type, function () { field.removeAttribute('inputmode'); }); });
     field.addEventListener('input', function () { typed = performance.now(); });
 
-    // Everything a code stands for, as hits
+    // Everything a code stands for, as hits. since: a client let go of by hand meanwhile stays so (#51)
     function ask(code) {
+        var since = keptClient.hand();
         return apiGet('/api/scan?code=' + encodeURIComponent(code)).then(function (found) {
             var hits = found.items.map(function (item) { return { item: item }; });
-            if (found.client) hits.unshift({ client: found.client });
+            if (found.client) hits.unshift({ client: found.client, since: since });
             if (found.location) hits.unshift({ location: found.location });
             return { code: code, hits: hits, gone: found.locationGone };
         });
@@ -153,6 +155,7 @@
     // from: scanned in the view of an item: { borrower: the field it was typed into, if it is one }. The desk field has no part in it.
     function entered(text, scan, from) {
         enteredAt = performance.now();
+        keptClient.touch();
         if (!text) { if (desk.list) desk.list.ask(''); return; }
         if (!scan && desk.picked() && desk.marked(text)) { deskOpen(desk.marked(text)); return; }
         var marked = scan ? undefined : desk.marked(text), mine = ++enters, began = enteredAt;
@@ -174,7 +177,7 @@
             function search() { return desk.find(text, !!scan).then(function (search) { found.search = search; return found; }); }
         });
         answer.catch(function () {});    // dealt with in its turn
-        turn = turn.then(function () { return answer; })
+        turn = turn.then(function () { led = false; return answer; })
             .then(function (found) {
                 return calm().then(function (on) {
                     if (on) return deal(found, text, scan, marked, mine, began, from);
@@ -183,6 +186,7 @@
             })
             .catch(function (message) { return calm().then(function () {    // what waits for the window to close is open by then
                 message = typeof message === 'string' ? message : t('Something went wrong ({0}).', message);
+                if (scan && !isLocationLabel(scan)) passedAt = performance.now();
                 if (from && alone() && !occupied() && itemView.isShown()) return showAlert('modal-alert', message, 'danger');
                 if (alone() && !occupied()) {
                     if (scan && !field.value) put(text);
@@ -248,11 +252,12 @@
         if (!hits.length && scan && !isLocationLabel(code) && !(from && from.borrower)) passedAt = performance.now();
         if (from && (found.gone || !hits.length)) return unknown();
         if (found.gone) return missed(t('This location no longer exists.'));
-        if (hits.length === 1) return deskOpen(hits[0], code);
+        if (hits.length === 1) { led = true; return deskOpen(hits[0], code); }
         if (from) return scanWindowFor(code, null);
         if (hits.length) return newer ? missed(t('Several matches. Scan it again.')) : desk.show(put(code), { hits: hits, more: 0, rest: [] }, true);
-        if (marked) return deskOpen(marked);
+        if (marked) { led = true; return deskOpen(marked); }
         if (found.row) {
+            led = !!found.row.id;
             if (found.row.id === _currentItemId && itemView.isShown()) itemView.wide(); else if (found.row.id) deskOpen({ item: found.row });
             return;
         }
@@ -266,7 +271,10 @@
         function unknown() {
             var message = found.gone ? t('This location no longer exists.') : t('No item found.'), borrower = from.borrower;
             if (newer || !itemView.isShown()) return name(code, message, began);
-            if (found.gone || !borrower || !borrower.isConnected) return showAlert('modal-alert', code + ': ' + message, 'warning');
+            if (found.gone || !borrower || !borrower.isConnected) {
+                desk.code(code);    // for F8 (desk-keys.js)
+                return showAlert('modal-alert', code + ': ' + message, 'warning');
+            }
             clientOf(borrower).value = '';
             borrower.value = code;
             borrower.focus();
@@ -337,7 +345,13 @@
         return waiting > 0 || !!held || itemView.hasTyped() || performance.now() - typed < 1000 || typed > leftAt && !!field.value || performance.now() - toastAt < 4000;
     };
 
-    // The scan window for something that is known already, not looked up by its code
+    // While scans are being looked up a promise of whether what they lead to is there: an item, for a key that means it
+    // (desk-keys.js), else null. Without an answer, or with several matches to choose from, it is not: the item before stays
+    window.deskScan = function () {
+        return waiting ? turn.then(function () { var last = lastItemSeen(); return !waiting && led && !!last && !last.waits; }) : null;
+    };
+
+    // The scan window for a new item, not to look something up
     function scanWindow() {
         resetScanner();
         lastItem = null;
@@ -348,8 +362,9 @@
         if (scans) scans.held();
     }
 
-    // Opens a hit. code: what was scanned for it. An item is shown in its view, a client goes into the form that is open there, and
-    // everything else is looked up by the scan window. A promise if the next scan has to wait for it.
+    // Opens a hit. code: what was scanned for it. An item is shown in its view. A client goes into the form that is open there, else it
+    // is kept for the items that come (kept-client.js). Everything else is looked up by the scan window. A promise if the next scan
+    // has to wait for it.
     window.deskOpen = function (hit, code) {
         if (hit.item) { unit = hit.item.unit ? { of: hit.item.id, unit: hit.item.unit } : null; whenClosed(function () { openItemModal(hit.item.id); }, true); return; }
         if (hit.location) return scanWindowFor(code || hit.location.code, lastShown());
@@ -357,9 +372,11 @@
         return _itemReady.then(function () {
             var last = lastItemSeen();
             if (last && last.waits) { desk.clear(); goOnWith(last.id, hit, code); return; }
+            if (code && keptClient.late(hit.since)) { desk.clear(); toast(t('{0}: ignored, the client was removed.', code)); return; }
             if (last && bookFor(hit.client)) { desk.clear(); return; }
             if (occupied()) { if (code) name(code, t('Not taken. Scan it again.'), performance.now()); return; }
-            leaveItem(function () { whenClosed(function () { scanWindow(); takeClient(hit.client, ++lookupNo, nothingUnbooked); }); });
+            desk.clear();
+            keptClient.next(hit.client, !code);
         });
     };
     // The item scanned or chosen last, for the label or the customer number scanned next, unless a scan was lost since

@@ -6,7 +6,7 @@ import { APP_NAME, mark } from '../brand.ts';
 import { html, join, type Html } from '../html.ts';
 import { isInRole, type PageContext } from '../context.ts';
 import { FIELD_NAME, mask } from '../../signin/csrf.ts';
-import { deskField } from './desk.ts';
+import { deskField, keptClient } from './desk.ts';
 import { frameFlags } from './flags.ts';
 import type { Active, Page } from './index.ts';
 
@@ -110,7 +110,7 @@ export function nav(ctx: PageContext, { active, search = null }: Page, raw: Uint
                 ${pages.clients}
                 ${pages.reports}
                 ${pages.settings}
-            </nav>
+            </nav>${keptClient(ctx)}
         </header>
 
         <div id="content-wrapper">

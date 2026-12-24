@@ -53,6 +53,15 @@ function addSdsSuggest(name) {
     lookupAddSds();
 }
 
+// F8 on another page (desk-keys.js) leads here with ?add=1 and what is known. The address forgets it: the page is loaded anew after saving
+document.addEventListener('DOMContentLoaded', () => {
+    const to = new URL(location.href), known = { name: to.searchParams.get('name') ?? '', sku: to.searchParams.get('sku') ?? '' };
+    if (to.searchParams.get('add') !== '1') return;
+    ['add', 'name', 'sku'].forEach(name => to.searchParams.delete(name));
+    history.replaceState(history.state, '', to);
+    openAddItemModal(known);
+});
+
 // name, sku: what is known of the new item already
 async function openAddItemModal({ name = '', sku = '' } = {}) {
     if (!_addItemModal) {

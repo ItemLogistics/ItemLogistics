@@ -37,6 +37,8 @@ const itemView = (function () {
     function isTyped() {
         return [...typedIn].some(id => {
             const field = document.getElementById(id);
+            // An empty borrower is nobody, and the client kept was not typed
+            if (field?.matches('[role=combobox]') && (!field.value.trim() || keptClient.isIn(field))) return false;
             return !!field && !isBooking(id) && (field.matches('select') ? ![...field.options].every(o => o.selected === o.defaultSelected)
                 : field.type === 'checkbox' ? field.checked !== field.defaultChecked : field.value.trim() !== field.defaultValue);
         });

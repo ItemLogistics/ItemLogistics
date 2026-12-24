@@ -1,6 +1,6 @@
 {
-"inventory-page/state-maintenance|admin|de|off:all": {"status":200,"type":"text/html","fingerprint":{"shell":"017ad7d67d69","body":"f045ff751d04","scripts":"eb5d5cd01cf8","page":{"title":"Inventar - ItemLogistics","active":["/Inventory","/Inventory"],"returnUrl":"%2FInventory%3Fstate%3Dmaint","user":{"menu":"Contract Admin","name":"Contract Admin"}}}},
-"inventory-page/state-maintenance|admin|en|off:all": {"status":200,"type":"text/html","fingerprint":{"shell":"e6eff9fb31e8","body":"a22d91180448","scripts":"eb5d5cd01cf8","page":{"title":"Inventory - ItemLogistics","active":["/Inventory","/Inventory"],"returnUrl":"%2FInventory%3Fstate%3Dmaint","user":{"menu":"Contract Admin","name":"Contract Admin"}}}},
+"inventory-page/state-maintenance|admin|de|off:all": {"status":200,"type":"text/html","fingerprint":{"shell":"84472ca6d12b","body":"f045ff751d04","scripts":"eb5d5cd01cf8","page":{"title":"Inventar - ItemLogistics","active":["/Inventory","/Inventory"],"returnUrl":"%2FInventory%3Fstate%3Dmaint","user":{"menu":"Contract Admin","name":"Contract Admin"}}}},
+"inventory-page/state-maintenance|admin|en|off:all": {"status":200,"type":"text/html","fingerprint":{"shell":"796852a2e127","body":"a22d91180448","scripts":"eb5d5cd01cf8","page":{"title":"Inventory - ItemLogistics","active":["/Inventory","/Inventory"],"returnUrl":"%2FInventory%3Fstate%3Dmaint","user":{"menu":"Contract Admin","name":"Contract Admin"}}}},
 "inventory-page/row-kit|admin|de|off:all": {"status":200,"type":"text/html","fingerprint":{"shell":"f968e9e68cd4","body":"","scripts":""}},
 "inventory-page/row-kit|admin|en|off:all": {"status":200,"type":"text/html","fingerprint":{"shell":"248af193ad18","body":"","scripts":""}}
 }

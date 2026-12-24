@@ -314,6 +314,36 @@
     .il-join-wrap > .il-btn:not(.il-btn-sq) { flex: 1 0 100%; }
 }
 
+/* ── Keys (U7) ───
+   The bar at the foot of the overview and of the inventory (layout/keys.ts, desk-keys.js) */
+.il-keys {
+    flex: none;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 4px 22px;
+    padding: 0 24px;
+    overflow: hidden;
+    border-top: 1px solid var(--il-line);
+    background: var(--il-sheet);
+    color: var(--il-mute);
+    font-size: 13.5px;
+    white-space: nowrap;
+}
+.il-keys :is(span, button) { display: flex; flex-shrink: 0; align-items: center; gap: 8px; }
+.il-keys button { height: 32px; padding: 0 4px; border: 0; border-radius: 5px; background: none; color: var(--il-ink); font-weight: 550; }
+.il-keys button:hover { color: var(--il-accent); }
+.il-keys button:focus-visible { outline-offset: -1px; }
+kbd { padding: 1px 6px; border: 1px solid var(--il-edge); border-radius: 4px; background: var(--il-ground); color: var(--il-ink); font: 650 12.5px var(--il-font); }
+@media (pointer: coarse) {
+    .il-keys { height: 48px; }
+    .il-keys button { height: 44px; }
+}
+/* A phone has no such keys */
+@media (max-width: 899.98px), (max-height: 480px) {
+    .il-keys { display: none; }
+}
+
 /* ── Inventory (U4b) ───
    .il-inv is the sheet of the list. Its table has all columns, as paper shows them; on a screen the width of the list decides,
    not that of the window: from 1100px with the minimum and the date, below 640px a row is two lines without a head. */

@@ -176,6 +176,11 @@ the one before; one pressed while another is on its way is not sent, which the w
 a return is undone by its message, by keyboard too, also after the window was closed or another item was opened;
 a whole checkout by keyboard; an Enter held back says so, in the count of a kit as well; the Enter of a scanner chooses a client and never books, in a field or on a button, also with a
 slow scanner or a short code; the bar and its numbers; the full screen on a phone; what Staff may book and may not see.
+`t-keys` checks the keys of the overview and of the inventory and the client who is kept (#199, U7): a whole booking without the mouse, with
+the label of the next item right after it, F4 on a piece in check, a kit and a consumable, F2 and F4 on a row of the overview, F8 with a code and
+with a name, a key held down, the keys that stay with the browser; the client over several items, a kit and the next page, set in the desk and
+let go of in the scan window, a name typed by hand, 10 minutes without a scan, another account and signing out; the bar at the foot of the page, and
+what Staff and a Viewer get. The rules of the client one by one are in `tests/scripts/kept-client.test.mjs`.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: run one copy of the server (`server.mjs start`). Its
   data is in `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`, and `.data/wt-<port>` holds the

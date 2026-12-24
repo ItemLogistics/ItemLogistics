@@ -37,7 +37,7 @@ export function desk(answers = {}, { mayBook = true, view } = {}) {
         },
         deskField: {
             find: async text => ({ hits: answers[text]?.[2] || [], more: 0, rest: [] }), marked: () => undefined, picked: () => false, quiet() {},
-            clear() { field.value = ''; }, code() {}, list: null,
+            clear() { field.value = ''; page.coded = null; }, code(text) { page.coded = text; }, list: null,
             show(text, found, keep, add, message) { log.push(`hits ${found.hits.length}${found.rest.map(String)}${message ? ', ' + message : ''}${add ? ', add' : ''}`); },
             say(message, add) { log.push(`desk: ${message}${add ? ', add' : ''}`); }
         },
@@ -57,7 +57,9 @@ export function desk(answers = {}, { mayBook = true, view } = {}) {
         openItemModal: async id => { if (id !== page._currentItemId && !page.itemView.mayLeave(() => page.openItemModal(id), id)) return; page.waiting = null; log.push(`item ${id}`); page.shownAt = now; page._currentItemId = id; if (win && !win.isShown) { win.isShown = true; tell('document', 'show.bs.modal', { target: win }); later(() => tell('document', 'shown.bs.modal', { target: win }), FADE); } },
         hideItem() { tell('document', 'hide.bs.modal', { target: win }); win.isShown = false; later(() => { page._currentItemId = null; tell('document', 'hidden.bs.modal', { target: win }); }, FADE); },
         itemStatus: async (id, piece) => ({ id, piece }), bookFor: hit => { if (!page.form) return false; log.push('for ' + hit.displayName); return true; },
-        takeClient: hit => log.push('client ' + hit.displayName), resetScanner() {}, opening() {}, showAlert: (id, message) => log.push('view: ' + message), scans: null, bsModal: null, nothingUnbooked() {}, bootstrap: { Modal: class { show() { page.show(); } } },
+        // kept-client.js: let go of by hand `letGo` times
+        letGo: 0, touched: 0, keptClient: { touch() { page.touched++; }, hand: () => page.letGo, late: since => page.letGo > since, next: (client, byHand) => log.push(`kept ${client.displayName}${byHand ? ' by hand' : ''}`) },
+        resetScanner() {}, opening() {}, showAlert: (id, message) => log.push('view: ' + message), scans: null, bsModal: null, nothingUnbooked() {}, bootstrap: { Modal: class { show() { page.show(); } } },
         // scanner.js
         modalEl: modal, skuInput: sku, windowUsed: -Infinity, lookupNo: 0,
         lookupBarcode: code => { page.windowUsed = now; log.push('look up ' + code); },

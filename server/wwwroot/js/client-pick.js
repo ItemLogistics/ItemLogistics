@@ -139,11 +139,15 @@ window.unbookedAfter = function (find, before) {
     }, function () { return before; });
 };
 
-// The bar "For: Müller GmbH". It lives in the open page only and is empty again after 10 minutes without a scan, so that
-// nobody books on the client of the person before.
-// look: the classes of the parts. changed(client): after every change, null if nobody is picked. failed(message).
-window.clientPick = function (box, look, on) {
+// The bar "For: Müller GmbH". It is empty again after 10 minutes without a scan, so that nobody books on the client of the
+// person before.
+// box, look, on: its first place, null for none; view(box, look, on) shows the same client in one more.
+// look: the classes of the parts; isQuiet: nothing is shown while nobody is picked, else a button that asks for a client.
+// changed(client): after every change, null if nobody is picked, and at once if somebody is. failed(message).
+// store: where the client is kept beyond the open page: { read(), write({ id, displayName, number, at } or null) }
+window.clientPick = function (box, look, on, store) {
     var IDLE = window.clientPick.IDLE;
+    var views = [];
     var client = null, lastUse = 0, timer = null, scanned = Date.now();
     var hand = 0;    // the last time the client was picked or let go of by hand that was not undone (byHand), counted by hands
     var hands = 0;   // never goes back, so that a scan during keys that are undone later is not late for them (#68)
@@ -156,49 +160,72 @@ window.clientPick = function (box, look, on) {
         if (byHand && client && !next) gone = hand;
         client = next;
         touch();
-        draw();
-        on.changed(client);
+        show();
     }
+    function show() { views.forEach(function (one) { one.draw(); one.changed(client); }); }
+    function redraw() { views.forEach(function (one) { one.draw(); }); }
 
     function touch() {
-        clearTimeout(timer);
-        if (!client) return;
         lastUse = Date.now();
-        timer = setTimeout(expire, IDLE);
+        wait();
+        if (store) store.write(client && { id: client.id, displayName: client.displayName, number: client.number, at: lastUse });
+    }
+    function wait() {
+        clearTimeout(timer);
+        if (client) timer = setTimeout(expire, Math.max(0, lastUse + IDLE - Date.now()));
     }
 
     // The timer stands still while a tablet sleeps, therefore the clock decides
     function expire() { if (client && Date.now() - lastUse >= IDLE) set(null); }
     document.addEventListener('visibilitychange', expire);
 
-    function draw() {
-        if (!client) {
-            box.innerHTML = '<button type="button" class="client-pick-link ' + look.button + '"><i class="bi bi-person me-1"></i>' + t('Pick a client first') + '</button>';
-            box.querySelector('button').addEventListener('click', ask);
-            return;
+    // The client of the page before, for the rest of the 10 minutes
+    function restore() {
+        var kept = store && store.read(), age = kept ? Date.now() - kept.at : -1;
+        client = age >= 0 && age < IDLE ? { id: kept.id, displayName: kept.displayName, number: kept.number } : null;
+        lastUse = client ? kept.at : 0;
+        if (store && !client) store.write(null);
+        wait();
+    }
+    // "Back" can show a page as it was left
+    if (store) window.addEventListener('pageshow', function (e) { if (e.persisted) { restore(); show(); } });
+
+    function view(box, look, on) {
+        function draw() {
+            if (!client) {
+                if (look.isQuiet) { box.innerHTML = ''; return; }
+                box.innerHTML = '<button type="button" class="client-pick-link ' + look.button + '"><i class="bi bi-person me-1"></i>' + t('Pick a client first') + '</button>';
+                box.querySelector('button').addEventListener('click', ask);
+                return;
+            }
+            box.innerHTML = '<div class="' + (look.isQuiet ? '' : 'alert alert-primary d-flex align-items-center gap-2 ') + look.bar + '" role="status">' +
+                '<i class="bi bi-person-check-fill"></i><div class="flex-grow-1 text-break">' +
+                t('For: {0}', '<strong>' + escHtml(client.displayName) + '</strong>') +
+                (client.number ? ' <span class="small">' + escHtml(client.number) + '</span>' : '') + '</div>' +
+                '<button type="button" class="' + look.close + '" title="' + escHtml(t('Release client')) + '" aria-label="' + escHtml(t('Release client')) + '">' +
+                '<i class="bi bi-x-lg"></i></button></div>';
+            box.querySelector('button').addEventListener('click', function () { set(null, true); });
         }
-        box.innerHTML = '<div class="alert alert-primary d-flex align-items-center gap-2 ' + look.bar + '" role="status">' +
-            '<i class="bi bi-person-check-fill"></i><div class="flex-grow-1 text-break">' +
-            t('For: {0}', '<strong>' + escHtml(client.displayName) + '</strong>') +
-            (client.number ? ' <span class="small">' + escHtml(client.number) + '</span>' : '') + '</div>' +
-            '<button type="button" class="' + look.close + '" title="' + escHtml(t('Release client')) + '" aria-label="' + escHtml(t('Release client')) + '">' +
-            '<i class="bi bi-x-lg"></i></button></div>';
-        box.querySelector('button').addEventListener('click', function () { set(null, true); });
+
+        function ask() {
+            box.innerHTML = '<div class="' + look.ask + '"><div class="position-relative flex-grow-1">' +
+                '<input type="text" class="' + look.input + '" placeholder="' + escHtml(t('Name or customer number…')) + '" aria-label="' + escHtml(t('Client')) + '" autocomplete="off">' +
+                '<div class="client-list d-none"></div></div>' +
+                '<button type="button" class="' + look.close + '" title="' + escHtml(t('Cancel')) + '" aria-label="' + escHtml(t('Cancel')) + '"><i class="bi bi-x-lg"></i></button></div>';
+            var input = box.querySelector('input');
+            clientField(input, {}, box.querySelector('.client-list'), { chosen: function (c) { set(c, true); }, failed: on.failed });
+            box.querySelector('button').addEventListener('click', draw);
+            input.focus();
+        }
+        views.push({ draw: draw, changed: on.changed });
+        draw();
+        if (client) on.changed(client);
     }
 
-    function ask() {
-        box.innerHTML = '<div class="' + look.ask + '"><div class="position-relative flex-grow-1">' +
-            '<input type="text" class="' + look.input + '" placeholder="' + escHtml(t('Name or customer number…')) + '" aria-label="' + escHtml(t('Client')) + '" autocomplete="off">' +
-            '<div class="client-list d-none"></div></div>' +
-            '<button type="button" class="' + look.close + '" title="' + escHtml(t('Cancel')) + '" aria-label="' + escHtml(t('Cancel')) + '"><i class="bi bi-x-lg"></i></button></div>';
-        var input = box.querySelector('input');
-        clientField(input, {}, box.querySelector('.client-list'), { chosen: function (c) { set(c, true); }, failed: on.failed });
-        box.querySelector('button').addEventListener('click', draw);
-        input.focus();
-    }
-
-    draw();
+    restore();
+    if (box) view(box, look, on);
     return {
+        view: view,
         get: function () { expire(); return client; },
         set: set,
         // True if the client shown until now is released by this call. Then nothing may be booked.
@@ -223,8 +250,21 @@ window.clientPick = function (box, look, on) {
             if (left) gone = hand;
             return function () { if (hand === mine) { hand = before; gone = was; } };
         },
-        release: function () { if (client) set(null); else draw(); }
+        release: function () { if (client) set(null); else redraw(); },
+        // Whoever was asked for a client and went away is asked no more
+        redraw: redraw
     };
 };
 // Without a scan for this long, the client is released (scan-several.js does the same for the client of its list)
 window.clientPick.IDLE = 10 * 60 * 1000;
+
+// The clients kept for one tab (kept-client.js), one for each account: forgets those of other accounts, or without `mine`, the key
+// of the account signed in (clientKeepKey in pages/layout/flags.ts), all of them, as signing out does, also on the Terminal.
+window.clientPick.forget = function (mine) {
+    try {
+        Object.keys(sessionStorage).forEach(function (key) { if (key.startsWith('it-client-') && key !== mine) sessionStorage.removeItem(key); });
+    } catch (x) { /* no storage */ }
+};
+document.addEventListener('pwa-release', function (e) {
+    if (e.target.getAttribute && e.target.getAttribute('action') === '/Auth/Logout') window.clientPick.forget();
+});

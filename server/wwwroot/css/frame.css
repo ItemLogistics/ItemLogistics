@@ -161,6 +161,10 @@
     #app-wrapper ~ #toast-container { bottom: 62px !important; }
 }
 
+@media (min-width: 900px) and (min-height: 480.02px) {
+    #app-wrapper:has(> .il-keys) ~ #toast-container { bottom: 40px !important; }
+}
+
 /* ── Content wrapper ─────────────────────────── */
 
 #content-wrapper {

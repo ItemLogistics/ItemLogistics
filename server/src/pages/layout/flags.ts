@@ -29,3 +29,6 @@ export function frameFlags(ctx: PageContext): FrameFlags {
 
 /** The key under which a device keeps the account's open "Scan several" bookings (scan-list-core.js); the sign-out forms name it, so that signing out forgets them. */
 export const scanKeepKey = (account: string): string => `it-scan-open-${account}`;
+
+/** The key under which a tab keeps the client everything is booked on for the account (kept-client.js); clientPick.forget in client-pick.js knows its beginning. */
+export const clientKeepKey = (account: string): string => `it-client-${account}`;

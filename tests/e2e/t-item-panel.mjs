@@ -97,7 +97,7 @@ ok(await until(() => outOf(dock.id).some(r => r.who === 'Ina Booked')) && await 
 
 // ── A booking ──
 await list('/Inventory?state=low'); await pick(wipes); const low = await count('Low Stock'), all = await count('All');
-await page.fill('#adjust-qty', '7'); await page.getByRole('button', { name: 'Refill' }).click();
+await page.fill('#adjust-qty', '7'); await page.locator('#item-panel').getByRole('button', { name: 'Refill' }).click();
 ok(await until(async () => await available(wipes) === 10) && await until(async () => await page.innerText('#modal-stat-qty') === '10') && await same(), 'a booking: the row and the panel show the new number, without a reload', await available(wipes));
 ok(await until(async () => await count('Low Stock') === low - 1) && await count('All') === all, 'the chips have the new numbers', [low, await count('Low Stock')]);
 ok(await chosen() === String(wipes.id) && !(await row(wipes).innerText()).includes('Low Stock'), 'a row that no longer fits the filter stays, marked as chosen');

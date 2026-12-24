@@ -82,8 +82,8 @@ await s3(items[0].SKU); await page.fill('#action-qty','2'); await s3('K-100');
   ok(db('select ClientId c from StockMovements order by Id desc limit 1')[0].c===M,'window: used',await page.innerText('#scanner-action-alert'));
 await s3('K-200'); ok((await bar3()).includes('Zweiter')&&!await page.locator('#scanner-result').isVisible(),'window: next client');
   await Promise.all([page.waitForNavigation(),page.locator('#scannerModal .modal-header .btn-close').click()]); await w(); await openScan();
-  ok(!(await bar3()).includes('Zweiter'),'window: closed and reloaded'); await s3('K-200'); await page.locator('#scannerModal .modal-header .btn-close').click();
-  await page.waitForFunction(()=>!document.body.classList.contains('modal-open')); await w(); await openScan(); ok(!(await bar3()).includes('Zweiter'),'window: closing releases');
+  const desk=async()=>(await page.innerText('#desk-for')).trim(); ok((await bar3()).includes('Zweiter')&&(await desk()).includes('Zweiter'),'window: closed and the page loaded anew, the client is kept'); await page.locator('#scannerModal .modal-header .btn-close').click();
+  await page.waitForFunction(()=>!document.body.classList.contains('modal-open')); await w(); await openScan(); ok((await bar3()).includes('Zweiter'),'window: closing does not release'); await page.click('#scan-for button'); ok(!(await bar3()).includes('Zweiter')&&await desk()==='','window: released there, it is gone from the desk as well'); await page.reload(); await w(); ok(await desk()==='','and stays so');
 // item window
 await page.goto('/Inventory'); await page.evaluate(i=>openItemModal(i),items[1].Id); await w(); await page.fill('#co-by','K-100'); await page.press('#co-by','Enter'); await w(); ok(await page.inputValue('#co-by')==='Müller GmbH','item window finds number'); await shot('i1');
 // client window

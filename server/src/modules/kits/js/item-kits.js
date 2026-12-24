@@ -48,6 +48,7 @@ function runKitAction(path, body, successMsg, after) {
     return forItem(path, async item => {
         const data = body();
         if (!data) return;
+        const isKept = keptClient.isIn(document.getElementById('kit-co-by')), since = keptClient.hand();
         let result;
         try { result = await kitApiPost(path, { ...data, kitId: item.id }); }
         catch (msg) { item.failed(msg || t('Action failed.')); return; }
@@ -67,6 +68,9 @@ function runKitAction(path, body, successMsg, after) {
         document.getElementById('kit-partial-no').onclick = () => box.classList.add('d-none');
         document.getElementById('kit-partial-go').onclick = () => {
             box.classList.add('d-none');
+            // It was asked for the client kept, and nobody is kept any more: no name on the page says whom it would be for
+            keptClient.expired();
+            if (isKept && !keptClient.get()) { if (keptClient.late(since)) handleKitCheckout(); else sayReleased(); return; }
             runKitAction(path, () => ({ ...data, allowPartialFallback: true }), successMsg, item.booking);
         };
     }, { fields: { 'kit-co-by': '', 'kit-co-client-id': '', 'kit-co-job': '', 'kit-co-qty': '1' }, after });
@@ -80,7 +84,7 @@ const kitCheckoutBody = () => {
     document.getElementById('kit-shortage').classList.add('d-none');
     return { quantity: qty, checkedOutBy: by, clientId, jobNumber: jobNumberFrom('kit-co-job') };
 };
-window.handleKitCheckout = () => runKitAction('checkout', kitCheckoutBody, t('Kit checked out.'));
+window.handleKitCheckout = () => keptClient.lapsed(document.getElementById('kit-co-by')) ? sayReleased() : runKitAction('checkout', kitCheckoutBody, t('Kit checked out.'));
 
 window.handleKitLost = function (kitCheckoutId) {
     return forItem(`lost ${kitCheckoutId}`, async item => {

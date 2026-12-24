@@ -108,6 +108,26 @@
 .desk-past-hit small { display: block; color: var(--il-mute); font-size: 13px; }
 .desk-past-hit mark { padding: 0; background: none; color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
+/* "For: ...", the client who is kept (kept-client.js): at the right of the second line, on a phone below the field */
+.desk-for { min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; white-space: nowrap; }
+.desk-for > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.desk-for > .bi { font-size: 16px; }
+.desk-for .small { color: var(--il-desk-text); font-size: 13px; }
+.desk-for-off { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: inherit; }
+.desk-for-off:hover { background: var(--il-desk-2); }
+.desk-for-off:focus-visible { outline-offset: -3px; }
+@media (pointer: coarse), (max-width: 899.98px) {
+    .desk-for-off { width: 44px; height: 44px; }
+}
+@media (min-width: 900px) and (min-height: 480.02px) {
+    #topnav { display: flex; flex-wrap: wrap; }
+    .desk-lead { flex: 0 0 100%; }
+    #desk-for { flex: 1 1 0; min-width: 0; height: 42px; display: flex; align-items: center; justify-content: flex-end; padding: 0 24px 0 16px; }
+}
+@media (max-width: 899.98px) {
+    #desk-for:not(:empty) { margin-top: -4px; padding: 0 0 2px 14px; }
+}
+
 /* No room for columns: place and SKU below the name */
 @container (max-width: 700px) {
     .desk-hit { grid-template-columns: 20px minmax(0, 1fr) auto; min-height: 52px; }
@@ -137,6 +157,7 @@
     .desk-field > .bi { font-size: 20px; }
     #desk-q { font-size: 17px; }
     .desk-several { display: none; }
+    #desk-for:not(:empty) { max-width: 32vw; margin: 0; padding: 0 12px 0 0; }
 }
 @media screen and (max-height: 480px) and (max-width: 1199.98px) {
     .topnav-link { min-width: 44px; justify-content: center; gap: 0; font-size: 0; }

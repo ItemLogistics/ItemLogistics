@@ -29,7 +29,6 @@ var lookupCode        = '';   // what the last lookup was for, until the window 
 var pickNo            = 0;    // the lookup the picked client is from
 var skuInput          = document.getElementById('modal-manual-sku');
 var modalEl           = document.getElementById('scannerModal');
-var closing           = false; // the scan window is being closed
 var windowUsed        = -Infinity; // when it last looked something up or had a key or a press (performance.now(), desk-scan.js)
 
 // The scans nothing is shown for, each on a line of its own above the message, which the next scan hides or replaces. A line goes
@@ -99,9 +98,7 @@ window.closeModal = function () { stopLive(true); };
 modalEl.addEventListener('hidden.bs.modal', function () {
     stopLive(true);
     pickNo = ++lookupNo;    // a number that was scanned last must not pick a client for the next time
-    closing = true;         // the list keeps its "Where to" for when the window opens again
-    picked.release();
-    closing = false;
+    picked.redraw();        // nor one that is still looked for
     afterAction();
 });
 
@@ -203,13 +200,17 @@ window.resetScanner = function () {
     currentScannedSku = null;
 };
 
-// ── The client everything is booked on ───────────────────────────────────
-var picked = clientPick(document.getElementById('scan-for'), {
+// ── The client everything is booked on: the one that is kept, in the desk as well (kept-client.js) ──
+var picked = keptClient;
+picked.view(document.getElementById('scan-for'), {
     button: 'btn btn-link p-0', bar: 'mb-0 py-2 px-3', ask: 'il-join', input: 'form-control', close: 'btn il-btn il-btn-sq'
 }, {
     changed: function (client) {
         if (client) pickNo = lookupNo;
-        if (listOn() && !closing) scans.client(client);
+        // A list begun before its window was closed keeps its "Where to", a shelf, a name or nobody, as when it is switched on again
+        var where = listOn() && scans.list.target();
+        if (listOn() && modalEl.classList.contains('show')) scans.client(client);
+        else if (listOn()) scans.list.setClient(client, scans.list.size() > 0 || !!where && !where.clientId);
         ['checkout-client-input', 'checkout-client-id'].forEach(function (id) { document.getElementById(id).value = ''; });
         ['checkout-client-dd', 'checkout-client-err'].forEach(function (id) { document.getElementById(id).classList.add('d-none'); });
         document.getElementById('checkout-client').classList.toggle('d-none', !!client);    // asks for a name only if nobody is picked

@@ -54,7 +54,7 @@ window.scanSeveral = function (box, look, page) {
         // A scanner typed into "Where to" or the job number: it is a scan like any other
         scan: function (text, early, decided) { if (early) slowStart(text, early, decided); else code(text); },
         // The client in "Where to" is the client picked for everything, there is only one on the screen. Emptied or typed
-        // over, it is let go of by hand even if it was released already (closed window, 10 minutes): a customer number
+        // over, it is let go of by hand even if it was released already (after 10 minutes): a customer number
         // answered later does not come back (#51).
         person: function (client) {
             used = Date.now();

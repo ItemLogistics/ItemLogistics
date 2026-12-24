@@ -5,16 +5,21 @@
 // isTwice: Enter was pressed twice for it, isRefused: another one was not sent because of it, sent: what its form had then, isTyped:
 // something was typed since into one of its fields }
 const _booked = new Map();
-// What is in this field is being booked: it is not waiting for anybody (item-panel.js)
-const isBooking = field => [..._booked.values()].some(b => b.isOn && !b.isTyped && b.fields.includes(field));
+// What is in this field is being booked: it is not waiting for anybody (item-panel.js). Nor is it when it has that again, as after
+// a scan was typed into it and taken out (desk-scan.js)
+const isBooking = field => [..._booked.values()].some(b => b.isOn && b.fields.includes(field) &&
+    (!b.isTyped || !!b.sent && JSON.parse(b.sent)[b.fields.indexOf(field)] === document.getElementById(field)?.value));
 const TWICE = 500, NEAR = 24;    // ms and pixels between the two clicks of a double click
 let _click = null, _bookedBy = null;    // the last click, and the one that booked last; late: how long the page took to get to it
+const SCANNING = 150;    // ms after a key in which the next one of a scan is there, also on a slow computer
+let _keyAt = -Infinity;    // when a key last typed something
 
 // The second click of a double click is not for the window: the answer may be there already and another button under the
 // pointer. Anything else done in between, a key typed or another button pressed, makes the next press a booking of its own.
 function holdDoubleClicks() {
     const isOver = () => { _bookedBy = null; for (const booking of _booked.values()) booking.at = -Infinity; };
     document.addEventListener('input', e => { isOver(); for (const booking of _booked.values()) if (booking.fields.includes(e.target.id)) booking.isTyped = true; }, true);
+    document.addEventListener('keydown', e => { if (e.key?.length === 1) _keyAt = performance.now(); }, true);
     document.addEventListener('click', e => {
         const by = _bookedBy, isKey = !e.detail;    // Enter in a form or on a button clicks the button as well, without a place
         if (!isKey && by && !by.isKey && e.timeStamp - by.at <= TWICE && Math.hypot(e.clientX - by.x, e.clientY - by.y) <= NEAR) {
@@ -101,6 +106,7 @@ function resetFields(values) {
         const field = document.getElementById(id);
         if (field) field.value = value;
     }
+    keptClient.fill(Object.keys(values));    // the next one is for the client kept again
 }
 
 // The Enter of a scanner books nothing in the window win, wherever the cursor is: in a field or on the button pressed last. Held
@@ -149,6 +155,7 @@ function bookFor(client) {
     const by = kind && document.getElementById(kind + '-by');
     if (type !== 'Consumable' && (!by || by.closest('form').classList.contains('d-none'))) return false;
     activateTab('view-tab-general-btn');
+    if (keptClient.get()) keptClient.set(client);    // there is one on the screen, not two
     if (!by) { _forClient.set(client); return true; }
     by.dispatchEvent(new Event('scan-taken'));    // client-pick.js: no hits for what was there
     by.value = client.displayName;
@@ -164,7 +171,10 @@ function bookForm(form, book) {
     form.addEventListener('submit', e => { e.preventDefault(); book(); });
 }
 
+const sayReleased = () => showAlert('modal-alert', t('The client was released because nothing was scanned for 10 minutes. Nothing was booked.'), 'warning');
+
 function handleCheckOut() {
+    if (keptClient.lapsed(document.getElementById('co-by'))) { sayReleased(); return; }
     return forItem('checkout', async item => {
         const by       = document.getElementById('co-by').value.trim();
         const clientId = parseInt(document.getElementById('co-client-id').value) || null;
@@ -218,7 +228,8 @@ function adjustStock(action, values, failed, way, client = null) {
     }, { lock: 'stock', fields: { 'adjust-notes': '', 'adjust-job': '', 'adjust-qty': '1' } });
 }
 function handleConsume() {
-    if (_forClient.expired()) { showAlert('modal-alert', t('The client was released because nothing was scanned for 10 minutes. Nothing was booked.'), 'warning'); return; }
+    const isOver = [_forClient.expired(), keptClient.lapsed()].includes(true);    // both, so that the desk shows nobody either
+    if (isOver) { sayReleased(); return; }
     const client = _forClient.get();
     _forClient.touch();
     return adjustStock('consume', { jobNumber: jobNumberFrom('adjust-job'), clientId: client && client.id }, t('Consume failed.'), 'down', client);
@@ -263,7 +274,7 @@ function populateKitView(s) {
 // POSTs JSON to a /api/inventory/kit/* endpoint. Resolves to the parsed body, or throws the
 // server's plain-text message so callers can surface it.
 async function kitApiPost(path, body) {
-    const res = await apiSend('/api/inventory/kit/' + path, body);
+    const res = await sendBooking('/api/inventory/kit/' + path, body);
     try { return await res.json(); } catch { return {}; }
 }
 
@@ -299,11 +310,19 @@ window.handleKitCheckin = async function (kitCheckoutId) {
     kits.countDialog(kitCheckoutId, meta.mode || 'used', meta.lines);
 };
 
+// Sends a booking. An answer that comes in the middle of a scan waits until that is over: the field it is typed into then has again
+// what it had (desk-scan.js), and nobody typed anything for the next booking
+async function sendBooking(url, body) {
+    const at = performance.now();
+    try { return await apiSend(url, body); }
+    finally { while (_keyAt > at && performance.now() - _keyAt < SCANNING) await new Promise(done => { setTimeout(done, SCANNING); }); }
+}
+
 // A booking (server/src/modules/stock/book-routes.ts). An empty field is sent as none, so a record keeps the note it has. answer: the
 // record; undefined for a booking without one.
 async function bookItem(action, data) {
     for (const name of ['notes', 'jobNumber']) if (data[name] === '') data[name] = null;
     let res;
-    try { res = await apiSend('/api/inventory/' + action, data); } catch (msg) { return { success: false, error: msg }; }
+    try { res = await sendBooking('/api/inventory/' + action, data); } catch (msg) { return { success: false, error: msg }; }
     return { success: true, answer: await res.json().catch(() => undefined) };
 }
