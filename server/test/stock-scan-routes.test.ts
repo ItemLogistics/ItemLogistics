@@ -101,7 +101,7 @@ test('a body over 64 KB is refused before it is parsed; the longest list of the 
     assert.deepEqual(await f.post(padded(MAX_BYTES + 1)), tooLarge);
     assert.equal((await f.post(padded(MAX_BYTES)))[2], '{"row":null,"error":"The request has no valid id."}');
     // Above the page's limit, but small: the text with the number
-    const longest = { itemId: 2_147_483_647, quantity: 1_000_000, recordId: 2_147_483_647, moveAll: false };
+    const longest = { itemId: 2_147_483_647, quantity: 1, recordId: 2_147_483_647, moveAll: false, unitId: 2_147_483_647 };
     const send = (n: number) => f.post({ requestId: 'x'.repeat(100), rows: Array.from({ length: n }, () => longest), to: 'ä'.repeat(200) });
     assert.equal((await send(201))[2], '{"row":null,"error":"At most 200 items can be booked at once."}');
     assert.equal((await send(200))[2], '{"row":0,"error":"Item not found."}');
