@@ -225,11 +225,11 @@
 "Shelf D"
 </div>
 </div>
-<div class="qty qty-zero">
-<i aria-hidden="true" class="bi bi-x-circle">
+<div class="qty qty-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
 </i>
 <div>
-"0 in stock"
+"1 available"
 </div>
 </div>
 </div>
