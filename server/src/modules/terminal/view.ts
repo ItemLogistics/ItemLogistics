@@ -1,6 +1,6 @@
 // The Terminal, a 1:1 port of Terminal/Index.cshtml (#65 step 10f): a stripped-down, touch-first screen for front-desk and
-// shop-floor use, a page of its own (no frame). Admins, Managers and Staff reach it from the main bar, and its home button
-// leads all of them back; only Admins and Managers may restock from here. terminal.js and its parts (terminal-*.js) fill it;
+// shop-floor use, a page of its own (no frame). Admins and Managers reach it from the main bar, Staff by its address, and its home
+// button leads all of them back; only Admins and Managers may restock from here. terminal.js and its parts (terminal-*.js) fill it;
 // the scripts keep their order. Its style sheet (css/terminal.css) comes first in the body, after those of every page.
 import { accentAttribute, favicon } from '../../pages/accent.ts';
 import { APP_NAME, THEME_COLOR } from '../../pages/brand.ts';
