@@ -62,6 +62,6 @@ export const POST_HANDLERS: Readonly<Record<string, Handler>> = {
     SetItemLocation: { roles: WRITERS, run: setItemLocation, refusal: 'json' },
     SetItemTag: { roles: WRITERS, run: setItemTag, refusal: 'json' },
     ToggleModule: { roles: ADMIN, run: toggleModule },
-    TogglePublicItem: { roles: WRITERS, run: togglePublicItem, refusal: 'json' },
+    TogglePublicItem: { roles: ADMIN, run: togglePublicItem, refusal: 'json' },
     ToggleSuspend: { roles: ADMIN, run: toggleSuspend },
 };

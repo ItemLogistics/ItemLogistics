@@ -1,7 +1,7 @@
 // GET and POST /Auth/Login, the sign-in page (#65 step 8h; Auth/Login.cshtml before), with the brake on failed
 // sign-ins (brake.ts). The front checks the POST's antiforgery token first.
 //
-// GET: a signed-in visitor goes on to the local returnUrl (~/x as /x), else Staff to /Terminal and the others to /;
+// GET: a signed-in visitor goes on to the local returnUrl (~/x as /x), else to /;
 // anyone else gets the page, with the link to the forgot page while the email module is on and mail is ready.
 //
 // POST, in this order: no database: 503; a form over 64 KB (an urlencoded or multipart body, as Request.Form): 413; a
@@ -136,8 +136,7 @@ export function registerLoginPage(app: Hono, deps: PageDeps, sessions: SessionSt
         const query = (name: string): string | null => queryValues(c.req.url, name)[0] || null;
         const returnUrl = query('returnUrl');
         if (signedIn !== null) {
-            const to = isLocalUrl(returnUrl) ? (returnUrl.startsWith('~/') ? returnUrl.slice(1) : returnUrl)
-                : signedIn.includes('Staff') ? '/Terminal' : '/';
+            const to = isLocalUrl(returnUrl) ? (returnUrl.startsWith('~/') ? returnUrl.slice(1) : returnUrl) : '/';
             return empty(c, 302, { Location: to });
         }
         const ctx = pageContext(c, deps);
@@ -222,7 +221,7 @@ export function registerLoginPage(app: Hono, deps: PageDeps, sessions: SessionSt
                 ...oldCookieNames(parseCookies(cookieHeader)).slice(0, OLD_COOKIES).map(deletion),
                 knownCookie(made.secret, user.Username, now(), shell.https),
             ]) c.header('Set-Cookie', line, { append: true });
-            const redirect = isLocalUrl(returnUrl) ? returnUrl : ROLES[user.Role] === 'Staff' ? '/Terminal' : '/';
+            const redirect = isLocalUrl(returnUrl) ? returnUrl : '/';
             // As MVC's JsonResult writes it: the default encoder, not the relaxed one of the minimal API
             return c.body(toJson({ redirect }, 'default'), 200, { 'Content-Type': 'application/json; charset=utf-8' });
         } finally {

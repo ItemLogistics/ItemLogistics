@@ -1,5 +1,5 @@
 // The page handlers of the Settings page that change categories, tags, number templates and the items' category,
-// location, tags and public flag (Admin and Manager). Sent so that nothing is changed: the first case of a route goes
+// location, tags and public flag (Admin and Manager, the public flag only Admin). Sent so that nothing is changed: the first case of a route goes
 // to all seven identities, the further ones only to Admin and Manager, and every form is refused before the handler
 // writes (an id that does not exist, an empty, taken or malformed name, or no field at all: the cases ending in -none,
 // one for each handler, page-config.mjs has those of the forms that save whatever they get). Staff may not open Settings at all; Viewer

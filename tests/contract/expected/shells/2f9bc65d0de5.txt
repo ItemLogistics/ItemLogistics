@@ -60,6 +60,10 @@
 <i class="bi bi-moon" id="term-theme-icon">
 </i>
 </button>
+<a class="btn btn-outline-primary term-btn px-3" href="/" title="Go to main app">
+<i class="bi bi-house">
+</i>
+</a>
 <form action="/Auth/Logout" class="m-0" data-forget="<acct>" method="post">
 <input name="returnUrl" type="hidden" value="/Terminal">
 <button class="btn btn-outline-danger term-btn px-3" title="Log out" type="submit">
@@ -172,6 +176,7 @@
 </button>
 </div>
 </div>
+<input aria-label="Job number" autocomplete="off" class="form-control term-input mb-2" id="term-co-job" maxlength="50" placeholder="Job number (optional)" type="text">
 <button class="btn btn-primary term-btn term-btn-lg w-100" id="term-checkout-btn" onclick="termCheckout()">
 <i class="bi bi-box-arrow-up-right me-1">
 </i>
@@ -189,6 +194,7 @@
 </div>
 </div>
 <div class="d-none" id="term-consumable">
+<input aria-label="Job number" autocomplete="off" class="form-control term-input mb-2" id="term-adjust-job" maxlength="50" placeholder="Job number (optional)" type="text">
 <label class="form-label fs-6 fw-semibold mb-1">
 "Adjust stock"
 </label>
@@ -255,7 +261,7 @@
 </div>
 </div>
 <script id="app-config" type="application/json">
-"{\"tz\":\"Europe/Berlin\",\"modules\":{\"sds\":true,\"cost\":true,\"forecast\":true,\"webhooks\":true,\"api\":true,\"kits\":true,\"jobs\":false,\"numbers\":true,\"maintenance\":true,\"email\":true,\"lookup\":true,\"reports\":true,\"labels\":true,\"search\":true}}"
+"{\"tz\":\"Europe/Berlin\",\"modules\":{\"sds\":true,\"cost\":true,\"forecast\":true,\"webhooks\":true,\"api\":true,\"kits\":true,\"jobs\":true,\"numbers\":true,\"maintenance\":true,\"email\":true,\"lookup\":true,\"reports\":true,\"labels\":true,\"search\":true}}"
 </script>
 <script src="/lib/bootstrap/js/bootstrap.bundle.min.js">
 </script>

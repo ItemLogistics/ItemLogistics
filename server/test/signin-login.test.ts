@@ -90,7 +90,7 @@ test('GET: the page as recorded, with the forgot link only while the email modul
     assert.match(await (await app.request(get())).text(), /<a href="\/Auth\/ForgotPassword">Forgot your password\?<\/a>/);
 });
 
-test('GET signed in: to the local returnUrl (any case of the name, ~/x as /x), else /Terminal for Staff and / for the others', async (t) => {
+test('GET signed in: to the local returnUrl (any case of the name, ~/x as /x), else to /, for every role', async (t) => {
     const { app } = setUp(t);
     const to = async (query: string, roles = 'Admin') => {
         const res = await app.request(get(query, roles));
@@ -103,8 +103,8 @@ test('GET signed in: to the local returnUrl (any case of the name, ~/x as /x), e
     assert.equal(await to('?returnUrl=https://example.org/'), '/');
     assert.equal(await to('?returnUrl=//example.org'), '/');
     assert.equal(await to(''), '/');
-    assert.equal(await to('', 'Staff'), '/Terminal');
-    assert.equal(await to('?returnUrl=', 'Staff'), '/Terminal');
+    for (const role of ['Manager', 'Staff', 'Viewer']) for (const query of ['', '?returnUrl=']) assert.equal(await to(query, role), '/', role);
+    assert.equal(await to('?returnUrl=/Terminal', 'Staff'), '/Terminal');
 });
 
 test('POST: 503 without the database, 400 for a blank field (not counted), 400 for a wrong password (counted)', async (t) => {
@@ -172,9 +172,10 @@ test('POST success: one transaction with the session, LastLoginAt, the activity 
     assert.deepEqual(rows(file, 'SELECT UserId, Username, Action, EntityType, EntityId, Details, Timestamp FROM ActivityLogs'),
         [{ UserId: 1, Username: 'alex', Action: 'Login', EntityType: null, EntityId: null, Details: 'User logged in', Timestamp: '2026-12-15 12:00:00' }]);
     assert.deepEqual(rows(file, 'SELECT Kind, Name, Payload FROM Notifications'), [{ Kind: 'notice', Name: 'login', Payload: '{"user":"Alex Admin"}' }]);
-    // Staff without a local returnUrl go to the Terminal; the JSON escapes as MVC's default encoder
+    // Staff without a local returnUrl go to the overview too, and back to the Terminal from its sign-in; the JSON escapes as MVC's default encoder
     const staff = await app.request(post({ username: 'sam', password: PASSWORD, returnUrl: 'https://example.org/' }));
-    assert.equal(await staff.text(), '{"redirect":"/Terminal"}');
+    assert.equal(await staff.text(), '{"redirect":"/"}');
+    assert.equal(await (await app.request(post({ username: 'sam', password: PASSWORD, returnUrl: '/Terminal' }))).text(), '{"redirect":"/Terminal"}');
     assert.equal(await (await app.request(post({ ...RIGHT, returnUrl: "/a?b=1&c='x'" }))).text(), '{"redirect":"/a?b=1\\u0026c=\\u0027x\\u0027"}');
 });
 

@@ -59,7 +59,7 @@ The pictures show made-up demo data.
 - Reports: stock levels, checked out, lost items, take inventory, reconciliation, expiry, barcode sheet, activity log.
 
 **People and devices**
-- Roles: Admin, Manager, Viewer and Staff. Staff only use the Terminal.
+- Roles: Admin, Manager, Viewer and Staff. Staff check out, check in and use stock, in the app or on the Terminal.
 - A touch screen page, `/terminal`, for a shared tablet at the front desk.
 - Can be installed as an app on phones and PCs from the browser (a PWA).
 - Public View: a read-only item list at `/Public`, off until an admin turns it on.
