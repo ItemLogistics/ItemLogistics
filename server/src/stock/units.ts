@@ -68,6 +68,10 @@ export const unitsBySerial = (db: Db, text: string): Unit[] =>
 export const unitsOf = (db: Db, itemId: number): Unit[] =>
     all(db, `${UNITS} WHERE "u"."InventoryItemId" = ? ORDER BY "u"."SerialKey"`, int(itemId)).map(unit);
 
+/** Whether a reusable item has a piece with a serial number at all. */
+export const anyPiece = (db: Db): boolean => get(db, `SELECT 1 FROM "ItemUnits" AS "u"
+    INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE} WHERE "u"."RetiredAt" IS NULL LIMIT 1`) !== undefined;
+
 /** The serial numbers of every reusable item in the order they were entered, for the Inventory page and its file; an item without one is not in it. Read in pages. */
 export async function serialNumbers(db: Db): Promise<Map<number, string[]>> {
     const found = new Map<number, string[]>();

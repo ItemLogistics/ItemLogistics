@@ -134,7 +134,7 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
     reconcile: (v) => reconcileTab(ctx, [{ kitCheckoutId: 1, kitItemId: 1, kitName: v, checkedOutBy: v, checkedOutAt: TIME, checkedInAt: TIME, lines: [] }]),
     expiry: (v) => expiryTab(ctx, { expired: [{ item: reportItem(v), expiry: DAY, days: -1 }], expiring: [{ item: reportItem(v), expiry: DAY, days: 3 }] }),
     barcodes: (v) => barcodesTab(ctx, {
-        locations: false, labels: [{ name: v, code: v, place: v, ticked: true, size: v }], withoutSku: 1,
+        show: 'serials', hasSerials: true, labels: [{ name: v, code: v, place: v, ticked: true, size: v }], withoutSku: 1,
         shared: { rev: 'r', sizes: { sizes: [{ name: v, width: 62, height: 29 }], locations: v, uncategorized: v, categories: { 1: v } }, categoryList: [{ id: 1, name: v }] },
     }),
     activity: (v) => activityTab(ctx, { from: DAY, to: null }, [{ id: 1, username: v, action: v, details: v, timestamp: TIME }]),

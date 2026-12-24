@@ -1,0 +1,764 @@
+<link href="/css/reports.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head no-print">
+<h1 class="mb-0">
+"Berichte"
+</h1>
+<div>
+<a class="btn il-btn" href="/Reports?handler=ExportCsv">
+<i aria-hidden="true" class="bi bi-download">
+</i>
+"Inventar exportieren (CSV)"
+</a>
+<button class="btn il-btn" id="print-report" onclick="printReport()" type="button">
+<i aria-hidden="true" class="bi bi-printer">
+</i>
+"Drucken"
+</button>
+</div>
+</div>
+<div class="page-layout">
+<select aria-label="Berichte" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Bestände"
+</option>
+<option value="/Reports?tab=checkout">
+"Ausgeliehen"
+</option>
+<option value="/Reports?tab=lost">
+"Verlorene Artikel"
+</option>
+<option value="/Reports?tab=inventory">
+"Inventur"
+</option>
+<option value="/Reports?tab=kits">
+"Unvollständige Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Abgleich"
+</option>
+<option value="/Reports?tab=expiry">
+"Ablaufdatum"
+</option>
+<option selected="selected" value="/Reports?tab=barcodes">
+"Barcode-Bogen"
+</option>
+<option value="/Reports?tab=activity">
+"Protokoll"
+</option>
+<option value="/Reports?tab=maintenance">
+"Fällige Wartungen"
+</option>
+<option value="/Reports?tab=jobs">
+"Aufträge"
+</option>
+</select>
+<nav aria-label="Berichte" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Reports?tab=stock">
+<i aria-hidden="true" class="bi bi-bar-chart">
+</i>
+<span>
+"Bestände"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=checkout">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+<span>
+"Ausgeliehen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=lost">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+<span>
+"Verlorene Artikel"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=inventory">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Inventur"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=kits">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+<span>
+"Unvollständige Kits"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=reconcile">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Abgleich"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=expiry">
+<i aria-hidden="true" class="bi bi-calendar-x">
+</i>
+<span>
+"Ablaufdatum"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Reports?tab=barcodes">
+<i aria-hidden="true" class="bi bi-upc">
+</i>
+<span>
+"Barcode-Bogen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=activity">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+<span>
+"Protokoll"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=maintenance">
+<i aria-hidden="true" class="bi bi-tools">
+</i>
+<span>
+"Fällige Wartungen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=jobs">
+<i aria-hidden="true" class="bi bi-hash">
+</i>
+<span>
+"Aufträge"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep">
+<div class="print-title">
+"Barcode-Bogen -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="serials" id="print-filter">
+</p>
+<div aria-label="Etiketten für" class="il-chips no-print" role="group">
+<a class="il-chip" href="/Reports?tab=barcodes">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+"Artikel"
+</a>
+<a class="il-chip" href="/Reports?tab=barcodes&show=locations">
+<i aria-hidden="true" class="bi bi-geo-alt">
+</i>
+"Lagerorte"
+</a>
+<a aria-current="true" class="il-chip" href="/Reports?tab=barcodes&show=serials">
+<i aria-hidden="true" class="bi bi-upc">
+</i>
+"Seriennummern"
+</a>
+</div>
+<div class="il-sheet mb-3 no-print">
+<div class="il-rep-form">
+<div>
+<label for="label-paper">
+"Drucken als"
+</label>
+<select autocomplete="off" class="form-select" id="label-paper">
+<option value="list">
+"Liste auf A4"
+</option>
+<option value="a4">
+"Etiketten auf A4"
+</option>
+<option value="printer">
+"Etikettendrucker"
+</option>
+</select>
+</div>
+<div>
+<label for="label-code">
+"Code"
+</label>
+<select autocomplete="off" class="form-select" id="label-code">
+<option value="barcode">
+"Barcode"
+</option>
+<option value="qr">
+"QR-Code"
+</option>
+</select>
+</div>
+<div class="label-size d-none">
+<label for="label-width">
+"Breite (mm)"
+</label>
+<input autocomplete="off" class="form-control" id="label-width" max="200" min="15" step="any" style="width:6.5rem" type="number">
+</div>
+<div class="label-size d-none">
+<label for="label-height">
+"Höhe (mm)"
+</label>
+<input autocomplete="off" class="form-control" id="label-height" max="200" min="15" step="any" style="width:6.5rem" type="number">
+</div>
+</div>
+<div class="il-bad il-rep-wrong d-none" id="label-size-error" role="alert">
+</div>
+<div class="il-rep-bar">
+<input aria-label="Suche" class="form-control" id="f-bc-q" placeholder="Name oder Seriennummer suchen…" type="search">
+<select aria-label="Lagerort" class="form-select" id="f-bc-location">
+<option value="">
+"Alle Lagerorte"
+</option>
+<option value="Shelf A">
+"Shelf A"
+</option>
+<option value="U own shelf">
+"U own shelf"
+</option>
+<option value="U shelf">
+"U shelf"
+</option>
+<option value="Workbench">
+"Workbench"
+</option>
+</select>
+<div class="d-none" id="label-ticked">
+<span id="label-ticked-text">
+</span>
+<button class="btn btn-link" id="label-clear" type="button">
+"Auswahl aufheben"
+</button>
+</div>
+<span id="f-bc-count">
+</span>
+</div>
+</div>
+<div class="il-note align-items-center mb-3 d-none no-print" id="label-missing">
+<i aria-hidden="true" class="bi bi-exclamation-triangle il-warn">
+</i>
+<span id="label-missing-text">
+</span>
+<button class="btn il-btn" id="label-use-qr" type="button">
+"QR-Codes verwenden"
+</button>
+</div>
+<div class="barcode-grid" id="barcode-grid">
+<div class="barcode-card" data-location="Shelf A" data-name="U add" data-pick="" data-sku-val="U-add">
+<input aria-label="U add, U-add" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U add"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-add"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U bySku" data-pick="" data-sku-val="U-bySku">
+<input aria-label="U bySku, U-bySku" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U bySku"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-bySku"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U checkin" data-pick="" data-sku-val="U-checkin">
+<input aria-label="U checkin, U-checkin" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U checkin"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-checkin"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U checkinPart" data-pick="" data-sku-val="U-checkinPart">
+<input aria-label="U checkinPart, U-checkinPart" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U checkinPart"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-checkinPart"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U checkout" data-pick="" data-sku-val="U-checkout">
+<input aria-label="U checkout, U-checkout" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U checkout"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-checkout"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U found" data-pick="" data-sku-val="U-found">
+<input aria-label="U found, U-found" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U found"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-found"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U full" data-pick="" data-sku-val="U-full">
+<input aria-label="U full, U-full" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U full"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-full"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U link" data-pick="" data-sku-val="U-link">
+<input aria-label="U link, U-link" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U link"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-link"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U linked" data-pick="1" data-sku-val="U-linked">
+<input aria-label="U linked, U-linked" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U linked"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-linked"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U linked" data-pick="1" data-sku-val="U-spare">
+<input aria-label="U linked, U-spare" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U linked"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-spare"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U linkPart" data-pick="" data-sku-val="U-linkPart">
+<input aria-label="U linkPart, U-linkPart" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U linkPart"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-linkPart"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U lost" data-pick="" data-sku-val="U-lost">
+<input aria-label="U lost, U-lost" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U lost"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-lost"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U move" data-pick="" data-sku-val="U-move">
+<input aria-label="U move, U-move" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U move"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-move"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U out" data-pick="" data-sku-val="U-out">
+<input aria-label="U out, U-out" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U out"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-out"
+</div>
+</div>
+<div class="barcode-card" data-location="U own shelf" data-name="U read" data-pick="" data-sku-val="U-read">
+<input aria-label="U read, U-read" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U read"
+</div>
+<div class="barcode-location">
+"U own shelf"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-read"
+</div>
+</div>
+<div class="barcode-card" data-location="U shelf" data-name="U read" data-pick="" data-sku-val="U-readCheck">
+<input aria-label="U read, U-readCheck" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U read"
+</div>
+<div class="barcode-location">
+"U shelf"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-readCheck"
+</div>
+</div>
+<div class="barcode-card" data-location="U shelf" data-name="U read" data-pick="" data-sku-val="U-readLost">
+<input aria-label="U read, U-readLost" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U read"
+</div>
+<div class="barcode-location">
+"U shelf"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-readLost"
+</div>
+</div>
+<div class="barcode-card" data-location="U shelf" data-name="U read" data-pick="" data-sku-val="U-readOut">
+<input aria-label="U read, U-readOut" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U read"
+</div>
+<div class="barcode-location">
+"U shelf"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-readOut"
+</div>
+</div>
+<div class="barcode-card" data-location="Workbench" data-name="U remove" data-pick="" data-sku-val="U-remove">
+<input aria-label="U remove, U-remove" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U remove"
+</div>
+<div class="barcode-location">
+"Workbench"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-remove"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U removeGone" data-pick="" data-sku-val="U-removeGone">
+<input aria-label="U removeGone, U-removeGone" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U removeGone"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-removeGone"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U rename" data-pick="" data-sku-val="U-rename">
+<input aria-label="U rename, U-rename" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U rename"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-rename"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U scanAsk" data-pick="" data-sku-val="U-scanAsk">
+<input aria-label="U scanAsk, U-scanAsk" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U scanAsk"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-scanAsk"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U scanBack" data-pick="" data-sku-val="U-scanBack">
+<input aria-label="U scanBack, U-scanBack" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U scanBack"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-scanBack"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U scanCheck" data-pick="" data-sku-val="U-scanCheck">
+<input aria-label="U scanCheck, U-scanCheck" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U scanCheck"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-scanCheck"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U scanChosen" data-pick="" data-sku-val="U-scanChosen">
+<input aria-label="U scanChosen, U-scanChosen" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U scanChosen"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-scanChosen"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U scanNumbered" data-pick="" data-sku-val="U-scanNumbered">
+<input aria-label="U scanNumbered, U-scanNumbered" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U scanNumbered"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-scanNumbered"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U scanOut" data-pick="" data-sku-val="U-scanOut">
+<input aria-label="U scanOut, U-scanOut" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U scanOut"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-scanOut"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U undoPiece" data-pick="" data-sku-val="U-undoPiece">
+<input aria-label="U undoPiece, U-undoPiece" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U undoPiece"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-undoPiece"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="U undoTaken" data-pick="" data-sku-val="U-undoTaken">
+<input aria-label="U undoTaken, U-undoTaken" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U undoTaken"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-undoTaken"
+</div>
+</div>
+<div class="barcode-card" data-location="Workbench" data-name="U writeOff" data-pick="" data-sku-val="U-writeOff">
+<input aria-label="U writeOff, U-writeOff" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"U writeOff"
+</div>
+<div class="barcode-location">
+"Workbench"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"U-writeOff"
+</div>
+</div>
+</div>
+<script src="/lib/jsbarcode/JsBarcode.all.min.js">
+</script>
+<script src="/lib/qrcode/qrcode.js">
+</script>
+<script src="/js/labels.js?v=<v>">
+</script>
+</div>
+</div>

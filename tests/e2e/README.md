@@ -141,7 +141,9 @@ both languages, while the browser that signed in before still gets the confirmat
 `t-label-sizes` checks the shared label sizes of the Barcode Sheet (#14): an Admin makes sizes and says which labels use
 which, a Manager changes one while the Admin's window is open, a Viewer only chooses; the buttons with their numbers,
 the search, the remembered choice, the labels of locations, a sign-in that ended while the window was open, and the
-module Labels switched off meanwhile.
+module Labels switched off meanwhile. Then the labels of serial numbers (#10): their button only while there is one, the search
+and the filter by location, the link in the edit window of an item that ticks all its pieces, a number of 100 characters and
+one with umlauts, each QR code read by the app's own scanner, and no link while Labels or Reports is off.
 `t-modules-off` switches every module off (#49): the dashboard, the scan window with its form for a new item, the
 inventory with the add, item and edit windows, the clients with the view, edit and add windows, the Terminal and every
 tab of the settings open without a script error, each window shows its content and no message, no script asks for an

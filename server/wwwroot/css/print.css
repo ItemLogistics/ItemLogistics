@@ -61,6 +61,8 @@
 .print-label-code  { font-family: monospace; overflow-wrap: anywhere; }
 /* A label too small for the name shows it above, or the items could not be told apart */
 .as-labels .barcode-card:not(:has(.print-label-name)) > .barcode-name { display: block; padding: 0; }
+/* One without the code in letters shows it below: the pieces of an item differ only in their serial number */
+.as-labels .barcode-card:not(:has(.print-label-code)) > .barcode-sku { display: block; max-width: 24ch; margin-inline: auto; }
 /* The white edge of a QR code is part of it and may reach the edge of the label */
 .print-label.beside { flex-direction: row; justify-content: flex-start; padding: 0 !important; text-align: left; }
 .print-label.beside .print-label-text { flex: 1 1 0; min-width: 0; padding: 1mm; }

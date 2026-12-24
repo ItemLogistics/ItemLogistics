@@ -101,10 +101,12 @@ test('written off is one value, exactly so, and only it has a period', () => {
         assert.deepEqual(query(text).lost, { writtenOff: false, from: null, to: null }, text);
 });
 
-test('the labels are the locations\' for one value, exactly so; the one to tick is taken as written', () => {
-    assert.deepEqual(query('?show=locations&pick=5').labels, { locations: true, pick: '5' });
-    assert.deepEqual(query('?show=Locations&pick=%205').labels, { locations: false, pick: ' 5' });
-    assert.deepEqual(query('?show=locations&show=&pick=5&pick=6').labels, { locations: false, pick: '5,6' });
+test('the labels are those of the locations or the serial numbers for one value, exactly so; the one to tick is taken as written', () => {
+    assert.deepEqual(query('?show=locations&pick=5').labels, { show: 'locations', pick: '5' });
+    assert.deepEqual(query('?show=serials&pick=7').labels, { show: 'serials', pick: '7' });
+    assert.deepEqual(query('?show=Locations&pick=%205').labels, { show: 'items', pick: ' 5' });
+    assert.deepEqual(query('?show=locations&show=&pick=5&pick=6').labels, { show: 'items', pick: '5,6' });
+    for (const text of ['', '?show=items', '?show=Serials', '?show=serials&show=', '?show=serials&show=locations', '?show=writtenoff']) assert.equal(query(text).labels.show, 'items', text);
 });
 
 test('the activity has the days of the address and no default', () => {

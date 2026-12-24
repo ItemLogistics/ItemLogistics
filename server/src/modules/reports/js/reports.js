@@ -5,6 +5,16 @@ function printReport() {
     window.print();
 }
 
+// How many of the rows are shown, in what the list is of
+function shownOf(shown, all) {
+    return {
+        items:   t('{0} of {1} items', shown, all),
+        entries: t('{0} of {1} entries', shown, all),
+        locations: t('{0} of {1} locations', shown, all),
+        serials: t('{0} of {1} serial numbers', shown, all)
+    }[document.getElementById('print-filter').dataset.unit];
+}
+
 // Names the active filter on paper, so that a partial list does not look complete.
 // Runs after the print handler in site.js, when every matching row is visible.
 window.addEventListener('beforeprint', function () {
@@ -19,14 +29,9 @@ window.addEventListener('beforeprint', function () {
     var rows  = Array.from(document.querySelectorAll('.page-content tbody[id] tr, .barcode-card'));
     var shown = rows.filter(function (row) { return getComputedStyle(row).display !== 'none'; }).length;
     var line  = document.getElementById('print-filter');
-    var count = {
-        items:   t('{0} of {1} items', shown, rows.length),
-        entries: t('{0} of {1} entries', shown, rows.length),
-        locations: t('{0} of {1} locations', shown, rows.length)
-    }[line.dataset.unit];
     var ticked = document.querySelectorAll('.barcode-card.ticked').length;
     line.textContent = ticked ? t('{0} selected', ticked)
-        : active.length ? count + ' - ' + active.join(', ') : '';
+        : active.length ? shownOf(shown, rows.length) + ' - ' + active.join(', ') : '';
 });
 
 (function () {
@@ -39,9 +44,9 @@ window.addEventListener('beforeprint', function () {
     // from the current one: after the back button the browser may put the choice made before leaving back in.
     var _served = document.querySelector('.page-sidenav-select option[selected]');
     var _tab = (_served && new URL(_served.value, window.location.href).searchParams.get('tab')) || 'stock';
-    // The label sheet of the locations keeps its filters apart from the one of the items
-    var _storeKey = 'report-filters-' + _tab +
-        (document.getElementById('print-filter')?.dataset.unit === 'locations' ? '-locations' : '');
+    // The label sheets of the locations and of the serial numbers keep their filters apart from the one of the items
+    var _unit = document.getElementById('print-filter')?.dataset.unit;
+    var _storeKey = 'report-filters-' + _tab + (_unit === 'locations' || _unit === 'serials' ? '-' + _unit : '');
 
     var _filters = ['f-stock-q','f-lost-q','f-inv-q','f-bc-q','f-act-q',
         'f-stock-type','f-inv-type','f-inv-location','f-bc-location','f-act-action',
@@ -204,8 +209,7 @@ window.addEventListener('beforeprint', function () {
                 if (show) visible++;
             });
             var countEl = document.getElementById('f-bc-count');
-            if (countEl) countEl.textContent = document.getElementById('print-filter').dataset.unit === 'locations'
-                ? t('{0} of {1} locations', visible, cards.length) : t('{0} of {1} items', visible, cards.length);
+            if (countEl) countEl.textContent = shownOf(visible, cards.length);
             var grid = document.getElementById('barcode-grid');
             noMatch(grid, cards.length > 0 && !visible, applyBarcodes);
             grid.dispatchEvent(new Event('filtered'));

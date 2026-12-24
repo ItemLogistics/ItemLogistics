@@ -154,6 +154,9 @@ test('the export link holds the filter as .NET writes it, and the print names it
     const page = await (await get('?tab=checkout&show=lost&q=drill&from=2026-01-02', { lang: 'de' })).text();
     assert.equal(page.match(/<p class="d-none d-print-block small mb-2">(.*?)<\/p>/)?.[1], 'Filter: Verloren, Suche: drill, Ab 2. Jan. 2026');
     assert.match(await (await get('?tab=barcodes&show=locations')).text(), /id="print-filter" data-unit="locations"/);
+    assert.match(await (await get('?tab=barcodes&show=serials')).text(), /id="print-filter" data-unit="serials"/);
+    assert.match(await (await get('?tab=barcodes')).text(), /id="print-filter" data-unit="items"/);
+    assert.match(await (await get('?tab=stock&show=serials')).text(), /id="print-filter" data-unit="items"/);
     assert.match(await (await get('?tab=activity')).text(), /id="print-filter" data-unit="entries"/);
     assert.match(await (await get('?show=locations')).text(), /id="print-filter" data-unit="items"/);
 });
@@ -214,10 +217,15 @@ test('each request is one read transaction and reads only the tables of its tab'
     for (const tab of MANAGED) assert.deepEqual(await tables(`?tab=${tab}`), [], tab);
     assert.deepEqual(await tables('?tab=activity'), ['ActivityLogs']);
     // The categories are for the window with the label sizes, which a Viewer does not have
-    assert.deepEqual(await tables('?tab=barcodes&show=locations'), ['Categories', 'Locations']);
-    assert.deepEqual(await tables('?tab=barcodes&show=locations', { roles: 'Viewer' }), ['Locations']);
+    // Whether there is a serial number at all, for the button of their labels
+    const pieces = ['InventoryItems', 'ItemUnits', 'Locations'];
+    for (const show of ['locations', 'serials']) {
+        assert.deepEqual(await tables(`?tab=barcodes&show=${show}`), ['Categories', ...pieces], show);
+        assert.deepEqual(await tables(`?tab=barcodes&show=${show}`, { roles: 'Viewer' }), pieces, show);
+    }
+    assert.deepEqual(await tables('?tab=barcodes'), ['Categories', 'InventoryItems', 'ItemUnits', 'KitComponents']);
     assert.deepEqual(await tables('?tab=reconcile'), ['InventoryItems', 'KitCheckouts', 'KitConsumableAllocations']);
-    for (const tab of ['kits', 'expiry', 'barcodes'])
+    for (const tab of ['kits', 'expiry'])
         assert.deepEqual(await tables(`?tab=${tab}`), ['Categories', 'InventoryItems', 'KitComponents'], tab);
     const counted = ['Categories', 'CheckRecords', 'CheckoutRecords', 'InventoryItems', 'KitComponents'];
     assert.deepEqual([await tables('?tab=stock'), await tables('?tab=inventory')], [counted, [...counted, 'ItemUnits', 'Locations'].sort()]);
@@ -449,6 +457,11 @@ test('the Barcode Sheet with shared label sizes (#14): each label with its own, 
     assert.match(rev, /^[0-9a-f]{16}$/);
     assert.deepEqual(rest, { sizes, locations: 'Box', uncategorized: 'Box', categories: { 3: hostile, 5: 'Box' },
         categoryList: [{ id: 3, name: hostile }, { id: 5, name: 'Bolts' }, { id: 4, name: 'Paint' }] });
+
+    // A piece with a serial number has the size of the category of its item (#10)
+    seed.add('ItemUnits', { InventoryItemId: seed.add('InventoryItems', reusable('Radio', { CategoryId: 3 })), SerialNumber: 'R-1', SerialKey: 'R-1' });
+    const serials = await sheet(get, '&show=serials');
+    assert.deepEqual([serials.cards, serials.groups, serials.edit], [[['R-1', escaped]], true, true]);
 
     // Sizes that no label has: the select, but no line of buttons
     save({ locations: 'Box' });
