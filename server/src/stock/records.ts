@@ -84,6 +84,16 @@ const recordEvent = (change: StockChange, name: string, item: StockItem, record:
     change.event(name, { item: itemPayload(item, quantity), actor: change.actor.username, checkedOutBy: record.checkedOutBy, quantity: record.quantity,
         ...(record.unit === null ? {} : { serialNumber: record.unit.serialNumber }), ...more });
 
+/** Refuses to take more pieces off the shelf than there are, or than there are without a serial number. */
+export function refuseUnlessWithout(change: StockChange, item: StockItem, quantity: number): void {
+    const { t } = change, available = availableOf(item);
+    if (available < quantity) throw new Refused(t('Only {0} available. Cannot check out {1}.', available, quantity));
+    const without = pieceCounts(change.db, item)?.withoutNumber ?? quantity;
+    if (without >= quantity) return;
+    throw new Refused(without === 0 ? t('Every available piece of {0} has a serial number. Scan the serial number.', item.name)
+        : t('Only {0} available without a serial number. Scan the serial numbers of the others.', without));
+}
+
 /** The piece a checkout names; without one, enough pieces that have no number must be there. */
 function pieceToTake(change: StockChange, item: StockItem, { quantity, unitId }: CheckOut): RecordUnit | null {
     const { t } = change;
@@ -92,12 +102,8 @@ function pieceToTake(change: StockChange, item: StockItem, { quantity, unitId }:
         const { id, serialNumber } = refuseUnlessTakeable(change, item, pieceOf(change, item.id, unitId));
         return { id, serialNumber };
     }
-    const available = availableOf(item);
-    if (available < quantity) throw new Refused(t('Only {0} available. Cannot check out {1}.', available, quantity));
-    const without = pieceCounts(change.db, item)?.withoutNumber ?? quantity;
-    if (without >= quantity) return null;
-    throw new Refused(without === 0 ? t('Every available piece of {0} has a serial number. Scan the serial number.', item.name)
-        : t('Only {0} available without a serial number. Scan the serial numbers of the others.', without));
+    refuseUnlessWithout(change, item, quantity);
+    return null;
 }
 
 /** Somebody takes pieces of a reusable item, or one piece with a serial number. */

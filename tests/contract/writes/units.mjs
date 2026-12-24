@@ -1,5 +1,6 @@
 // Phase B, pieces with a serial number (#10): the bookings of single items (writes/stock.mjs) with one piece named, and which piece
-// a record is about; then what the reads say about them. The rows are those of lib/unit-fixtures.mjs. A refusal writes nothing, so it is sent in both languages.
+// a record is about; then lists of scanned items
+// (writes/scan.mjs) with one piece named, and what the reads say about them. The rows are those of lib/unit-fixtures.mjs. A refusal writes nothing, so it is sent in both languages.
 import { U, setUpUnits } from '../lib/unit-fixtures.mjs';
 
 const { item, unit, record, place } = U;
@@ -7,6 +8,8 @@ const post = (name, action, json, more = {}) => ({ name, path: `/api/inventory/$
 const both = c => [c, { ...c, name: `${c.name}-de`, lang: 'de' }];
 const checkout = (name, itemId, unitId) => post(name, 'checkout', { itemId, checkedOutBy: 'Ada Example', quantity: 1, jobNumber: 'J-901', unitId });
 const manager = { identity: 'manager' };
+// A list with one row, onto a location, to a person or back; the refusals save nothing, so their id is not taken
+const move = (name, row, target = {}) => ({ name, path: '/api/scan/move', identity: 'staff', json: { requestId: `contract-w-${name}`, rows: [row], ...target } });
 // The reads, on an item no write touches
 const get = (name, path, route) => ({ name, method: 'GET', path, identity: 'viewer', ...(route === undefined ? {} : { route }) });
 const status = (name, unitId) => get(name, `/api/inventory/status/${item.read}${unitId === undefined ? '' : `?unit=${unitId}`}`, '/api/inventory/status/{id:int}');
@@ -34,6 +37,17 @@ export default [
     // The id of the answer is that of the piece; the record is a new one
     post('unit-link-part', 'units/link', { id: unit.linkPart, recordId: record.linkPart }, { ...manager, idTable: 'ItemUnits' }),
     ...both(post('unit-link-twice', 'units/link', { id: unit.spare, recordId: record.linked }, manager)),
+
+    move('unit-list-out', { itemId: item.scanOut, unitId: unit.scanOut }, { to: 'Ada Example', jobNumber: 'J-901' }),
+    // Only this piece gets the shelf
+    move('unit-list-shelf', { itemId: item.scanBack, unitId: unit.scanBack, moveAll: true }, { locationId: 2 }),
+    move('unit-list-check', { itemId: item.scanCheck, unitId: unit.scanCheck }, { locationId: place.scan, check: true }),
+    ...both(move('unit-list-by-sku', { itemId: item.scanNumbered })),
+    ...both(move('unit-list-quantity', { itemId: item.scanAsk, unitId: unit.scanAsk, quantity: 2 })),
+    ...both({ ...move('unit-list-twice', {}), json: { requestId: 'contract-w-unit-list-twice', rows: [1, 2].map(() => ({ itemId: item.scanAsk, unitId: unit.scanAsk })) } }),
+    // Two went out before the piece got its number, and it may be one of them: the row asks, and is told whose it was
+    ...both(move('unit-list-ask', { itemId: item.scanAsk, unitId: unit.scanAsk })),
+    move('unit-list-chosen', { itemId: item.scanChosen, unitId: unit.scanChosen, recordId: record.scanChosen }),
 
     status('unit-status'),
     status('unit-status-free', unit.read),

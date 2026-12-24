@@ -38,7 +38,7 @@ export function pieceOf(change: StockChange, itemId: number, unitId: number): Un
 }
 
 /** Refuses a piece that is out, in check or lost. */
-function refuseUnlessFree(change: StockChange, { id, serialNumber }: Unit): void {
+export function refuseUnlessFree(change: StockChange, { id, serialNumber }: Unit): void {
     const { t } = change, record = openRecordOf(change.db, id);
     if (record === null) return;
     if (record.isLost) throw new Refused(t('S/N {0} is marked as lost. Mark it as found first.', serialNumber));
@@ -46,15 +46,19 @@ function refuseUnlessFree(change: StockChange, { id, serialNumber }: Unit): void
     throw new Refused(t('S/N {0} is already checked out to {1}.', serialNumber, record.checkedOutBy));
 }
 
-/** The piece, refused unless it may leave the shelf. */
-export function refuseUnlessTakeable(change: StockChange, item: StockItem & { readonly name: string }, piece: Unit): Unit {
-    const { db, t } = change;
-    refuseUnlessFree(change, piece);
-    if (freeAndAvailable(db, item, piece)) return piece;
+/** A free piece cannot come from the shelf, as nothing of its item is there. */
+export function notOnShelf({ db, t }: StockChange, item: StockItem & { readonly name: string }, piece: Unit): Refused {
     // Returning helps only if something is out that may be this piece; not after maintenance or a loss
-    throw new Refused((pieceCounts(db, item)?.outWithout ?? 0) > 0
+    return new Refused((pieceCounts(db, item)?.outWithout ?? 0) > 0
         ? t('S/N {0} cannot be handed out: nothing of {1} is available. Return the piece first.', piece.serialNumber, item.name)
         : t('S/N {0} cannot be handed out: nothing of {1} is available.', piece.serialNumber, item.name));
+}
+
+/** The piece, refused unless it may leave the shelf. */
+export function refuseUnlessTakeable(change: StockChange, item: StockItem & { readonly name: string }, piece: Unit): Unit {
+    refuseUnlessFree(change, piece);
+    if (!freeAndAvailable(change.db, item, piece)) throw notOnShelf(change, item, piece);
+    return piece;
 }
 
 /**

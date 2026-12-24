@@ -1,20 +1,23 @@
 // A list of scanned items booked in one step ("Scan several", #65 step 10c), with the rules of the .NET app's MoveService: to a
 // person, onto a shelf, or back. It uses the checkout, return, use and move of one item, all in one stock change, so one
 // refused row saves nothing. The pushes of a list are one message (bookStock with batch). A check place as the target puts the
-// pieces into check (check.ts, #9).
+// pieces into check (check.ts, #9). A row about a piece with a serial number goes on in move-unit.ts (#10), and a row without
+// one never books a piece that has one.
 import { get, int } from '../db/sqlite.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { clientById, findBorrower } from './borrower.ts';
 import { Refused, type StockChange } from './change.ts';
-import { chosenGroup, handIn, namedGroup, openGroups, takeFrom, tooMany, type Group } from './check.ts';
+import { chosenGroup, groupWithout, handIn, namedGroup, openGroups, takeFrom, tooMany, type Group } from './check.ts';
 import { isCheckPlace } from './check-places.ts';
 import { consume } from './consume.ts';
-import { availableOf, type StockItem } from './item-row.ts';
+import type { StockItem } from './item-row.ts';
 import { moveItem, placeOr, type Place } from './item-location.ts';
 import { int32, KIT, REUSABLE } from './items.ts';
+import { beforeList, onShelf, pieceOn, returnUnit, stillOpen, takeUnit, type Before } from './move-unit.ts';
 import { checkIn, checkOut, itemOr, release } from './records.ts';
 import { savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
+import { pieceCounts, unitById } from './units.ts';
 
 export const MAX_ROWS = 200;
 /** Of one row. */
@@ -24,10 +27,12 @@ const MAX_ID = 100;
 export interface ScanRow {
     readonly itemId: number;
     readonly quantity: number;
-    /** Whose pieces come back, if several people have the item; 0 for a check place: those on the shelf. */
+    /** Whose pieces come back, if several people have the item; 0 for a check place or a numbered piece: from the shelf. */
     readonly recordId: number | null;
-    /** A return onto another shelf also makes that shelf the usual place of all pieces. */
+    /** A return onto another shelf also makes that shelf the usual place of all pieces; not for a numbered piece. */
     readonly moveAll: boolean;
+    /** The piece with a serial number that is meant. */
+    readonly unitId: number | null;
 }
 
 /** Where a list goes: the location, else the client, else the person of that name, else back where it came from. */
@@ -72,7 +77,8 @@ function problemOf(t: Translate, row: ScanRow | null): string | null {
     if (row === null) return t('This row is empty.');
     if (row.itemId < 1) return t('Item not found.');
     if (row.quantity < 1) return t('Quantity must be at least 1.');
-    return row.quantity > MAX_QUANTITY ? t('Quantity must be at most {0}.', MAX_QUANTITY) : null;
+    if (row.quantity > MAX_QUANTITY) return t('Quantity must be at most {0}.', MAX_QUANTITY);
+    return row.unitId !== null && row.quantity !== 1 ? t('The quantity of a piece with a serial number is always 1.') : null;
 }
 
 /** What can be told without the database: the id, the number of rows, and each row, refused with its number. */
@@ -87,6 +93,17 @@ export function checkList(t: Translate, list: ScanList): { readonly requestId: s
     return { requestId, rows: rows as readonly ScanRow[] };
 }
 
+/** A piece with a serial number can be in a list only once. */
+function refuseTwice(change: StockChange, rows: readonly ScanRow[]): void {
+    const seen = new Set<number>();
+    rows.forEach(({ unitId }, i) => {
+        if (unitId === null) return;
+        const piece = seen.has(unitId) ? unitById(change.db, unitId) : null;
+        if (piece !== null) throw new RowRefused(i, change.t('S/N {0} is in the list twice.', piece.serialNumber));
+        seen.add(unitId);
+    });
+}
+
 /** Books every row or none. A list booked before, by the same user with the same id, gets its answer again. */
 export function bookList(change: StockChange, list: ScanList): ScanResult {
     const { requestId, rows } = checkList(change.t, list);
@@ -94,11 +111,14 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
     if (saved === 'discarded') throw new ListDiscarded(change.t('This list was discarded.'));
     if (saved !== null) return saved;
 
-    const target = targetOf(change, list);
-    const kitCheckouts = new Set<number>();
-    rows.forEach((row, i) => {
+    const target = targetOf(change, list), kitCheckouts = new Set<number>();
+    const items = new Map([...new Set(rows.map((row) => row.itemId))].map((id) => [id, beforeList(change, id)]));
+    // A row that names the open record of a numbered piece is about that piece; for a person the record means nothing
+    const meant = target.person !== null ? rows : rows.map((row) => ({ ...row, unitId: row.unitId ?? pieceOn(items.get(row.itemId)!, row.recordId) }));
+    refuseTwice(change, meant);
+    meant.forEach((row, i) => {
         try {
-            bookRow(change, row, target, list.jobNumber, kitCheckouts);
+            bookRow(change, row, target, list.jobNumber, kitCheckouts, items.get(row.itemId)!);
         } catch (error) {
             throw error instanceof Refused ? new RowRefused(i, error.message) : error;
         }
@@ -137,27 +157,35 @@ function targetOf(change: StockChange, list: ScanList): Target {
     return { shelf: null, check: false, person: name, clientId };
 }
 
-function bookRow(change: StockChange, row: ScanRow, target: Target, job: string | null, kitCheckouts: Set<number>): void {
-    const { t } = change, { quantity } = row;
+function bookRow(change: StockChange, row: ScanRow, target: Target, job: string | null, kitCheckouts: Set<number>, before: Before | null): void {
+    const { t } = change, { quantity, unitId } = row;
     const item = itemOr(change, row.itemId);
     if (item.type === KIT) throw new Refused(t('{0} is a kit. Open the kit to check it out or return it.', item.name));
 
     if (target.person !== null) {
         const { person, clientId } = target;
-        if (item.type === REUSABLE) checkOut(change, { itemId: item.id, checkedOutBy: person, quantity, notes: null, clientId, jobNumber: job });
+        if (unitId !== null) takeUnit(change, item, { ...row, unitId }, { person, clientId, jobNumber: job });
+        else if (item.type === REUSABLE) checkOut(change, { itemId: item.id, checkedOutBy: person, quantity, notes: null, clientId, jobNumber: job });
         else consume(change, { itemId: item.id, quantity, notes: t('Taken by {0}', person), jobNumber: job, clientId, usedBy: person });
         return;
     }
 
-    if (target.check) {
-        const kit = handIn(change, item, row, target.shelf!);
+    const recordId = stillOpen(change, before, item.id, row.recordId);
+    if (unitId !== null || target.check) {
+        const kit = unitId !== null ? returnUnit(change, item, { unitId, quantity, recordId }, target.shelf, target.check, before)
+            : handIn(change, item, { quantity, recordId }, target.shelf!);
         if (kit !== null) kitCheckouts.add(kit);
         return;
     }
 
     // Pieces that are out and scanned again come back, also onto a shelf
-    const open = item.type === REUSABLE ? openGroups(change.db, item.id) : [];
-    if (open.length > 0) return giveBack(change, item, open, row, target.shelf, kitCheckouts);
+    const open = item.type === REUSABLE ? openGroups(change.db, item.id).filter(groupWithout) : [];
+    if (open.length > 0) return giveBack(change, item, open, { ...row, recordId }, target.shelf, kitCheckouts, before);
+    // It names a loan that has ended since; it may have been that of a numbered piece, and then the others stay where they are
+    if (before !== null && recordId !== null && recordId !== 0) throw new Refused(t('This checkout of {0} is no longer open.', item.name));
+    // Only numbered pieces were out, and one of them is meant if no other is on the shelf
+    if (before !== null && before.groups.length > 0 && (pieceCounts(change.db, item)?.withoutNumber ?? 0) < 1)
+        throw new Refused(t('Only pieces of {0} with a serial number are out. Scan the serial number.', item.name));
     if (target.shelf === null) throw new Refused(t('{0} is not checked out. Scan a shelf or enter who gets it.', item.name));
     moveItem(change, item.id, target.shelf.id);
 }
@@ -169,10 +197,11 @@ function groupOf(change: StockChange, item: StockItem, open: readonly Group[], r
     return group;
 }
 
-function giveBack(change: StockChange, item: StockItem, open: readonly Group[], row: ScanRow, shelf: Place | null, kitCheckouts: Set<number>): void {
+function giveBack(change: StockChange, item: StockItem, open: readonly Group[], row: ScanRow, shelf: Place | null, kitCheckouts: Set<number>,
+    before: Before | null): void {
     const group = groupOf(change, item, open, row);
     // Of the item as it was before the return: pieces on the shelf keep their place. So do all when a check is finished
-    const keeps = group.mark !== null || availableOf(item) > 0;
+    const keeps = group.mark !== null || onShelf(before, item) > 0;
     // A part of the pieces: the rest stays out on a record of its own with everything else the same
     const records = takeFrom(change, group, row.quantity, row.recordId);
     if (group.mark !== null) release(change, item, records, null);

@@ -7,7 +7,7 @@ import type { Actor } from '../src/stock/change.ts';
 import type { DbAccess } from '../src/lib/db-access.ts';
 import { rows, sql, stock } from './stock-helpers.ts';
 
-export const row = (itemId: number, quantity = 1, more: Partial<ScanRow> = {}): ScanRow => ({ itemId, quantity, recordId: null, moveAll: false, ...more });
+export const row = (itemId: number, quantity = 1, more: Partial<ScanRow> = {}): ScanRow => ({ itemId, quantity, recordId: null, moveAll: false, unitId: null, ...more });
 let lists = 0;
 export const list = (scanned: ScanList['rows'], more: Partial<ScanList> = {}): ScanList =>
     ({ requestId: `list-${++lists}`, rows: scanned, locationId: null, check: null, to: null, clientId: null, jobNumber: null, ...more });
