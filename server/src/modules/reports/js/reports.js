@@ -124,6 +124,8 @@ window.addEventListener('beforeprint', function () {
         }
     }
 
+    // What a search field asks for: a product code finds both of its forms
+    function typedIn(field) { return inBoth((field?.value || '').trim()).toLowerCase(); }
     function matches(row, q) {
         if (!q) return true;
         return (row.dataset.search || row.textContent).toLowerCase().includes(q);
@@ -135,7 +137,7 @@ window.addEventListener('beforeprint', function () {
     var stockLow  = document.getElementById('f-stock-low');
     if (stockQ || stockType || stockLow) {
         function applyStock() {
-            var q   = (stockQ?.value || '').toLowerCase().trim();
+            var q   = typedIn(stockQ);
             var typ = (stockType?.value || '').toLowerCase();
             var low = stockLow?.checked || false;
             filterTable('stock-table', 'f-stock-count', function (row) {
@@ -155,7 +157,7 @@ window.addEventListener('beforeprint', function () {
     var lostQ = document.getElementById('f-lost-q');
     if (lostQ) {
         function applyLost() {
-            var q = lostQ.value.toLowerCase().trim();
+            var q = typedIn(lostQ);
             filterTable('lost-table', 'f-lost-count', function (row) { return matches(row, q); }, applyLost);
         }
         lostQ.addEventListener('input', debounce(function() { applyLost(); saveFilters(); }, 150));
@@ -168,7 +170,7 @@ window.addEventListener('beforeprint', function () {
     var invLoc  = document.getElementById('f-inv-location');
     if (invQ || invType || invLoc) {
         function applyInventory() {
-            var q   = (invQ?.value || '').toLowerCase().trim();
+            var q   = typedIn(invQ);
             var typ = (invType?.value || '').toLowerCase();
             var loc = invLoc?.value || '';
             filterTable('inventory-table', 'f-inv-count', function (row) {
@@ -189,7 +191,7 @@ window.addEventListener('beforeprint', function () {
     var bcLoc = document.getElementById('f-bc-location');
     if (bcQ || bcLoc) {
         function applyBarcodes() {
-            var q   = (bcQ?.value || '').toLowerCase().trim();
+            var q   = typedIn(bcQ);
             var loc = bcLoc?.value || '';
             var cards = document.querySelectorAll('#barcode-grid .barcode-card');
             var visible = 0;

@@ -233,6 +233,11 @@ const s = db('select Quantity q, CheckedOutCount o, LostCount l, OutForMaintenan
 ok(await page.locator('#modal-level .il-level > i').count() === s.q && await page.locator('#modal-level .il-level-out').count() === s.o, 'one box in the bar for each piece', s);
 ok(await text(page, '#modal-stat-qty') === String(s.q) && await text(page, '#modal-stat-available') === String(s.q - s.o - s.l - s.m) && await text(page, '#modal-stat-out') === String(s.o), 'the numbers below it');
 await page.screenshot({ path: shots + 'item.png' });
+// A lost piece says since when, one of imported data without a day only who had it
+for (const [who, day] of [['Lost Dated', '2026-01-03 10:00:00'], ['Lost Dayless', null]]) db("insert into CheckoutRecords(InventoryItemId,Quantity,CheckedOutBy,CheckedOutAt,CheckedInAt,IsLost) values(?,1,?,'2026-01-02 10:00:00',?,1)", plug.id, who, day);
+await show(page, plug.id); const lostRow = who => page.locator('#lost-checkouts-list .il-out', { hasText: who }).locator('.il-out-say p').first().innerText();
+ok(/lost .*2026/.test(await lostRow('Lost Dated')) && !/lost|-/.test(await lostRow('Lost Dayless')), 'a lost piece without a day shows none', [await lostRow('Lost Dated'), await lostRow('Lost Dayless')]);
+db("delete from CheckoutRecords where CheckedOutBy like 'Lost Da%'");
 
 // A phone, as Staff
 const context = await browser.newContext({ baseURL: base, locale: 'en-US', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await watchCalls(context);
