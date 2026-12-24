@@ -19,55 +19,37 @@ import type { Run, TabContent, View } from './types.ts';
 /** The module whose screen ?section= names. */
 const screenOf = (section: string): Module | undefined => MODULES.find((m) => m.key === section && hasScreen(m));
 
-function configureLink({ ctx: { texts: { t } } }: View, module: Module, on: boolean): Html {
-    if (!hasScreen(module)) return html``;
-    return on ? html`
-                                        <a href="/Settings?tab=modules&amp;section=${module.key}" class="btn btn-sm btn-outline-secondary" title="${t('Configure')}" aria-label="${t('Configure {0}', t(module.name))}">
-                                            <i class="bi bi-gear"></i>
-                                        </a>` : html`
-                                        <span class="text-muted small">${t('Enable to configure')}</span>`;
-}
+const configureLink = ({ ctx: { texts: { t } } }: View, module: Module): Html => html`
+                <a href="/Settings?tab=modules&amp;section=${module.key}" class="btn il-btn il-btn-sq" title="${t('Configure')}" aria-label="${t('Configure {0}', t(module.name))}"><i class="bi bi-gear" aria-hidden="true"></i></a>`;
 
-function moduleCard(v: View, module: Module, mayManageMail: boolean): Html {
+function moduleRow(v: View, module: Module, mayManageMail: boolean): Html {
     const { ctx: { texts: { t }, modules }, raw } = v;
-    const on = modules[module.key] === true;
+    const on = modules[module.key] === true, screen = hasScreen(module);
     return html`
-        <div class="col-12 col-md-6 col-xl-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <div class="d-flex align-items-start gap-3">
-                        <i class="bi ${module.icon} fs-4 text-secondary mt-1"></i>
-                        <div class="flex-grow-1">
-                            <div class="fw-semibold">${t(module.name)}</div>
-                            <p class="text-muted small mb-2">${t(module.description)}</p>${module.key === 'email' && !mayManageMail ? html`
-                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                                <span class="text-muted small"><i class="bi bi-lock me-1"></i>${t('Managed by the system administrator')}</span>${on ? configureLink(v, module, on) : ''}
-                            </div>` : html`
-                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                                <form method="post" action="/Settings?handler=ToggleModule">
-                                    <input type="hidden" name="key" value="${module.key}" />
-                                    <input type="hidden" name="enabled" value="${on ? 'false' : 'true'}" />
-                                    <div class="form-check form-switch mb-0">
-                                        <input class="form-check-input" type="checkbox" role="switch"${attrs({ checked: on })} onchange="this.form.submit()" />
-                                        <label class="form-check-label">${on ? t('Enabled') : t('Disabled')}</label>
-                                    </div>
-                                ${tokenField(raw)}</form>${configureLink(v, module, on)}
-                            </div>`}
-                        </div>
+            <li class="il-line il-mod" data-module="${module.key}">
+                <i class="bi ${module.icon}" aria-hidden="true"></i>
+                <span><b>${t(module.name)}</b><small>${t(module.description)}</small>${screen && !on ? html`
+                    <small class="il-mod-hint">${t('Enable to configure')}</small>` : ''}</span>${module.key === 'email' && !mayManageMail ? html`
+                <span class="il-mod-lock"><i class="bi bi-lock" aria-hidden="true"></i> ${t('Managed by the system administrator')}</span>` : html`
+                <form method="post" action="/Settings?handler=ToggleModule">
+                    <input type="hidden" name="key" value="${module.key}" />
+                    <input type="hidden" name="enabled" value="${on ? 'false' : 'true'}" />
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="module-${module.key}" aria-label="${t(module.name)}"${attrs({ checked: on })} onchange="this.form.submit()" />
+                        <label class="form-check-label" for="module-${module.key}">${on ? t('Enabled') : t('Disabled')}</label>
                     </div>
-                </div>
-            </div>
-        </div>`;
+                ${tokenField(raw)}</form>`}${screen && on ? configureLink(v, module) : ''}
+            </li>`;
 }
 
 function moduleList(v: View): Html {
     const { t } = v.ctx.texts;
     const mayManageMail = mayManageProtected(v.db, v.visitor.id);
     return html`
-    <p class="text-muted mb-3" style="max-width: 720px;">
-        ${t("Optional add-ons. Turn one on to reveal its features; while it is off it stays out of everyone's way.")}
-    </p>
-    <div class="row g-3" style="max-width: 1140px;">${join(MODULES.map((module) => moduleCard(v, module, mayManageMail)))}
+    <p class="il-set-say">${t("Optional add-ons. Turn one on to reveal its features; while it is off it stays out of everyone's way.")}</p>
+    <div class="il-sheet il-set-sheet">
+        <ul class="il-set-rows">${join(MODULES.map((module) => moduleRow(v, module, mayManageMail)))}
+        </ul>
     </div>`;
 }
 

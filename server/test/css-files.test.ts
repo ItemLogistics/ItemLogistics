@@ -11,6 +11,8 @@ import { layout } from '../src/pages/layout/index.ts';
 import { context, REPOSITORY_WEBROOT } from './pages-helpers.ts';
 
 const ORDER = ['site.css', 'accents.css', 'frame.css', 'parts.css', 'print.css', 'windows.css', 'ui.css', 'phone.css'];
+/** Loaded by its own pages only, at the start of their body and so after the others (pages/sheet.ts) */
+const OWN = ['settings.css'];
 const files = readdirSync(join(REPOSITORY_WEBROOT, 'css')).sort();
 
 test('no style sheet has more than 500 lines', () => {
@@ -36,7 +38,7 @@ test('no text of the screen is below 12.5 px, also on a phone, where a rem is 14
 });
 
 test('every style sheet is linked, with its version, in one order: the colours first, the phone last', () => {
-    assert.deepEqual(ORDER.toSorted(), files);
+    assert.deepEqual([...ORDER, ...OWN].toSorted(), files);
     assert.deepEqual(ASSETS.filter((path) => path.startsWith('/css/')).toSorted(), files.map((name) => `/css/${name}`));
     const pages = {
         'signed in': layout(context({ user: {}, roles: ['Admin'] }), { title: 'x', active: null, body: html`` }),

@@ -135,12 +135,12 @@ test('locations: pieces with their own shelf, in the list, the window and the an
     assert.ok(!('pieces' in ((await s.json('?handler=LocationItemsJson&location=Shelf%20A'))[1] as object)));
     addUnit(s.file, drill, HOSTILE, { LocationId: 7 });
     const page = await s.text('?tab=locations');
-    assert.match(page, /<td class="text-end text-muted">0\s*<div class="small">1 piece with a serial number<\/div><\/td>/);
+    assert.match(page, /<td class="text-end"><span class="il-num">0<\/span>\s*<small>1 piece with a serial number<\/small><\/td>/);
     assert.match(page, /data-name="Shelf A" data-count="0" data-pieces="1"/);
     assert.equal(count(page, 'data-pieces='), 1);
     assert.equal(count(page, '<input type="hidden" name="pieces" value="1">'), 1);
     addUnit(s.file, drill, 'B', { LocationId: 7 });
-    assert.match(await s.text('?tab=locations', { lang: 'de' }), /<div class="small">2 Stück mit Seriennummer<\/div>/);
+    assert.match(await s.text('?tab=locations', { lang: 'de' }), /<small>2 Stück mit Seriennummer<\/small>/);
     assert.deepEqual(((await s.json('?handler=LocationItemsJson&location=Shelf%20A'))[1] as { pieces: unknown }).pieces,
         [{ itemId: drill, name: 'Drill', serialNumber: HOSTILE }, { itemId: drill, name: 'Drill', serialNumber: 'B' }]);
     for (const query of ['&location=Shelf%20B', '&location=shelf%20a', '&location=gone', ''])
@@ -166,7 +166,7 @@ test('the lists are in the order of the language, only what is at a location in 
         assert.deepEqual(names((await window('')).atLocation), ['Bohrer', 'Zange', 'akkubohrer', 'Ösen'], lang);
         assert.deepEqual(await s.json('?handler=LocationsJson', { lang }), [200, read], lang);
         for (const tab of ['locations', 'publicview'])
-            assert.deepEqual([...(await s.text(`?tab=${tab}`, { lang })).matchAll(/<td class="fw-semibold">(.*?)<\/td>/g)].map((m) => m[1]), read, `${tab} ${lang}`);
+            assert.deepEqual([...(await s.text(`?tab=${tab}`, { lang })).matchAll(/<td class="fw-semibold">(.*?)</g)].map((m) => m[1]), read, `${tab} ${lang}`);
     }
 });
 

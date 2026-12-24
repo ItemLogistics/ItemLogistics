@@ -1,0 +1,95 @@
+<link href="/css/settings.css?v=<v>" rel="stylesheet">
+<div class="il-rep il-set il-set-own">
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Mein Konto"
+</h1>
+</div>
+<section class="il-sheet il-set-sheet">
+<div class="il-grp">
+<h2>
+"Meine E-Mails"
+</h2>
+</div>
+<div class="il-set-body">
+<p class="il-set-say mb-0">
+"Dieses Konto erhält zurzeit keine E-Mails."
+</p>
+</div>
+</section>
+<section class="il-sheet il-set-sheet">
+<div class="il-grp">
+<h2>
+<span id="accent-title">
+"Akzentfarbe"
+</span>
+</h2>
+</div>
+<div class="il-set-body">
+<form action="/Account?handler=Accent" autocomplete="off" id="account-accent" method="post">
+<div aria-labelledby="accent-title" class="il-swatches" onchange="document.documentElement.dataset.accent = event.target.value" role="radiogroup">
+<label class="il-swatch">
+<input checked="" class="form-check-input" name="accent" type="radio" value="petrol">
+<span aria-hidden="true" data-accent="petrol">
+</span>
+"Petrol"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="blue">
+<span aria-hidden="true" data-accent="blue">
+</span>
+"Blau"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="violet">
+<span aria-hidden="true" data-accent="violet">
+</span>
+"Violett"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="berry">
+<span aria-hidden="true" data-accent="berry">
+</span>
+"Beere"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="copper">
+<span aria-hidden="true" data-accent="copper">
+</span>
+"Kupfer"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="green">
+<span aria-hidden="true" data-accent="green">
+</span>
+"Grün"
+</label>
+<label class="il-swatch">
+<input class="form-check-input" name="accent" type="radio" value="slate">
+<span aria-hidden="true" data-accent="slate">
+</span>
+"Schiefer"
+</label>
+</div>
+<div class="il-set-go">
+<button class="btn il-btn il-btn-go" type="submit">
+"Speichern"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</section>
+<section class="il-sheet il-set-sheet">
+<div class="il-grp">
+<h2>
+"Passwort"
+</h2>
+</div>
+<div class="il-set-body">
+<a class="btn il-btn" href="/Settings?tab=account">
+"Passwort ändern"
+</a>
+</div>
+</section>
+</div>

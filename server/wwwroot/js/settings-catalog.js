@@ -39,14 +39,14 @@ async function mgrCatLoad() {
 function renderMgrCatInList(items) {
     var el = document.getElementById('mgr-cat-in-list');
     if (!items.length) {
-        el.innerHTML = '<p class="text-muted small">' + t('No items in this category.') + '</p>';
+        el.innerHTML = '<p class="il-set-say">' + t('No items in this category.') + '</p>';
         return;
     }
     el.innerHTML = items.map(function (i) {
-        return '<div class="d-flex justify-content-between align-items-center border rounded px-3 py-2 mb-1">' +
-            '<div><span class="fw-semibold">' + escHtml(i.name) + '</span>' +
-            (i.sku ? '<span class="text-muted small ms-2">' + escHtml(i.sku) + '</span>' : '') + '</div>' +
-            '<button class="btn btn-sm btn-outline-danger" onclick="mgrCatRemoveItem(' + i.id + ')">' + t('Remove') + '</button>' +
+        return '<div class="il-set-item">' +
+            '<div><b>' + escHtml(i.name) + '</b>' +
+            (i.sku ? '<small>' + escHtml(i.sku) + '</small>' : '') + '</div>' +
+            '<button type="button" class="btn il-btn il-btn-quiet il-btn-risk" onclick="mgrCatRemoveItem(' + i.id + ')">' + t('Remove') + '</button>' +
             '</div>';
     }).join('');
 }
@@ -114,9 +114,7 @@ function selectSwatch(containerId, inputId, color) {
     if (!container || !input) return;
     input.value = color;
     container.querySelectorAll('.swatch-btn').forEach(function (btn) {
-        var match = (btn.dataset.color || '') === (color || '');
-        btn.style.border = match ? '2px solid #000' : '2px solid transparent';
-        if (btn.dataset.color === '') btn.style.border = match ? '2px solid #000' : '2px solid #dee2e6';
+        btn.setAttribute('aria-pressed', String((btn.dataset.color || '') === (color || '')));
     });
 }
 
@@ -174,14 +172,14 @@ async function mgrTagLoad() {
 function renderMgrTagInList(items) {
     var el = document.getElementById('mgr-tag-in-list');
     if (!items.length) {
-        el.innerHTML = '<p class="text-muted small">' + t('No items have this tag.') + '</p>';
+        el.innerHTML = '<p class="il-set-say">' + t('No items have this tag.') + '</p>';
         return;
     }
     el.innerHTML = items.map(function (i) {
-        return '<div class="d-flex justify-content-between align-items-center border rounded px-3 py-2 mb-1">' +
-            '<div><span class="fw-semibold">' + escHtml(i.name) + '</span>' +
-            (i.sku ? '<span class="text-muted small ms-2">' + escHtml(i.sku) + '</span>' : '') + '</div>' +
-            '<button class="btn btn-sm btn-outline-danger" onclick="mgrTagSetItem(' + i.id + ', false)">' + t('Remove') + '</button>' +
+        return '<div class="il-set-item">' +
+            '<div><b>' + escHtml(i.name) + '</b>' +
+            (i.sku ? '<small>' + escHtml(i.sku) + '</small>' : '') + '</div>' +
+            '<button type="button" class="btn il-btn il-btn-quiet il-btn-risk" onclick="mgrTagSetItem(' + i.id + ', false)">' + t('Remove') + '</button>' +
             '</div>';
     }).join('');
 }

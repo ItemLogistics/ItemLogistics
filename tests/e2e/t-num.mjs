@@ -38,7 +38,7 @@ await nothingVisible(page, 'off');
 
 // ── Switch it on (Admin) ───────────────────────────────────────────────────
 await page.goto('/Settings?tab=modules');
-const card = page.locator('.card', { hasText: L('Number Templates', 'Nummernvorlagen') });
+const card = page.locator('li.il-mod', { hasText: L('Number Templates', 'Nummernvorlagen') });
 ok(await card.count() === 1, 'module listed', await card.innerText().catch(() => ''));
 await Promise.all([page.waitForNavigation(), card.locator('input[role=switch]').check()]);
 ok(db("select Value from AppSettings where Key='module.numbers.enabled'")[0]?.Value === 'true', 'module on');
@@ -227,7 +227,7 @@ await page.goto('/Settings?tab=numbers');
 await Promise.all([page.waitForNavigation(), page.locator('tr[data-template^="H20-"] form button').click()]);
 ok(db("select NumberTemplateId t from Categories where Name='Drinkable'")[0].t === null && sku('Water') === 'H20-1', 'deleting keeps the numbers, the category loses only its template');
 await page.goto('/Settings?tab=modules');
-await Promise.all([page.waitForNavigation(), page.locator('.card', { hasText: L('Number Templates', 'Nummernvorlagen') }).locator('input[role=switch]').uncheck()]);
+await Promise.all([page.waitForNavigation(), page.locator('li.il-mod', { hasText: L('Number Templates', 'Nummernvorlagen') }).locator('input[role=switch]').uncheck()]);
 await nothingVisible(page, 'off again');
 ok(clientNo('Anna') === 'X-1' && sku('Kettle') === 'H20-2', 'numbers given before stay');
 await page.goto('/Clients'); ok((await page.locator('body').innerText()).includes('X-1'), 'client list still shows X-1');

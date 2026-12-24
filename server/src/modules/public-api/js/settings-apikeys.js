@@ -26,19 +26,23 @@ async function loadApiKeys() {
         if (!rows.length) { empty.classList.remove('d-none'); return; }
         tbody.innerHTML = rows.map(function(k){
             var used = k.lastUsedAt ? akEsc(window.fmtUtc(k.lastUsedAt,'datetime')) : '<span class="text-muted">'+t('never')+'</span>';
-            var status = k.enabled ? '<span class="badge text-bg-success">'+t('Active')+'</span>' : '<span class="badge text-bg-secondary">'+t('Disabled')+'</span>';
-            if (k.graceActive) status += ' <span class="badge text-bg-warning" title="' + akEsc(t('The previous key still works until this time')) + '">' + t('Old key valid until {0}', akEsc(window.fmtUtc(k.graceExpiresAt,'datetime'))) + '</span>';
-            var rotated = k.rotatedAt ? '<div class="text-muted" style="font-size:.75rem">' + t('Rotated {0}', akEsc(window.fmtUtc(k.rotatedAt,'date'))) + '</div>' : '';
+            var status = k.enabled ? '<span class="il-st il-st-ok"><i class="bi bi-check-circle" aria-hidden="true"></i>'+t('Active')+'</span>' : '<span class="il-st"><i class="bi bi-pause-circle" aria-hidden="true"></i>'+t('Disabled')+'</span>';
+            if (k.graceActive) status += ' <span class="il-st il-st-warn" title="' + akEsc(t('The previous key still works until this time')) + '"><i class="bi bi-clock-history" aria-hidden="true"></i>' + t('Old key valid until {0}', akEsc(window.fmtUtc(k.graceExpiresAt,'datetime'))) + '</span>';
+            var rotated = k.rotatedAt ? '<small>' + t('Rotated {0}', akEsc(window.fmtUtc(k.rotatedAt,'date'))) + '</small>' : '';
+            var key = '<code>'+akEsc(k.prefix)+'&hellip;</code>', created = akEsc(window.fmtUtc(k.createdAt,'date'));
+            // On a small screen the columns that have no room stand below the name
             return '<tr>'+
-                '<td class="fw-semibold">'+akEsc(k.name)+'</td>'+
-                '<td><code>'+akEsc(k.prefix)+'&hellip;</code>'+rotated+'</td>'+
-                '<td class="small">'+akEsc(window.fmtUtc(k.createdAt,'date'))+'</td>'+
-                '<td class="small">'+used+'</td>'+
+                '<td><span class="fw-semibold">'+akEsc(k.name)+'</span>'+
+                    '<div class="d-sm-none">'+key+rotated+'</div>'+
+                    '<small class="d-md-none">'+t('Created')+': '+created+'</small><small class="d-md-none">'+t('Last used')+': '+used+'</small></td>'+
+                '<td class="d-none d-sm-table-cell">'+key+rotated+'</td>'+
+                '<td class="d-none d-md-table-cell">'+created+'</td>'+
+                '<td class="d-none d-md-table-cell">'+used+'</td>'+
                 '<td>'+status+'</td>'+
-                '<td class="text-end text-nowrap">'+
-                    '<button class="btn btn-sm btn-outline-secondary me-1" onclick="rotateApiKey('+k.id+')" title="'+akEsc(t('Rotate: issue a new key'))+'"><i class="bi bi-arrow-repeat"></i></button>'+
-                    '<button class="btn btn-sm btn-outline-secondary me-1" onclick="setApiKeyEnabled('+k.id+','+(!k.enabled)+')" title="'+akEsc(k.enabled?t('Disable'):t('Enable'))+'"><i class="bi '+(k.enabled?'bi-pause-circle':'bi-play-circle')+'"></i></button>'+
-                    '<button class="btn btn-sm btn-outline-danger" onclick="deleteApiKey('+k.id+')" title="'+akEsc(t('Delete'))+'"><i class="bi bi-trash"></i></button>'+
+                '<td class="il-set-acts">'+
+                    '<button type="button" class="btn il-btn il-btn-quiet il-btn-sq" onclick="rotateApiKey('+k.id+')" title="'+akEsc(t('Rotate: issue a new key'))+'"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></button>'+
+                    '<button type="button" class="btn il-btn il-btn-quiet il-btn-sq" onclick="setApiKeyEnabled('+k.id+','+(!k.enabled)+')" title="'+akEsc(k.enabled?t('Disable'):t('Enable'))+'"><i class="bi '+(k.enabled?'bi-pause-circle':'bi-play-circle')+'" aria-hidden="true"></i></button>'+
+                    '<button type="button" class="btn il-btn il-btn-quiet il-btn-sq il-btn-risk" onclick="deleteApiKey('+k.id+')" title="'+akEsc(t('Delete'))+'"><i class="bi bi-trash" aria-hidden="true"></i></button>'+
                 '</td></tr>';
         }).join('');
     } catch { err.textContent=t('Could not load keys.'); err.classList.remove('d-none'); }

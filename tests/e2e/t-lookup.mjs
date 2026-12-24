@@ -203,10 +203,10 @@ const sw = name => page.locator(`#${name === 'pubchem' ? 'sds' : 'lookup'}-${nam
 const checked = names => Promise.all(names.map(name => sw(name).isChecked())).then(c => c.join());
 const save = () => Promise.all([page.waitForNavigation(), page.click('form[action$="handler=SaveModule"] button[type=submit]')]);
 const said = () => page.locator('.alert-dismissible').allInnerTexts().then(all => all.map(x => x.trim()).join('|'));
-const card = page.locator('.card', { has: page.locator('.card-header', { hasText: 'Connections to the internet' }) });
+const card = page.locator('.il-sheet', { has: page.locator('h2', { hasText: 'Connections to the internet' }) });
 const badges = async () => {
   await page.goto('/Settings?tab=general');
-  const rows = await card.locator('li').evaluateAll(all => all.map(li => [li.querySelector('span span').textContent, li.querySelector('.badge').textContent]));
+  const rows = await card.locator('li').evaluateAll(all => all.map(li => [li.querySelector('small').textContent, li.querySelector('.il-st').textContent.trim()]));
   return ['Open Library', 'UPC Item DB', 'Open Food Facts', 'picture servers', 'PubChem'].map(s => rows.find(([servers]) => servers === s)?.[1]).join();
 };
 ok(await badges() === 'On,On,On,On,On', 'card: every service and the pictures on', await badges());

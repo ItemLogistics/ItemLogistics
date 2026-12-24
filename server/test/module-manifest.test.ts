@@ -167,7 +167,7 @@ test('the connections: their hosts are those the lookups ask, their switch is on
     const page = await (await settingsApp(t).ask('?tab=general')).text();
     for (const { module, name, servers, switch: by } of connections) {
         assert.ok(by === undefined || module.form?.[by]?.type === 'switch', `${module.key}: ${by}`);
-        assert.ok(page.includes(`>${name.replaceAll('&', '&amp;')}</a><span class="text-muted d-block">${servers}</span>`), `${module.key}: ${name}, ${servers}`);
+        assert.ok(page.includes(`>${name.replaceAll('&', '&amp;')}</a><small>${servers}</small>`), `${module.key}: ${name}, ${servers}`);
     }
     for (const [service, { origin, domain }] of Object.entries(SERVICES)) {
         const host = new URL(origin).hostname, own = SETTINGS.find((s) => s.name === service)!.setting;
@@ -188,8 +188,8 @@ test('the forms: each label, hint and option stands at its field on the screen o
         const label = (text: string): string => `<label[^>]*>${quoted(escaped(text))}</label>`;
         const input = (value = ''): string => `<input[^>]* name="${name}"${value === '' ? '' : `[^>]* value="${value}"`}[^>]*>`;
         // A switch and an option have their label behind the field, a number and a text before it, a choice a heading
-        const field = s.type === 'switch' ? `${input()}\\s*${label(s.label)}` : s.type === 'choice' ? `aria-labelledby="(${module.key}-${name}-label)"[^>]*>\\s*<div[^>]* id="\\1">${quoted(escaped(s.label))}</div>`
-            : `${label(s.label)}\\s*${input()}`;
+        const field = s.type === 'switch' ? `${input()}\\s*<div>\\s*${label(s.label)}` : s.type === 'choice' ? `id="(${module.key}-${name}-label)">${quoted(escaped(s.label))}</span>\\s*<div role="radiogroup" aria-labelledby="\\1"`
+            : `${label(s.label)}\\s*<div>\\s*${input()}`;
         assert.match(page, new RegExp(field), at);
         if (s.type === 'choice') for (const o of s.options) assert.match(page, new RegExp(`${input(o.value)}\\s*${label(o.label)}`), `${at}: ${o.value}`);
         if (s.hint !== undefined) assert.ok(page.includes(`class="form-text">${escaped(s.hint)}`), at);
@@ -198,12 +198,12 @@ test('the forms: each label, hint and option stands at its field on the screen o
 
 test('the texts of the mail settings are those their scripts show at the field', () => {
     const server = script('mail-settings.js'), notify = script('mail-notify.js');
-    const labelled = (id: string) => (label: string): string => `field(form, '${id}', t('${label}')`;
+    const labelled = (id: string, at = 'grid') => (label: string): string => `field(${at}, '${id}', t('${label}')`;
     const event = (key: string) => (label: string): string => `['${key}', t('${label}')]`;
     const fields: Record<Exclude<keyof typeof email.own, 'language'>, [script: string, shown: (label: string) => string]> = {
         host: [server, labelled('host')], port: [server, labelled('port')], security: [server, labelled('security')], user: [server, labelled('user')],
         password: [server, labelled('password')], fromAddress: [server, labelled('from')], fromName: [server, labelled('name')],
-        roles: [notify, (label) => `var to = group(form, t('${label}')`], recipients: [notify, labelled('recipients')], summary: [notify, labelled('summary')],
+        roles: [notify, (label) => `var to = group(form, t('${label}')`], recipients: [notify, labelled('recipients', 'form')], summary: [notify, labelled('summary', 'form')],
         checkout: [notify, event('checkout')], checkin: [notify, event('checkin')], lost: [notify, event('lost')], lowstock: [notify, event('lowstock')], login: [notify, event('login')],
     };
     // The language is no field

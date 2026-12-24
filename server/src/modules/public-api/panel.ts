@@ -2,61 +2,42 @@
 // key is shown once, and the table of the keys, which js/settings-apikeys.js fills from /api/apikeys. No key is ever in
 // this markup.
 import { html, type Html } from '../../pages/html.ts';
+import { listSheet, sheet } from '../../pages/sheet.ts';
 import type { View } from '../settings/types.ts';
 
 export function apiPanel(v: View): Html {
     const { t, THtml } = v.ctx.texts;
-    return html`
-    <div class="card mb-3" style="max-width: 820px;">
-        <div class="card-header fw-semibold"><i class="bi bi-key me-2"></i>${t('Public API')}</div>
-        <div class="card-body small">
-            <p class="mb-2">
+    return html`${sheet(t('Public API'), html`
+            <p class="il-set-say">
                 ${t('Other systems can read consumable stock and record usage.')}
                 ${THtml('Send a key in the <code>X-Api-Key</code> header (or as a Bearer token).')}
                 ${t('Reusable items and kits are not available.')}
             </p>
-            <div class="mb-2">${t('Base address:')} <code id="ak-base"></code></div>
-            <a href="/api/docs" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
-                <i class="bi bi-book me-1"></i>${t('Open API documentation')}
-            </a>
-        </div>
-    </div>
-
-    <div class="card mb-3" style="max-width: 820px;">
-        <div class="card-header fw-semibold">${t('Create key')}</div>
-        <div class="card-body">
-            <div class="input-group" style="max-width: 460px;">
+            <p>${t('Base address:')} <code id="ak-base"></code></p>
+            <a href="/api/docs" target="_blank" rel="noopener" class="btn il-btn"><i class="bi bi-book" aria-hidden="true"></i>${t('Open API documentation')}</a>`)}${sheet(t('Create key'), html`
+            <div class="il-form">
+                <label for="ak-name">${t('Name')}</label>
                 <input type="text" id="ak-name" class="form-control" maxlength="60" placeholder="${t('What is this key for? e.g. Kitchen scale')}" />
-                <button type="button" class="btn btn-primary" onclick="createApiKey()"><i class="bi bi-plus-lg me-1"></i>${t('Create')}</button>
             </div>
-            <span id="ak-add-status" class="small"></span>
+            <div class="il-set-go">
+                <button type="button" class="btn il-btn il-btn-go" onclick="createApiKey()"><i class="bi bi-plus-lg" aria-hidden="true"></i>${t('Create')}</button>
+                <span id="ak-add-status" class="small" role="status"></span>
+            </div>`)}
+    <div id="ak-reveal" class="alert alert-success d-none">
+        <div class="fw-semibold"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span id="ak-reveal-title">${t('New key')}</span></div>
+        <p>${t('Copy it now. For security it is not stored in a readable form and will not be shown again.')}</p>
+        <div class="il-set-add">
+            <input type="text" id="ak-reveal-key" class="form-control font-monospace" aria-label="${t('New key')}" readonly onclick="this.select()" />
+            <button type="button" class="btn il-btn" onclick="copyApiKey()"><i class="bi bi-clipboard" aria-hidden="true"></i><span id="ak-copy-label">${t('Copy')}</span></button>
         </div>
-    </div>
-
-    <div id="ak-reveal" class="alert alert-success d-none" style="max-width: 1080px;">
-        <div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1"></i><span id="ak-reveal-title">${t('New key')}</span></div>
-        <div class="small mb-2">${t('Copy it now. For security it is not stored in a readable form and will not be shown again.')}</div>
-        <div class="input-group">
-            <input type="text" id="ak-reveal-key" class="form-control font-monospace" readonly onclick="this.select()" />
-            <button type="button" class="btn btn-outline-secondary" onclick="copyApiKey()"><i class="bi bi-clipboard me-1"></i><span id="ak-copy-label">${t('Copy')}</span></button>
-        </div>
-        <div id="ak-reveal-note" class="small mt-2"></div>
-    </div>
-
-    <div class="card" style="max-width: 1080px;">
-        <div class="card-header d-flex align-items-center justify-content-between">
-            <span class="fw-semibold">${t('Keys')}</span>
-            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadApiKeys()" title="${t('Reload')}"><i class="bi bi-arrow-repeat"></i></button>
-        </div>
-        <div class="card-body">
-            <div id="ak-error" class="alert alert-danger d-none"></div>
-            <div id="ak-empty" class="text-center text-muted py-3 d-none">${t('No keys yet.')}</div>
-            <div class="table-responsive">
-                <table class="table table-sm align-middle">
-                    <thead><tr><th>${t('Name')}</th><th>${t('Key')}</th><th>${t('Created')}</th><th>${t('Last used')}</th><th>${t('Status')}</th><th></th></tr></thead>
-                    <tbody id="ak-tbody"></tbody>
-                </table>
-            </div>
-        </div>
-    </div>`;
+        <div id="ak-reveal-note"></div>
+    </div>${listSheet(t('Keys'), html`
+        <div id="ak-error" class="alert alert-danger d-none" role="alert"></div>
+        <div id="ak-empty" class="il-inv-none d-none">${t('No keys yet.')}</div>
+        <div class="table-responsive">
+            <table class="table">
+                <thead><tr><th>${t('Name')}</th><th class="d-none d-sm-table-cell">${t('Key')}</th><th class="d-none d-md-table-cell">${t('Created')}</th><th class="d-none d-md-table-cell">${t('Last used')}</th><th>${t('Status')}</th><th></th></tr></thead>
+                <tbody id="ak-tbody"></tbody>
+            </table>
+        </div>`, html`<button type="button" class="btn il-btn il-btn-quiet il-btn-sq" onclick="loadApiKeys()" title="${t('Reload')}"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></button>`)}`;
 }

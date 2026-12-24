@@ -6,6 +6,7 @@ import { ACCENTS, DEFAULT_ACCENT, type Accent } from '../accounts/accent.ts';
 import type { PageContext } from './context.ts';
 import { attrs, html, join, type Html } from './html.ts';
 import { tokenField } from './layout/nav.ts';
+import { sheet } from './sheet.ts';
 import type { PageTexts } from './texts.ts';
 
 const accentOfPage = (ctx: PageContext): Accent => ctx.shell.user?.accent ?? DEFAULT_ACCENT;
@@ -40,17 +41,13 @@ function accentName({ t }: PageTexts, accent: Accent): string {
  */
 export function accentCard(ctx: PageContext, raw: Uint8Array | null): Html {
     const { t } = ctx.texts, chosen = accentOfPage(ctx);
-    return html`<div class="card mb-3">
-        <h2 class="card-header h6 fw-semibold mb-0" id="accent-title">${t('Accent colour')}</h2>
-        <div class="card-body">
+    return sheet(html`<span id="accent-title">${t('Accent colour')}</span>`, html`
             <form method="post" action="/Account?handler=Accent" id="account-accent" autocomplete="off">
                 <div class="il-swatches" role="radiogroup" aria-labelledby="accent-title" onchange="document.documentElement.dataset.accent = event.target.value">${join(ACCENTS.map((accent) => html`
                     <label class="il-swatch"><input class="form-check-input" type="radio" name="accent" value="${accent}"${attrs({ checked: accent === chosen })}>
                         <span data-accent="${accent}" aria-hidden="true"></span>${accentName(ctx.texts, accent)}</label>`))}
                 </div>
-                <button type="submit" class="btn btn-primary mt-3">${t('Save')}</button>
+                <div class="il-set-go"><button type="submit" class="btn il-btn il-btn-go">${t('Save')}</button></div>
                 ${tokenField(raw)}
-            </form>
-        </div>
-    </div>`;
+            </form>`);
 }

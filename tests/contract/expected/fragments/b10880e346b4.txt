@@ -1,0 +1,79 @@
+<link href="/css/settings.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Einstellungen"
+</h1>
+</div>
+<div class="page-layout">
+<select aria-label="Einstellungen" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Passwort ändern"
+</option>
+<option selected="selected" value="/Settings?tab=info">
+"App-Info"
+</option>
+</select>
+<nav aria-label="Einstellungen" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Settings?tab=account">
+<i aria-hidden="true" class="bi bi-person">
+</i>
+<span>
+"Passwort ändern"
+</span>
+</a>
+<div class="page-sidenav-section">
+"Über"
+</div>
+<a aria-current="page" class="nav-link il-line active" href="/Settings?tab=info">
+<i aria-hidden="true" class="bi bi-info-circle">
+</i>
+<span>
+"App-Info"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep il-set">
+<section class="il-sheet il-set-sheet">
+<div class="il-grp">
+<h2>
+"Über die Anwendung"
+</h2>
+</div>
+<div class="il-set-body">
+<dl class="il-kv">
+<dt>
+"Version"
+</dt>
+<dd>
+"vdev"
+</dd>
+<dt>
+"Lokale URL"
+</dt>
+<dd>
+<a href="http://<host>" target="_blank">
+"http://<host>"
+</a>
+</dd>
+<dt>
+"Netzwerk-URL"
+</dt>
+<dd>
+<a href="http://<host>" target="_blank">
+"http://<host>"
+</a>
+</dd>
+</dl>
+<div class="il-set-go">
+<button class="btn il-btn" id="btn-check-updates" onclick="checkForUpdates()" type="button">
+<i aria-hidden="true" class="bi bi-arrow-repeat">
+</i>
+"Nach Updates suchen"
+</button>
+<span class="small" id="update-check-result" role="status">
+</span>
+</div>
+</div>
+</section>
+</div>
+</div>

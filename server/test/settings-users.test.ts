@@ -81,7 +81,7 @@ test('names and addresses are text; a suspended account and one without a name; 
     const page = await (await ask('?tab=users')).text();
     assert.ok(!page.includes('<i>x') && !page.includes('<b>') && !page.includes('"<a>'));
     assert.match(page, /data-username="&quot;&gt;&lt;i&gt;x"\s+data-firstname="&lt;b&gt;"\s+data-lastname=""\s+data-email="&#39;&quot;&lt;a&gt;"/);
-    assert.match(page, /<tr class="table-secondary text-muted">[\s\S]*?Kim[\s\S]*?data-active="false"[\s\S]*?<input type="hidden" name="suspend" value="false"[\s\S]*?bi-play-circle/);
+    assert.match(page, /<tr class="il-set-off">[\s\S]*?Kim[\s\S]*?data-active="false"[\s\S]*?<input type="hidden" name="suspend" value="false"[\s\S]*?bi-play-circle/);
     assert.ok(!page.includes('the-stored-'), 'no hash and no stamp');
     // One line of the name when it is the login name
     sql(file, "UPDATE Users SET Username = 'plain', FirstName = NULL WHERE Id = 2");
@@ -214,8 +214,8 @@ test('the protected account is shown without a name or a button, and no form rea
     process.env['PROFESSIONAL_SERVICES_HOSTED'] = 'true';
     t.after(() => (before === undefined ? delete process.env['PROFESSIONAL_SERVICES_HOSTED'] : process.env['PROFESSIONAL_SERVICES_HOSTED'] = before));
     const page = await (await ask('?tab=users', { user: sam })).text();
-    const row = page.match(/<tr class="">(?:(?!<\/tr>)[\s\S])*SYSTEM USER[\s\S]*?<\/tr>/)![0];
-    assert.ok(!/<(button|form|input)/.test(row) && row.includes('Protected system account') && row.includes('SYSTEM</div>'));
+    const row = page.match(/<tr>(?:(?!<\/tr>)[\s\S])*SYSTEM USER[\s\S]*?<\/tr>/)![0];
+    assert.ok(!/<(button|form|input)/.test(row) && row.includes('Protected system account') && row.includes('SYSTEM</small>'));
     assert.ok(!page.includes('owner@example.test') && !page.includes('Alex'));
     const state = all();
     const say = (what: string): string => `302 error=This is a protected system account and cannot be ${what}.`;

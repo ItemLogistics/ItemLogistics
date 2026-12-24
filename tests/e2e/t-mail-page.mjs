@@ -33,7 +33,7 @@ const said = async (p, form, kind) => {
   await alert.waitFor({ timeout: WAIT_MS }).catch(() => {});
   return await alert.count() ? (await alert.innerText()).trim() : '';
 };
-const TEST = '#mail-settings > .card:last-child';
+const TEST = '#mail-settings > .il-sheet:last-child';
 
 await card(page);
 ok(await page.inputValue('#mail-port') === '587' && await page.inputValue('#mail-security') === 'starttls', 'the first view: STARTTLS on port 587');

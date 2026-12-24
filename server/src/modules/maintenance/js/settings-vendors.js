@@ -20,11 +20,11 @@ function loadVendors() {
             tbody.innerHTML = vendors.map(function (v) {
                 return '<tr data-search="' + escHtml((v.name + ' ' + (v.phone||'') + ' ' + (v.email||'')).toLowerCase()) + '">' +
                     '<td class="fw-semibold">' + escHtml(v.name) + '</td>' +
-                    '<td class="text-muted small d-none d-md-table-cell">' + (v.phone ? escHtml(v.phone) : '—') + '</td>' +
-                    '<td class="text-muted small d-none d-lg-table-cell">' + (v.email ? escHtml(v.email) : '—') + '</td>' +
-                    '<td class="text-end">' +
-                        '<button class="btn btn-sm btn-outline-secondary me-1" onclick="openVendorEdit(' + v.id + ')" title="' + escHtml(t('Edit')) + '"><i class="bi bi-pencil"></i></button>' +
-                        '<button class="btn btn-sm btn-outline-danger" data-name="' + escHtml(v.name) + '" onclick="confirmDeleteVendor(' + v.id + ', this.dataset.name)" title="' + escHtml(t('Delete')) + '"><i class="bi bi-trash"></i></button>' +
+                    '<td class="d-none d-md-table-cell">' + (v.phone ? escHtml(v.phone) : '—') + '</td>' +
+                    '<td class="d-none d-lg-table-cell">' + (v.email ? escHtml(v.email) : '—') + '</td>' +
+                    '<td class="il-set-acts">' +
+                        '<button type="button" class="btn il-btn il-btn-quiet il-btn-sq" onclick="openVendorEdit(' + v.id + ')" title="' + escHtml(t('Edit')) + '"><i class="bi bi-pencil" aria-hidden="true"></i></button>' +
+                        '<button type="button" class="btn il-btn il-btn-quiet il-btn-sq il-btn-risk" data-name="' + escHtml(v.name) + '" onclick="confirmDeleteVendor(' + v.id + ', this.dataset.name)" title="' + escHtml(t('Delete')) + '"><i class="bi bi-trash" aria-hidden="true"></i></button>' +
                     '</td></tr>';
             }).join('');
         })
@@ -94,7 +94,7 @@ window.saveVendor = function () {
         })
         .catch(function (msg) {
             var al = document.getElementById('vendor-edit-alert');
-            al.className = 'alert alert-danger py-2 px-3 mb-3';
+            al.className = 'alert alert-danger';
             al.textContent = typeof msg === 'string' ? msg : t('Failed to save.');
             al.classList.remove('d-none');
         })

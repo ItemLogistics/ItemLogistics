@@ -1,54 +1,53 @@
 // What the tabs with lists of items share (#65 step 11): the two lists of the windows that put items into a category or a
-// location or give them a tag (what is in it, and everything else), the window of the categories and tags that shows them, and
-// the choices of a list's pager.
+// location or give them a tag (what is in it, and everything else), the window that shows them, and the bar
+// below a list.
 import type { DbAccess } from '../../lib/db-access.ts';
 import { cultureCompare } from '../../lib/collate.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { sortInTurns } from '../../lib/event-loop.ts';
 import { attrs, html, join, type Html } from '../../pages/html.ts';
+import { windowHead } from '../../pages/sheet.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import { intOrNull, textOrNull } from '../../stock/dto.ts';
 import { byNameThenId, int32, pagedRows, stopWith } from '../../stock/items.ts';
 import { language } from '../../visitor.ts';
 import type { Request } from './types.ts';
 
-/** The window that puts items into a category or gives them a tag (wwwroot/js/settings-catalog.js fills it). */
+/** The window that puts items into a category, a location or gives them a tag (settings-catalog.js and settings-locations.js fill it). */
 export interface ItemWindow {
     readonly id: string;
-    /** Of the ids inside it: mgr-cat, mgr-tag */
+    /** Of the ids inside it: mgr-cat, mgr-tag, mgr for a location */
     readonly prefix: string;
     readonly title: Html;
+    /** The list of the items that are in it, whose name differs between the scripts */
+    readonly list: string;
     /** Above the items that are in it */
     readonly inside: string;
     /** Above the choice of the others */
     readonly others: string;
-    /** The button that adds the chosen one, with its own function */
+    /** The button that adds the chosen one, written whole for its handler */
     readonly add: Html;
 }
 
-export const itemWindow = (w: ItemWindow): Html => html`
+export const itemWindow = (texts: PageTexts, w: ItemWindow): Html => html`
 
-    <div class="modal fade" id="${w.id}" tabindex="-1">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">${w.title}</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
+    <div class="modal fade il-win" id="${w.id}" tabindex="-1" aria-labelledby="${w.id}-title">
+        <div class="modal-dialog modal-dialog-scrollable">
+            <div class="modal-content">${windowHead(texts, `${w.id}-title`, w.title)}
                 <div class="modal-body">
                     <div id="${w.prefix}-loading" class="text-center py-4">
                         <div class="spinner-border text-primary" role="status"></div>
                     </div>
                     <div id="${w.prefix}-content" class="d-none">
-                        <h6 class="fw-semibold mb-2">${w.inside}</h6>
-                        <div id="${w.prefix}-in-list" class="mb-4"></div>
-                        <h6 class="fw-semibold mb-2">${w.others}</h6>
-                        <div class="d-flex gap-2">
-                            <select id="${w.prefix}-add-select" class="form-select form-select-sm"></select>
-                            ${w.add}
+                        <h3>${w.others}</h3>
+                        <div class="il-set-add">
+                            <select id="${w.prefix}-add-select" class="form-select" aria-label="${w.others}"></select>
+                            ${w.add}<i class="bi bi-plus-lg" aria-hidden="true"></i>${texts.t('Add')}</button>
                         </div>
-                        <div id="${w.prefix}-error" class="text-danger small mt-2 d-none"></div>
+                        <h3 class="il-set-next">${w.inside}</h3>
+                        <div id="${w.list}"></div>
                     </div>
+                    <div id="${w.prefix}-error" class="text-danger small mt-2 d-none" role="alert"></div>
                 </div>
             </div>
         </div>
@@ -90,6 +89,37 @@ Promise<{ readonly inside: Json[]; readonly others: Json[] }> {
     return { inside: items.filter(isIn).map(picked), others: others.map((i) => ({ ...picked(i), ...more(i) })) };
 }
 
-/** The options of a pager's choice of rows for a page. */
-export const pageSizes = ({ t }: PageTexts, selected: number): Html => join([5, 10, 50, 100].map((size) => html`
-                    <option value="${size}"${attrs({ selected: size === selected })}>${t('{0} / page', size)}</option>`));
+/** The handlers of the bar below a list, each written whole (no value inside an on* handler, test/pages-lint.test.ts). */
+interface PagerTags { readonly id: string; readonly select: Html; readonly prev: Html; readonly next: Html }
+export const PAGERS = {
+    categories: { id: 'cats-pg',
+        select: html`<select class="form-select" onchange="pgSz('cats-pg',this.value)">`,
+        prev: html`<button type="button" class="btn il-btn il-btn-sq" id="cats-pg-prev" onclick="pgGo('cats-pg',-1)">`,
+        next: html`<button type="button" class="btn il-btn il-btn-sq" id="cats-pg-next" onclick="pgGo('cats-pg',1)">` },
+    tags: { id: 'tags-pg',
+        select: html`<select class="form-select" onchange="pgSz('tags-pg',this.value)">`,
+        prev: html`<button type="button" class="btn il-btn il-btn-sq" id="tags-pg-prev" onclick="pgGo('tags-pg',-1)">`,
+        next: html`<button type="button" class="btn il-btn il-btn-sq" id="tags-pg-next" onclick="pgGo('tags-pg',1)">` },
+    locations: { id: 'locs-pg',
+        select: html`<select class="form-select" onchange="pgSz('locs-pg',this.value)">`,
+        prev: html`<button type="button" class="btn il-btn il-btn-sq" id="locs-pg-prev" onclick="pgGo('locs-pg',-1)">`,
+        next: html`<button type="button" class="btn il-btn il-btn-sq" id="locs-pg-next" onclick="pgGo('locs-pg',1)">` },
+    publicView: { id: 'pubview-pg',
+        select: html`<select class="form-select" onchange="pgSz('pubview-pg',this.value)">`,
+        prev: html`<button type="button" class="btn il-btn il-btn-sq" id="pubview-pg-prev" onclick="pgGo('pubview-pg',-1)">`,
+        next: html`<button type="button" class="btn il-btn il-btn-sq" id="pubview-pg-next" onclick="pgGo('pubview-pg',1)">` },
+} as const satisfies Record<string, PagerTags>;
+
+/** The rows shown, the choice of rows for a page with one selected, and the buttons. */
+export const pager = ({ t }: PageTexts, p: PagerTags, selected: number): Html => html`
+        <div class="il-inv-pager" id="${p.id}-bar">
+            <span id="${p.id}-range"></span>
+            <div>
+                ${p.select}${join([5, 10, 50, 100].map((size) => html`
+                    <option value="${size}"${attrs({ selected: size === selected })}>${t('{0} / page', size)}</option>`))}
+                </select>
+                ${p.prev}<i class="bi bi-chevron-left" aria-hidden="true"></i><span class="visually-hidden">${t('Previous page')}</span></button>
+                <span id="${p.id}-lbl"></span>
+                ${p.next}<i class="bi bi-chevron-right" aria-hidden="true"></i><span class="visually-hidden">${t('Next page')}</span></button>
+            </div>
+        </div>`;

@@ -14,6 +14,7 @@ import { UPDATES_KEY } from '../../lib/update-check.ts';
 import { urlRefusal } from '../../notify/webhook-url.ts';
 import { attrs, html, join, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
+import { sheet } from '../../pages/sheet.ts';
 import { ZONE_SETTING } from '../../signin/pages/setup.ts';
 import { PUBLIC_BASE_URL_KEY } from '../../signin/reset-mail.ts';
 import { done, failed, flag, forbidden, textOrNull } from './answer.ts';
@@ -26,73 +27,44 @@ function timeZone({ ctx: { texts: { t } }, db, raw, deps }: View): Html {
     // browser would choose the first option, and the next save would clear the zone
     const { options } = deps.zones;
     const zones = stored.trim() === '' || deps.zones.has(stored) ? options : [{ id: stored, display: stored }, ...options];
-    return html`
-            <div class="card">
-                <div class="card-header fw-semibold">${t('Time Zone')}</div>
-                <div class="card-body">
-                    <p class="text-muted small mb-3">
-                        ${t('Times are stored in UTC and shown in the time zone you pick here — the time zone of your location.')}
-                        ${t('This keeps everyone on the same clock no matter where the server runs or which device people use.')}
-                        ${t("If left unset, each person sees times in their own device's time zone.")}
-                    </p>
-                    <form method="post" action="/Settings?handler=SaveGeneral">
-                        <div class="mb-3">
-                            <label class="form-label">${t('Time zone')}</label>
-                            <select name="timeZoneId" class="form-select">
-                                <option value=""${attrs({ selected: stored === '' ? 'selected' : null })}>
-                                    ${t("Use each viewer's device time zone")}
-                                </option>${join(zones.map(({ id, display }) => html`
-                                <option value="${id}"${attrs({ selected: id === stored ? 'selected' : null })}>${display}</option>`))}
-                            </select>
-                        </div>
-                        <button type="submit" class="btn btn-primary">${t('Save')}</button>
-                    ${tokenField(raw)}</form>
+    return sheet(t('Time Zone'), html`
+            <p class="il-set-say">
+                ${t('Times are stored in UTC and shown in the time zone you pick here — the time zone of your location.')}
+                ${t('This keeps everyone on the same clock no matter where the server runs or which device people use.')}
+                ${t("If left unset, each person sees times in their own device's time zone.")}
+            </p>
+            <form method="post" action="/Settings?handler=SaveGeneral">
+                <div class="il-form">
+                    <label for="site-zone">${t('Time zone')}</label>
+                    <select id="site-zone" name="timeZoneId" class="form-select">
+                        <option value=""${attrs({ selected: stored === '' ? 'selected' : null })}>
+                            ${t("Use each viewer's device time zone")}
+                        </option>${join(zones.map(({ id, display }) => html`
+                        <option value="${id}"${attrs({ selected: id === stored ? 'selected' : null })}>${display}</option>`))}
+                    </select>
                 </div>
-            </div>`;
+                <div class="il-set-go"><button type="submit" class="btn il-btn il-btn-go">${t('Save')}</button></div>
+            ${tokenField(raw)}</form>`);
 }
 
 function publicBaseUrl({ ctx: { texts: { t, THtml } }, db, visitor, raw }: View): Html {
-    if (!mayManageProtected(db, visitor.id)) return html`
-            <div class="card">
-                <div class="card-header fw-semibold">${t('Public Base URL')}</div>
-                <div class="card-body">
-                    <p class="text-muted small mb-0">
-                        <i class="bi bi-lock me-1"></i>${t('Managed by the system administrator on this hosted instance.')}
-                    </p>
+    if (!mayManageProtected(db, visitor.id)) return sheet(t('Public Base URL'), html`
+            <p class="il-set-say"><i class="bi bi-lock me-1" aria-hidden="true"></i>${t('Managed by the system administrator on this hosted instance.')}</p>`);
+    return sheet(t('Public Base URL'), html`
+            <p class="il-set-say">
+                ${t('The address people use to reach this app from outside — used wherever the app needs to build an absolute link back to itself server-side (currently: password-reset emails and the link to My Account in other emails).')}
+                ${THtml('<strong>Set this if the app is reachable over the internet</strong> or through a proxy. Without it, password-reset emails are only sent if the app was opened with the name or IP address of this computer, and other emails come without the link.')}
+            </p>
+            <form method="post" action="/Settings?handler=SavePublicBaseUrl">
+                <div class="il-form">
+                    <label for="public-base-url">${t('Public base URL')}</label>
+                    <input type="url" id="public-base-url" name="publicBaseUrl" class="form-control"${attrs({ value: setting(db, PUBLIC_BASE_URL_KEY) })} placeholder="https://inventory.example.com" />
                 </div>
-            </div>`;
-    return html`
-            <div class="card">
-                <div class="card-header fw-semibold">${t('Public Base URL')}</div>
-                <div class="card-body">
-                    <p class="text-muted small mb-3">
-                        ${t('The address people use to reach this app from outside — used wherever the app needs to build an absolute link back to itself server-side (currently: password-reset emails and the link to My Account in other emails).')}
-                        ${THtml('<strong>Set this if the app is reachable over the internet</strong> or through a proxy. Without it, password-reset emails are only sent if the app was opened with the name or IP address of this computer, and other emails come without the link.')}
-                    </p>
-                    <form method="post" action="/Settings?handler=SavePublicBaseUrl">
-                        <div class="mb-3">
-                            <label class="form-label">${t('Public base URL')}</label>
-                            <input type="url" name="publicBaseUrl" class="form-control" style="max-width:420px"${attrs({ value: setting(db, PUBLIC_BASE_URL_KEY) })} placeholder="https://inventory.example.com" />
-                        </div>
-                        <button type="submit" class="btn btn-primary">${t('Save')}</button>
-                    ${tokenField(raw)}</form>
-                </div>
-            </div>`;
+                <div class="il-set-go"><button type="submit" class="btn il-btn il-btn-go">${t('Save')}</button></div>
+            ${tokenField(raw)}</form>`);
 }
 
-export const generalTab: TabContent = {
-    body: (v) => html`
-    <div class="row g-4" style="max-width: 640px;">
-        <div class="col-12">${timeZone(v)}
-        </div>
-
-        <div class="col-12">${publicBaseUrl(v)}
-        </div>
-
-        <div class="col-12">${internetList(v)}
-        </div>
-    </div>`,
-};
+export const generalTab: TabContent = { body: (v) => html`${timeZone(v)}${publicBaseUrl(v)}${internetList(v)}` };
 
 /** A text field without the blanks around it; null when nothing is left. */
 const trimmed = (value: string | null): string | null => (value === null ? null : trimNet(value));

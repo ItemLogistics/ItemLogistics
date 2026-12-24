@@ -86,19 +86,18 @@ async function mgrLoad() {
 function renderMgrAtList(items, pieces) {
     var el = document.getElementById('mgr-at-list');
     if (!items.length && !pieces.length) {
-        el.innerHTML = '<p class="text-muted small">' + t('No items at this location.') + '</p>';
+        el.innerHTML = '<p class="il-set-say">' + t('No items at this location.') + '</p>';
         return;
     }
     el.innerHTML = items.map(function (i) {
-        return '<div class="d-flex justify-content-between align-items-center border rounded px-3 py-2 mb-1">' +
-            '<div><span class="fw-semibold">' + escHtml(i.name) + '</span>' +
-            (i.sku ? '<span class="text-muted small ms-2">' + escHtml(i.sku) + '</span>' : '') + '</div>' +
-            '<button class="btn btn-sm btn-outline-danger" onclick="mgrRemoveItem(' + i.id + ')">' + t('Remove') + '</button>' +
+        return '<div class="il-set-item">' +
+            '<div><b>' + escHtml(i.name) + '</b>' +
+            (i.sku ? '<small>' + escHtml(i.sku) + '</small>' : '') + '</div>' +
+            '<button type="button" class="btn il-btn il-btn-quiet il-btn-risk" onclick="mgrRemoveItem(' + i.id + ')">' + t('Remove') + '</button>' +
             '</div>';
-    }).join('') + (pieces.length ? '<p class="text-muted small mt-3 mb-1">' +
+    }).join('') + (pieces.length ? '<p class="il-set-say mt-3 mb-1">' +
         tn(pieces.length, '{0} piece with a serial number', '{0} pieces with a serial number') + '</p>' : '') + pieces.map(function (p) {
-        return '<div class="border rounded px-3 py-2 mb-1"><span class="fw-semibold">' + escHtml(p.name) + '</span>' +
-            '<span class="text-muted small ms-2">S/N ' + escHtml(p.serialNumber) + '</span></div>';
+        return '<div class="il-set-item"><div><b>' + escHtml(p.name) + '</b><small>S/N ' + escHtml(p.serialNumber) + '</small></div></div>';
     }).join('');
 }
 
@@ -165,7 +164,7 @@ document.getElementById('checkPlaceModal').addEventListener('hidden.bs.modal', f
 
 function checkPlaceNote(message, type) {
     var note = document.getElementById('check-place-note');
-    note.className = 'alert alert-' + type + ' py-2';
+    note.className = 'alert alert-' + type;
     note.textContent = message;
 }
 

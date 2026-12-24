@@ -48,7 +48,7 @@ test('the button is there with a repository and the switch on; a package has no 
 test('the version and the port of the server; the version is written as text', async (t) => {
     const { ask } = settingsApp(t, { host: hostOf({ ...APP, version: '26.1222.0735-il<b>', httpPort: 8080 }) });
     const page = await (await ask('?tab=info')).text();
-    assert.ok(page.includes('<dd class="col-7">v26.1222.0735-il&lt;b&gt;</dd>'));
+    assert.ok(page.includes('<dd>v26.1222.0735-il&lt;b&gt;</dd>'));
     const links = [...page.matchAll(/<a href="(http:[^"]*)" target="_blank">([^<]*)<\/a>/g)].map((m) => [m[1], m[2]]);
     const network = serverUrl(await localAddress(), 8080);
     assert.deepEqual(links, [['http://localhost:8080', 'http://localhost:8080'], [network, network]]);

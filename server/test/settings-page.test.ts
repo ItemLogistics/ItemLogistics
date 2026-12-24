@@ -63,7 +63,7 @@ test('the navigation of every tab for every role and language is the recorded on
         // The tab itself is marked, in the select and in the side menu
         const marked = want.nav.includes(`/Settings?tab=${tab}`) ? [tab] : [];
         assert.deepEqual([...page.matchAll(/<option value="\/Settings\?tab=(\w+)" selected="selected">/g)].map((m) => m[1]), marked, label);
-        assert.deepEqual([...page.matchAll(/<a href="\/Settings\?tab=(\w+)" class="nav-link active">/g)].map((m) => m[1]), marked, label);
+        assert.deepEqual([...page.matchAll(/<a href="\/Settings\?tab=(\w+)" class="nav-link il-line active" aria-current="page">/g)].map((m) => m[1]), marked, label);
     }
 });
 
@@ -107,7 +107,7 @@ test('the two messages of the address are shown as text, never as markup', async
     const { ask } = settingsApp(t, { tables: EMPTY });
     const alerts = async (query: string) => {
         const page = await (await ask(`?tab=nope${query}`)).text();
-        return [...page.matchAll(/<div class="alert alert-(\w+) alert-dismissible fade show">\s*([\s\S]*?)\s*<button/g)].map((m) => [m[1], m[2]]);
+        return [...page.matchAll(/<div class="alert alert-(\w+) alert-dismissible fade show">\s*<i class="bi [\w-]+" aria-hidden="true"><\/i>([\s\S]*?)\s*<button/g)].map((m) => [m[1], m[2]]);
     };
     const text = '<b onclick="x()">it\'s & done</b>';
     const escaped = '&lt;b onclick=&quot;x()&quot;&gt;it&#39;s &amp; done&lt;/b&gt;';

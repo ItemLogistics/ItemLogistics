@@ -1,0 +1,370 @@
+<link href="/css/settings.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Settings"
+</h1>
+</div>
+<div class="page-layout">
+<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Change Password"
+</option>
+<option value="/Settings?tab=general">
+"General"
+</option>
+<option value="/Settings?tab=users">
+"Users"
+</option>
+<option value="/Settings?tab=network">
+"Network"
+</option>
+<option value="/Settings?tab=publicview">
+"Public View"
+</option>
+<option value="/Settings?tab=database">
+"Database"
+</option>
+<option value="/Settings?tab=notifications">
+"Notifications"
+</option>
+<option value="/Settings?tab=modules">
+"Modules"
+</option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option selected="selected" value="/Settings?tab=tags">
+"Tags"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
+<option value="/Settings?tab=info">
+"App Info"
+</option>
+</select>
+<nav aria-label="Settings" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Settings?tab=account">
+<i aria-hidden="true" class="bi bi-person">
+</i>
+<span>
+"Change Password"
+</span>
+</a>
+<div class="page-sidenav-section">
+"ADMIN"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=general">
+<i aria-hidden="true" class="bi bi-sliders">
+</i>
+<span>
+"General"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=users">
+<i aria-hidden="true" class="bi bi-people">
+</i>
+<span>
+"Users"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=network">
+<i aria-hidden="true" class="bi bi-diagram-3">
+</i>
+<span>
+"Network"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=publicview">
+<i aria-hidden="true" class="bi bi-eye">
+</i>
+<span>
+"Public View"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=database">
+<i aria-hidden="true" class="bi bi-database">
+</i>
+<span>
+"Database"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=notifications">
+<i aria-hidden="true" class="bi bi-bell">
+</i>
+<span>
+"Notifications"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=modules">
+<i aria-hidden="true" class="bi bi-puzzle">
+</i>
+<span>
+"Modules"
+</span>
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=categories">
+<i aria-hidden="true" class="bi bi-tags">
+</i>
+<span>
+"Categories"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Settings?tab=tags">
+<i aria-hidden="true" class="bi bi-tag">
+</i>
+<span>
+"Tags"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=locations">
+<i aria-hidden="true" class="bi bi-geo-alt">
+</i>
+<span>
+"Locations"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=numbers">
+<i aria-hidden="true" class="bi bi-123">
+</i>
+<span>
+"Number Templates"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=vendors">
+<i aria-hidden="true" class="bi bi-truck">
+</i>
+<span>
+"Vendors"
+</span>
+</a>
+<div class="page-sidenav-section">
+"About"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=info">
+<i aria-hidden="true" class="bi bi-info-circle">
+</i>
+<span>
+"App Info"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep il-set">
+<div class="il-set-head">
+<h2>
+"Tags"
+</h2>
+<button class="btn il-btn il-btn-go" data-bs-target="#addTagModal" data-bs-toggle="modal" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Add Tag"
+</button>
+</div>
+<div class="il-sheet il-set-sheet">
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th>
+"Tag"
+</th>
+<th class="text-end">
+"Actions"
+</th>
+</tr>
+</thead>
+<tbody id="tags-tbody">
+<tr>
+<td>
+<span class="badge rounded-pill text-dark" style="background:#ffc107">
+"fragile"
+</span>
+</td>
+<td class="il-set-acts">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-manage-tag" data-id="1" data-name="fragile" title="Manage items" type="button">
+<i aria-hidden="true" class="bi bi-list-ul">
+</i>
+</button>
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-tag" data-id="1" data-name="fragile" title="Rename" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+</button>
+<form action="/Settings?handler=DeleteTag" data-name="fragile" method="post" onsubmit="return confirm(t('Delete tag \\'{0}\\'? It will be removed from all items.', this.dataset.name))">
+<input name="tagId" type="hidden" value="1">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="il-inv-pager" id="tags-pg-bar">
+<span id="tags-pg-range">
+</span>
+<div>
+<select class="form-select" onchange="pgSz('tags-pg',this.value)">
+<option value="5">
+"5 / page"
+</option>
+<option selected="" value="10">
+"10 / page"
+</option>
+<option value="50">
+"50 / page"
+</option>
+<option value="100">
+"100 / page"
+</option>
+</select>
+<button class="btn il-btn il-btn-sq" id="tags-pg-prev" onclick="pgGo('tags-pg',-1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+<span class="visually-hidden">
+"Previous page"
+</span>
+</button>
+<span id="tags-pg-lbl">
+</span>
+<button class="btn il-btn il-btn-sq" id="tags-pg-next" onclick="pgGo('tags-pg',1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+<span class="visually-hidden">
+"Next page"
+</span>
+</button>
+</div>
+</div>
+</div>
+<div aria-labelledby="manageTagModal-title" class="modal fade il-win" id="manageTagModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="manageTagModal-title">
+"Items tagged"
+<span id="mgr-tag-name">
+</span>
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="text-center py-4" id="mgr-tag-loading">
+<div class="spinner-border text-primary" role="status">
+</div>
+</div>
+<div class="d-none" id="mgr-tag-content">
+<h3>
+"Add this tag to an item"
+</h3>
+<div class="il-set-add">
+<select aria-label="Add this tag to an item" class="form-select" id="mgr-tag-add-select">
+</select>
+<button class="btn il-btn" onclick="mgrTagAddItem()" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Add"
+</button>
+</div>
+<h3 class="il-set-next">
+"Items with this tag"
+</h3>
+<div id="mgr-tag-in-list">
+</div>
+</div>
+<div class="text-danger small mt-2 d-none" id="mgr-tag-error" role="alert">
+</div>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="add-tag-title" class="modal fade il-win" id="addTagModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="add-tag-title">
+"Add Tag"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<form action="/Settings?handler=AddTag" method="post">
+<div class="modal-body">
+<div class="il-form">
+<label for="add-tag-name">
+"Name"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<div>
+<input class="form-control" id="add-tag-name" maxlength="100" name="name" required="">
+<div class="form-text">
+"Tags are coloured automatically from their name."
+</div>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-go" type="submit">
+"Create"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<div aria-labelledby="edit-tag-title" class="modal fade il-win" id="editTagModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="edit-tag-title">
+"Rename Tag"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<form action="/Settings?handler=EditTag" method="post">
+<input id="editTagId" name="tagId" type="hidden">
+<div class="modal-body">
+<div class="il-form">
+<label for="editTagName">
+"Name"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input class="form-control" id="editTagName" maxlength="100" name="name" required="">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-go" type="submit">
+"Save"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+</div>
+</div>

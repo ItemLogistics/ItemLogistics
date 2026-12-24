@@ -1,4 +1,4 @@
-// The tab "Database" of the Settings page (#65 step 11), a 1:1 port of its part of Index.cshtml, and its two handlers, for
+// The tab "Database" of the Settings page (#65 step 11) and its two handlers, for
 // admins only (handlers.ts):
 //   DownloadBackup   a complete copy of the data in use, inventory_backup_<yyyyMMdd_HHmmss>.db (restore/download.ts)
 //   RestoreBackup    replaces all data with a backup, sent as the plain body (application/octet-stream) by
@@ -16,6 +16,7 @@ import { errorText } from '../../log.ts';
 import { requestShell } from '../../pages/context.ts';
 import { html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
+import { sheet } from '../../pages/sheet.ts';
 import type { Run as RunCommand } from '../../restore/children.ts';
 import { contentOf, makeBackup } from '../../restore/download.ts';
 import { restoreInto, type Limits, type Outcome } from '../../restore/run.ts';
@@ -35,48 +36,33 @@ const FILE = /^application\/octet-stream[ \t]*(;|$)/i;
 
 export const databaseTab: TabContent = {
     scripts: ['/js/settings-database.js'],
-    body: ({ ctx: { texts: { t, THtml } }, raw }) => html`
-    <div class="row g-4" style="max-width: 620px;">
-
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header fw-semibold"><i class="bi bi-download me-2"></i>${t('Backup')}</div>
-                <div class="card-body">
-                    <p class="text-muted small mb-3">
-                        ${THtml('Downloads a consistent snapshot of the current database as a <code>.db</code> file.')}
-                        ${t('The app continues running normally during the backup.')}
-                    </p>
-                    <a href="/Settings?handler=DownloadBackup" class="btn btn-primary">
-                        <i class="bi bi-download me-1"></i> ${t('Download Backup')}
-                    </a>
-                </div>
+    body: ({ ctx: { texts: { t, THtml } }, raw }) => html`${sheet(t('Backup'), html`
+            <p class="il-set-say">
+                ${THtml('Downloads a consistent snapshot of the current database as a <code>.db</code> file.')}
+                ${t('The app continues running normally during the backup.')}
+            </p>
+            <a href="/Settings?handler=DownloadBackup" class="btn il-btn il-btn-go">
+                <i class="bi bi-download" aria-hidden="true"></i>${t('Download Backup')}
+            </a>`)}${sheet(t('Restore from Backup'), html`
+            <div class="il-note il-note-alarm">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div><strong>${t('This replaces all current data.')}</strong> ${t('Download a backup first. This action cannot be undone.')}</div>
             </div>
-        </div>
-
-        <div class="col-12">
-            <div class="card border-warning">
-                <div class="card-header fw-semibold text-warning"><i class="bi bi-upload me-2"></i>${t('Restore from Backup')}</div>
-                <div class="card-body">
-                    <div class="alert alert-warning py-2 small mb-3">
-                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                        <strong>${t('This replaces all current data.')}</strong> ${t('Download a backup first. This action cannot be undone.')}
+            <form method="post" enctype="multipart/form-data" data-max-bytes="${MAX_BACKUP_BYTES}"
+                  onsubmit="return confirm(t('Replace the current database with this backup? All data since the backup will be lost.'))" action="/Settings?handler=RestoreBackup">
+                <div class="il-form">
+                    <label for="backup-file">${t('Backup File')} <span class="text-danger">*</span></label>
+                    <div>
+                        <input type="file" id="backup-file" name="backupFile" class="form-control" accept=".db" required />
+                        <div class="form-text">${THtml('Must be a <code>.db</code> file created by the Download Backup function.')}</div>
                     </div>
-                    <form method="post" enctype="multipart/form-data" data-max-bytes="${MAX_BACKUP_BYTES}"
-                          onsubmit="return confirm(t('Replace the current database with this backup? All data since the backup will be lost.'))" action="/Settings?handler=RestoreBackup">
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">${t('Backup File')} <span class="text-danger">*</span></label>
-                            <input type="file" name="backupFile" class="form-control" accept=".db" required />
-                            <div class="form-text">${THtml('Must be a <code>.db</code> file created by the Download Backup function.')}</div>
-                        </div>
-                        <button type="submit" class="btn btn-danger">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> ${t('Restore Database')}
-                        </button>
-                    ${tokenField(raw)}</form>
                 </div>
-            </div>
-        </div>
-
-    </div>`,
+                <div class="il-set-go">
+                    <button type="submit" class="btn il-btn il-btn-risk">
+                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>${t('Restore Database')}
+                    </button>
+                </div>
+            ${tokenField(raw)}</form>`)}`,
 };
 
 const roomText = (t: Translate, { folder, free, need }: Room): string =>

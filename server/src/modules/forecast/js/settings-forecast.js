@@ -12,8 +12,9 @@ async function loadForecast() {
         tbody.innerHTML = rows.map(function(r){
             var days = r.daysRemaining==null ? '∞' : Math.round(r.daysRemaining);
             var runout = r.runOutDate ? new Date(r.runOutDate).toLocaleDateString(APP_LOCALE) : '<span class="text-muted">—</span>';
-            var cls = (r.daysRemaining!=null && r.daysRemaining<=14) ? ' class="text-danger fw-semibold"' : '';
-            return '<tr'+cls+'>'+
+            // In two weeks or less: the mark beside the number says so, too
+            if (r.daysRemaining!=null && r.daysRemaining<=14) days = '<span class="il-st il-st-bad"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>'+days+'</span>';
+            return '<tr>'+
                 '<td>'+modEsc(r.name)+'</td>'+
                 '<td class="text-end">'+r.quantity+'</td>'+
                 '<td class="text-end">'+r.avgDailyUse.toLocaleString(APP_LOCALE,{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false})+'</td>'+
