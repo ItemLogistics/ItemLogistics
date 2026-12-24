@@ -24,11 +24,45 @@ var pendingAddQuery   = '';
 var _scannerDidAction = false;
 var actionSays        = null;  // what the page says after the reload, if not that an action was completed
 var lookupNo          = 0;    // the answer to an earlier lookup is ignored
+var passedNo          = -1;   // the lookup after which a scan of the desk field was only named (passOver)
+var lookupCode        = '';   // what the last lookup was for, until the window opens anew or its mode is switched
 var pickNo            = 0;    // the lookup the picked client is from
 var skuInput          = document.getElementById('modal-manual-sku');
 var modalEl           = document.getElementById('scannerModal');
 var closing           = false; // the scan window is being closed
 var windowUsed        = -Infinity; // when it last looked something up or had a key or a press (performance.now(), desk-scan.js)
+
+// The scans nothing is shown for, each on a line of its own above the message, which the next scan hides or replaces. A line goes
+// when its code is looked up again, all of them when the window opens or its mode is switched.
+var missedBox = document.createElement('div');
+missedBox.id = 'scanner-missed';
+missedBox.className = 'alert alert-warning py-2 px-3 mb-2 overflow-auto d-none';
+missedBox.style.maxHeight = '10rem';
+missedBox.setAttribute('role', 'alert');
+document.getElementById('scanner-action-alert').before(missedBox);
+function nameMissed(code, message) {
+    forgetMissed(code);
+    var line = document.createElement('div');
+    line.dataset.code = code;
+    line.textContent = code + ': ' + message;
+    missedBox.appendChild(line);
+    missedBox.classList.remove('d-none');
+    missedBox.scrollTop = missedBox.scrollHeight;
+}
+function forgetMissed(code) {
+    Array.from(missedBox.children).forEach(function (line) { if (code === undefined || line.dataset.code === code) line.remove(); });
+    missedBox.classList.toggle('d-none', !missedBox.children.length);
+}
+modalEl.addEventListener('show.bs.modal', function () { forgetMissed(); });
+
+// A scan that is only named was the last one all the same: the location or the client scanned next is not for the item before
+// it. The label of a location changes nothing about that item. That item may still be on its way, so it is let go of later.
+function passOver(code) { if (!isLocationLabel(code)) passedNo = lookupNo; }
+function letGoPassed() {
+    if (passedNo !== lookupNo) return;
+    lastItem = null;
+    unbooked = nothingUnbooked;
+}
 
 if (!window.isSecureContext) {
     document.getElementById('scanner-idle-label').textContent = t('Tap to take a photo of the barcode');
@@ -154,8 +188,10 @@ function stopLive(showIdle) {
 }
 
 window.resetScanner = function () {
+    letGoPassed();
     lookupNo++;
     clearCard('');
+    lookupCode = '';
     scannerResult.classList.add('d-none');
     scannerError.classList.add('d-none');
     scannerIdle.classList.remove('d-none');
@@ -261,8 +297,11 @@ function lookUp(title, query, search) {
     if (listOn()) { scans.take(search(), query); return; }
     picked.touch();
     windowUsed = performance.now();
+    letGoPassed();
     var no = ++lookupNo, at = switches(), since = picked.hand();
     var before = unbooked, find = search();
+    lookupCode = query;
+    forgetMissed(query);
     unbooked = unbookedAfter(find, before);
     if (!isLocationLabel(query)) lastItem = null;    // now, because a label can be scanned before the answer is here
     clearCard(title);
@@ -287,7 +326,8 @@ function lookUp(title, query, search) {
         showActionAlert(msg);
     });
 
-    function missed(msg) { if (query) showActionAlert(query + ': ' + msg); }
+    // Not if the same code was looked up again meanwhile, which says what it is
+    function missed(msg) { if (query && query !== lookupCode) nameMissed(query, msg); }
 }
 
 function searchByName(query, code) {
@@ -403,7 +443,7 @@ var scans = listBox && scanSeveral(listBox,
         alert: showActionAlert, hide: function () { actionAlert.classList.add('d-none'); }, alertBox: actionAlert,
         picked: picked, field: skuInput, active: isOnTop,
         begin: function () { lookupNo++; },
-        pick: function (found) { scannerResult.classList.remove('d-none'); showPickDialog(found, '', nothingUnbooked); },
+        pick: function (found, query) { scannerResult.classList.remove('d-none'); showPickDialog(found, query, nothingUnbooked); },
         clear: function () { clearCard(''); scannerResult.classList.add('d-none'); },
         openKit: function (kitId) { lookupById(kitId); },
         done: function () { _scannerDidAction = true; if (typeof loadAvailableItems === 'function') loadAvailableItems(); },
@@ -412,6 +452,8 @@ var scans = listBox && scanSeveral(listBox,
             clearCard('');
             scannerResult.classList.add('d-none');
             actionAlert.classList.add('d-none');
+            lookupCode = '';
+            forgetMissed();
             lastItem = null;
             unbooked = nothingUnbooked;
             if (!scanning) scannerIdle.classList.remove('d-none');

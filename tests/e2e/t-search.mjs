@@ -71,6 +71,9 @@ role(0);
   await p.fill('#modal-manual-sku', 'tester cable'); await p.press('#modal-manual-sku', 'Enter'); ok(await item('Cable Tester'), 'the scan window by name finds the same words', await p.innerText(name));
   await p.fill('#modal-manual-sku', 'cabel testre'); await p.press('#modal-manual-sku', 'Enter');
   ok(await until(async () => (await p.innerText('#scannerModal')).includes('These items have similar words.')) && await p.locator('#search-results-list button', { hasText: 'Cable Tester' }).count() === 1, 'similar ones only as a choice');
+  await p.click('#scan-list-btn'); await p.fill('#modal-manual-sku', 'cabel testre'); await p.press('#modal-manual-sku', 'Enter');
+  ok(await until(async () => await p.locator('#search-results-picker').isVisible() && await p.innerText(name) === 'Nothing found for "cabel testre". These items have similar words.'), 'with "Scan several" on it names the text as well', await p.innerText(name));
+  await p.click('#scan-list-btn');
   // Typed, a word of the description is searched; the same from a scanner is a code, and no item has it
   await p.fill('#modal-manual-sku', 'coax'); await p.press('#modal-manual-sku', 'Enter'); const typed = await item('Cable Tester');
   await p.evaluate(() => document.activeElement.blur()); await scanKeys(p, 'testre'); await settled(p);

@@ -115,7 +115,7 @@ export function several({ locked = '', answers = {}, target = null } = {}) {
     const scans = page.scanSeveral(box, { chosen: 'btn' }, {
         alert: (message, type) => { alertBox.textContent = message; alertBox.classList.remove('d-none'); alerts.push([message, type]); },
         hide: () => alertBox.classList.add('d-none'), alertBox, picked,
-        field, active: () => true, begin() {}, pick: found => taken.push(`choose 1 of ${found.length}`), clear() {}, switched() {}, openKit() {}
+        field, active: () => true, begin() {}, pick: (found, query) => taken.push(`choose 1 of ${found.length} for ${query}`), clear() {}, switched() {}, openKit() {}
     });
     scans.toggle();
     const settled = () => new Promise(resolve => setTimeout(resolve, 30));

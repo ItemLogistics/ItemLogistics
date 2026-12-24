@@ -6,7 +6,8 @@
 //   3. otherwise a key that types something goes into the desk field and replaces what was there. A space alone presses the
 //      button with the cursor or scrolls.
 // While the scan window is opening it has no cursor yet: keys that come then are held back and go into it once it is there.
-// While it closes, the keys go to the desk already, and what they open waits until it is closed.
+// While it or any other window closes, the keys go to the desk already, and what they open waits until it is closed. If another
+// window follows that one (from an item to its edit window), it keeps the page to itself.
 // Scans are looked up at once and dealt with in their order, and one that can no longer be shown is named: none is lost.
 // scanner.js comes after this file; its names are used only when something is opened.
 (function () {
@@ -22,12 +23,21 @@
     var turn = Promise.resolve(), waiting = 0;                   // the Enters not dealt with yet
     var held = null;            // the keys held back while the scan window opens
     var then = null;            // what to do once it is open
-    var leaving = false;        // the scan window is closing
-    var leftAt = Infinity;      // when a window, this one or another, last began to close
-    var next = null;            // what to open once it is closed
+    var leaving = new Set();    // the windows that are closing, the scan window or others
+    var coming = new Set();     // the windows that are opening and not to be seen yet
+    var leftAt = Infinity;      // when a window last began to close
+    var next = null;            // what to open once none is closing, and the text that led there: { open, text }
+    var toastAt = -Infinity;    // when a scan was last named over the page
 
     function types(e) { return !!e.key && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey; }
     function windowOpen() { return !!document.querySelector('.modal.show'); }
+    // There is a window, or one is about to open
+    function occupied() { return windowOpen() || !!held || coming.size > 0; }
+    // One that was taken from the page while it closed never says that it is closed
+    function isLeaving() {
+        leaving.forEach(function (el) { if (el.isConnected === false) leaving.delete(el); });
+        return leaving.size > 0;
+    }
     function keeps(el) {
         if (el.closest('.modal:not(.show)')) return false;    // still has the cursor in a window that is closing
         return el.isContentEditable || !!document.querySelector('.dropdown-menu.show') || el.matches('select, textarea, ' +
@@ -43,7 +53,8 @@
             if (e.key === 'Enter' || types(e)) { stop(e); held.push(e.key); }
             return;
         }
-        if (windowOpen()) {
+        // A scan that began in the field ends there, also when a window opened in the middle of it
+        if (windowOpen() && !(burst && e.target === field && now - burst.at < GAP)) {
             burst = null;
             if (e.key === 'Enter' || types(e)) used(e);
             return;
@@ -100,7 +111,7 @@
         function alone() { return mine === enters && typed <= began; }    // nothing came after it
         desk.quiet();
         field.select();    // what comes next replaces it
-        var slow = setTimeout(function () { if (alone() && !windowOpen() && !held) desk.say(t('Searching…')); }, WAIT);
+        var slow = setTimeout(function () { if (alone() && !occupied()) desk.say(t('Searching…')); }, WAIT);
         var known = ask(text).then(function (found) {
             return found.hits.length || found.gone || !scan || scan === text ? found
                 : ask(scan).then(function (own) { return own.hits.length || own.gone ? own : found; });
@@ -114,81 +125,126 @@
             .then(function (found) {
                 return calm().then(function (on) {
                     if (on) deal(found, text, scan, marked, mine, began);
-                    else if (scan) name(found.code, t('Not taken. Scan it again.'));
+                    else if (scan) name(found.code, t('Not taken. Scan it again.'), began);
                 });
             })
-            .catch(function (message) {
+            .catch(function (message) { return calm().then(function () {    // what waits for the window to close is open by then
                 message = typeof message === 'string' ? message : t('Something went wrong ({0}).', message);
-                if (alone() && !windowOpen() && !held) desk.say(message);
-                else {
+                if (alone() && !occupied()) {
+                    if (scan && !field.value) put(text);
+                    desk.say(message);
+                } else {
                     if (alone()) desk.quiet();
-                    if (scan) name(scan, message);
+                    if (scan) name(scan, message, began);
                 }
-            })
+            }); })
             .then(function () { clearTimeout(slow); waiting--; });
     }
 
-    // Before anything is opened, which empties the field: true once the scan window is closed, if it was closing, and no keys
+    // Before anything is opened, which empties the field: true once no window is closing and no keys
     // are in the field that no Enter ended; false when somebody goes on typing, then only what is typed now counts
     function calm() {
         return new Promise(function (resolve) {
             (function look() {
-                if (!leaving && typed <= enteredAt) resolve(true);
-                else if (!leaving && performance.now() - typed >= SAME) resolve(false);
+                if (!isLeaving() && typed <= enteredAt) resolve(true);
+                else if (!isLeaving() && performance.now() - typed >= SAME) resolve(false);
                 else setTimeout(look, 20);
             }());
         });
     }
 
-    // A scan that nothing is shown for, named where somebody looks: in the scan window, or over the page
-    function name(code, message) {
-        if (!held && modalEl.classList.contains('show') && !listOn()) showActionAlert(code + ': ' + message, 'warning');
-        else showToast(code + ': ' + message, 'warning');
+    // A scan that nothing is shown for, named where somebody looks: in the scan window, or over the page. began: when it was
+    // scanned. If nothing was done in the window since, what is scanned next is not for the item there (scanner.js).
+    function name(code, message, began) {
+        if (windowUsed <= began) passOver(code);
+        if (!held && modalEl.classList.contains('show') && !listOn()) nameMissed(code, message);
+        else toast(code + ': ' + message);
+    }
+    function toast(message) { toastAt = performance.now(); showToast(message, 'warning'); }
+
+    // Into the field, for the next scan to replace. The scan window may have emptied it, and was closed since: then the text is
+    // new in the field, and the page is not loaded anew over it (deskBusy)
+    function put(text) {
+        if (field.value.trim() !== text) { field.value = text; typed = performance.now(); }
+        select();
+        return text;
+    }
+    // Not when somebody types in another field meanwhile: select() would take the cursor along
+    function select() {
+        if (document.activeElement === field) field.select();
+        else if (!keeps(document.activeElement)) cursor(false);
     }
 
     function deal(found, text, scan, marked, mine, began) {
         var newer = mine !== enters, code = found.code, hits = found.hits;
-        if (windowOpen() || held) {
+        if (occupied()) {
             if (!newer) desk.clear();
+            // Not a single thing, and the next scan is there already: it would take the place of what the window says about this one
+            if (newer && scan && hits.length !== 1 && !listOn())
+                return name(code, found.gone ? t('This location no longer exists.') : hits.length ? t('Several matches. Scan it again.') : t('No item found.'), began);
             // The scan before opened the scan window meanwhile, and this one goes on there, but not over what was scanned or
             // done there since; over any other window nothing opens
             if ((held || modalEl.classList.contains('show')) && (listOn() || windowUsed <= began)) ours(function () { into(code); });
-            else if (scan) name(code, t('Not taken. Scan it again.'));
+            else if (scan) name(code, t('Not taken. Scan it again.'), began);
             return;
         }
         if (found.gone) return missed(t('This location no longer exists.'));
         if (hits.length === 1) return deskOpen(hits[0], code);
-        if (hits.length) return newer ? missed(t('Several matches. Scan it again.')) : desk.show(code, { hits: hits, more: 0, rest: [] }, true);
+        if (hits.length) return newer ? missed(t('Several matches. Scan it again.')) : desk.show(put(code), { hits: hits, more: 0, rest: [] }, true);
         if (marked) return deskOpen(marked);
         var nobody = t('No item found: {0}', scan || text), add = deskAdd(scan || text, !!scan);
-        if (found.search.hits.length) return newer ? missed(t('Several matches. Scan it again.')) : desk.show(text, found.search, true, add, nobody);
+        // Only a code is unknown when nobody has it: words that were typed are searched, and these are their hits
+        if (found.search.hits.length) return newer ? missed(t('Several matches. Scan it again.')) : desk.show(put(text), found.search, true, add, scan ? nobody : '');
         missed(nobody, true);
 
         // It stays in the field, so that the next scan replaces it. When the next scan is already there: a message of its own
         function missed(message, unknown) {
-            if (newer) { if (unknown) showToast(message, 'warning'); else name(code, message); return; }
-            if (scan && field.value.trim() === text) field.value = unknown ? scan : code;
+            if (newer) { if (unknown) toast(message); else name(code, message, began); return; }
+            if (scan) put(unknown ? scan : code);
             desk.say(message, unknown && add, unknown && found.search.past, text);
-            field.select();
+            select();
         }
     }
 
-    function into(code) { skuInput.value = code; lookupBarcode(code); }
+    // With the cursor there, the next scan replaces the code, as after an Enter
+    function into(code) {
+        skuInput.value = code;
+        if (document.activeElement === skuInput) skuInput.select();
+        lookupBarcode(code);
+    }
     // What the desk itself looks up in the scan window does not count as its use
     function ours(run) { var was = windowUsed; run(); windowUsed = was; }
 
-    // Opens the scan window. While it is closing it cannot open: then once it is closed, and keys are held back from now on.
+    // Opens the scan window. While it is closing it cannot open, and beside another one that is closing it should not: then once
+    // that is closed, and keys are held back from now on.
     function whenClosed(open) {
+        var text = field.value;
         desk.clear();
-        if (!leaving) { ours(open); return; }
+        if (!isLeaving()) { ours(open); return; }
         held = held || [];
-        next = open;
+        next = { open: open, text: text };
+    }
+    // Another window opened in its place: the text is back in the field for later, and the scans that were held back are named
+    function kept(text) {
+        var codes = spelled(held || []).codes;
+        held = null;
+        field.value = text;
+        codes.forEach(function (code) { name(code, t('Not taken. Scan it again.'), performance.now()); });
+    }
+    // Keys that were held back: the codes that Enter ended, and the beginning of one that goes on
+    function spelled(keys) {
+        var codes = [], code = '';
+        keys.forEach(function (key) {
+            if (key !== 'Enter') code += key;
+            else { if (code.trim()) codes.push(code.trim()); code = ''; }
+        });
+        return { codes: codes, rest: code };
     }
 
-    // Something of this field is still to come, or was scanned while a window closed and is still in it: the page must not be
-    // loaded anew now (afterAction, scanner.js)
+    // Something of this field is still to come, or came into it since a window began to close and is still there, or a scan is
+    // just being named over the page (3.5 s, showToast): the page must not be loaded anew now (afterAction, scanner.js)
     window.deskBusy = function () {
-        return waiting > 0 || !!held || performance.now() - typed < 1000 || typed > leftAt && !!field.value;
+        return waiting > 0 || !!held || performance.now() - typed < 1000 || typed > leftAt && !!field.value || performance.now() - toastAt < 4000;
     };
 
     // The scan window for something that is known already, not looked up by its code
@@ -238,28 +294,29 @@
         });
     };
 
-    document.addEventListener('show.bs.modal', function (e) { if (e.target === modalEl && !e.defaultPrevented) held = held || []; });
+    document.addEventListener('show.bs.modal', function (e) {
+        if (e.defaultPrevented) return;
+        if (e.target === modalEl) held = held || []; else coming.add(e.target);
+    });
     document.addEventListener('hide.bs.modal', function (e) {
         if (e.defaultPrevented) return;
         leftAt = performance.now();
-        if (e.target === modalEl) leaving = true;
+        leaving.add(e.target);
     });
     document.addEventListener('hidden.bs.modal', function (e) {
-        if (e.target !== modalEl) return;
-        var open = next;
-        leaving = false;
+        leaving.delete(e.target);
+        if (!next || isLeaving()) return;
+        var after = next;
         next = null;
-        if (open) ours(open);
+        if (windowOpen() || coming.size) kept(after.text); else ours(after.open);
     });
     document.addEventListener('shown.bs.modal', function (e) {
+        coming.delete(e.target);
         if (e.target !== modalEl) return;
-        var keys = held || [], code = '', after = then;
+        var keys = held || [], come = spelled(keys), code = come.rest, after = then;
         held = then = null;
         if (keys.length) windowUsed = performance.now();
-        keys.forEach(function (key) {
-            if (key !== 'Enter') code += key;
-            else { if (code.trim()) into(code.trim()); code = ''; }
-        });
+        come.codes.forEach(into);
         if (code.trim()) {
             // The rest of the code comes now, and is typed after its beginning
             skuInput.value = code;

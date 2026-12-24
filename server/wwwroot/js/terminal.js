@@ -319,7 +319,7 @@ var scans = scanSeveral($('term-list-box'),
         alert: showAlert, hide: hideAlert, alertBox: $('term-alert'), picked: picked, field: searchInput,
         active: function () { return !document.querySelector('.modal.show'); },
         begin: function () { lookupNo++; },
-        pick: showPicker, clear: hideAllCards,
+        pick: function (found) { showPicker(found); }, clear: hideAllCards,
         openKit: function (kitId) { lookUp(itemStatus(kitId)); },
         switched: function (on) {
             lookupNo++;
