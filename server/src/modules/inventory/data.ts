@@ -1,46 +1,80 @@
 // What the Inventory page shows (#65 step 10h, read only; IndexModel.OnGetAsync before): the items, or those a search
-// finds, narrowed to a category. The caller gives one read transaction (DbAccess.readPaged); items, tags, serial numbers and matches are
-// read in pages, so a long list leaves the event loop free. The rest is read in one go: the categories, the kits' members
-// and the safety data sheets.
+// finds, narrowed to a category, a state and a kind, in one of the orders of sort.ts (#199). The caller gives one read
+// transaction (DbAccess.readPaged); items, tags, serial numbers and matches are read in pages, so a long list leaves the
+// event loop free. The rest is read in one go: the categories, the kits' members and the safety data sheets.
 import { all, type Db } from '../../db/sqlite.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
+import { addDays } from '../../lib/zone.ts';
 import { textOrNull } from '../../stock/dto.ts';
 import { inCheckByItem } from '../../stock/check-places.ts';
+import { EXPIRY_DAYS, expiryDue, kitsOut, maintenanceDue, overdueItems } from '../../stock/due.ts';
+import { byCulture } from '../../stock/item-row.ts';
 import { formCategories, type FormCategory } from '../../stock/item-form.ts';
-import { int32, isLowStock, itemTags, reportItems, type ReportItem } from '../../stock/items.ts';
+import { CONSUMABLE, int32, isLowStock, itemTags, KIT, REUSABLE, reportItems, type ItemType, type ReportItem } from '../../stock/items.ts';
 import { matchingIds } from '../../stock/list.ts';
 import { ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
 import { serialNumbers } from '../../stock/units.ts';
 import type { ModuleMap } from '../registry.ts';
 import { addNames, pictogramNames } from './pictograms.ts';
+import { ROW_STATES, sortOf, sortRows, sortText, type RowState, type SortTexts } from './sort.ts';
 
-/** What the address asks for; of a name given twice the first counts, and a blank or an unreadable value is none. */
+/**
+ * The states ?state= asks for: low stock; a consumable in stock that has expired or expires soon; lost pieces; pieces in check;
+ * something out, of a kit the kit itself; something available; a checkout that is overdue; maintenance that is due, not of an
+ * item that is out for it. The rules of exp, late and maint are in stock/due.ts.
+ */
+export const STATES = ['low', 'exp', 'lost', 'check', 'out', 'free', 'late', 'maint'] as const;
+export type State = (typeof STATES)[number];
+/** The kinds ?type= asks for. */
+export const KINDS = { reusable: REUSABLE, consumable: CONSUMABLE, kit: KIT } as const satisfies Record<string, ItemType>;
+export type Kind = keyof typeof KINDS;
+const isKind = (text: string | null): text is Kind => text !== null && Object.hasOwn(KINDS, text);
+
+/**
+ * What the address asks for; of a name given twice the first counts, and a blank, an unreadable or an unknown value is none, as
+ * is the state of a module that is off.
+ */
 export interface InventoryQuery {
     readonly search: string | null;
     readonly category: number | null;
+    readonly state: State | null;
+    readonly type: Kind | null;
+    /** As the address has it (sort.ts), empty for the order without one */
+    readonly sort: string;
     /** The item whose window opens with the page */
     readonly open: number | null;
     /** What an import or a delete came to: "ok:", "warn:" or "error:" and a finished text */
     readonly message: string | null;
 }
 
-export function inventoryQuery(url: string): InventoryQuery {
+export function inventoryQuery(url: string, modules: ModuleMap = {}): InventoryQuery {
     const text = (name: string): string | null => {
         const first = queryValues(url, name)[0];
         return first === undefined || isBlank(first) ? null : first;
     };
     const number = (name: string): number | null => tryParseInt(trimNet(text(name) ?? ''));
-    return { search: text('q'), category: number('category'), open: number('open'), message: text('importResult') };
+    const type = text('type'), state = STATES.find((s) => s === text('state') && (s !== 'maint' || modules['maintenance'] === true));
+    return {
+        search: text('q'), category: number('category'), state: state ?? null, type: isKind(type) ? type : null, sort: sortText(sortOf(text('sort'))),
+        open: number('open'), message: text('importResult'),
+    };
+}
+
+/** The part of an address that shows the same list with some of it changed, "?..." or nothing. */
+export function listQuery(query: InventoryQuery, change: Partial<Pick<InventoryQuery, 'state' | 'type' | 'sort'>> = {}): string {
+    const { search, category, state, type, sort } = { ...query, ...change };
+    const asked = new URLSearchParams();
+    for (const [name, value] of Object.entries({ q: search, category, state, type, sort })) if (value !== null && value !== '') asked.set(name, String(value));
+    return asked.size === 0 ? '' : `?${asked}`;
 }
 
 export interface InventoryRow {
     readonly item: ReportItem;
     readonly available: number;
-    readonly low: boolean;
-    /** Its pieces in check, which count as checked out in the item (#9) */
-    readonly inCheck: number;
+    /** All that is worth saying about it, the most urgent first */
+    readonly states: readonly RowState[];
     /** By their Id */
     readonly tags: readonly string[];
     /** The serial numbers of its pieces (#10) */
@@ -52,6 +86,11 @@ export interface InventoryRow {
 export interface InventoryList {
     readonly categories: readonly FormCategory[];
     readonly rows: readonly InventoryRow[];
+    /** How many rows each filter would show in the search and the category, with the kind and the state that are chosen now; late and maint are counted only while they are chosen */
+    readonly states: ReadonlyMap<State | null, number>;
+    readonly kinds: ReadonlyMap<Kind, number>;
+    /** Whether there is a kit at all */
+    readonly hasKits: boolean;
     /** The items there are, or those the search finds, in every category */
     readonly total: number;
     /** Whether the import can give numbers: the module is on and has a template for items */
@@ -74,25 +113,60 @@ function pictograms(db: Db): Map<number, string[]> {
 
 const NONE: readonly string[] = [];
 
-export async function inventoryList(db: Db, query: InventoryQuery, { modules, canWrite }: { modules: ModuleMap; canWrite: boolean }): Promise<InventoryList> {
+/** The text of a row that the search field of the page looks in while someone types (data-search), as inventory-list.js does. */
+export const rowText = (item: ReportItem, tags: readonly string[], serials: readonly string[]): string =>
+    `${item.name} ${item.sku ?? ''} ${item.location ?? ''} ${item.category ?? ''} ${[[...tags].sort(byCulture).join(' '), ...serials].join(' ')}`;
+
+export interface ListOptions {
+    readonly modules: ModuleMap;
+    readonly canWrite: boolean;
+    /** The day in the site's zone, yyyy-MM-dd, and the clock, ms since 1970 */
+    readonly today: string;
+    readonly now: number;
+    readonly texts: SortTexts;
+}
+
+export async function inventoryList(db: Db, query: InventoryQuery, { modules, canWrite, today, now, texts }: ListOptions): Promise<InventoryList> {
     const categories = formCategories(db);
     const { items, available } = await reportItems(db);
-    const matching = query.search === null ? null : await matchingIds(db, query.search);
-    const found = matching === null ? items : items.filter((i) => matching.has(i.id));
-    const shown = query.category === null ? found : found.filter((i) => i.categoryId === query.category);
     const tags = await itemTags(db);
     const serials = await serialNumbers(db);
-    const inCheck = inCheckByItem(db);
+    const matching = query.search === null ? null : await matchingIds(db, query.search);
+    // What the field shows while someone types is found as well (every letter in either case, a text across two columns), so
+    // that no row goes when a chip or an order sends the same text here
+    const typed = (query.search ?? '').toLowerCase().trim();
+    const found = matching === null ? items : items.filter((i) =>
+        matching.has(i.id) || rowText(i, tags.get(i.id) ?? NONE, serials.get(i.id) ?? NONE).toLowerCase().includes(typed));
+    const shown = query.category === null ? found : found.filter((i) => i.categoryId === query.category);
+    const inCheck = inCheckByItem(db), away = kitsOut(db), soon = addDays(today, EXPIRY_DAYS);
     const hazards = modules['sds'] === true ? pictograms(db) : new Map<number, string[]>();
+    const rows = shown.map((item): InventoryRow => {
+        const free = available.of(item), low = isLowStock(item, free), checked = inCheck.get(item.id) ?? 0;
+        // By its date alone, whatever its kind and stock, as the reports have it
+        const expired = item.expiry !== null && item.expiry < today;
+        const is: Readonly<Record<RowState, boolean>> = {
+            expired, low, incomplete: item.type === KIT && free <= 0, lost: item.lost > 0, expiring: item.expiry !== null && !expired && item.expiry <= soon,
+            check: checked > 0, maintenance: item.maintenance > 0, out: item.checkedOut > checked || away.has(item.id),
+        };
+        return {
+            item, available: free, states: ROW_STATES.filter((state) => is[state]), tags: tags.get(item.id) ?? NONE,
+            serials: serials.get(item.id) ?? NONE, pictograms: hazards.get(item.id) ?? NONE,
+        };
+    });
+    // The items of a rule that not every page needs are read only for the state that asks for them
+    const due = query.state === 'late' ? await overdueItems(db, now)
+        : query.state === 'maint' ? new Set(maintenanceDue(db, today).filter((i) => !i.away).map((i) => i.id)) : new Set<number>();
+    const expiring = new Set(expiryDue(db, today).map((i) => i.id));
+    const has = (row: InventoryRow, state: State): boolean => (state === 'exp' ? expiring.has(row.item.id) : state === 'free' ? row.available > 0
+        : state === 'late' || state === 'maint' ? due.has(row.item.id) : row.states.includes(state));
+    const inState = query.state === null ? rows : rows.filter((row) => has(row, query.state!));
+    const ofKind = query.type === null ? rows : rows.filter((row) => row.item.type === KINDS[query.type!]);
+    const count = (list: readonly InventoryRow[], fits: (row: InventoryRow) => boolean): number => list.reduce((n, row) => n + Number(fits(row)), 0);
     return {
-        categories, total: found.length,
-        rows: shown.map((item) => {
-            const free = available.of(item);
-            return {
-                item, available: free, low: isLowStock(item, free), inCheck: inCheck.get(item.id) ?? 0, tags: tags.get(item.id) ?? NONE,
-                serials: serials.get(item.id) ?? NONE, pictograms: hazards.get(item.id) ?? NONE,
-            };
-        }),
+        categories, total: found.length, hasKits: items.some((i) => i.type === KIT),
+        rows: await sortRows(query.type === null ? inState : inState.filter((row) => row.item.type === KINDS[query.type!]), sortOf(query.sort), texts),
+        states: new Map<State | null, number>([[null, ofKind.length], ...STATES.map((state) => [state, count(ofKind, (row) => has(row, state))] as const)]),
+        kinds: new Map((Object.keys(KINDS) as Kind[]).map((kind) => [kind, count(inState, (row) => row.item.type === KINDS[kind])])),
         ownNumbers: canWrite && modules['numbers'] === true && numberTemplates(db).some((n) => n.kind === ITEM_NUMBER),
     };
 }

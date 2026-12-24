@@ -244,20 +244,6 @@ window.maintenanceWarning = function (item) {
     return null;
 };
 
-// ── Sorting tables ───────────────────────────────────────────────────────────
-// What a cell is sorted by: its data-sort if the shown text does not sort well (dates), otherwise its text.
-window.sortKey = function (cell) {
-    if (!cell) return '';
-    return cell.dataset.sort === undefined ? cell.textContent.trim() : cell.dataset.sort;
-};
-
-// As text, with the numbers in it by value: 9 before 10. Empty values come last in both directions.
-window.compareSortKeys = function (a, b, ascending) {
-    if (a === '' || b === '') return a === b ? 0 : a === '' ? 1 : -1;
-    var order = a.localeCompare(b, APP_LOCALE, { numeric: true });
-    return ascending ? order : -order;
-};
-
 // Maps a GHS pictogram name (e.g. "Flammable") to its bundled symbol path. Keep in sync with
 // server/src/modules/inventory/pictograms.ts, which draws the list.
 window.ghsPictogramImg = function (name) {
@@ -382,7 +368,6 @@ document.addEventListener('DOMContentLoaded', function () {
 // pgSz(id, size)   - called by page-size <select>
 // pgGo(id, delta)  - called by prev/next buttons
 // pgFilter(id, fn) - update filter function (fn(row)->bool, null=show all) and reset to page 1
-// pgRedraw(id)     - re-render current page without changing filter or page (e.g. after sort)
 (function () {
     var _pg = {};
 
@@ -405,8 +390,6 @@ document.addEventListener('DOMContentLoaded', function () {
         var p = _pg[id]; if (!p) return;
         p.fn = fn || null; p.page = 1; _pgDraw(id);
     };
-
-    window.pgRedraw = function (id) { _pgDraw(id); };
 
     // Show all filter-matching rows across every pager (for printing), then restore.
     window.pgPrintAll = function () {

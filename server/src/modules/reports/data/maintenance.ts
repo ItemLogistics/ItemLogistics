@@ -4,12 +4,11 @@ import { all, type Db } from '../../../db/sqlite.ts';
 import { ascending, descending, sortBy } from '../../../lib/collate.ts';
 import { addDays } from '../../../lib/zone.ts';
 import { idColumn } from '../../../stock/checkouts.ts';
+import { MAINTENANCE_DAYS } from '../../../stock/due.ts';
 import { dayColumn, int32 } from '../../../stock/items.ts';
 import { nextDueDateOrFail } from '../../../stock/maintenance-due.ts';
 import { itemNames } from './lookups.ts';
 
-/** Due soon: within so many days from today. */
-const SOON_DAYS = 14;
 const NO_DAY = '9999-12-31';
 
 export interface MaintenanceRow {
@@ -48,7 +47,7 @@ export async function maintenanceReport(db: Db, today: string): Promise<Maintena
     }
     const vendors = new Map(all(db, 'SELECT "v"."Id", "v"."Name" FROM "Vendors" AS "v"').map((r) => [int32(r['Id'], 'Id'), String(r['Name'])]));
     const items = await itemNames(db);
-    const soon = addDays(today, SOON_DAYS);
+    const soon = addDays(today, MAINTENANCE_DAYS);
 
     const rows = [...new Set([...schedules.keys(), ...visits.keys()])].flatMap((id): MaintenanceRow[] => {
         const item = items.get(id);

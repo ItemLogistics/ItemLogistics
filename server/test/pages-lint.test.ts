@@ -173,7 +173,7 @@ test('the templates are read, and each address and handler in them is read as an
     assert.ok(pages.some((p) => p.file === 'pages/layout/nav.ts'));
     assert.deepEqual(views.map((v) => v.file).filter((file) => !file.startsWith('modules/settings/')).sort(), [
         'modules/clients/view.ts', 'modules/cost/panel.ts', 'modules/dashboard/view.ts', 'modules/email/panel.ts', 'modules/forecast/panel.ts',
-        ...['add-window', 'page', 'table', 'windows'].map((name) => `modules/inventory/view/${name}.ts`), 'modules/lookup/panel.ts',
+        ...['add-window', 'filters', 'page', 'table', 'windows'].map((name) => `modules/inventory/view/${name}.ts`), 'modules/lookup/panel.ts',
         'modules/maintenance/panel.ts', 'modules/maintenance/vendors/tab.ts', 'modules/numbers/tab.ts', 'modules/public-api/panel.ts', 'modules/public-view/view.ts',
         ...['activity', 'barcodes', 'checkouts', 'expiry', 'inventory', 'jobs', 'kits', 'lost', 'maintenance', 'money', 'page', 'pagers',
             'reconcile', 'stock'].map((name) => `modules/reports/view/${name}.ts`), 'modules/sds/panel.ts', 'modules/terminal/view.ts', 'modules/webhooks/panel.ts']);

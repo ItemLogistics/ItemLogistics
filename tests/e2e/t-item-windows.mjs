@@ -23,7 +23,7 @@ for (const [role, p] of [['Viewer', viewer], ['Admin', page]]) {
   const seen = await scripts(p);
   ok(seen.includes('inventory-list') && windows.every(w => seen.includes(w) === (role === 'Admin')), role + ': only the scripts of the windows the role has', seen.join());
   const names = () => p.locator('#inv-tbody tr:visible td:first-child').allInnerTexts();
-  const all = await names(); await p.locator('th.sortable').first().click(); await p.locator('th.sortable').first().click();
+  const all = await names(); await p.locator('th.sortable a').first().click(); await p.waitForURL(/[?&]sort=-name$/); await p.locator('#inv-tbody tr').first().waitFor();
   ok((await names()).join() !== all.join(), role + ': the list can be sorted');
   await p.locator('#inv-q').fill('no such item'); await p.waitForFunction(() => ![...document.querySelectorAll('#inv-tbody tr')].some(r => r.offsetParent));
   ok(true, role + ': the search box filters the list');

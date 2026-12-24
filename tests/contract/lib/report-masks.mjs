@@ -12,15 +12,10 @@
 //              <year>, so that mask.mjs leaves it alone. It runs first, and such a date is no date to maskDays. Only for
 //              the case that shows the twelve month names in both languages, and for the inventory list, whose rows have
 //              one fixed date far ahead.
-//   relativeExpiry  the inventory list (#65 step 10h): the day in the badge of an item that expires soon ("Exp Jan 21",
-//              "Ablauf 21. Jan.") becomes <day>, and so does a sort value of a cell (data-sort="20270121") within
-//              NEAR_DAYS days of now; the values of dates further away stay
 import { MONTHS_DE, MONTHS_EN } from './mask.mjs';
 
 const EN = `(?:${MONTHS_EN})\\.? \\d{1,2}`, DE = `\\d{1,2}\\. (?:${MONTHS_DE})\\.?`;
 const WHOLE_DAY = new RegExp(`^(?:${EN}(?:, \\d{4})?|${DE}(?: \\d{4})?)$`);
-const EXPIRES = new RegExp(`^(Exp |Ablauf )(?:${EN}|${DE})$`);
-const NEAR_DAYS = 60;
 const digits = s => s.replace(/\d+/g, '<n>');
 const at = (stack, name) => stack.findLast(e => e.name === name);
 const inTable = (stack, id) => stack.some(e => e.name === 'tbody' && e.attrs.some(([n, v]) => n === 'id' && v === id));
@@ -39,21 +34,14 @@ export const RELATIVE = {
 
 // maskReport(text, options, stack): the text of a page (white space collapsed) with the masks of options, before
 // mask.mjs masks it.
-export function maskReport(text, { maskDays, relative = [], keepYear, relativeExpiry } = {}, stack = []) {
+export function maskReport(text, { maskDays, relative = [], keepYear } = {}, stack = []) {
     let s = text;
     if (keepYear)
         s = s.replace(new RegExp(`(?<![\\p{L}\\d])(${EN}, |${DE} )${keepYear}(?!\\d)`, 'gu'), (_, day) => `${day}<${keepYear}>`);
-    if (relativeExpiry && at(stack, 'td')) s = s.replace(EXPIRES, '$1<day>');
     if (maskDays && at(stack, 'td') && WHOLE_DAY.test(s)) return '<day>';
     for (const name of relative) {
         if (!Object.hasOwn(RELATIVE, name)) throw new Error(`relative: no mask ${name} (lib/report-masks.mjs)`);
         s = RELATIVE[name](s, stack) ?? s;
     }
     return s;
-}
-
-// maskSortDay(value, now): the sort value of a cell with relativeExpiry, <day> for a day near now (see above).
-export function maskSortDay(value, now = Date.now()) {
-    const [, y, m, d] = value.match(/^(\d{4})(\d\d)(\d\d)$/) ?? [];
-    return y !== undefined && Math.abs(Date.UTC(y, m - 1, d) - now) <= NEAR_DAYS * 86_400_000 ? '<day>' : value;
 }

@@ -87,8 +87,7 @@ test('fingerprints: whole for exactly the pages whose template has no frame', ()
     }
 });
 
-// The masks of lib/report-masks.mjs and lib/csv-records.mjs hide what a report, or the expiry column of the inventory
-// list, counts from the day of the run. On any other page they could hide a wrong date or number, so they stay there.
+// The masks of lib/report-masks.mjs and lib/csv-records.mjs hide what a report counts from the day of the run. On any other page they could hide a wrong date or number, so they stay there.
 test('the masks of the reports, the odd spellings and the kept year sit only on the cases they are made for', () => {
     const REPORT_AREAS = ['reports-csv', 'reports-data', 'reports-zones'];
     const odd = [];
@@ -96,13 +95,12 @@ test('the masks of the reports, the odd spellings and the kept year sit only on 
         for (const { area, cases } of list)
             for (const c of cases) {
                 const at = `${kind}/${area}.mjs: ${c.name}`;
-                const { maskDays, relative, keepYear, relativeExpiry } = c.fingerprint ?? {};
+                const { maskDays, relative, keepYear } = c.fingerprint ?? {};
                 const inventory = kind === 'writes' && area === 'inventory-data';
                 const reports = kind === 'writes' ? REPORT_AREAS.includes(area)
                     : area === 'reports' || area === 'reports-odd' || (area === 'fingerprints' && /^reports(-|$)/.test(c.name));
                 if (!reports && (maskDays || relative || c.maskColumns)) odd.push(`${at}: a mask of the reports`);
                 if ((c.lenient ?? false) !== (['reports-odd', 'inventory-page'].includes(area) && c.lenient === true)) odd.push(`${at}: lenient`);
-                if (inventory !== (relativeExpiry === true)) odd.push(`${at}: relativeExpiry`);
                 if (keepYear !== undefined && !(inventory && keepYear === 2099) && !(area === 'reports-data' && /^rd-expiry-months-admin-(de|en)$/.test(c.name))) odd.push(`${at}: keepYear`);
                 if (c.maskColumns && !/handler=ExportJobsCsv/.test(c.path)) odd.push(`${at}: maskColumns, only the jobs file counts up to now`);
                 if (reports && c.fingerprint && !(maskDays && relative)) odd.push(`${at}: a page of the reports without their masks`);

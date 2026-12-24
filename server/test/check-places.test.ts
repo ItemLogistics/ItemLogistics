@@ -278,11 +278,11 @@ test('the item list, the stock levels and the count sheet: what is in check is n
         await has(`/Reports?tab=${tab}`, 'de', ' 9 7 In Prüfung: 2 - - ');
         await has(`/Reports?tab=${tab}`, 'en', ' 4 3 - 1 ');
     }
-    await has('/Inventory', 'en', ' 9 7 0 - In check ');
-    await has('/Inventory', 'de', ' 9 7 0 - In Prüfung ');
+    await has('/Inventory', 'en', ' 9 7 of 9 available 0 - In check ');
+    await has('/Inventory', 'de', ' 9 7 von 9 verfügbar 0 - In Prüfung ');
     await s.book((c) => checkOut(c, { itemId: drill, checkedOutBy: 'Anna', quantity: 3, notes: null }));
     for (const tab of ['stock', 'inventory']) await has(`/Reports?tab=${tab}`, 'en', ' 9 4 In check: 2 3 - ');
-    await has('/Inventory', 'en', ' 9 4 0 - Out ');
+    await has('/Inventory', 'en', ' 9 4 of 9 available 0 - In check Checked Out ');
 });
 
 test('deleted, converted or with too small a quantity: the refusal names what is in check apart from what people have', async (t) => {

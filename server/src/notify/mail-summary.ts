@@ -5,19 +5,15 @@
 // a clock change never moves or doubles it. NodeState mail.summary-day holds the mode and the date of the last slot
 // handled ("daily 2026-12-22"), or "off": a slot is due when its date is later than that one, so a server that was down
 // at 07:00 sends it later, and one that was down for a week sends one.
-import { all, type Db } from '../db/sqlite.ts';
-import { allItems, Availability, byNameThenId, codePointOrder, isLowStock, kitMembers } from '../stock/items.ts';
-import { nextDueDate } from '../stock/maintenance-due.ts';
+import type { Db } from '../db/sqlite.ts';
+import { expiryDue, maintenanceDue, type DatedItem } from '../stock/due.ts';
+import { allItems, Availability, byNameThenId, isLowStock, kitMembers } from '../stock/items.ts';
 import type { SummaryMode } from './mail-options.ts';
 
-/** The hour of a slot, and how far ahead maintenance and expiry are reported (as the reports do). */
+/** The hour of a slot. */
 export const SLOT_HOUR = 7;
-export const MAINTENANCE_DAYS = 14;
-export const EXPIRY_DAYS = 30;
 
 const DAY_MS = 86_400_000;
-
-const isDate = (text: string): boolean => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`));
 
 /** A date as yyyy-MM-dd, some days later; null outside the years 1 to 9999. */
 export function addDays(date: string, days: number): string | null {
@@ -54,12 +50,7 @@ export function summaryStep(mark: string | undefined, mode: SummaryMode, slot: s
     return slot > mark ? 'due' : 'nothing';
 }
 
-export interface DatedItem {
-    readonly id: number;
-    readonly name: string;
-    /** yyyy-MM-dd */
-    readonly date: string;
-}
+export type { DatedItem };
 
 export interface SummaryData {
     readonly low: readonly { readonly name: string; readonly available: number; readonly minimum: number }[];
@@ -68,24 +59,13 @@ export interface SummaryData {
     readonly expiring: readonly DatedItem[];
 }
 
-const byDate = (a: DatedItem, b: DatedItem): number => codePointOrder(a.date, b.date) || byNameThenId(a, b);
-
-/** What the summary reports on this date, in the caller's read transaction: the items are read in pages. */
+/** What the summary reports on this date (the rules are in stock/due.ts), in the caller's read transaction: the items are read in pages. */
 export async function summaryData(db: Db, today: string, maintenanceOn: boolean): Promise<SummaryData> {
     const items = await allItems(db);
     const available = new Availability(items, kitMembers(db));
     const low = [...items.values()].sort(byNameThenId).map((item) => ({ item, count: available.of(item) }))
         .filter(({ item, count }) => isLowStock(item, count)).map(({ item, count }) => ({ name: item.name, available: count, minimum: item.minimum }));
-    const soon = addDays(today, MAINTENANCE_DAYS)!;
-    const maintenance = !maintenanceOn ? [] : all(db, `SELECT i.Id, i.Name, substr(s.LastMaintainedDate, 1, 10) AS Last, s.IntervalValue, s.IntervalUnit
-        FROM MaintenanceSchedules s JOIN InventoryItems i ON i.Id = s.InventoryItemId WHERE s.LastMaintainedDate IS NOT NULL`)
-        .flatMap((r) => {
-            const date = nextDueDate(String(r['Last']), Number(r['IntervalValue']), Number(r['IntervalUnit']));
-            return date !== null && date <= soon ? [{ id: Number(r['Id']), name: String(r['Name']), date }] : [];
-        }).sort(byDate);
-    const expiry = all(db, `SELECT Id, Name, substr(ExpiryDate, 1, 10) AS Expiry FROM InventoryItems
-        WHERE ItemType = 0 AND Quantity > 0 AND ExpiryDate IS NOT NULL AND substr(ExpiryDate, 1, 10) <= ?`, addDays(today, EXPIRY_DAYS)!)
-        .map((r) => ({ id: Number(r['Id']), name: String(r['Name']), date: String(r['Expiry']) }))
-        .filter((i) => isDate(i.date)).sort(byDate);
+    const maintenance = maintenanceOn ? maintenanceDue(db, today) : [];
+    const expiry = expiryDue(db, today);
     return { low, maintenance, expired: expiry.filter((i) => i.date < today), expiring: expiry.filter((i) => i.date >= today) };
 }

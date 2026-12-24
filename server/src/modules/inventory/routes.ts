@@ -1,6 +1,7 @@
 // The Inventory page (#65 step 10h; Pages/Inventory before), read only:
-//   GET /Inventory (alias /Inventory/Index)   every signed-in role   the list; ?q= searches, ?category= narrows it, ?open=
-//                                              opens an item's window, ?importResult= is the message of an import
+//   GET /Inventory (alias /Inventory/Index)   every signed-in role   the list; ?q= searches, ?category=, ?state= and ?type= narrow
+//                                              it, ?sort= orders it (data.ts, sort.ts), ?open= opens an item's window,
+//                                              ?importResult= is the message of an import
 //   GET /Inventory/Edit?id=                    Admin, Manager         to the list with the item opened (the scan window links here)
 //   GET /api/inventory/form-data[?item=]       every signed-in role   what the add and the edit window need: {categories,
 //                                              locations, tags}, with an item also {item}; 404 when it is gone
@@ -46,13 +47,14 @@ export function registerInventoryRoutes(app: Hono, deps: PageDeps, now: () => nu
         markPage(c, (failed) => pageContext(failed, deps));
         const ctx = pageContext(c, deps);
         const { signal } = c.req.raw;
-        const query = inventoryQuery(c.req.url);
+        const query = inventoryQuery(c.req.url, ctx.modules);
         const canWrite = WRITERS.some((role) => isInRole(ctx, role));
+        const time = now(), day = today(zoneOfPage(ctx.shell), time);
         const list = await db!.readPaged((d) => {
             stopWith(d, signal);
-            return inventoryList(d, query, { modules: ctx.modules, canWrite });
+            return inventoryList(d, query, { modules: ctx.modules, canWrite, today: day, now: time, texts: ctx.texts });
         });
-        const view = { query, list, canWrite, today: today(zoneOfPage(ctx.shell), now()) };
+        const view = { query, list, canWrite };
         const parts = await renderParts(inventoryFrame(ctx, canWrite), inventoryBody(ctx, view), signal);
         tokenHeaders(c);
         return partsResponse(c, parts);

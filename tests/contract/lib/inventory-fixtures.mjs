@@ -4,7 +4,7 @@
 // far above those of the seeds, so a row added there moves none of them.
 //
 // Expiry dates: two are fixed, years away in both directions; those near today are relative to the day of the run, and
-// the page's words for them are masked (relativeExpiry, lib/report-masks.mjs).
+// the page's dates for them are masked as any date (lib/mask.mjs).
 import { HOSTILE } from './data-fixtures.mjs';
 import { dbFile, diffRows, readRows } from './db-rows.mjs';
 import { SEED_TIME as T, SEED_TIME_LATER as T2 } from './fixtures.mjs';
@@ -13,7 +13,7 @@ import { addDays, inWrite, siteToday } from './report-fixtures.mjs';
 
 const CONSUMABLE = 0, REUSABLE = 1, KIT = 2;
 const FIRST = 20001;
-const TABLES = ['Categories', 'Tags', 'InventoryItems', 'KitComponents', 'SafetyDataSheets'];
+const TABLES = ['Categories', 'Tags', 'InventoryItems', 'KitComponents', 'SafetyDataSheets', 'CheckoutRecords', 'KitCheckouts', 'MaintenanceSchedules', 'MaintenanceVisits'];
 
 export const INVENTORY = {
     // Every row but the plain one and the parts of the kit is in the category shelf
@@ -52,13 +52,27 @@ export function addInventory(db, today) {
     item('I Below Zero', CONSUMABLE, -3);
     item('I Low And Lost', REUSABLE, 3, { MinimumQuantity: 3, LostCount: 1, CheckedOutCount: 1 });
     item('I Lost And Out', REUSABLE, 9, { LostCount: 1, CheckedOutCount: 2 });
-    item('I Out', REUSABLE, 3, { CheckedOutCount: 3 });
-    item('I In Maintenance', REUSABLE, 4, { OutForMaintenanceCount: 1 });
+    const out = item('I Out', REUSABLE, 3, { CheckedOutCount: 3 });
+    const inMaintenance = item('I In Maintenance', REUSABLE, 4, { OutForMaintenanceCount: 1 });
+    // What ?state= asks for (#199): out since today, overdue, in check, all of it in check
+    const checkout = (InventoryItemId, CheckedOutAt, inCheck = false) => {
+        add('CheckoutRecords', { InventoryItemId, CheckedOutBy: 'I Borrower', Quantity: 1, CheckedOutAt, IsLost: 0 });
+        if (inCheck) db.exec('INSERT INTO CheckRecords (CheckoutRecordId) SELECT max(Id) FROM CheckoutRecords');
+    };
+    checkout(out, `${today} 00:00:00`);
+    checkout(out, T, true);
+    checkout(item('I Overdue', REUSABLE, 3, { CheckedOutCount: 1 }), T);
+    checkout(item('I In Check', REUSABLE, 3, { CheckedOutCount: 1 }), T, true);
+    // Maintenance long due: of an item that is out for it, and of one that is here
+    for (const InventoryItemId of [inMaintenance, item('I Maintenance Due', REUSABLE, 2)])
+        add('MaintenanceSchedules', { InventoryItemId, LastMaintainedDate: T, IntervalValue: 1, IntervalUnit: 1, UpdatedAt: T });
+    add('MaintenanceVisits', { InventoryItemId: inMaintenance, Quantity: 1, OutForMaintenanceAt: T });
     // Kits: the torch limits the full one to 2
     const battery = item('I Part Battery', CONSUMABLE, 11, { CategoryId: null }), torch = item('I Part Torch', REUSABLE, 3, { CategoryId: null, CheckedOutCount: 1 });
     const kit = item('I Kit', KIT, 1, { SKU: 'I-KIT', AllowPartial: 1 });
     add('KitComponents', { KitItemId: kit, ComponentItemId: battery, Quantity: 4 });
     add('KitComponents', { KitItemId: kit, ComponentItemId: torch, Quantity: 1 });
+    add('KitCheckouts', { KitItemId: kit, CheckedOutBy: 'I Borrower', Quantity: 1, CheckedOutAt: T, IsLost: 0, NeedsReconciliation: 0 });
     item('I Kit Without Parts', KIT, 1, { Location: null });
     // Without a category, a place and a SKU, and with a SKU and a place of blanks
     item('I Plain', CONSUMABLE, 1, { CategoryId: null, Location: null });
@@ -69,7 +83,7 @@ export function addInventory(db, today) {
     sheet(solvent, 'Irritant;Flammable; ;Unknown Hazard', T2);
     sheet(item('I Every Pictogram', CONSUMABLE, 3), 'Explosive;Oxidizing;Compressed Gas;Gas cylinder;Acute Toxic;Toxic;Environmental Hazard;Health Hazard;Harmful', T);
     sheet(item('I Sheet Without Pictograms', CONSUMABLE, 3), null, T);
-    // The search lowers its own text, SQLite the letters A to Z of the rows only
+    // The search of the page finds both, whichever way it is typed (#199); SQLite alone lowers only A to Z
     item('I Öltuch', CONSUMABLE, 2);
     item('I öllappen', CONSUMABLE, 2);
     item('I {0} Braces', CONSUMABLE, 2);
@@ -89,6 +103,7 @@ export function setUpInventory({ dataDir }) {
     return function tearDown() {
         inWrite(file, db => {
             db.prepare('DELETE FROM InventoryItemTags WHERE InventoryItemId > ?').run(marks.InventoryItems.top);
+            db.prepare('DELETE FROM CheckRecords WHERE CheckoutRecordId > ?').run(marks.CheckoutRecords.top);
             for (const table of [...TABLES].reverse()) {
                 db.prepare(`DELETE FROM ${table} WHERE Id > ?`).run(marks[table].top);
                 if (marks[table].seq === undefined) db.prepare('DELETE FROM sqlite_sequence WHERE name = ?').run(table);

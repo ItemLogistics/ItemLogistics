@@ -46,14 +46,16 @@ for (const b of process.argv[3] ? [process.argv[3]] : ['chromium', 'firefox']) {
   await page.setViewportSize({ width: 1280, height: 800 });
   const NONE = 'Nichts passt zum Filter.', note = page.locator('.no-match');
   const left = rows => page.locator(rows).evaluateAll(all => all.filter(r => r.style.display !== 'none').length);
+  // The Inventory page says it in its own words and with a link, which leaves the page only if the server narrowed the list
+  const NO_ITEMS = 'Keine Artikel gefunden.', back = { name: 'Filter zurücksetzen' };
   // Types what no row has, then takes all filters back; more: another filter that is set as well, and how it looks when it is not
-  const clears = async (what, path, field, rows, more) => {
+  const clears = async (what, path, field, rows, more, [says, role] = [NONE, 'button']) => {
     await page.goto(path); await page.locator(rows).first().waitFor({ state: 'attached' });
     const before = await left(rows);
     if (more) await more.set();
     await page.fill(field, 'zzz-nothing');
-    ok(await until(async () => await note.count() === 1 && await left(rows) === 0) && (await note.innerText()).startsWith(NONE), `${b}: ${what}: a search without a hit says so`, before);
-    await note.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+    ok(await until(async () => await note.count() === 1 && await left(rows) === 0) && (await note.innerText()).startsWith(says), `${b}: ${what}: a search without a hit says so`, before);
+    await note.getByRole(role, back).click();
     ok(await until(async () => await left(rows) === before && await note.count() === 0) && before > 0 && await page.inputValue(field) === '' && (!more || await more.off()),
       `${b}: ${what}: taken back, every row is there again`, await left(rows));
     ok(await page.evaluate(id => '#' + document.activeElement.id === id, field), `${b}: ${what}: the cursor is in the search`);
@@ -64,17 +66,17 @@ for (const b of process.argv[3] ? [process.argv[3]] : ['chromium', 'firefox']) {
   await clears('take inventory', '/Reports?tab=inventory', '#f-inv-q', '#rinv-tbody tr');
   await clears('activity', '/Reports?tab=activity', '#f-act-q', '#ract-tbody tr', { set: () => page.selectOption('#f-act-action', 'Login'), off: async () => await page.inputValue('#f-act-action') === '' });
   await clears('labels', '/Reports?tab=barcodes', '#f-bc-q', '#barcode-grid .barcode-card');
-  await clears('inventory', '/Inventory', '#inv-q', '#inv-tbody tr');
+  await clears('inventory', '/Inventory', '#inv-q', '#inv-tbody tr', undefined, [NO_ITEMS, 'link']);
   // The search of the server, and one typed into a list the server has already narrowed
   for (const path of ['/Inventory', '/Clients']) {
     await page.goto(path + '?q=zzz-nothing');
     const main = await page.innerText('main');
-    ok(main.includes(NONE) && !/Ersten Artikel|Keine Kunden/.test(main), `${b}: ${path}: the search of the server says it too`);
-    await page.getByRole('link', { name: 'Filter zurücksetzen' }).click(); await page.waitForURL(u => u.pathname === path && u.search === '');
+    ok(main.includes(path === '/Inventory' ? NO_ITEMS : NONE) && !/Die Katze wartet|Keine Kunden/.test(main), `${b}: ${path}: the search of the server says it too`);
+    await page.getByRole('link', back).click(); await page.waitForURL(u => u.pathname === path && u.search === '');
     ok(await page.locator('main tbody tr').count() > 0, `${b}: ${path}: and its link shows the list`);
   }
   const category = await page.goto('/Inventory').then(() => page.locator('select[name=category] option').nth(1).getAttribute('value'));
-  await page.goto('/Inventory?category=' + category); await page.fill('#inv-q', 'zzz-nothing'); await note.getByRole('button').click();
+  await page.goto('/Inventory?category=' + category); await page.fill('#inv-q', 'zzz-nothing'); await note.getByRole('link', back).click();
   await page.waitForURL(u => u.pathname === '/Inventory' && u.search === ''); ok(await page.inputValue('#inv-q') === '', b + ': the category of the address is taken back too');
   // The vendors: none yet is no search without a hit; the search stays when the list is loaded again
   const vendors = '#vendors-tbody tr';

@@ -10,6 +10,7 @@ import { inTurns, sortInTurns } from '../../../lib/event-loop.ts';
 import { dayRange, efTicks, MAX_TICKS, msToTicks } from '../../../lib/zone.ts';
 import { activeCheckouts, allCheckouts, clientCheckouts, daysOut, endedAt, standing, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
 import { holderInEnglish, type Holder } from '../../../stock/check-places.ts';
+import { isOverdueAfter } from '../../../stock/due.ts';
 import { kitCheckouts } from '../../../stock/kits.ts';
 import { clientMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
 import type { CheckoutState } from '../query.ts';
@@ -60,8 +61,7 @@ export interface ListOptions {
     readonly holder?: Holder;
 }
 
-export const OVERDUE_DAYS = 7;
-export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && row.standing !== 'In check' && row.daysOut > OVERDUE_DAYS;
+export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && row.standing !== 'In check' && isOverdueAfter(row.daysOut);
 
 const STANDINGS: Readonly<Record<Exclude<CheckoutState, 'All'>, Standing>> = {
     Out: 'Checked out', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used',

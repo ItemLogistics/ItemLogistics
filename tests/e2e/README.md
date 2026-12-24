@@ -94,6 +94,10 @@ tabs; no sideways scrolling of the list and of every module's screen at 390 px; 
 `t-check` covers the check place (#9): a location becomes one in Settings, pieces go into check from the card and from the
 list of the Terminal, every page says so, and they come back into stock by the button or by the scan of a shelf; a viewer may
 do none of it.
+`t-inventory` checks the list of the Inventory page (#199): each chip leads to as many items as its number says, chips, orders and
+the search are an address that the back button and a reload keep, the arrow keys, Enter and the cursor after the item's window, a
+search without a hit that offers a new item of that name, the columns that fit from 1440 down to 360 px, buttons of 44 px on a
+phone, paper with every row and all ten columns, and a viewer without a button that changes something.
 `t-scan-window` checks "Scan several" in the scan window with a barcode scanner and a replaced barcode detector (#68): scans
 typed into "Where to" while a customer number is still being looked up, scans whose first keys come slowly, names typed by
 hand just before a scan, a sticker the detector reports in turns with the label, a carton's code, and the colours of the message.

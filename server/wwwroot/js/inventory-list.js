@@ -1,28 +1,6 @@
-// The list of /Inventory: sorting, pages, the live filter, the delete window, and an item opened by the address (?open=).
-(function () {
-    var table = document.querySelector('.table');
-    if (!table) return;
-    var headers = Array.from(table.querySelectorAll('thead th'));
-    var sortState = { col: -1, asc: true };
-
-    headers.forEach(function (th, i) {
-        if (!th.classList.contains('sortable')) return;
-        th.addEventListener('click', function () {
-            if (sortState.col === i) { sortState.asc = !sortState.asc; }
-            else { sortState.col = i; sortState.asc = true; }
-            headers.forEach(function (h) { h.classList.remove('sort-asc', 'sort-desc'); });
-            th.classList.add(sortState.asc ? 'sort-asc' : 'sort-desc');
-            var tbody = table.querySelector('tbody');
-            var rows = Array.from(tbody.querySelectorAll('tr'));
-            rows.sort(function (a, b) {
-                return compareSortKeys(sortKey(a.cells[i]), sortKey(b.cells[i]), sortState.asc);
-            });
-            rows.forEach(function (row) { tbody.appendChild(row); });
-            if (typeof pgRedraw === 'function') pgRedraw('inv-pg');
-        });
-    });
-})();
-document.addEventListener('DOMContentLoaded', function() { pgInit('inv-pg', 'inv-tbody', 10); });
+// The list of /Inventory: its pages, the live filter, the keys in it, the delete window, and an item opened by the address (?open=).
+// The filters and the order are asked from the server by links and by the form of the list (modules/inventory/view/filters.ts).
+document.addEventListener('DOMContentLoaded', function() { pgInit('inv-pg', 'inv-tbody', 50); });
 
 // The page writes the id of the item to open into data-open-item.
 document.addEventListener('DOMContentLoaded', function () {
@@ -30,9 +8,13 @@ document.addEventListener('DOMContentLoaded', function () {
     if (page) openItemModal(Number(page.dataset.openItem));
 });
 
-// ── Live row filtering ───────────────────────────────────────────────────────
+// ── Filters ──────────────────────────────────────────────────────────────────
 (function() {
     var _filterTimer;
+    var form = document.getElementById('inv-filters');
+    if (!form) return;    // no item yet
+    var field = document.getElementById('inv-q'), tbody = document.getElementById('inv-tbody');
+
     window.filterInventoryRows = function(val) {
         clearTimeout(_filterTimer);
         _filterTimer = setTimeout(function() {
@@ -41,20 +23,81 @@ document.addEventListener('DOMContentLoaded', function () {
                 var search = (row.dataset.search || row.textContent).toLowerCase();
                 return search.includes(q);
             } : null;
+            if (!tbody) return;    // the server found nothing: Enter asks it again
             pgFilter('inv-pg', fits);
-            var tbody = document.getElementById('inv-tbody');
-            if (tbody) showNoMatch(tbody.closest('.table-responsive'), fits && !Array.from(tbody.children).some(fits), clearFilter);
+            showNone(fits && !Array.from(tbody.children).some(fits));
         }, 120);
     };
 
-    // The server left some out as well (?q=, ?category=): then all of them come with the page
-    function clearFilter() {
-        var asked = new URLSearchParams(location.search), field = document.getElementById('inv-q');
-        if (asked.get('q') || asked.get('category')) { location.assign('/Inventory'); return; }
-        field.value = '';
-        filterInventoryRows('');
-        field.focus();
+    // What the server says when it finds nothing, below the empty table
+    function showNone(none) {
+        document.querySelector('.il-inv > .no-match')?.remove();
+        tbody.parentNode.classList.toggle('d-none', Boolean(none));
+        if (none) tbody.parentNode.after(document.getElementById('inv-none').content.cloneNode(true));
     }
+
+    // Everything else on the page leads to a list with the text that stands in the search field, whether it was sent or not
+    document.addEventListener('click', function (e) {
+        var link = e.target.closest('a[data-keep-search]');
+        if (link) {
+            var to = new URL(link.href), typed = field.value.trim();
+            if (typed) to.searchParams.set('q', typed); else to.searchParams.delete('q');
+            link.href = to;
+        }
+        // The server left some out as well (?q=, ?category= ...): then the link shows all of them. Else they are here already
+        var clear = e.target.closest('.il-inv .no-match a'), asked = new URLSearchParams(location.search);
+        if (clear && !['q', 'category', 'state', 'type'].some(function (name) { return asked.get(name); })) {
+            e.preventDefault();
+            field.value = '';
+            filterInventoryRows('');
+            field.focus();
+        }
+        if (e.target.closest('[data-add-searched]')) addSearched(field.value.trim());
+    });
+    // Nothing chosen is left out of the address
+    form.addEventListener('formdata', function (e) {
+        Array.from(e.formData.entries()).forEach(function (entry) { if (!entry[1].trim()) e.formData.delete(entry[0]); });
+    });
+
+    // The window for a new item, with the name that was searched for
+    function addSearched(name) {
+        openAddItemModal({ name: name });
+        var input = document.getElementById('add-name');
+        if (input && !input.value) input.value = name;
+    }
+
+    // On a phone the chips are one line that scrolls: the chosen one is in sight
+    document.querySelectorAll('.il-chips').forEach(function (chips) {
+        var chosen = Array.from(chips.querySelectorAll('[aria-current]')).pop();
+        if (chosen) chips.scrollLeft = chosen.offsetLeft - (chips.clientWidth - chosen.offsetWidth) / 2;
+    });
+}());
+
+// ── Keys ─────────────────────────────────────────────────────────────────────
+// Up, Down, Home and End move between the names of the rows on this page of the list; a name is a button, so Enter opens it.
+(function () {
+    var tbody = document.getElementById('inv-tbody'), opener = null;
+    if (!tbody) return;
+    tbody.addEventListener('keydown', function (e) {
+        if (!e.target.matches('.il-inv-name') || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+        var names = Array.from(tbody.querySelectorAll('.il-inv-name')).filter(function (name) { return name.offsetParent; });
+        var at = names.indexOf(e.target), to = { ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: names.length - 1 }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        if (names[to]) names[to].focus();
+    });
+    // Who opened a window from a row with a key gets the cursor back there, once. After a click with the mouse (detail above 0), in
+    // the list or for any other window, it stays away, or the Enter of the next scan would open the item again
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('.modal')) opener = e.detail === 0 ? e.target.closest('#inv-tbody button') : null;
+    }, true);
+    document.addEventListener('hidden.bs.modal', function () {
+        // On the way from the item to its edit window and back the next one is opening already
+        if (!opener || document.body.classList.contains('modal-open') || document.querySelector('.modal.show')) return;
+        var now = document.activeElement;
+        if (opener.isConnected && (now === document.body || now.closest('.modal'))) opener.focus();
+        opener = null;
+    });
 }());
 
 // ── Delete window ────────────────────────────────────────────────────────────

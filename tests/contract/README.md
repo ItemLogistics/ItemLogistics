@@ -142,7 +142,6 @@ the user menu, `data-name` of `#scan-list-box`); a shell built elsewhere (8c's `
 the same lifting. Pages without the frame are `whole`; `bodyHashOnly` keeps a hash only; `maskTimes` masks clock dates,
 `maskPort` the listening port on the network tab of Settings.
 The reports count from the day of the run: `maskDays`, `relative` and `keepYear` mask that (`lib/report-masks.mjs`).
-The expiry dates of the inventory list that are near the day of the run: `relativeExpiry` (same file).
 `expected/assets.json` holds every `?v=`, `first-run.json` the setup page before the first admin (`first-admin.mjs`, its
 `?v=` too). Phase A runs its two test files one after the other, as the dashboard shows their sign-ins.
 `cases/heads.mjs` covers the HEAD rows of the pages that moved to Node, now `minimal` rows of `routes.json`; those of
@@ -252,14 +251,12 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   byte, and the client's history) and `reports-zones` (periods in six time zones, set through the settings page) run
   after `reads`. Each adds the rows of `lib/report-fixtures.mjs` in its `setUp` and removes them at its end, id
   counters included; rows that must stay overdue or due count from today in the site's zone (`report-fixtures.test.mjs`).
-- **The inventory page and its writes (#65 step 10h).** `inventory-data` (the list, its search and filter, each switched-off
-  module) runs after the reports, adds the rows of `lib/inventory-fixtures.mjs` and removes them at its end.
+- **The inventory page and its writes (#65 step 10h).** `inventory-data` (the list, its search, filters and orders, each
+  switched-off module) runs after the reports, adds the rows of `lib/inventory-fixtures.mjs` and removes them at its end.
   `page-items-edge` (odd values, items changed or gone meanwhile) and `page-import` (the CSV import) run after
   `page-items`; each adds its rows of `lib/item-write-fixtures.mjs` in its `setUp`, with ids far above the seed's, so
-  they move no other record. Both are Node's since step 10i, recorded again when it took over. A search or a
-  category without a hit was recorded again for every role, here and for Clients: the page says "Nothing matches the
-  filter." with the link "Clear filters", where Inventory had "No items found." and, for Admin and Manager, "Add your
-  first item.".
+  they move no other record. Both are Node's since step 10i, recorded again when it took over. With #199 the page
+  has filters and orders in its address (`state`, `type`, `sort`): `inventory-data` asks for each of them once.
 - **Pieces with a serial number (#10).** `units` books single pieces: out, back, lost, found, written off, onto a shelf of
   their own, a record that is told later which piece it is about, and lists of scanned items with a piece in them. It enters,
   changes and removes serial numbers, with the questions an add can ask (409). Then it
