@@ -65,7 +65,7 @@ function initSkuScanner(skuInputId, scanBtnId, cancelBtnId, areaId,
     }
 
     function stopLive() {
-        scanBtn.innerHTML = '<i class="bi bi-upc-scan"></i>';
+        scanBtn.innerHTML = '<i class="bi bi-camera"></i>';
         if (scanCtl) { scanCtl.stop(); scanCtl = null; }
         if (videoEl.srcObject) {
             videoEl.srcObject.getTracks().forEach(function (t) { t.stop(); });

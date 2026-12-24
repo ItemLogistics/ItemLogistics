@@ -53,26 +53,30 @@ function addSdsSuggest(name) {
     lookupAddSds();
 }
 
-async function openAddItemModal() {
+// name, sku: what is known of the new item already
+async function openAddItemModal({ name = '', sku = '' } = {}) {
     if (!_addItemModal) {
         _addItemModal = new bootstrap.Modal(document.getElementById('addItemModal'));
         // Not after a time: a slow device would take the focus from a field somebody types in already (site.js gives it back)
         document.getElementById('addItemModal').addEventListener('shown.bs.modal', () => document.getElementById('add-name').focus());
+        document.getElementById('add-expiry').addEventListener('input', () => document.getElementById('add-expiry-error').classList.add('d-none'));
     }
     // Reset form
-    document.getElementById('add-name').value = '';
+    document.getElementById('add-name').value = name;
     document.getElementById('add-quantity').value = '0';
     document.getElementById('add-min-quantity').value = '0';
-    document.getElementById('add-sku').value = '';
+    document.getElementById('add-sku').value = sku;
     _addOwnNumber = null;
     document.getElementById('add-own-number').classList.add('d-none');
     document.getElementById('add-location').value = '';
     document.getElementById('add-location-required').checked = false;
     document.getElementById('add-expiry').value = '';
+    document.getElementById('add-expiry-error').classList.add('d-none');
     document.getElementById('add-scan-warning').value = '';
     document.getElementById('add-description').value = '';
     document.getElementById('add-type-consumable').checked = true;
-    applyAddItemType();
+    document.getElementById('add-more').open = false;
+    document.getElementById('add-new-cat-form').classList.add('d-none');
     document.getElementById('add-alert').classList.add('d-none');
     document.getElementById('add-save-btn').disabled = _addSaving;
 
@@ -86,6 +90,7 @@ async function openAddItemModal() {
         document.getElementById('add-sds-status').innerHTML = '';
         document.getElementById('add-sds-result').innerHTML = '';
     }
+    applyAddItemType();
 
     // Load categories and locations
     try {
@@ -126,11 +131,22 @@ function applyAddItemType() {
     document.getElementById('add-quantity-label').innerHTML =
         (isReusable ? t('Total Quantity') : t('In Stock')) + ' <span class="text-danger">*</span>';
     // A kit holds no stock of its own — hide the quantity/expiry fields and show its options.
-    document.getElementById('add-quantity').closest('.col-md-6').classList.toggle('d-none', isKit);
+    document.getElementById('add-quantity-col').classList.toggle('d-none', isKit);
     document.getElementById('add-expiry-col').classList.toggle('d-none', isReusable || isKit);
     document.getElementById('add-kit-options').classList.toggle('d-none', !isKit);
     document.getElementById('add-location-required-wrap').classList.toggle('d-none', isKit);
+    document.getElementById('add-more-names').textContent =
+        Array.from(document.querySelectorAll('#add-more [data-more]:not(.d-none)'), f => f.dataset.more).join(', ');
     updateLocationRequired('add');
+}
+
+// Leads to the field that is refused, without one to the first of them, also when it is under "More details", which is closed at first
+function showRefusedField(field) {
+    field ??= Array.from(document.querySelectorAll('#add-form :invalid')).find(f => !f.closest('.d-none'));
+    if (!field) return;
+    const more = field.closest('details');
+    if (more) more.open = true;
+    field.focus();
 }
 
 function initAddCatSwatches() {
@@ -207,8 +223,19 @@ async function saveAddItem() {
         document.getElementById('add-name').focus();
         return;
     }
-    _addSaving = btn.disabled = true;
     alertEl.classList.add('d-none');
+    // A date that is not complete or does not exist has no value: it would be left out without a word. The message stands at
+    // the field, as the top of the window is out of sight there on a phone
+    const expiry = document.getElementById('add-expiry'), expiryError = document.getElementById('add-expiry-error');
+    const refused = expiry.validity.badInput && !expiry.closest('.d-none');
+    expiryError.textContent = refused ? t('The expiry date is not a valid date.') : '';
+    expiryError.classList.toggle('d-none', !refused);
+    if (refused) {
+        showRefusedField(expiry);
+        expiryError.scrollIntoView({ block: 'nearest' });
+        return;
+    }
+    _addSaving = btn.disabled = true;
     try {
         const itemType = document.querySelector('input[name="add-item-type"]:checked').value;
         const res = await apiSend('/api/inventory/create', {
@@ -240,6 +267,7 @@ async function saveAddItem() {
     } catch (msg) {
         alertEl.className = 'alert alert-danger mb-3';
         fillAlert(alertEl, typeof msg === 'string' ? msg : t('Failed to save item.'));
+        showRefusedField();
         alertEl.scrollIntoView({ block: 'nearest' });
         btn.disabled = false;
     } finally { _addSaving = false; }

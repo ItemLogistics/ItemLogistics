@@ -220,6 +220,100 @@
     .il-side { width: 180px; }
 }
 
+/* ── Windows (U4f): add, edit, import, product data, lookup, delete, scan ───
+   .il-win-full: fills the screen of a phone. The label stands above its field: .il-form.il-fields has two columns with .il-f in
+   them, .il-full takes both, .il-half stays half a row on a phone. .il-join: a field with its buttons, -wrap: with the wide one
+   below it on a phone. .il-box: a small form inside the form. .il-more: "More details". */
+.il-win { --bs-modal-footer-gap: 0; --bs-modal-width: 560px; }
+#addItemModal, #editItemModal, #upcLookupModal, #metadataExplorerModal { --bs-modal-width: 680px; }    /* the last one is modal-xl: from 992px on Bootstrap's width */
+#deleteModal, #clientDeleteModal, #metadataInfoModal { --bs-modal-width: 440px; }
+.il-win .modal-title { margin: 0; }
+.il-win-btns { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.il-win .il-tabs { margin: 0 -9px 14px; }
+.il-win .btn-link { --bs-btn-padding-x: 4px; font-size: 14px; }
+
+.il-form.il-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.il-label { display: block; margin-bottom: 4px; font-size: 13.5px; font-weight: 550; }
+.il-f :is(label, .il-label) > .text-muted { font-weight: 400; }
+.il-f .form-check-label { display: inline; margin: 0; font-size: inherit; font-weight: 400; }
+.il-check { margin: 0; }
+.il-win .tag-input-box { min-height: 40px !important; }
+.il-join { display: flex; gap: 8px; }
+.il-join > :is(.form-control, .form-select) { flex: 1 1 0; min-width: 0; }
+.il-join > .il-btn { flex: none; }
+.il-box { display: grid; gap: 12px; padding: 14px; border-radius: 8px; background: var(--il-sunk); }
+
+/* What kind of item: three cards, the chosen one with the edge of a chosen row */
+.il-kinds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.il-kinds > div { display: grid; }
+.il-f .il-kind { margin: 0; padding: 9px 13px; border: 1px solid var(--il-edge); border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.il-kind > span { display: block; margin-top: 2px; color: var(--il-mute); font-size: 13px; font-weight: 400; }
+.il-kind:hover { border-color: var(--il-accent); }
+.btn-check:checked + .il-kind { border-color: var(--il-accent); background: var(--il-pick); box-shadow: inset 0 0 0 1px var(--il-accent); }
+.btn-check:focus-visible + .il-kind { outline: 3px solid var(--il-ring); }
+
+.il-more { margin-top: 16px; border-top: 1px solid var(--il-line); }
+.il-more > summary { padding: 12px 4px; list-style: none; border-radius: 8px; }
+.il-more > summary::-webkit-details-marker { display: none; }
+.il-more > summary > .bi { display: inline-block; margin-right: 10px; }
+.il-more[open] > summary > .bi { transform: rotate(90deg); }
+.il-more > summary > span { display: block; color: var(--il-mute); font-size: 13.5px; }
+
+#edit-type-display { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 8px; }
+#edit-type-display > p { flex-basis: 100%; }
+
+/* The picture of a product, on white in both themes */
+.il-pic { display: grid; place-items: center; min-height: 140px; margin-bottom: 16px; padding: 16px; border: 1px solid var(--il-line); border-radius: 8px; background: #fff; }
+.il-pic img { max-width: 100%; max-height: 200px; object-fit: contain; }
+.il-pic .bi { color: #000; font-size: 40px; line-height: 1; opacity: .6; }
+
+/* The scan window: the way to look, the item with its numbers, the bookings */
+.il-scan .btn-check:checked + .il-btn { border-color: var(--il-accent); background: var(--il-pick); color: var(--il-ink); }
+.il-scan h3 { margin: 0; font-size: 18px; }
+.il-scan h4 { margin: 0 0 8px; font-size: 16px; }
+.il-scan .form-control, .il-scan .form-select { min-height: 40px; }
+#scanner-result { padding-top: 14px; border-top: 1px solid var(--il-line); }
+.il-scan-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.il-scan .il-note { margin-bottom: 12px; }
+.il-scan .il-note .bi { line-height: 1.5; }
+.il-scan #checkout-list > .il-out:first-child { padding-top: 2px; border-top: 0; }
+.il-scan #item-stats:empty { display: none; }
+.il-picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.il-picks > .btn { flex-wrap: wrap; justify-content: flex-start; gap: 0 8px; white-space: normal; }
+.il-pick-say { color: var(--il-mute); font-size: 13.5px; font-weight: 400; }
+
+/* A note on yellow or light blue: the cross is dark as its text */
+.toast:is(.text-bg-warning, .text-bg-info) .btn-close-white { --bs-btn-close-filter: none; }
+
+@media (max-width: 899.98px), (pointer: coarse) {
+    .il-win .modal-body :is(.form-control:not(textarea), .form-select) { min-height: 44px; font-size: 16px; }
+    .il-win .tag-input-box { min-height: 44px !important; }
+    .il-win .btn-link, .il-win ::file-selector-button { min-height: 44px; }
+    .il-win .btn-close { box-sizing: border-box; width: 44px; height: 44px; padding: 0; }
+    .il-win .swatch-btn { width: 44px !important; height: 44px !important; }
+    .il-f .il-kind { display: grid; align-content: center; min-height: 44px; }
+    .il-win .modal-body .form-check:not(.form-switch) { display: flex; align-items: center; min-height: 44px; }
+    .il-win .form-check:not(.form-switch) .form-check-label { padding: 10px 0 10px 8px; }
+}
+@media (max-width: 599.98px) {
+    .il-win .modal-header { padding: 14px 16px 10px; }
+    .il-win .modal-body { padding: 2px 16px 16px; }
+    .il-win .modal-footer { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 10px 16px; }
+    .il-win .modal-footer form { display: contents; }
+    .il-win-full .modal-dialog { height: 100%; max-width: none; margin: 0; }
+    .il-win-full .modal-content { height: 100%; max-height: none; border: 0; border-radius: 0; }
+    .il-form.il-fields > :not(.il-half) { grid-column: 1 / -1; }
+    .il-form.il-fields { gap: 12px; }
+    .il-form.il-fields > * { margin-bottom: 0; }
+    .il-half > label { display: flex; flex-wrap: wrap; align-content: flex-end; column-gap: 4px; min-height: 40px; }
+    .il-f .il-kind { padding-inline: 8px; font-size: 14px; }
+    .il-kind > span { display: none; }
+    .il-join-wrap, #upc-lookup-results .card-body { flex-wrap: wrap; }
+    #upc-lookup-results .flex-grow-1 { flex-basis: 150px; }
+    #upc-lookup-results .il-btn { flex: 1 0 100%; }
+    .il-join-wrap > .il-btn:not(.il-btn-sq) { flex: 1 0 100%; }
+}
+
 /* ── Inventory (U4b) ───
    .il-inv is the sheet of the list. Its table has all columns, as paper shows them; on a screen the width of the list decides,
    not that of the window: from 1100px with the minimum and the date, below 640px a row is two lines without a head. */

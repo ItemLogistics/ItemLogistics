@@ -187,6 +187,9 @@ ok((await row(page, REFRESH).innerText()).includes('New Online Name'), 'refresh:
 ok(hosts() === 'api.upcitemdb.com', 'refresh: only the source of the row is asked');
 const remove = row(page, GONE).locator('button[onclick="mdDelete(this)"]');
 await remove.click();
+ok(await remove.getAttribute('aria-label') === 'Confirm', 'delete: the first press is announced as a question');
+ok(await until(async () => await remove.getAttribute('aria-label') === 'Delete'), 'delete: without a second one it is the button of before');
+await remove.click();
 await remove.click();
 ok(await toast(page, 'Deleted. Unlinked from 1 item.'), 'delete: the linked item is named');
 const [item] = db('SELECT SelectedMetadataId, IsMetadataMatched FROM InventoryItems WHERE Id = ?', itemId);

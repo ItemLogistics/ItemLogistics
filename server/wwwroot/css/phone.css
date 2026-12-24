@@ -32,11 +32,6 @@
     padding-right: env(safe-area-inset-right);
 }
 
-@media (max-width: 576px) {
-    #scannerModal .modal-dialog,
-    #scannerModal .modal-content { min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
-}
-
 body #term-app {
     padding-top: max(1rem, env(safe-area-inset-top));
     padding-right: max(1rem, env(safe-area-inset-right));

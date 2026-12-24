@@ -52,19 +52,13 @@ document.addEventListener('DOMContentLoaded', function () {
             filterInventoryRows('');
             field.focus();
         }
-        if (e.target.closest('[data-add-searched]')) addSearched(field.value.trim());
+        // The window for a new item, with the name that was searched for
+        if (e.target.closest('[data-add-searched]')) openAddItemModal({ name: field.value.trim() });
     });
     // Nothing chosen is left out of the address
     form.addEventListener('formdata', function (e) {
         Array.from(e.formData.entries()).forEach(function (entry) { if (!entry[1].trim()) e.formData.delete(entry[0]); });
     });
-
-    // The window for a new item, with the name that was searched for
-    function addSearched(name) {
-        openAddItemModal({ name: name });
-        var input = document.getElementById('add-name');
-        if (input && !input.value) input.value = name;
-    }
 
     // On a phone the chips are one line that scrolls: the chosen one is in sight
     document.querySelectorAll('.il-chips').forEach(function (chips) {

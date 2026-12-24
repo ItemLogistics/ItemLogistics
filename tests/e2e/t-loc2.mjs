@@ -18,7 +18,7 @@ for (const win of [false,true]) { const n=win?'window':'terminal', inp=win?'#mod
  if(!win){await scan(A.SKU); await page.fill(inp,''); await page.type(inp,'Switch',{delay:60}); await w(700); await scan(code);
    ok(!await move().count(),'terminal: other list while typing forgets'); await scan(A.SKU); await page.fill(inp,''); await page.type(inp,code,{delay:330});
    await page.press(inp,'Enter'); await w(700); ok(await move().count()===1,'terminal: label typed slowly keeps the offer');}
- else {await scan(K.SKU); ok(/1 verfügbar/i.test((await page.innerText('#item-stats')).replace(/\s+/g,' '))&&!await page.locator('#consumable-actions').isVisible(),'window: kit',(await page.innerText('#item-stats')).replace(/\s+/g,' '));}}
+ else {await scan(K.SKU); ok(/verfügbar 1\b/i.test((await page.innerText('#item-stats')).replace(/\s+/g,' '))&&!await page.locator('#consumable-actions').isVisible(),'window: kit',(await page.innerText('#item-stats')).replace(/\s+/g,' '));}}
 // long words
 db("update InventoryItems set Name=? where Id=?",'Bohrmaschinenzubehörkoffer'.repeat(4),A.Id); db('update InventoryItems set Location=? where Id=?','Workbench',A.Id);
   await page.setViewportSize({width:375,height:750}); await page.goto('/Terminal'); await page.fill('#term-search-input',code);

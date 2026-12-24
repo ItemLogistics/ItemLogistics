@@ -56,75 +56,43 @@ function loadItemStatus(item) {
     var mw = maintenanceWarning(item);
     if (mw) {
         document.getElementById('scan-maintenance-text').textContent = mw.text;
-        document.getElementById('scan-maintenance-warning').className = 'alert ' + mw.cls + ' py-2 px-3 mb-2';
+        document.getElementById('scan-maintenance-warning').className = 'il-note' + (mw.cls === 'alert-danger' ? ' il-note-alarm' : '');
     }
 
-    var stats = document.getElementById('item-stats');
-    if (item.itemType === 1) {
-        stats.className = 'row g-2 text-center small';
-        var statsHtml =
-            '<div class="col-4"><div class="border rounded p-1"><div class="fw-bold">' + item.quantity + '</div><div class="text-muted">' + t('Total') + '</div></div></div>' +
-            '<div class="col-4"><div class="border rounded p-1 border-success"><div class="fw-bold text-success">' + item.availableQuantity + '</div><div class="text-muted">' + t('Available') + '</div></div></div>' +
-            '<div class="col-4"><div class="border rounded p-1 border-warning"><div class="fw-bold text-warning">' + outCount(item) + '</div><div class="text-muted">' + t('Out') + '</div></div></div>';
-        if (item.lostCount > 0) {
-            statsHtml += '<div class="col-4"><div class="border rounded p-1 border-danger"><div class="fw-bold text-danger">' + item.lostCount + '</div><div class="text-muted">' + t('Lost') + '</div></div></div>';
-        }
-        stats.innerHTML = statsHtml + checkLine(item);
-        updateScanStockBadge(item);
-        renderReusableActions(item);
-    } else if (item.itemType === 2) {
-        // A kit has no stock of its own, and it is handed out on the Terminal or in the inventory list
-        stats.className = 'd-flex flex-wrap gap-2';
-        stats.innerHTML = '<div class="stat-cell text-center"><div class="stat-cell-value">' + item.availableQuantity + '</div><div class="stat-cell-label">' + t('Available') + '</div></div>';
-        updateScanStockBadge(item);
-    } else {
-        // Mimic the consumable detail view: stat cells + a single − / + stepper.
-        var healthCls = item.quantity <= 0 ? 'text-danger' : (item.isLowStock ? 'text-warning' : '');
-        stats.className = 'd-flex flex-wrap gap-2';
-        stats.innerHTML =
-            '<div class="stat-cell text-center"><div class="stat-cell-value ' + healthCls + '">' + item.quantity + '</div><div class="stat-cell-label">' + t('In Stock') + '</div></div>' +
-            '<div class="stat-cell text-center"><div class="stat-cell-value text-muted">' + item.minimumQuantity + '</div><div class="stat-cell-label">' + t('Min Qty') + '</div></div>';
-        updateScanStockBadge(item);
-        document.getElementById('consumable-actions').classList.remove('d-none');
-    }
+    var isKit = item.itemType === 2, isReusable = item.itemType === 1, stock = isReusable || isKit ? item.availableQuantity : item.quantity;
+    var tone = stock <= 0 ? 'text-danger' : item.isLowStock ? 'text-warning' : isReusable ? 'text-success' : '';
+    // A kit has no stock of its own, and it is handed out on the Terminal or in the item window
+    var figures = isKit ? [[t('Available'), stock]]
+        : isReusable ? [[t('Total'), item.quantity], [t('Available'), stock, tone], [t('Out'), outCount(item)]].concat(item.lostCount > 0 ? [[t('Lost'), item.lostCount, 'text-danger']] : [])
+        : [[t('In Stock'), stock, tone], [t('Min Qty'), item.minimumQuantity]];
+    document.getElementById('item-stats').innerHTML = figures.map(function (f) {
+        return '<div><dt>' + f[0] + '</dt><dd' + (f[2] ? ' class="' + f[2] + '"' : '') + '>' + f[1] + '</dd></div>';
+    }).join('') + (isReusable ? checkLine(item) : '');
+    updateScanStockBadge(item);
+    if (isReusable) renderReusableActions(item);
+    else if (!isKit) document.getElementById('consumable-actions').classList.remove('d-none');
 }
 
 function updateScanStockBadge(item) {
     var badge = document.getElementById('item-stock-badge');
     if (!badge) return;
-    var avail = item.itemType === 0 ? item.quantity : item.availableQuantity;
-    if (avail <= 0) {
-        badge.className = 'badge bg-danger';
-        badge.textContent = t('Out of Stock');
-    } else if (item.isLowStock) {
-        badge.className = 'badge bg-warning text-dark';
-        badge.textContent = t('Low Stock');
-    } else {
-        badge.className = 'badge d-none';
-        badge.textContent = '';
-    }
+    var isEmpty = (item.itemType === 0 ? item.quantity : item.availableQuantity) <= 0;
+    badge.className = 'il-st ' + (isEmpty ? 'il-st-bad' : item.isLowStock ? 'il-st-warn' : 'd-none');
+    badge.innerHTML = '<i class="bi bi-exclamation-triangle"></i>' + (isEmpty ? t('Out of Stock') : t('Low Stock'));
 }
 
 function renderReusableActions(item) {
     document.getElementById('reusable-actions').classList.remove('d-none');
     var checkouts = item.activeCheckouts || [];
-    var listEl    = document.getElementById('checkout-list');
-    var activeEl  = document.getElementById('active-checkouts');
-    if (checkouts.length > 0) {
-        activeEl.classList.remove('d-none');
-        listEl.innerHTML = checkouts.map(function (c) {
-            return '<div class="d-flex align-items-center justify-content-between border rounded p-1 mb-1 small">' +
-                '<div><span class="fw-semibold">' + escHtml(holderText(c)) + '</span>' +
-                '<span class="text-muted ms-1">x' + c.quantity + '</span>' +
-                '<div class="text-muted" style="font-size:0.7rem">' + window.fmtUtc(c.checkedOutAt, 'date') + '</div></div>' +
-                '<div class="d-flex gap-1">' +
-                '<button class="btn btn-xs btn-outline-success py-0 px-1" onclick="doCheckin(' + c.id + ',' + !!c.check + ')" title="' + escHtml(returnText(c)) + '"><i class="bi bi-box-arrow-in-down"></i></button>' +
-                '<button class="btn btn-xs btn-outline-danger py-0 px-1" onclick="doMarkLost(' + c.id + ')" title="' + escHtml(t('Mark Lost')) + '"><i class="bi bi-x-circle"></i></button>' +
-                '</div></div>';
-        }).join('');
-    } else {
-        activeEl.classList.add('d-none');
-    }
+    document.getElementById('active-checkouts').classList.toggle('d-none', !checkouts.length);
+    document.getElementById('checkout-list').innerHTML = checkouts.map(function (c) {
+        return '<div class="il-out"><div class="il-out-say"><p><b>' + escHtml(holderText(c)) + '</b> <span>x' + c.quantity + '</span> ' +
+            '<span class="text-muted">' + window.fmtUtc(c.checkedOutAt, 'date') + '</span></p></div>' +
+            '<div class="il-out-do">' +
+            '<button type="button" class="btn il-btn il-btn-quiet il-btn-risk" onclick="doMarkLost(' + c.id + ')">' + t('Mark Lost') + '</button>' +
+            '<button type="button" class="btn il-btn" onclick="doCheckin(' + c.id + ',' + !!c.check + ')"><i class="bi bi-box-arrow-in-down"></i>' + escHtml(returnText(c)) + '</button>' +
+            '</div></div>';
+    }).join('');
 }
 
 window.showMetadataInfo = function () {

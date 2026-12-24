@@ -61,14 +61,11 @@ function populateEditForm(data) {
     const typeDisplay = document.getElementById('edit-type-display');
     const isReusable = item.itemType === 'Reusable';
     const isKit = item.itemType === 'Kit';
-    typeDisplay.innerHTML = isKit
-        ? `<span class="badge bg-dark fs-6"><i class="bi bi-box-seam me-1"></i>${t('Kit')}</span>`
-        : isReusable
-            ? `<span class="badge bg-info fs-6"><i class="bi bi-arrow-repeat me-1"></i>${t('Reusable')}</span>`
-            : `<span class="badge bg-secondary fs-6"><i class="bi bi-box me-1"></i>${t('Consumable')}</span>`;
+    const [icon, word] = isKit ? ['bi-box-seam', t('Kit')] : isReusable ? ['bi-arrow-repeat', t('Reusable')] : ['bi-box', t('Consumable')];
+    typeDisplay.innerHTML = `<span class="il-st"><i class="bi ${icon}"></i>${word}</span>`;
     // Kits never convert to another type, so skip the convert affordance for them.
     if (isKit) {
-        typeDisplay.innerHTML += `<p class="text-muted small mt-1 mb-0">${t('A kit is a bundle of other items; its type cannot be changed.')}</p>`;
+        typeDisplay.innerHTML += `<p class="text-muted small mb-0">${t('A kit is a bundle of other items; its type cannot be changed.')}</p>`;
     } else if (_canWrite) {
         const targetType = isReusable ? 'Consumable' : 'Reusable';
         const out  = isReusable ? outCount(item) : 0;
@@ -79,19 +76,18 @@ function populateEditForm(data) {
         if (lost > 0) blocking.push(t('{0} lost', lost));
         if (blocking.length) {
             typeDisplay.innerHTML +=
-                `<p class="text-muted small mt-1 mb-0">
+                `<p class="text-muted small mb-0">
                     <i class="bi bi-arrow-left-right me-1"></i>${t('Convert to {0} — check in all units first ({1})', t(targetType), blocking.join(', '))}
                  </p>`;
         } else {
             typeDisplay.innerHTML +=
-                `<div class="mt-2"><button type="button" class="btn btn-sm btn-outline-secondary"
-                         id="convert-type-btn" data-target-type="${targetType}"
+                `<button type="button" class="btn il-btn" id="convert-type-btn" data-target-type="${targetType}"
                          onclick="handleConvertTypeClick()">
-                     <i class="bi bi-arrow-left-right me-1"></i>${t('Convert to {0}', t(targetType))}
-                 </button></div>`;
+                     <i class="bi bi-arrow-left-right"></i>${t('Convert to {0}', t(targetType))}
+                 </button>`;
         }
     } else {
-        typeDisplay.innerHTML += `<p class="text-muted small mt-1 mb-0">${t('Item type cannot be changed after creation.')}</p>`;
+        typeDisplay.innerHTML += `<p class="text-muted small mb-0">${t('Item type cannot be changed after creation.')}</p>`;
     }
 
     // Type-aware fields: reusables track a total pool; expiry only applies to consumables.
@@ -332,14 +328,12 @@ function handleConvertTypeClick() {
     if (!btn) return;
     if (btn.dataset.armed !== '1') {
         btn.dataset.armed = '1';
-        btn.classList.remove('btn-outline-secondary');
-        btn.classList.add('btn-danger');
-        btn.innerHTML = `<i class="bi bi-exclamation-triangle me-1"></i>${t('Confirm convert to {0}?', t(btn.dataset.targetType))}`;
+        btn.classList.add('il-btn-risk');
+        btn.innerHTML = `<i class="bi bi-exclamation-triangle"></i>${t('Confirm convert to {0}?', t(btn.dataset.targetType))}`;
         btn._resetTimer = setTimeout(() => {
             btn.dataset.armed = '';
-            btn.classList.remove('btn-danger');
-            btn.classList.add('btn-outline-secondary');
-            btn.innerHTML = `<i class="bi bi-arrow-left-right me-1"></i>${t('Convert to {0}', t(btn.dataset.targetType))}`;
+            btn.classList.remove('il-btn-risk');
+            btn.innerHTML = `<i class="bi bi-arrow-left-right"></i>${t('Convert to {0}', t(btn.dataset.targetType))}`;
         }, 4000);
         return;
     }
@@ -361,9 +355,8 @@ async function doConvertType() {
         if (btn) {
             btn.disabled = false;
             btn.dataset.armed = '';
-            btn.classList.remove('btn-danger');
-            btn.classList.add('btn-outline-secondary');
-            btn.innerHTML = `<i class="bi bi-arrow-left-right me-1"></i>${t('Convert to {0}', t(btn.dataset.targetType))}`;
+            btn.classList.remove('il-btn-risk');
+            btn.innerHTML = `<i class="bi bi-arrow-left-right"></i>${t('Convert to {0}', t(btn.dataset.targetType))}`;
         }
     } finally { _converting = false; }
 }
