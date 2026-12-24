@@ -116,7 +116,7 @@ test('a shelf: items with their place there, then single pieces of others, each 
     assert.equal(s.says, 'Shelf A 2 items have their place here: Saw 2 avail Lamp S/N LP 1 avail Single pieces here: Drill S/N FXC Drill S/N FXD');
     for (const button of [...s.box.querySelectorAll('[data-item]'), ...s.box.querySelectorAll('[data-piece]')]) button.click();
     assert.deepEqual(plain(s.did), [[1, null], [2, null], [7, 11], [7, 12]]);
-    assert.equal(shelf(shelfA([{ id: 7, name: 'Drill', location: null, availableQuantity: 3, pieces: pieces.slice(1) }]), null).says, 'Shelf A Nothing has its place here. Single pieces here: Drill S/N FXD');
+    assert.equal(shelf(shelfA([{ id: 7, name: 'Drill', location: null, availableQuantity: 3, pieces: pieces.slice(1) }]), null).says, 'Shelf A Single pieces here: Drill S/N FXD');
     assert.doesNotMatch(shelf(shelfA([saw]), null).box.innerHTML, /Single|data-piece|S\/N/);
 });
 

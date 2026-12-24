@@ -58,7 +58,7 @@ for (const [w, serial, unit] of [[window_(staff), 'DR-A', a], [terminal(staff), 
   await w.open(); await w.scan(serial);
   let text = await says(w);
   ok(text.startsWith(`S/N ${serial} On the shelf Home Shelf`) && text.includes('This is the one from Anna') && await w.form.isVisible(), `${w.name}: a free piece, its place, and Anna's may be this one`, text);
-  ok(await w.p.locator(w.qty).isDisabled() && await w.p.inputValue(w.qty) === '1', `${w.name}: one piece is one`);
+  ok(await w.p.locator(w.qty).isHidden() && await w.p.locator(w.qty).isDisabled() && await w.p.inputValue(w.qty) === '1', `${w.name}: one piece is one, no quantity is asked for`);
   await w.p.screenshot({ path: `${shots}${w.name.replace(' ', '-')}-free.png` });
   const before = held(drill); sent.length = 0; await press(w, 'link-back');
   ok(before !== held(drill) && JSON.stringify(sent[0]) === JSON.stringify(['checkin', { recordId: sent[0][1].recordId, notes: null, unitId: unit }]), `${w.name}: Staff take Anna's back with one scan and one tap`, `${before} -> ${held(drill)}`);
@@ -76,7 +76,7 @@ for (const [w, serial, unit] of [[window_(staff), 'DR-A', a], [terminal(staff), 
   await w.scan(serial); await press(w, 'link-back');
   // To somebody, and what was typed is not for the next piece
   await w.p.fill(w.name_, 'Ben'); await w.scan('CRD-4');
-  ok(await w.p.inputValue(w.name_) === '' && !await w.p.locator(w.qty).isDisabled() && await w.card.count() === 0, `${w.name}: another item has its own card and an empty form`);
+  ok(await w.p.inputValue(w.name_) === '' && await w.p.locator(w.qty).isVisible() && !await w.p.locator(w.qty).isDisabled() && await w.card.count() === 0, `${w.name}: another item has its own card and an empty form`);
   await w.scan(serial); await w.p.fill(w.name_, 'Ben'); await w.scan('DR-C');
   ok(await w.p.inputValue(w.name_) === '' && (await says(w)).startsWith('S/N DR-C'), `${w.name}: another piece of the item, the form is empty again`, await says(w));
   await w.scan(serial); await w.p.fill(w.name_, 'Ben'); sent.length = 0; await w.p.click(w.go); await settled(w.p);
@@ -150,7 +150,7 @@ ok((await says(staffWindow)).startsWith('S/N SW-X'), 'a serial number scanned in
 for (const w of [staffWindow, terminal(staff)]) {
   await w.open(); await w.scan(code(own));
   const text = flat(await w.shelf.innerText());
-  ok(text.includes('Nothing has its place here. Single pieces here: Card Saw S/N SW-X'), `${w.name}: the label of a shelf with only single pieces`, text);
+  ok(text.includes('Single pieces here: Card Saw S/N SW-X') && !text.includes('Nothing has its place'), `${w.name}: the label of a shelf with only single pieces`, text);
   await w.p.screenshot({ path: `${shots}${w.name.replace(' ', '-')}-shelf.png` });
   await w.shelf.locator('[data-piece]').click(); await settled(w.p); ok((await says(w)).startsWith('S/N SW-X On the shelf Own Shelf'), `${w.name}: one opens as that piece`, await says(w));
   // From the piece to a shelf: it alone moves

@@ -125,7 +125,9 @@ function showPiece(item) {
     var box = $('term-reusable'), unit = item.unit, manage = !!$('term-restock-btn');
     box.querySelectorAll('[data-unit], [data-need]').forEach(function (el) { el.remove(); });
     $('term-checkout-box').classList.toggle('d-none', unit ? unit.state !== 'free' || item.availableQuantity < 1 : needsSerial(item));
-    $('term-co-qty').parentElement.querySelectorAll('button, input').forEach(function (el) { el.disabled = !!unit; });
+    var stepper = $('term-co-qty').parentElement;    // one piece is one: nothing to choose
+    stepper.parentElement.classList.toggle('d-none', !!unit);
+    stepper.querySelectorAll('button, input').forEach(function (el) { el.disabled = !!unit; });
     if (unit) {
         box.prepend(unitCard(item, { book: true, manage: manage }, { btn: 'btn btn-success term-btn px-3' }, {
             back: function (r, isLinked) { termCheckin(r.id, !!r.check, isLinked ? unit.id : null); },
