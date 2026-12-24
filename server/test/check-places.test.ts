@@ -347,7 +347,7 @@ test('single pieces with their own shelf there count like items: named once, mov
 
 test('nothing can be put into a check place, whichever way; it can stand in another location itself, with what is in check there', async (t) => {
     const s = places(t), returns = s.shelf('Returns'), shelf = s.shelf('Shelf A'), box = s.shelf('Box 7'), drill = s.drill('Drill', 2);
-    const put = (id: number, parent: number | null): Promise<void> => s.book((c) => putInside(c, id, parent));
+    const put = (id: number, parent: number | null): Promise<boolean> => s.book((c) => putInside(c, id, parent));
     const parents = (): unknown[] => rows(s.file, 'SELECT ParentId FROM Locations ORDER BY Id').map((r) => r['ParentId']);
     await s.tick(returns);
     assert.equal(await refusal(put(box, returns)), "'Returns' is a check place. No other location can be put there.");

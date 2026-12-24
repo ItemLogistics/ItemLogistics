@@ -95,6 +95,8 @@ icon, and the list of the tabs as a select (#199); and the line of a module that
 `t-check` covers the check place (#9): a location becomes one in Settings, pieces go into check from the card and from the
 list of the Terminal, every page says so, and they come back into stock by the button or by the scan of a shelf; a viewer may
 do none of it.
+`t-boxes` puts a location into another one in Settings (#23): what the window offers, the item in the box with its new shelf and
+unchanged itself, the refusals of a circle, the question before a shelf with boxes is deleted, and the list and the window on a phone.
 `t-inventory` checks the list of the Inventory page (#199): each chip leads to as many items as its number says, chips, orders and
 the search in the desk field are an address that the back button and a reload keep, the arrow keys that show the item beside the list, Enter and the cursor after a window, a
 search without a hit that offers a new item of that name, the columns that fit beside the item from 1920 down to 360 px, buttons of 44 px on a

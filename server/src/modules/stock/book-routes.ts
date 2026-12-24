@@ -58,6 +58,6 @@ export function registerBookRoutes(app: Hono, db: DbAccess | null, texts: Texts,
     route('/api/inventory/restock', WRITERS, RESTOCK, (change, input) => void restock(change, input));
     route('/api/inventory/move', STAFF, MOVE, (change, { itemId, locationId, unitId }) =>
         void (unitId === null ? moveItem(change, itemId, locationId) : setUnitPlace(change, itemId, unitId, locationId)));
-    route('/api/inventory/locations/move', STAFF, PUT, (change, input) => putInside(change, input.id, input.parentId));
+    route('/api/inventory/locations/move', STAFF, PUT, (change, input) => void putInside(change, input.id, input.parentId));
     route('/api/inventory/units/link', WRITERS, LINK, (change, input) => ({ id: input.id, recordId: linkRecord(change, input.recordId, input.id).id }));
 }

@@ -56,10 +56,18 @@ body #term-app {
     .d-flex:has(> h1) { flex-wrap: wrap; gap: 8px 12px; }
 }
 
-/* ── Settings, Locations: the switch of the check place and the four buttons need the width, the count is in the list of
-   items its first button opens. */
-@media (max-width: 575.98px) {
-    table:has([data-check-place]) :is(th, td):nth-child(2) { display: none; }
+/* ── Settings, Locations: a row has its five buttons below the name, the number of items and the switch, so that all of it is there
+   without scrolling sideways. The name of the buttons' column stays for screen readers. */
+@media screen and (max-width: 575.98px) {
+    table:has([data-check-place]) tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 104px 88px;
+        position: relative;
+        border-bottom: 1px solid var(--il-line);
+    }
+    table:has([data-check-place]) tr > * { border-bottom: 0; }
+    table:has([data-check-place]) td:nth-child(4) { grid-column: 1 / -1; padding-top: 0; }
+    table:has([data-check-place]) th:nth-child(4) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; }
 }
 
 /* ── Large enough for a finger: 44 px, on touch screens ──────────────────────

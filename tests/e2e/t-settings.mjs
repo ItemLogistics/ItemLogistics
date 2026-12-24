@@ -120,7 +120,7 @@ ok(await page.inputValue('#edit-template-id') === await edit.getAttribute('data-
 // Locations: added, renamed, an item put there and taken away, two put together after the warning, and deleted
 const places = () => db("SELECT Name FROM Locations WHERE Name LIKE 'E2E %' ORDER BY Id").map(r => r.Name).join();
 const place = name => page.locator('#locs-tbody tr', { has: page.locator(`button[data-id][data-name='${name}']`) });
-const openRename = async name => { await page.evaluate(() => pgSz('locs-pg', 100)); await place(name).locator('button[data-id]').click(); await modal('renameLocationModal'); };
+const openRename = async name => { await page.evaluate(() => pgSz('locs-pg', 100)); await place(name).locator('button[onclick^=openRename]').click(); await modal('renameLocationModal'); };
 await go('locations');
 for (const name of ["E2E 'Rack' <b>", 'E2E Shelf']) {
   await page.click('button[data-bs-target="#addLocationModal"]'); await modal('addLocationModal');

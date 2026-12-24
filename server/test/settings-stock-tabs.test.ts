@@ -51,12 +51,12 @@ test('locations: the list with its counts, the label only with the reports and t
     sql(s.file, "UPDATE InventoryItems SET Location = 'Shelf A'");
     const page = await s.text('?tab=locations');
     assert.ok(!page.includes('<img src=x'));
-    assert.equal(count(page, `data-name="${ESCAPED}"`), 4);
+    assert.equal(count(page, `data-name="${ESCAPED}"`), 5);
     assert.match(page, /data-id="8" data-name="Shelf A" onclick="openRenameLocationModal\(this\.dataset\)"/);
     assert.match(page, /data-name="Shelf A" data-count="1"/);
     assert.match(page, /href="\/Reports\?tab=barcodes&amp;show=locations&amp;pick=8"/);
     assert.match(page, /settings-catalog\.js\?v=[^"]+"[^]*settings-locations\.js\?v=/);
-    tokens(page, 'DeleteLocation', 'CreateLocation', 'RenameLocation');
+    tokens(page, 'DeleteLocation', 'CreateLocation', 'RenameLocation', 'PutLocation');
     for (const module of ['reports', 'labels']) {
         const off = app(t, { off: [module] });
         sql(off.file, "INSERT INTO Locations (Name) VALUES ('Shelf A')");
@@ -149,6 +149,59 @@ test('locations: pieces with their own shelf, in the list, the window and the an
         assert.deepEqual(await s.post('DeleteLocation', { id: '7', items: '0', pieces }), ['302', 'tab=locations', "error=Location 'Shelf A' was not removed. The number of its items has changed in the meantime."]);
     assert.deepEqual(await s.post('DeleteLocation', { id: '7', items: '0', pieces: '2' }), ['302', 'tab=locations', 'success=Location deleted.']);
     assert.deepEqual(s.all('ItemUnits').map((r) => r['LocationId']), [null, null]);
+});
+
+test('locations: one in another one, in the list, the forms and their refusals; nothing of it without', async (t) => {
+    const s = app(t);
+    sql(s.file, "INSERT INTO Locations (Id, Name) VALUES (6, 'Workshop'), (7, 'Shelf A'), (8, 'Box 7'), (9, 'Returns')");
+    sql(s.file, 'INSERT INTO CheckPlaces (LocationId) VALUES (9)');
+    const drill = addItem(s.file, 'Drill', { quantity: 1, type: 1 });
+    sql(s.file, "UPDATE InventoryItems SET Location = 'Box 7' WHERE Id = ?", drill);
+    const plain = await s.text('?tab=locations');
+    assert.equal(count(plain, 'data-above=""'), 4);
+    assert.ok(!plain.includes('data-boxes') && !plain.includes('name="boxes"') && !plain.includes('locations here') && !plain.includes('<small>'));
+    const put = (form: Record<string, string>, lang?: string) => s.post('PutLocation', form, lang), to = (message: string) => ['302', 'tab=locations', message];
+    assert.deepEqual(await put({ id: '8', parent: '7' }), to('success=Box 7 moved to Shelf A.'));
+    assert.deepEqual(await put({ id: '7', parent: ' 6 ' }, 'de'), to('success=Shelf A umgelagert nach Workshop.'));
+    // Saved as it was: nothing is said to have moved, and there is no line in the log
+    const moved = [s.all('Locations'), s.all('ActivityLogs')];
+    assert.deepEqual(await put({ id: '8', parent: '7' }), to('success=Nothing was changed.'));
+    assert.deepEqual(await put({ id: '6', parent: '' }, 'de'), to('success=Es wurde nichts geändert.'));
+    assert.deepEqual([s.all('Locations'), s.all('ActivityLogs')], moved);
+    const page = await s.text('?tab=locations'), german = await s.text('?tab=locations', { lang: 'de' });
+    assert.match(page, /<td class="fw-semibold">Box 7\s*<small>on Shelf A, on Workshop<\/small><\/td>/);
+    assert.match(german, /<td class="fw-semibold">Box 7\s*<small>in Shelf A, in Workshop<\/small><\/td>/);
+    assert.match(page, /<span class="il-num">0<\/span>\s*<small>1 other location here<\/small><\/td>/);
+    assert.match(page, /data-id="8" data-name="Box 7" data-above="7 6" onclick="openPutLocationModal\(this\.dataset\)"/);
+    assert.match(page, /data-name="Shelf A" data-count="0" data-boxes="1"/);
+    assert.equal(count(page, '<input type="hidden" name="boxes" value="1">'), 2);
+
+    const rowsBefore = [s.all('Locations'), s.all('ActivityLogs')];
+    for (const [form, error] of [
+        [{ id: '7', parent: '8' }, "'Shelf A' cannot be put into 'Box 7', because 'Box 7' is inside 'Shelf A'."],
+        [{ id: '7', parent: '7' }, "'Shelf A' cannot be put into itself."],
+        [{ id: '8', parent: '9' }, "'Returns' is a check place. No other location can be put there."],
+        [{ id: '99', parent: '' }, 'This location no longer exists.'],
+        [{ id: '8', parent: '99' }, 'This location no longer exists.'],
+        // Only an empty parent takes a location out, not one that is no number or is left out
+        [{ id: '8', parent: 'x' }, 'This location no longer exists.'],
+        [{ id: '8' }, 'This location no longer exists.'],
+        [{}, 'This location no longer exists.'],
+    ] as const) assert.deepEqual(await put(form), to(`error=${error}`), JSON.stringify(form));
+    assert.equal((await s.ask('?handler=PutLocation', { form: { id: '8', parent: '' }, roles: 'Viewer' })).headers.get('location'), '/Auth/Login');
+    assert.deepEqual([s.all('Locations'), s.all('ActivityLogs')], rowsBefore);
+
+    // The form of a page opened before Box 7 was put there
+    for (const boxes of [undefined, '2']) assert.deepEqual(await s.post('DeleteLocation', { id: '7', items: '0', ...(boxes === undefined ? {} : { boxes }) }),
+        to("error=Location 'Shelf A' was not removed. The number of locations in it has changed in the meantime."));
+    assert.deepEqual(await s.post('DeleteLocation', { id: '7', items: '0', boxes: '1' }), to('success=Location deleted.'));
+    const box = () => s.all('Locations').find((r) => r['Id'] === 8)!['ParentId'];
+    assert.equal(box(), null);
+    assert.equal(s.all('InventoryItems')[0]!['Location'], 'Box 7');
+    await put({ id: '8', parent: '6' });
+    assert.equal(box(), 6);
+    assert.deepEqual(await put({ id: '8', parent: '' }, 'de'), to('success=„Box 7“ liegt in keinem anderen Lagerort mehr.'));
+    assert.equal(box(), null);
 });
 
 test('the lists are in the order of the language, only what is at a location in that of the database', async (t) => {
