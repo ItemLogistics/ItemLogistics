@@ -1,36 +1,93 @@
 // What is booked in the item window: hand out, check in, lost, found, written off, use and restock, and a kit that is out. The
 // window itself is in inventory-detail.js, which comes after this file: here are only functions.
 
-const _onTheWay = new Map();
-// Runs work(item) for the item that is open now. The same booking (what) is not sent again while its answer is on the way; once:
-// nor before the item was read again, for what can be booked only once, such as a record that comes back. The answer
-// can come when another item is open or none: then item.done() and item.failed() say the result as a toast with the name of its item, and nothing of the item
-// that is open now is touched. item.isOpen() asks for the same.
-async function forItem(what, work, once = false) {
+// The last booking of each kind by item: { what, at: when it was pressed, isOn: the next one has to wait, said: its result,
+// isTwice: Enter was pressed twice for it, isRefused: another one was not sent because of it, sent: what its form had then, isTyped:
+// something was typed since into one of its fields }
+const _booked = new Map();
+const TWICE = 500, NEAR = 24;    // ms and pixels between the two clicks of a double click
+let _click = null, _bookedBy = null;    // the last click, and the one that booked last
+
+// The second click of a double click is not for the window: the answer may be there already and another button under the
+// pointer. Anything else done in between, a key typed or another button pressed, makes the next press a booking of its own.
+function holdDoubleClicks() {
+    const isOver = () => { _bookedBy = null; for (const booking of _booked.values()) booking.at = -Infinity; };
+    document.addEventListener('input', e => { isOver(); for (const booking of _booked.values()) if (booking.fields.includes(e.target.id)) booking.isTyped = true; }, true);
+    document.addEventListener('click', e => {
+        const by = _bookedBy, isKey = !e.detail;    // Enter in a form or on a button clicks the button as well, without a place
+        if (!isKey && by && !by.isKey && e.timeStamp - by.at <= TWICE && Math.hypot(e.clientX - by.x, e.clientY - by.y) <= NEAR) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return;
+        }
+        const button = e.target.closest('button')?.outerHTML;    // the form of a kit is made anew after a booking: the same button is another element
+        if (button !== _click?.button) isOver();
+        _click = { at: e.timeStamp, x: e.clientX, y: e.clientY, button, isKey };
+    }, true);
+}
+
+// Runs work(item) for the item that is open now. The same booking (what) pressed twice within TWICE runs once, however fast its
+// answer comes. While one is on its way, the next with the same lock (else the same what) is not sent, and the window says so.
+// once: nor before the item was read again, for what can be booked only once, such as a record that comes back.
+// fields: { id: value when empty } of the form. They are emptied when the booking is done, unless the next one is in them: other
+// things were typed into them since it was pressed (what the page itself put in, such as the client it found, does not count), or
+// it was pressed already and not sent. after: the booking (item.booking) that asked something first and goes on with this one.
+// asks: work only asks the server. No booking is on its way then, and pressed again meanwhile there is nothing to say.
+// The answer can come when another item is open or none: then item.done() and item.failed() say the result as a toast with the
+// name of its item, and nothing of the item that is open now is touched. item.isOpen() asks for the same.
+async function forItem(what, work, { lock = what, once = false, fields = {}, after, asks = false } = {}) {
     const id = _currentItemId, name = _currentItemData?.name;
-    const key = `${id} ${what}`, mine = {};
-    if (_onTheWay.has(key)) return;
-    _onTheWay.set(key, mine);
+    const key = `${id} ${lock}`, last = _booked.get(key), now = performance.now();
+    if (last?.what === what && now - last.at <= TWICE) {
+        // An Enter always gets an answer: the result of the booking, or that it was booked once, where the booking has no message
+        if (!_click?.isKey) return;
+        last.isTwice = true;
+        if (last.said && document.getElementById('modal-alert').classList.contains('d-none')) showAlert('modal-alert', bookedOnce(), 'success');
+        return;
+    }
+    _bookedBy = _click;
+    if (last?.isOn) {
+        if (asks) return;
+        Object.assign(last, { what, at: now, isRefused: true });
+        if (last.said) showAlert('modal-alert', last.said, 'success');
+        else showAlert('modal-alert', t('The booking before is still on its way. This one was not sent: try again after the answer.'), 'info');
+        return;
+    }
+    const typed = () => JSON.stringify(Object.keys(fields).map(id => document.getElementById(id)?.value ?? fields[id]));
+    const empty = JSON.stringify(Object.values(fields));
+    const mine = { what, at: now, isOn: true, said: null, fields: Object.keys(fields), sent: after ? !after.isRefused && after.sent : typed(),
+        isTyped: !!(after?.isTyped || after?.isRefused) };
+    _booked.set(key, mine);
+    const isOther = () => empty !== '[]' && (mine.isRefused || mine.isTyped && ![mine.sent, empty].includes(typed()));
+    const before = message => t('What is in the form now is not booked yet. The booking before: {0}', message);
     const isOpen = () => id === _currentItemId, late = message => (name ? `${name}: ${message}` : message);
-    // The next booking of the same kind may be on its way by now: that one stays
-    const answered = () => { if (_onTheWay.get(key) === mine) _onTheWay.delete(key); };
     try {
         await work({
-            id, isOpen,
+            id, isOpen, booking: mine,
             // message: null for a booking that shows its result in another way. The list behind the window is loaded again when it closes.
             async done(message) {
                 _needsReload = true;
-                if (!once) answered();
-                if (!isOpen()) { showToast(late(message ?? t('Changes saved.'))); return; }
-                if (message === null) clearAlert('modal-alert'); else showAlert('modal-alert', message, 'success');
+                mine.said = message ?? t('Changes saved.');
+                mine.isOn = once;
+                if (!isOpen()) { showToast(late(mine.said)); return; }
+                if (isOther()) showAlert('modal-alert', before(mine.said), 'info');
+                else {
+                    resetFields(fields);
+                    if (message ?? mine.isTwice) showAlert('modal-alert', message ?? bookedOnce(), 'success'); else clearAlert('modal-alert');
+                }
                 await refreshModal();
             },
             failed(message) {
-                if (isOpen()) showAlert('modal-alert', message, 'danger'); else showToast(late(message), 'danger');
+                if (!isOpen()) { showToast(late(message), 'danger'); return; }
+                // Signed out: only the message alone gets the way back in (fillAlert), and it says already that nothing was saved
+                const isAlone = !isOther() || message === t('You have been signed out. Nothing was saved.');
+                showAlert('modal-alert', isAlone ? message : before(message), 'danger');
             }
         });
-    } finally { answered(); }
+    } finally { mine.isOn = false; }
 }
+
+function bookedOnce() { return t('Booked once: the second Enter does not count.'); }
 
 // Fields a booking has used up: { id: value }. One that is not there (a module that is off) is left out.
 function resetFields(values) {
@@ -42,10 +99,11 @@ function resetFields(values) {
 
 // The Enter of a scanner books nothing in the window win, wherever the cursor is: in a field or on the button pressed last. Held
 // back are an Enter that ends a scan (scan-keys.js), one less than CALM after a character or after an Enter held back (a slow
-// scanner, a short code, a second Enter) and a key held down. A person who types that fast is told to press Enter again.
+// scanner, a short code, a second Enter) and a key held down. A person who types that fast is told to press Enter again, in the
+// message alertId of the window, wherever that Enter would have done something.
 // A number field gets back what it had before a scan, or 3 pieces become 3705; the code goes on to the borrower while nobody
 // is entered there.
-function holdScans(win) {
+function holdScans(win, alertId = 'modal-alert') {
     const CALM = 300, keys = scanKeys.reader();
     let last = -Infinity;
     win.addEventListener('keydown', e => {
@@ -64,7 +122,11 @@ function holdScans(win) {
         last = e.timeStamp;
         const borrower = at.form?.querySelector('[role=combobox]');
         if (!scan) {
-            if (!e.repeat && isField && at.form && at !== borrower) showAlert('modal-alert', t('Press Enter again to book.'), 'info');
+            if (e.repeat) return;
+            // In the field of the borrower an Enter looks for the client until one is chosen: that is not held back
+            const books = at.form && (isField ? at !== borrower || !!at.form.querySelector('[type=hidden]')?.value : at.type === 'submit');
+            if (books) showAlert(alertId, t('Press Enter again to book.'), 'info');
+            else if (!isField && at.matches('button, a')) showAlert(alertId, t('Press Enter again.'), 'info');
             return;
         }
         if (at.type !== 'number' || scan.before === null || scan.place.id !== at.id) return;
@@ -91,13 +153,8 @@ function handleCheckOut() {
         if (!by) { document.getElementById('co-by').focus(); return; }
 
         const res = await bookItem('checkout', { itemId: item.id, checkedOutBy: by, clientId, quantity: qty, notes, jobNumber: jobNumberFrom('co-job') });
-        if (!res.success) { item.failed(res.error || t('Check out failed.')); return; }
-        if (item.isOpen()) {
-            resetFields({ 'co-by': '', 'co-client-id': '', 'co-notes': '', 'co-job': '', 'co-qty': '1' });
-            document.getElementById('co-client-dd').classList.add('d-none');
-        }
-        await item.done(t('Checked out successfully.'));
-    });
+        if (res.success) await item.done(t('Checked out successfully.')); else item.failed(res.error || t('Check out failed.'));
+    }, { fields: { 'co-by': '', 'co-client-id': '', 'co-notes': '', 'co-job': '', 'co-qty': '1' } });
 }
 
 // Books on one record with the note typed beside it (field: ci-notes- or found-notes-), then shows what is true now.
@@ -106,7 +163,7 @@ function bookRecord(action, recordId, field, done, failed) {
         const notes = (document.getElementById(field + recordId)?.value || '').trim();
         const res = await bookItem(action, { recordId, notes });
         if (res.success) await item.done(done); else item.failed(res.error || failed);
-    }, true);
+    }, { lock: `record ${recordId}`, once: true });
 }
 
 function handleCheckIn(recordId, check) { return bookRecord('checkin', recordId, 'ci-notes-', check ? t('Back in stock.') : t('Checked in successfully.'), t('Check in failed.')); }
@@ -126,10 +183,9 @@ function adjustStock(action, values, failed, way) {
         const quantity = parseInt(document.getElementById('adjust-qty').value) || 1;
         const res = await bookItem(action, { itemId: item.id, quantity, notes: document.getElementById('adjust-notes').value.trim(), ...values });
         if (!res.success) { item.failed(res.error || failed); return; }
-        if (item.isOpen()) resetFields({ 'adjust-notes': '', 'adjust-job': '', 'adjust-qty': '1' });
         await item.done(null);
         if (item.isOpen()) flashStat('modal-stat-qty', way);
-    });
+    }, { lock: 'stock', fields: { 'adjust-notes': '', 'adjust-job': '', 'adjust-qty': '1' } });
 }
 function handleConsume() { return adjustStock('consume', { jobNumber: jobNumberFrom('adjust-job') }, t('Consume failed.'), 'down'); }
 function handleRestock() { return adjustStock('restock', {}, t('Restock failed.'), 'up'); }
@@ -188,7 +244,7 @@ function doKitCheckin(kitCheckoutId, usage) {
         try { await kitApiPost('checkin', usage ? { kitCheckoutId, usage } : { kitCheckoutId }); }
         catch (msg) { item.failed(msg || t('Check in failed.')); return; }
         await item.done(t('Kit checked in.'));
-    }, true);
+    }, { lock: `kit ${kitCheckoutId}`, once: true });
 }
 
 window.handleKitCheckin = async function (kitCheckoutId) {
@@ -197,7 +253,7 @@ window.handleKitCheckin = async function (kitCheckoutId) {
     await forItem(`count ${kitCheckoutId}`, async item => {
         try { meta = await kitApiGet('reconcile/meta/' + kitCheckoutId); opened = item; }
         catch (msg) { item.failed(typeof msg === 'string' ? msg : t('Check in failed.')); }
-    });
+    }, { asks: true });
     if (!opened) return;    // no answer, or the button was pressed twice
     // Another item is open by now: no dialog over it, and without the count nothing is booked
     if (!opened.isOpen()) { opened.failed(t('Check in failed.')); return; }

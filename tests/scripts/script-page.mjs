@@ -15,7 +15,7 @@ export const ITEM_WINDOW = ['item-level.js', 'inventory-book.js', 'inventory-edi
 export function load(scripts, values = {}, elements = {}) {
     const element = id => elements[id] ?? ({ value: values[id] ?? '', dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {},
         setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [] });
-    const page = { console, setTimeout, clearTimeout, URL, location: { search: '' }, APP_LOCALE: 'en', t: text => text, tn: (n, one, many) => many };
+    const page = { console, performance, setTimeout, clearTimeout, URL, location: { search: '' }, APP_LOCALE: 'en', t: text => text, tn: (n, one, many) => many };
     page.window = page;
     page.addEventListener = () => {};
     page.document = { addEventListener() {}, getElementById: element, querySelectorAll: () => [], querySelector: () => null };

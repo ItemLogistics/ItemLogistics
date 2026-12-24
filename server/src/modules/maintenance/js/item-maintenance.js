@@ -49,7 +49,10 @@ function setupViewMaintenance(s) {
     setTabVisible('view-tab-maintenance', true);
     document.getElementById('modal-maint-last').textContent = '-';
     document.getElementById('modal-maint-next').textContent = '-';
-    document.getElementById('modal-maintenance-actions').innerHTML = '';
+    // What is typed for the next visit stays when the item is read again; what no longer holds goes at once
+    const actions = document.getElementById('modal-maintenance-actions'), shows = `${s.id} ${!!s.maintenanceOut}`;
+    if (actions.dataset.shows !== shows) actions.innerHTML = '';
+    actions.dataset.shows = shows;
     fetch('/api/inventory/maintenance/status/' + s.id)
         .then(r => r.ok ? r.json() : null)
         .then(m => { if (m && s.id === _currentItemId) renderViewMaintenance(s, m); })
@@ -78,13 +81,13 @@ function renderViewMaintenance(s, m) {
     if (visit) {
         const since  = window.fmtUtc(visit.outForMaintenanceAt, 'date');
         const out    = visit.vendorName ? t('Out for maintenance to <strong>{0}</strong>', esc(visit.vendorName)) : t('Out for maintenance');
-        actions.innerHTML = `
+        redraw(actions, `
             <div class="il-out">
                 <div class="il-out-say"><p><span><i class="bi bi-tools me-1"></i>${out}</span> <span>x${visit.quantity}</span>
                     <span class="text-muted">${t('since {0}', since)}</span></p></div>
                 ${canWrite ? `<div class="il-out-do"><button type="button" class="btn il-btn" onclick="handleMaintenanceReturn()">
                     <i class="bi bi-box-arrow-in-down"></i>${t('Return from maintenance')}</button></div>` : ''}
-            </div>`;
+            </div>`);
         return;
     }
 
@@ -94,7 +97,7 @@ function renderViewMaintenance(s, m) {
         return;
     }
 
-    actions.innerHTML = `
+    redraw(actions, `
         <h3>${t('Send Out for Maintenance')}</h3>
         <div class="il-book">
             <div class="il-f il-full"><label for="maint-vendor-input">${t('Vendor')} <span class="text-muted">${t('(optional)')}</span></label>
@@ -107,28 +110,29 @@ function renderViewMaintenance(s, m) {
             <div class="il-f"><label for="maint-qty">${t('Qty')}</label><input type="number" id="maint-qty" class="form-control" value="1" min="1" max="${s.availableQuantity}"></div>
             <div class="il-f"><label for="maint-notes">${t('Notes')}</label><input type="text" id="maint-notes" class="form-control" placeholder="${esc(t('Optional'))}"></div>
             <button type="button" class="btn il-btn il-btn-go il-full" onclick="handleMaintenanceOut()"><i class="bi bi-tools"></i>${t('Send Out')}</button>
-        </div>`;
+        </div>`);
 }
 
 function maintApiPost(path, body) {
     return apiSend('/api/inventory/maintenance/' + path, body);
 }
 
+// One visit can be open for an item, so each of the two is booked only once
 window.handleMaintenanceOut = function () {
-    const vendorId = parseInt(document.getElementById('maint-vendor-id').value) || null;
-    const qty      = parseInt(document.getElementById('maint-qty').value) || 1;
-    const notes    = (document.getElementById('maint-notes').value || '').trim();
-    return forItem('maintenance', async item => {
+    return forItem('maintenance out', async item => {
+        const vendorId = parseInt(document.getElementById('maint-vendor-id').value) || null;
+        const qty      = parseInt(document.getElementById('maint-qty').value) || 1;
+        const notes    = (document.getElementById('maint-notes').value || '').trim();
         try { await maintApiPost('out', { itemId: item.id, quantity: qty, vendorId, notes }); } catch (msg) { item.failed(msg || t('Action failed.')); return; }
         await item.done(t('Sent out for maintenance.'));
-    });
+    }, { lock: 'maintenance', once: true });
 };
 
 window.handleMaintenanceReturn = function () {
-    return forItem('maintenance', async item => {
+    return forItem('maintenance return', async item => {
         try { await maintApiPost('return', { itemId: item.id }); } catch (msg) { item.failed(msg || t('Action failed.')); return; }
         await item.done(t('Returned from maintenance.'));
-    });
+    }, { lock: 'maintenance', once: true });
 };
 
 // Vendor typeahead for the out-for-maintenance panel (mirrors the client typeahead).

@@ -1,9 +1,10 @@
 // t-item-view.mjs <port>: the item window (#199, U5). An answer that comes after another item was opened changes nothing in it:
 // neither the late status of the item before, nor its booking, which says so in a toast with its name while what is typed for the
-// open item stays; nor what the modules answer late. A double click books once. A whole checkout by keyboard; the Enter of a
+// open item stays; nor what the modules answer late. A double click books once, however fast the answer comes; a booking pressed while
+// another one is on its way is not sent, and the window says so. A whole checkout by keyboard; the Enter of a
 // scanner chooses a client and never books, whatever has the cursor, and a number field keeps what it had. The bar and its numbers, "Show all", the description, the full screen on a phone with its way back. Staff hand a kit
 // out and take it back, and see neither "Refill" nor "Mark Lost".
-import { open, ok, summary, until, settled, watchCalls, addUsers, dbFile, out, PASS } from './lib.mjs'; import { sendKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, addUsers, dbFile, out, PASS } from './lib.mjs'; import { clickAt, sendKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port), base = `http://localhost:${port}`;
 const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const item = sku => db('select Id id, Name name from InventoryItems where SKU=?', sku)[0];
@@ -13,10 +14,17 @@ const client = db("select Id id, trim(FirstName || ' ' || coalesce(LastName, '')
 db("update Clients set Number='A-100' where Id=?", client.id);
 db("update InventoryItems set Description='Two inputs, with its cable' where Id=?", dock.id);
 const wipe = () => db('select Quantity q from InventoryItems where Id=?', wipes.id)[0].q;
+db('update InventoryItems set Quantity=40 where Id in (?, ?)', dock.id, wipes.id);
 db("insert or replace into AppSettings (Key, Value, UpdatedAt) values ('module.sds.enabled', 'true', '2026-01-01 00:00:00')");
 
 const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: watchCalls });
 const errors = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; }; watch(page);
+// Every message the window has shown since heard() was asked last: a success goes by itself after 3 s, on a slow computer before a check looks
+await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+  const el = document.getElementById('modal-alert'), said = window.__said = []; if (!el) return;
+  new MutationObserver(() => { const text = el.classList.contains('d-none') ? '' : el.textContent.trim(); if (text && text !== said.at(-1)) said.push(text); }).observe(el, { attributes: true, childList: true });
+}));
+const heard = () => page.evaluate(() => window.__said.splice(0).join(' | '));
 ok((await addUsers(page, [['sam', 'Staff']]))[0].includes('success='), 'Staff is there');
 const show = async (p, id) => { await p.goto('/Inventory'); await p.evaluate(id => openItemModal(id), id); await p.locator('#modal-content').waitFor(); await settled(p); };
 const text = (p, id) => p.locator(id).innerText();
@@ -109,6 +117,83 @@ ok(sent.join() === 'Twice' && outOf(dock.id).filter(r => r.who === 'Twice').leng
 free = await hold(page, `**/api/inventory/item/${dock.id}`);
 for (const who of ['Ada', 'Ben']) { await page.fill('#co-by', who); await page.click('#co-form button[type=submit]'); await until(async () => await page.inputValue('#co-by') === ''); }
 ok(sent.join() === 'Twice,Ada,Ben' && outOf(dock.id).at(-1).who === 'Ben', 'the next borrower is booked while the item is still being read', sent); await free();
+
+// The answer is there before the second click, 120 ms after the first. The clicks carry these times, so a slow computer changes nothing
+const posts = []; page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/api/inventory/')) posts.push(r.url().split('/api/inventory/')[1]); });
+const middle = async button => { await button.scrollIntoViewIfNeeded(); const b = await button.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+const twice = async button => {
+  const place = await middle(button), start = Date.now(); posts.length = 0; await heard();
+  await clickAt(page, place, start); await until(() => posts.length); await settled(page);
+  await clickAt(page, place, start + 120, 2); await settled(page); return posts.join();
+};
+const said = () => page.locator('#modal-alert').innerText(), inWindow = (id, name) => page.locator(`${id} .il-btn`, { hasText: name });
+const lent = () => db('select Id from KitCheckouts where KitItemId=? and CheckedInAt is null', kit.id).length;
+const slowly = ms => page.route(/\/api\/inventory\/(checkout|consume|restock|kit\/|maintenance\/(out|return))/, async route => { const answer = await route.fetch(); await new Promise(done => setTimeout(done, ms)); await route.fulfill({ response: answer }); });
+let did;
+for (const ms of [10, 80]) {
+  // The second time the kit is counted when it comes back
+  db("insert or replace into AppSettings (Key, Value, UpdatedAt) values ('module.kits.reconcile', ?, '2026-01-01 00:00:00')", String(ms === 80));
+  await slowly(ms); await show(page, wipes.id); const start = wipe(); await page.fill('#adjust-qty', '5');
+  ok(await twice(inWindow('#adjust-form', 'Consume stock')) === 'consume' && wipe() === start - 5, `answered after ${ms} ms, "Consume stock" pressed twice uses 5 pieces, not 6`, [posts, start, wipe()]);
+  await page.fill('#adjust-qty', '5'); ok(await twice(inWindow('#adjust-form', 'Refill')) === 'restock' && wipe() === start, 'and "Refill" adds 5', [posts, start, wipe()]);
+  await show(page, dock.id); await page.fill('#co-by', `Quick ${ms}`);
+  did = [await twice(inWindow('#co-form', 'Check Out')), await heard()]; ok(did.join() === 'checkout,' + 'Checked out successfully.' && !await page.locator('#co-client-err').isVisible(), 'a checkout is booked once and says so', did);
+  await page.click('#view-tab-maintenance-btn'); const work = '#modal-maintenance-actions'; await inWindow(work, 'Send Out').waitFor();
+  did = [await twice(inWindow(work, 'Send Out')), await heard()]; ok(did.join() === 'maintenance/out,' + 'Sent out for maintenance.', 'so is sending out', did);
+  did = [await twice(inWindow(work, 'Return from maintenance')), await heard()]; ok(did.join() === 'maintenance/return,' + 'Returned from maintenance.', 'and the return', did);
+  await show(page, kit.id); const kitsOut = lent(); await page.fill('#kit-co-by', `Quick ${ms}`);
+  did = [await twice(inWindow('#kit-co-form', 'Check Out')), await heard()]; ok(did.join() === 'kit/checkout,' + 'Kit checked out.' && lent() === kitsOut + 1, 'a kit goes out once, without a warning', did);
+  const row = page.locator('#actions-kit .il-out', { hasText: `Quick ${ms}` }), start2 = Date.now(), place = await middle(row.getByRole('button', { name: 'Check In' })); posts.length = 0; await heard();
+  await clickAt(page, place, start2); const count = page.locator('#kit-recon-confirm'); await until(async () => posts.length || await count.isVisible()); await settled(page); await clickAt(page, place, start2 + 120, 2); await settled(page);
+  if (!posts.length) { ok(await count.isVisible(), 'the second click does not close the count'); await page.locator('#kit-recon-modal.show').waitFor(); await count.click(); await until(() => posts.length); await settled(page); }
+  did = await heard(); ok(posts.join() === 'kit/checkin' && did === 'Kit checked in.' && lent() === kitsOut, 'and comes back once', [posts, did, lent()]);
+  await page.unrouteAll({ behavior: 'wait' });
+}
+// Enter twice in the form of the kit, which is a new one with the cursor in the same field once the booking was answered. The page takes
+// its own clock for this one: a try in which the computer needed more than half a second between the two does not count
+await show(page, kit.id); await page.evaluate(() => document.addEventListener('submit', () => (window.__enters ??= []).push(performance.now()), true));
+for (let i = 0, gap = Infinity; i < 5 && gap > 500; i++) {
+  await page.fill('#kit-co-by', `Enter ${i}`); await page.focus('#kit-co-qty'); await page.evaluate(() => { window.__enters = []; document.getElementById('kit-co-form').isOld = true; }); posts.length = 0; await heard();
+  await sendKeys(page, [['Enter', Date.now()]]); await page.waitForFunction(() => !document.getElementById('kit-co-form').isOld && document.activeElement.id === 'kit-co-qty');
+  await sendKeys(page, [['Enter', Date.now()]]); await settled(page); gap = await page.evaluate(() => window.__enters.length === 2 ? window.__enters[1] - window.__enters[0] : -1); did = [posts.join(), await heard()];
+  if (gap <= 500) ok(gap > 0 && did.join() === 'kit/checkout,Kit checked out.', 'Enter pressed twice for a kit books once, and the success stays', [did, gap]);
+}
+// Its count: an Enter right after a number is held back, which the count itself says
+await page.locator('#actions-kit .il-out', { hasText: 'Enter 0' }).getByRole('button', { name: 'Check In' }).click(); await page.locator('#kit-recon-modal.show').waitFor();
+{ const start = Date.now(); posts.length = 0; await heard(); await page.focus('.kit-recon-input'); await sendKeys(page, [['0', start]]); await page.focus('#kit-recon-confirm'); await sendKeys(page, [['Enter', start + 250]]);
+  ok(await text(page, '#kit-recon-alert') === 'Press Enter again.' && await heard() === '' && !posts.length, 'an Enter held back in the count says so there', await text(page, '#kit-recon-alert'));
+  await until(() => Date.now() > start + 700); await page.keyboard.press('Enter'); await until(() => posts.length); await settled(page); ok(posts.join() === 'kit/checkin', 'the next one books', posts); }
+// Two clicks meant as two, half a second and more apart
+await show(page, wipes.id); { const start = Date.now(), use = inWindow('#adjust-form', 'Consume stock'), place = await middle(use), n = wipe(); posts.length = 0;
+  await clickAt(page, place, start); await until(() => wipe() === n - 1); await until(() => Date.now() > start + 600); await clickAt(page, place, Date.now());
+  ok(await until(() => wipe() === n - 2) && posts.join() === 'consume,consume', 'pressed again a moment later the next one is used', [posts, n, wipe()]); await settled(page); }
+const noDouble = async () => { const at = Date.now(); await until(() => Date.now() > at + 600); };    // the next click is no second one
+// Another booking while the first one is on its way: not sent, the window says so, and what is typed for it stays
+{ const n = wipe(), use = inWindow('#adjust-form', 'Consume stock'); posts.length = 0; free = await hold(page, '**/api/inventory/consume');
+  await page.fill('#adjust-qty', '2'); await use.click(); await until(() => posts.length); await page.fill('#adjust-qty', '3'); await page.fill('#adjust-notes', 'for the hall'); await use.click();
+  ok(await said() === 'The booking before is still on its way. This one was not sent: try again after the answer.' && posts.length === 1, 'the window says that the second one was not sent', [posts, await said()]);
+  await free(); ok(wipe() === n - 2 && await page.inputValue('#adjust-qty') === '3' && await page.inputValue('#adjust-notes') === 'for the hall', 'what was typed for it stays', [n, wipe(), await page.inputValue('#adjust-qty')]);
+  ok(await said() === 'What is in the form now is not booked yet. The booking before: Changes saved.', 'and the window says which one was booked', await said());
+  await noDouble(); await use.click(); ok(await until(() => wipe() === n - 5), 'pressed again it is booked', [n, wipe()]); await settled(page); ok(await page.inputValue('#adjust-qty') === '1' && !await page.locator('#modal-alert').isVisible(), 'and the form is empty'); }
+// The same form for the other button, without a change; and only the button with the plus
+{ const n = wipe(); posts.length = 0; free = await hold(page, '**/api/inventory/consume'); await page.fill('#adjust-qty', '5'); await inWindow('#adjust-form', 'Consume stock').click(); await until(() => posts.length);
+  await inWindow('#adjust-form', 'Refill').click(); await free(); ok(posts.join() === 'consume' && await page.inputValue('#adjust-qty') === '5' && await said() === 'What is in the form now is not booked yet. The booking before: Changes saved.', 'a "Refill" that was not sent is not forgotten', [posts, await said()]);
+  await noDouble(); await inWindow('#adjust-form', 'Refill').click(); ok(await until(() => wipe() === n), 'pressed again it is booked', [n, wipe()]); await settled(page);
+  posts.length = 0; free = await hold(page, '**/api/inventory/consume'); await inWindow('#adjust-form', 'Consume stock').click(); await until(() => posts.length); await page.locator('#adjust-form [data-step="1"]').click(); await free();
+  ok(await page.inputValue('#adjust-qty') === '2', 'a number counted up meanwhile stays', await page.inputValue('#adjust-qty')); }
+// A client created while the checkout is on its way: the page puts it in, which is no other booking
+await show(page, dock.id); { const freeClient = await hold(page, '**/api/clients/quick-create'); free = await hold(page, '**/api/inventory/checkout'); posts.length = 0; await heard();
+  await page.locator('#co-by').pressSequentially('Nina New'); await list.locator('[data-create]').waitFor(); await list.locator('[data-create]').click(); await inWindow('#co-form', 'Check Out').click(); await until(() => posts.length);
+  const done = freeClient(); await until(() => page.inputValue('#co-client-id')); await free(); await done; did = await heard();
+  ok(await page.inputValue('#co-by') === '' && did === 'Checked out successfully.', 'the form is empty after it', [await page.inputValue('#co-by'), did]); }
+// What is typed for the maintenance stays when a checkout is answered meanwhile
+await show(page, dock.id); await page.fill('#co-by', 'Quick'); free = await hold(page, '**/api/inventory/checkout'); await inWindow('#co-form', 'Check Out').click();
+await page.click('#view-tab-maintenance-btn'); await page.fill('#maint-notes', 'loose plug'); await heard(); await free();
+ok(await heard() === 'Checked out successfully.' && await page.inputValue('#maint-notes') === 'loose plug', 'a note typed for the maintenance stays when a checkout is answered');
+await show(page, dock.id); await page.click('#view-tab-maintenance-btn'); await page.locator('#maint-notes').waitFor(); ok(await page.inputValue('#maint-notes') === '', 'and is gone when the item is opened again');
+// Enter on the button right after typing
+await show(page, wipes.id); { const n = wipe(), start = Date.now(); await page.focus('#adjust-notes'); await sendKeys(page, [['x', start]]); await inWindow('#adjust-form', 'Consume stock').focus(); await sendKeys(page, [['Enter', start + 250]]);
+  await settled(page); ok(wipe() === n && await said() === 'Press Enter again to book.', 'an Enter held back on a button says so', [n, wipe(), await said()]); }
 
 // A scanner types fast and ends with Enter, some send two; a slow one takes 60 ms for a key. It types into what has the cursor.
 const scan = async (p, field, code, gap = 8) => {
