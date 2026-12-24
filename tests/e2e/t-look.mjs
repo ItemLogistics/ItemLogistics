@@ -1,9 +1,9 @@
 // t-look.mjs <port>: what the look of the pages (#199) promises beyond the colours server/test/brand.test.ts measures, in the
 // light and in the dark theme: the ring around the entries of the user menu, the row of a suspended user, the stock number
-// that shows a booking also while the stock is low, that the box to tick on a barcode card covers no name on a phone,
+// that shows a booking also while the stock is low, the stock bar and the states of the Terminal, that the box to tick on a barcode card covers no name on a phone,
 // the size and the middle of the buttons and fields with a finger on the pages with one sheet, the public page in a frame of
 // another site, and that nothing moves for whoever wants no movement.
-import { open, ok, addUsers, settled, summary, watchCalls, dbFile } from './lib.mjs';
+import { open, ok, addUsers, apiPost, settled, summary, watchCalls, dbFile } from './lib.mjs';
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
@@ -57,6 +57,47 @@ for (const theme of ['light', 'dark']) {
     const f = await page.evaluate(way => window.flashes.find(f => f.way === way), way);
     ok(f.low && !/, 0\)$/.test(f.ground) && f.contrast >= 4.5, `${theme}: a low stock number shows that it went ${way}`, f);
   }
+
+  // The Terminal: the stock bar with a box for each piece and its patterns at the figures (the one for "In check" is drawn by
+  // terminal.css itself). Only what is drawn counts: shown, with a size and a ground. One item low and one with nothing left, and
+  // the card of one piece. Every text and icon is read, a state has an icon and a word, and nothing is smaller than it was
+  if (theme === 'light') {
+    const make = async (path, body) => (await apiPost(page, '/api/inventory/' + path, body)).json();
+    const { id } = await make('create', { name: 'Look Drill', sku: 'LOOK-D', quantity: 10, minimumQuantity: 9, itemType: 'Reusable' });
+    await make('create', { name: 'Look Glue', sku: 'LOOK-G', quantity: 0, minimumQuantity: 0, itemType: 'Consumable' });
+    await make('checkout', { itemId: id, checkedOutBy: 'Anna', quantity: 3 });
+    const lost = await make('checkout', { itemId: id, checkedOutBy: 'Ben', quantity: 1 }); await apiPost(page, '/api/inventory/lost', { recordId: lost.id });
+    const back = await make('checkout', { itemId: id, checkedOutBy: 'Carl', quantity: 1 });
+    await make('units/add', { itemId: id, serialNumber: 'LOOK-1' });
+    const edit = new DatabaseSync(dbFile(port), { timeout: 20000 }); edit.prepare('UPDATE InventoryItems SET OutForMaintenanceCount = 1 WHERE Id = ?').run(id);
+    const place = Number(edit.prepare("INSERT INTO Locations (Name) VALUES ('Look Returns')").run().lastInsertRowid); edit.prepare('INSERT INTO CheckPlaces (LocationId) VALUES (?)').run(place); edit.close();
+    ok((await apiPost(page, '/api/scan/move', { requestId: 'look-1', rows: [{ itemId: id, quantity: 1, recordId: back.id, moveAll: false }], locationId: place, to: null, clientId: null, jobNumber: null })).ok(), 'one piece is in check');
+  }
+  await page.goto('/Terminal');
+  const card = async code => { await page.fill('#term-search-input', code); await page.press('#term-search-input', 'Enter'); await settled(page);
+    return page.evaluate(async () => { await document.fonts.ready; const icon = e => !!e && getComputedStyle(e, '::before').fontFamily === 'bootstrap-icons' && getComputedStyle(e, '::before').content.length > 2;
+      const texts = [...document.querySelectorAll('#term-app *')].filter(e => e.checkVisibility() && !e.closest('button:disabled') && (e.matches('i.bi') || [...e.childNodes].some(c => c.nodeType === 3 && c.data.trim())));
+      const high = e => Math.round(e.getBoundingClientRect().height), shown = sel => [...document.querySelectorAll(sel)].filter(e => e.checkVisibility());
+      // The pattern of an element, or of what stands before it; '' when nothing is to be seen
+      const pattern = (e, before) => { const s = getComputedStyle(e, before), ground = [s.backgroundColor, s.backgroundImage, s.boxShadow];
+        return e.checkVisibility() && s.display !== 'none' && s.content !== 'none' && parseFloat(s.width) > 0 && parseFloat(s.height) > 0 && ground.join() !== 'rgba(0, 0, 0, 0),none,none' ? ground.join() : ''; };
+      const boxes = {}, figures = {}, inBar = {}, atFigure = {}, name = i => i.className.split('il-level-')[1], number = e => +e.innerText.match(/\d+/)[0];
+      for (const i of document.querySelectorAll('#term-stats .il-level > i')) if (pattern(i)) { boxes[name(i)] = (boxes[name(i)] ?? 0) + 1; inBar[name(i)] = pattern(i); }
+      for (const i of document.querySelectorAll('#term-stats .il-sw')) if (pattern(i)) { figures[name(i)] = number(i.parentElement); atFigure[name(i)] = pattern(i); }
+      const check = document.querySelector('#term-stats [data-in-check]'); if (check && pattern(check, '::before')) { figures.check = number(check); atFigure.check = pattern(check, '::before'); }
+      const least = document.querySelector('#term-stats .il-level-least'), kinds = Object.keys(inBar);
+      const badge = document.getElementById('term-stock-badge'), piece = document.querySelector('#term-reusable [data-state]');
+      return { boxes, figures, line: !!least && !!pattern(least), otherwise: kinds.filter(k => atFigure[k] !== inBar[k]), alike: kinds.length - new Set(Object.values(inBar)).size,
+        badge: icon(badge) && badge.checkVisibility() ? badge.innerText : '', piece: icon(piece) ? piece.innerText : '',
+        faint: texts.map(e => ({ what: e.id || e.innerText || e.className, contrast: window.contrast(e, 'color') })).filter(e => e.contrast < 4.5),
+        small: [...shown('#term-app .term-btn').filter(e => high(e) < 64), ...shown('#term-app :is(.term-btn-lg, .term-step-btn, .term-step-input)').filter(e => high(e) < 84)].map(e => e.id || e.className) }; }); };
+  const has = { on: 4, out: 3, check: 1, maint: 1, lost: 1 };
+  const same = (a, b) => Object.keys(b).every(k => a[k] === b[k]) && Object.keys(a).length === Object.keys(b).length;
+  const all = await card('LOOK-D'), one = await card('LOOK-1'), none = await card('LOOK-G');
+  ok(same(all.boxes, has) && all.line && same(all.figures, { ...has, min: 9 }), `${theme}: the Terminal shows a box in the stock bar for each piece, and a pattern at each figure`, all);
+  ok(!all.otherwise.length && !all.alike, `${theme}: the pattern at a figure is that of its boxes, and each is another one`, { otherwise: all.otherwise, alike: all.alike });
+  ok(all.badge && one.piece && none.badge && none.badge !== all.badge && !Object.keys(none.boxes).length, `${theme}: there a state has an icon and a word, and a consumable no bar`, { low: all.badge, piece: one.piece, none: none.badge });
+  ok([all, one, none].every(c => !c.faint.length && !c.small.length), `${theme}: every text of the Terminal can be read, its buttons are 64 and 84px high`, [all, one, none].map(c => [c.faint, c.small]));
   await browser.close();
 }
 

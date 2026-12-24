@@ -23,7 +23,7 @@ export const ACCENT_ICONS = ['/favicon-berry.svg', '/favicon-blue.svg', '/favico
 /** Every file the pages and the manifests link with a version. A page that links another adds it here. */
 export const ASSETS = [
     '/favicon.ico', '/favicon.svg', ...ACCENT_ICONS, '/img/apple-touch-icon.png', ...MANIFEST_ICONS,
-    '/css/accents.css', '/css/dashboard.css', '/css/desk.css', '/css/frame.css', '/css/inventory.css', '/css/item.css', '/css/parts.css', '/css/phone.css', '/css/print.css', '/css/reports.css', '/css/settings.css', '/css/site.css', '/css/ui.css', '/css/windows.css',
+    '/css/accents.css', '/css/dashboard.css', '/css/desk.css', '/css/frame.css', '/css/inventory.css', '/css/item.css', '/css/parts.css', '/css/phone.css', '/css/print.css', '/css/reports.css', '/css/settings.css', '/css/site.css', '/css/terminal.css', '/css/ui.css', '/css/windows.css',
     '/js/app-config.js', '/js/barcode-scanner.js', '/js/check-in-undo.js', '/js/client-pick.js', '/js/clients.js', '/js/dashboard-todo.js', '/js/dashboard.js', '/js/desk-field.js', '/js/desk-keys.js', '/js/desk-scan.js', '/js/guide-frame.js',
     '/js/i18n.js', '/js/inventory-add.js', '/js/inventory-book.js', '/js/inventory-detail.js', '/js/inventory-edit.js', '/js/inventory-import.js', '/js/inventory-list.js',
     '/js/item-cost.js', '/js/item-jobs.js', '/js/item-kits.js', '/js/item-level.js', '/js/item-maintenance.js', '/js/item-panel.js', '/js/item-sds.js', '/js/item-units.js',

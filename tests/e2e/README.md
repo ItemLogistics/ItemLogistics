@@ -110,7 +110,7 @@ typed into "Where to" while a customer number is still being looked up, scans wh
 hand just before a scan, a sticker the detector reports in turns with the label, a carton's code, and the colours of the message.
 `t-look` checks what the look of the pages (#199) promises beyond the colours, in the light and in the dark theme: the ring
 around the entries of the user menu, the row of a suspended user, the stock number that shows a booking also while the stock
-is low, the public page in a frame of another site, and no movement with `prefers-reduced-motion`. `t-frame` checks the frame (#199): for every role each link and entry on
+is low, the stock bar, the states and the size of the buttons of the Terminal, the public page in a frame of another site, and no movement with `prefers-reduced-motion`. `t-frame` checks the frame (#199): for every role each link and entry on
 the desk and on a phone, signing out from both, no sideways scrolling at 360 px in German and English, the skip link, Escape, a window that gets
 narrow or wide while a menu is open, the menu at 899 and at 900 px, the end of a page and a message above the phone bar, a phone on its side
 (also the side navigation, the notice of a new version, and the desk field between the rounded sides of a large phone), and paper.

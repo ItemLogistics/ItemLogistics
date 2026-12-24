@@ -1,6 +1,6 @@
 // Terminal - a self-contained, touch-first checkout/consume screen.
 // Talks to the same JSON /api/inventory endpoints as the in-app scanner, but with its own
-// large-button DOM. Staff are limited to this page; Admin/Manager also get a Restock button.
+// large-button DOM. Admin and Manager also get a Restock button, Staff do not.
 // Its parts come before this file: the card of an item (terminal-item.js) and kits (terminal-kits.js). They use what is declared
 // here, so these names are global, and no other script of the page may declare one of them.
 
@@ -395,7 +395,7 @@ window.termStopScan = function () {
         videoEl.srcObject.getTracks().forEach(function (t) { t.stop(); });
         videoEl.srcObject = null;
     }
-    // The green scan button lives next to the search box and is always available,
+    // The camera button lives next to the search box and is always available,
     // so we only need to close the live-camera card here.
     $('term-scan-wrap').classList.add('d-none');
     $('term-app').classList.remove('term-camera');

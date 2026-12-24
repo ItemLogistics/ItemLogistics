@@ -53,11 +53,14 @@ function loadItem(item) {
         $('term-kit').classList.toggle('d-none', !kitsOn() && !(item.activeKitCheckouts || []).length);
         renderKitTerminal(item);
     } else if (isReusable) {
-        var html =
-            statCell(item.quantity, t('Total'), '') +
-            statCell(item.availableQuantity, t('Available'), 'text-success') +
-            statCell(outCount(item), t('Out'), 'text-warning');
-        if (item.lostCount > 0) html += statCell(item.lostCount, t('Lost'), 'text-danger');
+        // The stock bar (item-level.js), and the figures with its patterns, which say the same
+        var bar = levelHtml(item), sw = function (part) { return bar && '<i class="il-sw il-level-' + part + '"></i>'; };
+        var html = bar && '<div class="col-12 term-level">' + bar + (item.minimumQuantity > 0 ? '<span>' + sw('min') + t('Min Qty') + ' ' + item.minimumQuantity + '</span>' : '') + '</div>';
+        html += statCell(item.quantity, t('Total'), '') +
+            statCell(sw('on') + item.availableQuantity, t('Available'), outOfStock ? 'text-danger' : item.isLowStock ? 'text-warning' : 'text-success') +
+            statCell(sw('out') + outCount(item), t('Out'), '');
+        if (item.outForMaintenanceCount > 0) html += statCell(sw('maint') + item.outForMaintenanceCount, t('In maintenance'), '');
+        if (item.lostCount > 0) html += statCell(sw('lost') + item.lostCount, t('Lost'), 'text-danger');
         statsEl.innerHTML = html + checkLine(item);
         $('term-reusable').classList.remove('d-none');
         $('term-consumable').classList.add('d-none');
