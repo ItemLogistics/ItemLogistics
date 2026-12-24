@@ -206,10 +206,10 @@ test('the Clients page (#65 step 10f): no text of a client, the search or a mess
 });
 
 test('the Inventory page (#65 step 10h): no text of an item, a category, a tag, the search or the message adds structure, and each reads back', () => {
-    const VALUES = { name: 'n', sku: 's', location: 'l', category: 'c', tag: 't', choice: 'k', search: 'q', message: 'm' };
+    const VALUES = { name: 'n', sku: 's', location: 'l', category: 'c', tag: 't', choice: 'k', serial: 'z', search: 'q', message: 'm' };
     const page = (more: Partial<typeof VALUES>): string => {
         const v = { ...VALUES, ...more };
-        const row = { item: { ...reportItem('x'), name: v.name, sku: v.sku, location: v.location, category: v.category }, available: 3, low: true, inCheck: 1, tags: [v.tag], pictograms: ['Flammable'] };
+        const row = { item: { ...reportItem('x'), name: v.name, sku: v.sku, location: v.location, category: v.category }, available: 3, low: true, inCheck: 1, tags: [v.tag], serials: [v.serial], pictograms: ['Flammable'] };
         const list = { categories: [{ id: 1, name: v.choice, color: null, locationRequired: false, numberTemplateId: null }], rows: [row], total: 2, ownNumbers: true };
         const query = { search: v.search, category: 1, open: 1, message: `ok:${v.message}` };
         return join([...inventoryBody(ctx, { query, list, canWrite: true, today: DAY })]).toString();

@@ -11,9 +11,12 @@ const counter = start => names => Object.fromEntries(names.map(name => [name, st
 
 // One item, piece and record per case, by the name of the case
 export const U = {
-    item: counter(FIRST)(['checkout', 'bySku', 'out', 'checkin', 'checkinPart', 'lost', 'found', 'writeOff', 'move', 'link', 'linkPart', 'linked']),
-    unit: counter(60001)(['checkout', 'bySku', 'out', 'checkin', 'checkinPart', 'lost', 'found', 'writeOff', 'move', 'link', 'linkPart', 'linked', 'spare']),
-    record: counter(FIRST)(['out', 'checkin', 'checkinPart', 'lost', 'found', 'writeOff', 'link', 'linkPart', 'linked']),
+    item: counter(FIRST)(['checkout', 'bySku', 'out', 'checkin', 'checkinPart', 'lost', 'found', 'writeOff', 'move', 'link', 'linkPart', 'linked', 'read']),
+    unit: counter(60001)(['checkout', 'bySku', 'out', 'checkin', 'checkinPart', 'lost', 'found', 'writeOff', 'move', 'link', 'linkPart', 'linked', 'spare',
+        // The other pieces of read, which only the reads name
+        'read', 'readOut', 'readCheck', 'readLost', 'readRemoved']),
+    record: counter(FIRST)(['out', 'checkin', 'checkinPart', 'lost', 'found', 'writeOff', 'link', 'linkPart', 'linked', 'read', 'readOut', 'readBack', 'readCheck', 'readLost']),
+    place: counter(FIRST)(['shelf', 'own', 'check']),
 };
 
 export function setUpUnits({ dataDir }) {
@@ -29,14 +32,29 @@ export function setUpUnits({ dataDir }) {
         for (const [name, Quantity, counts] of [
             ['checkout', 3], ['bySku', 1], ['out', 2, { CheckedOutCount: 1 }], ['checkin', 2, { CheckedOutCount: 1 }], ['checkinPart', 4, { CheckedOutCount: 3 }],
             ['lost', 2, { CheckedOutCount: 1 }], ['found', 2, { LostCount: 1 }], ['writeOff', 2, { LostCount: 1 }], ['move', 2],
-            ['link', 1, { LostCount: 1 }], ['linkPart', 4, { CheckedOutCount: 3 }], ['linked', 3, { CheckedOutCount: 1 }],
+            ['link', 1, { LostCount: 1 }], ['linkPart', 4, { CheckedOutCount: 3 }], ['linked', 3, { CheckedOutCount: 1 }], ['read', 6, { CheckedOutCount: 3, LostCount: 1, Location: 'U shelf' }],
         ]) item(U.item[name], `U ${name}`, REUSABLE, Quantity, counts);
-        for (const name of Object.keys(U.item)) unit(name, `U-${name}`, name === 'writeOff' ? { LocationId: 2 } : {});
+        for (const name of Object.keys(U.item)) unit(name, `U-${name}`, { writeOff: { LocationId: 2 }, read: { LocationId: U.place.own } }[name] ?? {});
         add('ItemUnits', { Id: U.unit.spare, InventoryItemId: U.item.linked, SerialNumber: 'U-spare', SerialKey: 'U-SPARE', CreatedAt: T2, LeftStock: 0 });
         for (const name of ['out', 'checkin', 'lost', 'linked']) record(name, { UnitId: U.unit[name] });
         for (const name of ['found', 'writeOff']) record(name, { UnitId: U.unit[name], ...lost });
         record('checkinPart', { Quantity: 3, JobNumber: 'J-900' });
         record('linkPart', { Quantity: 3, JobNumber: 'J-900' });
         record('link', lost);
+        // One piece in each state, one out without a number since before they got theirs, and a loan that ended
+        for (const [name, Name] of [['shelf', 'U shelf'], ['own', 'U own shelf'], ['check', 'U check']]) add('Locations', { Id: U.place[name], Name });
+        add('CheckPlaces', { LocationId: U.place.check });
+        for (const name of ['readOut', 'readCheck', 'readLost', 'readRemoved'])
+            add('ItemUnits', {
+                Id: U.unit[name], InventoryItemId: U.item.read, SerialNumber: `U-${name}`, SerialKey: `U-${name}`.toUpperCase(), CreatedAt: T2, LeftStock: 0,
+                RetiredAt: name === 'readRemoved' ? T2 : null,
+            });
+        const read = (name, more) => record(name, { InventoryItemId: U.item.read, ...more });
+        read('read');
+        read('readBack', { UnitId: U.unit.readOut, CheckedInAt: T2 });
+        read('readOut', { UnitId: U.unit.readOut, CheckedOutAt: T2 });
+        read('readCheck', { UnitId: U.unit.readCheck, CheckedOutBy: 'In check: U check' });
+        add('CheckRecords', { CheckoutRecordId: U.record.readCheck, LocationId: U.place.check });
+        read('readLost', { UnitId: U.unit.readLost, ...lost });
     });
 }

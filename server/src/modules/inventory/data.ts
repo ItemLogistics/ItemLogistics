@@ -1,5 +1,5 @@
 // What the Inventory page shows (#65 step 10h, read only; IndexModel.OnGetAsync before): the items, or those a search
-// finds, narrowed to a category. The caller gives one read transaction (DbAccess.readPaged); items, tags and matches are
+// finds, narrowed to a category. The caller gives one read transaction (DbAccess.readPaged); items, tags, serial numbers and matches are
 // read in pages, so a long list leaves the event loop free. The rest is read in one go: the categories, the kits' members
 // and the safety data sheets.
 import { all, type Db } from '../../db/sqlite.ts';
@@ -12,6 +12,7 @@ import { formCategories, type FormCategory } from '../../stock/item-form.ts';
 import { int32, isLowStock, itemTags, reportItems, type ReportItem } from '../../stock/items.ts';
 import { matchingIds } from '../../stock/list.ts';
 import { ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
+import { serialNumbers } from '../../stock/units.ts';
 import type { ModuleMap } from '../registry.ts';
 import { addNames, pictogramNames } from './pictograms.ts';
 
@@ -42,6 +43,8 @@ export interface InventoryRow {
     readonly inCheck: number;
     /** By their Id */
     readonly tags: readonly string[];
+    /** The serial numbers of its pieces (#10) */
+    readonly serials: readonly string[];
     /** The hazards of its safety data sheets, the newest sheet first */
     readonly pictograms: readonly string[];
 }
@@ -78,13 +81,17 @@ export async function inventoryList(db: Db, query: InventoryQuery, { modules, ca
     const found = matching === null ? items : items.filter((i) => matching.has(i.id));
     const shown = query.category === null ? found : found.filter((i) => i.categoryId === query.category);
     const tags = await itemTags(db);
+    const serials = await serialNumbers(db);
     const inCheck = inCheckByItem(db);
     const hazards = modules['sds'] === true ? pictograms(db) : new Map<number, string[]>();
     return {
         categories, total: found.length,
         rows: shown.map((item) => {
             const free = available.of(item);
-            return { item, available: free, low: isLowStock(item, free), inCheck: inCheck.get(item.id) ?? 0, tags: tags.get(item.id) ?? NONE, pictograms: hazards.get(item.id) ?? NONE };
+            return {
+                item, available: free, low: isLowStock(item, free), inCheck: inCheck.get(item.id) ?? 0, tags: tags.get(item.id) ?? NONE,
+                serials: serials.get(item.id) ?? NONE, pictograms: hazards.get(item.id) ?? NONE,
+            };
         }),
         ownNumbers: canWrite && modules['numbers'] === true && numberTemplates(db).some((n) => n.kind === ITEM_NUMBER),
     };

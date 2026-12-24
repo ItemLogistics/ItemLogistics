@@ -1,7 +1,11 @@
 // The reads of the stock (#65 step 10b), answered as the .NET handlers answered them (Program.cs, JobEndpoints.cs and
 // NumberTemplateEndpoints.cs before 10b; the answers are recorded in tests/contract/expected):
 //   GET /api/inventory/status/{id:int}, GET /api/inventory/status?sku=   the status of an item (stock/status.ts); no such
-//                                    item: 200 without a body; no sku in the query: 400 without a body
+//                                    item: 200 without a body; no sku in the query: 400 without a body. By Id also with
+//                                    ?unit=, one of its pieces with a serial number (#10): none with that Id is as no
+//                                    such item, a value that is no number 400 without a body
+//   GET /api/inventory/units/{id:int}   the pieces of an item with a serial number (stock/unit-status.ts), and what is there
+//                                    without one; no such item: 200 without a body
 //   GET /api/inventory/item/{id:int}   the same for the item window, itemType as its name; no such item: 404 with a text
 //   GET /api/inventory/kit/status/{id:int}   the status, for the module kits
 //   GET /api/inventory/search?q=, GET /api/inventory/available, GET /api/scan?code=   the lists of stock/list.ts; a blank
@@ -20,10 +24,12 @@ import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
+import { bindQuery } from '../../lib/query.ts';
 import { jobHistory } from '../jobs/job-history.ts';
 import { idBySku, reusableItems, scanned, searchItems } from '../../stock/list.ts';
 import { CLIENT_NUMBER, freeNumbers, ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
 import { itemStatus } from '../../stock/status.ts';
+import { itemUnits } from '../../stock/unit-status.ts';
 import { language, roles } from '../../visitor.ts';
 import type { Texts } from '../texts/catalog.ts';
 
@@ -79,7 +85,12 @@ export function registerStockReadRoutes(app: Hono, db: DbAccess | null, texts: T
         }));
     });
 
-    ofItem('/api/inventory/status/:id', (c, id) => orNothing(c, read((d) => itemStatus(d, id))));
+    ofItem('/api/inventory/status/:id', (c, id) => {
+        const query = bindQuery(c.req.url, { unit: 'int?' });
+        return query === null ? empty(c, 400) : orNothing(c, read((d) => itemStatus(d, id, 'number', query.unit)));
+    });
+
+    ofItem('/api/inventory/units/:id', (c, id) => orNothing(c, read((d) => itemUnits(d, id))));
 
     ofItem('/api/inventory/item/:id', (c, id) => {
         const status = read((d) => itemStatus(d, id, 'name'));
