@@ -91,8 +91,8 @@ ok(await until(() => held(lamp) === 'Anna 1, @Returns 1'), 'the chosen one is in
 await page.click('#term-list-btn');
 
 // What the pages say
-await page.goto('/'); ok((await page.locator('.stat-card', { hasText: 'Checked Out' }).innerText()).includes('In check: 4'), 'dashboard');
-ok(!(await page.locator('#co-tbody').innerText()).includes('In check'), 'the dashboard lists people only');
+await page.goto('/'); ok((await page.locator('.il-sums a', { hasText: 'Checked Out' }).innerText()).includes('In check: 4'), 'dashboard');
+ok(!(await page.locator('#todo ul').filter({ has: page.locator('[data-note]') }).allInnerTexts()).join().includes('In check') && !(await page.locator('#co-rows').innerText()).includes('In check') && await page.locator('#todo [data-check]').count() > 0, 'the dashboard lists people only among the checkouts, and what is in check in a group of its own');
 await page.goto('/Reports?tab=checkout');
 const reported = page.locator('#checkout-table tr', { hasText: 'Check Drill' });
 ok((await reported.innerText()).includes('In check: Returns') && (await reported.locator('td').last().innerText()).trim() === '-', 'the report: in check, no days', await reported.innerText());
@@ -149,7 +149,7 @@ ok(await toggle(returns).isChecked() && (await page.innerText('#check-place-note
 const viewer = await signed('vic', 'en-US');
 await openItem(viewer, drill);
 ok((await viewer.innerText('#active-checkouts-list')).includes('In check: Returns') && !await viewer.locator('#active-checkouts-list button').count(), 'viewer: what is in check, without a button');
-await viewer.goto('/'); ok((await viewer.locator('.stat-card', { hasText: 'Checked Out' }).innerText()).includes('In check: 2'), 'viewer: the dashboard');
+await viewer.goto('/'); ok((await viewer.locator('.il-sums a', { hasText: 'Checked Out' }).innerText()).includes('In check: 2'), 'viewer: the dashboard');
 const before = held(drill), record = db('select r.Id from CheckoutRecords r join CheckRecords m on m.CheckoutRecordId=r.Id where r.CheckedInAt is null and r.InventoryItemId=?', drill)[0].Id;
 const list = { requestId: 'viewer-1', rows: [{ itemId: drill, quantity: 1, recordId: null, moveAll: false }], locationId: shelf, to: null, clientId: null, jobNumber: null };
 ok((await apiPost(viewer, '/api/scan/move', list)).status() === 403 && (await apiPost(viewer, '/api/scan/move', { ...list, requestId: 'viewer-2', locationId: returns })).status() === 403, 'viewer: no list');

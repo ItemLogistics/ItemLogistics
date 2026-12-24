@@ -99,6 +99,10 @@ do none of it.
 the search are an address that the back button and a reload keep, the arrow keys, Enter and the cursor after the item's window, a
 search without a hit that offers a new item of that name, the columns that fit from 1440 down to 360 px, buttons of 44 px on a
 phone, paper with every row and all ten columns, and a viewer without a button that changes something.
+`t-today` checks the overview (#199, #197): a return with and without a note, a double click that books once, a row somebody else has
+booked, a lost connection, the release from check, "Refill" and "Send Out" into the item's window, the arrow keys, a kit with two members
+that is one row and comes back as a whole, 101 overdue rows of which 100 are listed and the link shows the rest, an item away for
+maintenance that is not listed, the figures, a phone, and a Viewer without a button.
 `t-scan-window` checks "Scan several" in the scan window with a barcode scanner and a replaced barcode detector (#68): scans
 typed into "Where to" while a customer number is still being looked up, scans whose first keys come slowly, names typed by
 hand just before a scan, a sticker the detector reports in turns with the label, a carton's code, and the colours of the message.

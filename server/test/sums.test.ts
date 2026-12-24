@@ -71,9 +71,9 @@ test('the used items in the list of a client', async (t) => {
     assert.deepEqual(rows.map((r) => r.quantity), [TWICE]);
 });
 
-test('the three totals of the dashboard', async (t) => {
-    const s = await dashboardSummary(dbAccess(seeded(t).file), { now: NOW, hosted: false, unknown: 'Unknown' });
-    assert.deepEqual([s.totalQuantity, s.checkedOutCount, s.lostItemCount], [TWICE, TWICE, TWICE]);
+test('the two totals of the dashboard', async (t) => {
+    const s = await dashboardSummary(dbAccess(seeded(t).file), { now: NOW, zone: 'UTC', hosted: false, maintenance: true, unknown: 'Unknown' });
+    assert.deepEqual([s.totalQuantity, s.checkedOutCount], [TWICE, TWICE]);
 });
 
 test('every tab and file with such a total opens and shows it', async (t) => {

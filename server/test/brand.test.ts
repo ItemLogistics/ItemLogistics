@@ -136,7 +136,7 @@ test('contrast: text 4.5, icons and borders 3, in the light and in the dark them
 test('every coloured row or head of a table that a page uses has a ground of ours, or it stays light in the dark theme', () => {
     const used = new Set(['server/src', 'server/wwwroot/js'].flatMap(files).filter((path) => /\.[tj]s$/.test(path))
         .flatMap((path) => [...source(path).matchAll(/\btable-(primary|secondary|success|info|warning|danger|light|dark|active)\b/g)].map((m) => m[1]!)));
-    assert.ok(used.has('light') && used.has('warning'));
+    assert.ok(used.has('light'));
     for (const name of used) {
         const rules = [...CSS.site.matchAll(new RegExp(`(?:^|\\n)[^{}\\n]*\\.table-${name}\\b[^{}]*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join('');
         assert.match(rules, /--bs-table-bg:\s*var\(--/, `.table-${name}`);

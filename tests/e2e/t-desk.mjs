@@ -97,8 +97,8 @@ role(0);
   ok(await own.inputValue() === 'SFP-1G-LX' && await value() === '', 'a scan into an ordinary field stays there', [await own.inputValue(), await value()]);
 
   // ── Space, Enter and other keys that are not for the field ──
-  await at('/'); await p.locator('main button[onclick="openScannerModal(null)"]').focus(); await p.keyboard.press('Space');
-  ok(await until(() => p.locator(scanWindow).count()) && await value() === '', 'Space presses the button with the cursor');
+  await at('/'); await p.locator('#todo button.il-open').first().focus(); await p.keyboard.press('Space');
+  ok(await until(() => p.locator('#itemDetailModal.show').count()) && await value() === '', 'Space presses the button with the cursor');
   await at('/'); await p.locator(Q).focus(); await p.keyboard.press('Tab');
   const reached = await p.evaluate(() => document.activeElement.getAttribute('onclick')); await p.keyboard.press('Space');
   ok(reached === 'quickScan()' && await until(() => p.locator(scanWindow).count()), 'Tab leads from the field to its camera button, Space presses it', reached);

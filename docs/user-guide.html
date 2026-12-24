@@ -323,32 +323,32 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
 
     <section id="dashboard">
       <h2><i class="fa-solid fa-gauge-high"></i> Dashboard</h2>
-      <p>The Dashboard is the first screen you see after logging in. It gives a live snapshot of your inventory at a glance.</p>
+      <p>The Dashboard is the first page you see after logging in. It shows what there is <strong>to do today</strong>, and beside it what can be checked out.</p>
 
-      <h3>Stat cards</h3>
-      <p>Four cards across the top show key numbers at a glance:</p>
+      <h3>To do today</h3>
+      <p>Each row is one thing to do, the oldest first. A group is shown only while it has rows, and lists the first 100; the link below it shows all of them in the inventory.</p>
       <table>
-        <tr><th>Card</th><th>Shows</th></tr>
-        <tr><td><strong>Items</strong></td><td>Total number of distinct inventory items</td></tr>
-        <tr><td><strong>In Stock</strong></td><td>Sum of all item quantities</td></tr>
-        <tr><td><strong>Low Stock</strong></td><td>Number of items at or below their minimum quantity threshold</td></tr>
-        <tr><td><strong>Checked Out</strong></td><td>Total units of reusable items currently checked out. Below it, <strong>In check</strong> counts what waits at a <a href="#check-places">check place</a></td></tr>
+        <tr><th>Group</th><th>Shows</th><th>Button</th></tr>
+        <tr><td><strong>Overdue</strong></td><td>What has been out for more than 7 days, with the borrower and the job</td><td><strong>Check In</strong> books the return right away; <strong>Notes</strong> beside it adds a note first. A kit has <strong>Open kit</strong> instead, where all of it is checked in</td></tr>
+        <tr><td><strong>In check</strong></td><td>Pieces that wait at a <a href="#check-places">check place</a></td><td><strong>OK, back to stock</strong></td></tr>
+        <tr><td><strong>Expired or expiring soon</strong></td><td>Items with their expiry date</td><td>None</td></tr>
+        <tr><td><strong>Maintenance due</strong></td><td>Items whose maintenance is due, except those that are away for it already</td><td><strong>Send Out</strong> opens the maintenance of the item (Admin and Manager)</td></tr>
+        <tr><td><strong>Low Stock</strong></td><td>Items at or below their minimum quantity</td><td><strong>Refill</strong> opens the item, for consumables (Admin and Manager)</td></tr>
       </table>
-      <p>The <strong>Low Stock</strong> and <strong>Checked Out</strong> cards are clickable - click either one to jump straight to the matching report. The links to reports are shown only while <a href="#reports">Reports</a> is on.</p>
+      <p>Click the name in a row to open the item over the page. With the keyboard, the arrow keys move from row to row and Enter opens the item. A Viewer sees the same rows without the buttons.</p>
 
-      <h3>Available to Checkout panel</h3>
-      <p>Below the cards, above the other panels, is the <strong>Available to Checkout</strong> panel. It lists all reusable items that currently have units available. Use the filter box to search by name, category, or location. Use the page size dropdown and arrows at the bottom right to page through the list. Click <strong>Checkout</strong> on any row to open the scan dialog pre-loaded with that item so you can check it out right away.</p>
+      <h3>Figures</h3>
+      <p>At the top are the number of items, the pieces in stock, the items that are low, and the pieces that are checked out, with those in check below. <strong>Low Stock</strong> and <strong>Checked Out</strong> are links to these items in the inventory.</p>
 
-      <h3>Panels</h3>
-      <p>Below it are four live panels. Each has a <strong>View report</strong> or <strong>Full log</strong> link to the corresponding detailed report.</p>
+      <h3>Beside the list</h3>
       <table>
-        <tr><th>Panel</th><th>Shows</th></tr>
-        <tr><td><strong>Low Stock</strong></td><td>Items whose available quantity is at or below the minimum. Shows available qty and minimum qty side by side.</td></tr>
-        <tr><td><strong>Checked Out</strong></td><td>All active checkouts, without what is in check. Rows highlighted yellow have been out more than 7 days.</td></tr>
-        <tr><td><strong>Lost Items</strong></td><td>Items that have been marked lost, with the last person who had them and the date.</td></tr>
-        <tr><td><strong>Recent Activity</strong></td><td>The 10 most recent actions taken by any user: checkouts, check-ins, edits, imports, and more.</td></tr>
+        <tr><th>List</th><th>Shows</th></tr>
+        <tr><td><strong>Available to Checkout</strong></td><td>All reusable items with units available. Type a name, a category or a location to filter it. <strong>Checkout</strong> opens the scan window with that item</td></tr>
+        <tr><td><strong>Other checkouts</strong></td><td>What is out, but not overdue</td></tr>
+        <tr><td><strong>Lost Items</strong></td><td>What has been marked lost, with the last person who had it and the date</td></tr>
+        <tr><td><strong>Recent Activity</strong></td><td>The 10 most recent actions of all users: checkouts, check-ins, edits, imports, and more</td></tr>
       </table>
-      <p>Click any row in the Checked Out panel to open that item's detail screen directly, where you can check it back in right away.</p>
+      <p>The links <strong>View report</strong> and <strong>Full log</strong> lead to the detailed report. They are shown only while <a href="#reports">Reports</a> is on, to those who may open it.</p>
 
       <h3>Quick scan</h3>
       <p>The field <strong>Search or scan</strong> at the top of every page takes a barcode, a SKU or a name; see <a href="#barcode-scanning">Barcode Scanning</a>. Once an item is found you can check it out, check it in, consume, or restock it without leaving the Dashboard.</p>
@@ -557,7 +557,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       </ol>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
-        You can also check items in directly from the <strong>Checked Out</strong> panel on the Dashboard - click any row there to go straight to that item's detail screen.
+        You can also check in what is overdue directly on the <a href="#dashboard">Dashboard</a>, with the button in its row.
       </div>
       <p>Items that must be looked at before they go out again can wait at a <a href="#check-places">check place</a> first.</p>
       <h3>Marking as lost</h3>

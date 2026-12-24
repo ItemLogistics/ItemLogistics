@@ -1,31 +1,32 @@
-// The dashboard: the list "Available to Checkout" (paginated, from /api/inventory/available), the pagers of its
-// other lists, and the scan window on /?scan=1. Loaded by server/src/modules/dashboard/view.ts.
-// ── Available to Checkout (paginated) ────────────────────────────────────
-var availAllItems = [];
+// The overview: the list "Available to Checkout" (from /api/inventory/available, turned by pages), the pagers of its other
+// lists, and the scan window on /?scan=1. Its list "To do today" is in dashboard-todo.js. Loaded by
+// server/src/modules/dashboard/view/page.ts.
+// ── Available to Checkout ────────────────────────────────────────────────
+var availAllItems = null;    // null until they were read
 var availFilterStr = '';
 var availPage = 1;
 var availPageSize = 5;
+var availReads = 0;          // only the last answer counts
 
-function loadAvailableItems() {
-    showAvailState('loading');
+// Read again after a booking the list stays in sight until the answer is there
+window.loadAvailableItems = function () {
+    var mine = ++availReads;
+    if (!document.getElementById('avail')) return;    // there is no item yet
+    if (!availAllItems) showAvailState('loading');
     fetch('/api/inventory/available', { credentials: 'include' })
-        .then(function (r) { return r.json(); })
+        .then(function (r) { if (!r.ok) throw r.status; return r.json(); })
         .then(function (items) {
+            if (mine !== availReads) return;
             availAllItems = items || [];
-            var badge = document.getElementById('avail-count-badge');
-            if (badge) {
-                badge.textContent = availAllItems.length;
-                badge.classList.toggle('d-none', availAllItems.length === 0);
-            }
             renderAvailItems();
         })
-        .catch(function () { showAvailState('error'); });
-}
+        .catch(function () { if (mine === availReads) { availAllItems = null; showAvailState('error'); } });
+};
 
 window.filterAvailItems = function () {
     availFilterStr = (document.getElementById('avail-filter').value || '').trim().toLowerCase();
     availPage = 1;
-    renderAvailItems();
+    if (availAllItems) renderAvailItems();
 };
 
 window.changeAvailPageSize = function (val) {
@@ -39,55 +40,49 @@ window.changeAvailPage = function (delta) {
     renderAvailItems();
 };
 
-function renderAvailItems() {
-    var filtered = availAllItems.filter(function (item) {
-        if (!availFilterStr) return true;
-        return (item.name && item.name.toLowerCase().indexOf(availFilterStr) >= 0) ||
-               (item.categoryName && item.categoryName.toLowerCase().indexOf(availFilterStr) >= 0) ||
-               (item.location && item.location.toLowerCase().indexOf(availFilterStr) >= 0);
+// What is there now; the filter also finds what is not, so that nobody takes it for an item that is missing
+function availShown() {
+    return availAllItems.filter(function (item) {
+        if (!availFilterStr) return item.availableQuantity > 0;
+        return [item.name, item.categoryName, item.location].some(function (text) { return text && text.toLowerCase().indexOf(availFilterStr) >= 0; });
     });
-    var total = filtered.length;
-    var totalPages = Math.max(1, Math.ceil(total / availPageSize));
-    availPage = Math.min(Math.max(1, availPage), totalPages);
+}
+
+function renderAvailItems() {
+    var shown = availShown(), total = shown.length, mayBook = document.getElementById('avail').hasAttribute('data-can-book');
+    var pages = Math.max(1, Math.ceil(total / availPageSize));
+    availPage = Math.min(Math.max(1, availPage), pages);
     if (total === 0) { showAvailState('empty'); return; }
-    var start = (availPage - 1) * availPageSize;
-    var end = Math.min(start + availPageSize, total);
-    var pageItems = filtered.slice(start, end);
-    var tbody = document.getElementById('avail-tbody');
-    tbody.innerHTML = pageItems.map(function (item) {
-        var cat = item.categoryName
-            ? '<span class="badge" style="background:' + escHtml(item.categoryColor || '#6c757d') + '">' + escHtml(item.categoryName) + '</span>'
-            : '<span class="text-muted">—</span>';
-        var avClass = item.availableQuantity > 0 ? 'text-success' : 'text-muted';
-        var disabled = item.availableQuantity <= 0 ? ' disabled' : '';
-        return '<tr>' +
-            '<td class="py-1"><span class="fw-semibold">' + escHtml(item.name) + '</span>' +
-            (item.location ? '<div class="text-muted" style="font-size:.75rem">' + escHtml(item.location) + '</div>' : '') +
-            '</td><td class="py-1 small">' + cat + '</td>' +
-            '<td class="py-1 text-end fw-bold ' + avClass + '">' + item.availableQuantity + '</td>' +
-            '<td class="py-1 text-end"><button class="btn btn-sm btn-outline-success py-0 px-2"' + disabled + ' onclick="lookupById(' + item.id + ')">' + t('Checkout') + '</button></td>' +
-            '</tr>';
+    var start = (availPage - 1) * availPageSize, end = Math.min(start + availPageSize, total);
+    document.getElementById('avail-rows').innerHTML = shown.slice(start, end).map(function (item) {
+        var name = escHtml(item.name), free = Math.max(0, item.availableQuantity);
+        var below = [item.location, item.categoryName].filter(Boolean).map(function (text) { return '<span>' + escHtml(text) + '</span>'; }).join(' · ');
+        return '<li class="il-line"><button type="button" class="il-open" onclick="openItemModal(' + item.id + ')"><b>' + name + '</b><small>' + below + '</small></button>' +
+            '<b class="il-num' + (free ? '' : ' il-bad') + '" title="' + escHtml(t('Available')) + '">' + free + '</b>' +
+            (mayBook ? '<button type="button" class="btn il-btn"' + (free ? '' : ' disabled') + ' onclick="lookupById(' + item.id + ')" aria-label="' +
+                escHtml(t('Checkout')) + ': ' + name + '">' + escHtml(t('Checkout')) + '</button>' : '') + '</li>';
     }).join('');
     document.getElementById('avail-range-label').textContent = t('Showing {0}–{1} of {2}', start + 1, end, total);
-    document.getElementById('avail-page-label').textContent = availPage + ' / ' + totalPages;
     document.getElementById('avail-prev').disabled = availPage <= 1;
-    document.getElementById('avail-next').disabled = availPage >= totalPages;
+    document.getElementById('avail-next').disabled = availPage >= pages;
     showAvailState('results');
 }
 
 function showAvailState(state) {
     ['loading', 'error', 'empty', 'results'].forEach(function (s) {
-        var el = document.getElementById('avail-' + s);
-        if (el) el.classList.toggle('d-none', s !== state);
+        document.getElementById('avail-' + s).classList.toggle('d-none', s !== state);
     });
 }
 
+// ── The other lists ──────────────────────────────────────────────────────
+window.turnPages = function () {
+    if (document.getElementById('co-rows'))   pgInit('co-pg', 'co-rows', 10);
+    if (document.getElementById('lost-rows')) pgInit('lost-pg', 'lost-rows', 10);
+};
+
 document.addEventListener('DOMContentLoaded', function () {
     loadAvailableItems();
-    if (document.getElementById('ls-tbody'))   pgInit('ls-pg',   'ls-tbody',   5);
-    if (document.getElementById('co-tbody'))   pgInit('co-pg',   'co-tbody',   5);
-    if (document.getElementById('lost-tbody')) pgInit('lost-pg', 'lost-tbody', 5);
-    if (document.getElementById('act-list'))   pgInit('act-pg',  'act-list',   5);
+    turnPages();
 });
 
 if (new URLSearchParams(location.search).get('scan') === '1') {

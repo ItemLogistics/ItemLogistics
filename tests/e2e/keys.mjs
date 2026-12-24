@@ -1,4 +1,5 @@
-// keys.mjs: keys with the times a scanner sends them at, and clicks with those of a hand, for the parts of t-n7.mjs and t-item-view.mjs.
+// keys.mjs: keys with the times a scanner sends them at, and clicks with those of a hand, for t-today.mjs and the parts of
+// t-n7.mjs and t-item-view.mjs.
 // A scanner's keys carry the time the scanner sent them, 4 ms apart, as the page reads them (event.timeStamp). Typed
 // one by one through the browser's remote protocol, a busy test machine could put more than 50 ms between them, and
 // the page would rightly take the first keys as typed by a person (#68). So the keys go out with fixed time stamps.

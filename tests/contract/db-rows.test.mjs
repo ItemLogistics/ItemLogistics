@@ -232,7 +232,8 @@ test('signInRow: the Login rows of ActivityLogs and the login notices, nothing e
 
 test('removeRows (pages-data): the rows above the marks go, each counter back, and one the inserts made goes too', () => {
     const db = new DatabaseSync(':memory:');
-    const tables = ['ActivityLogs', 'Categories', 'CheckoutRecords', 'Clients', 'InventoryItems', 'KitComponents', 'Users'];
+    const tables = ['ActivityLogs', 'Categories', 'CheckoutRecords', 'Clients', 'InventoryItems', 'KitCheckouts', 'KitComponents', 'Locations',
+        'MaintenanceSchedules', 'MaintenanceVisits', 'Users'];
     for (const t of tables) db.exec(`CREATE TABLE ${t} (Id INTEGER PRIMARY KEY AUTOINCREMENT, V TEXT)`);
     db.exec('CREATE TABLE Sessions (Id INTEGER PRIMARY KEY, UserId INTEGER)');
     const add = t => db.prepare(`INSERT INTO ${t} (V) VALUES ('x')`).run();
@@ -247,7 +248,7 @@ test('removeRows (pages-data): the rows above the marks go, each counter back, a
     db.exec('INSERT INTO Sessions (UserId) VALUES (3), (1)');
     removeRows(db, marks);
     assert.deepEqual(counters(), was, 'KitComponents has no counter again, Clients is back at 2');
-    assert.deepEqual(tables.map(t => db.prepare(`SELECT count(*) AS n FROM ${t}`).get().n), [2, 2, 2, 1, 2, 0, 2]);
+    assert.deepEqual(tables.map(t => db.prepare(`SELECT count(*) AS n FROM ${t}`).get().n), [2, 2, 2, 1, 2, 2, 0, 2, 2, 2, 2]);
     assert.deepEqual(db.prepare('SELECT UserId FROM Sessions').all().map(r => r.UserId), [1]);
     db.close();
 });

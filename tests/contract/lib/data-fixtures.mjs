@@ -8,6 +8,8 @@
 // page every public item by category. So the rows are:
 //   - a checkout 3 days old and one 10 days old (the "> 7 days" row), one whose item row is gone ("Unknown"), one to a
 //     client whose last name is only white space; that one has a number, a phone, an address and a date of birth
+//   - what "To do today" has groups for: a piece in check for two days, a kit out for 9 days with two pieces, a consumable
+//     that has expired and one that will soon, and maintenance that is over, of an item that is there and of one that is away for it
 //   - two lost checkouts, with and without CheckedInAt, on fixed dates (UTC_TIMES)
 //   - a kit of two components where one limits how many can be built, a kit with a per-kit quantity of 0, a
 //     consumable at -3 inside a kit, a public kit, a public item without a category
@@ -43,7 +45,7 @@ export const UTC_TIMES = ['2025-03-03 14:05:09.1239', '2025-11-30 21:07:00', '20
 // The user with the hostile names, signed in as identity d-hostile (lib/writes.mjs) with the seed's password
 export const DATA_USERS = { 'd-hostile': HOSTILE.script };
 
-const TABLES = ['ActivityLogs', 'Categories', 'CheckoutRecords', 'Clients', 'InventoryItems', 'KitComponents', 'Users'];
+const TABLES = ['ActivityLogs', 'Categories', 'CheckoutRecords', 'Clients', 'InventoryItems', 'KitCheckouts', 'KitComponents', 'Locations', 'MaintenanceSchedules', 'MaintenanceVisits', 'Users'];
 const CONSUMABLE = 0, REUSABLE = 1, KIT = 2;
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const pad = n => String(n).padStart(2, '0');
@@ -108,6 +110,23 @@ function addRows(db, now) {
     const stove = item('D Stove Kit', KIT, 0);
     add('KitComponents', { KitItemId: stove, ComponentItemId: item('D Fuel', CONSUMABLE, -3, { MinimumQuantity: 1 }), Quantity: 1 });
 
+    // To do today, by the days of the seed's zone, which are what the page counts
+    const day = days => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(now.getTime() + days * DAY);
+    const meter = item('D Meter', REUSABLE, 2, { CheckedOutCount: 1 }), lift = item('D Lift', REUSABLE, 1, { OutForMaintenanceCount: 1 });
+    const held = checkout(meter, `${day(-2)} 11:00:00`, { CheckedOutBy: 'In check: D Returns' });
+    db.prepare('INSERT INTO CheckRecords (CheckoutRecordId, LocationId) VALUES (?, ?)').run(held, add('Locations', { Name: 'D Returns' }));
+    for (const InventoryItemId of [meter, lift])
+        add('MaintenanceSchedules', { InventoryItemId, LastMaintainedDate: day(-50), IntervalValue: 1, IntervalUnit: 1, UpdatedAt: T });
+    add('MaintenanceVisits', { InventoryItemId: lift, Quantity: 1, OutForMaintenanceAt: ago(DAY) });
+    item('D Salve', CONSUMABLE, 4, { ExpiryDate: day(-5), SKU: 'D-SALVE' });
+    item('D Glue', CONSUMABLE, 1, { ExpiryDate: day(10) });
+    const radio = item('D Radio', REUSABLE, 2, { CheckedOutCount: 2 }), radios = item('D Radio Kit', KIT, 0);
+    add('KitComponents', { KitItemId: radios, ComponentItemId: radio, Quantity: 2 });
+    const KitCheckoutId = add('KitCheckouts', {
+        KitItemId: radios, CheckedOutBy: 'Dana Data', Quantity: 1, CheckedOutAt: ago(9 * DAY + HOUR), IsLost: 0, JobNumber: 'D-7', NeedsReconciliation: 0,
+    });
+    checkout(radio, ago(9 * DAY + HOUR), { Quantity: 2, KitCheckoutId, JobNumber: 'D-7', Notes: 'D for the fair' });
+
     // The hostile rows: an item that is public, low on stock and checked out to the hostile client, in the hostile
     // category; a user (an admin, so the frame shows every menu) with hostile names
     const hostileItem = item(HOSTILE.scriptEnd, REUSABLE, 1,
@@ -148,7 +167,8 @@ export const markTables = (db, tables = TABLES) => Object.fromEntries(tables.map
 // counter back: to its value, or away when the table had none, as the inserts made one.
 export function removeRows(db, marks) {
     db.prepare('DELETE FROM Sessions WHERE UserId > ?').run(marks.Users.top);
-    for (const t of ['KitComponents', 'CheckoutRecords', 'ActivityLogs', 'InventoryItems', 'Clients', 'Categories', 'Users']) {
+    for (const t of ['KitComponents', 'CheckoutRecords', 'KitCheckouts', 'MaintenanceVisits', 'MaintenanceSchedules', 'ActivityLogs', 'InventoryItems', 'Locations', 'Clients',
+        'Categories', 'Users']) {
         db.prepare(`DELETE FROM ${t} WHERE Id > ?`).run(marks[t].top);
         if (marks[t].seq !== undefined) db.prepare('UPDATE sqlite_sequence SET seq = ? WHERE name = ?').run(marks[t].seq, t);
         else db.prepare('DELETE FROM sqlite_sequence WHERE name = ?').run(t);

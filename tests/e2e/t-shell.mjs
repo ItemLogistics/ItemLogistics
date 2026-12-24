@@ -140,7 +140,7 @@ async function signedIn(role, name) {
     ok(await page.waitForFunction(() => ['avail-results', 'avail-empty'].some(id => !document.getElementById(id).classList.contains('d-none')),
       null, { timeout: WAIT_MS }).then(() => true, () => false), `${name}: the dashboard loads the items to check out`);
     ok(!await page.locator(':is(#topnav, #menuModal) a[target=_blank]').count(), `${name}: no update link`);
-    await page.click('button[onclick="openScannerModal(null)"]');
+    await page.locator('#topnav [onclick^="quickScan"], #phone-bar [onclick^="quickScan"]').filter({ visible: true }).first().click();
     ok(await shown(page, '#scannerModal'), `${name}: the scan window opens from the dashboard`);
     w.at = 'scan shortcut'; await page.goto('/?scan=1');
     ok(await shown(page, '#scannerModal'), `${name}: the scan window opens by itself on /?scan=1`);
@@ -248,14 +248,14 @@ async function reportsOff() {
     setting('module.maintenance.enabled', 'true');
     const opened = await open(port, { locale: 'de-DE', onContext: c => watch(c, w) }); browser = opened.browser;
     const { page } = opened;
-    const places = db('select count(*) as n from Locations')[0].n, on = [8, 2, 2 + places, 3];
+    const places = db('select count(*) as n from Locations')[0].n, on = [6, 2, 2 + places, 3];
     const before = await counts(page);
     ok(JSON.stringify(before) === JSON.stringify(on), 'reports on: the links to them are there', { before, on });
     ok(await toggleReports(page, false), 'reports: switched off on the Settings page');
     const without = await counts(page);
     ok(without.every(n => n === 0), 'reports off: no page links to them', without);
     await page.goto('/');
-    ok(await page.locator('.stat-card').count() === 4 && !await page.locator('.stat-card[title], a .stat-card').count(), 'reports off: the cards of the dashboard stay, without a link');
+    ok(await page.locator('.il-sums > *').count() === 4 && await page.locator('.il-sums a[href^="/Inventory?state="]').count() === 2, 'reports off: the figures of the dashboard stay, their links lead to the inventory');
     await page.goto('/Settings?tab=locations');
     ok(await page.locator('#locs-tbody tr').count() === places, 'reports off: the locations are still listed');
     w.at = 'reports off'; w.refused = 404;     // the browser logs the refusals it asked for
