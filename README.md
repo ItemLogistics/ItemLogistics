@@ -9,7 +9,7 @@
 
 Inventory software for small teams, on your own Linux server, used in the browser.
 
-[![Release: v26.1223.1314-il](https://img.shields.io/badge/release-v26.1223.1314--il-0f5561.svg)](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases)
+[![Release: v26.1223.2006-il](https://img.shields.io/badge/release-v26.1223.2006--il-0f5561.svg)](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases)
 [![Server: Debian or Ubuntu](https://img.shields.io/badge/server-Debian%20%7C%20Ubuntu-444.svg)](docs/install.md#requirements)
 [![Languages: English and German](https://img.shields.io/badge/languages-English%20%7C%20German-444.svg)](#features)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -43,8 +43,8 @@ The pictures show made-up demo data.
 ## Features
 
 > [!NOTE]
-> This page describes the current state of the code. The release v26.1223.1314-il is the last one with .NET; the next one
-> runs without it.
+> This page describes the current state of the code. Some of it can be newer than the last release, whose notes name what is
+> in it.
 
 **Stock**
 - Reusable items: check out and check in, tracked per person or client. An item can be switched to consumable and back.
@@ -121,15 +121,15 @@ Installing, updating and going back are tested on Debian 13, Debian 12 and Ubunt
 2. On the server, in the folder with both files, check the package:
 
    ```bash
-   sha256sum -c itemlogistics-26.1223.1314-il-linux-x64.tar.gz.sha256   # put in the version you downloaded
+   sha256sum -c itemlogistics-26.1223.2006-il-linux-x64.tar.gz.sha256   # put in the version you downloaded
    ```
 
 3. Go on only if it says `OK`. Unpack the package and run its installer:
 
    ```bash
-   mkdir itemlogistics-26.1223.1314-il
-   tar -xzf itemlogistics-26.1223.1314-il-linux-x64.tar.gz -C itemlogistics-26.1223.1314-il
-   sudo sh itemlogistics-26.1223.1314-il/app/system/install.sh
+   mkdir itemlogistics-26.1223.2006-il
+   tar -xzf itemlogistics-26.1223.2006-il-linux-x64.tar.gz -C itemlogistics-26.1223.2006-il
+   sudo sh itemlogistics-26.1223.2006-il/app/system/install.sh
    ```
 
 4. The installer checks the server first and changes nothing if something is missing. It asks which networks the clients
