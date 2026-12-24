@@ -1,7 +1,7 @@
 // The Terminal, a 1:1 port of Terminal/Index.cshtml (#65 step 10f): a stripped-down, touch-first screen for front-desk and
-// shop-floor use, a page of its own (no frame). Staff accounts are limited to it; Admins and Managers can also reach it
-// from the main bar and, unlike Staff, may restock from here. terminal.js and its parts (terminal-*.js) fill it; the scripts keep
-// their order.
+// shop-floor use, a page of its own (no frame). Admins, Managers and Staff reach it from the main bar, and its home button
+// leads all of them back; only Admins and Managers may restock from here. terminal.js and its parts (terminal-*.js) fill it;
+// the scripts keep their order. Its style sheet (css/terminal.css) comes first in the body, after those of every page.
 import { accentAttribute, favicon } from '../../pages/accent.ts';
 import { APP_NAME, THEME_COLOR } from '../../pages/brand.ts';
 import { isInRole, type PageContext } from '../../pages/context.ts';
@@ -10,61 +10,6 @@ import { scanKeepKey } from '../../pages/layout/flags.ts';
 import { languageScripts, pwaScript, styleSheets } from '../../pages/layout/head.ts';
 import { languageLinks, tokenField } from '../../pages/layout/nav.ts';
 import { decodeRaw } from '../../signin/csrf.ts';
-
-const STYLE = html`<style>
-        /* Touch-first sizing: everything here is built for a finger on a tablet. */
-        html, body { height: 100%; }
-        body { overflow-x: hidden; }
-        #term-app { max-width: 720px; margin: 0 auto; padding: 1rem; }
-        .term-input { font-size: 1.4rem; padding: .75rem 1rem; height: auto; }
-        .term-btn { min-height: 64px; font-size: 1.2rem; font-weight: 600; border-radius: 14px; padding: .5rem 1rem;
-                    display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
-        /* Picker rows opt out of centering so their item text stays left-aligned. */
-        .term-btn.text-start { justify-content: flex-start; }
-        .term-btn-lg { min-height: 84px; font-size: 1.5rem; }
-        .term-stat { border-radius: 14px; padding: .75rem .5rem; }
-        .term-stat-value { font-size: 2rem; font-weight: 700; line-height: 1; }
-        .term-stat-label { font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }
-        .term-step-input { font-size: 2rem; font-weight: 700; text-align: center; height: 84px; }
-        .term-step-btn { min-width: 84px; min-height: 84px; font-size: 2rem; }
-        .term-card { border-radius: 18px; }
-        #term-scan-video { width: 100%; max-height: 320px; background: #000; border-radius: 14px; object-fit: cover; }
-        /* Scanning several, the camera stays on: the newest row of the list and its status line stay in sight below it, also
-           on a phone (360x640). The parts above it are closer together, the heading of the list is one line, a message takes
-           the place of the hint, and on a low phone screen the picture is lower and shows the whole frame. The stop button is a small one in the corner of
-           the picture, so that its middle, where the labels are aimed, stays free. The hint says how a label counts. */
-        #term-scan-hint { display: none; font-size: .85rem; line-height: 1.3; }
-        .term-listing #term-scan-hint { display: block; }
-        .term-listing #term-scan-wrap { margin-bottom: .5rem !important; }
-        .term-listing #term-scan-wrap .card-body { position: relative; padding: .5rem; }
-        .term-listing #term-scan-video { max-height: min(320px, 20vh); display: block; }
-        .term-listing #term-scan-stop { position: absolute; top: .5rem; right: .5rem; width: 52px !important; min-height: 52px; padding: 0;
-                                        margin: 0 !important; border-radius: 0 14px 0 14px; font-size: 1.5rem; }
-        .term-listing #term-scan-stop i { margin: 0 !important; }
-        .term-listing #term-scan-stop span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-        .term-camera.term-listing > .card, .term-camera.term-listing > .alert { margin-bottom: .5rem !important; }
-        .term-camera.term-listing > .card > .card-body { padding: .5rem .75rem; }
-        .term-camera.term-listing #term-alert { font-size: 1rem !important; padding: .5rem .75rem !important; }
-        .term-camera.term-listing #term-scan-wrap:has(~ #term-alert:not(.d-none)) #term-scan-hint { display: none; }
-        .term-camera.term-listing #term-list-box > :first-child { margin-bottom: .25rem !important; }
-        .term-camera.term-listing #term-list-box > :first-child > :first-child { font-size: 1.1rem !important; }
-        .term-camera.term-listing #term-list-box [data-act=clear] { min-height: 44px; font-size: 1rem; padding: .25rem .75rem; white-space: nowrap; }
-        @media (max-height: 720px) and (pointer: coarse) { .term-listing #term-scan-video { max-height: 15vh; object-fit: contain; } }
-        /* A very low window on a computer: a lower band of the picture. The scans the list did not take scroll in their box,
-           which is lower on a low screen, and lower still on a low window on a computer (the newest row stays in sight). */
-        @media (max-height: 600px) and (pointer: fine) { .term-listing #term-scan-video { max-height: 10vh; } }
-        .term-listing #term-alert { max-height: 12rem; overflow-y: auto; }
-        @media (max-height: 720px) { .term-listing #term-alert { max-height: 6rem; } }
-        /* The kit named in a message, with its button beside it: one line where it fits */
-        .term-listing #term-alert .scan-kit-line .term-btn { min-height: 48px; font-size: 1rem; padding: .25rem .75rem; }
-        @media (max-height: 720px) and (pointer: fine) {
-            .term-listing #term-alert { max-height: 4rem; }
-            .term-listing #term-alert .scan-kit-line .term-btn { min-height: 32px; padding: 0 .75rem; }
-        }
-        .term-co-item { font-size: 1.05rem; }
-        .client-list { max-height: 240px; }
-        .client-row { padding: .65rem .9rem; font-size: 1.1rem; }
-    </style>`;
 
 export function terminalPage(ctx: PageContext): Html {
     const { t, THtml } = ctx.texts;
@@ -95,9 +40,9 @@ export function terminalPage(ctx: PageContext): Html {
     <link rel="stylesheet" href="/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
     ${styleSheets(ctx)}
-    ${STYLE}
 </head>
 <body class="bg-body-tertiary">
+    <link rel="stylesheet" href="${a.asset('/css/terminal.css')}" />
     <div id="term-app">
 
         <!-- Header -->
@@ -105,7 +50,7 @@ export function terminalPage(ctx: PageContext): Html {
             <div class="d-flex align-items-center gap-2">
                 <i class="bi bi-upc-scan fs-3 text-primary"></i>
                 <div>
-                    <div class="fw-bold fs-5 lh-1">${t('Terminal')}</div>
+                    <div class="term-head fs-5 lh-1">${t('Terminal')}</div>
                     <div class="text-muted small">${user.name} · ${role}</div>
                     ${languageLinks(ctx, 'text-muted small text-decoration-none')}
                 </div>
@@ -131,7 +76,7 @@ export function terminalPage(ctx: PageContext): Html {
             <div class="card-body">
                 <div class="d-flex gap-2">
                     <input type="text" id="term-search-input" class="form-control term-input" placeholder="${t('Scan or type SKU or name…')}" autocomplete="off" autofocus />
-                    <button class="btn btn-success term-btn px-4" id="term-scan-btn" onclick="termStartScan()" title="${t('Scan with camera')}"><i class="bi bi-camera"></i></button>
+                    <button class="btn btn-outline-primary term-btn px-4" id="term-scan-btn" onclick="termStartScan()" title="${t('Scan with camera')}"><i class="bi bi-camera"></i></button>
                     <button class="btn btn-primary term-btn px-4" onclick="termSearch()" title="${t('Search')}"><i class="bi bi-search"></i></button>
                 </div>
                 <div id="term-for" class="mt-2"></div>
@@ -165,7 +110,7 @@ export function terminalPage(ctx: PageContext): Html {
             <div class="card-body">
                 <div class="d-flex align-items-start justify-content-between mb-2">
                     <div>
-                        <div id="term-item-name" class="fw-bold fs-3 lh-1"></div>
+                        <div id="term-item-name" class="term-head fs-3 lh-1"></div>
                         <div id="term-item-meta" class="text-muted"></div>
                     </div>
                     <span id="term-stock-badge" class="badge fs-6 d-none"></span>
@@ -209,7 +154,7 @@ export function terminalPage(ctx: PageContext): Html {
                         </button>
                     </div>
                     <div id="term-active" class="mt-3 d-none">
-                        <div class="fw-semibold fs-6 mb-1">${t('Currently out')}</div>
+                        <div class="term-head fs-6 mb-1">${t('Currently out')}</div>
                         <div id="term-active-list"></div>
                     </div>
                 </div>
@@ -266,7 +211,7 @@ export function terminalPage(ctx: PageContext): Html {
         <!-- Multiple matches picker -->
         <div id="term-picker" class="card term-card shadow-sm d-none">
             <div class="card-body">
-                <div class="fw-semibold fs-5 mb-2">${t('Select an item')}</div>
+                <div class="term-head fs-5 mb-2">${t('Select an item')}</div>
                 <div id="term-picker-list" class="d-grid gap-2"></div>
                 <button class="btn btn-outline-secondary term-btn w-100 mt-2" onclick="termReset()">${t('Cancel')}</button>
             </div>
@@ -283,6 +228,7 @@ export function terminalPage(ctx: PageContext): Html {
     <script src="${a.asset('/js/tag-input.js')}"></script>
     <script src="${a.asset('/js/location-card.js')}"></script>
     <script src="${a.asset('/js/unit-card.js')}"></script>
+    <script src="${a.asset('/js/item-level.js')}"></script>
     <script src="${a.asset('/js/check-in-undo.js')}"></script>
     <script src="${a.asset('/js/client-pick.js')}"></script>
     <script src="${a.asset('/js/scan-pieces.js')}"></script>

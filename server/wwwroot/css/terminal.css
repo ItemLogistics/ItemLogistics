@@ -1,0 +1,152 @@
+/* ── The Terminal (server/src/modules/terminal/view.ts), a page without the frame. Its colours and states are those of the
+   other pages (site.css, ui.css), its stock bar is that of the item window (item.css). What the scripts of the Terminal
+   write has Bootstrap's classes: how that looks here is at the end. ─── */
+
+/* Touch-first sizing: everything here is built for a finger on a tablet. */
+html, body { height: 100%; }
+body { overflow-x: hidden; }
+#term-app { max-width: 720px; margin: 0 auto; padding: 1rem; }
+.term-input { font-size: 1.4rem; padding: .75rem 1rem; height: auto; }
+.term-btn { min-height: 64px; font-size: 1.2rem; font-weight: 600; border-radius: 14px; padding: .5rem 1rem;
+            display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+/* Picker rows opt out of centering so their item text stays left-aligned. */
+.term-btn.text-start { justify-content: flex-start; }
+.term-btn-lg { min-height: 84px; font-size: 1.5rem; }
+.term-stat { border-radius: 14px; padding: .75rem .5rem; }
+.term-stat-value { font: 750 2rem/1 var(--il-font-head); font-feature-settings: "tnum"; }
+.term-stat-label { font-size: 13px; }
+.term-step-input { font: 750 2rem/1.5 var(--il-font-head); text-align: center; height: 84px; }
+.term-step-btn { min-width: 84px; min-height: 84px; font-size: 2rem; }
+.term-card { border-radius: 18px; }
+#term-scan-video { width: 100%; max-height: 320px; background: #000; border-radius: 14px; object-fit: cover; }
+/* Scanning several, the camera stays on: the newest row of the list and its status line stay in sight below it, also
+   on a phone (360x640). The parts above it are closer together, the heading of the list is one line, a message takes
+   the place of the hint, and on a low phone screen the picture is lower and shows the whole frame. The stop button is a small one in the corner of
+   the picture, so that its middle, where the labels are aimed, stays free. The hint says how a label counts. */
+#term-scan-hint { display: none; font-size: 12.5px; line-height: 1.3; }
+.term-listing #term-scan-hint { display: block; }
+.term-listing #term-scan-wrap { margin-bottom: .5rem !important; }
+.term-listing #term-scan-wrap .card-body { position: relative; padding: .5rem; }
+.term-listing #term-scan-video { max-height: min(320px, 20vh); display: block; }
+.term-listing #term-scan-stop { position: absolute; top: .5rem; right: .5rem; width: 52px !important; min-height: 52px; padding: 0;
+                                margin: 0 !important; border-radius: 0 14px 0 14px; font-size: 1.5rem; }
+.term-listing #term-scan-stop i { margin: 0 !important; }
+.term-listing #term-scan-stop span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.term-camera.term-listing > .card, .term-camera.term-listing > .alert { margin-bottom: .5rem !important; }
+.term-camera.term-listing > .card > .card-body { padding: .5rem .75rem; }
+.term-camera.term-listing #term-alert { font-size: 1rem !important; padding: .5rem .75rem !important; }
+.term-camera.term-listing #term-scan-wrap:has(~ #term-alert:not(.d-none)) #term-scan-hint { display: none; }
+.term-camera.term-listing #term-list-box > :first-child { margin-bottom: .25rem !important; }
+.term-camera.term-listing #term-list-box > :first-child > :first-child { font-size: 1.1rem !important; }
+.term-camera.term-listing #term-list-box [data-act=clear] { min-height: 44px; font-size: 1rem; padding: .25rem .75rem; white-space: nowrap; }
+@media (max-height: 720px) and (pointer: coarse) { .term-listing #term-scan-video { max-height: 15vh; object-fit: contain; } }
+/* A very low window on a computer: a lower band of the picture. The scans the list did not take scroll in their box,
+   which is lower on a low screen, and lower still on a low window on a computer (the newest row stays in sight). */
+@media (max-height: 600px) and (pointer: fine) { .term-listing #term-scan-video { max-height: 10vh; } }
+.term-listing #term-alert { max-height: 12rem; overflow-y: auto; }
+@media (max-height: 720px) { .term-listing #term-alert { max-height: 6rem; } }
+/* The kit named in a message, with its button beside it: one line where it fits */
+.term-listing #term-alert .scan-kit-line .term-btn { min-height: 48px; font-size: 1rem; padding: .25rem .75rem; }
+@media (max-height: 720px) and (pointer: fine) {
+    .term-listing #term-alert { max-height: 4rem; }
+    .term-listing #term-alert .scan-kit-line .term-btn { min-height: 32px; padding: 0 .75rem; }
+}
+.term-co-item { font-size: 1.05rem; }
+.client-list { max-height: 240px; }
+.client-row { padding: .65rem .9rem; font-size: 1.1rem; }
+
+/* ── Type ─── */
+.term-head, #term-kit .fw-semibold.mb-1:not(label, .alert *), #term-location-box > .fw-bold, #term-list-box .fs-5:not(.alert, [data-i] *) {
+    font-family: var(--il-font-head);
+    font-weight: 750 !important;
+    letter-spacing: -.01em;
+}
+#term-app [data-unit] .fs-5 { font-family: var(--il-font-head); }
+
+/* ── The stock bar, with the minimum named beside it; the figures below carry its patterns ─── */
+.term-level { display: flex; align-items: center; gap: 12px; }
+.term-level .il-level { flex: 1; margin: 5px 0; }
+.term-level > span { font-size: 13px; color: var(--il-mute); }
+#term-stats .il-sw { display: inline-block; }
+.term-level ~ [data-in-check]::before {
+    content: "";
+    display: inline-block;
+    width: 11px;
+    height: 14px;
+    margin-right: 7px;
+    border-radius: 2px;
+    background: var(--il-pick);
+    box-shadow: inset 0 0 0 1px var(--il-accent);
+    vertical-align: -2px;
+}
+
+/* ── Buttons: one main colour. Red takes stock away, or stops ─── */
+#term-app :is(.btn-success, .btn-warning) {
+    --bs-btn-color:                 #fff;
+    --bs-btn-bg:                    var(--il-fill);
+    --bs-btn-border-color:          var(--il-fill);
+    --bs-btn-hover-color:           #fff;
+    --bs-btn-hover-bg:              var(--il-fill-hover);
+    --bs-btn-hover-border-color:    var(--il-fill-hover);
+    --bs-btn-active-color:          #fff;
+    --bs-btn-active-bg:             var(--il-fill-active);
+    --bs-btn-active-border-color:   var(--il-fill-active);
+    --bs-btn-disabled-color:        #fff;
+    --bs-btn-disabled-bg:           var(--il-fill);
+    --bs-btn-disabled-border-color: var(--il-fill);
+}
+[data-bs-theme="dark"] #term-app :is(.btn-success, .btn-warning) { --bs-btn-border-color: var(--il-accent); }
+/* Bringing back stands below the checkout, or beside it in a row for each person: quiet, so that one button is the main one */
+#term-app :is(.term-co-item, [data-one], [data-lost]) .btn-success {
+    --bs-btn-color:                 var(--il-accent);
+    --bs-btn-bg:                    var(--il-sheet);
+    --bs-btn-border-color:          var(--il-edge);
+    --bs-btn-hover-color:           var(--il-accent);
+    --bs-btn-hover-bg:              var(--il-sunk);
+    --bs-btn-hover-border-color:    var(--il-accent);
+    --bs-btn-active-color:          var(--il-accent);
+    --bs-btn-active-bg:             var(--il-pick);
+    --bs-btn-active-border-color:   var(--il-ink);
+    --bs-btn-disabled-color:        var(--il-accent);
+    --bs-btn-disabled-bg:           var(--il-sheet);
+    --bs-btn-disabled-border-color: var(--il-edge);
+}
+
+/* ── States: an icon and a word. The messages of the list have no icon: they are kept to as few lines as can be ─── */
+#term-stock-badge, #term-location-box > .fw-bold .badge, #term-app .term-btn .badge:is(.bg-success, .bg-secondary) {
+    border-color: transparent !important;
+    background: none !important;
+}
+#term-stock-badge { flex: none; padding: 0; border: 0 !important; margin-left: 12px; line-height: 1.35; }
+:is(#term-stock-badge, #term-location-box > .fw-bold .badge, #term-app:not(.term-listing) > #term-alert, #term-kit-alert:not(:has(> div)), #term-app [data-unit] [data-state])::before {
+    display: inline-block;
+    margin-right: 7px;
+    font-family: bootstrap-icons;
+    font-weight: 400;
+    line-height: 1;
+    vertical-align: -.125em;
+}
+#term-stock-badge::before { content: "\f33b"; content: "\f33b" / ""; }
+#term-location-box > .fw-bold .badge::before { content: "\f28b"; content: "\f28b" / ""; }
+#term-app:not(.term-listing) > #term-alert::before, #term-kit-alert:not(:has(> div))::before { content: "\f33a"; content: "\f33a" / ""; }
+#term-app:not(.term-listing) > #term-alert.alert-success::before { content: "\f26b"; content: "\f26b" / ""; }
+#term-app:not(.term-listing) > #term-alert.alert-info::before { content: "\f431"; content: "\f431" / ""; }
+#term-app [data-unit] [data-state] { font-weight: 600; color: var(--il-mute); }
+#term-app [data-unit] [data-state="free"] { color: var(--il-ok); }
+#term-app [data-unit] [data-state="check"] { color: var(--il-info); }
+#term-app [data-unit] [data-state="lost"] { color: var(--il-bad); }
+[data-state="free"]::before { content: "\f26b"; content: "\f26b" / ""; }
+[data-state="out"]::before { content: "\f1c5"; content: "\f1c5" / ""; }
+[data-state="check"]::before { content: "\f28b"; content: "\f28b" / ""; }
+[data-state="lost"]::before { content: "\f623"; content: "\f623" / ""; }
+
+/* What is to know about the item on the card is a quiet note; only its icon has the colour of the state, and an alarm its border */
+#term-result .alert {
+    --bs-alert-color:        var(--il-ink);
+    --bs-alert-bg:           var(--il-sunk);
+    --bs-alert-border-color: var(--il-sunk);
+}
+#term-result .alert-danger { --bs-alert-border-color: var(--il-bad); }
+#term-result .alert-warning > .bi, #term-kit-alert::before { color: var(--il-warn); }
+#term-result .alert-danger > .bi, #term-kit-alert.alert-danger::before { color: var(--il-bad); }
+#term-result .alert-info > .bi    { color: var(--il-info); }

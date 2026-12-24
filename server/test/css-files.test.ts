@@ -12,8 +12,8 @@ import { layout } from '../src/pages/layout/index.ts';
 import { context, REPOSITORY_WEBROOT } from './pages-helpers.ts';
 
 const ORDER = ['site.css', 'accents.css', 'frame.css', 'parts.css', 'print.css', 'windows.css', 'ui.css', 'desk.css', 'item.css', 'phone.css'];
-/** Loaded by its own pages only, at the start of their body and so after the others (pages/sheet.ts, the pages of the reports, of the overview and of the inventory) */
-const OWN = ['dashboard.css', 'inventory.css', 'reports.css', 'settings.css'];
+/** Loaded by its own pages only, at the start of their body and so after the others (pages/sheet.ts, the pages of the reports, of the overview, of the inventory and the Terminal) */
+const OWN = ['dashboard.css', 'inventory.css', 'reports.css', 'settings.css', 'terminal.css'];
 const files = readdirSync(join(REPOSITORY_WEBROOT, 'css')).sort();
 
 test('no style sheet has more than 500 lines', () => {
@@ -48,7 +48,7 @@ test('every style sheet is linked, with its version, in one order: the colours f
     };
     for (const [name, page] of Object.entries(pages)) {
         const linked = [...page.toString().matchAll(/<link rel="stylesheet" href="([^"?]+)(\?v=[\w-]{43})?" \/>/g)];
-        assert.deepEqual(linked.map((m) => m[1]).filter((path) => !path!.startsWith('/lib/')), ORDER.map((name) => `/css/${name}`), name);
+        assert.deepEqual(linked.map((m) => m[1]).filter((path) => !path!.startsWith('/lib/')), [...ORDER, ...(name === 'terminal' ? ['terminal.css'] : [])].map((name) => `/css/${name}`), name);
         for (const m of linked) assert.equal(m[2] !== undefined, !m[1]!.startsWith('/lib/'), `${name}: ${m[0]}`);
         const early = [...page.toString().matchAll(/<link rel="preload" href="([^"]+)" as="font" type="font\/woff2" crossorigin \/>/g)].map((m) => m[1]);
         assert.deepEqual(early, ['/fonts/Inter-latin.woff2'], name);
