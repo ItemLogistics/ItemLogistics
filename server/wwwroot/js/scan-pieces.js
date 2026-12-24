@@ -20,7 +20,7 @@ window.scanPieces = (function () {
     }
     function choice(group) {
         return { id: group.id, ids: group.ids, check: group.check, checkedOutBy: group.checkedOutBy, checkedOutAt: group.checkedOutAt, jobNumber: group.jobNumber, quantity: 1,
-            label: group.check ? t('It was in check at {0}', group.check.name || '-') : t('This is the one from {0}', group.checkedOutBy) };
+            label: group.check ? t('It was in check at {0}', checkPlace(group) || '-') : t('This is the one from {0}', group.checkedOutBy) };
     }
 
     // It comes back from this checkout, or from the check: into check, or to its place, which a shelf changes for it alone

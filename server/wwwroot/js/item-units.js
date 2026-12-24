@@ -64,7 +64,7 @@
         const rows = isAll ? pieces : pieces.slice(0, FIRST);
         section().innerHTML = `<h3>${t('Serial numbers')}</h3>` + rows.map(u => `<div class="il-out" data-piece="${u.id}"><div class="il-out-say">
             <p><b>${esc(serialText({ unit: u }))}</b> <span data-state="${u.state}">${unitState(u)}</span>
-                ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(u.location || t('no location yet'))}</span></p>
+                ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(placeText(u) || t('no location yet'))}</span></p>
             ${u.state === 'free' && _canBook && s.availableQuantity > 0 ? `<div class="il-out-do"><button type="button" class="btn il-btn" data-choose="${u.id}">${t('Check Out')}</button></div>` : ''}</div></div>`).join('') +
             (rows.length < pieces.length ? `<button type="button" class="btn btn-link px-0" data-all>${t('Show all {0}', pieces.length)}</button>` : '') +
             (units.outWithout > 0 ? `<p class="text-muted mt-2" data-without>${tn(units.outWithout, '{0} piece is out without a serial number.', '{0} pieces are out without a serial number.')}</p>` : '');
@@ -273,7 +273,7 @@
         const { id, serialNumber } = answer, { quantity } = w.item, active = (w.item.serials?.active || 0) + 1;
         // What the server raises the quantity to when it is asked to (unit-edit.ts): to the number of numbers, or by a piece that had left it
         const own = !raise ? [quantity] : active > quantity ? [active] : answer.restored ? [quantity, quantity + 1] : [quantity];
-        w.pieces.push({ id, serialNumber, state: 'free', location: w.item.location, record: null });
+        w.pieces.push({ id, serialNumber, state: 'free', location: w.item.location, locationIn: w.item.locationIn, record: null });
         w.added = [id, ...w.added.filter(other => other !== id)];
         w.refused.delete('S/N ' + serialNumber);
         if (answer.restored) w.said.set(id, { text: t('S/N {0} is back with its history.', serialNumber) }); else w.said.delete(id);
@@ -357,7 +357,7 @@
         if (offers.length && w.item.availableQuantity > 0) offers.unshift(button('shelf', t('It was on the shelf')));
         return `<div class="il-out" data-piece="${u.id}"><div class="il-out-say">
             <p><b>${name}</b> <span data-state="${u.state}">${unitState(u)}</span>
-                ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(u.location || t('no location yet'))}</span></p>
+                ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(placeText(u) || t('no location yet'))}</span></p>
             ${open ? '' : `<div class="il-out-do">
                 <button type="button" class="btn il-btn il-btn-sq" data-act="rename" title="${t('Edit')}" aria-label="${t('Edit')}: ${name}"><i class="bi bi-pencil"></i></button>
                 ${u.state === 'free' ? `<button type="button" class="btn il-btn il-btn-sq" data-act="remove" title="${t('Remove')}" aria-label="${esc(t('Remove {0}', serialText({ unit: u })))}"><i class="bi bi-x-lg"></i></button>` : ''}</div>`}</div>

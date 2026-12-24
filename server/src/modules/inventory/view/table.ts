@@ -47,9 +47,10 @@ function availableCell({ THtml }: PageTexts, { item, available, states }: Invent
 
 const joined = (...texts: (string | null)[]): string => texts.filter((text) => !isBlank(text)).join(' · ');
 
-export function itemRow(texts: PageTexts, shown: InventoryRow): Html {
-    const { item } = shown;
-    const type = typeWord(texts, item.type);
+export function itemRow(ctx: PageContext, shown: InventoryRow): Html {
+    const { texts } = ctx, { item } = shown, place = ctx.place(item.location);
+    // A place inside others is long: both lines that show it wrap, so that nothing is cut
+    const type = typeWord(texts, item.type), wrap = place === (item.location ?? '') ? '' : ' text-wrap text-break';
     return html`
                     <tr class="inventory-row il-row" data-item-id="${item.id}"
                         data-search="${rowText(item, shown.tags, shown.serials)}">
@@ -57,13 +58,13 @@ export function itemRow(texts: PageTexts, shown: InventoryRow): Html {
                             <span class="il-inv-kind" title="${type}"><i class="bi bi-${icon(item.type)}" aria-hidden="true"></i><span class="visually-hidden">${type}</span></span>
                             <span class="il-inv-text">
                                 <span class="il-inv-title"><b title="${item.name}">${item.name}</b>${shown.pictograms.length === 0 ? '' : join(shown.pictograms.map((name) => pictogram(texts, name)).filter((p) => p !== null))}</span>
-                                <small class="il-inv-wide">${joined(item.sku, item.category)}</small><small class="il-inv-short">${joined(item.location, item.sku)}</small>
+                                <small class="il-inv-wide">${joined(item.sku, item.category)}</small><small class="il-inv-short${wrap}">${joined(place, item.sku)}</small>
                             </span>
                         </button></td>
                         <td class="il-c-type">${type}</td>
                         <td class="il-c-cat">${item.category ?? '-'}</td>
                         <td class="il-c-sku">${item.sku ?? '-'}</td>
-                        <td class="il-c-loc">${item.location ?? '-'}</td>
+                        <td class="il-c-loc${wrap}">${item.location === null ? '-' : place}</td>
                         <td class="il-c-qty">${item.quantity}</td>
                         ${availableCell(texts, shown)}
                         <td class="il-c-min">${item.minimum}</td>
@@ -93,8 +94,8 @@ export const noItems = ({ t }: PageTexts, canWrite: boolean): Html => html`
     </div>`;
 
 /** The table and its bar, and what the search field shows instead when no row has its text. */
-export function* itemTable({ texts }: PageContext, query: InventoryQuery, rows: readonly InventoryRow[], canWrite: boolean): Generator<Html> {
-    const { t } = texts, sort = sortOf(query.sort), words = columnWords(texts);
+export function* itemTable(ctx: PageContext, query: InventoryQuery, rows: readonly InventoryRow[], canWrite: boolean): Generator<Html> {
+    const { texts } = ctx, { t } = texts, sort = sortOf(query.sort), words = columnWords(texts);
     const head = SORT_KEYS.map((key) => {
         const on = key === sort.key;
         return html`
@@ -108,7 +109,7 @@ export function* itemTable({ texts }: PageContext, query: InventoryQuery, rows: 
             </tr>
         </thead>
         <tbody id="inv-tbody">`;
-    for (const r of rows) yield itemRow(texts, r);
+    for (const r of rows) yield itemRow(ctx, r);
     yield html`
         </tbody>
     </table>

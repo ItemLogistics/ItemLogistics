@@ -58,6 +58,12 @@ ok(numbers(ten) === codes('TEN').join(' ') && quantity(ten) === 10 && asks() ===
 ok(await hasCursor() && await page.inputValue('#edit-serial') === '' && await e.sounds() === Array(10).fill('ok').join(' '), 'the cursor stays, each scan sounds');
 ok(await e.block.locator('[data-piece]').count() === 10 && flat(await e.block.locator('[data-count]').innerText()) === 'With a serial number: 10 of 10' && flat(await e.row('').first().innerText()).startsWith('S/N TEN-10 On the shelf'), 'the list has them, the last one first', flat(await e.row('').first().innerText()));
 ok(await page.locator('#convert-type-btn').count() === 0 && (await page.innerText('#edit-type-display')).includes('Cannot convert: 10 pieces have a serial number.'), 'and the window says why it cannot be converted any more', flat(await page.innerText('#edit-type-display')));
+// A box on a rack (#23): both are named, on the number just entered and when the window is opened again
+db("insert into Locations (Name) values ('Nest Rack')"); db("insert into Locations (Name, ParentId) select 'Nest Box', Id from Locations where Name='Nest Rack'");
+const nest = add('Enter Nest', 'ENT-9', 2), where = 'S/N NST-1 On the shelf Nest Box, on Nest Rack'; db("update InventoryItems set Location='Nest Box' where Id=?", nest);
+await e.open(nest); await e.field.click(); await e.scan('NST-1'); ok(flat(await e.row('NST-1').innerText()).startsWith(where), 'a box on a rack: both are named beside the new number', flat(await e.row('NST-1').innerText()));
+await e.open(nest); ok(flat(await e.row('NST-1').innerText()).startsWith(where), 'and when the window is opened again', flat(await e.row('NST-1').innerText()));
+await e.open(ten);
 await page.screenshot({ path: shots + 'ten.png' });
 await page.fill('#edit-min-quantity', '2'); await e.saved(); ok(db('select MinimumQuantity m from InventoryItems where Id=?', ten)[0].m === 2 && quantity(ten) === 10, 'then Save, without "changed in the meantime"');
 

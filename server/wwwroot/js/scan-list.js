@@ -326,7 +326,7 @@
                 h('div', { class: 'd-flex align-items-start gap-2' },
                     h('div', { class: 'flex-grow-1 text-break' },
                         h('div', { class: 'fw-semibold fs-5 lh-sm' }, item.name),
-                        h('div', { class: 'text-muted small' }, [item.unit && 'S/N ' + item.unit.serialNumber, item.sku, item.unit ? item.unit.location : item.location].filter(Boolean).join(' · '))),
+                        h('div', { class: 'text-muted small' }, [item.unit && 'S/N ' + item.unit.serialNumber, item.sku, placeText(item.unit || item)].filter(Boolean).join(' · '))),
                     h('button', { type: 'button', class: look.remove, 'data-act': 'remove', title: t('Remove'), 'aria-label': t('Remove {0} from the list', pieces.title(item)) }, icon('bi-x-lg'))),
                 item.scanWarning ? h('div', { class: 'alert alert-warning py-1 px-2 my-1' }, icon('bi-exclamation-triangle-fill me-1'), item.scanWarning) : null,
                 maintenance ? h('div', { class: 'alert ' + maintenance.cls + ' py-1 px-2 my-1' }, icon('bi-tools me-1'), maintenance.text) : null,

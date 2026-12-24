@@ -36,6 +36,8 @@ export interface CheckoutRow {
     readonly sku: string | null;
     readonly kitName: string | null;
     readonly checkedOutBy: string;
+    /** The check place it is at while it is in check; null: that location is gone, or it is not in check */
+    readonly checkPlace: string | null;
     /** As stored, so in English for what is or was in check. */
     readonly storedBy: string;
     readonly clientId: number | null;
@@ -114,7 +116,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
         const state = standing(r);
         if (r.check !== null && state === 'Returned') return;
         if (show === 'All' || state === standingOf(show) || (show === 'Out' && state === 'In check')) add({
-            id: r.id, ...about(r, r.shelf), checkedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
+            id: r.id, ...about(r, r.shelf), checkedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), checkPlace: state === 'In check' ? r.check?.place ?? null : null, storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
             standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial,
         });
@@ -123,7 +125,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
         for (const { first, used } of uses(clientMovements(db, clientId))) {
             const names = about(first);
             add({
-                id: first.id, ...names, checkedOutBy: names.clientName ?? '', storedBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
+                id: first.id, ...names, checkedOutBy: names.clientName ?? '', checkPlace: null, storedBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
                 writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null,
             });
         }

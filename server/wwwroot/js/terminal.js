@@ -157,7 +157,7 @@ function showPicker(results, before) {
             : '';
         return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPick(' + r.id + (r.unit ? ', { id: ' + r.unit.id + ' }' : '') + ')">' +
             '<span class="fw-semibold">' + esc(r.name) + '</span>' + (r.unit ? '<span>' + esc(serialText(r)) + '</span>' : '') + avail +
-            (r.location ? '<span class="text-muted">' + esc(r.location) + '</span>' : '') +
+            (r.location ? '<span class="text-muted">' + esc(placeText(r)) + '</span>' : '') +
             tags +
             '</button>';
     }).join('');

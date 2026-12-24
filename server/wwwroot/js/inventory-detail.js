@@ -190,7 +190,7 @@ function showHead(s) {
     const badge = document.getElementById('modal-stock-badge'), isEmpty = inStock(s) <= 0;
     badge.className = `il-st ${isEmpty ? 'il-st-bad' : s.isLowStock ? 'il-st-warn' : 'd-none'}`;
     badge.innerHTML = `<i class="bi bi-exclamation-triangle"></i>${isEmpty ? t('Out of Stock') : t('Low Stock')}`;
-    document.getElementById('item-line').innerHTML = `<span class="fw-semibold"><i class="bi bi-geo-alt"></i>${esc(s.location || '-')}</span>` +
+    document.getElementById('item-line').innerHTML = `<span class="fw-semibold"><i class="bi bi-geo-alt"></i>${esc(placeText(s) || '-')}</span>` +
         (s.categoryName ? categoryPill(s) : '') + (s.sku ? `<span>${esc(s.sku)}</span>` : '') + tagPills(s);
     document.getElementById('modal-info-col').classList.remove('d-none');
 
@@ -256,7 +256,7 @@ function showStock(s) {
 function showDetails(s) {
     const show = (value, ...ids) => ids.forEach(id => document.getElementById(id).classList.toggle('d-none', !value));
     document.getElementById('modal-detail-sku').textContent = s.sku || '-';
-    document.getElementById('modal-detail-location').textContent = s.location || '-';
+    document.getElementById('modal-detail-location').textContent = placeText(s) || '-';
     document.getElementById('modal-detail-category').innerHTML = s.categoryName ? categoryPill(s) : '';
     show(s.categoryName, 'lbl-category', 'modal-detail-category');
     const expiry = s.itemType !== 'Reusable' && s.expiryDate;    // a consumable concern

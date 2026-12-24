@@ -7,6 +7,7 @@ import { MODULES, type ModuleMap } from '../src/modules/registry.ts';
 import { loadAssets } from '../src/pages/assets.ts';
 import { moduleScripts, webFile } from '../src/pages/module-scripts.ts';
 import { makeContext, type PageContext, type ShellContext, type ShellUser } from '../src/pages/context.ts';
+import type { Above } from '../src/stock/place-tree.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 export const REPOSITORY_WEBROOT = fileURLToPath(new URL('../wwwroot', import.meta.url));
@@ -52,13 +53,15 @@ export interface ContextOptions extends ShellOptions {
     readonly roles?: readonly string[];
     readonly modules?: ModuleMap;
     readonly currency?: string;
+    /** The places each location is in (#23) */
+    readonly above?: Above;
 }
 
 export function context(options: ContextOptions = {}): PageContext {
     const signed = options.user !== undefined && options.user !== null;
     return makeContext({ texts, assets }, {
         lang: options.lang ?? 'en', roles: signed ? options.roles ?? ['Admin'] : [], shell: shell(options),
-        modules: signed ? options.modules ?? allOn() : {}, currency: options.currency ?? '$',
+        modules: signed ? options.modules ?? allOn() : {}, currency: options.currency ?? '$', above: options.above,
     });
 }
 

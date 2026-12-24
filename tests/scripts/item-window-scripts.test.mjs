@@ -226,6 +226,7 @@ test('the serial numbers of an item are read only when it has some, and a late a
     const page = load(['site.js', ...ITEM_WINDOW, 'item-units.js', 'location-card.js', 'unit-card.js']), asked = [];
     page.document.getElementById = id => id === 'serials-section' ? list : null;    // a Viewer has no form
     page.apiGet = url => new Promise(answer => asked.push([url, answer]));
+    page.t = (text, ...values) => text.replace(/\{(\d+)\}/g, (_, i) => values[i]);
     page.keepCursor = () => {};
     const view = item => vm.runInContext('itemParts.find(part => part.module === "units").view', page)(item);
     const open = id => vm.runInContext(`_currentItemId = ${id}`, page), serials = { active: 1, withoutNumber: 0, outWithout: 0 };
@@ -236,6 +237,11 @@ test('the serial numbers of an item are read only when it has some, and a late a
     assert.deepEqual(asked.map(([url]) => url), ['/api/inventory/units/1', '/api/inventory/units/2']);
     asked[1][1](units('<B>')); await next; asked[0][1](units('A')); await slow;
     assert.deepEqual([list.innerHTML.includes('S/N &lt;B&gt;'), list.innerHTML.includes('S/N A'), list.innerHTML.includes('Shelf &lt;A&gt;'), list.innerHTML.includes('<button'), list.classList.hidden], [true, false, true, false, false], 'escaped, and no button for who may not book');
+    // Each with the places its own place is in (#23), and the check place it is at
+    open(4); const inBox = view({ id: 4, availableQuantity: 1, serials });
+    asked[2][1]({ outWithout: 0, pieces: [{ id: 1, serialNumber: 'A', state: 'free', location: 'Box <7>', locationIn: ['Shelf A'], record: null },
+        { id: 2, serialNumber: 'B', state: 'check', location: 'Shelf B', record: { checkedOutBy: 'x', check: { id: 9, name: 'Returns', locationIn: ['Shelf A'] } } }] }); await inBox;
+    for (const text of ['>Box &lt;7&gt;, on Shelf A<', '>Shelf B<', '>In check: Returns, on Shelf A<']) assert.ok(list.innerHTML.includes(text), text);
     open(3); await view({ id: 3, availableQuantity: 1 });
     assert.deepEqual([list.innerHTML, list.classList.hidden], ['', true]);
 });

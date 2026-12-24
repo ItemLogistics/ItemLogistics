@@ -41,7 +41,7 @@ function loadItemStatus(item) {
     currentItem = lastItem = cardItem = item;
     currentScannedSku = item.sku || null;
     document.getElementById('item-meta').textContent =
-        item.unit ? item.sku || '' : (item.location || '') + (item.sku ? ' · ' + item.sku : '');
+        item.unit ? item.sku || '' : placeText(item) + (item.sku ? ' · ' + item.sku : '');
     var editLink = document.getElementById('item-edit-link');
     editLink.href = '/Inventory/Edit?id=' + item.id;
     editLink.classList.remove('d-none');
