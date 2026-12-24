@@ -176,7 +176,7 @@ async function signedIn(role, name) {
       ok(id !== undefined, `${name}: a client added with the token of the frame`);
       if (id !== undefined) {
         await page.evaluate(([id, first]) => confirmDeleteClient(id, first), [id, first]); await page.waitForTimeout(400);
-        await Promise.all([page.waitForNavigation(), page.click('button[onclick="deleteClient()"]')]);
+        await Promise.all([page.waitForEvent('load'), page.click('button[onclick="deleteClient()"]')]);    // not the new address before it, which counts as a navigation too
         ok(!db('select Id from Clients where Id=?', id).length, `${name}: the client deleted again`);
       }
     }
