@@ -77,7 +77,8 @@ role(0);
   await scanKeys(p, 'SFP-10G-SR'); await settled(p);
   ok(await value() === '' && !await p.locator(scanWindow).count() && !await p.locator('#item-panel:not(.is-empty)').count(), 'a scan over another window does not reach the desk field');
 
-  // A scan while one window follows another: over the edit window nothing opens, and the scan is named; the one of an item takes it
+  // A scan while one window follows another: over the edit window nothing opens, and the scan is named; the one of an item takes it.
+  // On a slow computer the edit window may be open by then (__isLate): a scan over an open window is not named, as above
   const windows = () => p.evaluate(() => [...document.querySelectorAll('.modal.show')].map(w => w.id).join());
   const still = id => p.waitForFunction(id => { const m = bootstrap.Modal.getInstance(document.getElementById(id)); return m && m._isShown && !m._isTransitioning; }, id, { timeout: WAIT_MS });
   for (const ms of [20, 120, 250]) {
@@ -85,9 +86,9 @@ role(0);
     for (const [button, next] of [['btn-switch-edit', 'editItemModal'], ['edit-save-btn', 'itemDetailModal']]) {
       await p.evaluate(() => document.getElementById('toast-container').replaceChildren());
       await until(() => p.locator('#' + button).isEnabled()); await p.evaluate(id => { window.__left = new Promise(done => document.addEventListener('hide.bs.modal', () => done(), { once: true })); document.getElementById(id).click(); }, button);
-      await p.evaluate(ms => __left.then(() => new Promise(done => setTimeout(done, ms))), ms); await scanKeys(p, 'SFP-10G-SR'); await still(next); await settled(p);
+      await p.evaluate(([ms, id]) => __left.then(() => new Promise(done => setTimeout(done, ms))).then(() => { window.__isLate = null; window.addEventListener('keydown', () => { const m = bootstrap.Modal.getInstance(document.getElementById(id)); window.__isLate = !!m && m._isShown && !m._isTransitioning; }, { once: true, capture: true }); }), [ms, next]); await scanKeys(p, 'SFP-10G-SR'); await still(next); await settled(p);
       if (next === 'itemDetailModal') { ok(await view('SFP+ 10G SR') && await windows() === next, `a scan ${ms} ms after the edit window began to close: its item is shown`, await windows()); continue; }
-      ok(await until(() => p.locator('.toast', { hasText: 'SFP-10G-SR: Not taken. Scan it again.' }).count()) && await windows() === next, `a scan ${ms} ms after one window began to give way to the next (${next}): named, and no second window`, [await windows(), await p.locator('.toast').allInnerTexts()]);
+      ok(await until(async () => await p.evaluate(() => __isLate) || await p.locator('.toast', { hasText: 'SFP-10G-SR: Not taken. Scan it again.' }).count()) && await windows() === next, `a scan ${ms} ms after one window began to give way to the next (${next}): named, and no second window`, [await windows(), await p.locator('.toast').allInnerTexts()]);
     }
   }
 
