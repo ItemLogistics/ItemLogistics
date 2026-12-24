@@ -59,55 +59,6 @@
     text-overflow: ellipsis;
 }
 
-/* ── Stat cells of the scan window  ─────────────────── */
-
-.stat-cell {
-    flex: 0 0 auto;
-    width: 104px;
-    border: 1px solid var(--bs-border-color);
-    border-radius: 8px;
-    padding: .6rem .4rem;
-    background: var(--il-sheet);
-}
-
-.stat-cell-value {
-    font: 750 24px/1.15 var(--il-font-head);
-}
-
-.stat-cell-label {
-    font-size: 12.5px;
-    color: var(--il-mute);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* "More info" affordance under the product image */
-.more-info-btn {
-    width: 100%;
-    border: 1px dashed var(--bs-border-color);
-    background: var(--bs-tertiary-bg);
-    color: var(--bs-secondary-color);
-    font-size: 13px;
-    font-weight: 500;
-    border-radius: 6px;
-    padding: .35rem .5rem;
-    transition: border-color .12s ease, color .12s ease, background-color .12s ease;
-}
-
-.more-info-btn:hover {
-    border-color: var(--il-accent);
-    border-style: solid;
-    color: var(--il-accent);
-    background: var(--il-sheet);
-}
-
-/* Consume / restock stepper of the scan window */
-.stock-stepper .form-control {
-    font-weight: 600;
-}
-.stock-stepper .btn { font-weight: 700; }
-
 /* The stock number stands for a moment on red (it went down) or green (it went up). Not by "color" alone: a low stock has its
    own with !important, which no animation overrides */
 .stat-flash-up, .stat-flash-down { border-radius: 6px; }
@@ -122,93 +73,9 @@
     0%, 50% { background-color: var(--il-bad); -webkit-text-fill-color: var(--il-sheet); }
 }
 
-/* ── Product details (metadata) modal ────────── */
-
-.metadata-hero {
-    background: var(--bs-tertiary-bg);
-    border: 1px solid var(--bs-border-color);
-    border-radius: 10px;
-    padding: 1.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 140px;
-}
-
-.metadata-hero-img {
-    max-width: 100%;
-    max-height: 200px;
-    object-fit: contain;
-    border-radius: 6px;
-}
-
-.metadata-hero-placeholder {
-    font-size: 3rem;
-    color: var(--bs-secondary-color);
-    opacity: .35;
-}
-
-.metadata-field {
-    background: var(--il-sheet);
-    border: 1px solid var(--bs-border-color);
-    border-radius: 8px;
-    padding: .55rem .75rem;
-    height: 100%;
-}
-
-.metadata-field-label {
-    font-size: 12.5px;
-    color: var(--il-mute);
-    margin-bottom: .15rem;
-}
-
-.metadata-field-value {
-    font-size: .9rem;
-    color: var(--bs-body-color);
-    word-break: break-word;
-}
-
 /* Spinning refresh icon (metadata explorer) */
 .spin { animation: icon-spin .7s linear infinite; display: inline-block; }
 @keyframes icon-spin { to { transform: rotate(360deg); } }
-
-/* ── Item-type selection cards ───────────────── */
-
-.type-option {
-    display: flex;
-    align-items: center;
-    gap: .75rem;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: .75rem 1rem;
-    border: 1px solid var(--il-edge);
-    border-radius: 8px;
-    cursor: pointer;
-    transition: border-color .12s ease, background-color .12s ease;
-}
-
-.type-option > i {
-    font-size: 1.4rem;
-    line-height: 1;
-    color: var(--bs-secondary-color);
-    flex-shrink: 0;
-}
-
-.type-option:hover { border-color: var(--il-accent); }
-
-.btn-check:checked + .type-option {
-    border-color: var(--il-accent);
-    background-color: var(--il-pick);
-    box-shadow: inset 0 0 0 1px var(--il-accent);
-}
-
-.btn-check:checked + .type-option > i { color: var(--il-accent); }
-
-.btn-check:focus-visible + .type-option {
-    outline: 3px solid var(--il-ring);
-    outline-offset: 2px;
-}
 
 /* ── Cards ───────────────────────────────────── */
 
@@ -217,4 +84,3 @@
 
 .activity-item:last-child { border-bottom: none !important; }
 .min-vh-100 { min-height: 100vh; }
-

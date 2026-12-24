@@ -1,6 +1,4 @@
-// What the parts of a signed-in visitor's frame show or hide, worked out once per page (_Layout.cshtml's _canWrite,
-// _canBookList and the module map), and the two signs of the stock buttons' help text.
-import { html } from '../html.ts';
+// What the parts of a signed-in visitor's frame show or hide, worked out once per page: what the role may do and the modules.
 import { isInRole, type PageContext } from '../context.ts';
 
 export interface FrameFlags {
@@ -31,7 +29,3 @@ export function frameFlags(ctx: PageContext): FrameFlags {
 
 /** The key under which a device keeps the account's open "Scan several" bookings (scan-list-core.js); the sign-out forms name it, so that signing out forgets them. */
 export const scanKeepKey = (account: string): string => `it-scan-open-${account}`;
-
-/** The minus and plus of "Tap {0} to consume, {1} to add stock." */
-export const MINUS = html`<span class="text-danger fw-semibold">−</span>`;
-export const PLUS = html`<span class="text-success fw-semibold">+</span>`;

@@ -32,7 +32,7 @@ var windowUsed        = -Infinity; // when it last looked something up or had a 
 
 if (!window.isSecureContext) {
     document.getElementById('scanner-idle-label').textContent = t('Tap to take a photo of the barcode');
-    scanBtn.innerHTML = '<i class="bi bi-camera me-1"></i> ' + t('Open Camera');
+    scanBtn.innerHTML = '<i class="bi bi-camera"></i>' + t('Open Camera');
 }
 
 window.openScannerModal = function (sku) {
@@ -168,7 +168,7 @@ window.resetScanner = function () {
 
 // ── The client everything is booked on ───────────────────────────────────
 var picked = clientPick(document.getElementById('scan-for'), {
-    button: 'btn btn-sm btn-link p-0', bar: 'mb-0 py-2 px-3', ask: 'd-flex gap-1', input: 'form-control form-control-sm', close: 'btn btn-sm btn-outline-secondary'
+    button: 'btn btn-link p-0', bar: 'mb-0 py-2 px-3', ask: 'il-join', input: 'form-control', close: 'btn il-btn il-btn-sq'
 }, {
     changed: function (client) {
         if (client) pickNo = lookupNo;
@@ -293,7 +293,7 @@ function showLocation(location) {
     box.classList.remove('d-none');
     var item = lastItem, no = lookupNo, mine = unbooked;
     showLocationCard(box, location, item,
-        { title: 'fw-bold fs-5', move: 'btn btn-primary w-100', row: 'btn btn-sm btn-outline-secondary text-start' },
+        { title: 'fw-bold fs-5', move: 'btn il-btn il-btn-go w-100', row: 'btn il-btn text-start' },
         {
             open: lookupById, scans: scans,
             moved: function (message) {
@@ -321,17 +321,13 @@ function showPickDialog(results, query, before) {
     var picker = document.getElementById('search-results-picker');
     picker.classList.remove('d-none');
     document.getElementById('search-results-list').innerHTML = results.map(function (r) {
-        if (r.contents) return '<button class="btn btn-sm btn-outline-secondary w-100 text-start mb-1 py-1" onclick="pickListedLocation()">' +
-            '<i class="bi bi-geo-alt me-1"></i><span class="fw-semibold">' + escHtml(r.name) + '</span></button>';
-        if (r.displayName) return '<button class="btn btn-sm btn-outline-secondary w-100 text-start mb-1 py-1" onclick="pickListedClient()">' +
-            '<i class="bi bi-person me-1"></i><span class="fw-semibold">' + escHtml(r.displayName) + '</span></button>';
-        var avail = r.availableQuantity > 0
-            ? '<span class="badge bg-success ms-1">' + t('{0} avail', r.availableQuantity) + '</span>'
-            : '<span class="badge bg-secondary ms-1">' + t('{0} avail', 0) + '</span>';
-        return '<button class="btn btn-sm btn-outline-secondary w-100 text-start mb-1 py-1" onclick="lookupById(' + r.id + (r.unit ? ', { id: ' + r.unit.id + ' }' : '') + ')">' +
-            '<span class="fw-semibold">' + escHtml(r.name) + '</span>' + avail +
-            (r.location ? '<span class="text-muted ms-2 small">' + escHtml(r.location) + '</span>' : '') +
-            '</button>';
+        if (r.contents) return '<button type="button" class="btn il-btn text-start" onclick="pickListedLocation()">' +
+            '<i class="bi bi-geo-alt"></i><span>' + escHtml(r.name) + '</span></button>';
+        if (r.displayName) return '<button type="button" class="btn il-btn text-start" onclick="pickListedClient()">' +
+            '<i class="bi bi-person"></i><span>' + escHtml(r.displayName) + '</span></button>';
+        return '<button type="button" class="btn il-btn text-start" onclick="lookupById(' + r.id + (r.unit ? ', { id: ' + r.unit.id + ' }' : '') + ')">' +
+            '<span>' + escHtml(r.name) + '</span>' + (r.location ? '<span class="il-pick-say">' + escHtml(r.location) + '</span>' : '') +
+            '<span class="il-pick-say ms-auto">' + t('{0} avail', Math.max(0, r.availableQuantity)) + '</span></button>';
     }).join('');
 }
 
@@ -382,8 +378,8 @@ clientField(document.getElementById('checkout-client-input'), document.getElemen
 // ── Scan several (scan-several.js), for those who may book ──────────────────
 var listBox = document.getElementById('scan-list-box'), actionAlert = document.getElementById('scanner-action-alert');
 var scans = listBox && scanSeveral(listBox,
-    { btn: 'btn btn-outline-primary', chosen: 'btn btn-primary', remove: 'btn btn-outline-danger px-3',
-      input: 'form-control', big: 'btn btn-primary btn-lg w-100 mt-2', close: 'btn btn-outline-secondary px-3' },
+    { btn: 'btn il-btn', chosen: 'btn il-btn il-btn-go', remove: 'btn il-btn il-btn-sq il-btn-risk',
+      input: 'form-control', big: 'btn il-btn il-btn-go w-100 mt-2', close: 'btn il-btn il-btn-sq' },
     {
         alert: showActionAlert, hide: function () { actionAlert.classList.add('d-none'); }, alertBox: actionAlert,
         picked: picked, field: skuInput, active: isOnTop,
@@ -404,7 +400,7 @@ var scans = listBox && scanSeveral(listBox,
             modalEl.classList.toggle('scan-listing', on);
             document.getElementById('scan-for').classList.toggle('d-none', on);    // "Where to" of the list says to whom
             var button = document.getElementById('scan-list-btn');
-            button.className = 'btn btn-sm w-100 mt-2 ' + (on ? 'btn-primary' : 'btn-outline-primary');
+            button.className = 'btn il-btn w-100 mt-2' + (on ? ' il-btn-go' : '');
             button.setAttribute('aria-pressed', String(on));
             document.getElementById('scan-list-text').textContent = on ? t('One at a time') : t('Scan several');
             document.getElementById('scanner-hint').textContent = on ? t('Hold the labels in front of the camera one after the other. Each counts once while it stays in the picture. For one more piece, take it out of the picture briefly.') : t('Point the camera at the barcode');

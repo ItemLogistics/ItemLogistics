@@ -2,7 +2,7 @@
 // node --test tests/contract/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changedBodies, compareFile, compareNames, comparePart, compareShells, compareValue, lineChanges } from './only-frame.mjs';
+import { changedBodies, compareBodies, compareFile, compareNames, comparePart, compareShells, compareValue, lineChanges } from './only-frame.mjs';
 
 const print = (shell, body = 'b1') => ({ status: 200, type: 'text/html', fingerprint: { shell, body, scripts: 's1', page: { title: 'T' } } });
 const digest = (nav, buttons) => ({ status: 200, body: { title: 'T', nav, forms: [], headings: [], tabs: [], buttons } });
@@ -100,10 +100,24 @@ test('the lines a shell lost and gained', () => {
 });
 
 test('an answer may have a member more only if the list has it, beside the member it goes with; its other values stay', () => {
-    const now = (was, is) => compareValue(was, is, new Map()), item = { id: 1, metadataDescription: null, quantity: 2 };
+    const now = (was, is) => compareValue(was, is, new Map(), ENTRIES, '', { members: { description: 'metadataDescription' } }), item = { id: 1, metadataDescription: null, quantity: 2 };
     assert.deepEqual(now({ body: item }, { body: { id: 1, description: 'x', metadataDescription: null, quantity: 2 } }), []);
     assert.deepEqual(now({ body: item }, { body: { id: 1, description: 'x', metadataDescription: null, quantity: 3 } }), ['body.quantity changed']);
     assert.deepEqual(now({ body: { id: 1 } }, { body: { id: 1, description: 'x' } }), ['body: other fields']);
     assert.deepEqual(now({ body: item }, { body: { ...item, other: 1 } }), ['body: other fields']);
     assert.deepEqual(now({ body: item }, { body: { id: 1, metadataDescription: null } }), ['body: other fields']);
+});
+
+test('a body is replaced by one other, and only what BODY_KEPT leaves out of it may differ; without it no body changes', () => {
+    const page = (list, windows) => `<main>\n${list}\n<div class="modal" id="addItemModal">\n${windows}\n</div>`;
+    const texts = { b1: page('list', 'old'), b2: page('list', 'new'), b3: page('other list', 'new'), v1: '<main>\nread only', v2: '<main>\nread only now' };
+    const problems = (now, kept) => { const shells = Object.assign(new Map(), { bodies: new Map() });
+        const inFile = compareFile('pages.json', JSON.stringify(WAS), JSON.stringify({ ...WAS, ...now }), shells);
+        return [...inFile, ...compareBodies(shells.bodies, name => texts[name], kept)]; };
+    const all = (body) => ({ 'a|admin|en': print('old1', body), 'b|admin|en': print('old1', body), 'c|viewer|en': { answer: print('old2', body), rows: {} } });
+    assert.deepEqual(problems(all('b2')), []);
+    assert.match(problems(all('b3')).join(), /b1 became b3: not only its windows changed/);
+    assert.match(problems(all('b2'), null).join(), /not only its windows/);
+    assert.match(problems({ 'a|admin|en': print('old1', 'b2') }).join(), /b1 became b2 and b1/);
+    assert.match(compareBodies(new Map([['v1', new Set(['v2'])]]), name => texts[name]).join(), /not only its windows/, 'a page without windows stays as it is');
 });

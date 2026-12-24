@@ -57,7 +57,7 @@ function openUpcLookup(skuInputId, nameInputId, matchedInputId, sourceInputId, b
                     '<div class="flex-grow-1 min-w-0">' +
                     '<div class="d-flex align-items-center gap-2 mb-1 flex-wrap">' +
                     '<strong>' + _upcEsc(r.name) + '</strong>' +
-                    '<span class="badge bg-secondary">' + _upcEsc(label) + '</span>' +
+                    '<span class="text-muted">' + _upcEsc(label) + '</span>' +
                     '</div>' +
                     (r.brand ? '<div class="text-muted small">' + t('Brand: {0}', _upcEsc(r.brand)) + '</div>' : '') +
                     (r.category ? '<div class="text-muted small">' + t('Category: {0}', _upcEsc(r.category)) + '</div>' : '') +
@@ -65,7 +65,7 @@ function openUpcLookup(skuInputId, nameInputId, matchedInputId, sourceInputId, b
                     (r.weight ? '<div class="text-muted small">' + t('Weight: {0}', _upcEsc(r.weight)) + '</div>' : '') +
                     (desc ? '<div class="text-muted small mt-1" style="max-height:60px;overflow:hidden">' + _upcEsc(desc) + '</div>' : '') +
                     '</div>' +
-                    '<button type="button" class="btn btn-sm btn-primary flex-shrink-0 align-self-center" onclick="applyUpcMatch(' + i + ')">' + t('Use This') + '</button>' +
+                    '<button type="button" class="btn il-btn flex-shrink-0 align-self-center" onclick="applyUpcMatch(' + i + ')">' + t('Use This') + '</button>' +
                     '</div></div>';
             }).join('');
         })

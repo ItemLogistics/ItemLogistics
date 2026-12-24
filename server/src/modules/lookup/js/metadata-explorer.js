@@ -41,18 +41,18 @@ function mdRowHtml(r) {
     var fetched = r.fetchedAt ? new Date(r.fetchedAt).toLocaleDateString(APP_LOCALE) : '-';
     return `<tr id="md-row-${r.id}">
         <td class="text-nowrap">
-            <button class="btn btn-sm btn-outline-primary" title="${escHtml(t('Refresh from source'))}" onclick="mdRefresh(this)" data-id="${r.id}"><i class="bi bi-arrow-clockwise"></i></button>
-            <button class="btn btn-sm btn-outline-danger" title="${escHtml(t('Delete'))}" onclick="mdDelete(this)" data-id="${r.id}" data-name="${escHtml(r.name || '')}"><i class="bi bi-trash"></i></button>
+            <button type="button" class="btn il-btn il-btn-sq" title="${escHtml(t('Refresh from source'))}" aria-label="${escHtml(t('Refresh from source'))}" onclick="mdRefresh(this)" data-id="${r.id}"><i class="bi bi-arrow-clockwise"></i></button>
+            <button type="button" class="btn il-btn il-btn-sq il-btn-risk" title="${escHtml(t('Delete'))}" aria-label="${escHtml(t('Delete'))}" onclick="mdDelete(this)" data-id="${r.id}" data-name="${escHtml(r.name || '')}"><i class="bi bi-trash"></i></button>
         </td>
         <td>${img}</td>
         <td class="text-muted small text-nowrap">${escHtml(r.barcode || '-')}</td>
-        <td><span class="badge bg-secondary">${escHtml(label)}</span></td>
+        <td class="small text-nowrap">${escHtml(label)}</td>
         <td class="md-cell-name">${escHtml(r.name || '-')}</td>
         <td class="md-cell-brand small">${escHtml(r.brand || '-')}</td>
         <td class="md-cell-category small">${escHtml(r.category || '-')}</td>
         <td class="md-cell-size small">${escHtml(r.size || '-')}</td>
         <td class="md-cell-weight small">${escHtml(r.weight || '-')}</td>
-        <td class="text-end">${r.linkedCount > 0 ? `<span class="badge bg-info text-dark">${r.linkedCount}</span>` : '<span class="text-muted">0</span>'}</td>
+        <td class="text-end">${r.linkedCount > 0 ? `<b>${r.linkedCount}</b>` : '<span class="text-muted">0</span>'}</td>
         <td class="text-muted small text-nowrap">${escHtml(fetched)}</td>
     </tr>`;
 }
@@ -85,9 +85,9 @@ async function mdRefresh(btn) {
 function mdDelete(btn) {
     if (btn.dataset.armed !== '1') {
         btn.dataset.armed = '1';
-        btn.classList.remove('btn-outline-danger');
-        btn.classList.add('btn-danger');
-        btn.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>' + t('Confirm');
+        btn.classList.remove('il-btn-sq');
+        btn.innerHTML = '<i class="bi bi-exclamation-triangle"></i>' + t('Confirm');
+        btn.setAttribute('aria-label', t('Confirm'));    // it goes before the text of the button
         btn._resetTimer = setTimeout(function () { mdDeleteReset(btn); }, 4000);
         return;
     }
@@ -97,9 +97,9 @@ function mdDelete(btn) {
 
 function mdDeleteReset(btn) {
     btn.dataset.armed = '';
-    btn.classList.add('btn-outline-danger');
-    btn.classList.remove('btn-danger');
+    btn.classList.add('il-btn-sq');
     btn.innerHTML = '<i class="bi bi-trash"></i>';
+    btn.setAttribute('aria-label', t('Delete'));
 }
 
 async function mdDoDelete(btn) {

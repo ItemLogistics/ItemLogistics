@@ -70,7 +70,7 @@ await t('3t', '/Terminal', async () => {
   await S('B-200'); s = await term(); ok(isFor(s, 'B-200'), '3t: then a client', s.bar);
 });
 await t('3w', '/Inventory', async () => {
-  await openW(); await W('DOCK-USBC'); await W('LOC00002'); await page.locator('#scan-location .btn-primary').click(); await w(900); await W('B-200');
+  await openW(); await W('DOCK-USBC'); await W('LOC00002'); await page.locator('#scan-location .il-btn-go').click(); await w(900); await W('B-200');
   const s = await win(); ok(isFor(s, 'B-200') && run("select Location l from InventoryItems where SKU='DOCK-USBC'")[0].l === 'Cabinet C2', '3w: scan window: moved, then a client', s.bar);
 });
 for (const [n, url, field, press, enter] of [['4t', '/Terminal', '#term-client-input', btn, true], ['4w', '/Inventory', '#checkout-client-input', '#btn-checkout', true],

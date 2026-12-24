@@ -23,7 +23,7 @@ await page.fill('#add-location','Shelf A'); await saved();
 ok(db("select count(*) n from InventoryItems where Name='Drill' and Location='Shelf A'")[0].n===1,'saved with location');
 // item box on an item without category
 await page.goto('/Inventory'); await page.evaluate(()=>openAddItemModal());
-await page.fill('#add-name','Tape'); await page.check('#add-location-required'); ok(await page.locator('#add-location-star').isVisible(),'star from item box');
+await page.fill('#add-name','Tape'); await page.click('#add-more > summary'); await page.check('#add-location-required'); ok(await page.locator('#add-location-star').isVisible(),'star from item box');
 await page.fill('#add-location','Bin 2'); await saved();
 const tape=db("select Id,LocationRequired from InventoryItems where Name='Tape'")[0]; ok(tape?.LocationRequired===1,'item box stored');
 // edit: clear location refused

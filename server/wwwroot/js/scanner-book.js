@@ -100,7 +100,7 @@ window.doConsume = function () {
 
 window.doRestock = function () {
     if (!currentItem) return;
-    // Shares the stepper's quantity/notes inputs with consume.
+    // Quantity and notes are the fields that "Consume stock" reads too.
     var qty   = parseInt(document.getElementById('consume-qty').value) || 1;
     var notes = document.getElementById('consume-notes').value.trim() || null;
     setBtn('btn-restock', true);

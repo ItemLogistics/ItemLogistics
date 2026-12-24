@@ -1,19 +1,80 @@
 // t-add.mjs <port>: the "Add item" window can make a new category and has the scan button for the SKU; the new item is
-// saved; the valuation and forecast reports load.
-import { open, ok, summary } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
-const { browser, page } = await open(+process.argv[2], { locale: 'de-DE' });
+// saved; the window can be opened with a name and a number; "More details" (#199) is closed at first, names what is in it, and
+// opens by itself with the cursor in a field that is refused there; the valuation and forecast reports load.
+import { open, ok, settled, summary, watchCalls, dbFile, until } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+const port = +process.argv[2], { browser, page } = await open(port, { locale: 'de-DE', onContext: watchCalls });
 const errs = []; page.on('pageerror', e => errs.push(e.message));
-await page.goto('/Inventory'); await page.evaluate(() => openAddItemModal()); await page.waitForTimeout(700);
+const row = name => { const db = new DatabaseSync(dbFile(port), { readOnly: true, timeout: 20000 });
+  try { return db.prepare('select i.SKU sku, i.ExpiryDate expiry, c.Name category from InventoryItems i left join Categories c on c.Id=i.CategoryId where i.Name=?').get(name); } finally { db.close(); } };
+const openAdd = async known => { await page.goto('/Inventory'); await page.evaluate(known => openAddItemModal(known), known); await page.locator('#addItemModal.show').waitFor();
+  await page.waitForFunction(() => document.activeElement.id === 'add-name'); };
+const focused = () => page.evaluate(() => document.activeElement.id), isOpen = () => page.evaluate(() => document.getElementById('add-more').open);
+const save = () => Promise.all([page.waitForEvent('load'), page.click('#add-save-btn')]);
+
+await openAdd();
 await page.click('#add-new-cat-btn');
 ok(await page.locator('#add-new-cat-form').isVisible(), 'new category form opens');
 ok(await page.locator('#add-sku-scan-btn').isVisible(), 'scan button next to the SKU');
-await page.fill('#add-new-cat-name', 'Testkategorie'); await page.click('#add-new-cat-save'); await page.waitForTimeout(700);
-await page.fill('#add-name', 'Prüfartikel'); await Promise.all([page.waitForNavigation(), page.click('#add-save-btn')]);
-const db = new DatabaseSync(new URL(`./.data/${+process.argv[2]}/inventory-dev.db`, import.meta.url).pathname, { readOnly: true, timeout: 20000 });
-const row = db.prepare("select c.Name c from InventoryItems i left join Categories c on c.Id=i.CategoryId where i.Name='Prüfartikel'").get(); db.close();
-ok(row?.c === 'Testkategorie', 'item saved with the new category', row);
+await page.fill('#add-new-cat-name', 'Testkategorie'); await page.click('#add-new-cat-save');
+await page.locator('#add-new-cat-form').waitFor({ state: 'hidden' });
+await page.fill('#add-name', 'Prüfartikel'); await save();
+ok(row('Prüfartikel')?.category === 'Testkategorie', 'item saved with the new category', row('Prüfartikel'));
+
+// Opened with what is known already, and without it empty again
+await openAdd({ name: 'Bohrer <6 mm>', sku: 'BO-6' });
+ok(await page.inputValue('#add-name') === 'Bohrer <6 mm>' && await page.inputValue('#add-sku') === 'BO-6', 'the window opens with a name and a number');
+await save();
+ok(row('Bohrer <6 mm>')?.sku === 'BO-6', 'and saves them', row('Bohrer <6 mm>'));
+await openAdd();
+ok(await page.inputValue('#add-name') === '' && await page.inputValue('#add-sku') === '', 'without them its fields are empty');
+
+// "More details": closed, its fields named; those of another kind are not named
+const names = () => page.locator('#add-more-names').innerText();
+ok(!await isOpen() && !await page.locator('#add-expiry').isVisible() && (await names()).startsWith('Ablaufdatum, Schlagwörter'), '"More details" is closed and names its fields', await names());
+await page.click('label[for=add-type-reusable]');
+ok(!/Ablaufdatum/.test(await names()), 'a reusable item has no expiry date, so it is not named', await names());
+await page.click('label[for=add-type-consumable]');
+
+// A product from the lookup gives the item its name only; nothing is linked, so the window does not say so
+await page.route('**/api/barcode-lookup*', r => r.fulfill({ json: [{ id: 1, source: 'openfoodfacts', name: 'Textmarker' }] }));
+await page.fill('#add-sku', '4006381333931'); await page.click('#addItemModal button[onclick^="openUpcLookup("]');
+await page.locator('#upc-lookup-results button').click(); await page.locator('#upcLookupModal').waitFor({ state: 'hidden' });
+ok(await page.inputValue('#add-name') === 'Textmarker' && !/zugeordnet/.test(await page.innerText('#addItemModal')), 'a product looked up fills in the name, and the window does not call it linked');
+await page.fill('#add-sku', '');
+
+// A date that is not complete, on a phone, with the place missing above it and "More details" closed again: opened, the cursor
+// in the date and not in the place, the message beside it, nothing sent and nothing saved
+await page.setViewportSize({ width: 390, height: 844 });
+const seen = id => page.locator(id).evaluate(e => { const r = e.getBoundingClientRect(), b = e.closest('.modal-body').getBoundingClientRect(); return r.height > 0 && r.top >= b.top && r.bottom <= b.bottom; });
+let sent = 0; page.on('request', r => { if (r.url().endsWith('/api/inventory/create')) sent++; });
+await page.fill('#add-name', 'Kleber'); await page.click('#add-more > summary'); await page.focus('#add-expiry'); await page.keyboard.type('24');
+await page.evaluate(() => { document.getElementById('add-location-required').click(); });
+ok(await page.locator('#add-location').evaluate(e => !e.validity.valid), 'the place is missing too');
+await page.click('#add-more > summary'); await page.click('#add-save-btn');
+await page.locator('#add-expiry-error').waitFor();
+ok(await page.innerText('#add-expiry-error') === 'Das Ablaufdatum ist kein gültiges Datum.', 'the window says what is wrong', await page.innerText('#add-expiry-error'));
+ok(await isOpen() && await page.locator('#add-expiry').isVisible() && await focused() === 'add-expiry', 'the refused field under "More details" is seen and has the cursor', await focused());
+ok(await until(async () => await seen('#add-expiry') && await seen('#add-expiry-error')), 'it and its message are in the part of the window that shows');
+// A whole date that does not exist is refused in the same way. The browser's own language says whether the day or the month comes
+// first in the field, not that of the page: a 2 typed first is the month in one and the day in the other.
+await page.fill('#add-expiry', '2027-01-01'); await page.locator('#add-expiry').blur(); await page.focus('#add-expiry'); await page.keyboard.type('02');
+const monthFirst = await page.inputValue('#add-expiry') === '2027-02-01';
+await page.fill('#add-expiry', ''); await page.locator('#add-expiry').blur(); await page.focus('#add-expiry');
+await page.keyboard.type(monthFirst ? '02312027' : '31022027'); await page.click('#add-save-btn');
+ok(await page.locator('#add-expiry-error').isVisible() && await focused() === 'add-expiry', 'February 31 is refused');
+ok(sent === 0 && !row('Kleber'), 'nothing was sent', sent);
+await page.fill('#add-expiry', '2031-03-24');
+ok(!await page.locator('#add-expiry-error').isVisible(), 'the message goes with a date that is right');
+await page.evaluate(() => { document.getElementById('add-location-required').click(); }); await save();
+ok(row('Kleber')?.expiry?.startsWith('2031-03-24'), 'with a whole date it is saved', row('Kleber'));
+
+// The answer of the server refuses the place, which is not under "More details": it stays closed
+await openAdd(); await page.fill('#add-name', 'Ohne Ort'); await page.evaluate(() => { document.getElementById('add-location-required').click(); });
+await page.click('#add-save-btn'); await page.locator('#add-alert').waitFor(); await settled(page);
+ok(await until(async () => await focused() === 'add-location') && !await isOpen() && !row('Ohne Ort'), 'a missing place has the cursor, and nothing opens for it', await focused());
+
 for (const t of ['valuation', 'forecast']) {
-  await page.goto('/Reports?tab=' + t); await page.waitForTimeout(600);
+  await page.goto('/Reports?tab=' + t); await settled(page);
   const failed = await page.getByText('konnte nicht geladen').count();
   ok(failed === 0, t + ' report loads', failed ? 'says it could not be loaded' : '');
 }
