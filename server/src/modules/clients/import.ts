@@ -1,32 +1,50 @@
 // The import of clients from a CSV file (#65 step 10f; ClientImportService of the .NET app). The first row names the
-// columns, in any order and spelling ("First Name", "first_name" and "FirstName" are the same); a name is all a row needs.
+// columns, in any order and spelling ("First Name", "first_name" and "FirstName" are the same), in English or German; a name
+// is all a row needs. The columns nothing was read from are named.
 // Everything is saved in one stock change: nobody else can give away a number while the rows are checked, and a refused
 // number template imports nothing. A row with a problem is left out and named; a name on file, or twice in the file, is
 // counted as skipped.
-import { displayName } from '../dashboard/summary.ts';
-import { toLowerNet, trimNet, upperOrdinal } from '../../lib/dotnet-case.ts';
+import { columnKey } from '../../lib/csv-columns.ts';
+import { trimNet, upperOrdinal } from '../../lib/dotnet-case.ts';
 import type { StockChange } from '../../stock/change.ts';
 import { insertClient, type ClientInput } from '../../stock/clients.ts';
 import { CLIENT_NUMBER, takeMany } from '../../stock/numbers.ts';
+import { displayName } from '../dashboard/summary.ts';
 import { listClients, splitName } from './store.ts';
 
 export interface ImportResult {
     readonly imported: number;
     readonly skipped: number;
     readonly errors: readonly string[];
+    /** The names of the columns that were not used, as in the file. */
+    readonly unused: readonly string[];
 }
 
-// char.IsLetter of one UTF-16 unit; half a character is none
-const isLetter = (unit: string): boolean => /^\p{L}$/u.test(unit);
+/** The columns by the keys of their English names, and the German names of each. "E-Mail" is spelled as in English. */
+const ENGLISH = ['name', 'firstname', 'lastname', 'customernumber', 'number', 'phone', 'email', 'dateofbirth', 'address', 'notes'];
+const GERMAN: ReadonlyMap<string, string> = new Map([
+    ['Vorname', 'firstname'], ['Nachname', 'lastname'], ['Kundennummer', 'customernumber'], ['Nummer', 'number'], ['Telefon', 'phone'],
+    ['Geburtsdatum', 'dateofbirth'], ['Adresse', 'address'], ['Notizen', 'notes'],
+].map(([name, column]) => [columnKey(name!), column!]));
 
-/** The place of each column by the letters of its name in lower case; the first of two with the same name. */
-function columnsOf(header: readonly string[]): Map<string, number> {
-    const columns = new Map<string, number>();
+/** The place of each column in the file, and the names of those that are not used. The first of two for the same column wins. */
+export function clientColumns(header: readonly string[]): { readonly columns: ReadonlyMap<string, number>; readonly unused: readonly string[] } {
+    const columns = new Map<string, number>(), german = new Set<string>();
     header.forEach((cell, i) => {
-        const key = toLowerNet(cell.split('').filter(isLetter).join(''));
-        if (!columns.has(key)) columns.set(key, i);
+        const key = columnKey(cell), column = GERMAN.get(key) ?? key;
+        if (!ENGLISH.includes(column) || columns.has(column)) return;
+        // Both name the customer number. In one language a file may have both (a row uses the first of them it has), in two the first wins
+        const twin = column === 'number' ? 'customernumber' : column === 'customernumber' ? 'number' : null;
+        if (twin !== null && columns.has(twin) && german.has(twin) !== GERMAN.has(key)) return;
+        columns.set(column, i);
+        if (GERMAN.has(key)) german.add(column);
     });
-    return columns;
+    // "Name" beside "Vorname" is the last name (or the whole one: nameFrom)
+    if (german.has('firstname') && !columns.has('lastname') && columns.has('name')) columns.set('lastname', columns.get('name')!);
+    // A last name belongs to a first one; "Name" is the whole name
+    if (!columns.has('firstname')) columns.delete('lastname');
+    const used = new Set(columns.values());
+    return { columns, unused: header.filter((cell, i) => cell !== '' && !used.has(i)) };
 }
 
 // Four digits for the year: in a date of birth, 45 could be 1945 or 2045.
@@ -51,18 +69,24 @@ export function birthDate(text: string): string | null {
     return null;
 }
 
-/** First and last name from their own columns, or from the one with the whole name. */
-function nameFrom(first: string | null, last: string | null, whole: string | null): [string, string | null] | null {
-    if (first !== null) return [first, last];
+/** Whether a name has the first name in it, as whole words: "Hans Weiß" and "Weiß, Hans" have "Hans". */
+function hasFirst(name: string, first: string): boolean {
+    const words = (text: string): string => ` ${upperOrdinal(text).split(/[\s,]+/).filter((word) => word !== '').join(' ')} `;
+    return words(name).includes(words(first));
+}
+
+/** First and last name from their own columns, or from the one with the whole name: also when last is that one and has the first name in it. */
+function nameFrom(first: string | null, last: string | null, whole: string | null, lastIsWhole: boolean): [string, string | null] | null {
+    if (first !== null && !(lastIsWhole && last !== null && hasFirst(last, first))) return [first, last];
     return whole === null ? null : splitName(whole).map((part) => (part === null ? null : trimNet(part))) as [string, string | null];
 }
 
 /** Imports the records of a file (lib/csv-read.ts) in the caller's stock change. */
 export function importClients(change: StockChange, records: readonly (readonly string[])[], numberTemplateId: number | null): ImportResult {
     const { t } = change;
-    const columns = columnsOf(records[0] ?? []);
+    const { columns, unused } = clientColumns(records[0] ?? []);
     if (!columns.has('name') && !columns.has('firstname'))
-        return { imported: 0, skipped: 0, errors: [t('The first row must be a header with a Name or FirstName column.')] };
+        return { imported: 0, skipped: 0, errors: [t('The first row must be a header with a Name or FirstName column.')], unused: [] };
 
     const existing = listClients(change.db);
     const names = new Set(existing.map((c) => upperOrdinal(c.displayName)));
@@ -70,13 +94,14 @@ export function importClients(change: StockChange, records: readonly (readonly s
     const owners = new Map<string, string>();
     for (const c of existing) if (c.number !== null) owners.set(upperOrdinal(c.number), c.displayName);
     const found: ClientInput[] = [], errors: string[] = [];
+    const lastIsWhole = columns.get('lastname') === columns.get('name');
     let skipped = 0;
 
     records.forEach((record, i) => {
         if (i === 0 || record.every((cell) => cell === '')) return;
         const value = (column: string): string | null => record[columns.get(column) ?? -1] || null;
         const row = i + 1;
-        const name = nameFrom(value('firstname'), value('lastname'), value('name'));
+        const name = nameFrom(value('firstname'), value('lastname'), value('name'), lastIsWhole);
         if (name === null) return void errors.push(t('Row {0}: no name.', row));
         const birth = value('dateofbirth');
         const dateOfBirth = birth === null ? null : birthDate(birth);
@@ -96,5 +121,5 @@ export function importClients(change: StockChange, records: readonly (readonly s
     const given = takeMany(change, numberTemplateId, CLIENT_NUMBER, found.filter((c) => c.number === null).length, new Set(owners.keys()));
     let next = 0;
     for (const c of found) insertClient(change, c.number === null ? { ...c, number: given[next++] ?? null } : c);
-    return { imported: found.length, skipped, errors };
+    return { imported: found.length, skipped, errors, unused };
 }
