@@ -11,11 +11,15 @@
 //
 // The settings are the keys the server reads at its start (hosting/settings.ts) and
 // the Settings page writes; for the server a local-CA certificate is just a manual .pfx. The write runs in one
-// BEGIN IMMEDIATE transaction, as every write to the shared database does (server/README.md, "One database file").
+// BEGIN IMMEDIATE transaction, as every write to the shared database does (server/README.md, "One database file"), and
+// is in the audit history as one of the command line (audit/record.ts).
 // Exit codes: 0 done, 1 refused or failed, 2 wrong use.
 import { lstatSync, readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { audited } from './audit/record.ts';
+import { CLI } from './audit/who.ts';
+import { get, openDb, withImmediate, type Db } from './db/sqlite.ts';
+import { deleteSetting, setting, setValue } from './lib/settings.ts';
 
 export const HTTPS_KEYS = ['https.enabled', 'https.mode', 'https.port', 'https.cert.password'] as const;
 type Key = typeof HTTPS_KEYS[number];
@@ -34,14 +38,7 @@ export interface HttpsIo {
 
 class Refused extends Error {}
 
-/** The way EF Core writes a DateTime: UTC, a space, up to seven digits of the second, no zone. */
-const efDate = (d = new Date()): string => d.toISOString().replace('T', ' ').replace('Z', '').replace(/\.?0+$/, '');
-
-const sql = (db: DatabaseSync, text: string): void => {
-    db.prepare(text).run();
-};
-
-function openDatabase(data: string): DatabaseSync {
+function openDatabase(data: string): Db {
     if (!isAbsolute(data)) throw new Refused(`--data ${JSON.stringify(data)} is not an absolute path`);
     const file = join(data, 'inventory.db');
     let stat;
@@ -51,45 +48,24 @@ function openDatabase(data: string): DatabaseSync {
         throw new Refused(`${file} is missing: start the app once first, it makes the database`);
     }
     if (!stat.isFile()) throw new Refused(`${file} is not a regular file`);
-    const db = new DatabaseSync(file, { timeout: 30_000, allowExtension: false });
-    const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'AppSettings'").get();
-    if (!table) {
+    const db = openDb(file, { timeoutMs: 30_000 });
+    if (get(db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'AppSettings'") === undefined) {
         db.close();
         throw new Refused(`${file} has no AppSettings table: start the app once first, it sets up the database`);
     }
     return db;
 }
 
-/** Runs body in BEGIN IMMEDIATE ... COMMIT (ROLLBACK on an error). */
-function write<T>(db: DatabaseSync, body: () => T): T {
-    sql(db, 'BEGIN IMMEDIATE');
-    try {
-        const result = body();
-        sql(db, 'COMMIT');
-        return result;
-    } catch (error) {
-        sql(db, 'ROLLBACK');
-        throw error;
-    }
-}
+/** Runs body in one transaction, with its entries of the audit history (audit/record.ts). */
+const write = <T>(db: Db, body: () => T): T => withImmediate(db, () => audited(db, CLI, new Date(), body), 0);
 
-function readSettings(db: DatabaseSync): HttpsSettings {
-    const get = db.prepare('SELECT Value FROM AppSettings WHERE Key = ?');
-    const out = {} as HttpsSettings;
-    for (const key of HTTPS_KEYS) {
-        const row = get.get(key) as { Value: string | null } | undefined;
-        out[key] = row?.Value ?? null;
-    }
-    return out;
-}
+const readSettings = (db: Db): HttpsSettings =>
+    Object.fromEntries(HTTPS_KEYS.map((key) => [key, setting(db, key) ?? null])) as HttpsSettings;
 
-function setSettings(db: DatabaseSync, values: Partial<HttpsSettings>): void {
-    const upsert = db.prepare('INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?) '
-        + 'ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value, UpdatedAt = excluded.UpdatedAt');
-    const remove = db.prepare('DELETE FROM AppSettings WHERE Key = ?');
+function setSettings(db: Db, values: Partial<HttpsSettings>): void {
     for (const [key, value] of Object.entries(values)) {
-        if (value === null) remove.run(key);
-        else upsert.run(key, value, efDate());
+        if (value === null) deleteSetting(db, key);
+        else setValue(db, key, value);
     }
 }
 

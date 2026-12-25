@@ -7,7 +7,8 @@
 // on with the event loop free in between, up to the deadline: 12 s by default. Then the
 // visitor gets an answer instead of waiting on, as nothing after it does: the front has no time limit for an answer of the app.
 //
-// Every write ends with the index of the full-text search (modules/search/keep.ts), so it is committed with what it was made from.
+// Every write runs in the recorder of the audit history (audit/record.ts), so its entries are committed with it or not at all. It ends
+// with the index of the full-text search (modules/search/keep.ts), which is made from what was written and in no entry.
 //
 // Reads open the file read-only, so a read never creates a missing file (a write would; stepDbAccess keeps the step-7 routes
 // away from a file that is missing or has no tables at the start).
@@ -23,7 +24,8 @@
 // the deadline counts from the time the front sent the request on (guard.ts bookingTime) and is looked at before every try and
 // once more before the COMMIT; the signal ends the wait for a client that left.
 import { setTimeout as sleep } from 'node:timers/promises';
-import { SERVER, type Who } from '../audit/who.ts';
+import { audited } from '../audit/record.ts';
+import { SERVER, type Writer } from '../audit/who.ts';
 import { openDb, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
 import { errorText } from '../log.ts';
 import { goOn, refreshSearch, writesWith } from '../modules/search/keep.ts';
@@ -66,9 +68,6 @@ export interface WriteOptions {
     readonly signal?: AbortSignal | null;
 }
 
-/** Who makes a change, or what reads it once the change is made. */
-export type Writer = Who | ((db: Db) => Who);
-
 export interface DbAccess {
     readonly file: string;
     /** Runs body on a read-only connection that waits up to 2 s for a lock. */
@@ -84,8 +83,8 @@ export interface DbAccess {
      * thrown. No try starts after the deadline but the first, with a signal not even that; one that was given up
      * gets the busy error too.
      *
-     * who made the change, for the audit history (#236): never left out, so that no change is without a name. A function is
-     * asked after body, in the same transaction: the first account has no Id before body has made it.
+     * who made the change, for the audit history (#236), whose entries belong to the same transaction: never left out, so that no
+     * change is without a name. A function is asked after body: the first account has no Id before body has made it.
      */
     write<T>(who: Writer, body: (db: Db) => T, options?: WriteOptions): Promise<T>;
 }
@@ -132,8 +131,7 @@ export function dbAccess(file: string): DbAccess {
                     try {
                         writesWith(db, more);
                         return withImmediate(db, () => {
-                            const result = body(db);
-                            if (typeof who === 'function') who(db);
+                            const result = audited(db, who, new Date(), () => body(db));
                             left = refreshSearch(db);
                             // Node may have stood still while BEGIN waited for the lock
                             if (signal !== null && performance.now() >= until) throw notMade('the deadline passed during the write');

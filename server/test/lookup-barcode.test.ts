@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import { DOWN_S } from '../src/lib/outbound/get.ts';
-import type { Writer } from '../src/lib/db-access.ts';
+import type { Writer } from '../src/audit/who.ts';
 import { asks, publicImage, readAnswer, sendable } from '../src/modules/lookup/sources.ts';
 import { USER_HEADER } from '../src/visitor.ts';
 import { BARCODE_UA, BOOK, clockedApp, ended, FIELDS, FOOD, lookupApp, SECOND, UPC, type Reply } from './lookup-helpers.ts';

@@ -6,6 +6,7 @@
 #      build), creates the first admin, stops it; with SIGNINS it makes no admin: race.mjs makes it through the setup page during bookings (#65 step 8j)
 #   2. adds an API key, the item and, with an admin, the accounts of SIGNINS (race.mjs seed), starts the app again
 #   3. the race (race.mjs run); the app log must not show "database is locked" (nor, with SIGNINS, a reset code)
+#   4. the audit history, to which all of them wrote, must have no fault (#236: server.mjs audit check)
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 E=$(cd "$H/../e2e" && pwd)
@@ -32,4 +33,6 @@ if grep -n -i 'database is locked\|SQLITE_BUSY' "$E/.data/log-$port"; then
   echo "FAIL the app log shows a locked database" >&2
   failed=1
 fi
+server="$root/server/dist/server.mjs"; [ -f "$server" ] || server="$root/server/src/main.ts"
+"${ITEMLOGISTICS_NODE_EXE:-node}" "$server" audit check --db "$data/inventory-dev.db" || { echo "FAIL the audit history" >&2; failed=1; }
 exit $failed

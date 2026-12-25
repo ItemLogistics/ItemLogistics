@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run.sh <baseline worktree>: sessions.mjs, notify.mjs, valuation.mjs (#65 step 7e), v1.mjs (step 7h), pages.mjs
-# (step 8d), dashboard.mjs (step 8g), reports.mjs (step 9) and health.mjs (step 13b) for this worktree against another build, e.g.
+# (step 8d), dashboard.mjs (step 8g), reports.mjs (step 9), health.mjs (step 13b) and audit.mjs (#236) for this worktree against another build, e.g.
 # master's (git worktree add <dir> <commit>). Both need their server bundle: cd server && npm ci && npm run build in each.
 # A baseline with the .NET app (before #65 step 14a) is not started here any more: compare with it from its own tree.
 # tests/e2e/app.sh starts both: the baseline on BENCH_PORT (default
@@ -56,6 +56,8 @@ node "$H/v1.mjs" "http://127.0.0.1:$a" "$data/$a" "http://127.0.0.1:$b" "$data/$
 node "$H/dashboard.mjs" "http://127.0.0.1:$a" "$data/$a" "http://127.0.0.1:$b" "$data/$b" || failed=1
 # it adds more than 400,000 rows
 node "$H/reports.mjs" "http://127.0.0.1:$a" "$data/$a" "http://127.0.0.1:$b" "$data/$b" || failed=1
-# last: it restores a backup of 100 MB and more of that database
+# it restores a backup of 100 MB and more of that database
 node "$H/health.mjs" "http://127.0.0.1:$b" "$data/$b" || failed=1
+# last: it imports 50,000 items
+node "$H/audit.mjs" "http://127.0.0.1:$b" "$data/$b" || failed=1
 exit $failed

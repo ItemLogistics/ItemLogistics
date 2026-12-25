@@ -1,0 +1,75 @@
+{
+    "server/src/db/backup.ts": {
+        "part": "copy",
+        "reason": "Checks the backup it has just made before a migration: a file of its own, which nothing uses yet."
+    },
+    "server/src/db/migrator.ts": {
+        "part": "migration",
+        "reason": "Brings the shape of the database up to date before the server serves, or a backup before it is restored; nobody changes anything there, and the tables of the history may not be there yet."
+    },
+    "server/src/db/search-index.ts": {
+        "part": "restore",
+        "reason": "Empties the index of the search in an uploaded backup, before it takes the place of the data in use."
+    },
+    "server/src/db/sessions-carry-file.ts": {
+        "tables": ["NodeState", "NotificationDeliveries", "Sessions"],
+        "with": ["server/src/db/notify-data.ts"],
+        "reason": "Puts the sign-ins back after a rollback, in the migrator at the start of the server; it writes only tables the history leaves out."
+    },
+    "server/src/db/sqlite.ts": {
+        "part": "opener",
+        "reason": "The functions themselves that open the file and begin a write; whoever calls them is looked at."
+    },
+    "server/src/https-cli.ts": {
+        "part": "recorded",
+        "reason": "The command line changes the HTTPS settings while the server is stopped, and runs each change in the recorder itself."
+    },
+    "server/src/notify/cli.ts": {
+        "tables": ["NodeState", "NotificationDeliveries", "Notifications", "WebhookEndpoints(LastSentAt,LastStatus)"],
+        "with": ["server/src/db/notify-queue.ts"],
+        "reason": "Pauses the notifications and goes on with them; it writes only tables the history leaves out."
+    },
+    "server/src/notify/retention.ts": {
+        "tables": ["NodeState", "NotificationDeliveries", "Notifications", "WebhookEndpoints(LastSentAt,LastStatus)"],
+        "with": ["server/src/db/notify-queue.ts"],
+        "reason": "Deletes old notifications that were sent; it writes only tables the history leaves out."
+    },
+    "server/src/notify/sender.ts": {
+        "tables": ["NodeState", "NotificationDeliveries", "Notifications", "WebhookEndpoints(LastSentAt,LastStatus)"],
+        "with": ["server/src/db/notify-queue.ts"],
+        "reason": "Sends the notifications, on its own beside the bookings; it writes its queue and when a webhook was last sent, which the history leaves out."
+    },
+    "server/src/restore/command.ts": {
+        "part": "restore",
+        "reason": "Opens the data in use to keep a copy of it, and the prepared backup to put it in its place."
+    },
+    "server/src/restore/copy.ts": {
+        "part": "restore",
+        "reason": "Copies whole files with SQLite's own backup: the data in use beside itself, and the prepared backup over it."
+    },
+    "server/src/restore/keep.ts": {
+        "part": "restore",
+        "reason": "Takes the numbers and the HTTPS settings of this server over into the prepared backup, before it is the data in use."
+    },
+    "server/src/restore/run.ts": {
+        "part": "restore",
+        "reason": "Only writes the -wal file back after a restore that was cut off; it changes no row."
+    },
+    "server/src/restore/settle.ts": {
+        "part": "restore",
+        "reason": "Holds the write lock while it looks whether the data in use was replaced; it changes no row."
+    },
+    "server/src/signin/store.ts": {
+        "tables": ["NodeState", "NotificationDeliveries", "Notifications", "Sessions", "WebhookEndpoints(LastSentAt,LastStatus)"],
+        "with": ["server/src/db/notify-queue.ts"],
+        "reason": "Keeps the sign-ins themselves, also while a backup is restored; it writes only tables the history leaves out."
+    },
+    "server/src/update/dbcheck.ts": {
+        "part": "copy",
+        "reason": "The updater checks a copy of the database in a folder of its own, which it removes again."
+    },
+    "server/src/update/sessions-carry.ts": {
+        "part": "copy",
+        "reason": "The updater reads the sign-ins from a copy of the database in a folder of its own, which it removes again."
+    }
+}

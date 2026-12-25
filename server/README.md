@@ -34,7 +34,7 @@ properties), and imports name the `.ts` file.
 | `pages/` | the page kit and the frame of the pages ([docs/pages.md](docs/pages.md)) |
 | `stock/` | the rules of the bookings, the items and numbers; every write of the stock but those of the kits, the maintenance and the number templates |
 | `signin/`, `accounts/` | sign-ins, passwords and the pages for them; the accounts |
-| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to and its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)); nothing writes an entry yet |
+| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to, its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)), and the recorder every write runs in; it records only with `module.audit.enabled` on, which no page can set yet |
 | `notify/` | the queue of the pushes, webhooks and mails, and what sends them |
 | `lib/` | helpers: answers, dates, numbers, the calls to other servers (`outbound/`) |
 | `db/`, `restore/` | the tables and their migrations; backup and restore |
@@ -422,7 +422,9 @@ Only the commands of this server write `inventory.db`, most of them the running 
 transaction for each answer. Every stock change runs in `bookStock` (`src/stock/change.ts`), which starts with
 `BEGIN IMMEDIATE`: it holds the write lock before it reads anything. It alone makes the `StockChange` every booking function
 takes first; the log rows and messages are in the same transaction. Every `DbAccess.write` names first who makes the change
-(`src/audit/who.ts`), so a new write without it does not compile. A restore (`src/restore/run.ts`) holds every write through
+(`src/audit/who.ts`), so a new write without it does not compile, and runs in the recorder of the audit history
+(`src/audit/record.ts`): with `module.audit.enabled` on, the entries of the change are in its transaction too, else the change is
+not saved either. A restore (`src/restore/run.ts`) holds every write through
 `DbAccess.write` back while it replaces the file; writers with a connection of their own (sign-ins, the notification sender and
 its clean-up) go on. These checks keep it so:
 
@@ -430,10 +432,13 @@ its clean-up) go on. These checks keep it so:
 node --test tests/scripts/stock-writes.test.mjs   # each stock write takes a StockChange, or is listed with its
                                                   # reason (tests/scripts/stock-writes-node-allowed.json)
 node tests/scripts/stock-writes.mjs               # the list of all of them
+node --test tests/scripts/audit-writes.test.mjs   # nothing writes past the recorder, or it is listed with its reason
+                                                  # (tests/scripts/audit-writes-allowed.json)
+node tests/scripts/audit-writes.mjs               # the list of all places that write
 PORT=7191 tests/shared-db/run.sh                  # the server and a second process write one item at once, lists and kits
                                                   # too, then a restore under load
 ```
 
 The scan reads the SQL in `server/src`: each `INSERT`, `UPDATE`, `REPLACE` or `DELETE` of a stock or computed table.
 
-`run.sh` starts the app on a fresh database. In 5 rounds the app consumes 1 piece 60 times while 10 connections restock 2 pieces 60 times (`race.mjs`), then the app checks an item out 60 times and edits it 30 times while a second process saves it 30 times and its category and tag change, through the Settings page and by that process in turn (`race-http.mjs`), and kits go out, come back and are lost while the second process saves their members (`race-kits.mjs`); and 10 people check out the same piece with a serial number at once, of whom exactly one gets it and its return, sent twice, counts once (`race-http.mjs`): counters, records and messages must add up, with one row in the activity log for each change of category or tag and the last change in place. Then a backup is restored three times during checkouts: each confirmed one must be in `<db>.bak` or the live file. With `UNSAFE=1` one side reads before it locks, and the check must fail.
+`run.sh` starts the app on a fresh database. In 5 rounds the app consumes 1 piece 60 times while 10 connections restock 2 pieces 60 times (`race.mjs`), then the app checks an item out 60 times and edits it 30 times while a second process saves it 30 times and its category and tag change, through the Settings page and by that process in turn (`race-http.mjs`), and kits go out, come back and are lost while the second process saves their members (`race-kits.mjs`); and 10 people check out the same piece with a serial number at once, of whom exactly one gets it and its return, sent twice, counts once (`race-http.mjs`): counters, records and messages must add up, with one row in the activity log for each change of category or tag and the last change in place. The audit history is on: it must have an entry for each consume of the app, and at the end no fault (`server.mjs audit check`). Then a backup is restored three times during checkouts: each confirmed one must be in `<db>.bak` or the live file. With `UNSAFE=1` one side reads before it locks, and the check must fail.

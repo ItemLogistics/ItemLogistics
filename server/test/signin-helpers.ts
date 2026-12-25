@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
 import { int, runScript } from '../src/db/sqlite.ts';
-import { dbAccess, type DbAccess, type Writer } from '../src/lib/db-access.ts';
+import type { Writer } from '../src/audit/who.ts';
+import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import type { SessionRow } from '../src/signin/rules.ts';
 import { CURRENT_SQL, tempFolder } from './db-helpers.ts';
 
