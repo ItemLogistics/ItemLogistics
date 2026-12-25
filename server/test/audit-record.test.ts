@@ -145,7 +145,7 @@ test('the index of the search is in no entry, also when it is made in the backgr
     await sound(s.file, 2);
 });
 
-test('the HTTPS settings of the command line are in the history, without a value', (t) => {
+test('the HTTPS settings of the command line are in the history, the password without its value', (t) => {
     const s = fixture(t), folder = dirname(s.file);
     setting(s.file, 'https.cert.password', 'geheim');
     const said: string[] = [], file = s.file;
@@ -153,8 +153,8 @@ test('the HTTPS settings of the command line are in the history, without a value
     assert.equal(httpsCommand(['use-local', '--data', folder, '--port', '8443'], io), 0, said.join('\n'));
     assert.deepEqual(brief(file).toSorted(), [['Created', 3], ['Deleted', 1]].flatMap(([action, n]) => Array.from({ length: Number(n) }, () => [null, 'cli', action, 'AppSetting'])));
     const values = rows(file, 'SELECT Data FROM AuditValues').map((r) => String(r['Data'])).join('\n');
-    assert.match(values, /https\.cert\.password/);
-    assert.doesNotMatch(values, /geheim|8443/);
+    assert.match(values, /https\.cert\.password[^]*8443/);
+    assert.doesNotMatch(values, /geheim/);
     assert.equal(httpsCommand(['restore', '--data', folder], io), 0, said.join('\n'));
     assert.equal(entries(file).length, 8);
 });

@@ -452,6 +452,8 @@ CREATE INDEX "IX_AuditEntries_At" ON "AuditEntries" ("At");
 
 CREATE INDEX "IX_AuditEntries_EntityType_EntityId_At" ON "AuditEntries" ("EntityType", "EntityId", "At");
 
+CREATE INDEX "IX_AuditEntries_Erased" ON "AuditEntries" ("EntityType", "EntityId") WHERE "Action" = 'ValuesErased';
+
 CREATE INDEX "IX_AuditEntries_UserId_At" ON "AuditEntries" ("UserId", "At");
 
 CREATE UNIQUE INDEX "IX_Categories_Name" ON "Categories" ("Name");
@@ -669,3 +671,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0013_accent_color',
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0014_location_parent', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0015_search', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0016_installed_parts', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0017_audit_erased', '2000-01-01 00:00:00');

@@ -279,8 +279,7 @@ test('the first account: the line of the log is about it, and the time zone is a
     const entries = await f.entries((db) => createFirst(db, { username: 'boss', firstName: null, lastName: null, email: null, passwordHash: HASH, zone: 'Europe/Berlin' }, [], NOW, NOW));
     assert.deepEqual(brief(entries).map((e) => (e as unknown[]).slice(0, 2)), [['System', 'User'], ['Created', 'AppSetting']]);
     assert.equal(entries[0]!.data.name, 'boss');
-    // No setting is known to be harmless yet, so its value is not in it
-    assert.deepEqual([entries[1]!.data.name, entries[1]!.data.rows[0]!.hidden, JSON.stringify(entries).includes('Berlin')], ['general.timezone', { Value: 'set' }, false]);
+    assert.deepEqual([entries[1]!.data.name, entries[1]!.data.rows[0]!.new], ['general.timezone', { Key: 'general.timezone', Value: 'Europe/Berlin' }]);
 });
 
 test('the next number of a template: only when somebody typed it', async (t) => {

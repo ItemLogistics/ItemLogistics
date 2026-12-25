@@ -23,6 +23,7 @@ import { ACCENT_COLOR } from '../src/db/migrations/m0013-accent-color.ts';
 import { LOCATION_PARENT } from '../src/db/migrations/m0014-location-parent.ts';
 import { SEARCH_TABLES } from '../src/db/migrations/m0015-search.ts';
 import { INSTALLED_PARTS } from '../src/db/migrations/m0016-installed-parts.ts';
+import { AUDIT_ERASED } from '../src/db/migrations/m0017-audit-erased.ts';
 import { headSchema, migrate } from '../src/db/migrator.ts';
 import { runScript } from '../src/db/sqlite.ts';
 import { renderCurrentSql } from '../src/db/schema-file.ts';
@@ -62,6 +63,7 @@ test('the shipped migrations are as they were released', () => {
     assert.equal(sha256(LOCATION_PARENT), '9b4d74b5d96736339c9c7203a65af715a6c630ee243fbf68674feb8d4035a3f6');
     assert.equal(sha256(SEARCH_TABLES), '010b7714f06bc48a7ffaf625c778406d4862a26ea4199f3c22fa4dce43dd4b22');
     assert.equal(sha256(INSTALLED_PARTS), 'fc84367e831a15d160f380f09e15e8a57d09472beaa80edec4c586a05e7be3b5');
+    assert.equal(sha256(AUDIT_ERASED), 'a02036105f18855253c538e056ba03b08bfce3daeb629c390a3f80069a49414d');
 });
 
 /** Every row of every table (SchemaMigrations by Id only), as text; without AppSettings (see below). */
