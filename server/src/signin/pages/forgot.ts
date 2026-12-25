@@ -21,6 +21,7 @@
 // The answer is the confirmation, the same for every input; a failed send is not shown (the mail-failed line says it).
 import { createHash } from 'node:crypto';
 import type { Context, Hono } from 'hono';
+import { recordEvent } from '../../audit/events.ts';
 import { whoOf } from '../../audit/who.ts';
 import { efDate, get, int, run, type Db } from '../../db/sqlite.ts';
 import { empty } from '../../lib/answers.ts';
@@ -129,7 +130,10 @@ export function registerForgotPage(app: Hono, deps: PageDeps, log: Log, parts: S
 
         let raw: string;
         try {
-            raw = await db.write(whoOf(c), (d) => issueToken(d, user.Id, now()), { deadlineMs: Math.max(0, Math.min(parts.tokenMs, left())) });
+            raw = await db.write(whoOf(c), (d) => {
+                recordEvent(d, { action: 'PasswordResetRequested', about: { type: 'User', id: user.Id, name: user.Username } });
+                return issueToken(d, user.Id, now());
+            }, { deadlineMs: Math.max(0, Math.min(parts.tokenMs, left())) });
         } catch (error) {
             if (!isBusy(error)) throw error;
             log('warn', 'the database stayed locked: the reset request answers 503 and wrote nothing', { event: 'reset-busy' });

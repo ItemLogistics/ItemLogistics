@@ -56,9 +56,9 @@ const erasing = ({ type, id }: Subject, erased: number): Addition => ({ action: 
 
 /**
  * Adds the entries of a transaction and erases what the history knows about the rows in gone (see above). on: the module is on;
- * while it is off, only what is erased gets its two entries, and only if the history knows anything about it.
+ * while it is off, only what is erased gets its two entries, and only if the history knows anything about it. events: come last.
  */
-export function addEntries(db: Db, who: Who, at: Date, entries: readonly Entry[], gone: ReadonlySet<Change>, on: boolean): void {
+export function addEntries(db: Db, who: Who, at: Date, entries: readonly Entry[], gone: ReadonlySet<Change>, on: boolean, events: readonly Addition[] = []): void {
     const subjects = new Map([...gone].map(subjectOf).filter(({ id }) => id !== null).map((subject) => [keyOf(subject), subject]));
     const additions: Addition[] = [], erase: Subject[] = [];
     const forget = (subject: Subject, always: boolean): boolean => {
@@ -77,6 +77,7 @@ export function addEntries(db: Db, who: Who, at: Date, entries: readonly Entry[]
         if (subject.type === 'Client') for (const machine of machinesOf(db, subject.id!)) if (!subjects.has(keyOf(machine))) forget(machine, false);
         if (forget(subject, on)) additions.push(entry);
     }
+    if (on) additions.push(...events);
     if (additions.length === 0) return;
     const first = append(db, who, at, additions)!.id - additions.length + 1;
     for (const { type, id } of erase) run(db, `DELETE FROM AuditValues WHERE EntryId IN (${ABOUT} AND Id < ?)`, type, int(id!), int(first));

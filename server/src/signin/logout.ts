@@ -6,15 +6,19 @@
 // page exactly as the Razor page did: RedirectToPage("/Auth/Login", new { returnUrl }) for a local returnUrl
 // (Url.IsLocalUrl), else RedirectToPage("/Auth/Login"), with the no-cache headers the cookie handler's sign-out added.
 // Without a database, or when the database stayed locked for the 2 s a write waits, it answers 503 and touches no
-// cookie, so the user can try again: a sign-out is never only local.
+// cookie, so the user can try again: a sign-out is never only local. Each account whose sign-in ended has an entry of the audit
+// history.
 import type { Context, Hono } from 'hono';
+import { eventOrWarning } from '../audit/events.ts';
+import { whoIs } from '../audit/who.ts';
 import { decodeQueryPart, queryValues } from '../lib/aspnet-query.ts';
 import { empty } from '../lib/answers.ts';
+import type { DbAccess } from '../lib/db-access.ts';
 import { urlEncode } from '../lib/url-encode.ts';
 import { deletion, OLD_COOKIE, oldCookieNames, oldCookieValue, parseCookies, SESSION_COOKIE, sessionValue } from './cookies.ts';
 import { isLocalUrl } from './local-url.ts';
 import { bridgeToken, isToken } from './rules.ts';
-import { isBusy, type Log, type SessionStore } from './store.ts';
+import { isBusy, type Ended, type Log, type SessionStore } from './store.ts';
 
 export const LOGOUT_PATH = '/Auth/Logout';
 const LOGIN_PATH = '/Auth/Login';
@@ -145,17 +149,23 @@ export function sessionUser(cookieHeader: string | undefined, sessions: SessionS
     return null;
 }
 
-export function registerLogout(app: Hono, store: SessionStore | null, log: Log): void {
+/** The most the answer waits for the entry of a sign-out in the audit history: as long as for the sign-out itself. */
+const ENTRY_MS = 2_000;
+
+export function registerLogout(app: Hono, store: SessionStore | null, db: DbAccess | null, log: Log): void {
     app.post(LOGOUT_PATH, async (c) => {
         if (store === null) return empty(c, 503);
         const cookieHeader = c.req.header('Cookie');
+        let ended: readonly Ended[];
         try {
-            store.end(candidateTokens(cookieHeader));
+            ended = store.end(candidateTokens(cookieHeader));
         } catch (error) {
             if (!isBusy(error)) throw error;
             log('warn', 'the database is busy: the sign-out answers 503', { event: 'sessions-busy', path: c.req.path });
             return empty(c, 503);
         }
+        // The sign-in has ended, so the answer is the same without its entry
+        if (db !== null) for (const { userId, username } of ended) await eventOrWarning(db, whoIs(c, userId, username), { action: 'SignedOut' }, log, ENTRY_MS);
 
         const returnUrl = await returnUrlOf(c);
         const headers = new Headers({

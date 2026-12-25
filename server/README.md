@@ -34,7 +34,7 @@ properties), and imports name the `.ts` file.
 | `pages/` | the page kit and the frame of the pages ([docs/pages.md](docs/pages.md)) |
 | `stock/` | the rules of the bookings, the items and numbers; every write of the stock but those of the kits, the maintenance and the number templates |
 | `signin/`, `accounts/` | sign-ins, passwords and the pages for them; the accounts |
-| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to, what is erased from it when a client or an account is deleted (`erase.ts`), which settings are in it with their value (`setting-values.ts`: only those known to be harmless), its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)), and the recorder every write runs in; it records only with `module.audit.enabled` on, which no page can set yet |
+| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to, what is erased from it when a client or an account is deleted (`erase.ts`), which settings are in it with their value (`setting-values.ts`: only those known to be harmless), its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)), the recorder every write runs in, and the events that change no recorded row (`events.ts`: sign-ins, exports, a backup, a restart; `updated.ts`: another version of the server); it records only with `module.audit.enabled` on, which no page can set yet |
 | `notify/` | the queue of the pushes, webhooks and mails, and what sends them |
 | `lib/` | helpers: answers, dates, numbers, the calls to other servers (`outbound/`) |
 | `db/`, `restore/` | the tables and their migrations; backup and restore |
@@ -427,9 +427,10 @@ takes first; the log rows and messages are in the same transaction. Every `DbAcc
 (`src/audit/record.ts`): with `module.audit.enabled` on, the entries of the change are in its transaction too, else the change
 is not saved either. When a client or an account is deleted, that transaction also takes every value about it out of the
 history, those of the client's machines too, and leaves the customer number or the login name (`src/audit/erase.ts`), even
-while the module is off. A restore (`src/restore/run.ts`) holds every write through `DbAccess.write` back while it replaces
-the file; writers with a connection of their own (sign-ins, the notification sender and its clean-up) go on. These checks keep
-it so:
+while the module is off. What changes no recorded row but belongs to the proof is an event (`recordEvent` in a write, `event`
+alone, `src/audit/events.ts`): a file with data is sent only once its entry is saved. A restore (`src/restore/run.ts`) holds
+every write through `DbAccess.write` back while it replaces the file; writers with a connection of their own (sign-ins, the
+notification sender and its clean-up) go on. These checks keep it so:
 
 ```bash
 node --test tests/scripts/stock-writes.test.mjs   # each stock write takes a StockChange, or is listed with its

@@ -17,6 +17,7 @@
 // clients.js takes them out of the address once they are shown. A name or number in them can be as long as the file
 // allows, so a message is cut before the address gets too long for a header.
 import type { Context, Hono } from 'hono';
+import { importedFile, recordEvent } from '../../audit/events.ts';
 import { whoOf } from '../../audit/who.ts';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
@@ -169,7 +170,11 @@ export function registerClientRoutes(app: Hono, deps: PageDeps, texts: Texts, no
         // A NUL is in no text: the file is a workbook, say, or UTF-16 without its mark. Its names would be saved with NULs in them
         if (form === null || text.includes('\0')) return back({ problem: t('Choose a CSV file no larger than 2 MB.') });
         const records = csvRecords(text);
-        const result = await save(c, (change) => importClients(change, records, form.templateId), (_, problem) => back({ problem }));
+        const result = await save(c, (change) => {
+            const read = importClients(change, records, form.templateId);
+            if (read.imported > 0) recordEvent(change.db, importedFile('ClientsImported', form.name, read.imported, read.skipped + read.errors.length));
+            return read;
+        }, (_, problem) => back({ problem }));
         if (result instanceof Response) return result;
         const { imported, skipped, errors, unused } = result;
         // What is no success stays on the page until it is left; the columns first, as a long message is cut at its end
@@ -195,9 +200,9 @@ function shortened(message: string): string {
 }
 
 /** The file of the import's form, and the template to give numbers from; null without a file, for an empty one, and for one over 2 MB. */
-async function uploaded(c: Context): Promise<{ file: Uint8Array; templateId: number | null } | null> {
+async function uploaded(c: Context): Promise<{ file: Uint8Array; name: string | null; templateId: number | null } | null> {
     const upload = await readUpload(c, 'csvFile', FILE_LIMIT);
     if (typeof upload === 'number' || upload.file === null) return null;
     const text = (name: string): string => trimNet(upload.form(name)[0] ?? '');
-    return { file: upload.file, templateId: text('giveNumbers').toLowerCase() === 'true' ? routeInt(text('numberTemplateId')) : null };
+    return { file: upload.file, name: upload.name, templateId: text('giveNumbers').toLowerCase() === 'true' ? routeInt(text('numberTemplateId')) : null };
 }

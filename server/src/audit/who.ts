@@ -39,10 +39,13 @@ function originOf(c: Context): Origin {
 /** This account, and where the request came from: for a request without a sign-in that proves who it is about. */
 export const whoIs = (c: Context, id: number, username: string): Who => ({ id, username, origin: originOf(c) });
 
+/** Somebody who is not proven to be any account, also when the browser is signed in. */
+export const nobody = (c: Context): Who => ({ id: null, username: null, origin: originOf(c) });
+
 /** Who sent the request; without a sign-in there is no account. */
 export function whoOf(c: Context): Who {
     const visitor = user(c);
-    return visitor === null ? { id: null, username: null, origin: originOf(c) } : whoIs(c, visitor.id, visitor.username);
+    return visitor === null ? nobody(c) : whoIs(c, visitor.id, visitor.username);
 }
 
 /** A program that uses the public API with this key: no account. */

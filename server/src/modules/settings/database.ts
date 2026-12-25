@@ -10,7 +10,8 @@
 // log says how it ended. A restore ends every sign-in: this device gets a new one when its account is in the restored data.
 import { closeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SERVER } from '../../audit/who.ts';
+import { event } from '../../audit/events.ts';
+import { SERVER, whoOf } from '../../audit/who.ts';
 import { databaseBytes, type SpaceProbe } from '../../db/backup.ts';
 import { zoneOfPage } from '../../lib/zone.ts';
 import { errorText } from '../../log.ts';
@@ -193,6 +194,8 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
 
     return {
         async downloadBackup({ c, t, deps }) {
+            // First its entry in the audit history, which is so in the backup too; a busy database: 503 and no file
+            if (c.req.method !== 'HEAD') await event(deps.db!, whoOf(c), { action: 'BackupDownloaded' }, { signal: c.req.raw.signal });
             const made = await makeBackup(deps.db!.file, c.req.raw.signal, { log: deps.log, ...parts });
             if (made === 'left') return new Response(null, { status: 400 });
             if (made === 'failed') return failed('database', t('Backup failed: {0}', t("the server's log names the reason")));

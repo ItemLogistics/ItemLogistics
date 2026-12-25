@@ -94,7 +94,7 @@ test('the sender claims for the limit and a minute of its pace, and a slow answe
 test('the parts of the server get both', (t) => {
     const file = notifyDb(t);
     const parts = (more: object): Parts => {
-        const p = openParts({ db: file, env: {}, texts: repositoryTexts(), log: () => {}, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' }, ...more });
+        const p = openParts({ db: file, version: 'test', env: {}, texts: repositoryTexts(), log: () => {}, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' }, ...more });
         t.after(p.stop);
         return p;
     };

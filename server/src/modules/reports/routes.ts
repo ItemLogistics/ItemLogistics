@@ -11,8 +11,9 @@
 // locations, the maintenance schedules and the kits to reconcile.
 //
 // The page holds the sign-in's token (the layout), so tokenHeaders; a failure shows the error page in the frame. A file
-// has none of these headers, and its failure is an empty 500.
+// has none of these headers, and its failure is an empty 500. Before its first byte it is in the audit history (sendFile).
 import type { Context, Hono } from 'hono';
+import { exported, type AuditEvent } from '../../audit/events.ts';
 import type { Db } from '../../db/sqlite.ts';
 import { empty } from '../../lib/answers.ts';
 import { csvDownload } from '../../lib/csv.ts';
@@ -123,6 +124,15 @@ async function page(c: Context, deps: PageDeps, access: DbAccess, now: number): 
     return partsResponse(c, parts);
 }
 
+/** What a filter is in the audit history: only what is set, and of a text somebody searched for only that there was one, as it may be a client's name. */
+function filtersOf(given: Readonly<Record<string, string | number | boolean | null>>, searched: Readonly<Record<string, string | null>> = {}): Pick<AuditEvent, 'values' | 'hidden'> {
+    const set = Object.entries(given).filter((entry): entry is [string, string | number | true] => entry[1] !== null && entry[1] !== false);
+    return {
+        values: Object.fromEntries(set.map(([name, value]) => [name, value === true ? 'yes' : value])),
+        hidden: Object.fromEntries(Object.entries(searched).filter(([, text]) => text !== null).map(([name]) => [name, 'set'])),
+    };
+}
+
 async function download(c: Context, deps: PageDeps, access: DbAccess, handler: Handler, now: number): Promise<Response> {
     const { signal } = c.req.raw;
     const lang = language(c);
@@ -133,22 +143,29 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
         stopWith(db, signal);
         return body(db, reportQuery(c.req.url, gatesOf(db, c), day));
     });
+    /** Sends the file once its entry is in the audit history: which list, its filters and its rows; else 503 and no file. */
+    const sendFile = async (kind: Parameters<typeof fileName>[0], parts: readonly string[], rows: number, { values, hidden }: ReturnType<typeof filtersOf> = {}): Promise<Response> =>
+        await exported(c, access, { values: { list: kind, ...values, rows }, ...(hidden === undefined ? {} : { hidden }) }) ?? csvDownload(c, fileName(kind, day), parts);
     switch (handler) {
         case 'ExportCsv': {
             const { items, tags, serials } = await read(async (db) => ({ items: (await reportItems(db)).items, tags: await itemTags(db), serials: await serialNumbers(db) }));
-            return csvDownload(c, fileName('inventory', day), await inventoryCsv(items, tags, serials, signal));
+            return sendFile('inventory', await inventoryCsv(items, tags, serials, signal), items.length);
         }
         case 'ExportCheckoutsCsv': {
-            const rows = await read((db, query) => checkoutList(db, query.checkouts, { zone, now, unknown, holder }));
-            return csvDownload(c, fileName('checkouts', day), await checkoutsCsv(rows, lang, signal));
+            const { rows, filter } = await read(async (db, { checkouts: filter }) => ({ filter, rows: await checkoutList(db, filter, { zone, now, unknown, holder }) }));
+            const { show, clientId, from, to, onlyOverdue, text } = filter;
+            return sendFile('checkouts', await checkoutsCsv(rows, lang, signal), rows.length, filtersOf({ show, clientId, from, to, onlyOverdue }, { text }));
         }
         case 'ExportJobsCsv': {
-            const jobs = await read(async (db, query) => (isOn(db, 'jobs') ? jobReport(db, query.jobs, { lang, now, deleted: t('Deleted item') }) : null));
-            return jobs === null ? empty(c, 404) : csvDownload(c, fileName('jobs', day), await jobsCsv(jobs, lang, signal));
+            const found = await read(async (db, { jobs: filter }) => (isOn(db, 'jobs') ? { filter, jobs: await jobReport(db, filter, { lang, now, deleted: t('Deleted item') }) } : null));
+            if (found === null) return empty(c, 404);
+            const { jobs, filter: { show, jobNumber, item, client } } = found;
+            const rows = jobs.reduce((sum, { consumables, reusables }) => sum + consumables.length + reusables.reduce((n, { checkouts }) => n + checkouts.length, 0), 0);
+            return sendFile('jobs', await jobsCsv(jobs, lang, signal), rows, filtersOf({ show }, { jobNumber, item, client }));
         }
         case 'ExportLostCsv': {
-            const { rows, writtenOff } = await read(async (db, query) => ({ rows: (await lost(db, query, zone, { unknown, holder })).rows, writtenOff: query.lost.writtenOff }));
-            return csvDownload(c, fileName(writtenOff ? 'written-off' : 'lost', day), await lostCsv(rows, lang, signal));
+            const { rows, filter: { writtenOff, from, to } } = await read(async (db, query) => ({ rows: (await lost(db, query, zone, { unknown, holder })).rows, filter: query.lost }));
+            return sendFile(writtenOff ? 'written-off' : 'lost', await lostCsv(rows, lang, signal), rows.length, filtersOf({ from, to }));
         }
     }
 }

@@ -25,9 +25,8 @@
         "reason": "The command line changes the HTTPS settings while the server is stopped, and runs each change in the recorder itself."
     },
     "server/src/notify/cli.ts": {
-        "tables": ["NodeState", "NotificationDeliveries", "Notifications", "WebhookEndpoints(LastSentAt,LastStatus)"],
-        "with": ["server/src/db/notify-queue.ts"],
-        "reason": "Pauses the notifications and goes on with them; it writes only tables the history leaves out."
+        "part": "recorded",
+        "reason": "The command line pauses the notifications and goes on with them, and runs both in the recorder itself, as an event."
     },
     "server/src/notify/retention.ts": {
         "tables": ["NodeState", "NotificationDeliveries", "Notifications", "WebhookEndpoints(LastSentAt,LastStatus)"],

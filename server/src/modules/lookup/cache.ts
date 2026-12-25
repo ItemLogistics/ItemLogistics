@@ -17,6 +17,7 @@
 //     (start-parts.ts) deletes expired rows, rows of another Version, then the oldest by FetchedAt until both limits hold.
 //   - A cache error is logged (one line until the cache works again) and never fails a request.
 // Nothing of a query (a barcode or a chemical name) is ever logged.
+import { recordEvent } from '../../audit/events.ts';
 import { SERVER } from '../../audit/who.ts';
 import { errorText } from '../../log.ts';
 import { all, efDate, get, int, run, type Db } from '../../db/sqlite.ts';
@@ -143,8 +144,12 @@ export function deleteCache(db: Db, service: Service, query: string, log: CacheL
     guarded(db, 'delete', log, () => void run(db, 'DELETE FROM LookupCache WHERE Service = ? AND Query = ?', service, query));
 }
 
-/** Deletes every saved answer (the Clear button); the number of rows. Errors are the caller's. */
-export const clearCache = (db: Db): number => run(db, 'DELETE FROM LookupCache');
+/** Deletes every saved answer (the Clear button), with its entry of the audit history; the number of rows. Errors are the caller's. */
+export function clearCache(db: Db): number {
+    const removed = run(db, 'DELETE FROM LookupCache');
+    recordEvent(db, { action: 'LookupCacheCleared', values: { removed } });
+    return removed;
+}
 
 /** The prune of the hour: expired rows, other Versions, then the oldest until both limits (bytes: Query and Result) hold; the rows deleted. */
 export function pruneCache(db: Db, now: Date, limits = { rows: MAX_ROWS, bytes: MAX_TOTAL_BYTES }): number {

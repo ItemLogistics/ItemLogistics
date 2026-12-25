@@ -1,12 +1,15 @@
 // `node server.mjs notify status|pause|resume --db <absolute database file>` (#65 step 6): the state of the
 // notification sender, and its brake. pause sets NodeState notify.paused: the running sender stops sending at its next
-// tick (within a second) and rows wait, until resume or their maximum age. status prints one JSON document: the pause,
+// tick (within a second) and rows wait, until resume or their maximum age. Both are in the audit history. status prints one JSON document: the pause,
 // the mark and the notifications above it, per target {state, reason, since, open, failed24h}, and the oldest open
 // delivery. Like migrate it runs as the user that owns the data folder (runuser -u <service user> -- ...), never as
 // root, which would leave root-owned -wal and -shm files the service cannot open.
 // Exit codes: 0 done, 1 the database cannot be used (no file, no queue tables, locked), 2 wrong use.
 import { existsSync, statSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';
+import { recordEvent } from '../audit/events.ts';
+import { audited } from '../audit/record.ts';
+import { CLI } from '../audit/who.ts';
 import { hasQueue, queueStatus, setPaused } from '../db/notify-queue.ts';
 import { openDb, withImmediate, type Db } from '../db/sqlite.ts';
 import { errorText } from '../log.ts';
@@ -64,7 +67,11 @@ export function notifyCommand(args: readonly string[], io: CliIo = processIo): n
             return 0;
         }
         const paused = command === 'pause';
-        const changed = withImmediate(open, () => setPaused(open, paused));
+        const changed = withImmediate(open, () => audited(open, CLI, new Date(io.now()), () => {
+            const other = setPaused(open, paused);
+            if (other) recordEvent(open, { action: paused ? 'NotificationsPaused' : 'NotificationsResumed' });
+            return other;
+        }));
         io.out(`${JSON.stringify({ paused, changed })}\n`);
         return 0;
     } catch (error) {

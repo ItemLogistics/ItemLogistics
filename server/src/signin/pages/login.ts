@@ -9,13 +9,15 @@
 // or 5 failures and tries in flight together: 429 at once, nothing read); the hash's turn (hash-turns.ts; no turn:
 // 503), then the user by exact username and its hash; an unknown or suspended name costs the same hash (password.ts
 // dummyVerify); a wrong password: 400, counted; then one transaction makes the session (with the login push), sets
-// LastLoginAt and writes the "Login" activity row, or none of them. An account changed since it was read (a new
-// password meanwhile) counts as a wrong password. The answer: 200 {"redirect": ...} with the session cookie and the
+// LastLoginAt and writes the "Login" activity row and the entry of the audit history, or none of them. An account changed
+// since it was read (a new password meanwhile) counts as a wrong password. The answer: 200 {"redirect": ...} with the session cookie and the
 // known-browser cookie (known.ts). The request's 12 s start when the slot is taken; the write waits for the lock up to
-// 10 s of them, else 503 and nothing is counted.
+// 10 s of them, else 503 and nothing is counted. A failed try is in the audit history too, one the brake refused as a number
+// (failures.ts).
 import { createHash } from 'node:crypto';
 import type { Context, Hono } from 'hono';
-import { whoIs } from '../../audit/who.ts';
+import { recordEvent } from '../../audit/events.ts';
+import { nobody, whoIs } from '../../audit/who.ts';
 import { efDate, get, int, run, type Db } from '../../db/sqlite.ts';
 import { empty } from '../../lib/answers.ts';
 import { isThisComputer } from '../../lib/own-address.ts';
@@ -34,6 +36,7 @@ import { ClientAddresses } from '../address.ts';
 import { Brakes, isRefused } from '../brake.ts';
 import { deletion, oldCookieNames, parseCookies, sessionCookie } from '../cookies.ts';
 import { mask, requestRaw } from '../csrf.ts';
+import { SignInFailures } from '../failures.ts';
 import { HashTurns, NoTurn } from '../hash-turns.ts';
 import { ensureSecret, firstKnown, knownCookie, knownNonce, readSecret } from '../known.ts';
 import { isLocalUrl } from '../local-url.ts';
@@ -62,6 +65,8 @@ export interface SignInParts {
     readonly brakes: Brakes;
     readonly turns: HashTurns;
     readonly addresses: ClientAddresses;
+    /** The failed ones in the audit history */
+    readonly failures: SignInFailures;
     readonly verify: (stored: string, password: string) => Promise<boolean>;
     readonly dummy: (password: string) => Promise<false>;
     readonly hash: (password: string) => Promise<string>;
@@ -77,6 +82,7 @@ export function signInParts(log: Log, given: Partial<SignInParts> = {}): SignInP
         brakes: given.brakes ?? new Brakes(log),
         turns: given.turns ?? new HashTurns(),
         addresses: given.addresses ?? new ClientAddresses({ log }),
+        failures: given.failures ?? new SignInFailures(log),
         verify: given.verify ?? verifyPassword,
         dummy: given.dummy ?? dummyVerify,
         hash: given.hash ?? hashPassword,
@@ -171,7 +177,10 @@ export function registerLoginPage(app: Hono, deps: PageDeps, sessions: SessionSt
         const client = parts.addresses.of(shell.client);
         const source = nonce === null ? client.key : `known:${nonce}`;
         const taken = parts.brakes.map('login').take(`${source}\n${sha256(username)}`, nonce === null ? client.address : 'known browser');
-        if (isRefused(taken)) return tooMany(c, texts, taken.waitMs);
+        if (isRefused(taken)) {
+            parts.failures.refused();
+            return tooMany(c, texts, taken.waitMs);
+        }
 
         const started = performance.now();
         const end: { outcome: 'failed' | 'signed-in' | 'neither' } = { outcome: 'neither' };
@@ -189,11 +198,12 @@ export function registerLoginPage(app: Hono, deps: PageDeps, sessions: SessionSt
                 if (error instanceof NoTurn) return notNow(c, texts.t);
                 throw error;
             }
-            const invalid = (): Response => {
+            const { user, right } = checked;
+            const invalid = async (): Promise<Response> => {
                 end.outcome = 'failed';
+                await parts.failures.failed(db, nobody(c), user);
                 return plain(c, 400, texts.t('Invalid username or password.'));
             };
-            const { user, right } = checked;
             if (!right || user === undefined) return invalid();
 
             let made: { token: string; secret: Buffer } | null;
@@ -206,6 +216,7 @@ export function registerLoginPage(app: Hono, deps: PageDeps, sessions: SessionSt
                     run(d, 'UPDATE Users SET LastLoginAt = ? WHERE Id = ?', at, int(user.Id));
                     run(d, `INSERT INTO ActivityLogs (UserId, Username, Action, EntityType, EntityId, Details, Timestamp)
                         VALUES (?, ?, 'Login', NULL, NULL, 'User logged in', ?)`, int(user.Id), user.Username, at);
+                    recordEvent(d, { action: 'Login' });
                     return { token, secret: ensureSecret(d) };
                 }, { deadlineMs: Math.min(parts.writeMs, parts.budgetMs - (performance.now() - started)) });
             } catch (error) {

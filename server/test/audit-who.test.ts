@@ -223,6 +223,8 @@ function whos(text: string): { visitor: number; others: string[] } {
         if (!NOT_THE_DATABASE.includes(m[1]!)) given.push(argumentsAt(code, m.index + m[0].length)[0]!);
     // These hand it on to a write; the summaryNow of notify/mail-plan.ts is another one, which only reads
     for (const m of code.matchAll(/(?<!function )\b(?:bookStock|summaryNow(?!\(db, (?:ctx\.)?now\b)|lookUp!?)(?:<[^;()]*>)?\(/g)) given.push(argumentsAt(code, m.index + m[0].length)[1]!);
+    // An event with a write of its own (src/audit/events.ts), and the entry of a failed sign-in (src/signin/failures.ts)
+    for (const m of code.matchAll(/(?<!function |[.\w])(?:eventOrWarning|event)\((?!name:|')|\bfailures\.failed\(/g)) given.push(argumentsAt(code, m.index + m[0].length)[1]!);
     const others = given.filter((who) => who !== 'whoOf(c)' && who !== 'whoOf(r.c)');
     return { visitor: given.length - others.length, others };
 }
@@ -239,12 +241,16 @@ test('every write names the visitor of the request; these are all that do not', 
         'accounts/local-reset.ts': ['CLI'],
         // The indexes and caches the server keeps by itself
         'lib/db-access.ts': ['SERVER'], 'modules/lookup/cache.ts': ['SERVER'], 'modules/public-api/check.ts': ['SERVER'],
-        'modules/settings/database.ts': ['SERVER'], 'notify/mail-plan.ts': ['SERVER'], 'start-parts.ts': ['SERVER'],
+        'audit/updated.ts': ['SERVER'], 'modules/settings/database.ts': ['SERVER'], 'notify/mail-plan.ts': ['SERVER'], 'start-parts.ts': ['SERVER'],
+        // A certificate from Let's Encrypt, and the number of the failed sign-ins of an hour
+        'audit/events.ts': ['who', 'who', 'SERVER'], 'signin/failures.ts': ['who', 'SERVER'],
         // Handed on from the caller, which is looked at too
         'modules/lookup/barcode.ts': ['who', 'who'], 'modules/settings/index.ts': ['who'], 'notify/mail-write.ts': ['who'], 'stock/change.ts': ['who'],
         'modules/public-api/v1-stock.ts': ['whoKey(key)'],
         // The account the request is about, once it is proven
-        'signin/pages/login.ts': ['whoIs(c, user.Id, user.Username)'],
+        'signin/logout.ts': ['whoIs(c, userId, username)'],
+        // ... and nobody for one that failed
+        'signin/pages/login.ts': ['whoIs(c, user.Id, user.Username)', 'nobody(c)'],
         'signin/pages/setup.ts': ['(d) => (made ? firstOf(c, d, account.username) : whoOf(c))'],
     });
     assert.deepEqual([visitor['modules/webhooks/endpoints.ts'], visitor['signin/pages/forgot.ts'], visitor['signin/pages/reset.ts'],
