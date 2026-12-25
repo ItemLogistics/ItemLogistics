@@ -1,7 +1,7 @@
-import { open, settled, until, watchCalls } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, settled, until, watchCalls, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
 const db=(sql,...a)=>{const d=new DatabaseSync(dir+'inventory-dev.db',{timeout:20000}); try{return d.prepare(sql).all(...a);}finally{d.close();}};
-const {browser,page,context}=await open(port,{locale:'de-DE',onContext:watchCalls}); const errs=[]; const watch=p=>{p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error'&&!m.location().url.includes('/api/clients'))errs.push(m.text())});}; watch(page);
+const {browser,page,context}=await open(port,{locale:'de-DE',onContext:watchCalls}); await holds(context); const errs=[]; const watch=p=>{p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error'&&!m.location().url.includes('/api/clients'))errs.push(m.text())});}; watch(page);
 // w: until every call of the page is answered and shown (settled in lib.mjs), except those the test holds back
 const w=(p=page,except='')=>settled(p,{except}); const shot=n=>page.screenshot({path:dir+n+'.png'});
 // Clients page

@@ -6,7 +6,7 @@
 // of in the scan window; a name typed by hand wins; after 10 minutes nothing is booked; signing out and another account forget the
 // client. A client scanned while nothing of the open item is left is in its form once a piece came back; F2 while a scan is still being
 // looked up is for what that shows; a list begun in the scan window keeps its "Where to". The bar names what the role can do; a Viewer has neither keys nor a client.
-import { open, ok, summary, addUsers, openMenu, watchCalls, settled, until, dbFile, out, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, addUsers, openMenu, watchCalls, settled, until, dbFile, out, PASS, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 import { scanKeys, sendKeys } from './keys.mjs';
 const port = +process.argv[2], O = out(port), DAY = 864e5;
 const db = (sql, ...values) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { const q = d.prepare(sql); return /^\s*select/i.test(sql) ? q.all(...values) : Number(q.run(...values).lastInsertRowid); } finally { d.close(); } };
@@ -40,7 +40,7 @@ const outOf = id => db('select Id id, CheckedOutBy who, ClientId client, Quantit
 const stock = id => db('select Quantity q from InventoryItems where Id=?', id)[0].q, isBack = id => db('select CheckedInAt back from CheckoutRecords where Id=?', id)[0].back !== null;
 const lastUse = () => db('select InventoryItemId item, ClientId client, Quantity q from StockMovements order by Id desc limit 1')[0];
 
-const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: watchCalls });
+const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: watchCalls }); await holds(page.context());
 const errors = [], watch = p => { p.on('pageerror', e => errors.push(`${p.url()}: ${e.message}`)); return p; }; watch(page);
 // Which of the keys the page took from the browser
 const keysTaken = p => p.addInitScript(() => addEventListener('keydown', e => { if (/^F\d/.test(e.key)) (window.__keys ??= []).push(e.defaultPrevented); })); await keysTaken(page);
@@ -208,7 +208,7 @@ await at('/Clients'); await page.fill('#desk-q', 'red lamp'); await Promise.all(
 
 // ── Staff and a Viewer ──
 const as = async who => {
-  const context = await browser.newContext({ baseURL: `http://localhost:${port}`, locale: 'en-US', viewport: { width: 1360, height: 900 } }); await watchCalls(context);
+  const context = await browser.newContext({ baseURL: `http://localhost:${port}`, locale: 'en-US', viewport: { width: 1360, height: 900 } }); await watchCalls(context); await holds(context);
   const p = watch(await context.newPage()); await keysTaken(p); await p.goto('/Auth/Login'); await p.fill('input[type=text],input:not([type])', who); await p.fill('input[type=password]', PASS);
   await Promise.all([p.waitForURL(url => !url.pathname.startsWith('/Auth')), p.press('input[type=password]', 'Enter')]); return p;
 };

@@ -4,7 +4,7 @@
 // another one is on its way is not sent, and the window says so. A return is undone by its message. A whole checkout by keyboard; the Enter of a
 // scanner chooses a client and never books, whatever has the cursor, and a number field keeps what it had. The bar and its numbers, "Show all", the description, the full screen on a phone with its way back. Staff hand a kit
 // out and take it back, and see neither "Refill" nor "Mark Lost".
-import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, addUsers, dbFile, out, PASS } from './lib.mjs'; import { clickAt, sendKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, addUsers, dbFile, out, PASS, holds } from './lib.mjs'; import { clickAt, sendKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port), base = `http://localhost:${port}`;
 const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const item = sku => db('select Id id, Name name from InventoryItems where SKU=?', sku)[0];
@@ -17,7 +17,7 @@ const wipe = () => db('select Quantity q from InventoryItems where Id=?', wipes.
 db('update InventoryItems set Quantity=40 where Id in (?, ?)', dock.id, wipes.id);
 db("insert or replace into AppSettings (Key, Value, UpdatedAt) values ('module.sds.enabled', 'true', '2026-01-01 00:00:00')");
 
-const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: async c => { await watchCalls(c); await watchToasts(c); } });
+const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: async c => { await watchCalls(c); await watchToasts(c); } }); await holds(page.context());
 const errors = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; }; watch(page);
 // Every message the window has shown since heard() was asked last, also one that another has replaced
 await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
@@ -267,7 +267,7 @@ ok(/lost .*2026/.test(await lostRow('Lost Dated')) && !/lost|-/.test(await lostR
 db("delete from CheckoutRecords where CheckedOutBy like 'Lost Da%'");
 
 // A phone, as Staff
-const context = await browser.newContext({ baseURL: base, locale: 'en-US', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await watchCalls(context);
+const context = await browser.newContext({ baseURL: base, locale: 'en-US', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await watchCalls(context); await holds(context);
 const staff = watch(await context.newPage()); await staff.goto('/Auth/Login');
 await staff.locator('input[type=text],input:not([type])').first().fill('sam'); await staff.locator('input[type=password]').first().fill(PASS);
 await Promise.all([staff.waitForNavigation(), staff.locator('input[type=password]').first().press('Enter')]);

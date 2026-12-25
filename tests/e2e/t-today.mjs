@@ -4,7 +4,7 @@
 // connection the row says so and works again after. A kit with two members is one row and comes back as a whole. Of 101 overdue
 // rows Staff sees 100, and the link shows the item of the last. What is away for maintenance is not listed. A Viewer has no button.
 // The rows are reached with the keys. Of two pieces with a serial number each message names the one it is about (#10).
-import { open, ok, summary, addUsers, apiPost, watchCalls, watchToasts, toasts, settled, until, out, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, addUsers, apiPost, watchCalls, watchToasts, toasts, settled, until, out, PASS, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 import { scanKeys, sendKeys } from './keys.mjs';
 const port = +process.argv[2], O = out(port), DAY = 864e5;
 const file = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
@@ -40,7 +40,7 @@ const saw = item('Today Saw', 1, 2), away = item('Today Away', 1, 1, { OutForMai
 for (const id of [saw, away]) db('insert into MaintenanceSchedules (InventoryItemId,LastMaintainedDate,IntervalValue,IntervalUnit,UpdatedAt) values (?,?,1,1,?)', id, day(-60), ago(0));
 db('insert into MaintenanceVisits (InventoryItemId,Quantity,OutForMaintenanceAt) values (?,1,?)', away, ago(1));
 
-const { browser, context, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: async c => { await watchCalls(c); await watchToasts(c); } });
+const { browser, context, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: async c => { await watchCalls(c); await watchToasts(c); } }); await holds(context);
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 const record = id => db('select CheckedInAt back, Notes notes from CheckoutRecords where Id=?', id)[0];
 const row = (name, on = page) => on.locator('.il-job').filter({ has: on.locator('.il-open b', { hasText: new RegExp(`^${name}$`) }) });
@@ -226,7 +226,7 @@ for (const r of db('select Id, InventoryItemId i, Quantity q from CheckoutRecord
 }
 for (let i = 1; i <= 100; i++) lent(`Late ${i}`, 200 - i);
 const signed = async name => {
-  const own = await browser.newContext({ baseURL: `http://localhost:${port}`, locale: 'en-US', viewport: { width: 1360, height: 900 } }); await watchCalls(own);
+  const own = await browser.newContext({ baseURL: `http://localhost:${port}`, locale: 'en-US', viewport: { width: 1360, height: 900 } }); await watchCalls(own); await holds(own);
   const p = await own.newPage(); p.on('pageerror', e => errors.push(`${name}: ${e.message}`)); await p.goto('/Auth/Login');
   await p.fill('input[name=username]', name); await p.fill('input[type=password]', PASS); await Promise.all([p.waitForNavigation(), p.locator('input[type=password]').press('Enter')]);
   await p.goto('/'); await settled(p); return p;

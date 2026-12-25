@@ -2,7 +2,7 @@
 // its item: where it is, who has it and who had it; the one from Anna back with one scan and one tap, and undone; lost, found and which
 // piece it was; handed out from the list of the item; the label of the item asks for the number, by hand and with a camera (its barcode
 // detector is replaced); a serial number in the mode "Name"; what a booking says stays, so nothing moves under the finger; the label of a shelf with single pieces; Staff, Viewer, German, a phone.
-import { open, launch, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, launch, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port);
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
@@ -17,12 +17,12 @@ const add = (name, sku, quantity) => {
 };
 const drill = add('Card Drill', 'CRD-1', 3), saw = add('Card Saw', 'CRD-2', 2), lamp = add('Card Lamp', 'CRD-3', 60), plain = add('Card Plain', 'CRD-4', 2), vise = add('Card Vise', 'CRD-5', 2), clamp = add('Card Clamp', 'CRD-6', 9);
 const watching = async context => { await watchCalls(context); await watchToasts(context); };
-const { browser, page } = await open(port, { locale: 'en-US', onContext: watching });
+const { browser, page } = await open(port, { locale: 'en-US', onContext: watching }); await holds(page.context());
 const errors = [], sent = [], read = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept());
   p.on('request', r => { if (r.method() === 'GET') read.push(new URL(r.url()).pathname); else if (r.method() === 'POST' && r.url().includes('/api/inventory/')) sent.push([r.url().split('/api/inventory/')[1], r.postDataJSON()]); }); return p; }; watch(page);
 await addUsers(page, [['cardstaff', 'Staff'], ['cardviewer', 'Viewer']]);
 const as = async (username, options = {}, by = browser) => {
-  const context = await by.newContext({ baseURL: `http://localhost:${port}`, locale: 'en-US', ...options }); await watching(context);
+  const context = await by.newContext({ baseURL: `http://localhost:${port}`, locale: 'en-US', ...options }); await watching(context); await holds(context);
   await context.addCookies([{ name: 'inv_session', value: (await signIn(port, false, username)).cookie, url: `http://localhost:${port}` }]);
   return watch(await context.newPage());
 };

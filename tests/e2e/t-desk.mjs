@@ -6,10 +6,10 @@
 // or while a menu is open; a slow answer while somebody types elsewhere; a piece of an item; hits by keyboard, mouse and finger; Tab and
 // Space; what a Viewer sees; a phone.
 import { scanKeys, sendKeys, hold, db, ntfy } from './n7/common.mjs';
-import { open, ok, settled, summary, until, watchCalls, WAIT_MS } from './lib.mjs';
+import { holds, open, ok, settled, summary, until, watchCalls, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], errs = [];
 const role = r => db(`update Users set Role=${r} where Username='testadmin'`);
-const start = async ctx => { const s = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: watchCalls, ...ctx }); s.page.setDefaultTimeout(WAIT_MS); s.page.on('pageerror', e => errs.push(`${s.page.url()}: ${e.message}`)); return s; };
+const start = async ctx => { const s = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: watchCalls, ...ctx }); await holds(s.page.context()); s.page.setDefaultTimeout(WAIT_MS); s.page.on('pageerror', e => errs.push(`${s.page.url()}: ${e.message}`)); return s; };
 const label = db("select Id from Locations where Name='Shelf A1'")[0].Id, LOC = 'LOC' + String(label).padStart(5, '0');
 const client = db("select trim(FirstName||' '||coalesce(LastName,'')) n from Clients where Id=1")[0].n;
 db("update InventoryItems set SKU='TWICE' where SKU in ('NB-14','NB-15-WS')");

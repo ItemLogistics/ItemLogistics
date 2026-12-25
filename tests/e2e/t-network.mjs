@@ -5,13 +5,13 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { connect } from 'node:tls';
-import { dbFile, open, ok, summary } from './lib.mjs';
+import { dbFile, open, ok, summary, holds } from './lib.mjs';
 
 const port = +process.argv[2], H = new URL('.', import.meta.url).pathname, dir = `${H}.data/${port}/`;
 const app = (command, env = {}) => execFileSync(H + 'app.sh', command === 'start' ? ['start', H + '../..', String(port)] : ['stop', String(port)],
   { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ...env } });
 
-const { browser, page } = await open(5051, { locale: 'en-US' });
+const { browser, page } = await open(5051, { locale: 'en-US' }); await holds(page.context());
 const errors = [], asked = [];
 page.on('pageerror', e => errors.push(e.message));
 let accept = true;

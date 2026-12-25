@@ -93,6 +93,11 @@ export async function open(port, { browser: name = 'chromium', onContext, ...ctx
   return { browser, context, page, base };
 }
 
+// For a test that holds a request back or answers it itself (page.route) in the middle. The browser needs a moment after the first
+// route is set until it stops requests: one that leaves right then goes through and is not seen by the test either. With a route
+// that is always there it stops them from the start.
+export const holds = context => context.route('**/always-on', route => route.continue());
+
 // watchCalls(context): every page the context opens from now on counts its own calls (fetch): from the call until its answer
 // has been read and the page's scripts have dealt with it. Counted in the page, so that no call is missed between a
 // click and the count, however slow the machine is. Give it to open() as onContext.
