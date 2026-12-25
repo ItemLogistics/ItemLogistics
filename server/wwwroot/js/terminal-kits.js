@@ -46,7 +46,7 @@ function renderKitTerminal(item) {
         '<button class="btn btn-primary term-btn term-btn-lg w-100" onclick="termKitCheckout()" ' + (avail <= 0 ? 'disabled' : '') + '>' +
         '<i class="bi bi-box-arrow-up-right me-1"></i> <span id="term-kit-text" class="text-break"></span></button>' : '') +
         checkoutsHtml;
-    if (kitsOn()) clientField($('term-kit-by'), $('term-kit-client-id'), $('term-kit-dd'), { failed: function (message) { kitAlert(item, message); } });
+    if (kitsOn()) clientField($('term-kit-by'), $('term-kit-client-id'), $('term-kit-dd'), { scan: scanIntoField, failed: function (message) { kitAlert(item, message); } });
     showPicked();
 }
 

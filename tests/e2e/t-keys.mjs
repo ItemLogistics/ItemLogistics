@@ -3,7 +3,7 @@
 // which Enter then fills up, for Staff not. F2 and F4 mean the row with the cursor on the overview. F8 with a code and with a name,
 // on the inventory and from another page. A key held down books once; with Ctrl, over another window and without an item the keys
 // stay with the browser. The client is kept over two items, a kit and a consumable, on the next page too, set in the desk and let go
-// of in the scan window; a name typed by hand wins; after 10 minutes nothing is booked; signing out and another account forget the
+// of in the scan window, also one scanned while an item is open; a name typed by hand wins; after 10 minutes nothing is booked; signing out and another account forget the
 // client. A client scanned while nothing of the open item is left is in its form once a piece came back; F2 while a scan is still being
 // looked up is for what that shows; a list begun in the scan window keeps its "Where to". The bar names what the role can do; a Viewer has neither keys nor a client.
 import { open, ok, summary, addUsers, openMenu, watchCalls, settled, until, dbFile, out, PASS, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
@@ -117,6 +117,36 @@ await scanKeys(page, 'KEY-2'); await view('Key Saw'); ok((await borrower()).join
 await at('/Inventory'); await scanKeys(page, 'A-100'); await until(async () => (await kept()).includes(client.name)); await scanKeys(page, 'KEY-2'); await view('Key Saw'); await scanKeys(page, 'B-200');
 ok(await until(async () => (await kept()).includes(other.name)) && (await borrower())[1] === String(other.id), 'another number: the form and the desk show the other client', [await kept(), await borrower()]);
 await page.click('#desk-for button'); ok((await borrower()).join() === ',' && await kept() === '', 'the cross in the desk empties the form as well');
+
+// ── A client scanned while an item is open goes into its form and is kept for the next ones (#200): beside the list, in the window, with the camera, on a phone ──
+const uses = () => page.innerText('#adjust-for'), isFor = who => until(async () => (await kept()).includes(who.name)), letGo = async () => { await page.click('#desk-for button'); return await kept() === ''; };
+const isIn = async who => (await borrower()).join() === `${who.name},${who.id}`, lent = id => outOf(id).at(-1)?.client;
+const bookOne = async id => { const had = outOf(id).length; await page.keyboard.press('F2'); await cursor('co-qty'); await type(page, '1'); await until(() => outOf(id).length === had + 1); await settled(page); return lent(id); };
+await at('/Inventory'); await scanKeys(page, 'KEY-1'); await view('Key Drill'); const none = await kept() === '' && (await borrower()).join() === ','; const beforeScan = outOf(drill).length; await scanKeys(page, 'A-100');
+ok(none && await isFor(client) && await isIn(client) && outOf(drill).length === beforeScan, 'beside the list: the open item is for the client scanned, who is kept; nothing is booked', [await kept(), await borrower()]); await page.screenshot({ path: O + 'keys-kept-panel.png' });
+ok(await bookOne(drill) === client.id && await isIn(client), 'booked, and the next one of it is for the same client'); await scanKeys(page, 'KEY-2'); await view('Key Saw'); ok(await isIn(client) && await bookOne(saw) === client.id, 'the second item is booked for that client without another scan', outOf(saw));
+ok(await letGo() && (await borrower()).join() === ',', 'let go of: the form is empty as well'); await scanKeys(page, 'KEY-5'); await view('Key Lamp'); ok((await borrower()).join() === ',', 'and the next item is for nobody', await borrower());
+// A name typed there gives way to the scan, as before; one typed after it is for this item only
+await page.fill('#co-by', 'By Hand'); await page.focus('#co-by'); await scanKeys(page, 'B-200'); ok(await isFor(other) && await isIn(other), 'scanned into the field with a name in it: the form shows whom the item is for, and the client is kept', await borrower());
+await page.fill('#co-by', 'By Hand'); ok((await kept()).includes(other.name) && (await borrower()).join() === 'By Hand,', 'a name typed after it changes this item only', [await kept(), await borrower()]); await page.fill('#co-by', '');
+await scanKeys(page, 'KEY-1'); await view('Key Drill'); ok(await isIn(other), 'the next one is for the client kept', await borrower()); await letGo();
+const zoe = { name: 'Zoe Quill', id: db("insert into Clients (FirstName,LastName,CreatedAt,UpdatedAt) values ('Zoe','Quill',?,?)", ago(0), ago(0)) };    // like no item, so that the list has no row for it. Typed with keys: without one the desk takes an Enter right after a scan for the scanner's second
+await page.click('#desk-q'); await page.keyboard.type(zoe.name, { delay: 60 }); await page.keyboard.press('Enter'); await page.locator('#desk-list li', { hasText: zoe.name }).click(); ok(await isFor(zoe) && await isIn(zoe), 'chosen among the hits of the field at the top: the same', [await kept(), await borrower()]); await letGo();
+await scanKeys(page, 'KEY-3'); await view('Key Glue'); await scanKeys(page, 'A-100'); ok(await isFor(client) && (await uses()).includes(client.name), 'a consumable beside the list', await uses()); await scanKeys(page, 'KEY-7'); await view('Key Kit'); ok(await isIn(client), 'and the kit after it'); await letGo();
+// The window over the overview
+await at('/'); await scanKeys(page, 'KEY-7'); await view('Key Kit'); await scanKeys(page, 'B-200'); ok(await isFor(other) && await isIn(other), 'in the window: a kit', await borrower()); await scanKeys(page, 'KEY-1'); await view('Key Drill'); ok(await isIn(other), 'and the item after it'); await page.screenshot({ path: O + 'keys-kept-window.png' });
+await close(); ok((await kept()).includes(other.name) && await letGo(), 'the window closed, the bar shows the client and lets go'); await scanKeys(page, 'KEY-3'); await view('Key Glue'); ok(!(await uses()).includes(other.name), 'the next item is for nobody', await uses());
+await scanKeys(page, 'A-100'); ok(await isFor(client) && (await uses()).includes(client.name), 'in the window: a consumable', await uses()); await scanKeys(page, 'KEY-2'); await view('Key Saw'); ok(await isIn(client), 'and the item after it'); await close(); await letGo();
+// The camera, on a computer and on a phone with the item in place of the list
+for (const [width, height, code, who, button] of [[1360, 900, 'A-100', client, '.desk-btn[onclick="quickScan()"]'], [390, 844, 'B-200', other, '.phone-bar-scan']]) {
+  await page.setViewportSize({ width, height }); await at('/Inventory'); await scanKeys(page, 'KEY-1'); await view('Key Drill');
+  await page.evaluate(code => { Object.defineProperty(window, 'isSecureContext', { value: true }); BarcodeScanner.scanFromVideo = (video, on) => { setTimeout(() => on.onResult(code)); return { stop() {} }; }; }, code);
+  await page.click(button); await until(() => page.evaluate(() => { const w = bootstrap.Modal.getInstance('#scannerModal'); return !!w && w._isShown && !w._isTransitioning; })); await page.click('#scanBtn');
+  ok(await until(async () => (await page.innerText('#scan-for')).includes(who.name)), `${width}: read by the camera, the scan window shows the client`); await page.evaluate(() => bootstrap.Modal.getInstance('#scannerModal').hide()); await until(async () => !await page.locator('#scannerModal.show, .modal-backdrop').count());
+  ok((await kept()).includes(who.name) && await isIn(who), `${width}: the open item is for the client, who is kept`, [await kept(), await borrower()]); await scanKeys(page, 'KEY-2'); await view('Key Saw'); ok(await isIn(who), `${width}: so is the next item`); await page.screenshot({ path: O + `keys-kept-${width}.png` });
+  ok(await letGo() && (await borrower()).join() === ',' && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}: let go of, and the page is not wider than the screen`);
+}
+await page.setViewportSize({ width: 1360, height: 900 }); await at('/Inventory');
 
 // ── Nothing of the item is left, and another client is scanned: its form is for that one once a piece came back ──
 await scanKeys(page, 'A-100'); await until(async () => (await kept()).includes(client.name)); await scanKeys(page, 'KEY-9'); await view('Key Last'); await scanKeys(page, 'B-200'); await until(async () => (await kept()).includes(other.name));

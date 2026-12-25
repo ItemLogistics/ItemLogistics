@@ -87,7 +87,7 @@ ${g.steps([
     html`Set the quantity and click ${g.w('Check Out')}, or ${g.w('Consume stock')} for a consumable. In the scan window, ${g.w('Check out to {0}', '…')} is the button for this.`,
     'Go on with the next item. At the end, click the ✕ in the bar.',
 ])}
-<p>Another customer number changes the client. After 10 minutes without a scan or a booking, the client is released by itself. The customer number can also be scanned after the item. If a code belongs to an item and to a client, the app asks which one is meant.</p>
+<p>Another customer number changes the client. After 10 minutes without a scan or a booking, the client is released by itself. The customer number can also be scanned after the item: that item and all that follow are then for this client. If a code belongs to an item and to a client, the app asks which one is meant.</p>
 
 ${g.part(null, 'Adding or changing a client')}
 ${g.steps([

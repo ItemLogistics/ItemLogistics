@@ -1,13 +1,19 @@
 // A field that finds clients by name, phone or customer number, and the client who is picked for everything scanned next.
 
 // input: the visible field, idField: gets the id of the chosen client, list: the box for what was found.
-// on.chosen(client) is optional, on.failed(message) shows why a new client could not be created.
+// on.chosen(client) is optional, on.failed(message) shows why a new client could not be created. on.scan(), optional, for a field
+// whose page keeps a scanned client for the next items (#200): called when a scanner has typed a code into it, it returns the function
+// that takes the client once found, and the field is emptied. The code replaces what was in the field before. If no client has it, it
+// stays there with the hits for it. A client chosen by hand while the scan is looked up counts, not the scan.
 // By keyboard: the arrows mark a row of the box, also "Create", Enter takes it, Escape closes the box. No row is marked before
 // an arrow is pressed: Enter then looks for a customer number, so that a scan is never taken for a choice. Once a client is
 // chosen, Enter sends the form the field is in.
 window.clientField = function (input, idField, list, on) {
     var timer = null, no = 0;    // the answer to an earlier search is ignored
     var left = false;            // the cursor went on: the box does not open over the next field
+    var GAP = 50, LEAST = 3, SAME = 200, AGAIN = 300, MOST = 6;    // a scan, as in scan-keys.js and desk-scan.js
+    var keys = null, endedAt = -Infinity;    // the keys that came as fast as a scanner's, its last Enter
+    var scans = 0, scanned = '';             // goes up with each scan and each change by hand after it; the text of the last scan
     var rows = [], marked = -1, found = null;    // the rows of the box, the marked one, and the text they were found for
 
     if (!list.id) list.id = 'client-list-' + (window.clientField.count = (window.clientField.count || 0) + 1);
@@ -42,6 +48,7 @@ window.clientField = function (input, idField, list, on) {
 
     function choose(client) {
         close();
+        scans++;
         idField.value = client.id;
         input.value = client.displayName;
         if (on.chosen) on.chosen(client);
@@ -79,14 +86,50 @@ window.clientField = function (input, idField, list, on) {
         input.setAttribute('aria-expanded', 'true');
     }
 
+    function ask(query) { return apiGet('/api/clients/search?q=' + encodeURIComponent(query)); }
+    function withNumber(clients, code) { return clients.find(function (c) { return c.number && c.number.toUpperCase() === code.toUpperCase(); }); }
+
     function search(entered) {
         clearTimeout(timer);
         var query = input.value.trim(), mine = ++no;
         if (!query) { close(); return; }
-        apiGet('/api/clients/search?q=' + encodeURIComponent(query)).then(function (clients) {
+        ask(query).then(function (clients) {
             if (isLate(mine, query) || left && !entered) return;
-            var scanned = entered && clients.find(function (c) { return c.number && c.number.toUpperCase() === query.toUpperCase(); });
-            if (scanned) choose(scanned); else show(clients, query);
+            var client = entered && withNumber(clients, query);
+            if (client) choose(client); else show(clients, query);
+        }).catch(function () { if (mine === no) close(); });
+    }
+
+    // The scan this key ends, or null. early: what came right before it, which may be its first keys sent slowly, or it is all typed by
+    // hand by somebody quick
+    function scanOf(e) {
+        if (e.key === 'Enter') {
+            var scan = keys && e.timeStamp - keys.at < GAP && keys.code.trim().length >= LEAST ? keys : null;
+            keys = null;
+            return scan;
+        }
+        if (!e.key || e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return null;
+        endedAt = -Infinity;
+        if (!keys || e.timeStamp - keys.at >= GAP) keys = { code: '', early: keys && e.timeStamp - keys.at < SAME ? (keys.early + keys.code).slice(-MOST) : '' };
+        keys.code += e.key;
+        keys.at = e.timeStamp;
+        return null;
+    }
+
+    function takeScan(scan) {
+        var code = scan.code.trim();
+        clearTimeout(timer);
+        if (!scan.early) input.value = code;
+        var query = scanned = input.value.trim(), mine = ++no, turn = ++scans, take = on.scan(), codes = [query];
+        // The number may begin with any of the early keys: only the server knows (as slowStart in scan-several.js)
+        for (var i = 0; i <= scan.early.length; i++) if (codes.indexOf((scan.early.slice(i) + code).trim()) < 0) codes.push((scan.early.slice(i) + code).trim());
+        Promise.all(codes.map(ask)).then(function (hits) {
+            var known = codes.map(function (c, i) { return withNumber(hits[i], c); }).filter(Boolean);
+            // Two clients whose numbers end alike: a person chooses, as the wrong one would be kept for all that follows
+            if (known.length !== 1) { if (!isLate(mine, query)) show(known.length ? known : hits[0], query); return; }
+            if (!isLate(mine, query)) { close(); input.value = idField.value = ''; }
+            // Also if the field is gone or a key was typed behind the code, but not over the scan after it or a change by hand
+            if (turn === scans) take(known[0]);
         }).catch(function () { if (mine === no) close(); });
     }
 
@@ -94,11 +137,18 @@ window.clientField = function (input, idField, list, on) {
         idField.value = '';
         left = false;
         no++;
+        if (input.value.trim().indexOf(scanned) !== 0) scans++;    // emptied or typed over
         clearTimeout(timer);
         if (input.value.trim()) timer = setTimeout(search, 200); else close();
     });
     input.addEventListener('keydown', function (e) {
         if (e.isComposing) return;
+        if (on.scan) {
+            var again = e.key === 'Enter' && e.timeStamp - endedAt < AGAIN, scan = scanOf(e);    // some scanners send Enter twice
+            if (again || scan) e.preventDefault();
+            if (scan) { endedAt = e.timeStamp; takeScan(scan); }
+            if (again || scan) return;
+        }
         var open = isOpen();
         if (e.key === 'Escape' && open) {
             // Only the box, not the window it is in

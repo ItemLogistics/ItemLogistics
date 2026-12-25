@@ -216,6 +216,19 @@ function takeClient(client, no, before, since, code) {
     before.then(function (item) { if (item && no === lookupNo) bringBack(item); });
 }
 
+// A scanner typed a code into the client field of a card. Gives back what takes the client, once found: kept like one scanned into the
+// search field, and as there (takeClient) not over a client that was scanned later or changed by hand meanwhile.
+function scanIntoField() {
+    var no = lookupNo, since = picked.hand();
+    hideAlert();
+    return function (client) {
+        if (no < pickNo) return;
+        if (picked.late(since)) { showAlert(t('{0}: ignored, the client was removed.', client.number), 'warning'); return; }
+        picked.set(client);
+        pickNo = no;
+    };
+}
+
 function bringBack(item) {
     unbooked = Promise.resolve(item);
     if (cardItem !== item) { loadItem(item); return; }
@@ -370,7 +383,7 @@ window.termRestock = function () {
         .catch(function (msg) { showAlert(msg || t('Restock failed.')); });
 };
 
-clientField($('term-client-input'), $('term-client-id'), $('term-client-dd'), { failed: function (message) { showAlert(message); } });
+clientField($('term-client-input'), $('term-client-id'), $('term-client-dd'), { scan: scanIntoField, failed: function (message) { showAlert(message); } });
 
 // ── Scan several (scan-several.js) ────────────────────────────────
 // Everything scanned goes into one list instead of onto the card, in the order it was scanned.

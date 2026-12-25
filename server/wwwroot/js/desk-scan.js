@@ -371,8 +371,9 @@
         lookUp(t('Loading…'), hit.machine.number, function () { return Promise.resolve({ machine: hit.machine }); });
     }
 
-    // Opens a hit. code: what was scanned for it. An item is shown in its view. A client goes into the form that is open there, else it
-    // is kept for the items that come (kept-client.js). Everything else is looked up by the scan window. A promise if the next scan
+    // Opens a hit. code: what was scanned for it. An item is shown in its view. A client is kept for the items that come
+    // (kept-client.js) and goes into the form that is open there, if it is meant for that one. Everything else is looked up by the
+    // scan window. A promise if the next scan
     // has to wait for it.
     window.deskOpen = function (hit, code) {
         if (hit.item) { unit = hit.item.unit ? { of: hit.item.id, unit: hit.item.unit } : null; whenClosed(function () { openItemModal(hit.item.id, hit.item.unit && { unit: hit.item.unit }); }, true); return; }
@@ -383,7 +384,7 @@
             var last = lastItemSeen();
             if (last && last.waits) { desk.clear(); goOnWith(last.id, hit, code); return; }
             if (code && keptClient.late(hit.since)) { desk.clear(); toast(t('{0}: ignored, the client was removed.', code)); return; }
-            if (last && bookFor(hit.client)) { desk.clear(); return; }
+            if (last && bookFor(hit.client, !code)) { desk.clear(); return; }
             if (occupied()) { if (code) name(code, t('Not taken. Scan it again.'), performance.now()); return; }
             desk.clear();
             keptClient.next(hit.client, !code);

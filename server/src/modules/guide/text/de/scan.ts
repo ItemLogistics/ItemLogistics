@@ -21,7 +21,7 @@ ${g.steps([
     <li>${g.w('No item found: {0}', '…')} heißt: Kein Artikel hat diesen Code. Die Meldung bleibt bis zum nächsten Scan stehen.</li>
     <li>${g.w('Not taken. Scan it again.')} oder ${g.w('Several matches. Scan it again.')} heißt: Es wurde nichts geöffnet. Den Code noch einmal scannen.</li>
 </ul>
-<p>Die ${g.see('location-labels', 'Etiketten von Regalen und Kisten')} und die ${g.see('pick-client', 'Nummern der Kunden')} werden genauso gescannt. Um viele Artikel auf einmal zu buchen, gibt es für Administratoren, Manager und Mitarbeiter ${g.see('scan-several')}.</p>
+<p>Die ${g.see('location-labels', 'Etiketten von Regalen und Kisten')} und die ${g.see('pick-client', 'Nummern der Kunden')} werden genauso gescannt. Ein Kunde, der bei geöffnetem Artikel gescannt wird, bleibt auch für die nächsten Artikel ausgewählt. Um viele Artikel auf einmal zu buchen, gibt es für Administratoren, Manager und Mitarbeiter ${g.see('scan-several')}.</p>
 
 ${g.part(null, 'Mit der Kamera')}
 ${g.steps([

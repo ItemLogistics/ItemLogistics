@@ -149,13 +149,14 @@ function holdScans(win, alertId = 'modal-alert') {
 // The client a consumable is used for ("For: ..."), as in the scan window; made by inventory-detail.js for who may book
 let _forClient = null;
 
-// A customer number was scanned: the client goes into the form of the item that is open. False: there is no form for one.
-function bookFor(client) {
+// A client was scanned or chosen in the desk (byHand): goes into the form of the item that is open and is kept for the next ones, as
+// there is one on the screen, not two (kept-client.js). False: there is no form for one, and nothing was done.
+function bookFor(client, byHand) {
     const type = _canBook && _currentItemData?.itemType, kind = { Reusable: 'co', Kit: 'kit-co' }[type];
     const by = kind && document.getElementById(kind + '-by');
     if (type !== 'Consumable' && (!by || by.closest('form').classList.contains('d-none'))) return false;
     activateTab('view-tab-general-btn');
-    if (keptClient.get()) keptClient.set(client);    // there is one on the screen, not two
+    keptClient.set(client, byHand);
     if (!by) { _forClient.set(client); return true; }
     by.dispatchEvent(new Event('scan-taken'));    // client-pick.js: no hits for what was there
     by.value = client.displayName;

@@ -1,4 +1,4 @@
-import { open, settled, until, watchCalls, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, settled, until, watchCalls, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import { scanKeys } from './keys.mjs';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
 const db=(sql,...a)=>{const d=new DatabaseSync(dir+'inventory-dev.db',{timeout:20000}); try{return d.prepare(sql).all(...a);}finally{d.close();}};
 const {browser,page,context}=await open(port,{locale:'de-DE',onContext:watchCalls}); await holds(context); const errs=[]; const watch=p=>{p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error'&&!m.location().url.includes('/api/clients'))errs.push(m.text())});}; watch(page);
@@ -31,6 +31,22 @@ await page.fill('#term-client-input','K-200'); await page.press('#term-client-in
   await page.fill('#term-client-input','mül'); await page.locator('#term-client-dd .client-row').first().waitFor(); await shot('t5'); ok((await page.innerText('#term-client-dd')).includes('K-100'),'list shows number');
   await page.locator('#term-client-dd .client-row').first().click(); await page.click('#term-checkout-btn'); await w(); ok(last().c===M,'field books');
   ok((await bar()).includes('Zuerst Kunde'),'a client of one item is not kept');
+// a scanner into the field, as after "who takes it?": kept for the next items as well (#200)
+  await scan(items[0].SKU); const lent=last(); await page.focus('#term-client-input'); await scanKeys(page,'K-200'); await until(async()=>(await bar()).includes('Zweiter')); await w();
+  ok((await page.innerText('#term-checkout-btn')).includes('an Zweiter')&&await page.inputValue('#term-client-input')===''&&JSON.stringify(last())===JSON.stringify(lent),'scanned into the field: kept, nothing booked',await bar());
+  await scan(items[1].SKU); ok((await page.innerText('#term-checkout-btn')).includes('an Zweiter'),'so is the next item for that client'); await page.click('#term-for button');
+if(kit?.SKU){await scan(kit.SKU); await page.focus('#term-kit-by'); await scanKeys(page,'K-100'); await until(async()=>(await bar()).includes('Müller')); await w();
+  ok(!await page.locator('#term-kit-client').isVisible()&&(await page.innerText('#term-kit-text')).includes('an Müller'),'into the field of a kit too'); await page.click('#term-for button'); ok(await page.inputValue('#term-kit-by')==='','let go of: the field is empty');}
+// a name is in the field already, and Check Out asked for one: the code does not go on with that name, and the message goes (#200). into: typed by hand, and the scan as long after it as a hand needs
+const into=async(id,before,code)=>{await page.fill(id,''); await page.locator(id).pressSequentially(before,{delay:90}); await page.waitForTimeout(250); await scanKeys(page,code);}; let late; const slowly=async code=>{late=null; await page.route('**/api/clients/search?q='+code,async r=>{await new Promise(d=>late=d); await r.continue();});};
+  const answered=async code=>{late(); await w(); await page.unroute('**/api/clients/search?q='+code);};
+  await scan(items[0].SKU); await page.click('#term-checkout-btn'); await w(); ok(await page.locator('#term-alert').isVisible(),'asks for a name'); await into('#term-client-input','Carl','K-200'); await until(async()=>(await bar()).includes('Zweiter')); await w();
+  ok((await page.innerText('#term-checkout-btn')).includes('an Zweiter')&&!await page.locator('#term-alert').isVisible()&&await page.inputValue('#term-client-input')==='','scanned after a name: kept, and nothing asks any more',await page.inputValue('#term-client-input')); await shot('t9'); await page.setViewportSize({width:375,height:800}); await shot('t9-ph'); await page.setViewportSize({width:1280,height:800}); await page.click('#term-for button');
+  await into('#term-client-input','Carl','NIEMAND-9'); await page.locator('#term-client-dd [data-create]').waitFor(); await w(); ok(await page.inputValue('#term-client-input')==='NIEMAND-9'&&!(await bar()).includes('Zweiter'),'a code nobody has: alone in the field',await page.inputValue('#term-client-input'));
+if(kit?.SKU){await scan(kit.SKU); await into('#term-kit-by','Carl','K-100'); await until(async()=>(await bar()).includes('Müller')); await w(); await page.click('#term-for button'); ok(await page.inputValue('#term-kit-by')==='','so in a kit');
+  await slowly('K-200'); await into('#term-kit-by','Carl','K-200'); await until(()=>late); await page.click('#term-for button'); await page.locator('#term-for input').pressSequentially('mül'); await page.locator('#term-for .client-row').first().click(); await answered('K-200');
+  ok((await bar()).includes('Müller')&&(await page.innerText('#term-kit-text')).includes('an Müller')&&(await page.innerText('#term-alert')).includes('K-200'),'a late answer does not replace the client picked by hand',await bar()+' '+await page.innerText('#term-alert')); await page.click('#term-for button');}
+  await scan(items[0].SKU); await slowly('K-200'); await into('#term-client-input','','K-200'); await until(()=>late); await page.fill('#term-search-input','K-100'); await page.press('#term-search-input','Enter'); await until(async()=>(await bar()).includes('Müller')); await answered('K-200'); ok((await bar()).includes('Müller'),'nor the one scanned after it',await bar()); await page.click('#term-for button');
 // by hand
 await page.click('#term-for button'); await page.locator('#term-for input').pressSequentially('zwei'); await page.locator('#term-for .client-row').first().waitFor(); await w(); await shot('t6');
   await page.locator('#term-for .client-row').first().click(); await w(); ok((await bar()).includes('Zweiter'),'picked by hand');
@@ -65,12 +81,13 @@ db("update Clients set Number=? where Id=?",items[2].SKU.toLowerCase(),Z); await
   db("update Clients set Number='K-200' where Id=?",Z);
 await scan('GIBTSNICHT'); ok(await page.locator('#term-notfound').isVisible()&&(await bar()).includes('Zweiter'),'unknown code keeps client');
 await page.setViewportSize({width:375,height:800}); await scan(items[1].SKU); await shot('t-ph'); ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'phone width'); await page.setViewportSize({width:1280,height:800});
-// 10 minutes
-const p2=await context.newPage(); watch(p2); await p2.clock.install(); await p2.goto('/Terminal'); const s2=async c=>{await p2.fill('#term-search-input',c);
+// 10 minutes, in a context of its own: the clock of a test replaces the time of each key in all pages of its context, and a scan on a busy
+// computer would be taken for typing
+const timed=await browser.newContext({baseURL:`http://localhost:${port}`,locale:'de-DE',storageState:await context.storageState()}); await watchCalls(timed); const p2=await timed.newPage(); watch(p2); await p2.clock.install(); await p2.goto('/Terminal'); const s2=async c=>{await p2.fill('#term-search-input',c);
   await p2.press('#term-search-input','Enter'); await p2.clock.runFor(100); await w(p2);}; await s2('K-100'); await p2.clock.runFor(9*60000);
   ok((await p2.innerText('#term-for')).includes('Müller'),'9 minutes'); await s2(items[1].SKU); await p2.clock.runFor(9*60000);
   ok((await p2.innerText('#term-for')).includes('Müller'),'a scan starts again'); await p2.clock.runFor(61000);
-  ok(!(await p2.innerText('#term-for')).includes('Müller')&&await p2.locator('#term-client').isVisible(),'released after 10 minutes'); await p2.close();
+  ok(!(await p2.innerText('#term-for')).includes('Müller')&&await p2.locator('#term-client').isVisible(),'released after 10 minutes'); await timed.close();
 // scan window
 // Bootstrap ignores a click on the close button while the window still opens
 const openScan=async()=>{await page.evaluate(()=>openScannerModal()); await page.waitForFunction(()=>!bootstrap.Modal.getInstance(document.querySelector('#scannerModal'))._isTransitioning); await w();};
@@ -84,6 +101,12 @@ await s3('K-200'); ok((await bar3()).includes('Zweiter')&&!await page.locator('#
   await Promise.all([page.waitForNavigation(),page.locator('#scannerModal .modal-header .btn-close').click()]); await w(); await openScan();
   const desk=async()=>(await page.innerText('#desk-for')).trim(); ok((await bar3()).includes('Zweiter')&&(await desk()).includes('Zweiter'),'window: closed and the page loaded anew, the client is kept'); await page.locator('#scannerModal .modal-header .btn-close').click();
   await page.waitForFunction(()=>!document.body.classList.contains('modal-open')); await w(); await openScan(); ok((await bar3()).includes('Zweiter'),'window: closing does not release'); await page.click('#scan-for button'); ok(!(await bar3()).includes('Zweiter')&&await desk()==='','window: released there, it is gone from the desk as well'); await page.reload(); await w(); ok(await desk()==='','and stays so');
+// a scanner into the field of the scan window: kept for the next items as well (#200); typed there it is for that item only
+await openScan(); await s3(items[0].SKU); await page.fill('#checkout-client-input','K-200'); await page.press('#checkout-client-input','Enter'); await w(); ok(await page.inputValue('#checkout-client-input')==='Zweiter'&&!(await bar3()).includes('Zweiter')&&await desk()==='','window: typed into the field, for this item only');
+  await page.fill('#checkout-client-input',''); await scanKeys(page,'K-100'); await until(async()=>(await bar3()).includes('Müller')); await w(); ok((await desk()).includes('Müller')&&(await page.innerText('#checkout-text')).includes('an Müller GmbH')&&!await page.locator('#checkout-client').isVisible(),'window: scanned into the field, kept',await bar3()); await shot('w2');
+  await s3(items[1].SKU); ok((await page.innerText('#checkout-text')).includes('an Müller GmbH'),'window: the next item is for that client'); await page.click('#scan-for button'); ok(await desk()===''&&await page.locator('#checkout-client').isVisible()&&await page.inputValue('#checkout-client-input')==='','window: let go of, it asks again');
+  await into('#checkout-client-input','Carl','K-200'); await until(async()=>(await bar3()).includes('Zweiter')); await w(); ok((await desk()).includes('Zweiter')&&(await page.innerText('#checkout-text')).includes('an Zweiter'),'window: scanned after a name, kept'); await shot('w3'); await page.setViewportSize({width:375,height:800}); await shot('w3-ph'); await page.setViewportSize({width:1280,height:800}); await page.click('#scan-for button');
+  await slowly('K-200'); await page.focus('#checkout-client-input'); await scanKeys(page,'K-200'); await until(()=>late); await page.locator('#scannerModal .modal-header .btn-close').click(); await page.waitForFunction(()=>!document.body.classList.contains('modal-open')); await answered('K-200'); ok(await desk()==='','window: closed before the answer, nobody is kept',await desk());
 // item window
 await page.goto('/Inventory'); await page.evaluate(i=>openItemModal(i),items[1].Id); await w(); await page.fill('#co-by','K-100'); await page.press('#co-by','Enter'); await w(); ok(await page.inputValue('#co-by')==='Müller GmbH','item window finds number'); await shot('i1');
 // client window

@@ -289,6 +289,65 @@ test('the arrow opens the list of clients also after the cursor was elsewhere', 
     on.blur(); assert.equal(list.hidden, true);
 });
 
+// The client field alone. keys: each character with the ms since the key before it; answers are given by hand with answer(query)
+function field(isKept = true) {
+    const people = [{ id: 7, displayName: 'Ada', number: 'K-7' }, { id: 8, displayName: 'Ben', number: 'K-8' }, { id: 9, displayName: 'Cem', number: '1705' }, { id: 10, displayName: 'Dora', number: '705' }, { id: 11, displayName: 'Eva', number: '1234' }], page = load(WINDOW), on = {}, taken = [], open = [], list = { hidden: true };
+    let at = 1000, windows = 0; page.addEventListener = () => { windows++; }; page.escHtml = text => text; page.setTimeout = () => 0;
+    page.apiGet = url => new Promise(done => open.push({ query: decodeURIComponent(url.split('=')[1]), done }));
+    Object.assign(list, { setAttribute() {}, addEventListener() {}, children: [], querySelectorAll: () => [], querySelector: () => ({ addEventListener() {} }), classList: { add() { list.hidden = true; }, remove() { list.hidden = false; }, contains: () => list.hidden } });
+    const input = { value: '', isConnected: true, setAttribute() {}, removeAttribute() {}, addEventListener: (name, work) => { on[name] = work; } }, id = { value: '' };
+    page.clientField(input, id, list, isKept ? { scan: () => client => { taken.push(client.displayName); } } : {});
+    const key = (name, gap) => { at += gap; on.keydown({ key: name, timeStamp: at, preventDefault() {} }); if (name.length === 1) { input.value += name; on.input(); } };
+    return {
+        input, id, taken, list, asked: () => open.map(one => one.query), windows: () => windows, key,
+        type: (text, gap = 120, first = 1000) => [...text].forEach((c, i) => key(c, i ? gap : first)), scan(code, first = 1000) { this.type(code, 8, first); key('Enter', 8); },
+        changed: () => on.input(), async all() { while (open.length) await this.answer(open[0].query); },
+        async answer(query) { const [one] = open.splice(open.findIndex(o => o.query === query), 1); one.done(people.filter(p => `${p.displayName} ${p.number}`.toUpperCase().includes(query.toUpperCase()))); await later(); }
+    };
+}
+
+test('a customer number a scanner types into the field of a client is kept, whatever the field had before; one typed by hand is for that field', async () => {
+    for (const before of ['', 'Carl', 'K-8']) {
+        const f = field(); f.type(before); if (before) f.id.value = 9; f.scan('k-7'); assert.deepEqual([f.input.value, f.asked()], ['k-7', ['k-7']], before);
+        await f.answer('k-7'); assert.deepEqual([f.input.value, f.id.value, f.taken, f.list.hidden], ['', '', ['Ada'], true], before);
+    }
+    const typed = field(); typed.type('k-7'); typed.key('Enter', 120); await typed.answer('k-7'); assert.deepEqual([typed.input.value, typed.id.value, typed.taken], ['Ada', 7, []], 'typed');
+    const other = field(false); other.scan('k-7'); await other.answer('k-7'); assert.deepEqual([other.input.value, other.id.value], ['Ada', 7], 'a field whose page keeps nobody');
+    assert.equal(field().windows(), 0, 'a field that is drawn again and again leaves nothing on the page');
+});
+
+test('a scanned code nobody has stays in the field alone, with a list to choose from', async () => {
+    const f = field(); f.type('Carl'); f.scan('X-99'); await f.answer('X-99'); assert.deepEqual([f.input.value, f.taken, f.list.hidden], ['X-99', [], false]);
+});
+
+test('keys that came right before a scan are its first ones, or what was typed; a name typed quickly stays whole', async () => {
+    const slow = field(); slow.type('K'); slow.scan('-7', 90); assert.deepEqual(slow.asked(), ['K-7'], 'two quick keys are no scan'); await slow.answer('K-7'); assert.deepEqual([slow.input.value, slow.taken], ['Ada', []]);
+    const late = field(); late.type('Carl'); late.scan('K-7', 100); assert.deepEqual(late.asked(), ['CarlK-7', 'arlK-7', 'rlK-7', 'lK-7', 'K-7']); await late.all(); assert.deepEqual([late.input.value, late.taken], ['', ['Ada']]);
+    const quick = field(); quick.type('Muel'); quick.scan('ler', 90); await quick.all(); assert.deepEqual([quick.input.value, quick.taken, quick.list.hidden], ['Mueller', [], false]);
+});
+
+test('the first key of a scan sent slowly after a typed name belongs to the number; of two numbers that end alike a person chooses', async () => {
+    const f = field(); f.type('Carl'); f.type('K', 0); f.scan('-77', 100); await f.all(); assert.deepEqual([f.input.value, f.taken, f.list.hidden], ['CarlK-77', [], false], 'nobody has it');
+    const one = field(); one.type('Carl'); one.type('1', 0); one.scan('234', 100); await one.all(); assert.deepEqual(one.taken, ['Eva']); assert.equal(one.input.value, '');
+    const two = field(); two.type('Carl'); two.type('1', 0); two.scan('705', 100); await two.all(); assert.deepEqual([two.taken, two.input.value, two.list.hidden], [[], 'Carl1705', false]);
+    assert.match(two.list.innerHTML, /Cem.*Dora/s);
+});
+
+test('a client chosen, or the field emptied or typed over, while a scan is looked up: the scan is not kept any more', async () => {
+    const emptied = f => { f.input.value = ''; f.type(''); f.changed(); };
+    for (const [name, byHand] of Object.entries({ emptied, 'typed over': f => { f.input.value = 'B'; f.changed(); }, chosen: f => { emptied(f); f.type('K-8'); f.key('Enter', 120); return f.answer('K-8'); } })) {
+        const f = field(); f.scan('K-7'); await byHand(f); await f.answer('K-7'); assert.deepEqual(f.taken, [], name);
+        if (name === 'chosen') assert.deepEqual([f.input.value, f.id.value], ['Ben', 8]);
+    }
+});
+
+test('of two scans the later one counts, whichever is answered first; a second Enter of the scanner does nothing', async () => {
+    const f = field(); f.scan('K-7'); f.key('Enter', 100); assert.deepEqual(f.asked(), ['K-7']); f.scan('K-8'); assert.equal(f.input.value, 'K-8');
+    await f.answer('K-8'); await f.answer('K-7'); assert.deepEqual([f.taken, f.input.value], [['Ben'], '']);
+    const gone = field(); gone.scan('K-7'); gone.input.isConnected = false; await gone.answer('K-7'); assert.deepEqual(gone.taken, ['Ada'], 'the card was drawn again meanwhile');
+    const more = field(); more.scan('K-7'); more.type('E'); await more.answer('K-7'); assert.deepEqual([more.taken, more.input.value], [['Ada'], 'K-7E'], 'the page empties the field when it keeps the client');
+});
+
 test('a consumable is used for the client that was scanned, and says so; once the client was released nothing is booked', async () => {
     const { page, at, type, press, sent, said } = desk(20); page.consumedText = (quantity, client) => `${quantity} for ${client?.displayName}`;
     page.client = { id: 7, displayName: 'Ada' };
@@ -301,8 +360,8 @@ test('a consumable is used for the client that was scanned, and says so; once th
     assert.equal(sent[1][1].clientId, null);
 });
 
-test('a scanned client goes into the form of the item, where there is one', () => {
-    const { page, el } = desk(10); page.activateTab = () => {}; page.Event = class {}; page.set = [];
+test('a scanned client goes into the form of the item, where there is one, and is kept for the next ones', () => {
+    const { page, el } = desk(10), kept = []; page.activateTab = () => {}; page.Event = class {}; page.set = []; page.keptClient.set = (client, byHand) => { kept.push([client.id, !!byHand]); };
     vm.runInContext('_canBook = true; _forClient.set = client => { set.push(client.id); }', page);
     const show = (itemType, isAway) => {
         vm.runInContext(`_currentItemData = { id: 5, itemType: "${itemType}" }`, page);
@@ -310,11 +369,12 @@ test('a scanned client goes into the form of the item, where there is one', () =
     };
     for (const [itemType, kind] of [['Reusable', 'co'], ['Kit', 'kit-co']]) {
         show(itemType); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), true);
-        assert.deepEqual([el(kind + '-by').value, el(kind + '-client-id').value], ['Ada', 7], itemType);
-        show(itemType, true); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), false, `${itemType}: none is left`);
+        assert.deepEqual([el(kind + '-by').value, el(kind + '-client-id').value, kept.splice(0)], ['Ada', 7, [[7, false]]], itemType);
+        show(itemType); el(kind + '-by').value = 'Carl'; page.bookFor({ id: 7, displayName: 'Ada' }, true); assert.deepEqual([el(kind + '-by').value, kept.splice(0)], ['Ada', [[7, true]]], 'over a name typed there; chosen by hand');
+        show(itemType, true); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), false, `${itemType}: none is left`); assert.deepEqual(kept, [], 'the desk keeps the client then, for the next items only');
     }
-    show('Consumable'); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), true); assert.deepEqual([...page.set], [7]);
-    vm.runInContext('_canBook = false', page); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), false, 'a Viewer');
+    show('Consumable'); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), true); assert.deepEqual([[...page.set], kept.splice(0)], [[7], [[7, false]]]);
+    vm.runInContext('_canBook = false', page); assert.equal(page.bookFor({ id: 7, displayName: 'Ada' }), false, 'a Viewer'); assert.deepEqual(kept, []);
 });
 
 test('the client kept was released: nothing is booked for the person before, neither an item nor a kit nor a consumable', async () => {

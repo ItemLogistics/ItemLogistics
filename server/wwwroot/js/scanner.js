@@ -245,6 +245,19 @@ function takeClient(client, no, before, since, code) {
     });
 }
 
+// A scanner typed a code into the client field of a card. Gives back what takes the client, once found: kept like one scanned into the
+// search field, and as there (takeClient) not over a client that was scanned later or changed by hand meanwhile.
+function scanIntoField() {
+    var no = lookupNo, since = picked.hand();
+    actionAlert.classList.add('d-none');
+    return function (client) {
+        if (no < pickNo) return;
+        if (picked.late(since)) { showActionAlert(t('{0}: ignored, the client was removed.', client.number), 'warning'); return; }
+        picked.set(client);
+        pickNo = no;
+    };
+}
+
 // Empties the item card, so nothing of the item before stays visible.
 function clearCard(title) {
     currentItem = null;
@@ -426,7 +439,7 @@ function showActionAlert(msg, type) {
 }
 
 clientField(document.getElementById('checkout-client-input'), document.getElementById('checkout-client-id'), document.getElementById('checkout-client-dd'),
-    { failed: function (message) { showActionAlert(message); } });
+    { scan: scanIntoField, failed: function (message) { showActionAlert(message); } });
 
 // ── Scan several (scan-several.js), for those who may book ──────────────────
 var listBox = document.getElementById('scan-list-box'), actionAlert = document.getElementById('scanner-action-alert');
