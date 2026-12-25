@@ -63,11 +63,40 @@ type Line = Record<string, unknown>;
 const plainRow = (row: Line | undefined): Line | undefined =>
     (row === undefined ? undefined : Object.fromEntries(Object.entries(row).map(([name, value]) => [name, plain(value)])));
 
+/** Reads what is not next in the order of the entries. */
+interface Ahead {
+    /** undefined: it cannot be read */
+    read<T>(work: () => T): T | undefined;
+    /** At the end of a history without a fault: throws when something could not be read */
+    end(): void;
+}
+/**
+ * damaged: an error is kept until the end. Else it would hide a fault between the entry the check has reached and a page further
+ * back that is broken. Without such a fault the check gets to that page itself, or end throws.
+ */
+function ahead(damaged: boolean): Ahead {
+    let failed: { readonly error: unknown } | null = null;
+    return {
+        read(work) {
+            try {
+                return work();
+            } catch (error) {
+                if (!damaged) throw error;
+                failed ??= { error };
+                return undefined;
+            }
+        },
+        end() {
+            if (failed !== null) throw failed.error;
+        },
+    };
+}
+
 /** What the entry of a cut says; null when there is no such entry, or it says nothing of the kind. */
 function cutSaidBy(db: Db, entryId: unknown): Partial<CutValues> | null {
-    if (typeof entryId !== 'number') return null;
+    if (!Number.isSafeInteger(entryId)) return null;
     const entry = plainRow(prepared(db, 'SELECT e.Action, e.TakenFrom, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Id = ?')
-        .get(int(entryId)));
+        .get(int(entryId as number)));
     if (entry?.['Action'] !== SHORTENED || entry['TakenFrom'] !== null) return null;
     try {
         return (JSON.parse(String(entry['Data'])) as { cut?: Partial<CutValues> } | null)?.cut ?? null;
@@ -84,25 +113,38 @@ interface Start {
 }
 
 /** Where the history begins; null when entries were deleted and no entry says the same as the newest row of AuditCuts. */
-function startOf(db: Db, first: unknown): Start | null {
-    const cut = plainRow(prepared(db, 'SELECT EntryId, StartHash, LastId, LastHash, Entries FROM AuditCuts ORDER BY LastId DESC, Id DESC LIMIT 1').get());
-    if (cut === undefined) return { after: { id: 0, hash: NO_HASH }, saidBy: null };
-    const [id, hash, said] = [cut['LastId'], cut['LastHash'], cutSaidBy(db, cut['EntryId'])];
+function startOf(db: Db, first: unknown, { read, end }: Ahead): Start | null {
+    const cut = read(() => plainRow(prepared(db, 'SELECT EntryId, StartHash, LastId, LastHash, Entries FROM AuditCuts ORDER BY LastId DESC, Id DESC LIMIT 1').get()) ?? null);
+    // Cannot be read: only a history that has its first entry begins somewhere that is known
+    if (cut === undefined && first !== 1) end();
+    if (cut === undefined || cut === null) return { after: { id: 0, hash: NO_HASH }, saidBy: null };
+    const [id, hash, said] = [cut['LastId'], cut['LastHash'], read(() => cutSaidBy(db, cut['EntryId']))];
     if (typeof id !== 'number' || typeof hash !== 'string' || typeof first !== 'number' || first <= id || said === null) return null;
+    if (said === undefined) return { after: { id, hash }, saidBy: null };
     const same = said.lastId === id && said.lastHash === hash && said.startHash === cut['StartHash'] && said.entries === cut['Entries'];
     return same ? { after: { id, hash }, saidBy: cut['EntryId'] as number } : null;
 }
 
-/** Whether the values of an entry were erased: it is about one of PEOPLE, and a later entry about the same one says so. */
-function erasures(db: Db): (entry: Line) => boolean {
-    const find = prepared(db, `SELECT max(Id) AS Id FROM AuditEntries WHERE EntityType = ? AND EntityId = ? AND Action = '${ERASED}' AND TakenFrom IS NULL`);
+/**
+ * Whether the values of an entry were erased: it is about one of PEOPLE, and a later entry about the same one says so. damaged: reads
+ * all entries once and asks no index. When one of them cannot be read, it may be the one that says so.
+ */
+function erasures(db: Db, damaged: boolean, { read }: Ahead): (entry: Line) => boolean {
     const known = new Map<string, unknown>();
+    const find = prepared(db, `SELECT max(Id) AS Id FROM AuditEntries WHERE EntityType = ? AND EntityId = ? AND Action = '${ERASED}' AND TakenFrom IS NULL`);
+    let whole: boolean | null = null;
+    const readAll = (): boolean => read(() => {
+        for (const { Id: id, EntityType: type, EntityId: about } of prepared(db, `SELECT Id, EntityType, EntityId FROM AuditEntries NOT INDEXED
+            WHERE Action = '${ERASED}' AND TakenFrom IS NULL ORDER BY Id`).iterate()) known.set(`${String(type)} ${String(about)}`, plain(id));
+        return true;
+    }) ?? false;
     return ({ Id: id, EntityType: type, EntityId: about, TakenFrom: from }) => {
-        if (from !== null || typeof type !== 'string' || !PEOPLE.includes(type) || typeof about !== 'number') return false;
-        const key = `${type} ${about}`;
-        if (!known.has(key)) known.set(key, plain(find.get(type, int(about))!['Id']));
+        if (from !== null || typeof type !== 'string' || !PEOPLE.includes(type) || !Number.isSafeInteger(about)) return false;
+        const key = `${type} ${String(about)}`;
+        if (damaged) whole ??= readAll();
+        else if (!known.has(key)) known.set(key, plain(find.get(type, int(about as number))!['Id']));
         const last = known.get(key);
-        return typeof last === 'number' && last > (id as number);
+        return (typeof last === 'number' && last > (id as number)) || whole === false;
     };
 }
 
@@ -114,15 +156,18 @@ function strayValues(db: Db, first: number, last: number): HistoryCheck['fault']
     return behind === null ? null : { id: Number(behind) + 1, kind: 'missing' };
 }
 
-/** Checks the whole history. db is in a read transaction (DbAccess.readPaged), so that all reads see one state of the file. */
-export async function checkHistory(db: Db, signal: AbortSignal | null): Promise<HistoryCheck> {
+/**
+ * Checks the whole history. db is in a read transaction (DbAccess.readPaged), so that all reads see one state of the file. damaged:
+ * for a file that may be. It asks no index, and a page that cannot be read hides no fault before it; without one, it throws.
+ */
+export async function checkHistory(db: Db, signal: AbortSignal | null, { damaged = false } = {}): Promise<HistoryCheck> {
     const lowest = prepared(db, 'SELECT min(Id) AS Id FROM AuditEntries').get()!['Id'] as bigint | null;
     let entries = 0, erased = 0, from: string | null = null, to: string | null = null, last: Head | null = null, shortened: HistoryCheck['shortened'] = null;
     const result = (fault: HistoryCheck['fault']): HistoryCheck => ({ entries, from, to, last, shortened, erased, fault });
 
-    const start = startOf(db, plain(lowest));
+    const further = ahead(damaged), start = startOf(db, plain(lowest), further);
     if (start === null) return result({ id: Number(lowest ?? 0), kind: 'cut' });
-    const { after, saidBy } = start, wasErased = erasures(db);
+    const { after, saidBy } = start, wasErased = erasures(db, damaged, further);
     const page = prepared(db, `SELECT ${HASHED.map((name) => `e.${name}`).join(', ')}, e.Hash, v.EntryId, v.Data
         FROM AuditEntries AS e LEFT JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Id >= ? ORDER BY e.Id LIMIT ${PAGE}`);
 
@@ -151,5 +196,7 @@ export async function checkHistory(db: Db, signal: AbortSignal | null): Promise<
         next = entries - had === PAGE ? int(before.id + 1) : null;
         await turn();
     }
-    return result(strayValues(db, after.id + 1, before.id));
+    const stray = strayValues(db, after.id + 1, before.id);
+    if (stray === null) further.end();
+    return result(stray);
 }

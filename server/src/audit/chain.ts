@@ -73,7 +73,7 @@ export function link(db: Db, head: Head | null, columns: readonly unknown[], val
     const id = (head?.id ?? 0) + 1;
     if (!Number.isSafeInteger(id)) throw new Error('The audit history has no numbers left');
     const line = [id, ...columns, valuesHash(values), takenFrom], hash = entryHash(head?.hash ?? NO_HASH, line);
-    insert(db, ADD, ...line.map((value) => (Number.isInteger(value) ? int(value as number) : value) as SQLInputValue), hash);
+    insert(db, ADD, ...line.map((value) => (Number.isSafeInteger(value) ? int(value as number) : value) as SQLInputValue), hash);
     insert(db, 'INSERT INTO AuditValues (EntryId, Data) VALUES (?, ?)', int(id), values);
     return { id, hash };
 }
