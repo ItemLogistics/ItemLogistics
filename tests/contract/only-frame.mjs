@@ -32,8 +32,7 @@ export const ENTRIES = {
     nav: { lost: [], gained: [] },
     buttons: { lost: [], gained: [] },
     headings: { lost: [], gained: [] },
-    // The switch of Installed Parts in the list of the modules
-    forms: { lost: [], gained: [JSON.stringify({ method: 'post', action: '/Settings?handler=ToggleModule', fields: ['key', 'enabled', '__RequestVerificationToken'] })] },
+    forms: { lost: [], gained: [] },
     tabs: { lost: [], gained: [] },
     alerts: { lost: [], gained: [] },
 };
@@ -46,12 +45,12 @@ export const MEMBERS = {};
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    // The module that puts parts into a machine (#11): its script, the records with it off, and its line in the list of the modules
-    assets: { lost: [], gained: ['/js/install.js'] },
+    // The forms for a machine without an entry (#11): their script, which only a page with the module on has
+    assets: { lost: [], gained: ['/js/machine-form.js'] },
     records: { lost: [], gained: [] },
-    files: { lost: [], gained: ['modules-off-machines.json', 'modules-off-all-unsafe-inventory.json'] },
+    files: { lost: [], gained: [] },
     anew: [],
-    bodies: ['fingerprints.json: settings-modules|'], columns: {},
+    bodies: [], columns: {},
     // A page with a frame of its own from now on, by its link in the navigation
     apart: [],
 };

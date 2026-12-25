@@ -74,8 +74,8 @@ test('the frame links own-number.js only with the numbers module, the list scrip
     assert.doesNotMatch(page({ user: {}, roles: ['Viewer'] }), /scan-list|scan-several|scan-keys|scan-feedback/);
     // "Install parts" (#11) comes after what it uses, only while its module is on
     for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) {
-        assert.equal(/\/js\/scan-several\.js\?v=[^>]*><\/script>\s*<script src="\/js\/install\.js\?v=/.test(page({ user: {}, roles: [role], modules: allOn() })), role !== 'Viewer', role);
-        assert.doesNotMatch(page({ user: {}, roles: [role], modules: allOn('machines') }), /install\.js/, role);
+        assert.equal(/\/js\/scan-several\.js\?v=[^>]*><\/script>\s*<script src="\/js\/install\.js\?v=[^>]*><\/script>\s*<script src="\/js\/machine-form\.js\?v=/.test(page({ user: {}, roles: [role], modules: allOn() })), role !== 'Viewer', role);
+        assert.doesNotMatch(page({ user: {}, roles: [role], modules: allOn('machines') }), /install\.js|machine-form\.js/, role);
     }
     assert.doesNotMatch(page({ user: null }), /scanner\.js|af-token|installAppModal/);
 });
@@ -226,7 +226,7 @@ test('the Terminal: its scripts in their order, site.js before every one that ch
             });
             assert.deepEqual(scripts, ['/js/theme.js', ...(lang === 'en' ? [] : ['i18n']), '/js/i18n.js', 'json', '/lib/bootstrap/js/bootstrap.bundle.min.js',
                 ...['app-config', 'barcode-scanner', 'site', 'tag-input', 'location-card', 'parts-card', 'box-card', 'unit-card', 'item-level', 'check-in-undo', 'client-pick', 'scan-pieces', 'scan-machines', 'scan-list-core', 'scan-list', 'scan-keys', 'scan-feedback',
-                    'scan-several', ...(machines ? ['install'] : []), 'terminal-item', 'terminal-kits', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
+                    'scan-several', ...(machines ? ['install', 'machine-form'] : []), 'terminal-item', 'terminal-kits', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
             for (const src of scripts.slice(0, scripts.indexOf('/js/site.js')).filter((s) => s.startsWith('/js/')))
                 assert.equal(changes(readFileSync(webPath(src), 'utf8')), false, src);
         }

@@ -131,4 +131,48 @@ ${g.part(null, 'Working with one piece')}
 <p>If every piece on the shelf has a number, the SKU is not enough to hand one out. Scan the serial number or choose it from the list.</p>
 <p>If a piece was lost without a number, Admins and Managers can say later which one it was. Open the item, choose it under ${g.w('Which piece is it?')} and click ${g.w('Save')}.</p>`,
     },
+    'installed-parts': {
+        title: 'Parts in a Machine',
+        body: (g) => html`
+<p>Parts such as memory and disks can be installed in a machine by scanning. The app then shows what is inside each machine, and in which machine each part is. When the machine is lent, its parts go with it. Admins, Managers and Staff install and take out. An Admin switches the module on under ${g.path('Settings', 'Modules', 'Installed Parts')}.</p>
+<p>A machine is a reusable item with a ${g.see('serial-numbers', 'serial number')}, or the own machine of a client. A machine can be inside another one, for example a disk in an adapter and the adapter in a laptop.</p>
+
+${g.part(null, 'Installing parts')}
+${g.steps([
+    html`Scan the machine and tap ${g.w('Install parts')}. The button is also beside each piece when the item is open.`,
+    'Scan the parts, one after the other.',
+    html`Tap the big button, for example ${g.w('Install {0} in {1}', 3, 'Laptop T14 (S/N 5CG123)')}.`,
+])}
+<p>Or tap ${g.w('Scan several')}, scan the parts first and then the machine into the field ${g.w('Where to')}. The number can also be typed there; press <kbd>Enter</kbd> after it.</p>
+<p>A consumable, such as thermal paste, is used up when it is installed.</p>
+
+${g.part(null, 'A machine without a serial number')}
+<p>Scan the item and tap ${g.w('Install parts')}. Choose one of the pieces with a number, or scan or type the number of the machine under ${g.w('Another one')}. If the pieces without a number are at different places, the app asks where this one is, for example ${g.w('It was on the shelf')} or ${g.w('This is the one from {0}', 'Anna Berger')}. The number is saved, and the quantity stays as it is.</p>
+
+${g.part(null, "Clients' machines")}
+<p>A machine that belongs to a client is not in the inventory. It has only a name, a number and its client. There are three ways to add one:</p>
+<ul>
+    <li>Scan its number into ${g.w('Where to')}. If nobody knows the number, the app asks whether it is a client's machine.</li>
+    <li>Tap ${g.w("Client's machine")} beside ${g.w('Where to')}.</li>
+    <li>Open the client under ${g.w('Clients')} and click ${g.w('Add machine')}. The window of the client also lists what is inside.</li>
+</ul>
+<p>Later, scanning its number shows the machine and its parts. Admins and Managers can change or delete it in the window of the client. It can only be deleted when it is empty.</p>
+
+${g.part(null, 'Taking parts out')}
+<p>Scan the part, or open it from the list of the machine, and tap ${g.w('Take Out')}. It is available again. To take out several, use ${g.w('Scan several')} and leave ${g.w('Where to')} empty, or scan the shelf they go to.</p>
+
+${g.part(null, 'Lost machines')}
+<p>If a machine is marked lost, its parts say ${g.w('Installed in {0} (lost)', '…')}. When it is found again, they are where the machine is. A lost machine with parts inside cannot be written off. Take the parts out first, or mark them lost and write them off.</p>
+
+${g.part(null, 'Machines in a kit or in maintenance')}
+<ul>
+    <li><strong>In a kit:</strong> For ${g.see('kits', 'a kit')} the app counts only quantities. It does not know which machine went out with it, so the machine and its parts still show the shelf until the number of the machine is scanned.</li>
+    <li><strong>In maintenance:</strong> ${g.see('maintenance')} counts pieces too. Machine and parts say that they are in maintenance only when no other piece can be meant. Otherwise they show the shelf.</li>
+</ul>
+
+${g.part(null, 'Memory and disks as reusable items')}
+<p>Only a reusable item stays listed in the machine and can come out again. A consumable is gone after installing. So memory, disks and other parts that may be used again should be reusable items.</p>
+<p>To change a consumable, an Admin or Manager opens it, clicks ${g.w('Edit')} and then ${g.w('Convert to {0}', 'Reusable')}, see ${g.see('changing-type')}. The quantity stays. What was used up before is not listed in any machine.</p>
+${g.note('Switching the module off hides only the buttons for installing and adding. What is installed is still shown and can be taken out.')}`,
+    },
 };

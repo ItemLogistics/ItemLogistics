@@ -1,5 +1,5 @@
 // The page of "Scan several" for the script tests: elements, keys, a barcode scanner and a list stand-in (#8). Not a
-// test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs, scan-where-to.test.mjs and scan-install.test.mjs.
+// test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs, scan-where-to.test.mjs, scan-install.test.mjs and scan-machine-form.test.mjs.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { webPath } from './script-page.mjs';
@@ -13,9 +13,12 @@ export function element(tag = 'div', type = '', attributes = {}) {
         classList: null, style: {},
         get className() { return [...this.classes].join(' '); },
         set className(names) { this.classes = new Set(names.split(' ').filter(Boolean)); },
-        replaceChildren(...children) { this.own = ''; this.children = children; },
+        replaceChildren(...children) { this.own = ''; this.children = []; children.forEach(child => this.appendChild(child instanceof Object ? child : Object.assign(element('#text'), { own: String(child) }))); },
+        // Only for one that is in another element
+        put(at, gone, ...more) { const { children } = this.parent; more.forEach(child => { child?.remove?.(); }); children.splice(children.indexOf(this) + at, gone, ...more); more.forEach(child => { child.parent = this.parent; }); },
+        after(other) { this.put(1, 0, other); }, replaceWith(other) { this.put(0, 1, other); this.parent = null; }, remove() { if (this.parent) this.put(0, 1); this.parent = null; },
         contains: () => false, closest: () => null, querySelectorAll: () => [],
-        appendChild(child) { this.children.push(child); return child; },
+        appendChild(child) { child?.remove?.(); this.children.push(child); if (child) child.parent = this; return child; },
         setAttribute(name, value) { this.attributes[name] = String(value); },
         removeAttribute(name) { delete this.attributes[name]; },
         hasAttribute(name) { return name in this.attributes; },
@@ -154,7 +157,7 @@ export const GONE = {};
 export function whole(codes, { statuses = () => null, keep, install = false, more = {} } = {}) {
     const end = Date.now() + 60000, ms = { at: 10000 }, asked = [], find = code => { asked.push(code); return Promise.resolve(codes[code]); };
     const played = [], messages = [], cleared = [], known = found => !found ? {} : found.displayName ? { client: found } : found.contents ? { location: found } : found.machine ? { machines: [found.machine] } : { items: [found] };
-    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-list.js', 'scan-keys.js', 'scan-several.js', ...install ? ['install.js'] : []], {
+    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-list.js', 'scan-keys.js', 'scan-several.js', ...install ? ['install.js', 'machine-form.js'] : []], {
         setTimeout: (f, after) => after < 60000 && Date.now() < end ? setTimeout(f, after) : 0,    // nor the 10 minutes of the client
         performance: { now: () => ms.at }, escHtml: text => text, modules: { jobs: true }, maintenanceWarning: () => null,
         fmtUtc: date => date.slice(0, 10), itemStatus: (id, unit) => { asked.push([id, unit && unit.id]); return Promise.resolve(statuses(id, unit)); },
@@ -178,7 +181,7 @@ export function whole(codes, { statuses = () => null, keep, install = false, mor
     const all = el => [el, ...el.children.flatMap(all)], input = label => all(box).find(el => el.attributes['aria-label'] === label);
     const who = input('Where to'), job = input('Job number');
     const tell = (el, e) => (el.listeners[e.type] || []).every(listener => { listener(e); return !e.stopped; });
-    for (const el of [who, job]) {
+    for (const el of [who, job].filter(Boolean)) {
         const { focus, blur } = el;
         let had = '';
         el.focus = () => { if (page.document.activeElement !== el) had = el.value; focus.call(el); };

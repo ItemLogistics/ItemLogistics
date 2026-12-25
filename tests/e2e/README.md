@@ -208,6 +208,10 @@ and a computer in German, in light and dark.
 machine, on its row in the list and in the list of pieces of its item, and a number typed or scanned into "Where to"; three parts with
 one confirmation, a client's machine, a machine in a machine and the circle that is refused, a machine on loan; no button for a Viewer,
 on a lost piece and while a booking waits; and the module switched off with parts inside.
+`t-parts-new` covers a machine without an entry (#11), as Staff in German on a phone, in the scan window and on the Terminal: the missing
+number of a machine on the shelf, of one on loan and one that is the number of the product, with each question answered in the page; an
+unknown number in "Where to" that becomes a client's machine, also of a new client, and is found by its next scan; one number at an own
+piece and at a client; "Add machine" in the window of a client; and nothing of it for a Viewer and with the module off.
 `t-parts-client` covers the machines in the window of a client (#11): the client's own and the filled ones on loan with their parts, one
 changed, given to another client and deleted by a Manager, two forms at once, a machine that somebody else changed meanwhile, each
 refusal with its reason, also that of deleting the client, a late

@@ -67,8 +67,8 @@ window.scanSeveral = function (box, look, page) {
             if (client) forgive(client);
         },
         // Typed into "Where to": a customer number still being looked up is late, as after a change by hand. Not if the
-        // keys were a scan (undone). A client it showed until now is let go of.
-        typed: function () { var was = list.target(); return page.picked.byHand(!!was && !!was.clientId); },
+        // keys were a scan (undone). A client it showed until now is let go of, but not for a change in the form of a machine (isForm).
+        typed: function (isForm) { var was = list.target(); return page.picked.byHand(!isForm && !!was && !!was.clientId); },
         // Listed with the codes the list did not take; the sound comes with the answer (take)
         kit: function (kit) { note(null, t('{0} is a kit.', kit.name), 'warning', kit.id); },
         // Not while scans are being looked up: the list would be booked without them. Not on a client released (released()):
@@ -294,7 +294,7 @@ window.scanSeveral = function (box, look, page) {
     // last moment, the format it was read in, which of its picture have counted since they came into it, and seen, beside (sameBox);
     // { chosen } for a choice among the matches of a code, whose line then goes; { code } once slowStart knows the code; { into }
     // for a code typed into "Where to": a machine becomes the target (modules/machines/js/install.js), but not over a name typed there;
-    // typed: by hand, find gives null if it is no machine.
+    // typed: by hand, find gives null if it is no machine, { unknown } if nobody has it.
     function take(find, query, from) {
         from = from || {};
         if (from.chosen && choosing) {
@@ -325,11 +325,11 @@ window.scanSeveral = function (box, look, page) {
             return from.camera && found && found.id && found.serials ? sameBox(from, found).then(function (other) { label = other; return found; }) : found;
         }).then(function (found) {
             query = from.code || query;
-            if (from.typed && !found && at !== switches) return;
+            if (from.typed && (!found || found.unknown) && at !== switches) return;
             // Switched to one at a time meanwhile: not into the hidden list. A client is picked in both modes.
             if (at !== switches) { if (found && found.displayName) pick(found, query, since); else switchedAway(query || found && (found.sku || found.name)); return; }
             if (list.locked()) { problem(query || found && (found.sku || found.name || found.displayName), list.lockedScan(), 'warning'); return; }    // a booking began meanwhile
-            if (from.typed && !(list.typedIn(query, !!found) && found)) return;
+            if (from.typed && !(list.typedIn(query, found) && found)) return;
             // A camera that stays on sees the shelf labels of an aisle: it fills an empty "Where to", it never changes it.
             // The released client shown there is picked again, and the same shelf is taken again after it was switched.
             if (from.camera && found && (found.displayName || found.contents) && list.target() && !(same(found) && (switched(found) || released()))) {
@@ -337,7 +337,7 @@ window.scanSeveral = function (box, look, page) {
                 return;
             }
             if (label === true) return;    // the piece is in the list, or comes with its own scan
-            var taken = true, now = list.target(), machine = from.into && window.partsInto && !(now && now.person && !now.clientId) && partsInto.target(found);
+            var taken = true, now = list.target(), isInto = from.into && window.partsInto && !(now && now.person && !now.clientId), machine = isInto && partsInto.target(found);
             if (machine) taken = list.setMachine(machine);
             else if (found && found.displayName) { if (!pick(found, query, since)) return; }
             else if (found && found.contents) { var first = list.size() ? null : (list.target() || {}).place; taken = list.setPlace(found); }
@@ -346,6 +346,8 @@ window.scanSeveral = function (box, look, page) {
                 if (taken && label) { label.list = null; list.uncount(found, label); }
                 else if (taken && from.camera && found.serials && !found.unit) from.seen.list = booked;
             }
+            // A number nobody has: is it a client's machine? (modules/machines/js/machine-form.js)
+            else if ((found && found.unknown || isInto && partsInto.none(found)) && list.ask(query, !!from.typed)) { sound('bad'); page.clear(); return; }
             else if (found && found.length) { if (found[0].similar) several = t('No item found.'); page.pick(found, query || ''); choosing = { names: query, message: several, into: from.into }; problem(query, several, 'warning'); return; }
             else if (found && found.machine) { problem(null, scanMachines.noRow(found.machine), 'warning'); page.clear(); return; }
             else if (from.camera) { hold(query, from.frame, from.near, from.format); return; }

@@ -156,8 +156,8 @@ try {
   const own = off.asked.filter(r => OWN.test(r.path)), bad = off.asked.filter(r => r.status >= 400);
   ok(own.length === 0, 'all off: no script asks for an address of a module', list(own).join(' | '));
   ok(bad.length === 0, 'all off: every address asked for is there', list(bad).join(' | '));
-  const install = run => run.asked.filter(r => r.path.startsWith('/js/install.js')).length;
-  ok(install(on) > 0 && install(off) === 0, 'the script that puts parts into a machine is there with all on, and not with all off', `${install(on)}, ${install(off)}`);
+  for (const name of ['install', 'machine-form']) { const has = run => run.asked.filter(r => r.path.startsWith(`/js/${name}.js`)).length;
+    ok(has(on) > 0 && has(off) === 0, `the script for parts in a machine is there with all on, and not with all off: ${name}`, `${has(on)}, ${has(off)}`); }
   if (own.length || bad.length) console.log(list([...own, ...bad]).map(l => '     ' + l).join('\n'));
   const gone = [...on.controls].filter(([name]) => !off.controls.has(name));
   ok(gone.some(([name]) => name === 'renderJobHistory') && gone.some(([name]) => name === 'lookupQaBarcode') && gone.some(([name]) => name === 'loadValuation'),

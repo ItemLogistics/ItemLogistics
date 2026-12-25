@@ -8,7 +8,7 @@
 // cannot be in the list. on.canSend(): optional, false stops the booking. on.scan(code, early, decided): optional, a
 // scanner typed a code into one of the fields; the field gets back what it had and the code is looked up like any scan
 // (scanKeys.field); decided gives back true if "Where to" was typed over or emptied by hand before; into: it was typed there.
-// on.into(find, text): text was typed there by hand and Enter pressed; find: a machine with that number, or null (#11). on.person(client):
+// on.into(find, text): text was typed there by hand and Enter pressed; find: as partsInto.numbered gives it (#11). on.person(client):
 // optional, the person in "Where to" was changed by hand: the client chosen, or null for a typed name or an empty field.
 // on.typed(): optional, each key in it; what it gives back is undone for a scan. on.notice(message): optional, news that
 // is not an error. on.twice(message): optional, a piece with a serial number was scanned that is in the list; it counts
@@ -53,6 +53,7 @@
         var placeName = h('div', { class: 'flex-grow-1 text-break' }), placeIcon = icon('bi-geo-alt-fill');    // a shelf, or a machine (#11)
         var placeBar = h('div', { class: 'alert alert-primary d-flex align-items-center gap-2 py-2 px-3 fs-5 d-none' }, placeIcon, placeName,
             h('button', { type: 'button', class: look.close, 'data-act': 'unplace', title: t('Remove'), 'aria-label': t('Remove') }, icon('bi-x-lg')));
+        var whereTo = h('label', { class: 'form-label fs-6 fw-semibold mb-1 mt-2' }, t('Where to'));
         var who = h('input', { type: 'text', class: look.input, placeholder: t('Name, customer number or shelf label…'), 'aria-label': t('Where to'), autocomplete: 'off' });
         var whoId = h('input', { type: 'hidden' });
         var found = h('div', { class: 'client-list d-none' });
@@ -70,8 +71,7 @@
                 h('div', { class: 'fw-semibold fs-5' }, t('Scanned items'), ' ', countBadge),
                 h('button', { type: 'button', class: look.btn + ' px-3', 'data-act': 'clear' }, t('Empty the list'))),
             undoBox, empty, rowsBox,
-            h('label', { class: 'form-label fs-6 fw-semibold mb-1 mt-2' }, t('Where to')),
-            placeBar, personBox, job, sendButton, note, discardButton);
+            whereTo, placeBar, personBox, job || '', sendButton, note, discardButton);
 
         // A scanner types fast and ends with Enter. In these fields that is a scan, not a name or a job number: the field
         // gets back what it had (scanKeys.field). While a booking is on its way or open, nothing in them changes.
@@ -106,15 +106,9 @@
                 if (location) { list.setPlace(location); who.blur(); } else on.failed(t('This location no longer exists.'));
             }).catch(on.failed);
         });
-        // The number of a machine typed by hand (#11), once the module is on. It is looked up in its turn, as a scan is; typedIn takes the answer
-        who.addEventListener('keydown', function (e) {
-            var text = who.value.trim();
-            if (e.key !== 'Enter' || e.isComposing || !window.partsInto || !on.into || !text || whoId.value || who.hasAttribute('aria-activedescendant')) return;
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            if (busy()) { on.failed(busy()); return; }
-            on.into(partsInto.numbered(text), text);
-        });
+        // A machine there (#11), once the module is on: its number typed by hand, and the form for one that is not in the inventory
+        var machines = window.machineForm && on.into ? machineForm.whereTo({ who: who, whoId: whoId, label: whereTo, person: personBox, look: look, into: on.into, byHand: function () { if (on.typed) on.typed(true); }, failed: on.failed, busy: busy, draw: draw,
+            target: function () { return target; }, set: function (machine) { list.setMachine(machine); }, search: function () { whoField.search(); } }) : null;
         var whoField = clientField(who, whoId, found, {
             // Chosen: the cursor leaves the field, so that the next scan is not typed into it
             chosen: function (client) {
@@ -301,7 +295,8 @@
             rowsBox.classList.toggle('opacity-75', !!busy());
             label.textContent = pending ? t('Send again') : buttonText(rows, target);
             label.className = 'text-break' + (target && target.machine ? ' text-wrap' : '');    // the name of a machine can be long
-            sendButton.disabled = sending || checking || !pending && (!rows.length || !count(rows, target) || rows.some(function (row) { return !!meaning(row, target).problem; }));
+            if (machines) machines.draw();
+            sendButton.disabled = sending || checking || !pending && (!rows.length || !!machines && machines.isOpen() || !count(rows, target) || rows.some(function (row) { return !!meaning(row, target).problem; }));
             discardButton.classList.toggle('d-none', !pending);
             discardButton.disabled = sending || checking;
             who.readOnly = !!busy();
@@ -443,12 +438,14 @@
                 return true;
             },
             // What was typed into "Where to" by hand is looked up (#11). False if the field shows something else by now. A number of a
-            // machine leaves the field; any other text is looked for among the clients, as without the module
-            typedIn: function (text, isMachine) {
+            // machine leaves the field, one that nobody has stays there for ask; any other text is looked for among the clients, as without the module
+            typedIn: function (text, found) {
                 if (!target || target.person !== text || target.clientId) return false;
-                if (isMachine) { setTarget(null); who.blur(); } else whoField.search();
+                if (!found) whoField.search(); else if (!found.unknown) { setTarget(null); who.blur(); }
                 return true;
             },
+            // The form for a client's machine with this number (isTyped: by hand). False if it cannot be asked for now
+            ask: function (number, isTyped) { return !!machines && machines.ask(number, isTyped); },
             // A machine to be filled (target.machine, scan-machines.js). It is no part of itself, so its own row goes
             setMachine: function (machine) {
                 if (busy()) { on.failed(busy()); return false; }
