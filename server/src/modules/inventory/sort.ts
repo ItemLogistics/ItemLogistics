@@ -24,7 +24,7 @@ export function sortOf(asked: string | null): Sort {
 export const sortText = ({ key, down }: Sort): string => (key === 'name' && !down ? '' : `${down ? '-' : ''}${key}`);
 
 /** What the states of a row can be, the most urgent first; a row shows them in this order. */
-export const ROW_STATES = ['expired', 'low', 'incomplete', 'lost', 'expiring', 'check', 'maintenance', 'out'] as const;
+export const ROW_STATES = ['expired', 'low', 'incomplete', 'lost', 'expiring', 'check', 'inst', 'maintenance', 'out'] as const;
 export type RowState = (typeof ROW_STATES)[number];
 
 export type SortTexts = Pick<PageTexts, 'lang' | 't'>;

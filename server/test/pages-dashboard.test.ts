@@ -30,7 +30,7 @@ function request(values: { lang?: string; roles?: string | null; shell?: string 
 }
 
 const NONE = { count: 0, rows: [] };
-const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, overdue: NONE, inCheck: NONE,
+const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, installedCount: 0, overdue: NONE, inCheck: NONE,
     expiring: NONE, maintenance: NONE, lowStock: NONE, otherOut: NONE, lost: NONE, items: { free: 0, out: 0, lost: 0 }, activity: [] };
 const TODAY = '2026-12-21';
 const list = <T>(...rows: T[]): Some<T> => ({ count: rows.length, rows });
@@ -38,7 +38,7 @@ const OUT: OutRow = { itemId: 8, itemName: 'Drill', itemLocation: 'Shelf', recor
     jobNumber: null, notes: null, daysOut: 12, serial: null };
 const DUE: DueRow = { itemId: 5, itemName: 'Glue', itemLocation: null, sku: null, quantity: 3, date: '2026-12-28', isPast: false };
 const LOW: LowStockRow = { itemId: 7, itemName: 'A <b>', itemLocation: '', sku: 'S-1', available: -3, minimum: 1, isConsumable: true };
-const LOST: LostRow = { itemId: 9, itemName: 'Saw', itemLocation: null, lastCheckedOutBy: 'kim', quantity: 4, lostAt: '2025-03-01 10:20:30.4567', serial: null };
+const LOST: LostRow = { itemId: 9, itemName: 'Saw', itemLocation: null, lastCheckedOutBy: 'kim', quantity: 4, lostAt: '2025-03-01 10:20:30.4567', serial: null, wasIn: null };
 const FULL: DashboardSummary = { ...EMPTY, totalItems: 3, totalQuantity: -2, checkedOutCount: 5, inCheckCount: 2, items: { free: 6, out: 2, lost: 1 },
     overdue: list(OUT, { ...OUT, itemId: 40, itemName: 'Field Kit', recordId: null, isKit: true, quantity: 3 }),
     inCheck: list({ itemId: 8, itemName: 'Drill', itemLocation: 'Shelf', recordId: 32, place: 'Returns', quantity: 2, notes: null, days: 0, serial: null }),
@@ -91,6 +91,22 @@ test('the day and the figures, in the language of the page; two of them lead to 
         assert.deepEqual([...part.matchAll(/href="([^"]+)"/g)].map((m) => m[1]), ['/Inventory?state=low', '/Inventory?state=out'], lang);
     }
     assert.doesNotMatch(pageOf(EMPTY), /In check/);
+});
+
+test('what is installed in machines has a line of its own below the figure, only while there is something (#11)', () => {
+    for (const [lang, figure, line] of [['en', '5 Checked Out', 'Installed: 4'], ['de', '5 Ausgeliehen', 'Eingebaut: 4']] as const) {
+        const link = (s: DashboardSummary): string => textOf(pageOf(s, { lang }).match(/<a href="\/Inventory\?state=out"><b[\s\S]*?<\/a>/)![0]);
+        assert.deepEqual([link({ ...FULL, installedCount: 4 }), link({ ...FULL, inCheckCount: 0, installedCount: 4 })],
+            [`${figure} ${lang === 'en' ? 'In check' : 'In Prüfung'}: 2 ${line}`, `${figure} ${line}`]);
+    }
+    assert.doesNotMatch(pageOf(FULL), /Installed/);
+});
+
+test('a lost part says which machine it was in last, instead of who had it (#11)', () => {
+    const wasIn = { machine: 'Adapter <b> (S/N A1)', in: ['Laptop (S/N L1)'] };
+    const row = (lang: string): string => textOf(rowOf(pageOf({ ...FULL, lost: list({ ...LOST, serial: 'S1', wasIn }) }, { lang }), 'Saw'));
+    assert.equal(row('en'), 'Saw S/N S1 · Last installed in Adapter &lt;b&gt; (S/N A1), in Laptop (S/N L1) · Since Mar 1, 2025 4 pieces');
+    assert.ok(row('de').startsWith('Saw S/N S1 · Zuletzt eingebaut in Adapter &lt;b&gt; (S/N A1), in Laptop (S/N L1) · Seit '), row('de'));
 });
 
 test('the groups in their order, each with its number, its rows and what there is to do', () => {

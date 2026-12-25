@@ -82,6 +82,16 @@ test('only what is still out can be overdue, after more than seven whole days', 
     assert.deepEqual((await list(seed, OUT)).filter(isOverdue).map((r) => r.daysOut), [400, 8]);
 });
 
+test('what is installed in a machine is never overdue (#11)', async (t) => {
+    const seed = seeded(t);
+    seed.add('ItemUnits', { Id: 1, InventoryItemId: DRILL, SerialNumber: 'D-1', SerialKey: 'D-1' });
+    seed.add('ClientMachines', { Id: 1, ClientId: ACME, Name: 'PC', Number: 'P-1', NumberKey: 'P-1' });
+    seed.add('CheckoutRecords', { CheckedOutBy: 'Own', InventoryItemId: LADDER, CheckedOutAt: at(NOW - 30 * DAY), InstalledInUnitId: 1 });
+    seed.add('CheckoutRecords', { CheckedOutBy: 'Theirs', InventoryItemId: LADDER, CheckedOutAt: at(NOW - 30 * DAY), InstalledInClientMachineId: 1 });
+    assert.equal(await names(seed, { ...OUT, onlyOverdue: true }), 'Long');
+    assert.deepEqual((await list(seed, OUT)).filter(isOverdue).map((r) => r.checkedOutBy), ['Long']);
+});
+
 test('what is out the longest comes first, whichever was entered first', async (t) => {
     const seed = seeded(t);
     seed.add('CheckoutRecords', { CheckedOutBy: 'Longest', InventoryItemId: DRILL, CheckedOutAt: at(NOW - 500 * DAY) });

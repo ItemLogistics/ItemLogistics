@@ -1,9 +1,10 @@
 // What the overview shows (#199, read only), read in one read transaction.
 //   totals       the number of items (kits too), the sum of their Quantity, the number of low-stock items, the sum of the open
-//                checkouts' Quantity and of what is in check (#9), each exact however large it is
+//                checkouts' Quantity, of what is in check (#9) and of what is installed in a machine (#11), each exact however large it is
 //   to do        what is overdue, in check, expired or about to be, due for maintenance (stock/due.ts) and low (stock/items.ts). What
 //                is in check is never overdue, and an item that is out for maintenance already is not due
 //   beside it    the other open checkouts, the lost ones and the newest 10 rows of the log (activity/log.ts)
+// What is installed is in none of the lists, only a lost part, with the machine it was in.
 // Checkouts come with the oldest first, lost ones with the newest first (by their return time, else their checkout time), what
 // has a date by it, low stock by Name; then by Id. All members of a kit that is out are one row with the name of the kit: it
 // comes back as a whole, also when all of them were consumables or are back already. Of each list at most LIMIT rows are read out, and its count says how many there are.
@@ -15,9 +16,11 @@ import { moment } from '../../lib/ef-date.ts';
 import { today } from '../../lib/zone.ts';
 import { activityLog, type LogEntry } from '../../activity/log.ts';
 import { holderInEnglish, inCheckByItem, MARK_COLUMNS, markJoin, type Holder } from '../../stock/check-places.ts';
-import { intOrNull, textOrNull } from '../../stock/dto.ts';
+import { intOrNull, linkOf, textOrNull, type MachineRef } from '../../stock/dto.ts';
 import { expiryDue, isOverdueAfter, kitsOut, maintenanceDue, type DatedItem } from '../../stock/due.ts';
 import { allItems, Availability, byNameThenId, CONSUMABLE, int32, isLowStock, kitMembers, REUSABLE, type StockItem } from '../../stock/items.ts';
+import { installedByItem, machinesLater } from '../../stock/machines.ts';
+import type { MachineNames } from '../../stock/where-text.ts';
 
 /** The rows of a list that are shown, and how many there are. */
 export interface Some<T> {
@@ -87,6 +90,8 @@ export interface LostRow extends Omit<ItemRow, 'itemId'> {
     /** CheckedInAt, else CheckedOutAt, as stored */
     readonly lostAt: string;
     readonly serial: string | null;
+    /** The machine it was in when it was lost (#11), and those that one is in; null: it was in none */
+    readonly wasIn: MachineNames | null;
 }
 
 export interface DashboardSummary {
@@ -95,6 +100,8 @@ export interface DashboardSummary {
     readonly checkedOutCount: number;
     /** The pieces in check */
     readonly inCheckCount: number;
+    /** The pieces installed in machines, which are in neither of the two */
+    readonly installedCount: number;
     readonly overdue: Some<OutRow>;
     readonly inCheck: Some<InCheckRow>;
     readonly expiring: Some<DueRow>;
@@ -154,6 +161,8 @@ interface Checkout {
     readonly kitCheckoutId: number | null;
     readonly kitId: number | null;
     readonly check: { readonly place: string | null } | null;
+    /** The machine it is in, or was */
+    readonly installedIn: MachineRef | null;
     /** The numbered piece it is about, and the shelf that has of its own */
     readonly serial: string | null;
     readonly shelf: string | null;
@@ -166,12 +175,13 @@ function checkout(r: Row): Checkout {
         clientId: intOrNull(r['ClientId'], 'ClientId'), jobNumber: textOrNull(r['JobNumber']), notes: textOrNull(r['Notes']),
         kitCheckoutId: intOrNull(r['KitCheckoutId'], 'KitCheckoutId'), kitId: intOrNull(r['KitItemId'], 'KitItemId'),
         check: r['Marked'] === null ? null : { place: textOrNull(r['CheckName']) }, serial: textOrNull(r['SerialNumber']),
-        shelf: textOrNull(r['OwnShelf']),
+        shelf: textOrNull(r['OwnShelf']), installedIn: linkOf(r),
     };
 }
 
 const CHECKOUT = `SELECT "c"."Id", "c"."InventoryItemId", "c"."CheckedOutBy", "c"."Quantity", "c"."CheckedOutAt", "c"."CheckedInAt", "c"."ClientId",
-        "c"."JobNumber", "c"."Notes", "c"."KitCheckoutId", "kc"."KitItemId", "u"."SerialNumber", "s"."Name" AS "OwnShelf", ${MARK_COLUMNS}
+        "c"."JobNumber", "c"."Notes", "c"."KitCheckoutId", "kc"."KitItemId", "u"."SerialNumber", "s"."Name" AS "OwnShelf",
+        "c"."InstalledInUnitId", "c"."InstalledInClientMachineId", ${MARK_COLUMNS}
     FROM "CheckoutRecords" AS "c" ${markJoin('c')} LEFT JOIN "KitCheckouts" AS "kc" ON "kc"."Id" = "c"."KitCheckoutId"
     LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "c"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId"`;
 const OPEN = 'WHERE "c"."CheckedInAt" IS NULL AND NOT ("c"."IsLost")';
@@ -204,9 +214,9 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
             ({ itemName: items.get(id)?.name ?? unknown, itemLocation: shelf ?? items.get(id)?.location ?? null });
         const canReturn = (r: Checkout): boolean => items.get(r.itemId)?.type === REUSABLE;
 
-        const { out: active = [], held = [] } = Object.groupBy([...all(db, `${CHECKOUT} ${OPEN}`).map(checkout), ...kitsAlone(db)]
+        const { out: active = [], held = [], installed = [] } = Object.groupBy([...all(db, `${CHECKOUT} ${OPEN}`).map(checkout), ...kitsAlone(db)]
             .map((r) => ({ r, at: moment(r.checkedOutAt) }))
-            .sort((a, b) => order(a.at.key, b.at.key) || a.r.id - b.r.id), ({ r }) => (r.check === null ? 'out' : 'held'));
+            .sort((a, b) => order(a.at.key, b.at.key) || a.r.id - b.r.id), ({ r }) => (r.check !== null ? 'held' : r.installedIn !== null ? 'installed' : 'out'));
 
         const out: OutRow[] = [], kits = new Map<number, { quantity: number }>();
         for (const { r, at } of active) {
@@ -228,6 +238,13 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
         }));
         const lostRecords = all(db, `${CHECKOUT} WHERE "c"."IsLost"`).map(checkout)
             .map((r) => ({ r, at: moment(r.checkedInAt ?? r.checkedOutAt).key })).sort((a, b) => order(b.at, a.at) || a.r.id - b.r.id).map(({ r }) => r);
+        const where = machinesLater(db);
+        const wasIn = (r: Checkout): MachineNames | null => {
+            if (r.installedIn === null) return null;
+            // It is gone: only the record still names it
+            const [machine = r.checkedOutBy, ...around] = where(r.installedIn).chain.map((m) => m.text);
+            return { machine, in: around };
+        };
 
         const low = stock.filter((item) => isLowStock(item, available.of(item))).sort(byNameThenId);
         const expiring = expiryDue(db, day), due = maintenance ? maintenanceDue(db, day).filter((i) => !i.away) : [];
@@ -236,13 +253,14 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
             itemId: i.id, ...about(i.id), sku: sku.get(i.id) ?? null, quantity: items.get(i.id)?.quantity ?? 0, date: i.date, isPast: i.date < day,
         });
 
-        const inCheckOf = inCheckByItem(db), kitsAway = kitsOut(db);
+        const inCheckOf = inCheckByItem(db), installedOf = installedByItem(db), kitsAway = kitsOut(db);
         const count = (is: (item: StockItem) => boolean): number => stock.filter(is).length;
         return {
             totalItems: items.size,
             totalQuantity: sumOf(stock.map((i) => i.quantity)),
             checkedOutCount: sumOf(active.map(({ r }) => r.quantity)),
             inCheckCount: sumOf(held.map(({ r }) => r.quantity)),
+            installedCount: sumOf(installed.map(({ r }) => r.quantity)),
             overdue: some(out.filter((r) => isOverdueAfter(r.daysOut))),
             inCheck: some(inCheck),
             expiring: some(expiring.map(dated)),
@@ -255,10 +273,11 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
             lost: some(lostRecords.map((r) => ({
                 ...about(r.itemId, r.shelf), itemId: items.has(r.itemId) ? r.itemId : null,
                 lastCheckedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt, serial: r.serial,
+                wasIn: wasIn(r),
             }))),
             items: {
                 free: count((i) => i.type === REUSABLE && available.of(i) > 0),
-                out: count((i) => i.checkedOut > (inCheckOf.get(i.id) ?? 0) || kitsAway.has(i.id)),
+                out: count((i) => i.checkedOut > (inCheckOf.get(i.id) ?? 0) + (installedOf.get(i.id) ?? 0) || kitsAway.has(i.id)),
                 lost: count((i) => i.lost > 0),
             },
             activity,

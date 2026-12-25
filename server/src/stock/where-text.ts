@@ -24,10 +24,18 @@ export type Installed = {
     readonly stays: boolean;
 };
 
-/** lost: the part itself is. Then the text says only which machine it was in. */
+/** The names of a machine and of those it is in */
+export type MachineNames = Pick<Installed, 'machine' | 'in'>;
+
+const namesText = (t: Translate, at: MachineNames): string => [at.machine, ...at.in].reduceRight((outer, inner) => t('{0}, in {1}', inner, outer));
+
+/** Of a part that is lost: only which machine it was in. */
+export const lastInstalledText = (t: Translate, at: MachineNames): string => t('Last installed in {0}', namesText(t, at));
+
+/** lost: the part itself is. */
 export function whereText(t: Translate, at: Omit<Installed, 'stays'>, lost = false): string {
-    const machine = [at.machine, ...at.in].reduceRight((outer, inner) => t('{0}, in {1}', inner, outer));
-    if (lost) return t('Last installed in {0}', machine);
+    if (lost) return lastInstalledText(t, at);
+    const machine = namesText(t, at);
     const place = at.location === undefined ? null : placeText(t, at.location, (at.locationIn ?? []).map((name) => ({ name })));
     switch (at.state) {
         case 'lost': return t('Installed in {0} (lost)', machine);

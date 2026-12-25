@@ -1,7 +1,8 @@
 // What is due, by the rules the summary mail, the Inventory page and the overview share (#199), so that they cannot differ:
 //   maintenance  the next date of a schedule is over or at most MAINTENANCE_DAYS away; away: the item is out for it already
 //   expiry       a consumable in stock has expired or does so within EXPIRY_DAYS
-//   overdue      a checkout, also that of a kit, is open for more than OVERDUE_DAYS whole days; what is in check (#9) never is
+//   overdue      a checkout, also that of a kit, is open for more than OVERDUE_DAYS whole days; what is in check (#9) never is, nor what
+//                is installed in a machine (#11): it is in place there, however long
 // Days are yyyy-MM-dd in the site's zone. Call them in the caller's read transaction.
 import { all, type Db } from '../db/sqlite.ts';
 import { addDays, msToTicks } from '../lib/zone.ts';
@@ -56,6 +57,7 @@ export async function overdueItems(db: Db, now: number): Promise<Set<number>> {
     };
     await pagedRows(db, `SELECT "i"."Id", "i"."InventoryItemId", "i"."CheckedOutAt" FROM "CheckoutRecords" AS "i"
         WHERE "i"."Id" > ? AND "i"."CheckedInAt" IS NULL AND NOT "i"."IsLost"
+            AND "i"."InstalledInUnitId" IS NULL AND "i"."InstalledInClientMachineId" IS NULL
             AND NOT EXISTS (SELECT 1 FROM "CheckRecords" AS "m" WHERE "m"."CheckoutRecordId" = "i"."Id")
         ORDER BY "i"."Id" LIMIT ?`, (r) => take(r['InventoryItemId'], r['CheckedOutAt']));
     for (const r of all(db, 'SELECT "KitItemId", "CheckedOutAt" FROM "KitCheckouts" WHERE "CheckedInAt" IS NULL AND NOT "IsLost"'))
