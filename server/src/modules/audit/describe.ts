@@ -291,6 +291,9 @@ export class Describer {
                 case 'Out': return t('Out now');
                 case 'All': return t('Everything');
                 case 'WrittenOff': return t('Written off');
+                case 'People': return t('With people');
+                case 'InCheck': return t('In check');
+                case 'Installed': return t('Installed');
                 case 'Returned': case 'Lost': case 'Used': case 'Reusable': return t(String(value));
             }
             if (name === 'change' && (value === 'saved' || value === 'removed')) return value === 'saved' ? t('Saved') : t('Removed');

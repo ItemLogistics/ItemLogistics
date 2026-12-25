@@ -1,5 +1,5 @@
 // The checkout records for the reports (#65 step 9, read only), in the orders CheckoutRepository read them in, and what
-// a record stands for: out, in check (#9, check-places.ts), returned, lost or written off. Records of the same time keep the order of their Ids; no
+// a record stands for: out, in check (#9, check-places.ts), installed in a machine (#11, machines.ts), returned, lost or written off. Records of the same time keep the order of their Ids; no
 // tie-break is added. Every read but a single client's goes in pages by Id, with the event loop free between them.
 import { all, int, type Db, type Row } from '../db/sqlite.ts';
 import { descending } from '../lib/collate.ts';
@@ -35,7 +35,7 @@ export interface CheckoutRecord {
 }
 
 /** Where a checkout stands, the untranslated text. */
-export type Standing = 'Checked out' | 'In check' | 'Returned' | 'Lost' | 'Written off' | 'Used';
+export type Standing = 'Checked out' | 'In check' | 'Installed' | 'Returned' | 'Lost' | 'Written off' | 'Used';
 
 export const textColumn = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
 export const idColumn = (value: unknown, what: string): number | null => (value === null || value === undefined ? null : int32(value, what));
@@ -68,7 +68,10 @@ export const jobCheckouts = (db: Db): Promise<CheckoutRecord[]> => byId(db, ' AN
 /** What is out, the newest first (ORDER BY "CheckedOutAt" DESC, sorted here so that the read goes in pages). */
 export const activeCheckouts = async (db: Db): Promise<CheckoutRecord[]> =>
     sortInTurns(await byId(db, ' AND "i"."CheckedInAt" IS NULL AND NOT ("i"."IsLost")'), (a, b) => descending(a.checkedOutAt, b.checkedOutAt));
-/** A client's records, the newest first. */
+/** What is in a machine (#11) or was lost there, by Id. */
+export const installedCheckouts = (db: Db): Promise<CheckoutRecord[]> =>
+    byId(db, ' AND ("i"."InstalledInUnitId" IS NOT NULL OR "i"."InstalledInClientMachineId" IS NOT NULL) AND ("i"."CheckedInAt" IS NULL OR "i"."IsLost")');
+/** A client's records, the newest first; a part in a machine is none of them, also while that machine is with the client. */
 export const clientCheckouts = (db: Db, client: number): CheckoutRecord[] =>
     all(db, `${SELECT} WHERE "i"."ClientId" = ? ORDER BY "i"."CheckedOutAt" DESC`, int(client)).map(record);
 /** What is lost, the newest by the time it was marked first; a piece written off is no longer lost. */
@@ -79,8 +82,9 @@ export const writtenOffCheckouts = async (db: Db, { start, end }: DayRange): Pro
     sortInTurns(await byId(db, ' AND "i"."WrittenOffAt" >= ? AND "i"."WrittenOffAt" <= ?', efBound(start), efBound(end)),
         (a, b) => descending(a.writtenOffAt!, b.writtenOffAt!));
 
-export const standing = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'lost' | 'checkedInAt' | 'check'>): Standing =>
-    r.writtenOffAt !== null ? 'Written off' : r.lost ? 'Lost' : r.checkedInAt !== null ? 'Returned' : r.check !== null ? 'In check' : 'Checked out';
+export const standing = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'lost' | 'checkedInAt' | 'check' | 'installedIn'>): Standing =>
+    r.writtenOffAt !== null ? 'Written off' : r.lost ? 'Lost' : r.checkedInAt !== null ? 'Returned' : r.check !== null ? 'In check'
+        : r.installedIn !== null ? 'Installed' : 'Checked out';
 
 /** When it came back, was marked lost or written off; null while it is out. */
 export const endedAt = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'checkedInAt'>): string | null => r.writtenOffAt ?? r.checkedInAt;

@@ -124,7 +124,7 @@ test('Checked Out: what is in check says where in the language of the page; a ch
     // "Last with" of a lost piece says who had it then
     assert.ok((await ask('/Reports?tab=lost')).includes('<td>In check: Returns</td>'));
 
-    const filter = { show: 'All', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false } as const;
+    const filter = { show: 'All', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false } as const;
     const rows = () => dbAccess(file).readPaged((db) => checkoutList(db, filter, { zone: 'UTC', now: NOW, unknown: 'Unknown' }));
     assert.deepEqual((await rows()).filter((r) => r.checkPlace !== null).map((r) => [r.id, r.standing, r.checkPlace, r.checkedOutBy]), [[3, 'In check', 'Returns', 'In check: Returns']]);
     write(file, ['DELETE FROM CheckPlaces'], ['DELETE FROM Locations WHERE Id = ?', RETURNS], ['UPDATE CheckRecords SET LocationId = NULL']);

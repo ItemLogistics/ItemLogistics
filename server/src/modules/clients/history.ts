@@ -4,6 +4,7 @@
 //   GET /api/clients/{id:int}/history.csv?show=   the same as a file, or only the rows of one state: Out, Returned, Lost,
 //                                                 WrittenOff, Used or All, written exactly so, or its number from 0. Without
 //                                                 show it is All; anything else, a list too, is a 400 without a body
+// It is what the client borrowed: a part in a machine that is with the client (#11) is not in it.
 // The list and the file are those of Reports > Checked Out, but they belong to the Clients page and stay when the Reports
 // module is off.
 import type { Context, Hono } from 'hono';
@@ -48,7 +49,7 @@ export function registerClientHistoryRoutes(app: Hono, db: DbAccess | null, text
         return db!.readPaged(async (d) => {
             stopWith(d, c.req.raw.signal);
             const zone = zoneOfDb(d);
-            const filter = { show: 'All', clientId, text: null, from: null, to: null, onlyOverdue: false, withUsed: true } as const;
+            const filter = { show: 'All', clientId, text: null, from: null, to: null, onlyOverdue: false, withUsed: true, withInstalled: false } as const;
             return { rows: await checkoutList(d, filter, { zone, now: at, unknown }), day: today(zone, at) };
         });
     };

@@ -1,6 +1,7 @@
 // Where an installed part is (#11), as a person reads it: the one text for it. The pages make the same from the member installed of
 // an answer; tests/fixtures/installed-texts.json has the cases of both.
 import type { Translate } from '../modules/texts/catalog.ts';
+import { holderIn } from './check-places.ts';
 import type { Whereabouts } from './machines.ts';
 import { placeText } from './place-tree.ts';
 
@@ -27,10 +28,23 @@ export type Installed = {
 /** The names of a machine and of those it is in */
 export type MachineNames = Pick<Installed, 'machine' | 'in'>;
 
-const namesText = (t: Translate, at: MachineNames): string => [at.machine, ...at.in].reduceRight((outer, inner) => t('{0}, in {1}', inner, outer));
+/** Laptop T14 (S/N 5CG123), in Rack (S/N R1) */
+export const namesText = (t: Translate, at: MachineNames): string => [at.machine, ...at.in].reduceRight((outer, inner) => t('{0}, in {1}', inner, outer));
 
 /** Of a part that is lost: only which machine it was in. */
 export const lastInstalledText = (t: Translate, at: MachineNames): string => t('Last installed in {0}', namesText(t, at));
+
+/** Who has the machine, or where it stands, for a list with the machine in a column of its own; '' when nothing says so. */
+export function withText(t: Translate, at: Omit<Installed, 'stays'>): string {
+    const place = at.location === undefined ? null : placeText(t, at.location, (at.locationIn ?? []).map((name) => ({ name })));
+    switch (at.state) {
+        case 'lost': return t('Lost');
+        case 'maintenance': return t('In maintenance');
+        case 'check': return holderIn(t)(place);
+        case 'out': return at.client?.name ?? at.holder ?? '';
+        case 'free': return place ?? '';
+    }
+}
 
 /** lost: the part itself is. */
 export function whereText(t: Translate, at: Omit<Installed, 'stays'>, lost = false): string {

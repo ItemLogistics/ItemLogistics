@@ -71,6 +71,7 @@
 }
 @media screen and (max-width: 899.98px), screen and (pointer: coarse) {
     .il-rep-form :is(.form-control, .form-select, .il-btn), .il-rep-bar :is(.form-control, .form-select, .btn), .il-rep .il-inv-pager .form-select { min-height: 44px; }
+    .il-rep-more a { display: inline-flex; align-items: center; min-height: 44px; }
     .il-rep .form-check { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; }
     .il-rep .form-check .form-check-input { float: none; flex: none; margin: 0; }
 }

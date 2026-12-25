@@ -32,7 +32,7 @@ export default [
 
     ...filters('checkout', {
         all: 'show=All&from=', out: 'show=Out', returned: 'show=Returned', lost: 'show=Lost&from=', 'written-off': 'show=WrittenOff&from=',
-        used: 'show=Used', client: `client=${R.client.zoe}`, 'client-returned': `show=Returned&client=${R.client.history}&from=`,
+        used: 'show=Used', people: 'show=People', 'in-check': 'show=InCheck', installed: 'show=Installed', client: `client=${R.client.zoe}`, 'client-returned': `show=Returned&client=${R.client.history}&from=`,
         text: 'q=drill', 'text-job': `q=${q(JOB.out)}`, 'text-signs': `q=${q(ODD_TEXT)}`, 'text-nothing': 'q=nothing+at+all',
         'from-to': 'show=Returned&from=2026-05-03&to=2026-05-08', from: 'show=Returned&from=2026-05-18', to: 'show=Returned&to=2026-05-02&from=',
         overdue: 'overdue=true',

@@ -71,6 +71,16 @@ test('an item still out is timed up to now', async (t) => {
     assert.equal(checkout.standing, 'Checked out');
 });
 
+test('a part in a machine is installed, not out (#11)', async (t) => {
+    const seed = jobs(t);
+    seed.add('Clients', { Id: 1, FirstName: 'Acme' });
+    seed.add('ClientMachines', { Id: 1, ClientId: 1, Name: 'PC', Number: 'P-1', NumberKey: 'P-1' });
+    seed.add('CheckoutRecords', { InventoryItemId: DRILL, JobNumber: 'J-1', CheckedOutAt: at(MONDAY), InstalledInClientMachineId: 1 });
+    assert.equal(single(single(single(await seed.report()).reusables).checkouts).standing, 'Installed');
+    const out = await seed.read((db) => jobReport(db, { ...NO_JOB_FILTER, show: 'Out' }, { lang: 'en', now: MONDAY, deleted: '' }));
+    assert.deepEqual(out, []);
+});
+
 test('lost units are counted against the job', async (t) => {
     const seed = jobs(t);
     seed.checkOut('J-1', { returnedAfter: DAY, lost: true, quantity: 2 });

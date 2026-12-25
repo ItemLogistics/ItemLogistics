@@ -25,8 +25,10 @@ export interface Gates {
 
 /** What a title depends on besides the tab. */
 export interface TitleState {
-    /** Checked Out shows only what is out */
+    /** Checked Out shows only what is out, with somebody or in check */
     readonly onlyOut: boolean;
+    /** Checked Out shows what is installed in machines */
+    readonly installed: boolean;
     /** Lost Items shows what was written off */
     readonly writtenOff: boolean;
 }
@@ -49,7 +51,7 @@ const managed = (key: string) => (g: Gates): boolean => g.modules[key] === true 
 export const TABS: readonly Tab[] = [
     { name: 'stock', title: ({ t }) => t('Stock Levels Report'), label: ({ t }) => t('Stock Levels'), icon: 'bi-bar-chart', shown: always, export: 'ExportCsv' },
     {
-        name: 'checkout', title: ({ t }, state) => (state.onlyOut ? t('Checked Out Items') : t('Checkouts')), label: ({ t }) => t('Checked Out'),
+        name: 'checkout', title: ({ t }, state) => (state.installed ? t('Installed Parts') : state.onlyOut ? t('Checked Out Items') : t('Checkouts')), label: ({ t }) => t('Checked Out'),
         icon: 'bi-box-arrow-up-right', shown: always, export: 'ExportCheckoutsCsv',
     },
     {

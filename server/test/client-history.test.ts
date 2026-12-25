@@ -114,6 +114,25 @@ test('the file: the rows of the asked state in the order of the window; every ot
     assert.match(await (await get('?show=Lost', 'de')).text(), /^Client;Person;Item;SKU;Quantity;Status;/);
 });
 
+test('a part in a machine of the client is not what the client borrowed: the window and the file are as without it (#11)', async (t) => {
+    const file = seeded(t, [['Consume', 3, MUELLER]]);
+    states(file);
+    const { call } = stepApp(file, LATE);
+    const all = async (): Promise<string[]> => Promise.all(['', '.csv', '.csv?show=Out', '.csv?show=Lost'].map(async (path) => (await call(`/api/clients/${MUELLER}/history${path}`)).text()));
+    const before = await all(), laptop = addUnit(file, DRILL, 'L-1');
+    add(file, 'ClientMachines', { Id: 1, ClientId: MUELLER, Name: 'PC', Number: 'P-1', NumberKey: 'P-1', CreatedAt: '2026-02-01 10:00:00' });
+    const part = { CheckedOutBy: 'PC (S/N P-1)', CheckedOutAt: '2026-02-20 10:00:00', InstalledInClientMachineId: 1 };
+    addRecord(file, 20, DRILL, part);
+    addRecord(file, 21, DRILL, { ...part, IsLost: 1, CheckedInAt: '2026-02-21 10:00:00' });
+    assert.deepEqual(await all(), before);
+    // A laptop that is lent is listed, what is in it is not
+    addRecord(file, 22, DRILL, { ClientId: MUELLER, UnitId: laptop, CheckedOutAt: '2026-03-01 10:00:00' });
+    addRecord(file, 23, DRILL, { ...part, InstalledInClientMachineId: null, InstalledInUnitId: laptop });
+    assert.deepEqual((JSON.parse((await all())[0]!) as Row[]).map((r) => r.id).filter((id) => id >= 20), [22]);
+    for (const show of ['Installed', 'People', 'InCheck', '6', '7', '8'])
+        assert.deepEqual(await answer(await call(`/api/clients/${MUELLER}/history.csv?show=${show}`)), [400, null, ''], show);
+});
+
 test('the file is named after the client and the day in the time zone of the site', async (t) => {
     const file = seeded(t);
     for (const [zone, day] of [['Europe/Berlin', '2026-03-03'], ['UTC', '2026-03-02']] as const) {

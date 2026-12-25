@@ -5,26 +5,29 @@ import type { Db } from '../db/sqlite.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import type { RecordRow } from './dto.ts';
 import {
-    clientMachineById, filledWith, installedRecords, machinesOfClient, partCount, partsIn, stays, whereIs, type ClientMachine, type Part, type Where,
+    clientMachineById, filledWith, installedRecords, machinesOfClient, partCount, partsIn, stays, whereIs, type ClientMachine, type MachineRef, type Part, type Where, type Whereabouts,
 } from './machines.ts';
 import { locationIn, placesAbove, type Above } from './place-tree.ts';
 import type { Installed } from './where-text.ts';
+
+/** A machine and where it is; stored: how the record names it, for one that is gone. */
+export function machineAt(ref: MachineRef, stored: string, at: Whereabouts, above: Above): Omit<Installed, 'stays'> {
+    const [machine, ...around] = at.chain;
+    return {
+        ...(ref.kind === 'client' ? { clientMachineId: ref.id } : { unitId: ref.id }),
+        ...(machine === undefined || machine.itemId === null ? {} : { itemId: machine.itemId }),
+        machine: machine?.text ?? stored, in: around.map((m) => m.text), state: at.state,
+        ...(at.holder === null ? {} : { holder: at.holder }), ...(at.client === null ? {} : { client: { ...at.client } }),
+        ...(at.location === null ? {} : { location: at.location, ...locationIn(above, at.location) }),
+    };
+}
 
 /** installed beside a record or a piece in an answer; of a record that is about no machine, no member. */
 export function installedJson(record: RecordRow, where: Where, above: Above): { installed: Installed } | Record<string, never> {
     const ref = record.installedIn;
     if (ref === null) return {};
-    const at = where(ref), [machine, ...around] = at.chain;
-    return {
-        installed: {
-            ...(ref.kind === 'client' ? { clientMachineId: ref.id } : { unitId: ref.id }),
-            ...(machine === undefined || machine.itemId === null ? {} : { itemId: machine.itemId }),
-            // It is gone: only the record still names it
-            machine: machine?.text ?? record.checkedOutBy, in: around.map((m) => m.text), state: at.state,
-            ...(at.holder === null ? {} : { holder: at.holder }), ...(at.client === null ? {} : { client: { ...at.client } }),
-            ...(at.location === null ? {} : { location: at.location, ...locationIn(above, at.location) }), stays: stays(record, at),
-        },
-    };
+    const at = where(ref);
+    return { installed: { ...machineAt(ref, record.checkedOutBy, at, above), stays: stays(record, at) } };
 }
 
 /** The same for the one record a booking answers with. */
