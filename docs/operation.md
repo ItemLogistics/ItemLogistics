@@ -83,6 +83,11 @@ The proxy port listens on all addresses. Block it in the firewall except for the
 [updating.md](updating.md#sign-ins-after-the-update-to-65-step-5), "Behind a reverse proxy"). With the air-gap
 drop-in, a proxy on another computer must be in one of its networks.
 
+The proxy must let large files through: an update sent in the browser is a package of up to 100 MB, and a backup to
+restore may have up to 1 GB. nginx takes only 1 MB unless it is told otherwise. In its `server` block, allow a little
+more than your largest file, for example `client_max_body_size 200m;`. The proxy must also send
+`X-Forwarded-Proto: https`, or the app takes the connection for plain HTTP and accepts no update over it.
+
 ## Data, backup and restore
 
 Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:

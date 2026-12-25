@@ -236,6 +236,15 @@ export const ROUTES: readonly RouteEntry[] = [
         upload: { handler: 'RestoreBackup', roles: ADMIN, maxBody: 4_294_967_296 },
     },
     { method: 'POST', pattern: '/api/updates/check', roles: SIGNED_IN },
+    // An update from the browser (#103): its signature file, its package of at most 2 GiB, the wish to install it, and its state
+    { method: 'POST', pattern: '/api/updates/signature', roles: ADMIN, shell: true },
+    {
+        method: 'POST', pattern: '/api/updates/package/{id}', roles: ADMIN, shell: true,
+        upload: { roles: ADMIN, maxBody: 2_147_483_648 },
+    },
+    { method: 'POST', pattern: '/api/updates/{id}/install', roles: ADMIN, shell: true },
+    { method: 'POST', pattern: '/api/updates/{id}/discard', roles: ADMIN, shell: true },
+    { method: 'GET', pattern: '/api/updates/status', roles: ADMIN, shell: true },
     // The reset of the admin password on the server itself: open, as the key file of the data folder decides (accounts/local-key.ts)
     { method: 'POST', pattern: '/api/local/reset-admin', roles: null, page: true },
     // The hosting itself (step 12). /Error is in the frame of a page but has no page: true, as it takes every method anyway

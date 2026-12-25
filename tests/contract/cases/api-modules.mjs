@@ -1,5 +1,5 @@
 // The cookie APIs of the modules (all on in a contract run) and of the admin's settings: costs, forecast, safety data
-// sheets, product metadata, number templates, webhooks, API keys and the mail server. The cases of a module's routes carry
+// sheets, product metadata, number templates, webhooks, API keys, the mail server and the update from the browser. The cases of a module's routes carry
 // its name (`module`) and are sent once more with it off (modules.json).
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 
@@ -18,4 +18,6 @@ export default [
     // The mail server's card (#12) and who gets mails about what (#13)
     { name: 'mail-settings', module: 'email', path: '/api/mail/settings' },
     { name: 'mail-notify', module: 'email', path: '/api/mail/notify' },
+    // The update from the browser (#103): an app that is no package says so
+    { name: 'updates-status', path: '/api/updates/status' },
 ];

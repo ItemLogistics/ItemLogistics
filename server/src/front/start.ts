@@ -28,6 +28,7 @@ import type { AppInfo } from '../lib/app-info.ts';
 import { ownTimeZones, type TimeZones } from '../lib/time-zones.ts';
 import { errorText, log } from '../log.ts';
 import { MODULES } from '../modules/registry.ts';
+import { Uploads } from '../modules/updates/state.ts';
 import { loadTexts, textsFolder, type Texts } from '../modules/texts/catalog.ts';
 import { loadAssets, type Assets } from '../pages/assets.ts';
 import { holdOpen } from '../lib/db-access.ts';
@@ -133,6 +134,9 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     removeTunnelFiles(config.dataDir, log);
     reportTunnelAddress(config.database, log);
 
+    const uploads = new Uploads({ root, here: updates, log });
+    await uploads.begin();
+
     const parts = openParts({ db: config.database, version: config.info.version, env, texts: files.texts, log, cleanUp, notify, lookups });
     const closeDatabase = holdOpen(config.database, log);
     // Behind a proxy, which has the certificate, the settings are not even read
@@ -144,7 +148,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     const key = randomBytes(32).toString('base64url');
     const app = createApp(key, files.texts, log, {
         sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets: files.assets,
-        zones: files.zones, signin: { failures: parts.failures }, host: { ...hostOf(config.info, tls), updates },
+        zones: files.zones, signin: { failures: parts.failures }, host: { ...hostOf(config.info, tls), updates, uploads },
     });
     const front = createFront({
         info: config.info, sessions: parts.sessions, db: parts.db, texts: files.texts, log, proxy: config.proxy, commit: config.commit,

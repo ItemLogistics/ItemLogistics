@@ -11,6 +11,7 @@ const page = (name, more = {}) => ({ name, method: 'GET', path: '/Settings?tab=n
 const post = (name, handler, form, more = {}) =>
     ({ name, path: `/Settings?handler=${handler}`, form, owner: '/Settings?tab=network', verify: 'cert-file', ...more });
 const de = { lang: 'de' };
+const UPLOAD = '0123456789abcdef'.repeat(2);
 const CERT_PASSWORD = 'contract-cert-password';
 const folder = dataDir => join(dataDir, 'contract-cert');
 const pfx = ({ dataDir }) => ({ certFile: { name: 'my site.pfx', type: 'application/x-pkcs12', content: readFileSync(join(folder(dataDir), 'https.pfx')) } });
@@ -70,4 +71,10 @@ export default [
     page('network-lets-encrypt-saved', { after: 'save-lets-encrypt-en' }),
     post('save-lets-encrypt-off-de', 'SaveLetsEncrypt', { leDomain: 'inventory.example.test', leEmail: 'admin@example.test' }, { after: 'save-lets-encrypt-en', ...de }),
     post('save-lets-encrypt-none', 'SaveLetsEncrypt', {}, { after: 'save-lets-encrypt-off-de' }),
+
+    // An update from the browser (#103), from the server itself and without a proxy in front: this app is no package, so nothing is written
+    { name: 'updates-signature', path: '/api/updates/signature' },
+    { name: 'updates-package', path: `/api/updates/package/${UPLOAD}`, route: '/api/updates/package/{id}' },
+    { name: 'updates-install', path: `/api/updates/${UPLOAD}/install`, route: '/api/updates/{id}/install' },
+    { name: 'updates-discard-de', path: `/api/updates/${UPLOAD}/discard`, route: '/api/updates/{id}/discard', ...de },
 ];
