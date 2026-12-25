@@ -53,7 +53,10 @@ export const bookingRoutes = (app: Hono, db: DbAccess | null, texts: Texts, now:
             const answer = await bookStock(db!, whoOf(c), t, now, (change) => book(change, input), { request: bookingTime(c) });
             return answer === undefined ? empty(c, 200) : ok(c, answer);
         } catch (error) {
-            if (error instanceof Question) return ok(c, { error: error.message, ask: error.ask, ...(error.quantity === undefined ? {} : { quantity: error.quantity }) }, 409);
+            if (error instanceof Question) return ok(c, {
+                error: error.message, ask: error.ask, ...(error.quantity === undefined ? {} : { quantity: error.quantity }),
+                ...(error.choices === undefined ? {} : { choices: error.choices.map((choice) => ({ ...choice })) }),
+            }, 409);
             if (error instanceof Refused) return refusal(c, error.message);
             if (!isBusy(error)) throw error;
             log('warn', 'a booking was not made in time', { path: c.req.path, error: errorText(error) });

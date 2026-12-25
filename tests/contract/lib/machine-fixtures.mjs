@@ -12,14 +12,19 @@ const counter = names => Object.fromEntries(names.map((name, i) => [name, FIRST 
 export const M = {
     item: counter(['laptop', 'tower', 'adapter', 'lost', 'ram', 'disk', 'lent', 'moved', 'several', 'paste', 'kit',
         // Parts that come out: one of an item each; the last two are with a client, one with others on the shelf and one without
-        'button', 'part', 'out', 'shelf', 'check', 'person', 'stays', 'staysAll']),
+        'button', 'part', 'out', 'shelf', 'check', 'person', 'stays', 'staysAll',
+        // Machines without a number: on the shelf, lent, one of each, and none left
+        'shelved', 'given', 'where', 'numbered']),
     // The pieces of the items of these names; laptop, tower, adapter and lost are the machines
-    unit: counter(['laptop', 'tower', 'adapter', 'lost', 'disk', 'lent', 'moved', 'check', 'person']),
-    record: counter(['adapter', 'lost', 'lent', 'moved', 'severalAda', 'severalTower', 'button', 'part', 'out', 'shelf', 'check', 'person', 'stays', 'staysAll', 'undo']),
+    unit: counter(['laptop', 'tower', 'adapter', 'lost', 'disk', 'lent', 'moved', 'check', 'person', 'numbered']),
+    record: counter(['adapter', 'lost', 'lent', 'moved', 'severalAda', 'severalTower', 'button', 'part', 'out', 'shelf', 'check', 'person', 'stays', 'staysAll', 'undo', 'given', 'where', 'old']),
     // A check place of its own
     place: FIRST,
     client: FIRST,
     clientMachine: FIRST,
+    // Of the same client: one that is changed, and one that had a part once
+    changedMachine: FIRST + 1,
+    oldMachine: FIRST + 2,
 };
 
 /** When the part was taken out that nobody can put back: as the area starts, as a return can be undone for some minutes only. */
@@ -32,13 +37,15 @@ export function setUpMachines({ dataDir }) {
         const out = { CheckedOutCount: 1 };
         for (const [name, Quantity, counts] of [['laptop', 1], ['tower', 1], ['adapter', 1, out], ['lost', 1, { LostCount: 1 }], ['ram', 8], ['disk', 2],
             ['lent', 1, out], ['moved', 1, out], ['several', 2, { CheckedOutCount: 2 }], ['button', 2, out], ['part', 8, { CheckedOutCount: 4 }], ['out', 3, out],
-            ['shelf', 3, out], ['check', 2, out], ['person', 1, out], ['stays', 8, out], ['staysAll', 1, out]]) item(M.item[name], `M ${name}`, REUSABLE, Quantity, counts);
+            ['shelf', 3, out], ['check', 2, out], ['person', 1, out], ['stays', 8, out], ['staysAll', 1, out],
+            ['shelved', 2], ['given', 1, out], ['where', 3, { CheckedOutCount: 2 }], ['numbered', 1]]) item(M.item[name], `M ${name}`, REUSABLE, Quantity, counts);
         item(M.item.paste, 'M paste', CONSUMABLE, 5);
         item(M.item.kit, 'M kit', KIT, 1);
         for (const name of Object.keys(M.unit))
             add('ItemUnits', { Id: M.unit[name], InventoryItemId: M.item[name], SerialNumber: `M-${name}`, SerialKey: `M-${name}`.toUpperCase(), CreatedAt: T, LeftStock: 0 });
         add('Clients', { Id: M.client, FirstName: 'Mia', LastName: 'Machine', CreatedAt: T, UpdatedAt: T });
-        add('ClientMachines', { Id: M.clientMachine, ClientId: M.client, Name: 'Office PC', Number: 'M-pc', NumberKey: 'M-PC', CreatedAt: T });
+        for (const [Id, Name, Number] of [[M.clientMachine, 'Office PC', 'M-pc'], [M.changedMachine, 'Desk PC', 'M-desk'], [M.oldMachine, 'Old PC', 'M-old']])
+            add('ClientMachines', { Id, ClientId: M.client, Name, Number, NumberKey: Number.toUpperCase(), CreatedAt: T });
         add('Locations', { Id: M.place, Name: 'M check' });
         add('CheckPlaces', { LocationId: M.place });
         const record = (name, more = {}) => add('CheckoutRecords', {
@@ -54,5 +61,8 @@ export function setUpMachines({ dataDir }) {
         for (const name of ['button', 'part', 'out', 'shelf', 'check', 'person']) record(name, { ...inside('tower'), ...(name === 'part' ? { Quantity: 4 } : {}) });
         record('undo', { InventoryItemId: M.item.button, ...inside('tower'), CheckedInAt: undoFrom.at.replace('T', ' ').replace('Z', '') });
         for (const name of ['stays', 'staysAll']) record(name, { CheckedOutBy: 'Office PC (S/N M-pc)', InstalledInClientMachineId: M.clientMachine });
+        record('given');
+        record('where', { Quantity: 2 });
+        record('old', { InventoryItemId: M.item.ram, CheckedOutBy: 'Old PC (S/N M-old)', CheckedInAt: T2, InstalledInClientMachineId: M.oldMachine });
     });
 }

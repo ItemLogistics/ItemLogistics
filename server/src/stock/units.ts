@@ -146,20 +146,36 @@ export const stillOutSince = (back: string | null, since: string): boolean => ba
 /** Whether the piece came back from anybody at or after this time: then it is not among the pieces a loan from before still has out. */
 export const cameBackSince = (db: Db, unitId: number, since: string): boolean => !stillOutSince(lastBack(db, unitId), since);
 
-/**
- * Whether a free piece may be among those that are out without a number: something of its item went out before the piece got
- * its number and is still out, and nothing has been said about the piece since, neither by a record nor by a shelf of its own.
- * A number that was removed and entered again counts from then: what the piece did before a loan began says nothing about it.
- * A piece that is itself out or lost is known to be, whenever the loan began.
- */
-export const maybeOut = (db: Db, piece: Unit): boolean => !piece.retired && piece.locationId === null
+/** Whether something of the item is out without a number, of which this is true, and the piece has no record since. A piece that is itself out or lost has one. */
+const unsaid = (db: Db, piece: Unit, which: string): boolean => !piece.retired
     && get(db, `SELECT 1 FROM "ItemUnits" AS "p" INNER JOIN "CheckoutRecords" AS "r" ON "r"."InventoryItemId" = "p"."InventoryItemId"
         LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
-        WHERE "p"."Id" = ? AND "r"."CheckedInAt" IS NULL AND NOT "r"."IsLost" AND "u"."Id" IS NULL AND "r"."CheckedOutAt" < "p"."CreatedAt"
+        WHERE "p"."Id" = ? AND "r"."CheckedInAt" IS NULL AND NOT "r"."IsLost" AND "u"."Id" IS NULL AND ${which}
             AND NOT EXISTS (SELECT 1 FROM "CheckoutRecords" AS "x" WHERE "x"."UnitId" = "p"."Id"
                 AND ("x"."CheckedInAt" IS NULL OR "x"."IsLost" OR "x"."CheckedInAt" >= "r"."CheckedOutAt"))
         LIMIT 1`,
     int(piece.id)) !== undefined;
+
+/** The end of the log line of a number, when whoever entered it was asked and said that its piece is on no checkout. */
+export const NOT_OUT = ', which was not checked out';
+
+/** Whether that was said when the piece got its number: the log line of that booking has the same time. */
+const saidNotOut = (db: Db, { id, serialNumber }: Unit): boolean => all(db, `SELECT "a"."Details" FROM "ItemUnits" AS "p"
+    INNER JOIN "ActivityLogs" AS "a" ON "a"."Timestamp" = "p"."CreatedAt" AND "a"."EntityType" = 'InventoryItem' AND "a"."EntityId" = "p"."InventoryItemId"
+    WHERE "p"."Id" = ? AND "a"."Action" IN (?, ?)`, int(id), UNIT_LOG.added, UNIT_LOG.restored)
+    .some((r) => String(r['Details']).includes(`serial number '${serialNumber}' to '`) && String(r['Details']).endsWith(NOT_OUT));
+
+/**
+ * Whether a free piece may be among those that are out without a number: something of its item went out before the piece got
+ * its number and is still out, and nothing has been said about the piece since, neither by a record nor by a shelf of its own,
+ * nor when it got its number. One that was removed and entered again counts from then: what the piece did before a loan began
+ * says nothing about it.
+ */
+export const maybeOut = (db: Db, piece: Unit): boolean => piece.locationId === null && unsaid(db, piece, '"r"."CheckedOutAt" < "p"."CreatedAt"')
+    && !saidNotOut(db, piece);
+
+/** Whether a free piece may be in a kit that went out after it got its number: kits take pieces by count. */
+export const maybeInKit = (db: Db, piece: Unit): boolean => unsaid(db, piece, '"r"."KitCheckoutId" IS NOT NULL AND "r"."CheckedOutAt" > "p"."CreatedAt"');
 
 /** Whether a record is about a piece that has its number still. */
 export const hasPiece = (db: Db, recordId: number): boolean => get(db, `SELECT 1 FROM "CheckoutRecords" AS "r"
@@ -182,6 +198,12 @@ export function pieceCounts(db: Db, item: StockItem): PieceCounts | null {
     // A kit or maintenance takes pieces by count, which may have been numbered ones: never more than are available
     const withoutNumber = Math.min(availableOf(item), Math.max(0, item.quantity - active - out - lost - item.maintenance));
     return { active, withoutNumber, outWithout: out };
+}
+
+/** How many pieces have neither a serial number nor a record that is open or lost: they are on the shelf or in maintenance. */
+export function withoutAnything(db: Db, item: StockItem, active: number): number {
+    const row = get(db, RECORDS_WITHOUT, int(item.id))!;
+    return Math.max(0, item.quantity - active - int32(row['Out'], 'Out') - int32(row['Lost'], 'Lost'));
 }
 
 /** Whether a piece of this item may leave the shelf: free itself, and not taken by count, by a kit or for maintenance. */
