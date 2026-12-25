@@ -1,6 +1,6 @@
 // The rules every page template keeps (#65 step 8, brief 5.6), read from the source of server/src/pages and of the
 // modules' views (modules/*/view.ts, since step 8g; every file of modules/*/view/, since step 9; every file of
-// modules/settings/, since step 11, and the parts of that page in the folders of the modules, tab.ts and panel.ts), and raw() from
+// modules/settings/, since step 11, and of modules/guide/, the text of the user guide, and the parts of that page in the folders of the modules, tab.ts and panel.ts), and raw() from
 // all of server/src:
 // 1. raw( only in pages/html.ts, so every piece of markup that is not escaped comes from its helpers.
 // 2. Every attribute value that holds a ${...} is quoted.
@@ -26,9 +26,10 @@ function files(dir: string): string[] {
 }
 const read = (dir: string) => files(dir).map((file) => ({ file: relative(SRC, file), text: readFileSync(file, 'utf8') }));
 const MODULES = join(SRC, 'modules');
+const WHOLE = ['settings', 'guide'];
 const views = readdirSync(MODULES, { withFileTypes: true }).filter((e) => e.isDirectory()).flatMap((e) => {
-    // A tab of the Settings page has its markup and its handlers in one file
-    if (e.name === 'settings') return files(join(MODULES, e.name));
+    // A tab of the Settings page has its markup and its handlers in one file; the user guide is markup in every folder
+    if (WHOLE.includes(e.name)) return files(join(MODULES, e.name));
     const [file, folder] = [join(MODULES, e.name, 'view.ts'), join(MODULES, e.name, 'view')];
     return [...(existsSync(file) ? [file] : []), ...(existsSync(folder) ? files(folder) : []), ...files(join(MODULES, e.name)).filter((f) => /\/(?:tab|panel)\.ts$/.test(f))];
 }).map((file) => ({ file: relative(SRC, file), text: readFileSync(file, 'utf8') }));
@@ -171,13 +172,14 @@ const problems = (check: (template: string) => string[]): string[] =>
 
 test('the templates are read, and each address and handler in them is read as an attribute', () => {
     assert.ok(pages.some((p) => p.file === 'pages/layout/nav.ts'));
-    assert.deepEqual(views.map((v) => v.file).filter((file) => !file.startsWith('modules/settings/')).sort(), [
+    assert.deepEqual(views.map((v) => v.file).filter((file) => !WHOLE.some((name) => file.startsWith(`modules/${name}/`))).sort(), [
         'modules/clients/view.ts', 'modules/cost/panel.ts', ...['figures', 'page', 'parts', 'side', 'todo'].map((name) => `modules/dashboard/view/${name}.ts`), 'modules/email/panel.ts', 'modules/forecast/panel.ts',
         ...['add-window', 'filters', 'page', 'table', 'windows'].map((name) => `modules/inventory/view/${name}.ts`), 'modules/lookup/panel.ts',
         'modules/maintenance/panel.ts', 'modules/maintenance/vendors/tab.ts', 'modules/numbers/tab.ts', 'modules/public-api/panel.ts', 'modules/public-view/view.ts',
         ...['activity', 'barcodes', 'checkouts', 'expiry', 'inventory', 'jobs', 'kits', 'lost', 'maintenance', 'marks', 'money', 'page', 'pagers',
             'reconcile', 'stock'].map((name) => `modules/reports/view/${name}.ts`), 'modules/sds/panel.ts', 'modules/terminal/view.ts', 'modules/webhooks/panel.ts']);
     assert.ok(['index', 'nav', 'users-view'].every((name) => views.some((v) => v.file === `modules/settings/${name}.ts`)));
+    assert.ok(['parts', 'text/en/start', 'text/de/start'].every((name) => views.some((v) => v.file === `modules/guide/${name}.ts`)));
     const all = pages.flatMap(({ text }) => templates(text));
     // The literal text of a template, its ${...} taken out (a nested template is in the list on its own)
     const literal = (t: string): string => parts(t).filter((p) => !p.value).map((p) => p.text).join('');

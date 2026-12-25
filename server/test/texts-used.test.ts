@@ -1,53 +1,17 @@
 // The texts used in pages, scripts and services against the translations (#65 step 13): every
 // text is translated, no translation is left over, each is in the file of the folder that uses its text (#65 step 15k), a
 // translation keeps the placeholders and the markup of its text, and a text is one whole literal, as a joined one could
-// never be found. Read from the source: t('...'), N('...') and THtml('...') with a literal first, tn(n, 'one', 'many')
-// with two, in TypeScript and in the scripts of the pages.
+// never be found. texts-helpers.ts reads them from the source.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { DEFAULT_LANGUAGE, LANGUAGES } from '../src/modules/texts/catalog.ts';
 import { ASSETS } from '../src/pages/assets.ts';
-import { MODULE_SCRIPTS } from './pages-helpers.ts';
-import { repositoryTexts } from './texts-helpers.ts';
+import { joinedIn, REPOSITORY, repositoryTexts, usedIn, usedTexts } from './texts-helpers.ts';
 
-const ROOT = new URL('../..', import.meta.url).pathname;
-
-function files(dir: string, kinds: RegExp): string[] {
-    return readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })
-        .filter((e) => e.isFile() && kinds.test(e.name))
-        .map((e) => relative(ROOT, join(e.parentPath, e.name)))
-        .filter((f) => !/\/(?:bin|obj|lib)\/|\/i18n\.js$/.test(f.slice(dir.length)))
-        .sort();
-}
-
-const NODE = readdirSync(join(ROOT, 'server/src'), { recursive: true, withFileTypes: true })
-    .filter((e) => e.isFile() && e.name.endsWith('.ts')).map((e) => relative(ROOT, join(e.parentPath, e.name))).sort();
-const SCRIPTS = [...files('server/wwwroot/js', /\.js$/), ...[...MODULE_SCRIPTS.values()].map((path) => relative(ROOT, path))].sort();
-
-const LITERAL = String.raw`(?:"((?:[^"\\\r\n]|\\.)*)"|'((?:[^'\\\r\n]|\\.)*)')`;
-const USED = [
-    String.raw`\b(?:T|THtml|N|t)\(\s*${LITERAL}`,
-    String.raw`\b(?:Tn|tn)\((?:[^,()"']|\([^()]*\))+,\s*${LITERAL}\s*,\s*${LITERAL}`,
-];
-const JOINED = String.raw`\b(?:(?:T|THtml|N|t)\(\s*(?:${LITERAL}\s*\+|[$\x60@]).*|(?:Tn|tn)\([^)\r\n]*(?:\$"|\x60|"\s*\+|'\s*\+).*)`;
-
-const unescape = (literal: string): string => literal.replace(/\\(u([0-9a-fA-F]{4})|.)/g, (_, char: string, code: string | undefined) =>
-    (code !== undefined ? String.fromCharCode(parseInt(code, 16)) : char === 'n' ? '\n' : char));
-
-function usedIn(source: string): string[] {
-    // A script in a template of TypeScript writes \' as \\'
-    const text = source.replace(/^\s*\/\/\/.*$/gm, '').replaceAll("\\\\'", "\\'");
-    return USED.flatMap((rule) => [...text.matchAll(new RegExp(rule, 'g'))])
-        .flatMap((m) => m.slice(1).filter((g): g is string => g !== undefined).map(unescape));
-}
-const joinedIn = (source: string): string[] => [...source.matchAll(new RegExp(JOINED, 'g'))].map((m) => m[0]);
-
-/** Each text with the files that use it. */
-const used = new Map<string, string[]>();
-for (const file of [...NODE, ...SCRIPTS])
-    for (const text of usedIn(readFileSync(join(ROOT, file), 'utf8'))) used.set(text, [...used.get(text) ?? [], file]);
+const ROOT = REPOSITORY;
+const { node: NODE, scripts: SCRIPTS, used } = usedTexts();
 
 /** The folder of a module, server/src/modules/<key>, when only files in it use the text; else server/texts. */
 function home(users: readonly string[]): string {

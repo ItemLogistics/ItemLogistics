@@ -75,6 +75,9 @@ const IMPORT = /^(?:import|export)\s+(?!type\b)((?:[\w$]+\s*,\s*)?(?:\{[^}]*\}|\
 const LOADED = /\b(?:import|require|getBuiltinModule)\(\s*['"`]([^'"`]+)['"`]/g;
 const PLATFORM = /(?<![\w$.'"`]|\?!)fetch\b(?!\s*:|['"`])|\bglobalThis\s*(?:\.\s*fetch\b|\[)|=\s*globalThis\b|\bnew\s+(?:globalThis\.)?(?:WebSocket|EventSource)\b/;
 
+/** The text of the user guide: "fetch" is a word there, so only what these files import counts. */
+const PROSE = 'modules/guide/text/';
+
 /** Whether the source of a file (its path below server/src) can open a connection. */
 function opens(source: string, file = 'modules/a.ts'): boolean {
     const code = source.replace(/^\s*(?:\/\/|\/?\*).*$/gm, '').replace(/\s\/\/ .*$/gm, '');
@@ -86,7 +89,7 @@ function opens(source: string, file = 'modules/a.ts'): boolean {
     const imported = [...code.matchAll(IMPORT)].some(([, clause, from]) => wayOut(from!) && clause!.replace(/[{}]/g, ',').split(',')
         .map((name) => name.trim().split(/\s+as\s+/)[0]!)
         .some((name) => name !== '' && !name.startsWith('type ') && !(sender(from!) ? HARMLESS_OF_SENDERS : HARMLESS).has(name)));
-    return imported || [...code.matchAll(LOADED)].some((m) => wayOut(m[1]!)) || PLATFORM.test(code);
+    return imported || [...code.matchAll(LOADED)].some((m) => wayOut(m[1]!)) || (!file.startsWith(PROSE) && PLATFORM.test(code));
 }
 
 /** What makes a browser load something from another server */
@@ -148,6 +151,9 @@ test('a call is found however it is written, a check of an address is none', () 
         "import { spawn } from 'node:child_process';", "import { smtpSend } from '../notify/adapters/mail/smtp.ts';", "import { mailReady, sendMail } from '../notify/adapters/mail/index.ts';",
         "import { sendOne } from '../notify/send-one.ts';", "import { send } from '../notify/deliver.ts';"]) assert.ok(opens(source), source);
     assert.ok(opens("import { hop } from './http.ts';", 'lib/outbound/ping.ts') && !opens("import { hop } from './http.ts';"), 'a path counts from its file');
+    const guide = `${PROSE}en/network.ts`, sentence = 'html`<p>The app will fetch a free certificate.</p>`';
+    assert.ok(!opens(sentence, guide) && opens(sentence), 'only the text of the guide may have the word');
+    assert.ok(opens("import { connect } from 'node:net';", guide) && opens("await import('node:net')", guide) && opens("import { send } from '../../../../notify/deliver.ts';", guide), 'an import counts there too');
     for (const source of ["import { isIP, isIPv4 } from 'node:net';", "import type { Server } from 'node:http';", "import { type Post, hostOf } from '../lib/outbound/http.ts';",
         "import { mailReady } from '../notify/adapters/mail/index.ts';", "import type { Sent } from '../notify/deliver.ts';", 'serve({ fetch: app.fetch })', 'const a = 1; // fetch(url)',
         "app.fetch(request)", '// fetch(url) goes out', ' * fetch(url)', "import { createServer } from 'node:http';"]) assert.ok(!opens(source), source);
