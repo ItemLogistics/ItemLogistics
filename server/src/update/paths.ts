@@ -9,8 +9,9 @@ export const RESUME_UNIT = 'itemlogistics-update-resume.service';
 /** The daily renewal of the local CA's server certificate (docs/https-local-ca.md): a root oneshot and its timer. */
 export const RENEW_UNIT = 'itemlogistics-cert-renew.service';
 export const RENEW_TIMER = 'itemlogistics-cert-renew.timer';
-/** The unit that watches the inbox for a request from the browser and starts `update.mjs run` (it is not shipped yet). */
+/** The unit that watches the inbox for a request from the browser, and the root oneshot it starts: `update.mjs run` (web-units.ts). */
 export const WEB_PATH_UNIT = 'itemlogistics-update.path';
+export const WEB_UNIT = 'itemlogistics-update.service';
 /** The app's service user, which owns the data folder. */
 export const SERVICE_USER = 'itemlogistics';
 
@@ -43,7 +44,7 @@ export interface Layout {
     readonly webFile: string;
     /** The pause between two requests and the versions blocked for the browser (web-state.ts). */
     readonly webStateFile: string;
-    /** While this file is there, every request from the browser is refused. */
+    /** While this file is there, every request from the browser is refused (root 0644; web-switch.ts). */
     readonly webOffFile: string;
     /** The certificate tool's folder (CA key and state, root 0700; section 7.2): part of every backup set. */
     readonly ca: string;

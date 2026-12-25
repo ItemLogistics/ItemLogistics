@@ -2,7 +2,7 @@
 // the lock (lock.ts) and keep a run log; apply and rollback record each step in state.json (state.ts) and, like
 // resume, write status.json (with the certificate warnings): locked.ts. Two commands are for the update unit only and
 // not in the usage: `run` takes one request of the app from the inbox, `ended` tidies up after a run that was killed
-// (web-run.ts). No unit starts them yet.
+// (web-run.ts). `web off` and `web on` switch these requests off and on (web-switch.ts).
 // `cert ...` is itemlogistics-cert, the local CA (cert.ts).
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -18,6 +18,7 @@ import { systemctl } from './service.ts';
 import { printStatus } from './status.ts';
 import { checkPackage, checkSigned, checkVersions, readSignedFile, UpdateRefused } from './verify.ts';
 import { webEnded, webRun } from './web-run.ts';
+import { webSwitch } from './web-switch.ts';
 
 export type { Context } from './locked.ts';
 export { printable, type Io } from './log.ts';
@@ -28,6 +29,7 @@ export const USAGE = `usage: itemlogistics-update verify <package.tar.gz> [<pack
        itemlogistics-update rollback [--keep-data] --yes
        itemlogistics-update resume
        itemlogistics-update prune
+       itemlogistics-update web off|on
        itemlogistics-update keys
   verify    checks the signature, the version order and the package's size and sha256; changes nothing
   apply     verifies, unpacks, stops the app, backs up its data, switches to the new release and starts it;
@@ -38,6 +40,8 @@ export const USAGE = `usage: itemlogistics-update verify <package.tar.gz> [<pack
             data); without --yes it only says what it would do
   resume    finishes or undoes a run that a power cut or a kill ended; the resume unit runs it before the app starts
   prune     removes old releases, backup sets and leftovers (apply does it after each update)
+  web       off: takes no request from the browser any more, also after a restart or an update; on: takes them again and
+            forgets the pause and the versions that did not succeed
   keys      lists the signing keys this updater trusts`;
 
 /** The installed version, from <root>/opt/itemlogistics/current/VERSION; null when nothing is installed there. */
@@ -95,14 +99,14 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
             case 'apply': {
                 if (files.length < 1 || files.length > 2 || flags.some((f) => f !== '--reinstall')) return wrongUse(context);
                 const [tarball, sigPath = `${files[0]}.sig.json`] = files as [string, string?];
-                return await locked(context, 'apply', (env) => apply(env, tarball, sigPath, { reinstall: flags.includes('--reinstall') }));
+                return await locked(context, 'apply', (env) => apply(env, tarball, sigPath, { reinstall: flags.includes('--reinstall') }), {}, true);
             }
             case 'resume':
                 return args.length > 0 ? wrongUse(context) : await resumeCommand(context, layout(context.root));
             case 'rollback': {
                 if (files.length > 0 || flags.some((f) => f !== '--yes' && f !== '--keep-data')) return wrongUse(context);
                 const options = { yes: flags.includes('--yes'), keepData: flags.includes('--keep-data') };
-                return await locked(context, 'rollback', (env) => rollback(env, options));
+                return await locked(context, 'rollback', (env) => rollback(env, options), {}, true);
             }
             case 'run':
                 return args.length > 0 ? wrongUse(context) : await webRun(context);
@@ -114,6 +118,8 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
                     await prune(env);
                     return { result: 'pruned', message: 'pruned old releases, backup sets and leftovers' };
                 });
+            case 'web':
+                return args.length !== 1 || (args[0] !== 'off' && args[0] !== 'on') ? wrongUse(context) : await webSwitch(context, args[0]);
             case 'status':
                 if (args.length > 0) return wrongUse(context);
                 const l = layout(context.root);
@@ -132,7 +138,7 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
             case 'cert':
                 return await certCommand(args, {
                     root: context.root, io, now: context.now, host: context.host, protect: context.protect,
-                    healthTimeoutMs: context.healthTimeoutMs, askMs: context.askMs, systemctl: context.systemctl, httpPort: context.httpPort, prompt: context.prompt,
+                    healthTimeoutMs: context.healthTimeoutMs, askMs: context.askMs, webWaitMs: context.webWaitMs, systemctl: context.systemctl, httpPort: context.httpPort, prompt: context.prompt,
                 });
             default:
                 return wrongUse(context);

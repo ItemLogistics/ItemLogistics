@@ -1,0 +1,37 @@
+# Carries out one request from the browser as root (docs/offline-updates.md, sections 4.1 and 4.3): the updater takes it out
+# of the inbox, makes every check itself and installs the package as `itemlogistics-update apply` does. Started by
+# itemlogistics-update.path only. Its commands are fixed; nothing of a request reaches them. install.sh and the updater put
+# it in place with the release that /opt/itemlogistics/updater points at.
+
+[Unit]
+Description=ItemLogistics: carry out a request from the browser
+After=itemlogistics-update-resume.service
+RequiresMountsFor=/opt/itemlogistics /var/lib/itemlogistics /var/lib/itemlogistics-update
+# With systemd's limit a few quick requests would end the watching for good. No condition here: a skipped start would leave
+# the request there, and the path unit would start it again and again. The updater looks at web-off itself.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/opt/itemlogistics/updater/node/node /opt/itemlogistics/updater/node/update.mjs run
+# After every end, also a kill. The first is for an updater that does not start at all, or the unit would start without
+# end: the name goes, never what a link points at; what rm cannot remove, such as a folder, ends the watching until the
+# app starts again. In one command, as a new request may come right after the rm. The line is fixed, sh gets nothing of a
+# request. It comes first, as systemd leaves out the rest after one that fails.
+ExecStopPost=-/bin/sh -c '/usr/bin/rm -f /var/lib/itemlogistics-update/inbox/request || /usr/bin/systemctl stop --no-block itemlogistics-update.path'
+# Ends the answer for the browser and brings back the app that the run had stopped.
+ExecStopPost=/opt/itemlogistics/updater/node/node /opt/itemlogistics/updater/node/update.mjs ended
+# A refused request, or an update that went back, is no fault of this unit: the answer and the journal say what happened.
+SuccessExitStatus=1
+# Stop, backup, start, way back and start again, each with its own waits: a kill half way costs more than waiting.
+TimeoutStartSec=2h
+TimeoutStopSec=5min
+UMask=0022
+# It writes the releases and links, the data folder, its own folder, the units and the wrappers.
+ProtectSystem=strict
+ReadWritePaths=-/opt/itemlogistics -/var/lib/itemlogistics -/var/lib/itemlogistics-update /etc/systemd/system -/usr/local/sbin
+ProtectHome=yes
+PrivateTmp=yes
+# Only this computer: the health check of the app.
+IPAddressDeny=any
+IPAddressAllow=localhost

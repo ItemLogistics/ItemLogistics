@@ -1,14 +1,15 @@
 # Renews the local CA's server certificate when it is due (docs/https-local-ca.md): `itemlogistics-cert renew-if-due`
 # issues a new certificate and switches it into the app when the served one has under 60 days left.
 # It renews only a certificate the local CA issued, and nothing while the app's settings have HTTPS off or on Let's
-# Encrypt; it skips while an update runs or is open. Started by itemlogistics-cert-renew.timer, which
+# Encrypt; it waits for an update from the browser (at most 10 minutes) and skips while another one runs or one is
+# open. Started by itemlogistics-cert-renew.timer, which
 # `itemlogistics-cert init` enables once a CA exists. install.sh and the updater install it from the release, like the
 # other units.
 
 [Unit]
 Description=ItemLogistics: renew the local CA's server certificate when it is due
 # Never beside an update: after the resume unit when both start at once (boot); the tool itself also takes the update
-# lock and skips while an update runs or is open.
+# lock, and waits or skips as said above.
 After=itemlogistics-update-resume.service
 RequiresMountsFor=/opt/itemlogistics /var/lib/itemlogistics /var/lib/itemlogistics-update
 
@@ -16,8 +17,9 @@ RequiresMountsFor=/opt/itemlogistics /var/lib/itemlogistics /var/lib/itemlogisti
 Type=oneshot
 ExecStart=/opt/itemlogistics/updater/node/node /opt/itemlogistics/updater/node/update.mjs cert renew-if-due
 # A switch waits for the app's start (up to its TimeoutStartSec of 15 min, as it may upgrade a large database first),
-# and a way back waits as long again for health: with the stops that must fit, or systemd kills it half way back.
-TimeoutStartSec=45min
+# and a way back waits as long again for health: with the stops, and up to 10 min for an update from the browser to end,
+# that must fit, or systemd kills it half way back.
+TimeoutStartSec=1h
 UMask=0022
 # It writes the data folder (https.pfx, ca.crt; the settings through runuser as the service user) and its own folder.
 ProtectSystem=strict

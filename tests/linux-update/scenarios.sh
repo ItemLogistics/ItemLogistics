@@ -19,6 +19,8 @@ set -u
 # The server as a service of systemd, whose processes hold up an update, and the change from the last release with .NET (#65 step 13b).
 . /root/ctest/service.sh
 . /root/ctest/front-switch.sh
+# Requests from the browser (#103): the two units, the inbox, `web off` (web-*).
+. /root/ctest/web.sh
 
 # 1. Fresh install with the air-gap drop-in; health; what the service user may write; the sandbox; the air gap.
 s_install() {
@@ -486,6 +488,7 @@ case ${1:-} in
   back-by-hand) s_back_by_hand ;;
   front-switch-cut-a) s_front_switch_cut_a "$2" ;;
   front-switch-cut-b) s_front_switch_cut_b "$2" ;;
+  web-*) web_scenario "$@" ;;
   *) echo "usage: scenarios.sh <scenario>" >&2; exit 2 ;;
 esac
 finish

@@ -116,7 +116,8 @@ if [ -n "$n1_sha" ]; then
   remove_tree
   trap - EXIT INT TERM
   rm -f "$out/n1/app-$n1_sha.tar.gz" "$out/n1/app-$n1_sha.tar.gz.sha256"
-  has_dotnet "$out/n1/itemlogistics-$n1-linux-x64.tar.gz" || fail "n1 is a package without .NET"
+  # A release from after the switch serves for web-units, not for the scenarios about .NET.
+  has_dotnet "$out/n1/itemlogistics-$n1-linux-x64.tar.gz" || [ -n "${N1_COMMIT:-}" ] || fail "n1 is a package without .NET"
   node tests/linux-update/sign.mjs sign "$out/key" "$out/n1/itemlogistics-$n1-linux-x64.tar.gz" >/dev/null
   [ -z "${V1_IS_N1:-}" ] || cp -R "$out/n1" "$out/v1"
 fi

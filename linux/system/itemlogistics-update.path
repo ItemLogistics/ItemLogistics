@@ -1,0 +1,25 @@
+# Watches the inbox for a request from the browser and starts itemlogistics-update.service for it (docs/offline-updates.md,
+# sections 4.1 and 4.3). itemlogistics.service pulls it in at each start (Wants=). install.sh and the updater put it in place
+# with the release that /opt/itemlogistics/updater points at; `sudo itemlogistics-update web off` keeps it off.
+
+[Unit]
+Description=ItemLogistics: watch for a request from the browser
+# Whoever stops the app stops the watching too: no request may change anything while data is put back by hand.
+PartOf=itemlogistics.service
+After=itemlogistics.service
+ConditionPathExists=!/var/lib/itemlogistics-update/web-off
+RequiresMountsFor=/var/lib/itemlogistics-update
+# It starts with every start of the app: with systemd's limit a few quick restarts would end the watching for good.
+StartLimitIntervalSec=0
+# By default a path unit comes before paths.target and so before every service: after the app that would be a circle, and
+# systemd would leave something out at boot to break it.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Path]
+# One fixed name, which the updater removes before anything else, and never a pattern: that would have systemd look
+# through the folder. Glob only because PathExists= looks through a link: this one asks for the name itself, whatever
+# it is, so every request starts the updater, which removes it.
+PathExistsGlob=/var/lib/itemlogistics-update/inbox/request
+Unit=itemlogistics-update.service

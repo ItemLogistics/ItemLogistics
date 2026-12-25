@@ -81,10 +81,15 @@ export async function ensureRelease(l: Layout, version: string): Promise<void> {
     throw new Error(`${l.release(version)} is missing`);
 }
 
-/** Writes a file of the release to path when it differs (mode as given); true when it changed something. */
-async function put(from: string, path: string, mode: number): Promise<boolean> {
+/** Whether path is missing or holds something else than from. */
+export async function differs(from: string, path: string): Promise<boolean> {
     const [want, have] = await Promise.all([hashFile(from), hashFile(path).catch(() => null)]);
-    if (want.sha256 === have?.sha256) return false;
+    return want.sha256 !== have?.sha256;
+}
+
+/** Writes a file of the release to path when it differs (mode as given); true when it changed something. */
+export async function put(from: string, path: string, mode: number): Promise<boolean> {
+    if (!await differs(from, path)) return false;
     const content = (await readSmall(from, 1024 * 1024)) ?? '';
     await writeAtomic(path, content, mode);
     return true;

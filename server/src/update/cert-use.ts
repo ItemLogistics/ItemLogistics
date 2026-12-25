@@ -1,8 +1,9 @@
 // `use [<serial>]` switches a certificate of the local CA into the app, `import` a company certificate, and
 // `renew-if-due` (the nightly timer) a new one of the local CA when the served one has under 60 days left
 // (docs/https-local-ca.md). All three hold the update lock and refuse while an update run is open; renew-if-due skips
-// then instead, leaves an imported certificate alone, changes nothing while the app's settings have HTTPS off or on
-// Let's Encrypt, and does not restart the app for a certificate that cannot get longer (it ends with the CA already).
+// then instead (it waits for an update from the browser to end first), leaves an imported certificate alone, changes
+// nothing while the app's settings have HTTPS off or on Let's Encrypt, and does not restart the app for a certificate
+// that cannot get longer (it ends with the CA already).
 import { createPrivateKey, X509Certificate, type KeyObject } from 'node:crypto';
 import { join } from 'node:path';
 import { createSecureContext } from 'node:tls';
@@ -19,7 +20,7 @@ import {
 import { httpsStatus, switchIn, type Switched } from './cert-switch.ts';
 import { terminalPrompt } from './cert-tty.ts';
 import { lstatOrNull, readSmall } from './files.ts';
-import { takeLock } from './lock.ts';
+import { takeLock, takeLockAfterWeb } from './lock.ts';
 import type { Layout } from './paths.ts';
 import { noteCertificates } from './status.ts';
 import { UpdateRefused } from './verify.ts';
@@ -212,7 +213,7 @@ export async function renewIfDue(context: CertContext, l: Layout): Promise<numbe
     }
     let lock;
     try {
-        lock = await takeLock(l, 'cert renew-if-due', (line) => io.err(line));
+        lock = await takeLockAfterWeb(l, 'cert renew-if-due', (line) => io.err(line), context.webWaitMs);
     } catch (error) {
         if (!(error instanceof UpdateRefused)) throw error;
         io.out(`renew-if-due: skipped: ${error.message}`);
