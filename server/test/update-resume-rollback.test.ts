@@ -5,6 +5,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { HEAD_NOTE, noteText, parseNote, type HeadNote } from '../src/db/audit-head-file.ts';
 import type { Layout } from '../src/update/paths.ts';
 import { childServer, type Server } from './update-child.ts';
 import { newKey, workFolder } from './update-helpers.ts';
@@ -83,6 +84,78 @@ test('a rollback killed at every step: resume returns to the release and data it
     assert.equal(readlinkSync(s.l.updater), `releases/${OLD}`);
     assert.deepEqual(db(s.l), [DB, WAL]);
     assert.equal(status(s.l).result, 'reverted');
+});
+
+test('a rollback leaves the note of the audit history and names the backup set that has the newer entries', async () => {
+    const note: HeadNote = { file: 'inventory.db', startHash: 'a'.repeat(64), id: 41, hash: 'b'.repeat(64), at: '2027-01-15 09:30:00' };
+    const read = (l: Layout) => parseNote(readFileSync(join(l.data, HEAD_NOTE), 'utf8'));
+    const later = async (): Promise<Server> => {
+        const s = await updated();
+        writeFileSync(join(s.l.data, HEAD_NOTE), noteText(note), { mode: 0o600 });
+        return s;
+    };
+    const s = await later();
+    const asked = await s.run(['rollback']);
+    assert.match(asked.stdout, /the entries of the audit history since then would stay only in the backup set/);
+    const r = await s.run(['rollback', '--yes']);
+    assert.equal(r.code, 0, r.stderr);
+    const fresh = readdirSync(s.l.backups).find((n) => n.startsWith(`${NEW}-to-${OLD}-`))!;
+    assert.deepEqual(db(s.l), [DB, WAL]);
+    assert.deepEqual(read(s.l), { ...note, backupSet: fresh });
+    assert.equal(statSync(join(s.l.data, HEAD_NOTE)).mode & 0o777, 0o600);
+    assert.ok(r.stdout.includes(`the entries up to number 41 that it does not have are in the backup set ${fresh}`), r.stdout);
+    assert.equal(existsSync(join(s.l.backups, fresh, 'data', HEAD_NOTE)), false);
+    // The next one, before the app has recorded the first: that set still has the noted entry
+    assert.equal((await s.run(['apply', good.path])).code, 0);
+    const again = await s.run(['rollback', '--yes']);
+    assert.equal(again.code, 0, again.stderr);
+    assert.deepEqual(read(s.l), { ...note, backupSet: fresh });
+    assert.ok(again.stdout.includes(`that it does not have are in the backup set ${fresh}`), again.stdout);
+    // The data stays, and with it the history
+    const kept = await later();
+    const done = await kept.run(['rollback', '--keep-data', '--yes']);
+    assert.equal(done.code, 0, done.stderr);
+    assert.doesNotMatch(done.stdout, /audit history/);
+    assert.deepEqual(read(kept.l), note);
+    // A note that is none is left alone, and the rollback goes on
+    const broken = await later();
+    writeFileSync(join(broken.l.data, HEAD_NOTE), 'x');
+    assert.equal((await broken.run(['rollback', '--yes'])).code, 0);
+    assert.equal(readFileSync(join(broken.l.data, HEAD_NOTE), 'utf8'), 'x');
+});
+
+test('when the data of before a rollback comes back, the note of the audit history is the one of before, too', async () => {
+    const text = '{ "any": "text" }\n', path = (l: Layout): string => join(l.data, HEAD_NOTE);
+    const branch = noteText({ file: 'inventory.db', startHash: null, id: 3, hash: 'c'.repeat(64), at: 'x' });
+    for (const before of [text, null]) {
+        // The older release does not get healthy
+        const failed = await updated();
+        if (before !== null) writeFileSync(path(failed.l), before);
+        failed.mark(`note-${OLD}`, branch);
+        failed.mark(`crash-${OLD}`);
+        const r = await failed.run(['rollback', '--yes']);
+        assert.equal(status(failed.l).result, 'rolled-back', `${r.stdout}\n${r.stderr}`);
+        assertNew(failed, 'failed');
+        assert.equal(read(path(failed.l))?.toString() ?? null, before);
+        // A power cut after the older release has noted its own last entry, and one in the middle of the way back
+        for (const at of ['start', 'back']) {
+            const s = await updated();
+            if (before !== null) writeFileSync(path(s.l), before);
+            if (at === 'back') s.mark(`fail-start-${OLD}`);
+            await s.killAt(at, ['rollback', '--yes']);
+            writeFileSync(path(s.l), branch);
+            await resumeOk(s, at);
+            assertNew(s, at);
+            assert.equal(read(path(s.l))?.toString() ?? null, before, at);
+        }
+    }
+    // With the data kept, and after an update that failed, the entries are of the same history: the note stays
+    const s = setup();
+    s.mark(`note-${NEW}`, branch);
+    s.mark(`crash-${NEW}`);
+    await s.run(['apply', good.path]);
+    assert.equal(status(s.l).result, 'rolled-back');
+    assert.equal(read(path(s.l))?.toString(), branch);
 });
 
 test('a rollback cut in the middle of its data restore: the database is never left missing', async () => {

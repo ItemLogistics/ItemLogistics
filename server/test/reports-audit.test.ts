@@ -95,7 +95,7 @@ test('the kind of every action the app stores, about the thing it is stored with
         accounts: { User: 'Created Updated Deleted Login SignedOut SignInFailed PasswordReset PasswordResetCompleted PasswordResetRequested Suspended Unsuspended System' },
         settings: { AppSetting: 'Created Updated Deleted', ApiKey: 'Created Updated Deleted', WebhookEndpoint: 'Created Updated Deleted', Server: 'CertificateChanged', '': 'TestSent' },
         data: { '': 'Exported BackupDownloaded', Server: 'BackupRestored BackupDownloaded', InventoryItem: 'Exported', Client: 'Exported' },
-        server: { Server: 'RestartRequested NotificationsPaused NotificationsResumed ServerUpdated ValuesErased HistoryStarted', '': 'Whatever' },
+        server: { Server: 'RestartRequested NotificationsPaused NotificationsResumed ServerUpdated ValuesErased HistoryStarted HistoryGap HistoryUnprotected', '': 'Whatever' },
     };
     const listed = new Set<string>();
     for (const [kind, types] of Object.entries(table)) for (const [type, actions] of Object.entries(types)) for (const action of actions.split(' ')) {
@@ -105,7 +105,8 @@ test('the kind of every action the app stores, about the thing it is stored with
     // A new action has to be put into the table above, and into kinds.ts when it is a booking or an event
     const others = ['Consumable', 'Reusable', 'Kit', 'Admin', 'Manager', 'Viewer', 'Staff', 'Days', 'Months', 'Years', 'Written off', 'Returned', 'Checked out', 'unknown name', '{0} more failed sign-ins',
         'Used', 'Returned unused', 'Danger', 'Warning', 'Explosive', 'Flammable', 'Oxidizer', 'Compressed Gas', 'Corrosive', 'Acute Toxic', 'Irritant', 'Health Hazard', 'Environmental Hazard',
-        'Taken over from the data before the restore', 'The history since the backup could not be taken over.'];
+        'Taken over from the data before the restore', 'The history since the backup could not be taken over.',
+        'Entries up to {0} were expected, the last one here is {1}.'];
     assert.deepEqual(STORED_TEXTS.filter((text) => !listed.has(text) && !others.includes(text)), []);
 });
 

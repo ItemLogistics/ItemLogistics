@@ -160,16 +160,16 @@ async function newerSignIns(l: Layout, newer: BackupSet | 'live', now: number): 
     }
 }
 
-/** Writes <data>/.sessions-carry.json: 0600, the data folder's owner, via a temporary name renamed into place. */
-async function writeDataCarry(l: Layout, carry: Carry): Promise<void> {
+/** Writes a file of the app into the data folder: 0600, the folder's owner, via a temporary name renamed into place. */
+export async function writeForApp(l: Layout, name: string, tempName: string, text: string): Promise<void> {
     const folder = await lstatOrNull(l.data);
     if (!folder?.isDirectory()) throw new Error(`${l.data} is not a folder`);
-    const temp = join(l.data, CARRY_TEMP);
+    const temp = join(l.data, tempName);
     await rm(temp, { force: true });
     try {
         const handle = await createNew(temp, 0o600);
         try {
-            await handle.writeFile(carryText(carry));
+            await handle.writeFile(text);
             await handle.chmod(0o600);
             // The app reads it as the service user, which owns the data folder.
             if (process.getuid?.() === 0) await handle.chown(folder.uid, folder.gid);
@@ -177,13 +177,15 @@ async function writeDataCarry(l: Layout, carry: Carry): Promise<void> {
         } finally {
             await handle.close();
         }
-        await rename(temp, join(l.data, CARRY_FILE));
+        await rename(temp, join(l.data, name));
     } catch (error) {
         await rm(temp, { force: true });
         throw error;
     }
     await syncDir(l.data);
 }
+
+const writeDataCarry = (l: Layout, carry: Carry): Promise<void> => writeForApp(l, CARRY_FILE, CARRY_TEMP, carryText(carry));
 
 /** After restoreData: the carry file for the restored data, or the reason there is none. */
 async function finishCarry(l: Layout, set: BackupSet, found: Found, log: Log, now: number): Promise<void> {

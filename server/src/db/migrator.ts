@@ -33,6 +33,7 @@ import { lstatSync, rmSync, statSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { backupBeforeMigrate, checkSpace, databaseBytes, SpaceError, type SpaceProbe } from './backup.ts';
+import { forgetRepaired, noteRepaired } from './audit-guard.ts';
 import { MIGRATIONS } from './migrations/index.ts';
 import { MAY_DROP, ORPHANS_TO_NULL } from './migrations/m0002-normalize.ts';
 import { deleteSettings, dropTables, SECURE_DELETE } from './migrations/m0006-no-assistant.ts';
@@ -355,12 +356,13 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
                 log('info', 'would-migrate', { from, to: headId, pending: p.pending.map((m) => m.id).join(',') || 'repair' });
                 return EXIT.pending;
             }
-            run(db, 'COMMIT');
-            state.committed = true;
-            logDropped(log, dropped);
             // While a trigger of the audit history was missing, lines could be changed
             const guards = (o: SchemaObject): boolean => o.type === 'trigger' && !isOfSearch(o);
             const triggers = repaired.filter(guards), others = repaired.filter((o) => !guards(o));
+            if (triggers.length && mode === 'start') noteRepaired(db, triggers.map((o) => o.name));
+            run(db, 'COMMIT');
+            state.committed = true;
+            logDropped(log, dropped);
             if (others.length) log('warn', 'drift-repaired', { objects: describe(others) });
             if (triggers.length) log('warn', 'audit-triggers-repaired', { objects: describe(triggers) });
             const journal = useWal(db, log);
@@ -423,7 +425,10 @@ function memoryCopy(file: string, exists: boolean): Db {
  * neither happens without the other; the log lines once it committed.
  */
 export function finishRestore(db: Db, log: Log): void {
-    const done = withImmediate(db, () => ({ signins: endSignIns(db), dropped: dropOpen(db, 'restore') }));
+    const done = withImmediate(db, () => {
+        forgetRepaired(db);
+        return { signins: endSignIns(db), dropped: dropOpen(db, 'restore') };
+    });
     log('info', 'signins-ended', done.signins);
     logDropped(log, done.dropped);
 }

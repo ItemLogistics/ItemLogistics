@@ -22,7 +22,9 @@ SNAPSHOT_SERVICE=itemlogistics
 # while the app runs and holds what is in the -wal file, and the copy must pass PRAGMA integrity_check. Its live -wal,
 # -shm and -journal files stay out; an empty -wal goes in instead, so that unpacking the archive over a data folder
 # replaces a -wal file of the database before, which SQLite would otherwise play into the restored one. To restore:
-# stop the service, unpack the archive where it was taken from, start the service. The data folder's backups/ (the
+# stop the service, unpack the archive where it was taken from, but without its audit-head.json (docs/operation.md, "Restore
+# an archive"), start the service. The one of the data folder has to stay: it shows the audit history that newer entries are
+# missing. The data folder's backups/ (the
 # copies the app makes before it changes its tables, server/README.md) stays out, as in the updater's backup sets.
 
 # Copies the SQLite database $1 into the new file $2. Returns 2 when neither tool is installed.

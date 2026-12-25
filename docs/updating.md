@@ -466,7 +466,9 @@ app again, or put the server in order by hand:
    `inventory.db`, `inventory.db-wal`, `inventory.db-shm` and `inventory.db-journal` in `/var/lib/itemlogistics`: a
    `-wal` file of the newer version left beside the restored database would be replayed onto it. Delete there too
    `.sessions-carry.json`, `.sessions-carry.json.new` and `.sessions-carry.json.applying`, the sign-ins carried for
-   the data being replaced. Then copy the set's `inventory.db*` files in, the files of its `data/` folder into
+   the data being replaced, but leave `audit-head.json`: with it the audit history says that newer entries are missing (a set made
+   by a rollback has its own beside `backup.json`: put that one in, owner `itemlogistics`, or if it is empty delete the one there).
+   Then copy the set's `inventory.db*` files in, the files of its `data/` folder into
    `/var/lib/itemlogistics` (owner `itemlogistics`) and of its `ca/` folder into `/var/lib/itemlogistics-update/ca/`
    (owner root); `backup.json` names each file's owner and mode. The set's `units/` hold the units of that time.
 4. If you put a set back in step 3 and `current` points at a release newer than `v26.1218.0849-il` (one with #65

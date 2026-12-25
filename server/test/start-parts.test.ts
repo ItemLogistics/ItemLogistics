@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import type { CleanUpTimes } from '../src/signin/store.ts';
+import { readNote } from '../src/db/audit-head-file.ts';
 import { openParts, type Parts } from '../src/start-parts.ts';
+import { lines, recording, tamper } from './audit-restore-helpers.ts';
 import { indexState } from './db-helpers.ts';
 import { addEndpoint, deliveries, fact, notify, notifyDb, receiver, sql, until, type Receiver } from './notify-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -59,4 +61,51 @@ test('a begin after stop starts nothing', async (t) => {
     parts.begin();
     await pause(700);
     assert.deepEqual([hook.got.length, deliveries(file).length, planned(file)], [0, 0, false]);
+});
+
+test('the end of the audit history is compared, noted and logged from the start to after the last request', async (t) => {
+    const s = await recording(t), log: { event: unknown; id: unknown }[] = [];
+    const start = (version: string): Parts => {
+        const parts = openParts({
+            db: s.live, version, env: {}, texts: repositoryTexts(), log: (_, __, fields = {}) => void log.push({ event: fields['event'], id: fields['id'] }), cleanUp: undefined,
+            // The timers of the parts are run by hand here
+            notify: { second: 3_600_000, outbound: 'loopback' },
+        });
+        t.after(parts.stop);
+        parts.begin();
+        return parts;
+    };
+    const logged = () => log.filter((l) => l.event === 'audit-head').map((l) => l.id);
+    const last = (): number => lines(s.live).at(-1)!.id;
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const parts = start('2.0');
+    // HistoryStarted, the switch, ServerUpdated
+    await until(() => logged().length === 1);
+    assert.deepEqual([logged(), last(), readNote(s.live)?.id], [[3], 3, 3]);
+    await s.rename(s.screws, 'A');
+    t.mock.timers.tick(60_000);
+    await until(() => readNote(s.live)?.id === 4);
+    t.mock.timers.tick(24 * 3_600_000);
+    assert.deepEqual(logged(), [3, 4]);
+    // The comparison of this minute ends before the next entry, which only the stop notes then
+    await pause(20);
+    await s.rename(s.screws, 'B');
+    parts.stop();
+    assert.equal(readNote(s.live)?.id, 5);
+    // A request that was still open
+    await s.rename(s.screws, 'C');
+    parts.ended();
+    assert.equal(readNote(s.live)?.id, 6);
+    await s.rename(s.screws, 'D');
+    t.mock.timers.tick(24 * 3_600_000);
+    await pause(100);
+    assert.deepEqual([logged(), readNote(s.live)?.id], [[3, 4], 6]);
+
+    // The end is cut off while the server is stopped, and another version starts: first the gap, then its own entry
+    tamper(s.live, 'DELETE FROM AuditValues WHERE EntryId > 4; DELETE FROM AuditEntries WHERE Id > 4');
+    start('3.0');
+    await until(() => logged().length === 3);
+    assert.deepEqual(lines(s.live).slice(4).map((line) => [line.action, line.data.values!['expected'], line.data.values!['last']]),
+        [['HistoryGap', 6, 4], ['ServerUpdated', undefined, undefined]]);
+    assert.deepEqual([logged(), readNote(s.live)?.id], [[3, 4, 6], 6]);
 });

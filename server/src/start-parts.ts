@@ -3,6 +3,7 @@
 // them and starts the clean-ups, first of all that of a restore that was stopped (restore/settle.ts); begin starts what
 // sends by itself, and stop ends that first when the server stops.
 import { existsSync } from 'node:fs';
+import { HeadKeeper } from './audit/head-note.ts';
 import { lookForUpdate } from './audit/updated.ts';
 import { SERVER } from './audit/who.ts';
 import { stepDbAccess, type DbAccess } from './lib/db-access.ts';
@@ -44,6 +45,8 @@ export interface Parts {
     begin(): void;
     /** Claims no more and writes the results that came; a send still in flight is cut and sent again after its lease. */
     stop(): void;
+    /** After the last request, before the database is closed: notes the end of the audit history once more. */
+    ended(): void;
 }
 
 export function openParts({ db: file, version, env, texts, log, cleanUp, notify: times, lookups }: PartsOptions): Parts {
@@ -63,17 +66,28 @@ export function openParts({ db: file, version, env, texts, log, cleanUp, notify:
     // The saved lookups (modules/lookup/cache.ts): expired rows and the limits, every hour, beside the session clean-up
     if (db !== null) schedulePrune(db, log, cleanUp ?? CLEANUP_TIMES);
 
+    const keeper = db === null ? null : new HeadKeeper(db, version, log);
+    let endKeeper = (): void => {};
     const failures = new SignInFailures(log);
     let sender: Sender | null = null;
     let mailPlan: MailPlan | null = null;
     let stopped = false;
+    /** The history is compared with the note of its end (audit/head-note.ts) before this start adds anything to it. */
+    const begun = async (access: DbAccess, noted: HeadKeeper): Promise<void> => {
+        await noted.atStart();
+        if (stopped) return;
+        await lookForUpdate(access, version, log);
+        await noted.keep();
+        noted.logHead();
+    };
     return {
         sessions, notify, db, outbound, failures,
         begin() {
             // The index of the search: the module can be new here, or one of its switches (modules/search/keep.ts)
             if (!stopped && db !== null) {
                 db.write(SERVER, () => undefined).catch((error: unknown) => log('warn', 'the index of the search is not looked at yet', { event: 'search-index', error: errorText(error) }));
-                void lookForUpdate(db, version, log);
+                void begun(db, keeper!);
+                endKeeper = keeper!.schedule();
             }
             if (stopped || notify === null || sender !== null) return;
             sender = startSender(notify, cleanUp ?? CLEANUP_TIMES);
@@ -85,6 +99,10 @@ export function openParts({ db: file, version, env, texts, log, cleanUp, notify:
             sender?.stop();
             // Written at once, unless the database is busy
             void failures.end();
+            endKeeper();
+            // Here already, as the server may be killed while it waits for its last requests
+            keeper?.keepNow();
         },
+        ended: () => keeper?.keepNow(),
     };
 }
