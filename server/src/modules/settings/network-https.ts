@@ -271,15 +271,18 @@ function certificateToGo({ db, deps }: Request): Pick<ReadFit, 'names' | 'until'
 export const clearHttpsCert: Run = async (r) => {
     const locked = lockedByProxy(r);
     if (locked !== null) return locked;
+    // With the automatic certificate in use, the file is only one left over
+    let stays = false;
     await removeCertificate(dataDir(r.deps), () => {
         const gone = certificateToGo(r);
         return r.write((db) => {
+            stays = automatic(httpsSettings(db));
             const now = new Date(r.deps.now());
             // First the keys that may be new: writing one that is there uses up an id of the table
             setValue(db, PASSWORD, null, now);
-            setValue(db, 'https.enabled', 'false', now);
+            if (!stays) setValue(db, 'https.enabled', 'false', now);
             if (gone !== null) recordEvent(db, certificateChanged('removed', gone.names, gone.until));
         });
     });
-    return done('network', r.t('Certificate removed. Restart the service to disable HTTPS.'));
+    return done('network', stays ? r.t('Certificate removed. The automatic certificate stays in use.') : r.t('Certificate removed. Restart the service to disable HTTPS.'));
 };

@@ -186,6 +186,21 @@ test('the email module on, but nothing to send through: its row says so, until t
     assert.equal(await state(), 'il-st: Off');
 });
 
+test('the webhooks module on, but no address that is used: its row says so', async (t) => {
+    const { file, ask } = settingsApp(t);
+    const state = async (lang: 'en' | 'de' = 'en'): Promise<string> =>
+        /<small>(?:addresses entered there|[^<]*eingetragene[^<]*)<\/small><\/span>\s*<span class="([^"]*)"><i [^>]*><\/i>([^<]*)</.exec(await (await ask(GENERAL, { lang })).text())!.slice(1).join(': ');
+    setting(file, 'module.webhooks.enabled', 'true');
+    const missing = 'il-st il-st-warn: On, no address entered';
+    assert.deepEqual([await state(), await state('de')], [missing, 'il-st il-st-warn: An, keine Adresse eingetragen']);
+    sql(file, "INSERT INTO WebhookEndpoints (Url, Events, Enabled, CreatedAt) VALUES ('https://hooks.example.test/in', 'all', 0, '2026-12-15 12:00:00')");
+    assert.equal(await state(), missing, 'none that is switched on');
+    sql(file, 'UPDATE WebhookEndpoints SET Enabled = 1');
+    assert.equal(await state(), 'il-st il-st-ok: On');
+    setting(file, 'module.webhooks.enabled', 'false');
+    assert.equal(await state(), 'il-st: Off');
+});
+
 test('behind a proxy the certificate is not from Let\'s Encrypt; without a repository the update check says it is not used', async (t) => {
     const hint = 'Not used in this version.';
     for (const [proxy, repository] of [[true, ''], [false, 'owner/name']] as const) {

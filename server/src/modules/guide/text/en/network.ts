@@ -82,7 +82,7 @@ ${g.part(null, 'After switching on')}
 </ul>
 
 ${g.part(null, 'Switching HTTPS off')}
-<p>Switch off ${g.w('Enable automatic HTTPS')} or ${g.w('Enable HTTPS')}, click ${g.w('Save')} in the same form and restart the service. ${g.w('Remove Certificate')} also deletes the uploaded file.</p>
+<p>Switch off ${g.w('Enable automatic HTTPS')} or ${g.w('Enable HTTPS')}, click ${g.w('Save')} in the same form and restart the service. ${g.w('Remove Certificate')} deletes the uploaded file and switches off ${g.w('Enable HTTPS')}. The automatic certificate stays in use.</p>
 
 ${g.part(null, 'Behind a reverse proxy')}
 <p>A reverse proxy such as nginx or Caddy holds the certificate and passes the requests on to the app. The app then answers on one port only.</p>
@@ -117,7 +117,7 @@ ${g.table(['Function', 'Contacts', 'Switched under'], [
     [g.w('Notifications'), html`the ntfy server, see ${g.see('notifications')}`, g.path('Settings', 'Notifications')],
     [g.w("Automatic certificate (Let's Encrypt)"), html`Let's Encrypt, see ${g.see('custom-https')}`, g.path('Settings', 'Network')],
 ])}
-<p>Under ${g.w('Connections to the internet')}, switch ${g.w('Map links')} and ${g.w('Update check')} directly and click ${g.w('Save')}. The list below them shows ${g.w('On')} or ${g.w('Off')} for the others. ${g.w('On, no mail server set')} means that the module is on, but no email can go out yet. Click a name to get to the page where it is switched.</p>
+<p>Under ${g.w('Connections to the internet')}, switch ${g.w('Map links')} and ${g.w('Update check')} directly and click ${g.w('Save')}. The list below them shows ${g.w('On')} or ${g.w('Off')} for the others. ${g.w('On, no mail server set')} means that the module is on, but no email can go out yet, ${g.w('On, no address entered')} the same for the webhooks. Click a name to get to the page where it is switched.</p>
 ${g.note(html`On a server without internet, switch off ${g.w('Online Product Lookup')} and leave ${g.w('Safety Data Sheets')} off. Otherwise each lookup can take up to 10 seconds before it gives up.`)}
 
 ${g.part(null, 'When the app may reach only certain networks')}

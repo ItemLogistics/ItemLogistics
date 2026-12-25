@@ -281,10 +281,10 @@
 "addresses entered there"
 </small>
 </span>
-<span class="il-st il-st-ok">
-<i aria-hidden="true" class="bi bi-check-circle">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
 </i>
-"On"
+"On, no address entered"
 </span>
 </li>
 <li class="il-line">

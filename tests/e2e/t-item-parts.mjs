@@ -23,7 +23,7 @@ const OWNER = { vendors: 'maintenance', kit: 'kits' };
 let asked = [], errors = [];
 const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1300, height: 950 }, onContext: async context => {
   await watchCalls(context);
-  context.on('response', r => { const url = new URL(r.url()); if (url.pathname.startsWith('/api/')) asked.push({ path: url.pathname, status: r.status() }); });
+  context.on('response', r => { const url = new URL(r.url()); if (url.pathname.startsWith('/api/') && !r.headers()['x-by']) asked.push({ path: url.pathname, status: r.status() }); });
   context.on('page', p => p.on('pageerror', e => errors.push(e.message)));
 } });
 
@@ -79,6 +79,10 @@ const WORK = {
     ok(await win.locator('#modal-alert', { hasText: 'This vendor is not chosen yet.' }).waitFor({ timeout: 60000 }).then(() => true, () => false), `${at}: a vendor that is only typed is asked for`);
     ok(await create.waitFor({ timeout: 60000 }).then(() => true, () => false) && await vendor.evaluate(e => e === document.activeElement), `${at}: the list opens again, the cursor is in the field`);
     await settled(page); ok(away() === 0 && visits().length === before && await vendor.inputValue() === name, `${at}: and nothing is booked, the name stays`);
+    // The server refuses to create it: the window says why, and the field keeps what was typed
+    await page.route('**/api/vendors/quick-create', route => route.fulfill({ status: 400, contentType: 'text/plain', headers: { 'X-By': 'test' }, body: 'Refused by the test.' })); await create.click();
+    ok(await win.locator('#modal-alert', { hasText: 'Refused by the test.' }).waitFor({ timeout: 60000 }).then(() => true, () => false) && await vendor.inputValue() === name && !await win.locator('#maint-vendor-id').inputValue(), `${at}: a vendor that cannot be created is said, the name stays`);
+    await page.unroute('**/api/vendors/quick-create'); await vendor.fill(name); await create.waitFor();
     // Typed again, and created in the list that is still open while the new search is under way: its late answer does not open the list again
     await page.evaluate(() => { const send = window.fetch; window.fetch = function (url) { const go = () => send.apply(window, arguments); if (!String(url).startsWith('/api/vendors/search')) return go();
       window.fetch = send; return new Promise(r => { window.answerSearch = r; }).then(go).then(r => { const json = r.json; r.json = () => { const body = json.call(r); body.then(() => setTimeout(() => { window.searchAnswered = true; })); return body; }; return r; }); }; });

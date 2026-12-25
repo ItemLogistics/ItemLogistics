@@ -4,6 +4,7 @@
   "Delete Vendor": "Dienstleister löschen",
   "Due and overdue items show a warning on scan, checkout, and the Terminal.": "Ist eine Wartung fällig oder überfällig, erscheint beim Scannen, beim Ausleihen und im Terminal ein Hinweis.",
   "Edit Vendor": "Dienstleister bearbeiten",
+  "Failed to create vendor.": "Dienstleister konnte nicht angelegt werden.",
   "Failed to load vendors.": "Dienstleister konnten nicht geladen werden.",
   "Maintenance due.": "Wartung fällig.",
   "Maintenance overdue.": "Wartung überfällig.",
