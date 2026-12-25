@@ -12,7 +12,7 @@ const vendorBodies = off => {
     const suffix = off ? '-off' : '';
     const update = { method: 'PUT', path: `/api/vendors/${A.vendor.update}`, route: '/api/vendors/{id:int}', identity: 'manager', ...more };
     const create = { path: '/api/vendors', identity: 'manager', ...more };
-    const quick = { path: '/api/vendors/quick-create', identity: 'staff', ...more };
+    const quick = { path: '/api/vendors/quick-create', identity: 'manager', ...more };
     return [
         { name: `vendor-create-bad-body${suffix}`, ...create, text: BROKEN },
         { name: `vendor-create-wrong-type${suffix}`, ...create, json: { name: 5 } },
@@ -56,12 +56,12 @@ export default [
     { name: 'vendor-delete', method: 'DELETE', path: `/api/vendors/${vendor.remove}`, route: '/api/vendors/{id:int}', identity: 'manager' },
     // Still named in a maintenance visit
     { name: 'vendor-delete-used', method: 'DELETE', path: `/api/vendors/${vendor.used}`, route: '/api/vendors/{id:int}' },
-    { name: 'vendor-quick-create', path: '/api/vendors/quick-create', identity: 'staff', json: { name: 'W Quick Vendor' } },
+    { name: 'vendor-quick-create', path: '/api/vendors/quick-create', identity: 'manager', json: { name: 'W Quick Vendor' } },
     // The name of an existing vendor in another letter case: that vendor, nothing written
-    { name: 'vendor-quick-create-other-case', path: '/api/vendors/quick-create', identity: 'staff', json: { name: A.vendorReuse.toUpperCase() } },
+    { name: 'vendor-quick-create-other-case', path: '/api/vendors/quick-create', identity: 'manager', json: { name: A.vendorReuse.toUpperCase() } },
     // The same with a letter outside A to Z, which the database does not lower: a new vendor
-    { name: 'vendor-quick-create-umlaut', path: '/api/vendors/quick-create', identity: 'staff', json: { name: 'äPFEL' } },
-    { name: 'vendor-quick-create-blank', path: '/api/vendors/quick-create', identity: 'staff', json: { name: '   ' } },
+    { name: 'vendor-quick-create-umlaut', path: '/api/vendors/quick-create', identity: 'manager', json: { name: 'äPFEL' } },
+    { name: 'vendor-quick-create-blank', path: '/api/vendors/quick-create', identity: 'manager', json: { name: '   ' } },
     {
         name: 'vendor-create-spaces', path: '/api/vendors', identity: 'manager',
         json: { name: '  A Spaced Vendor  ', phone: '', email: '   ', address: ' Dock 4 ', notes: '' },

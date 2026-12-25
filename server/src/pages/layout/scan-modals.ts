@@ -1,6 +1,6 @@
 // The scan window and the product details window; scanner.js and its parts (scanner-*.js) fill them. "Scan several" is for the
-// roles that may book a list (BOOK_LIST_ROLES in flags.ts); the job number fields only while the jobs module is on, the online
-// lookup button only while the lookup module is on.
+// roles that may book a list (BOOK_LIST_ROLES in flags.ts); to refill, edit and add an item is for Admin and Manager, as on the
+// server; the job number fields only while the jobs module is on, the online lookup button only while the lookup module is on.
 import { html, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
 import { scanKeepKey, type FrameFlags } from './flags.ts';
@@ -59,7 +59,7 @@ const camera = (t: T): Html => html`<div id="scanner-idle" class="text-center te
                     <input type="file" id="capture-input" accept="image/*" capture="environment" class="d-none" />`;
 
 /** The item that was found: its picture and name, what to know before it is handed out, its numbers (scanner-item.js). */
-const card = (t: T): Html => html`<div class="il-scan-head">
+const card = (t: T, canWrite: boolean): Html => html`<div class="il-scan-head">
                             <button type="button" id="item-image-container" class="il-item-pic d-none" onclick="showMetadataInfo()" aria-label="${t('Product Details')}">
                                 <img id="item-image" src="" alt="">
                             </button>
@@ -67,10 +67,10 @@ const card = (t: T): Html => html`<div class="il-scan-head">
                                 <h3 id="item-name"></h3>
                                 <div id="item-meta" class="text-muted"></div>
                                 <span id="item-stock-badge" class="il-st d-none"></span>
-                            </div>
+                            </div>${canWrite ? html`
                             <a id="item-edit-link" href="#" class="btn il-btn il-btn-sq" title="${t('Edit')}" aria-label="${t('Edit')}">
                                 <i class="bi bi-pencil"></i>
-                            </a>
+                            </a>` : ''}
                         </div>
 
                         <div id="scan-sds-section" class="il-note d-none" role="group" aria-label="${t('Safety')}">
@@ -99,8 +99,8 @@ const numberField = (t: T, id: string, jobsOn: boolean): Html =>
 const notesField = (t: T, id: string): Html =>
     html`<div class="il-f il-full"><label for="${id}">${t('Notes')}</label><input id="${id}" type="text" class="form-control" placeholder="${t('Optional')}" /></div>`;
 
-/** What is booked on the item (scanner-book.js): hand out and take back, or use and refill. */
-const bookings = (t: T, jobsOn: boolean): Html => html`<div id="reusable-actions" class="d-none">
+/** What is booked on the item (scanner-book.js): hand out and take back, or use and refill. For a Viewer scanner-item.js shows no form. */
+const bookings = (t: T, jobsOn: boolean, canWrite: boolean): Html => html`<div id="reusable-actions" class="d-none">
                             <div class="il-book">
                                 <div id="checkout-client" class="il-f il-full">
                                     <label for="checkout-client-input">${t('Client')}</label>
@@ -128,22 +128,22 @@ const bookings = (t: T, jobsOn: boolean): Html => html`<div id="reusable-actions
                                 ${numberField(t, 'consume-qty', jobsOn)}
                                 ${jobsOn ? jobField(t, 'consume-job') : ''}
                                 ${notesField(t, 'consume-notes')}
-                                <button type="button" id="btn-consume" class="btn il-btn il-btn-go" onclick="doConsume()"><i class="bi bi-dash-lg"></i>${t('Consume stock')}</button>
-                                <button type="button" id="btn-restock" class="btn il-btn" onclick="doRestock()"><i class="bi bi-plus-lg"></i>${t('Refill')}</button>
+                                <button type="button" id="btn-consume" class="btn il-btn il-btn-go${canWrite ? '' : ' il-full'}" onclick="doConsume()"><i class="bi bi-dash-lg"></i>${t('Consume stock')}</button>${canWrite ? html`
+                                <button type="button" id="btn-restock" class="btn il-btn" onclick="doRestock()"><i class="bi bi-plus-lg"></i>${t('Refill')}</button>` : ''}
                             </div>
                         </div>`;
 
-/** Nothing or more than one was found, and the short form for a new item (scanner-add.js). */
-const others = (t: T, lookupOn: boolean): Html => html`<div id="search-results-picker" class="d-none">
+/** Nothing or more than one was found, and for those who may add one the short form for a new item (scanner-add.js). */
+const others = (t: T, lookupOn: boolean, canWrite: boolean): Html => html`<div id="search-results-picker" class="d-none">
                             <h4>${t('Multiple items found - select one:')}</h4>
-                            <div id="search-results-list" class="il-picks"></div>
-                            <button type="button" id="picker-add-item" class="btn il-btn w-100 mt-2 d-none" onclick="showQuickAddForm()"><i class="bi bi-plus-lg"></i>${t('Add New Item Instead')}</button>
+                            <div id="search-results-list" class="il-picks"></div>${canWrite ? html`
+                            <button type="button" id="picker-add-item" class="btn il-btn w-100 mt-2 d-none" onclick="showQuickAddForm()"><i class="bi bi-plus-lg"></i>${t('Add New Item Instead')}</button>` : ''}
                         </div>
 
                         <div id="not-found" class="d-none text-center py-2">
-                            <p class="text-muted mb-2">${t('No item found.')}</p>
-                            <button type="button" class="btn il-btn" onclick="showQuickAddForm()"><i class="bi bi-plus-lg"></i>${t('Add Item')}</button>
-                        </div>
+                            <p class="text-muted mb-2">${t('No item found.')}</p>${canWrite ? html`
+                            <button type="button" class="btn il-btn" onclick="showQuickAddForm()"><i class="bi bi-plus-lg"></i>${t('Add Item')}</button>` : ''}
+                        </div>${canWrite ? html`
                         <div id="scanner-lookup-matched" style="display:none"></div>
                         <input type="hidden" id="scanner-lookup-name" />
                         <input type="hidden" id="scanner-lookup-source" />
@@ -187,7 +187,7 @@ const others = (t: T, lookupOn: boolean): Html => html`<div id="search-results-p
                                     <i class="bi bi-plus-lg"></i>${t('Add & Continue')}
                                 </button>
                             </div>
-                        </div>`;
+                        </div>` : ''}`;
 
 /** The picture and what the lookup knows about a product, opened from the item window and the scan window. */
 const productWindow = (t: T): Html => html`
@@ -219,7 +219,7 @@ const productWindow = (t: T): Html => html`
     </div>
 `;
 
-export function scanModals(ctx: PageContext, { canBookList, jobsOn, lookupOn }: FrameFlags): Html {
+export function scanModals(ctx: PageContext, { canWrite, canBookList, jobsOn, lookupOn }: FrameFlags): Html {
     const { t } = ctx.texts;
     const user = ctx.shell.user!;
     return html`
@@ -240,13 +240,13 @@ export function scanModals(ctx: PageContext, { canBookList, jobsOn, lookupOn }: 
                     <div id="scanner-action-alert" class="d-none alert py-2 px-3 mb-2" role="alert"></div>
 
                     <div id="scanner-result" class="d-none">
-                        ${card(t)}
+                        ${card(t, canWrite)}
 
-                        ${bookings(t, jobsOn)}
+                        ${bookings(t, jobsOn, canWrite)}
 
                         <div id="scan-location" class="d-none"></div>
 
-                        ${others(t, lookupOn)}
+                        ${others(t, lookupOn, canWrite)}
 
                         <button type="button" class="btn il-btn il-btn-quiet mt-3 w-100" onclick="resetScanner()">
                             <i class="bi bi-arrow-left"></i>${t('Scan Another Item')}

@@ -23,7 +23,7 @@ const shown = (page, selector) => page.locator(selector).first().waitFor({ state
 
 for (const [role, name] of [[0, 'Admin'], [1, 'Manager'], [2, 'Viewer'], [3, 'Staff']]) {
   setRole(role);
-  const may = href => !(['/Reports', '/Settings'].includes(href) && name === 'Staff') && !(href === '/Terminal' && !['Admin', 'Manager'].includes(name));
+  const may = href => !(['/Reports', '/Settings'].includes(href) && name === 'Staff') && !(href === '/Terminal' && name === 'Viewer');
   for (const [i, size] of [{ viewport: WIDE }, phone].entries()) {
     const what = `${name}, ${i ? 'phone' : 'desk'}`, { browser, page } = await open(port, { locale: 'en-US', onContext: watchCalls, ...size }); watch(page);
     try {

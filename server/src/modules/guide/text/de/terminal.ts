@@ -11,8 +11,8 @@ export const terminal: ChapterText<'terminal'> = {
 
 ${g.part(null, 'Öffnen')}
 <ul>
-    <li><strong>Administratoren und Manager</strong> tippen oben rechts auf das Tablet-Symbol. Auf dem Handy steht es unter ${g.path('Menu', 'Terminal')}.</li>
-    <li><strong>Benutzer mit der Rolle Mitarbeiter</strong> öffnen die Adresse mit <code>/terminal</code> am Ende, zum Beispiel <code>http://&lt;IP-des-Servers&gt;:5050/terminal</code>. Auf einem festen Gerät die Seite ${g.see('phone-app', 'als App')} installieren oder als Lesezeichen speichern.</li>
+    <li><strong>Aus der App:</strong> Oben rechts auf das Tablet-Symbol tippen. Auf dem Handy steht es unter ${g.path('Menu', 'Terminal')}.</li>
+    <li><strong>Auf einem festen Gerät:</strong> Die Adresse mit <code>/terminal</code> am Ende öffnen, zum Beispiel <code>http://&lt;IP-des-Servers&gt;:5050/terminal</code>. Die Seite ${g.see('phone-app', 'als App')} installieren oder als Lesezeichen speichern.</li>
 </ul>
 <p>Wer sich dort anmeldet, bleibt am Terminal. Die rote Schaltfläche mit dem Pfeil oben rechts heißt ${g.w('Log out')}. Danach kann sich die nächste Person anmelden. Die Schaltfläche mit dem Haus, ${g.w('Go to main app')}, führt zu den anderen Seiten.</p>
 

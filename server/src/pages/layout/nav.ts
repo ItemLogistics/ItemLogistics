@@ -1,6 +1,6 @@
 // The desk of a signed-in visitor's frame: first the mark, the name, the field to scan and search (desk.ts) and the tools, below them
 // the pages. phone-bar.ts has what stands in its place up to 899px. Reports and Settings are not for Staff, and Reports is
-// there only while its module is on; the Terminal is for Admin and Manager only.
+// there only while its module is on; the Terminal is not for Viewers.
 import { LANGUAGES } from '../../modules/texts/catalog.ts';
 import { APP_NAME, mark } from '../brand.ts';
 import { html, join, type Html } from '../html.ts';
@@ -44,8 +44,8 @@ export function pageLinks(ctx: PageContext, active: Active | null, cssClass: str
     };
 }
 
-/** The Terminal is for Admin and Manager only. */
-const mayUseTerminal = (ctx: PageContext): boolean => isInRole(ctx, 'Admin') || isInRole(ctx, 'Manager');
+/** The roles of the page /Terminal (routes/table.ts). */
+const mayUseTerminal = (ctx: PageContext): boolean => ['Admin', 'Manager', 'Staff'].some((role) => isInRole(ctx, role));
 
 /** What the desk shows as icons, with its words for the menu of a phone. */
 export function toolLinks(ctx: PageContext, active: Active | null, cssClass: string): { readonly update: Html; readonly guide: Html; readonly terminal: Html } {

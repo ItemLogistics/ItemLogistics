@@ -24,7 +24,7 @@ test('a phone reaches what the desk shows, for each role and with the reports sw
     const common = ['/', '/Inventory', '/Clients', '/UserGuide', ...ACCOUNT];
     const wanted: Readonly<Record<string, readonly string[]>> = {
         Admin: [...common, '/Reports', '/Settings', '/Terminal'], Manager: [...common, '/Reports', '/Settings', '/Terminal'],
-        Viewer: [...common, '/Reports', '/Settings'], Staff: common,
+        Viewer: [...common, '/Reports', '/Settings'], Staff: [...common, '/Terminal'],
     };
     for (const [role, all] of Object.entries(wanted)) {
         for (const off of [null, 'reports']) {
@@ -35,6 +35,16 @@ test('a phone reaches what the desk shows, for each role and with the reports sw
             assert.deepEqual(links(bar), ['/', '/Inventory', '/Clients']);
             for (const part of [desk, bar]) assert.equal(part.match(/onclick="quickScan\(\)"/g)?.length, 1, role);
         }
+    }
+});
+
+test('the scan window has what the role may do: to refill, edit and add an item is for Admin and Manager', () => {
+    for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) {
+        const { page } = frame({ roles: [role], modules: allOn(null) }), scan = page.slice(page.indexOf('id="scannerModal"'), page.indexOf('id="metadataInfoModal"'));
+        for (const part of ['id="btn-restock"', 'id="item-edit-link"', 'id="picker-add-item"', 'id="quick-add-form"', 'onclick="showQuickAddForm()"'])
+            assert.equal(scan.includes(part), role === 'Admin' || role === 'Manager', `${role}: ${part}`);
+        assert.equal(scan.includes('id="scan-list-btn"'), role !== 'Viewer', role);
+        assert.ok(scan.includes('id="btn-consume"') && scan.includes('id="not-found"'), role);
     }
 });
 

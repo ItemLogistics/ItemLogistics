@@ -11,8 +11,8 @@ export const terminal: ChapterText<'terminal'> = {
 
 ${g.part(null, 'Open it')}
 <ul>
-    <li><strong>Admins and Managers</strong> tap the tablet icon at the top right. On a phone it is under ${g.path('Menu', 'Terminal')}.</li>
-    <li><strong>Staff users</strong> open the address with <code>/terminal</code> at the end, for example <code>http://&lt;your-server-ip&gt;:5050/terminal</code>. On a fixed device, install the page ${g.see('phone-app', 'as an app')} or save it as a bookmark.</li>
+    <li><strong>From the app:</strong> tap the tablet icon at the top right. On a phone it is under ${g.path('Menu', 'Terminal')}.</li>
+    <li><strong>On a fixed device:</strong> open the address with <code>/terminal</code> at the end, for example <code>http://&lt;your-server-ip&gt;:5050/terminal</code>. Install the page ${g.see('phone-app', 'as an app')} or save it as a bookmark.</li>
 </ul>
 <p>Whoever signs in there stays on the Terminal. The red button with the arrow at the top right is ${g.w('Log out')}. After that the next person can sign in. The button with the house, ${g.w('Go to main app')}, leads to the other pages.</p>
 

@@ -43,8 +43,10 @@ function loadItemStatus(item) {
     document.getElementById('item-meta').textContent =
         item.unit ? item.sku || '' : placeText(item) + (item.sku ? ' · ' + item.sku : '');
     var editLink = document.getElementById('item-edit-link');
-    editLink.href = '/Inventory/Edit?id=' + item.id;
-    editLink.classList.remove('d-none');
+    if (editLink) {
+        editLink.href = '/Inventory/Edit?id=' + item.id;
+        editLink.classList.remove('d-none');
+    }
     loadScanSafety(item.id);
     updateItemImage(item);
 
@@ -70,7 +72,7 @@ function loadItemStatus(item) {
     }).join('') + (isReusable ? checkLine(item) : '');
     updateScanStockBadge(item);
     if (isReusable) renderReusableActions(item);
-    else if (!isKit) document.getElementById('consumable-actions').classList.remove('d-none');
+    else if (!isKit && scans) document.getElementById('consumable-actions').classList.remove('d-none');
     cameraScan.no = -1;    // the label was read for this card: drawn again after a booking, or stopped by hand, the camera stays off
 }
 
@@ -87,8 +89,9 @@ function renderReusableActions(item) {
     var actions = document.getElementById('reusable-actions'), unit = item.unit, quantity = document.getElementById('action-qty');
     actions.classList.remove('d-none');
     actions.querySelectorAll('[data-unit], [data-need]').forEach(function (el) { el.remove(); });
-    // A piece (#10) is handed out alone, and only while it is there. Its card has its own checkout and no other
-    actions.querySelector('.il-book').classList.toggle('d-none', unit ? unit.state !== 'free' || item.availableQuantity < 1 : needsSerial(item));
+    // Whoever may not book reads who has it, and nothing else. A piece (#10) is handed out alone, and only while it is there. Its
+    // card has its own checkout and no other
+    actions.querySelector('.il-book').classList.toggle('d-none', !scans || (unit ? unit.state !== 'free' || item.availableQuantity < 1 : needsSerial(item)));
     quantity.disabled = !!unit;    // one piece is one: nothing to choose, and the job number has the row to itself
     quantity.parentElement.classList.toggle('d-none', !!unit);
     document.getElementById('action-job')?.closest('.il-f').classList.toggle('il-full', !!unit);
@@ -104,10 +107,10 @@ function renderReusableActions(item) {
     document.getElementById('checkout-list').innerHTML = checkouts.map(function (c) {
         return '<div class="il-out"><div class="il-out-say"><p><b>' + escHtml(holderText(c)) + '</b> <span>' + (c.unit ? escHtml(serialText(c)) : 'x' + c.quantity) + '</span> ' +
             '<span class="text-muted">' + window.fmtUtc(c.checkedOutAt, 'date') + '</span></p></div>' +
-            '<div class="il-out-do">' +
-            '<button type="button" class="btn il-btn il-btn-quiet il-btn-risk" onclick="doMarkLost(' + c.id + ')">' + t('Mark Lost') + '</button>' +
+            (scans ? '<div class="il-out-do">' +
+            (window.canManage ? '<button type="button" class="btn il-btn il-btn-quiet il-btn-risk" onclick="doMarkLost(' + c.id + ')">' + t('Mark Lost') + '</button>' : '') +
             '<button type="button" class="btn il-btn" onclick="doCheckin(' + c.id + ',' + !!c.check + ')"><i class="bi bi-box-arrow-in-down"></i>' + escHtml(returnText(c)) + '</button>' +
-            '</div></div>';
+            '</div>' : '') + '</div>';
     }).join('');
 }
 

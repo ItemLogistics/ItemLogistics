@@ -363,7 +363,8 @@ function showPickDialog(results, query, before) {
     clearCard(results[0].similar ? t('Nothing found for "{0}". These items have similar words.', query) : t('Select an item'));
     listed = { location: results.find(function (r) { return r.contents; }), client: results.find(function (r) { return r.displayName; }), before: before, items: results };
     // The label of a location must not become the SKU of a new item. The list takes only items that are there.
-    document.getElementById('picker-add-item').classList.toggle('d-none', !window.canManage || isLocationLabel(query) || listOn());
+    var add = document.getElementById('picker-add-item');    // for Admin and Manager only
+    if (add) add.classList.toggle('d-none', isLocationLabel(query) || listOn());
     var picker = document.getElementById('search-results-picker');
     picker.classList.remove('d-none');
     document.getElementById('search-results-list').innerHTML = results.map(function (r) {

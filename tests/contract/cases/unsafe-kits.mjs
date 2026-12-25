@@ -34,13 +34,13 @@ export default withoutCsrf([
 
     post('maintenance-out-missing', '/api/inventory/maintenance/out', { itemId: missing }, { module: 'maintenance' }),
     post('maintenance-out-consumable', '/api/inventory/maintenance/out', { itemId: item.ties },
-        { identities: BOOKERS, module: 'maintenance' }),
+        { identities: MANAGERS, module: 'maintenance' }),
     post('maintenance-out-zero', '/api/inventory/maintenance/out', { itemId: item.tester, quantity: 0 },
-        { identities: BOOKERS, module: 'maintenance' }),
+        { identities: MANAGERS, module: 'maintenance' }),
 
     post('maintenance-return-missing', '/api/inventory/maintenance/return', { itemId: missing }, { module: 'maintenance' }),
     post('maintenance-return-not-out', '/api/inventory/maintenance/return', { itemId: item.tester },
-        { identities: BOOKERS, module: 'maintenance' }),
+        { identities: MANAGERS, module: 'maintenance' }),
 
     // "Scan several": refused before the list is looked at (no id, no rows, a row that cannot be booked).
     post('scan-move-no-id', '/api/scan/move', { rows: [{ itemId: item.ties }] }),

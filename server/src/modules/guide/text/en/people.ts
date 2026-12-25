@@ -69,7 +69,7 @@ ${g.table(['What', 'Admin', 'Manager', 'Staff', 'Viewer'], [
     ['Set up the public view and choose its items', g.yes, g.no, g.no, g.no],
     ['Back up and restore the database', g.yes, g.no, g.no, g.no],
 ])}
-<p>The link to the ${g.see('terminal', g.w('Terminal'))} is shown to Admins and Managers only. Staff open it with the address <code>/terminal</code> behind the address of the app.</p>`,
+<p>The link to the ${g.see('terminal', g.w('Terminal'))} is shown to Admins, Managers and Staff. Viewers cannot open it.</p>`,
     },
     'public-view': {
         title: 'Public View',

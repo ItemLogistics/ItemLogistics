@@ -3,8 +3,8 @@
 //   GET  /api/inventory/maintenance/status/{id:int}   any signed-in visitor: the schedule and the open visit
 //   POST /api/inventory/maintenance/schedule          Admin, Manager   {itemId, lastMaintainedDate, intervalValue, intervalUnit,
 //                                                     notes}: {success: true}; a date nobody can read is none
-//   POST /api/inventory/maintenance/out               Admin, Manager, Staff   {itemId, quantity, vendorId, notes}
-//   POST /api/inventory/maintenance/return            Admin, Manager, Staff   {itemId, notes}
+//   POST /api/inventory/maintenance/out               Admin, Manager   {itemId, quantity, vendorId, notes}
+//   POST /api/inventory/maintenance/return            Admin, Manager   {itemId, notes}
 // While the module maintenance is off they answer 404 without a body, before the body is read (lib/module-guard.ts).
 // modules/stock/booking.ts has the rest.
 import type { Hono } from 'hono';
@@ -16,7 +16,7 @@ import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import type { Log } from '../../signin/store.ts';
 import { maintenanceStatus, saveSchedule, sendOut, takeBack } from './maintenance.ts';
 import type { Texts } from '../texts/catalog.ts';
-import { bookingRoutes, STAFF, WRITERS } from '../stock/booking.ts';
+import { bookingRoutes, WRITERS } from '../stock/booking.ts';
 
 const SCHEDULE = { itemId: 'int', lastMaintainedDate: 'string?', intervalValue: 'int', intervalUnit: 'int', notes: 'string?' } as const;
 const OUT = { itemId: 'int', quantity: { type: 'int', default: 1 }, vendorId: 'int?', notes: 'string?' } as const;
@@ -28,8 +28,8 @@ export function registerMaintenanceRoutes(app: Hono, db: DbAccess | null, texts:
         saveSchedule(change, { ...input, last: parseDateInput(input.lastMaintainedDate) });
         return { success: true };
     });
-    route('/api/inventory/maintenance/out', STAFF, OUT, sendOut);
-    route('/api/inventory/maintenance/return', STAFF, RETURN, (change, input) => takeBack(change, input.itemId, input.notes));
+    route('/api/inventory/maintenance/out', WRITERS, OUT, sendOut);
+    route('/api/inventory/maintenance/return', WRITERS, RETURN, (change, input) => takeBack(change, input.itemId, input.notes));
 
     app.get('/api/inventory/maintenance/status/:id', (c) => {
         const stop = refused(c, db, SIGNED_IN);
