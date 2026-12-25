@@ -1,4 +1,4 @@
-// Reads the audit history for its report (#236): a page of at most 100 rows, the newest entry first by its time, then by its
+// Reads the audit history for its report (#236): a page of at most 100 rows (50 in the window of an item), the newest entry first by its time, then by its
 // number, never the whole table. Every way of reading begins inside the period: by the thing, by the user or by the time alone,
 // each a walk along an index that has the time, so nothing is sorted. What has no index of its own (kind, origin, a key) is
 // compared on the way, and such a walk stops after WALK entries; the page then says where to go on. The print and the file
@@ -14,7 +14,7 @@ import { efBound, type DayRange } from '../../lib/zone.ts';
 import { ORIGINS, type Origin } from '../../audit/who.ts';
 import { kindOf, type Kind } from './kinds.ts';
 
-/** The rows of a page. */
+/** The rows of a page of the report. */
 export const PAGE = 100;
 /** The most entries a page looks at. */
 export const WALK = 20_000;
@@ -183,7 +183,7 @@ interface Walked {
     readonly next: More | null;
 }
 
-async function walk(db: Db, filter: HistoryFilter, start: Place | null, direction: Direction, signal: AbortSignal | undefined): Promise<Walked> {
+async function walk(db: Db, filter: HistoryFilter, start: Place | null, direction: Direction, size: number, signal: AbortSignal | undefined): Promise<Walked> {
     const sources = sourcesOf(filter), found: Found[] = [], older = direction === 'older';
     // The history of one item shows each of its entries, also that of an import
     const folds = filter.item === null;
@@ -195,7 +195,7 @@ async function walk(db: Db, filter: HistoryFilter, start: Place | null, directio
             if (skipped !== null && entry.id >= skipped.first && entry.id <= skipped.last) continue;
             if (!matches(entry, filter)) continue;
             const last = found.at(-1);
-            if (found.length === PAGE) return { found, next: { id: older ? last!.low : last!.high, further: false } };
+            if (found.length === size) return { found, next: { id: older ? last!.low : last!.high, further: false } };
             const batch = folds && !entry.taken ? batchOf(db, entry.batch) : null;
             if (batch === null || batch.last - batch.first < FOLD) {
                 found.push({ entry, entries: null, low: entry.id, high: entry.id });
@@ -240,18 +240,19 @@ export function valuesIn(db: Db): (id: number) => string | null {
 }
 export const valuesOf = (db: Db, id: number): string | null => valuesIn(db)(id);
 
-export async function historyEntries(db: Db, filter: HistoryFilter, start: Start = FROM_THE_NEWEST, signal?: AbortSignal): Promise<HistoryPage> {
+/** size: the most rows; those of one transaction (batch) come in pages of the report. */
+export async function historyEntries(db: Db, filter: HistoryFilter, start: Start = FROM_THE_NEWEST, signal?: AbortSignal, size = PAGE): Promise<HistoryPage> {
     if (filter.batch !== null) return batchPage(db, filter.batch, start);
     const page = (found: readonly Found[], older: More | null, newer: More | null): HistoryPage =>
         ({ rows: found.map(({ entry, entries }) => ({ entry, entries, data: valuesOf(db, entry.id) })), older, newer });
     const after = placeOf(db, start.after);
     if (after !== null) {
-        const { found, next } = await walk(db, filter, after, 'newer', signal);
+        const { found, next } = await walk(db, filter, after, 'newer', size, signal);
         // Fewer than a page are left there: the first page has them all
         if (next !== null) return page(found.toReversed(), { id: found[0]?.low ?? next.id, further: false }, next);
     }
     const before = after === null ? placeOf(db, start.before) : null;
-    const { found, next } = await walk(db, filter, before, 'older', signal);
+    const { found, next } = await walk(db, filter, before, 'older', size, signal);
     return page(found, next, before === null ? null : { id: found[0]?.high ?? before.id, further: false });
 }
 

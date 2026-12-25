@@ -30,6 +30,8 @@ export const HELPERS = {
     'lib/module-guard.ts': { takes: [], unread: ['isOn(d, key)', 'moduleRefused(c, db, entry.module)'] },
     // The module whose page a thing of the audit history has, for the link to it
     'modules/audit/names.ts': { takes: [], unread: ['modules[needs]'] },
+    // The names of the switches of all modules, for the lines of the history
+    'modules/audit/setting-names.ts': { takes: [], unread: ['`module.${module.key}.enabled`'] },
     // The module a section or a part of the user guide needs, for the note above it
     'modules/guide/page.ts': { takes: [], unread: ['modules[key]'] },
     'modules/guide/parts.ts': { takes: [], unread: ['modules[key]'] },

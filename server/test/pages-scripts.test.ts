@@ -12,7 +12,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { MODULES } from '../src/modules/registry.ts';
 import { html } from '../src/pages/html.ts';
+import { frameFlags } from '../src/pages/layout/flags.ts';
 import { layout } from '../src/pages/layout/index.ts';
+import { itemPanel } from '../src/pages/layout/item-detail.ts';
 import { clientsPage } from '../src/modules/clients/view.ts';
 import { inventoryQuery, type InventoryList } from '../src/modules/inventory/data.ts';
 import { inventoryFrame } from '../src/modules/inventory/view/page.ts';
@@ -22,6 +24,7 @@ import { TABS } from '../src/modules/reports/tabs.ts';
 import { reportsFrame } from '../src/modules/reports/view/page.ts';
 import { terminalPage } from '../src/modules/terminal/view.ts';
 import { offlinePage } from '../src/pages/offline.ts';
+import { contract } from './contract-records.ts';
 import { allOn, context, texts, webPath, type ContextOptions } from './pages-helpers.ts';
 
 const changes = (text: string): boolean => /method\s*:|apiSend\(|apiFetch\(/.test(text) && !text.includes('RequestVerificationToken');
@@ -80,12 +83,28 @@ test('the frame links the part of a module in the item window right after the wi
         for (const modules of states) {
             const page = layout(context({ user: {}, roles: [role], modules }), { title: 'T', active: null, body: html`` }).toString();
             const scripts = [...page.matchAll(/<script src="\/js\/([\w-]+)\.js/g)].map((m) => m[1]!), window = scripts.indexOf('item-panel');
-            const linked = [...parts.filter((key) => modules[key]).map((key) => `item-${key}`), 'item-units'];    // the serial numbers belong to no module
+            const linked = [...parts.filter((key) => modules[key]), ...(modules['audit'] && ['Admin', 'Manager'].includes(role) ? ['audit'] : []), 'units'].map((key) => `item-${key}`);    // the serial numbers belong to no module
             assert.ok(window > 0);
             assert.deepEqual(scripts.slice(window + 1, window + 1 + linked.length), linked, JSON.stringify(modules));
             assert.equal(scripts.filter((name) => name.startsWith('item-') && !['item-level', 'item-panel'].includes(name)).length, linked.length, JSON.stringify(modules));
         }
     assert.doesNotMatch(layout(context({ user: null, modules: allOn() }), { title: 'T', active: null, body: html`` }).toString(), /\/js\/item-/);
+});
+
+test('the tab "History" is all the audit history adds to the frame, for Admin and Manager alone, the way to the report for an admin while the reports are on', async () => {
+    // What AUDIT=1 takes out of a page before it is compared with the records, which are made with the history off
+    const { asRecorded } = await contract('lib/audit-cover.mjs') as { asRecorded: (text: string) => string };
+    for (const beside of [false, true]) for (const lang of ['en', 'de']) for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) for (const reports of [true, false]) {
+        const page = (audit: boolean): string => {
+            const ctx = context({ user: {}, lang, roles: [role], modules: { ...allOn(), reports, audit } });
+            return layout(ctx, { title: 'T', active: 'Inventory', body: beside ? itemPanel(ctx, frameFlags(ctx)) : html``, itemPanel: beside }).toString()
+                .replace(/((?:name="__RequestVerificationToken"|id="af-token")[^>]*value=")[^"]*/g, '$1');
+        };
+        const on = page(true), seen = ['Admin', 'Manager'].includes(role), at = `${role} ${lang} ${reports} ${beside}`;
+        assert.deepEqual(['view-tab-audit-btn', 'view-pane-audit', 'audit-list', 'audit-show-more'].map((id) => on.split(`id="${id}"`).length - 1), Array(4).fill(seen ? 1 : 0), at);
+        assert.equal(on.includes('id="audit-report"'), role === 'Admin' && reports, at);
+        assert.equal(asRecorded(on), page(false), at);
+    }
 });
 
 test('the parts of the item window and of the scan window come right before the script they belong to', () => {

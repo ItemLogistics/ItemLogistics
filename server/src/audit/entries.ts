@@ -9,6 +9,8 @@
 // - of a deleted client or account only the number or the login name is in its entry, of the machines that go with a client
 //   nothing (erase.ts).
 // - an entry is called as the activity log calls the change, where it has a line about the thing.
+// - a changed row about one piece of an item (#10) says its serial number, as the piece can get another number later, and a loan
+//   another piece.
 import { createHash } from 'node:crypto';
 import { keepStatements, type Db } from '../db/sqlite.ts';
 import type { Change, Value } from './changeset.ts';
@@ -45,6 +47,8 @@ export interface EntryRow {
     readonly old?: Values;
     readonly new?: Values;
     readonly hidden?: Readonly<Record<string, Hidden>>;
+    /** The serial number of the piece a changed row was about, when none of its columns says it */
+    readonly piece?: string;
 }
 export type Hidden = 'set' | 'changed' | 'removed';
 
@@ -179,6 +183,16 @@ function kept(column: Column, name: string, change: Change, rows: Rows, facts: F
     return column.only === undefined ? 'value' : keptAs(column.only, change, rows, facts);
 }
 
+/** The column that says which piece a row is about. */
+const PIECES: Readonly<Record<string, string>> = { ItemUnits: 'SerialNumber', CheckoutRecords: 'UnitId' };
+
+/** The serial number of that piece now, for a changed row in which this column stays as it is; null for a loan without one. */
+function pieceOf(change: Change, rows: Rows): string | null {
+    const column = PIECES[change.table];
+    if (column === undefined || change.op !== 'update' || valueOf(change, 'new', column) !== undefined) return null;
+    return shortName(rows.name('ItemUnits', change.table === 'ItemUnits' ? keyValues(change)[0] : rows.current(change, column)));
+}
+
 /** The row as its entry holds it; null when nothing of what changed is stored. Adding and deleting a row always is. */
 function rowOf(change: Change, listed: Recorded, rows: Rows, facts: Facts): EntryRow | null {
     const old: Record<string, Stored> = {}, now: Record<string, Stored> = {}, hidden: Record<string, Hidden> = {};
@@ -205,10 +219,10 @@ function rowOf(change: Change, listed: Recorded, rows: Rows, facts: Facts): Entr
     }
     const secrets = Object.keys(hidden).length > 0;
     if (change.op === 'update' && !secrets && Object.keys(now).every((name) => change.table === SHEETS && name === FETCHED)) return null;
-    const key = keyValues(change).map(stored);
+    const key = keyValues(change).map(stored), piece = pieceOf(change, rows);
     return {
         table: change.table, id: key.length === 1 ? key[0]! : key, ...(change.op === 'insert' ? {} : { old }), ...(change.op === 'delete' ? {} : { new: now }),
-        ...(secrets ? { hidden } : {}),
+        ...(secrets ? { hidden } : {}), ...(piece === null ? {} : { piece }),
     };
 }
 

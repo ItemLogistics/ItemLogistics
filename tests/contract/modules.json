@@ -405,9 +405,12 @@
       "audit/events.ts",
       "modules/reports/routes.ts",
       "modules/reports/tabs.ts",
-      "restore/keep.ts"
+      "pages/layout/flags.ts",
+      "restore/keep.ts",
+      "routes/table.ts"
     ],
     "routes": [
+      "GET /api/inventory/item/{id:int}/audit",
       "GET /Reports",
       "GET /Reports?handler=ExportAuditCsv"
     ],

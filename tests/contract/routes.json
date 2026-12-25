@@ -91,6 +91,7 @@
 {"method":"POST","path":"/api/inventory/found","kind":"minimal","handler":"modules/stock/book-routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/import","kind":"minimal","handler":"modules/inventory/import-route.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/inventory/item/{id:int}","kind":"minimal","handler":"modules/stock/read-routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
+{"method":"GET","path":"/api/inventory/item/{id:int}/audit","kind":"minimal","handler":"modules/audit/routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/kit/checkin","kind":"minimal","handler":"modules/kits/kit-routes.ts","auth":"cookie","roles":["Admin","Manager","Staff"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/kit/checkout","kind":"minimal","handler":"modules/kits/kit-routes.ts","auth":"cookie","roles":["Admin","Manager","Staff"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/kit/link","kind":"minimal","handler":"modules/kits/kit-routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},

@@ -25,8 +25,9 @@ const ADDRESSES = ['installation', 'first-login', 'phone-app', 'dashboard', 'inv
 
 const { node, scripts, used } = usedTexts();
 /** The texts of the app. What only the guide itself uses does not count, nor what only the list of stored values has: "Restock"
- *  there is an entry of the activity log, "Aufgefüllt", and no button. */
-const names = new Set([...used].filter(([, files]) => files.some((file) => !file.startsWith('server/src/modules/guide/') && file !== 'server/src/modules/texts/stored.ts')).map(([text]) => text));
+ *  there is an entry of the activity log, "Aufgefüllt", and no button. Nor what the audit history calls a setting: "Modul". */
+const NO_NAMES = ['server/src/modules/texts/stored.ts', 'server/src/modules/audit/setting-names.ts'];
+const names = new Set([...used].filter(([, files]) => files.some((file) => !file.startsWith('server/src/modules/guide/') && !NO_NAMES.includes(file))).map(([text]) => text));
 const german = new Set([...names].map((text) => repositoryTexts().translator('de')(text)));
 const places = new Set([...titlesOf(en).keys()]);
 const texts = [

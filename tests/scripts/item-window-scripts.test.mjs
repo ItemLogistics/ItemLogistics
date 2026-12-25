@@ -207,7 +207,7 @@ test('a quantity is a whole number or left empty; anything else is refused befor
 });
 
 // The parts of the modules in the item window: modules/<key>/js/item-<key>.js, loaded only while the module is on
-const PARTS = ['kits', 'sds', 'cost', 'maintenance', 'jobs'];
+const PARTS = ['kits', 'sds', 'cost', 'maintenance', 'jobs', 'audit'];
 const source = name => readFileSync(webPath(`js/${name}.js`), 'utf8');
 
 test('each part adds itself to the item window under the key of its module', () => {
@@ -279,6 +279,44 @@ test('pieces in machines (#11) stand under a heading of their own, each record a
 
     page.showEditStock({ itemType: 'Reusable', checkedOutCount: 5, inCheck: 1, installed: 3, lostCount: 0, availableQuantity: 2 });
     assert.equal(help.textContent, '1 checked out · 0 lost · 2 available · In check: 1 · Installed: 3');
+});
+
+test('the history of an item is read when its tab is opened, once for each state of the item, and a late answer for the item before is left out', async () => {
+    const page = load(['site.js', ...ITEM_WINDOW]), asked = [], elements = {};
+    const names = (...set) => ({ set: new Set(set), contains(name) { return this.set.has(name); }, toggle(name, on) { on ? this.set.add(name) : this.set.delete(name); } });
+    for (const id of ['view-tab-audit-btn', 'audit-list', 'audit-show-more', 'audit-report']) elements[id] = { classList: names(), innerHTML: '', disabled: false, addEventListener(name, f) { this[name] = f; },
+        querySelector: () => null, insertAdjacentHTML(at, text) { this.innerHTML += text; } };
+    page.document.getElementById = id => elements[id] ?? null;
+    page.apiGet = url => new Promise((answer, refuse) => asked.push({ url, answer, refuse }));
+    page.t = (text, ...values) => text.replace(/\{(\d+)\}/g, (_, i) => values[i]); page.fmtUtc = at => at; page.keepCursor = () => {};
+    vm.runInContext(source('item-audit'), page);
+    const [button, list, more, link] = Object.values(elements), turn = () => new Promise(setImmediate);
+    const show = id => { vm.runInContext(`_currentItemId = ${id}`, page); vm.runInContext('itemParts[0].view', page)({ id }); };
+    const openTab = () => { button.classList.toggle('active', true); button['shown.bs.tab'](); };
+    const entry = (id, changes = []) => ({ id, at: '2026-06-01', user: '<b>', origin: 'Page', action: 'Updated', changes }), urls = () => asked.map(({ url }) => url);
+    show(1); assert.deepEqual([asked.length, link.href], [0, '/Reports?tab=audit&item=1']);
+    openTab(); show(2);    // while the first is on its way
+    assert.deepEqual(urls(), ['/api/inventory/item/1/audit', '/api/inventory/item/2/audit']);
+    page.showMoreAudit(); assert.equal(asked.length, 2, 'not while it is read');
+    asked[1].answer({ entries: [entry(9, ['a <i>', 'b', 'c', 'd', 'e', 'f', 'g'])], more: 9, newest: true }); asked[0].answer({ entries: [entry(1)], more: null, newest: true }); await turn();
+    assert.ok(list.innerHTML.includes('data-entry="9"') && !list.innerHTML.includes('data-entry="1"') && !more.classList.contains('d-none'));
+    assert.match(list.innerHTML, /a &lt;i&gt;/); assert.match(list.innerHTML, /&lt;b&gt;/); assert.match(list.innerHTML, /<div>e<\/div><details><summary[^>]*>\.\.\. and 2 more<\/summary><div>f<\/div>/);
+    // More behind the last one; refused, what is there stays and it can be asked again
+    // The button keeps the cursor, so it is not disabled meanwhile; a second press does nothing
+    page.showMoreAudit(); page.showMoreAudit(); assert.deepEqual([asked.length, more.disabled, urls().at(-1)], [3, false, '/api/inventory/item/2/audit?before=9']);
+    asked[2].refuse('No <connection>'); await turn();
+    assert.ok(list.innerHTML.includes('data-entry="9"') && list.innerHTML.includes('No &lt;connection&gt;') && !more.disabled && !more.classList.contains('d-none'));
+    page.showMoreAudit(); assert.equal(urls().at(-1), '/api/inventory/item/2/audit?before=9'); asked[3].answer({ entries: [entry(4)], more: null, newest: false }); await turn();
+    assert.ok(list.innerHTML.indexOf('data-entry="9"') < list.innerHTML.indexOf('data-entry="4"') && more.classList.contains('d-none'));
+    // Shown again without a change nothing is read; after a booking, which shows the item anew, it is read again
+    openTab(); assert.equal(asked.length, 4); show(2); assert.equal(asked.length, 5);
+    // The place to go on is gone: the newest take the place of what is there
+    asked[4].answer({ entries: [entry(9)], more: 9, newest: true }); await turn(); page.showMoreAudit(); asked[5].answer({ entries: [entry(12)], more: null, newest: true }); await turn();
+    assert.ok(list.innerHTML.includes('data-entry="12"') && !list.innerHTML.includes('data-entry="9"'));
+    show(2); asked[6].answer({ entries: [], more: null, newest: true }); await turn(); assert.match(list.innerHTML, /Nothing recorded yet\./);
+    // Not while another tab is in sight; one that could not be read is asked for again when the tab is opened again
+    button.classList.toggle('active', false); show(3); assert.equal(asked.length, 7); openTab(); asked[7].refuse('Gone'); await turn();
+    assert.match(list.innerHTML, /Gone/); openTab(); assert.equal(asked.length, 9);
 });
 
 test('the item window names nothing of a part, and no part names anything of another, as it may not be there', () => {

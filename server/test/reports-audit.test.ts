@@ -166,7 +166,7 @@ test('an entry taken over from other data: in its own time, marked, without a li
     const { rows, accounts, taken: offered } = await report(seed);
     const row = rows[1]!;
     assert.deepEqual([row.id, row.at, row.user, row.taken, row.thing], [taken, '2026-05-01 10:00:00', 'olga', true, { kind: 'Item', name: 'Saw', href: null }]);
-    assert.deepEqual([...row.changes].sort(), ['Category: Old shelf removed', 'Client: set to #1', 'Created by: #1 → #2']);
+    assert.deepEqual([...row.changes].sort(), ['Category: Old shelf removed', 'Client: #1', 'Created by: #1 → #2']);
     assert.equal(offered, true);
     // The other account is no choice, and its entries are not those of the account with the same number here
     assert.deepEqual(accounts.map(({ name }) => name), ['alex', 'kim', 'sam']);
@@ -209,7 +209,7 @@ test('an account finds what it did, its sign-ins, the failed ones and a reset by
     const { rows } = await report(seed, { origin: 'taken' }, { hosted: true });
     assert.doesNotMatch(JSON.stringify(rows), /alex|provider\.example/);
     assert.deepEqual([rows[0]!.id, rows[0]!.user, rows[0]!.thing?.name, rows[0]!.changes], [taken, 'Hosting provider', 'Hosting provider', ['Email: … → …']]);
-    assert.deepEqual(rows[1]!.changes, ['Username: Hosting provider removed']);
+    assert.deepEqual(rows[1]!.changes, ['Username: was Hosting provider']);
     assert.deepEqual([rows[2]!.user, rows[2]!.thing?.name, rows[2]!.changes], ['olga', 'olga', ['Email: a@olga.example → b@olga.example']]);
     assert.deepEqual((await report(seed, { origin: 'taken' })).rows[0]!.changes, ['Email: old@provider.example → new@provider.example']);
 });
@@ -227,7 +227,7 @@ test('a hosted site shows the values of the mail server and the public base URL 
     for (const viewer of [2, null]) {
         const { rows } = await report(seed, {}, { hosted: true, viewer });
         assert.doesNotMatch(JSON.stringify(rows), /relay-/);
-        assert.deepEqual(rows.map(({ changes }) => changes), [['Value: a@b.example → c@d.example'], [`Setting: set to ${user.key}`, 'Value: set to …'], ...kept.map(() => ['Value: … → …']), ['Value: … → …']]);
+        assert.deepEqual(rows.map(({ changes }) => changes), [['Value: a@b.example → c@d.example'], ['Value: …'], ...kept.map(() => ['Value: … → …']), ['Value: … → …']]);
     }
     for (const options of [{ hosted: true, viewer: 1 }, { hosted: false, viewer: 2 }])
         assert.equal((await report(seed, {}, options)).rows.filter(({ changes }) => changes.includes('Value: relay-old → relay-new')).length, kept.length + 1);
@@ -248,19 +248,20 @@ test('what an entry says: old and new values in words, first those of the thing 
     const row = (await report(seed)).rows[0]!;
     assert.equal(row.action, 'Updated, CheckOut');
     assert.deepEqual(row.thing, { kind: 'Item', name: 'Drill', href: '/Inventory?open=1' });
-    assert.deepEqual([...row.changes].sort(), ['Date Out: set to Jun 2, 2026 00:30', 'Client: set to Nadia Roth', 'Expiry Date: Dec 31, 2026 removed', 'Category: Shelf → Cellar', 'Lost: set to no', 'Description: set to x', 'Quantity: 5 → 8', 'Item Type: Consumable → Reusable'].sort());
-    assert.ok(row.changes.indexOf('Quantity: 5 → 8') < row.changes.indexOf('Client: set to Nadia Roth'));
+    assert.deepEqual([...row.changes].sort(), ['Date Out: Jun 2, 2026 00:30', 'Client: Nadia Roth', 'Expiry Date: Dec 31, 2026 removed', 'Category: Shelf → Cellar', 'Lost: no', 'Description: set to x', 'Quantity: 5 → 8', 'Item Type: Consumable → Reusable'].sort());
+    assert.ok(row.changes.indexOf('Quantity: 5 → 8') < row.changes.indexOf('Client: Nadia Roth'));
     const german = (await report(seed, {}, { lang: 'de' })).rows[0]!;
-    assert.deepEqual([...german.changes].sort(), ['Ablaufdatum: 31. Dez. 2026 entfernt', 'Artikelart: Verbrauch → Mehrweg', 'Ausgeliehen am: auf 2. Juni 2026 00:30 gesetzt', 'Beschreibung: auf x gesetzt', 'Kategorie: Shelf → Cellar', 'Kunde: auf Nadia Roth gesetzt', 'Menge: 5 → 8', 'Verloren: auf nein gesetzt']);
+    assert.deepEqual([...german.changes].sort(), ['Ablaufdatum: 31. Dez. 2026 entfernt', 'Artikelart: Verbrauch → Mehrweg', 'Ausgeliehen am: 2. Juni 2026 00:30', 'Beschreibung: auf x gesetzt', 'Kategorie: Shelf → Cellar', 'Kunde: Nadia Roth', 'Menge: 5 → 8', 'Verloren: nein']);
     // The zone is named where the page has another one
     assert.ok((await lines(seed, { ownZone: false })).some((text) => text.endsWith('00:30 (Europe/Berlin)')));
 
     // A movement does not say again what was done, by whom and when
     const movement = { ChangeType: 'Consume', Quantity: 2, Username: 'alex', Notes: 'For a job' };
     next(changed('InventoryItem', 1, 'StockMovements', undefined, { ...movement, Timestamp: new Date(T0 + minute * MINUTE).toISOString().slice(0, 19).replace('T', ' ') }, {}, 'Consume'));
-    assert.deepEqual([...await lines(seed)].sort(), ['Notes: set to For a job', 'Quantity: set to 2']);
+    assert.deepEqual([...await lines(seed)].sort(), ['Amount booked: 2', 'Notes: For a job']);
     next(changed('InventoryItem', 1, 'StockMovements', { ...movement, Timestamp: '2026-01-05 12:00:00' }, undefined, {}, 'Deleted'));
-    assert.equal((await lines(seed)).length, 5);
+    assert.deepEqual([...await lines(seed)].sort(), ['Action: was Consume', 'Amount booked: was 2', 'Date: was Jan 5, 2026 13:00', 'Notes: was For a job', 'Username: was alex']);
+    assert.ok((await lines(seed, { lang: 'de' })).includes('Gebuchte Menge: bisher 2'));
 
     next(changed('User', 2, 'Users', { Role: 3 }, { Role: 1 }, { hidden: { PasswordHash: 'changed', SecurityStamp: 'changed' } }));
     assert.deepEqual([...await lines(seed)].sort(), ['Password changed (the value is not kept)', 'Role: Staff → Manager']);
@@ -276,8 +277,8 @@ test('what an entry says: old and new values in words, first those of the thing 
     next(changed('User', 2, 'Users', { AccentColor: null }, { AccentColor: 'teal' }));
     assert.deepEqual([await lines(seed), await lines(seed, { lang: 'de' })], [['Accent colour: set to teal'], ['Akzentfarbe: auf teal gesetzt']]);
     next(changed('InventoryItem', 1, 'SafetyDataSheets', undefined, { SignalWord: 'Danger', Pictograms: 'Flammable; Corrosive' }));
-    assert.deepEqual(await lines(seed), ['Signal: set to Danger', 'Hazard pictograms: set to Flammable; Corrosive']);
-    assert.deepEqual(await lines(seed, { lang: 'de' }), ['Signalwort: auf Gefahr gesetzt', 'Gefahrenpiktogramme: auf Entzündbar; Ätzend gesetzt']);
+    assert.deepEqual(await lines(seed), ['Signal: Danger', 'Hazard pictograms: Flammable; Corrosive']);
+    assert.deepEqual(await lines(seed, { lang: 'de' }), ['Signalwort: Gefahr', 'Gefahrenpiktogramme: Entzündbar; Ätzend']);
     next(about(null, null, 'Exported', { name: null, values: { list: 'checkouts', rows: 12, show: 'Out', clientId: 1, from: '2026-06-01', to: null, onlyOverdue: 'yes' }, hidden: { text: 'set' }, rows: [] }));
     assert.deepEqual(await lines(seed), ['List: Checkouts', 'Rows: 12', 'Selection: Out now', 'Client: Nadia Roth', 'From: Jun 1, 2026', 'Overdue: yes', 'Search (the value is not kept)']);
     // Each choice of the reports has its word, in both languages
@@ -308,7 +309,7 @@ test('odd values of another release or of a changed file never break the page', 
     }
     const { rows } = await report(seed);
     assert.equal(rows.length, 6);
-    assert.deepEqual(rows.at(-2)!.changes.slice(0, 2), ['{0}: set to {1}', 'The values of 1 entry were erased']);
+    assert.deepEqual(rows.at(-2)!.changes.slice(0, 2), ['{0}: {1}', 'The values of 1 entry were erased']);
     assert.ok(rows.at(-1)!.changes.includes('a: {"b":1} → 1'));
 });
 
@@ -363,9 +364,58 @@ test('an entry of thousands of rows: the first 200 lines, and how many more ther
     add(seed, ALEX, T0, about('InventoryItem', 1, 'Deleted', { name: 'Drill', rows: [...rows, { table: 'InventoryItems', id: 1, old: { Name: 'Drill' } }] }));
     const shown = await report(seed), [entry] = shown.rows;
     // One for the item, first, 300 quantities and 150 notes
-    assert.deepEqual([entry!.changes.length, entry!.more, entry!.changes[0]], [200, 251, 'Name: Drill removed']);
+    assert.deepEqual([entry!.changes.length, entry!.more, entry!.changes[0]], [200, 251, 'Name: was Drill']);
     const text = page('?tab=audit', shown);
     assert.match(text, /<summary>\.\.\. and 446 more<\/summary>/);
     assert.match(text, /<div>\.\.\. and 251 more<\/div>\s*<\/details>/);
-    assert.equal(text.match(/<div>[^<]* removed<\/div>/g)?.length, 200);
+    assert.equal(text.match(/<div>[^<]*: was [^<]*<\/div>/g)?.length, 200);
+});
+
+test('a setting by the name people know: a module on or off, a field with its module, any other by its key', async (t) => {
+    const seed = reportDb(t);
+    const said = async (key: string, old: string | null | undefined, now: string | null | undefined, lang = 'en'): Promise<unknown[]> => {
+        const id = add(seed, ALEX, T0, about('AppSetting', 4, 'Updated', { name: key, rows: [{ table: 'AppSettings', id: 4,
+            ...(old === undefined ? {} : { old: { Key: key, Value: old } }), ...(now === undefined ? {} : { new: { Key: key, Value: now } }) }] }));
+        const row = (await report(seed, {}, { lang })).rows.find((shown) => shown.id === id)!;
+        return [`${row.thing!.kind}: ${row.thing!.name}`, ...row.changes];
+    };
+    assert.deepEqual(await said('module.audit.enabled', undefined, 'true'), ['Module: Audit History', 'Value: on']);
+    assert.deepEqual(await said('module.audit.enabled', 'false', 'true', 'de'), ['Modul: Änderungsnachweis', 'Wert: aus → an']);
+    // An emptied switch is as it is by default, and an odd value stays as it is
+    assert.deepEqual(await said('module.audit.enabled', 'true', ''), ['Module: Audit History', 'Value: on → off']);
+    assert.deepEqual(await said('module.audit.enabled', 'yes', 'true'), ['Module: Audit History', 'Value: yes → on']);
+    assert.deepEqual(await said(email.own.recipients.key, 'a@b.example', undefined), [`Setting: ${email.name}: ${email.own.recipients.label}`, 'Value: was a@b.example']);
+    for (const key of ['general.timezone', 'module.gone.enabled', 'constructor']) assert.deepEqual(await said(key, 'false', 'true'), [`Setting: ${key}`, 'Value: false → true'], key);
+    // Of an entry that is taken over too: a key means the same in all data
+    const taken = take(seed, '2026-05-01 10:00:00', { type: 'AppSetting', id: 9, data: { name: 'module.audit.enabled', rows: [{ table: 'AppSettings', id: 9, old: { Value: 'true' }, new: { Value: 'false' } }] } });
+    const old = (await report(seed)).rows.find(({ id }) => id === taken)!;
+    assert.deepEqual([old.thing, old.changes], [{ kind: 'Module', name: 'Audit History', href: null }, ['Value: on → off']]);
+    // The state of the database is no number of changes
+    add(seed, CLI, T0 + MINUTE, about('Server', null, 'Restored', { rows: [], values: { migrations: 17 } }));
+    assert.deepEqual([await lines(seed), await lines(seed, { lang: 'de' })], [['State of the database: 17'], ['Stand der Datenbank: 17']]);
+});
+
+test('a change of one piece says which one as the entry has it, and a quantity which one it is; what is cut off with a row is "removed" from the item', async (t) => {
+    const seed = reportDb(t), unit = (Id: number, SerialNumber: string) => seed.add('ItemUnits', { Id, InventoryItemId: 1, SerialNumber, SerialKey: SerialNumber.toUpperCase(), CreatedAt: '2026-01-01 00:00:00' });
+    seed.add('InventoryItems', reusable('Drill', { Id: 1 }));
+    unit(3, 'Today');
+    seed.add('CheckoutRecords', { Id: 5, InventoryItemId: 1, CheckedOutBy: 'Sam', Quantity: 1, CheckedOutAt: '2026-01-02 10:00:00', IsLost: 0, UnitId: 3 });
+    const said = async (table: string, id: number, old: object | undefined, now: object | undefined, lang = 'en', piece?: unknown): Promise<string[]> => {
+        const entry = add(seed, ALEX, T0, about('InventoryItem', 1, 'Updated', { name: 'Drill', rows: [{ table, id, ...(old === undefined ? {} : { old }), ...(now === undefined ? {} : { new: now }), ...(piece === undefined ? {} : { piece }) }] }));
+        return [...(await report(seed, {}, { lang })).rows.find((row) => row.id === entry)!.changes];
+    };
+    assert.deepEqual(await said('ItemUnits', 3, { LocationId: null }, { LocationId: { id: 2, name: 'Shelf B' } }, 'en', 'D-<3>'), ['S/N D-<3>, Location: set to Shelf B']);
+    assert.deepEqual(await said('CheckoutRecords', 5, { IsLost: 0 }, { IsLost: 1 }, 'de', 'D-<3>'), ['S/N D-<3>, Verloren: nein → ja']);
+    // An older entry does not say it: a loan can have got its piece later, and a piece is only known by its Id
+    assert.deepEqual(await said('CheckoutRecords', 5, { IsLost: 0 }, { IsLost: 1 }), ['Lost: no → yes']);
+    assert.deepEqual(await said('ItemUnits', 3, { LocationId: { id: 2, name: 'Shelf B' } }, { LocationId: null }, 'en', { odd: 1 }), ['One piece, Location: Shelf B removed']);
+    assert.deepEqual(await said('ItemUnits', 3, { LocationId: null }, { LocationId: { id: 2, name: 'Shelf B' } }, 'de'), ['Ein Stück, Lagerort: auf Shelf B gesetzt']);
+    assert.deepEqual(await said('CheckoutRecords', 6, { Quantity: 3 }, { Quantity: 2 }), ['Quantity of the checkout: 3 → 2']);
+    // The line itself has the number
+    assert.deepEqual(await said('ItemUnits', 3, { SerialNumber: 'D-1' }, { SerialNumber: 'D-3' }), ['Serial number: D-1 → D-3']);
+    assert.deepEqual(await said('MaintenanceVisits', 1, undefined, { Quantity: 2 }, 'de'), ['Menge in Wartung: 2']);
+    assert.deepEqual(await said('InventoryItemTags', 1, { TagId: { id: 1, name: 'fragile' } }, undefined), ['Tag: fragile removed']);
+    // Nothing of today is said of a row of other data, but what its entry has
+    const taken = take(seed, '2026-05-01 10:00:00', { type: 'InventoryItem', id: 1, data: { name: 'Saw', rows: [5, 6].map((id) => ({ table: 'CheckoutRecords', id, old: { IsLost: 0 }, new: { IsLost: 1 }, ...(id === 6 ? { piece: 'S-6' } : {}) })) } });
+    assert.deepEqual((await report(seed)).rows.find(({ id }) => id === taken)!.changes, ['Lost: no → yes', 'S/N S-6, Lost: no → yes']);
 });

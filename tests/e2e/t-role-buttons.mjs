@@ -25,6 +25,8 @@ const post = async (action, body) => { const r = await apiPost(page, '/api/inven
 const item = sku => db('select Id id from InventoryItems where SKU=?', sku)[0].id;
 const [laptop, meter, kit, cable] = ['NB-14', 'TL-OPM', 'KIT-WORK', 'PC-6A-3'].map(item), tool = item('TL-CABLE');
 const lend = (itemId, more = {}) => post('checkout', { itemId, checkedOutBy: 'Anna Berger', quantity: 1, ...more });
+// The history of an item is a tab for who may change it (#236)
+db("insert into AppSettings (Key,Value,UpdatedAt) values ('module.audit.enabled','true','2026-01-01') on conflict (Key) do update set Value='true'");
 await page.goto('/Inventory');
 db('update InventoryItems set Quantity=Quantity+9 where Id in (?,?)', tool, meter);
 await lend(tool); await post('lost', { recordId: db('select max(Id) id from CheckoutRecords')[0].id }); await lend(tool); await lend(meter);
@@ -146,7 +148,7 @@ const TABS = ['general', 'details', 'cost', 'maintenance', 'jobs'].map(tab => `v
 const REACHED = {
   'scan window': [['doManualSearch()', 'resetScanner()', 'closeModal()', 'scanBtn', 'scanStopBtn', 'lookupById(#)'], ['btn-checkout', 'doCheckin(#,false)', 'btn-consume', 'scan-list-btn', 'choose|Choose in the list'], ['doMarkLost(#)', 'btn-restock', 'btn-quick-add']],
   Terminal: [[], ['term-checkout-btn', 'termCheckin(#,false)', 'termKitCheckout()', 'termKitCheckin(#)', 'term-consume-btn', 'term-list-btn', 'termPick(#)'], ['term-restock-btn']],
-  'item window': [TABS, ['Check Out', 'handleCheckIn(#, false)', 'handleKitCheckin(#)', 'Consume stock', 'Remove S/N RB-FREE'], ['btn-switch-edit', 'handleMaintenanceOut()']],
+  'item window': [TABS, ['Check Out', 'handleCheckIn(#, false)', 'handleKitCheckin(#)', 'Consume stock', 'Remove S/N RB-FREE'], ['btn-switch-edit', 'handleMaintenanceOut()', 'view-tab-audit-btn']],
   'item beside the list': [['btn-item-beside', 'btn-item-wide', ...TABS], ['Check Out'], ['btn-delete-item']],
   clients: [['Search', 'BA Beispiel AG', 'MG Muster GmbH', 'PP Praxis Dr. Probe', 'SD Stadtwerke Demo', 'show|Everything #', 'show|Checked out #', 'show|Returned #', 'show|Lost #'], [], ['openClientEdit(null)', 'view-edit-btn', 'view-delete-btn']],
   overview: [['openItemModal(#)', 'avail-next', 'avail-prev', 'co-pg-next', 'co-pg-prev'], ['note|Notes', 'book|Check In', 'lookupById(#)'], ['service|Send Out', 'refill|Refill']],
@@ -154,7 +156,7 @@ const REACHED = {
 // What Staff may not do and an admin finds there: the walk would have seen it
 const CAUGHT = {
   'scan window': ['/api/inventory/restock', '/api/inventory/lost', '/api/inventory/found', '/api/inventory/quick-add', 'link /Inventory/Edit'], Terminal: ['/api/inventory/restock'],
-  'item window': ['/api/inventory/lost', '/api/inventory/writeoff', '/api/inventory/found', '/api/inventory/restock', '/api/inventory/kit/lost', '/api/inventory/maintenance/out'],
+  'item window': ['/api/inventory/lost', '/api/inventory/writeoff', '/api/inventory/found', '/api/inventory/restock', '/api/inventory/kit/lost', '/api/inventory/maintenance/out', '/audit ('],
   'item beside the list': ['/api/inventory/delete'], clients: ['POST /api/clients', 'DELETE /api/clients/'], overview: ['link /Reports "View report"'], 'field at the top': ['link /Reports'] };
 
 const walked = {};
