@@ -1,35 +1,39 @@
-// The files of the Reports page (#65 step 9) as text, in parts of about 1,000 rows with the event loop free between
+// The files of the Reports page (#65 step 9) as text, in parts of at most 1,000 rows with the event loop free between
 // them (lib/csv.ts csvDownload sends them): the checkouts, the jobs, the lost or written-off pieces, and the inventory.
 // A request given up (signal) stops them there. Their headers, types and states are English in every language. The
 // inventory file is what the import reads, so it keeps rules of its own: always commas, and quotes only around a comma,
 // a quote or a line end. The import takes the apostrophe of a guarded cell off again. The three lists end with
-// SerialNumber, the piece a line is about, and the inventory with SerialNumbers, which the import reads (#10).
+// SerialNumber, the piece a line is about, and the inventory with SerialNumbers, which the import reads (#10). The audit
+// history (#236) has a line for each value that changed, and at its end the number and the check value of the last entry.
 import { csvLine, csvNumber, csvSeparator, csvTime, guarded } from '../../lib/csv.ts';
 import { spanMs } from '../../lib/zone.ts';
 import { endedAt } from '../../stock/checkouts.ts';
 import { type ReportItem } from '../../stock/items.ts';
 import { turn } from '../../lib/event-loop.ts';
+import type { Head } from '../../audit/chain.ts';
+import type { WholeEntry } from '../audit/describe.ts';
 import type { CheckoutRow } from './data/checkout-list.ts';
 import type { JobSummary } from './data/jobs.ts';
 import type { LostRow } from './data/lost.ts';
 import { typeName } from './data/stock.ts';
 
-const PART = 1_000;
+/** A part ends after so many lines, or so many characters. */
+const PART = 1_000, PART_LENGTH = 1_000_000;
 
-async function parts(header: string, lines: Iterable<string>, signal?: AbortSignal): Promise<string[]> {
-    const out: string[] = [];
-    let part = [header];
+async function* inParts(header: string, lines: Iterable<string>, signal?: AbortSignal): AsyncGenerator<string> {
+    let part = [header], length = 0;
     for (const line of lines) {
         part.push(line);
-        if (part.length < PART) continue;
-        out.push(part.join(''));
-        part = [];
+        length += line.length;
+        if (part.length < PART && length < PART_LENGTH) continue;
+        yield part.join('');
+        [part, length] = [[], 0];
         await turn();
         signal?.throwIfAborted();
     }
-    if (part.length > 0) out.push(part.join(''));
-    return out;
+    if (part.length > 0) yield part.join('');
 }
+const parts = (header: string, lines: Iterable<string>, signal?: AbortSignal): Promise<string[]> => Array.fromAsync(inParts(header, lines, signal));
 
 export function checkoutsCsv(rows: readonly CheckoutRow[], lang: string, signal?: AbortSignal): Promise<string[]> {
     const separator = csvSeparator(lang);
@@ -78,5 +82,74 @@ export const inventoryCsv = (items: readonly ReportItem[], tags: ReadonlyMap<num
         items.values().map((i) => `${[typeName(i.type), i.name, csvNumber(i.quantity), csvNumber(i.minimum), i.sku, i.location, i.category, i.expiry,
             i.description, i.scanWarning, (tags.get(i.id) ?? []).join('; '), (serials.get(i.id) ?? []).join('; ')].map(inventoryCell).join(',')}\n`), signal);
 
+/** The most bytes of the file of the audit history: it is in memory until it is sent. */
+export const AUDIT_MOST = 100_000_000;
+export interface Place {
+    /** The file has so many bytes; 0: it is sent, or there is none. */
+    keep(size: number): void;
+}
+/**
+ * Room in memory for the files of the audit history that are being made or sent, together at most two of the largest, so that
+ * they never take the memory the server needs. A file that is made has the place of the largest one, then only its own.
+ */
+export class AuditRoom {
+    #used = 0;
+
+    /** null: there is no room now. */
+    take(): Place | null {
+        if (this.#used + AUDIT_MOST > 2 * AUDIT_MOST) return null;
+        let held = AUDIT_MOST;
+        this.#used += held;
+        return {
+            keep: (size) => {
+                // What was given back stays so
+                if (held === 0) return;
+                this.#used += size - held;
+                held = size;
+            },
+        };
+    }
+}
+
+export interface AuditFile {
+    /** In UTF-8: as bytes a file is outside the heap of JavaScript, whose limit would end the whole server */
+    readonly parts: readonly Uint8Array[];
+    readonly size: number;
+    /** The lines about entries */
+    readonly rows: number;
+}
+const text = (value: number | null): string => (value === null ? '' : csvNumber(value));
+
+/** entries are read while the lines are made. null when it would have more than AUDIT_MOST bytes. end: of the whole history. */
+export async function auditCsv(entries: Iterable<WholeEntry>, end: Head | null, lang: string, signal?: AbortSignal): Promise<AuditFile | null> {
+    const separator = csvSeparator(lang);
+    let rows = 0, size = 0;
+    function* lines(): Generator<string> {
+        for (const { head: e, user, origin, action, thing, name, changes } of entries) {
+            // The same in each of its lines
+            const cells = (some: readonly (string | null)[]): string => csvLine(some, separator).slice(0, -1);
+            const front = cells([csvNumber(e.id), e.at.slice(0, 19), user, text(e.userId), origin, e.keyName, action, thing, text(e.entityId), name]);
+            const back = cells([csvNumber(e.batch), e.takenFrom, e.hash]);
+            let empty = true;
+            const line = (field: string, old: string | null, now: string | null): string => {
+                [empty, rows] = [false, rows + 1];
+                return `${front}${separator}${cells([field, old, now])}${separator}${back}\n`;
+            };
+            for (const { field, old, now } of changes) yield line(field, old, now);
+            // A restart changes no value and is an entry all the same
+            if (empty) yield line('', null, null);
+        }
+        if (end !== null) yield csvLine([csvNumber(end.id), ...Array<null>(9).fill(null), 'Last entry of the history', null, null, null, null, end.hash], separator);
+    }
+    const header = csvLine(['Entry', 'Time (UTC)', 'User', 'UserId', 'Origin', 'ApiKey', 'Action', 'Thing', 'ThingId', 'Name', 'Field', 'Old', 'New', 'Batch', 'TakenFrom', 'Hash'], separator), made: Uint8Array[] = [];
+    for await (const part of inParts(header, lines(), signal)) {
+        const bytes = Buffer.from(part);
+        size += bytes.length;
+        if (size > AUDIT_MOST) return null;
+        made.push(bytes);
+    }
+    return { parts: made, size, rows };
+}
+
 /** The name of a file with the day it was made. */
-export const fileName = (kind: 'inventory' | 'jobs' | 'checkouts' | 'lost' | 'written-off', day: string): string => `${kind}-${day}.csv`;
+export const fileName = (kind: 'inventory' | 'jobs' | 'checkouts' | 'lost' | 'written-off' | 'audit', day: string): string => `${kind}-${day}.csv`;

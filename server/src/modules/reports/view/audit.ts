@@ -1,39 +1,25 @@
 // Reports > Audit history (#236): who changed what, for an admin. A form that asks the server (the period, the user, the kind,
 // from where, the item), a row for each entry with its old and new values, and the way to older and newer ones. What it shows
-// comes in words from modules/audit/report.ts; a row for the many entries of one change leads to all of them (?batch=).
-import { originText, type ShownEntry } from '../../audit/describe.ts';
-import { KINDS, type Kind } from '../../audit/kinds.ts';
-import { FROMS, type By } from '../../audit/read.ts';
-import type { HistoryQuery, HistoryReport, Person } from '../../audit/report.ts';
+// comes in words from modules/audit/report.ts; a row for the many entries of one change leads to all of them (?batch=). ?print=true has
+// all the filter finds on one page and opens the print (js/reports.js).
+import { kindText, originText, type ShownEntry } from '../../audit/describe.ts';
+import { KINDS } from '../../audit/kinds.ts';
+import { FROMS } from '../../audit/read.ts';
+import { FILE_MOST, PRINT_MOST, type HistoryQuery, type HistoryReport, type Person, type Refusal } from '../../audit/report.ts';
+import { efDate } from '../../../db/sqlite.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { attrs, html, join, localUrl, type Html } from '../../../pages/html.ts';
-import type { PageTexts } from '../../../pages/texts.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
+import { auditAsk, byKey } from '../query.ts';
 import { queryString } from './page.ts';
 import { periodText, zoneNote } from './pagers.ts';
 
 /** The lines of a row that are always in sight; the others are under "... and {0} more", open on paper. */
 const LINES = 5;
 
-const byKey = (by: By | null): string | null => (by === null ? null : by === 'server' ? by : 'key' in by ? `key-${by.key}` : String(by.account));
-
-function kindText({ t }: PageTexts, kind: Kind): string {
-    switch (kind) {
-        case 'stock': return t('Stock');
-        case 'items': return t('Items');
-        case 'catalogue': return t('Catalogue');
-        case 'clients': return t('Clients and vendors');
-        case 'accounts': return t('Accounts and sign-in');
-        case 'settings': return t('Settings');
-        case 'data': return t('Export and backup');
-        case 'server': return t('Server');
-    }
-}
-
 /** The address of the tab with this filter, and what else is asked for. */
-const address = ({ from, to, by, kind, origin }: HistoryQuery, item: number | null, more: Readonly<Record<string, string>> = {}): string =>
-    `/Reports?${queryString({ tab: 'audit', ...Object.fromEntries(Object.entries({ from, to, user: byKey(by), kind, origin, item: item === null ? null : String(item), ...more })
-        .filter(([, value]) => value !== null)) })}`;
+const address = (query: HistoryQuery, item: number | null, more: Readonly<Record<string, string>> = {}): string =>
+    `/Reports?${queryString({ tab: 'audit', ...auditAsk({ ...query, item, find: null }), ...more })}`;
 
 const option = (value: string, text: string, chosen: boolean): Html => html`
                 <option value="${value}"${attrs({ selected: chosen ? 'selected' : null })}>${text}</option>`;
@@ -88,6 +74,7 @@ function form(ctx: PageContext, query: HistoryQuery, report: HistoryReport): Htm
 
 /** The filter in words, for the print. */
 function filterText({ texts }: PageContext, query: HistoryQuery, report: HistoryReport): string {
+    if (report.inBatch !== null) return texts.tn(report.inBatch, '{0} entry of one change', '{0} entries of one change');
     const { t } = texts, by = byKey(query.by), who = [...report.accounts, ...report.keys].find((person) => byKey(person.by) === by)?.name;
     return [
         periodText(texts, query), by === null ? null : `${t('User')}: ${by === 'server' ? t('Server') : who ?? by}`,
@@ -127,20 +114,32 @@ function row({ texts }: PageContext, e: ShownEntry): Html {
                     </tr>`;
 }
 
-function pager({ texts: { t } }: PageContext, query: HistoryQuery, { older, newer, item, inBatch }: HistoryReport): Html {
+function pager({ texts: { t } }: PageContext, query: HistoryQuery, { older, newer, item }: HistoryReport): Html {
     if (older === null && newer === null) return html``;
-    const to = (more: Readonly<Record<string, string>>): string => (inBatch === null ? address(query, item?.id ?? null, more) : `/Reports?${queryString({ tab: 'audit', batch: String(query.batch), ...more })}`);
     const link = (id: string, more: Readonly<Record<string, string>>, text: string): Html => html`
-            <a id="${id}" class="btn il-btn" href="${localUrl(to(more))}">${text}</a>`;
+            <a id="${id}" class="btn il-btn" href="${localUrl(address(query, item?.id ?? null, more))}">${text}</a>`;
     return html`
         <nav class="il-inv-pager no-print" aria-label="${t('Audit history')}">${newer === null ? html`
             <span></span>` : link('audit-newer', { after: String(newer.id) }, t('Newer'))}${older === null ? '' : link('audit-older', { before: String(older.id) }, older.further ? t('Search further back') : t('Older'))}
         </nav>`;
 }
 
-export function* auditTab(ctx: PageContext, query: HistoryQuery, report: HistoryReport): Generator<Html> {
+function refusalText({ lang, texts: { t } }: PageContext, refused: Refusal): string {
+    if (refused === 'busy') return t('Other files of the audit history are still being made or downloaded. Try again when they are done.');
+    if (refused === 'size') return t('The file would be too large. Choose a shorter period.');
+    return t('More than {0} entries. Choose a shorter period.', new Intl.NumberFormat(lang).format(refused === 'print' ? PRINT_MOST : FILE_MOST));
+}
+
+/** Only on paper, below the rows: that they are not all, and the end of the history, so that a history written anew later can be told. */
+const underPrint = ({ texts: { t } }: PageContext, { older, newer, end }: HistoryReport, now: number): Html => html`${older === null && newer === null ? '' : html`
+    <p class="d-none d-print-block small mt-2 mb-0" id="audit-part">${t('Only one page of the entries. "Print" on this page prints all of them.')}</p>`}${end === null ? '' : html`
+    <p class="d-none d-print-block small mt-2 mb-0" id="audit-end">${t('Last entry of the history: {0}, check value {1}', end.id, end.hash)} · ${utcTime(efDate(new Date(now)), 'datetime')}</p>`}`;
+
+export function* auditTab(ctx: PageContext, query: HistoryQuery, report: HistoryReport, now: number): Generator<Html> {
     const { t } = ctx.texts, words = filterText(ctx, query, report);
     yield zoneNote(ctx);
+    if (report.refused !== null) yield html`
+    <div class="alert alert-warning no-print" role="alert" id="audit-refused">${refusalText(ctx, report.refused)}</div>`;
     yield form(ctx, query, report);
     if (words !== '') yield html`
     <p class="d-none d-print-block small mb-2">${t('Filter: {0}', words)}</p>`;
@@ -149,7 +148,7 @@ export function* auditTab(ctx: PageContext, query: HistoryQuery, report: History
         return;
     }
     yield html`
-    <div class="il-sheet">`;
+    <div class="il-sheet"${attrs({ 'data-print': report.whole ? 'true' : null })}>`;
     if (report.rows.length === 0) yield html`
         <p class="text-muted p-3 mb-0" id="audit-none">${t('Nothing recorded for this selection.')}</p>`;
     else {
@@ -169,4 +168,5 @@ export function* auditTab(ctx: PageContext, query: HistoryQuery, report: History
     yield pager(ctx, query, report);
     yield html`
     </div>`;
+    yield underPrint(ctx, report, now);
 }

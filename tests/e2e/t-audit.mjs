@@ -1,7 +1,9 @@
 // t-audit.mjs <port>: Reports > Audit history (#236). It is not there while the module is off, and never for a Manager. Switched on,
 // what is done in the app is in it: a booking, a changed place, a sign-in with a wrong password, an export. Then with 30,000 older entries: each filter alone
 // and together, an item by its name, the many entries of one change behind one row, more than five lines folded and open on paper,
-// older and newer pages, and the way back, an emptied item field. On a phone nothing is wider than the page, in the light and in the dark theme, in German too.
+// older and newer pages, and the way back, an emptied item field. The print has all the filter finds and opens by itself, the file has every
+// entry, and both end with the check value of the last one. On a phone nothing is wider than the page, in the light and in the dark theme, in German too.
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { open, ok, summary, settled, watchCalls, addUsers, signIn, apiPost, dbFile, launch, out, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], base = `http://localhost:${port}`, O = out(port);
@@ -85,10 +87,32 @@ const day = new Date(Date.now() - 100 * 86400000).toISOString().slice(0, 10);
 await go(`&from=${day}&to=${day}`); now = await rows(); ok(now.length === 100 && await page.inputValue('#audit-from') === day, 'one day', now.length);
 await page.locator('.il-rep-form a', { hasText: 'Clear' }).click(); await page.waitForURL(/tab=audit$/, { timeout: WAIT_MS }); ok(await page.inputValue('#audit-from') === '', 'cleared');
 
+// The print: a page of its own with every entry, the end of the history below them; too many are refused
+await page.addInitScript(() => { window.__prints = 0; window.print = () => { window.__prints++; }; });
+const prints = () => page.evaluate(() => window.__prints), toPrint = async () => { await Promise.all([page.waitForNavigation({ timeout: WAIT_MS }), page.locator('#print-report').click()]); await settled(page); };
+await go(`&from=${day}&to=${day}&origin=page`); const some = (await rows()).length; await toPrint(); now = await rows(); await page.waitForFunction(() => window.__prints > 0, null, { timeout: WAIT_MS });
+const last = db('select Id id, Hash hash from AuditEntries order by Id desc limit 1')[0], wanted = db("select count(*) n from AuditEntries where Origin='page' and date(At)=?", day)[0].n;
+ok(await prints() === 1 && some <= now.length && now.length === wanted && await page.locator('.il-inv-pager').count() === 0, 'the print opens once, with all of the day', [some, now.length, wanted]);
+await page.emulateMedia({ media: 'print' }); const under = page.locator('#audit-end');
+ok(await under.isVisible() && (await under.innerText()).includes(`Last entry of the history: ${last.id}, check value ${last.hash}`) && await page.locator('#audit-part').count() === 0, 'below it the end of the history', await under.innerText());
+await page.pdf({ path: O + 'audit-print.pdf', format: 'A4' }); await page.emulateMedia({ media: null }); ok(!await under.isVisible(), 'only on paper');
+await go(); await toPrint();
+ok(await page.locator('#audit-refused').innerText() === 'More than 2,000 entries. Choose a shorter period.' && await prints() === 0 && (await rows()).length === 100, 'too many for a print: refused, and the page stays'); await page.screenshot({ path: O + 'audit-refused.png' });
+
+// The file: every entry, a line for each value, the end of the history on the last line; then it is an entry itself
+await go(); const all = db('select count(*) n from AuditEntries')[0].n, exportLink = page.locator('a[href^="/Reports?handler=ExportAuditCsv"]');
+const [download] = await Promise.all([page.waitForEvent('download', { timeout: WAIT_MS }), exportLink.click()]);
+const csv = readFileSync(await download.path(), 'utf8').trimEnd().split('\n'), newest = db('select Id id, Hash hash from AuditEntries order by Id desc limit 1 offset 1')[0];
+ok(/^audit-\d{4}-\d\d-\d\d\.csv$/.test(download.suggestedFilename()) && csv[0].endsWith('Entry,Time (UTC),User,UserId,Origin,ApiKey,Action,Thing,ThingId,Name,Field,Old,New,Batch,TakenFrom,Hash'), 'the file', download.suggestedFilename());
+ok(new Set(csv.slice(1, -1).map(line => /^\d+,/.exec(line)?.[0])).size === all && csv.some(line => line.includes(`,Quantity,${item.n},${item.n - 2},`)), 'every entry is in it, with the old and the new value', all);
+ok(csv.at(-1).startsWith(newest.id + ',') && csv.at(-1).includes('Last entry of the history') && csv.at(-1).endsWith(newest.hash), 'and at its end the last one', csv.at(-1));
+await go(); ok((await rows())[0].text.includes('List: Audit history'), 'the export is an entry', (await rows())[0].text);
+
 // A manager sees the reports, not this one
 { const context = await browser.newContext({ baseURL: base, locale: 'en-US' }); await watchCalls(context); await context.addCookies([{ name: 'inv_session', value: (await signIn(port, false, 'auditmanager')).cookie, url: base }]);
   const p = await context.newPage(); watch(p); await go('', p);
-  ok(await tabs(p) === 0 && await p.locator('#audit-table').count() === 0 && await p.locator('.page-content').count() === 1, 'a Manager has no such report'); await context.close(); }
+  ok(await tabs(p) === 0 && await p.locator('#audit-table').count() === 0 && await p.locator('.page-content').count() === 1, 'a Manager has no such report');
+  ok((await p.request.get('/Reports?handler=ExportAuditCsv')).status() === 403, 'nor its file'); await context.close(); }
 
 for (const locale of ['en-US', 'de-DE']) for (const width of [1300, 1000, 390, 360]) {
   const o = await open(port, { locale, onContext: watchCalls, reducedMotion: 'reduce', viewport: { width, height: width < 500 ? 800 : 950 }, ...(width < 500 ? { hasTouch: true } : {}) }); watch(o.page); await go('', o.page);

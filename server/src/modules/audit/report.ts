@@ -1,17 +1,27 @@
 // The report of the audit history (#236) as its page shows it: the rows of the page asked for, in the words of describe.ts, and
-// what its filters offer. All of it is read in the transaction of the request; nothing here is markup.
+// what its filters offer. For the print the page has all the filter finds, for the file historyExport gives it entry by entry; both
+// carry the end of the history, whose check value shows later whether somebody wrote the history anew. Neither leaves out an entry:
+// what is too much is refused. The file has every value as the history keeps it: one of more than 4,000 characters is its
+// beginning, its length and its check value. Page and paper end a long value in "…" and count the lines of an entry they do not show. All of it is read in the transaction of the request; nothing here is markup.
 import { isHosted } from '../../activity/recent.ts';
 import { mayManageProtected } from '../../accounts/protected.ts';
 import { all, get, int, type Db } from '../../db/sqlite.ts';
 import { turn } from '../../lib/event-loop.ts';
 import { dayRange } from '../../lib/zone.ts';
+import { headOf, type Head } from '../../audit/chain.ts';
 import { textOrNull } from '../../stock/dto.ts';
 import type { ModuleMap } from '../registry.ts';
 import type { PageTexts } from '../../pages/texts.ts';
-import { Describer, type ShownEntry } from './describe.ts';
+import { Describer, type ShownEntry, type WholeEntry } from './describe.ts';
 import type { Kind } from './kinds.ts';
 import { nameIn, Names } from './names.ts';
-import { batchOf, historyEntries, tookOver, valuesOf, type By, type From, type More, type Start } from './read.ts';
+import { batchOf, everyEntry, historyEntries, tookOver, valuesIn, valuesOf, type By, type From, type HistoryFilter, type HistoryRow, type More, type Start } from './read.ts';
+
+/** The most entries on paper, and in a file. */
+export const PRINT_MOST = 2_000, FILE_MOST = 100_000;
+/** Why there is no print or no file: more entries than that, or a file too large to make, or no room for one now. */
+export const REFUSALS = ['print', 'file', 'size', 'busy'] as const;
+export type Refusal = (typeof REFUSALS)[number];
 
 /** What the address of the page asks for (modules/reports/query.ts). */
 export interface HistoryQuery extends Start {
@@ -25,6 +35,10 @@ export interface HistoryQuery extends Start {
     /** What was typed into the field of the item: its name or SKU */
     readonly find: string | null;
     readonly batch: number | null;
+    /** All of it on one page, to be printed */
+    readonly print: boolean;
+    /** The file that was asked for before was refused */
+    readonly refused: Refusal | null;
 }
 
 export interface Person {
@@ -52,6 +66,11 @@ export interface HistoryReport {
     readonly taken: boolean;
     /** How many entries the transaction asked for has; null: none was asked for */
     readonly inBatch: number | null;
+    /** The page has all the filter finds, to be printed */
+    readonly whole: boolean;
+    readonly refused: Refusal | null;
+    /** The last entry of the whole history; null while it is empty */
+    readonly end: Head | null;
 }
 
 export interface ReportOptions {
@@ -66,8 +85,8 @@ export interface ReportOptions {
     readonly signal?: AbortSignal;
 }
 
-/** The most characters of a value on the page. */
-const LONGEST = 300;
+/** The most characters of a value on the page, and on paper, where nobody can look further. */
+const LONGEST = 300, LONGEST_PRINT = 5_000;
 /** The most lines of an entry on the page. */
 const LINES = 200;
 /** After so many characters of values the event loop is free once: some 1,000 rows. */
@@ -128,13 +147,17 @@ function itemOf(db: Db, names: Names, { item, find }: HistoryQuery): Pick<Histor
     return found.length === 1 ? { item: found[0]!, found: null } : { item: null, found: found.slice(0, MOST) };
 }
 
+const filterOf = ({ from, to, by, kind, origin, batch }: HistoryQuery, zone: string, item: FoundItem | null): HistoryFilter =>
+    ({ range: from === null && to === null ? null : dayRange(zone, from, to), by, kind, from: origin, item: item?.id ?? null, batch });
+
 export async function historyReport(db: Db, query: HistoryQuery, { texts, modules, zone, ownZone, hosted = isHosted(), viewer, signal }: ReportOptions): Promise<HistoryReport> {
-    const { from, to, by, kind, origin, batch } = query, names = new Names(db, { texts, modules, hosted });
-    const { item, found } = itemOf(db, names, query);
-    const page = found !== null ? { rows: [], older: null, newer: null } : await historyEntries(db, {
-        range: from === null && to === null ? null : dayRange(zone, from, to), by, kind, from: origin, item: item?.id ?? null, batch,
-    }, query, signal);
-    const describer = new Describer({ texts, names, zone, zoneName: ownZone ? null : zone, longest: LONGEST, most: LINES, seesProtected: mayManageProtected(db, viewer, hosted) });
+    const { origin, batch } = query, names = new Names(db, { texts, modules, hosted });
+    const { item, found } = itemOf(db, names, query), filter = filterOf(query, zone, item);
+    const every = query.print && found === null ? await everyEntry(db, filter, PRINT_MOST, signal) : null;
+    const page: { readonly rows: Iterable<HistoryRow>; readonly older: More | null; readonly newer: More | null } = found !== null ? { rows: [], older: null, newer: null }
+        : every === null ? await historyEntries(db, filter, query, signal)
+        : { rows: every.values().map((entry) => ({ entry, entries: null, data: valuesOf(db, entry.id) })), older: null, newer: null };
+    const describer = new Describer({ texts, names, zone, zoneName: ownZone ? null : zone, longest: every === null ? LONGEST : LONGEST_PRINT, most: LINES, seesProtected: mayManageProtected(db, viewer, hosted) });
     const rows: ShownEntry[] = [], bounds = batch === null ? null : batchOf(db, batch);
     let read = 0;
     for (const row of page.rows) {
@@ -148,5 +171,23 @@ export async function historyReport(db: Db, query: HistoryQuery, { texts, module
     return {
         ...people(db, names), rows, older: page.older, newer: page.newer, item, found, taken: origin === 'taken' || rows.some((row) => row.taken) || tookOver(db),
         inBatch: batch === null ? null : bounds === null ? 0 : bounds.last - bounds.first + 1,
+        whole: every !== null, refused: query.print && found === null && every === null ? 'print' : query.refused, end: headOf(db),
     };
+}
+
+/** For the file: the entries, to be read once and inside the transaction. */
+export interface HistoryExport {
+    readonly entries: Iterable<WholeEntry>;
+    readonly item: FoundItem | null;
+    readonly end: Head | null;
+}
+/** null: more than FILE_MOST entries. 'choose': the text for the item found none, or several, which the page shows. */
+export async function historyExport(db: Db, query: HistoryQuery, { texts, modules, zone, hosted = isHosted(), viewer, signal }: Omit<ReportOptions, 'ownZone'>): Promise<HistoryExport | 'choose' | null> {
+    const names = new Names(db, { texts, modules, hosted }), { item, found } = itemOf(db, names, query);
+    if (found !== null) return 'choose';
+    const every = await everyEntry(db, filterOf(query, zone, item), FILE_MOST, signal);
+    if (every === null) return null;
+    const describer = new Describer({ texts, names, zone, zoneName: null, longest: Infinity, most: Infinity, plainTimes: true, seesProtected: mayManageProtected(db, viewer, hosted) });
+    const values = valuesIn(db);
+    return { entries: every.values().map((entry) => describer.whole({ entry, data: values(entry.id) })), item, end: headOf(db) };
 }

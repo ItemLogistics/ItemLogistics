@@ -15,7 +15,7 @@ export const ALEX: Who = { id: 1, username: 'alex', origin: 'page' }, SAM: Who =
 export const KEY: Who = { id: null, username: null, origin: 'api', key: { id: 3, name: 'shop' } }, CLI: Who = { id: null, username: null, origin: 'cli' };
 export const NOBODY: Who = { id: null, username: null, origin: 'page' };
 export const T0 = Date.UTC(2026, 5, 1, 12), MINUTE = 60_000;
-export const NO_QUERY: HistoryQuery = { from: null, to: null, by: null, kind: null, origin: null, item: null, find: null, batch: null, before: null, after: null };
+export const NO_QUERY: HistoryQuery = { from: null, to: null, by: null, kind: null, origin: null, item: null, find: null, batch: null, before: null, after: null, print: false, refused: null };
 
 export const about = (entityType: string | null, entityId: number | null, action = 'Updated', data: object = { name: 'Drill', rows: [] }): Addition => ({ action, entityType, entityId, data });
 /** A changed row of a table, about the thing of this type. */
@@ -48,4 +48,4 @@ export const report = (seed: Seed, query: Partial<HistoryQuery> = {}, { lang = '
 
 export const queryOf = (query: string): HistoryQuery => reportQuery(`http://node/Reports${query}`, { modules: allOn(), roles: ['Admin'], reconcile: true }, '2026-06-02').audit;
 export const page = (query: string, shown: HistoryReport, lang = 'en'): string =>
-    [...auditTab(context({ lang, roles: ['Admin'], path: '/Reports' }), queryOf(query), shown)].join('');
+    [...auditTab(context({ lang, roles: ['Admin'], path: '/Reports' }), queryOf(query), shown, T0)].join('');

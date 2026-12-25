@@ -319,6 +319,7 @@
     ],
     "routes": [
       "GET /Reports",
+      "GET /Reports?handler=ExportAuditCsv",
       "GET /Reports?handler=ExportCheckoutsCsv",
       "GET /Reports?handler=ExportCsv",
       "GET /Reports?handler=ExportJobsCsv",
@@ -335,6 +336,7 @@
       "reports/reports-activity",
       "reports/reports-barcodes-locations",
       "reports/reports-reconcile",
+      "reports/export-audit-csv",
       "reports/export-csv",
       "reports/export-checkouts-csv",
       "reports/export-jobs-csv",
@@ -401,10 +403,15 @@
     "module": "audit",
     "node": [
       "audit/events.ts",
+      "modules/reports/routes.ts",
       "modules/reports/tabs.ts"
     ],
-    "routes": [],
+    "routes": [
+      "GET /Reports",
+      "GET /Reports?handler=ExportAuditCsv"
+    ],
     "pages": [
+      "reports/reports",
       "settings/settings-modules"
     ]
   }

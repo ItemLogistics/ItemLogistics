@@ -51,7 +51,7 @@ ${g.steps([
 
 ${g.part(null, 'Printing and saving as a file')}
 <p>${g.w('Print')} prints the list as it is filtered, with all its pages. The active filter is printed above it.</p>
-<p>${g.w('Export CSV')} saves the list as a file for a spreadsheet. The button is there on ${g.w('Checked Out')}, ${g.w('Lost Items')} and ${g.w('Jobs')}. On ${g.w('Lost Items')} the search field does not change the file. The other reports have ${g.w('Export inventory (CSV)')}, which always saves all items, see ${g.see('csv')}.</p>
+<p>${g.w('Export CSV')} saves the list as a file for a spreadsheet. The button is there on ${g.w('Checked Out')}, ${g.w('Lost Items')} and ${g.w('Jobs')}. On ${g.w('Lost Items')} the search field does not change the file. While its module is on, an Admin can also save the ${g.w('Audit history')} with it. The other reports have ${g.w('Export inventory (CSV)')}, which always saves all items, see ${g.see('csv')}.</p>
 
 ${g.part(null, 'Switching the reports off')}
 <p>An Admin can switch the reports off under ${g.path('Settings', 'Modules', 'Reports')}. All reports then disappear, with the inventory export and the labels. Nothing is deleted, and the app keeps writing the activity log. The dashboard still shows the latest entries, and the window of a client still shows its checkouts.</p>`,

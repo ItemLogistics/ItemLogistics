@@ -10,8 +10,10 @@ export type TabName = 'stock' | 'checkout' | 'lost' | 'inventory' | 'kits' | 're
 export const REPORT_READERS = ['Admin', 'Manager', 'Viewer'] as const;
 
 /** The names of ?handler= on the page (routes/table.ts). */
-export const HANDLERS = ['ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'] as const;
+export const HANDLERS = ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'] as const;
 export type Handler = (typeof HANDLERS)[number];
+/** Who gets a file: who changed what is for an admin alone (#236). */
+export const readersOf = (handler: Handler | null): readonly string[] => (handler === 'ExportAuditCsv' ? ['Admin'] : REPORT_READERS);
 
 /** What decides which tabs a visitor has. */
 export interface Gates {
@@ -66,7 +68,7 @@ export const TABS: readonly Tab[] = [
     {
         // Who changed what is for an admin alone (#236)
         name: 'audit', title: ({ t }) => t('Audit history'), label: ({ t }) => t('Audit history'), icon: 'bi-shield-check',
-        shown: (g) => g.modules['audit'] === true && g.roles.includes('Admin'), export: 'ExportCsv',
+        shown: (g) => g.modules['audit'] === true && g.roles.includes('Admin'), export: 'ExportAuditCsv',
     },
     { name: 'valuation', title: ({ t }) => t('Inventory Valuation'), label: ({ t }) => t('Valuation'), icon: 'bi-cash-coin', shown: managed('cost'), export: 'ExportCsv' },
     { name: 'forecast', title: ({ t }) => t('Consumption Forecast'), label: ({ t }) => t('Forecast'), icon: 'bi-graph-down-arrow', shown: managed('forecast'), export: 'ExportCsv' },

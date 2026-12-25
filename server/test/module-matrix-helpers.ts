@@ -21,7 +21,7 @@ export const NOW = Date.UTC(2026, 11, 22, 12);
 
 /** The module of a handler of a page; those of the Reports page are off with it too. */
 export const HANDLER_MODULES: Readonly<Record<string, string>> = {
-    ExportJobsCsv: 'jobs',
+    ExportAuditCsv: 'audit', ExportJobsCsv: 'jobs',
     ...Object.fromEntries(Object.entries({ ...GET_HANDLERS, ...POST_HANDLERS }).flatMap(([name, { module }]) => (module === undefined ? [] : [[name, module]]))),
 };
 /** The tabs of the Settings page that come with a module. */

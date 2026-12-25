@@ -176,13 +176,15 @@ test('no secret, nothing made from it and no address with a token is in the hist
         report.push(res);
         path = /id="audit-older"[^>]* href="([^"]+)"/.exec(res)?.[1]!.replaceAll('&amp;', '&');
     }
-    const pages = report.join('\n');
-    assert.ok(pages.includes('Password changed (the value is not kept)') && pages.includes('Secret set (the value is not kept)'));
+    // What leaves the app: its print and its file
+    const pages = report.join('\n'), print = await app.read('/Reports?tab=audit&print=true'), csv = await app.read('/Reports?handler=ExportAuditCsv');
+    assert.ok(print.includes('data-print="true"') && csv.includes(',Last entry of the history,'));
+    for (const text of [pages, print, csv]) assert.ok(text.includes('Password changed (the value is not kept)') && text.includes('Secret set (the value is not kept)'));
 
     const history = JSON.stringify([rows(app.file, 'SELECT * FROM AuditEntries'), rows(app.file, 'SELECT Data FROM AuditValues')]), log = app.lines.join('\n');
     assert.ok(history.includes('https://ntfy.example.test:8443') && history.includes('https://hooks.example.test') && history.includes('https://stock.example'));
     assert.ok(secrets.size > 25);
-    for (const [where, text] of [['the history', history], ['its report', pages], ['the log', log]] as const) {
+    for (const [where, text] of [['the history', history], ['its report', pages], ['its print', print], ['its file', csv], ['the log', log]] as const) {
         assert.doesNotMatch(text, /mArK3r/i, where);
         assert.doesNotMatch(text, /h:|inv_[\w-]{5}/, where);
         for (const secret of secrets) for (const form of [secret, ...['hex', 'base64', 'base64url'].map((as) => createHash('sha256').update(secret).digest(as as 'hex')), Buffer.from(secret).toString('base64')])

@@ -1,7 +1,8 @@
 // Reads the audit history for its report (#236): a page of at most 100 rows, the newest entry first by its time, then by its
 // number, never the whole table. Every way of reading begins inside the period: by the thing, by the user or by the time alone,
 // each a walk along an index that has the time, so nothing is sorted. What has no index of its own (kind, origin, a key) is
-// compared on the way, and such a walk stops after WALK entries; the page then says where to go on.
+// compared on the way, and such a walk stops after WALK entries; the page then says where to go on. The print and the file
+// (everyEntry) read on to the end of the period, or stop where there are more entries than they may have.
 //
 // - An entry taken over from other data (TakenFrom) has numbers that mean other things there, so where a number decides, an item
 //   or an account, it does not count.
@@ -63,6 +64,10 @@ export interface EntryHead {
     readonly entityId: number | null;
     /** From other data (audit/carry.ts): its numbers mean nothing here */
     readonly taken: boolean;
+    /** What it was there, as stored; null for an entry of this data */
+    readonly takenFrom: string | null;
+    /** Its check value (audit/chain.ts) */
+    readonly hash: string;
 }
 export interface HistoryRow {
     readonly entry: EntryHead;
@@ -82,13 +87,13 @@ export interface HistoryPage {
     readonly newer: More | null;
 }
 
-const COLUMNS = '"Id", "At", "Batch", "UserId", "Username", "Origin", "ApiKeyId", "ApiKeyName", "Action", "EntityType", "EntityId", "TakenFrom" IS NOT NULL AS "Taken"';
+const COLUMNS = '"Id", "At", "Batch", "UserId", "Username", "Origin", "ApiKeyId", "ApiKeyName", "Action", "EntityType", "EntityId", "TakenFrom", "Hash"';
 const number = (value: unknown): number | null => (value === null ? null : Number(value));
 const text = (value: unknown): string | null => (value === null ? null : String(value));
 const headOf = (r: Row): EntryHead => ({
     id: Number(r['Id']), at: String(r['At']), batch: Number(r['Batch']), userId: number(r['UserId']), username: text(r['Username']), origin: String(r['Origin']),
     keyId: number(r['ApiKeyId']), keyName: text(r['ApiKeyName']), action: String(r['Action']), type: text(r['EntityType']), entityId: number(r['EntityId']),
-    taken: Number(r['Taken']) === 1,
+    taken: r['TakenFrom'] !== null, takenFrom: text(r['TakenFrom']), hash: String(r['Hash']),
 });
 
 type Direction = 'older' | 'newer';
@@ -228,7 +233,12 @@ function batchPage(db: Db, batch: number, { before, after }: Start): HistoryPage
     };
 }
 
-export const valuesOf = (db: Db, id: number): string | null => text(get(db, 'SELECT "Data" FROM "AuditValues" WHERE "EntryId" = ?', int(id))?.['Data'] ?? null);
+/** Reads the values of one entry after the other. */
+export function valuesIn(db: Db): (id: number) => string | null {
+    const find = db.prepare('SELECT "Data" FROM "AuditValues" WHERE "EntryId" = ?');
+    return (id) => text(find.get(int(id))?.['Data'] ?? null);
+}
+export const valuesOf = (db: Db, id: number): string | null => valuesIn(db)(id);
 
 export async function historyEntries(db: Db, filter: HistoryFilter, start: Start = FROM_THE_NEWEST, signal?: AbortSignal): Promise<HistoryPage> {
     if (filter.batch !== null) return batchPage(db, filter.batch, start);
@@ -243,6 +253,35 @@ export async function historyEntries(db: Db, filter: HistoryFilter, start: Start
     const before = after === null ? placeOf(db, start.before) : null;
     const { found, next } = await walk(db, filter, before, 'older', signal);
     return page(found, next, before === null ? null : { id: found[0]?.high ?? before.id, further: false });
+}
+
+/** The entries of one transaction from the last to the first, a part at a time. */
+function* batchParts(db: Db, { first, last }: { readonly first: number; readonly last: number }): Generator<EntryHead[]> {
+    for (let high = last; high >= first; high -= CHUNK)
+        yield (db.prepare(`SELECT ${COLUMNS} FROM "AuditEntries" WHERE "Id" BETWEEN ? AND ? ORDER BY "Id" DESC`).all(int(Math.max(first, high - CHUNK + 1)), int(high)) as Row[]).map(headOf);
+}
+function* walkParts(db: Db, filter: HistoryFilter): Generator<EntryHead[]> {
+    const sources = sourcesOf(filter);
+    for (let place: Place | null = null; ;) {
+        const entries = chunk(db, sources, filter.range, place, 'older');
+        yield entries.filter((entry) => matches(entry, filter));
+        if (entries.length < CHUNK) return;
+        place = entries.at(-1)!;
+    }
+}
+
+/** All the filter finds, the newest first and each entry on its own, also those of a large change; null when they are more than most. */
+export async function everyEntry(db: Db, filter: HistoryFilter, most: number, signal?: AbortSignal): Promise<readonly EntryHead[] | null> {
+    const bounds = filter.batch === null ? null : batchOf(db, filter.batch), found: EntryHead[] = [];
+    if (filter.batch !== null && bounds === null) return found;
+    if (bounds !== null && bounds.last - bounds.first >= most) return null;
+    for (const entries of bounds === null ? walkParts(db, filter) : batchParts(db, bounds)) {
+        for (const entry of entries) found.push(entry);
+        if (found.length > most) return null;
+        await turn();
+        signal?.throwIfAborted();
+    }
+    return found;
 }
 
 /** Whether a restore took entries over from other data. Such an entry has no index; the restore says it about the server. */

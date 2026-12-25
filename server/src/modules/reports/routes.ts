@@ -1,4 +1,4 @@
-// GET /Reports (alias /Reports/Index, HEAD by Hono), the Reports page and its four files (#65 step 9; Index.cshtml.cs
+// GET /Reports (alias /Reports/Index, HEAD by Hono), the Reports page and its five files (#65 step 9; Index.cshtml.cs
 // before): for Admin, Manager and Viewer, read only. ?handler= names a file (tabs.ts HANDLERS); with none, or with a
 // name the page does not have, the page answers, showing the tab of ?tab=. While the Reports module is off, the page and
 // its files are an empty 404 (lib/module-guard.ts).
@@ -23,6 +23,7 @@ import { today, zoneOfPage } from '../../lib/zone.ts';
 import { pageContext, requestShell, type PageContext, type PageDeps } from '../../pages/context.ts';
 import { markPage } from '../../pages/error-page.ts';
 import { pageHandler } from '../../pages/handlers.ts';
+import { pageTexts } from '../../pages/texts.ts';
 import { tokenHeaders } from '../../pages/headers.ts';
 import { partsResponse, renderParts, type Html } from '../../pages/html.ts';
 import { holderIn, inCheckByItem, type Holder } from '../../stock/check-places.ts';
@@ -31,11 +32,11 @@ import { pendingReconciliations } from '../../stock/kits.ts';
 import { placesAbove } from '../../stock/place-tree.ts';
 import { anyPiece, ownShelves, serialNumbers } from '../../stock/units.ts';
 import { language, roles, user } from '../../visitor.ts';
-import { historyReport } from '../audit/report.ts';
+import { historyExport, historyReport, type HistoryQuery, type Refusal } from '../audit/report.ts';
 import { kits } from '../kits/module.ts';
 import { read } from '../manifest.ts';
 import { enabledMap, isOn } from '../registry.ts';
-import { checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv } from './csv.ts';
+import { auditCsv, AuditRoom, checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv, type AuditFile, type Place } from './csv.ts';
 import { activityReport } from './data/activity.ts';
 import { checkoutList } from './data/checkout-list.ts';
 import { jobReport } from './data/jobs.ts';
@@ -44,8 +45,8 @@ import { clientNames } from './data/lookups.ts';
 import { lostReport, writtenOffReport } from './data/lost.ts';
 import { maintenanceReport } from './data/maintenance.ts';
 import { expiryReport, incompleteKits, stockReport, takeInventory } from './data/stock.ts';
-import { reportQuery, type ReportQuery } from './query.ts';
-import { HANDLERS, REPORT_READERS, type Gates, type Handler } from './tabs.ts';
+import { auditAsk, reportQuery, type ReportQuery } from './query.ts';
+import { HANDLERS, readersOf, type Gates, type Handler } from './tabs.ts';
 import { activityTab } from './view/activity.ts';
 import { auditTab } from './view/audit.ts';
 import { barcodesTab } from './view/barcodes.ts';
@@ -57,7 +58,7 @@ import { kitsTab } from './view/kits.ts';
 import { lostTab } from './view/lost.ts';
 import { maintenanceTab } from './view/maintenance.ts';
 import { forecastTab, valuationTab } from './view/money.ts';
-import { reportsBody, reportsFrame } from './view/page.ts';
+import { queryString, reportsBody, reportsFrame } from './view/page.ts';
 import { reconcileTab } from './view/reconcile.ts';
 import { stockTab } from './view/stock.ts';
 
@@ -101,7 +102,7 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
             return barcodesTab(ctx, { ...sheet, ...itemLabels(stockReport(await reportItems(db)), shared.sizes) });
         }
         case 'activity': return activityTab(ctx, query.activity, await activityReport(db, query.activity, { zone, signal }));
-        case 'audit': return auditTab(ctx, query.audit, await historyReport(db, query.audit, { texts, modules: ctx.modules, zone, ownZone: ctx.shell.tz === ctx.shell.zone, viewer, signal }));
+        case 'audit': return auditTab(ctx, query.audit, await historyReport(db, query.audit, { texts, modules: ctx.modules, zone, ownZone: ctx.shell.tz === ctx.shell.zone, viewer, signal }), now);
         case 'valuation': return valuationTab(ctx);
         case 'forecast': return forecastTab(ctx);
         case 'maintenance': return maintenanceTab(ctx, await maintenanceReport(db, day));
@@ -138,7 +139,25 @@ function filtersOf(given: Readonly<Record<string, string | number | boolean | nu
     };
 }
 
-async function download(c: Context, deps: PageDeps, access: DbAccess, handler: Handler, now: number): Promise<Response> {
+/** The file of the audit history with its place in memory, to be given back; else why there is none, or 'choose' (historyExport). */
+async function auditFile(db: Db, query: HistoryQuery, lang: string, room: AuditRoom, options: Parameters<typeof historyExport>[2]): Promise<{ readonly file: AuditFile; readonly item: number | null; readonly place: Place } | Refusal | 'choose'> {
+    const place = room.take();
+    if (place === null) return 'busy';
+    let size = 0;
+    try {
+        const whole = await historyExport(db, query, options);
+        if (whole === null) return 'file';
+        if (whole === 'choose') return whole;
+        const file = await auditCsv(whole.entries, whole.end, lang, options.signal);
+        if (file === null) return 'size';
+        size = file.size;
+        return { file, item: whole.item?.id ?? null, place };
+    } finally {
+        place.keep(size);
+    }
+}
+
+async function download(c: Context, deps: PageDeps, access: DbAccess, handler: Handler, now: number, room: AuditRoom): Promise<Response> {
     const { signal } = c.req.raw;
     const lang = language(c);
     const zone = zoneOfPage(requestShell(c));
@@ -148,10 +167,38 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
         stopWith(db, signal);
         return body(db, reportQuery(c.req.url, gatesOf(db, c), day));
     });
-    /** Sends the file once its entry is in the audit history: which list, its filters and its rows; else 503 and no file. */
-    const sendFile = async (kind: Parameters<typeof fileName>[0], parts: readonly string[], rows: number, { values, hidden }: ReturnType<typeof filtersOf> = {}): Promise<Response> =>
-        await exported(c, access, { values: { list: kind, ...values, rows }, ...(hidden === undefined ? {} : { hidden }) }) ?? csvDownload(c, fileName(kind, day), parts);
+    /** Sends the file once its entry is in the audit history: which list, its filters and its rows; else 503 and no file. done: the file is no longer needed. */
+    const sendFile = async (kind: Parameters<typeof fileName>[0], parts: readonly (string | Uint8Array)[], rows: number, { values, hidden }: ReturnType<typeof filtersOf> = {}, done = (): void => {}): Promise<Response> => {
+        let sent = false;
+        try {
+            const no = await exported(c, access, { values: { list: kind, ...values, rows }, ...(hidden === undefined ? {} : { hidden }) });
+            // Nobody reads the body of the answer to a HEAD
+            sent = no === null && c.req.method !== 'HEAD';
+            return no ?? csvDownload(c, fileName(kind, day), parts, done);
+        } finally {
+            if (!sent) done();
+        }
+    };
     switch (handler) {
+        case 'ExportAuditCsv': {
+            const found = await read(async (db, { audit }) => {
+                const { modules } = gatesOf(db, c);
+                if (modules['audit'] !== true) return null;
+                // The English texts, as the other files have them in every language
+                return { audit, made: await auditFile(db, audit, lang, room, { texts: pageTexts(deps.texts, 'en'), modules, zone, viewer: user(c)?.id ?? null, signal }) };
+            });
+            if (found === null) return empty(c, 404);
+            const { audit, made } = found;
+            // The page says why there is no file
+            if (typeof made === 'string') {
+                const refused: Record<string, string> = made === 'choose' ? {} : { refused: made };
+                return new Response(null, { status: 302, headers: { Location: `/Reports?${queryString({ tab: 'audit', ...auditAsk(audit), ...refused })}`, 'Content-Length': '0' } });
+            }
+            const { from, to, by, kind, origin, batch } = audit, who: Record<string, string | number> = by === null ? {} : by === 'server' ? { user: by } : 'key' in by ? { apiKey: by.key } : { user: by.account };
+            const { file, item, place } = made, done = (): void => place.keep(0);
+            signal.addEventListener('abort', done, { once: true });
+            return sendFile('audit', file.parts, file.rows, filtersOf(batch === null ? { from, to, ...who, kind, origin, item } : { batch }), done);
+        }
         case 'ExportCsv': {
             const { items, tags, serials } = await read(async (db) => ({ items: (await reportItems(db)).items, tags: await itemTags(db), serials: await serialNumbers(db) }));
             return sendFile('inventory', await inventoryCsv(items, tags, serials, signal), items.length);
@@ -176,10 +223,11 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
 }
 
 export function registerReportsRoutes(app: Hono, deps: PageDeps, now: () => number): void {
+    const room = new AuditRoom();
     app.get('/Reports', (c: Context) => {
-        const no = refused(c, deps.db, REPORT_READERS);
-        if (no !== null) return no;
         const handler = pageHandler(c, HANDLERS);
-        return handler === null ? page(c, deps, deps.db!, now()) : download(c, deps, deps.db!, handler, now());
+        const no = refused(c, deps.db, readersOf(handler));
+        if (no !== null) return no;
+        return handler === null ? page(c, deps, deps.db!, now()) : download(c, deps, deps.db!, handler, now(), room);
     });
 }

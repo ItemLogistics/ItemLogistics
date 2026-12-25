@@ -14,6 +14,7 @@ import { clockTime, today } from '../../lib/zone.ts';
 import { shortDate } from '../../pages/dates.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import { pictogramNames } from '../inventory/pictograms.ts';
+import { KINDS, type Kind } from './kinds.ts';
 import type { Names } from './names.ts';
 import type { EntryHead, From, HistoryRow } from './read.ts';
 
@@ -30,6 +31,8 @@ export interface Told {
     readonly longest: number;
     /** The most lines of an entry; the others are only counted, as a deleted item takes all its bookings along */
     readonly most: number;
+    /** Days in the values as 2026-03-02 and times as 2026-03-02 09:05 (UTC), for a file */
+    readonly plainTimes?: boolean;
     /** The reader may see the settings a hosted site keeps to its provider (accounts/protected.ts) */
     readonly seesProtected: boolean;
 }
@@ -57,6 +60,27 @@ export interface ShownEntry {
     readonly entries: number | null;
 }
 
+/** A line of an entry: a value with what it was and what it is, or a sentence, which is all in its field. */
+export interface Change {
+    readonly field: string;
+    readonly old: string | null;
+    readonly now: string | null;
+    /** The whole line in words */
+    readonly told: string;
+}
+/** An entry for a file: all of it, each part in a cell of its own. */
+export interface WholeEntry {
+    readonly head: EntryHead;
+    /** The account by its name; null for a key, the server itself and somebody not signed in */
+    readonly user: string | null;
+    readonly origin: string;
+    readonly action: string;
+    readonly thing: string | null;
+    readonly name: string | null;
+    /** To be read once */
+    readonly changes: Iterable<Change>;
+}
+
 /** The names of the things and of the server; a type that is not here is shown as it is. */
 const THINGS: Readonly<Record<string, string>> = {
     InventoryItem: N('Item'), Location: N('Location'), Category: N('Category'), Tag: N('Tag'), NumberTemplate: N('Number template'), Client: N('Client'),
@@ -69,6 +93,19 @@ const ORIGINS: Readonly<Record<From, string>> = {
 /** Where an entry comes from, in words. */
 export const originText = ({ t }: PageTexts, origin: string): string => (Object.hasOwn(ORIGINS, origin) ? t(ORIGINS[origin as From]) : origin);
 
+export function kindText({ t }: PageTexts, kind: Kind): string {
+    switch (kind) {
+        case 'stock': return t('Stock');
+        case 'items': return t('Items');
+        case 'catalogue': return t('Catalogue');
+        case 'clients': return t('Clients and vendors');
+        case 'accounts': return t('Accounts and sign-in');
+        case 'settings': return t('Settings');
+        case 'data': return t('Export and backup');
+        case 'server': return t('Server');
+    }
+}
+
 /** The secret columns that a person has a word for. A stamp goes with a password or a role, and an old key with the new one. */
 const SECRETS: Readonly<Record<string, string | null>> = {
     PasswordHash: N('Password'), SecurityStamp: null, KeyHash: N('Key'), PreviousKeyHash: null, Secret: N('Secret'),
@@ -79,7 +116,7 @@ const VALUES: Readonly<Record<string, string>> = {
     list: N('List'), rows: N('Rows'), show: N('Selection'), clientId: N('Client'), client: N('Client'), from: N('From'), to: N('To'), onlyOverdue: N('Overdue'),
     text: N('Search'), jobNumber: N('Job number'), item: N('Item'), file: N('File'), saved: N('Rows saved'), refused: N('Rows refused'), version: N('Version'),
     before: N('Version before'), migrations: N('Database changes'), added: N('New database changes'), channel: N('Channel'), status: N('Status'), change: N('Change'),
-    names: N('Names'), until: N('Valid until'), removed: N('Removed entries'), recipients: N('Recipients'),
+    user: N('User'), apiKey: N('API key'), kind: N('Kind'), origin: N('From where'), batch: N('Change'), names: N('Names'), until: N('Valid until'), removed: N('Removed entries'), recipients: N('Recipients'),
 };
 
 /** The columns that are no longer recorded, but are in older entries. */
@@ -95,6 +132,8 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
 };
 /** The Id of another row without a name beside it. */
 const NUMBERS = new Set(['KitCheckoutId']);
+/** The things behind the numbers of an event. */
+const NUMBERED: Readonly<Record<string, string>> = { item: 'InventoryItem', user: 'User', apiKey: 'ApiKey', batch: '' };
 /** The columns with the login name of an account. */
 const LOGINS = new Set(['Username', 'WrittenOffBy']);
 
@@ -106,7 +145,8 @@ const isRepeated = ({ action, username, at }: EntryHead, name: string, value: un
 const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === '';
 
 /** A line that is only put into words when it is shown. */
-type Line = () => string;
+type Line = () => Change;
+const sentence = (text: string): Change => ({ field: text, old: null, now: null, told: text });
 type Fields = Readonly<Record<string, unknown>>;
 const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
 const list = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
@@ -130,19 +170,39 @@ export class Describer {
     }
 
     entry({ entry, data, entries }: HistoryRow): ShownEntry {
-        const { t } = this.#o.texts, values = data === null ? null : readable(data);
-        const steps = list(values?.['steps']).filter((step) => typeof step === 'string');
-        const changes: string[] = [];
+        const values = data === null ? null : readable(data), changes: string[] = [];
         let more = 0;
-        for (const line of values === null ? [() => t('The values were erased.')] : this.#changes(entry, values)) {
-            if (changes.length < this.#o.most) changes.push(line());
+        for (const line of this.#lines(entry, values)) {
+            if (changes.length < this.#o.most) changes.push(line().told);
             else more++;
         }
         return {
             id: entry.id, at: entry.at, batch: entry.batch, user: this.#user(entry), origin: originText(this.#o.texts, entry.origin), taken: entry.taken,
-            action: [...new Set(steps.length > 0 ? steps : [entry.action])].map((step) => t(step)).join(', '),
-            thing: this.#thing(entry, values), changes, more, entries,
+            action: this.#action(entry, values), thing: this.#thing(entry, values), changes, more, entries,
         };
+    }
+
+    whole({ entry, data }: Pick<HistoryRow, 'entry' | 'data'>): WholeEntry {
+        const values = data === null ? null : readable(data);
+        return {
+            head: entry, user: this.#o.names.account(entry.username, entry.taken ? null : entry.userId), origin: originText(this.#o.texts, entry.origin),
+            action: this.#action(entry, values), thing: entry.type === null ? null : this.#kind(entry.type), name: this.#thing(entry, values)?.name ?? null,
+            changes: this.#lines(entry, values).map((line) => line()),
+        };
+    }
+
+    #action({ action }: EntryHead, values: Fields | null): string {
+        const steps = list(values?.['steps']).filter((step) => typeof step === 'string');
+        return [...new Set(steps.length > 0 ? steps : [action])].map((step) => this.#o.texts.t(step)).join(', ');
+    }
+
+    *#lines(entry: EntryHead, values: Fields | null): Generator<Line, undefined> {
+        if (values === null) yield () => sentence(this.#o.texts.t('The values were erased.'));
+        else yield* this.#changes(entry, values);
+    }
+
+    #kind(type: string): string {
+        return Object.hasOwn(THINGS, type) ? this.#o.texts.t(THINGS[type]!) : type;
     }
 
     #user({ userId, username, origin, keyName, taken }: EntryHead): string | null {
@@ -154,7 +214,7 @@ export class Describer {
     #thing({ type, entityId: id, taken }: EntryHead, values: Fields | null): ShownThing | null {
         const { names, texts: { t } } = this.#o;
         if (type === null || type === 'Server') return null;
-        const kind = Object.hasOwn(THINGS, type) ? t(THINGS[type]!) : type, then = typeof values?.['name'] === 'string' ? values['name'] : null;
+        const kind = this.#kind(type), then = typeof values?.['name'] === 'string' ? values['name'] : null;
         // Such a name is a text of ours: the "unknown name" of a failed sign-in
         if (id === null) return { kind, name: type === 'User' && then !== null ? t(then) : then, href: null };
         if (taken) return { kind, name: type === 'User' ? names.account(then) : then, href: null };
@@ -192,19 +252,24 @@ export class Describer {
         // First what changed of the thing itself, then what belongs to it
         for (const row of rows) if (row['table'] === own) yield* this.#row(entry, row, secret);
         for (const row of rows) if (row['table'] !== own) yield* this.#row(entry, row, secret);
-        if (unlinked > 0) yield () => tn(unlinked, '{0} checkout no longer points to it', '{0} checkouts no longer point to it');
-        if (erased !== null) yield () => tn(erased, 'The values of {0} entry were erased', 'The values of {0} entries were erased');
+        if (unlinked > 0) yield () => sentence(tn(unlinked, '{0} checkout no longer points to it', '{0} checkouts no longer point to it'));
+        if (erased !== null) yield () => sentence(tn(erased, 'The values of {0} entry were erased', 'The values of {0} entries were erased'));
         for (const [name, value] of Object.entries(events)) if (!isEmpty(value) && !(Array.isArray(value) && value.length === 0)) yield () => this.#fact(entry, name, value);
-        for (const name of Object.keys(hidden)) yield () => t('{0} (the value is not kept)', this.#factName(name));
+        for (const name of Object.keys(hidden)) yield () => sentence(t('{0} (the value is not kept)', this.#factName(name)));
+    }
+
+    #numbered(type: string, id: number): string | null {
+        const { names } = this.#o;
+        return (type === 'User' ? names.account(null, id) : names.today(type, id)) || null;
     }
 
     #factName(name: string): string {
         return Object.hasOwn(VALUES, name) ? this.#o.texts.t(VALUES[name]!) : name;
     }
 
-    #fact(entry: EntryHead, name: string, value: unknown): string {
+    #fact(entry: EntryHead, name: string, value: unknown): Change {
         const { texts, names } = this.#o, { t } = texts;
-        if (name === 'more' && Number.isSafeInteger(value)) return t('{0} more failed sign-ins', value as number);
+        if (name === 'more' && Number.isSafeInteger(value)) return sentence(t('{0} more failed sign-ins', value as number));
         const word = (): string => {
             if (name === 'list') switch (value) {
                 case 'inventory': return t('Inventory');
@@ -212,6 +277,7 @@ export class Describer {
                 case 'jobs': return t('Jobs');
                 case 'lost': return t('Lost Items');
                 case 'written-off': return t('Written-Off Items');
+                case 'audit': return t('Audit history');
                 case 'client': return t('Checkouts of the client');
                 case 'summary': return t('Summary');
             }
@@ -225,9 +291,15 @@ export class Describer {
             if (name === 'onlyOverdue') return t('yes');
             if (name === 'until' || name === 'from' || name === 'to') return this.#day(value);
             if (name === 'clientId' && Number.isSafeInteger(value)) return entry.taken ? `#${String(value)}` : names.client(value as number);
+            // What the audit history itself was narrowed down to
+            if (name === 'kind' && (KINDS as readonly unknown[]).includes(value)) return kindText(texts, value as Kind);
+            if (name === 'origin') return originText(texts, String(value));
+            if (name === 'user' && value === 'server') return t('Server');
+            if (Object.hasOwn(NUMBERED, name) && Number.isSafeInteger(value)) return (entry.taken ? null : this.#numbered(NUMBERED[name]!, value as number)) ?? `#${String(value)}`;
             return this.#plain(value);
         };
-        return `${this.#factName(name)}: ${word()}`;
+        const field = this.#factName(name), now = word();
+        return { field, old: null, now, told: `${field}: ${now}` };
     }
 
     /** The lines of a changed row, in the order of its columns in the list. secret: of its values only that they changed; the key of a setting is its name. */
@@ -242,14 +314,16 @@ export class Describer {
             // The name of the account is beside its Id
             if (label === null || label === undefined || (table === 'StockMovements' && 'new' in row && isRepeated(entry, name, now[name])) || (name === 'UserId' && (old['Username'] ?? now['Username']) !== undefined)) continue;
             if (name in hidden) {
-                yield () => (hidden[name] === 'set' ? t('{0} set (the value is not kept)', t(label)) : hidden[name] === 'removed' ? t('{0} removed (the value is not kept)', t(label))
+                yield () => sentence(hidden[name] === 'set' ? t('{0} set (the value is not kept)', t(label)) : hidden[name] === 'removed' ? t('{0} removed (the value is not kept)', t(label))
                     : t('{0} changed (the value is not kept)', t(label)));
                 continue;
             }
             const from = old[name], to = now[name], shown = (value: unknown): string => (secret && name !== 'Key' ? '…' : this.#value(entry, table, name, value));
-            if (!isEmpty(from) && !isEmpty(to)) yield () => t('{0}: {1} → {2}', t(label), shown(from), shown(to));
-            else if (!isEmpty(to)) yield () => t('{0}: set to {1}', t(label), shown(to));
-            else if (!isEmpty(from)) yield () => t('{0}: {1} removed', t(label), shown(from));
+            if (isEmpty(from) && isEmpty(to)) continue;
+            yield () => {
+                const field = t(label), old = isEmpty(from) ? null : shown(from), next = isEmpty(to) ? null : shown(to);
+                return { field, old, now: next, told: old === null ? t('{0}: set to {1}', field, next!) : next === null ? t('{0}: {1} removed', field, old) : t('{0}: {1} → {2}', field, old, next) };
+            };
         }
     }
 
@@ -274,21 +348,28 @@ export class Describer {
 
     #plain(value: unknown): string {
         if (Array.isArray(value)) return this.#short(value.map(String).join(', '));
-        // The beginning of a text that was too long to keep
-        if (isObject(value)) return typeof value['cut'] === 'string' ? this.#short(`${value['cut']}…`) : this.#short(JSON.stringify(value));
+        if (isObject(value)) return typeof value['cut'] === 'string' ? this.#cut(value['cut'], value) : this.#short(JSON.stringify(value));
         if (typeof value === 'number' && !Number.isInteger(value)) return new Intl.NumberFormat(this.#o.texts.lang, { useGrouping: false, maximumFractionDigits: 20 }).format(value);
         return this.#short(String(value));
     }
 
+    /** The beginning of a text that was too long to keep, and what tells it from another one with the same beginning. */
+    #cut(beginning: string, { length, sha256 }: Fields): string {
+        if (!Number.isSafeInteger(length) || typeof sha256 !== 'string') return this.#short(`${beginning}…`);
+        const sum = this.#o.plainTimes === true ? sha256 : sha256.slice(0, 12);
+        return `${this.#short(beginning).replace(/…$/, '')}… (${this.#o.texts.t('{0} characters, check value {1}', length as number, sum)})`;
+    }
+
     #day(value: unknown): string {
-        const day = /^(\d{4}-(?:0[1-9]|1[0-2])-\d\d)/.exec(String(value));
-        return day === null ? this.#plain(value) : shortDate(this.#o.texts, day[1]!);
+        const day = /^(\d{4}-(?:0[1-9]|1[0-2])-\d\d)/.exec(String(value))?.[1];
+        return day === undefined ? this.#plain(value) : this.#o.plainTimes === true ? day : shortDate(this.#o.texts, day);
     }
 
     #time(value: unknown): string {
-        const { texts, zone, zoneName } = this.#o;
+        const { texts, zone, zoneName, plainTimes } = this.#o;
         try {
-            const { ms } = moment(value);
+            const { ms, key } = moment(value);
+            if (plainTimes === true) return `${key.slice(0, 16)} (UTC)`;
             return `${shortDate(texts, today(zone, ms))} ${clockTime(zone, ms)}${zoneName === null ? '' : ` (${zoneName})`}`;
         } catch {
             return this.#plain(value);
