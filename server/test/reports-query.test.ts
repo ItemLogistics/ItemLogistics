@@ -66,7 +66,7 @@ test('the checkouts show what is out unless one other state is named', () => {
 });
 
 test('people, installed parts and what is in check are lists of their own, by name in any case and without a period (#11)', () => {
-    for (const [text, show] of [['People', 'People'], ['people', 'People'], ['INSTALLED', 'Installed'], ['inCheck', 'InCheck'], ['%20installed%20', 'Installed']] as const) {
+    for (const [text, show] of [['People', 'People'], ['people', 'People'], ['INSTALLED', 'Installed'], ['expectedback', 'ExpectedBack'], ['inCheck', 'InCheck'], ['%20installed%20', 'Installed']] as const) {
         assert.deepEqual(checkouts(`?show=${text}`), { ...OUT, show }, text);
         assert.deepEqual(checkouts(`?show=${text}&from=2026-01-01&to=2026-01-02&client=4&q=a`), { ...OUT, show, clientId: 4, text: 'a' }, text);
         assert.equal(checkouts(`?show=${text}&overdue=true`).onlyOverdue, show === 'People', text);

@@ -193,3 +193,60 @@ test('a client marked with the arrow keys is chosen by Enter, and is not looked 
     t.type(t.who, [['Enter', 150]]);
     assert.deepEqual([t.asked.length, t.scans.waiting()], [before, 0]);
 });
+
+// ── "Stays there" or "Comes back" ──
+const all = el => [el, ...el.children.flatMap(all)];
+/** The question above the button that books: hidden, or its two answers. choose(true): "Comes back" */
+const answers = t => { const fields = all(t.box).filter(el => 'data-comes-back' in el.attributes), field = value => fields.find(el => el.attributes['data-comes-back'] === String(value));
+    const box = all(t.box).find(el => el.attributes.role === 'radiogroup');
+    return { box, field, open: () => !box.classList.contains('d-none'), chosen: () => fields.filter(el => el.checked).map(el => el.attributes['data-comes-back']), choose: value => (field(value).listeners.change || []).forEach(listener => listener({})) }; };
+const asking = (found, more) => (found.machine ? { machine: { ...found.machine, asks: true, ...more } } : { ...found, unit: { ...found.unit, asks: true, ...more } });
+// What was sent, and the refusals of the server, in their order; after them it books
+const booking = (codes, ...refusals) => { const t = page(codes), sent = []; t.page.apiFetch = (url, options) => { sent.push(JSON.parse(options.body)); const no = refusals.shift();
+    return Promise.resolve(no ? { ok: false, status: 400, text: () => Promise.resolve(JSON.stringify(no)) } : { ok: true, json: () => Promise.resolve({ kitsBack: [] }) }); }; return { ...t, sent }; };
+
+test('with a client the parts are asked about once for the whole list, nothing is chosen beforehand, and the answer is sent', async () => {
+    for (const [code, found] of [['L1', asking(laptop)], ['PC-1', asking(pc)]]) for (const value of [false, true]) {
+        const t = booking({ [code]: found }), q = answers(t);
+        assert.equal(q.open(), false, 'no machine is the target');
+        t.type(t.who, scanned(code)); await done(t);
+        assert.equal(q.open(), false, 'no part yet');
+        for (const part of ['RAM', 'RAM', 'S1']) t.scans.code(part); await t.scans.settled();
+        assert.deepEqual([q.open(), q.chosen(), t.button('send').disabled], [true, [], true]);
+        assert.match(q.box.textContent, /^Do the parts stay there or come back\?Stays thereComes back$/);
+        t.click('send'); await done(t);
+        assert.equal(t.sent.length, 0);
+        q.choose(value);
+        assert.deepEqual([q.chosen(), t.button('send').disabled], [[String(value)], false]);
+        t.click('send'); await done(t);
+        assert.deepEqual([t.sent.length, t.sent[0].comesBack, t.sent[0].rows.length], [1, value, 2]);
+        assert.deepEqual([q.open(), target(t)], [false, null]);
+    }
+});
+
+test('not asked for what is used up, nor when the machine does not say so; another machine asks anew', async () => {
+    const paste = { ...ram, id: 8, name: 'Paste', sku: 'PASTE', itemType: 0 }, t = booking({ L1: asking(laptop), 'PC-1': asking(pc), PASTE: paste }), q = answers(t);
+    t.type(t.who, scanned('L1')); await done(t);
+    t.scans.code('PASTE'); await t.scans.settled();
+    assert.deepEqual([q.open(), t.button('send').disabled], [false, false]);
+    t.scans.code('RAM'); await t.scans.settled(); q.choose(true);
+    t.click('unplace');
+    assert.equal(q.open(), false);
+    t.type(t.who, scanned('PC-1')); await done(t);
+    assert.deepEqual([q.open(), q.chosen(), t.button('send').disabled], [true, [], true]);
+    const quiet = booking(); quiet.type(quiet.who, scanned('PC-1')); await done(quiet);
+    quiet.scans.code('RAM'); await quiet.scans.settled();
+    assert.equal(answers(quiet).open(), false);
+    quiet.click('send'); await done(quiet);
+    assert.ok(!('comesBack' in quiet.sent[0]));
+});
+
+test('the machine went to a client while the list was open: the refusal asks, and the answer is a new request', async () => {
+    const t = booking({}, { row: null, error: 'Do the parts stay there or come back?', asks: true }), q = answers(t);
+    t.type(t.who, scanned('L1')); await done(t);
+    t.scans.code('RAM'); await t.scans.settled();
+    t.click('send'); await done(t);
+    assert.deepEqual([q.open(), t.button('send').disabled, t.messages.at(-1), t.rows().length], [true, true, 'Nothing was saved: Do the parts stay there or come back?', 1]);
+    q.choose(false); t.click('send'); await done(t);
+    assert.deepEqual([t.sent.length, t.sent[1].comesBack, t.sent[0].requestId === t.sent[1].requestId], [2, false, false]);
+});

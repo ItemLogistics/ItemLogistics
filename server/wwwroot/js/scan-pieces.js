@@ -20,7 +20,7 @@ window.scanPieces = (function () {
     }
     function choice(group) {
         return { id: group.id, ids: group.ids, check: group.check, installed: group.installed, checkedOutBy: group.checkedOutBy, checkedOutAt: group.checkedOutAt, jobNumber: group.jobNumber, quantity: 1,
-            label: group.check ? t('It was in check at {0}', checkPlace(group) || '-') : t('This is the one from {0}', group.installed ? group.installed.machine : group.checkedOutBy) };
+            label: group.check ? t('It was in check at {0}', checkPlace(group) || '-') : t('This is the one from {0}', group.installed ? machineChoice(group.installed) : group.checkedOutBy) };
     }
     // Parts that stay with a client in a machine (#11): they are out for years, so a row means them only when they are chosen
     function stays(group) { return !!group.installed && group.installed.stays; }
@@ -64,20 +64,22 @@ window.scanPieces = (function () {
 
     // Where a free piece is when nobody has chosen it. Only the server knows it (server/src/stock/unit-places.ts): unit.canBe
     // { there, records, lost } is every place it can be, and without that it is certainly on the shelf. sure: the group of its only place, or
-    // null for the shelf; not there when it can be at several. problem: it can only be lost, or which is it? open: the other rows
+    // null for the shelf; not there when it can be at several. held: the same, also when it is in one machine for certain, but either one of the
+    // parts that stay there or one of those that come back. problem: it can only be lost, or which is it? open: the other rows
     // of the list say where some pieces come from (row.told), so only the server can say what is left for this one, and it asks if it must
     function where(row, groups) {
         var item = row.item, unit = item.unit, can = unit.canBe;
         if (!can) return { sure: null };
         var of = groups.filter(function (g) { return can.records.some(function (id) { return id === g.id || !!g.ids && g.ids.indexOf(id) >= 0; }); });
-        if (of.length === 1 && !can.there && !can.lost) return { sure: of[0], of: of };
+        if (of.length === 1 && !can.there && !can.lost) return { sure: of[0], held: of[0], of: of };
         if (!of.length && !can.there && can.lost) return { problem: isLost(unit) };
-        return { of: of, open: !!row.told, problem: question(item) };
+        var isOne = of.length && !can.there && !can.lost && of.every(function (g) { return g.installed && of[0].installed && scanMachines.key(g.installed) === scanMachines.key(of[0].installed); });
+        return { of: of, held: isOne ? of[0] : null, open: !!row.told, problem: question(item) };
     }
     // Why a free piece is not on the shelf, when there is only one other place for it: nothing is asked then. null: it may be there, or at several
     function away(item) {
         var is = where({ item: item }, scanListCore.groupsOf(item));
-        return is.sure ? heldBy(item.unit, is.sure) : is.sure === undefined && !is.of ? is.problem : null;
+        return is.held ? heldBy(item.unit, is.held) : is.sure === undefined && !is.of ? is.problem : null;
     }
     function question(item) { return t('Some pieces of {0} are out without a serial number. Choose where S/N {1} was.', item.name, item.unit.serialNumber); }
     // What a row says when only the server knows where its piece comes from. holder: of the only other place, if there is just one
@@ -97,7 +99,7 @@ window.scanPieces = (function () {
         out.record = chosen;
         if (chosen && !chosen.id) return out;
         if (chosen) out.problem = heldBy(unit, chosen);
-        else if (is.sure) out.problem = heldBy(unit, is.sure);
+        else if (is.held) out.problem = heldBy(unit, is.held);
         else if (is.open) out.text = openText(ask, scanMachines.holder);
         else {
             out.problem = is.problem;

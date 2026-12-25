@@ -68,9 +68,9 @@ window.machineForm = (function () {
 
     // "Client's machine" beside "Where to", and its form in the place of that field (scan-list.js). An unknown number scanned or typed
     // there opens it too. While it is open the list cannot be booked: nobody has said yet where it goes. list: { who, whoId, label, person,
-    // look, into, byHand(), failed, busy(), target(), set(machine), search(), draw() }
+    // look, into, byHand(), failed, busy(), target(), set(machine), search(), draw(), rows(), send, changed() }
     function whereTo(list) {
-        var form = null, shown = null, open = button(list.look.btn + ' px-3', t("Client's machine"), 'bi-pc-display', { 'data-new-machine': true });
+        var back = partsInto.question(list), form = null, shown = null, open = button(list.look.btn + ' px-3', t("Client's machine"), 'bi-pc-display', { 'data-new-machine': true });
         var head = h('div', { class: 'd-flex align-items-center justify-content-between gap-2 mt-2 mb-1' });
         list.label.replaceWith(head);
         list.label.className = 'form-label fs-6 fw-semibold mb-0';
@@ -120,7 +120,7 @@ window.machineForm = (function () {
             form.focus();
         }
         return {
-            isOpen: function () { return !!form; },
+            isOpen: function () { return !!form || back.isOpen(); },
             // An unknown number (scan-several.js). False if there is another one in the form, or if it is known by now where the list goes
             ask: function (number, isTyped) {
                 if (form || isSet(list.target())) return false;
@@ -132,6 +132,7 @@ window.machineForm = (function () {
             draw: function () {
                 var target = list.target(), client = target !== shown && clientOf(target);
                 shown = target;
+                back.draw();
                 if (form && (isSet(target) || list.busy() || client && form.sendsFor() && form.sendsFor() !== client.id)) close();
                 else if (form && client) form.setClient(client);
                 open.classList.toggle('d-none', isSet(target) || !!form || !!list.busy());
@@ -284,7 +285,7 @@ window.machineForm = (function () {
                 asked = number.value;
                 go.disabled = true;
                 var choices = q.ask === 'product' ? [answer(t('Add anyway'), { sameOnEvery: true }), not] : q.choices.map(function (c) {
-                    var text = !c.recordId ? t('It was on the shelf') + (c.holder ? ' · ' + c.holder : '') : c.check ? t('It was in check at {0}', c.holder) : t('This is the one from {0}', c.holder);
+                    var text = !c.recordId ? t('It was on the shelf') + (c.holder ? ' · ' + c.holder : '') : c.check ? t('It was in check at {0}', c.holder) : t('This is the one from {0}', machineChoice({ machine: c.holder, comesBack: c.comesBack }));
                     return answer(text + (c.quantity > 1 ? ' (x' + c.quantity + ')' : ''), { recordId: c.recordId });
                 });
                 question.replaceChildren(h('div', { class: 'il-note il-note-alarm mt-2' }, h('div', null, h('p', { class: 'mb-2' }, h('b', { class: 'text-break' }, number.value.trim()), ' ', q.error),

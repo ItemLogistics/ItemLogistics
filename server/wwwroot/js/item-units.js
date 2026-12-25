@@ -378,7 +378,7 @@
     function rowHtml(w, u) {
         const name = esc(serialText({ unit: u })), said = w.said.get(u.id), open = w.open?.id === u.id ? w.open : null;
         const button = (act, text, more = '') => `<button type="button" class="btn il-btn" data-act="${act}"${more}>${text}</button>`;
-        const offers = (u.state === 'free' && w.offers.get(u.id) || []).map(o => button('link', `${esc(o.check ? t('It was in check at {0}', o.holder) : t('This is the one from {0}', o.holder))}${o.quantity > 1 ? ` (x${o.quantity})` : ''}`, ` data-record="${o.recordId}"`));
+        const offers = (u.state === 'free' && w.offers.get(u.id) || []).map(o => button('link', `${esc(o.check ? t('It was in check at {0}', o.holder) : t('This is the one from {0}', machineChoice({ machine: o.holder, comesBack: o.comesBack })))}${o.quantity > 1 ? ` (x${o.quantity})` : ''}`, ` data-record="${o.recordId}"`));
         if (offers.length && w.item.availableQuantity > 0) offers.unshift(button('shelf', t('It was on the shelf')));
         return `<div class="il-out" data-piece="${u.id}"><div class="il-out-say">
             <p><b>${name}</b> <span data-state="${u.state}">${unitState(u)}</span>

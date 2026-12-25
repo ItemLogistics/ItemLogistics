@@ -1,11 +1,11 @@
 // What the reads and the answers of the bookings say about parts in machines (#11, read only): the machine of a record and where
 // it is (installed), what is in a machine (inside), and the machines of a client. There is nothing of it in an answer while
-// nothing is installed.
+// nothing is installed. A machine has asks when parts that go into it now need the answer whether they stay or come back.
 import type { Db } from '../db/sqlite.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import type { RecordRow } from './dto.ts';
 import {
-    clientMachineById, filledWith, installedRecords, machinesOfClient, partCount, partsIn, stays, whereIs, type ClientMachine, type MachineRef, type Part, type Where, type Whereabouts,
+    clientMachineById, comesBack, filledWith, installedRecords, machinesOfClient, needsAnswer, partCount, partsIn, pieceNeedsAnswer, stays, whereIs, type ClientMachine, type MachineRef, type Part, type Where, type Whereabouts,
 } from './machines.ts';
 import { locationIn, placesAbove, type Above } from './place-tree.ts';
 import type { Installed } from './where-text.ts';
@@ -27,7 +27,7 @@ export function installedJson(record: RecordRow, where: Where, above: Above): { 
     const ref = record.installedIn;
     if (ref === null) return {};
     const at = where(ref);
-    return { installed: { ...machineAt(ref, record.checkedOutBy, at, above), stays: stays(record, at) } };
+    return { installed: { ...machineAt(ref, record.checkedOutBy, at, above), stays: stays(record, at), ...(!record.isLost && comesBack(record, at) ? { comesBack: true } : {}) } };
 }
 
 /** The same for the one record a booking answers with. */
@@ -42,16 +42,28 @@ export function installedPieces(db: Db, units: readonly number[], where: Where, 
 /** What is in a machine: a row can stand for several records, so it names none, and nothing is booked from it. */
 export const insideJson = (parts: readonly Part[]): Json[] => parts.map((part) => ({
     itemId: part.itemId, name: part.name, ...(part.unit === null ? {} : { serialNumber: part.unit.serialNumber, unitId: part.unit.id }), quantity: part.quantity,
-    ...(part.lost ? { lost: true } : {}), ...(part.parts.length === 0 ? {} : { inside: insideJson(part.parts) }),
+    ...(part.lost ? { lost: true } : {}), ...(part.comesBack ? { comesBack: true } : {}), ...(part.parts.length === 0 ? {} : { inside: insideJson(part.parts) }),
 }));
 
-export const machineJson = ({ ref, name, number, client }: ClientMachine): { readonly [name: string]: Json } =>
-    ({ id: ref.id, name, number, client: client === null ? null : { ...client } });
+/** asks beside machines in an answer (needsAnswer). */
+function asksJson(db: Db, where: Where): (ref: MachineRef) => { readonly asks?: true } {
+    const asks = needsAnswer(db, where);
+    return (ref) => (asks(ref) ? { asks: true } : {});
+}
+
+/** The same beside numbered pieces, by their open records. */
+export function pieceAsksJson(db: Db, where: Where): (record: RecordRow | null, inCheck: boolean) => { readonly asks?: true } {
+    const asks = pieceNeedsAnswer(db, where);
+    return (record, inCheck) => (asks(record, inCheck) ? { asks: true } : {});
+}
+
+export const machineJson = (db: Db, { ref, name, number, client }: ClientMachine): { readonly [name: string]: Json } =>
+    ({ id: ref.id, name, number, client: client === null ? null : { ...client }, ...asksJson(db, (at) => whereIs(db, at))(ref) });
 
 /** The machines of clients a scanned number stands for, each with the number of its parts. */
-export const scannedMachines = (db: Db, machines: readonly ClientMachine[]): Json[] => machines.map((machine) => ({ ...machineJson(machine), parts: partCount(db, machine.ref) }));
+export const scannedMachines = (db: Db, machines: readonly ClientMachine[]): Json[] => machines.map((machine) => ({ ...machineJson(db, machine), parts: partCount(db, machine.ref) }));
 
-const withInside = (db: Db, machine: ClientMachine): Json => ({ ...machineJson(machine), inside: insideJson(partsIn(db, machine.ref)) });
+const withInside = (db: Db, machine: ClientMachine): Json => ({ ...machineJson(db, machine), inside: insideJson(partsIn(db, machine.ref)) });
 
 /** A client's machine with what is in it; null: it is gone. */
 export function clientMachineStatus(db: Db, id: number): Json {

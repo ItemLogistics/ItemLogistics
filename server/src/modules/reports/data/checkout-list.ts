@@ -7,8 +7,8 @@
 // A part in a machine (#11) is never overdue either, and in a list of its own, by machine; the list of what is out leaves it out.
 // Its row says where the machine is now, and has the client who has that. withInstalled: with a client, the parts in the machines
 // the client has now are listed too, as the report wants it. One that came out again is found without a client only: nobody
-// stored where its machine was then.
-import type { Db } from '../../../db/sqlite.ts';
+// stored where its machine was then. Those expected back from the client have a list of their own as well.
+import { get, type Db } from '../../../db/sqlite.ts';
 import { ascending, descending } from '../../../lib/collate.ts';
 import { containsIgnoreCase } from '../../../lib/dotnet-case.ts';
 import { inTurns, sortInTurns } from '../../../lib/event-loop.ts';
@@ -19,12 +19,12 @@ import { isOverdueAfter } from '../../../stock/due.ts';
 import { byCulture } from '../../../stock/item-row.ts';
 import { kitCheckouts } from '../../../stock/kits.ts';
 import { machineAt } from '../../../stock/machine-status.ts';
-import { installedByItem, machinesLater, type Where } from '../../../stock/machines.ts';
+import { asksBack, comesBack, installedByItem, machinesLater, type Where } from '../../../stock/machines.ts';
 import { clientMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
 import { placesAbove } from '../../../stock/place-tree.ts';
 import type { Installed } from '../../../stock/where-text.ts';
 import { sumOf } from '../../dashboard/summary.ts';
-import { isOpen, type CheckoutShow } from '../query.ts';
+import { isInstalled, isOpen, type CheckoutShow } from '../query.ts';
 import { clientIdOf, clientNames, itemNames } from './lookups.ts';
 
 export interface CheckoutFilter {
@@ -68,6 +68,8 @@ export interface CheckoutRow {
     readonly serial: string | null;
     /** The machine it is in, or was, and where that is now; null: it was in none */
     readonly installed: Omit<Installed, 'stays'> | null;
+    /** It is in there now, and expected back from the client who has the machine */
+    readonly expectedBack: boolean;
     /** The name of that machine; of one that was deleted since only this is left */
     readonly machine: string | null;
 }
@@ -87,7 +89,7 @@ export interface ListOptions {
 export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && row.standing !== 'In check' && row.installed === null && isOverdueAfter(row.daysOut);
 
 const STANDINGS: Readonly<Record<Exclude<CheckoutShow, 'All'>, Standing>> = {
-    Out: 'Checked out', People: 'Checked out', InCheck: 'In check', Installed: 'Installed', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used',
+    Out: 'Checked out', People: 'Checked out', InCheck: 'In check', Installed: 'Installed', ExpectedBack: 'Installed', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used',
 };
 /** The standing of a state, the untranslated text. */
 export const standingOf = (state: Exclude<CheckoutShow, 'All'>): Standing => STANDINGS[state];
@@ -130,10 +132,18 @@ export async function installedPieces(db: Db, clientId: number | null, machines:
     return { all, here: sumOf((await installedWith(clientId, machines)).filter((r) => standing(r) === 'Installed').map((r) => r.quantity)) };
 }
 
+/** Whether the list of what is expected back is offered: while the question is asked, or something is. installed: how many pieces are in machines. */
+export async function offersExpected(db: Db, installed: number, { where, records }: InMachines): Promise<boolean> {
+    if (asksBack(db)) return true;
+    return installed > 0 && get(db, `SELECT 1 FROM "CheckoutRecords" AS "r" WHERE "r"."ComesBack" = 1 AND "r"."CheckedInAt" IS NULL
+        AND ("r"."InstalledInUnitId" IS NOT NULL OR "r"."InstalledInClientMachineId" IS NOT NULL) LIMIT 1`) !== undefined
+        && (await records()).some((r) => standing(r) === 'Installed' && comesBack(r, where(r.installedIn!)));
+}
+
 export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, unknown, holder = holderInEnglish, machines = inMachines(db) }: ListOptions): Promise<CheckoutRow[]> {
     const { show, clientId, text } = filter;
     const { where } = machines;
-    const records = clientId === null ? await (show === 'Installed' ? machines.records() : isOpen(show) ? activeCheckouts(db) : allCheckouts(db))
+    const records = clientId === null ? await (isInstalled(show) ? machines.records() : isOpen(show) ? activeCheckouts(db) : allCheckouts(db))
         : [...clientCheckouts(db, clientId), ...(filter.withInstalled ? await installedWith(clientId, machines) : [])];
     const [items, clients, kits] = [await itemNames(db), clientNames(db), await kitCheckouts(db)];
     const nowTicks = msToTicks(now);
@@ -165,12 +175,14 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
         if (r.check !== null && state === 'Returned') return;
         if (show !== 'All' && state !== standingOf(show) && !(show === 'Out' && state === 'In check')) return;
         const at = r.installedIn === null ? null : where(r.installedIn);
+        const expectedBack = at !== null && state === 'Installed' && comesBack(r, at);
+        if (show === 'ExpectedBack' && !expectedBack) return;
         const installed = at === null ? null : machineAt(r.installedIn!, r.checkedOutBy, at, above);
         add({
             id: r.id, ...about({ ...r, clientId: clientIdOf(r, where) }, r.shelf),
             checkedOutBy: installed !== null ? installed.machine : r.check === null ? r.checkedOutBy : holder(r.check.place), checkPlace: state === 'In check' ? r.check?.place ?? null : null, storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
-            standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial, installed, machine: installed?.machine ?? (r.inMachine ? r.checkedOutBy : null),
+            standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial, installed, expectedBack, machine: installed?.machine ?? (r.inMachine ? r.checkedOutBy : null),
         });
     });
     if (filter.withUsed && clientId !== null && (show === 'All' || show === 'Used'))
@@ -178,11 +190,11 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
             const names = about(first);
             add({
                 id: first.id, ...names, checkedOutBy: names.clientName ?? '', checkPlace: null, storedBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
-                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null, installed: null, machine: null,
+                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null, installed: null, expectedBack: false, machine: null,
             });
         }
 
-    const sorted = show === 'Installed'
+    const sorted = isInstalled(show)
         ? await sortInTurns(listed, (a, b) => byCulture(a.row.checkedOutBy, b.row.checkedOutBy), (a, b) => byCulture(a.row.itemName, b.row.itemName))
         : isOpen(show) ? await sortInTurns(listed, (a, b) => ascending(a.out, b.out))
         : await sortInTurns(listed, (a, b) => descending(a.ended ?? MAX_TICKS, b.ended ?? MAX_TICKS), (a, b) => descending(a.out, b.out));

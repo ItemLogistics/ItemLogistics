@@ -23,6 +23,8 @@ export type Installed = {
     readonly locationIn?: readonly string[];
     /** It stays with the client who has the machine (stays in machines.ts). */
     readonly stays: boolean;
+    /** It is expected back from that client (comesBack in machines.ts). */
+    readonly comesBack?: true;
 };
 
 /** The names of a machine and of those it is in */
@@ -47,8 +49,10 @@ export function withText(t: Translate, at: Omit<Installed, 'stays'>): string {
 }
 
 /** lost: the part itself is. */
-export function whereText(t: Translate, at: Omit<Installed, 'stays'>, lost = false): string {
-    if (lost) return lastInstalledText(t, at);
+export const whereText = (t: Translate, at: Omit<Installed, 'stays'>, lost = false): string =>
+    (lost ? lastInstalledText(t, at) : placeOf(t, at) + (at.comesBack === true ? ` · ${t('Expected back')}` : ''));
+
+function placeOf(t: Translate, at: Omit<Installed, 'stays'>): string {
     const machine = namesText(t, at);
     const place = at.location === undefined ? null : placeText(t, at.location, (at.locationIn ?? []).map((name) => ({ name })));
     switch (at.state) {

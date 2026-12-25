@@ -1,6 +1,7 @@
 // Machines in "Scan several" (#11): what a row will do when the list goes into a machine, and the texts of a part that comes out of one,
 // by the rules of the server (server/src/stock/move-install.ts, move-unit.ts, check.ts). target.machine: { unitId or, one of a client,
-// clientMachineId, text: Laptop T14 (S/N 5CG123), itemId: of an own one, client: { id, name } of whoever has it, or null }.
+// clientMachineId, text: Laptop T14 (S/N 5CG123), itemId: of an own one, client: { id, name } of whoever has it, or null,
+// asks: parts that go in now need the answer whether they come back, comesBack: that answer (modules/machines/js/install.js) }.
 window.scanMachines = (function () {
     // One machine, in record.installed as in target.machine
     function key(machine) { return machine.unitId ? 'own ' + machine.unitId : 'client ' + machine.clientMachineId; }
@@ -72,7 +73,7 @@ window.scanMachines = (function () {
             there.unsaid = true;    // nobody chose it, so the request leaves it to the server
             return there;
         }
-        if (is.sure && here(machine)(is.sure)) return already(what, machine);
+        if (is.held && here(machine)(is.held)) return already(what, machine);
         if (is.sure && !scanPieces.stays(is.sure)) return install(scanListCore.named(ask, is.sure.id) || scanPieces.choice(is.sure), ask);
         if (!is.sure && !is.of) return refused(is.problem);
         var open = install(null, ask);
@@ -105,8 +106,12 @@ window.scanMachines = (function () {
 
     function buttonText(n, machine) { return t('Install {0} in {1}', n, machine.text); }
     function doneText(n, machine) { return tn(n, '{0} part installed in {1}.', '{0} parts installed in {1}.', machine.text); }
-    // The machine in the request of a list
-    function into(machine) { return machine.unitId ? { intoUnitId: machine.unitId } : { intoClientMachineId: machine.clientMachineId }; }
+    // The machine in the request of a list, and whether its parts come back, once that was asked
+    function into(machine) {
+        var sent = machine.unitId ? { intoUnitId: machine.unitId } : { intoClientMachineId: machine.clientMachineId };
+        if (machine.asks && typeof machine.comesBack === 'boolean') sent.comesBack = machine.comesBack;
+        return sent;
+    }
 
     return { key: key, title: title, noRow: noRow, outOf: outOf, holder: holder, meaning: meaning, apart: apart, buttonText: buttonText, doneText: doneText, into: into };
 }());

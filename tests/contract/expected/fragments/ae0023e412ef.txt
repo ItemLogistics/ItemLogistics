@@ -435,6 +435,10 @@
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
+<a aria-label="Configure Installed Parts" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=machines" title="Configure">
+<i aria-hidden="true" class="bi bi-gear">
+</i>
+</a>
 </li>
 <li class="il-line il-mod" data-module="email">
 <i aria-hidden="true" class="bi bi-envelope">

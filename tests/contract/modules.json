@@ -258,16 +258,19 @@
       "modules/terminal/view.ts",
       "pages/layout/tail.ts",
       "routes/table.ts",
+      "stock/machines.ts",
       "stock/move.ts"
     ],
     "routes": [
       "GET /Terminal",
+      "POST /Settings?handler=SaveModule",
       "POST /api/machines/client/add",
       "POST /api/machines/number"
     ],
     "pages": [
       "pages/dashboard",
       "settings/settings-modules",
+      "settings/settings-modules-machines",
       "fingerprints/terminal"
     ]
   },

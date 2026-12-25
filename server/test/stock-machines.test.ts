@@ -105,7 +105,7 @@ test("a client's machine is always with its client; two clients can have the sam
     const usb = s.drill('USB stick', 2);
     s.install(usb, dock.ref);
     const ada = { ...NOBODY, state: 'out', holder: 'Ada Miller', client: { id: 4, name: 'Ada Miller' } };
-    assert.deepEqual([where(s, pc), where(s, dock.ref)], [[['Office PC (S/N pc-Ä1)'], ada], [['Dock (S/N D1)', 'Office PC (S/N pc-Ä1)'], ada]]);
+    assert.deepEqual([where(s, pc), where(s, dock.ref)], [[['Office PC (S/N pc-Ä1)'], ada], [['Dock (S/N D1)', 'Office PC (S/N pc-Ä1)'], { ...ada, since: SINCE }]]);
     assert.deepEqual(inside(s, pc), [['1x Dock D1', [['1x USB stick']]], ['3x RAM']]);
     assert.deepEqual(s.read((db) => clientMachinesByNumber(db, 'PC-Ä1')).map((m) => [m.ref, m.itemId, m.text, m.client]), [
         [pc, null, 'Office PC (S/N pc-Ä1)', { id: 4, name: 'Ada Miller' }], [other, null, 'PC (S/N PC-ä1)', { id: 5, name: 'Bea' }]]);

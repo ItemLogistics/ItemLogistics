@@ -15,7 +15,7 @@ import { groupWithout, openGroups, takeFrom, type Group } from './groups.ts';
 import { hasPlace, refuseItself, refuseNoPlace } from './install.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { KIT, REUSABLE } from './items.ts';
-import { machineOf, PART_LOG, sameMachine, type Machine, type Where } from './machines.ts';
+import { machineOf, needsAnswer, PART_LOG, sameMachine, type Machine, type Where } from './machines.ts';
 import { pieceToInstall, type Before } from './move-unit.ts';
 import { insertRecord } from './record-rows.ts';
 import { checkIn, itemOr, refuseUnlessWithout, release, setCheckedOut, takeOut, tellInstalled } from './records.ts';
@@ -26,9 +26,14 @@ export interface MachineTarget {
     readonly machine: Machine;
     readonly clientId: number | null;
     readonly job: string | null;
+    /** What was said about the parts, whether they come back; null when nobody had to say it */
+    readonly comesBack: boolean | null;
     /** Where the machines were before the list */
     readonly at: Where;
 }
+
+/** The machine is with a client, and the list does not say whether its parts stay there or come back. */
+export class AnswerMissing extends Refused {}
 
 export interface InstallRow {
     readonly quantity: number;
@@ -41,13 +46,17 @@ export interface InstallRow {
 type Source = Pick<Group, 'records' | 'mark' | 'machine' | 'unit'>;
 const SHELF: Source = { records: [], mark: null, machine: null, unit: null };
 
-/** The machine a list names. Where it is does not matter, unless nobody knows. */
-export function machineTarget(change: StockChange, ref: MachineRef, job: string | null, at: Where): MachineTarget {
+/** The machine a list names, with the answer for its parts, which are of these items. Where it is does not matter, unless nobody knows. */
+export function machineTarget(change: StockChange, ref: MachineRef, { job, comesBack }: { readonly job: string | null; readonly comesBack: boolean | null },
+    items: readonly number[], at: Where): MachineTarget {
     const { db, t } = change, machine = machineOf(db, ref);
     // A consumable has no numbered pieces; an older release can have left some
     if (machine === null || (machine.itemId !== null && itemById(db, machine.itemId)?.type !== REUSABLE)) throw new Refused(t('This machine no longer exists.'));
     if (ref.kind === 'own' && openRecordOf(db, ref.id)?.isLost === true) throw new Refused(t('S/N {0} is marked as lost. Mark it as found first.', machine.number));
-    return { machine, clientId: at(ref).client?.id ?? null, job: jobNumber(job), at };
+    const asks = needsAnswer(db, at)(ref);
+    // What is used up never comes back
+    if (asks && comesBack === null && items.some((id) => itemById(db, id)?.type === REUSABLE)) throw new AnswerMissing(t('Do the parts stay there or come back?'));
+    return { machine, clientId: at(ref).client?.id ?? null, job: jobNumber(job), comesBack: asks ? comesBack : null, at };
 }
 
 /** Where the pieces of a row without a serial number come from. */
@@ -86,12 +95,12 @@ function leave(change: StockChange, item: StockItem, { records, mark, machine }:
     return records[0]!.kitCheckoutId;
 }
 
-function putIn(change: StockChange, itemId: number, quantity: number, unit: RecordUnit | null, { machine, job }: MachineTarget): void {
+function putIn(change: StockChange, itemId: number, quantity: number, unit: RecordUnit | null, { machine, job, comesBack }: MachineTarget): void {
     // Read again: what the pieces left has changed its counters
     const item = itemOr(change, itemId);
     const record = insertRecord(change, {
         itemId, checkedOutBy: machine.text, quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes: null, clientId: null,
-        jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: machine.ref, comesBack: null,
+        jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: machine.ref, comesBack,
     });
     setCheckedOut(change, item, item.checkedOut + quantity);
     change.log(PART_LOG.in, itemId, `${quantity}x '${itemText(item, record)}' installed in '${machine.text}'${jobSuffix(job)}`);

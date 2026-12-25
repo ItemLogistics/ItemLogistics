@@ -14,7 +14,7 @@ import { fingerprintLib } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 import { ALEX } from './signin-helpers.ts';
 
-const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'lookup', 'search', 'audit'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'machines', 'lookup', 'search', 'audit'];
 const LANGS = ['en', 'de'] as const;
 const section = (name: string): string => `?tab=modules&section=${name}`;
 
@@ -64,10 +64,10 @@ test('the list and every section with the modules on: the whole content is the r
 test('with its module off the list has no button to a section, and the section says only that', async (t) => {
     // The digest holds no values, checked boxes or labels: the switches are compared on their own
     const WORDS = { en: { on: 'Enabled', off: 'Disabled', hint: 'Enable to configure' }, de: { on: 'Aktiviert', off: 'Deaktiviert', hint: 'Zum Einrichten aktivieren' } };
-    for (const module of [...SECTIONS, 'reports', 'labels', 'machines']) {
+    for (const module of [...SECTIONS, 'reports', 'labels']) {
         const { file, ask } = settingsApp(t, { off: [module] });
         setting(file, 'module.kits.reconcile', 'true');
-        for (const lang of LANGS) for (const name of (module === 'labels' || module === 'machines' ? [null] : [null, module === 'reports' ? 'maintenance' : module])) {
+        for (const lang of LANGS) for (const name of (module === 'labels' ? [null] : [null, module === 'reports' ? 'maintenance' : module])) {
             const key = `settings/settings-modules${name === null ? '' : `-${name}`}|admin|${lang}|off:${module}`;
             const query = name === null ? '?tab=modules' : section(name);
             const want = recordedDigest(`modules-off-${module}`, key);
@@ -88,7 +88,7 @@ test('with its module off the list has no button to a section, and the section s
 test('each section loads its own script; an unknown or differently spelled section shows nothing', async (t) => {
     const { ask } = settingsApp(t);
     const scripts: Record<string, string[]> = { sds: ['/js/settings-lookups.js', '/js/settings-sds.js'], lookup: ['/js/settings-lookups.js'], cost: ['/js/settings-cost.js'], forecast: ['/js/settings-forecast.js'],
-        webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js', '/js/mail-notify.js'], maintenance: [], kits: [], numbers: [], search: [], audit: ['/js/settings-audit.js'] };
+        webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js', '/js/mail-notify.js'], maintenance: [], kits: [], numbers: [], machines: [], search: [], audit: ['/js/settings-audit.js'] };
     for (const name of SECTIONS) assert.deepEqual(ownScripts(await (await ask(section(name))).text()), scripts[name], name);
     assert.deepEqual(ownScripts(await (await ask('?tab=modules')).text()), []);
     const nothing = contentOf(await (await ask(section('nothing'))).text());

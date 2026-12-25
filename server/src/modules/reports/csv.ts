@@ -5,7 +5,7 @@
 // a quote or a line end. The import takes the apostrophe of a guarded cell off again. The inventory ends with
 // SerialNumbers, which the import reads (#10). The three lists end with SerialNumber, the piece a line is about, and Machine, the
 // one a part is in or was in (#11). A machine is only there and never in the column of who had it, and the client is the one who
-// has the machine. The audit history (#236) has a line for each value that changed, and at its end the
+// has the machine. A part expected back from that client has its own state in the file of the checkouts. The audit history (#236) has a line for each value that changed, and at its end the
 // number and the check value of the last entry.
 import { csvLine, csvNumber, csvSeparator, csvTime, guarded } from '../../lib/csv.ts';
 import { spanMs } from '../../lib/zone.ts';
@@ -40,7 +40,7 @@ const parts = (header: string, lines: Iterable<string>, signal?: AbortSignal): P
 export function checkoutsCsv(rows: readonly CheckoutRow[], lang: string, signal?: AbortSignal): Promise<string[]> {
     const separator = csvSeparator(lang);
     return parts(csvLine(['Client', 'Person', 'Item', 'SKU', 'Quantity', 'Status', 'CheckedOut (UTC)', 'Ended (UTC)', 'Job', 'Notes', 'Kit', 'SerialNumber', 'Machine'], separator),
-        rows.values().map((r) => csvLine([r.clientName, r.standing === 'In check' || r.machine !== null ? '' : r.storedBy, r.itemName, r.sku, csvNumber(r.quantity), r.standing, csvTime(r.checkedOutAt),
+        rows.values().map((r) => csvLine([r.clientName, r.standing === 'In check' || r.machine !== null ? '' : r.storedBy, r.itemName, r.sku, csvNumber(r.quantity), r.expectedBack ? 'Expected back' : r.standing, csvTime(r.checkedOutAt),
             csvTime(endedAt(r)), r.jobNumber, r.notes, r.kitName, r.serial, r.machine], separator)), signal);
 }
 

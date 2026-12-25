@@ -14,7 +14,7 @@ window.partsInto = (function () {
         return record.clientId ? { id: record.clientId, name: record.checkedOutBy } : null;
     }
     function own(itemId, name, unit) {
-        return { unitId: unit.id, text: scanPieces.title({ name: name, unit: unit }), itemId: itemId, client: clientOf(unit.record) };
+        return { unitId: unit.id, text: scanPieces.title({ name: name, unit: unit }), itemId: itemId, client: clientOf(unit.record), asks: unit.asks };
     }
 
     // The machine of target.machine (scan-machines.js) that was found, or null: an item, a client or a shelf is none. One that is lost
@@ -22,7 +22,7 @@ window.partsInto = (function () {
     function target(found) {
         if (!found) return null;
         var machine = found.machine;
-        if (machine) return { clientMachineId: machine.id, text: scanPieces.title({ name: machine.name, unit: { serialNumber: machine.number } }), itemId: null, client: machine.client || null };
+        if (machine) return { clientMachineId: machine.id, text: scanPieces.title({ name: machine.name, unit: { serialNumber: machine.number } }), itemId: null, client: machine.client || null, asks: machine.asks };
         if (!found.unit || found.itemType !== 1) return null;
         if (found.unit.state === 'removed') throw t('S/N {0} was removed from this item.', found.unit.serialNumber);
         if (found.unit.state === 'lost') throw scanPieces.isLost(found.unit);
@@ -62,6 +62,44 @@ window.partsInto = (function () {
         scans.list.setMachine(machine);
     }
 
+    // Above the button that books: whether the parts stay with the client who has the machine or come back. Asked once for the whole list,
+    // and nothing is chosen beforehand. Only when the machine says so (asks), and not for what is used up. list: as for whereTo of
+    // machine-form.js. The answer is kept in target.machine.comesBack, so another machine asks anew
+    var questions = 0;
+    function question(list) {
+        var h = scanListCore.h, id = 'comes-back-' + (++questions), fields = [];
+        function choice(value, text) {
+            var field = h('input', { type: 'radio', class: 'form-check-input m-0 flex-shrink-0', name: id, id: id + '-' + value, 'data-comes-back': String(value) });
+            field.addEventListener('change', function () {
+                var machine = (list.target() || {}).machine;
+                if (!machine || list.busy()) return;
+                machine.comesBack = value;
+                list.changed();
+            });
+            fields.push({ el: field, value: value });
+            return h('label', { class: 'il-answer', for: id + '-' + value }, field, text);
+        }
+        var box = h('div', { class: 'il-answers', role: 'radiogroup', 'aria-labelledby': id }, h('div', { class: 'fw-semibold', id: id }, t('Do the parts stay there or come back?')),
+            choice(false, t('Stays there')), choice(true, t('Comes back')));
+        list.send.before(box);
+        function asking() {
+            var machine = (list.target() || {}).machine;
+            return machine && machine.asks && list.rows().some(function (row) { return row.item.itemType === 1 && scanListCore.isCounted(row); }) ? machine : null;
+        }
+        return {
+            // Whether the answer is still missing
+            isOpen: function () { var machine = asking(); return !!machine && typeof machine.comesBack !== 'boolean'; },
+            draw: function () {
+                var machine = asking();
+                box.classList.toggle('d-none', !machine);
+                fields.forEach(function (field) {
+                    field.el.checked = !!machine && machine.comesBack === field.value;
+                    field.el.disabled = !!list.busy();
+                });
+            }
+        };
+    }
+
     // The pieces in the view of an item (item-units.js)
     function rows(section, item, pieces) {
         pieces.forEach(function (unit) {
@@ -78,5 +116,5 @@ window.partsInto = (function () {
         });
     }
 
-    return { text: text, fits: fits, target: target, numbered: numbered, none: none, button: button, start: start, rows: rows };
+    return { text: text, fits: fits, target: target, numbered: numbered, none: none, button: button, start: start, question: question, rows: rows };
 }());

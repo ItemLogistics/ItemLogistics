@@ -18,14 +18,17 @@ import { tabOf, type Gates, type Tab } from './tabs.ts';
 export const CHECKOUT_STATES = ['Out', 'Returned', 'Lost', 'WrittenOff', 'Used', 'All'] as const;
 export type CheckoutState = (typeof CHECKOUT_STATES)[number];
 /**
- * The other lists of what is open, by name only: what people have, what is installed in machines (#11) and what is in check (#9).
+ * The other lists of what is open, by name only: what people have, what is installed in machines (#11), what of that is
+ * expected back from a client, and what is in check (#9).
  * They are no states: the numbers count in CHECKOUT_STATES, and the file of a client (clients/history.ts) knows no others.
  */
-export const REPORT_VIEWS = ['People', 'Installed', 'InCheck'] as const;
+export const REPORT_VIEWS = ['People', 'Installed', 'ExpectedBack', 'InCheck'] as const;
 /** What the report Checked Out can show. */
 export type CheckoutShow = CheckoutState | (typeof REPORT_VIEWS)[number];
 /** Whether it is a list of what is open: it has no period, as nothing in it ended. */
 export const isOpen = (show: CheckoutShow): boolean => show === 'Out' || (REPORT_VIEWS as readonly string[]).includes(show);
+/** Whether it lists parts in machines. */
+export const isInstalled = (show: CheckoutShow): boolean => show === 'Installed' || show === 'ExpectedBack';
 /** Whether something in it can be overdue. */
 export const canBeOverdue = (show: CheckoutShow): boolean => show === 'Out' || show === 'People';
 

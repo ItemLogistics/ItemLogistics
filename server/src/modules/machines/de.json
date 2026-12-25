@@ -1,9 +1,12 @@
 {
   "Add machine": "Gerät hinzufügen",
   "Another one": "Ein anderes",
+  "Ask whether parts stay or come back": "Nachfragen, ob Teile bleiben oder zurückkommen",
   "Install parts": "Teile einbauen",
   "Put parts into a machine by scanning, and see what is inside and where it is.": "Teile per Scan in ein Gerät einbauen und sehen, was darin ist und wo es ist.",
   "Serial or asset number": "Serien- oder Inventarnummer",
+  "Stays there": "Bleibt dort",
   "This number is not in the inventory. Is it a client's machine?": "Diese Nummer ist nicht im Inventar. Ist es ein Kundengerät?",
+  "When parts go into a machine that is with a client. Without this they stay there.": "Beim Einbau in ein Gerät, das bei einem Kunden ist. Ohne Nachfrage bleiben sie dort.",
   "Which machine is it?": "Welches Gerät ist es?"
 }

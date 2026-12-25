@@ -33,14 +33,14 @@ const item = (more: Partial<ReportItem> = {}): ReportItem => ({
 const KIT = item({ id: 2, name: 'Set', type: 2 });
 const checkoutRow = (quantity: number): CheckoutRow => ({
     id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', checkPlace: null, storedBy: 'Sam', clientId: null, clientName: null, quantity,
-    checkedOutAt: TIME, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 1, serial: null, installed: null, machine: null,
+    checkedOutAt: TIME, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 1, serial: null, installed: null, expectedBack: false, machine: null,
 });
 const lostRow = (quantity: number): LostRow => ({
     itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, lastCheckedOutBy: 'Sam', storedBy: 'Sam', clientName: null, quantity, lostAt: TIME, jobNumber: null, notes: null,
     writtenOffAt: null, writtenOffBy: null, serial: null, wasIn: null,
 });
 const checkouts = (ctx: PageContext, show: CheckoutState, rows: readonly CheckoutRow[] = []): string => text(checkoutsTab(ctx, {
-    filter: { show, clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows, clients: new Map(), installed: { all: 0, here: 0 },
+    filter: { show, clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows, clients: new Map(), installed: { all: 0, here: 0 }, expected: false,
 }));
 const lost = (ctx: PageContext, writtenOff: boolean, rows: readonly LostRow[] = []): string =>
     text(lostTab(ctx, { from: null, to: null, writtenOff }, { rows, total: rows.reduce((sum, r) => sum + r.quantity, 0) }));

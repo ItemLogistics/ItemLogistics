@@ -55,6 +55,8 @@ export interface ScanList {
     /** The machine the rows are installed in: a numbered piece, or a client's machine. */
     readonly intoUnitId: number | null;
     readonly intoClientMachineId: number | null;
+    /** Whether the parts are expected back from the client who has that machine; null: nobody said it. Without the question it counts for nothing. */
+    readonly comesBack: boolean | null;
 }
 
 /** A row of a list that was refused. Nothing of the list was saved. */
@@ -125,7 +127,7 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
 
     // A row can move a machine, but where its parts were is what the page saw
     const ids = [...new Set(rows.map((row) => row.itemId))], at = machinesNow(change.db, ids);
-    const target = targetOf(change, list, at), kitCheckouts = new Set<number>();
+    const target = targetOf(change, list, ids, at), kitCheckouts = new Set<number>();
     const items = new Map(ids.map((id) => [id, beforeList(change, id, rows.filter((row) => row.itemId === id && (target.person === null || row.unitId !== null)), at,
         target.into !== null || target.check)]));
     // A row that names the open record of a numbered piece is about that piece; for a person the record of a row without a number means nothing
@@ -157,13 +159,14 @@ export function discardUnlessBooked(change: StockChange, requestId: string): Sca
     return saved === 'discarded' ? null : saved;
 }
 
-function targetOf(change: StockChange, list: ScanList, at: Where): Target {
+function targetOf(change: StockChange, list: ScanList, items: readonly number[], at: Where): Target {
     const { intoUnitId: own, intoClientMachineId: clients } = list;
     if (own !== null || clients !== null) {
         if (!isOn(change.db, 'machines')) throw new Refused(change.t('Installing parts is switched off.'));
         if ((own !== null && clients !== null) || list.locationId !== null || list.clientId !== null || !isBlank(list.to))
             throw new Refused(change.t('A list can only have one target.'));
-        return { ...NOWHERE, into: machineTarget(change, own !== null ? { kind: 'own', id: own } : { kind: 'client', id: clients! }, list.jobNumber, at) };
+        return { ...NOWHERE, into: machineTarget(change, own !== null ? { kind: 'own', id: own } : { kind: 'client', id: clients! },
+            { job: list.jobNumber, comesBack: list.comesBack }, items, at) };
     }
     if (list.locationId !== null) {
         const shelf = placeOr(change, list.locationId), check = isCheckPlace(change.db, list.locationId);

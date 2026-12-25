@@ -11,7 +11,7 @@ import { holderIn } from '../../../stock/check-places.ts';
 import { endedAt } from '../../../stock/checkouts.ts';
 import { namesText, withText } from '../../../stock/where-text.ts';
 import { sumOf } from '../../dashboard/summary.ts';
-import { canBeOverdue, CHECKOUT_STATES, isOpen, REPORT_VIEWS, type CheckoutShow } from '../query.ts';
+import { canBeOverdue, CHECKOUT_STATES, isInstalled, isOpen, REPORT_VIEWS, type CheckoutShow } from '../query.ts';
 import { mark, placeCell, serialLine, standing } from './marks.ts';
 import { pager, PAGERS, periodText, standingText, zoneNote } from './pagers.ts';
 
@@ -19,7 +19,7 @@ import { pager, PAGERS, periodText, standingText, zoneNote } from './pagers.ts';
 const FIRST_ROWS = 50;
 
 const stateText = (ctx: PageContext, state: CheckoutShow): string =>
-    state === 'All' ? ctx.texts.t('Everything') : state === 'People' ? ctx.texts.t('With people') : standingText(ctx.texts, standingOf(state));
+    state === 'All' ? ctx.texts.t('Everything') : state === 'People' ? ctx.texts.t('With people') : state === 'ExpectedBack' ? ctx.texts.t('Expected back') : standingText(ctx.texts, standingOf(state));
 
 export interface CheckoutsData {
     readonly filter: CheckoutFilter;
@@ -27,12 +27,14 @@ export interface CheckoutsData {
     readonly clients: ReadonlyMap<number, ClientNames>;
     /** The pieces installed in machines: all, and those in the machines of the client the filter names */
     readonly installed: { readonly all: number; readonly here: number };
+    /** Whether the list of what is expected back is offered */
+    readonly expected: boolean;
 }
 
-/** The choices of the list: what is installed only while something is, or while it is shown. */
-const choices = ({ filter, installed }: CheckoutsData): CheckoutShow[] => {
+/** The choices of the list: what is installed only while something is, what is expected back only while that is asked or something is; and each while it is shown. */
+const choices = ({ filter, installed, expected }: CheckoutsData): CheckoutShow[] => {
     const [out, ...ended] = CHECKOUT_STATES.filter((state) => state !== 'Used');
-    return [out!, ...REPORT_VIEWS.filter((view) => view !== 'Installed' || installed.all > 0 || filter.show === 'Installed'), ...ended];
+    return [out!, ...REPORT_VIEWS.filter((view) => view === filter.show || (view === 'Installed' ? installed.all > 0 : view !== 'ExpectedBack' || expected)), ...ended];
 };
 
 /** The filter in words, for the print. */
@@ -103,7 +105,7 @@ function total(ctx: PageContext, show: CheckoutShow, rows: readonly CheckoutRow[
     const { t, tn, THtml } = ctx.texts;
     const { check = [], installed = [], out = [] } = Object.groupBy(rows, ({ standing: is }) => (is === 'In check' ? 'check' : is === 'Installed' ? 'installed' : 'out'));
     const count = (of: readonly CheckoutRow[]): number => sumOf(of.map((r) => r.quantity));
-    if (show === 'Installed' && rows.length > 0) return html`
+    if (isInstalled(show) && rows.length > 0) return html`
 <p class="text-muted">${tn(count(rows), '{0} part installed in machines.', '{0} parts installed in machines.')}</p>`;
     const pieces = count(out);
     const held = html`${check.length === 0 ? '' : html`
@@ -126,6 +128,10 @@ function total(ctx: PageContext, show: CheckoutShow, rows: readonly CheckoutRow[
 </div>${held}`;
 }
 
+/** Below where a part is: the client gives it back. */
+const expectedBack = (ctx: PageContext): Html => html`
+                            <div class="small">${mark('info', 'arrow-return-left', ctx.texts.t('Expected back'), '')}</div>`;
+
 function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boolean): Html {
     const { t } = ctx.texts;
     const overdue = isOverdue(row);
@@ -145,7 +151,7 @@ function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boole
                         <td class="${overdue ? 'text-end fw-bold il-warn il-paper-warn' : 'text-end'}">${overdue ? mark('warn', 'clock-history', t('Overdue'), 'il-late no-print') : ''}${row.standing === 'In check' ? '-' : row.daysOut}</td>` : html`
                         <td class="small">${utcTime(endedAt(row), 'date', { empty: '-' })}</td>
                         <td class="small">${standing(ctx, row.standing)}${overdue && row.standing === 'Checked out' ? html`
-                            <div class="no-print">${mark('warn', 'clock-history', t('Overdue'), '')}</div>` : ''}</td>`}
+                            <div class="no-print">${mark('warn', 'clock-history', t('Overdue'), '')}</div>` : ''}${row.expectedBack ? expectedBack(ctx) : ''}</td>`}
                     </tr>`;
 }
 
@@ -173,7 +179,7 @@ function* installedTable(ctx: PageContext, rows: readonly CheckoutRow[]): Genera
                             <div class="text-muted small fw-normal">${t('Job {0}', row.jobNumber)}</div>`}
                         </td>
                         <td class="text-break">${namesText(t, row.installed!)}</td>
-                        <td>${withText(t, row.installed!) || '-'}</td>
+                        <td>${withText(t, row.installed!) || '-'}${row.expectedBack ? expectedBack(ctx) : ''}</td>
                         <td class="text-end d-none d-sm-table-cell">${row.quantity}</td>
                         <td class="small d-none d-md-table-cell">${utcTime(row.checkedOutAt, 'date')}</td>
                     </tr>`);
@@ -197,7 +203,7 @@ export function* checkoutsTab(ctx: PageContext, data: CheckoutsData): Generator<
     yield total(ctx, filter.show, rows, isOut && (plain || rows.length > 0));
     yield html`${installedLink(ctx, data)}`;
     if (rows.length === 0) return;
-    if (filter.show === 'Installed') return yield* installedTable(ctx, rows);
+    if (isInstalled(filter.show)) return yield* installedTable(ctx, rows);
     yield html`
     <div class="il-sheet">
         <div class="table-responsive">

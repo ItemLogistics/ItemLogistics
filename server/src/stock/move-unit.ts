@@ -180,10 +180,11 @@ function groupOf(change: StockChange, item: StockItem, piece: Unit, recordId: nu
     }
     if (recordId !== null) return namedGroup(change, item, openGroups(change.db, item.id, before.at), recordId);
     const { can, groups } = before.free.get(piece.id)!, [group] = groups;
+    // It is in there for certain, also when it is one of those that stay or one of those that come back
+    if (into !== null && group !== undefined && !can.there && can.lost.length === 0 && groups.every((g) => sameMachine(g.machine, into.ref))) return group;
     if (groups.length + Number(can.there) + Number(can.lost.length > 0) > 1) throw whereWas(change, item, piece);
     if (can.lost.length > 0) throw new Refused(change.t('S/N {0} is marked as lost. Mark it as found first.', piece.serialNumber));
     if (group === undefined) return null;
-    if (into !== null && sameMachine(group.machine, into.ref)) return group;
     if (group.stays) throw whereWas(change, item, piece);
     return leftOf(change, item.id, group, before.at);
 }

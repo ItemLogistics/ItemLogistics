@@ -108,7 +108,8 @@
         });
         // A machine there (#11), once the module is on: its number typed by hand, and the form for one that is not in the inventory
         var machines = window.machineForm && on.into ? machineForm.whereTo({ who: who, whoId: whoId, label: whereTo, person: personBox, look: look, into: on.into, byHand: function () { if (on.typed) on.typed(true); }, failed: on.failed, busy: busy, draw: draw,
-            target: function () { return target; }, set: function (machine) { list.setMachine(machine); }, search: function () { whoField.search(); } }) : null;
+            target: function () { return target; }, set: function (machine) { list.setMachine(machine); }, search: function () { whoField.search(); },
+            rows: function () { return rows; }, send: sendButton, changed: changed }) : null;
         var whoField = clientField(who, whoId, found, {
             // Chosen: the cursor leaves the field, so that the next scan is not typed into it
             chosen: function (client) {
@@ -380,8 +381,8 @@
                             return;
                         }
                         if (row) row.error = e.error;
-                        // The whole list refused: nothing was saved, so it is a new request
-                        else requestId = newId();
+                        // The whole list refused: nothing was saved, so it is a new request. asks: the machine went to a client meanwhile
+                        else { requestId = newId(); if (e.asks && target && target.machine) target.machine.asks = true; }
                         refused = t('Nothing was saved: {0}', e.error);
                         draw();
                         var node = row && rowsBox.querySelector('[data-i="' + e.row + '"]');

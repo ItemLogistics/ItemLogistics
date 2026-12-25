@@ -20,6 +20,9 @@ const get = (name, path, route) => ({ name, method: 'GET', path, identity: 'view
 const status = (name, id, more = '') => get(name, `/api/inventory/status/${id}${more}`, '/api/inventory/status/{id:int}');
 const EAN = '4042448563446';
 
+const askSwitch = (name, form, more = {}) => ({ name, path: '/Settings?handler=SaveModule', form: { key: 'machines', ...form }, owner: '/Settings', identity: 'admin', ...more });
+const asked = { after: 'ask-on' };
+
 export const setUp = setUpMachines;
 
 export default [
@@ -87,4 +90,17 @@ export default [
     // Of the two that are out one is split off
     machine('machine-number-chosen', 'number', { itemId: item.where, number: 'M-where', recordId: record.where }, { idTable: 'ItemUnits', after: 'machine-number-where' }),
     ...both(machine('machine-number-all', 'number', { itemId: item.numbered, number: 'M-more' })),
+
+    // The switch that asks whether parts stay with a client or come back: the question, both answers and what the reads say then.
+    // In the house nobody is asked
+    askSwitch('ask-on', { ask: 'true' }),
+    ...both(install('install-asked', [{ itemId: item.ram }], theirs)).map(c => ({ ...c, ...asked })),
+    { ...install('install-comes-back', [{ itemId: item.ram }, { itemId: item.paste }], { ...theirs, comesBack: true }), ...asked },
+    { ...install('install-stays-there', [{ itemId: item.ram }], { ...theirs, comesBack: false }), ...asked },
+    { ...install('install-not-asked', [{ itemId: item.disk }], { ...laptop, comesBack: true }), ...asked },
+    { ...status('expected-status', item.ram), after: 'install-stays-there' },
+    { ...get('expected-client-machine', `/api/machines/client/${M.clientMachine}`, '/api/machines/client/{id:int}'), after: 'install-stays-there' },
+    { ...get('expected-units', `/api/inventory/units/${item.loaned}`, '/api/inventory/units/{id:int}'), ...asked },
+    ...['de', 'en'].map(lang => ({ ...get(`expected-report-${lang}`, '/Reports?tab=checkout&show=ExpectedBack'), lang, fingerprint: { maskTimes: true }, after: 'install-stays-there' })),
+    askSwitch('ask-off', {}, { ...asked, lang: 'de', cleanup: true }),
 ];
