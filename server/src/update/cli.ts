@@ -268,11 +268,7 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
             case 'apply': {
                 if (files.length < 1 || files.length > 2 || flags.some((f) => f !== '--reinstall')) return wrongUse(context);
                 const [tarball, sigPath = `${files[0]}.sig.json`] = files as [string, string?];
-                return await locked(context, 'apply', async (env) => {
-                    const outcome = await apply(env, tarball, sigPath, { reinstall: flags.includes('--reinstall') });
-                    await noteOutcome(env.l, outcome, (line) => env.log.error(line));
-                    return outcome;
-                });
+                return await locked(context, 'apply', (env) => apply(env, tarball, sigPath, { reinstall: flags.includes('--reinstall') }));
             }
             case 'resume':
                 return args.length > 0 ? wrongUse(context) : await resumeCommand(context, layout(context.root));

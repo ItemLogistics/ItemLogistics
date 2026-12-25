@@ -6,17 +6,18 @@
 // refuses here, before the switch), release moved into place with its units, current switched, start, health. Any
 // failure after the stop goes back to the old release, its units and, once the new version may have run, the data of
 // the backup set. Success moves the updater link (after the new updater's self test), puts the new wrappers in place
-// and prunes.
+// and prunes. applyPackage does all of it for whoever holds the lock and has the signature file and the package;
+// apply is the way from the terminal, with two paths. Only what applyPackage finds with the lock held counts.
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { backupBytes, takeBackup, type BackupSet } from './backup.ts';
-import { failedEntry } from './failed.ts';
+import { failedEntry, noteOutcome } from './failed.ts';
 import { installedRelease, moveIntoPlace, pointAt, putUnits } from './release.ts';
 import { daemonReload, stopService } from './service.ts';
-import { checkSpace, stagePackage, unpackRelease } from './staging.ts';
+import { checkSpace, packageFile, stagePackage, unpackRelease, type PackageSource } from './staging.ts';
 import { refuseOpen } from './state.ts';
 import { done, finish, goBack, manualSteps, startAndCheck, type Env, type Outcome } from './steps.ts';
-import { checkSigned, checkVersions, readSignedFile, UpdateRefused } from './verify.ts';
+import { checkSigned, checkVersions, readSignedFile, refusalOf, UpdateRefused } from './verify.ts';
 
 export interface ApplyOptions {
     /** The same version again, or a version that failed here before. */
@@ -35,17 +36,40 @@ export async function requireInstalled(env: Env): Promise<string> {
     return installed;
 }
 
+/** What an update is made from: the text of its .sig.json, and the package, opened only once everything before it fits. */
+export interface UpdateFiles {
+    readonly sigFile: string;
+    readonly tarball: PackageSource;
+}
+
+/** apply from the terminal. An open run and a missing install are told before a file that cannot be read. */
 export async function apply(env: Env, tarball: string, sigPath: string, options: ApplyOptions = {}): Promise<Outcome> {
+    await refuseOpen(env.l);
+    await requireInstalled(env);
+    return await applyPackage(env, { sigFile: await readSignedFile(sigPath), tarball: packageFile(tarball) }, options);
+}
+
+/**
+ * The whole update, with the lock held: every check, the switch, the way back. A version that ended rolled back or
+ * failed is remembered, an installed one forgotten (failed.ts). Throws an UpdateRefused for a refusal before the stop.
+ */
+export async function applyPackage(env: Env, files: UpdateFiles, options: ApplyOptions = {}): Promise<Outcome> {
+    const outcome = await checkAndSwitch(env, files, options);
+    await noteOutcome(env.l, outcome, (line) => env.log.error(line));
+    return outcome;
+}
+
+async function checkAndSwitch(env: Env, { sigFile, tarball }: UpdateFiles, options: ApplyOptions): Promise<Outcome> {
     const { l, log, sc } = env;
     await refuseOpen(l);
     const from = await requireInstalled(env);
-    const { manifest, key } = checkSigned(await readSignedFile(sigPath), env.keys);
+    const { manifest, key } = checkSigned(sigFile, env.keys);
     checkVersions(manifest, from, { reinstall: options.reinstall });
     const to = manifest.version;
     const failed = await failedEntry(l, to);
     if (failed && !options.reinstall) {
         throw new UpdateRefused(4, `${to} was installed here before and ${failed.result === 'failed' ? 'failed' : 'was rolled back'} `
-            + `(${failed.at}); to try it again: itemlogistics-update apply --reinstall`);
+            + `(${failed.at}); to try it again: itemlogistics-update apply --reinstall`, { code: 'failed-before' });
     }
     log.info(`verified: ${manifest.product} ${to} (commit ${manifest.commit}), signed with ${key.keyId} (${key.slot} key); `
         + `installed ${from}, the update needs at least ${manifest.minFromVersion}${options.reinstall ? ' (--reinstall)' : ''}`);
@@ -63,6 +87,7 @@ export async function apply(env: Env, tarball: string, sigPath: string, options:
         const incoming = await unpackRelease(l, staged, manifest);
         log.info(`unpacked and checked ${incoming}`);
         await done(env, 'unpack');
+        await env.beforeStop?.();
     } catch (error) {
         await rm(l.incoming(to), { recursive: true, force: true });
         throw error;
@@ -79,6 +104,7 @@ export async function apply(env: Env, tarball: string, sigPath: string, options:
         log.info(`stopping itemlogistics (${from})`);
         await stopService(sc);
         await done(env, 'stop');
+        await env.afterStop?.();
         set = await takeBackup(l, from, to);
         log.info(`backup set ${set.dir}: ${set.info.files.map((f) => `${f.name} (${f.size} bytes)`).join(', ') || 'no database yet'}; `
             + `${set.info.data.length} more files and folders of the data folder, ${set.info.ca.length} of ca/`);
@@ -86,7 +112,7 @@ export async function apply(env: Env, tarball: string, sigPath: string, options:
         await done(env, 'backup', { set: set.name });
         if (set.integrity) {
             throw new UpdateRefused(0, `the copy of the database fails PRAGMA integrity_check (${set.integrity}); repair the `
-                + 'database before updating');
+                + 'database before updating', { code: 'database' });
         }
         await moveIntoPlace(l, to);
         if (await putUnits(l, to)) {
@@ -113,7 +139,10 @@ export async function apply(env: Env, tarball: string, sigPath: string, options:
             return { result: 'failed', from, to, backup: set?.name, message: `update to ${to} failed (${reason}); ${back}. ${manualSteps(l, from, set)}` };
         }
         if (error instanceof UpdateRefused) {
-            return { result: 'refused', from, to, backup: set?.name, message: `refused: ${reason}; nothing was switched, ${from} runs again` };
+            return {
+                result: 'refused', from, to, backup: set?.name, refusal: refusalOf(error),
+                message: `refused: ${reason}; nothing was switched, ${from} runs again`,
+            };
         }
         const lost = started ? ` Changes made between ${startedAt} and ${new Date().toISOString()} are lost.` : '';
         return {

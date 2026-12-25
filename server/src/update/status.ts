@@ -38,8 +38,8 @@ export type StatusFile = Partial<Status> & { readonly certificates?: CertNote };
 
 const note = (report: CertReport, now: Date): CertNote => ({ checked: now.toISOString(), served: report.served, warnings: report.warnings });
 
-/** Writes the run's status with the certificate warnings of now (a failure to read them is a warning itself). */
-export async function writeStatus(l: Layout, status: Status, now = new Date()): Promise<void> {
+/** Writes the run's status, all but the name of a refusal, with the certificate warnings of now (a failure to read them is a warning itself). */
+export async function writeStatus(l: Layout, { refusal, ...status }: Status, now = new Date()): Promise<void> {
     const certificates = await certReport(l, now).then((r) => note(r, now),
         (error: Error): CertNote => ({ checked: now.toISOString(), served: 'unknown', warnings: [`the certificates cannot be read: ${error.message}`] }));
     await writeAtomic(l.statusFile, `${JSON.stringify({ ...status, certificates }, null, 2)}\n`, 0o644);

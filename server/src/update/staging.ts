@@ -9,7 +9,7 @@ import { createNew, lstatOrNull, openForReading, readSmall, syncDir, writeAll } 
 import type { Layout } from './paths.ts';
 import { assetName, type Manifest } from './rules.ts';
 import { extractTarGz } from './tar.ts';
-import { MAX_PACKAGE, openRegular, UpdateRefused } from './verify.ts';
+import { MAX_PACKAGE, openRegular, UpdateRefused, type OpenFile } from './verify.ts';
 
 /** On top of what is needed: a tenth more, and at least this much (logs, the database growing during the run). */
 export const SPACE_MARGIN = 64 * 1024 * 1024;
@@ -34,7 +34,8 @@ export const realFileSystems: FileSystems = {
     },
 };
 
-const mb = (bytes: number): string => `${Math.ceil(bytes / 1024 / 1024)} MB`;
+const inMb = (bytes: number): number => Math.ceil(bytes / 1024 / 1024);
+const mb = (bytes: number): string => `${inMb(bytes)} MB`;
 
 /** Refuses when a file system lacks room for what goes on it, the needs of one file system added up. */
 export async function checkSpace(needs: readonly SpaceNeed[], fs: FileSystems = realFileSystems): Promise<void> {
@@ -51,24 +52,35 @@ export async function checkSpace(needs: readonly SpaceNeed[], fs: FileSystems = 
         const free = await fs.free(path);
         if (free < wanted) {
             throw new UpdateRefused(0, `not enough free space on the file system of ${path}: it needs ${mb(wanted)} `
-                + `(${what.join(', ')}, plus a margin), ${mb(free)} are free`);
+                + `(${what.join(', ')}, plus a margin), ${mb(free)} are free`, { code: 'space', needMb: inMb(wanted), freeMb: inMb(free) });
         }
     }
 }
 
+/** Where the bytes of a package come from. */
+export interface PackageSource {
+    /** What messages call it. */
+    readonly name: string;
+    /** Opens the package, a regular file and nothing else; whoever calls this closes the handle. */
+    open(): Promise<OpenFile>;
+}
+
+/** A package by its path: opened without following a link, a regular file only. */
+export const packageFile = (path: string): PackageSource => ({ name: path, open: () => openRegular(path, MAX_PACKAGE, 5) });
+
 /**
- * Check 5 on the copy: copies the package (opened without following a link, a regular file only) into
- * staging/<version>/, hashing while it copies, and compares size and sha256 with the signed manifest.
+ * Check 5 on the copy: opens the package, compares its size with the signed manifest, copies it into
+ * staging/<version>/, hashing while it copies, and compares the size and sha256 of what was read.
  */
-export async function stagePackage(l: Layout, source: string, manifest: Manifest): Promise<string> {
+export async function stagePackage(l: Layout, source: PackageSource, manifest: Manifest): Promise<string> {
     const dir = join(l.staging, manifest.version);
     await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { mode: 0o700 });
     const target = join(dir, assetName(manifest.version));
-    const { handle, size } = await openRegular(source, MAX_PACKAGE, 5);
+    const { handle, size } = await source.open();
     try {
         if (size !== manifest.file.size) {
-            throw new UpdateRefused(5, `${source} has ${size} bytes, the manifest says ${manifest.file.size}`);
+            throw new UpdateRefused(5, `${source.name} has ${size} bytes, the manifest says ${manifest.file.size}`);
         }
         const out = await createNew(target, 0o600);
         try {
@@ -83,9 +95,9 @@ export async function stagePackage(l: Layout, source: string, manifest: Manifest
                 hash.update(buffer.subarray(0, bytesRead));
                 await writeAll(out, buffer.subarray(0, bytesRead));
             }
-            if (total !== manifest.file.size) throw new UpdateRefused(5, `${source} changed its size while it was copied`);
+            if (total !== manifest.file.size) throw new UpdateRefused(5, `${source.name} changed its size while it was copied`);
             if (hash.digest('hex') !== manifest.file.sha256) {
-                throw new UpdateRefused(5, `the sha256 of ${source} is not the one the manifest names: the package was changed`);
+                throw new UpdateRefused(5, `the sha256 of ${source.name} is not the one the manifest names: the package was changed`);
             }
             await out.sync();
         } finally {

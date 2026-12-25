@@ -14,7 +14,7 @@ import { breakStaleLock, liveHolder, runningInstaller, takeLock } from '../src/u
 import { layout } from '../src/update/paths.ts';
 import { installedRelease, linkedVersion, pointAt, putUnits } from '../src/update/release.ts';
 import { parseTimespan, startWatched, waitHealthy, type Result, type Systemctl } from '../src/update/service.ts';
-import { checkSpace, checkTree, SPACE_MARGIN, stagePackage, unpackRelease, type FileSystems } from '../src/update/staging.ts';
+import { checkSpace, checkTree, packageFile, SPACE_MARGIN, stagePackage, unpackRelease, type FileSystems } from '../src/update/staging.ts';
 import { checkSigned, UpdateRefused } from '../src/update/verify.ts';
 import { until } from './notify-helpers.ts';
 import { newKey, oneByteWrites, trust, workFolder } from './update-helpers.ts';
@@ -283,7 +283,7 @@ test('staging copies and checks the package; the tree check wants VERSION, COMMI
     const { l } = makeRoot(dir);
     const built = writeSignedPackage(join(dir, 'stick'), NEW, key);
     const { manifest } = checkSigned(readFileSync(built.sigPath, 'utf8'), keys);
-    const staged = await stagePackage(l, built.path, manifest);
+    const staged = await stagePackage(l, packageFile(built.path), manifest);
     assert.deepEqual(readFileSync(staged), readFileSync(built.path));
     const incoming = await unpackRelease(l, staged, manifest);
     assert.equal(incoming, l.incoming(NEW));
@@ -291,7 +291,7 @@ test('staging copies and checks the package; the tree check wants VERSION, COMMI
 
     // The same copy when each write takes only one byte.
     await oneByteWrites(join(dir, 'probe'), async () => {
-        assert.deepEqual(readFileSync(await stagePackage(l, built.path, manifest)), readFileSync(built.path));
+        assert.deepEqual(readFileSync(await stagePackage(l, packageFile(built.path), manifest)), readFileSync(built.path));
         await unpackRelease(l, staged, manifest);
     });
     for (const [file, [content]] of Object.entries(releaseFiles(NEW))) {
@@ -301,12 +301,12 @@ test('staging copies and checks the package; the tree check wants VERSION, COMMI
     // A symlink on the stick, and bytes that differ from the manifest, are refused at check 5.
     const link = join(dir, 'stick/link.tar.gz');
     symlinkSync(built.path, link);
-    await assert.rejects(stagePackage(l, link, manifest), isRefused(/is a symbolic link/, 5));
+    await assert.rejects(stagePackage(l, packageFile(link), manifest), isRefused(/is a symbolic link/, 5));
     const copy = join(dir, 'stick/copy.tar.gz');
     const bytes = readFileSync(built.path);
     bytes[bytes.length - 5]! ^= 1;
     writeFileSync(copy, bytes);
-    await assert.rejects(stagePackage(l, copy, manifest), isRefused(/sha256 .* the package was changed/, 5));
+    await assert.rejects(stagePackage(l, packageFile(copy), manifest), isRefused(/sha256 .* the package was changed/, 5));
 
     // The program's old name is no longer asked for; node/node is.
     rmSync(join(incoming, 'InventoryStore.App'));
