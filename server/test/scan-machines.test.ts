@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
-import { isDeepStrictEqual } from 'node:util';
 import vm from 'node:vm';
 import { Refused, type StockChange } from '../src/stock/change.ts';
 import { bookList, type ScanList } from '../src/stock/move.ts';
@@ -13,14 +12,14 @@ import { machines, SINCE } from './machine-helpers.ts';
 import { NOW } from './signin-helpers.ts';
 import { rows, sql } from './stock-helpers.ts';
 
-interface Shown { id: number; checkedOutBy?: string; label?: string; installed?: { machine: string } | null }
+interface Shown { id: number; checkedOutBy?: string; label?: string; installed?: { machine: string } | null; check?: unknown }
 interface Meaning { kind: string; text: string; problem?: string | null; question?: boolean; serial?: boolean; record?: Shown | null; ask?: Shown[] | null }
 interface Row { item: unknown; quantity: number; recordId: number | null }
 interface Core { meaning(row: Row, target: unknown): Meaning; request(id: string, rows: Row[], target: unknown, job: null): ScanList }
 type Target = 'machine' | 'place' | 'check' | 'person' | 'none';
 interface Cell { says?: string; no?: string; from?: string; ask?: string }
 type Entry = Record<Target, Cell> & {
-    type?: number; quantity?: number; shelf: number; out?: Record<string, number>; piece?: { at: string; maybe?: boolean; holds?: boolean; others?: number };
+    type?: number; quantity?: number; shelf: number; out?: Record<string, number>; piece?: { at: string; late?: boolean; can?: string; holds?: boolean; others?: number };
     numbers?: Record<string, number>;
 };
 
@@ -107,7 +106,7 @@ function build({ s, refs, texts }: House, entry: Entry, n: number): { item: numb
         for (let i = 0; i < (piece.others ?? 0); i++) s.add(item, `O${n}-${i}`, { CreatedAt: '2026-11-01 08:00:00' });
         // One number is in the file once, so the pieces of the entries before are renamed
         sql(s.file, "UPDATE ItemUnits SET SerialNumber = 'x' || Id, SerialKey = 'X' || Id WHERE SerialNumber = 'R1'");
-        unit = s.add(item, 'R1', { CreatedAt: piece.maybe === true ? '2026-12-02 08:00:00' : '2026-11-01 08:00:00' });
+        unit = s.add(item, 'R1', { CreatedAt: piece.late === true ? '2026-12-02 08:00:00' : '2026-11-01 08:00:00' });
         if (piece.at !== 'shelf') has(piece.at, 1, unit);
     }
     for (const [who, quantity] of out) has(who, quantity);
@@ -127,6 +126,10 @@ test('the table: the page says it for the status of the server, and the server d
         // The target is in an adapter, and that in the piece
         const adapter = entry.piece?.holds === true ? s.machine('Adapter', `A${n}`) : null;
         const inside = adapter === null ? [] : [s.install(adapter.item, { kind: 'own', id: unit! }, { unit: adapter.unit }), s.install(1, adapter.ref, { unit: refs.Tower.id })];
+        // Every place the piece can be, as the table has it
+        const { unit: free, activeCheckouts } = h.status(item, unit) as { unit?: { canBe?: { there: boolean; records: number[]; lost: boolean } }; activeCheckouts: { id: number; checkedOutBy: string }[] };
+        const at = (who: string): number[] => activeCheckouts.filter((r) => r.checkedOutBy === (texts[who] ?? who)).map((r) => r.id), can = entry.piece?.can?.split(' ');
+        assert.deepEqual(free?.canBe, can && { there: can.includes('shelf'), records: can.flatMap(at).sort((a, b) => a - b), lost: can.includes('lost') }, JSON.stringify(entry));
         for (const name of Object.keys(targets) as Target[]) {
             const target = targets[name], cell = entry[name], status = h.status(item, unit), first = core.meaning({ item: status, quantity, recordId: null }, target);
             assert.equal(first.problem || first.text, cell.no ?? cell.says, `${JSON.stringify(entry)} to ${name}`);
@@ -135,14 +138,7 @@ test('the table: the page says it for the status of the server, and the server d
                 const state = JSON.stringify({ name, m, status }), got = await h.send(item, unit, core.request(`t-${++tried}`, [row], target, null));
                 if (m.problem) {
                     assert.equal(typeof got, 'string', `held back, but booked: ${state}`);
-                    if (!m.question || m.serial === true) assert.equal(got, m.problem, state);
-                    continue;
-                }
-                // '?': the page does not know, and nothing is booked that it did not say
-                if (cell.from === '?' && recordId === null) {
-                    const other = m.text.split(' is the one from ')[1];
-                    assert.ok(typeof got === 'string' ? [WHERE, `RAM (S/N R1) is already installed in ${texts['Tower']}.`].includes(got)
-                        : [{ 'Tower (S/N T1)': 1 }, { [String(other)]: -1, 'Tower (S/N T1)': 1 }].some((may) => isDeepStrictEqual(got.effect, may)), `${state}: ${JSON.stringify(got)}`);
+                    if (!m.question || m.serial === true || m.problem === WHERE) assert.equal(got, m.problem, state);
                     continue;
                 }
                 const from = m.record && m.record.id !== 0 ? Object.keys(entry.out ?? {}).concat(entry.piece?.at ?? []).map((who) => texts[who] ?? who)
@@ -165,37 +161,38 @@ test('the table: the page says it for the status of the server, and the server d
     assert.ok(tried > 500, String(tried));
 });
 
-test('several free pieces in one list: the page leaves it to the server which of them were on the shelf', async (t) => {
+test('several free pieces in one list: each is asked for, and an answer to one row can say where another was', async (t) => {
     const h = house(t), { s, texts, targets } = h, T1 = texts['Tower']!;
-    const FAN = 'It was on the shelf or is the one from Bea';
-    /** What the page says about the pieces, scanned one after the other, what it asks for, and what the server does then. */
-    const scan = async (item: number, ...units: number[]) => {
-        const list = units.map((unit): Row => ({ item: h.status(item, unit), quantity: 1, recordId: null }));
+    const FOLLOWS = 'It was on the shelf or is the one from Bea', asks = (number: string): string => `Some pieces of Fan are out without a serial number. Choose where S/N ${number} was.`;
+    /** What the page says about the pieces, scanned one after the other, some with an answer, and what the server does then. */
+    const scan = async (item: number, ...units: (number | [number, number])[]) => {
+        const list = units.map((unit): Row => (typeof unit === 'number' ? { item: h.status(item, unit), quantity: 1, recordId: null } : { item: h.status(item, unit[0]), quantity: 1, recordId: unit[1] }));
         lower(list, targets.machine);
-        const body = core.request(`fans-${units.join('-')}`, list, targets.machine, null);
-        assert.deepEqual(body.rows!.map((r) => r!.recordId), units.map(() => null));
-        return [list.map((r) => core.meaning(r, targets.machine).text), await h.send(item, null, body)];
+        return [list.map((r) => { const m = core.meaning(r, targets.machine); return m.problem || m.text; }), await h.send(item, null, core.request(`fans-${units.join('-')}`, list, targets.machine, null))];
     };
-    const both = { effect: { Bea: -1, [T1]: 2 }, location: 'Shelf A' }, bea = { effect: { Bea: -1, [T1]: 1 }, location: 'Shelf A' };
+    const both = { effect: { Bea: -1, [T1]: 2 }, location: 'Shelf A' }, bea = { effect: { Bea: -1, [T1]: 1 }, location: 'Shelf A' }, shelf = { effect: { [T1]: 1 }, location: 'Shelf A' };
     // A kit takes one of two numbered fans by count
     const fan = s.drill('Fan', 2), [f1, f2] = ['F1', 'F2'].map((number) => s.add(fan, number, { CreatedAt: '2026-11-01 08:00:00' })) as [number, number];
     sql(s.file, `INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (?, 'Bea', 1, '${SINCE}', 0)`, fan);
     withKit(s);
     sql(s.file, 'UPDATE InventoryItems SET CheckedOutCount = 1 WHERE Id = ?', fan);
-    assert.deepEqual(await scan(fan, f1, f2), [[FAN, FAN], both]);
+    assert.deepEqual(await scan(fan, f1, f2), [[asks('F1'), asks('F2')], asks('F1')]);
+    assert.deepEqual(await scan(fan, [f1, 0], f2), [['From the shelf', FOLLOWS], both]);
+    assert.deepEqual(await scan(fan, f1, [f2, 0]), [[FOLLOWS, 'From the shelf'], both]);
     // F1 is lent and comes back, so it lies on the shelf, and the one in the kit is F2
-    await s.back(await s.out(fan, f1));
-    assert.deepEqual(await scan(fan, f2), [[FAN], bea]);
-    assert.deepEqual(await scan(fan, f1), [['From the shelf'], { effect: { [T1]: 1 }, location: 'Shelf A' }]);
+    await s.back(await s.out(fan, f1, { recordId: 0 }));
+    assert.deepEqual(await scan(fan, f2), [['Comes from Bea'], bea]);
+    assert.deepEqual(await scan(fan, f1), [['From the shelf'], shelf]);
     for (const order of [[f1, f2], [f2, f1]]) assert.deepEqual((await scan(fan, ...order))[1], both);
 
-    // Bea took one before they got their numbers, and one is in maintenance: there is room for each of them, not for both
+    // Bea took one before they got their numbers, and one is in maintenance: the third is anywhere, so the answer for G1 is none for G2
     const old = s.drill('Fan', 3);
     sql(s.file, `INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (?, 'Bea', 1, '${SINCE}', 0)`, old);
     sql(s.file, 'UPDATE InventoryItems SET CheckedOutCount = 1, OutForMaintenanceCount = 1 WHERE Id = ?', old);
     const [g1, g2] = ['G1', 'G2'].map((number) => s.add(old, number, { CreatedAt: '2026-12-02 08:00:00' })) as [number, number];
-    assert.deepEqual(await scan(old, g1), [['From the shelf'], { effect: { [T1]: 1 }, location: 'Shelf A' }]);
-    assert.deepEqual(await scan(old, g1, g2), [[FAN, FAN], both]);
+    assert.deepEqual(await scan(old, g1), [[asks('G1')], asks('G1')]);
+    assert.deepEqual(await scan(old, [g1, 0], g2), [['From the shelf', FOLLOWS], asks('G2')]);
+    assert.deepEqual(await scan(old, [g1, Number(s.recordsOf(old)[0]!['Id'])], g2), [['Comes from Bea', FOLLOWS], both]);
 });
 
 /** Always the same numbers, so that a failure comes again. */
@@ -229,54 +226,39 @@ test('the page and the server mean the same by a row, in every state of an item 
                 for (const recordId of [null, ...(first.ask ?? []).map((r) => r.id)]) {
                     const row = { item, quantity, recordId }, m = core.meaning(row, target), body = core.request(`${seed}-${step}-${++tried}`, [row], target, null);
                     const got = await h.send(ram, unit, body), state = JSON.stringify({ target, m, sent: body.rows, got, status: item });
-                    const kind = `${unit === null ? 'sku' : 'piece'} ${m.kind}${m.problem ? ' held back' : m.kind === 'install' && !m.record ? ' unsure' : m.record?.installed ? ' out of a machine' : ''}`;
+                    const kind = `${unit === null ? 'sku' : 'piece'} ${m.kind}${m.problem ? ' held back' : m.record?.installed ? ' out of a machine' : ''}`;
                     seen.add(kind);
                     if (m.problem) {
-                        // The page cannot count which pieces are on the shelf for certain. So it asks where one was that can be from several
-                        // places, also where the server would take it from the shelf
-                        if (m.question && m.kind === 'install' && unit !== null && item.availableQuantity > 0 && typeof got !== 'string') {
-                            assert.deepEqual(got.effect, { [(target as { machine: { text: string } }).machine.text]: 1 }, state);
-                            continue;
-                        }
                         assert.equal(typeof got, 'string', `held back, but booked: ${state}`);
-                        if (!m.question || m.serial === true) assert.equal(got, m.problem, state);
+                        if (!m.question || m.serial === true || (unit !== null && m.kind !== 'missing')) assert.equal(got, m.problem, state);
                         continue;
                     }
                     const to = target === null || m.kind === 'move' || m.kind === 'return' ? null : 'machine' in target ? target.machine.text : 'person' in target ? 'Kim' : 'In check: Returns';
                     const who = m.record && m.record.id !== 0 ? m.record.installed?.machine ?? m.record.checkedOutBy! : null;
                     const effect = (from: string | null) => ({ ...(from === null ? {} : { [from]: -quantity }), ...(to === null ? {} : { [to]: quantity }) });
-                    if (m.kind === 'install' && !m.record) {
-                        // Said as not known: from the shelf, from the one that was named, or the server asks
-                        const other = m.text.split(' is the one from ')[1]?.replace(/^Returns$/, 'In check: Returns');
-                        assert.ok(typeof got === 'string' ? got.startsWith('Some pieces of RAM are out') || got.includes('is already installed in') :
-                            [effect(null), ...(other === undefined ? [] : [effect(other)])].some((may) => isDeepStrictEqual(got.effect, may)), state);
-                        if (typeof got === 'string') continue;
-                    } else {
-                        assert.notEqual(typeof got, 'string', `not booked: ${state}`);
-                        const { effect: did, location } = got as Exclude<typeof got, string>;
-                        assert.deepEqual(did, effect(who), state);
-                        if (named(m.text) !== undefined) assert.equal(location, named(m.text), state);
-                    }
+                    assert.notEqual(typeof got, 'string', `not booked: ${state}`);
+                    const { effect: did, location } = got as Exclude<typeof got, string>;
+                    assert.deepEqual(did, effect(who), state);
+                    if (named(m.text) !== undefined) assert.equal(location, named(m.text), state);
                     possible.push(body);
                 }
             }
-            // Two free pieces in one list, by what the page says about each of them
+            // Two free pieces in one list, by what the page says about each of them, also with an answer for the first
             const free2 = units.filter((unit) => h.status(ram, unit).unit.state === 'free').slice(0, 3);
-            for (const pair of free2.flatMap((a) => free2.filter((b) => b !== a).map((b) => [a, b]))) {
-                const list = pair.map((unit): Row => ({ item: h.status(ram, unit), quantity: 1, recordId: null })), target = targets[4];
-                lower(list, target);
-                const said = list.map((r) => core.meaning(r, target)), body = core.request(`${seed}-${step}-${++tried}`, list, target, null);
-                if (said.some((m) => m.problem)) continue;
-                const got = await h.send(ram, null, body);
-                // Nobody chose anything, so it is what the server does with rows that say nothing
-                const plain = { ...body, requestId: `${body.requestId}-plain`, rows: body.rows!.map((r) => ({ ...r!, recordId: null })) };
-                assert.deepEqual(got, await h.send(ram, null, plain), JSON.stringify({ said, status: list }));
-                const open = said.filter((m) => !m.record), state = JSON.stringify({ said, got, status: list });
-                seen.add(open.length > 0 ? 'two unsure' : 'two');
-                if (typeof got === 'string') { assert.ok(open.length > 0 || got.includes('nothing of RAM is available'), state); continue; }
-                assert.equal(got.effect['Tower (S/N T1)'], 2, state);
-                const from = Object.values(got.effect).filter((n) => n < 0).reduce((sum, n) => sum - n, 0), sure = said.filter((m) => m.record && m.record.id !== 0).length;
-                assert.ok(from >= sure && from <= sure + open.length, state);
+            for (const pair of free2.flatMap((a) => free2.filter((b) => b !== a).map((b) => [a, b]))) for (const target of targets.slice(1)) {
+                const statuses = pair.map((unit) => h.status(ram, unit)), answers = core.meaning({ item: statuses[0], quantity: 1, recordId: null }, target).ask ?? [];
+                for (const recordId of [null, ...answers.map((r) => r.id)]) {
+                    const list = statuses.map((item, i): Row => ({ item, quantity: 1, recordId: i === 0 ? recordId : null }));
+                    lower(list, target);
+                    const said = list.map((r) => core.meaning(r, target)), body = core.request(`${seed}-${step}-${++tried}`, list, target, null);
+                    const got = await h.send(ram, null, body), state = JSON.stringify({ target, said, got, status: list });
+                    if (said.some((m) => m.problem)) { assert.equal(typeof got, 'string', `held back, but booked: ${state}`); continue; }
+                    const open = said.filter((m) => m.record === null).length;
+                    seen.add(open > 0 ? typeof got === 'string' ? 'two, asked' : 'two, it follows' : 'two');
+                    if (typeof got === 'string') { assert.ok(open > 0 || got.includes('nothing of RAM is available'), state); continue; }
+                    const from = Object.values(got.effect).filter((n) => n < 0).reduce((sum, n) => sum - n, 0), sure = said.filter((m) => m.record && m.record.id !== 0).length;
+                    if (!said.some((m) => m.record?.check)) assert.ok(from >= sure && from <= sure + open, state);
+                }
             }
             // One of them is booked, or somebody or a machine gets one, and the next state follows
             const free = h.status(ram, null).serials?.withoutNumber ?? 0;
@@ -290,6 +272,6 @@ test('the page and the server mean the same by a row, in every state of an item 
     s.sound();
     for (const kind of ['install', 'install out of a machine', 'install held back', 'return out of a machine', 'check out of a machine', 'out', 'move'])
         for (const row of ['sku', 'piece']) assert.ok(seen.has(`${row} ${kind}`), `${row} ${kind} was never tried: ${JSON.stringify([...seen])}`);
-    for (const kind of ['two', 'two unsure']) assert.ok(seen.has(kind), `${kind} was never tried`);
+    for (const kind of ['two', 'two, asked', 'two, it follows']) assert.ok(seen.has(kind), `${kind} was never tried`);
     assert.ok(tried > 1000, String(tried));
 });

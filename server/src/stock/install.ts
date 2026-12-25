@@ -2,9 +2,11 @@
 // written off and keeps its number, or its parts would be in nothing; and no machine gets into itself. Installing is in
 // move-install.ts.
 import { Refused, type StockChange } from './change.ts';
+import type { Db } from '../db/sqlite.ts';
 import type { MachineRef, RecordRow } from './dto.ts';
-import type { StockItem } from './item-row.ts';
-import { countsIn, hasPlace, machineOf, machinesAround, unsaidTop } from './machines.ts';
+import { itemById, type StockItem } from './item-row.ts';
+import { countsIn, machineOf, machinesAround, unsaidTop } from './machines.ts';
+import { FreePlaces } from './unit-places.ts';
 import { freePieces, itemText, pieceCounts, stillOutSince } from './units.ts';
 
 /** Refuses while something is in the machine; the lost parts only count when nothing else is left, as they cannot be taken out. */
@@ -46,7 +48,20 @@ export function refuseItself(change: StockChange, item: StockItem, records: read
     }
 }
 
-/** Refuses what was just installed when the machine is now certainly inside itself, though no number says so. */
-export function refuseNoPlace(change: StockChange, what: string, machine: Into): void {
-    if (!hasPlace(change.db, machine.ref)) throw insideOf(change, what, machine);
+/**
+ * Whether a machine can be anywhere at all. It cannot when each piece without a number that the outermost one may be is inside that
+ * one itself, directly or by way of other machines of which the same is true, and others need the shelf. strict: as for
+ * FreePlaces. seen: those looked at already.
+ */
+export function hasPlace(db: Db, ref: MachineRef, strict: boolean, seen: Set<number> = new Set()): boolean {
+    const top = unsaidTop(db, ref), item = top === null ? null : itemById(db, top.itemId);
+    if (top === null || item === null) return true;
+    if (seen.has(top.id)) return false;
+    seen.add(top.id);
+    return new FreePlaces(db, item, undefined, strict).machines(top.id).some((id) => id === null || hasPlace(db, { kind: 'own', id }, strict, seen));
+}
+
+/** Refuses what was just installed when the machine is now certainly inside itself, though no number says so. strict: how it had a place before. */
+export function refuseNoPlace(change: StockChange, what: string, machine: Into, strict: boolean): void {
+    if (!hasPlace(change.db, machine.ref, strict)) throw insideOf(change, what, machine);
 }

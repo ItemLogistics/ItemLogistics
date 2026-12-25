@@ -52,48 +52,36 @@ window.scanMachines = (function () {
 
     function isIn(parts, id) { return (parts || []).some(function (part) { return part.unitId === id || isIn(part.inside, id); }); }
 
-    // Whether the free piece of a row comes from the shelf whatever else is known: there is room for each free piece of its item, and
-    // enough there for all of them in the list (row.free). If not, only the server can say it (divide in move-unit.ts): the status
-    // does not tell that a kit took pieces by count, which may be numbered ones.
-    function isThere(row) {
-        var item = row.item, numbered = function (r) { return !!r.unit && !r.unit.removed; };
-        var free = item.serials.active - (item.activeCheckouts || []).concat(item.lostCheckouts || []).filter(numbered).length;
-        return item.availableQuantity >= (row.free || 1) && item.availableQuantity + (item.outForMaintenanceCount || 0) >= free;
-    }
-
     // One piece with a serial number: from wherever it is
     function piece(row, machine) {
         var item = row.item, unit = item.unit, what = scanPieces.title(item);
         if (unit.state === 'removed') return refused(t('S/N {0} was removed from this item.', unit.serialNumber));
         if (machine.unitId === unit.id) return refused(t('{0} cannot be installed in itself.', what));
         if (machine.unitId && isIn(unit.inside, machine.unitId)) return refused(t('{0} cannot be installed in {1}, because {1} is inside {0}.', what, machine.text));
-        if (unit.state === 'lost') return refused(t('S/N {0} is marked as lost. Mark it as found first.', unit.serialNumber));
+        if (unit.state === 'lost') return refused(scanPieces.isLost(unit));
         if (unit.record) return here(machine)(unit.record) ? already(what, machine) : install(unit.record, []);
 
         // Free. It is one of those that are out without a number, or it was on the shelf
-        var groups = scanListCore.groupsOf(item).filter(function (g) { return scanPieces.fits(unit, g); });
-        var others = groups.filter(not(here(machine))).map(scanPieces.choice), coming = others.filter(not(scanPieces.stays));
-        var shelf = item.availableQuantity > 0 ? { id: 0, quantity: 1, label: t('It was on the shelf') } : null;
-        var ask = shelf ? others.concat([shelf]) : others, chosen = scanListCore.named(ask, row.recordId);
+        var groups = scanListCore.groupsOf(item), others = groups.filter(not(here(machine))).filter(function (g) { return scanPieces.fits(unit, g); }).map(scanPieces.choice);
+        var shelf = scanPieces.shelfOf(item, item.availableQuantity > 0), ask = shelf ? others.concat([shelf]) : others;
+        var chosen = scanListCore.named(ask, row.recordId), is = scanPieces.where(row, groups);
         if (chosen) return install(chosen, ask);
-        if (!shelf && !others.length) return groups.length ? already(what, machine) : refused(scanPieces.notThere(item));
-        if (shelf && (!groups.length || isThere(row))) {
+        if (is.sure === null) {
+            if (!shelf) return refused(scanPieces.notThere(item));
             var there = install(shelf, ask);
             there.unsaid = true;    // nobody chose it, so the request leaves it to the server
             return there;
         }
-        // Not known here. The server books it from the shelf unless it is certainly the only other one, and asks if it must: of several
-        // that may be this piece, and also if a kit took it
-        if (coming.length === 1) {
-            if (!shelf) return install(coming[0], ask);
-            var m = install(null, ask);
-            m.text = t('It was on the shelf or is the one from {0}', holder(coming[0]));
-            return m;
-        }
-        if (shelf && !(coming.length && unit.maybeOut)) return install(null, ask);
+        if (is.sure && here(machine)(is.sure)) return already(what, machine);
+        if (is.sure && !scanPieces.stays(is.sure)) return install(scanListCore.named(ask, is.sure.id) || scanPieces.choice(is.sure), ask);
+        if (!is.sure && !is.of) return refused(is.problem);
         var open = install(null, ask);
-        open.question = true;
-        open.problem = t('Some pieces of {0} are out without a serial number. Choose where S/N {1} was.', item.name, unit.serialNumber);
+        open.ask = ask.length ? ask : null;
+        if (is.open) open.text = scanPieces.openText(ask, holder);
+        else {
+            open.question = true;
+            open.problem = scanPieces.question(item);
+        }
         return open;
     }
 
@@ -120,5 +108,5 @@ window.scanMachines = (function () {
     // The machine in the request of a list
     function into(machine) { return machine.unitId ? { intoUnitId: machine.unitId } : { intoClientMachineId: machine.clientMachineId }; }
 
-    return { key: key, title: title, noRow: noRow, outOf: outOf, meaning: meaning, apart: apart, buttonText: buttonText, doneText: doneText, into: into };
+    return { key: key, title: title, noRow: noRow, outOf: outOf, holder: holder, meaning: meaning, apart: apart, buttonText: buttonText, doneText: doneText, into: into };
 }());

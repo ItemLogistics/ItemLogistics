@@ -186,7 +186,7 @@ function handleCheckOut() {
 
         // The piece with a serial number that was chosen (#10, item-units.js)
         const unitId = Number(document.getElementById('co-unit')?.value) || undefined;
-        const res = await bookItem('checkout', { itemId: item.id, checkedOutBy: by, clientId, quantity: qty, notes, jobNumber: jobNumberFrom('co-job'), unitId });
+        const res = await bookItem('checkout', { itemId: item.id, checkedOutBy: by, clientId, quantity: qty, notes, jobNumber: jobNumberFrom('co-job'), unitId, recordId: unitId && saidThere(document.getElementById('co-form')) });
         if (res.success && unitId) window.itemUnits?.booked(unitId);
         if (res.success) await item.done(t('Checked out successfully.')); else item.failed(res.error || t('Check out failed.'));
     }, { fields: { 'co-by': '', 'co-client-id': '', 'co-notes': '', 'co-job': '', 'co-qty': '1', 'co-unit': '', 'co-serial': '' } });

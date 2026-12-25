@@ -6,7 +6,6 @@ import { comesBack, partsIn, whereIs, type MachineRef } from '../src/stock/machi
 import { checkIn, checkOut } from '../src/stock/records.ts';
 import { apiDate } from '../src/lib/answers.ts';
 import { reopen } from '../src/stock/reopen.ts';
-import { maybeOut, unitById } from '../src/stock/units.ts';
 import { groupsOf, installs, L, T, told, type Fixture, type Machines } from './machine-helpers.ts';
 import { list, row } from './scan-helpers.ts';
 import { NOW } from './signin-helpers.ts';
@@ -152,11 +151,12 @@ installs('an item with numbered pieces: those on the shelf without a number coun
     const [f1, f2] = ['F1', 'F2'].map((serial) => ({ item: fan, unit: s.add(fan, serial, { CreatedAt: '2026-12-31 08:00:00' }) })) as [{ item: number; unit: number }, { item: number; unit: number }];
     // Two are on the shelf, but each has a number
     await s.refuses(() => s.move(list([row(fan)], shelf)), ask('Fan'));
-    // As something is on the shelf, F1 is taken for that and not for the one in the PC
-    assert.equal(s.read((db) => maybeOut(db, unitById(db, f1.unit)!)), true);
-    await s.move(list([s.piece(f1)], shelf));
+    // F1 may be on the shelf or the one in the PC
+    assert.equal(s.maybeOut(f1.unit), true);
+    await s.refuses(() => s.move(list([s.piece(f1)], shelf)), 'Some pieces of Fan are out without a serial number. Choose where S/N F1 was.');
+    await s.move(list([s.piece(f1, 0)], shelf));
     assert.deepEqual([s.unit(f1.unit)['LocationId'], held(s, fan)], [shelf.locationId, { [PC]: 1 }]);
-    await s.move(list([s.piece(f2)], { locationId: s.returns }));
+    await s.move(list([s.piece(f2, 0)], { locationId: s.returns }));
     assert.deepEqual(held(s, fan), { [PC]: 1, 'In check: Returns': 1 });
     // Said that it is, it comes out
     const saw = s.drill('Saw', 1);
@@ -165,12 +165,13 @@ installs('an item with numbered pieces: those on the shelf without a number coun
     await s.refuses(() => s.move(list([s.piece(s1)], shelf)), 'Some pieces of Saw are out without a serial number. Choose where S/N S1 was.');
     await s.move(list([s.piece(s1, nth(s, saw, 0))], shelf));
     assert.deepEqual([held(s, saw), s.records(saw).map((r) => r.slice(1))], [{}, [[1, s1.unit, 'back']]]);
-    // Beside one that stays, a part of a laptop in the house is the only one that is meant
+    // Beside one that stays, it asks too, as it may be that one
     const hub = s.drill('Hub', 2);
     await into(pc, [row(hub)]);
     await into(laptop.ref, [row(hub, 1, { recordId: 0 })]);
-    const h1 = { item: hub, unit: s.add(hub, 'H1') };
-    await s.move(list([s.piece(h1)]));
+    const h1 = { item: hub, unit: s.add(hub, 'H1', { CreatedAt: '2026-12-31 08:00:00' }) };
+    await s.refuses(() => s.move(list([s.piece(h1)])), 'Some pieces of Hub are out without a serial number. Choose where S/N H1 was.');
+    await s.move(list([s.piece(h1, nth(s, hub, 1))]));
     assert.deepEqual([held(s, hub), s.recordsOf(hub).at(-1)!['UnitId']], [{ [PC]: 1 }, h1.unit]);
     // A piece that has its number in there is named by it
     const disk = s.machine('Disk', 'D1');

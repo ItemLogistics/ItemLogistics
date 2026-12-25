@@ -14,6 +14,9 @@ const names = (s: Machines): string[] => s.messages().map(([, name]) => name);
 const some = (item: string): string => `Some pieces of ${item} are installed or with somebody. Choose which ones are meant.`;
 const inside = (what: string, machine: string): string => `${what} cannot be installed in ${machine}, because ${machine} is inside ${what}.`;
 
+/** A number entered after what is out went out */
+const LATER = { CreatedAt: '2026-12-16 08:00:00' };
+
 installs('three parts go in with one list: installed, not available, still owned, and one message for all', async (s) => {
     const disk = s.machine('Disk', 'D1', 1), dock = s.drill('Dock', 2);
     assert.deepEqual(await s.into(s.laptop.ref, [row(s.ram, 4), s.piece(disk), row(dock)], ' J-7 '), { rows: 3, kitsBack: [] });
@@ -140,22 +143,24 @@ installs('a piece with a number that is lost, removed, unknown or not there at a
     await s.refuses(() => s.into(laptop.ref, [s.piece(fan)]), 'S/N F1 was removed from this item.');
 });
 
-installs('a free piece while others are out without a number: the shelf, else the only loan it can be from, else it asks', async (s) => {
+installs('a free piece while others are out without a number: the only place it can be from, else it asks', async (s) => {
     const { laptop, other } = s, fan = s.drill('Fan', 3), ask = (serial: string): string => `Some pieces of Fan are out without a serial number. Choose where S/N ${serial} was.`;
-    const sam = await s.out(fan, null, { quantity: 2 }), [f1, f2, f3] = ['F1', 'F2', 'F3'].map((serial) => ({ item: fan, unit: s.add(fan, serial) }));
-    await s.into(laptop.ref, [s.piece(f1!)]);
+    const sam = await s.out(fan, null, { quantity: 2 }), [f1, f2, f3] = ['F1', 'F2', 'F3'].map((serial) => ({ item: fan, unit: s.add(fan, serial, LATER) }));
+    await s.refuses(() => s.into(laptop.ref, [s.piece(f1!)]), ask('F1'));
+    await s.into(laptop.ref, [s.piece(f1!, 0)]);
     assert.deepEqual(told(s, fan), [[2, 'Sam', null, 'open'], [1, L, laptop.unit, 'open']]);
     await s.into(laptop.ref, [s.piece(f2!)]);
     assert.deepEqual(s.records(fan), [[sam, 1, null, 'out'], [sam + 1, 1, f1!.unit, 'out'], [sam + 2, 1, f2!.unit, 'back'], [sam + 3, 1, f2!.unit, 'out']]);
     await s.into(other.ref, [s.piece(f3!, sam)]);
     assert.deepEqual(told(s, fan).at(-1), [1, T, other.unit, 'open']);
 
-    const saw = s.drill('Fan', 2), first = await s.out(saw), second = await s.out(saw, null, { by: 'Bea' }), g = { item: saw, unit: s.add(saw, 'G1') };
+    const saw = s.drill('Fan', 2), first = await s.out(saw), second = await s.out(saw, null, { by: 'Bea' }), g = { item: saw, unit: s.add(saw, 'G1', LATER) };
     await s.refuses(() => s.into(laptop.ref, [s.piece(g)]), ask('G1'));
     await s.into(laptop.ref, [row(saw, 1, { recordId: first })]);
     await s.refuses(() => s.into(laptop.ref, [s.piece(g, Number(s.recordsOf(saw).at(-1)!['Id']))]), `Fan (S/N G1) is already installed in ${L}.`);
-    // What is in this machine is no choice, so Bea has it
-    await s.into(laptop.ref, [s.piece(g)]);
+    // It may be in this machine already, or Bea has it
+    await s.refuses(() => s.into(laptop.ref, [s.piece(g)]), ask('G1'));
+    await s.into(laptop.ref, [s.piece(g, second)]);
     assert.deepEqual(s.records(saw).find(([id]) => id === second), [second, 1, g.unit, 'back']);
     const one = s.drill('One', 1);
     await s.into(laptop.ref, [row(one)]);

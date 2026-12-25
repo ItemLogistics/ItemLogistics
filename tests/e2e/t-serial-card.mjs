@@ -57,7 +57,7 @@ const staff = await as('cardstaff');
 for (const [w, serial, unit] of [[window_(staff), 'DR-A', a], [terminal(staff), 'DR-B', b]]) {
   await w.open(); await w.scan(serial);
   let text = await says(w);
-  ok(text.startsWith(`S/N ${serial} On the shelf Home Shelf`) && text.includes('This is the one from Anna') && await w.form.isVisible(), `${w.name}: a free piece, its place, and Anna's may be this one`, text);
+  ok(text.startsWith(`S/N ${serial} Maybe on the shelf Home Shelf`) && text.includes('This is the one from Anna') && await w.form.isVisible(), `${w.name}: a free piece, its place, and Anna's may be this one`, text);
   ok(await w.p.locator(w.qty).isHidden() && await w.p.locator(w.qty).isDisabled() && await w.p.inputValue(w.qty) === '1', `${w.name}: one piece is one, no quantity is asked for`);
   await w.p.screenshot({ path: `${shots}${w.name.replace(' ', '-')}-free.png` });
   const before = held(drill); sent.length = 0; await press(w, 'link-back');
@@ -66,7 +66,7 @@ for (const [w, serial, unit] of [[window_(staff), 'DR-A', a], [terminal(staff), 
   ok(past.startsWith('Checkout History (1)Anna ') && !text.includes('the one from'), `${w.name}: Anna is in the history now, and it is no longer asked`, `${text} | ${past}`);
   // Undone, nothing says any more that it was Anna's: it can be the one from somebody else, or hers again
   const had = has(drill, 'Anna') + 1; sent.length = 0; await undo(w.p, `S/N ${serial}`, () => has(drill, 'Anna') === had);
-  ok(!held(drill).includes(serial) && sent[0][1].unlink === true && await until(async () => (await says(w)).startsWith(`S/N ${serial} On the shelf`)) && (await says(w)).includes('This is the one from Anna') && await w.card.locator('details').count() === 0,
+  ok(!held(drill).includes(serial) && sent[0][1].unlink === true && await until(async () => (await says(w)).startsWith(`S/N ${serial} Maybe on the shelf`)) && (await says(w)).includes('This is the one from Anna') && await w.card.locator('details').count() === 0,
     `${w.name}: undone, Anna has a piece again and nobody this one`, `${held(drill)} | ${await says(w)}`);
   ok(!await w.p.locator(w.said).isVisible(), `${w.name}: and it is no longer said that it is back`, await w.p.innerText(w.said));
   await press(w, 'link-back'); ok(has(drill, 'Anna') === had - 1, `${w.name}: and it can come back from her again`, held(drill));
@@ -87,6 +87,40 @@ for (const [w, serial, unit] of [[window_(staff), 'DR-A', a], [terminal(staff), 
   await undo(w.p, `S/N ${serial}`, () => held(drill).includes(serial));
   ok(held(drill).includes(`Ben 1 ${serial}`) && await until(async () => (await says(w)).includes('Checked Out')), `${w.name}: undone, Ben has this piece again`, `${held(drill)} | ${await says(w)}`);
   await press(w, 'back');
+}
+
+// Sam took one before the numbers, so each may be his (#11): a hand-out asks and books nothing until it is said that the piece was on the shelf
+const fan = add('Card Fan', 'CRD-7', 5), ASK = n => `Some pieces of Card Fan are out without a serial number. Choose where S/N ${n} was.`, there = w => w.card.locator('[data-there]');
+await lend(fan, 'Sam'); db("update CheckoutRecords set CheckedOutAt='2026-01-02 08:00:00' where InventoryItemId=?", fan);
+for (const n of ['FN-1', 'FN-2', 'FN-3']) await number(fan, n);
+for (const [w, serial] of [[window_(staff), 'FN-1'], [terminal(staff), 'FN-2']]) {
+  await w.open(); await w.scan(serial); const text = await says(w);
+  ok(text.startsWith(`S/N ${serial} Maybe on the shelf Home Shelf ${ASK(serial)} It was on the shelf This is the one from Sam`), `${w.name}: it may be the one Sam has: said and asked`, text);
+  await w.p.fill(w.name_, 'Ben'); await w.p.click(w.go); await settled(w.p);
+  ok(await until(async () => flat(await w.p.innerText(w.said)) === ASK(serial)) && !held(fan).includes(serial), `${w.name}: handed out without an answer: the question, and nothing is booked`, `${flat(await w.p.innerText(w.said))} | ${held(fan)}`);
+  await there(w).check(); sent.length = 0; await w.p.screenshot({ path: `${shots}${w.name.replace(' ', '-')}-asked.png` }); await w.p.click(w.go); await settled(w.p);
+  ok(await until(() => held(fan).includes(`Ben 1 ${serial}`)) && sent[0][1].recordId === 0 && held(fan).includes('Sam 1'), `${w.name}: said to be from the shelf: Ben has it, and Sam still has his`, held(fan));
+  await press(w, 'back'); ok((await says(w)).startsWith(`S/N ${serial} On the shelf`) && await there(w).count() === 0, `${w.name}: it came back, so nothing is asked any more`, await says(w));
+  // The label of a shelf says neither that the next one is there nor moves it: the list asks
+  await w.scan('FN-3', code(own)); const offer = w.shelf.locator('[data-check-offer]'); await offer.waitFor();
+  ok(flat(await offer.innerText()) === `Card Fan (S/N FN-3) ${ASK('FN-3')} Choose in the list` && await w.shelf.locator('[data-move]').count() === 0, `${w.name}: the label of a shelf asks for a piece that may be Sam's`, flat(await offer.innerText()));
+}
+// The same in the view of the item
+await page.goto('/Inventory'); await page.evaluate(id => openItemModal(id), fan); await settled(page);
+{ const one = page.locator('#serials-section [data-piece]', { hasText: 'FN-3' }), alert = page.locator('#modal-alert');
+  ok(flat(await one.innerText()) === 'S/N FN-3 Maybe on the shelf Home Shelf Check Out', 'the view of the item says it too', flat(await one.innerText()));
+  await one.locator('[data-choose]').click(); await page.fill('#co-by', 'Ben'); await page.click('#co-form [type=submit]'); await settled(page);
+  ok(await until(async () => flat(await alert.innerText()) === ASK('FN-3')) && !held(fan).includes('Ben'), 'and asks for it', `${flat(await alert.innerText())} | ${held(fan)}`);
+  await page.locator('#co-piece [data-there]').check(); await page.screenshot({ path: shots + 'item-asked.png' }); await page.click('#co-form [type=submit]'); await settled(page);
+  ok(await until(() => held(fan) === 'Ben 1 FN-3, Sam 1'), 'answered: it is booked', held(fan)); }
+
+// The other one is on the shelf, so this is the one Sam took: said, and there is no form that could only be refused
+const hub = add('Card Hub', 'CRD-8', 2); await lend(hub, 'Sam'); db("update CheckoutRecords set CheckedOutAt='2026-01-02 08:00:00' where InventoryItemId=?", hub);
+await number(hub, 'HB-1'); await lend(hub, 'Kim', { unitId: await number(hub, 'HB-2'), recordId: 0 }); await post('checkin', { recordId: db("select Id from CheckoutRecords where InventoryItemId=? and CheckedOutBy='Kim'", hub)[0].Id });
+for (const w of [window_(staff), terminal(staff)]) {
+  await w.open(); await w.scan('HB-1'); const text = await says(w);
+  ok(text.startsWith('S/N HB-1 Not on the shelf Home Shelf S/N HB-1 is already checked out to Sam. This is the one from Sam') && await w.form.isHidden(), `${w.name}: only Sam can have it: who has it, and nothing is asked or handed out`, text);
+  await w.scan('HB-2'); ok((await says(w)).startsWith('S/N HB-2 On the shelf') && await w.form.isVisible(), `${w.name}: the other one can be handed out`, await says(w));
 }
 
 // In check, and lost: Staff read who has to find it, an admin does and takes it back

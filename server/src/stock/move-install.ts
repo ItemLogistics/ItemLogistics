@@ -11,10 +11,10 @@ import { ask, groupWithout, namedGroup, openGroups, takeFrom, tooMany, type Grou
 import { marksOf } from './check-places.ts';
 import { consume } from './consume.ts';
 import type { MachineRef, RecordUnit } from './dto.ts';
-import { refuseItself, refuseNoPlace } from './install.ts';
+import { hasPlace, refuseItself, refuseNoPlace } from './install.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { KIT, REUSABLE } from './items.ts';
-import { hasPlace, machineOf, PART_LOG, sameMachine, type Machine, type Where } from './machines.ts';
+import { machineOf, PART_LOG, sameMachine, type Machine, type Where } from './machines.ts';
 import { pieceToInstall, type Before } from './move-unit.ts';
 import { insertRecord } from './record-rows.ts';
 import { checkIn, itemOr, refuseUnlessWithout, release, setCheckedOut, takeOut, tellInstalled } from './records.ts';
@@ -71,7 +71,7 @@ function sourceOf(change: StockChange, item: StockItem, { quantity, recordId }: 
         group = only;
     }
     if (quantity > group.quantity) throw tooMany(change, group);
-    const records = takeFrom(change, group, quantity, recordId);
+    const records = takeFrom(change, item, group, quantity, recordId);
     // One record keeps what it says of a number that was removed
     return { records, mark: group.mark, machine: group.machine, unit: records.length === 1 ? records[0]!.unit : null };
 }
@@ -97,8 +97,8 @@ function putIn(change: StockChange, itemId: number, quantity: number, unit: Reco
     tellInstalled(change, item, record, machine.text);
 }
 
-/** Installs the pieces of a row; the kit checkout they came back from, if any. before and later: as for returnUnit. */
-export function install(change: StockChange, item: StockItem, row: InstallRow, target: MachineTarget, before: Before | null, later: readonly number[]): number | null {
+/** Installs the pieces of a row; the kit checkout they came back from, if any. */
+export function install(change: StockChange, item: StockItem, row: InstallRow, target: MachineTarget, before: Before | null): number | null {
     const { db, t } = change, { quantity, unitId } = row, { machine, clientId, job } = target;
     if (item.type === KIT) throw new Refused(t('{0} is a kit. Kits cannot be installed. Scan the single items instead.', item.name));
     if (item.type !== REUSABLE && unitId === null) {
@@ -106,18 +106,18 @@ export function install(change: StockChange, item: StockItem, row: InstallRow, t
         return null;
     }
     // Only an item with numbered pieces can have a machine among those without a number
-    const had = before !== null && hasPlace(db, machine.ref);
+    const had = before === null ? undefined : [true, false].find((strict) => hasPlace(db, machine.ref, strict));
     let source: Source;
     if (unitId === null) {
         source = sourceOf(change, item, row, target);
         if (before !== null) refuseItself(change, item, source.records, machine);
     } else {
-        const { piece, record } = pieceToInstall(change, item, { ...row, unitId }, machine, before, later);
+        const { piece, record } = pieceToInstall(change, item, { ...row, unitId }, machine, before);
         const unit = { id: piece.id, serialNumber: piece.serialNumber };
         source = record === null ? { ...SHELF, unit } : { records: [record], mark: marksOf(db, item.id).get(record.id) ?? null, machine: record.installedIn, unit };
     }
     const kit = leave(change, item, source);
     putIn(change, item.id, quantity, source.unit, target);
-    if (had) refuseNoPlace(change, itemText(item, { unit: unitId === null ? null : source.unit }), machine);
+    if (had !== undefined) refuseNoPlace(change, itemText(item, { unit: unitId === null ? null : source.unit }), machine, had);
     return kit;
 }

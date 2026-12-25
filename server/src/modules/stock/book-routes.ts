@@ -1,6 +1,6 @@
 // The bookings of one item (#65 step 10a), answered as the .NET handlers answered them (Program.cs before 10a; recorded in
 // tests/contract/expected), and the two that only the item window's page handlers had:
-//   POST /api/inventory/checkout    Admin, Manager, Staff   {itemId, checkedOutBy, quantity, notes, clientId, jobNumber, unitId}
+//   POST /api/inventory/checkout    Admin, Manager, Staff   {itemId, checkedOutBy, quantity, notes, clientId, jobNumber, unitId, recordId}
 //   POST /api/inventory/checkin     Admin, Manager, Staff   {recordId, notes, unitId}
 //   POST /api/inventory/checkin/undo   Admin, Manager, Staff   {recordId, checkedInAt, notes, unlink}: a return of the last minutes is taken
 //                                   back (#199, stock/reopen.ts); checkedInAt as its answer had it, notes from before it; unlink: the
@@ -15,7 +15,9 @@
 //                                   (#23); where it is already, nothing is written. Out of every other one only in the settings
 //   POST /api/inventory/units/link  Admin, Manager          {id, recordId}: the piece a record is about (#10)
 // unitId and id are a piece with a serial number (stock/units.ts). With one, checkout takes it, checkin takes back only it, also
-// from a record that names no piece yet, and move gives only it another shelf. checkin of a part in a machine (#11) takes it out.
+// from a record that names no piece yet, and move gives only it another shelf. While others are out without a number a free piece
+// may be one of them: then checkout asks for recordId, 0: it was on the shelf, and move is refused (stock/unit-places.ts). checkin
+// of a part in a machine (#11) takes it out.
 // The answer is the record, or 200 without a body for consume, restock and both moves; booking.ts has what every booking checks. That
 // of units/link names the piece and its record, which is a new one if the record had several pieces.
 import type { Hono } from 'hono';
@@ -25,15 +27,16 @@ import type { Log } from '../../signin/store.ts';
 import type { StockChange } from '../../stock/change.ts';
 import { consume, restock } from '../../stock/consume.ts';
 import { recordJson } from '../../stock/dto.ts';
-import { moveItem, setUnitPlace } from '../../stock/item-location.ts';
+import { moveItem } from '../../stock/item-location.ts';
 import { putInside } from '../../stock/locations.ts';
 import { bookedInstalled } from '../../stock/machine-status.ts';
+import { moveUnit } from '../../stock/move-unit.ts';
 import { checkIn, checkOut, linkRecord, markFound, markLost, writeOff, type Booked } from '../../stock/records.ts';
 import { reopen } from '../../stock/reopen.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { bookingRoutes, STAFF, WRITERS } from './booking.ts';
 
-const CHECKOUT = { itemId: 'int', checkedOutBy: 'string?', quantity: 'int', notes: 'string?', clientId: 'int?', jobNumber: 'string?', unitId: 'int?' } as const;
+const CHECKOUT = { itemId: 'int', checkedOutBy: 'string?', quantity: 'int', notes: 'string?', clientId: 'int?', jobNumber: 'string?', unitId: 'int?', recordId: 'int?' } as const;
 const CHECKIN = { recordId: 'int', notes: 'string?', unitId: 'int?' } as const;
 const REOPEN = { recordId: 'int', checkedInAt: 'string?', notes: 'string?', unlink: 'bool?' } as const;
 const RECORD = { recordId: 'int', notes: 'string?' } as const;
@@ -64,7 +67,7 @@ export function registerBookRoutes(app: Hono, db: DbAccess | null, texts: Texts,
     route('/api/inventory/consume', STAFF, CONSUME, (change, input) => void consume(change, input));
     route('/api/inventory/restock', WRITERS, RESTOCK, (change, input) => void restock(change, input));
     route('/api/inventory/move', STAFF, MOVE, (change, { itemId, locationId, unitId }) =>
-        void (unitId === null ? moveItem(change, itemId, locationId) : setUnitPlace(change, itemId, unitId, locationId)));
+        void (unitId === null ? moveItem(change, itemId, locationId) : moveUnit(change, itemId, unitId, locationId)));
     route('/api/inventory/locations/move', STAFF, PUT, (change, input) => void putInside(change, input.id, input.parentId));
     route('/api/inventory/units/link', WRITERS, LINK, (change, input) => ({ id: input.id, recordId: linkRecord(change, input.recordId, input.id).id }));
 }

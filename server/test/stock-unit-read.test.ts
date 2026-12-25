@@ -156,9 +156,11 @@ test('a piece may be out only while something went out before it got its number,
     assert.equal(maybe(1, plain), false, 'nothing is out');
     s.record(2, 1, { CheckedOutAt: LATER });
     s.record(3, 1, { CheckedOutAt: BEFORE, CheckedInAt: AT });
-    s.record(4, 1, { CheckedOutAt: BEFORE, CheckedInAt: AT, IsLost: 1 });
     s.record(5, 1, { CheckedOutAt: BEFORE, UnitId: s.unit(1, 'E') });
-    assert.equal(maybe(1, plain), false, 'out since, back, lost, or with a number');
+    assert.equal(maybe(1, plain), false, 'out since, back, or with a number');
+    s.record(4, 1, { CheckedOutAt: BEFORE, CheckedInAt: AT, IsLost: 1 });
+    assert.deepEqual([plain, shelved, known, late].map((id) => maybe(1, id)), [true, false, false, false], 'it may be the lost one');
+    write(s.file, ['DELETE FROM CheckoutRecords WHERE Id = 4']);
     s.record(6, 1, { CheckedOutAt: BEFORE });
     assert.deepEqual([plain, shelved, known, late].map((id) => maybe(1, id)), [true, false, false, false]);
     const out = s.unit(1, 'F'), lost = s.unit(1, 'G');

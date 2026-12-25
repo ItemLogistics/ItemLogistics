@@ -317,7 +317,7 @@ window.termCheckout = function () {
     if (!name) { showAlert(t('Enter a borrower name first.'), 'warning'); $('term-client-input').focus(); return; }
     var no = lookupNo;
     var sent = { itemId: currentItem.id, checkedOutBy: name, clientId: clientId, quantity: qty, notes: null, jobNumber: jobNumberFrom('term-co-job') };
-    if (currentItem.unit) sent.unitId = currentItem.unit.id;
+    if (currentItem.unit) Object.assign(sent, { unitId: currentItem.unit.id, recordId: saidThere($('term-reusable')) });
     apiPost('/api/inventory/checkout', sent, $('term-checkout-btn'))
         .then(function (r) { return r.json(); })
         .then(function (record) { if (no === lookupNo) clearJobNumber('term-co-job'); showAlert(t('Checked out to {0}.', record.checkedOutBy), 'success'); refresh(no); })

@@ -91,7 +91,7 @@ function renderReusableActions(item) {
     actions.querySelectorAll('[data-unit], [data-need]').forEach(function (el) { el.remove(); });
     // Whoever may not book reads who has it, and nothing else. A piece (#10) is handed out alone, and only while it is there. Its
     // card has its own checkout and no other
-    actions.querySelector('.il-book').classList.toggle('d-none', !scans || (unit ? unit.state !== 'free' || item.availableQuantity < 1 : needsSerial(item)));
+    actions.querySelector('.il-book').classList.toggle('d-none', !scans || (unit ? !canTake(unit) || item.availableQuantity < 1 : needsSerial(item)));
     quantity.disabled = !!unit;    // one piece is one: nothing to choose, and the job number has the row to itself
     quantity.parentElement.classList.toggle('d-none', !!unit);
     document.getElementById('action-job')?.closest('.il-f').classList.toggle('il-full', !!unit);

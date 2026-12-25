@@ -17,7 +17,7 @@ import { moveItem, placeOr, type Place } from './item-location.ts';
 import { int32, KIT, REUSABLE } from './items.ts';
 import { anyInstalled, machinesNow, type Where } from './machines.ts';
 import { install, machineTarget, type MachineTarget } from './move-install.ts';
-import { beforeList, onShelf, pieceOn, returnUnit, stillOpen, takeUnit, type Before } from './move-unit.ts';
+import { beforeList, bookingOrder, onShelf, pieceOn, returnUnit, stillOpen, takeUnit, type Before } from './move-unit.ts';
 import { checkIn, checkOut, itemOr, release, takeOut } from './records.ts';
 import { savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
 import { pieceCounts, unitById } from './units.ts';
@@ -30,7 +30,7 @@ const MAX_ID = 100;
 export interface ScanRow {
     readonly itemId: number;
     readonly quantity: number;
-    /** Whose pieces come back, if several people have the item; 0: those on the shelf (not without a target, and onto a shelf only for an item with an installed part). */
+    /** Whose pieces come back, if several people have the item; 0: those on the shelf (not without a target, and onto a shelf only for an item with an installed part). Of a numbered piece: where it was. */
     readonly recordId: number | null;
     /** A return onto another shelf also makes that shelf the usual place of all pieces; not for a numbered piece. */
     readonly moveAll: boolean;
@@ -123,14 +123,15 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
     // A row can move a machine, but where its parts were is what the page saw
     const ids = [...new Set(rows.map((row) => row.itemId))], at = machinesNow(change.db, ids);
     const target = targetOf(change, list, at), kitCheckouts = new Set<number>();
-    const items = new Map(ids.map((id) => [id, beforeList(change, id, rows.filter((row) => row.itemId === id), at, target.into?.machine.ref)]));
-    // A row that names the open record of a numbered piece is about that piece; for a person the record means nothing
+    const items = new Map(ids.map((id) => [id, beforeList(change, id, rows.filter((row) => row.itemId === id && (target.person === null || row.unitId !== null)), at,
+        target.into !== null || target.check)]));
+    // A row that names the open record of a numbered piece is about that piece; for a person the record of a row without a number means nothing
     const meant = target.person !== null ? rows : rows.map((row) => ({ ...row, unitId: row.unitId ?? pieceOn(items.get(row.itemId)!, row.recordId) }));
     refuseTwice(change, meant);
-    meant.forEach((row, i) => {
+    bookingOrder(meant, items).forEach((i) => {
+        const row = meant[i]!;
         try {
-            bookRow(change, row, target, at, list.jobNumber, kitCheckouts, items.get(row.itemId)!,
-                meant.slice(i + 1).flatMap(({ itemId, unitId }) => (itemId === row.itemId && unitId !== null ? [unitId] : [])));
+            bookRow(change, row, target, at, list.jobNumber, kitCheckouts, items.get(row.itemId)!);
         } catch (error) {
             throw error instanceof Refused ? new RowRefused(i, error.message) : error;
         }
@@ -175,12 +176,11 @@ function targetOf(change: StockChange, list: ScanList, at: Where): Target {
     return { ...NOWHERE, person: name, clientId };
 }
 
-function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, job: string | null, kitCheckouts: Set<number>, before: Before | null,
-    later: readonly number[]): void {
+function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, job: string | null, kitCheckouts: Set<number>, before: Before | null): void {
     const { t } = change, { quantity, unitId } = row;
     const item = itemOr(change, row.itemId);
     if (target.into !== null) {
-        const kit = install(change, item, { unitId, quantity, recordId: stillOpen(change, before, item.id, row.recordId) }, target.into, before, later);
+        const kit = install(change, item, { unitId, quantity, recordId: stillOpen(change, before, item.id, row.recordId) }, target.into, before);
         if (kit !== null) kitCheckouts.add(kit);
         return;
     }
@@ -188,7 +188,7 @@ function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, j
 
     if (target.person !== null) {
         const { person, clientId } = target;
-        if (unitId !== null) takeUnit(change, item, { ...row, unitId }, { person, clientId, jobNumber: job });
+        if (unitId !== null) takeUnit(change, item, { ...row, unitId }, { person, clientId, jobNumber: job }, before);
         else if (item.type === REUSABLE) checkOut(change, { itemId: item.id, checkedOutBy: person, quantity, notes: null, clientId, jobNumber: job });
         else consume(change, { itemId: item.id, quantity, notes: t('Taken by {0}', person), jobNumber: job, clientId, usedBy: person });
         return;
@@ -196,7 +196,7 @@ function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, j
 
     const recordId = stillOpen(change, before, item.id, row.recordId);
     if (unitId !== null || target.check) {
-        const kit = unitId !== null ? returnUnit(change, item, { unitId, quantity, recordId }, target.shelf, target.check, before, later)
+        const kit = unitId !== null ? returnUnit(change, item, { unitId, quantity, recordId }, target.shelf, target.check, before)
             : handIn(change, item, { quantity, recordId }, target.shelf!, at);
         if (kit !== null) kitCheckouts.add(kit);
         return;
@@ -223,7 +223,7 @@ function giveBack(change: StockChange, item: StockItem, group: Group, row: ScanR
     // Of the item as it was before the return: pieces on the shelf keep their place. So do all when a check is finished
     const keeps = group.mark !== null || onShelf(before, item) > 0;
     // A part of the pieces: the rest stays out on a record of its own with everything else the same
-    const records = takeFrom(change, group, row.quantity, row.recordId);
+    const records = takeFrom(change, item, group, row.quantity, row.recordId);
     if (group.mark !== null) release(change, item, records, null);
     else if (group.machine !== null) takeOut(change, item, records, null);
     else for (const record of records) {
