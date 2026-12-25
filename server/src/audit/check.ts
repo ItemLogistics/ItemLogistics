@@ -45,7 +45,7 @@ export interface HistoryCheck {
 const PAGE = 1_000;
 
 /** The things whose values may be erased: people, and a client's machine (#11), whose name often says whose it is. */
-const PEOPLE: readonly unknown[] = ['Client', 'ClientMachine', 'User'] satisfies Thing[];
+export const PEOPLE: readonly unknown[] = ['Client', 'ClientMachine', 'User'] satisfies Thing[];
 
 /** Read as BigInt, as a changed file can hold any number and node:sqlite throws for one beyond 2^53. */
 function prepared(db: Db, sql: string): StatementSync {
@@ -55,7 +55,7 @@ function prepared(db: Db, sql: string): StatementSync {
 }
 
 /** A cell as append wrote it. What it never writes becomes something else, so that it cannot pass for null or a number. */
-function plain(value: unknown): unknown {
+export function plain(value: unknown): unknown {
     if (typeof value === 'bigint') return Number.isSafeInteger(Number(value)) ? Number(value) : String(value);
     return typeof value === 'number' && !Number.isFinite(value) ? String(value) : value;
 }

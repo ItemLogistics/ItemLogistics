@@ -1,4 +1,8 @@
 {
+    "server/src/audit/carry.ts": {
+        "part": "restore",
+        "reason": "Puts the history of the data in use into the prepared backup, with the entry of the restore, before it is the data in use."
+    },
     "server/src/db/backup.ts": {
         "part": "copy",
         "reason": "Checks the backup it has just made before a migration: a file of its own, which nothing uses yet."
@@ -48,7 +52,7 @@
     },
     "server/src/restore/keep.ts": {
         "part": "restore",
-        "reason": "Takes the numbers and the HTTPS settings of this server over into the prepared backup, before it is the data in use."
+        "reason": "Takes the numbers, the HTTPS settings and the switch of the history of this server over into the prepared backup, before it is the data in use."
     },
     "server/src/restore/run.ts": {
         "part": "restore",

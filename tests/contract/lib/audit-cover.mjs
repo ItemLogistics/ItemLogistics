@@ -132,13 +132,22 @@ function mustTell(how, values, row) {
     return hosts[0] === hosts[1] || values.some((value, i) => !isEmpty(value) && hosts[i] === null) ? null : hosts;
 }
 
+/** Which word stands for a value that is not told: 'set', 'changed' or 'removed'. */
+const wordFor = (empty, emptied) => (empty === emptied ? 'changed' : empty ? 'set' : 'removed');
+
 /** What is wrong with what the entries (their rows about this one) tell of a changed column; null when nothing is. */
 function wrongColumn(column, how, pair, row, about) {
     if (PERSON.has(how.only)) return null;
-    const hidden = about.some(one => one.hidden?.[column] !== undefined);
+    const hidden = about.map(one => one.hidden?.[column]).filter(word => word !== undefined);
     const told = about.filter(one => [one.old, one.new].some(side => side && column in side)), values = mustTell(how, pair, row);
-    if (values === null) return told.length ? 'is told, but must be held back' : hidden ? null : 'is not told';
-    if (hidden) return 'is held back';
+    if (values === null) {
+        if (told.length) return 'is told, but must be held back';
+        if (!hidden.length) return 'is not told';
+        // Of several entries the first says whether it was empty before, the last whether it is now
+        const word = wordFor(hidden[0] === 'set', hidden.at(-1) === 'removed'), right = wordFor(...pair.map(isEmpty));
+        return word === right && hidden.every(one => ['set', 'changed', 'removed'].includes(one)) ? null : `is said to be "${hidden.join(', ')}", but was ${right}`;
+    }
+    if (hidden.length) return 'is held back';
     if (!told.length) return 'is not told';
     if (!tells(told[0], 'old', column, values[0])) return 'has another old value';
     return tells(told.at(-1), 'new', column, values[1]) ? null : 'has another new value';
@@ -216,9 +225,16 @@ export class AuditCover {
         const count = this.#seen.get(route) ?? { rows: 0, events: 0 };
         for (const { data } of byRequest) count[data?.rows.length ? 'rows' : 'events']++;
         this.#seen.set(route, count);
-        // The data of the backup takes the place of the whole database, with its history
-        if (route === RESTORE) return [];
-        const wrong = uncovered({ diff: diffRows(before, after), keys: after.keys, tables: after.tables, entries, author: authorOf(c, before) });
+        const author = authorOf(c, before);
+        // The data of the backup takes the place of all rows: only its own entry is looked at, behind those from before. A restore
+        // that was done gives every account a new stamp, and only such a one has an entry
+        const restored = route === RESTORE && !!diffRows(before, after).Users?.changed?.some(row => row.SecurityStamp);
+        if (route === RESTORE) return (byRequest.length === Number(restored) ? []
+            : [`${route}: ${restored ? 'restored a backup' : 'restored nothing'}, but added ${byRequest.length} entries`]).concat(byRequest.flatMap(entry => [
+            ...(entry.Action === 'BackupRestored' ? [] : [`${route}: added ${entry.Action}`]),
+            ...Object.entries(author).filter(([column, value]) => entry[column] !== value).map(([column, value]) => `${route}: entry ${entry.Id} has ${column} ${entry[column]}, not ${value}`),
+        ]));
+        const wrong = uncovered({ diff: diffRows(before, after), keys: after.keys, tables: after.tables, entries, author });
         // A route that is not in the list only reads. One with "event" has no changed row; one with "rows" may have an event too
         const has = AUDIT_ROUTES[route] ?? 'none', extra = has.startsWith('none') ? byRequest : has === 'event' ? byRequest.filter(e => e.data?.rows.length) : [];
         if (extra.length) wrong.push(`${route}: listed as "${has.split(':')[0]}", but added ${has === 'event' ? 'changed rows with ' : ''}${extra.map(e => e.Action).join(', ')}`);

@@ -18,6 +18,8 @@ export const STORED_TEXTS: readonly string[] = [
     N('SignedOut'), N('SignInFailed'), N('Exported'), N('BackupDownloaded'), N('BackupRestored'), N('ItemsImported'), N('ClientsImported'),
     N('CertificateChanged'), N('TestSent'), N('RestartRequested'), N('LookupCacheCleared'), N('NotificationsPaused'), N('NotificationsResumed'),
     N('ServerUpdated'), N('ValuesErased'), N('HistoryStarted'), N('unknown name'), N('{0} more failed sign-ins'),
+    // Notes of its entry of a restore (audit/carry.ts); the first one also says where such an entry comes from
+    N('Taken over from the data before the restore'), N('The history since the backup could not be taken over.'),
     // Actions of the jobs of an item
     N('Used'), N('Returned unused'),
     // Signal words and pictogram names of safety data

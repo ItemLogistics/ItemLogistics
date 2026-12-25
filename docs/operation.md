@@ -113,9 +113,19 @@ ends every sign-in but the restoring device's (if its account is in the backup);
 - **This server's HTTPS settings stay**, as its certificate is not in the file: whether HTTPS is on, the port, the domain, the
   password of the certificate and the Let's Encrypt settings. A new server without any takes those of the file. When the
   password does not open the certificate file, the service would not start, so HTTPS is then switched off and the log says so.
+- **The audit history goes on** ([Check the audit history](#check-the-audit-history)): what was recorded after the backup is still
+  in it after the restore, with an entry that says who restored. With a file of another installation, the history of that file
+  stays and the entries of the data before come behind it, marked as taken over; what they said about clients, their machines
+  and accounts is left out. A history in the file that was changed by hand takes no entry of this server out: those
+  that differ come behind it in the same way, and the entry of the restore names the fault. Whether the module is on stays as it is on
+  this server. When the history of the data in use is damaged and cannot be read, the restore goes on without it, and its entry says so.
+- **Numbers are not given again:** a new item, client, location, account and so on gets a number after the highest one ever given,
+  also when the backup did not have those any more.
 - **Free space in the data folder:** four times the file plus 16 MB for the upload, then the size of `inventory.db` plus
-  twice the file. Without it nothing is changed, and the page names what is missing. The upload lies in
+  twice the file plus three times the audit history in `inventory.db` (about 0.6 to 1.1 KB for each entry). Without it nothing is changed, and the page names what is missing. The upload lies in
   `backups/transfer/` until the restore is done. A file may have up to 1024 MB.
+- **Time:** nothing can be booked while the data is replaced, usually for a few seconds, with a million entries in the audit
+  history for about a minute. After 15 minutes the restore is stopped, and nothing is changed.
 - **`inventory.db.bak` is replaced only when the new data is in.** Until then the copy is `inventory.db.bak.new`; one a power cut
   leaves behind is put in order at the next start. `inventory.db.bak.kept` is such a copy that could be read while
   `inventory.db` could not: the log names both, and nothing deletes it.
@@ -155,7 +165,7 @@ sudo systemctl start itemlogistics
 The `migrate` line ends every sign-in the archive brings back ([updating.md](updating.md#when-resume-fails), "A
 database put back by hand"). It refuses a file that is no intact backup, also one without a user, and leaves it
 as it is. Unlike a restore in the app it keeps nothing of the data before: the HTTPS settings are those of the archive, as
-is `https.pfx`. Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal`
+is `https.pfx`, and the audit history ends where the archive was made. Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal`
 file would be missing.
 
 ### Check the audit history
@@ -211,6 +221,20 @@ command, for example `--entry 500`, and look at `fault` and `entry`:
 
 An older database file that was put back since the note gives `null` too, or another check value once the history has grown
 past the noted number again.
+
+A backup restored in the app can also give another check value or `null` without any tampering. The entry `BackupRestored` in the
+history, and the line `restore-history` in the log, say in `history` what became of the entries:
+
+- `current`: all entries of this server stayed, with their numbers and check values. A note counts as before.
+- `joined`: the history of the backup stayed, and the entries that only this server had came behind it with new numbers and check
+  values. The number and the check value from before are in the column `TakenFrom` of the entry, as `500:<check value>`: look for the
+  note there. Note the new `last` after such a restore.
+- `backup`: the history is that of the backup, which held all entries of this server. A note counts as before.
+- `lost`: the history of this server could not be read, and what the backup did not have is gone. A later note finds nothing.
+
+`joined` and `backup` can also hide a fault that the history of this server had before the restore, as the check afterwards reads the
+new chain. It is then named in the same entry and log line: `fault` and `faultAt` for the history of this server, `backupFault` and
+`backupFaultAt` for that of the backup. The database from before the restore is in `inventory.db.bak` until the next restore.
 
 ## Updating
 

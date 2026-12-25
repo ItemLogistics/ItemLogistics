@@ -22,7 +22,7 @@ import { sessionCookie } from '../src/signin/cookies.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { indexState } from './db-helpers.ts';
 import { recorded } from './contract-records.ts';
-import { setting, until } from './notify-helpers.ts';
+import { rows, setting, until } from './notify-helpers.ts';
 import { assets, fingerprintLib } from './pages-helpers.ts';
 import { backupOf, change, intact, value } from './restore-helpers.ts';
 import { settingsApp, type Ask } from './settings-helpers.ts';
@@ -199,6 +199,19 @@ test('a restore: the data, the new sign-in of this device, the redirect or the a
     // Neither a stamp nor a token in the log
     const log = JSON.stringify(s.lines);
     for (const secret of [token(cookies[0]!), token(mine), 'S1', String(value(s.file, 'SELECT SecurityStamp FROM Users WHERE Id = 1'))]) assert.ok(!log.includes(`"${secret}"`));
+});
+
+test('a restore is in the audit history, by whoever sent it; one that is refused is not', async (t) => {
+    const s = database(t), upload = readFileSync(backupOf(s.file));
+    const entries = () => rows(s.file, 'SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id ORDER BY e.Id');
+    setting(s.file, 'module.audit.enabled', 'true');
+    assert.notEqual(where(await s.send(Buffer.from('no database'))), RESTORED);
+    assert.deepEqual(entries(), []);
+    assert.equal(where(await s.send(upload, { headers: { Cookie: s.cookie() } })), RESTORED);
+    assert.deepEqual(entries().map((e) => [e['Action'], e['Username'], e['UserId'], e['Origin']]), [['HistoryStarted', 'alex', 1, 'page'], ['BackupRestored', 'alex', 1, 'page']]);
+    const { values } = JSON.parse(String(entries()[0]!['Data'])) as { values: Record<string, unknown> };
+    assert.equal(values['version'], 'dev');
+    assert.deepEqual(s.left(), []);
 });
 
 test('a restore begins the index of the search anew by itself', async (t) => {

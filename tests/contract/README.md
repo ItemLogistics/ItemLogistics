@@ -241,7 +241,7 @@ table that `server/src/audit/tables.ts` records needs an entry with the table, t
 new value, and whoever sent the request. A value that must not be stored (a secret, an unknown setting, what follows the host
 in an address, a note with a client's name) must only be said to have changed. The only changes that need no entry, and the
 few values that are not compared, are listed at the top of the file. At the end `server.mjs
-audit check` must find no fault. The restore is not compared, as the backup takes the place of all rows, those of the history too.
+audit check` must find no fault. Of the restore only its own entry is looked at, as the backup takes the place of all other rows.
 
 `audit-routes.json` says of each route that changes data or hands it out what the history has of it: `rows`, `event`, or
 `none: ` with the reason. `server/test/audit-routes.test.ts` fails for a new route or handler until it is in the list, and

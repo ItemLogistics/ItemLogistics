@@ -1,5 +1,6 @@
 // t-restore-signin.mjs <port>: sign-ins across a restore (#52 part A, review fixes).
-//   1. id reuse: a removed account's lasting cookie must not count for a new admin that gets the same id
+//   1. id reuse: a new admin does not get the id of an account that the restore removed, and the lasting cookie of that account
+//      would not count for one that has it
 //   2. the admin who restores stays signed in with the same kind of cookie
 //   3. a backup without the restoring admin: sent to the login page with a message
 import { launch, restoreFile, session } from './lib.mjs';
@@ -61,7 +62,11 @@ check(!(await signedIn(intern.ctx)), '1. the removed intern is signed out');
 
 await post(admin.page, 'AddUser', { 'Add.Username': 'boss', 'Add.Password': PASS, 'Add.Role': '0', 'Add.FirstName': 'Boss' });
 const bossId = idOf('boss');
-check(bossId === internId, '1. the new admin got the removed intern\'s id', `intern ${internId}, boss ${bossId}`);
+check(bossId > internId, '1. the new admin did not get the removed intern\'s id', `intern ${internId}, boss ${bossId}`);
+const swap = new DatabaseSync(dbFile, { enableForeignKeyConstraints: false, timeout: 5000 });
+swap.prepare('UPDATE Users SET Id = ? WHERE Id = ?').run(internId, bossId);
+swap.close();
+check(idOf('boss') === internId, '1. ... but has it now', `boss ${idOf('boss')}`);
 const stolen = await browser.newContext({ baseURL: base });
 await stolen.addCookies([internCookie]);
 const after = await stolen.request.get('/Settings?handler=DownloadBackup', { maxRedirects: 0 });

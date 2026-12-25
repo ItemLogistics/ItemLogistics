@@ -23,7 +23,8 @@ jobs:
       # The small disk that a test of the restore fills up (server/test/restore-stop.test.ts). The runner takes --tmpfs from a
       # job, but not --shm-size.
       # /tmp is in memory too: each test has databases of its own there, and on a busy disk the tests took 9 to 11 minutes
-      # instead of 2. They need about 100 MB; exec, as some tests start programs from there.
+      # instead of 2. They need up to about 500 MB, most of it for the test of a long audit history
+      # (server/test/audit-restore.test.ts); exec, as some tests start programs from there.
       options: --tmpfs /small-disk:size=64m --tmpfs /tmp:exec,size=1g
 
     steps:

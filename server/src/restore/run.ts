@@ -5,6 +5,7 @@
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { historyBytes } from '../audit/size.ts';
 import { databaseBytes, type SpaceProbe } from '../db/backup.ts';
 import { openDb } from '../db/sqlite.ts';
 import { holdWrites, releaseWrites } from '../lib/db-access.ts';
@@ -105,8 +106,9 @@ export async function restoreInto(live: string, upload: string, parts: RestorePa
         return { code: 'failed' };
     }
 
-    // The safety copy, then the -wal file and the growth of the data in use. A disk that gets full there takes the app's last room
-    const bytes = databaseBytes(live) + 2 * databaseBytes(upload);
+    // The safety copy, then the -wal file and the growth of the data in use. The audit history of the data in use goes into the
+    // prepared file (audit/carry.ts), for a moment also into its -wal file, then into that of the data in use. A disk that gets full there takes the app's last room
+    const bytes = databaseBytes(live) + 2 * databaseBytes(upload) + 3 * historyBytes(live);
     const { enough, ...room } = roomIn(dirname(live), bytes, statfs);
     if (!enough) return { code: 'room', room };
 

@@ -431,6 +431,10 @@ and leaves the customer number or the login name (`src/audit/erase.ts`), even wh
 recorded row but belongs to the proof is an event (`recordEvent` in a write, `event` alone, `src/audit/events.ts`): a file
 with data is sent only once its entry is saved. A restore (`src/restore/run.ts`) holds every write through `DbAccess.write` back
 while it replaces the file; writers with a connection of their own (sign-ins, the notification sender and its clean-up) go on.
+Before that it puts the history of the data in use into the prepared backup (`src/audit/carry.ts`): the whole of it when the
+backup is an older state of the same data, else its entries behind those of the backup, as taken over. Such an entry has
+`TakenFrom`, its number and hash from before, and its Ids are those of other data: whatever finds entries by an Id asks for
+`TakenFrom IS NULL`. `BackupRestored` says who restored, which of these it was, and how many entries were added.
 These checks keep it so:
 
 ```bash

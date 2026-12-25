@@ -104,7 +104,8 @@ test('the kind of every action the app stores, about the thing it is stored with
     }
     // A new action has to be put into the table above, and into kinds.ts when it is a booking or an event
     const others = ['Consumable', 'Reusable', 'Kit', 'Admin', 'Manager', 'Viewer', 'Staff', 'Days', 'Months', 'Years', 'Written off', 'Returned', 'Checked out', 'unknown name', '{0} more failed sign-ins',
-        'Used', 'Returned unused', 'Danger', 'Warning', 'Explosive', 'Flammable', 'Oxidizer', 'Compressed Gas', 'Corrosive', 'Acute Toxic', 'Irritant', 'Health Hazard', 'Environmental Hazard'];
+        'Used', 'Returned unused', 'Danger', 'Warning', 'Explosive', 'Flammable', 'Oxidizer', 'Compressed Gas', 'Corrosive', 'Acute Toxic', 'Irritant', 'Health Hazard', 'Environmental Hazard',
+        'Taken over from the data before the restore', 'The history since the backup could not be taken over.'];
     assert.deepEqual(STORED_TEXTS.filter((text) => !listed.has(text) && !others.includes(text)), []);
 });
 
