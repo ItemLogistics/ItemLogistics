@@ -2,7 +2,7 @@
 // modules on, with all off, and with each of kits, sds, cost, maintenance and jobs alone, a tool, a consumable and a kit are
 // opened in both, the item window as the panel beside the list of the inventory and as the window over another page: the page loads the scripts of the modules that are on and no other, each window shows their tabs and no
 // other, no script fails and nothing asks for a module that is off. What a part does is done once while its module is alone
-// (a sheet shown, a cost and a schedule saved, a tool away for maintenance and back, a kit out and marked lost, the jobs of an
+// (a sheet shown, a cost and a schedule saved, a tool away for maintenance and back, with a vendor that is only typed refused, a kit out and marked lost, the jobs of an
 // item filtered), and in every state an item and a kit are saved and a kit that is out comes back. A Viewer opens the three in
 // the item window with all modules on and with kits alone: shown, without a control. What is booked is read from the database.
 import { open, ok, summary, dbFile, settled, until, watchCalls, addUsers, PASS } from './lib.mjs';
@@ -71,7 +71,24 @@ const WORK = {
     const form = await edit(tool); await tab(form, 'maintenance'); await form.locator('#edit-maint-interval').fill('7'); await form.locator('#edit-maint-save-btn').click();
     ok(await until(() => db('select IntervalValue v from MaintenanceSchedules where InventoryItemId=?', tool.id)[0].v === 7), `${at}: a schedule is saved`);
     const away = () => db('select OutForMaintenanceCount n from InventoryItems where Id=?', tool.id)[0].n;
-    const win = await view(tool); await tab(win, 'maintenance'); await win.locator('button[onclick="handleMaintenanceOut()"]').click();
+    const visits = () => db('select v.Name vendor from MaintenanceVisits r left join Vendors v on v.Id=r.VendorId where r.InventoryItemId=? order by r.Id desc', tool.id);
+    const win = await view(tool); await tab(win, 'maintenance'); const send = win.locator('button[onclick="handleMaintenanceOut()"]'), vendor = win.locator('#maint-vendor-input'), before = visits().length;
+    // A vendor that is only typed: nothing is booked, and the list, closed since, is there again to choose or create it
+    const name = `Fixers ${at}`, list = win.locator('#maint-vendor-dd'), create = list.locator('.client-row', { hasText: `Create "${name}"` });
+    await vendor.fill(name); await create.waitFor(); await page.evaluate(() => { hideMaintVendorDd(); }); await send.click();
+    ok(await win.locator('#modal-alert', { hasText: 'This vendor is not chosen yet.' }).waitFor({ timeout: 60000 }).then(() => true, () => false), `${at}: a vendor that is only typed is asked for`);
+    ok(await create.waitFor({ timeout: 60000 }).then(() => true, () => false) && await vendor.evaluate(e => e === document.activeElement), `${at}: the list opens again, the cursor is in the field`);
+    await settled(page); ok(away() === 0 && visits().length === before && await vendor.inputValue() === name, `${at}: and nothing is booked, the name stays`);
+    // Typed again, and created in the list that is still open while the new search is under way: its late answer does not open the list again
+    await page.evaluate(() => { const send = window.fetch; window.fetch = function (url) { const go = () => send.apply(window, arguments); if (!String(url).startsWith('/api/vendors/search')) return go();
+      window.fetch = send; return new Promise(r => { window.answerSearch = r; }).then(go).then(r => { const json = r.json; r.json = () => { const body = json.call(r); body.then(() => setTimeout(() => { window.searchAnswered = true; })); return body; }; return r; }); }; });
+    await vendor.fill(name); await page.waitForFunction(() => !!window.answerSearch); await create.click(); await until(() => win.locator('#maint-vendor-id').inputValue());
+    await page.evaluate(() => { answerSearch(); }); await page.waitForFunction(() => window.searchAnswered);
+    ok(!await list.isVisible() && await vendor.inputValue() === name, `${at}: the list stays closed once the vendor is there`); await settled(page);
+    const refused = await page.evaluate(() => performance.now()); await page.waitForFunction(at => performance.now() > at + 600, refused); await send.click();    // sooner it can be the second click of a double click
+    ok(await until(() => away() === 1) && visits()[0].vendor === name, `${at}: once created, the tool goes to it`, visits()[0]);
+    await win.locator('#modal-maintenance-banner', { hasText: 'Out for maintenance.' }).waitFor(); await tab(win, 'maintenance'); await win.locator('button[onclick="handleMaintenanceReturn()"]').click(); await until(() => away() === 0);
+    await settled(page); await send.waitFor(); ok(await vendor.inputValue() === '', `${at}: the next form is empty`); await send.click();    // without a vendor, as ever
     ok(await until(() => away() === 1) && await win.locator('#modal-maintenance-banner', { hasText: 'Out for maintenance.' }).waitFor({ timeout: 60000 }).then(() => true, () => false), `${at}: a tool is away, the window says so`);
     await tab(win, 'maintenance'); await win.locator('button[onclick="handleMaintenanceReturn()"]').click(); ok(await until(() => away() === 0), `${at}: and back`);
     await settled(page);

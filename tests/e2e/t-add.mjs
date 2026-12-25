@@ -35,12 +35,24 @@ await page.click('label[for=add-type-reusable]');
 ok(!/Ablaufdatum/.test(await names()), 'a reusable item has no expiry date, so it is not named', await names());
 await page.click('label[for=add-type-consumable]');
 
-// A product from the lookup gives the item its name only; nothing is linked, so the window does not say so
-await page.route('**/api/barcode-lookup*', r => r.fulfill({ json: [{ id: 1, source: 'openfoodfacts', name: 'Textmarker' }] }));
-await page.fill('#add-sku', '4006381333931'); await page.click('#addItemModal button[onclick^="openUpcLookup("]');
-await page.locator('#upc-lookup-results button').click(); await page.locator('#upcLookupModal').waitFor({ state: 'hidden' });
-ok(await page.inputValue('#add-name') === 'Textmarker' && !/zugeordnet/.test(await page.innerText('#addItemModal')), 'a product looked up fills in the name, and the window does not call it linked');
-await page.fill('#add-sku', '');
+// A product from the lookup gives the item its name and is linked, which the window says (saved: t-lookup). One that was deleted
+// since is refused, and the window opened again has none
+await page.route('**/api/barcode-lookup*', r => r.fulfill({ json: r.request().url().includes('4006381333931') ? [{ id: 99999, source: 'openfoodfacts', name: 'Textmarker' }] : [] }));
+const lookUp = async sku => { await page.fill('#add-sku', sku); await page.click('#addItemModal button[onclick^="openUpcLookup("]'); await page.locator('#upcLookupModal.show').waitFor(); await settled(page); };
+const useFound = async () => { await page.locator('#upc-lookup-results button').click(); await page.locator('#upcLookupModal').waitFor({ state: 'hidden' }); };
+const closeLookup = async () => { await page.click('#upcLookupModal .modal-header .btn-close'); await page.locator('#upcLookupModal').waitFor({ state: 'hidden' }); };
+await lookUp('4006381333931'); await useFound();
+ok(await page.inputValue('#add-name') === 'Textmarker' && /Produkt zugeordnet/.test(await page.innerText('#addItemModal')), 'a product looked up fills in the name, and the window says that it is linked');
+await page.click('#add-save-btn'); await page.locator('#add-alert:not(.d-none)').waitFor();
+ok((await page.innerText('#add-alert')).includes('Diese Produktdaten gibt es nicht mehr.') && !row('Textmarker'), 'a product that is gone is refused, nothing is saved', await page.innerText('#add-alert'));
+await openAdd(); ok(!/Produkt zugeordnet/.test(await page.innerText('#addItemModal')) && await page.inputValue('#add-metadata-id') === '', 'the window opened again has no product');
+// The same barcode looked up once more keeps the product; another barcode does not, also when nothing is found for it. It would
+// be refused as above if it were still sent
+await lookUp('4006381333931'); await useFound(); await lookUp('4006381333931'); await closeLookup();
+ok(await page.locator('#add-match-badge').isVisible() && await page.inputValue('#add-metadata-id') === '99999', 'the same barcode looked up again keeps the product');
+await lookUp('4006381333948'); ok(await page.locator('#upc-lookup-empty').isVisible(), 'nothing is found for another barcode'); await closeLookup();
+ok(!await page.locator('#add-match-badge').isVisible() && await page.inputValue('#add-metadata-id') === '', 'the product of the first barcode is not kept for it');
+await page.fill('#add-name', 'Radierer'); await save(); ok(row('Radierer')?.sku === '4006381333948', 'and the item is saved without that product', row('Radierer')); await openAdd();
 
 // A date that is not complete, on a phone, with the place missing above it and "More details" closed again: opened, the cursor
 // in the date and not in the place, the message beside it, nothing sent and nothing saved

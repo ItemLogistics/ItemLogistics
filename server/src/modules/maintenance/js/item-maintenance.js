@@ -121,6 +121,14 @@ function maintApiPost(path, body) {
 window.handleMaintenanceOut = function () {
     return forItem('maintenance out', async item => {
         const vendorId = parseInt(document.getElementById('maint-vendor-id').value) || null;
+        const vendor   = document.getElementById('maint-vendor-input');
+        if (vendorId === null && vendor.value.trim()) {
+            // Only typed: it would be booked without a vendor, and nothing would say so
+            item.failed(t('This vendor is not chosen yet. Choose or create it in the list, or leave the field empty. Nothing was booked.'));
+            vendor.focus({ preventScroll: true });
+            onMaintVendorInput();    // the list again
+            return;
+        }
         const qty      = parseInt(document.getElementById('maint-qty').value) || 1;
         const notes    = (document.getElementById('maint-notes').value || '').trim();
         try { await maintApiPost('out', { itemId: item.id, quantity: qty, vendorId, notes }); } catch (msg) { item.failed(msg || t('Action failed.')); return; }
@@ -136,17 +144,18 @@ window.handleMaintenanceReturn = function () {
 };
 
 // Vendor typeahead for the out-for-maintenance panel (mirrors the client typeahead).
-var _maintVendorTimer = null;
+var _maintVendorTimer = null, _maintVendorNo = 0;    // only the answer for what was typed last counts, none once the list is closed
 window.onMaintVendorInput = function () {
     clearTimeout(_maintVendorTimer);
+    const no = ++_maintVendorNo;
     document.getElementById('maint-vendor-id').value = '';
     const q = (document.getElementById('maint-vendor-input').value || '').trim();
     if (q.length < 1) { hideMaintVendorDd(); return; }
     _maintVendorTimer = setTimeout(function () {
         fetch('/api/vendors/search?q=' + encodeURIComponent(q), { credentials: 'include' })
             .then(r => r.json())
-            .then(vendors => showMaintVendorDd(vendors, q))
-            .catch(() => hideMaintVendorDd());
+            .then(vendors => { if (no === _maintVendorNo) showMaintVendorDd(vendors, q); })
+            .catch(() => { if (no === _maintVendorNo) hideMaintVendorDd(); });
     }, 200);
 };
 
@@ -162,6 +171,8 @@ function showMaintVendorDd(vendors, query) {
 }
 
 function hideMaintVendorDd() {
+    clearTimeout(_maintVendorTimer);
+    _maintVendorNo++;
     const dd = document.getElementById('maint-vendor-dd');
     if (dd) dd.classList.add('d-none');
 }

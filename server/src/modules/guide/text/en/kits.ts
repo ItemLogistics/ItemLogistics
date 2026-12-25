@@ -87,6 +87,6 @@ ${g.steps([
 <p>The pieces are available again. The day counts as the last service, so the next date moves on by itself.</p>
 
 ${g.part(null, 'Service companies')}
-<p>${g.path('Settings', 'Vendors')} holds the companies with phone, email and address. ${g.w('Add Vendor')} adds one. For a new company while sending an item out, type its name into ${g.w('Vendor')} and choose ${g.w('Create "{0}"', '…')} below the field. A name that is only typed is not saved.</p>`,
+<p>${g.path('Settings', 'Vendors')} holds the companies with phone, email and address. ${g.w('Add Vendor')} adds one. For a new company while sending an item out, type its name into ${g.w('Vendor')} and choose ${g.w('Create "{0}"', '…')} below the field. If a name is only typed, the app asks first: choose it, create it, or leave the field empty.</p>`,
     },
 };

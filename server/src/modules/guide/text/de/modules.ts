@@ -46,10 +46,10 @@ ${g.steps([
     html`${g.w('Inventory')} öffnen und auf ${g.w('Add Item')} klicken.`,
     html`Den Barcode in ${g.w('SKU / Barcode')} scannen oder eintippen.`,
     html`Auf ${g.w('Lookup Product')} klicken. Ein Fenster zeigt, was gefunden wurde.`,
-    html`Beim richtigen Produkt auf ${g.w('Use This')} klicken. Der Name wird eingetragen.`,
+    html`Beim richtigen Produkt auf ${g.w('Use This')} klicken. Der Name wird eingetragen, und es erscheint ${g.w('Product matched')}.`,
     'Den Rest ausfüllen und speichern.',
 ])}
-<p>Dabei wird nur der Name übernommen. Für das Bild und die Angaben das Produkt noch einmal im Fenster zum Bearbeiten nachschlagen. Das kurze Formular im Scan-Fenster übernimmt beides sofort, wenn der Name noch leer ist.</p>
+<p>Der neue Artikel bekommt auch das Bild und die Angaben des Produkts. Das kurze Formular im Scan-Fenster übernimmt sie ebenfalls, wenn der Name noch leer ist.</p>
 
 ${g.part(null, 'Einem Artikel Bild und Angaben geben')}
 ${g.steps([
@@ -58,7 +58,7 @@ ${g.steps([
     html`Beim richtigen Produkt auf ${g.w('Use This')} klicken. Es erscheint ${g.w('Product matched')}. Der Name des Artikels wird durch den Namen des Produkts ersetzt und lässt sich wieder ändern.`,
     html`Auf ${g.w('Save')} klicken.`,
 ])}
-<p>Der geöffnete Artikel zeigt dann das Bild. ${g.w('Product Details')} zeigt Marke, Kategorie und Beschreibung. Beides gibt es nur, wenn das Produkt ein Bild hat.</p>
+<p>Der geöffnete Artikel zeigt dann das Bild. ${g.w('Product Details')} zeigt Marke, Kategorie und Beschreibung. Das Bild gibt es nur, wenn das Produkt eines hat. Die Angaben gibt es, sobald eine der drei bekannt ist.</p>
 
 ${g.part(null, 'Die gespeicherten Produkte verwalten')}
 <p>Die App behält jedes gefundene Produkt. Derselbe Barcode wird danach ohne Internet beantwortet. Administratoren und Manager sehen die gespeicherten Produkte auf der Seite ${g.w('Inventory')} unter ${g.w('Metadata')}.</p>
@@ -88,7 +88,7 @@ ${g.steps([
     html`Auf ${g.w('Look up SDS')} klicken.`,
     'Passt nichts genau, bietet die App ähnliche Namen an. Den richtigen anklicken.',
 ])}
-<p>Im Fenster zum Bearbeiten werden die Daten sofort gespeichert und ersetzen die früheren. Bei einem neuen Artikel werden sie mit dem Artikel gespeichert.</p>
+<p>Im Fenster zum Bearbeiten werden die Daten sofort gespeichert und ersetzen die früheren. Wird nichts gefunden, bleiben die früheren Daten. Bei einem neuen Artikel werden sie mit dem Artikel gespeichert.</p>
 
 ${g.part(null, 'Sicherheitsdaten lesen')}
 <p>Die Gefahrensymbole stehen im Inventar neben dem Namen und auch im Scan-Fenster. Im geöffneten Artikel stehen sie über dem Bestand und auf dem Reiter ${g.w('Safety')}. Dort zeigt ${g.w('View SDS Info')} alles: Gefahren, Schutzmaßnahmen, die ${g.w('CAS number')} und einen Link zu PubChem.</p>

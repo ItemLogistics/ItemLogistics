@@ -75,6 +75,8 @@ async function openAddItemModal({ name = '', sku = '' } = {}) {
     document.getElementById('add-quantity').value = '0';
     document.getElementById('add-min-quantity').value = '0';
     document.getElementById('add-sku').value = sku;
+    document.getElementById('add-metadata-id').value = '';    // the product a lookup finds for this item (upc-lookup.js)
+    document.getElementById('add-match-badge').classList.add('d-none');
     _addOwnNumber = null;
     document.getElementById('add-own-number').classList.add('d-none');
     document.getElementById('add-location').value = '';
@@ -253,6 +255,7 @@ async function saveAddItem() {
             minimumQuantity: wholeNumber('add-min-quantity'),
             itemType,
             sku: document.getElementById('add-sku').value.trim(),
+            selectedMetadataId: idOrNull(document.getElementById('add-metadata-id').value),
             location: document.getElementById('add-location').value.trim(),
             locationRequired: document.getElementById('add-location-required').checked,
             categoryId: idOrNull(document.getElementById('add-category').value),

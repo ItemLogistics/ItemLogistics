@@ -36,14 +36,16 @@ const WRITERS = ['Admin', 'Manager'];
 /** Only a description is long. */
 export const MAX_BYTES = 256 * 1024;
 
-/** What the add and the edit window share. An emptied number field is null; tags is one text, the names joined by commas. */
+/** What the add and the edit window share. An emptied number field is null; tags is one text, the names joined by commas.
+ *  selectedMetadataId: the product chosen in a lookup while the window was open. */
 const FORM = {
     name: 'string?', quantity: 'int?', minimumQuantity: 'int?', sku: 'string?', location: 'string?', locationRequired: 'bool?', categoryId: 'int?',
     expiryDate: 'string?', scanWarning: 'string?', description: 'string?', tags: 'string?', allowPartial: 'bool?', numberTemplateId: 'int?',
+    selectedMetadataId: 'int?',
 } as const;
 const CREATE = { ...FORM, itemType: 'string?' } as const;
 // openingQuantity and openingLocation: what the form was opened with ('' for no location, which is not the same as null)
-const EDIT = { ...FORM, id: 'int', openingQuantity: 'int?', openingLocation: 'string?', selectedMetadataId: 'int?' } as const;
+const EDIT = { ...FORM, id: 'int', openingQuantity: 'int?', openingLocation: 'string?' } as const;
 const ITEM = { id: 'int' } as const;
 const CATEGORY = { name: 'string?', color: 'string?' } as const;
 const QUICK = { name: 'string?', quantity: 'int', itemType: 'int', location: 'string?', sku: 'string?', metadataId: 'int?' } as const;
@@ -84,7 +86,8 @@ export function registerItemRoutes(app: Hono, db: DbAccess | null, texts: Texts,
     route('/api/inventory/create', CREATE, (change, input) => {
         const { id, number } = createItem(change, {
             name: input.name ?? '', quantity: input.quantity ?? 0, minimum: input.minimumQuantity ?? 0, type: typeOf(input.itemType), sku: input.sku,
-            location: input.location, locationRequired: input.locationRequired ?? false, categoryId: input.categoryId, metadataId: null,
+            location: input.location, locationRequired: input.locationRequired ?? false, categoryId: input.categoryId,
+            metadataId: input.selectedMetadataId, isMatched: input.selectedMetadataId !== null,
             expiry: input.expiryDate, scanWarning: input.scanWarning, description: input.description, tags: tagsOf(input.tags),
             allowPartial: input.allowPartial ?? false, templateId: input.numberTemplateId,
         });

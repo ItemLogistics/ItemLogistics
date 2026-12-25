@@ -39,7 +39,7 @@ const sku = (t: T, lookup: boolean): Html => html`
                                     <i class="bi bi-camera"></i>
                                 </button>${lookup ? html`
                                 <button type="button" class="btn il-btn"
-                                        onclick="openUpcLookup('add-sku','add-name','add-is-matched','add-metadata-source')">
+                                        onclick="openUpcLookup('add-sku','add-name',null,null,'add-match-badge','add-metadata-id')">
                                     <i class="bi bi-search"></i>${t('Lookup Product')}
                                 </button>` : ''}
                             </div>
@@ -54,8 +54,8 @@ const sku = (t: T, lookup: boolean): Html => html`
                             </div>
                             <input type="file" id="add-sku-capture-input" accept="image/*" capture="environment" class="d-none" />
                             <div id="add-own-number" class="mt-2 d-none"></div>
-                            <input type="hidden" id="add-is-matched" value="false" />
-                            <input type="hidden" id="add-metadata-source" value="" />
+                            <input type="hidden" id="add-metadata-id" value="" />
+                            <span id="add-match-badge" class="il-st il-st-ok mt-2 d-none"><i class="bi bi-check-lg"></i>${t('Product matched')}</span>
                         </div>`;
 
 const stock = (t: T): Html => html`

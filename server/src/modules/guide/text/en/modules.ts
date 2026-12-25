@@ -46,10 +46,10 @@ ${g.steps([
     html`Open ${g.w('Inventory')} and click ${g.w('Add Item')}.`,
     html`Scan the barcode into ${g.w('SKU / Barcode')}, or type it.`,
     html`Click ${g.w('Lookup Product')}. A window shows what was found.`,
-    html`Click ${g.w('Use This')} beside the right product. Its name is filled in.`,
+    html`Click ${g.w('Use This')} beside the right product. Its name is filled in, and ${g.w('Product matched')} appears.`,
     'Fill in the rest and save.',
 ])}
-<p>This fills in only the name. For the picture and the details, look the product up once more in the window for editing. The quick form in the scan window takes them over right away if the name is still empty.</p>
+<p>The new item gets the picture and the details of the product as well. The quick form in the scan window takes them over too if the name is still empty.</p>
 
 ${g.part(null, 'Adding a picture and details to an item')}
 ${g.steps([
@@ -58,7 +58,7 @@ ${g.steps([
     html`Click ${g.w('Use This')} beside the right product. ${g.w('Product matched')} appears. The name of the item is replaced by the name of the product, and can be changed again.`,
     html`Click ${g.w('Save')}.`,
 ])}
-<p>The window of the item then shows the picture. ${g.w('Product Details')} shows the brand, category and description. Both are there only if the product has a picture.</p>
+<p>The window of the item then shows the picture. ${g.w('Product Details')} shows the brand, category and description. The picture is there only if the product has one, the details as soon as one of the three is known.</p>
 
 ${g.part(null, 'Managing the stored products')}
 <p>The app keeps every product it has found. The same barcode is then answered without the internet. Admins and Managers see the stored products on the page ${g.w('Inventory')} under ${g.w('Metadata')}.</p>
@@ -88,7 +88,7 @@ ${g.steps([
     html`Click ${g.w('Look up SDS')}.`,
     'If nothing fits exactly, the app offers similar names. Click the right one.',
 ])}
-<p>In the window for editing the data is saved at once and replaces the earlier data. For a new item it is saved with the item.</p>
+<p>In the window for editing the data is saved at once and replaces the earlier data. If nothing is found, the earlier data stays. For a new item it is saved with the item.</p>
 
 ${g.part(null, 'Reading safety data')}
 <p>The hazard symbols stand beside the name in the inventory and in the scan window. In the window of the item they are above the stock and on the tab ${g.w('Safety')}. ${g.w('View SDS Info')} there shows everything: hazards, precautions, the ${g.w('CAS number')} and a link to PubChem.</p>
