@@ -87,7 +87,7 @@ ${g.steps([
     html`Die Menge einstellen und auf ${g.w('Check Out')} klicken, bei einem Verbrauchsartikel auf ${g.w('Consume stock')}. Im Scan-Fenster ist ${g.w('Check out to {0}', '…')} die Schaltfläche dafür.`,
     'Mit dem nächsten Artikel weitermachen. Am Ende in der Leiste auf das ✕ klicken.',
 ])}
-<p>Eine andere Kundennummer wechselt den Kunden. Nach 10 Minuten ohne Scan und ohne Buchung ist der Kunde nicht mehr ausgewählt. Die Kundennummer lässt sich auch nach dem Artikel scannen. Gehört ein Code zu einem Artikel und zu einem Kunden, fragt die App, was gemeint ist.</p>
+<p>Eine andere Kundennummer wechselt den Kunden. Nach 10 Minuten ohne Scan und ohne Buchung ist der Kunde nicht mehr ausgewählt. Die Kundennummer lässt sich auch nach dem Artikel scannen: Dann sind dieser Artikel und alle weiteren für diesen Kunden. Gehört ein Code zu einem Artikel und zu einem Kunden, fragt die App, was gemeint ist.</p>
 
 ${g.part(null, 'Einen Kunden anlegen oder ändern')}
 ${g.steps([

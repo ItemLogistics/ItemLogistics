@@ -56,7 +56,7 @@ export function desk(answers = {}, { mayBook = true, view } = {}) {
         shownAt: -Infinity, typed: false, waiting: null, _detailModal: { hide() { page.hideItem(); } },
         openItemModal: async (id, how) => { if (id !== page._currentItemId && !page.itemView.mayLeave(() => page.openItemModal(id), id)) return; page.waiting = null; log.push(`item ${id}${how?.unit ? ` piece ${how.unit.id}` : ''}`); page.shownAt = now; page._currentItemId = id; if (win && !win.isShown) { win.isShown = true; tell('document', 'show.bs.modal', { target: win }); later(() => tell('document', 'shown.bs.modal', { target: win }), FADE); } },
         hideItem() { tell('document', 'hide.bs.modal', { target: win }); win.isShown = false; later(() => { page._currentItemId = null; tell('document', 'hidden.bs.modal', { target: win }); }, FADE); },
-        itemStatus: async (id, piece) => ({ id, piece }), bookFor: hit => { if (!page.form) return false; log.push('for ' + hit.displayName); return true; },
+        itemStatus: async (id, piece) => ({ id, piece }), bookFor: (hit, byHand) => { if (!page.form) return false; log.push(`for ${hit.displayName}${byHand ? ' by hand' : ''}`); return true; },
         // kept-client.js: let go of by hand `letGo` times
         letGo: 0, touched: 0, keptClient: { touch() { page.touched++; }, hand: () => page.letGo, late: since => page.letGo > since, next: (client, byHand) => log.push(`kept ${client.displayName}${byHand ? ' by hand' : ''}`) },
         resetScanner() {}, opening() {}, showAlert: (id, message) => log.push('view: ' + message), scans: null, bsModal: null, nothingUnbooked() {}, bootstrap: { Modal: class { show() { page.show(); } } },

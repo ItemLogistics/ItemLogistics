@@ -236,7 +236,7 @@ await scan(page, '#co-qty', '4006381'); ok(await page.inputValue('#co-qty') === 
 await scan(page, '#co-notes', '4006381'); ok(outOf(dock.id).length === n, 'nor does one scanned into the notes');
 await show(page, dock.id);
 await scan(page, '#co-qty', '4006381');
-ok(await page.inputValue('#co-qty') === '1' && await page.inputValue('#co-by') === '' && await text(page, '#modal-alert') === '4006381: No item found.' && outOf(dock.id).length === n, 'a code scanned into the quantity leaves it as it was, books nothing and is named', [await page.inputValue('#co-qty'), await text(page, '#modal-alert')]);
+ok(await page.inputValue('#co-qty') === '1' && await page.inputValue('#co-by') === client.name && await text(page, '#modal-alert') === '4006381: No item found.' && outOf(dock.id).length === n, 'a code scanned into the quantity leaves it as it was, books nothing and is named; the client scanned before is kept (#200)', [await page.inputValue('#co-qty'), await page.inputValue('#co-by'), await text(page, '#modal-alert')]);
 
 // The same on a button pressed before, with a short code and with a slow scanner
 let left = wipe();

@@ -58,6 +58,11 @@ test('a scan into a field of the view: the field gets back what it had, its Ente
     }
 });
 
+test('a client chosen among the hits while an item is open is one chosen by hand, a scanned one is not', async () => {
+    const page = desk({}, { view: 'panel' }), hit = { client: { id: 5, displayName: 'Ada' }, since: 0 }; page.openItemModal(1); await page.wait(1000); page.form = true;
+    await page.deskOpen(hit); await page.deskOpen(hit, 'K-1'); assert.deepEqual(page.log, ['item 1', 'for Ada by hand', 'for Ada']);
+});
+
 test('typed by hand it stays in the field, and its Enter is for the form', async () => {
     const page = desk({}, { view: 'panel' });
     page.openItemModal(1);

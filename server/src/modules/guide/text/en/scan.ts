@@ -21,7 +21,7 @@ ${g.steps([
     <li>${g.w('No item found: {0}', '…')} means that no item has this code. The message stays until the next scan.</li>
     <li>${g.w('Not taken. Scan it again.')} or ${g.w('Several matches. Scan it again.')} means that nothing was opened. Scan the code once more.</li>
 </ul>
-<p>The ${g.see('location-labels', 'labels of shelves and boxes')} and the ${g.see('pick-client', 'customer numbers of clients')} are scanned in the same way. To book many items at once, Admins, Managers and Staff use ${g.see('scan-several')}.</p>
+<p>The ${g.see('location-labels', 'labels of shelves and boxes')} and the ${g.see('pick-client', 'customer numbers of clients')} are scanned in the same way. A client scanned while an item is open is kept for the next items too. To book many items at once, Admins, Managers and Staff use ${g.see('scan-several')}.</p>
 
 ${g.part(null, 'With the camera')}
 ${g.steps([
