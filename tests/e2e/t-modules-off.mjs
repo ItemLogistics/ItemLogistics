@@ -6,11 +6,11 @@
 // address that is not there: a route of a module that is off answers 404. The Reports page is off as well (404).
 // The same tour with every module on comes first and has to meet an address of each of them, so that it is known to reach
 // their scripts. Not of reports and labels: their scripts are on the Reports page only, which is not there while reports is
-// off. Nor of the audit history, whose addresses are asked only with a click. So labels is switched off alone as well: the Barcode Sheet and every link to it are gone, the other reports stay.
+// off. Nor of the audit history, whose addresses are asked only with a click, nor of installed parts (#11): their one script is only there while they are on. So labels is switched off alone as well: the Barcode Sheet and every link to it are gone, the other reports stay.
 // A control of a module that is off must not be there either: found by the function in its onclick, onchange or oninput, not
 // when a script binds it with addEventListener. With kits off a kit that is out can still come back, and its edit window saves
 // the rest of the kit; both are done at the end.
-// A module missing from the settings is off or on as its default, so all fifteen are written, and put back at the end.
+// A module missing from the settings is off or on as its default, so all sixteen are written, and put back at the end.
 import { open, ok, summary, dbFile, settled, until, watchCalls } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -19,7 +19,7 @@ const db = (sql, ...args) => {
   const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
-const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance', 'email', 'lookup', 'reports', 'labels', 'search', 'audit'];
+const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance', 'email', 'lookup', 'reports', 'labels', 'search', 'audit', 'machines'];
 const KEYS = [...MODULES.map(m => `module.${m}.enabled`), 'module.kits.reconcile'];
 const before = KEYS.map(k => [k, db('select Value from AppSettings where Key=?', k)[0]]);
 const set = (key, value) => db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", key, value);
@@ -156,6 +156,8 @@ try {
   const own = off.asked.filter(r => OWN.test(r.path)), bad = off.asked.filter(r => r.status >= 400);
   ok(own.length === 0, 'all off: no script asks for an address of a module', list(own).join(' | '));
   ok(bad.length === 0, 'all off: every address asked for is there', list(bad).join(' | '));
+  const install = run => run.asked.filter(r => r.path.startsWith('/js/install.js')).length;
+  ok(install(on) > 0 && install(off) === 0, 'the script that puts parts into a machine is there with all on, and not with all off', `${install(on)}, ${install(off)}`);
   if (own.length || bad.length) console.log(list([...own, ...bad]).map(l => '     ' + l).join('\n'));
   const gone = [...on.controls].filter(([name]) => !off.controls.has(name));
   ok(gone.some(([name]) => name === 'renderJobHistory') && gone.some(([name]) => name === 'lookupQaBarcode') && gone.some(([name]) => name === 'loadValuation'),

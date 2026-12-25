@@ -47,6 +47,8 @@ export function seedDrill(db, now, userId) {
     db.prepare('INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (?, ?, ?, ?)').run(piece, SERIAL, SERIAL, now);
     for (const name of CATEGORIES) db.prepare('INSERT INTO Categories (Name, LocationRequired) VALUES (?, 0)').run(name);
     db.prepare('INSERT INTO Tags (Name) VALUES (?)').run(TAG);
+    // Parts go into machines only while their module is on (#11)
+    db.prepare("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.machines.enabled', 'true', ?)").run(now);
 }
 
 // A signed-in browser: post(path, { json | form | files }) with the antiforgery token of its sign-in

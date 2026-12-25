@@ -11,6 +11,7 @@ import { jobs } from './jobs/module.ts';
 import { kits } from './kits/module.ts';
 import { labels } from './labels/module.ts';
 import { lookup } from './lookup/module.ts';
+import { machines } from './machines/module.ts';
 import { maintenance } from './maintenance/module.ts';
 import type { Module } from './manifest.ts';
 import { numbers } from './numbers/module.ts';
@@ -20,7 +21,7 @@ import { sds } from './sds/module.ts';
 import { search } from './search/module.ts';
 import { webhooks } from './webhooks/module.ts';
 
-export const MODULES: readonly Module[] = [sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance, email, lookup, reports, labels, search, audit];
+export const MODULES: readonly Module[] = [sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance, machines, email, lookup, reports, labels, search, audit];
 
 /**
  * A module that is off by default is on only with "true", one that is on by default is off only with "false", or with a row that has no

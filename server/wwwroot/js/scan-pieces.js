@@ -156,7 +156,19 @@ window.scanPieces = (function () {
         });
         rows.forEach(function (row) { if (row.item.unit) row.told = telling.some(function (r) { return r !== row && r.item.id === row.item.id; }); });
     }
+    // The rows without the one about this piece, which is the machine to be filled now (#11). What was taken off for it (row.less) was
+    // the label on its own box, so that does not come back as a part
+    function without(rows, unitId) {
+        var own = rows.find(function (r) { return r.item.unit && r.item.unit.id === unitId; });
+        if (!own) return rows;
+        var others = rows.filter(function (r) { return r !== own; }), left = others.filter(function (r) { return r.item.unit && r.item.id === own.item.id; }).length;
+        return others.filter(function (r) {
+            if (r.item.unit || r.item.id !== own.item.id || !r.less) return true;
+            r.less = Math.min(r.less, left);
+            return r.quantity + r.less > 0;
+        });
+    }
     function lessText(row) { return row.less ? t('Less by {0}: in the list by serial number.', row.less) : ''; }
 
-    return { title: title, same: same, fits: fits, choice: choice, stays: stays, offered: offered, notThere: notThere, isLost: isLost, where: where, away: away, openText: openText, shelfOf: shelfOf, question: question, meaning: meaning, lower: lower, lessText: lessText };
+    return { title: title, same: same, fits: fits, choice: choice, stays: stays, offered: offered, notThere: notThere, isLost: isLost, where: where, away: away, openText: openText, shelfOf: shelfOf, question: question, meaning: meaning, lower: lower, without: without, lessText: lessText };
 }());

@@ -72,6 +72,11 @@ test('the frame links own-number.js only with the numbers module, the list scrip
     assert.doesNotMatch(page({ user: {}, modules: allOn('numbers') }), /own-number\.js/);
     for (const role of ['Admin', 'Manager', 'Staff']) assert.match(page({ user: {}, roles: [role] }), /\/js\/scan-several\.js\?v=/, role);
     assert.doesNotMatch(page({ user: {}, roles: ['Viewer'] }), /scan-list|scan-several|scan-keys|scan-feedback/);
+    // "Install parts" (#11) comes after what it uses, only while its module is on
+    for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) {
+        assert.equal(/\/js\/scan-several\.js\?v=[^>]*><\/script>\s*<script src="\/js\/install\.js\?v=/.test(page({ user: {}, roles: [role], modules: allOn() })), role !== 'Viewer', role);
+        assert.doesNotMatch(page({ user: {}, roles: [role], modules: allOn('machines') }), /install\.js/, role);
+    }
     assert.doesNotMatch(page({ user: null }), /scanner\.js|af-token|installAppModal/);
 });
 
@@ -207,8 +212,8 @@ test('the Clients page: its two scripts last, after its values and site.js; none
 // functions, so nothing of them runs before terminal.js is there; the parts of inventory-detail.js and scanner.js are the same
 test('the Terminal: its scripts in their order, site.js before every one that changes something, none waits and none is inline', () => {
     for (const lang of ['en', 'de'])
-        for (const role of ['Admin', 'Manager', 'Staff']) {
-            const page = terminalPage(context({ lang, user: {}, roles: [role] })).toString();
+        for (const role of ['Admin', 'Manager', 'Staff']) for (const machines of [true, false]) {
+            const page = terminalPage(context({ lang, user: {}, roles: [role], modules: allOn(machines ? null : 'machines') })).toString();
             const scripts = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([tag, attributes, inline]) => {
                 assert.doesNotMatch(attributes!, /\b(?:defer|async)\b/, tag);
                 const src = attributes!.match(/src="([^"?]+)/)?.[1];
@@ -221,7 +226,7 @@ test('the Terminal: its scripts in their order, site.js before every one that ch
             });
             assert.deepEqual(scripts, ['/js/theme.js', ...(lang === 'en' ? [] : ['i18n']), '/js/i18n.js', 'json', '/lib/bootstrap/js/bootstrap.bundle.min.js',
                 ...['app-config', 'barcode-scanner', 'site', 'tag-input', 'location-card', 'parts-card', 'box-card', 'unit-card', 'item-level', 'check-in-undo', 'client-pick', 'scan-pieces', 'scan-machines', 'scan-list-core', 'scan-list', 'scan-keys', 'scan-feedback',
-                    'scan-several', 'terminal-item', 'terminal-kits', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
+                    'scan-several', ...(machines ? ['install'] : []), 'terminal-item', 'terminal-kits', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
             for (const src of scripts.slice(0, scripts.indexOf('/js/site.js')).filter((s) => s.startsWith('/js/')))
                 assert.equal(changes(readFileSync(webPath(src), 'utf8')), false, src);
         }

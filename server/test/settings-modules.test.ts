@@ -64,10 +64,10 @@ test('the list and every section with the modules on: the whole content is the r
 test('with its module off the list has no button to a section, and the section says only that', async (t) => {
     // The digest holds no values, checked boxes or labels: the switches are compared on their own
     const WORDS = { en: { on: 'Enabled', off: 'Disabled', hint: 'Enable to configure' }, de: { on: 'Aktiviert', off: 'Deaktiviert', hint: 'Zum Einrichten aktivieren' } };
-    for (const module of [...SECTIONS, 'reports', 'labels']) {
+    for (const module of [...SECTIONS, 'reports', 'labels', 'machines']) {
         const { file, ask } = settingsApp(t, { off: [module] });
         setting(file, 'module.kits.reconcile', 'true');
-        for (const lang of LANGS) for (const name of (module === 'labels' ? [null] : [null, module === 'reports' ? 'maintenance' : module])) {
+        for (const lang of LANGS) for (const name of (module === 'labels' || module === 'machines' ? [null] : [null, module === 'reports' ? 'maintenance' : module])) {
             const key = `settings/settings-modules${name === null ? '' : `-${name}`}|admin|${lang}|off:${module}`;
             const query = name === null ? '?tab=modules' : section(name);
             const want = recordedDigest(`modules-off-${module}`, key);

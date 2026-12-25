@@ -109,6 +109,10 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
             inside.append(insideList(unit.inside, { row: look.row, open: on.open }));
             if (history) history.before(inside); else box.append(inside);
         }
+        if (window.partsInto && partsInto.fits(item)) {
+            var into = partsInto.button(look.row + ' mt-3', function () { partsInto.start(partsInto.target(item)); }), before = box.querySelector('details');
+            if (into && before) before.before(into); else if (into) box.append(into);
+        }
         box.addEventListener('click', function (e) {
             var pressed = e.target.closest('[data-act]');
             if (!pressed) return;

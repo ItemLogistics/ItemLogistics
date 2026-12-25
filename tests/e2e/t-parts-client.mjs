@@ -21,7 +21,9 @@ const as = async (username, options = {}) => {
   await context.addCookies([{ name: 'inv_session', value: (await signIn(port, false, username)).cookie, url: `http://localhost:${port}` }]);
   return watch(await context.newPage());
 };
-const post = async (path, body) => { const r = await apiPost(page, '/api/' + path, body); if (!r.ok()) ok(false, path, await r.text()); return r.json().catch(() => null); };
+// Parts go in only while the module is on. It is off for everything else here: what is installed is seen and comes out without it (t-parts-install.mjs has the rest)
+const module = value => db("insert or replace into AppSettings (Key, Value, UpdatedAt) values ('module.machines.enabled', ?, '2026-01-01 00:00:00')", value);
+const post = async (path, body) => { module('true'); const r = await apiPost(page, '/api/' + path, body); module('false'); if (!r.ok()) ok(false, path, await r.text()); return r.json().catch(() => null); };
 const install = (itemId, quantity, into, unitId) => post('scan/move', { requestId: crypto.randomUUID(), rows: [{ itemId, quantity, ...(unitId ? { unitId } : {}) }], ...into });
 const number = async (itemId, serialNumber) => (await post('inventory/units/add', { itemId, serialNumber })).id;
 const openOf = unitId => db('select Id from CheckoutRecords where UnitId=? and CheckedInAt is null', unitId)[0].Id;
