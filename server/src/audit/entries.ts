@@ -6,10 +6,14 @@
 // - deleting a client takes it out of all its loans, and deleting its machine (#11) out of all the parts that were once in it.
 //   Nobody touched those items, so the entry of the client or the machine counts them.
 // - a safety data sheet that was fetched again and says the same is no change.
+// - of a deleted client or account only the number or the login name is in its entry, of the machines that go with a client
+//   nothing (erase.ts).
 // - an entry is called as the activity log calls the change, where it has a line about the thing.
 import { createHash } from 'node:crypto';
 import { keepStatements, type Db } from '../db/sqlite.ts';
 import type { Change, Value } from './changeset.ts';
+import { erasedRows, leftOf } from './erase.ts';
+import { shownAs } from './setting-values.ts';
 import { TABLES, type Column, type Only, type Recorded } from './tables.ts';
 import { idOf, keyOf, keyValues, NAMED, OWN_TABLE, recordedAs, Rows, valueOf, type Subject } from './things.ts';
 
@@ -49,7 +53,7 @@ export interface Entry {
     readonly entityType: string;
     readonly entityId: number | null;
     readonly data: {
-        /** What the thing was called; a client by its number, a webhook by its address. */
+        /** What the thing was called; a client by its number, a webhook by its address. A machine deleted with its client has none. */
         readonly name: string | null;
         /** Every action the log names, in order, when there is more than one; the last is the entry's own. */
         readonly steps?: readonly string[];
@@ -155,9 +159,11 @@ function keptAs(only: Only, change: Change, rows: Rows, facts: Facts): Kept {
             return change.op === 'update' && facts.gaveNumber ? 'nothing' : 'value';
         case 'address':
             return 'address';
-        // No setting is known to be harmless yet
-        case 'known-key':
-            return 'hidden';
+        case 'known-key': {
+            // A row that got another key, which the app never does, had its old value under the old one
+            const shown = shownAs(rows.current(change, 'Key')), before = valueOf(change, 'old', 'Key');
+            return before === undefined || shownAs(before) === shown ? shown : 'hidden';
+        }
         default:
             throw new Error(`The audit history does not know the condition ${String(only satisfies never)}`);
     }
@@ -204,6 +210,13 @@ function rowOf(change: Change, listed: Recorded, rows: Rows, facts: Facts): Entr
         ...(secrets ? { hidden } : {}),
     };
 }
+
+/** A deleted client, account or client's machine: which one it was, and nothing else of the row. */
+function erasedRow(change: Change): EntryRow {
+    const column = leftOf(change.table) ?? null, value = column === null ? null : stored(valueOf(change, 'old', column));
+    return { table: change.table, id: stored(valueOf(change, 'old', 'Id')), old: column === null || value === null ? {} : { [column]: value } };
+}
+
 /** A line the transaction wrote into the activity log. */
 interface Line {
     readonly id: number;
@@ -226,6 +239,8 @@ interface Group extends Subject {
     readonly rows: EntryRow[];
     /** What happened to the thing itself, not to what belongs to it */
     own: Change['op'] | null;
+    /** It is erased, and its name with it */
+    nameless: boolean;
     readonly steps: string[];
 }
 
@@ -263,8 +278,8 @@ function assign(lines: readonly Line[], find: (subject: Subject) => Group | unde
     }
 }
 
-/** The entries of a transaction, from all its changed rows (readChangeset), before it ends. */
-export const entriesOf = (db: Db, changes: readonly Change[]): Entry[] => keepStatements(db, () => {
+/** The entries of a transaction, from all its changed rows (readChangeset), before it ends. gone: the rows whose values must not stay. */
+export const entriesOf = (db: Db, changes: readonly Change[], gone: ReadonlySet<Change> = erasedRows(changes)): Entry[] => keepStatements(db, () => {
     const listed = changes.map((change) => ({ change, as: recordedAs(change) }));
     const recorded = new Map(listed.flatMap(({ change, as }) => (as === null ? [] : [[change, as] as const])));
     const lines = linesOf(changes), facts = factsOf(changes, lines), rows = new Rows(db, [...recorded.keys()]);
@@ -273,7 +288,7 @@ export const entriesOf = (db: Db, changes: readonly Change[]): Entry[] => keepSt
     const groupOf = ({ type, id }: Subject): Group => {
         const key = `${type} ${id}`;
         let group = groups.get(key);
-        if (group === undefined) groups.set(key, group = { type, id, rows: [], own: null, steps: [] });
+        if (group === undefined) groups.set(key, group = { type, id, rows: [], own: null, nameless: false, steps: [] });
         return group;
     };
     for (const change of inOrder([...recorded.keys()])) {
@@ -281,7 +296,7 @@ export const entriesOf = (db: Db, changes: readonly Change[]): Entry[] => keepSt
             const target = unlinkedFrom(change, link, facts), key = `${table} ${String(target)}`;
             if (target !== undefined) unlinked.set(key, (unlinked.get(key) ?? 0) + 1);
         }
-        const as = recorded.get(change)!, row = facts.renewed.has(change) ? null : rowOf(change, as, rows, facts);
+        const as = recorded.get(change)!, row = facts.renewed.has(change) ? null : gone.has(change) ? erasedRow(change) : rowOf(change, as, rows, facts);
         if (row === null) continue;
         const subject = rows.subject(change, as);
         if (subject === null) {
@@ -290,7 +305,10 @@ export const entriesOf = (db: Db, changes: readonly Change[]): Entry[] => keepSt
         }
         const group = groupOf(subject);
         group.rows.push(row);
-        if (OWN_TABLE.get(subject.type) === change.table) group.own = change.op;
+        if (OWN_TABLE.get(subject.type) === change.table) {
+            group.own = change.op;
+            group.nameless = gone.has(change) && leftOf(change.table) === null;
+        }
     }
     // A row that leads to nothing goes to the first thing of the transaction, or else it is one for itself
     const [first] = groups.values();
@@ -300,8 +318,8 @@ export const entriesOf = (db: Db, changes: readonly Change[]): Entry[] => keepSt
         if (first === undefined) group.own ??= own;
     }
     assign(lines, ({ type, id }) => groups.get(`${type} ${id}`), [...groups.values()].find((group) => group.type === 'Location'));
-    return [...groups.values()].map(({ type, id, rows: changed, own, steps }) => {
-        const table = OWN_TABLE.get(type), name = id === null || table === undefined ? null : rows.name(table, id);
+    return [...groups.values()].map(({ type, id, rows: changed, own, nameless, steps }) => {
+        const table = OWN_TABLE.get(type), name = id === null || table === undefined || nameless ? null : rows.name(table, id);
         return {
             action: steps.at(-1) ?? OWN_ACTION[own ?? 'update'], entityType: type, entityId: id,
             data: {

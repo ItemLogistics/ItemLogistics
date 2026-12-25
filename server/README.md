@@ -34,7 +34,7 @@ properties), and imports name the `.ts` file.
 | `pages/` | the page kit and the frame of the pages ([docs/pages.md](docs/pages.md)) |
 | `stock/` | the rules of the bookings, the items and numbers; every write of the stock but those of the kits, the maintenance and the number templates |
 | `signin/`, `accounts/` | sign-ins, passwords and the pages for them; the accounts |
-| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to, its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)), and the recorder every write runs in; it records only with `module.audit.enabled` on, which no page can set yet |
+| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to, what is erased from it when a client or an account is deleted (`erase.ts`), which settings are in it with their value (`setting-values.ts`: only those known to be harmless), its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)), and the recorder every write runs in; it records only with `module.audit.enabled` on, which no page can set yet |
 | `notify/` | the queue of the pushes, webhooks and mails, and what sends them |
 | `lib/` | helpers: answers, dates, numbers, the calls to other servers (`outbound/`) |
 | `db/`, `restore/` | the tables and their migrations; backup and restore |
@@ -342,6 +342,7 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   | `m0014_location_parent` | adds the column `Locations.ParentId`, the location a location is in, empty for all, and its index. An older release ignores it, but refuses a backup made with it; where it deletes a location, those in it keep an Id that is gone, which counts as none |
   | `m0015_search` | adds the index of the full-text search (#237), still empty: `SearchItems`, `SearchCheckouts` and `SearchLog`, with `SearchState`, `SearchQueue` and the triggers that note what a write changed. An older release ignores it, but refuses a backup made with it |
   | `m0016_installed_parts` | adds `ClientMachines`, the machines of clients that are not in the inventory, and three columns of the checkouts: `InstalledInUnitId` and `InstalledInClientMachineId`, the machine a part is installed in, and `ComesBack`. An older release ignores them and shows installed parts as checked out to the name of the machine, where they can be returned, but refuses a backup made with it; where it deletes a machine or a client, a link to nothing stays, and the pages then show that name |
+  | `m0017_audit_erased` | adds an index to `AuditEntries`, so that erasing the values about a client or an account does not take longer and longer with the number of its entries. An older release ignores it, but refuses a backup made with it |
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
   index problem, otherwise a restore), the free space (three times the database, plus 16 MB; for `--for-restore` a
   refusal for lack of it has `code` `restore-room`, with `folder`, `free` and `need` in MB, for the app's restore page),
@@ -423,10 +424,12 @@ transaction for each answer. Every stock change runs in `bookStock` (`src/stock/
 `BEGIN IMMEDIATE`: it holds the write lock before it reads anything. It alone makes the `StockChange` every booking function
 takes first; the log rows and messages are in the same transaction. Every `DbAccess.write` names first who makes the change
 (`src/audit/who.ts`), so a new write without it does not compile, and runs in the recorder of the audit history
-(`src/audit/record.ts`): with `module.audit.enabled` on, the entries of the change are in its transaction too, else the change is
-not saved either. A restore (`src/restore/run.ts`) holds every write through
-`DbAccess.write` back while it replaces the file; writers with a connection of their own (sign-ins, the notification sender and
-its clean-up) go on. These checks keep it so:
+(`src/audit/record.ts`): with `module.audit.enabled` on, the entries of the change are in its transaction too, else the change
+is not saved either. When a client or an account is deleted, that transaction also takes every value about it out of the
+history, those of the client's machines too, and leaves the customer number or the login name (`src/audit/erase.ts`), even
+while the module is off. A restore (`src/restore/run.ts`) holds every write through `DbAccess.write` back while it replaces
+the file; writers with a connection of their own (sign-ins, the notification sender and its clean-up) go on. These checks keep
+it so:
 
 ```bash
 node --test tests/scripts/stock-writes.test.mjs   # each stock write takes a StockChange, or is listed with its

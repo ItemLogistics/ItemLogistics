@@ -177,7 +177,7 @@ user who owns the folder of the file. It prints:
 | `entries`, `from`, `to` | how many entries were checked without a fault, and the time of the first and the last one (UTC) |
 | `last` | the number and the check value (`hash`) of the last one |
 | `shortened` | how many older entries were deleted at the end of a keep time, and when the last time; `null`: none |
-| `erased` | how many entries no longer have their values, because the client or account they were about was deleted |
+| `erased` | how many entries no longer have their values, because the client or account they were about was deleted, or the client whose machine it was |
 | `fault` | `null`, or the first fault: the number of the entry (`id`) and the `kind` |
 | `entry` | only with `--entry <number>`: that number and its check value; `null` when it is not among the entries checked without a fault |
 
