@@ -19,7 +19,7 @@ db("insert or replace into AppSettings (Key, Value, UpdatedAt) values ('module.s
 
 const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: async c => { await watchCalls(c); await watchToasts(c); } });
 const errors = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; }; watch(page);
-// Every message the window has shown since heard() was asked last: a success goes by itself after 3 s, on a slow computer before a check looks
+// Every message the window has shown since heard() was asked last, also one that another has replaced
 await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('modal-alert'), said = window.__said = []; if (!el) return;
   new MutationObserver(() => { const text = el.classList.contains('d-none') ? '' : el.textContent.trim(); if (text && text !== said.at(-1)) said.push(text); }).observe(el, { attributes: true, childList: true });

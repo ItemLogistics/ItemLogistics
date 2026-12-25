@@ -280,6 +280,12 @@ for (const w of [window_(calm), terminal(calm)]) {
   await w.scan('CRD-4'); ok(!await calm.locator(w.said).isVisible(), `${w.name}: gone with the next scan`, await calm.innerText(w.said));
 }
 ok(held(clamp) === 'Kim 1, Kim 1' || held(clamp) === 'Kim 2', 'both are booked', held(clamp));
+// The view of an item does the same; the label scanned again takes the message away, or it would seem to be about the piece in the hand now
+await calm.goto('/Inventory'); await calm.evaluate(id => openItemModal(id), clamp); await calm.locator('#modal-content').waitFor(); await settled(calm);
+const go = calm.locator('#co-form [type=submit]'), goTop = () => go.evaluate(e => e.getBoundingClientRect().top), booked = calm.locator('#modal-alert.alert-success');
+await calm.fill('#co-by', 'Lou'); await go.click(); await booked.waitFor(); await settled(calm); const at = await goTop(); await calm.clock.fastForward(20000); await settled(calm);
+ok(await booked.isVisible() && await goTop() === at && held(clamp).includes('Lou 1'), 'item view: what a booking says stays, and no button moves', `${at} -> ${await goTop()}`);
+await calm.evaluate(id => openItemModal(id), clamp); await settled(calm); ok(!await calm.locator('#modal-alert').isVisible(), 'item view: gone when the label is scanned again');
 ok(db(`select i.Id from InventoryItems i where i.ItemType=1 and i.CheckedOutCount<>(select coalesce(sum(r.Quantity),0) from CheckoutRecords r where r.InventoryItemId=i.Id and r.CheckedInAt is null and r.IsLost=0)`).length === 0, 'the counters are those of the records');
 ok(errors.length === 0, 'no script error', errors.join(' | '));
 summary(); await eye.close(); await browser.close();

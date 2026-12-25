@@ -75,7 +75,11 @@ function openItemModal(id, how) {
 async function openItem(id, how = {}) {
     // The same item again: what is typed for it stays
     if (id === _currentItemId && how.unit) _currentUnit = how.unit;
-    if (id === _currentItemId && _currentItemData?.id === id) { window.itemUnits?.scanned(_currentItemData); itemView.show(id, how); await refreshModal(); return; }
+    if (id === _currentItemId && _currentItemData?.id === id) {
+        // Scanned again, perhaps another piece of it: what the last booking said is not about this one
+        if (document.getElementById('modal-alert').classList.contains('alert-success')) clearAlert('modal-alert');
+        window.itemUnits?.scanned(_currentItemData); itemView.show(id, how); await refreshModal(); return;
+    }
     if (id !== _currentItemId && !itemView.mayLeave(() => openItemModal(id, how), id)) return;
     if (id !== _currentItemId) _currentUnit = how.unit ?? null;
     _currentItemId = id;
@@ -339,14 +343,12 @@ function setLoading(show) {
     if (show) document.getElementById('modal-content').classList.add('d-none');
 }
 
-let _alertTimer = null;
+// What it says stays until the next booking, scan or item. Gone by itself, it moved every button below it up
 function showAlert(elId, msg, type) {
     const el = document.getElementById(elId);
     if (!el) return;
-    clearTimeout(_alertTimer);
     el.className = `alert alert-${type}`;
     fillAlert(el, msg);
-    if (type === 'success') _alertTimer = setTimeout(() => clearAlert(elId), 3000);
 }
 
 function clearAlert(elId) {
