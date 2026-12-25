@@ -26,14 +26,14 @@ window.checkLine = function (item) {
 // was moved. on.failed(message): not done. on.scans: "Scan several" of the page (scan-several.js), if it has it.
 // on.box: the location scanned directly before, for the offer to put it here, and what that offer and the list of boxes need (box-card.js).
 window.showLocationCard = function (box, location, item, look, on) {
-    var unit = item && item.unit, place = unit ? unit.location : item && item.location, isPart = !!unit && unit.state === 'installed';
-    var isHere = item && !isPart && !location.check && place === location.name, isOut = unit ? unit.state === 'out' : item && outCount(item) > 0;
+    var unit = item && item.unit, place = unit ? unit.location : item && item.location, isPart = !!unit && unit.state === 'installed', isOpen = !!unit && !!unit.canBe;
+    var isHere = item && !isPart && !isOpen && !location.check && place === location.name, isOut = unit ? unit.state === 'out' : item && outCount(item) > 0;
     var isIn = unit ? isPart : item && item.installed > 0;
     var name = item && escHtml(unit ? item.name + ' (' + serialText(item) + ')' : item.name);
     var offer = '';
     if (isHere) {
         offer = '<div class="alert alert-info py-2 px-3 mb-3">' + t('{0} is already here.', name) + '</div>';
-    } else if (item && location.canMove && !location.check && !(unit && unit.state === 'removed') && !(isPart && place === location.name)) {
+    } else if (item && location.canMove && !location.check && !isOpen && !(unit && unit.state === 'removed') && !(isPart && place === location.name)) {
         offer = '<div class="alert alert-primary py-2 px-3 mb-3">' +
             '<div><span class="fw-semibold">' + name + '</span> ' +
             '<span class="small">(' + (isPart ? t('now: {0}', escHtml(whereText(unit.record))) : place ? t('now: {0}', escHtml(placeText(unit || item))) : t('no location yet')) + ')</span></div>' +
@@ -84,7 +84,7 @@ window.showLocationCard = function (box, location, item, look, on) {
         apiSend('/api/inventory/move', unit ? { itemId: item.id, locationId: location.id, unitId: unit.id } : { itemId: item.id, locationId: location.id })
             .then(function () { on.moved(isPart ? scanPieces.title(item) + ': ' + t('Usual place: {0}', location.name) : undefined); }, function (message) { move.disabled = false; on.failed(message); });
     });
-    if (item && location.canMove && (location.check || (unit ? unit.state === 'check' : item.inCheck))) box.querySelector('[data-heading]').before(checkOffer(location, item, look, on));
+    if (item && location.canMove && (location.check || (unit ? unit.state === 'check' || isOpen : item.inCheck))) box.querySelector('[data-heading]').before(checkOffer(location, item, look, on));
     // Its pieces in a machine come out onto this shelf (parts-card.js)
     var parts = item && location.canMove && !location.check ? partsOffer(location, item, look, on) : null;
     if (parts) box.querySelector('[data-heading]').before(parts);
@@ -94,7 +94,7 @@ window.showLocationCard = function (box, location, item, look, on) {
     if (boxes) box.append(boxes);
 };
 
-// The offer for one item on the label of a check place, or for its pieces in check on any other label: what a row of "Scan
+// The offer for one item on the label of a check place, or on any other label for its pieces in check and for a numbered one that may be out: what a row of "Scan
 // several" would do (scan-list-core.js), as one button. Whose pieces are meant is chosen in that list.
 function checkOffer(location, item, look, on) {
     var core = scanListCore, h = core.h, row = { item: item, quantity: 1, recordId: null, moveAll: false };

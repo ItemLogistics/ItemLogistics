@@ -219,7 +219,7 @@ books('a piece that may have been out before it got its number: the row asks, an
     const l = lists(s), drill = s.drill('Drill', 10);
     const anna = await s.out(drill, null, { by: 'Anna', quantity: 2 });
     const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((serial) => s.add(drill, serial, LATER)) as [number, number, number, number];
-    for (const target of [l.back, l.onto, l.intoCheck]) await s.refuses(() => target(drill, a), whose('A'));
+    for (const target of [l.back, l.onto, l.intoCheck, l.toKim]) await s.refuses(() => target(drill, a), whose('A'));
     // From Anna: her record gives one piece to that of the number, which comes back
     s.fresh();
     await l.onto(drill, a, { recordId: anna });
@@ -231,9 +231,10 @@ books('a piece that may have been out before it got its number: the row asks, an
     assert.deepEqual(l.away(drill), [['Anna', 1, null], [RETURNS, 1, b]]);
     await s.refuses(() => l.back(drill, c, { recordId: 0 }), 'Drill (S/N C) is not checked out. Scan a shelf or enter who gets it.');
     await l.onto(drill, c, { recordId: 0 });
-    // Its own shelf settles it, and so does a loan of its own; a person gets it without a question
+    // Its own shelf settles it, and so does a loan of its own
     await s.refuses(() => l.back(drill, c), 'Drill (S/N C) is not checked out. Scan a shelf or enter who gets it.');
-    await l.toKim(drill, d);
+    await s.refuses(() => l.toKim(drill, d, { recordId: anna }), 'S/N D is already checked out to Anna.');
+    await l.toKim(drill, d, { recordId: 0 });
     await l.back(drill, d);
     await l.intoCheck(drill, d);
     // The answer does not fit what is there
@@ -249,11 +250,11 @@ books('a piece that may have been out before it got its number: the row asks, an
 books('nothing on the shelf: the only group is taken, of several the row asks', async (s) => {
     const l = lists(s), drill = s.drill('Drill', 4);
     const anna = await s.out(drill, null, { by: 'Anna', quantity: 3 });
-    const [a, b] = ['A', 'B'].map((serial) => s.add(drill, serial)) as [number, number];
-    await s.out(drill, a);
+    const [a, b] = ['A', 'B'].map((serial) => s.add(drill, serial, LATER)) as [number, number];
+    await s.out(drill, a, { recordId: 0 });
     await l.intoCheck(drill, b);
     assert.deepEqual(l.away(drill), [['Anna', 2, null], ['Sam', 1, a], [RETURNS, 1, b]]);
-    const c = s.add(drill, 'C');
+    const c = s.add(drill, 'C', LATER);
     await l.intoCheck(drill, null, { recordId: anna });
     for (const target of [l.back, l.onto, l.intoCheck]) await s.refuses(() => target(drill, c), whose('C'));
     // It was not on the shelf, as nothing is
@@ -396,13 +397,13 @@ books('what a row put into check is no choice for a later row of the list: booke
         await s.move(list(pieceFirst ? scanned.toReversed() : scanned, { locationId: s.returns }));
         assert.deepEqual(new Set(l.away(drill).map((r) => JSON.stringify(r))), new Set([[RETURNS, 1, null], [RETURNS, 1, a]].map((r) => JSON.stringify(r))));
     }
-    // Both rows mean the only one Anna has: refused in either order, not taken from somewhere else
+    // Both rows mean the only one Anna has: the one without a number is too much in either order, and not taken from somewhere else
     for (const pieceFirst of [false, true]) {
         const saw = s.drill('Saw', 1);
         await s.out(saw, null, { by: 'Anna' });
         const x = s.add(saw, `X${saw}`, LATER), scanned = [row(saw), row(saw, 1, { unitId: x })];
         const error = await s.move(list(pieceFirst ? scanned.toReversed() : scanned, { locationId: l.second })).catch((e: unknown) => e);
-        assert.ok(error instanceof RowRefused && error.row === 1, String(error));
+        assert.ok(error instanceof RowRefused && error.row === (pieceFirst ? 1 : 0), String(error));
         assert.deepEqual(l.away(saw), [['Anna', 1, null]]);
     }
 });

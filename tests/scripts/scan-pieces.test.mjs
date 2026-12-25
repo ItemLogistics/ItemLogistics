@@ -49,24 +49,25 @@ test('a piece that is out, in check, lost or removed', () => {
 
 test('others are out without a number: asked only if the piece may be one of them, else it was on the shelf', () => {
     const others = [inCheck(3), inCheck(2), out(1, 'Anna', { quantity: 2 })], item = { activeCheckouts: others, serials: { active: 3, withoutNumber: 1, outWithout: 4 } };
-    const asked = meaning(row(piece({ maybeOut: true }, item)), shelfB);
+    const may = (records, there = true) => ({ maybeOut: true, canBe: { there, records, lost: false } });
+    const asked = meaning(row(piece(may([1, 2, 3]), item)), shelfB);
     assert.deepEqual([asked.problem, asked.question, asked.record], ['Some pieces of Drill are out without a serial number. Choose where S/N FXC was.', true, null]);
     assert.deepEqual(plain(asked.ask.map(g => [g.id, g.label, g.quantity])), [[2, 'It was in check at Returns', 1], [1, 'This is the one from Anna', 1], [0, 'It was on the shelf', 1]]);
-    const chosen = (recordId, target = shelfB) => says(piece({ maybeOut: true }, item), target, { recordId });
+    const chosen = (recordId, target = shelfB) => says(piece(may([1, 2, 3]), item), target, { recordId });
     assert.deepEqual([chosen(1), chosen(2), chosen(3), chosen(0)], ['Return from Anna. Usual place becomes Shelf B', ...Array(2).fill('Check finished. Usual place becomes Shelf B'), 'Moves 1 piece']);
     assert.deepEqual([chosen(1, returns), chosen(2, returns), chosen(0, returns)], ['Return from Anna, then into check', 'Drill (S/N FXC) is already in check at Returns.', 'From the shelf into check']);
     // Not in question: the shelf is chosen, the others stay as buttons
     const sure = meaning(row(piece({}, item)), returns);
     assert.deepEqual([sure.text, sure.record.id, sure.ask.length], ['From the shelf into check', 0, 3]);
-    // Nothing on the shelf: the only one is taken, of several it asks
-    const gone = records => meaning(row(piece({}, { availableQuantity: 0, activeCheckouts: records, serials: { active: 3, withoutNumber: 0, outWithout: 2 } })), null);
+    // The only place is taken, of several it asks
+    const gone = records => meaning(row(piece(may(records.map(r => r.id), false), { availableQuantity: 0, activeCheckouts: records, serials: { active: 3, withoutNumber: 0, outWithout: 2 } })), null);
     assert.deepEqual([gone([out(1, 'Anna')]).text, gone([out(1, 'Anna')]).ask, gone([out(1, 'Anna'), out(2, 'Ben')]).question], ['Return from Anna', null, true]);
     // Ben's is about a piece whose number was removed: like one without (openGroups in server/src/stock/check.ts)
     const old = [out(2, 'Ben', { unit: { id: 9, serialNumber: 'OLD', removed: true } })], drills = { activeCheckouts: old, serials: { active: 3, withoutNumber: 1, outWithout: 1 } };
     assert.deepEqual([says(drill(drills), shelfB), says(drill(drills), null)], ['Return from Ben. Usual place stays Shelf A', 'Return from Ben']);
-    assert.deepEqual(plain(meaning(row(piece({ maybeOut: true }, drills)), null).ask.map(g => g.id)), [2, 0]);
+    assert.deepEqual(plain(meaning(row(piece(may([2]), drills)), null).ask.map(g => g.id)), [2, 0]);
     // One that came back since the loan began is not that one; a checkout of another piece is never a choice
-    const back = meaning(row(piece({ maybeOut: true, history: [{ checkedInAt: '2026-12-12T08:00:00Z' }] }, { ...item, activeCheckouts: [out(4, 'Ben'), out(1, 'Anna'), out(5, 'Cem', { unit: { id: 2, serialNumber: 'B' } })] })), null);
+    const back = meaning(row(piece({ ...may([4]), history: [{ checkedInAt: '2026-12-12T08:00:00Z' }] }, { ...item, activeCheckouts: [out(4, 'Ben'), out(1, 'Anna'), out(5, 'Cem', { unit: { id: 2, serialNumber: 'B' } })] })), null);
     assert.deepEqual(plain(back.ask.map(g => g.id)), [4, 0]);
 });
 
@@ -89,11 +90,12 @@ test('a row by SKU: only what has no number, on the shelf and out; else it asks 
     assert.equal(says(mixed, second), 'Put into check');
 });
 
-test('the request: unitId only for a piece, 0 for the shelf, and nothing new for any other row', () => {
+test('the request: unitId only for a piece, 0 for the shelf when it was chosen, and nothing new for any other row', () => {
     const others = { activeCheckouts: [out(1, 'Anna')] };
-    const rows = [row(piece({}, others)), row(piece({ id: 2, state: 'out', record: out(8, 'Ben') })), row(drill(others), 1), row({ id: 8, name: 'Screws', itemType: 0, quantity: 9, location: null }, 3)];
+    const rows = [row(piece({}, others), 1, { recordId: 0 }), row(piece({ id: 2, state: 'out', record: out(8, 'Ben') })), row(drill(others), 1), row({ id: 8, name: 'Screws', itemType: 0, quantity: 9, location: null }, 3)];
     assert.deepEqual(plain(request('r', rows, shelfB, null).rows), [{ itemId: 7, quantity: 1, recordId: 0, moveAll: false, unitId: 1 }, { itemId: 7, quantity: 1, recordId: 8, moveAll: false, unitId: 2 },
         { itemId: 7, quantity: 1, recordId: 1, moveAll: false }, { itemId: 8, quantity: 1, recordId: null, moveAll: false }]);
+    for (const target of [shelfB, returns]) assert.equal(request('r', [row(piece({}, others))], target, null).rows[0].recordId, null, 'nobody chose it, so the server says where it was');
     assert.deepEqual(plain(request('r', rows.slice(0, 1), kim, null).rows), [{ itemId: 7, quantity: 1, recordId: null, moveAll: false, unitId: 1 }]);
     assert.equal(title(piece()), 'Drill (S/N FXC)');
     assert.deepEqual([same(row(piece()), piece()), same(row(piece()), piece({ id: 2 })), same(row(piece()), drill()), same(row(drill()), drill())], [true, false, false, true]);

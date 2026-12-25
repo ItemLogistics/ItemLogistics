@@ -24,6 +24,7 @@ import { REUSABLE } from './items.ts';
 import { machineText, stays, type MachineRef, type Where } from './machines.ts';
 import { insertRecord, splitOff } from './record-rows.ts';
 import { checkIn, itemOr, refuseUnlessWithout, setCheckedOut, takeOut } from './records.ts';
+import { FreePlaces } from './unit-places.ts';
 import { itemText, pieceCounts } from './units.ts';
 
 export interface Group {
@@ -98,18 +99,18 @@ export function tooMany(change: StockChange, { records, mark, machine, quantity 
         : change.t('{0} has only {1} of them.', records[0]!.checkedOutBy, quantity));
 }
 
-/** Records with this many pieces of a group: the named one first, then the oldest; the last one is split if it has more. */
-export function takeFrom(change: StockChange, group: Group, quantity: number, recordId: number | null): RecordRow[] {
-    const taken: RecordRow[] = [];
-    let left = quantity;
-    for (const record of [...group.records].sort((a, b) => Number(b.id === recordId) - Number(a.id === recordId))) {
-        if (left === 0) break;
-        const part = left < record.quantity ? splitOff(change, record, left) : record;
-        taken.push(part);
-        left -= part.quantity;
-    }
-    if (left > 0) throw new RangeError(`${left} pieces are missing`);
-    return taken;
+/**
+ * Records with this many pieces of a group, which are not more than it has: the named one first, then the oldest; one is split if it has
+ * more. A record that a numbered piece may be on is left as long as another one can go (unit-places.ts).
+ */
+export function takeFrom(change: StockChange, item: StockItem, group: Group, quantity: number, recordId: number | null): RecordRow[] {
+    const order = [...group.records].sort((a, b) => Number(b.id === recordId) - Number(a.id === recordId));
+    if (order.length === 1) return quantity < order[0]!.quantity ? [splitOff(change, order[0]!, quantity)] : order;
+    const parts = new FreePlaces(change.db, item).leaving(order.map((r) => r.id), quantity);
+    return order.flatMap((record) => {
+        const part = parts.get(record.id) ?? 0;
+        return part === 0 ? [] : [part < record.quantity ? splitOff(change, record, part) : record];
+    });
 }
 
 /** Where the pieces of a row without a serial number come from: a group, or the shelf (null). */
@@ -174,7 +175,7 @@ export function handIn(change: StockChange, item: StockItem, row: { readonly qua
     const { quantity } = row, source = sourceOf(change, item, row, place, at);
     if (source === null) return intoCheck(change, item, { records: [], mark: null, machine: null, quantity, unit: null }, place);
     if (quantity > source.quantity) throw tooMany(change, source);
-    const records = takeFrom(change, source, quantity, row.recordId);
+    const records = takeFrom(change, item, source, quantity, row.recordId);
     // One record keeps what it says of a number that was removed
     return intoCheck(change, item, { records, mark: source.mark, machine: source.machine, quantity, unit: records.length === 1 ? records[0]!.unit : null }, place);
 }

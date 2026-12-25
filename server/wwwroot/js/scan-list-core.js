@@ -252,7 +252,7 @@
     }
 
     // What is sent: the rows as the server books them. check: whether the page took the place for a check place; the server
-    // refuses the list when that is no longer so. unsaid: from the shelf without having been chosen (scan-machines.js). Only a row about a piece with a serial number has unitId, and only a list into
+    // refuses the list when that is no longer so. unsaid: from the shelf without having been chosen. Only a row about a piece with a serial number has unitId, and only a list into
     // a machine names one.
     function request(requestId, rows, target, jobNumber) {
         return Object.assign({

@@ -17,7 +17,7 @@ import { inCheckOf, MARK_COLUMNS, markJoin } from './check-places.ts';
 import { flag, intOrNull, linkOf, RECORD_COLUMNS, recordRow, textOrNull, type MachineRef, type RecordRow, type RecordUnit } from './dto.ts';
 import { byCulture, itemById } from './item-row.ts';
 import { Availability, int32, ITEM_COLUMNS, stockItem } from './items.ts';
-import { canBeThere, itemText, lastBack, openRecordOf, PART_LOG, serialKey, unitById, type Unit } from './units.ts';
+import { itemText, openRecordOf, PART_LOG, serialKey, unitById, type Unit } from './units.ts';
 
 export { PART_LOG };
 export type { MachineRef };
@@ -198,22 +198,6 @@ export function unsaidTop(db: Db, ref: MachineRef): Unit | null {
     if (ref.kind !== 'own') return null;
     const top = [...machinesAround(db, ref.id)].find((id) => openRecordOf(db, id) === null), piece = top === undefined ? null : unitById(db, top);
     return piece === null || piece.retired ? null : piece;
-}
-
-/**
- * Whether a machine can be anywhere at all. It cannot when each piece without a number that the outermost one may be is
- * inside that one itself, directly or by way of other machines of which the same is true. seen: those looked at already.
- */
-export function hasPlace(db: Db, ref: MachineRef, seen: Set<number> = new Set()): boolean {
-    const top = unsaidTop(db, ref);
-    if (top === null) return true;
-    if (seen.has(top.id)) return false;
-    seen.add(top.id);
-    const item = itemById(db, top.itemId);
-    if (item === null || canBeThere(db, item, top)) return true;
-    return all(db, `SELECT DISTINCT "r"."InstalledInUnitId" FROM "CheckoutRecords" AS "r" LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "r"."UnitId" AND "n"."RetiredAt" IS NULL
-        WHERE "r"."InventoryItemId" = ? AND ${INSIDE} AND "n"."Id" IS NULL AND ("r"."IsLost" OR "r"."CheckedOutAt" > ?) ORDER BY 1`, int(item.id), lastBack(db, top.id) ?? '')
-        .some((r) => r['InstalledInUnitId'] === null || hasPlace(db, { kind: 'own', id: int32(r['InstalledInUnitId'], 'InstalledInUnitId') }, seen));
 }
 
 /** Whether a machine is with a client, by its whereabouts: a client's machine always, also when that client is gone. */

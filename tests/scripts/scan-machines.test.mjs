@@ -8,9 +8,8 @@ import { plain, scanned, several, whole } from './scan-page.mjs';
 
 // Each entry: the item (type: 1 reusable; shelf: how many are there; out: who has how many without a serial number, Bea hers with a kit; numbers:
 // the row is not about one piece, but this many pieces with a serial number are there; piece: the row is about one piece
-// with a serial number, where it is, whether it may be one of those out without one, whether the target is inside it, and how many others are on
-// the shelf) and the quantity of the row; then for each target what the row says, or why it is held back (no), where its pieces come from ('?': the
-// server knows) and the choices.
+// with a serial number, where it is, every place it can be as the server says it when that is not just the shelf (can; late: its number is newer than what is out), whether the target is inside it, and how many others are on
+// the shelf) and the quantity of the row; then for each target what the row says, or why it is held back (no), where its pieces come from and the choices.
 const page = { console, navigator: { languages: ['en'] }, document: { documentElement: { lang: 'en' } } };
 page.window = page;
 vm.createContext(page);
@@ -35,7 +34,9 @@ function status({ type = 1, shelf, out = {}, piece = null, numbers = null }) {
     const active = Object.entries(out).map(([who, quantity]) => record(who, quantity)), without = active.reduce((sum, r) => sum + r.quantity, 0);
     const item = { id: 7, name: 'RAM', sku: 'RAM', itemType: type, location: 'Shelf A', activeCheckouts: active, lostCheckouts: [], outForMaintenanceCount: 0 };
     if (piece) {
-        const unit = { id: 1, serialNumber: 'R1', state: 'free', location: 'Shelf A', ownLocation: false, maybeOut: !!piece.maybe, record: null, history: [] };
+        const unit = { id: 1, serialNumber: 'R1', state: 'free', location: 'Shelf A', ownLocation: false, maybeOut: !!piece.can, record: null, history: [] };
+        const can = piece.can?.split(' ');
+        if (can) unit.canBe = { there: can.includes('shelf'), records: active.filter(r => can.includes(nameOf(r))).map(r => r.id), lost: can.includes('lost') };
         if (piece.holds) unit.inside = [{ itemId: 90, name: 'Adapter', unitId: 20, quantity: 1, inside: [{ itemId: 91, name: 'Tower', unitId: 21, quantity: 1 }] }];
         if (piece.at === 'lost') Object.assign(unit, { state: 'lost', record: record('Sam', 1, { isLost: true }) });
         else if (piece.at !== 'shelf') {
@@ -67,9 +68,9 @@ test('what every row says, by the table the server is held against', () => {
         const item = status(entry), m = core.meaning(row(item, entry.quantity), target), says = entry[name], state = `${stateOf(entry)} to ${name}`;
         assert.equal(m.problem || m.text, says.no ?? says.says, state);
         assert.equal(m.ask ? m.ask.map(nameOf).join(' ') : undefined, says.ask, state);
-        if (says.from) assert.equal(m.record ? nameOf(m.record) : '?', says.from, state);
-        // A piece nobody was asked about: the server says whether it is from the shelf, as the page does not know what a kit took
-        if (entry.piece && name === 'machine' && ['?', 'shelf'].includes(says.from)) assert.equal(core.request('r', [row(item)], target, null).rows[0].recordId, null, state);
+        if (says.from) assert.equal(nameOf(m.record), says.from, state);
+        // A piece nobody was asked about: the request leaves it to the server
+        if (entry.piece && says.from === 'shelf') assert.equal(core.request('r', [row(item)], target, null).rows[0].recordId, null, state);
         // Any of the choices is taken, and named in the request
         for (const choice of m.ask ?? []) {
             const chosen = row(item, 1, { recordId: choice.id }), then = core.meaning(chosen, target), sent = plain(core.request('r', [chosen], target, null)).rows[0];
@@ -115,30 +116,47 @@ test('the button, the message and the request of a list into a machine; every ot
     assert.equal(core.meaning(row(status({ shelf: 0, out: { PC: 1 } }), 1, { recordId: 0 }), { machine: { unitId: 1, text: 'Hub (S/N H1)' } }).question, true);
 });
 
-test('whether a free piece is on the shelf for certain: only by the numbers, as the page does not know what a kit took', () => {
-    const maybe = (more = {}, unit = {}) => { const item = status({ shelf: 1, out: { Sam: 1 }, piece: { at: 'shelf', maybe: true, others: 1 } }); Object.assign(item.unit, unit); return Object.assign(item, more); };
-    const says = item => core.meaning(row(item), T).text, OPEN = 'It was on the shelf or is the one from Sam';
-    assert.equal(says(maybe()), OPEN);
-    assert.equal(core.request('r', [row(maybe())], T, null).rows[0].recordId, null, 'the server says which');
-    assert.equal(says(maybe({ outForMaintenanceCount: 1 })), 'From the shelf', 'one is in maintenance, so both can be there');
-    assert.equal(says(maybe({}, { maybeOut: false })), OPEN, 'Sam may have it from a kit, which takes pieces by count');
-    assert.equal(says(maybe({ lostCheckouts: [record('Ben', 1)] }, { maybeOut: false })), OPEN);
-    assert.equal(says(maybe({ lostCheckouts: [record('Ben', 1, { unit: { id: 9, serialNumber: 'R9' } })] }, { maybeOut: true })), 'From the shelf', 'the other one is lost');
-    // One of several: said to be from the shelf, as the server books it from there or asks. A piece that may be out since before it had its number: asked at once
-    const two = { activeCheckouts: [record('Sam', 1), record('Ben', 1)] }, one = core.meaning(row(maybe(two, { maybeOut: false })), T);
-    assert.deepEqual([one.text, one.problem, one.record, one.ask.length], ['From the shelf', null, null, 3]);
-    assert.equal(core.meaning(row(maybe(two)), T).question, true);
-    // Two free pieces in one list and only one there: neither is certain, whatever is in maintenance. One of them has been chosen: sent so
-    const list = [1, 2].map(id => row(maybe({ outForMaintenanceCount: 1 }, { id, serialNumber: 'R' + id })));
-    page.scanPieces.lower(list, T);
-    assert.deepEqual(list.map(r => core.meaning(r, T).text), [OPEN, OPEN]);
-    list[0].recordId = 0;
-    assert.deepEqual(plain(core.request('r', list, T, null).rows.map(r => r.recordId)), [0, null]);
-    list.pop();
-    list[0].recordId = null;
-    page.scanPieces.lower(list, T);
-    assert.equal(core.meaning(list[0], T).text, 'From the shelf', 'alone there is room for it');
-    assert.equal(says(maybe({}, { history: [{ checkedInAt: '2026-12-02T08:00:00Z' }] })), 'From the shelf', 'it came back since');
+test('where a free piece is: only as the server says it; not certain, the row asks, and what it is asked is sent', () => {
+    const WHERE = 'Some pieces of RAM are out without a serial number. Choose where S/N R1 was.', { place, check, person } = TARGETS;
+    const LOST = 'S/N R1 is marked as lost. Mark it as found first.', NONE = 'S/N R1 cannot be handed out: nothing of RAM is available. Return the piece first.';
+    const item = (can, out = { Sam: 1 }, shelf = 1) => status({ shelf, out, piece: { at: 'shelf', can, others: 1 } }), says = (is, target = T, more = {}) => core.meaning(row(is, 1, more), target);
+    const sent = (is, target, more) => core.request('r', [row(is, 1, more)], target, null).rows[0].recordId;
+    // Certain: said, and left to the server when it is the shelf
+    for (const target of [T, place, check, person]) assert.deepEqual([says(item(), target).problem ?? null, sent(item(), target)], [null, null]);
+    // Lost, or there: no checkout to choose, but the shelf is an answer; also when it is there only as one in maintenance
+    for (const target of [T, place, check, person]) {
+        const m = says(item('shelf lost'), target), at = item('shelf lost');
+        assert.deepEqual([m.problem, m.question, m.ask.map(nameOf).includes('shelf')], [WHERE, true, true]);
+        assert.equal(sent(at, target, { recordId: 0 }), 0);
+        assert.deepEqual([says(item('lost'), target).problem, says(item('lost'), target).question ?? false], [LOST, false]);
+    }
+    assert.deepEqual([place, check].map(target => says(item('shelf lost', {}, 0), target).ask?.map(nameOf).join() ?? null), ['shelf', null]);
+    // To a person: the reason why not, by what is certain or chosen; nothing there comes first
+    for (const [who, problem] of [['Sam', 'S/N R1 is already checked out to Sam.'], ['Returns', 'S/N R1 is in check. Release it first.'], ['PC', 'S/N R1 is installed in PC (S/N P1). Take it out first.']]) {
+        const one = item(`${who} shelf`, { [who]: 1 }), id = one.activeCheckouts[0].id;
+        assert.deepEqual([says(item(who, { [who]: 1 }), person).problem, says(one, person).problem, says(one, person, { recordId: id }).problem, says(one, person, { recordId: 0 }).problem], [problem, WHERE, problem, null]);
+        assert.deepEqual([sent(one, person, { recordId: id }), sent(one, person, { recordId: 0 }), sent(one, person, { recordId: 999 })], [id, 0, null]);
+        assert.equal(says(item(who, { [who]: 1 }, 0), person).problem, NONE);
+    }
+    assert.equal(says(item('Tower shelf', { Tower: 1 })).ask.map(nameOf).join(), 'shelf', 'in this machine already is no choice');
+
+    // Other rows say where some of its pieces were: only the server knows what is left, so nothing is held back
+    const OPEN = 'It was on the shelf or is the one from Sam', FOLLOWS = 'The other rows say where it was, or it is asked when it is booked.';
+    const list = (can, out, target, ...said) => {
+        const one = item(can, out), { unit, ...sku } = one, other = { ...one, unit: { ...unit, id: 2, serialNumber: 'R2' } };
+        const rows = said.map(is => is === 'sku' ? row(sku, 1, { recordId: 0 }) : row(other, 1, { recordId: is })).concat([row(one)]);
+        page.scanPieces.lower(rows, target);
+        const m = core.meaning(rows.at(-1), target), again = rows.slice(0, -1).concat([row(status({ shelf: 1 }))]);
+        page.scanPieces.lower(again, target);
+        return [m.problem ?? null, m.text, plain(core.request('r', rows, target, null).rows.at(-1).recordId), m.ask.length];
+    };
+    for (const target of [T, place, check, person, null]) {
+        assert.deepEqual(list('Sam shelf', { Sam: 1 }, target, 0), [null, OPEN, null, 2]);
+        assert.deepEqual(list('Sam Ben shelf', { Sam: 1, Ben: 1 }, target, 0), [null, FOLLOWS, null, 3]);
+        assert.equal(list('Sam shelf', { Sam: 1 }, target, null)[0], WHERE, 'the other one says nothing');
+    }
+    assert.equal(list('Sam shelf', { Sam: 1 }, T, 'sku')[0], null);
+    assert.equal(list('Sam shelf', { Sam: 1 }, person, 'sku')[0], WHERE, 'for a person a row without a number says nothing');
 });
 
 test('a row by SKU beside the pieces of its item: neither what stays with a client nor what is in the machine already counts', () => {
@@ -158,7 +176,7 @@ test('a row by SKU beside the pieces of its item: neither what stays with a clie
 test('more of what a row says: all pieces move, whose machine a numbered piece may be in, and a number that was removed', () => {
     const { place } = TARGETS, all = core.meaning(row(status({ shelf: 2, out: { Laptop: 1 } }), 1, { moveAll: true }), place);
     assert.deepEqual([all.text, all.canMoveAll], ['Take out of Laptop (S/N L1). Usual place: Shelf B', true]);
-    const asked = core.meaning(row(status({ shelf: 1, out: { PC: 1, Sam: 1, Returns: 1 }, piece: { at: 'shelf', maybe: true } })), null);
+    const asked = core.meaning(row(status({ shelf: 1, out: { PC: 1, Sam: 1, Returns: 1 }, piece: { at: 'shelf', can: 'PC Sam Returns shelf' } })), null);
     assert.deepEqual(plain(asked.ask.map(choice => choice.label)), ['This is the one from PC (S/N P1)', 'This is the one from Sam', 'It was in check at Returns', 'It was on the shelf']);
     const removed = status({ shelf: 1, piece: { at: 'shelf' } });
     removed.unit.state = 'removed';

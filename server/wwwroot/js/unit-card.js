@@ -21,7 +21,10 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
     var STATES = { free: t('On the shelf'), out: t('Checked Out'), check: t('In check'), lost: t('Lost'),
         installed: '<i class="bi bi-pc-display me-1" aria-hidden="true"></i>' + t('Installed') };
 
-    window.unitState = function (unit) { return STATES[unit.state]; };
+    // A free one can be with others that are out without a number (canBe, unit-places.ts of the server)
+    window.unitState = function (unit) { return !unit.canBe ? STATES[unit.state] : unit.canBe.there ? t('Maybe on the shelf') : t('Not on the shelf'); };
+    // Whether a piece can be handed out: it is on the shelf, or may be. A piece that is somewhere else for certain has no form for it
+    window.canTake = function (unit) { return unit.state === 'free' && (!unit.canBe || unit.canBe.there); };
     // Why a piece in a machine cannot be handed out, as the server refuses it (unit-write.ts)
     window.installedProblem = function (unit) { return t('S/N {0} is installed in {1}. Take it out first.', unit.serialNumber, unit.record.installed.machine); };
 
@@ -36,6 +39,14 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
             .sort(function (a, b) { return Date.parse(a.checkedOutAt) - Date.parse(b.checkedOutAt) || a.id - b.id; })
             .filter(function (r) { return !r.check || places.indexOf(r.check.id) < 0 && places.push(r.check.id); });
     }
+
+    // A piece that may be on the shelf or out without a number: a checkout is asked for it, unless it says that the piece was on the
+    // shelf. askThere puts that answer into the box where it is handed out, saidThere is what the checkout says then
+    var THERE = '<label class="d-flex align-items-center gap-2 mt-2"><input type="checkbox" class="form-check-input m-0" data-there>' + t('It was on the shelf') + '</label>';
+    window.askThere = function (box, unit) {
+        if (unit && unit.canBe && unit.canBe.there && !box.querySelector('[data-there]')) box.insertAdjacentHTML('beforeend', THERE);
+    };
+    window.saidThere = function (box) { return box.querySelector('[data-there]:checked') ? 0 : null; };
 
     // can: { book, manage }, what the role may do. look: { btn, risk, row }, the classes of the buttons. on: what they do, each with the
     // record it is about: back(record, isLinked): it comes back; isLinked: the record does not name the piece yet; found; link:
@@ -73,6 +84,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
 
         if (unit.state === 'free' && can.book) {
             if (item.availableQuantity < 1) parts.push('<div class="mt-2" data-problem>' + escHtml(scanPieces.notThere(item)) + '</div>');
+            else if (unit.canBe) parts.push('<div class="mt-2" data-problem>' + escHtml(scanPieces.away(item) || scanPieces.question(item)) + '</div>', unit.canBe.there ? THERE : '');
             mayBe(item).forEach(function (r) {
                 parts.push('<div data-one>' + row(escHtml(r.check ? t('It was in check at {0}', checkPlace(r) || '-') : t('This is the one from {0}', r.checkedOutBy)) +
                     ' <span class="text-muted">' + withJob(r, [day(r.checkedOutAt)]) + '</span>', button('link-back', r, returnText(r), 'box-arrow-in-down')) + '</div>');

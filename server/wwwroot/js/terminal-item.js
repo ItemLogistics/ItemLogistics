@@ -124,7 +124,7 @@ function renderActive(item) {
 function showPiece(item) {
     var box = $('term-reusable'), unit = item.unit, manage = !!$('term-restock-btn');
     box.querySelectorAll('[data-unit], [data-need]').forEach(function (el) { el.remove(); });
-    $('term-checkout-box').classList.toggle('d-none', unit ? unit.state !== 'free' || item.availableQuantity < 1 : needsSerial(item));
+    $('term-checkout-box').classList.toggle('d-none', unit ? !canTake(unit) || item.availableQuantity < 1 : needsSerial(item));
     var stepper = $('term-co-qty').parentElement;    // one piece is one: nothing to choose
     stepper.parentElement.classList.toggle('d-none', !!unit);
     stepper.querySelectorAll('button, input').forEach(function (el) { el.disabled = !!unit; });

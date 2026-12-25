@@ -12,7 +12,6 @@ import { itemById } from '../src/stock/item-row.ts';
 import { CONSUMABLE } from '../src/stock/items.ts';
 import { addSerial, removeSerial, renameSerial, type AddSerial } from '../src/stock/unit-edit.ts';
 import { unitJson } from '../src/stock/unit-status.ts';
-import { maybeOut, unitById } from '../src/stock/units.ts';
 import { NOW_TEXT, rows, sql } from './stock-helpers.ts';
 import { books, type Pieces } from './unit-helpers.ts';
 
@@ -219,7 +218,7 @@ books('taken by SKU while the number was away: the piece may be out', async (s) 
     const { enter, remove } = editing(s);
     const drill = s.reusable('Drill', 3);
     const a = s.add(drill, 'A');
-    const maybe = (): boolean => s.read((db) => maybeOut(db, unitById(db, a)!));
+    const maybe = (): boolean => s.maybeOut(a);
     await s.back(await s.out(drill, a));
     sql(s.file, "UPDATE CheckoutRecords SET CheckedOutAt = '2026-12-01 08:00:00', CheckedInAt = '2026-12-02 08:00:00'");
     await remove(a);

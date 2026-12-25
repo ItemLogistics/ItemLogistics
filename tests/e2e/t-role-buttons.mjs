@@ -29,7 +29,8 @@ await page.goto('/Inventory');
 db('update InventoryItems set Quantity=Quantity+9 where Id in (?,?)', tool, meter);
 await lend(tool); await post('lost', { recordId: db('select max(Id) id from CheckoutRecords')[0].id }); await lend(tool); await lend(meter);
 const pieces = {}; for (const n of ['RB-FREE', 'RB-OUT', 'RB-LOST']) pieces[n] = (await post('units/add', { itemId: tool, serialNumber: n })).id;
-await lend(tool, { unitId: pieces['RB-OUT'] }); await lend(tool, { unitId: pieces['RB-LOST'] }); await post('lost', { recordId: db('select max(Id) id from CheckoutRecords')[0].id });
+// Two of these went out before they had numbers, so it is said that these two were on the shelf (#11)
+await lend(tool, { unitId: pieces['RB-OUT'], recordId: 0 }); await lend(tool, { unitId: pieces['RB-LOST'], recordId: 0 }); await post('lost', { recordId: db('select max(Id) id from CheckoutRecords')[0].id });
 db("insert into Locations (Name) values ('Returns')"); db("insert into CheckPlaces (LocationId) select Id from Locations where Name='Returns'");
 const label = id => 'LOC' + String(id).padStart(5, '0'), shelf = label(db('select Id id from Locations order by Id')[0].id), check = label(db("select Id id from Locations where Name='Returns'")[0].id), client = db('select Id id from Clients order by Id')[0].id;
 

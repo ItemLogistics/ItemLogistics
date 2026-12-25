@@ -10,7 +10,7 @@ import { whereIs } from '../src/stock/machines.ts';
 import { checkOut } from '../src/stock/records.ts';
 import { reopen } from '../src/stock/reopen.ts';
 import { numberMachine, removeSerial, renameSerial } from '../src/stock/unit-edit.ts';
-import { maybeOut, unitById } from '../src/stock/units.ts';
+import { unitById } from '../src/stock/units.ts';
 import { list, row } from './scan-helpers.ts';
 import { NOW } from './signin-helpers.ts';
 import { NOW_TEXT, rows, sql } from './stock-helpers.ts';
@@ -179,7 +179,7 @@ books('in maintenance, lost, or taken by a kit: never put onto a checkout that m
     const kits = [await kitOut('Case 2', away), await kitOut('Case 3', back)] as const;
     await service(away);
     await asksWhere(() => number(away, 'A2'), [{ recordId: 0, holder: 'Shelf A', quantity: 1 }, { recordId: kits[0], holder: 'Bea', quantity: 1 }]);
-    await s.back(await s.out(back, b1));
+    await s.back(await s.out(back, b1, { recordId: 0 }));
     const b2 = await number(back, 'B2');
     assert.deepEqual(s.records(back)[0], [kits[1], 1, b2.id, 'out']);
 
@@ -234,7 +234,7 @@ books('said once that a piece is on no checkout: the next number is not asked ab
         s.fresh();
         const a = (await later(1, item, 'A', 0)).id;
         assert.deepEqual(s.details(), [`Added ${item === saw ? 'removed ' : ''}serial number 'A' to '${['Laptop', 'Pump', 'Saw'][i]}'${item === saw ? ' again' : ''}, which was not checked out`]);
-        assert.equal(s.read((db) => maybeOut(db, unitById(db, a)!)), false, 'nor by a scan');
+        assert.equal(s.maybeOut(a), false, 'nor by a scan');
         const b = (await later(2, item, 'B')).id;
         assert.deepEqual([s.records(item), s.counts(item)], [[[loans[i], 1, b, 'out']], [2, 0, 0]]);
     }

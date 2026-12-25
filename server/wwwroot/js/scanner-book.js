@@ -30,7 +30,7 @@ window.doCheckout = function () {
     setBtn('btn-checkout', true);
     var no = lookupNo;
     var sent = { itemId: currentItem.id, checkedOutBy: name, clientId: clientId, quantity: qty, notes: notes, jobNumber: jobNumberFrom('action-job') };
-    if (currentItem.unit) sent.unitId = currentItem.unit.id;
+    if (currentItem.unit) Object.assign(sent, { unitId: currentItem.unit.id, recordId: saidThere(document.getElementById('reusable-actions')) });
     book('/api/inventory/checkout', sent)
         .then(function () {
             if (no === lookupNo) {

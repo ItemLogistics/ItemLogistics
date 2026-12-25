@@ -15,8 +15,9 @@ import { availableOf, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
 import { machinesNow, machineText } from './machines.ts';
 import { itemOr, itemPayload } from './records.ts';
+import { FreePlaces } from './unit-places.ts';
 import { linkUnit, pieceOf, retire } from './unit-write.ts';
-import { cameBackSince, maybeInKit, maybeOut, NOT_OUT, openRecordOf, pieceCounts, serialKey, UNIT_LOG, unitsOf, withoutAnything, type Unit } from './units.ts';
+import { cameBackSince, NOT_OUT, openRecordOf, pieceCounts, serialKey, UNIT_LOG, unitsOf, withoutAnything, type Unit } from './units.ts';
 
 /** The longest serial number. */
 export const SERIAL_MAX = 100;
@@ -67,7 +68,7 @@ export function insertUnit(change: StockChange, itemId: number, serial: string):
 
 /**
  * A removed number is there again, as it was entered now, and its piece keeps the history. CreatedAt is when a piece got its
- * number: pieces taken by SKU in the meantime may be this one (units.ts maybeOut).
+ * number: pieces taken by SKU in the meantime may be this one (unit-places.ts).
  */
 function restore(change: StockChange, unitId: number, serial: string): void {
     run(change.db, 'UPDATE "ItemUnits" SET "SerialNumber" = ?, "SerialKey" = ?, "RetiredAt" = NULL, "LeftStock" = 0, "LocationId" = NULL, "CreatedAt" = ? WHERE "Id" = ?',
@@ -160,14 +161,16 @@ export interface NumberMachine {
     readonly sameOnEvery?: boolean | null;
 }
 
-/** An answer to the question where the piece is, and the records it stands for; the first one becomes that of the piece. */
+/** An answer to the question where the piece is, and the records it stands for, of which one becomes that of the piece. */
 interface Place {
     readonly choice: Choice;
     readonly records: readonly RecordRow[];
+    /** Every record without a number at that place */
+    readonly group: readonly RecordRow[];
 }
 
 /** An open checkout as an answer; its machine has the name of today. */
-const placeOf = ({ db }: StockChange, { mark }: Group, records: readonly RecordRow[]): Place => ({ records, choice: {
+const placeOf = ({ db }: StockChange, { mark, records: group }: Group, records: readonly RecordRow[]): Place => ({ records, group, choice: {
     recordId: records[0]!.id, holder: mark !== null ? mark.name ?? '-' : machineText(db, records[0]!) ?? records[0]!.checkedOutBy,
     quantity: records.reduce((sum, r) => sum + r.quantity, 0), ...(mark === null ? {} : { check: true as const }),
 } });
@@ -175,27 +178,26 @@ const placeOf = ({ db }: StockChange, { mark }: Group, records: readonly RecordR
 /**
  * Where the piece can be that gets its number now: on no checkout, or on one without a number. removed: the piece that had this
  * number. Its record can be open still, as a return can be undone after the number was removed (reopen.ts): then it is there.
- * Else it cannot be on a checkout from before it came back.
+ * Else it cannot be on a checkout from before it came back. It is one of the pieces without a number, so it is where one of those
+ * can be (unit-places.ts).
  */
 function placesFor(change: StockChange, item: StockItem, pieces: readonly Unit[], removed: Unit | undefined): Place[] {
-    const { db, t } = change, active = pieces.filter((piece) => !piece.retired);
+    const { db, t } = change, active = pieces.filter((piece) => !piece.retired).length;
     const groups = openGroups(db, item.id, machinesNow(db, [item.id])).filter(groupWithout);
     const own = removed === undefined ? null : openRecordOf(db, removed.id);
     if (own?.isLost === true) throw new Refused(t('S/N {0} is marked as lost. Mark it as found first.', removed!.serialNumber));
     if (own !== null) return groups.filter((g) => g.records.some((r) => r.id === own.id)).map((g) => placeOf(change, g, [own]));
 
+    const can = new FreePlaces(db, item).withoutNumber();
     const held = groups.flatMap((group): Place[] => {
         // One that is about a piece whose number was removed is the last choice, as in a list (move-unit.ts linkIn)
-        const records = group.records.filter((r) => removed === undefined || !cameBackSince(db, removed.id, r.checkedOutAt))
+        const records = group.records.filter((r) => can.records.includes(r.id) && (removed === undefined || !cameBackSince(db, removed.id, r.checkedOutAt)))
             .sort((a, b) => Number(a.unit !== null) - Number(b.unit !== null));
         return records.length === 0 ? [] : [placeOf(change, group, records)];
     });
-    // A kit, or a loan from before the numbers, may have a numbered piece: then the one without may be on the shelf or in maintenance
-    const there = availableOf(item) + item.maintenance;
-    const swapped = there > 0 && active.some((piece) => maybeOut(db, piece) || maybeInKit(db, piece));
-    // It is one of the pieces without a number, so what is there counts only as far as that
-    const free = withoutAnything(db, item, active.length) || (swapped ? Math.min(there, item.quantity - active.length) : 0);
-    if (free > 0) return [{ records: [], choice: { recordId: 0, holder: item.location, quantity: free } }, ...held];
+    // Of what is there it counts as many as have no number for certain, else all that may have none
+    const free = withoutAnything(db, item, active) || Math.min(availableOf(item) + item.maintenance, item.quantity - active);
+    if (can.there && free > 0) return [{ records: [], group: [], choice: { recordId: 0, holder: item.location, quantity: free } }, ...held];
     if (held.length > 0) return held;
     throw new Refused(removed !== undefined && groups.length > 0
         ? t('S/N {0} has come back since this checkout began, so it is not one of the pieces still out.', removed.serialNumber)
@@ -219,8 +221,10 @@ export function numberMachine(change: StockChange, { itemId, number, recordId = 
     // Also when the answer is one that no longer holds
     if (place === undefined) throw new Question(t('Where is this machine right now?'), 'where', undefined, places.map(({ choice }) => choice));
 
-    const record = place.records.find((r) => r.id === recordId) ?? place.records[0];
-    // Said once, it is not asked again for the next number (units.ts maybeOut)
+    // Of several the one that other pieces can do without, as in a list (unit-places.ts); the one that is named first
+    const named = place.records.toSorted((a, b) => Number(b.id === recordId) - Number(a.id === recordId)), ids = (of: readonly RecordRow[]): number[] => of.map((r) => r.id);
+    const chosen = new FreePlaces(db, item).chosen(ids(named), ids(named.filter((r) => r.unit === null)), ids(place.group)), record = place.records.find((r) => r.id === chosen);
+    // Said once, it is not asked again for the next number (unit-places.ts)
     const id = enter(change, item, serial, removed, record === undefined && places.length > 1 ? NOT_OUT : '');
     // The record of a removed piece has its number again by itself
     if (record !== undefined && record.unit?.id !== id) linkUnit(change, item, record, id);

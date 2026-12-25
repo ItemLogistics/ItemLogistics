@@ -1,14 +1,15 @@
 // What is written about the numbered pieces of the items (#10): their own shelves, the record a piece belongs to, and its
 // end; and what a booking of one piece is refused for. Entering and removing the numbers is in unit-edit.ts. Foreign keys are
 // off on Node's connections (db/sqlite.ts), so what the database would do with a location that goes is done here.
-import { int, run } from '../db/sqlite.ts';
+import { get, int, run } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
 import { isMarked } from './check-places.ts';
-import type { RecordRow } from './dto.ts';
+import { RECORD_COLUMNS, recordRow, type RecordRow } from './dto.ts';
 import { refuseCircle } from './install.ts';
 import type { StockItem } from './items.ts';
 import { machineText } from './machines.ts';
 import { splitOff } from './record-rows.ts';
+import type { Possible } from './unit-places.ts';
 import { cameBackSince, freeAndAvailable, hasPiece, itemText, openRecordOf, pieceCounts, UNIT_LOG, unitById, type Unit } from './units.ts';
 
 // A piece is where its item is
@@ -39,15 +40,39 @@ export function pieceOf(change: StockChange, itemId: number | null, unitId: numb
     return piece;
 }
 
+/** Why a piece that is on this record cannot leave the shelf. */
+function heldBy({ db, t }: StockChange, { serialNumber }: Unit, record: RecordRow): string {
+    if (record.isLost) return t('S/N {0} is marked as lost. Mark it as found first.', serialNumber);
+    if (isMarked(db, record.id)) return t('S/N {0} is in check. Release it first.', serialNumber);
+    const machine = machineText(db, record);
+    return machine !== null ? t('S/N {0} is installed in {1}. Take it out first.', serialNumber, machine)
+        : t('S/N {0} is already checked out to {1}.', serialNumber, record.checkedOutBy);
+}
+
 /** Refuses a piece that is out, in check, installed or lost. */
-export function refuseUnlessFree(change: StockChange, { id, serialNumber }: Unit): void {
-    const { t } = change, record = openRecordOf(change.db, id);
-    if (record === null) return;
-    if (record.isLost) throw new Refused(t('S/N {0} is marked as lost. Mark it as found first.', serialNumber));
-    if (isMarked(change.db, record.id)) throw new Refused(t('S/N {0} is in check. Release it first.', serialNumber));
-    const machine = machineText(change.db, record);
-    if (machine !== null) throw new Refused(t('S/N {0} is installed in {1}. Take it out first.', serialNumber, machine));
-    throw new Refused(t('S/N {0} is already checked out to {1}.', serialNumber, record.checkedOutBy));
+export function refuseUnlessFree(change: StockChange, piece: Unit): void {
+    const record = openRecordOf(change.db, piece.id);
+    if (record !== null) throw new Refused(heldBy(change, piece, record));
+}
+
+/** The question where a free piece was: nothing says it. */
+export const whereWas = ({ t }: StockChange, item: { readonly name: string }, { serialNumber }: Unit): Refused =>
+    new Refused(t('Some pieces of {0} are out without a serial number. Choose where S/N {1} was.', item.name, serialNumber));
+
+/**
+ * Refuses a free piece that may be one of those that are out or lost without a number. recordId: what was said about it, 0: it was on
+ * the shelf; null: nothing. can: every place it can be at (unit-places.ts).
+ */
+export function refuseUnlessOnShelf(change: StockChange, item: { readonly id: number; readonly name: string }, piece: Unit, recordId: number | null, can: Possible): void {
+    const ids = recordId === null ? [...can.records, ...can.lost] : recordId === 0 ? [] : [recordId];
+    if (ids.length === 0) return;
+    if (recordId === null && can.there) throw whereWas(change, item, piece);
+    const why = new Set(ids.map((id) => {
+        const row = get(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."Id" = ? AND "r"."InventoryItemId" = ?
+            AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")`, int(id), int(item.id));
+        return row === undefined ? change.t('This checkout of {0} is no longer open.', item.name) : heldBy(change, piece, recordRow(row));
+    }));
+    throw why.size === 1 ? new Refused([...why][0]!) : whereWas(change, item, piece);
 }
 
 /** A free piece cannot come from the shelf, as nothing of its item is there. */

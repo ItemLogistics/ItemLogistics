@@ -47,11 +47,12 @@
 
     // How the pieces are: the chosen one is let go of when it cannot be handed out. For the one just scanned the message says why
     function settle(s, pieces) {
-        const isFree = id => pieces.some(u => u.id === id && u.state === 'free') && s.availableQuantity > 0;
+        const isFree = id => pieces.some(u => u.id === id && canTake(u)) && s.availableQuantity > 0;
         if (chosen() && !isFree(chosen())) choose(s, null);
+        if (chosen()) askThere(document.getElementById('co-piece'), pieces.find(u => u.id === chosen()));
         if (asked && _canBook) {
             const unit = pieces.find(u => u.id === asked.id) ?? { ...asked, state: 'removed' };
-            const { problem } = scanPieces.meaning({ item: { ...s, unit } }, { person: '-' }, []);
+            const { problem } = scanPieces.meaning({ item: { ...s, unit } }, { person: '-' }, scanListCore.groupsOf(s));
             if (problem) showAlert('modal-alert', problem, 'warning');
             else if (refused && document.getElementById('modal-alert').textContent.includes(refused)) clearAlert('modal-alert');    // only what was said about the piece before
             refused = problem ?? '';
@@ -65,7 +66,7 @@
         section().innerHTML = `<h3>${t('Serial numbers')}</h3>` + rows.map(u => `<div class="il-out" data-piece="${u.id}"><div class="il-out-say">
             <p><b>${esc(serialText({ unit: u }))}</b> <span data-state="${u.state}">${unitState(u)}</span>
                 ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(usualPlace(u))}</span></p>
-            ${u.state === 'free' && _canBook && s.availableQuantity > 0 ? `<div class="il-out-do"><button type="button" class="btn il-btn" data-choose="${u.id}">${t('Check Out')}</button></div>` : ''}</div>
+            ${canTake(u) && _canBook && s.availableQuantity > 0 ? `<div class="il-out-do"><button type="button" class="btn il-btn" data-choose="${u.id}">${t('Check Out')}</button></div>` : ''}</div>
             ${u.parts ? `<button type="button" class="btn btn-link px-0" data-parts="${u.id}" aria-expanded="false">${tn(u.parts, '{0} part', '{0} parts')}</button>` : ''}</div>`).join('') +
             (rows.length < pieces.length ? `<button type="button" class="btn btn-link px-0" data-all>${t('Show all {0}', pieces.length)}</button>` : '') +
             (units.outWithout > 0 ? `<p class="text-muted mt-2" data-without>${tn(units.outWithout, '{0} piece is out without a serial number.', '{0} pieces are out without a serial number.')}</p>` : '');
@@ -118,6 +119,7 @@
             document.getElementById('co-unit').value = unit.id;
             field.querySelector('button').addEventListener('click', () => { choose(s, null); itemView.el.focus({ preventScroll: true }); });
             document.getElementById('co-qty').value = '1';
+            askThere(field, unit);
             // For the next booking, if one is on its way: it stays when that one is done
             document.getElementById('co-unit').dispatchEvent(new Event('input', { bubbles: true }));
         }

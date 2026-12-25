@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openGroups } from '../src/stock/check.ts';
-import { hasPlace, machinesNow, whereIs, type MachineRef } from '../src/stock/machines.ts';
+import { hasPlace } from '../src/stock/install.ts';
+import { machinesNow, whereIs, type MachineRef } from '../src/stock/machines.ts';
 import { list, row } from './scan-helpers.ts';
 import { groupsOf, installs, L, machines, T, told, type Machines } from './machine-helpers.ts';
 import { sql, watched } from './stock-helpers.ts';
@@ -14,10 +15,10 @@ const inside = (what: string, machine: string): string => `${what} cannot be ins
 /** Quantity, machine and whether they stay, of the groups of an item. */
 const brief = (s: Machines, item: number): unknown[] => groupsOf(s, item).map((g) => [g.quantity, g.machine?.id ?? null, g.stays]);
 const nth = (s: Machines, item: number, at: number): number => Number(s.recordsOf(item).at(at)!['Id']);
-/** Bea takes one by count, as with a kit, so nothing says which one it is. */
+/** Bea takes one by count with a kit, so nothing says which one it is. */
 function byCount(s: Machines, item: number): void {
-    sql(s.file, "INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (?, 'Bea', 1, '2027-01-01 00:00:00', 0)", item);
-    sql(s.file, 'UPDATE InventoryItems SET CheckedOutCount = CheckedOutCount + 1 WHERE Id = ?', item);
+    s.kitOut(`Case ${item}`, [item]);
+    sql(s.file, "UPDATE CheckoutRecords SET CheckedOutAt = '2027-01-01 00:00:00' WHERE InventoryItemId = ? AND CheckedOutBy = 'Bea'", item);
 }
 const own = (id: number): MachineRef => ({ kind: 'own', id });
 
@@ -63,7 +64,7 @@ installs('nor into a machine that is inside the one it must be, in one list or a
     // Sam has had the other one since before H1 came back, so what Bea took by count is H1
     const hub = s.drill('Hub', 2), first = await s.out(hub), h1 = s.add(hub, 'H1');
     sql(s.file, "UPDATE CheckoutRecords SET CheckedOutAt = '2020-01-01 00:00:00' WHERE Id = ?", first);
-    await s.back(await s.out(hub, h1));
+    await s.back(await s.out(hub, h1, { recordId: 0 }));
     byCount(s, hub);
     await s.refuses(() => s.into(own(h1), [row(hub, 1, { recordId: nth(s, hub, -1) })]), inside('Hub', 'Hub (S/N H1)'));
     await s.into(own(h1), [row(hub, 1, { recordId: first })]);
@@ -87,7 +88,7 @@ installs('two machines without a record that would have to be inside each other'
     await s.refuses(() => s.into(own(b1), [row(hub)]), inside('Hub', 'Box (S/N B1)'));
     // Other parts go into a machine as before, also when an older release left one without a place
     sql(s.file, 'UPDATE CheckoutRecords SET InstalledInUnitId = ?, CheckedOutBy = ? WHERE InventoryItemId = ? AND CheckedInAt IS NULL', b1, 'Box (S/N B1)', hub);
-    assert.equal(s.read((db) => hasPlace(db, own(b1))), false);
+    assert.equal(s.read((db) => hasPlace(db, own(b1), true)), false);
     const fan = s.machine('Fan', 'F1');
     await s.into(own(b1), [row(s.ram), s.piece(fan)]);
 });

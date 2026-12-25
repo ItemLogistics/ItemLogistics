@@ -22,7 +22,8 @@ import { int32, REUSABLE } from './items.ts';
 import { refuseFilled } from './install.ts';
 import { machineText, PART_LOG } from './machines.ts';
 import { insertRecord } from './record-rows.ts';
-import { linkUnit, pieceOf, refuseUnlessTakeable, retire } from './unit-write.ts';
+import { FreePlaces, type Possible } from './unit-places.ts';
+import { linkUnit, pieceOf, refuseUnlessOnShelf, refuseUnlessTakeable, retire } from './unit-write.ts';
 import { hasPiece, itemText, pieceCounts } from './units.ts';
 
 /** A record as a booking left it, and its item with the counters from before. */
@@ -40,6 +41,8 @@ export interface CheckOut {
     readonly jobNumber?: string | null;
     /** The numbered piece that is taken; without it the pieces have no number. */
     readonly unitId?: number | null;
+    /** Where that piece was, when others are out without a number: 0: on the shelf; else on this open record, and is refused. null: nobody said it. */
+    readonly recordId?: number | null;
 }
 
 /** The item part of a webhook payload; quantity as it is after the change. */
@@ -101,24 +104,25 @@ export function refuseUnlessWithout(change: StockChange, item: StockItem, quanti
         : t('Only {0} available without a serial number. Scan the serial numbers of the others.', without));
 }
 
-/** The piece a checkout names; without one, enough pieces that have no number must be there. */
-function pieceToTake(change: StockChange, item: StockItem, { quantity, unitId }: CheckOut): RecordUnit | null {
+/** The piece a checkout names, which must be on the shelf for certain; without one, enough pieces that have no number must be there. */
+function pieceToTake(change: StockChange, item: StockItem & { readonly name: string }, { quantity, unitId, recordId = null }: CheckOut, can?: Possible): RecordUnit | null {
     const { t } = change;
     if (unitId !== undefined && unitId !== null) {
         if (quantity !== 1) throw new Refused(t('The quantity of a piece with a serial number is always 1.'));
-        const { id, serialNumber } = refuseUnlessTakeable(change, item, pieceOf(change, item.id, unitId));
+        const piece = refuseUnlessTakeable(change, item, pieceOf(change, item.id, unitId)), { id, serialNumber } = piece;
+        refuseUnlessOnShelf(change, item, piece, recordId, can ?? new FreePlaces(change.db, item).of(id));
         return { id, serialNumber };
     }
     refuseUnlessWithout(change, item, quantity);
     return null;
 }
 
-/** Somebody takes pieces of a reusable item, or one piece with a serial number. */
-export function checkOut(change: StockChange, input: CheckOut): Booked {
+/** Somebody takes pieces of a reusable item, or one piece with a serial number. can: every place that one can be at, when a list has found it. */
+export function checkOut(change: StockChange, input: CheckOut, can?: Possible): Booked {
     atLeastOne(change, input.quantity);
     const item = itemOr(change, input.itemId);
     if (item.type !== REUSABLE) throw new Refused(change.t('Only reusable items can be checked out.'));
-    const unit = pieceToTake(change, item, input);
+    const unit = pieceToTake(change, item, input, can);
 
     const { clientId, name } = findBorrower(change.db, input.clientId ?? null, input.checkedOutBy);
     const job = jobNumber(input.jobNumber);

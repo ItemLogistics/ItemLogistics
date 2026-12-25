@@ -39,6 +39,27 @@ function card(item, can, on = {}) {
     return { box, did, says: text(box.innerHTML), acts: [...box.innerHTML.matchAll(/data-act="([\w-]+)"/g)].map(m => m[1]) };
 }
 
+test('a free piece that may be out without a number: not said to be on the shelf, and the answer for a checkout', () => {
+    const anna = { activeCheckouts: [out(1, 'Anna')] }, can = (there, records = [1], lost = false) => piece({ maybeOut: true, canBe: { there, records, lost } }, anna);
+    const WHERE = 'Some pieces of Drill are out without a serial number. Choose where S/N FXC was.';
+    const both = card(can(true), staff), away = card(can(false), staff);
+    assert.ok(both.says.startsWith(`S/N FXC Maybe on the shelf Shelf A ${WHERE} It was on the shelf This is the one from Anna`), both.says);
+    // Only one place is left, so it says which, and nothing is asked: a hand-out could only be refused (canTake, for the forms)
+    assert.ok(away.says.startsWith('S/N FXC Not on the shelf Shelf A S/N FXC is already checked out to Anna. This is the one from Anna'), away.says);
+    const isLost = card(can(false, [], true), staff), two = card(piece({ canBe: { there: false, records: [1, 2], lost: false } }, { activeCheckouts: [out(1, 'Anna'), out(2, 'Ben')] }), staff);
+    assert.ok(isLost.says.startsWith('S/N FXC Not on the shelf Shelf A S/N FXC is marked as lost. Mark it as found first.'), isLost.says);
+    assert.ok(two.says.startsWith(`S/N FXC Not on the shelf Shelf A ${WHERE} This is the one from Anna`), two.says);
+    assert.deepEqual([can(true).unit, can(false).unit, piece().unit, piece({ state: 'out' }).unit].map(page.canTake), [true, false, true, false]);
+    assert.deepEqual([both, away].map(c => [c.acts, c.box.innerHTML.includes('data-there')]), [[['link-back'], true], [['link-back'], false]]);
+    // Nothing to answer: with none there, and for somebody who books nothing
+    for (const c of [card({ ...can(true), availableQuantity: 0 }, staff), card(can(true), viewer)]) assert.ok(!c.box.innerHTML.includes('data-there') && !c.says.includes(WHERE), c.says);
+    // Once in the form of the item window, only when the shelf is possible; what a checkout says then
+    const form = (chosen, has = false) => { const put = []; return { put, querySelector: q => (q === '[data-there]' ? has : q === '[data-there]:checked' && chosen) || null, insertAdjacentHTML: (at, html) => put.push(html) }; };
+    const asked = [[can(true).unit, false], [can(true).unit, true], [can(false).unit, false], [piece().unit, false], [undefined, false]].map(([unit, has]) => { const box = form(false, has); page.askThere(box, unit); return box.put.length; });
+    assert.deepEqual(asked, [1, 0, 0, 0, 0]);
+    assert.deepEqual([true, false].map(chosen => page.saidThere(form(chosen))), [0, null]);
+});
+
 test('a free piece: its number and its place, nothing to press', () => {
     for (const can of [viewer, staff, manager]) {
         const c = card(piece({ location: 'Shelf <B>' }), can);

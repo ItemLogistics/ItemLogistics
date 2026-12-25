@@ -7,7 +7,8 @@ import { counterDifferences } from '../src/stock/counter-check.ts';
 import { setUnitPlace } from '../src/stock/item-location.ts';
 import { itemById } from '../src/stock/item-row.ts';
 import { checkIn, checkOut, linkRecord, markFound, markLost, writeOff } from '../src/stock/records.ts';
-import { pieceCounts } from '../src/stock/units.ts';
+import { FreePlaces, type Possible } from '../src/stock/unit-places.ts';
+import { pieceCounts, unitById } from '../src/stock/units.ts';
 import { list, row, scans } from './scan-helpers.ts';
 import { refusal, rows, sql } from './stock-helpers.ts';
 import { addUnit, type Cells } from './stock-read-helpers.ts';
@@ -22,12 +23,15 @@ export function pieces(t: TestContext) {
             db.close();
         }
     };
-    const out = async (itemId: number, unitId: number | null = null, more: { quantity?: number; by?: string } = {}): Promise<number> =>
-        (await s.book((c) => checkOut(c, { itemId, checkedOutBy: more.by ?? 'Sam', quantity: more.quantity ?? 1, notes: null, unitId }))).record.id;
+    const out = async (itemId: number, unitId: number | null = null, more: { quantity?: number; by?: string; recordId?: number } = {}): Promise<number> =>
+        (await s.book((c) => checkOut(c, { itemId, checkedOutBy: more.by ?? 'Sam', quantity: more.quantity ?? 1, notes: null, unitId, recordId: more.recordId ?? null }))).record.id;
+    const canBe = (unit: number): Possible => read((db) => new FreePlaces(db, itemById(db, unitById(db, unit)!.itemId)!).of(unit));
     const returns = s.shelf('Returns');
     sql(s.file, 'INSERT INTO CheckPlaces (LocationId) VALUES (?)', returns);
     return {
-        ...s, out, returns, read,
+        ...s, out, returns, read, canBe,
+        /** Whether a free piece may be somewhere else than on the shelf. */
+        maybeOut: (unit: number): boolean => canBe(unit).records.length + canBe(unit).lost.length > 0,
         add: (item: number, serial: string, more: Cells = {}): number => addUnit(s.file, item, serial, more),
         back: (record: number, unitId: number | null = null) => s.book((c) => checkIn(c, record, null, { unitId })),
         lose: (record: number) => s.book((c) => markLost(c, record, null)),
