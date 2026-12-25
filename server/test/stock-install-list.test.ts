@@ -173,14 +173,14 @@ installs('two rows name the same parts that come back: neither takes one that st
     const [staying, second, third] = s.recordsOf(fan).map((r) => Number(r['Id']));
     sql(s.file, 'UPDATE CheckoutRecords SET ComesBack = 1 WHERE Id IN (?, ?)', second!, third!);
     const one = row(fan, 1, { recordId: second! });
-    await s.refuses(() => s.into(other.ref, [one, one, one]), `${L} has only 2 of them.`);
+    await s.refuses(() => s.into(other.ref, [one, one, one]), `Only 2 installed in ${L}.`);
     await s.into(other.ref, [one, one]);
     assert.deepEqual(s.records(fan).slice(0, 3), [[staying, 2, null, 'out'], [second, 1, null, 'back'], [third, 1, null, 'back']]);
     // And two that name one that stays do not take what comes back
     await s.into(laptop.ref, [row(fan, 1, { recordId: nth(s, fan, -1) })]);
     sql(s.file, 'UPDATE CheckoutRecords SET ComesBack = 1 WHERE Id = ?', nth(s, fan, -1));
     const stays = row(fan, 2, { recordId: staying! });
-    await s.refuses(() => s.into(other.ref, [stays, stays]), `${L} has only 2 of them.`);
+    await s.refuses(() => s.into(other.ref, [stays, stays]), `Only 2 installed in ${L}.`);
 });
 
 installs('the log names the machine as it is called now, and as it was once it is gone', async (s) => {

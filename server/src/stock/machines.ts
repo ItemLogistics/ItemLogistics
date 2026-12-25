@@ -108,6 +108,10 @@ export function machineOf(db: Db, ref: MachineRef): Machine | null {
     return r === undefined ? null : machine(ref, int32(r['Id'], 'Id'), String(r['Name']), String(r['SerialNumber']));
 }
 
+/** The machine a record is in, or was in: as machineOf names it, else as the record does. null: it is about no machine. */
+export const machineText = (db: Db, { installedIn, checkedOutBy }: Pick<RecordRow, 'installedIn' | 'checkedOutBy'>): string | null =>
+    (installedIn === null ? null : machineOf(db, installedIn)?.text ?? checkedOutBy);
+
 type Standing = Omit<Whereabouts, 'chain'>;
 /** A numbered piece, where it is by its own record, and the machine it is in. */
 interface OwnMachine {
@@ -313,6 +317,11 @@ export const filledWith = (db: Db, clientId: number): Machine[] =>
 /** How many pieces of an item are installed, in all machines; not the lost ones. */
 export const installedOf = (db: Db, item: number): number => int32(get(db, `SELECT coalesce(sum("r"."Quantity"), 0) AS "Pieces" FROM "CheckoutRecords" AS "r"
     WHERE "r"."InventoryItemId" = ? AND ${INSTALLED}`, int(item))!['Pieces'], 'Quantity');
+
+/** Whether something of an item is in a machine, or was until this booking (at: its time): the rows of a list mean what was there before it. */
+export const anyInstalled = (db: Db, item: number, at: string): boolean => get(db, `SELECT 1 FROM "CheckoutRecords" AS "r" WHERE "r"."InventoryItemId" = ?
+    AND ("r"."InstalledInUnitId" IS NOT NULL OR "r"."InstalledInClientMachineId" IS NOT NULL) AND "r"."IsLost" = 0 AND ("r"."CheckedInAt" IS NULL OR "r"."CheckedInAt" = ?)`,
+int(item), at) !== undefined;
 
 /** How many pieces are installed, by the Id of the item; an item without any is not in it. */
 export const installedByItem = (db: Db): Map<number, number> => new Map(all(db, `SELECT "r"."InventoryItemId", sum("r"."Quantity") AS "Pieces" FROM "CheckoutRecords" AS "r"

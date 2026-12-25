@@ -7,7 +7,7 @@ import { isMarked } from './check-places.ts';
 import type { RecordRow } from './dto.ts';
 import { refuseCircle } from './install.ts';
 import type { StockItem } from './items.ts';
-import { machineOf } from './machines.ts';
+import { machineText } from './machines.ts';
 import { splitOff } from './record-rows.ts';
 import { cameBackSince, freeAndAvailable, hasPiece, itemText, openRecordOf, pieceCounts, UNIT_LOG, unitById, type Unit } from './units.ts';
 
@@ -39,12 +39,14 @@ export function pieceOf(change: StockChange, itemId: number | null, unitId: numb
     return piece;
 }
 
-/** Refuses a piece that is out, in check or lost. */
+/** Refuses a piece that is out, in check, installed or lost. */
 export function refuseUnlessFree(change: StockChange, { id, serialNumber }: Unit): void {
     const { t } = change, record = openRecordOf(change.db, id);
     if (record === null) return;
     if (record.isLost) throw new Refused(t('S/N {0} is marked as lost. Mark it as found first.', serialNumber));
     if (isMarked(change.db, record.id)) throw new Refused(t('S/N {0} is in check. Release it first.', serialNumber));
+    const machine = machineText(change.db, record);
+    if (machine !== null) throw new Refused(t('S/N {0} is installed in {1}. Take it out first.', serialNumber, machine));
     throw new Refused(t('S/N {0} is already checked out to {1}.', serialNumber, record.checkedOutBy));
 }
 
@@ -81,7 +83,7 @@ export function linkUnit(change: StockChange, item: StockItem & { readonly name:
     if (!record.isLost && cameBackSince(change.db, piece.id, record.checkedOutAt))
         throw new Refused(change.t('S/N {0} has come back since this checkout began, so it is not one of the pieces still out.', piece.serialNumber));
     if (record.installedIn !== null)
-        refuseCircle(change, piece.id, itemText(item, { unit: piece }), { ref: record.installedIn, text: machineOf(change.db, record.installedIn)?.text ?? record.checkedOutBy });
+        refuseCircle(change, piece.id, itemText(item, { unit: piece }), { ref: record.installedIn, text: machineText(change.db, record)! });
     const one = record.quantity > 1 ? splitOff(change, record, 1) : record;
     run(change.db, 'UPDATE "CheckoutRecords" SET "UnitId" = ? WHERE "Id" = ?', int(piece.id), int(one.id));
     const linked = { ...one, unit: { id: piece.id, serialNumber: piece.serialNumber } };

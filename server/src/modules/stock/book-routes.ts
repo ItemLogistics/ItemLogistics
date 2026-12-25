@@ -15,17 +15,19 @@
 //                                   (#23); where it is already, nothing is written. Out of every other one only in the settings
 //   POST /api/inventory/units/link  Admin, Manager          {id, recordId}: the piece a record is about (#10)
 // unitId and id are a piece with a serial number (stock/units.ts). With one, checkout takes it, checkin takes back only it, also
-// from a record that names no piece yet, and move gives only it another shelf.
+// from a record that names no piece yet, and move gives only it another shelf. checkin of a part in a machine (#11) takes it out.
 // The answer is the record, or 200 without a body for consume, restock and both moves; booking.ts has what every booking checks. That
 // of units/link names the piece and its record, which is a new one if the record had several pieces.
 import type { Hono } from 'hono';
 import type { DbAccess } from '../../lib/db-access.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import type { Log } from '../../signin/store.ts';
+import type { StockChange } from '../../stock/change.ts';
 import { consume, restock } from '../../stock/consume.ts';
 import { recordJson } from '../../stock/dto.ts';
 import { moveItem, setUnitPlace } from '../../stock/item-location.ts';
 import { putInside } from '../../stock/locations.ts';
+import { machineText } from '../../stock/machines.ts';
 import { checkIn, checkOut, linkRecord, markFound, markLost, writeOff, type Booked } from '../../stock/records.ts';
 import { reopen } from '../../stock/reopen.ts';
 import type { Texts } from '../texts/catalog.ts';
@@ -42,14 +44,20 @@ const PUT = { id: 'int', parentId: 'int' } as const;
 const LINK = { id: 'int', recordId: 'int' } as const;
 
 const recordOf = ({ record, item }: Booked): Json => recordJson(record, item.name);
-/** Only the return of a piece that belongs to a kit has kitCheckoutId, at the end: it cannot be undone, so the page does not offer it. */
-const returnOf = ({ record, item }: Booked): Json =>
-    ({ ...(recordJson(record, item.name) as object), ...(record.kitCheckoutId === null ? {} : { kitCheckoutId: record.kitCheckoutId }) });
+/**
+ * Only the return of a piece that belongs to a kit has kitCheckoutId, and only that of a part from a machine (#11) installed, at the
+ * end: they cannot be undone, so the page does not offer it.
+ */
+const returnOf = ({ db }: StockChange, { record, item }: Booked): Json => {
+    const machine = machineText(db, record);
+    return { ...(recordJson(record, item.name) as object), ...(record.kitCheckoutId === null ? {} : { kitCheckoutId: record.kitCheckoutId }),
+        ...(machine === null ? {} : { installed: { machine } }) };
+};
 
 export function registerBookRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): void {
     const route = bookingRoutes(app, db, texts, now, log);
     route('/api/inventory/checkout', STAFF, CHECKOUT, (change, input) => recordOf(checkOut(change, input)));
-    route('/api/inventory/checkin', STAFF, CHECKIN, (change, input) => returnOf(checkIn(change, input.recordId, input.notes, { unitId: input.unitId })));
+    route('/api/inventory/checkin', STAFF, CHECKIN, (change, input) => returnOf(change, checkIn(change, input.recordId, input.notes, { unitId: input.unitId })));
     route('/api/inventory/checkin/undo', STAFF, REOPEN, (change, input) => recordOf(reopen(change, input)));
     route('/api/inventory/lost', WRITERS, RECORD, (change, input) => recordOf(markLost(change, input.recordId, input.notes)));
     route('/api/inventory/found', WRITERS, RECORD, (change, input) => recordOf(markFound(change, input.recordId, input.notes)));

@@ -268,7 +268,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   number, a shelf and a check place. Its `setUp` adds the rows of `lib/unit-fixtures.mjs`, with ids far above the seed's, so
   no list of another area shows a serial number.
 - **Parts in a machine (#11).** `machines` installs parts by lists of scanned items: from the shelf, from a person, from
-  another machine, into a client's machine, and what is refused, above all a machine inside itself. Its rows are those of
+  another machine, into a client's machine, and what is refused, above all a machine inside itself. It takes parts out by the
+  button and by a list: onto a shelf, into check, one that stays with a client only when it is named. Its rows are those of
   `lib/machine-fixtures.mjs`, added in its `setUp` like those of `units`.
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes

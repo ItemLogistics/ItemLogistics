@@ -7,6 +7,9 @@
 // released does not hold it, so it is not opened again without its check place. Its release sent no event, so its way back sends
 // none either; for any other record a receiver gets the checkout again, marked as undone.
 //
+// A part taken out of a machine (#11) is not put back in this way: installing it again is the way back. Nor is a return opened again
+// whose pieces went straight into a machine.
+//
 // A return can also have said which numbered piece came back (#10, linkUnit in unit-write.ts). Its way back takes that away again
 // (unlink), or a click on the wrong person would leave the piece with somebody who never had it; the record then names again what
 // it named before, a piece whose number was removed or none. Of several pieces this one was split off for it, and it stays a checkout of its own: the same person has as many as before.
@@ -35,10 +38,12 @@ export interface Reopen {
     readonly unlink?: boolean | null;
 }
 
-/** A return into a check place put the same pieces on a record there, at the same time: they would be out twice. */
-const wentIntoCheck = (change: StockChange, record: RecordRow): boolean => get(change.db, `SELECT 1 FROM "CheckoutRecords" AS "r"
-    INNER JOIN "CheckRecords" AS "m" ON "m"."CheckoutRecordId" = "r"."Id"
-    WHERE "r"."InventoryItemId" = ? AND "r"."Id" <> ? AND "r"."CheckedOutAt" = ?`, int(record.itemId), int(record.id), record.checkedInAt) !== undefined;
+/** A return into a check place or a machine put the same pieces on a record there, at the same time: they would be out twice. */
+const wentOn = (change: StockChange, record: RecordRow): boolean => get(change.db, `SELECT 1 FROM "CheckoutRecords" AS "r"
+    LEFT JOIN "CheckRecords" AS "m" ON "m"."CheckoutRecordId" = "r"."Id"
+    WHERE "r"."InventoryItemId" = ? AND "r"."Id" <> ? AND "r"."CheckedOutAt" = ?
+        AND ("m"."CheckoutRecordId" IS NOT NULL OR "r"."InstalledInUnitId" IS NOT NULL OR "r"."InstalledInClientMachineId" IS NOT NULL)`,
+int(record.itemId), int(record.id), record.checkedInAt) !== undefined;
 
 /** Whether the pieces of the record are still on the shelf: the numbered one itself, else as many without a number. */
 function areThere(change: StockChange, item: StockItem, record: RecordRow): boolean {
@@ -76,10 +81,10 @@ export function reopen(change: StockChange, { recordId, checkedInAt, notes, unli
     const row = get(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."Id" = ?`, int(recordId));
     if (row === undefined) throw new Refused(change.t('Checkout record not found.'));
     const old = recordRow(row);
-    if (old.checkedInAt === null || old.isLost || old.writtenOffAt !== null || old.kitCheckoutId !== null) throw no();
+    if (old.checkedInAt === null || old.isLost || old.writtenOffAt !== null || old.kitCheckoutId !== null || old.installedIn !== null) throw no();
     if (apiDate(old.checkedInAt) !== checkedInAt || change.now.getTime() - moment(old.checkedInAt).ms > UNDO_MS) throw no();
     const item = itemById(change.db, old.itemId);
-    if (item === null || item.type !== REUSABLE || wentIntoCheck(change, old) || !areThere(change, item, old)) throw no();
+    if (item === null || item.type !== REUSABLE || wentOn(change, old) || !areThere(change, item, old)) throw no();
     const place = checkPlaceOf(change, old);
     const unit = unlink === true ? namedBefore(change, item, old) : old.unit;
     if (place === undefined || unit === undefined) throw no();

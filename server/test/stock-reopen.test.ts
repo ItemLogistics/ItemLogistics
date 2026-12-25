@@ -1,8 +1,8 @@
 // A return is taken back (src/stock/reopen.ts, #199): the counters, the record and its note are those from before it, the log keeps
 // both, a receiver gets the checkout again, and a released piece is in check again without any message. Every rule that refuses:
-// another return, too late, sent twice, taken again, lost, written off, a kit, a return into a check place, a piece with a serial
-// number that is out again, one the return did not name itself, pieces that all have a number by now, an item that is gone or no longer reusable, and a check place
-// that is none any more.
+// another return, too late, sent twice, taken again, lost, written off, a kit, a return into a check place or a machine, a part taken
+// out of one, a piece with a serial number that is out again, one the return did not name itself, pieces that all have a number by
+// now, an item that is gone or no longer reusable, and a check place that is none any more.
 import assert from 'node:assert/strict';
 import { apiDate } from '../src/lib/answers.ts';
 import { checkInKit, checkOutKit } from '../src/modules/kits/kit-book.ts';
@@ -10,6 +10,7 @@ import { sendOut } from '../src/modules/maintenance/maintenance.ts';
 import { createLocation, deleteLocation, renameLocation, setCheckPlace } from '../src/stock/locations.ts';
 import { checkIn, checkOut } from '../src/stock/records.ts';
 import { reopen, UNDO_MS } from '../src/stock/reopen.ts';
+import { groupsOf, installs, L } from './machine-helpers.ts';
 import { list, row as scanned } from './scan-helpers.ts';
 import { NOW } from './signin-helpers.ts';
 import { ALEX, NOW_TEXT, rows, sql } from './stock-helpers.ts';
@@ -122,6 +123,49 @@ books('a return into a check place: the pieces are on a record there, and would 
     await s.check(saw, 1, three);
     const part = Number(s.records(saw).find((r) => r[3] === 'back')![0]);
     await refuses(s, part);
+});
+
+installs('a part taken out of a machine is not put back in: it is installed again', async (s) => {
+    const { laptop, ram } = s, disk = s.machine('Disk', 'D1');
+    s.client(4, 'K-4', 'Ada', 'Miller');
+    for (const ref of [laptop.ref, s.clientMachine(4, 'PC', 'P1')]) {
+        await s.into(ref, [scanned(ram, 2), s.piece(disk)]);
+        for (const item of [ram, disk.item]) {
+            const part = Number(s.records(item).at(-1)![0]);
+            await s.back(part);
+            await refuses(s, part);
+        }
+    }
+    await s.into(laptop.ref, [s.piece(disk)]);
+});
+
+for (const whose of ['own', 'client']) installs(`a return whose pieces went into a machine (${whose}): they would count twice, also after they came out again`, async (s) => {
+    s.client(4, 'K-4', 'Ada', 'Miller');
+    const ref = whose === 'own' ? s.laptop.ref : s.clientMachine(4, 'PC', 'P1'), into = whose === 'own' ? { intoUnitId: ref.id } : { intoClientMachineId: ref.id };
+    const { ram } = s, disk = s.machine('Disk', 'D1'), cable = s.drill('Cable', 3);
+    const anna = await s.out(ram, null, { by: 'Anna', quantity: 2 }), sam = await s.out(disk.item, disk.unit);
+    await s.check(cable);
+    const checked = Number(s.records(cable)[0]![0]), now = NOW + 60_000;
+    // Six are on the shelf, so there would be enough of them
+    await s.move(list([scanned(ram, 2, { recordId: anna }), s.piece(disk), scanned(cable, 1, { recordId: checked })], into), { now });
+    const checkedInAt = apiDate(String(row(s, anna)['CheckedInAt']));
+    assert.deepEqual([anna, sam, checked].map((id) => apiDate(String(row(s, id)['CheckedInAt']))), Array(3).fill(checkedInAt));
+    const all = async (): Promise<void> => {
+        for (const id of [anna, sam, checked]) await refuses(s, id, { checkedInAt, now: now + 60_000 });
+    };
+    await all();
+    assert.deepEqual(groupsOf(s, ram).map((g) => [g.quantity, g.machine]), [[2, ref]]);
+    assert.deepEqual([ram, disk.item, cable].map((item) => s.counters(item).checkedOut), [2, 1, 1]);
+    // What stays with a client only comes out when it is chosen
+    const part = (item: number): { recordId: number } => ({ recordId: Number(s.records(item).at(-1)![0]) });
+    await s.move(list([scanned(ram, 2, part(ram)), s.piece(disk), scanned(cable, 1, part(cable))]), { now: now + 30_000 });
+    await all();
+    // An ordinary return can still be undone, while others are in a machine
+    await s.move(list([scanned(ram)], into), { now: now + 45_000 });
+    const kim = await s.out(ram, null, { by: 'Kim' });
+    await s.back(kim);
+    await undo(s, kim);
+    assert.deepEqual([s.records(ram).at(-1)![3], groupsOf(s, ram).map((g) => g.records[0]!.checkedOutBy).sort()], ['out', ['Kim', whose === 'own' ? L : 'PC (S/N P1)']]);
 });
 
 books('the pieces have to be there still', async (s) => {

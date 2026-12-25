@@ -51,6 +51,22 @@ test('all seven book as the visitor, each with its answer', async (t) => {
     assert.deepEqual(f.logs().map((l) => l['Action']), ['CheckOut', 'Lost', 'Found', 'CheckIn', 'CheckOut', 'Lost', 'WriteOff', 'Consume', 'Restock']);
 });
 
+test('a part comes out of a machine with the button, for Staff: the answer names the machine, and there is no way back', async (t) => {
+    const f = fixture(t), unit = addUnit(f.file, f.reusable('Laptop', 1), 'L1'), staff = { roles: 'Staff' };
+    const body = { requestId: 'in', rows: [{ itemId: f.drill, quantity: 2 }], intoUnitId: unit };
+    assert.equal((await f.call('/api/scan/move', { method: 'POST', body, ...staff, headers: { [USER_HEADER]: encode(KIM) } })).status, 200);
+    const back = JSON.parse((await f.post('checkin', { recordId: 1, notes: null }, staff))[2]) as Record<string, unknown>;
+    assert.deepEqual([Object.keys(back).at(-1), back['installed'], f.counters(f.drill)], ['installed', { machine: 'Laptop (S/N L1)' }, { quantity: 5, checkedOut: 0, lost: 0 }]);
+    const undo = { recordId: 1, checkedInAt: back['checkedInAt'], notes: null };
+    for (const [culture, no] of [['en', 'This check-in can no longer be undone.'], ['de', 'Diese Rückgabe lässt sich nicht mehr rückgängig machen.']])
+        assert.deepEqual(await f.post('checkin/undo', undo, { ...staff, culture }), [400, 'text/plain', no]);
+    // A piece with a number is refused to a person while it is in there
+    const disk = f.reusable('Disk', 1), piece = addUnit(f.file, disk, 'D1');
+    await f.call('/api/scan/move', { method: 'POST', body: { requestId: 'in-2', rows: [{ itemId: disk, unitId: piece }], intoUnitId: unit }, ...staff, headers: { [USER_HEADER]: encode(KIM) } });
+    assert.deepEqual(await f.post('checkout', { itemId: disk, checkedOutBy: 'Sam', quantity: 1, unitId: piece }, { ...staff, culture: 'de' }),
+        [400, 'text/plain', 'S/N D1 ist in Laptop (S/N L1) eingebaut und muss zuerst ausgebaut werden.']);
+});
+
 test('the roles: staff take, return and use; only managers and admins do the rest; the right ones pass', async (t) => {
     const f = fixture(t);
     const before = f.everything();

@@ -11,7 +11,9 @@
 // that is about this piece books it (move-unit.ts). handIn is for the pieces without a number.
 //
 // The parts of one item in one machine (#11, machines.ts) are one group too, so nobody is asked which of them is meant. Those that
-// stay with the client who has the machine are one, those that are expected back another.
+// stay with the client who has the machine are one, those that are expected back another. A group that stays is out for years, so
+// it is only taken when a row names it: an item of which nothing else is out is like one of which nothing is out, as long as
+// something is on the shelf.
 import { all, int, run, type Db } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
 import { CHECK_LOG, marksOf, storedHolder, type Mark } from './check-places.ts';
@@ -19,9 +21,9 @@ import { flag, RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from
 import type { Place } from './item-location.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
-import { stays, type MachineRef, type Where } from './machines.ts';
+import { machineText, stays, type MachineRef, type Where } from './machines.ts';
 import { insertRecord, splitOff } from './record-rows.ts';
-import { checkIn, itemOr, refuseUnlessWithout, setCheckedOut } from './records.ts';
+import { checkIn, itemOr, refuseUnlessWithout, setCheckedOut, takeOut } from './records.ts';
 import { itemText, pieceCounts } from './units.ts';
 
 export interface Group {
@@ -80,15 +82,21 @@ export const ask = (change: StockChange, item: StockItem, groups: readonly Group
     ? change.t('Several people have {0}. Choose whose it is.', item.name)
     : change.t('Some pieces of {0} are in check. Choose which ones are meant.', item.name));
 
-/** The only group, of at least one. */
-export function chosenGroup(change: StockChange, item: StockItem, groups: readonly Group[]): Group {
-    if (groups.length > 1) throw ask(change, item, groups);
-    return groups[0]!;
+/** The pieces on the shelf that have no serial number. */
+const onShelf = (change: StockChange, item: StockItem): number => pieceCounts(change.db, item)?.withoutNumber ?? availableOf(item);
+
+/** The group a row means that names none: the only one that does not stay with a client. null: nothing but such is out, and something is on the shelf. */
+export function chosenGroup(change: StockChange, item: StockItem, groups: readonly Group[]): Group | null {
+    const [only, ...more] = groups.filter((g) => !g.stays);
+    if (more.length > 0 || (only === undefined && groups.length > 0 && onShelf(change, item) < 1)) throw ask(change, item, groups);
+    return only ?? null;
 }
 
-export const tooMany = (change: StockChange, { records, mark, quantity }: Group): Refused => new Refused(mark === null
-    ? change.t('{0} has only {1} of them.', records[0]!.checkedOutBy, quantity)
-    : change.t('Only {0} in check at {1}.', quantity, mark.name ?? '-'));
+export function tooMany(change: StockChange, { records, mark, machine, quantity }: Group): Refused {
+    if (mark !== null) return new Refused(change.t('Only {0} in check at {1}.', quantity, mark.name ?? '-'));
+    return new Refused(machine !== null ? change.t('Only {0} installed in {1}.', quantity, machineText(change.db, records[0]!)!)
+        : change.t('{0} has only {1} of them.', records[0]!.checkedOutBy, quantity));
+}
 
 /** Records with this many pieces of a group: the named one first, then the oldest; the last one is split if it has more. */
 export function takeFrom(change: StockChange, group: Group, quantity: number, recordId: number | null): RecordRow[] {
@@ -106,7 +114,7 @@ export function takeFrom(change: StockChange, group: Group, quantity: number, re
 
 /** Where the pieces of a row without a serial number come from: a group, or the shelf (null). */
 function sourceOf(change: StockChange, item: StockItem, row: { readonly quantity: number; readonly recordId: number | null }, place: Place, at: Where): Group | null {
-    const { t } = change, without = pieceCounts(change.db, item)?.withoutNumber ?? availableOf(item);
+    const { t } = change, without = onShelf(change, item);
     const all = openGroups(change.db, item.id, at).filter(groupWithout), here = all.find((g) => g.mark?.id === place.id), others = all.filter((g) => g !== here);
     const already = (): Refused => new Refused(t('{0} is already in check at {1}.', item.name, place.name));
     if (row.recordId !== null && row.recordId !== 0) {
@@ -115,10 +123,13 @@ function sourceOf(change: StockChange, item: StockItem, row: { readonly quantity
         return group;
     }
     if (row.recordId === null) {
-        // One person has it: theirs comes back, also when others are on the shelf, as with every return by scan
-        if (others.length === 1 && (others[0]!.mark === null || without === 0)) return others[0]!;
-        if (others.length > 0) throw ask(change, item, others);
+        // One person or machine has it: it comes from there, also when others are on the shelf, as with every return by scan
+        const [only, ...more] = others.filter((g) => !g.stays);
+        if (only !== undefined && more.length === 0 && (only.mark === null || without === 0)) return only;
+        if (only !== undefined) throw ask(change, item, others);
         if (without === 0 && here !== undefined) throw already();
+        // Only parts that stay with a client are left
+        if (without === 0 && others.length > 0) throw ask(change, item, others);
     }
     refuseUnlessWithout(change, item, row.quantity);
     return null;
@@ -137,13 +148,14 @@ function startCheck(change: StockChange, itemId: number, quantity: number, place
 
 /**
  * Puts pieces into check at a place: from the person who has them, whose loan ends with its usual messages, from another check
- * place, or, without a record, from the shelf. The usual place never changes. The answer is the kit checkout they came back
- * from, if any.
+ * place, out of a machine, or, without a record, from the shelf. The usual place never changes. The answer is the kit checkout
+ * they came back from, if any.
  */
-export function intoCheck(change: StockChange, item: StockItem, { records, mark, quantity, unit }: Omit<Group, 'machine' | 'stays'>, place: Place): number | null {
+export function intoCheck(change: StockChange, item: StockItem, { records, mark, machine, quantity, unit }: Omit<Group, 'stays'>, place: Place): number | null {
     let kit: number | null = null;
     if (mark === null) {
-        for (const record of records) {
+        if (machine !== null) takeOut(change, item, records, null);
+        else for (const record of records) {
             checkIn(change, record.id, null, { intoCheck: place.name });
             kit = record.kitCheckoutId;
         }
@@ -160,9 +172,9 @@ export function intoCheck(change: StockChange, item: StockItem, { records, mark,
 export function handIn(change: StockChange, item: StockItem, row: { readonly quantity: number; readonly recordId: number | null }, place: Place, at: Where): number | null {
     if (item.type !== REUSABLE) throw new Refused(change.t('{0} is a consumable. Only reusable items can go into check.', item.name));
     const { quantity } = row, source = sourceOf(change, item, row, place, at);
-    if (source === null) return intoCheck(change, item, { records: [], mark: null, quantity, unit: null }, place);
+    if (source === null) return intoCheck(change, item, { records: [], mark: null, machine: null, quantity, unit: null }, place);
     if (quantity > source.quantity) throw tooMany(change, source);
     const records = takeFrom(change, source, quantity, row.recordId);
     // One record keeps what it says of a number that was removed
-    return intoCheck(change, item, { records, mark: source.mark, quantity, unit: records.length === 1 ? records[0]!.unit : null }, place);
+    return intoCheck(change, item, { records, mark: source.mark, machine: source.machine, quantity, unit: records.length === 1 ? records[0]!.unit : null }, place);
 }
