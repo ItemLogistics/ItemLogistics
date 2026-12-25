@@ -11,7 +11,7 @@ import { createSecureContext } from 'node:tls';
 import { day, hostFacts, type CertContext, type Options } from './cert-args.ts';
 import { locked } from './cert-lock.ts';
 import { approval, type Names } from './cert-names.ts';
-import { checkFolder, loadCa, readCaState, writeCaState, writeNew, type Ca } from './cert-store.ts';
+import { checkFolder, loadCa, readCaState, WEB_MARK, writeCaState, writeNew, type Ca } from './cert-store.ts';
 import { syncDir } from './files.ts';
 import type { Io } from './log.ts';
 import type { Layout } from './paths.ts';
@@ -54,9 +54,11 @@ export function daysOf(o: Options): number {
 
 /**
  * Issues a server certificate of ca for names, checks it against the CA and writes issued/<serial>/; records it as the
- * last issued. The caller holds the update lock.
+ * last issued. The caller holds the update lock. web: it was asked for in the browser. Its folder is marked first, so that
+ * it never counts as approved at the terminal, and the caller records it as the last issued once the app serves it: that
+ * one is what `use` takes, and its addresses are kept at a renewal.
  */
-export async function issueCert(ca: Ca, names: Names, days: number, context: CertContext): Promise<Issued> {
+export async function issueCert(ca: Ca, names: Names, days: number, context: CertContext, { web = false } = {}): Promise<Issued> {
     const now = context.now ?? new Date();
     if (!ca.key) throw new Error('the CA key was not loaded');
     const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -75,14 +77,18 @@ export async function issueCert(ca: Ca, names: Names, days: number, context: Cer
     const hex = serial.toString('hex');
     const dir = ca.paths.serial(hex);
     await mkdir(dir, { mode: 0o700 });
+    if (web) {
+        await writeNew(join(dir, WEB_MARK), '', 0o600);
+        await syncDir(dir);
+    }
     await writeNew(join(dir, 'server.crt'), pem('CERTIFICATE', der), 0o644);
     await writeNew(join(dir, 'server.key'), privateKey.export({ type: 'pkcs8', format: 'pem' }), 0o600);
     await writeNew(join(dir, 'https.pfx'), pfx, 0o600);
     await syncDir(dir);
     await syncDir(ca.paths.issued);
-    // The state as it is now (the CA may have been loaded with an older one), with this certificate as the last issued.
+    // The state as it is now (the CA may have been loaded with an older one), with this certificate as the last issued one.
     const state = await readCaState(ca.paths.dir, now.toISOString());
-    await writeCaState(ca.paths, { ...state, lastIssued: hex, lastSeen: now.toISOString() });
+    await writeCaState(ca.paths, { ...state, lastIssued: web ? state.lastIssued : hex, lastSeen: now.toISOString() });
 
     const san = subjectAltNames(der);
     const { io } = context;

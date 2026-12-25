@@ -1,4 +1,4 @@
-// The two units of an update from the browser (docs/offline-updates.md, section 4.1): itemlogistics-update.path watches
+// The two units of a request from the browser (docs/offline-updates.md, section 4.1): itemlogistics-update.path watches
 // the inbox and starts itemlogistics-update.service, `update.mjs run`. They follow the updater link, not current, because
 // they run its program: a switch of that link puts them in place or takes them away (finish in steps.ts), and every start
 // of the app repairs them (resumeCommand in locked.ts), which is also how a server updated by an older updater gets them.

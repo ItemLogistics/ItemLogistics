@@ -145,15 +145,15 @@ s_web_inbox() {
   t=$(now_t)
   as_app mkdir "$INBOX/request"
   check "  ... a folder as the request: the watching ends" waits 20 sh -c "[ \"\$(systemctl is-active $WEB_PATH)\" = inactive ]"
-  sleep 3
-  n=$(starts_since "$t")
+  sleep 3; n=$(starts_since "$t")
   check "  ... the unit was started once or twice ($n)" test "$n" -ge 1 -a "$n" -le 2
   expect "  ... the app runs on" "$(app_is)" "$app"
-  ln -sfn "releases/$V1" "$OPT/updater"
-  rm -r "$OPT/releases/$bad_release"
+  ln -sfn "releases/$V1" "$OPT/updater" && rm -r "$OPT/releases/$bad_release"
+  expect "root left the 5,000 other files alone" "$(ls "$INBOX" | grep -c '^other-')" 5000
   check "the updater repaired, the app restarted" systemctl restart itemlogistics
   check "  ... healthy" wait_health 30
   check "  ... the folder is put aside" waits 20 no_request
+  check "  ... the app cleared the inbox at its start" waits 60 sh -c "! ls $INBOX | grep -q ."
   check "  ... the inbox is watched" waits 10 watching
 
   # A good one
@@ -163,7 +163,7 @@ s_web_inbox() {
   expect "  ... current and updater" "$(current) $(updater)" "releases/$V2 releases/$V2"
   check "  ... healthy" wait_health 10
   expect "  ... the row" "$(marker row)" kept
-  check "  ... its files are gone, the others not" sh -c "! ls $INBOX | grep -q $id && test \$(ls $INBOX | grep -c '^other-') = 5000"
+  check "  ... its files are gone" sh -c "! ls $INBOX | grep -q $id"
   expect "  ... web.json is root's, readable" "$(stat -c '%U %a' "$UPD/web.json")" 'root 644'
   check "  ... the inbox is watched" waits 10 watching
   has "status: requests are taken, after the pause" "$(update status 2>&1)" 'browser: +requests are taken, the next one from '

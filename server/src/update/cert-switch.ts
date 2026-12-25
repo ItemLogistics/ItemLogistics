@@ -9,7 +9,8 @@
 //      as the service user (src/https-cli.ts), never as root;
 //   4. start the app; a TLS probe on 127.0.0.1:<https port> must see the new certificate's fingerprint.
 // If any of 2 to 4 fails, what changed goes back, each step on its own: the old files, the old settings (`https
-// restore`), start, health. Only an unreadable reply of use-local leaves the app stopped (its old settings are unknown).
+// restore`), start, health. Only an unreadable reply of use-local leaves the app stopped (its old settings are unknown);
+// for a request from the browser web-run.ts starts it then.
 import { connect } from 'node:tls';
 import { X509Certificate } from 'node:crypto';
 import { rename, rm, stat } from 'node:fs/promises';
@@ -17,13 +18,31 @@ import { basename, dirname, join } from 'node:path';
 import type { CertContext } from './cert-args.ts';
 import { CertRefused } from './cert-store.ts';
 import { createNew, lstatOrNull, openForReading, syncDir, type Owner } from './files.ts';
+import { printable } from './log.ts';
 import { SERVICE_USER, type Layout } from './paths.ts';
 import {
     ASK_MS, crashed, runApart, runAsService, servicePort, startTimeout, startWatched, stopService, systemctl, waitHealthy, type Systemctl,
 } from './service.ts';
+import { UpdateRefused } from './verify.ts';
 
 /** The settings `https use-local` reports (server/src/https-cli.ts; the updater bundle takes no code from outside). */
 const HTTPS_KEYS = ['https.enabled', 'https.mode', 'https.port', 'https.cert.password'];
+
+/** A switch that failed after the stop of the app; the message says what failed and how the way back went. */
+export class SwitchFailed extends Error {
+    /** The earlier certificate and settings are back and the app is healthy. */
+    readonly back: boolean;
+    /** The app had been started with the new certificate. */
+    readonly started: boolean;
+    /** What refused it right after the stop (afterStop). */
+    readonly refusal: UpdateRefused | null;
+    constructor(message: string, { back, started, refusal }: Pick<SwitchFailed, 'back' | 'started' | 'refusal'>) {
+        super(message);
+        this.back = back;
+        this.started = started;
+        this.refusal = refusal;
+    }
+}
 
 export interface SwitchIn {
     /** The new https.pfx: leaf, its key and the chain, no password. */
@@ -120,7 +139,7 @@ async function waitServed(sc: Systemctl, port: number, want: string, timeoutMs: 
 }
 
 /** The proxy mode of a hosted.conf turns the app's own HTTPS off (front/config.ts): then a switch makes no sense. */
-async function refuseProxyMode(sc: Systemctl): Promise<void> {
+export async function refuseProxyMode(sc: Systemctl): Promise<void> {
     const words = (await sc('show', '-p', 'Environment', '--value', 'itemlogistics')).stdout.split(/\s+/);
     const on = words.find((w) => /^(INVENTORYSTORE_PROXY_PORT|Proxy__Port)=\d+$/.test(w) || /^(INVENTORYSTORE_PROXY_ENABLED|Proxy__Enabled)=true$/i.test(w));
     if (on) {
@@ -181,8 +200,8 @@ export interface Switched {
 }
 
 /**
- * Steps 1 to 4 above. Throws a CertRefused before the stop (nothing changed), or an Error after it whose message says
- * what failed and how the way back went.
+ * Steps 1 to 4 above. Throws a CertRefused, or what beforeStop refused, before the stop (nothing changed), and a
+ * SwitchFailed after it.
  */
 export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Promise<Switched> {
     const sc = context.systemctl ?? systemctl(l);
@@ -203,6 +222,7 @@ export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Pr
     const timeoutMs = context.healthTimeoutMs ?? await startTimeout(sc);
     const say = (line: string) => context.io.out(`  ${line}`);
 
+    await context.beforeStop?.();
     say('stopping the app');
     await stopService(sc);
     context.protect?.();
@@ -212,7 +232,10 @@ export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Pr
     /** use-local changed the settings, but its reply could not be read: what they were is not known. */
     let settingsUnknown = false;
     let why: string | null;
+    let started = false;
+    let refusal: UpdateRefused | null = null;
     try {
+        await context.afterStop?.();
         if (old.pfx) await writeData(files.prev, old.pfx.bytes, old.pfx.mode, owner, () => { placed.prev = true; });
         await writeData(files.pfx, s.pfx, 0o600, owner, () => { placed.pfx = true; });
         await putData(files.ca, s.caCert ? { bytes: s.caCert, mode: 0o644 } : null, owner, () => { placed.ca = true; });
@@ -225,9 +248,12 @@ export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Pr
             throw error;
         }
         say(`settings: manual HTTPS on port ${settings.port}, no certificate password; starting the app`);
+        started = true;
         why = await startWatched(sc) ?? await waitServed(sc, settings.port, want, timeoutMs, context.askMs);
     } catch (error) {
-        why = (error as Error).message;
+        // It can hold words of the app's programs and out of its database: one line, without control characters
+        why = printable((error as Error).message);
+        if (error instanceof UpdateRefused) refusal = error;
     }
     if (why === null) return { port: settings!.port, fingerprint: want, keptPrev: placed.prev };
 
@@ -237,10 +263,10 @@ export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Pr
     const step = async (body: () => Promise<string | null | void>): Promise<boolean> => {
         try {
             const problem = await body();
-            if (problem) back.push(problem);
+            if (problem) back.push(printable(problem));
             return !problem;
         } catch (error) {
-            back.push((error as Error).message);
+            back.push(printable((error as Error).message));
             return false;
         }
     };
@@ -256,14 +282,14 @@ export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Pr
     }
     if (settingsUnknown) {
         // The old https.pfx with settings meant for the new one (no password) may not load: better stopped than wrong.
-        back.push('server.mjs https use-local changed the HTTPS settings, but its reply could not be read, so they were not '
-            + 'put back and the app was left stopped: run this again, or sudo systemctl start itemlogistics and check the '
-            + 'HTTPS settings');
+        back.push(`server.mjs https use-local changed the HTTPS settings, but its reply could not be read, so they were not put back${
+            context.startsAgain ? '; the app is started with the earlier certificate and the settings as they are now; check the HTTPS settings'
+                : ' and the app was left stopped: run this again, or sudo systemctl start itemlogistics and check the HTTPS settings'}`);
     } else if (await step(() => startWatched(sc))) {
         await step(async () => waitHealthy(sc, { port: context.httpPort ?? await servicePort(sc), timeoutMs, askMs: context.askMs }));
     }
     const kept = placed.prev ? `; the earlier certificate is kept as ${files.prev}` : '';
-    throw new Error(`${why}. ${back.length === 0
+    throw new SwitchFailed(`${why}. ${back.length === 0
         ? 'The earlier certificate and settings are back and the app is healthy'
-        : `The way back did not finish: ${back.join('; ')}. See journalctl -u itemlogistics${kept}`}`);
+        : `The way back did not finish: ${back.join('; ')}. See journalctl -u itemlogistics${kept}`}`, { back: back.length === 0, started, refusal });
 }

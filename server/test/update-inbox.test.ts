@@ -244,9 +244,9 @@ test('the form of a request: format 1, a known kind, an id; an unknown format or
     const parse = (value: unknown) => parseRequest(JSON.stringify(value), KINDS);
     assert.deepEqual(parseRequest(requestText(id), KINDS), { id, kind: 'update', known: true });
     assert.deepEqual(parse({ format: 2, kind: 'update', id, more: [] }), { id, kind: 'update', known: false });
-    assert.deepEqual(parse({ format: 1, kind: 'cert', id, dns: ['a'], ips: [] }), { id, kind: 'cert', known: false });
+    assert.deepEqual(parse({ format: 1, kind: 'later', id, dns: ['a'], ips: [] }), { id, kind: 'later', known: false });
     assert.deepEqual(parse({ format: 1, kind: '\u001b[2J', id }), { id, kind: null, known: false });
-    for (const [what, value] of [['format', 2], ['kind', 'cert']] as const) {
+    for (const [what, value] of [['format', 2], ['kind', 'later']] as const) {
         const w = setup();
         const asked = ask(w.l, good, (i) => JSON.stringify({ format: 1, kind: 'update', id: i, [what]: value }));
         assert.equal(await w.run('run'), 1);

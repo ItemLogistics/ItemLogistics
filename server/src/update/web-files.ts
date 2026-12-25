@@ -1,15 +1,18 @@
-// The two files the app and the updater exchange for an update from the browser (docs/offline-updates.md, section 4.3).
+// The two files the app and the updater exchange for a request from the browser (docs/offline-updates.md, section 4.3).
 // The app writes `request` into the inbox, last of all and always under this one name:
 //
-//   { "format": 1, "kind": "update", "id": "<32 hex digits>" }
+//   { "format": 1, "kind": "update", "id": "<32 hex digits>" }, and beside it <id>.sig.json and <id>.tar.gz, or
+//   { "format": 1, "kind": "cert", "id": "<32 hex digits>", "dns": ["<name>"], "ips": ["<address>"] } alone.
 //
-// and beside it <id>.sig.json and <id>.tar.gz. The updater writes web.json, the answer to the last request (root 0644,
+// The updater writes web.json, the answer to the last request (root 0644,
 // always whole). Both ends may be of another version than the other one, so format 1 of either file is read for good:
 // a field of the answer that is missing counts as null, one that nobody knows is ignored, and new fields may come.
 import { readSmall, writeAtomic } from './files.ts';
 import { isVersion } from './rules.ts';
 
 export const MAX_REQUEST = 4096;
+/** So many names and addresses in all may be asked for in one certificate. */
+export const MAX_ASKED = 20;
 export const MAX_MESSAGE = 1500;
 /** The largest status.json (status.ts) either end reads: with 200 long approved names it is over 64 KB. */
 export const MAX_STATUS = 256 * 1024;
@@ -41,11 +44,36 @@ export const CODES = [
     'signature', 'older', 'package', 'failed-before', 'space', 'database', 'busy', 'open', 'wait', 'off', 'stopped',
     'process', 'request', 'unknown', 'inbox', 'start', 'other',
 ] as const;
-export type Code = typeof CODES[number];
+
+/**
+ * The same for a request for a certificate (cert-request.ts), where start means that the app did not serve the new one.
+ *   no-ca     there is no CA of this server, or the served certificate is not from one
+ *   settings  HTTPS is off, uses Let's Encrypt, or a proxy in front of the app handles it
+ *   address   the server does not have one of the addresses
+ *   name      a name that nobody approved at the terminal, or one outside the CA's limits
+ *   same      the served certificate has just these names, and no renewal is due or failed
+ *   ca-end    the CA has 30 days or less left
+ */
+export const CERT_CODES = [
+    'no-ca', 'settings', 'address', 'name', 'same', 'ca-end', 'busy', 'open', 'wait', 'off', 'stopped', 'process', 'request',
+    'unknown', 'inbox', 'start', 'other',
+] as const;
+export type Code = typeof CODES[number] | typeof CERT_CODES[number];
+const ALL_CODES: ReadonlySet<unknown> = new Set([...CODES, ...CERT_CODES]);
 
 export const RESULTS = ['updated', 'rolled-back', 'refused', 'failed', 'interrupted'] as const;
-export type WebResult = typeof RESULTS[number];
-export const isWebResult = (value: unknown): value is WebResult => (RESULTS as readonly unknown[]).includes(value);
+export const CERT_RESULTS = ['changed', 'rolled-back', 'refused', 'failed', 'interrupted'] as const;
+export type WebResult = typeof RESULTS[number] | typeof CERT_RESULTS[number];
+const ALL_RESULTS: ReadonlySet<unknown> = new Set([...RESULTS, ...CERT_RESULTS]);
+export const isWebResult = (value: unknown): value is WebResult => ALL_RESULTS.has(value);
+/** What was asked for was done. */
+export const isSuccess = (result: WebResult): boolean => result === 'updated' || result === 'changed';
+
+/** The names and addresses asked for, as they came: no name of them has been looked at. */
+export interface Asked {
+    readonly dns: readonly string[];
+    readonly ips: readonly string[];
+}
 
 export interface Request {
     readonly id: string;
@@ -53,6 +81,8 @@ export interface Request {
     readonly kind: string | null;
     /** False: a format or a kind that is not among those asked for; nothing else of it was looked at. */
     readonly known: boolean;
+    /** Only with the kind cert: null when the request is not of its form. */
+    readonly asked?: Asked | null;
 }
 
 /** The text of a request for an update. */
@@ -67,6 +97,16 @@ const object = (text: string): Record<string, unknown> | null => {
     }
 };
 
+const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === 'string');
+
+/** What a request for a certificate asks for: exactly its five fields, two lists of text, 1 to MAX_ASKED entries in all. */
+function askedIn(o: Record<string, unknown>): Asked | null {
+    const { dns, ips } = o;
+    if (Object.keys(o).length !== 5 || !isTexts(dns) || !isTexts(ips)) return null;
+    const count = dns.length + ips.length;
+    return count >= 1 && count <= MAX_ASKED ? { dns, ips } : null;
+}
+
 /** A request, or null when it is not valid: without a valid id there is nobody to answer. */
 export function parseRequest(text: string, kinds: readonly string[]): Request | null {
     const o = object(text);
@@ -74,6 +114,7 @@ export function parseRequest(text: string, kinds: readonly string[]): Request | 
     const kind = typeof o.kind === 'string' && /^[a-z]{1,20}$/.test(o.kind) ? o.kind : null;
     if (typeof o.format !== 'number' || typeof o.kind !== 'string') return null;
     if (o.format !== 1 || kind === null || !kinds.includes(kind)) return { id: o.id, kind, known: false };
+    if (kind === 'cert') return { id: o.id, kind, known: true, asked: askedIn(o) };
     return Object.keys(o).length === 3 ? { id: o.id, kind, known: true } : null;
 }
 
@@ -85,7 +126,7 @@ export interface Answer {
     /** Written before the app is stopped for this request: whoever ends the answer knows that the app has to come back. */
     readonly stopped: boolean;
     readonly result: WebResult | null;
-    /** Only with refused, rolled-back and failed. */
+    /** Only with refused, rolled-back and failed; from and to only with an update. */
     readonly code: Code | null;
     readonly from: string | null;
     readonly to: string | null;
@@ -114,7 +155,7 @@ const time = (value: unknown): string | null =>
 export function parseAnswer(text: string): Answer | null {
     const o = object(text);
     if (!o || o.format !== 1 || !isId(o.id) || (o.state !== 'running' && o.state !== 'done')) return null;
-    const code = (CODES as readonly unknown[]).includes(o.code) ? o.code as Code : typeof o.code === 'string' ? 'other' : null;
+    const code = ALL_CODES.has(o.code) ? o.code as Code : typeof o.code === 'string' ? 'other' : null;
     return {
         format: 1, id: o.id, kind: typeof o.kind === 'string' ? o.kind.slice(0, 20) : null, state: o.state, stopped: o.stopped === true,
         result: isWebResult(o.result) ? o.result : null, code, from: version(o.from), to: version(o.to),

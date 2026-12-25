@@ -199,7 +199,8 @@ for about a minute, a backup is taken first") -> Install.
 - Root trusts nothing the web process says. The oneshot ingests the inbox (root-owned parent, so only names inside can
   be raced; Node has no `openat`): id matches `^[0-9a-f]{32}$`, `open(O_NOFOLLOW|O_NONBLOCK)`, `fstat` regular, owner =
   service uid, link count 1, size <= cap; copies into `staging/` while hashing; deletes the inbox files whether they
-  pass or not (no retrigger loop); then the CLI steps. Kinds: `update`, `cert` (PH2).
+  pass or not (no retrigger loop); then the CLI steps. Kinds: `update`, `cert` (names
+  for a certificate; the checks: [https-local-ca.md](https-local-ca.md#names-from-the-browser)).
 - The result: the page that asked reads it from root's answer `web.json` and says it. For seven days the dashboard shows it to
   Admins too, until it is closed; "closed" is kept in that browser.
 
@@ -445,16 +446,16 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
 - **P5 (M) Root side of the web path.** The app writes no request before P6. Path unit and inbox ingest (4.3, kinds
   `update` and `cert`), with a fake writer as the service user: wrong owner, symlink, FIFO, hard link, oversize, bad id,
   `request` without files -> refused and deleted, no retrigger loop; a `cert` request outside the constraints refused.
-  **Built** for `update` (#103); scenarios `web-*` in [linux-tests.md](linux-tests.md). **Open:** `cert`.
+  **Built** (#103); scenarios `web-*` in [linux-tests.md](linux-tests.md).
 - **P6 (M) Phase W: web upload.** Node handlers, form, result notice. The front checks the sign-in and
   the CSRF token of every changing request (`server/src/front`). Tests: contract per role (403 Manager/Viewer/Staff; 401 API key; 400
   without CSRF, body unread; 403 plain HTTP from another host; 413 above the manifest size); e2e with a test-key build:
   upload, escaped notes, tampered and older files refused; VM: upload-update-rollback from the client VM.
 - **PH2 (M) Certificates in the web UI (P-HTTPS UI).** Beside P6. Public `/ca.crt` and
   `/ca.pem` (no sign-in, also on 5050); admin page "Certificates": fingerprints, valid-until, SANs, QR code, install
-  steps per platform, rollover state; a SAN change is a `cert` request through the P5 inbox, root revalidates and
-  reissues. The admin expiry banner comes with the Node layout (#65 step 8). Tests: contract per role; wildcard or
-  outside IP refused; e2e on the client VM. **Built** (#103): both files, also on port 80, and the page. **Open:** SAN change, rollover state, banner.
+  steps per platform, rollover state; a SAN change is a `cert` request through the P5 inbox: root checks it again and
+  issues only for names approved at the terminal, its own names and its own private addresses. The admin expiry banner comes with the Node layout (#65 step 8). Tests: contract per role; wildcard or
+  outside IP refused; e2e on the client VM. **Built** (#103): both files, also on port 80, the page, and root's side of the SAN change. **Open:** its form, rollover state, banner.
 - Order: P0, P1, P2; then P3 and PH1 side by side, P4 beside them; P5 early; P6 and PH2 after #65 step 5.
 
 ### 8.4 Fit with #65

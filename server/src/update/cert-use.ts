@@ -1,7 +1,7 @@
 // `use [<serial>]` switches a certificate of the local CA into the app, `import` a company certificate, and
 // `renew-if-due` (the nightly timer) a new one of the local CA when the served one has under 60 days left
 // (docs/https-local-ca.md). All three hold the update lock and refuse while an update run is open; renew-if-due skips
-// then instead (it waits for an update from the browser to end first), leaves an imported certificate alone, changes
+// then instead (it waits for a request from the browser to end first), leaves an imported certificate alone, changes
 // nothing while the app's settings have HTTPS off or on Let's Encrypt, and does not restart the app for a certificate
 // that cannot get longer (it ends with the CA already).
 import { createPrivateKey, X509Certificate, type KeyObject } from 'node:crypto';
@@ -53,7 +53,7 @@ const done = (context: CertContext, what: string, der: Buffer, switched: Switche
  * Forgets what a night noted, a failed renewal or a certificate not in use: over once another one is served or none is due.
  * inUse: the certificate of the local CA that is served from now on.
  */
-async function forgetNight(l: Layout, now: Date, inUse?: string): Promise<void> {
+export async function forgetNight(l: Layout, now: Date, inUse?: string): Promise<void> {
     if ((await lstatOrNull(l.ca)) === null) return;
     const paths = await caFolder(l);
     const state = await readCaState(paths.dir, now.toISOString());

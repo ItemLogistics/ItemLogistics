@@ -12,7 +12,7 @@ import { BEFORE_STOP, readState, TOUCHED, type RunRecord } from './state.ts';
 import { readStatus } from './status.ts';
 import type { Outcome } from './steps.ts';
 import { UpdateRefused, type Refusal } from './verify.ts';
-import { isWebResult, MAX_MESSAGE, runningAnswer, writeAnswer, type Answer, type WebResult } from './web-files.ts';
+import { isSuccess, isWebResult, MAX_MESSAGE, runningAnswer, writeAnswer, type Answer, type WebResult } from './web-files.ts';
 import { recordRun } from './web-state.ts';
 
 export type Clock = () => Date;
@@ -24,13 +24,13 @@ export interface End extends Refusal {
 
 /** The answer as it is once the request has ended. next: from when the next one is taken. */
 export const endedAnswer = (answer: Answer, { result, message, code, needMb, freeMb }: End, next: string | null): Answer => ({
-    ...answer, state: 'done', result, code: result === 'updated' || result === 'interrupted' ? null : code ?? 'other',
+    ...answer, state: 'done', result, code: isSuccess(result) || result === 'interrupted' ? null : code ?? 'other',
     needMb: needMb ?? null, freeMb: freeMb ?? null, next, message: printable(message).slice(0, MAX_MESSAGE), finished: new Date().toISOString(),
 });
 
 /** Ends the answer to a run that took the lock. */
 export async function closeAnswer(l: Layout, answer: Answer, end: End, clock: Clock): Promise<void> {
-    const next = await recordRun(l, { to: answer.to, updated: end.result === 'updated', stopped: answer.stopped }, clock()).catch((error: unknown) => {
+    const next = await recordRun(l, { to: answer.to, updated: isSuccess(end.result), stopped: answer.stopped }, clock()).catch((error: unknown) => {
         // A state that is not valid refuses every request anyway; one that cannot be written has to be written first.
         if (error instanceof UpdateRefused) return null;
         throw error;
