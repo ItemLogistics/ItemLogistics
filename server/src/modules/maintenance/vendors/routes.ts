@@ -2,7 +2,7 @@
 // VendorService before 7e; the answers are recorded in tests/contract/expected):
 //   GET /api/vendors, GET /api/vendors/search?q=, GET /api/vendors/{id:int}   any signed-in visitor
 //   POST /api/vendors, PUT /api/vendors/{id:int}, DELETE /api/vendors/{id:int}   Admin, Manager
-//   POST /api/vendors/quick-create   Admin, Manager, Staff
+//   POST /api/vendors/quick-create   Admin, Manager: only the form that sends a piece out for maintenance asks it
 // The front checks the sign-in, the role and the token first, then lib/module-guard.ts the module (off: 404 without a
 // body). Here, in .NET's order: the body (read in the handler, as ReadFromJsonAsync did), then the checks. A body that
 // cannot be read, or has a field of the wrong type, answers 400 {"error": "The request is not valid."} (#80, was a
@@ -101,7 +101,7 @@ export function registerVendorRoutes(app: Hono, db: DbAccess | null, texts: Text
     });
 
     app.post('/api/vendors/quick-create', async (c) => {
-        const stop = refused(c, db, [...WRITERS, 'Staff']);
+        const stop = refused(c, db, WRITERS);
         if (stop !== null) return stop;
         const input = await body(c, QUICK_INPUT);
         if (input instanceof Response) return input;

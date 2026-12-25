@@ -23,7 +23,7 @@ const ROUTES: [string, 'GET' | 'POST' | 'PUT' | 'DELETE', string[]][] = [
     ['/api/vendors', 'POST', ['Admin', 'Manager']],
     ['/api/vendors/1', 'PUT', ['Admin', 'Manager']],
     ['/api/vendors/1', 'DELETE', ['Admin', 'Manager']],
-    ['/api/vendors/quick-create', 'POST', ['Admin', 'Manager', 'Staff']],
+    ['/api/vendors/quick-create', 'POST', ['Admin', 'Manager']],
 ];
 
 // The front sends the roles header for a visitor who is signed in (a signed-in route takes any, also none); without it: 403
@@ -137,7 +137,7 @@ test('the list and the search order by name (binary); the search lowers ASCII on
 test('quick create reuses a vendor of the same name in other ASCII letter case, else creates one', async (t) => {
     const file = stepDb(t, 'maintenance');
     const { call } = stepApp(file);
-    const quick = async (name: string, roles = 'Staff') => (await (await call('/api/vendors/quick-create', { method: 'POST', body: { name }, roles })).json()) as { id: number; name: string };
+    const quick = async (name: string, roles = 'Manager') => (await (await call('/api/vendors/quick-create', { method: 'POST', body: { name }, roles })).json()) as { id: number; name: string };
     assert.deepEqual(await quick(' Acme '), { id: 1, name: 'Acme', phone: null, email: null, address: null, notes: null, createdAt: AT, updatedAt: AT });
     assert.equal((await quick('ACME')).id, 1);
     assert.equal((await quick('Äpfel')).id, 2);
@@ -165,7 +165,7 @@ test('quick create reads and inserts under one lock: a vendor another connection
     t.after(() => holder.terminate());
     assert.equal(await once(holder, 'message').then(([m]) => m), 'held');
     let answered = false;
-    const pending = call('/api/vendors/quick-create', { method: 'POST', body: { name: 'same' }, roles: 'Staff' }).then((res) => {
+    const pending = call('/api/vendors/quick-create', { method: 'POST', body: { name: 'same' }, roles: 'Manager' }).then((res) => {
         answered = true;
         return res;
     });

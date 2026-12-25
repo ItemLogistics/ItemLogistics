@@ -11,7 +11,7 @@ export default [
         { itemId: item.generator, lastMaintainedDate: '2026-06-01', intervalValue: 6, intervalUnit: MONTHS, notes: ' Oil change ' },
         { identity: 'manager' }),
     post('maintenance-out', '/api/inventory/maintenance/out', { itemId: item.saw, quantity: 1, vendorId: vendor.service, notes: 'Blade' },
-        { identity: 'staff' }),
+        { identity: 'manager' }),
     // Back from service: the schedule's last date becomes today
-    post('maintenance-return', '/api/inventory/maintenance/return', { itemId: item.pump, notes: 'Seals replaced' }, { identity: 'staff' }),
+    post('maintenance-return', '/api/inventory/maintenance/return', { itemId: item.pump, notes: 'Seals replaced' }, { identity: 'manager' }),
 ];

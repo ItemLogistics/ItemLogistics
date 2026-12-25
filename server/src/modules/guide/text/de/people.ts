@@ -69,7 +69,7 @@ ${g.table(['Was', 'Admin', 'Manager', 'Mitarbeiter', 'Betrachter'], [
     ['Die öffentliche Ansicht einrichten und ihre Artikel wählen', g.yes, g.no, g.no, g.no],
     ['Die Datenbank sichern und wiederherstellen', g.yes, g.no, g.no, g.no],
 ])}
-<p>Den Link zum ${g.see('terminal', g.w('Terminal'))} sehen nur Administratoren und Manager. Mitarbeiter öffnen es mit der Adresse <code>/terminal</code> hinter der Adresse der App.</p>`,
+<p>Den Link zum ${g.see('terminal', g.w('Terminal'))} sehen Administratoren, Manager und Mitarbeiter. Betrachter können es nicht öffnen.</p>`,
     },
     'public-view': {
         title: 'Öffentliche Ansicht',

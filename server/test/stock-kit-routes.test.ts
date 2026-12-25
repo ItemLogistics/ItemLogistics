@@ -25,7 +25,7 @@ function fixture(t: { after(fn: () => void): void }) {
 }
 
 const WRITES: readonly (readonly [path: string, staff: boolean])[] = [['kit/link', false], ['kit/unlink', false], ['kit/quantity', false], ['kit/checkout', true],
-    ['kit/checkin', true], ['kit/lost', false], ['kit/reconcile', false], ['maintenance/schedule', false], ['maintenance/out', true], ['maintenance/return', true]];
+    ['kit/checkin', true], ['kit/lost', false], ['kit/reconcile', false], ['maintenance/schedule', false], ['maintenance/out', false], ['maintenance/return', false]];
 const READS = [['kit/1/components', 'any'], ['kit/reconcile/meta/1', 'staff'], ['kit/reconcile/pending', 'manager'], ['maintenance/status/1', 'any']] as const;
 
 test('the roles, no database, and no readable user', async (t) => {

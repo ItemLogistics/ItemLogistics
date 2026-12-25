@@ -118,6 +118,10 @@ minutes, which the row says; refused without an answer, both buttons work again.
 `t-scan-window` checks "Scan several" in the scan window with a barcode scanner and a replaced barcode detector (#68): scans
 typed into "Where to" while a customer number is still being looked up, scans whose first keys come slowly, names typed by
 hand just before a scan, a sticker the detector reports in turns with the label, a carton's code, and the colours of the message.
+`t-role-buttons` presses, as Staff and as a Viewer, every button of the scan window, the Terminal, the view of an item, the clients,
+the overview and the field at the top, and looks at every link there: none may lead to a route that refuses the role
+(`tests/contract/routes.json`). What a button would book is held back. A button that is gone when it is its turn fails, and so does
+a place where the buttons the test names were not reached. The same walk as an admin has to find in each place what Staff may not do. Then what both roles read in these places, and the way of Staff to the Terminal, on a computer and on a phone.
 `t-look` checks what the look of the pages (#199) promises beyond the colours, in the light and in the dark theme: the ring
 around the entries of the user menu, the row of a suspended user, the stock number that shows a booking also while the stock
 is low, the stock bar, the states and the size of the buttons of the Terminal, the public page in a frame of another site, and no movement with `prefers-reduced-motion`. `t-frame` checks the frame (#199): for every role each link and entry on
