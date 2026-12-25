@@ -4,7 +4,7 @@
 #
 #   sh tests/linux-update/run.sh <debian13|debian12|ubuntu2404|all> [<scenario>...]     from the repository's top folder
 #
-# Scenarios (default: all of set A, the ones of ALL below): install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https
+# Scenarios (default: all of set A, the ones of ALL below): install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https https-question
 # move-old sessions-carry n1-update n1-keep-data n1-notify-update n1-notify-keep-data notify-rollback notify-power-cut
 # notify-airgap n1-simple-apis lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap
 # n1-reset-hosts n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut.
@@ -33,7 +33,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 repo=$(cd "$here/../.." && pwd -P)
-ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https move-old sessions-carry
+ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https https-question move-old sessions-carry
 n1-update n1-keep-data n1-notify-update n1-notify-keep-data notify-rollback notify-power-cut notify-airgap
 n1-simple-apis lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap n1-reset-hosts
 n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut"

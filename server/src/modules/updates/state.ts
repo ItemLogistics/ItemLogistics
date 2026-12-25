@@ -26,7 +26,7 @@ import { errno, readSmall } from '../../update/files.ts';
 import { REQUEST } from '../../update/inbox.ts';
 import { layout, type Layout } from '../../update/paths.ts';
 import { isVersion, type Manifest } from '../../update/rules.ts';
-import { MAX_REQUEST, parseRequest, readAnswer, requestText, type Answer } from '../../update/web-files.ts';
+import { MAX_REQUEST, MAX_STATUS, parseRequest, readAnswer, requestText, type Answer } from '../../update/web-files.ts';
 
 const SECOND = 1_000, MINUTE = 60 * SECOND;
 /** So long an upload waits for its next step. */
@@ -153,7 +153,7 @@ export class Uploads {
 
     /** The last run of the updater, from the browser or not; null when there is none or its file cannot be read. */
     async lastRun(): Promise<LastRun | null> {
-        return this.#managed ? readSmall(this.l.statusFile).then(parseRun).catch(() => null) : null;
+        return this.#managed ? readSmall(this.l.statusFile, MAX_STATUS).then(parseRun).catch(() => null) : null;
     }
 
     /** What the pages show of the upload. It changes nothing. */

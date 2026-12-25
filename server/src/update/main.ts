@@ -1,7 +1,7 @@
 // Entry point of node/update.mjs, the updater that runs as root (docs/offline-updates.md, sections 4 and 8.1):
 //
 //   itemlogistics-update verify|apply|status|rollback|prune|keys ...   (the wrapper: env -i <updater>/node/node update.mjs)
-//   itemlogistics-cert init|issue|use|import|renew-if-due|rollover|status|export-ca|export ...
+//   itemlogistics-cert init|issue|use|import|renew-if-due|rollover|names|status|export-ca|export ...
 //                                                                      (the wrapper: ... update.mjs cert ...)
 //
 // Its own esbuild entry, bundled from Node's built-in modules, this folder and src/tls only, no third-party code

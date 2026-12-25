@@ -186,6 +186,7 @@ test('export --with-key and init --from: a passphrase from the terminal only, tw
     const info = JSON.parse(readFileSync(join(target.l.ca, 'ca.json'), 'utf8'));
     assert.deepEqual([info.site, info.domains, info.critical], ['Lager', ['lager.example', 'inventar'], false]);
     assert.ok(target.calls.includes('enable --now itemlogistics-cert-renew.timer'), 'the renewal timer is enabled');
+    assert.equal(JSON.parse(readFileSync(target.l.statusFile, 'utf8')).certificates.details.ca.fingerprint, info.fingerprint, 'the app learns of it at once');
     assert.equal(await target.cert(['issue', '--dns', 'inventar.lager.example']), 0, target.err.join('\n'));
     assert.equal(await target.cert(['init', '--from', p12], { prompt: answers('a good passphrase') }), 1);
     assert.match(target.err.join('\n'), /a local CA exists here already/);

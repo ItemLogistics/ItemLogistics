@@ -41,6 +41,7 @@ sudo itemlogistics-cert import <Datei.pfx | cert.pem key.pem [chain.pem]> [--ca]
 sudo itemlogistics-cert renew-if-due
 sudo itemlogistics-cert rollover [--site <Name>] [--domain <Suffix>]... [--constraints-not-critical]
 sudo itemlogistics-cert rollover --activate [--dns <Name>]... [--ip <Adresse>]... [--port <HTTPS-Port>]
+sudo itemlogistics-cert names [--remove <Name>]
 sudo itemlogistics-cert status
 sudo itemlogistics-cert export-ca <Ordner>
 sudo itemlogistics-cert export --with-key <Ordner>
@@ -62,8 +63,10 @@ sind englisch.
   den vollen Hostnamen und jede private Adresse des Servers (ohne Loopback und Container- oder VM-Brücken). Namen
   außerhalb der CA, öffentliche Adressen, Platzhalter (`*`) und `--days` außerhalb 30 bis 825 werden abgelehnt. Die
   Dateien liegen danach in `ca/issued/<Seriennummer>/`; die App nutzt sie erst nach `use`.
+  Alle DNS-Namen des Zertifikats sind damit freigegeben (siehe [unten](#die-freigegebenen-namen)).
 - **`use [<Seriennummer>]`** schaltet ein ausgestelltes Zertifikat (Vorgabe: das letzte) in die App, siehe „Der
   Wechsel“. `--port` setzt den HTTPS-Port (nicht 80 oder 5050); ohne ihn bleibt die Einstellung der App, sonst 443.
+  Mit Seriennummer werden die Namen dieses Zertifikats freigegeben, auch ein inzwischen entfernter.
 - **`import`** schaltet ein Firmenzertifikat auf dieselbe Weise ein: eine `.pfx` (ihr Passwort wird am Terminal
   abgefragt; `.pfx`-Dateien alter Werkzeuge mit RC2 oder RC4 vorher mit `openssl pkcs12 -legacy` nach PEM wandeln)
   oder PEM-Dateien (ein verschlüsselter Schlüssel fragt nach seiner Passphrase). Vorher wird geprüft: Schlüssel passt
@@ -72,13 +75,15 @@ sind englisch.
   importiertes Zertifikat wird nie erneuert oder überschrieben; `status` warnt 30 Tage vor dem Ende.
 - **`renew-if-due`** läuft jede Nacht über den Timer (unten); von Hand einmal dasselbe.
 - **`rollover`** legt die nächste CA neben der aktuellen an, **`rollover --activate`** lässt sie ausstellen (unten).
+- **`names`** zeigt die freigegebenen Namen und die eigenen des Servers, **`names --remove <Name>`** nimmt einen heraus
+  ([unten](#die-freigegebenen-namen)).
 - **`status`** zeigt die CA (und eine wartende neue), das zuletzt ausgestellte und das von der App ausgelieferte
   Zertifikat. Warnungen auf stderr: weniger als zwei Jahre Laufzeit der CA („plan the CA change“) oder weniger als
   90 Tage; weniger als 30 Tage für das ausgelieferte Zertifikat (nicht, solange es nach den Einstellungen unbenutzt
   ist, siehe unten); eine fehlgeschlagene Erneuerung; eine Serveruhr vor dem Start der CA oder mehr als eine Stunde hinter dem letzten Lauf. Dieselben Zeilen zeigt
   `itemlogistics-update status` (`https:` und `WARNING:`), und `status.json` enthält sie unter `certificates`. Beide
   Statusbefehle geben nur aus; `status.json` schreiben unter der Aktualisierungssperre jeder Aktualisierungslauf sowie
-  `use`, `import`, `renew-if-due` und `rollover`, damit kein Zertifikatsbefehl das Ergebnis einer Aktualisierung
+  `init`, `issue`, `use`, `import`, `renew-if-due`, `rollover` und `names --remove` (`init` nur, wenn die Sperre frei ist), damit kein Zertifikatsbefehl das Ergebnis einer Aktualisierung
   überschreibt.
 - **`export-ca <Ordner>`** schreibt `ca.crt`, `ca.pem` und `ca-fingerprint.txt` (SHA-256-Fingerabdruck) in den Ordner,
   etwa einen USB-Stick; wartet eine neue CA, auch `ca-new.crt` und `ca-new.pem`. Nie ein Schlüssel, nie überschreiben.
@@ -108,6 +113,39 @@ Noch nicht abgedeckt: ein Stromausfall mitten im Wechsel. Beim nächsten Start f
 `https.pfx` mit den alten Einstellungen; ist dort HTTPS mit Passwort an (eine `.pfx` von der Einstellungsseite), lädt
 sie die neue nicht und startet nicht. Dann `use` erneut ausführen oder `https.pfx.prev` als `https.pfx` zurücklegen.
 
+## Die freigegebenen Namen
+
+`ca/names.json` ist die eigene Liste von root mit den DNS-Namen, die jemand am Terminal freigegeben hat, höchstens 200. Nur
+am Terminal kommen Namen dazu: mit `issue` alle Namen des neuen Zertifikats, mit `use <Seriennummer>` die jenes Zertifikats,
+mit `rollover --activate` die mit `--dns` genannten. Namen, die ein Befehl dem ausgelieferten Zertifikat entnimmt, kommen
+nie dazu: `https.pfx` liegt im Datenordner, der der App gehört. Die eigenen Namen des Servers (kurz und voll) brauchen
+keine Freigabe. Adressen stehen nicht in der Liste: Sie werden mit denen des Servers verglichen.
+
+- Die Erneuerung und `rollover --activate` ohne `--dns` und `--ip` übernehmen die Namen des ausgelieferten Zertifikats,
+  lassen aber einen DNS-Namen weg, der weder freigegeben noch ein eigener des Servers ist, und eine Adresse, die weder der
+  Server jetzt hat noch das Zertifikat, das dieses Werkzeug zuletzt in Betrieb genommen hat (die eines Routers vor dem
+  Server, mit `issue --ip` angegeben, bleibt so erhalten). Die Ausgabe nennt, was wegfällt, höchstens zehn in eigenen
+  Zeilen. Bleibt kein Name und keine Adresse, wird nichts ausgestellt: eine gescheiterte Erneuerung, vor der `status` warnt.
+- `sudo itemlogistics-cert names --remove <Name>` nimmt einen Namen zurück. Das ausgelieferte Zertifikat behält ihn, bis
+  ein neues ausgestellt ist (`issue`, dann `use`, oder die nächste Erneuerung).
+- Ein Server von vor dieser Liste bekommt sie mit dem ersten Befehl, der etwas ändert, oder der nächtlichen Erneuerung:
+  die Namen der Zertifikate in `issued/`, die eine CA dieses Servers ausgestellt hat und die nicht abgelaufen sind, und
+  die des zuletzt ausgestellten.
+- Eine beschädigte Liste hält `issue`, `use <Seriennummer>` und eine Erneuerung an, bevor sie etwas ändern. Dann
+  `names.json` aus einem Sicherungssatz zurücklegen oder löschen: Sie entsteht neu aus den ausgestellten Zertifikaten, wie
+  oben. Herausgenommene Namen kommen so zurück, solange ein solches Zertifikat nicht abgelaufen ist; mit `names` nachsehen
+  und sie erneut herausnehmen.
+
+## Was die App erfährt
+
+`certificates` in `/var/lib/itemlogistics-update/status.json` (für alle lesbar) enthält den Zeitpunkt der Prüfung
+(`checked`), die Zeilen von `status` (`served`, `warnings`) und `details` für die App: das ausgelieferte Zertifikat
+(`issuer` ist `local` oder `other`, ohne Zertifikat null; `fingerprint`, `notAfter` und je höchstens 100 `dns` und `ips`),
+die ausstellende CA (`ca`), eine wartende mit ihrem Zertifikat (`next`), die freigegebenen und eigenen Namen und die
+Adressen, für die die CA ausstellen darf (`names`), und je Warnung ein Kürzel (`codes`: `clock`, `ca-ended`, `ca-due`,
+`ca-soon`, `leaf-ended`, `leaf-soon`, `renew-failed`). Nie ein Schlüssel oder ein Pfad. Die nächtliche Erneuerung bringt
+alles auf den neuesten Stand.
+
 ## Erneuerung
 
 `itemlogistics-cert-renew.timer` startet `itemlogistics-cert-renew.service` jede Nacht um 02:30 plus bis zu 90 Minuten
@@ -117,7 +155,7 @@ Zufall; `Persistent=true` holt eine verpasste Nacht nach (dann womöglich am Tag
 - wartet höchstens 10 Minuten auf das Ende einer Aktualisierung aus dem Browser; überspringt (Exit 0), solange dann noch
   eine Aktualisierung läuft oder eine offen ist; die nächste Nacht versucht es wieder;
 - erneuert nur ein ausgeliefertes Zertifikat, das die lokale CA ausgestellt hat; ein importiertes wird nur beobachtet;
-- erneuert, wenn weniger als 60 Tage bleiben: neues Zertifikat mit denselben Namen für 397 Tage, dann der Wechsel. Die
+- erneuert, wenn weniger als 60 Tage bleiben: neues Zertifikat mit denselben Namen und Adressen (soweit [erlaubt](#die-freigegebenen-namen)) für 397 Tage, dann der Wechsel. Die
   App startet also etwa alle 11 Monate einmal neu, nachts;
 - hält sich an die Einstellungen der App: Ist HTTPS dort aus oder auf Let's Encrypt gestellt, ändert er nichts, Exit 0
   („nothing to renew: HTTPS is off in the settings“). Er fragt nur, wenn eine Erneuerung fällig ist, und bevor er etwas
@@ -145,7 +183,7 @@ und auf dem Rückweg die Prüfung von `/health` dauern je bis zu 15). Prüfen: `
 Eine CA gilt 10 Jahre; `status` warnt zwei Jahre vor dem Ende. `rollover` legt CA 2 in `ca/ca-2/` an und ändert sonst
 nichts: CA 1 stellt weiter aus, die App behält ihr Zertifikat. `export-ca` schreibt nun auch `ca-new.crt`: diese Datei
 auf jedes Gerät bringen, neben die aktuelle CA. Danach stellt `rollover --activate` ein Zertifikat von CA 2 aus
-(dieselben Namen, sofern nicht `--dns`/`--ip` angegeben), schaltet es ein und lässt ab dann CA 2 ausstellen. Geräte
+(dieselben Namen und Adressen, soweit [erlaubt](#die-freigegebenen-namen), sofern nicht `--dns`/`--ip` angegeben), schaltet es ein und lässt ab dann CA 2 ausstellen. Geräte
 ohne CA 2 warnen ab diesem Moment. Das Zertifikat von CA 1 erst von den Geräten entfernen, wenn alles läuft.
 
 ## Serverumzug, CA wiederherstellen
@@ -163,16 +201,16 @@ jedes Gerät die neue `ca.crt`.
 
 ## Sperren und install.sh
 
-Die ändernden Befehle (`init`, `issue`, `use`, `import`, `renew-if-due`, `rollover`) lehnen ab, solange
+Die ändernden Befehle (`init`, `issue`, `use`, `import`, `renew-if-due`, `rollover`, `names --remove`) lehnen ab, solange
 `itemlogistics-update` läuft oder eine Aktualisierung offen ist (zuerst `itemlogistics-update resume`). Alle außer
 `init` halten dabei die Sperre der Aktualisierung und lehnen auch ab, solange `install.sh` läuft, außer `install.sh`
-hat sie selbst aufgerufen: So richtet `install.sh` am Ende HTTPS ein. `status`, `export-ca` und `export --with-key`
+hat sie selbst aufgerufen: So richtet `install.sh` am Ende HTTPS ein. `names`, `status`, `export-ca` und `export --with-key`
 lesen nur.
 
 ## Dateien und Sicherungen
 
 `/var/lib/itemlogistics-update/ca/` (root, 0700): `ca.key`, `ca.crt`, `ca.pem`, `ca.json` der CA 1, `state.json`,
-`ca-<n>/` für CA n eines Rollovers, `issued/<Seriennummer>/` je Zertifikat. Im
+`names.json` (die freigegebenen Namen), `ca-<n>/` für CA n eines Rollovers, `issued/<Seriennummer>/` je Zertifikat. Im
 Datenordner `/var/lib/itemlogistics`: `https.pfx` (was die App ausliefert), `https.pfx.prev` (das vorige) und `ca.crt`
 (die CA, die die App den Geräten anbietet).
 

@@ -9,6 +9,7 @@
 //   ca-<n>/                  the same four files of CA n (2, 3, ...), made by rollover
 //   state.json               the CA that issues, one that waits for rollover --activate, the last issued serial,
 //                            the last time the tool ran and the last failed renewal (rewritten whole)
+//   names.json               the DNS names approved at the terminal (cert-names.ts; 0600, rewritten whole)
 //   issued/<serial>/         server.crt (PEM), server.key (PEM, 0600), https.pfx (0600, leaf + CA, no password)
 import { createPrivateKey, X509Certificate, type KeyObject } from 'node:crypto';
 import { mkdir, readdir } from 'node:fs/promises';
@@ -34,6 +35,8 @@ export interface CaInfo {
 export interface CaState {
     readonly format: 1;
     readonly lastIssued: string | null;
+    /** The certificate this tool put into the app last; missing on a server from before, or when it never did. */
+    readonly inUse?: string;
     readonly lastSeen: string;
     /** The CA that issues: 1 is the folder itself, n > 1 the folder ca-<n>/. Missing: 1. */
     readonly active?: number;
@@ -56,11 +59,15 @@ export interface CaPaths {
     readonly pem: string;
     readonly info: string;
     readonly state: string;
+    /** The approved names (cert-names.ts). */
+    readonly names: string;
     readonly issued: string;
     serial(serial: string): string;
 }
 
 export const SERIAL = /^[0-9a-f]{32}$/;
+/** The empty file in issued/<serial>/ that marks a certificate asked for in the browser: nobody at the terminal approved its names. */
+export const WEB_MARK = 'web';
 
 export function caPaths(l: Layout, generation = 1): CaPaths {
     if (!Number.isSafeInteger(generation) || generation < 1) throw new CertRefused(`not a CA number: ${generation}`);
@@ -68,7 +75,7 @@ export function caPaths(l: Layout, generation = 1): CaPaths {
     const own = generation === 1 ? dir : join(dir, `ca-${generation}`);
     return {
         dir, generation, own, key: join(own, 'ca.key'), crt: join(own, 'ca.crt'), pem: join(own, 'ca.pem'), info: join(own, 'ca.json'),
-        state: join(dir, 'state.json'), issued: join(dir, 'issued'),
+        state: join(dir, 'state.json'), names: join(dir, 'names.json'), issued: join(dir, 'issued'),
         serial: (serial) => {
             if (!SERIAL.test(serial)) throw new CertRefused(`not a serial of this tool: ${serial}`);
             return join(dir, 'issued', serial);
@@ -142,7 +149,7 @@ export async function writeNew(path: string, content: string | Buffer, mode: num
 }
 
 /** Reads a file of the CA folder; null when it is not there. Never through a link. */
-async function readFile(path: string): Promise<string | null> {
+export async function readCaFile(path: string): Promise<string | null> {
     try {
         return await readSmall(path);
     } catch (error) {
@@ -188,7 +195,7 @@ export interface Ca {
 
 /** The tool's state.json in the CA folder dir; a fresh one when it is missing. */
 export async function readCaState(dir: string, fallbackSeen: string): Promise<CaState> {
-    const state = JSON.parse((await readFile(join(dir, 'state.json'))) ?? 'null') as CaState | null;
+    const state = JSON.parse((await readCaFile(join(dir, 'state.json'))) ?? 'null') as CaState | null;
     return state ?? { format: 1, lastIssued: null, lastSeen: fallbackSeen };
 }
 
@@ -198,11 +205,11 @@ export async function readCaState(dir: string, fallbackSeen: string): Promise<Ca
  */
 export async function loadCa(l: Layout, { withKey = false, generation }: { withKey?: boolean; generation?: number } = {}): Promise<Ca> {
     const top = await caFolder(l);
-    const stateText = await readFile(top.state);
+    const stateText = await readCaFile(top.state);
     const saved = JSON.parse(stateText ?? 'null') as CaState | null;
     const number = generation ?? saved?.active ?? 1;
     const paths = number === 1 ? top : await caFolder(l, false, number);
-    const infoText = await readFile(paths.info);
+    const infoText = await readCaFile(paths.info);
     if (infoText === null) {
         if (number > 1) throw new CertRefused(`CA ${number} is not complete (${paths.info} is missing)`);
         if (await lstatOrNull(paths.key)) {
@@ -213,12 +220,12 @@ export async function loadCa(l: Layout, { withKey = false, generation }: { withK
     }
     const info = JSON.parse(infoText) as CaInfo;
     const state = saved;
-    const pemText = await readFile(paths.pem);
+    const pemText = await readCaFile(paths.pem);
     if (pemText === null) throw new CertRefused(`${paths.pem} is missing`);
     const cert = pemBody(pemText);
     let key: KeyObject | undefined;
     if (withKey) {
-        const keyText = await readFile(paths.key);
+        const keyText = await readCaFile(paths.key);
         if (keyText === null) throw new CertRefused(`${paths.key} is missing`);
         key = createPrivateKey(keyText);
     }

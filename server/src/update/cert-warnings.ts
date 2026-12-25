@@ -28,29 +28,38 @@ export interface WarningInput {
 const date = (d: Date): string => d.toISOString().slice(0, 10);
 const daysLeft = (now: Date, end: Date): number => Math.floor((end.getTime() - now.getTime()) / DAY);
 
-/** The warnings, one line each; none when all is well. */
-export function certWarnings({ now, ca, leaf, leafName, leafAction, lastSeen, renewFailed }: WarningInput): string[] {
-    const out: string[] = [];
+/** What a warning is about, for the app, which has its own texts. Kept for good: the app may be of another age than the updater. */
+export type CertCode = 'clock' | 'ca-ended' | 'ca-due' | 'ca-soon' | 'leaf-ended' | 'leaf-soon' | 'renew-failed';
+
+export interface CertWarning {
+    readonly code: CertCode;
+    readonly text: string;
+}
+
+/** The warnings, one line and one code each; none when all is well. */
+export function certWarnings({ now, ca, leaf, leafName, leafAction, lastSeen, renewFailed }: WarningInput): CertWarning[] {
+    const out: CertWarning[] = [];
+    const warn = (code: CertCode, text: string): unknown => out.push({ code, text });
     if (ca && now < ca.notBefore) {
-        out.push(`the server clock (${now.toISOString()}) is before the CA's start (${ca.notBefore.toISOString()}): set the time `
+        warn('clock', `the server clock (${now.toISOString()}) is before the CA's start (${ca.notBefore.toISOString()}): set the time `
             + '(a LAN time source for chrony), or clients will refuse the certificates');
     } else if (lastSeen && now.getTime() < lastSeen.getTime() - 3_600_000) {
-        out.push(`the server clock (${now.toISOString()}) is behind the last time the certificate tool ran `
+        warn('clock', `the server clock (${now.toISOString()}) is behind the last time the certificate tool ran `
             + `(${lastSeen.toISOString()}): check the time`);
     }
     if (ca) {
         const caLeft = daysLeft(now, ca.notAfter);
-        if (caLeft < 0) out.push(`the CA ended on ${date(ca.notAfter)}: every certificate it issued is refused; a new CA is needed`);
-        else if (caLeft < 90) out.push(`the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): make the CA change now`);
-        else if (caLeft < 730) out.push(`the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): plan the CA change`);
+        if (caLeft < 0) warn('ca-ended', `the CA ended on ${date(ca.notAfter)}: every certificate it issued is refused; a new CA is needed`);
+        else if (caLeft < 90) warn('ca-due', `the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): make the CA change now`);
+        else if (caLeft < 730) warn('ca-soon', `the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): plan the CA change`);
     }
     if (leaf) {
         const name = leafName ?? 'the last issued server certificate';
         const action = leafAction ?? 'issue a new one';
         const left = daysLeft(now, leaf.notAfter);
-        if (left < 0) out.push(`${name} ended on ${date(leaf.notAfter)}: ${action}`);
-        else if (left < 30) out.push(`${name} ends on ${date(leaf.notAfter)} (in ${left} days): ${action}`);
+        if (left < 0) warn('leaf-ended', `${name} ended on ${date(leaf.notAfter)}: ${action}`);
+        else if (left < 30) warn('leaf-soon', `${name} ends on ${date(leaf.notAfter)} (in ${left} days): ${action}`);
     }
-    if (renewFailed) out.push(`the renewal failed on ${renewFailed.at}: ${renewFailed.message}`);
+    if (renewFailed) warn('renew-failed', `the renewal failed on ${renewFailed.at}: ${renewFailed.message}`);
     return out;
 }

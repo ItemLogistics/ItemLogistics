@@ -38,6 +38,7 @@ sudo itemlogistics-cert import <file.pfx | cert.pem key.pem [chain.pem]> [--ca] 
 sudo itemlogistics-cert renew-if-due
 sudo itemlogistics-cert rollover [--site <name>] [--domain <suffix>]... [--constraints-not-critical]
 sudo itemlogistics-cert rollover --activate [--dns <name>]... [--ip <address>]... [--port <https port>]
+sudo itemlogistics-cert names [--remove <name>]
 sudo itemlogistics-cert status
 sudo itemlogistics-cert export-ca <folder>
 sudo itemlogistics-cert export --with-key <folder>
@@ -67,10 +68,11 @@ nothing; a failed switch says how its way back went. The wrapper `/usr/local/sbi
   names, an address outside the private ranges, a wildcard, a label with other characters than `a-z`, `0-9`, `-`, or
   `--days` outside 30 to 825 is refused. Upper case is taken as lower case. The files go into a new folder
   `ca/issued/<serial>/`: `server.crt`, `server.key` (0600) and `https.pfx` (0600, no password). The app does not use
-  it until `use`.
+  it until `use`. All DNS names of the certificate are approved with it (see [below](#the-approved-names)).
 - **`use [<serial>]`** switches an issued certificate (default: the last) into the app; see "The switch" below.
   Refused for a certificate that ended or whose CA waits for `rollover --activate`. `--port` sets the HTTPS port
-  (not 80 or 5050); without it the app's setting stays, or 443 when there is none.
+  (not 80 or 5050); without it the app's setting stays, or 443 when there is none. Giving the serial approves the names
+  of that certificate, also one that was taken out since.
 - **`import`** switches a company certificate into the app in the same way: a `.pfx` (its password is asked on the
   terminal; RC2 or RC4 `.pfx` files of old tools are refused: convert them with `openssl pkcs12 -legacy` to PEM
   first), or PEM files (an encrypted key asks for its passphrase). Before anything stops it checks that the key
@@ -80,14 +82,16 @@ nothing; a failed switch says how its way back went. The wrapper `/usr/local/sbi
   never renewed or overwritten by `renew-if-due`; `status` warns 30 days before its end: import a new one.
 - **`renew-if-due`** is what the nightly timer runs (below). By hand it does the same once.
 - **`rollover`** makes the next CA beside the current one, and **`rollover --activate`** moves issuing to it (below).
+- **`names`** lists the approved names and the server's own, **`names --remove <name>`** takes one out
+  ([below](#the-approved-names)).
 - **`status`** shows the CA (and a waiting new one), the last issued certificate and the certificate the app serves
   (from `https.pfx`: local CA with serial, or imported, with its end and days left). Warnings go to stderr: the CA
   has under two years left ("plan the CA change") or under 90 days; the served (or, without one, the last issued)
   certificate has under 30 days left (not while the settings leave it unused, see below); the last renewal failed; the server clock is before the CA's start or more than
   an hour behind the tool's last run. The same lines appear in `itemlogistics-update status` (`https:` and `WARNING:`)
   and as `certificates` in `/var/lib/itemlogistics-update/status.json`. Warnings do not change the exit code. Both
-  status commands only print; `status.json` is written under the update lock, by every update run and by `use`,
-  `import`, `renew-if-due` and `rollover`, so that a certificate command never loses an update's result there.
+  status commands only print; `status.json` is written under the update lock, by every update run and by `init`, `issue`,
+  `use`, `import`, `renew-if-due`, `rollover` and `names --remove` (`init` skips it while the lock is taken), so that a certificate command never loses an update's result there.
 - **`export-ca <folder>`** writes `ca.crt` (DER), `ca.pem` and `ca-fingerprint.txt` (the SHA-256 fingerprint, as
   devices show it and in `sha256sum` form) into the folder, a USB stick for example; while a new CA waits also
   `ca-new.crt` and `ca-new.pem` (and both fingerprints). It never writes over a file and never exports a key.
@@ -123,6 +127,36 @@ Not covered yet: a power cut inside the switch. At the next boot the app may fin
 settings; if those have HTTPS on with a password (a `.pfx` uploaded on the Settings page), it cannot load the new one
 and does not start. Then run `use` again, or put `https.pfx.prev` back as `https.pfx`.
 
+## The approved names
+
+`ca/names.json` is root's own record of the DNS names that somebody at the terminal approved, at most 200. Only the
+terminal adds to it: `issue` all names of the new certificate, `use <serial>` those of that certificate, `rollover
+--activate` those given with `--dns`. Names that a command takes from the served certificate are never added: `https.pfx`
+lies in the data folder, which belongs to the app. The server's own names (short and full) need no approval. Addresses are
+not listed: they are compared with those of the server.
+
+- The renewal and `rollover --activate` without `--dns` and `--ip` take the names of the served certificate, but leave out
+  a DNS name that is neither approved nor the server's own, and an address that neither the server has now nor the
+  certificate that this tool put into use last (one of a router in front of the server, given with `issue --ip`, stays
+  that way). The output names what is left out, at most ten in lines of their own. If no name and no address is left,
+  nothing is issued: a failed renewal, which `status` warns about.
+- `sudo itemlogistics-cert names --remove <name>` takes a name back. The served certificate keeps it until a new one is
+  issued (`issue`, then `use`, or the next renewal).
+- A server from before this list gets it from the first command that changes something, or the nightly renewal: the names
+  of the certificates in `issued/` that a CA of this server signed and that have not ended, and of the last issued one.
+- A damaged list stops `issue`, `use <serial>` and a renewal before they change anything. Put `names.json` back from a
+  backup set, or remove it: it is then made again from the issued certificates, as above. Names that were taken out come
+  back that way as long as such a certificate has not ended; look with `names` and take them out again.
+
+## What the app learns
+
+`certificates` in `/var/lib/itemlogistics-update/status.json` (readable by all) has the time of the look (`checked`), the
+lines of `status` (`served`, `warnings`) and `details` for the app: the served certificate (`issuer` is `local` or `other`,
+or null without one; `fingerprint`, `notAfter`, and at most 100 each of `dns` and `ips`), the issuing CA (`ca`), a waiting
+one with its certificate (`next`), the approved and own names and the addresses that the CA may issue for (`names`), and a
+code for each warning (`codes`: `clock`, `ca-ended`, `ca-due`, `ca-soon`, `leaf-ended`, `leaf-soon`, `renew-failed`).
+Never a key or a path. The nightly renewal brings it up to date.
+
 ## Renewal
 
 `itemlogistics-cert-renew.timer` starts `itemlogistics-cert-renew.service` every night at 02:30 plus up to 90 random
@@ -135,7 +169,7 @@ localhost only). It:
   runs, an update run is open or another certificate command holds the lock; the next night tries again;
 - renews only a served certificate the local CA issued (its issuer and signature checked against every local CA);
   an imported or other certificate is only watched;
-- renews when under 60 days are left: issue with the served names for 397 days, then the switch. So the app restarts
+- renews when under 60 days are left: issue with the served names (those [allowed](#the-approved-names)) for 397 days, then the switch. So the app restarts
   about every 11 months, at night;
 - keeps to the app's settings: with HTTPS off, or on Let's Encrypt, it changes nothing and exits 0 ("nothing to renew:
   HTTPS is off in the settings"). It asks only when a renewal is due, before it issues anything, with
@@ -161,7 +195,7 @@ Check it with `systemctl list-timers itemlogistics-cert-renew.timer` and `journa
 A CA lasts 10 years; `status` warns two years before its end. `rollover` makes CA 2 in `ca/ca-2/` (same site and
 domains unless given) and changes nothing else: CA 1 still issues, the app keeps its certificate, renewals stay with
 CA 1. `export-ca` now also writes `ca-new.crt`: put it on every device beside the current CA. Then
-`rollover --activate` issues a certificate of CA 2 (the served names unless `--dns`/`--ip` are given), switches it in
+`rollover --activate` issues a certificate of CA 2 (the served names and addresses that are [allowed](#the-approved-names) unless `--dns`/`--ip` are given), switches it in
 and lets CA 2 issue from then on; the app's `ca.crt` becomes CA 2. Devices without CA 2 warn from then on. CA 1's
 files stay; remove its certificate from the devices once everything works. A second `rollover` while one waits is
 refused.
@@ -183,12 +217,12 @@ device the new `ca.crt`.
 
 ## Locks and install.sh
 
-Every command that changes the server (`init`, `issue`, `use`, `import`, `renew-if-due`, `rollover`) refuses while
+Every command that changes the server (`init`, `issue`, `use`, `import`, `renew-if-due`, `rollover`, `names --remove`) refuses while
 `itemlogistics-update` runs or an update run is open (`itemlogistics-update resume` first): updates back up `ca/` and
 the data folder and may put them back. All but `init` also hold the update lock while they work (without waiting:
 refused when it is taken; `renew-if-due` waits or skips, see [Renewal](#renewal)). They refuse while `install.sh` runs, unless that `install.sh`
 is their own parent: that is how `install.sh` calls `init`, `issue` and `use` at its end, after its own checks and the
-app's first health. `status`, `export-ca` and `export --with-key` only read `ca/` and never refuse for this.
+app's first health. `names`, `status`, `export-ca` and `export --with-key` only read `ca/` and never refuse for this.
 
 ## Files
 
@@ -202,7 +236,8 @@ parent when it is a symbolic link, not owned by root or open to others; it creat
 | `ca.key` | CA 1's private key, PKCS#8 PEM, 0600; written first, so a second `init` stops at it |
 | `ca.crt`, `ca.pem` | CA 1's certificate, DER and PEM |
 | `ca.json` | what `init` was given (site, domains, criticality, serial, fingerprint); written last |
-| `state.json` | last issued serial, last run, the issuing CA (`active`), a waiting one (`next`), a failed renewal, a certificate that is due but not in use (`notUsed`) |
+| `state.json` | last issued serial, the serial put into use last (`inUse`), last run, the issuing CA (`active`), a waiting one (`next`), a failed renewal, a certificate that is due but not in use (`notUsed`) |
+| `names.json` | the [approved names](#the-approved-names), 0600 |
 | `ca-<n>/` | CA n of a rollover: `ca.key`, `ca.crt`, `ca.pem`, `ca.json` |
 | `issued/<serial>/` | `server.crt`, `server.key`, `https.pfx` of each issue |
 
