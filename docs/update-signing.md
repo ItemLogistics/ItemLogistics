@@ -20,7 +20,8 @@ machine and its offline backups; the repository holds public keys only.
   test builds (section 6).
 - **Trusted keys:** `server/src/update/trusted-keys.ts` has two slots, `current` (the key that signs now) and `next`
   (the key that takes over at the next rotation, or `null`). Each holds the key id and the base64 of the 32-byte
-  public key. They are compiled into `node/update.mjs`, the updater; nothing in an update file can add a key.
+  public key. They are compiled into `node/update.mjs`, the updater, and `node/server.mjs`, the server, which will
+  check an update from the browser before root does; nothing in an update file can add a key.
 - **Fingerprint:** the first 16 bytes of the SHA-256 of the public key, in hex. The tool prints it; compare it on a
   second channel when a key changes hands.
 - **The key file:** JSON with the key id, the public key, scrypt parameters (N = 2^17, r = 8, p = 1), and the PKCS#8
@@ -122,11 +123,13 @@ the new key and set `.forgejo/min-from-version` to N for N+1, as above.
 - A **test build** trusts extra test keys: `TEST_UPDATE_KEYS="test-<name>:<base64 public key> ..."` for
   `package-linux.sh` (passed on by `node-folder.sh`, which accepts only that exact form). Its updater says
   "THIS IS A TEST BUILD" on every run, and only a test build reads `IL_ROOT` (all server paths below a folder).
-  The test keys are fixed when the bundle is built: `npm run build:update` defines them as `undefined`, and only
-  `node-folder.sh` defines them again for a test build. So a normal `update.mjs` holds no name a global set before it
-  runs (`node --import`) could fill, and it never trusts a test key or reads `IL_ROOT`.
-- `release.yml` refuses a release whose committed slots are empty, and one whose packed `update.mjs` trusts a test key
-  or any key besides the committed ones (`.forgejo/scripts/check-trusted-keys.mjs`). Normal CI builds are not checked.
+  The test keys are fixed when the two bundles are built: `npm run build` defines them as `undefined`, and only
+  `node-folder.sh` defines them again for a test build. So a normal `update.mjs` or `server.mjs` holds no name a global
+  set before it runs (`node --import`) could fill, and it never trusts a test key or reads `IL_ROOT`.
+- `node update.mjs keys` and `node server.mjs keys` list the keys each of the two trusts.
+- `release.yml` refuses a release whose committed slots are empty, and one whose packed `update.mjs` or `server.mjs`
+  trusts a test key or any key besides the committed ones (`.forgejo/scripts/check-trusted-keys.mjs`). Normal CI
+  builds are not checked.
 
 ## 7. At the site
 

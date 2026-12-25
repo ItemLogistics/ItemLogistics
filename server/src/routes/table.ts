@@ -23,10 +23,11 @@ export interface RouteEntry {
     /** The names Node reads from ?handler= on this page (pages/handlers.ts) */
     readonly handlers?: readonly string[];
     /**
-     * The handler that takes a large file, for these roles ("Admin,Manager"): the front lets its body be up to maxBody
-     * bytes and sets it no clock (front/limits.ts bodyLimits). For every other request the usual limits stay (#65 step 11).
+     * The handler that takes a large file, without one the whole route, for these roles ("Admin,Manager"): the front lets its
+     * body be up to maxBody bytes and sets it no clock (front/limits.ts bodyLimits). For every other request the usual limits
+     * stay (#65 step 11).
      */
-    readonly upload?: { readonly handler: string; readonly roles: string; readonly maxBody: number };
+    readonly upload?: { readonly handler?: string; readonly roles: string; readonly maxBody: number };
     /**
      * The module the route belongs to: while it is off, the route is an empty 404 (lib/module-guard.ts). The routes about a
      * module that answer all the same have none; test/module-off.test.ts lists them with their reason.

@@ -24,15 +24,16 @@ test('release.yml runs on a pushed release tag only, never for a branch, a pull 
         assert.ok(!on.includes(word), word);
     }
     // The checks that stop a wrong tag come before the build and the upload.
-    // The signing keys are checked before the build (a real key is committed) and after it (the packed updater trusts
-    // exactly that key, no test key).
+    // The signing keys are checked before the build (a real key is committed) and after it (the packed updater
+    // and server trust exactly that key, no test key).
     const order = ['rev-list --first-parent origin/master', '[ "v${version}" = "$tag" ]',
         'run: node .forgejo/scripts/check-trusted-keys.mjs\n',
         'node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs', 'npm test',
         'package-linux.sh release', 'dump-routes.sh --check', "grep -q '^app/deploy/' ../entries.txt",
         "grep -qx 'app/system/install.sh' ../entries.txt", "grep -qx 'app/node/update.mjs' ../entries.txt",
         'tar -xzOf "$name" app/node/update.mjs > ../update.mjs',
-        'node ../.forgejo/scripts/check-trusted-keys.mjs ../update.mjs', 'publish-release.mjs'];
+        'tar -xzOf "$name" app/node/server.mjs > ../server.mjs',
+        'node ../.forgejo/scripts/check-trusted-keys.mjs ../update.mjs ../server.mjs', 'publish-release.mjs'];
     const at = order.map((needle) => workflow.indexOf(needle));
     for (const [i, position] of at.entries()) assert.ok(position > 0, `release.yml lacks ${order[i]}`);
     assert.deepEqual([...at].sort((a, b) => a - b), at, 'steps out of order');

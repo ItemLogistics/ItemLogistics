@@ -6,7 +6,7 @@
 // With Accept: application/json the restore answers 200 {"location": ...} instead of the redirect, which a script would follow by
 // itself and so load the page twice.
 //
-// One restore at a time, upload included. Once the file is here, the work goes on without the visitor (restore/run.ts) and the
+// One restore at a time, upload included, and none beside an update from the browser (hosting/busy.ts). Once the file is here, the work goes on without the visitor (restore/run.ts) and the
 // log says how it ended. A restore ends every sign-in: this device gets a new one when its account is in the restored data.
 import { closeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,6 +15,7 @@ import { HeadKeeper } from '../../audit/head-note.ts';
 import { SERVER, whoOf } from '../../audit/who.ts';
 import { databaseBytes, type SpaceProbe } from '../../db/backup.ts';
 import { scalar, type Db } from '../../db/sqlite.ts';
+import { busyWith, take } from '../../hosting/busy.ts';
 import { zoneOfPage } from '../../lib/zone.ts';
 import { errorText } from '../../log.ts';
 import { requestShell } from '../../pages/context.ts';
@@ -162,8 +163,6 @@ function forScript({ c }: Request, answer: Response): Response {
     return json;
 }
 
-let restoring = false;
-
 export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: Run; restoreBackup: Run } {
     const maxBytes = parts.maxBytes ?? MAX_BACKUP_BYTES;
 
@@ -239,12 +238,14 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
         },
 
         async restoreBackup(r) {
-            if (restoring) return forScript(r, failed('database', r.t('Another backup is being restored right now. Try again when it is done.')));
-            restoring = true;
+            const release = take('restore');
+            if (release === null) return forScript(r, failed('database', busyWith() === 'restore'
+                ? r.t('Another backup is being restored right now. Try again when it is done.')
+                : r.t('Another update or restore is under way. Try again when it is done.')));
             try {
                 return forScript(r, await restore(r));
             } finally {
-                restoring = false;
+                release();
             }
         },
     };

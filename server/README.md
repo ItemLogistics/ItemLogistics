@@ -57,10 +57,11 @@ helpers for that have `dotnet` in their name, and their tests hold what .NET ans
 A second entry, `src/update/main.ts`, becomes `dist/update.mjs` (`npm run build:update`), which ships as
 `node/update.mjs` and runs as root through `itemlogistics-update` (`docs/offline-updates.md`, sections 3 and 4). It
 imports only Node's own modules and the files of its folder, never a package (`test/update-cli.test.ts` checks that).
-The build defines `__TEST_UPDATE_KEYS__` as `undefined`, so the bundle trusts no test key; only a test build of
+The builds of both entries define `__TEST_UPDATE_KEYS__` as `undefined`, so no bundle trusts a test key; only a test build of
 `.forgejo/scripts/node-folder.sh` (`TEST_UPDATE_KEYS`) defines it again. `src/update/rules.ts` is the one copy of the
 version rules and the manifest text; the build scripts and `tools/sign-update.mjs` import it too. The keys it trusts are
-in `src/update/trusted-keys.ts`; see `docs/update-signing.md`.
+in `src/update/trusted-keys.ts`; see `docs/update-signing.md`. The server uses some of these files too:
+`src/hosting/updater.ts` tells from the updater's files whether an update can be asked for in the browser here.
 
 ## The front (`src/front`, `src/hosting`)
 

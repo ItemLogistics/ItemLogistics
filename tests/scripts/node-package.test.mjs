@@ -57,6 +57,10 @@ test('node-folder.sh takes the Node program of the pin and the package uses it',
     // keys only from TEST_UPDATE_KEYS, checked against the test key pattern before they reach the build.
     assert.match(folderScript, /grep -q 'node_modules' "\$dir\/update\.mjs" && fail/);
     assert.match(folderScript, /env -i "\$dir\/\$program" "\$dir\/update\.mjs" keys/);
+    // The server lists the same keys: a test build builds both bundles again
+    assert.match(folderScript, /for bundle in build:server build:update; do/);
+    assert.match(folderScript, /env -i "\$dir\/\$program" "\$dir\/server\.mjs" keys/);
+    assert.match(folderScript, /\[ "\$server_keys" = "\$keys" \] \|\| fail/);
     assert.match(folderScript, /grep -Eqx 'test-\[a-z0-9-\]\{1,24\}:\[A-Za-z0-9\+\/\]\{43\}='/);
     assert.match(folderScript, /cp server\/texts\/\*\.json "\$dir\/texts\/"/);
     assert.match(folderScript, /^cp -R server\/api-docs "\$dir\/api-docs"$/m, 'the page of the API document (server/src/front/api-docs.ts)');

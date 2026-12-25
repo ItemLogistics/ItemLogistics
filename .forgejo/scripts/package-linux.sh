@@ -28,7 +28,7 @@
 # of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh, with its cache and SHA256
 # check), its LICENSE, the server bundle and the updater (update.mjs) built with that same Node, and texts/*.json, so
 # nothing shipped depends on the Node of the machine that runs this; that Node also writes the manifest.
-# TEST_UPDATE_KEYS (see node-folder.sh) makes a test build whose updater trusts test keys; never for a release.
+# TEST_UPDATE_KEYS (see node-folder.sh) makes a test build whose updater and server trust test keys; never for a release.
 set -eu
 
 out=${1:?usage: package-linux.sh <outDir>}

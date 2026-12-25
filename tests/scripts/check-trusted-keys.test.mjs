@@ -1,5 +1,6 @@
 // Tests for .forgejo/scripts/check-trusted-keys.mjs, the release check of the signing keys (docs/update-signing.md):
-// a release needs a real committed key, and its packed updater must trust exactly the committed keys, never a test key.
+// a release needs a real committed key, and its packed updater and server must trust exactly the committed keys, never
+// a test key.
 // The keys are throwaway keys made here; the stand-in updaters only print key lists.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,7 +38,7 @@ test('a release needs a real key in the current slot', () => {
     }
 });
 
-test('the packed updater must trust exactly the committed keys and no test key', () => {
+test('a packed file must trust exactly the committed keys and no test key', () => {
     const committed = committedKeys({ current: a, next: b });
     compareKeys([...committed].reverse(), committed);
     const test = { keyId: 'test-p2', slot: 'test', fingerprint: '0'.repeat(32) };
@@ -46,6 +47,28 @@ test('the packed updater must trust exactly the committed keys and no test key',
     assert.throws(() => compareKeys([committed[0]], committed), /trusts \[current il-2027-1 [0-9a-f]+\], but .* has \[/);
     assert.throws(() => compareKeys([], committed), /trusts \[none\]/);
     assert.throws(() => compareKeys([{ ...committed[0], fingerprint: 'f'.repeat(32) }, committed[1]], committed), /but/);
+});
+
+test('a test key in either packed file is refused by name; without one both pass', { skip: TRUSTED_KEYS.current === null }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'check-both-'));
+    try {
+        const real = committedKeys(), test = { keyId: 'test-x', slot: 'test', fingerprint: '0'.repeat(32) };
+        const check = (updater, server) => {
+            const files = Object.entries({ 'update.mjs': updater, 'server.mjs': server }).map(([name, keys]) => {
+                writeFileSync(join(dir, name), keys.map((key) => `console.log(${JSON.stringify(JSON.stringify(key))});`).join('\n'));
+                return join(dir, name);
+            });
+            return spawnSync(process.execPath, [script, ...files], { encoding: 'utf8' });
+        };
+        assert.equal(check(real, real).status, 0);
+        for (const [name, run] of [['update.mjs', check([...real, test], real)], ['server.mjs', check(real, [...real, test])]]) {
+            assert.equal(run.status, 1, name);
+            assert.ok(run.stderr.includes(`the packed ${name} trusts the test key test-x`), run.stderr);
+        }
+        assert.match(check(real, []).stderr, /the packed server\.mjs trusts \[none\]/);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 test('the key list comes from the updater run with an empty environment', () => {

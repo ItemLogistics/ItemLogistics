@@ -58,6 +58,7 @@ asks yet. Only a newer version is taken, and after each attempt the next one may
 - A version that did not succeed here is refused. Install it with `apply --reinstall`, or run `web on`, which also ends the wait.
 - `apply` and `rollback` at the terminal wait for the end of such a run, at most 10 minutes.
 - The first update to a release that brings this is made at the terminal; then restart the app once, for the two units.
+  Settings > App Info tells an Admin when that restart is still missing, or that updates are installed at the terminal here.
 
 ## The nightly backup after the update from v26.1218.0849-il
 

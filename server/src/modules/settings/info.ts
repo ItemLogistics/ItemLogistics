@@ -1,17 +1,39 @@
 // The tab "App Info" of the Settings page (#65 step 11): the version, the addresses of the app, for an
 // admin the database file, and the button of the update check (lib/update-check.ts), which wwwroot/js/settings-info.js asks. Whether
 // there is a newer version is not known here, so nothing says it beside the version. The database file is the one that is open;
-// the .NET page wrote a fixed path.
+// the .NET page wrote a fixed path. An admin also reads where updates are installed (hosting/updater.ts), with the button of the
+// tab "Network" and its script when only a restart is missing for updates in the browser.
+import type { UpdaterState } from '../../hosting/updater.ts';
 import { localAddress, serverUrl } from '../../lib/local-address.ts';
 import { updatesAllowed } from '../../lib/update-check.ts';
-import { html } from '../../pages/html.ts';
+import { html, type Html } from '../../pages/html.ts';
 import { sheet } from '../../pages/sheet.ts';
+import { restartButton } from './network-https.ts';
 import { isAdmin } from './roles.ts';
-import type { TabContent } from './types.ts';
+import type { TabContent, View } from './types.ts';
+
+const updatesOf = (v: View): UpdaterState => (isAdmin(v.visitor) ? v.deps.host.updates?.() ?? 'dev' : 'dev');
+const offersRestart = (v: View): boolean => v.deps.app.supervised && updatesOf(v) === 'restart';
+
+/** Where updates are installed; nothing in a development tree, and nothing where they can be installed here. */
+function updatesLine(v: View): Html | '' {
+    const { t } = v.ctx.texts;
+    const line = (text: Html | string, more: Html | '' = ''): Html => html`
+            <div class="il-set-go"><span class="text-muted">${text}</span>${more}</div>`;
+    switch (updatesOf(v)) {
+        case 'none': return line(t('Updates are not installed here but where this server is managed.'));
+        case 'terminal': return line(html`${t('Updates are installed at the server:')} <code>sudo itemlogistics-update apply &lt;file&gt;</code>`);
+        case 'restart': return line(t('After the next restart of the service, updates can be installed here.'),
+            v.deps.app.supervised ? html`
+                ${restartButton(t)}` : '');
+        case 'dev': case 'ready': return '';
+    }
+}
 
 export const infoTab: TabContent = {
-    scripts: ['/js/settings-info.js'],
-    body: async ({ ctx, db, visitor, deps }) => {
+    scripts: (v) => (offersRestart(v) ? ['/js/settings-info.js', '/js/settings-network.js'] : ['/js/settings-info.js']),
+    body: async (v) => {
+        const { ctx, db, visitor, deps } = v;
         const { t } = ctx.texts;
         const { version, httpPort } = deps.app;
         const allowed = updatesAllowed(db, deps.app);
@@ -26,7 +48,7 @@ export const infoTab: TabContent = {
                 <dd><a href="${serverUrl(network, httpPort)}" target="_blank">${serverUrl(network, httpPort)}</a></dd>${isAdmin(visitor) ? html`
                 <dt>${t('Database')}</dt>
                 <dd>${deps.db!.file}</dd>` : ''}
-            </dl>${allowed ? html`
+            </dl>${updatesLine(v)}${allowed ? html`
             <div class="il-set-go">
                 <button type="button" id="btn-check-updates" class="btn il-btn" onclick="checkForUpdates()">
                     <i class="bi bi-arrow-repeat" aria-hidden="true"></i>${t('Check for Updates')}

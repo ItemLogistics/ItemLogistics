@@ -1,5 +1,5 @@
-// Settings > Network (admins only): removes the certificate and restarts the service. Loaded by the Settings page on that tab
-// only.
+// Settings (admins only): removes the certificate and restarts the service. Loaded on the tab Network, and on the tab App Info
+// while only a restart is missing for updates in the browser: there the page has the restart button, but nothing else of Network.
 function clearHttpsCert() {
     if (!confirm(t('Remove the uploaded certificate? HTTPS will be disabled.'))) return;
     var form = document.createElement('form');

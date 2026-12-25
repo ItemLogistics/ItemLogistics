@@ -13,7 +13,7 @@
     "test": "node --test \"test/!(signin-load|notify-chain|mail-plan-speed|reports-audit-speed).test.ts\" && npm run test:timing",
     "test:timing": "node --test --test-concurrency=1 test/signin-load.test.ts test/notify-chain.test.ts test/mail-plan-speed.test.ts test/reports-audit-speed.test.ts",
     "build": "npm run build:server && npm run build:update",
-    "build:server": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node26 --legal-comments=eof --outfile=dist/server.mjs",
+    "build:server": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node26 --define:__TEST_UPDATE_KEYS__=undefined --legal-comments=eof --outfile=dist/server.mjs",
     "build:update": "esbuild src/update/main.ts --bundle --platform=node --format=esm --target=node26 --define:__TEST_UPDATE_KEYS__=undefined --outfile=dist/update.mjs",
     "smoke": "node --test test/bundle.smoke.ts",
     "schema": "node src/db/schema-file.ts ../schema/sqlite/current.sql",

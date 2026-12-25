@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { apply } from './apply.ts';
 import { certCommand } from './cert.ts';
+import { keyLines } from './keys.ts';
 import { locked, refusal, resumeCommand, type Context } from './locked.ts';
 import { Log, printable } from './log.ts';
 import { layout } from './paths.ts';
@@ -74,12 +75,6 @@ async function verify(args: readonly string[], context: Context): Promise<number
     return 0;
 }
 
-function listKeys(context: Context): number {
-    for (const { keyId, slot, fingerprint } of context.keys) context.io.out(JSON.stringify({ keyId, slot, fingerprint }));
-    if (context.keys.length === 0) context.io.err('this updater trusts no signing key');
-    return 0;
-}
-
 const wrongUse = (context: Context): number => {
     context.io.err(USAGE);
     return 2;
@@ -125,7 +120,10 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
                 const l = layout(context.root);
                 return (await printStatus(l, new Log(io), printable, context.systemctl ?? systemctl(l), context.now)) ? 0 : 1;
             case 'keys':
-                return args.length === 0 ? listKeys(context) : wrongUse(context);
+                if (args.length > 0) return wrongUse(context);
+                for (const line of keyLines(context.keys)) io.out(line);
+                if (context.keys.length === 0) io.err('this updater trusts no signing key');
+                return 0;
             case 'selftest':
                 if (args.length > 0) return wrongUse(context);
                 try {

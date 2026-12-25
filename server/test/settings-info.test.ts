@@ -8,6 +8,7 @@ import { dirname } from 'node:path';
 import { test } from 'node:test';
 import { isIPv4 } from 'node:net';
 import type { HostState } from '../src/hosting/host-state.ts';
+import type { UpdaterState } from '../src/hosting/updater.ts';
 import type { AppInfo } from '../src/lib/app-info.ts';
 import { localAddress, serverUrl } from '../src/lib/local-address.ts';
 import { UPDATES_KEY } from '../src/lib/update-check.ts';
@@ -43,6 +44,38 @@ test('the button is there with a repository and the switch on; a package has no 
     };
     assert.deepEqual([await button('someone/app', null), await button('someone/app', 'true'), await button('someone/app', 'false')], [true, true, false]);
     assert.deepEqual([await button('', null), await button('', 'true'), await button('', 'false')], [false, false, false]);
+});
+
+test('where updates are installed: one line for admins, with the restart when only that is missing', async (t) => {
+    const LINES: Record<UpdaterState, readonly [string, string] | null> = {
+        dev: null, ready: null,
+        none: ['Updates are not installed here but where this server is managed.', 'Updates werden nicht hier eingespielt, sondern dort, wo dieser Server verwaltet wird.'],
+        restart: ['After the next restart of the service, updates can be installed here.', 'Nach dem nächsten Neustart des Dienstes lassen sich Updates hier einspielen.'],
+        terminal: ['Updates are installed at the server:', 'Updates werden am Server eingespielt:'],
+    };
+    const plain = settingsApp(t, { host: hostOf(APP) });
+    const tab = (page: string): string => page.slice(page.indexOf('<dl class="il-kv">'), page.indexOf('</main>'));
+    let state: UpdaterState = 'dev';
+    const host = { ...hostOf({ ...APP, supervised: true }), updates: () => state };
+    // The page of each request asks anew
+    const told = settingsApp(t, { host });
+    for (state of Object.keys(LINES) as UpdaterState[]) for (const roles of Object.values(READERS)) for (const [i, lang] of (['en', 'de'] as const).entries()) {
+        const page = await (await told.ask('?tab=info', { roles, lang })).text(), what = `${state} ${roles} ${lang}`;
+        const line = roles === 'Admin' ? LINES[state] : null;
+        for (const pair of Object.values(LINES)) if (pair !== null) assert.equal(page.includes(pair[i]!), pair === line, what);
+        assert.equal(page.includes('<code>sudo itemlogistics-update apply &lt;file&gt;</code>'), line !== null && state === 'terminal', what);
+        const restart = line !== null && state === 'restart';
+        assert.deepEqual(['onclick="restartService()"', 'id="restart-status"', assets.asset('/js/settings-network.js')].map((part) => page.includes(part)), [restart, restart, restart], what);
+        assert.ok(page.includes(assets.asset('/js/settings-info.js')), what);
+        if (line === null) assert.equal(tab(page).replace(told.file, ''), tab(await (await plain.ask('?tab=info', { roles, lang })).text()).replace(plain.file, ''), `${what}: as before`);
+    }
+});
+
+test('no button for a restart where nothing starts the server again', async (t) => {
+    const { ask } = settingsApp(t, { host: { ...hostOf(APP), updates: () => 'restart' } });
+    const page = await (await ask('?tab=info')).text();
+    assert.ok(page.includes('After the next restart of the service, updates can be installed here.'));
+    assert.ok(!page.includes('restartService') && !page.includes('settings-network.js'));
 });
 
 test('the version and the port of the server; the version is written as text', async (t) => {
