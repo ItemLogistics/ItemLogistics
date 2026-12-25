@@ -11,7 +11,8 @@ import type { Layout } from '../src/update/paths.ts';
 import { START_MS } from './helpers.ts';
 import type { TestKey } from './update-helpers.ts';
 
-// The stand-in systemctl: logs its calls; start fails for a version marked fail-start-<v>, else marks the app active,
+// The stand-in systemctl: logs its calls; start fails for a version marked fail-start-<v>, copies <state>/note-<v> into the data
+// folder as the note of the audit history, fails for one marked crash-<v>, else marks the app active,
 // copies <state>/migrate-<v> over the database (the new version's migration) and points <root>/proc/4242/exe into
 // the current release.
 const SYSTEMCTL = `#!/bin/sh
@@ -28,6 +29,8 @@ case $1 in
   daemon-reload) ;;
   start)
     [ ! -e "$S/fail-start-$v" ] || { echo "Job for itemlogistics.service failed." >&2; exit 1; }
+    [ ! -e "$S/note-$v" ] || cp "$S/note-$v" "$R/var/lib/itemlogistics/audit-head.json"
+    [ ! -e "$S/crash-$v" ] || { echo "Job for itemlogistics.service failed." >&2; exit 1; }
     touch "$S/active"
     if [ -e "$S/migrate-$v" ]; then cp "$S/migrate-$v" "$R/var/lib/itemlogistics/inventory.db"; rm -f "$R/var/lib/itemlogistics/inventory.db-wal"; fi
     mkdir -p "$R/proc/4242"; ln -sfn "$R/opt/itemlogistics/releases/$v/InventoryStore.App" "$R/proc/4242/exe" ;;

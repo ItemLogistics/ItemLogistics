@@ -13,6 +13,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { serve } from '@hono/node-server';
+import { readNote } from '../src/db/audit-head-file.ts';
 import { failed } from '../src/modules/settings/answer.ts';
 import { databaseHandlers, MAX_BACKUP_BYTES, type DatabaseParts } from '../src/modules/settings/database.ts';
 import { TABS } from '../src/modules/settings/tabs.ts';
@@ -211,6 +212,8 @@ test('a restore is in the audit history, by whoever sent it; one that is refused
     assert.deepEqual(entries().map((e) => [e['Action'], e['Username'], e['UserId'], e['Origin']]), [['HistoryStarted', 'alex', 1, 'page'], ['BackupRestored', 'alex', 1, 'page']]);
     const { values } = JSON.parse(String(entries()[0]!['Data'])) as { values: Record<string, unknown> };
     assert.equal(values['version'], 'dev');
+    // The note beside the database goes on with the restored history (audit/head-note.ts)
+    await until(() => readNote(s.file)?.hash === entries()[1]!['Hash']);
     assert.deepEqual(s.left(), []);
 });
 

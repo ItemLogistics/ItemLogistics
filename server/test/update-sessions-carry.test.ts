@@ -8,6 +8,7 @@ import { appendFileSync, chownSync, copyFileSync, existsSync, mkdirSync, readdir
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../src/db/migrator.ts';
+import { HEAD_NOTE, HEAD_NOTE_TEMP } from '../src/db/audit-head-file.ts';
 import {
     CARRY_APPLYING, CARRY_FILE, CARRY_TEMP, carryText, parseCarry, type Carry, type CarrySession,
 } from '../src/db/sessions-carry-file.ts';
@@ -297,6 +298,8 @@ test('the carry file and its other names are never part of a backup set', () => 
     assert.equal(notData(CARRY_TEMP), true);
     assert.equal(notData(CARRY_APPLYING), true);
     assert.equal(notData(`keys/${CARRY_FILE}`), false);
+    // Nor the note of the last entry of the audit history (db/audit-head-file.ts)
+    for (const name of [HEAD_NOTE, HEAD_NOTE_TEMP]) assert.equal(notData(name), true);
 });
 
 test('as root the carry file belongs to the owner of the data folder', { skip: process.getuid?.() !== 0 && 'needs root' }, async () => {

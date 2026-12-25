@@ -211,7 +211,8 @@ set's name only; every path is derived from validated values; anything else refu
 3. **Stop** `itemlogistics.service`.
 4. **Back up** into `backups/before-<to>-<UTC ts>/`: copy `inventory.db`, `-wal`, `-shm` while stopped (as
    `.forgejo/deploy/backup-db.sh`), checkpoint the copy, `PRAGMA integrity_check` (`node:sqlite`); tar the
-   rest of the data folder (sign-in keys, `https.pfx`, `local-api.key`; not `backups/`, `logs/`, `tools/`);
+   rest of the data folder (sign-in keys, `https.pfx`, `local-api.key`; not `backups/`, `logs/`, `tools/`, nor
+   `audit-head.json`, the note of the last entry of the audit history, which must not go back with the data);
    copy `ca/` and the unit files; fsync, then the `complete` marker. SQLite never opens the live DB as root. Root
    touches the data folder only while the app is stopped, never follows a link (`lstat`, `O_NOFOLLOW`; a planted
    `inventory.db -> /etc/shadow` is skipped and reported), creates files `O_EXCL|O_NOFOLLOW` + `fchown`.

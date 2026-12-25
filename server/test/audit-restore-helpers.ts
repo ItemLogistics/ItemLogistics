@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { type TestContext } from 'node:test';
 import { checkHistory, type HistoryCheck } from '../src/audit/check.ts';
 import { headSchema } from '../src/db/migrator.ts';
+import { openDb, withImmediate, type Db } from '../src/db/sqlite.ts';
 import { compareSchema, readSchema } from '../src/db/schema.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { setValue } from '../src/lib/settings.ts';
@@ -47,6 +48,24 @@ export async function sound(file: string, entries: number): Promise<void> {
         db.close();
     }
     intact(file);
+}
+
+export const inOne = <T>(file: string, work: (db: Db) => T): T => {
+    const db = openDb(file);
+    try {
+        return withImmediate(db, () => work(db));
+    } finally {
+        db.close();
+    }
+};
+/** Somebody who only has the file: without the triggers, which are as before afterwards. */
+export function tamper(file: string, sql: string): void {
+    inOne(file, (db) => {
+        const guards = db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND tbl_name LIKE 'Audit%'").all();
+        for (const { name } of guards) db.exec(`DROP TRIGGER "${String(name)}"`);
+        db.exec(sql);
+        for (const guard of guards) db.exec(String(guard['sql']));
+    });
 }
 
 /** Writes on any file, in the recorder. */

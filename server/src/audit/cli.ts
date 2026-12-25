@@ -2,16 +2,19 @@
 // file (check.ts), also of a backup that was downloaded, on another computer. It changes nothing in the data and prints one
 // JSON document: how many entries were checked, from when to when, the last one with its hash, how many older ones were deleted
 // at the end of the keep time and when, how many no longer have their values, and the first fault. With --entry also the hash of
-// the entry with that number, to compare it with one noted earlier, for what the check alone cannot see (check.ts). Like notify
+// the entry with that number, to compare it with one noted earlier, for what the check alone cannot see (check.ts). When the server
+// has noted the last entry of this file beside it (db/audit-head-file.ts), note says whether the history still has that one. Like notify
 // it runs as the user that owns the folder, never as root: also a reader makes -wal and -shm files, which the service then
 // could not open.
-// Exit codes: 0 no fault, 1 a fault, or the file could not be checked (then only stderr says something), 2 wrong use.
+// Exit codes: 0 no fault, 1 a fault, the noted entry is missing, or the file could not be checked (then only stderr says something), 2 wrong use.
 import { existsSync, statSync } from 'node:fs';
-import { dirname, isAbsolute } from 'node:path';
+import { basename, dirname, isAbsolute } from 'node:path';
 import { int, openDb, run, scalar, type Db } from '../db/sqlite.ts';
 import { errorText } from '../log.ts';
 import type { Head } from './chain.ts';
 import { checkHistory, type HistoryCheck } from './check.ts';
+import { readNote, type HeadNote } from '../db/audit-head-file.ts';
+import { isKnown, wasCut } from './head-note.ts';
 
 const USAGE = 'usage: node server.mjs audit check --db <absolute database file> [--entry <number>]';
 
@@ -33,6 +36,17 @@ function entryOf(db: Db, { entries, last }: HistoryCheck, id: number): Head | nu
     return { id, hash: String(scalar(db, 'SELECT Hash FROM AuditEntries WHERE Id = ?', int(id))) };
 }
 
+/** What the server noted beside this file; one about another file, such as the one a backup was made of, says nothing here. */
+function noteBeside(file: string, io: CliIo): HeadNote | null {
+    try {
+        const note = readNote(file);
+        return note?.file === basename(file) ? note : null;
+    } catch (error) {
+        io.err(`audit: the note of the last entry cannot be read: ${errorText(error)}\n`);
+        return null;
+    }
+}
+
 /** Runs `audit ...`; the exit code. */
 export async function auditCommand(args: readonly string[], io: CliIo = processIo): Promise<number> {
     const file = args[2], noted = args.length === 5 && args[3] === '--entry' && /^[1-9]\d*$/.test(args[4]!) ? Number(args[4]) : null;
@@ -51,6 +65,8 @@ export async function auditCommand(args: readonly string[], io: CliIo = processI
     }
     let db: Db | undefined;
     try {
+        // Read first: the server may add entries meanwhile, and the file then has more than the note, never less
+        const beside = noteBeside(file, io);
         db = openDb(file, { readOnly: true, untrusted: true });
         // One transaction, so that all reads see one state of the file; the server goes on writing meanwhile
         run(db, 'BEGIN');
@@ -59,8 +75,12 @@ export async function auditCommand(args: readonly string[], io: CliIo = processI
             return 1;
         }
         const result = await checkHistory(db, null);
-        io.out(`${JSON.stringify(noted === null ? result : { ...result, entry: entryOf(db, result, noted) }, null, 2)}\n`);
-        return result.fault === null ? 0 : 1;
+        const found = beside === null || isKnown(db, beside) || wasCut(db, beside, result);
+        io.out(`${JSON.stringify({
+            ...result, ...(noted === null ? {} : { entry: entryOf(db, result, noted) }),
+            ...(beside === null ? {} : { note: { id: beside.id, hash: beside.hash, at: beside.at, found } }),
+        }, null, 2)}\n`);
+        return result.fault === null && found ? 0 : 1;
     } catch (error) {
         io.err(`audit: ${errorText(error)}\n`);
         return 1;

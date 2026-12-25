@@ -11,6 +11,7 @@
 import { closeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { event } from '../../audit/events.ts';
+import { HeadKeeper } from '../../audit/head-note.ts';
 import { SERVER, whoOf } from '../../audit/who.ts';
 import { databaseBytes, type SpaceProbe } from '../../db/backup.ts';
 import { zoneOfPage } from '../../lib/zone.ts';
@@ -192,6 +193,7 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
         log('info', 'all data was replaced by a backup', { event: 'restore-ended', result: 'restored', user: r.visitor.id });
         // The index of the search is not in a backup: this write begins it (modules/search/keep.ts); should it fail, the next write or search does
         r.deps.db!.write(SERVER, () => undefined).catch(() => {});
+        void new HeadKeeper(r.deps.db!, deps.app.version, log).keep();
         return signedInAnew(r, own);
     }
 

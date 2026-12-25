@@ -92,6 +92,7 @@ Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
 | `inventory.db` (+ `-wal`, `-shm`) | the SQLite database |
 | `local-api.key` | the key for local admin requests (password reset) |
 | `https.pfx` | the uploaded certificate, if any |
+| `audit-head.json` | the last entry of the audit history, noted by the app ([Check the audit history](#check-the-audit-history)) |
 | `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
 | `inventory.db.bak`, `backups/` | the database as it was before the last Restore from Backup; copies of it from before a change of its tables (the newest three), and a file on its way in or out (`transfer/`); `backups/` is not in the nightly backup |
 | `logs/inventorystore/inventorystore.log` | the log file (the unit sets `COZART_LOG_DIR`) |
@@ -156,7 +157,7 @@ systemctl list-timers itemlogistics-backup.timer        # next run
 
 ```bash
 sudo systemctl stop itemlogistics
-sudo tar -xzf ~/backups/autobackups/itemlogistics-autobackup-<date>.tar.gz -C /var/lib
+sudo tar -xzf ~/backups/autobackups/itemlogistics-autobackup-<date>.tar.gz -C /var/lib --exclude=itemlogistics/audit-head.json
 cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
   /opt/itemlogistics/current/node/server.mjs migrate --for-restore --db /var/lib/itemlogistics/inventory.db
 sudo systemctl start itemlogistics
@@ -165,7 +166,9 @@ sudo systemctl start itemlogistics
 The `migrate` line ends every sign-in the archive brings back ([updating.md](updating.md#when-resume-fails), "A
 database put back by hand"). It refuses a file that is no intact backup, also one without a user, and leaves it
 as it is. Unlike a restore in the app it keeps nothing of the data before: the HTTPS settings are those of the archive, as
-is `https.pfx`, and the audit history ends where the archive was made. Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal`
+is `https.pfx`, and the audit history ends where the archive was made. With the module "Audit History" on, the next start writes the entry
+`HistoryGap`, which says how far the history went before. For that `audit-head.json` of the data folder has to stay, so the `tar`
+line leaves out the one of the archive. Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal`
 file would be missing.
 
 ### Check the audit history
@@ -191,6 +194,7 @@ user who owns the folder of the file. It prints:
 | `shortened` | how many older entries were deleted at the end of a keep time, and when the last time; `null`: none |
 | `erased` | how many entries no longer have their values, because the client or account they were about was deleted, or the client whose machine it was |
 | `fault` | `null`, or the first fault: the number of the entry (`id`) and the `kind` |
+| `note` | only when `audit-head.json` for this file lies beside it: the noted entry (`id`, `hash`, `at`), and in `found` whether the history still has it, or says itself why not |
 | `entry` | only with `--entry <number>`: that number and its check value; `null` when it is not among the entries checked without a fault |
 
 | `kind` | Meaning |
@@ -200,8 +204,8 @@ user who owns the folder of the file. It prints:
 | `values-changed`, `values-missing` | the old and new values of this entry were changed or are gone |
 | `cut` | older entries were deleted, and the history does not say so; the number is that of the first entry left |
 
-The check stops at the first fault, as the entries behind it cannot be judged. The exit code is 0 without a fault, 1 with one
-or when the file could not be checked, 2 for wrong use.
+The check stops at the first fault, as the entries behind it cannot be judged. The exit code is 0 without a fault, 1 with one,
+with a noted entry that is not found or when the file could not be checked, 2 for wrong use.
 
 The check values hold no secret, so there are things the check alone cannot see. Somebody who can write to the database file
 can make the check values fit again after
@@ -210,7 +214,21 @@ can make the check values fit again after
 - changing an entry, up to writing the whole history anew,
 - adding entries at the end, also ones that say that older entries were deleted or that values were erased.
 
-So note the number and the check value of `last` in another place now and then. To compare a note later, add its number to the
+The app itself watches the end of the history. It notes the last entry in `audit-head.json` in the data folder: at the start, once a
+minute when there is a new one, after a restore and when it stops. Before it notes a newer one, the history must still have the
+noted one. If it does not, because entries were cut off, an older database was put back or a rollback went back to older data, the
+history gets the entry `HistoryGap` with the number that was expected and the last one that was there, and the log the warning
+`audit-gap`. After a rollback the entry also names the backup set that has the missing entries. They are not taken over, as everything
+else of that time is gone too. When one of the triggers that keep the entries from being changed was missing, the start makes it again, and the
+entry `HistoryUnprotected` says so. While the module is off none of this is recorded; it is once the module is on again.
+
+This has limits: somebody who can write to the data folder can change the note as well. Without `audit-head.json`, or with one that
+cannot be read, the app has nothing to compare. It then logs the warning `audit-note` and begins a new one. A folder has one such note:
+when it is about another database file in the same folder, the app logs `audit-note` too, leaves the note and does not watch the end.
+
+At every start and once a day the app also writes the number and the check value of the last entry into its log and so into the journal
+(`sudo journalctl -u itemlogistics | grep audit-head`). Sent to another computer, the journal is a note that nobody can change on
+this server. Or note the number and the check value of `last` in another place now and then. To compare a note later, add its number to the
 command, for example `--entry 500`, and look at `fault` and `entry`:
 
 - No fault and the noted check value: the entries up to this number are the ones of that time. The note says nothing about
@@ -286,7 +304,7 @@ archive](#restore-an-archive):
 ```bash
 sudo systemctl stop itemlogistics
 sudo ln -sfn releases/<old version> /opt/itemlogistics/current
-sudo tar -xzf ~/backups/before-update/itemlogistics-autobackup-<date>.tar.gz -C /var/lib
+sudo tar -xzf ~/backups/before-update/itemlogistics-autobackup-<date>.tar.gz -C /var/lib --exclude=itemlogistics/audit-head.json
 # here the migrate line of Restore an archive, unless <old version> is v26.1218.0849-il or older (it has none)
 sudo systemctl start itemlogistics
 ```

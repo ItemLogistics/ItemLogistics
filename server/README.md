@@ -34,7 +34,7 @@ properties), and imports name the `.ts` file.
 | `pages/` | the page kit and the frame of the pages ([docs/pages.md](docs/pages.md)) |
 | `stock/` | the rules of the bookings, the items and numbers; every write of the stock but those of the kits, the maintenance and the number templates |
 | `signin/`, `accounts/` | sign-ins, passwords and the pages for them; the accounts |
-| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to, what is erased from it when a client or an account is deleted (`erase.ts`), which settings are in it with their value (`setting-values.ts`: only those known to be harmless), its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)), the recorder every write runs in, and the events that change no recorded row (`events.ts`: sign-ins, exports, a backup, a restart; `updated.ts`: another version of the server); it records only while the module `audit` is on, whose manifest is in `modules/audit` |
+| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to, what is erased from it when a client or an account is deleted (`erase.ts`), which settings are in it with their value (`setting-values.ts`: only those known to be harmless), its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)), the recorder every write runs in, and the events that change no recorded row (`events.ts`: sign-ins, exports, a backup, a restart; `updated.ts`: another version of the server), and the note of the last entry beside the database, which shows that the end of the history is missing (`head-note.ts`); it records only while the module `audit` is on, whose manifest is in `modules/audit` |
 | `notify/` | the queue of the pushes, webhooks and mails, and what sends them |
 | `lib/` | helpers: answers, dates, numbers, the calls to other servers (`outbound/`) |
 | `db/`, `restore/` | the tables and their migrations; backup and restore |
@@ -44,7 +44,7 @@ properties), and imports name the `.ts` file.
 items), `stock` (the routes of the bookings and items), `clients`, `terminal`, `public-view`, `reports`,
 `labels` (the label sizes), `settings`, `kits`, `maintenance` (with the vendors), `numbers` (the number templates), `jobs`, `email` (the mail
 server and who gets mails), `webhooks` (their endpoints), `cost`, `forecast`, `lookup` (product data), `sds` (safety data sheets),
-`public-api`, `search` (the full-text search), `audit` (the switch of the audit history, and what its report reads and says: `read.ts`, `describe.ts`; the page is in `reports`) and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
+`public-api`, `search` (the full-text search), `audit` (the switch of the audit history, and what its report reads and says: `read.ts`, `describe.ts`, `itself.ts`; the page is in `reports`) and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
 of each names its settings, from which `settings/module-screen.ts` makes its screen under Settings > Modules; the part written by
 hand is its `panel.ts`, and a tab of its own on that page its `tab.ts`. The rules the APIs share, the online lookups and
 a benchmark: [docs/simple-apis.md](docs/simple-apis.md).
@@ -353,7 +353,8 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   with nothing to do reads no more than the schema (no integrity check, which reads the whole file); `--check` runs the
   check and names damage in a warning (`damaged`). Views and triggers are dropped before a rebuild and made again from
   their text after it. A trigger of the audit history that is missing or changed is made again at the next start, with a
-  backup first (event `audit-triggers-repaired`).
+  backup first (event `audit-triggers-repaired`); the row `audit.triggers-repaired` in `NodeState` tells the server to write the
+  entry `HistoryUnprotected`.
 - **The index of the search** is made of the other tables, so it can be thrown away at any time: a restore, an update of the
   words (`VERSION` in `modules/search/keep.ts`) and damage of its content make it empty, and the server fills it again in small
   steps while bookings go on. Damage of a page counts as damage of the data, also in the index, as a table can have the same
@@ -435,6 +436,10 @@ Before that it puts the history of the data in use into the prepared backup (`sr
 backup is an older state of the same data, else its entries behind those of the backup, as taken over. Such an entry has
 `TakenFrom`, its number and hash from before, and its Ids are those of other data: whatever finds entries by an Id asks for
 `TakenFrom IS NULL`. `BackupRestored` says who restored, which of these it was, and how many entries were added.
+The server notes the last entry in `<data folder>/audit-head.json` (`src/audit/head-note.ts`; a backup set never puts it back with the data) and replaces
+the note only once the history still has that entry; else it writes `HistoryGap`. The updater's `rollback` with data adds the name of the
+backup set that has the newer entries (`src/update/audit-note.ts`), and keeps the note of before in that set, for when the
+rollback fails and that data comes back.
 These checks keep it so:
 
 ```bash

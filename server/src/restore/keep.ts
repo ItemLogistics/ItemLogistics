@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { OWN_TABLE } from '../audit/things.ts';
+import { REPAIRED_KEY } from '../db/audit-guard.ts';
 import { all, ident, int, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
 import { certificateFit, certPath, readCertificate } from '../hosting/cert-file.ts';
 import { httpsSettings } from '../hosting/settings.ts';
@@ -156,6 +157,9 @@ export function keepFromLive(copy: Db, live: string, newLocations: boolean, log:
                 keepHistorySwitch(copy);
                 return keepServerSettings(copy);
             })));
+            // Its entry waits while the module is off (audit/head-note.ts); it is about the history that stays
+            step('that the protection of the audit history was made again', () => void run(copy,
+                'INSERT OR REPLACE INTO main.NodeState (Key, Value) SELECT Key, Value FROM live.NodeState WHERE Key = ?', REPAIRED_KEY));
         } finally {
             run(copy, 'DETACH DATABASE live');
         }

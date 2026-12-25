@@ -199,6 +199,8 @@ test('a start makes a dropped, a changed and a moved trigger again, says so and 
     const repaired = result.lines.filter((l) => String(l['event']).endsWith('-repaired'));
     assert.deepEqual(repaired, [{ level: 'warn', event: 'audit-triggers-repaired',
         objects: 'trigger TR_AuditCuts_Delete, trigger TR_AuditEntries_Update, trigger TR_AuditValues_Delete' }]);
+    // For the entry that the server makes of it (audit/head-note.ts)
+    withDb(file, (db) => assert.equal(db.prepare("DELETE FROM NodeState WHERE Key = 'audit.triggers-repaired'").run().changes, 1));
     assert.deepEqual(digestOf(file), was);
     refuses(file, ['UPDATE AuditEntries SET Id = 9 WHERE Id = 5', 'DELETE FROM AuditValues']);
     assert.ok(migrateIn(file).lines.some((l) => l['event'] === 'up-to-date'));

@@ -14,6 +14,7 @@ import { clockTime, today } from '../../lib/zone.ts';
 import { shortDate } from '../../pages/dates.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import { pictogramNames } from '../inventory/pictograms.ts';
+import { aboutItself } from './itself.ts';
 import { KINDS, type Kind } from './kinds.ts';
 import type { Names } from './names.ts';
 import type { EntryHead, From, HistoryRow } from './read.ts';
@@ -254,7 +255,12 @@ export class Describer {
         for (const row of rows) if (row['table'] !== own) yield* this.#row(entry, row, secret);
         if (unlinked > 0) yield () => sentence(tn(unlinked, '{0} checkout no longer points to it', '{0} checkouts no longer point to it'));
         if (erased !== null) yield () => sentence(tn(erased, 'The values of {0} entry were erased', 'The values of {0} entries were erased'));
-        for (const [name, value] of Object.entries(events)) if (!isEmpty(value) && !(Array.isArray(value) && value.length === 0)) yield () => this.#fact(entry, name, value);
+        for (const [name, value] of Object.entries(events)) {
+            if (isEmpty(value) || (Array.isArray(value) && value.length === 0)) continue;
+            const said = entry.type === 'Server' ? aboutItself(entry.action, events, name, { t, time: (when) => this.#time(when), sum: (hash) => this.#sum(hash) }) : undefined;
+            if (said === undefined) yield () => this.#fact(entry, name, value);
+            else if (said !== null) yield () => ('sentence' in said ? sentence(said.sentence) : { field: said.field, old: null, now: said.now, told: `${said.field}: ${said.now}` });
+        }
         for (const name of Object.keys(hidden)) yield () => sentence(t('{0} (the value is not kept)', this.#factName(name)));
     }
 
@@ -356,8 +362,12 @@ export class Describer {
     /** The beginning of a text that was too long to keep, and what tells it from another one with the same beginning. */
     #cut(beginning: string, { length, sha256 }: Fields): string {
         if (!Number.isSafeInteger(length) || typeof sha256 !== 'string') return this.#short(`${beginning}…`);
-        const sum = this.#o.plainTimes === true ? sha256 : sha256.slice(0, 12);
-        return `${this.#short(beginning).replace(/…$/, '')}… (${this.#o.texts.t('{0} characters, check value {1}', length as number, sum)})`;
+        return `${this.#short(beginning).replace(/…$/, '')}… (${this.#o.texts.t('{0} characters, check value {1}', length as number, this.#sum(sha256))})`;
+    }
+
+    /** A check value: all of it for a file, else enough to compare it. */
+    #sum(hash: string): string {
+        return this.#o.plainTimes === true ? hash : hash.slice(0, 12);
     }
 
     #day(value: unknown): string {

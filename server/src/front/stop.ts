@@ -20,7 +20,7 @@ export function endProcess(code: number, resources: () => readonly string[] = ()
 
 export interface Running {
     readonly listeners: Pick<Listeners, 'close' | 'closeIdleConnections' | 'closeAllConnections'>;
-    readonly parts: Pick<Parts, 'stop'>;
+    readonly parts: Pick<Parts, 'stop' | 'ended'>;
     /** Closes the connection that was held open (lib/db-access.ts holdOpen) */
     closeDatabase(): void;
 }
@@ -40,6 +40,8 @@ export async function stopServer({ listeners, parts, closeDatabase }: Running, r
     await closed;
     clearTimeout(cut);
     clearTimeout(late);
+    // What the last requests wrote after the stop of the parts
+    parts.ended();
     // The other connections live only as long as their work, so this is the last one
     try {
         closeDatabase();

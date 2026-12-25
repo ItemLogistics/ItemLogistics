@@ -2,6 +2,7 @@
 // for the resume unit through Env.record, state.ts), starting a release and checking it, going back to a release with
 // a backup set (docs/offline-updates.md, section 4.4, steps 6 and 8; the sign-ins of the data it replaces are carried
 // into it, sessions-carry.ts) and finishing step 7.
+import { putNoteBack } from './audit-note.ts';
 import type { TrustedKey } from './keys.ts';
 import type { Log } from './log.ts';
 import type { Layout } from './paths.ts';
@@ -137,6 +138,7 @@ export async function putBack(env: Env, back: Back): Promise<void> {
     }
     if (back.restoreData && back.set) {
         await restoreCarrying(l, back.set, 'live', log);
+        await putNoteBack(l, back.set, log);
         log.info(`restored the data of ${back.set.name} (sha256 checked)`);
     }
 }
