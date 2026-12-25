@@ -41,7 +41,7 @@ ${g.steps([
 ${g.part(null, 'Counting what was used')}
 <p>Often a part of the consumables comes back unused. The app can ask for it when a kit is returned, and put the rest back into stock. An Admin switches this on:</p>
 ${g.steps([
-    html`Go to ${g.path('Settings', 'Modules')} and click the gear beside ${g.w('Kits & Bundles')}.`,
+    html`Go to ${g.path('Settings', 'Modules')} and click ${g.w('Configure')} (the gear) beside ${g.w('Kits & Bundles')}.`,
     html`Switch on ${g.w('Reconcile consumables at check-in')}.`,
     'Choose whether the used or the unused pieces are counted, and save.',
 ])}

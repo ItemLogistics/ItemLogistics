@@ -27,8 +27,8 @@ ${g.steps([
     html`Gibt es etwas zu vermerken, neben dem Eintrag in ${g.w('Notes')} schreiben.`,
     html`Auf ${g.w('Check In')} klicken.`,
 ])}
-<p>Was überfällig ist, lässt sich auch auf der Seite ${g.see('dashboard', g.w('Dashboard'))} zurückgeben, mit der Schaltfläche in der Zeile. Kommt nur ein Teil der Stücke zurück, hilft ${g.see('scan-several')}. Ein Artikel, der erst geprüft werden muss, kann an ${g.see('check-places', 'einem Prüfplatz')} warten. ${g.w('OK, back to stock')} gibt ihn wieder frei.</p>
-<p>Wurde ${g.w('Check In')} aus Versehen angeklickt, gleich in der Meldung auf ${g.w('Undo')} klicken. Die Meldung verschwindet nach wenigen Sekunden. Nach einer Rückgabe auf der Seite ${g.w('Dashboard')} bleibt die Schaltfläche in der Zeile, solange die Seite offen ist, höchstens zehn Minuten. Bei Teilen eines Kits gibt es kein ${g.w('Undo')}. Im Scan-Fenster und am ${g.w('Terminal')} gibt es das nur bei einem Stück mit Seriennummer.</p>
+<p>Was überfällig ist, lässt sich auch auf der Seite ${g.see('dashboard', g.w('Dashboard'))} zurückgeben, mit der Schaltfläche in der Zeile. Kommt nur ein Teil der Stücke zurück, siehe ${g.see('scan-several')}. Ein Artikel, der erst geprüft werden muss, kann an ${g.see('check-places', 'einem Prüfplatz')} warten. ${g.w('OK, back to stock')} gibt ihn wieder frei.</p>
+<p>Wurde ${g.w('Check In')} aus Versehen angeklickt, gleich in der Meldung auf ${g.w('Undo')} klicken. Die Meldung verschwindet nach wenigen Sekunden. Nach einer Rückgabe auf der Seite ${g.w('Dashboard')} bleibt die Schaltfläche in der Zeile, solange die Seite offen ist, höchstens 10 Minuten. Bei Teilen eines Kits gibt es kein ${g.w('Undo')}. Im Scan-Fenster und am ${g.w('Terminal')} gibt es das nur bei einem Stück mit Seriennummer.</p>
 
 ${g.part(null, 'Wenn etwas verloren geht')}
 <p>Kommt ein Artikel nicht zurück, klickt ein Administrator oder Manager neben der Ausleihe auf ${g.w('Mark Lost')}. Die Stücke wechseln dann von ${g.w('Active Checkouts')} zu ${g.w('Lost Items')}. Danach gibt es zwei Möglichkeiten:</p>

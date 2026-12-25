@@ -1,6 +1,5 @@
-// The user guide in both languages (#200), a file for each chapter. A chapter without a German text is null; it is shown in English.
-import type { ChapterText, GuideText } from '../parts.ts';
-import type { ChapterKey } from '../sections.ts';
+// The user guide in both languages (#200), a file for each chapter. Both have every chapter and every section, or this does not compile.
+import type { GuideText } from '../parts.ts';
 import { start } from './en/start.ts';
 import { start as startDe } from './de/start.ts';
 import { overview } from './en/overview.ts';
@@ -42,7 +41,7 @@ export const LEAD = {
 
 export const en: GuideText = { start, overview, scan, booking, terminal, items, places, kits, numbers, reports, modules, people, connect, messages, network, server };
 
-export const de: { readonly [K in ChapterKey]: ChapterText<K> | null } = {
+export const de: GuideText = {
     start: startDe, overview: overviewDe, scan: scanDe, booking: bookingDe, terminal: terminalDe, items: itemsDe,
     places: placesDe, kits: kitsDe, numbers: numbersDe, reports: reportsDe, modules: modulesDe, people: peopleDe,
     connect: connectDe, messages: messagesDe, network: networkDe, server: serverDe,

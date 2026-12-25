@@ -38,7 +38,7 @@ ${g.part(null, 'Anmelden')}
 ${g.part(null, 'HTTPS ist nötig')}
 <p>Handys und Tablets installieren Apps und öffnen die Kamera nur bei einer Adresse, die mit <code>https://</code> beginnt. Mit <code>http://</code> funktionieren die Seiten, aber ${g.w('Install as app')} nennt nur, was fehlt. Ein Administrator kann HTTPS auf zwei Wegen einrichten:</p>
 <ul>
-    <li>${g.see('remote-access', 'Ein Reverse Proxy')} vor dem Server, der das Zertifikat hat</li>
+    <li>${g.see('remote-access', 'Ein Reverse-Proxy')} vor dem Server, der das Zertifikat hat</li>
     <li>${g.see('custom-https')}, mit einem Zertifikat in ItemLogistics selbst</li>
 </ul>
 
@@ -47,12 +47,12 @@ ${g.steps([
     'ItemLogistics auf dem Handy oder Tablet öffnen und anmelden.',
     html`Unten rechts auf ${g.w('Menu')} tippen. Auf einem breiten Bildschirm oben rechts auf das Personensymbol tippen.`,
     html`Auf ${g.w('Install as app')} tippen.`,
-    'Dem Dialog für das Gerät folgen:',
+    'Den Schritten für das Gerät folgen:',
 ])}
 <ul>
     <li><strong>Android:</strong> Das Handy fragt sofort. Auf ${g.w('Install')} tippen.</li>
     <li><strong>iPhone und iPad (Safari):</strong> Auf <strong>Teilen</strong> tippen, <strong>Zum Home-Bildschirm</strong> wählen, dann ${g.w('Add')}. Auf neueren iPhones steht Teilen im Menü <strong>⋯</strong>.</li>
-    <li><strong>Computer:</strong> Der Dialog zeigt einen QR-Code. Den Code mit der Kamera des Handys scannen und die App dort installieren. In Chrome und Edge installiert ${g.w('Install')} die App auf dem Computer selbst.</li>
+    <li><strong>Computer:</strong> Das Fenster zeigt einen QR-Code. Den Code mit der Kamera des Handys scannen und die App dort installieren. In Chrome und Edge installiert ${g.w('Install')} die App auf dem Computer selbst.</li>
 </ul>
 <p>In der installierten App fehlt dieser Eintrag. Das ${g.see('terminal', g.w('Terminal'))} lässt sich als eigene App installieren: auf dem Tablet öffnen, dann das Menü des Browsers benutzen.</p>
 <p>Unter Android bietet ein langer Druck auf das Symbol ${g.w('Scan')}, ${g.w('Terminal')} und ${g.w('Inventory')} an. Betrachter bekommen das ${g.w('Terminal')} nicht.</p>

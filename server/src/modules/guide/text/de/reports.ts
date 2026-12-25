@@ -51,7 +51,7 @@ ${g.steps([
 
 ${g.part(null, 'Drucken und als Datei speichern')}
 <p>${g.w('Print')} druckt die gefilterte Liste mit allen Seiten. Der gesetzte Filter steht darüber.</p>
-<p>${g.w('Export CSV')} speichert die Liste als Datei für eine Tabellenkalkulation. Den Knopf gibt es bei ${g.w('Checked Out')}, ${g.w('Lost Items')} und ${g.w('Jobs')}. Bei ${g.w('Lost Items')} ändert das Suchfeld die Datei nicht. Die übrigen Berichte haben ${g.w('Export inventory (CSV)')}. Damit werden immer alle Artikel gespeichert, siehe ${g.see('csv')}.</p>
+<p>${g.w('Export CSV')} speichert die Liste als Datei für eine Tabellenkalkulation. Die Schaltfläche gibt es bei ${g.w('Checked Out')}, ${g.w('Lost Items')} und ${g.w('Jobs')}. Bei ${g.w('Lost Items')} ändert das Suchfeld die Datei nicht. Die übrigen Berichte haben ${g.w('Export inventory (CSV)')}. Damit werden immer alle Artikel gespeichert, siehe ${g.see('csv')}.</p>
 
 ${g.part(null, 'Die Berichte ausschalten')}
 <p>Ein Administrator kann die Berichte unter ${g.path('Settings', 'Modules', 'Reports')} ausschalten. Dann verschwinden alle Berichte, auch der Export des Inventars und die Etiketten. Gelöscht wird nichts, und das Protokoll läuft weiter. Die Übersicht zeigt weiterhin die letzten Einträge, das Fenster eines Kunden seine Ausleihen.</p>`,

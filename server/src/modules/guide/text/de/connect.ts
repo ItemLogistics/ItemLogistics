@@ -21,13 +21,13 @@ ${g.part(null, 'Die Ereignisse')}
 ${g.table(['Ereignis', 'Wann es gesendet wird'], [
     [html`<code>item.checkout</code>`, 'Etwas wurde ausgeliehen oder eine Rückgabe rückgängig gemacht'],
     [html`<code>item.checkin</code>`, 'Etwas wurde zurückgegeben'],
-    [html`<code>item.lost</code>, <code>item.found</code>`, 'Etwas wurde als verloren oder wiedergefunden gemeldet'],
+    [html`<code>item.lost</code>, <code>item.found</code>`, 'Etwas wurde als verloren oder gefunden gemeldet'],
     [html`<code>item.writtenoff</code>`, 'Etwas Verlorenes wurde abgeschrieben'],
     [html`<code>item.consumed</code>, <code>item.restocked</code>`, 'Bestand wurde verbraucht oder aufgefüllt'],
     [html`<code>item.lowstock</code>`, 'Nach einem Verbrauch ist die Mindestmenge erreicht oder unterschritten. Kommt bei jedem weiteren Verbrauch wieder'],
     [html`<code>item.created</code>, <code>item.updated</code>, <code>item.deleted</code>`, 'Ein Artikel wurde angelegt, geändert oder gelöscht'],
 ])}
-<p>Beim Ausgeben und Zurücknehmen eines Kits kommen nur <code>item.consumed</code> und <code>item.restocked</code>, für die Verbrauchsartikel darin.</p>
+<p>Beim Ausleihen und Zurückgeben eines Kits kommen nur <code>item.consumed</code> und <code>item.restocked</code>, für die Verbrauchsartikel darin.</p>
 
 ${g.part(null, 'Was in einer Nachricht steht')}
 <p>Jede Nachricht ist ein <code>POST</code> mit JSON. <code>event</code> ist der Name des Ereignisses, <code>timestamp</code> die Zeit, und <code>data</code> enthält die Einzelheiten. Wurde ein ${g.see('serial-numbers', 'Stück mit Seriennummer')} gebucht, steht in <code>data</code> auch <code>serialNumber</code>. Nach einer rückgängig gemachten Rückgabe steht dort <code>"undone": true</code>.</p>
@@ -51,7 +51,7 @@ ${g.part(null, 'Wenn der Empfänger nicht antwortet')}
 <p>Über die API können andere Systeme den Bestand der Verbrauchsartikel lesen und Verbrauch buchen, zum Beispiel eine Waage oder ein Skript. Mehrwegartikel und Kits gibt es dort nicht. Nur Administratoren richten die API ein.</p>
 
 ${g.part(null, 'Einen Schlüssel anlegen')}
-<p>Jedes System braucht einen Schlüssel. Hat jedes seinen eigenen, lässt sich einer abschalten, ohne die anderen zu stören.</p>
+<p>Jedes System braucht einen Schlüssel. Hat jedes seinen eigenen, lässt sich einer ausschalten, ohne die anderen zu stören.</p>
 ${g.steps([
     html`${g.path('Settings', 'Modules', 'Public API')} öffnen und auf ${g.w('Configure')} (das Zahnrad) klicken.`,
     html`Unter ${g.w('Create key')} einen Namen eingeben, zum Beispiel „Küchenwaage“, und auf ${g.w('Create')} klicken.`,
@@ -63,7 +63,7 @@ ${g.part(null, 'Die Schlüssel verwalten')}
 <ul>
     <li>${g.w('Last used')} zeigt, welche Schlüssel noch in Gebrauch sind.</li>
     <li>${g.w('Rotate: issue a new key')} (die runden Pfeile) ersetzt einen Schlüssel. Die App fragt, wie viele Stunden der alte noch gelten soll. Bei 0 gilt er sofort nicht mehr.</li>
-    <li>${g.w('Disable')} (das Pausezeichen) schaltet einen Schlüssel ab, ${g.w('Enable')} (das Startzeichen) schaltet ihn wieder ein.</li>
+    <li>${g.w('Disable')} (das Pausezeichen) schaltet einen Schlüssel aus, ${g.w('Enable')} (das Startzeichen) schaltet ihn wieder ein.</li>
     <li>${g.w('Delete')} (der Papierkorb) entfernt ihn endgültig.</li>
 </ul>
 
@@ -77,7 +77,7 @@ ${g.part(null, 'Fehlermeldungen')}
 <p>Ein Fehler kommt mit einem Code und einem Satz auf Englisch.</p>
 ${g.table(['Code', 'Bedeutung'], [
     [html`<code>MISSING_API_KEY</code>, <code>INVALID_API_KEY</code>`, 'Der Schlüssel fehlt oder ist falsch'],
-    [html`<code>API_KEY_DISABLED</code>`, 'Der Schlüssel ist abgeschaltet'],
+    [html`<code>API_KEY_DISABLED</code>`, 'Der Schlüssel ist ausgeschaltet'],
     [html`<code>API_DISABLED</code>`, 'Das Modul ist ausgeschaltet'],
     [html`<code>ITEM_NOT_FOUND</code>`, 'Es gibt keinen Verbrauchsartikel mit dieser ID oder SKU'],
     [html`<code>NOT_CONSUMABLE</code>`, 'Der Artikel ist ein Mehrwegartikel oder ein Kit'],

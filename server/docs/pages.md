@@ -41,6 +41,26 @@ each as one whole page (`fingerprints.mjs`, `whole: true`).
 A change of a page changes its records. Such an answer gets an entry in `tests/contract/changes.mjs` and is recorded again in the
 same change; every other record stays equal.
 
+## The user guide
+
+`/UserGuide` (`src/modules/guide/page.ts`) is one page with every chapter. A pull request that changes what the guide describes
+changes the guide too, in both languages.
+
+- **The text** of a chapter is two files: `src/modules/guide/text/en/<chapter>.ts` and `text/de/<chapter>.ts`. Write the English
+  section first, then the German one from it. It is not in `texts/de.json`.
+- **What a text is made of** is in `parts.ts`: `g.steps`, `g.table`, `g.note`, `g.code` and so on, beside plain `<p>` and `<ul>`.
+  The name of a button, field, page or state is always `g.w('Check Out')`, the way to a page `g.path('Settings', 'Users')`. Both come
+  from the text catalog in the language of the guide, so the guide and the buttons cannot differ. Take the key from the page that shows
+  it: "Restock" is an entry of the activity log, the button is "Refill". A word that stands in a file, such as a heading of a CSV
+  file, is `g.file('Name')` and is never translated. A link to another section is `g.see('kits')`.
+- **A new section** is one line in `sections.ts` (its address, icon and, if it needs them, modules) and its text in both files. Without
+  one of the two it does not compile. An address stays as it is: mails and labels hold it.
+- **The German text** is neutral, without "Du" and "Sie", and has at most 25 words in a sentence. The same thing has the same word in every
+  chapter, for example Schaltfläche, Reiter, Scan-Fenster, Handy, fester Platz, am Terminal.
+- **The checks:** `test/guide-text.test.ts` compares both languages (headings, tables, steps, commands, notes, links, names of buttons) and
+  finds a button the app no longer has. `test/guide-page.test.ts` checks the page. `tests/e2e/t-guide.mjs` opens it in a browser. A changed
+  text changes no record of the contract test, which leaves the text out.
+
 ## No catch-all
 
 The parameters of a pattern are `{name}` or `{name:int}`. The app has no catch-all, and `test/routes-table.test.ts` refuses one: it

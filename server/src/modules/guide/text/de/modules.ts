@@ -11,16 +11,16 @@ export const modules: ChapterText<'modules'> = {
 ${g.steps([
     html`${g.path('Settings', 'Modules')} öffnen.`,
     'Auf den Schalter des Moduls klicken. Er wirkt sofort.',
-    html`Manche Module haben eigene Einstellungen. Dafür neben dem Schalter auf ${g.w('Configure')} (das Zahnrad) klicken. Den Knopf gibt es, solange das Modul eingeschaltet ist.`,
+    html`Manche Module haben eigene Einstellungen. Dafür neben dem Schalter auf ${g.w('Configure')} (das Zahnrad) klicken. Die Schaltfläche gibt es, solange das Modul eingeschaltet ist.`,
 ])}
-${g.note('Wird ein Modul ausgeschaltet, verschwinden seine Knöpfe und Seiten. Gespeicherte Daten werden nicht gelöscht. Nach dem Einschalten ist alles wieder da.')}
-${g.table(['Modul', 'Wofür es da ist', 'Anfangs eingeschaltet'], [
+${g.note('Wird ein Modul ausgeschaltet, verschwinden seine Schaltflächen und Seiten. Gespeicherte Daten werden nicht gelöscht. Nach dem Einschalten ist alles wieder da.')}
+${g.table(['Modul', 'Wofür es da ist', 'Am Anfang eingeschaltet'], [
     [g.see('safety-data-sheets', g.w('Safety Data Sheets')), 'Gefahrenhinweise zu Chemikalien', g.no],
     [g.see('cost-valuation', g.w('Cost & Valuation')), 'Preise der Artikel und Wert des ganzen Bestands', g.no],
     [g.see('forecasting', g.w('Consumption Forecasting')), 'Wann Verbrauchsartikel leer sind', g.no],
     [g.see('webhooks', g.w('Webhooks & Integrations')), 'Nachrichten an andere Systeme, wenn etwas passiert', g.no],
     [g.see('public-api', g.w('Public API')), 'Andere Systeme lesen den Bestand und buchen Verbrauch', g.no],
-    [g.see('kits', g.w('Kits & Bundles')), 'Mehrere Artikel zusammen ausgeben', g.no],
+    [g.see('kits', g.w('Kits & Bundles')), 'Mehrere Artikel zusammen ausleihen', g.no],
     [g.see('job-numbers', g.w('Job Numbers')), 'Für welchen Auftrag etwas ausgeliehen oder verbraucht wurde', g.no],
     [g.see('number-templates', g.w('Number Templates')), 'Nummern für Kunden und Artikel, die von selbst weiterzählen', g.no],
     [g.see('maintenance', g.w('Maintenance')), 'Wann ein Artikel zur Wartung muss und was gerade dort ist', g.no],
@@ -54,11 +54,11 @@ ${g.steps([
 ${g.part(null, 'Einem Artikel Bild und Angaben geben')}
 ${g.steps([
     html`Den Artikel öffnen und auf ${g.w('Edit')} (den Stift) klicken.`,
-    html`Auf der Registerkarte ${g.w('Details')} auf die Lupe neben ${g.w('SKU / Barcode')} klicken.`,
+    html`Auf dem Reiter ${g.w('Details')} auf die Lupe neben ${g.w('SKU / Barcode')} klicken.`,
     html`Beim richtigen Produkt auf ${g.w('Use This')} klicken. Es erscheint ${g.w('Product matched')}. Der Name des Artikels wird durch den Namen des Produkts ersetzt und lässt sich wieder ändern.`,
     html`Auf ${g.w('Save')} klicken.`,
 ])}
-<p>Das Fenster des Artikels zeigt dann das Bild. ${g.w('Product Details')} zeigt Marke, Kategorie und Beschreibung. Beides gibt es nur, wenn das Produkt ein Bild hat.</p>
+<p>Der geöffnete Artikel zeigt dann das Bild. ${g.w('Product Details')} zeigt Marke, Kategorie und Beschreibung. Beides gibt es nur, wenn das Produkt ein Bild hat.</p>
 
 ${g.part(null, 'Die gespeicherten Produkte verwalten')}
 <p>Die App behält jedes gefundene Produkt. Derselbe Barcode wird danach ohne Internet beantwortet. Administratoren und Manager sehen die gespeicherten Produkte auf der Seite ${g.w('Inventory')} unter ${g.w('Metadata')}.</p>
@@ -68,10 +68,10 @@ ${g.part(null, 'Die gespeicherten Produkte verwalten')}
 </ul>
 
 ${g.part('product-lookup-off', 'Das Nachschlagen ausschalten')}
-<p>Beim Nachschlagen geht der Barcode an die Quellen oben. Ein Administrator kann das unter ${g.path('Settings', 'Modules', 'Online Product Lookup')} abstellen:</p>
+<p>Beim Nachschlagen geht der Barcode an die Quellen oben. Ein Administrator kann das unter ${g.path('Settings', 'Modules', 'Online Product Lookup')} ausschalten:</p>
 <ul>
-    <li><strong>Alle Quellen:</strong> Das Modul ausschalten. Die Knöpfe zum Nachschlagen, die Produktbilder und die Angaben zum Produkt verschwinden. Gelöscht wird nichts.</li>
-    <li><strong>Nur einzelne Quellen:</strong> Auf ${g.w('Configure')} (das Zahnrad) klicken, die Quelle ausschalten und auf ${g.w('Save')} klicken. Die Knöpfe bleiben.</li>
+    <li><strong>Alle Quellen:</strong> Das Modul ausschalten. Die Schaltflächen zum Nachschlagen, die Produktbilder und die Angaben zum Produkt verschwinden. Gelöscht wird nichts.</li>
+    <li><strong>Nur einzelne Quellen:</strong> Auf ${g.w('Configure')} (das Zahnrad) klicken, die Quelle ausschalten und auf ${g.w('Save')} klicken. Die Schaltflächen bleiben.</li>
 </ul>
 <p>Das Nachschlagen von ${g.see('safety-data-sheets', 'Sicherheitsdaten')} hat einen eigenen Schalter.</p>
 <p>Kennt eine Quelle einen Barcode nicht, fragt die App sie einen Tag lang nicht wieder. ${g.w('Clear saved lookups')} auf derselben Seite hebt das sofort auf. Dabei werden auch die gemerkten Antworten zu Sicherheitsdaten gelöscht. Gespeicherte Produkte und die Sicherheitsdaten der Artikel bleiben.</p>`,
@@ -83,7 +83,7 @@ ${g.part('product-lookup-off', 'Das Nachschlagen ausschalten')}
 
 ${g.part(null, 'Sicherheitsdaten eintragen')}
 ${g.steps([
-    html`Den Artikel öffnen, auf ${g.w('Edit')} (den Stift) klicken und die Registerkarte ${g.w('Safety')} wählen. Bei einem neuen Artikel steht das Feld unter ${g.w('More details')}.`,
+    html`Den Artikel öffnen, auf ${g.w('Edit')} (den Stift) klicken und den Reiter ${g.w('Safety')} wählen. Bei einem neuen Artikel steht das Feld unter ${g.w('More details')}.`,
     html`Den Namen der Chemikalie eingeben, zum Beispiel „sodium hypochlorite“ und nicht „Bleiche“. Markennamen kennt PubChem nicht. Mit englischen Namen wird am meisten gefunden.`,
     html`Auf ${g.w('Look up SDS')} klicken.`,
     'Passt nichts genau, bietet die App ähnliche Namen an. Den richtigen anklicken.',
@@ -91,7 +91,7 @@ ${g.steps([
 <p>Im Fenster zum Bearbeiten werden die Daten sofort gespeichert und ersetzen die früheren. Bei einem neuen Artikel werden sie mit dem Artikel gespeichert.</p>
 
 ${g.part(null, 'Sicherheitsdaten lesen')}
-<p>Die Gefahrensymbole stehen im Inventar neben dem Namen und auch im Scan-Fenster. Im Fenster des Artikels stehen sie über dem Bestand und auf der Registerkarte ${g.w('Safety')}. Dort zeigt ${g.w('View SDS Info')} alles: Gefahren, Schutzmaßnahmen, die ${g.w('CAS number')} und einen Link zu PubChem.</p>
+<p>Die Gefahrensymbole stehen im Inventar neben dem Namen und auch im Scan-Fenster. Im geöffneten Artikel stehen sie über dem Bestand und auf dem Reiter ${g.w('Safety')}. Dort zeigt ${g.w('View SDS Info')} alles: Gefahren, Schutzmaßnahmen, die ${g.w('CAS number')} und einen Link zu PubChem.</p>
 ${g.warn('Die App zeigt, was bei PubChem zu der Chemikalie steht. Das ersetzt nicht das Sicherheitsdatenblatt des Herstellers.')}
 
 ${g.part(null, 'Alle Sicherheitsdaten verwalten')}

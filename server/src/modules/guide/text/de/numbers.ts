@@ -7,10 +7,10 @@ export const numbers: ChapterText<'numbers'> = {
     'job-numbers': {
         title: 'Auftragsnummern',
         body: (g) => html`
-<p>Mit Auftragsnummern hält die App fest, für welchen Auftrag ein Artikel ausgegeben wurde. Ein Administrator schaltet das Modul unter ${g.path('Settings', 'Modules', 'Job Numbers')} ein.</p>
+<p>Mit Auftragsnummern hält die App fest, für welchen Auftrag ein Artikel ausgeliehen oder verbraucht wurde. Ein Administrator schaltet das Modul unter ${g.path('Settings', 'Modules', 'Job Numbers')} ein.</p>
 
 ${g.part(null, 'Eine Auftragsnummer eintragen')}
-<p>Das Feld ${g.w('Job number')} ist beim Ausleihen und beim Verbrauchen da: im Artikel, im Scan-Fenster und auf dem ${g.see('terminal', g.w('Terminal'))}. Es darf leer bleiben. Möglich ist jeder Text mit bis zu 50 Zeichen.</p>
+<p>Das Feld ${g.w('Job number')} ist beim Ausleihen und beim Verbrauchen da: im Artikel, im Scan-Fenster und am ${g.see('terminal', g.w('Terminal'))}. Es darf leer bleiben. Möglich ist jeder Text mit bis zu 50 Zeichen.</p>
 
 ${g.part(null, 'Finden, was ein Auftrag gebraucht hat')}
 <ul>
@@ -43,7 +43,7 @@ ${g.part(null, 'Eine Nummer vergeben')}
     <li><strong>Import aus einer Datei:</strong> ${g.w('Give a number to entries without one')} ankreuzen. Artikel bekommen die Nummer aus der Vorlage ihrer Kategorie.</li>
 </ul>
 <p>Die Nummer wird beim Speichern vergeben und steht danach in der Meldung. Eine getippte oder gescannte Nummer hat immer Vorrang. Nummern, die es schon gibt, werden übersprungen.</p>
-<p>Ein Kunde, der auf dem ${g.see('terminal', g.w('Terminal'))} oder beim Ausleihen angelegt wird, bekommt nur dann eine Nummer, wenn es genau eine Vorlage für Kunden gibt.</p>
+<p>Ein Kunde, der am ${g.see('terminal', g.w('Terminal'))} oder beim Ausleihen angelegt wird, bekommt nur dann eine Nummer, wenn es genau eine Vorlage für Kunden gibt.</p>
 ${g.note(html`Eine Nummer steht für den Artikel mit allen Stücken. Um die Stücke zu unterscheiden, gibt es ${g.see('serial-numbers')}.`)}`,
     },
     'cost-valuation': {

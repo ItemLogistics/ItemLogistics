@@ -7,7 +7,7 @@ export const kits: ChapterText<'kits'> = {
     kits: {
         title: 'Kits',
         body: (g) => html`
-<p>Ein Kit besteht aus Artikeln, die zusammen ausgegeben werden, zum Beispiel ein Laptop mit Netzteil und Maus. Ein Kit hat keinen eigenen Bestand: Es zählen nur die Artikel darin. Administratoren, Manager und Mitarbeiter leihen Kits aus und nehmen sie zurück. Administratoren und Manager legen Kits an.</p>
+<p>Ein Kit fasst Artikel zusammen, die zusammen ausgeliehen werden, zum Beispiel ein Laptop mit Netzteil und Maus. Diese Artikel sind seine Teile. Ein Kit hat keinen eigenen Bestand: Es zählen nur die Artikel darin. Administratoren, Manager und Mitarbeiter leihen Kits aus und nehmen sie zurück. Administratoren und Manager legen Kits an.</p>
 <p>Ein Administrator schaltet das Modul unter ${g.path('Settings', 'Modules', 'Kits & Bundles')} ein.</p>
 
 ${g.part(null, 'Ein Kit anlegen')}
@@ -28,7 +28,7 @@ ${g.steps([
 ])}
 <p>Die Mehrwegartikel sind dann an den Kunden ausgeliehen. Die Verbrauchsartikel gelten sofort als verbraucht.</p>
 <p>Das Scan-Fenster mit der Kamera zeigt nur, wie viele Kits verfügbar sind. Zum Ausleihen das Kit in einer Liste öffnen oder das ${g.see('terminal', g.w('Terminal'))} benutzen.</p>
-<p>Reicht ein Artikel nicht aus, nennt die App ihn. Normalerweise lässt sich dann nichts ausleihen. Ein Administrator oder Manager kann beim Bearbeiten des Kits unvollständige Kits zulassen: ${g.w('Allow checking out / using a partial kit when some items are short')}. Dann gibt ${g.w('Proceed with available')} aus, was da ist.</p>
+<p>Reicht ein Artikel nicht aus, nennt die App ihn. Normalerweise lässt sich dann nichts ausleihen. Ein Administrator oder Manager kann beim Bearbeiten des Kits unvollständige Kits zulassen: ${g.w('Allow checking out / using a partial kit when some items are short')}. Dann leiht ${g.w('Proceed with available')} aus, was da ist.</p>
 
 ${g.part(null, 'Ein Kit zurückgeben')}
 ${g.steps([
@@ -41,7 +41,7 @@ ${g.steps([
 ${g.part(null, 'Zählen, was verbraucht wurde')}
 <p>Oft kommt ein Teil der Verbrauchsartikel unbenutzt zurück. Die App kann bei der Rückgabe eines Kits danach fragen und den Rest wieder ins Lager buchen. Ein Administrator schaltet das ein:</p>
 ${g.steps([
-    html`${g.path('Settings', 'Modules')} öffnen und neben ${g.w('Kits & Bundles')} auf das Zahnrad klicken.`,
+    html`${g.path('Settings', 'Modules')} öffnen und neben ${g.w('Kits & Bundles')} auf ${g.w('Configure')} (das Zahnrad) klicken.`,
     html`${g.w('Reconcile consumables at check-in')} einschalten.`,
     'Wählen, ob die verbrauchten oder die übrigen Stücke gezählt werden, und speichern.',
 ])}
@@ -69,7 +69,7 @@ ${g.steps([
 <p>Daraus berechnet die App den nächsten Termin. Ohne Datum oder mit der Zahl 0 gibt es keine Erinnerung.</p>
 
 ${g.part(null, 'Sehen, was fällig ist')}
-<p>Ab dem 14. Tag vor dem Termin warnt die App, sobald der Artikel gescannt oder geöffnet wird. Auf der Seite ${g.see('dashboard', g.w('Dashboard'))} stehen diese Artikel unter ${g.w('Maintenance due')}. ${g.path('Reports', 'Maintenance Due')} zeigt alle Artikel mit einem Wartungsplan und alles, was gerade weg ist.</p>
+<p>Ab dem 14. Tag vor dem Termin warnt die App, sobald der Artikel gescannt oder geöffnet wird. Auf der Seite ${g.see('dashboard', g.w('Dashboard'))} stehen diese Artikel unter ${g.w('Maintenance due')}. ${g.path('Reports', 'Maintenance Due')} zeigt alle Artikel mit einem Wartungsplan und alles, was gerade in Wartung ist.</p>
 
 ${g.part(null, 'Einen Artikel in Wartung geben')}
 ${g.steps([
@@ -86,7 +86,7 @@ ${g.steps([
 ])}
 <p>Die Stücke sind wieder verfügbar. Der Tag gilt als letzte Wartung, und der nächste Termin verschiebt sich von selbst.</p>
 
-${g.part(null, 'Firmen für die Wartung')}
-<p>Unter ${g.path('Settings', 'Vendors')} stehen die Firmen mit Telefon, E-Mail und Adresse. ${g.w('Add Vendor')} legt eine neue an. Ist die Firma beim Herausgeben eines Artikels noch neu, ihren Namen in das Feld ${g.w('Vendor')} eingeben und darunter ${g.w('Create "{0}"', '…')} wählen. Ein nur eingetippter Name wird nicht gespeichert.</p>`,
+${g.part(null, 'Dienstleister für die Wartung')}
+<p>Unter ${g.path('Settings', 'Vendors')} stehen die Dienstleister mit Telefon, E-Mail und Adresse. ${g.w('Add Vendor')} legt einen neuen an. Fehlt der Dienstleister noch, wenn ein Artikel in Wartung geht, seinen Namen in das Feld ${g.w('Vendor')} eingeben und darunter ${g.w('Create "{0}"', '…')} wählen. Ein nur eingetippter Name wird nicht gespeichert.</p>`,
     },
 };
