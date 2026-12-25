@@ -36,6 +36,10 @@ const patientForms = context => context.addInitScript(wait => {
   const start = window.setTimeout;
   window.setTimeout = (f, ms, ...rest) => start(f, ms === 4000 && typeof f === 'function' && /\.abort\(/.test(f) ? wait : ms, ...rest);
 }, WAIT_MS);
+// Scripts that did not load, with the browser's reason: summary names them when something failed, as an error such as "x is not
+// defined" does not say why the script with x was missing. One that a page left behind when it was closed or left is no fault.
+const unloaded = [];
+const watchScripts = context => context.on('requestfailed', r => { if (r.resourceType() === 'script') unloaded.push(`${r.url()}: ${r.failure()?.errorText}`); });
 export const launch = async (name = 'chromium', options = {}) => {
   const browser = await pw[name].launch({
     headless: true, executablePath: exe[name], proxy: noNet, ...options,
@@ -43,7 +47,7 @@ export const launch = async (name = 'chromium', options = {}) => {
   });
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (...args) => {
-    const context = await newContext(...args); await patientForms(context);
+    const context = await newContext(...args); watchScripts(context); await patientForms(context);
     if (name === 'chromium' && args[0]?.hasTouch) withTouch(context);
     return context;
   };
@@ -160,7 +164,10 @@ export function ok(c, what, detail = '') {
   if (!c) { failures++; process.exitCode = 1; }
   return !!c;
 }
-export const summary = () => console.log(failures ? failures + ' FAILED' : 'all ok');
+export const summary = () => {
+  if (failures && unloaded.length) console.log(`scripts that did not load: ${unloaded.join(' | ')}`);
+  console.log(failures ? failures + ' FAILED' : 'all ok');
+};
 
 // addUsers(page, [[username, role], ...]): creates the users through Settings, with the test admin's password, and
 // returns the message of each ("success=..." or "error=..."). Role is the name: Admin, Manager, Viewer or Staff.
