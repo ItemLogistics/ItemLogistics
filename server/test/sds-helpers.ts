@@ -13,7 +13,7 @@ import type { TestClock } from './outbound-clock.ts';
 import { addItem, rows, setting, sql, stepApp, stepDb } from './step7-helpers.ts';
 
 export { SECOND };
-export const SDS_UA = 'InventoryStore/1.0 (sds-lookup)';
+export const SDS_UA = 'ItemLogistics/1.0 (sds-lookup)';
 const FIXTURES = new URL('../../tests/contract/fixtures/lookups/', import.meta.url);
 
 type T = { after(fn: () => Promise<void> | void): void };

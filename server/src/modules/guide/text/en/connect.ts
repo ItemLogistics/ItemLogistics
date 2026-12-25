@@ -35,9 +35,10 @@ ${g.part(null, 'What a message holds')}
 <p>Each message is a <code>POST</code> with JSON. <code>event</code> is the name of the event, <code>timestamp</code> the time and <code>data</code> the details. If a piece with a ${g.see('serial-numbers', 'serial number')} was booked, <code>data</code> also has <code>serialNumber</code>. After an undone return it has <code>"undone": true</code>.</p>
 <ul>
     <li><code>X-ItemLogistics-Delivery</code> is an ID for each message. A message can arrive twice, and then the ID is the same.</li>
-    <li><code>X-InventoryStore-Event</code> is the name of the event.</li>
-    <li><code>X-InventoryStore-Signature</code> is there with a shared secret: <code>sha256=</code> and the HMAC-SHA256 of the body.</li>
+    <li><code>X-ItemLogistics-Event</code> is the name of the event.</li>
+    <li><code>X-ItemLogistics-Signature</code> is there with a shared secret: <code>sha256=</code> and the HMAC-SHA256 of the body.</li>
 </ul>
+<p>An older receiver has to be changed, because these two headers were called <code>X-InventoryStore-Event</code> and <code>X-InventoryStore-Signature</code> before; only the names are new, the signature is computed as before.</p>
 
 ${g.part(null, 'If the receiver does not answer')}
 <ul>

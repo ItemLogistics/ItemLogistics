@@ -231,8 +231,7 @@ test('the old blue is gone; where a colour is chosen for a category, a tag or a 
 test('nobody reads the old name of the app: it is left in technical names', () => {
     const TECHNICAL = [
         /InventoryStore\.App\b/g, // the start script of the package
-        /InventoryStore\/1\.0\b/g, // the User-Agent
-        /X-InventoryStore-[\w*-]+/g, // the headers of a webhook
+        /X-InventoryStore-(?:Event|Signature)\b/g, // what two headers of a webhook were called before (the guide)
         /\/usr\/share\/InventoryStore\b/g, // the data folder when none is set
         /'inventory-store-' \+ VERSION/g, // the cache of the service worker
         /\binventory-store-plus\b/g, // the package of the releases

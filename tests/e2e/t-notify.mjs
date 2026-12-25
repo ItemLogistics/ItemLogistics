@@ -32,7 +32,7 @@ const drained = async part => (await until(() => { const now = Date.now(), t = J
 // holding is on (and first runs onHang, at once, while the send is still in flight); everything else is answered 200.
 const got = [], held = []; let flaky = 0, holding = false, onHang = null;
 const receiver = http.createServer((q, s) => { let b = ''; q.on('data', c => b += c); q.on('end', () => {
-  got.push({ path: q.url, title: q.headers.title, key: q.headers['x-itemlogistics-delivery'], event: q.headers['x-inventorystore-event'], body: b });
+  got.push({ path: q.url, title: q.headers.title, key: q.headers['x-itemlogistics-delivery'], event: q.headers['x-itemlogistics-event'], body: b });
   if (q.url === '/hook/flaky' && flaky++ < 2) return s.writeHead(500).end();
   if (q.url === '/hook/hang' && holding) { held.push(s); const f = onHang; onHang = null; return f?.(); }
   s.writeHead(200).end('{}'); }); });

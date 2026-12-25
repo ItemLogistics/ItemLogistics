@@ -16,7 +16,7 @@ import { stepApp, stepDb } from './step7-helpers.ts';
 export const SECOND = 100;
 /** The same for the tests on the real clock. */
 export const LONG_SECOND = 10_000;
-export const BARCODE_UA = 'InventoryStore/1.0 (barcode-lookup)';
+export const BARCODE_UA = 'ItemLogistics/1.0 (barcode-lookup)';
 export const FIELDS = '?fields=product_name,brands,categories_tags,image_url,ingredients_text,quantity';
 
 type T = { after(fn: () => Promise<void> | void): void };

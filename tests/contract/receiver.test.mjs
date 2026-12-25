@@ -14,8 +14,8 @@ const delivery = (timestamp, more = {}) => {
     return {
         method: 'POST', path: '/hook', body,
         headers: {
-            'content-type': 'application/json; charset=utf-8', 'x-inventorystore-event': 'item.checkout',
-            'x-inventorystore-signature': `sha256=${createHmac('sha256', W.webhookSecret).update(body).digest('hex')}`, ...more,
+            'content-type': 'application/json; charset=utf-8', 'x-itemlogistics-event': 'item.checkout',
+            'x-itemlogistics-signature': `sha256=${createHmac('sha256', W.webhookSecret).update(body).digest('hex')}`, ...more,
         },
     };
 };
@@ -41,7 +41,7 @@ test('recordDelivery: the content type without its charset, the event, and wheth
     assert.equal(got.signatureValid, true);
     assert.equal(recordDelivery(delivery('2026-12-19T10:00:00Z'), 'other').signatureValid, false);
     const unsigned = delivery('2026-12-19T10:00:00Z');
-    delete unsigned.headers['x-inventorystore-signature'];
+    delete unsigned.headers['x-itemlogistics-signature'];
     assert.equal(recordDelivery(unsigned, W.webhookSecret).signatureValid, null);
 });
 
