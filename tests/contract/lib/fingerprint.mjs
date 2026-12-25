@@ -30,7 +30,7 @@
 //   maskDays, relative, keepYear  dates and counts relative to the day of the run (lib/report-masks.mjs)
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { decodeEntities } from './digest.mjs';
+import { decodeEntities, withoutGuide } from './digest.mjs';
 import { maskText, MONTHS_DE, MONTHS_EN } from './mask.mjs';
 import { maskReport } from './report-masks.mjs';
 
@@ -197,7 +197,7 @@ const looseHash = lines => `#${hashOf(lines.map(l => l.replace(/\d+/g, '#')))}`;
 // fingerprint(html, options): { record: { shell, body, scripts }, parts: [{ dir, hash, lines }] }, dir 'shells' or
 // 'fragments'. Throws for a page that has no frame to split and is not whole.
 export function fingerprint(html, options = {}) {
-    const { lines, main, frameEnd, bodyEnd } = normalize(html, options);
+    const { lines, main, frameEnd, bodyEnd } = normalize(withoutGuide(html), options);
     const parts = [];
     const part = (dir, list, hashOnly) => {
         if (hashOnly) return looseHash(list);

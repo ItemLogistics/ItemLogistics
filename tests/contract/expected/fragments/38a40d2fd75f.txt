@@ -1,0 +1,2 @@
+<script src="/js/guide.js?v=<v>">
+</script>

@@ -64,13 +64,20 @@ function buttonOf({ tag, html }) {
 
 const unique = list => [...new Set(list)];
 
+// The user guide without its text and its contents (#200): a changed sentence of the guide is no change of the app, and its own
+// tests read it (server/test/guide-*.test.ts). What stays is where they stand and the language of the text
+// (htmlDigest does not record that, the fingerprint does); every other page is as it came.
+export const withoutGuide = html => html
+    .replace(/<article id="guide-text"[^>]*? lang="([^"]*)"[^>]*>[\s\S]*?<\/article>/, '<article id="guide-text" lang="$1"></article>')
+    .replace(/<nav id="guide-contents"[\s\S]*?<\/nav>/, '<nav id="guide-contents"></nav>');
+
 // htmlDigest(html, options): { lang, title, h1, headings, forms, alerts, nav, tabs, buttons }, every text masked.
 //   headings  the h2 and h3 texts
 //   nav       the link targets in <header> and <nav> (the main and the page navigation), once each
 //   tabs      see tabsOf, once each
 //   buttons   see buttonOf, every <button> in page order
 export function htmlDigest(html, options = {}) {
-    const page = strip(html);
+    const page = strip(withoutGuide(html));
     const mask = s => maskText(s, options);
     const title = page.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
     const digest = {

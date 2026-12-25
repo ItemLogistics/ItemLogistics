@@ -45,10 +45,11 @@ export const MEMBERS = {};
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    assets: { lost: [], gained: ['/js/box-card.js'] },
-    records: { lost: [], gained: [] },
+    assets: { lost: ['/js/guide-frame.js'], gained: ['/css/guide.css', '/js/guide.js'] },
+    records: { lost: [], gained: ['pages.json: user-guide-lang|', 'pages.json: user-guide-lang-unknown|'] },
     files: { lost: [], gained: [] },
-    anew: [],
+    // The user guide is a page of the app from now on, no frame on /guide/index.html (#200)
+    anew: ['fingerprints.json: user-guide|'],
     bodies: [], columns: {},
     // A page with a frame of its own from now on, by its link in the navigation
     apart: [],

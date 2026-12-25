@@ -10,7 +10,7 @@ H=$(cd "$(dirname "$0")" && pwd); base=${BASE_PORT:-7150} workers=${WORKERS:-5}
 tests=(
   t-n7 t-notify t-mail-notify t-renew-late rv-regression t-client t-clients t-desk t-search t-shell t-frame t-accent t-lookup t-errs t-restore t-restore-signin
   t-old-cookie t-restore-aged t-brake t-roles rv-regression-term rv-regression-age rv-regression-edit rv-regression-restore
-  t-restore-session t-restore-upload t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs t-item-windows t-inventory t-today t-item-parts t-item-panel t-item-view t-keys t-settings t-label-sizes t-reqloc t-check t-boxes t-box-scan t-serial t-serial-list t-serial-card t-scan-window t-network t-kits t-item-edit t-modules-off t-filter:chromium
+  t-restore-session t-restore-upload t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs t-item-windows t-inventory t-today t-item-parts t-item-panel t-item-view t-keys t-settings t-label-sizes t-reqloc t-check t-boxes t-box-scan t-serial t-serial-list t-serial-card t-scan-window t-network t-kits t-item-edit t-modules-off t-guide t-filter:chromium
   t-look t-printrep-gh t-add
 )
 mkdir -p "$H/.data"; rm -f "$H"/.data/ci-*.txt; Q=$(mktemp -d); printf '%s\n' "${tests[@]}" >"$Q/list"

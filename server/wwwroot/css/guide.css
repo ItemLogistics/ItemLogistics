@@ -1,0 +1,105 @@
+/* ── The user guide (#200) ───
+   Only this page loads it, first in its body (modules/guide/page.ts). The contents are a list beside the text, up to 899px a select
+   above it. Sizes are in px. ─── */
+
+/* The contents stay while the text scrolls, and the list scrolls by itself. 146px: the desk, and the space above the list */
+#guide-contents { top: 16px; width: 236px; }
+.guide-list { max-height: calc(100vh - 146px); max-height: calc(100dvh - 146px); overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 16px 0; }
+#guide-contents .page-sidenav-section { margin: 14px 0 2px; padding: 0 12px; }
+#guide-contents .page-sidenav-section:first-child { margin-top: 2px; }
+#guide-contents .nav-link { min-height: 36px; padding-block: 5px; }
+#guide-contents .nav-link small { display: block; color: var(--il-mute); font-weight: 400; }
+
+#guide-text { max-width: 860px; font-size: 15px; line-height: 1.6; }
+.guide-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.guide-head h1 { flex: 1 1 auto; margin: 0; }
+.guide-lead { max-width: 68ch; margin: 6px 0 0; color: var(--il-mute); }
+.guide-chapter-title { margin: 32px 0 12px; font-family: var(--il-font-head); font-size: 20px; font-weight: 750; line-height: 1.3; letter-spacing: -.01em; }
+
+/* A section is a sheet with its icon and name. What an address leads to stands below the edge of the window, on a phone below the select */
+#guide-text section { margin-bottom: 16px; }
+#guide-text :is(section, h3[id]) { scroll-margin-top: 10px; }
+#guide-text .il-grp { padding: 14px 14px 2px 22px; }
+#guide-text .il-grp > .bi { font-size: 18px; line-height: 1; color: var(--il-accent); }
+#guide-text h2 { flex: 1 1 auto; min-width: 0; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+.guide-body { padding: 2px 22px 20px; overflow-wrap: break-word; }
+.guide-body > :last-child { margin-bottom: 0; }
+.guide-body :is(p, ul, ol) { max-width: 74ch; margin-bottom: 12px; }
+.guide-body h3 { margin: 24px 0 8px; font-size: 15.5px; line-height: 1.4; }
+.guide-body > h3:first-child { margin-top: 8px; }
+.guide-body :is(ul, ol) { padding-left: 24px; }
+.guide-body li { margin-bottom: 5px; }
+.guide-body li::marker { color: var(--il-mute); }
+.guide-body ol > li::marker { font-weight: 650; }
+.guide-foreign { font-size: 13.5px; font-style: italic; color: var(--il-mute); }
+
+/* The name of a button, field or page as the app writes it; a word of a file; a key */
+.il-word { font-weight: 650; }
+.guide-body :is(p, li, td, .il-note) code { padding: 1px 5px; border-radius: 4px; background: var(--il-sunk); font-size: 13.5px; overflow-wrap: anywhere; }
+.guide-body .il-note code { background: var(--il-sheet); }
+.guide-body kbd { padding: 1px 6px; border: 1px solid var(--il-edge); border-radius: 4px; background: var(--il-sheet); color: var(--il-ink); font-size: 13px; }
+
+.guide-body .il-note { margin: 0 0 14px; }
+.guide-body .il-note > .bi { line-height: 1.6; color: var(--il-accent); }
+.guide-body .il-note-alarm > .bi { color: var(--il-bad); }
+
+/* A wide table and long commands scroll in their own box. relative: with what only screen readers read (visually-hidden), or it widens the page */
+.guide-body .table-responsive { position: relative; margin-bottom: 14px; border: 1px solid var(--il-line); border-radius: 8px; }
+.guide-body .table { margin: 0; font-size: 14px; line-height: 1.5; }
+.guide-body .table > * > tr > * { min-width: 9ch; padding: 8px 12px; }
+.guide-body .table thead > tr > * { background: var(--il-sunk); font-weight: 650; vertical-align: bottom; }
+.guide-body .table tbody > tr:last-child > * { border-bottom: 0; }
+.guide-code { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 14px; padding: 6px 6px 6px 14px; border-radius: 8px; background: var(--il-sunk); }
+.guide-code pre { flex: 1 1 auto; min-width: 0; margin: 0; padding: 7px 0; overflow-x: auto; color: var(--il-ink); font-size: 13.5px; line-height: 1.55; }
+.guide-body .guide-code code { padding: 0; background: none; font-size: inherit; overflow-wrap: normal; }
+.guide-code .btn { flex: none; }
+
+@media (min-width: 900px) {
+    .page-layout:has(> #guide-contents) { gap: 32px; }
+}
+@media screen and (max-width: 899.98px) {
+    #guide-contents { display: block; position: sticky; top: 0; z-index: 10; width: 100%; margin-bottom: 14px; padding: 8px 0; background: var(--il-ground); }
+    #guide-contents .page-sidenav-select { margin: 0; }
+    .guide-list { display: none; }
+    #guide-text { max-width: none; }
+    #guide-text :is(section, h3[id]) { scroll-margin-top: 70px; }
+}
+/* A phone on its side scrolls the desk away (frame.css) */
+@media screen and (min-width: 900px) and (max-height: 480px) {
+    .guide-list { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+}
+@media screen and (max-width: 639.98px) {
+    .guide-head h1 { flex-basis: 100%; }
+    .guide-chapter-title { margin-top: 26px; }
+    #guide-text .il-grp { padding: 10px 6px 0 14px; }
+    .guide-body { padding: 2px 14px 16px; }
+    .guide-code { flex-direction: column; align-items: stretch; padding: 6px 12px 12px; }
+    .guide-code .btn { align-self: flex-start; background: var(--il-sheet); }
+}
+
+@media print {
+    #guide-text { max-width: none; font-size: 10pt; line-height: 1.45; }
+    #guide-text a { color: inherit; text-decoration: none; }
+    .guide-chapter ~ .guide-chapter { break-before: page; }
+    .guide-chapter-title { margin-top: 0; font-size: 16pt; }
+    .guide-lead { margin-bottom: 18px; }
+    #guide-text section { margin-bottom: 18px; border: 0; }
+    #guide-text h2 { font-size: 13pt; }
+    #guide-text .il-grp, .guide-body { padding-inline: 0; }
+    .guide-body h3 { font-size: 11pt; }
+    .guide-body :is(p, ul, ol) { max-width: none; }
+    .guide-chapter-title, #guide-text .il-grp, .guide-body h3 { break-after: avoid; }
+    .guide-body tr, .guide-body .il-note, .guide-code { break-inside: avoid; }
+    .guide-body .il-note, .guide-code { border: 1px solid var(--il-line); }
+    .guide-body .table-responsive { border: 0; }
+    .guide-body .table { font-size: 9pt; }
+    .guide-body .table > * > tr > * { min-width: 0; padding: 4px 6px; }
+    .guide-code pre { overflow: visible; font-size: 9pt; white-space: pre-wrap; }
+    .guide-body .guide-code code { overflow-wrap: anywhere; }
+    .guide-body :is(p, li, td, .il-note) code { padding: 0; font-size: inherit; }
+    .guide-body kbd { font-size: inherit; }
+    /* "Print this section" (guide.js) */
+    .guide-one .guide-chapter:not(:has(.guide-this)), .guide-one #guide-text section:not(.guide-this),
+    .guide-one .guide-head, .guide-one .guide-lead, .guide-one .guide-chapter-title { display: none; }
+    .guide-one .guide-chapter ~ .guide-chapter { break-before: auto; }
+}

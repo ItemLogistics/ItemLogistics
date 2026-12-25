@@ -2,8 +2,7 @@
 // not signed in (#65 step 8). Per role: every page the role reaches opens without a script error or a console error;
 // the language switch from a page of the frame, a Razor page and the user guide that Node renders (#65 step 8f), comes
 // back to the same address; the page has the app's name, the mark and icons that answer;
-// the guide's frame shows its #phone-app part, every request it makes under /guide/ answers
-// 200 (none fails without an answer), and no request leaves the app's address (Node serves the guide's files since 8f);
+// a link to a section of the user guide opens it at its top, with no request to another host nor to the old guide under /guide/;
 // the theme from the toggle is kept over a reload; the install window opens from the user menu; the scan window and the
 // item window open from the dashboard, and the scan window opens by itself on /?scan=1 (the app's scan shortcut); there
 // is no update link; the page values the scripts read (APP_TZ, canManage, modules, costCurrency) are those of the role
@@ -17,7 +16,7 @@
 // page and files an empty 404 to a script; opened in the browser, that page and an address without a page show the page "not found" (#170), also
 // through the service worker; not signed in the browser shows its own error page. Switched on again, all of it is back. The settings
 // and items it changes are put back at the end.
-import { open, launch, ok, openMenu, out, summary, dbFile, WAIT_MS } from './lib.mjs';
+import { open, launch, ok, openMenu, out, summary, dbFile, until, WAIT_MS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
 const port = +process.argv[2], base = `http://localhost:${port}`;
@@ -115,25 +114,13 @@ async function signedIn(role, name) {
     const pub = await pageValues(page);
     ok(pub.tz === zone && !pub.signedInOnly.length, `${name}: the public page sets only the time zone`, pub);
 
-    w.at = 'user guide'; await page.goto('/UserGuide#phone-app');
-    ok((await page.getAttribute('.user-guide-frame', 'src')).endsWith('/guide/index.html#phone-app'), `${name}: a link to a part of the guide opens it`);
-    // The first visit's frame settles first, so none of its requests is cut off by the next visit and counted there.
-    // A request that fails without an answer (a reset connection) gets requestfailed and no response: it counts too
-    await page.waitForLoadState('networkidle').catch(() => {});
-    const asked = [], answered = [], failed = [];
-    const onRequest = r => asked.push(r.url()), onResponse = r => answered.push({ url: r.url(), status: r.status() });
-    const onFailed = r => failed.push({ url: r.url(), error: r.failure()?.errorText ?? 'failed' });
-    page.on('request', onRequest); page.on('response', onResponse); page.on('requestfailed', onFailed);
-    await page.goto('/UserGuide');
-    const part = await page.frameLocator('.user-guide-frame').locator('#phone-app').waitFor({ state: 'attached', timeout: WAIT_MS }).then(() => true, () => false);
-    await page.waitForLoadState('networkidle').catch(() => {});
-    page.off('request', onRequest); page.off('response', onResponse); page.off('requestfailed', onFailed);
-    const inGuide = u => new URL(u).pathname.startsWith('/guide/');
-    const guideAsked = asked.filter(inGuide), files = answered.filter(a => inGuide(a.url));
-    const away = asked.filter(u => !u.startsWith(`${base}/`)), lost = failed.filter(f => inGuide(f.url));
-    ok(part && files.length >= 5 && files.length === guideAsked.length && files.every(a => a.status === 200) && !lost.length && !away.length,
-      `${name}: the guide's frame shows #phone-app, every file it asks of the app answers 200, nothing from elsewhere`,
-      { part, files: files.filter(a => a.status !== 200).concat(files.length < 5 ? files : []), asked: guideAsked.length, lost, away });
+    w.at = 'user guide'; await page.goto('/Clients');
+    const asked = [], onRequest = r => asked.push(r.url());
+    page.on('request', onRequest); await page.goto('/UserGuide#phone-app');
+    const place = await until(async () => { const y = await page.evaluate(() => document.getElementById('phone-app').getBoundingClientRect().top - document.getElementById('topnav').getBoundingClientRect().bottom); return y >= 0 && y < 90 && `${Math.round(y)}`; });
+    await page.waitForLoadState('networkidle').catch(() => {}); page.off('request', onRequest);
+    const strays = asked.filter(u => !u.startsWith(`${base}/`) || new URL(u).pathname.startsWith('/guide'));
+    ok(place && asked.length > 5 && !strays.length, `${name}: a link to a section of the guide opens it at the top, nothing from elsewhere`, { place, asked: asked.length, strays });
     w.at = 'public'; await page.goto('/Public');
     ok(/\d/.test(await page.innerText('#pub-range')), `${name}: the public page shows its range`, await page.innerText('#pub-range'));
     w.at = 'dashboard'; await page.goto('/');

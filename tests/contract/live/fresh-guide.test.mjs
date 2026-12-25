@@ -123,7 +123,7 @@ test('the user guide page with a query at the request-line limit and a cookie ne
     const cookie = `${jar.header}; pad=${'p'.repeat(31_000)}`;
     const res = await get(path, { headers: { Cookie: cookie, 'Accept-Language': 'de' } });
     assert.equal(res.status, 200, `${line(path)} bytes of request line`);
-    assert.match(res.body.toString('utf8'), /<iframe class="user-guide-frame"/);
+    assert.match(res.body.toString('utf8'), /<article id="guide-text"[^>]* lang="de"/);
     assert.equal((await get(`${path}%25%25`, { headers: { Cookie: jar.header } })).status, 414, 'beyond the limit');
 });
 

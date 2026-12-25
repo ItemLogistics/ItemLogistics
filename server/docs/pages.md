@@ -3,7 +3,7 @@
 How the page kit works, and how to write or change a page with it. The details of each part are in the header of its file.
 
 A page is a template beside its data (`src/modules/<name>/routes.ts` and `view.ts`, as the dashboard) or in `src/pages/` (as the
-user guide page). Most pages stand in the frame: menu, header, the item, scan and install windows, the scripts every page
+account page). Most pages stand in the frame: menu, header, the item, scan and install windows, the scripts every page
 loads. The Terminal, the public stock page and the offline page have no frame: they never call `layout()`, and the records hold
 each as one whole page (`fingerprints.mjs`, `whole: true`).
 

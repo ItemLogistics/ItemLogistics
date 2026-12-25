@@ -71,8 +71,8 @@ the role reaches opens without a script or console error, the page values the sc
 costCurrency) match the role and the stored settings on `/Inventory` and only APP_TZ is set on `/Public`, the language
 switch comes back to the same address (from a page and from the user guide), the
 theme is kept over a reload, the install window, the scan window and the item window open, `/?scan=1` opens the scan
-window by itself, and there is no update link; the user guide's frame shows its `#phone-app` part, every request it
-makes under `/guide/` answers 200 and none goes to another host; Admin and Manager add and delete a client, and for
+window by itself, and there is no update link; `/UserGuide#phone-app` shows that section at the top, with no request to
+another host nor to `/guide/`; Admin and Manager add and delete a client, and for
 every role a sign-out with a wrong token gets 400 while the frame's token signs out. Signed out: the sign-in,
 reset-password, public and offline pages open without errors, the forgot-password address leads to the sign-in page
 while email is off, the sign-in and public pages set only APP_TZ, and at an address without a page the browser shows its
@@ -104,6 +104,10 @@ faster than the answers, the hint of "Scan several", a Viewer; and that the list
 the search in the desk field are an address that the back button and a reload keep, the arrow keys that show the item beside the list, Enter and the cursor after a window, a
 search without a hit that offers a new item of that name, the columns that fit beside the item from 1920 down to 360 px, buttons of 44 px on a
 phone, paper with every row and all ten columns, and a viewer without a button that changes something.
+`t-guide` checks the user guide (#200): `/UserGuide#phone-app` shows that section at the top in both languages, the other language keeps the
+section and leaves the app as it is, the contents mark what is in view, on a phone on its side too, the select of a phone, a scan while nothing has
+the cursor, the buttons to copy and to print, the guide and one section as PDF, and no sideways scrolling at 390, 820 and 1360 px. The PDFs
+and a picture of each size are in `.data/out-<port>/`.
 `t-today` checks the overview (#199, #197): a return with and without a note, a double click that books once, a row somebody else has
 booked, a lost connection, the release from check, "Refill" and "Send Out" into the item's window, the arrow keys, a kit with two members
 that is one row and comes back as a whole, 101 overdue rows of which 100 are listed and the link shows the rest, an item away for

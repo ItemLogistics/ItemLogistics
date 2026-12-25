@@ -236,10 +236,9 @@ const qrDrawn = page => page.evaluate(() => {
   check(await lp.locator('#install-app-code').isHidden(), 'plain http: no QR code and no "install it there"');
   await lp.click(`#installAppModal a[href="/UserGuide#phone-app"]`);
   await lp.waitForURL('**/UserGuide#phone-app');
-  const frame = lp.frameLocator('.user-guide-frame');
-  await frame.locator('#phone-app h2').waitFor();
-  const guide = await frame.locator('#phone-app').textContent();
-  check(/Use it as an app on the phone or tablet/.test(guide) && /iOS 18/.test(guide) && /Android 14/.test(guide) && await lp.locator('.user-guide-frame').getAttribute('src') === '/guide/index.html#phone-app',
+  await lp.locator('#phone-app h2').waitFor();
+  const guide = await lp.locator('#phone-app').textContent();
+  check(/Use it as an app on the phone or tablet/.test(guide) && /iOS 18/.test(guide) && /Android 14/.test(guide),
     'the link opens the guide section, with the supported versions');
   await lan.close();
   await browser.close();

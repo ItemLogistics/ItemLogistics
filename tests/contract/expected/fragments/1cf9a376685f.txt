@@ -1,0 +1,7 @@
+<link href="/css/guide.css?v=<v>" rel="stylesheet">
+<div class="page-layout">
+<nav id="guide-contents">
+</nav>
+<article id="guide-text" lang="en">
+</article>
+</div>

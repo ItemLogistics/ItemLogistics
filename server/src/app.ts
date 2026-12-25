@@ -61,8 +61,8 @@ import { registerAccountPage } from './pages/account.ts';
 import { errorAnswer, registerErrorPage } from './pages/error-page.ts';
 import { registerNotFoundPage } from './pages/not-found.ts';
 import { registerOfflinePage } from './pages/offline.ts';
-import { registerUserGuidePage } from './pages/user-guide.ts';
 import { NO_GUIDE, type Guide } from './modules/guide/files.ts';
+import { registerUserGuidePage } from './modules/guide/page.ts';
 import { NO_ZONES, type TimeZones } from './lib/time-zones.ts';
 import { registerGuideRoutes } from './modules/guide/routes.ts';
 
@@ -148,7 +148,8 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerV1Routes(app, db, keys, log, now);
     registerOpenApiRoute(app);
     const pages = { texts, assets, db };
-    registerUserGuidePage(app, pages);
+    const host = options.host ?? NO_HOST;
+    registerUserGuidePage(app, { ...pages, version: host.app.version });
     registerAccountPage(app, pages, sessions, now);
     registerDashboardPage(app, pages, now);
     registerPublicViewPage(app, pages, now);
@@ -162,7 +163,6 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerForgotPage(app, pages, log, signin, notify, now);
     registerResetPage(app, pages, log, signin, now);
     registerSetupPage(app, pages, sessions, options.zones ?? NO_ZONES, log, signin, now);
-    const host = options.host ?? NO_HOST;
     registerSettings(app, { ...pages, sessions, signIn: signin, zones: options.zones ?? NO_ZONES, app: host.app, host, log, now });
     registerUpdateCheck(app, db, texts, host.app);
     registerLocalReset(app, db, signin, log, now);
