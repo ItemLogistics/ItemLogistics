@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
-#
-# Takes a single data-only backup of ItemLogistics into ~/backups/autobackups,
-# deleting the previous nightly backup first so only the latest is kept.
-#
-# This is the worker run by the itemlogistics-backup.timer (installed by
-# setup-autobackup.sh). It can also be run by hand:
+# One backup of ItemLogistics: an archive of the whole data folder in ~/backups/autobackups, where it takes the place of
+# the archive before. itemlogistics-backup.service runs a copy of this script every night (setup-autobackup.sh sets that
+# up); by hand:
 #   sudo sh /opt/itemlogistics/current/system/autobackup.sh
-#
-# The target home directory is taken from $BACKUP_HOME when set (the systemd
-# service sets it); otherwise it is resolved from the invoking user.
-if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
-
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -euo pipefail
 
 DATA_DIR=/var/lib/itemlogistics
@@ -91,51 +84,45 @@ archive_data() {
   return $status
 }
 
-if [[ $EUID -ne 0 ]]; then
-  echo "Please run as root: sudo ./autobackup.sh" >&2
-  exit 1
-fi
+# --- The run ---------------------------------------------------------------------------------------------------------
 
-if [[ -n "${BACKUP_HOME:-}" ]]; then
-  HOME_DIR="$BACKUP_HOME"
-  OWNER="$(stat -c '%U' "$BACKUP_HOME" 2>/dev/null || id -un)"
-elif [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != "root" ]]; then
-  HOME_DIR="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
-  OWNER="$SUDO_USER"
+refuse() { printf '%s\n' "$1" >&2; exit 1; }
+# This run came to nothing: its file goes, the archive of the night before stays. The message is first, since a disk that
+# went read-only lets nothing be removed.
+give_up() {
+  printf '%s\n' "$1" >&2
+  rm -f -- "$archive"
+  exit 1
+}
+
+[[ $EUID -eq 0 ]] || refuse 'Please run as root: sudo ./autobackup.sh'
+
+# The home that gets the archive, and the user it then belongs to. The service names the home in BACKUP_HOME; by hand it
+# is that of the user behind sudo, or root's own.
+owner=$(id -un)
+if [[ -n ${BACKUP_HOME:-} ]]; then
+  home=$BACKUP_HOME
+  if [[ -e $home ]]; then owner=$(stat -c %U -- "$home"); fi
+elif [[ ${SUDO_USER:-root} == root ]]; then
+  home=${HOME:-/root}
 else
-  HOME_DIR="${HOME:-/root}"
-  OWNER="$(id -un)"
+  owner=$SUDO_USER
+  account=$(getent passwd "$owner")
+  home=$(cut -d: -f6 <<<"$account")
 fi
 
-AUTO_DIR="$HOME_DIR/backups/autobackups"
+[[ -d $DATA_DIR ]] || refuse "Data directory $DATA_DIR not found - is ItemLogistics installed?"
 
-if [[ ! -d "$DATA_DIR" ]]; then
-  echo "Data directory $DATA_DIR not found - is ItemLogistics installed?" >&2
-  exit 1
-fi
+folder=$home/backups/autobackups
+mkdir -p -- "$folder"
+archive=$folder/itemlogistics-autobackup-$(date +%Y%m%d-%H%M%S).tar.gz
 
-mkdir -p "$AUTO_DIR"
+# archive_data makes a file that only its owner can read: the database and the sign-in keys are in it.
+archive_data "$archive" "${DATA_DIR%/*}" "${DATA_DIR##*/}" || give_up 'Nightly backup failed.'
+tar -tzf "$archive" >/dev/null 2>&1 || give_up 'Nightly backup archive is unreadable.'
 
-BACKUP_FILE="$AUTO_DIR/itemlogistics-autobackup-$(date +%Y%m%d-%H%M%S).tar.gz"
-# Readable by its owner only: the archive holds the database and the sign-in keys.
-if ! archive_data "$BACKUP_FILE" "$(dirname "$DATA_DIR")" "$(basename "$DATA_DIR")"; then
-  echo "Nightly backup failed." >&2
-  rm -f "$BACKUP_FILE"
-  exit 1
-fi
-if ! tar tzf "$BACKUP_FILE" >/dev/null 2>&1; then
-  echo "Nightly backup archive is unreadable." >&2
-  rm -f "$BACKUP_FILE"
-  exit 1
-fi
+# Only now, with a whole archive in place, do the older ones go. The slash: the folder may be a link to another disk.
+find "$folder/" -maxdepth 1 -xtype f -name 'itemlogistics-autobackup-*.tar.gz' ! -name "${archive##*/}" -delete
 
-# Delete the stale backup(s) now that a good fresh one exists, keeping only the
-# one we just created.
-for f in "$AUTO_DIR"/itemlogistics-autobackup-*.tar.gz; do
-  [[ -f "$f" ]] || continue
-  [[ "$f" == "$BACKUP_FILE" ]] && continue
-  rm -f "$f"
-done
-
-chown -R "$OWNER" "$HOME_DIR/backups" 2>/dev/null || true
-echo "Nightly backup created: $BACKUP_FILE"
+chown -R "$owner" "$home/backups" 2>/dev/null || true
+echo "Nightly backup created: $archive"
