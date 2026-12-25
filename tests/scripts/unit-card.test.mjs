@@ -26,7 +26,7 @@ const page = { console, Date, Intl, navigator: { languages: ['en'] }, document: 
     escHtml: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
 page.window = page;
 vm.createContext(page);
-for (const name of ['i18n.js', 'location-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-list-core.js'])
+for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-list-core.js'])
     vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
 
 const out = (id, checkedOutBy, more = {}) => ({ id, checkedOutBy, quantity: 1, checkedOutAt: `2026-12-${10 + id}T08:00:00Z`, checkedInAt: null, jobNumber: null, ...more });

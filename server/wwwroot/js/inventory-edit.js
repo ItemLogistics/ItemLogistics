@@ -71,6 +71,7 @@ function showEditType(item) {
         const blocking = [];
         if (out  > 0) blocking.push(t('{0} checked out', out));
         if (item.inCheck) blocking.push(t('In check: {0}', item.inCheck));
+        if (item.installed) blocking.push(t('Installed: {0}', item.installed));
         if (lost > 0) blocking.push(t('{0} lost', lost));
         if (blocking.length || pieces) {
             const reason = !blocking.length
@@ -97,7 +98,7 @@ function showEditType(item) {
 function showEditStock(item) {
     const qtyHelp = document.getElementById('edit-quantity-help'), isReusable = item.itemType === 'Reusable';
     qtyHelp.textContent = !isReusable ? '' : t('{0} checked out · {1} lost · {2} available', outCount(item), item.lostCount || 0, item.availableQuantity)
-        + (item.inCheck ? ' · ' + t('In check: {0}', item.inCheck) : '');
+        + (item.inCheck ? ' · ' + t('In check: {0}', item.inCheck) : '') + (item.installed ? ' · ' + t('Installed: {0}', item.installed) : '');
     qtyHelp.classList.toggle('d-none', !isReusable);
 }
 

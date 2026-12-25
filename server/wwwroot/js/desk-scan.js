@@ -94,7 +94,7 @@
     // pieces become 3705; everything else goes on as it is
     function inItem(e, now) {
         var place = e.target, isIn = place.matches && itemView.el && itemView.el.contains(place);
-        var isField = isIn && (place.matches('[role=combobox]') || /^(co|adjust|kit-co|ci-notes|found-notes)-/.test(place.id) && place.matches('input'));
+        var isField = isIn && (place.matches('[role=combobox]') || /^(co|adjust|kit-co|ci-notes|found-notes|take)-/.test(place.id) && place.matches('input'));
         if (!isField && !itemOpen()) { own = null; return false; }
         if (!isField && place.matches && keeps(place) && place !== field) { own = null; return true; }
         if (e.isComposing) return true;
@@ -144,6 +144,7 @@
         var since = keptClient.hand();
         return apiGet('/api/scan?code=' + encodeURIComponent(code)).then(function (found) {
             var hits = found.items.map(function (item) { return { item: item }; });
+            if (found.machines) hits = found.machines.map(function (machine) { return { machine: machine }; }).concat(hits);
             if (found.client) hits.unshift({ client: found.client, since: since });
             if (found.location) hits.unshift({ location: found.location });
             return { code: code, hits: hits, gone: found.locationGone };
@@ -351,7 +352,7 @@
         return waiting ? turn.then(function () { var last = lastItemSeen(); return !waiting && led && !!last && !last.waits; }) : null;
     };
 
-    // The scan window for a new item, not to look something up
+    // The scan window for a new item or a machine, not to look a code up
     function scanWindow() {
         resetScanner();
         lastItem = null;
@@ -363,12 +364,20 @@
         if (scans) scans.held();
     }
 
+    // A client's machine (#11) in the scan window
+    function machineIn(hit) {
+        scanWindow();
+        skuInput.value = hit.machine.number;
+        lookUp(t('Loading…'), hit.machine.number, function () { return Promise.resolve({ machine: hit.machine }); });
+    }
+
     // Opens a hit. code: what was scanned for it. An item is shown in its view. A client goes into the form that is open there, else it
     // is kept for the items that come (kept-client.js). Everything else is looked up by the scan window. A promise if the next scan
     // has to wait for it.
     window.deskOpen = function (hit, code) {
         if (hit.item) { unit = hit.item.unit ? { of: hit.item.id, unit: hit.item.unit } : null; whenClosed(function () { openItemModal(hit.item.id, hit.item.unit && { unit: hit.item.unit }); }, true); return; }
         if (hit.location) return scanWindowFor(code || hit.location.code, lastShown());
+        if (hit.machine) { leaveItem(function () { whenClosed(function () { machineIn(hit); }); }); return; }
         if (!mayBook) { desk.clear(); location.href = '/Clients?open=' + hit.client.id; return; }    // nothing to book for the client
         return _itemReady.then(function () {
             var last = lastItemSeen();

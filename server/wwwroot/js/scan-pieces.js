@@ -55,6 +55,7 @@ window.scanPieces = (function () {
         if (unit.state === 'removed') return refused(t('S/N {0} was removed from this item.', unit.serialNumber));
         if (unit.state === 'lost') return refused(t('S/N {0} is marked as lost. Mark it as found first.', unit.serialNumber));
         if (person) return unit.state === 'check' ? refused(t('S/N {0} is in check. Release it first.', unit.serialNumber))
+            : unit.state === 'installed' ? refused(installedProblem(unit))
             : unit.state === 'out' ? refused(t('S/N {0} is already checked out to {1}.', unit.serialNumber, unit.record.checkedOutBy))
             : { kind: 'out', text: t('Check out to {0}', person), problem: item.availableQuantity > 0 ? null : notThere(item) };
         if (unit.record) return back(item, unit.record, place);

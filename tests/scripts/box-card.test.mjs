@@ -27,7 +27,7 @@ function pageWith(...more) {
     page.window = page;
     vm.createContext(page);
     // Without the scripts of "Scan several", as a Viewer has it
-    for (const name of ['i18n.js', 'location-card.js', 'box-card.js', ...more]) vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+    for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'box-card.js', ...more]) vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
     return page;
 }
 const page = pageWith(), LOOK = { title: 't', move: 'go', second: 'outline', row: 'row' };

@@ -1,0 +1,906 @@
+<link href="/css/inventory.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Inventory"
+</h1>
+</div>
+<div class="il-chips">
+<div aria-label="Status" role="group">
+<a aria-current="true" class="il-chip" data-keep-search="" href="/Inventory">
+"All 4"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?state=low">
+"Low Stock 2"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?state=exp">
+"Expired or expiring soon 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?state=lost">
+"Lost 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?state=check">
+"In check 0"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?state=out">
+"Checked Out 1"
+</a>
+</div>
+<div aria-label="Type" role="group">
+<a class="il-chip" data-keep-search="" href="/Inventory?type=reusable">
+<i aria-hidden="true" class="bi bi-arrow-repeat">
+</i>
+"Reusable 1"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?type=consumable">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+"Consumable 2"
+</a>
+<a class="il-chip" data-keep-search="" href="/Inventory?type=kit">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+"Kit 1"
+</a>
+</div>
+</div>
+<div class="il-split">
+<section aria-label="Inventory" class="il-sheet il-inv">
+<div class="il-inv-strip">
+<button class="btn btn-link" onclick="itemView.back()" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+"Back to the list"
+</button>
+</div>
+<form class="il-inv-order" id="inv-filters" method="get">
+<input name="q" type="hidden" value="">
+<span class="il-inv-count">
+<span>
+"4 items"
+</span>
+</span>
+<div class="il-inv-sort">
+<select aria-label="Category" autocomplete="off" class="form-select" name="category" onchange="this.form.submit()">
+<option value="">
+"All Categories"
+</option>
+<option value="1">
+"Cables"
+</option>
+<option value="2">
+"Tools"
+</option>
+</select>
+<label for="inv-sort">
+"Sort by"
+</label>
+<select autocomplete="off" class="form-select" id="inv-sort" name="sort" onchange="this.form.submit()">
+<option selected="selected" value="">
+"Name"
+</option>
+<option value="type">
+"Type"
+</option>
+<option value="cat">
+"Category"
+</option>
+<option value="sku">
+"SKU"
+</option>
+<option value="loc">
+"Location"
+</option>
+<option value="qty">
+"Qty"
+</option>
+<option value="av">
+"Available"
+</option>
+<option value="min">
+"Min"
+</option>
+<option value="exp">
+"Expiry"
+</option>
+<option value="st">
+"Status"
+</option>
+</select>
+<a aria-label="Reverse order" class="btn il-btn il-btn-sq" data-keep-search="" href="/Inventory?sort=-name" title="Reverse order">
+<i aria-hidden="true" class="bi bi-arrow-down">
+</i>
+</a>
+</div>
+</form>
+<div class="il-inv-rows">
+<table class="table il-inv-table">
+<thead>
+<tr>
+<th aria-sort="ascending" class="sortable il-c-name" scope="col">
+<a data-keep-search="" href="/Inventory?sort=-name">
+"Name"
+</a>
+</th>
+<th class="sortable il-c-type" scope="col">
+<a data-keep-search="" href="/Inventory?sort=type">
+"Type"
+</a>
+</th>
+<th class="sortable il-c-cat" scope="col">
+<a data-keep-search="" href="/Inventory?sort=cat">
+"Category"
+</a>
+</th>
+<th class="sortable il-c-sku" scope="col">
+<a data-keep-search="" href="/Inventory?sort=sku">
+"SKU"
+</a>
+</th>
+<th class="sortable il-c-loc" scope="col">
+<a data-keep-search="" href="/Inventory?sort=loc">
+"Location"
+</a>
+</th>
+<th class="sortable il-c-qty" scope="col">
+<a data-keep-search="" href="/Inventory?sort=qty">
+"Qty"
+</a>
+</th>
+<th class="sortable il-c-av" scope="col">
+<a data-keep-search="" href="/Inventory?sort=av">
+"Available"
+</a>
+</th>
+<th class="sortable il-c-min" scope="col">
+<a data-keep-search="" href="/Inventory?sort=min">
+"Min"
+</a>
+</th>
+<th class="sortable il-c-exp" scope="col">
+<a data-keep-search="" href="/Inventory?sort=exp">
+"Expiry"
+</a>
+</th>
+<th class="sortable il-c-st" scope="col">
+<a data-keep-search="" href="/Inventory?sort=st">
+"Status"
+</a>
+</th>
+</tr>
+</thead>
+<tbody id="inv-tbody">
+<tr class="inventory-row il-row" data-item-id="3" data-search="Cable Tester TL-CABLE Workbench Tools fragile">
+<td class="il-c-name">
+<button class="il-inv-name" type="button">
+<span class="il-inv-kind" title="Reusable">
+<i aria-hidden="true" class="bi bi-arrow-repeat">
+</i>
+<span class="visually-hidden">
+"Reusable"
+</span>
+</span>
+<span class="il-inv-text">
+<span class="il-inv-title">
+<b title="Cable Tester">
+"Cable Tester"
+</b>
+</span>
+<small class="il-inv-wide">
+"TL-CABLE · Tools"
+</small>
+<small class="il-inv-short">
+"Workbench · TL-CABLE"
+</small>
+</span>
+</button>
+</td>
+<td class="il-c-type">
+"Reusable"
+</td>
+<td class="il-c-cat">
+"Tools"
+</td>
+<td class="il-c-sku">
+"TL-CABLE"
+</td>
+<td class="il-c-loc">
+"Workbench"
+</td>
+<td class="il-c-qty">
+"2"
+</td>
+<td class="il-c-av">
+<b class="il-num il-warn">
+"1"
+</b>
+"of 2 available"
+</td>
+<td class="il-c-min">
+"1"
+</td>
+<td class="il-c-exp">
+"-"
+</td>
+<td class="il-c-st" title="Low Stock, Checked Out">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+<span>
+"Low Stock"
+</span>
+</span>
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+<span>
+"Checked Out"
+</span>
+</span>
+</td>
+</tr>
+<tr class="inventory-row il-row" data-item-id="1" data-search="Cable Ties 200 mm CT-200 Shelf A Cables">
+<td class="il-c-name">
+<button class="il-inv-name" type="button">
+<span class="il-inv-kind" title="Consumable">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+<span class="visually-hidden">
+"Consumable"
+</span>
+</span>
+<span class="il-inv-text">
+<span class="il-inv-title">
+<b title="Cable Ties 200 mm">
+"Cable Ties 200 mm"
+</b>
+</span>
+<small class="il-inv-wide">
+"CT-200 · Cables"
+</small>
+<small class="il-inv-short">
+"Shelf A · CT-200"
+</small>
+</span>
+</button>
+</td>
+<td class="il-c-type">
+"Consumable"
+</td>
+<td class="il-c-cat">
+"Cables"
+</td>
+<td class="il-c-sku">
+"CT-200"
+</td>
+<td class="il-c-loc">
+"Shelf A"
+</td>
+<td class="il-c-qty">
+"900"
+</td>
+<td class="il-c-av">
+<b class="il-num">
+"900"
+</b>
+"available"
+</td>
+<td class="il-c-min">
+"200"
+</td>
+<td class="il-c-exp">
+"-"
+</td>
+<td class="il-c-st">
+</td>
+</tr>
+<tr class="inventory-row il-row" data-item-id="2" data-search="Label Tape 12 mm LT-12 Workbench Tools">
+<td class="il-c-name">
+<button class="il-inv-name" type="button">
+<span class="il-inv-kind" title="Consumable">
+<i aria-hidden="true" class="bi bi-box">
+</i>
+<span class="visually-hidden">
+"Consumable"
+</span>
+</span>
+<span class="il-inv-text">
+<span class="il-inv-title">
+<b title="Label Tape 12 mm">
+"Label Tape 12 mm"
+</b>
+</span>
+<small class="il-inv-wide">
+"LT-12 · Tools"
+</small>
+<small class="il-inv-short">
+"Workbench · LT-12"
+</small>
+</span>
+</button>
+</td>
+<td class="il-c-type">
+"Consumable"
+</td>
+<td class="il-c-cat">
+"Tools"
+</td>
+<td class="il-c-sku">
+"LT-12"
+</td>
+<td class="il-c-loc">
+"Workbench"
+</td>
+<td class="il-c-qty">
+"3"
+</td>
+<td class="il-c-av">
+<b class="il-num il-warn">
+"3"
+</b>
+"available"
+</td>
+<td class="il-c-min">
+"4"
+</td>
+<td class="il-c-exp">
+"-"
+</td>
+<td class="il-c-st" title="Low Stock">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+<span>
+"Low Stock"
+</span>
+</span>
+</td>
+</tr>
+<tr class="inventory-row il-row" data-item-id="4" data-search="Network Kit KIT-NET Workbench Tools">
+<td class="il-c-name">
+<button class="il-inv-name" type="button">
+<span class="il-inv-kind" title="Kit">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+<span class="visually-hidden">
+"Kit"
+</span>
+</span>
+<span class="il-inv-text">
+<span class="il-inv-title">
+<b title="Network Kit">
+"Network Kit"
+</b>
+</span>
+<small class="il-inv-wide">
+"KIT-NET · Tools"
+</small>
+<small class="il-inv-short">
+"Workbench · KIT-NET"
+</small>
+</span>
+</button>
+</td>
+<td class="il-c-type">
+"Kit"
+</td>
+<td class="il-c-cat">
+"Tools"
+</td>
+<td class="il-c-sku">
+"KIT-NET"
+</td>
+<td class="il-c-loc">
+"Workbench"
+</td>
+<td class="il-c-qty">
+"1"
+</td>
+<td class="il-c-av">
+<b class="il-num">
+"1"
+</b>
+"available"
+</td>
+<td class="il-c-min">
+"0"
+</td>
+<td class="il-c-exp">
+"-"
+</td>
+<td class="il-c-st">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<template id="inv-none">
+<div class="il-inv-none no-match" role="status">
+<p>
+"No items found."
+</p>
+<div class="no-print">
+<a class="btn il-btn" href="/Inventory">
+"Clear filters"
+</a>
+</div>
+</div>
+</template>
+<div class="il-inv-pager" id="inv-pg-bar">
+<span id="inv-pg-range">
+</span>
+<div>
+<select class="form-select" onchange="pgSz('inv-pg',this.value)">
+<option value="5">
+"5 / page"
+</option>
+<option value="10">
+"10 / page"
+</option>
+<option selected="" value="50">
+"50 / page"
+</option>
+<option value="100">
+"100 / page"
+</option>
+</select>
+<button aria-label="Previous page" class="btn il-btn il-btn-sq" id="inv-pg-prev" onclick="pgGo('inv-pg',-1)" title="Previous page" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+</button>
+<span id="inv-pg-lbl">
+</span>
+<button aria-label="Next page" class="btn il-btn il-btn-sq" id="inv-pg-next" onclick="pgGo('inv-pg',1)" title="Next page" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+</button>
+</div>
+</div>
+</section>
+<section aria-label="Item" class="il-sheet il-item il-item-panel is-empty" data-can-book="1" data-can-write="0" id="item-panel" tabindex="-1">
+<div class="il-item-back">
+<button class="btn il-btn il-btn-quiet" onclick="itemView.back()" type="button">
+<i class="bi bi-chevron-left">
+</i>
+"Back to the list"
+</button>
+</div>
+<p class="il-item-none">
+"Choose an item from the list."
+</p>
+<div class="modal-header il-item-head">
+<button aria-label="Product Details" class="il-item-pic d-none" id="modal-image-col" onclick="showMetadataInfo()" type="button">
+<img alt="" id="modal-item-image" src="">
+</button>
+<h2 id="modal-item-name">
+"Loading..."
+</h2>
+<div class="il-item-btns">
+<a class="btn il-btn d-none" href="#" id="btn-switch-edit">
+<i class="bi bi-pencil">
+</i>
+<span>
+"Edit"
+</span>
+</a>
+<button aria-label="Show wide" class="btn il-btn il-btn-sq" id="btn-item-wide" onclick="itemView.wide()" title="Show wide" type="button">
+<i aria-hidden="true" class="bi bi-arrows-angle-expand">
+</i>
+</button>
+<button aria-label="Show beside the list" class="btn il-btn il-btn-sq" id="btn-item-beside" onclick="itemView.back()" title="Show beside the list" type="button">
+<i aria-hidden="true" class="bi bi-arrows-angle-contract">
+</i>
+</button>
+</div>
+<div class="il-item-line d-none" id="modal-info-col">
+<span class="il-st d-none" id="modal-stock-badge">
+</span>
+<span id="modal-type-badge">
+</span>
+<span id="item-line">
+</span>
+<button class="btn btn-link p-0 d-none" id="item-product" onclick="showMetadataInfo()" type="button">
+"Product Details"
+</button>
+</div>
+</div>
+<div class="modal-body" id="modal-view-body">
+<div class="alert d-none" id="modal-alert" role="alert">
+</div>
+<div class="il-note d-none" id="item-typed" role="alert">
+<i aria-hidden="true" class="bi bi-pencil-square">
+</i>
+<div>
+"What was typed for this item is not booked yet."
+<div class="d-flex flex-wrap gap-2 mt-2">
+<button class="btn il-btn" id="item-keep" type="button">
+"Keep editing"
+</button>
+<button class="btn il-btn il-btn-quiet" id="item-discard" type="button">
+"Discard"
+</button>
+</div>
+</div>
+</div>
+<div id="modal-loading">
+<div class="skeleton-block mb-3" style="height:18px">
+</div>
+<div class="skeleton-block mb-4" style="height:52px">
+</div>
+<div class="skeleton-block mb-2" style="height:14px;width:55%">
+</div>
+<div class="skeleton-block mb-4" style="height:14px;width:38%">
+</div>
+<div class="skeleton-block" style="height:56px">
+</div>
+</div>
+<div class="d-none" id="modal-content">
+<div class="il-note d-none" id="modal-warning-banner">
+<i class="bi bi-exclamation-triangle-fill il-st-warn">
+</i>
+<div>
+<strong>
+"Warning:"
+</strong>
+<span id="modal-warning-text">
+</span>
+</div>
+</div>
+<div class="il-note d-none" id="modal-hazard-banner">
+</div>
+<div class="il-note d-none" id="modal-maintenance-banner">
+<i class="bi bi-tools">
+</i>
+<div id="modal-maintenance-text">
+</div>
+</div>
+<div class="il-note d-none" id="modal-expiry-banner">
+</div>
+<div id="modal-level">
+</div>
+<dl class="il-figs" id="modal-stats">
+<div id="stat-qty-col">
+<dt id="modal-stat-qty-label">
+"In Stock"
+</dt>
+<dd>
+<span id="modal-stat-qty">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-available-col">
+<dt id="modal-stat-available-label">
+"Available"
+</dt>
+<dd>
+<i class="il-sw il-level-on">
+</i>
+<span id="modal-stat-available">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-out-col">
+<dt id="modal-stat-out-label">
+"Checked Out"
+</dt>
+<dd>
+<i class="il-sw il-level-out">
+</i>
+<span id="modal-stat-out">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-check-col">
+<dt id="modal-stat-check-label">
+"In check"
+</dt>
+<dd>
+<i class="il-sw il-level-check">
+</i>
+<span id="modal-stat-check">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-inst-col">
+<dt id="modal-stat-inst-label">
+"Installed"
+</dt>
+<dd>
+<i class="il-sw il-level-inst">
+</i>
+<span id="modal-stat-inst">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-maint-col">
+<dt id="modal-stat-maint-label">
+"In maintenance"
+</dt>
+<dd>
+<i class="il-sw il-level-maint">
+</i>
+<span id="modal-stat-maint">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-lost-col">
+<dt id="modal-stat-lost-label">
+"Lost"
+</dt>
+<dd>
+<i class="il-sw il-level-lost">
+</i>
+<span id="modal-stat-lost">
+"-"
+</span>
+</dd>
+</div>
+<div id="stat-min-col">
+<dt id="modal-stat-min-label">
+"Min Qty"
+</dt>
+<dd>
+<i class="il-sw il-level-min">
+</i>
+<span id="modal-stat-min">
+"-"
+</span>
+</dd>
+</div>
+</dl>
+<ul class="nav nav-tabs il-tabs" role="tablist">
+<li class="nav-item" role="presentation">
+<button class="nav-link active" data-bs-target="#view-pane-general" data-bs-toggle="tab" id="view-tab-general-btn" role="tab" type="button">
+"General"
+</button>
+</li>
+<li class="nav-item" role="presentation">
+<button class="nav-link" data-bs-target="#view-pane-details" data-bs-toggle="tab" id="view-tab-details-btn" role="tab" type="button">
+"Details"
+</button>
+</li>
+<li class="nav-item d-none" id="view-tab-safety" role="presentation">
+<button class="nav-link" data-bs-target="#view-pane-safety" data-bs-toggle="tab" id="view-tab-safety-btn" role="tab" type="button">
+"Safety"
+</button>
+</li>
+<li class="nav-item d-none" id="view-tab-cost" role="presentation">
+<button class="nav-link" data-bs-target="#view-pane-cost" data-bs-toggle="tab" id="view-tab-cost-btn" role="tab" type="button">
+"Cost"
+</button>
+</li>
+<li class="nav-item d-none" id="view-tab-maintenance" role="presentation">
+<button class="nav-link" data-bs-target="#view-pane-maintenance" data-bs-toggle="tab" id="view-tab-maintenance-btn" role="tab" type="button">
+"Maintenance"
+</button>
+</li>
+<li class="nav-item d-none" id="view-tab-jobs" role="presentation">
+<button class="nav-link" data-bs-target="#view-pane-jobs" data-bs-toggle="tab" id="view-tab-jobs-btn" role="tab" type="button">
+"Jobs"
+</button>
+</li>
+</ul>
+<div class="tab-content">
+<div class="tab-pane fade show active" id="view-pane-general" role="tabpanel">
+<div class="il-work d-none" id="actions-reusable">
+<section class="il-work-do">
+<h3>
+"Check Out"
+</h3>
+<p class="il-note d-none" id="co-none">
+<i class="bi bi-info-circle">
+</i>
+"Out of stock - no units are available to check out."
+</p>
+<form autocomplete="off" class="il-book" id="co-form" novalidate="">
+<div class="il-f il-full">
+<label for="co-by">
+"Client"
+</label>
+<div class="position-relative">
+<input autocomplete="off" class="form-control" id="co-by" placeholder="Search by name…" type="text">
+<input id="co-client-id" type="hidden">
+<div class="client-list d-none" id="co-client-dd">
+</div>
+</div>
+<div class="il-err d-none" id="co-client-err" role="alert">
+"Please enter a name."
+</div>
+</div>
+<div class="il-f il-full">
+<label for="co-qty">
+"Qty"
+</label>
+<div class="il-step">
+<button aria-hidden="true" data-step="-1" tabindex="-1" type="button">
+<i class="bi bi-dash-lg">
+</i>
+</button>
+<input id="co-qty" inputmode="numeric" min="1" type="number" value="1">
+<button aria-hidden="true" data-step="1" tabindex="-1" type="button">
+<i class="bi bi-plus-lg">
+</i>
+</button>
+</div>
+</div>
+<div class="il-f il-full">
+<label for="co-notes">
+"Notes"
+</label>
+<input class="form-control" id="co-notes" placeholder="Optional" type="text">
+</div>
+<button class="btn il-btn il-btn-go il-full" type="submit">
+<i class="bi bi-box-arrow-up-right">
+</i>
+"Check Out"
+</button>
+</form>
+</section>
+<section class="il-work-out">
+<h3>
+"Active Checkouts"
+</h3>
+<div id="active-checkouts-list">
+</div>
+<div class="d-none" id="lost-checkouts-section">
+<h3 class="il-st-bad">
+<i class="bi bi-x-circle me-2">
+</i>
+"Lost Items"
+</h3>
+<div id="lost-checkouts-list">
+</div>
+</div>
+<div class="d-none" id="serials-section">
+</div>
+</section>
+</div>
+<div class="il-work d-none" id="actions-consumable">
+<section class="il-work-do">
+<h3>
+"Adjust Stock"
+</h3>
+<div class="mb-3" id="adjust-for">
+</div>
+<form autocomplete="off" class="il-book" id="adjust-form" novalidate="">
+<div class="il-f il-full">
+<label for="adjust-qty">
+"Qty"
+</label>
+<div class="il-step">
+<button aria-hidden="true" data-step="-1" tabindex="-1" type="button">
+<i class="bi bi-dash-lg">
+</i>
+</button>
+<input id="adjust-qty" inputmode="numeric" min="1" type="number" value="1">
+<button aria-hidden="true" data-step="1" tabindex="-1" type="button">
+<i class="bi bi-plus-lg">
+</i>
+</button>
+</div>
+</div>
+<div class="il-f il-full">
+<label for="adjust-notes">
+"Notes"
+</label>
+<input class="form-control" id="adjust-notes" placeholder="Optional" type="text">
+</div>
+<button class="btn il-btn il-btn-go il-full" type="submit">
+<i class="bi bi-dash-lg">
+</i>
+"Consume stock"
+</button>
+</form>
+</section>
+</div>
+<div class="il-work d-none" data-can-book="1" data-can-write="0" id="actions-kit">
+</div>
+</div>
+<div class="tab-pane fade" id="view-pane-jobs" role="tabpanel">
+<input aria-label="Filter job history" class="form-control mb-2" id="jobs-filter" oninput="renderJobHistory()" placeholder="Filter by job number or name" type="search">
+<div class="d-flex flex-wrap gap-1 mb-2" id="jobs-summary">
+</div>
+<div class="table-responsive" id="jobs-list">
+</div>
+</div>
+<div class="tab-pane fade" id="view-pane-details" role="tabpanel">
+<dl class="il-kv">
+<dt>
+"SKU"
+</dt>
+<dd id="modal-detail-sku">
+"-"
+</dd>
+<dt>
+"Location"
+</dt>
+<dd id="modal-detail-location">
+"-"
+</dd>
+<dt class="d-none" id="lbl-category">
+"Category"
+</dt>
+<dd class="d-none" id="modal-detail-category">
+</dd>
+<dt class="d-none" id="lbl-expiry">
+"Expiry"
+</dt>
+<dd class="d-none" id="modal-detail-expiry">
+</dd>
+</dl>
+<dl class="il-kv d-none" id="modal-tags-block">
+<dt>
+"Tags"
+</dt>
+<dd class="d-flex flex-wrap gap-1" id="modal-detail-tags">
+</dd>
+</dl>
+<dl class="il-kv d-none" id="modal-desc-block">
+<dt>
+"Description"
+</dt>
+<dd id="modal-detail-desc">
+</dd>
+</dl>
+</div>
+<div class="tab-pane fade" id="view-pane-safety" role="tabpanel">
+<div class="d-none" id="modal-sds-block">
+<div class="d-flex align-items-center gap-2 flex-wrap mb-3">
+<span class="badge d-none" id="modal-sds-signal">
+</span>
+<span class="d-flex align-items-center gap-1" id="modal-sds-pictograms">
+</span>
+</div>
+<button class="btn il-btn" onclick="viewSds()" type="button">
+<i class="bi bi-eyedropper">
+</i>
+"View SDS Info"
+</button>
+</div>
+</div>
+<div class="tab-pane fade" id="view-pane-cost" role="tabpanel">
+<div class="d-none" id="modal-cost-block">
+<dl class="il-kv">
+<dt>
+"Unit Cost"
+</dt>
+<dd id="modal-cost-unit">
+"-"
+</dd>
+<dt>
+"Line Value"
+</dt>
+<dd id="modal-cost-line">
+"-"
+</dd>
+</dl>
+</div>
+</div>
+<div class="tab-pane fade" data-can-write="0" id="view-pane-maintenance" role="tabpanel">
+<dl class="il-kv mb-3">
+<dt>
+"Last Maintained"
+</dt>
+<dd id="modal-maint-last">
+"-"
+</dd>
+<dt>
+"Next Due"
+</dt>
+<dd id="modal-maint-next">
+"-"
+</dd>
+</dl>
+<div id="modal-maintenance-actions">
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>

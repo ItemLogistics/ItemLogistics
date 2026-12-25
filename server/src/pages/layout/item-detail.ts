@@ -55,8 +55,8 @@ const figure = (id: string, pattern: string, label: string, hidden: boolean): Ht
 const itemStock = ({ t }: Texts): Html => html`<div id="modal-level"></div>
               <dl id="modal-stats" class="il-figs">
               ${figure('qty', '', t('In Stock'), false)}${figure('available', 'on', t('Available'), true)}${figure('out', 'out', t('Checked Out'), true)}${
-    figure('check', 'check', t('In check'), true)}${figure('maint', 'maint', t('In maintenance'), true)}${figure('lost', 'lost', t('Lost'), true)}${
-    figure('min', 'min', t('Min Qty'), false)}</dl>`;
+    figure('check', 'check', t('In check'), true)}${figure('inst', 'inst', t('Installed'), true)}${figure('maint', 'maint', t('In maintenance'), true)}${
+    figure('lost', 'lost', t('Lost'), true)}${figure('min', 'min', t('Min Qty'), false)}</dl>`;
 
 /** What the scripts read of the role: Admin and Manager may write, they and Staff may book. */
 const rights = (flags: FrameFlags): Html => html`data-can-write="${flags.canWrite ? '1' : '0'}" data-can-book="${flags.canBookList ? '1' : '0'}"`;

@@ -223,7 +223,7 @@ test('each part adds itself to the item window under the key of its module', () 
 
 test('the serial numbers of an item are read only when it has some, and a late answer for the item before is left out', async () => {
     const list = { classList: { hidden: true, add() { this.hidden = true; }, remove() { this.hidden = false; } }, innerHTML: '', replaceChildren() { this.innerHTML = ''; }, querySelectorAll: () => [], querySelector: () => null };
-    const page = load(['site.js', ...ITEM_WINDOW, 'item-units.js', 'location-card.js', 'unit-card.js']), asked = [];
+    const page = load(['site.js', ...ITEM_WINDOW, 'item-units.js', 'location-card.js', 'parts-card.js', 'unit-card.js']), asked = [];
     page.document.getElementById = id => id === 'serials-section' ? list : null;    // a Viewer has no form
     page.apiGet = url => new Promise(answer => asked.push([url, answer]));
     page.t = (text, ...values) => text.replace(/\{(\d+)\}/g, (_, i) => values[i]);
@@ -244,6 +244,41 @@ test('the serial numbers of an item are read only when it has some, and a late a
     for (const text of ['>Box &lt;7&gt;, on Shelf A<', '>Shelf B<', '>In check: Returns, on Shelf A<']) assert.ok(list.innerHTML.includes(text), text);
     open(3); await view({ id: 3, availableQuantity: 1 });
     assert.deepEqual([list.innerHTML, list.classList.hidden], ['', true]);
+});
+
+test('pieces in machines (#11) stand under a heading of their own, each record alone, and the edit window names them', async () => {
+    const list = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null }, help = { classList: { toggle() {} } };
+    const page = load(['site.js', ...ITEM_WINDOW, 'location-card.js', 'parts-card.js', 'unit-card.js'], {}, { 'active-checkouts-list': list, 'edit-quantity-help': help });
+    page.t = (text, ...values) => text.replace(/\{(\d+)\}/g, (_, i) => values[i]);
+    page.fmtUtc = () => 'day';
+    const set = (write, book) => vm.runInContext(`_canWrite = ${write}; _canBook = ${book}`, page);
+    const at = { machine: 'Laptop <1>', in: [], state: 'free' }, rec = (id, quantity, installed) => ({ id, inventoryItemId: 1, quantity, checkedOutBy: 'Anna', checkedOutAt: new Date().toISOString(), installed });
+    const records = [rec(1, 2, at), rec(2, 1), rec(3, 2, at), rec(4, 1, at)];
+    set(true, true); page.buildActiveCheckouts(records);
+    const [others, installed] = list.innerHTML.split('<h3 class="mt-3">Installed</h3>');
+    assert.ok(others.includes('<b>Anna</b>') && !others.includes('data-record') && others.includes('id="ci-notes-2"'));
+    assert.deepEqual([...installed.matchAll(/data-record="(\d+)"/g)].map(m => m[1]), ['1', '3', '4']);
+    assert.deepEqual([installed.match(/Installed in Laptop &lt;1&gt;/g).length, installed.match(/Take Out/g).length, installed.match(/Mark Lost/g).length, installed.match(/ci-notes-\d/g)],
+        [3, 3, 3, ['ci-notes-4']], 'of several it asks how many, and that list has no note');
+    set(false, true); page.buildActiveCheckouts(records.slice(0, 1));
+    assert.ok(list.innerHTML.includes('No active checkouts.') && list.innerHTML.includes('Take Out') && !list.innerHTML.includes('Mark Lost'), 'Staff');
+    set(false, false); page.buildActiveCheckouts(records.slice(0, 1));
+    assert.ok(list.innerHTML.includes('Installed in') && !list.innerHTML.includes('<button'), 'a Viewer');
+    page.buildActiveCheckouts([rec(2, 1)]);
+    assert.doesNotMatch(list.innerHTML, /nstalled/);
+
+    // Take Out books one record, and what the server refuses is said
+    const sent = [], said = [];
+    set(true, true); page.buildActiveCheckouts(records);
+    page.takeOut = (record, on) => on.book('/x', { record: record.id });
+    page.forItem = async (what, work, how) => { said.push(what, how.lock, how.once); await work({ done: async message => said.push(message), failed: message => said.push('! ' + message) }); };
+    page.sendBooking = async (url, body) => { sent.push([url, { ...body }]); if (sent.length > 1) throw 'no'; };
+    vm.runInContext('_currentItemData = null', page); page.records = records; vm.runInContext('_currentItemData = { activeCheckouts: records }', page);
+    await page.handleCheckIn(3, false); await page.handleCheckIn(4, false);
+    assert.deepEqual([sent, said], [[['/x', { record: 3 }], ['/x', { record: 4 }]], ['checkin 3', 'record 3', true, 'Taken out.', 'checkin 4', 'record 4', true, '! no']]);
+
+    page.showEditStock({ itemType: 'Reusable', checkedOutCount: 5, inCheck: 1, installed: 3, lostCount: 0, availableQuantity: 2 });
+    assert.equal(help.textContent, '1 checked out · 0 lost · 2 available · In check: 1 · Installed: 3');
 });
 
 test('the item window names nothing of a part, and no part names anything of another, as it may not be there', () => {

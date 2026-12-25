@@ -2,7 +2,7 @@
 // and the location of a label; the arrows choose one. desk-scan.js decides which keys come here, takes Enter and a scan, and
 // opens a hit: deskOpen(hit).
 //
-// A hit: { item }, { client } or { location }, as the server answers them. window.deskField:
+// A hit: { item }, { client }, { location } or { machine }, one of a client (#11), as the server answers them. window.deskField:
 //   find(text, scanned)        a promise of what the text finds; scanned: as a whole, as every code is compared: { hits,
 //                              more: how many are not shown, 0 if nobody knows,
 //                              rest: where all of them are, [[text, address], ...],
@@ -66,8 +66,9 @@
     var KINDS = { 0: ['bi-box', t('Consumable')], 1: ['bi-arrow-repeat', t('Reusable')], 2: ['bi-box-seam', t('Kit')] };
     // icon, kind, name, number, place, what is available
     function cells(hit) {
-        var item = hit.item, client = hit.client, place = hit.location;
+        var item = hit.item, client = hit.client, place = hit.location, machine = hit.machine;
         if (client) return ['bi-person', t('Client'), client.displayName, client.number, client.phone, ''];
+        if (machine) return ['bi-pc-display', t("Client's machine"), machine.name, machine.number, machine.client ? machine.client.name : '', tn(machine.parts, '{0} part', '{0} parts')];
         if (place) return ['bi-geo-alt', t('Location'), place.name, place.code, '', ''];
         return KINDS[item.itemType].concat([item.name, item.unit ? item.unit.serialNumber : item.sku, placeText(item), t('{0} available', item.availableQuantity)]);
     }

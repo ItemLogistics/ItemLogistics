@@ -152,7 +152,7 @@ export const GONE = {};
 export function whole(codes, { statuses = () => null, more = {} } = {}) {
     const end = Date.now() + 60000, ms = { at: 10000 }, asked = [], find = code => { asked.push(code); return Promise.resolve(codes[code]); };
     const played = [], messages = [], known = found => !found ? {} : found.displayName ? { client: found } : found.contents ? { location: found } : { items: [found] };
-    load(['client-pick.js', 'location-card.js', 'scan-pieces.js', 'scan-list-core.js', 'scan-list.js', 'scan-keys.js', 'scan-several.js'], {
+    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-list-core.js', 'scan-list.js', 'scan-keys.js', 'scan-several.js'], {
         setTimeout: (f, after) => after < 60000 && Date.now() < end ? setTimeout(f, after) : 0,    // nor the 10 minutes of the client
         performance: { now: () => ms.at }, escHtml: text => text, modules: { jobs: true }, maintenanceWarning: () => null,
         fmtUtc: date => date.slice(0, 10), itemStatus: (id, unit) => { asked.push([id, unit && unit.id]); return Promise.resolve(statuses(id, unit)); },

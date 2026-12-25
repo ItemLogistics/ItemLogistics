@@ -97,15 +97,16 @@ function renderReusableActions(item) {
     document.getElementById('action-job')?.closest('.il-f').classList.toggle('il-full', !!unit);
     if (unit) {
         quantity.value = '1';
-        actions.prepend(unitCard(item, { book: !!scans, manage: !!window.canManage }, { btn: 'btn il-btn', risk: 'btn il-btn il-btn-quiet il-btn-risk' }, {
+        actions.prepend(unitCard(item, { book: !!scans, manage: !!window.canManage }, { btn: 'btn il-btn', risk: 'btn il-btn il-btn-quiet il-btn-risk', row: 'btn il-btn' }, {
+            open: lookupById,
             back: function (r, isLinked) { doCheckin(r.id, !!r.check, isLinked ? unit.id : null); },
             lost: function (r) { doMarkLost(r.id); }, found: function (r) { doMarkFound(r.id); }, link: function (r) { doLinkPiece(r.id, unit.id); }
         }));
     } else if (needsSerial(item) && scans) askSerial(item, actions);
-    var checkouts = unit ? [] : item.activeCheckouts || [];
+    var checkouts = unit ? [] : partsLast(item.activeCheckouts || []);
     document.getElementById('active-checkouts').classList.toggle('d-none', !checkouts.length);
     document.getElementById('checkout-list').innerHTML = checkouts.map(function (c) {
-        return '<div class="il-out"><div class="il-out-say"><p><b>' + escHtml(holderText(c)) + '</b> <span>' + (c.unit ? escHtml(serialText(c)) : 'x' + c.quantity) + '</span> ' +
+        return '<div class="il-out"' + (c.installed ? ' data-record="' + c.id + '"' : '') + '><div class="il-out-say"><p><b>' + escHtml(holderText(c)) + '</b> <span>' + (c.unit ? escHtml(serialText(c)) : 'x' + c.quantity) + '</span> ' +
             '<span class="text-muted">' + window.fmtUtc(c.checkedOutAt, 'date') + '</span></p></div>' +
             (scans ? '<div class="il-out-do">' +
             (window.canManage ? '<button type="button" class="btn il-btn il-btn-quiet il-btn-risk" onclick="doMarkLost(' + c.id + ')">' + t('Mark Lost') + '</button>' : '') +
@@ -199,4 +200,16 @@ function drawLocation(location, before) {
             .then(function (now) { if (no === lookupNo && now) showLocation(now); })
             .catch(function () {});
     }
+}
+
+// The number of a client's machine was scanned (#11): what is in it now
+function showMachine(machine) {
+    var no = lookupNo;
+    apiGet('/api/machines/client/' + machine.id).then(function (now) {
+        if (no !== lookupNo) return;
+        clearCard('');
+        var box = document.getElementById('scan-location');
+        box.classList.remove('d-none');
+        machineCard(box, now, { title: 'fw-bold fs-5', row: 'btn il-btn' }, { open: lookupById });
+    }).catch(function (message) { if (no === lookupNo) { clearCard(''); showActionAlert(message || t('Action failed.')); } });
 }

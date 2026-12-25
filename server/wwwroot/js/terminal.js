@@ -103,8 +103,9 @@ function lookUp(find, query) {
         // Also if the next item was scanned meanwhile, otherwise it is booked on the client of before
         if (found && found.displayName) { takeClient(found, no, before, since, query); return; }
         if (no !== lookupNo && at !== scans.switches()) { scans.switchedAway(query || found && (found.sku || found.name)); return; }
-        if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length && !found[0].similar ? t('Several matches. Scan it again.') : t('No item found.')); return; }
+        if (no !== lookupNo) { if (!found || !found.id && !found.machine) missed(found && found.length && !found[0].similar ? t('Several matches. Scan it again.') : t('No item found.')); return; }
         if (found && found.contents) { showLocation(found); return; }
+        if (found && found.machine) { showMachine(found.machine); return; }
         if (found && found.id) { loadItem(found); return; }
         if (found && found.length) showPicker(found, before, query);
         else showNotFound();
@@ -154,6 +155,8 @@ function showPicker(results, before, query) {
             '<span class="fw-semibold">' + esc(r.name) + '</span></button>';
         if (r.displayName) return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPickClient()"><i class="bi bi-person"></i>' +
             '<span class="fw-semibold">' + esc(r.displayName) + '</span></button>';
+        if (r.machine) return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPickMachine(' + r.machine.id + ')"><i class="bi bi-pc-display"></i>' +
+            '<span class="fw-semibold">' + esc(r.machine.name) + '</span><span class="text-muted">' + esc(machineSays(r.machine)) + '</span></button>';
         var avail = r.availableQuantity > 0
             ? '<span class="badge bg-success">' + t('{0} avail', r.availableQuantity) + '</span>'
             : '<span class="badge bg-secondary">' + t('{0} avail', 0) + '</span>';
@@ -176,6 +179,10 @@ window.termPick = function (id, unit) {
 };
 window.termPickLocation = function () { if (listed.location) scans.on() ? scans.take(Promise.resolve(listed.location), listed.location.name, { chosen: true }) : showLocation(listed.location); };
 window.termPickClient = function () { if (listed.client) scans.on() ? scans.take(Promise.resolve(listed.client), listed.client.displayName, { chosen: true }) : takeClient(listed.client, ++lookupNo, listed.before); };
+window.termPickMachine = function (id) {
+    var found = (listed.items || []).find(function (r) { return r.machine && r.machine.id === id; });
+    if (found) lookUp(Promise.resolve(found), found.machine.name);
+};
 
 // ── The client everything is booked on ────────────────────────────
 var picked = clientPick($('term-for'), {
@@ -312,13 +319,21 @@ function bookOne(url, body) {
 }
 
 // unitId: the piece that came back, when the record does not name it yet (#10). The return of a piece can be undone (check-in-undo.js)
+// A part comes out of its machine with the same button (parts-card.js); how many is asked below its row. The item is that of the card:
+// it can still be pressed while the next code is looked up, and then there is no currentItem
 window.termCheckin = function (recordId, check, unitId) {
-    var no = lookupNo, item = currentItem, sent = { recordId: recordId, notes: null };
+    var no = lookupNo, item = cardItem, sent = { recordId: recordId, notes: null }, part = installedRecord(item, recordId);
+    if (part && !unitId) return takeOut(part, {
+        at: document.querySelector('#term-active-list [data-record="' + recordId + '"]'), look: { go: 'btn btn-primary term-btn px-3', btn: 'btn btn-outline-secondary term-btn px-3' },
+        book: function (url, body) {
+            return bookOne(url, body).then(function () { showAlert(t('Taken out.'), 'success'); refresh(no); }).catch(function (msg) { showAlert(msg || t('Action failed.')); });
+        }
+    });
     if (unitId) sent.unitId = unitId;
     bookOne('/api/inventory/checkin', sent)
         .then(function (r) { return r.json(); })
         .then(function (record) {
-            showAlert(check ? t('Back in stock.') : t('Checked in.'), 'success');
+            showAlert(part ? t('Taken out.') : check ? t('Back in stock.') : t('Checked in.'), 'success');
             refresh(no);
             if (record.unit) offerPieceUndo(record, item.name, check, !!unitId);
         })

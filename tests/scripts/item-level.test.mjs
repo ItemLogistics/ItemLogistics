@@ -16,6 +16,11 @@ test('each state is a part of its own, in the order of the numbers below the bar
     assert.match(page.levelHtml(s), /left:min\(calc\(20% - 1px\),calc\(100% - 2px\)\)/);
 });
 
+test('installed pieces are neither out nor in check', () => {
+    const s = status(6, { availableQuantity: 1, checkedOutCount: 5, inCheck: 1, installed: 3 });
+    assert.deepEqual(boxes(page.levelHtml(s)), ['on', 'out', 'check', 'inst', 'inst', 'inst']);
+});
+
 test('up to 12 pieces each has a box, above that each part has its share', () => {
     assert.deepEqual(parts(status(0)), [1, 0, 'none 1'], 'nothing at all: one empty box');
     assert.deepEqual(boxes(page.levelHtml(status(1))), ['on']);

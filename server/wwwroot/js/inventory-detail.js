@@ -241,12 +241,12 @@ function showStock(s) {
     document.getElementById('modal-stats').classList.toggle('il-figs-level', bar.innerHTML !== '');
     document.getElementById('modal-stat-qty-label').textContent = isReusable ? t('Total') : isKit ? t('Kits Available') : t('In Stock');
     const numbers = { qty: isKit ? s.buildableQuantity : s.quantity, min: s.minimumQuantity, available: s.availableQuantity, out: outCount(s),
-        check: s.inCheck || 0, maint: s.outForMaintenanceCount, lost: s.lostCount };
+        check: s.inCheck || 0, inst: s.installed || 0, maint: s.outForMaintenanceCount, lost: s.lostCount };
     for (const [name, number] of Object.entries(numbers)) {
         const col = document.getElementById(`stat-${name}-col`);
         document.getElementById('modal-stat-' + name).textContent = number;
         col.classList.toggle('il-figs-none', number === 0);
-        const isShown = name === 'qty' || name === 'min' || isReusable && (number > 0 || name !== 'check' && name !== 'maint');
+        const isShown = name === 'qty' || name === 'min' || isReusable && (number > 0 || !['check', 'inst', 'maint'].includes(name));
         col.classList.toggle('d-none', !isShown);
     }
     document.getElementById('modal-stat-lost').classList.toggle('text-danger', s.lostCount > 0);
@@ -276,9 +276,10 @@ function showDetails(s) {
 }
 
 // One checkout: who has how many since when, with the controls of the role. All texts are escaped here, controls are markup.
-function outRow({ who, quantity, when, jobNumber, notes, serial }, extra = '', controls = '') {
+// record: the Id of one in a machine, which takeOut (parts-card.js) asks below
+function outRow({ who, quantity, when, jobNumber, notes, serial, record }, extra = '', controls = '') {
     const row = controls && `<div class="il-out-do">${controls}</div>`, isBeside = !extra && !controls.includes('<input');
-    return `<div class="il-out">
+    return `<div class="il-out"${record ? ` data-record="${record}"` : ''}>
         <div class="il-out-say"><p><b>${esc(who)}</b> <span>${serial ? esc(serial) : `x${quantity}`}</span> <span class="text-muted">${esc(when)}</span>
             ${jobNumber ? `<span class="text-muted">${t('Job {0}', esc(jobNumber))}</span>` : ''}
             ${notes ? `<span class="text-muted">${esc(notes)}</span>` : ''}</p>${isBeside ? row : extra}</div>
@@ -302,15 +303,19 @@ window.showAllOut = function (button) {
 
 const noteField = id => `<input type="text" id="${id}" class="form-control" placeholder="${esc(t('Notes'))}" aria-label="${esc(t('Notes'))}">`;
 
+// Pieces in machines (#11) come after people and check, under a heading of their own. A row is one record, as it is booked
 function buildActiveCheckouts(checkouts) {
-    redraw(document.getElementById('active-checkouts-list'), checkouts.length ? outRows(checkouts.map(c => {
+    const row = c => {
         const daysOut = Math.floor((Date.now() - new Date(c.checkedOutAt)) / 86400000);
         const when = daysOut === 0 ? t('today') : tn(daysOut, '{0} day ago', '{0} days ago');
-        return outRow({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, notes: c.notes, serial: serialText(c) },
+        return outRow({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, notes: c.notes, serial: serialText(c), record: c.installed && c.id },
             _canWrite ? `<button type="button" class="btn btn-link il-link-risk" onclick="handleMarkLost(${c.id})">${t('Mark Lost')}</button>` : '',
-            _canBook ? `${noteField('ci-notes-' + c.id)}
+            _canBook ? `${c.installed && c.quantity > 1 ? '' : noteField('ci-notes-' + c.id)}
                 <button type="button" class="btn il-btn" onclick="handleCheckIn(${c.id}, ${!!c.check})"><i class="bi bi-box-arrow-in-down"></i>${returnText(c)}</button>` : '');
-    })) : `<p class="text-muted mt-2">${t('No active checkouts.')}</p>`);
+    };
+    const installed = checkouts.filter(c => c.installed), others = checkouts.filter(c => !c.installed);
+    redraw(document.getElementById('active-checkouts-list'), (others.length ? outRows(others.map(row)) : `<p class="text-muted mt-2">${t('No active checkouts.')}</p>`) +
+        (installed.length ? `<h3 class="mt-3">${t('Installed')}</h3><div data-installed>${outRows(installed.map(row))}</div>` : ''));
 }
 
 function buildLostCheckouts(checkouts) {

@@ -17,10 +17,13 @@ window.needsSerial = function (item) {
 window.needsSerialText = function (item) { return t('Every available piece of {0} has a serial number. Scan the serial number.', item.name); };
 
 (function () {
-    // How a state of a piece is called
-    var STATES = { free: t('On the shelf'), out: t('Checked Out'), check: t('In check'), lost: t('Lost') };
+    // How a state of a piece is called, as markup
+    var STATES = { free: t('On the shelf'), out: t('Checked Out'), check: t('In check'), lost: t('Lost'),
+        installed: '<i class="bi bi-pc-display me-1" aria-hidden="true"></i>' + t('Installed') };
 
     window.unitState = function (unit) { return STATES[unit.state]; };
+    // Why a piece in a machine cannot be handed out, as the server refuses it (unit-write.ts)
+    window.installedProblem = function (unit) { return t('S/N {0} is installed in {1}. Take it out first.', unit.serialNumber, unit.record.installed.machine); };
 
     function day(at) { return at ? fmtUtc(at, 'date') : ''; }    // imported data may have no day
     function line(parts) { return parts.filter(Boolean).map(escHtml).join(' · '); }
@@ -34,9 +37,9 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
             .filter(function (r) { return !r.check || places.indexOf(r.check.id) < 0 && places.push(r.check.id); });
     }
 
-    // can: { book, manage }, what the role may do. look: { btn, risk }, the classes of the buttons. on: what they do, each with the
+    // can: { book, manage }, what the role may do. look: { btn, risk, row }, the classes of the buttons. on: what they do, each with the
     // record it is about: back(record, isLinked): it comes back; isLinked: the record does not name the piece yet; found; link:
-    // this lost record is about the piece; lost: only where the card has that button.
+    // this lost record is about the piece; lost: only where the card has that button; open(id, unit): a part in it was chosen.
     window.unitCard = function (item, can, look, on) {
         var unit = item.unit, record = unit.record, records = [], box = document.createElement('div');
         function button(act, r, text, icon, risk) {
@@ -52,11 +55,16 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
         var parts = ['<div><span class="fw-bold fs-5">' + escHtml(serialText({ unit: unit })) + '</span>' +
             (unit.state === 'removed' ? '' : ' <span class="ms-2" data-state="' + unit.state + '">' + unitState(unit) + '</span>') + '</div>'];
         if (unit.state === 'removed') parts.push('<div class="mt-1">' + t('This number was removed from the item.') + '</div>');
-        else parts.push('<div class="text-muted" data-place><i class="bi bi-geo-alt me-1"></i>' + escHtml(placeText(unit) || t('no location yet')) + '</div>');
+        else if (unit.state !== 'installed') parts.push('<div class="text-muted" data-place><i class="bi bi-geo-alt me-1"></i>' + escHtml(usualPlace(unit)) + '</div>');
 
-        if (unit.state === 'out' || unit.state === 'check')
+        if (unit.state === 'out' || unit.state === 'check' || unit.state === 'installed')
             parts.push(row('<span data-holder><b>' + escHtml(holderText(record)) + '</b> <span class="text-muted">' + withJob(record, [day(record.checkedOutAt)]) + '</span></span>',
                 can.book ? (on.lost && can.manage ? button('lost', record, t('Mark Lost'), '', true) : '') + button('back', record, returnText(record), 'box-arrow-in-down') : ''));
+        // In a machine: where it belongs comes second, and it cannot be handed out
+        if (unit.state === 'installed') {
+            if (unit.location) parts.push('<div class="text-muted" data-place><i class="bi bi-geo-alt me-1"></i>' + escHtml(usualPlace(unit)) + '</div>');
+            if (can.book) parts.push('<div class="mt-2" data-problem>' + escHtml(installedProblem(unit)) + '</div>');
+        }
         if (unit.state === 'lost')
             parts.push(row('<span data-holder><b>' + escHtml(holderText(record)) + '</b> <span class="text-muted">' +
                 withJob(record, [record.checkedInAt ? t('lost {0}', day(record.checkedInAt)) : '']) + '</span></span>',
@@ -81,6 +89,14 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
         box.className = 'border rounded p-3 mb-3 text-break';
         box.setAttribute('data-unit', unit.id);
         box.innerHTML = parts.join('');
+        if (unit.inside) {
+            var inside = document.createElement('div'), history = box.querySelector('details');
+            inside.className = 'mt-3';
+            inside.setAttribute('data-parts', '');
+            inside.innerHTML = '<div class="fw-semibold mb-1">' + t('Installed parts') + '</div>';
+            inside.append(insideList(unit.inside, { row: look.row, open: on.open }));
+            if (history) history.before(inside); else box.append(inside);
+        }
         box.addEventListener('click', function (e) {
             var pressed = e.target.closest('[data-act]');
             if (!pressed) return;
