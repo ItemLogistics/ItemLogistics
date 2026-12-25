@@ -1,19 +1,16 @@
 // The recorder of the audit history (#236): the one way from a change to its entries, so that no route writes an entry by hand and
 // none can forget it. SQLite notes every changed row of the connection (changeset.ts), the rows become entries (entries.ts), and
 // these go into the chain (chain.ts) before the same COMMIT. If any of it fails, the change is rolled back too: there is no change
-// without its entry. lib/db-access.ts, the one door for the writes of the routes, runs every change in it, and so does
-// https-cli.ts; what a deleted client or account leaves behind in the history goes in the same transaction (erase.ts), also while the
-// module is off. tests/scripts/audit-writes.test.mjs finds every other place that writes to the file.
+// without its entry. lib/db-access.ts, the one door for the writes of the routes, runs every change in it, and so do https-cli.ts
+// and notify/cli.ts. An event of the change (events.ts) goes with its entries. What a deleted client or account leaves behind in
+// the history goes in the same transaction (erase.ts), also while the module is off. tests/scripts/audit-writes.test.mjs finds
+// every other place that writes to the file.
 import { scalar, type Db } from '../db/sqlite.ts';
-import { setting } from '../lib/settings.ts';
 import { readChangeset } from './changeset.ts';
 import { entriesOf } from './entries.ts';
 import { addEntries, erasedRows, erasedWhileOff } from './erase.ts';
+import { switchedOn, withEvents } from './events.ts';
 import type { Writer } from './who.ts';
-
-/** Whether the module is on: only with "true", and never in a file that is no database of the app. */
-const switchedOn = (db: Db): boolean =>
-    scalar(db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'AppSettings'") === 1 && setting(db, 'module.audit.enabled') === 'true';
 
 /** Whether the history holds any values: an older file may not even have the table. */
 const hasValues = (db: Db): boolean =>
@@ -38,10 +35,10 @@ function noted<T>(db: Db, work: () => T, wanted: () => boolean): { readonly resu
  */
 export function audited<T>(db: Db, who: Writer, at: Date, work: () => T): T {
     let on = switchedOn(db);
-    const { result, rows } = noted(db, work, () => (on ||= switchedOn(db)) || hasValues(db));
+    const { result: { result, events }, rows } = noted(db, () => withEvents(db, work), () => (on ||= switchedOn(db)) || hasValues(db));
     const by = typeof who === 'function' ? who(db) : who;
     if (rows === null) return result;
     const changes = readChangeset(rows), gone = on ? erasedRows(changes) : erasedWhileOff(changes);
-    if (on || gone.size > 0) addEntries(db, by, at, entriesOf(db, changes, gone), gone, on);
+    if (on || gone.size > 0) addEntries(db, by, at, entriesOf(db, changes, gone), gone, on, events);
     return result;
 }

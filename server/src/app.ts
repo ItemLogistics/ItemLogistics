@@ -116,7 +116,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerTextRoutes(app, texts);
     const assets = options.assets ?? NO_VERSIONS;
     registerManifestRoutes(app, texts, assets);
-    registerLogout(app, sessions, log);
+    registerLogout(app, sessions, db, log);
     registerNotifyRoutes(app, notify, texts, log);
     registerEndpointRoutes(app, notify, texts, log);
     const now = options.now ?? Date.now;
@@ -171,7 +171,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerHealth(app, db);
     registerErrorPage(app, pages);
     registerNotFoundPage(app, pages);
-    registerRestart(app, host.app.supervised, log);
+    registerRestart(app, db, host.app.supervised, log);
     registerLocalStatus(app, db, host);
 
     app.notFound((c) => c.body(null, 404));

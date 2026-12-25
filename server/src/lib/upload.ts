@@ -1,5 +1,5 @@
-// One file sent with a form (multipart/form-data, #65 step 10i), read by the platform's own parser. The file's name is not
-// used: it is only what the browser says.
+// One file sent with a form (multipart/form-data, #65 step 10i), read by the platform's own parser. The file's name is only
+// what the browser says: nothing but the audit history uses it.
 import type { Context } from 'hono';
 import type { Form } from '../signin/logout.ts';
 import { bodyUpTo } from './json-body.ts';
@@ -11,6 +11,8 @@ const REST = 64 * 1024;
 export interface Upload {
     /** The first file of the field; null without one, for a field left blank and for a file without a byte. */
     readonly file: Uint8Array | null;
+    /** The name of that file, null without one. */
+    readonly name: string | null;
     /** The text fields. */
     readonly form: Form;
     /** The last moment (performance.now) at which the body was not all sent yet; null when it came too fast to tell (bookingTime). */
@@ -64,6 +66,6 @@ export async function readUpload(c: Context, field: string, maxBytes: number): P
     const form = Object.assign((name: string) => texts.filter(named(name)).map(([, value]) => value),
         { names: texts.map(([name]) => name), files: files.map(([name]) => name) });
     const file = files.find(named(field))?.[1];
-    if (file === undefined || file.size === 0) return { file: null, form, waitedAt };
-    return file.size > maxBytes ? 413 : { file: new Uint8Array(await file.arrayBuffer()), form, waitedAt };
+    if (file === undefined || file.size === 0) return { file: null, name: null, form, waitedAt };
+    return file.size > maxBytes ? 413 : { file: new Uint8Array(await file.arrayBuffer()), name: file.name, form, waitedAt };
 }

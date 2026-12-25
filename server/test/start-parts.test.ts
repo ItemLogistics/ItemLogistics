@@ -16,7 +16,7 @@ async function waiting(t: TestContext, cleanUp?: CleanUpTimes, second = 100): Pr
     addEndpoint(file, `${hook.base}/hook`);
     checkout(file);
     const parts = openParts({
-        db: file, env: {}, texts: repositoryTexts(), log: () => {}, cleanUp, notify: { second, outbound: 'loopback' },
+        db: file, version: 'test', env: {}, texts: repositoryTexts(), log: () => {}, cleanUp, notify: { second, outbound: 'loopback' },
     });
     t.after(parts.stop);
     assert.ok(parts.sessions !== null && parts.notify !== null && parts.db !== null);

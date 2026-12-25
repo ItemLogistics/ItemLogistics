@@ -7,6 +7,8 @@
 // The list and the file are those of Reports > Checked Out, but they belong to the Clients page and stay when the Reports
 // module is off.
 import type { Context, Hono } from 'hono';
+import { exported } from '../../audit/events.ts';
+import { get, int } from '../../db/sqlite.ts';
 import { apiDate, empty, ok, routeInt } from '../../lib/answers.ts';
 import { queryValue } from '../../lib/aspnet-query.ts';
 import { csvDownload } from '../../lib/csv.ts';
@@ -66,8 +68,11 @@ export function registerClientHistoryRoutes(app: Hono, db: DbAccess | null, text
         const show = showOf(c.req.url);
         if (show === null) return empty(c, 400);
         const { rows, day } = await read(c, id);
+        const number = db!.read((d) => get(d, 'SELECT Number FROM Clients WHERE Id = ?', int(id)))?.['Number'];
         // The window filters the whole list, so the file has the same order
         const shown = show === 'All' ? rows : rows.filter((r) => r.standing === standingOf(show));
-        return csvDownload(c, `client-${id}-${day}.csv`, await checkoutsCsv(shown, language(c), c.req.raw.signal));
+        const parts = await checkoutsCsv(shown, language(c), c.req.raw.signal);
+        const about = { type: 'Client', id, name: typeof number === 'string' ? number : null };
+        return await exported(c, db!, { about, values: { list: 'client', show, rows: shown.length } }) ?? csvDownload(c, `client-${id}-${day}.csv`, parts);
     });
 }

@@ -1,18 +1,21 @@
 // `start` as a process (front/start.ts): from an empty folder to an answered request, the ports and settings that end
 // it, the environment of the programs it starts, and the first thing it does with the database.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runMigrate } from '../src/front/migrate.ts';
+import { CSRF_COOKIE, FIELD_NAME, mask } from '../src/signin/csrf.ts';
 import type { Log } from '../src/signin/store.ts';
 import { endsFirst, MAIN, tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-helpers.ts';
 import { exitWithin, freePort, start, START_MS, type Running } from './helpers.ts';
-import { rows, until } from './notify-helpers.ts';
+import { rows, setting, until } from './notify-helpers.ts';
+import { signinDb } from './signin-helpers.ts';
 import { REPOSITORY_TEXTS } from './texts-helpers.ts';
 
 const CHILD = fileURLToPath(new URL('./front-start-child.ts', import.meta.url));
@@ -68,6 +71,26 @@ test('from an empty folder: sets up the database, opens the port on IPv4 and IPv
     assert.deepEqual(errors(running), []);
     assert.equal(running.lines().at(-1)!['msg'], 'stopped');
     assert.ok(!existsSync(wal));
+});
+
+test('the server counts the sign-ins its brake refuses, and writes their number into the audit history as it stops', async (t) => {
+    const data = tempFolder(t), db = join(data, 'inventory.db'), port = await freePort();
+    copyFileSync(signinDb(t), db);
+    setting(db, 'module.audit.enabled', 'true');
+    const running = run(t, { INVENTORYSTORE_DATA: data, INVENTORYSTORE_PROXY_PORT: String(port) }, MAIN);
+    await running.ready;
+    const raw = randomBytes(32), statuses: number[] = [];
+    for (let i = 0; i < 7; i++) {
+        const body = new URLSearchParams({ username: 'nobody', password: 'wrong', [FIELD_NAME]: mask(raw) });
+        const res = await fetch(`http://127.0.0.1:${port}/Auth/Login`, { method: 'POST', body, headers: { Cookie: `${CSRF_COOKIE}=${raw.toString('base64url')}` } });
+        await res.arrayBuffer();
+        statuses.push(res.status);
+    }
+    assert.deepEqual(statuses, [400, 400, 400, 400, 400, 429, 429]);
+    running.child.kill('SIGTERM');
+    assert.deepEqual(await exitWithin(running), { code: 0, signal: null });
+    const values = rows(db, "SELECT v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Action = 'SignInFailed' ORDER BY e.Id");
+    assert.deepEqual(values.map((row) => (JSON.parse(String(row['Data'])) as { values: unknown }).values), [{}, {}, {}, {}, {}, { more: 2 }]);
 });
 
 test('a port in use ends the start with 1 and one line that names it', async (t) => {

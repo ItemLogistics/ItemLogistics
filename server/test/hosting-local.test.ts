@@ -131,7 +131,7 @@ test('the restart answers 200 first and stops the server after it', async (t) =>
     let stopped = 0;
     const lines: LogLine[] = [];
     const app = new Hono();
-    registerRestart(app, true, (level, msg, fields = {}) => void lines.push({ level, msg, fields }), () => void stopped++);
+    registerRestart(app, null, true, (level, msg, fields = {}) => void lines.push({ level, msg, fields }), () => void stopped++);
     const ask = (roles?: string): Promise<Response> => Promise.resolve(app.request('/api/admin/restart', { method: 'POST', headers: roles === undefined ? {} : { 'X-Internal-Roles': roles } }));
     for (const roles of [undefined, 'Manager', 'Viewer']) assert.equal((await ask(roles)).status, 403);
     mock.timers.tick(10_000);

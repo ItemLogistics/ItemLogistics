@@ -7,6 +7,7 @@ import { request as httpsRequest } from 'node:https';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { connect, getCACertificates, setDefaultCACertificates, type SecureContextOptions } from 'node:tls';
+import { certificateIssued } from '../src/audit/events.ts';
 import type { Front } from '../src/front/pipeline.ts';
 import { challengeAnswer } from '../src/hosting/acme/challenges.ts';
 import { acmeClient } from '../src/hosting/acme/client.ts';
@@ -17,10 +18,12 @@ import { LETS_ENCRYPT, openAcme, type Acme, type AcmeOptions } from '../src/host
 import { openListeners } from '../src/hosting/listen.ts';
 import { HTTPS_OFF, type HttpsSettings } from '../src/hosting/settings.ts';
 import type { Log } from '../src/signin/store.ts';
+import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import { tempFolder } from './db-helpers.ts';
 import { DOMAIN, fakeAcme, type FakeAcme } from './fake-acme.ts';
 import type { LogLine } from './front-helpers.ts';
-import { until } from './notify-helpers.ts';
+import { rows, setting, until } from './notify-helpers.ts';
+import { holdLock, signinDb } from './signin-helpers.ts';
 import { issue, newKey } from './tls-helpers.ts';
 
 type Test = { after(fn: () => Promise<void> | void): void };
@@ -44,10 +47,10 @@ function waits() {
     return { asked, wait, go: () => go() };
 }
 
-interface Setup { readonly folder?: string; readonly settings?: Partial<HttpsSettings>; readonly env?: Record<string, string>; readonly front?: Front }
+interface Setup { readonly folder?: string; readonly settings?: Partial<HttpsSettings>; readonly env?: Record<string, string>; readonly front?: Front; readonly issued?: AcmeOptions['issued'] }
 
 /** A server with its ports and an authority that knows them; begin starts the first check. */
-async function setup(t: Test, { folder = tempFolder(t), settings = {}, env = {}, front = () => new Response('here') }: Setup = {}, prepare: (ca: FakeAcme, folder: string) => void = () => {}) {
+async function setup(t: Test, { folder = tempFolder(t), settings = {}, env = {}, front = () => new Response('here'), issued }: Setup = {}, prepare: (ca: FakeAcme, folder: string) => void = () => {}) {
     let ports = { http: 0, https: 0 };
     const ca = await fakeAcme(() => ports);
     t.after(() => ca.close());
@@ -56,7 +59,7 @@ async function setup(t: Test, { folder = tempFolder(t), settings = {}, env = {},
     prepare(ca, folder);
     const lines: LogLine[] = [], log: Log = (level, msg, fields = {}) => void lines.push({ level, msg, ...fields });
     const waiting = waits();
-    const options: AcmeOptions = { dataDir: folder, env: { Https__AcmeDirectory: ca.directory, ...env }, version: 'test', outbound: 'loopback', log, poll: 5, wait: waiting.wait };
+    const options: AcmeOptions = { dataDir: folder, env: { Https__AcmeDirectory: ca.directory, ...env }, version: 'test', outbound: 'loopback', log, poll: 5, wait: waiting.wait, issued };
     const acme = await openAcme({ ...SETTINGS, ...settings }, options) as Acme;
     const listeners = await openListeners((request, bindings) => challengeAnswer(request.method, bindings.incoming.url!) ?? front(request, bindings),
         { httpPort: 0, tls: { ...acme.tls, redirectPort: 0 }, addresses: ['127.0.0.1'] }, log);
@@ -392,6 +395,26 @@ test('what an authority may not do: an address without TLS, a token that is a pa
         assert.ok((await served(port))[0]!.raw.equals(own));
         assert.deepEqual(readdirSync(folder), ['accounts']);
     }
+});
+
+test('a new certificate is in the audit history, by the server; without a database, or with a busy one, it is served all the same, with a warning', async (t) => {
+    const file = signinDb(t), NOT_TOLD = "Let's Encrypt: the new certificate is not in the audit history";
+    setting(file, 'module.audit.enabled', 'true');
+    const lock = async (): Promise<() => Promise<void>> => (await holdLock(file)).release;
+    const impatient: DbAccess = { ...dbAccess(file), write: (who, body, o) => dbAccess(file).write(who, body, { ...o, deadlineMs: 20 }) };
+    for (const [access, locked, warnings] of [[dbAccess(file), false, []], [null, false, [`${NOT_TOLD}: there is no database`]], [impatient, true, [`${NOT_TOLD}: database is locked`]]] as const) {
+        const { ca, said, check, port } = await setup(t, { issued: certificateIssued(access) });
+        const release = locked ? await lock() : null;
+        assert.equal(await check(), DAY);
+        await release?.();
+        assert.ok((await served(port))[0]!.raw.equals(ca.orders[0]!.cert!));
+        assert.deepEqual(said('warn'), warnings);
+    }
+    const entries = rows(file, 'SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id');
+    assert.deepEqual(entries.map((e) => [e['Action'], e['Origin'], e['UserId'], e['EntityType']]), [['CertificateChanged', 'server', null, 'Server']]);
+    const { values } = JSON.parse(String(entries[0]!['Data'])) as { values: { change: string; names: string[]; until: string } };
+    assert.deepEqual([values.change, values.names], ['saved', [DOMAIN]]);
+    assert.ok(Date.parse(values.until) > Date.now());
 });
 
 test('a certificate of its own is made anew twice a day, until there is a real one', async (t) => {

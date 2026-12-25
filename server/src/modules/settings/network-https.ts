@@ -3,8 +3,9 @@
 // start of the server on. So a certificate file is checked with its password before it is saved, and refused when the server could
 // not serve it (hosting/cert-file.ts). Its password is never on the page, in the log or in a message.
 import { dirname } from 'node:path';
+import { certificateChanged, recordEvent, switchedOn } from '../../audit/events.ts';
 import {
-    CERT_MAX_BYTES, certificateFit, exchangeCertificate, hasCertificate, readCertificate, removeCertificate, type Fit,
+    CERT_MAX_BYTES, exchangeCertificate, hasCertificate, readCertificate, readFit, removeCertificate, type ReadFit,
 } from '../../hosting/cert-file.ts';
 import { issuerNotice } from '../../hosting/certificate.ts';
 import { HTTPS_PORT, httpsSettings } from '../../hosting/settings.ts';
@@ -137,7 +138,7 @@ const lockedByProxy = ({ deps, t }: Request): Response | null => (deps.app.proxy
 async function sentHttps({ c }: Request): Promise<Upload | 400 | 413> {
     if (/^multipart\/form-data/i.test(c.req.header('Content-Type') ?? '')) return readUpload(c, 'certFile', CERT_MAX_BYTES);
     const form = await readForm(c);
-    return form === null ? 413 : { file: null, form, waitedAt: null };
+    return form === null ? 413 : { file: null, name: null, form, waitedAt: null };
 }
 
 interface Checked {
@@ -145,6 +146,8 @@ interface Checked {
     readonly problem: string | null;
     /** The password to save; undefined: the saved one stays */
     readonly password?: string | null;
+    /** The certificate that was checked and fits */
+    readonly found?: ReadFit;
 }
 
 /**
@@ -156,9 +159,9 @@ function checker({ t, deps }: Request, file: Uint8Array | null, typed: string | 
     const counts = file === null && typed === null && !enabled ? null : file ?? readCertificate(dataDir(deps));
     if (counts === null) return () => ({ problem: null, ...password });
     const changes = file !== null || typed !== null;
-    const tried = new Map<string | null, Fit>();
-    const fits = (tryWith: string | null): Fit => {
-        const fit = tried.get(tryWith) ?? certificateFit(counts, tryWith);
+    const tried = new Map<string | null, ReadFit>();
+    const read = (tryWith: string | null): ReadFit => {
+        const fit = tried.get(tryWith) ?? readFit(counts, tryWith);
         tried.set(tryWith, fit);
         return fit;
     };
@@ -167,10 +170,10 @@ function checker({ t, deps }: Request, file: Uint8Array | null, typed: string | 
         const before = httpsSettings(db);
         if (!changes && before.enabled && before.mode === 'manual') return { problem: null };
         const saved = setting(db, PASSWORD) ?? null;
-        const fit = fits(typed ?? saved);
-        if (fit === 'fits') return { problem: null, ...password };
+        const found = read(typed ?? saved), { fit } = found;
+        if (fit === 'fits') return { problem: null, ...password, found };
         // A new file without a password: the one of the file before must not stay beside it
-        if (file !== null && typed === null && saved !== null && fits(null) === 'fits') return { problem: null, password: null };
+        if (file !== null && typed === null && saved !== null && read(null).fit === 'fits') return { problem: null, password: null, found: read(null) };
         return {
             problem: fit === 'wrong password' ? t('The password does not fit this certificate file. Nothing was saved.')
                 : t('This file does not hold a certificate for a server with its private key, or its form is not supported. Nothing was saved.'),
@@ -202,7 +205,10 @@ export const saveHttps: Run = async (r) => {
             setValue(db, 'https.port', String(port >= 1 && port <= 65_535 ? port : HTTPS_PORT), now);
             setValue(db, 'https.domain', trimmed(form, 'httpsDomain'), now);
             if (checked.password !== undefined) setValue(db, PASSWORD, checked.password, now);
-            if (file !== null) put(file);
+            if (file !== null) {
+                put(file);
+                recordEvent(db, certificateChanged('saved', checked.found?.names ?? [], checked.found?.until ?? null));
+            }
             return null;
         });
     });
@@ -234,14 +240,32 @@ export const saveLetsEncrypt: Run = async (r) => {
         + t('Make sure your domain points to this server and ports 80 and 443 are reachable.'));
 };
 
+/**
+ * What the audit history says of the certificate about to be removed: null without one, and with the module off, when the file is
+ * not even opened. One that cannot be read is without names and end: it can be removed all the same.
+ */
+function certificateToGo({ db, deps }: Request): Pick<ReadFit, 'names' | 'until'> | null {
+    if (!switchedOn(db) || !hasCertificate(dataDir(deps))) return null;
+    try {
+        const file = readCertificate(dataDir(deps));
+        return file === null ? null : readFit(file, setting(db, PASSWORD) ?? null);
+    } catch {
+        return { names: [], until: null };
+    }
+}
+
 export const clearHttpsCert: Run = async (r) => {
     const locked = lockedByProxy(r);
     if (locked !== null) return locked;
-    await removeCertificate(dataDir(r.deps), () => r.write((db) => {
-        const now = new Date(r.deps.now());
-        // First the keys that may be new: writing one that is there uses up an id of the table
-        setValue(db, PASSWORD, null, now);
-        setValue(db, 'https.enabled', 'false', now);
-    }));
+    await removeCertificate(dataDir(r.deps), () => {
+        const gone = certificateToGo(r);
+        return r.write((db) => {
+            const now = new Date(r.deps.now());
+            // First the keys that may be new: writing one that is there uses up an id of the table
+            setValue(db, PASSWORD, null, now);
+            setValue(db, 'https.enabled', 'false', now);
+            if (gone !== null) recordEvent(db, certificateChanged('removed', gone.names, gone.until));
+        });
+    });
     return done('network', r.t('Certificate removed. Restart the service to disable HTTPS.'));
 };

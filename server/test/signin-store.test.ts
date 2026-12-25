@@ -158,14 +158,20 @@ test('keep moves a sign-in to the current stamp only', (t) => {
     assert.equal(store.keep(newToken(), ''), false);
 });
 
-test('end is idempotent and keeps the first end', (t) => {
+test('end is idempotent, keeps the first end and names each account whose sign-in still counted', (t) => {
     const { file, store, time } = setUp(t);
     const token = store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
-    assert.equal(store.end([]), 0);
-    assert.equal(store.end([token, token, newToken()]), 1);
+    assert.deepEqual(store.end([]), []);
+    assert.deepEqual(store.end([token, token, newToken()]), [{ userId: 1, username: 'alex' }]);
     time.add(HOUR);
-    assert.equal(store.end([token]), 0);
+    assert.deepEqual(store.end([token]), []);
     assert.equal(row(file, token)!.EndedAt, NOW);
+    const both = [1, 1, 2].map((userId) => store.start({ userId, username: ['alex', 'sam'][userId - 1]!, persistent: false, replaces: [] })!);
+    assert.deepEqual(store.end(both), [{ userId: 1, username: 'alex' }, { userId: 2, username: 'sam' }]);
+    const old = store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
+    time.add(9 * HOUR);
+    assert.deepEqual(store.end([old]), [], 'over by itself');
+    assert.notEqual(row(file, old)!.EndedAt, null);
 });
 
 // A release with .NET, which an update can go back to, refuses every old cookie issued after this moment
@@ -173,7 +179,7 @@ test('the first sign-in, and nothing before it, records from when on no old cook
     const { file, store, time } = setUp(t);
     assert.equal(store.check(newToken()), null);
     assert.equal(store.keep(newToken(), 'S1'), false);
-    assert.equal(store.end([newToken()]), 0);
+    assert.deepEqual(store.end([newToken()]), []);
     assert.equal(store.start({ userId: 1, username: 'Alex', persistent: false, replaces: [] }), null);
     store.cleanUp();
     assert.deepEqual(nodeState(file), {});

@@ -67,7 +67,8 @@ export interface Entry {
 const beginning = (text: string): string => text.slice(0, LONGEST).replace(/[\uD800-\uDBFF]$/, '');
 const shortName = (name: string | null): string | null => (name === null ? null : beginning(name));
 
-function stored(value: Value): Exclude<Stored, Named> {
+/** A value as an entry holds it: a long text is cut. */
+export function stored(value: Value): Exclude<Stored, Named> {
     if (value === undefined || value === null) return null;
     if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
     const text = typeof value === 'string' ? value : `x'${Buffer.from(value).toString('hex')}'`;

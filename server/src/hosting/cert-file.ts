@@ -33,6 +33,17 @@ export function readCertificate(dataDir: string): Buffer | null {
 /** 'no certificate': none for a server with its private key, or a form that cannot be read */
 export type Fit = 'fits' | 'wrong password' | 'no certificate';
 
+/** A certificate file read with a password. names and until: of the certificate it holds for a server; empty when it cannot be read here. */
+export interface ReadFit {
+    readonly fit: Fit;
+    readonly names: readonly string[];
+    readonly until: Date | null;
+}
+
+/** The names a certificate is for, as it writes them, without their kind. */
+const namesOf = ({ subjectAltName, subject }: X509Certificate): string[] =>
+    (subjectAltName ?? subject.split('\n').find((line) => line.startsWith('CN=')) ?? '').split(', ').map((name) => name.replace(/^(?:DNS:|IP Address:|CN=)/, '')).filter((name) => name !== '');
+
 const SERVER_AUTH = '1.3.6.1.5.5.7.3.1';
 /** A certificate that names its uses has to name this one: the server does not start with another. */
 const forServers = ({ keyUsage }: X509Certificate): boolean => (keyUsage as string[] | undefined)?.includes(SERVER_AUTH) ?? true;
@@ -44,14 +55,18 @@ const SERVED_KEYS: readonly (string | undefined)[] = ['rsa', 'ec'];
  * Whether the server can serve this file with this password (null: none): a certificate for servers with its own private key.
  * What is in the old RC2 encryption cannot be opened here, but the server opens it: with a key and the right password it fits.
  */
-export function certificateFit(file: Uint8Array, password: string | null): Fit {
+export const certificateFit = (file: Uint8Array, password: string | null): Fit => readFit(file, password).fit;
+
+/** certificateFit, and what the certificate says of itself. */
+export function readFit(file: Uint8Array, password: string | null): ReadFit {
+    const says = (fit: Fit): ReadFit => ({ fit, names: [], until: null });
     try {
         const { key, certs } = readPkcs12(Buffer.from(file), password ?? '', { needsMac: false, maxIterations: MAX_ITERATIONS });
         const own = key === null || !SERVED_KEYS.includes(key.asymmetricKeyType) ? undefined : certs.map(({ der }) => new X509Certificate(der)).find((cert) => cert.checkPrivateKey(key));
-        return own !== undefined && forServers(own) ? 'fits' : 'no certificate';
+        return own !== undefined && forServers(own) ? { fit: 'fits', names: namesOf(own), until: own.validToDate } : says('no certificate');
     } catch (error) {
-        if (error instanceof Pkcs12Error && error.rc2) return error.keyType === null || SERVED_KEYS.includes(error.keyType) ? 'fits' : 'no certificate';
-        return error instanceof Pkcs12Error && error.wrongPassword ? 'wrong password' : 'no certificate';
+        if (error instanceof Pkcs12Error && error.rc2) return says(error.keyType === null || SERVED_KEYS.includes(error.keyType) ? 'fits' : 'no certificate');
+        return says(error instanceof Pkcs12Error && error.wrongPassword ? 'wrong password' : 'no certificate');
     }
 }
 

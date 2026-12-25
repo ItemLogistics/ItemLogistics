@@ -49,6 +49,12 @@ export interface StartInput {
     readonly stamp?: string | null;
 }
 
+/** The account of a sign-in that was ended. */
+export interface Ended {
+    readonly userId: number;
+    readonly username: string;
+}
+
 export interface CleanUpResult {
     readonly deleted: number;
     readonly batches: number;
@@ -64,8 +70,8 @@ export interface SessionStore {
     start(input: StartInput): string | null;
     /** Moves the sign-in to the account's current stamp, if that is `stamp` (after the user changed their own password). */
     keep(token: string, stamp: string): boolean;
-    /** Ends the sign-ins of these tokens; the number of rows that were live. */
-    end(tokens: readonly string[]): number;
+    /** Ends the sign-ins of these tokens; each account that had one which still counted, once. */
+    end(tokens: readonly string[]): readonly Ended[];
     cleanUp(): CleanUpResult;
 }
 
@@ -215,9 +221,17 @@ export function createSessionStore(file: string, options: { now?: () => number }
         },
 
         end: (tokens) => {
-            if (tokens.length === 0) return 0;
+            if (tokens.length === 0) return [];
             const now = clock();
-            return using(WRITE_TIMEOUT_MS, (db) => withImmediate(db, () => endIds(db, tokens.map(sessionId), now), 0));
+            return using(WRITE_TIMEOUT_MS, (db) => withImmediate(db, () => {
+                const ids = tokens.map(sessionId), ended = new Map<number, string>();
+                for (const id of ids) {
+                    const row = sessionById(db, id), user = row === undefined ? undefined : userById(db, row.UserId);
+                    if (row !== undefined && counts(row, user, now)) ended.set(row.UserId, user.Username);
+                }
+                endIds(db, ids, now);
+                return [...ended].map(([userId, username]) => ({ userId, username }));
+            }, 0));
         },
 
         cleanUp: () => {

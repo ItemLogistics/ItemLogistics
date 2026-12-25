@@ -35,6 +35,8 @@ export interface AcmeOptions {
     readonly version: string;
     readonly outbound: Outbound;
     readonly log: Log;
+    /** Called with the names and the end of a new certificate once it is served, for the audit history; a failure is a warning. */
+    readonly issued?: (names: readonly string[], until: Date) => Promise<void>;
     /** The tests set their own: the time between two questions how far an order is, and the waits between two checks */
     readonly poll?: number;
     readonly wait?: (ms: number, signal: AbortSignal) => Promise<void>;
@@ -205,6 +207,11 @@ export async function openAcme({ enabled, mode, port, certPassword, domain: type
         } catch (error) {
             // It is served all the same; not ordering it again keeps clear of the limits of Let's Encrypt
             log('warn', "Let's Encrypt: the certificate could not be saved, it is ordered again after the next restart", { error: errorText(error) });
+        }
+        try {
+            await o.issued?.([domain], current.validToDate);
+        } catch (error) {
+            log('warn', "Let's Encrypt: the new certificate is not in the audit history", { domain, error: errorText(error) });
         }
     };
 

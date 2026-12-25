@@ -21,7 +21,7 @@ import { pem, serialOf } from '../src/tls/x509.ts';
 import { tempFolder } from './db-helpers.ts';
 import { KEY, openSteps, raw } from './front-helpers.ts';
 import { freePort, START_MS } from './helpers.ts';
-import { until } from './notify-helpers.ts';
+import { rows, until } from './notify-helpers.ts';
 import { texts } from './pages-helpers.ts';
 import { DOMAIN } from './fake-acme.ts';
 import { OLD_FILES, OLD_PASSWORD } from './pfx-old-forms.ts';
@@ -225,6 +225,8 @@ test('start: HTTPS by the settings of the database; without a usable certificate
         return;
     }
     const [program, args] = own ? ['unshare', [...NAMESPACE, process.execPath, CHILD]] : [process.execPath, [CHILD]];
+    // What the audit history says of the certificate, after each run
+    let audited: string[][] = [];
     const run = async (settings: Record<string, string>, env: Record<string, string> = {}) => {
         const data = tempFolder(t), db = join(data, 'inventory.db');
         copyFileSync(signinDb(t), db);
@@ -235,6 +237,8 @@ test('start: HTTPS by the settings of the database; without a usable certificate
             env: { ...process.env, INVENTORYSTORE_DATA: data, COZART_LOG_DIR: tempFolder(t), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ...env }, timeout: START_MS,
         });
         assert.ok(!stdout.includes(OLD_PASSWORD) && !stdout.includes('Another-Test-Only'), stdout);
+        audited = rows(db, "SELECT Data FROM AuditValues WHERE EntryId IN (SELECT Id FROM AuditEntries WHERE Action = 'CertificateChanged')")
+            .map((row) => (JSON.parse(String(row['Data'])) as { values: { change: string; names: string[] } }).values).map(({ change, names }) => [change, ...names]);
         return JSON.parse(stdout) as { plain: string; from80: string; tls: string; certificates: number; said: string[]; code: number };
     };
     const password = { 'https.cert.password': OLD_PASSWORD };
@@ -248,8 +252,9 @@ test('start: HTTPS by the settings of the database; without a usable certificate
     // The authority of the test connects back on the ports 443 and 80; nothing but the certificate changed for the others
     const said = ['info no stored certificate yet, serving one of its own until a real one is there', 'info looking after the certificate', 'info ordering a certificate',
         'info a new certificate is served', 'info certificate saved'].map((line) => line.replace('info ', "info Let's Encrypt: "));
-    assert.deepEqual(await run(ordered, { FAKE_ACME: 'http-01' }),
+    assert.deepEqual(await run({ ...ordered, 'module.audit.enabled': 'true' }, { FAKE_ACME: 'http-01' }),
         { plain: '200 Healthy', from80: '302 https://127.0.0.1/health', tls: '200 Healthy', certificates: 2, said, code: 0, challenge: '404', tried: ['tls-alpn-01', 'http-01'] });
+    assert.deepEqual(audited, [['saved', DOMAIN]]);
     assert.deepEqual(await run(ordered, { INVENTORYSTORE_PROXY_PORT: '5050' }), { ...off, said: [] });
     assert.deepEqual(await run(password, { INVENTORYSTORE_PROXY_PORT: '5050' }), { ...off, said: [] });
 });

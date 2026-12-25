@@ -10,6 +10,7 @@
 import type { Context, Hono } from 'hono';
 import { mayManageProtected } from '../../accounts/protected.ts';
 import { isHosted } from '../../activity/recent.ts';
+import { eventOrWarning } from '../../audit/events.ts';
 import { whoOf } from '../../audit/who.ts';
 import { mailUp } from '../../db/notify-queue.ts';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
@@ -25,6 +26,7 @@ import { isBusy, type Log, type SessionStore } from '../../signin/store.ts';
 import { language } from '../../visitor.ts';
 import { mailCard, saveMail, type MailForm } from './mail-config.ts';
 import { testText } from './mail-errors.ts';
+import { TEST_ENTRY_MS } from '../../notify/routes.ts';
 import { sendOne } from '../../notify/send-one.ts';
 import { LOCK_WAIT_MS, type NotifyContext } from '../../notify/sender.ts';
 import { mailSettings } from '../../notify/settings.ts';
@@ -92,6 +94,7 @@ export function registerMailRoutes(app: Hono, o: MailRouteOptions): void {
         } catch (error) {
             log(isBusy(error) ? 'warn' : 'error', 'target state not written', { event: 'notify-test', error: errorText(error) });
         }
+        await eventOrWarning(db!, whoOf(c), { action: 'TestSent', values: { channel: 'mail' } }, log, TEST_ENTRY_MS);
         return ok(c, { ok: true, message: t('Test email sent to {0}.', to) });
     });
 }
