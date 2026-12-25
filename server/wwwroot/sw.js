@@ -35,6 +35,8 @@ self.addEventListener('activate', function (event) {
 self.addEventListener('fetch', function (event) {
     var request = event.request;
     if (request.mode !== 'navigate' || request.method !== 'GET') return;
+    // The certificate for the devices: the browser itself has to see its type to offer the installation
+    if (/^\/ca(-new)?\.(crt|pem)$/i.test(new URL(request.url).pathname)) return;
     var fromServer = Promise.resolve(event.preloadResponse).then(function (preloaded) { return preloaded || fetch(request); });
     // A file (CSV, backup) is opened like a page as well. It never gets the offline page: that page would
     // fetch the file again and again once the server is back.

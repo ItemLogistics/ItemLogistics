@@ -63,7 +63,9 @@ port 80 and redirects it to HTTPS; ports 80 and the HTTPS port must be free on t
 so block it in the firewall if only HTTPS should be reachable. On an offline site, the certificate comes from your own
 certificate authority; the devices must trust that authority. The server can be that authority itself:
 `itemlogistics-cert` makes the authority and the certificate and turns HTTPS on, without internet
-([https-local-ca.md](https-local-ca.md), [German](https-local-ca.de.md)). A certificate and key in PEM files become a
+([https-local-ca.md](https-local-ca.md), [German](https-local-ca.de.md)). Settings > Certificates then shows what is served and
+until when, and a QR code with which each device gets the authority's certificate: `http://<server>/ca.crt`, on port 80 and without a
+sign-in, so leave port 80 open. A certificate and key in PEM files become a
 `.pfx` with `openssl pkcs12 -export -out https.pfx -inkey privkey.pem -in fullchain.pem`. Let's Encrypt is also
 available there, but it needs internet and a public DNS name; its certificates are renewed while the app runs.
 

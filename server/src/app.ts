@@ -43,6 +43,7 @@ import { registerMailNotifyRoutes } from './modules/email/mail-notify-routes.ts'
 import { registerMailRoutes } from './modules/email/mail-routes.ts';
 import { registerNotifyRoutes } from './notify/routes.ts';
 import type { NotifyContext } from './notify/sender.ts';
+import { registerCaFiles } from './hosting/ca-routes.ts';
 import type { HostState } from './hosting/host-state.ts';
 import { registerLocalStatus } from './hosting/local-status.ts';
 import { registerRestart } from './hosting/restart.ts';
@@ -175,6 +176,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerNotFoundPage(app, pages);
     registerRestart(app, db, host.app.supervised, log);
     registerLocalStatus(app, db, host);
+    registerCaFiles(app, host);
 
     app.notFound((c) => c.body(null, 404));
     // A request the client cut off, as a body read it ends (the client hung up, or the front ended a

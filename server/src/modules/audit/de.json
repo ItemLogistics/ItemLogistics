@@ -85,7 +85,6 @@
   "The values of {0} entries were erased": "Die Werte von {0} Einträgen wurden gelöscht",
   "The values of {0} entry were erased": "Die Werte von {0} Eintrag wurden gelöscht",
   "The values were erased.": "Die Werte wurden gelöscht.",
-  "Valid until": "Gültig bis",
   "Version before": "Vorherige Version",
   "Webhook": "Webhook",
   "Whoever controls the server could rewrite the whole history. To rule that out, compare the check value with an earlier export or print.": "Wer den Server verwaltet, könnte den ganzen Nachweis neu schreiben. Um das auszuschließen, den Prüfwert mit einem früheren Export oder Ausdruck vergleichen.",

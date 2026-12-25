@@ -45,6 +45,8 @@ export interface AcmeOptions {
 export interface Acme {
     /** What the HTTPS port is opened with */
     readonly tls: TlsConfig & Certificate;
+    /** What is served now: the certificate, then those sent with it; the same list until another one is served */
+    chain(): readonly X509Certificate[];
     /** Looks after the certificate from now on, as the ports are open; resolves after stop. */
     begin(listeners: Pick<Listeners, 'swapCertificate'>): Promise<void>;
     /** Ends what runs: a request, an open challenge, the wait for the next check. */
@@ -176,15 +178,18 @@ export async function openAcme({ enabled, mode, port, certPassword, domain: type
     const { directory, interval, retry } = readSettings(o);
     const files = acmeFiles(o.dataDir, certPassword);
     const signIn = accountKeeper(files, directory, letsencrypt.email, log);
-    const temporary = (): Pick<Certificate, 'certificate'> => {
+    const temporary = (): Pick<Certificate, 'certificate' | 'chain'> => {
         const { key, cert } = temporaryCertificate(domain);
-        return { certificate: contextOf({ key, cert: new X509Certificate(cert), issuers: [] }) };
+        const own = new X509Certificate(cert);
+        return { certificate: contextOf({ key, cert: own, issuers: [] }), chain: [own] };
     };
     const stop = new AbortController();
     const wait = o.wait ?? pause;
 
     const loaded = await loadStored(files, domain, log);
     let current = loaded?.stored.cert ?? null;
+    const first = loaded?.served ?? temporary();
+    let { chain } = first;
     /** A file from a release that did not save the chain: phones refuse the certificate alone, so a new one is due */
     let chainMissing = loaded !== null && loaded.served.missingIssuer !== null;
     answerChallenges(true);
@@ -200,6 +205,7 @@ export async function openAcme({ enabled, mode, port, certPassword, domain: type
         });
         listeners.swapCertificate(contextOf(fresh));
         current = fresh.cert;
+        chain = [fresh.cert, ...fresh.issuers];
         chainMissing = false;
         log('info', "Let's Encrypt: a new certificate is served", { domain, thumbprint: thumbprintOf(current), until: current.validToDate.toISOString() });
         try {
@@ -217,7 +223,10 @@ export async function openAcme({ enabled, mode, port, certPassword, domain: type
 
     async function begin(listeners: Pick<Listeners, 'swapCertificate'>): Promise<void> {
         const renew = setInterval(() => {
-            if (current === null) listeners.swapCertificate(temporary().certificate);
+            if (current !== null) return;
+            const next = temporary();
+            listeners.swapCertificate(next.certificate);
+            ({ chain } = next);
         }, TEMPORARY_MS);
         log('info', "Let's Encrypt: looking after the certificate", { directory: directory.href, everyMinutes: interval / 60_000 });
         try {
@@ -244,7 +253,8 @@ export async function openAcme({ enabled, mode, port, certPassword, domain: type
 
     return {
         // The issuer that is missing is for the file of the settings page; here a new certificate is ordered instead
-        tls: { port, ...(loaded?.served ?? temporary()), missingIssuer: null, challenges: { choose: chooseProtocol, end: endChallenge } },
+        tls: { port, ...first, missingIssuer: null, challenges: { choose: chooseProtocol, end: endChallenge } },
+        chain: () => chain,
         begin,
         stop: () => {
             stop.abort();

@@ -28,7 +28,7 @@ const outRecords = who => db('select Id from CheckoutRecords where CheckedOutBy=
 const stillOut = who => db('select count(*) n from CheckoutRecords where CheckedOutBy=? and CheckedInAt is null', who)[0].n;
 const checkedIn = who => db('select count(*) n from CheckoutRecords where CheckedOutBy=? and CheckedInAt is not null', who)[0].n;
 
-const settingsTabs = ['account', 'general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules',
+const settingsTabs = ['account', 'general', 'users', 'network', 'certificates', 'publicview', 'database', 'notifications', 'modules',
   'categories', 'tags', 'locations', 'vendors', 'about', 'security', 'api'].map(t => '/Settings?tab=' + t);
 const reportTabs = ['stock', 'checkout', 'lost', 'inventory', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'valuation',
   'forecast', 'maintenance', 'jobs'].map(t => '/Reports?tab=' + t);

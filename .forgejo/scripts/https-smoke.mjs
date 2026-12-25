@@ -1,13 +1,15 @@
 // Helper of https-smoke.sh, run with the package's own Node (it imports server/src/tls/*.ts, which Node runs as they
-// are). Two steps:
+// are). Three steps:
 //
 //   node https-smoke.mjs prepare <data folder> <work folder>
 //     makes a throwaway local CA and a server certificate for inventar.example.lan with server/src/tls (the code the
-//     certificate tool uses), writes the .pfx without a password as <data>/https.pfx and the CA as <work>/ca.pem
+//     certificate tool uses), writes the .pfx without a password as <data>/https.pfx, the CA as <data>/ca.crt and as <work>/ca.pem
 //     (the settings are then made by server.mjs https use-local, as itemlogistics-cert use does)
 //   node https-smoke.mjs probe <work folder> <port>
 //     connects to inventar.example.lan:<port> on 127.0.0.1, trusting only <work>/ca.pem, and fails unless the served
 //     certificate is the one prepare made
+//   node https-smoke.mjs same <certificate> <file> ...
+//     fails unless every file is that certificate, as DER or as PEM
 //
 // Every key is made here, in memory, and only the .pfx in the throwaway data folder keeps the server's.
 import { generateKeyPairSync, X509Certificate } from 'node:crypto';
@@ -37,6 +39,7 @@ if (step === 'prepare' && args.length === 2) {
     });
     const der = signCertificate(plan.tbs, ca.privateKey);
     writeFileSync(join(data, 'https.pfx'), pkcs12({ key: leaf.privateKey, cert: der, chain: [caDer] }), { mode: 0o600 });
+    writeFileSync(join(data, 'ca.crt'), caDer);
     writeFileSync(join(work, 'ca.pem'), pem('CERTIFICATE', caDer));
     writeFileSync(join(work, 'expected'), `${new X509Certificate(der).fingerprint256}\n`);
 } else if (step === 'probe' && args.length === 2) {
@@ -52,6 +55,9 @@ if (step === 'prepare' && args.length === 2) {
         if (served !== expected) fail(`the app serves ${served}, not the certificate of the .pfx (${expected})`);
         process.stdout.write(`${served}\n`);
     });
+} else if (step === 'same' && args.length > 1) {
+    const [expected, ...got] = args.map((file) => new X509Certificate(readFileSync(file)).fingerprint256);
+    for (const [n, print] of got.entries()) if (print !== expected) fail(`${args[n + 1]} is ${print}, not ${expected}`);
 } else {
-    fail('usage: https-smoke.mjs prepare <data> <work> | probe <work> <port>');
+    fail('usage: https-smoke.mjs prepare <data> <work> | probe <work> <port> | same <certificate> <file> ...');
 }

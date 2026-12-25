@@ -36,6 +36,9 @@ export default [
     page('network'),
     page('network-de', de),
     page('network-manager', { identity: 'manager' }),
+    // The certificates of a server as installed, without HTTPS (#103)
+    page('certificates', { path: '/Settings?tab=certificates' }),
+    page('certificates-de', { path: '/Settings?tab=certificates', ...de }),
     page('network-info', { path: '/Settings?tab=info' }),
     page('network-lets-encrypt', { setting: letsSaved }),
     page('network-lets-encrypt-off', { setting: { ...letsSaved, 'https.enabled': 'false', 'https.letsencrypt.tos': 'false' } }),

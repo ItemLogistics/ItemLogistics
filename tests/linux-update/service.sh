@@ -7,6 +7,7 @@
 #   process only.
 # - admin-reset: linux/system/reset-admin-password.sh as an admin runs it, without DATA_DIR and PORT.
 # - https_renewal, part of https: the renewal keeps to the app's settings and leaves no process beside the app.
+# - https_devices, part of https: a device gets the certificate of the authority over port 80 (#103).
 # - only_root_counts, part of apply: only processes of root hold up install.sh and the updater.
 # shellcheck shell=sh
 
@@ -138,6 +139,47 @@ https_renewal() {
   check "  ... with another certificate" test "$(served_cert)" != "$old"
   check "  ... from a restarted app" test "$(main_pid)" != "$pid"
 }
+
+# The certificate for the devices over port 80, while the local CA is in use, with a company's certificate, and with the
+# local CA again.
+ca_status() { curl -s -o /dev/null --max-time 5 -w '%{http_code}' "http://$LAN_IP/ca.crt"; }
+ca_print() { curl -s --max-time 5 "http://${1:-$LAN_IP}/ca.crt" | openssl x509 -inform der 2>/dev/null | fingerprint; }
+# A second address of this computer, whose port 5050 a firewall keeps shut: no packet to it gets out (6 is TCP: Debian 12 has no
+# list of names here). It needs CAP_NET_ADMIN, so in a container run.sh does it before the scenario.
+SHUT_IP=10.77.0.2
+shut_5050() {
+  ip addr add "$SHUT_IP/24" dev il0 && ip rule add pref 100 lookup local && ip rule add pref 50 to "$SHUT_IP" ipproto 6 dport 5050 prohibit \
+    && ip rule del pref 0
+}
+https_devices() {
+  ours=$(fingerprint </root/export/ca.pem)
+  expect "http://$LAN_IP/ca.crt, port 80: the certificate of the local CA" "$(ca_print)" "$ours"
+  expect "  ... with the type a phone installs" "$(curl -s -o /dev/null --max-time 5 -w '%{content_type}' "http://$LAN_IP/ca.crt")" application/x-x509-ca-cert
+  curl -s --max-time 5 -o /root/got.pem "http://$LAN_IP/ca.pem"
+  expect "  ... and with /ca.pem curl trusts the app" "$(curl -s --max-time 5 --cacert /root/got.pem --resolve "$HTTPS_AT" "$HTTPS_URL")" Healthy
+  expect "anything else on port 80 leads to HTTPS" "$(curl -s -o /dev/null --max-time 5 -w '%{http_code} %{redirect_url}' "http://$LAN_IP/ca.crtx")" "302 https://$LAN_IP/ca.crtx"
+  # Where a firewall leaves only 80 and 443 open
+  [ -n "$(ip rule show pref 50)" ] || shut_5050
+  expect "port 5050 answers at $LAN_IP" "$(curl -s --max-time 5 "http://$LAN_IP:5050/health")" Healthy
+  check "  ... and is blocked at $SHUT_IP" sh -c "! curl -s --max-time 5 http://$SHUT_IP:5050/health"
+  expect "  ... where port 80 gives the certificate all the same" "$(ca_print "$SHUT_IP")" "$ours"
+
+  # A company's certificate, first without its root, then with it
+  mkdir -p /root/company && ( cd /root/company \
+    && openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj '/CN=ctest company root' -keyout root.key -out root.pem \
+    && openssl req -newkey rsa:2048 -nodes -subj '/CN=il-ctest.ctest.lan' -keyout server.key -out server.csr \
+    && printf 'subjectAltName=DNS:il-ctest.ctest.lan,IP:%s\nextendedKeyUsage=serverAuth\n' "$LAN_IP" >server.ext \
+    && openssl x509 -req -in server.csr -CA root.pem -CAkey root.key -CAcreateserial -days 30 -extfile server.ext -out server.pem ) >/dev/null 2>&1
+  check "a company's certificate made" test -s /root/company/server.pem
+  check "import without --ca" sh -c 'cd /root/company && itemlogistics-cert import server.pem server.key root.pem'
+  expect "  ... no certificate for the devices any more" "$(ca_status)" 404
+  check "import --ca" sh -c 'cd /root/company && itemlogistics-cert import server.pem server.key root.pem --ca'
+  expect "  ... the devices get the company's" "$(ca_print)" "$(fingerprint </root/company/root.pem)"
+  check "use: back to the local CA" itemlogistics-cert use
+  expect "  ... and its certificate for the devices" "$(ca_print)" "$ours"
+  check "  ... which HTTPS answers with again" wait_for 60 https_health
+}
+
 # https_leaves_no_process <what> <shell words>: in place of `https status`, a program that leaves a process behind, which
 # begins with the words, and says what it may do itself. The output of the renewal is in $out.
 https_leaves_no_process() {

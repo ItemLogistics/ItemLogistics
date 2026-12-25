@@ -118,6 +118,15 @@
 .il-upd-notes { max-height: 260px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .il-upd-bar { display: block; width: 100%; height: 10px; margin: 6px 0 12px; accent-color: var(--il-fill); }
 
+/* The certificate for the devices: its code on white in the dark theme, too, as cameras want it */
+.il-ca-code { margin-bottom: 16px; }
+.il-ca-code > p { margin: 0 0 8px; }
+.il-ca-code > canvas { display: block; border-radius: 8px; background: #fff; }
+.il-ca-code > code { display: block; margin-top: 8px; overflow-wrap: anywhere; }
+.il-set .il-more { margin-top: 0; }
+.il-set .il-more ol { margin: 0 0 12px; padding-left: 40px; }
+.il-set .il-more li { max-width: 76ch; line-height: 1.5; }
+
 @media (min-width: 900px) {
     .il-set .il-form { grid-template-columns: 190px minmax(0, 1fr); align-items: start; gap: 12px 16px; }
     .il-set .il-win .il-form { grid-template-columns: 146px minmax(0, 1fr); gap: 12px; }

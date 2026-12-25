@@ -19,7 +19,7 @@ export function updatesFor(v: View): UpdaterState {
     return state === 'dev' || mayManageProtected(v.db, v.visitor.id) ? state : 'none';
 }
 
-const hasUpdater = (state: UpdaterState): boolean => state !== 'dev' && state !== 'none';
+export const hasUpdater = (state: UpdaterState): boolean => state !== 'dev' && state !== 'none';
 
 export const updateScripts = (state: UpdaterState): readonly Script[] =>
     (hasUpdater(state) ? ['/js/update-notice.js', '/js/settings-update.js'] : []);

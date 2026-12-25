@@ -17,7 +17,7 @@ import { rows, setting } from './notify-helpers.ts';
 import { fingerprintLib } from './pages-helpers.ts';
 import { settingsApp, type Ask } from './settings-helpers.ts';
 import { sentAgo } from './step7-helpers.ts';
-import { issue, makeCa } from './tls-helpers.ts';
+import { issue, makeCa, signedBy } from './tls-helpers.ts';
 
 type Values = Readonly<Record<string, string | null>>;
 
@@ -45,6 +45,8 @@ const MANUAL = { 'https.mode': 'manual', 'https.enabled': 'true', 'https.port': 
 
 const ca = makeCa(), leaf = issue(ca);
 const pfx = (password: string): Buffer => pkcs12({ key: leaf.key, cert: leaf.cert, chain: [ca.cert], password });
+/** As the one of the records: no local CA issued it, else the page would say so (settings-certificates.test.ts) */
+const selfSigned = pkcs12({ key: leaf.key, cert: signedBy(leaf, leaf).cert, chain: [], password: PASSWORD });
 
 /** The page's app with these settings, and with a certificate file */
 function network(t: { after(fn: () => void): void }, { values = {}, cert = null, host: state }: { values?: Values; cert?: Buffer | null; host?: HostState } = {}) {
@@ -77,7 +79,7 @@ test('the page as installed equals the recorded one', async (t) => {
     ];
     for (const [name, lang, values, cert] of cases) {
         const key = `${name}|admin|${lang}`;
-        const { page } = network(t, { values, cert: cert === true ? pfx(PASSWORD) : null });
+        const { page } = network(t, { values, cert: cert === true ? selfSigned : null });
         assert.deepEqual(linesOf(await page({ lang })), fragment(recorded(AREA, key).fingerprint!.body), key);
     }
 });

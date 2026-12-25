@@ -25,7 +25,7 @@ sudo itemlogistics-cert use                             # into the app: HTTPS on
 sudo itemlogistics-cert export-ca /media/usb            # ca.crt for the client devices (end of this page)
 ```
 
-Then put the CA on each device and open `https://<server name>`. `use` restarts the app (a few seconds offline).
+Then put the CA on each device, most easily with the QR code under Settings > Certificates, and open `https://<server name>`. `use` restarts the app (a few seconds offline).
 
 ## Commands
 
@@ -303,6 +303,9 @@ SHA-1. An empty password has two forms, and each one that is tried counts.
   passphrases and without a terminal; `install.sh` as the parent; the warnings in `itemlogistics-update status` and
   `status.json`; `ca/` in a backup set and back. `tests/scripts/install.test.mjs`: the prompt, `--https-local`,
   `--domain`, a failed setup, the renewal units (`systemd-analyze verify` where it is installed).
+- `server/test/ca-file.test.ts`, `settings-certificates.test.ts`, `hosting-https.test.ts`: when the app gives out the CA and
+  when not, that nothing but the certificate leaves the file, the tab "Certificates" for each way to HTTPS, port 80, and three
+  starts (local CA, Let's Encrypt, local CA). `tests/e2e/t-certificates` reads the QR code and follows it.
 - `update.mjs selftest` (run before a release's updater is trusted): a fixed key (RFC 6979, A.2.5) and a fixed time
   must give known DER for both templates (SHA-256 of the TBS parts in `server/src/tls/selftest.ts`), the signed
   certificates must parse back and verify, a name outside the constraints must be refused, and the `.pfx` must load.
@@ -310,20 +313,37 @@ SHA-1. An empty password has two forms, and each one that is tried counts.
   a throwaway CA and certificate from `server/src/tls` go in as `https.pfx`, the package's `server.mjs https
   use-local` turns manual HTTPS on in that database, the app starts inside a user and network namespace of its own
   (`unshare -rn`, so it may bind 80 and the HTTPS port without root), `curl --cacert ca.pem` gets `/health` (and fails
-  without the CA), and a TLS probe compares the served certificate with the one in the `.pfx`. Where namespaces are
+  without the CA), and a TLS probe compares the served certificate with the one in the `.pfx`; `/ca.crt` and `/ca.pem` are that CA. Where namespaces are
   not allowed (some CI containers) it is skipped with a notice; run `package-linux.sh` locally before a release then.
 - Not yet: the units and the switch under a real systemd (container or VM), the device test, and a record of a
   switch that a power cut could finish or undo (above).
 
+## The CA in the app (#103)
+
+While the app serves a certificate of this CA (or an imported one whose root came with `--ca`), it gives the CA to everybody who
+asks, without a sign-in: `http://<server>/ca.crt` (DER, the type a phone installs) and `/ca.pem`, on port 80, on 5050 and over
+HTTPS. Port 80 is the one for a new device: over HTTPS it would warn, and 5050 may be blocked. Everything else on port 80 still
+leads to HTTPS. Under Settings > Certificates an Admin sees the served certificate with its names and its end, the CA's fingerprint, the
+QR code of that address and the steps for each kind of device.
+
+The file is `<data>/ca.crt`, looked at for each request (`server/src/hosting/ca-file.ts`). The answer is 404 when it is missing,
+a link, larger than 64 KB, or no certificate of a CA; when HTTPS is off, uses Let's Encrypt or a proxy handles it; and when the
+CA did not issue what the app serves, so that no device learns to trust a CA that is not in use. The certificate is read and
+written anew, never copied: anything else in the file stays there. The app never changes or deletes it.
+
+**The first fetch is plain HTTP:** somebody in the network could give the device another CA. So compare the fingerprint the device
+shows with the one on the page, opened on a computer that trusts the server already, or with `ca-fingerprint.txt`.
+
 ## Putting the CA on the client devices
 
 **Not confirmed yet:** the device test (section 7.3 of the plan: one iPhone, one Android phone, Windows with Edge and
-Firefox) is still open; the steps below are from knowledge and vendors change them. Before PH2 the CA comes on a USB
-stick (`export-ca`); compare the fingerprint in `ca-fingerprint.txt` with what the device shows, or with
+Firefox) is still open; the steps below are from knowledge and vendors change them. The CA comes
+from the app (above) or on a USB stick (`export-ca`); compare the fingerprint of the page or of `ca-fingerprint.txt` with what the
+device shows, or with
 `certutil -hashfile ca.crt SHA256` (Windows), `shasum -a 256 ca.crt` (macOS) or `sha256sum ca.crt` (Linux).
 
-- **iPhone, iPad (iOS/iPadOS 13+):** get `ca.crt` onto the device (Files from a USB stick, AirDrop or mail; Safari
-  downloads it once PH2 serves it). Open it: "Profile Downloaded". Settings > General > VPN & Device Management (older:
+- **iPhone, iPad (iOS/iPadOS 13+):** scan the QR code with the camera and open the address in Safari, or get `ca.crt` onto
+  the device (Files from a USB stick, AirDrop or mail) and open it: "Profile Downloaded". Settings > General > VPN & Device Management (older:
   Profiles) > the profile > Install. Then Settings > General > About > Certificate Trust Settings > turn on full
   trust for "ItemLogistics local CA ...". The second step is easy to miss; without it Safari still warns. Other
   browsers on iOS use the same trust.

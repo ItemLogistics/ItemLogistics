@@ -3,7 +3,7 @@
 // also with an id that does not exist and without one.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 
-const TABS = ['general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags',
+const TABS = ['general', 'users', 'network', 'certificates', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags',
     'locations', 'numbers', 'vendors', 'info'];
 const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'lookup', 'search', 'audit'];
 

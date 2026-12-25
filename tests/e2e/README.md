@@ -159,6 +159,10 @@ below; where none can be made, as in the CI's container, on port 5051 of the mac
 there). With the automatic certificate on, the form for a certificate of one's own has no tick and saves nothing without a
 file. It uploads and removes a certificate, and restarts the service (`SUPERVISED=1` of `app.sh`: the app believes that systemd
 started it, and the test starts it again).
+`t-certificates` checks Settings > Certificates in the same way (#103), with a certificate authority made by the test: "HTTPS is off."
+at first; then the QR code, read from its picture, leads to `/ca.crt` on port 80, and what comes from there without a sign-in is
+the certificate whose fingerprint the page shows; both files are saved from the page; the tab "Network" says what goes with
+this certificate before it is replaced or removed; in English and German, in the light and the dark theme, and on a phone.
 `t-brake` checks the sign-in brake (#65 step 8h) on two accounts of its own: 5 wrong passwords, then the wait text
 with its minutes (in English and German) and the right password refused too; another account from the same address and
 a browser that signed in to the account before still sign in; the app log names the wait once, without the account.

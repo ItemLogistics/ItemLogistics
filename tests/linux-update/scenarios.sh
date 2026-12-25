@@ -358,7 +358,8 @@ s_ca() {
 }
 
 # 9. HTTPS by hand: the issued .pfx in manual mode, port 443 as the service user (https_by_hand and https_answers in
-# service.sh); then the nightly renewal and `use` (https_renewal there).
+# service.sh); then the nightly renewal and `use` (https_renewal there),
+# and the certificate for the devices (https_devices there).
 s_https() {
   check "install v1" install_v1
   check "healthy" wait_health 10
@@ -374,11 +375,13 @@ s_https() {
   has "  ... and on 80 (redirect)" "$ports" ':80 '
   expect "as the service user" "$(ps -o user= -p "$pid")" itemlogistics
   has "with only CAP_NET_BIND_SERVICE" "$(grep CapEff "/proc/$pid/status")" '0000000000000400'
+  expect "no certificate for the devices, as nothing has put one into the data folder" "$(ca_status)" 404
   # The update keeps it: https.pfx is in the backup set and stays in the data folder.
   check "apply v2 with HTTPS on" update apply "$V2_PKG"
   check "healthy on v2" wait_health 30
   https_answers "after the update"
   https_renewal
+  https_devices
 }
 
 # 10. install.sh --move-old from an install by the README's old steps (/opt/inventorystore, inventorystore.service).
@@ -464,6 +467,7 @@ case ${1:-} in
   resume-fails) s_resume_fails ;;
   ca) s_ca ;;
   https) s_https ;;
+  shut-5050) shut_5050; exit ;;
   move-old) s_move_old ;;
   sessions-carry) s_sessions_carry ;;
   n1-update) s_n1_update ;;

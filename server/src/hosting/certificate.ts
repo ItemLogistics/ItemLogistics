@@ -24,6 +24,8 @@ export interface Certificate {
     readonly certificate: SecureContextOptions;
     /** The name of the server certificate's issuer when its certificate is not sent and it is no root of this computer; null: none missing */
     readonly missingIssuer: string | null;
+    /** What a client gets: the certificate of the server, then those sent with it */
+    readonly chain: readonly X509Certificate[];
 }
 
 const HANDSHAKE_MS = 5_000;
@@ -49,9 +51,16 @@ async function sentCertificates(certificate: SecureContextOptions): Promise<X509
     }
 }
 
-const issued = (by: X509Certificate, cert: X509Certificate): boolean => cert.checkIssued(by) && cert.verify(by.publicKey);
+/** Whether by issued cert: its name and its key */
+export const issued = (by: X509Certificate, cert: X509Certificate): boolean => cert.checkIssued(by) && cert.verify(by.publicKey);
 // Not by checkIssued, which refuses a certificate that may not sign others, as that of a server mostly may not
 const selfSigned = (cert: X509Certificate): boolean => cert.subject === cert.issuer && cert.verify(cert.publicKey);
+
+/**
+ * The CN of a subject or an issuer, else the whole of it in one line. Node writes a backslash before some characters (RFC 2253: a
+ * comma, a quote), which is no part of the name; a control character stays as Node writes it, a backslash with two digits.
+ */
+export const commonName = (name: string): string => (/(?:^|\n)CN=([^\n]+)/.exec(name)?.[1] ?? name.replaceAll('\n', ', ')).replace(/\\([^0-9A-F])/g, '$1');
 
 /**
  * Only the certificate of the server counts: when that of its issuer is sent too, the root above need not be, as clients
@@ -61,12 +70,13 @@ function missingIssuer([own, ...others]: readonly X509Certificate[]): string | n
     if (own === undefined || selfSigned(own) || others.some((cert) => issued(cert, own))) return null;
     // Of the roots of Node and, with --use-system-ca, of the system. One that did not sign itself is no root: clients need it
     const known = getCACertificates('default').map((pem) => new X509Certificate(pem)).some((root) => issued(root, own) && selfSigned(root));
-    return known ? null : /(?:^|\n)CN=([^\n]+)/.exec(own.issuer)?.[1] ?? own.issuer.replaceAll('\n', ', ');
+    return known ? null : commonName(own.issuer);
 }
 
 /** A certificate with its key, from a .pfx or as key and cert, as another reader of such files gives them. Rejects when it cannot be served. */
 export async function certificateOf(certificate: SecureContextOptions): Promise<Certificate> {
-    return { certificate, missingIssuer: missingIssuer(await sentCertificates(certificate)) };
+    const chain = await sentCertificates(certificate);
+    return { certificate, missingIssuer: missingIssuer(chain), chain };
 }
 
 /**

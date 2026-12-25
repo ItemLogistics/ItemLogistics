@@ -118,6 +118,15 @@ test('scripts, answers of the server and sent forms are left alone', async () =>
     ]) assert.equal(await run('fetch', { request }), undefined, request.url);
 });
 
+test('the certificate for the devices is left to the browser, which has to see its type; what only looks like it is a page', async () => {
+    const { run } = worker('1', { network: () => assert.fail('asked by the worker') });
+    for (const path of ['/ca.crt', '/ca.pem', '/ca-new.crt', '/ca-new.pem', '/CA.CRT', '/ca.crt?a=1'])
+        assert.equal(await run('fetch', navigation('http://inventory.test' + path)), undefined, path);
+    const other = worker('1');
+    for (const path of ['/ca.crtx', '/ca.crt/x', '/x/ca.crt', '/ca-old.crt', '/ca'])
+        assert.deepEqual(await other.run('fetch', navigation('http://inventory.test' + path)), { from: 'network' }, path);
+});
+
 // pwa.js in an empty page. `online` is navigator.onLine, `health` answers /health (true, false or a promise).
 function page({ online = true, standalone = false, health = true } = {}) {
     const capture = [], bubble = [], others = {};

@@ -41,7 +41,7 @@ export const ASSETS = [
     '/js/reports-forecast.js', '/js/reports-reconcile.js', '/js/reports-valuation.js', '/js/reports.js',
     '/js/scan-feedback.js', '/js/scan-keys.js', '/js/scan-list-core.js', '/js/scan-list.js', '/js/scan-machines.js', '/js/scan-pieces.js', '/js/scan-several.js',
     '/js/scanner-add.js', '/js/scanner-book.js', '/js/scanner-item.js', '/js/scanner.js', '/js/search-text.js',
-    '/js/settings-apikeys.js', '/js/settings-audit.js', '/js/settings-catalog.js', '/js/settings-cost.js', '/js/settings-database.js', '/js/settings-forecast.js',
+    '/js/settings-apikeys.js', '/js/settings-audit.js', '/js/settings-catalog.js', '/js/settings-certificates.js', '/js/settings-cost.js', '/js/settings-database.js', '/js/settings-forecast.js',
     '/js/settings-info.js', '/js/settings-locations.js', '/js/settings-lookups.js', '/js/settings-network.js', '/js/settings-numbers.js', '/js/settings-public-view.js',
     '/js/settings-sds.js', '/js/settings-update.js', '/js/settings-users.js', '/js/settings-vendors.js', '/js/settings-webhooks.js',
     '/js/setup-zone.js', '/js/site.js', '/js/sku-scanner.js', '/js/tag-input.js',

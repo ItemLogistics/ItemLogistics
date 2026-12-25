@@ -376,7 +376,7 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
   uses Chrome (fairly sure). Chrome: no cap for user roots.
 - **Name constraints:** honoured by current Chrome, Firefox, Windows and Apple (fairly sure); older Android uncertain.
 - **Downloads:** `ca.crt` (DER), `ca.pem` and the SHA-256 fingerprint to compare on the device, since the first fetch
-  is plain HTTP. Before PH2 from a USB stick (`cert export-ca`); after PH2 `http://<server>:5050/ca.crt` or a QR code.
+  is plain HTTP. From the app, `http://<server>/ca.crt` on port 80 or its QR code, or a USB stick (`cert export-ca`).
 
 ## 8. Phases, tests and fit with #65
 
@@ -454,7 +454,7 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
   `/ca.pem` (no sign-in, also on 5050); admin page "Certificates": fingerprints, valid-until, SANs, QR code, install
   steps per platform, rollover state; a SAN change is a `cert` request through the P5 inbox, root revalidates and
   reissues. The admin expiry banner comes with the Node layout (#65 step 8). Tests: contract per role; wildcard or
-  outside IP refused; e2e on the client VM.
+  outside IP refused; e2e on the client VM. **Built** (#103): both files, also on port 80, and the page. **Open:** SAN change, rollover state, banner.
 - Order: P0, P1, P2; then P3 and PH1 side by side, P4 beside them; P5 early; P6 and PH2 after #65 step 5.
 
 ### 8.4 Fit with #65
