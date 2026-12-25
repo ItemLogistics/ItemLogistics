@@ -191,9 +191,13 @@ export function fakeService(l: Layout, port: number): FakeService {
             const ok = (stdout = ''): Result => ({ code: 0, stdout, stderr: '' });
             const no = (stderr = ''): Result => ({ code: 3, stdout: '', stderr });
             const current = readlinkSync(l.current).replace('releases/', '');
+            // Only a job is asked for; what it does is not played here.
+            if (args[1] === '--no-block') return ok();
             switch (args[0]) {
                 case 'stop':
                     fake.active = false;
+                    // The process ended: its folder is gone.
+                    rmSync(join(l.proc, '4242'), { recursive: true, force: true });
                     waiting?.({ code: 1, stdout: '', stderr: 'Job for itemlogistics.service canceled.' });
                     waiting = null;
                     return ok();

@@ -131,7 +131,7 @@ export async function clearState(l: Layout): Promise<void> {
     await syncDir(l.state);
 }
 
-/** The run's own record: each step written through Env.record, removed at the end (unless left open, cli.ts). */
+/** The run's own record: each step written through Env.record, removed at the end (unless left open, locked.ts). */
 export class RunState {
     private current: RunRecord | null = null;
     private readonly l: Layout;

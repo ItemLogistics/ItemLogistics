@@ -18,9 +18,11 @@ const SYSTEMCTL = `#!/bin/sh
 PATH=/usr/bin:/bin
 R=@ROOT@; S=@STATE@
 echo "$*" >>"$S/calls"
+# Only a job is asked for; what it does is not played here.
+[ "\${2:-}" != --no-block ] || exit 0
 v=$(readlink "$R/opt/itemlogistics/current"); v=\${v##*/}
 case $1 in
-  stop) rm -f "$S/active" ;;
+  stop) rm -f "$S/active" "$R/proc/4242/exe"; rmdir "$R/proc/4242" 2>/dev/null || true ;;
   is-active) [ -e "$S/active" ] ;;
   is-failed) exit 1 ;;
   daemon-reload) ;;
@@ -58,6 +60,8 @@ export interface Server {
     run(args: string[], env?: Record<string, string>): Promise<Child>;
     /** Runs it with IL_TEST_PAUSE_AT=<step> and kills it with SIGKILL once it paused there, as a power cut would. */
     killAt(step: string, args: string[], env?: Record<string, string>): Promise<Child>;
+    /** Runs it and kills it with SIGKILL once when() says so. */
+    killWhen(when: () => boolean, args: string[], env?: Record<string, string>): Promise<Child>;
 }
 
 /** Puts the stand-in systemctl into the root, marks the app active and gives the updater a way to run. */
@@ -71,7 +75,7 @@ export function childServer(l: Layout, work: string, key: TestKey, port: number)
     writeFileSync(preload, `globalThis.__TEST_UPDATE_KEYS__ = ${JSON.stringify(`${key.keyId}:${key.publicKey}`)};\n`);
     const main = join(import.meta.dirname, '../src/update/main.ts');
 
-    const start = (args: string[], env: Record<string, string>, pausedAt?: string): Promise<Child> => new Promise((resolve) => {
+    const start = (args: string[], env: Record<string, string>, pausedAt?: string, when?: () => boolean): Promise<Child> => new Promise((resolve) => {
         const child = spawn(process.execPath, ['--import', pathToFileURL(preload).href, main, ...args], {
             env: { IL_ROOT: l.root, IL_HEALTH_TIMEOUT: '60', ...env, ...(pausedAt ? { IL_TEST_PAUSE_AT: pausedAt } : {}) },
             stdio: ['ignore', 'pipe', 'pipe'],
@@ -79,6 +83,7 @@ export function childServer(l: Layout, work: string, key: TestKey, port: number)
         let stdout = '';
         let stderr = '';
         const timer = setTimeout(() => child.kill('SIGKILL'), START_MS);
+        const look = when && setInterval(() => { if (when()) child.kill('SIGKILL'); }, 20);
         child.stdout.on('data', (chunk: Buffer) => {
             stdout += chunk;
             if (pausedAt && stdout.includes(`paused after the step ${pausedAt} `)) child.kill('SIGKILL');
@@ -86,6 +91,7 @@ export function childServer(l: Layout, work: string, key: TestKey, port: number)
         child.stderr.on('data', (chunk: Buffer) => { stderr += chunk; });
         child.on('close', (code, signal) => {
             clearTimeout(timer);
+            clearInterval(look);
             resolve({ code, signal, stdout, stderr });
         });
     });
@@ -97,5 +103,6 @@ export function childServer(l: Layout, work: string, key: TestKey, port: number)
         calls: () => (existsSync(join(state, 'calls')) ? readFileSync(join(state, 'calls'), 'utf8') : ''),
         run: (args, env = {}) => start(args, env),
         killAt: (step, args, env = {}) => start(args, env, step),
+        killWhen: (when, args, env = {}) => start(args, env, undefined, when),
     };
 }

@@ -9,6 +9,21 @@ export interface Io {
     err(line: string): void;
 }
 
+// Control characters (C0 but tab, DEL, C1), the Arabic letter mark, zero-width characters, the left-to-right and
+// right-to-left marks, line and paragraph separators, bidirectional embeddings, overrides and isolates, the word
+// joiner and the byte order mark.
+const HIDDEN = '\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u2028\\u2029\\u202a-\\u202e\\u2060\\u2066-\\u2069\\ufeff';
+const UNSAFE = new RegExp(`[\\u0000-\\u0008\\u000a-\\u001f${HIDDEN}]`, 'g');
+const UNSAFE_BUT_NEWLINE = new RegExp(`[\\u0000-\\u0008\\u000b-\\u001f${HIDDEN}]`, 'g');
+
+/**
+ * The text as \uXXXX escapes where it could steer the terminal, hide or reorder characters, or start a line of its
+ * own. Only the signed notes keep their newlines (newlines: true); every other text, an error message for example,
+ * may carry words from an unsigned file and must stay on its one line.
+ */
+export const printable = (value: string, { newlines = false } = {}): string =>
+    value.replace(newlines ? UNSAFE_BUT_NEWLINE : UNSAFE, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 export class Log {
     private file: FileHandle | null = null;
     private pending: Promise<unknown> = Promise.resolve();
@@ -57,6 +72,12 @@ export class Log {
     error(line: string): void {
         this.io.err(`${this.prefix}: ${line}`);
         this.keep(`ERROR ${line}`);
+    }
+
+    /** What was said so far is on the disk, as far as the disk takes it. */
+    async sync(): Promise<void> {
+        await this.pending;
+        await this.file?.sync().catch(() => {});
     }
 
     async close(): Promise<void> {

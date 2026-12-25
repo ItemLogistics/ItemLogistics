@@ -33,7 +33,7 @@ if (testNow && Number.isNaN(testNow.getTime())) throw new Error('IL_TEST_NOW is 
 let protecting = false;
 /**
  * Once the app is stopped, a closed SSH session (SIGHUP), Ctrl-C, Ctrl-Z or SIGTERM must not leave it half switched.
- * systemctl and the self test run in their own process group (service.ts, cli.ts), so the terminal's signals do not
+ * systemctl and the self test run in their own process group (service.ts, locked.ts), so the terminal's signals do not
  * reach them either.
  */
 const protect = (): void => {

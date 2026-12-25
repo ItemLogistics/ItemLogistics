@@ -393,14 +393,11 @@ test('prune keeps current, updater and previous, the rollback set and the newest
 
 test('the commands and their wrong use', async () => {
     const t = setup();
-    for (const argv of [['apply'], ['apply', 'a', 'b', 'c'], ['apply', '--force', 'x'], ['rollback', 'x'], ['rollback', '--force'], ['status', 'x'], ['prune', 'x'], ['resume', 'x']]) {
+    for (const argv of [['apply'], ['apply', 'a', 'b', 'c'], ['apply', '--force', 'x'], ['rollback', 'x'], ['rollback', '--force'], ['status', 'x'], ['prune', 'x'], ['resume', 'x'], ['run', 'x'], ['ended', 'x']]) {
         t.err.length = 0;
         assert.equal(await t.run(...argv), 2, argv.join(' '));
         assert.match(t.err.join('\n'), /^usage: itemlogistics-update verify/m);
     }
-    t.err.length = 0;
-    assert.equal(await t.run('run'), 1);
-    assert.match(t.err.join('\n'), /comes with a later version/);
     t.out.length = 0;
     assert.equal(await t.run('resume'), 0, 'nothing open: nothing to do');
     assert.deepEqual(t.out, ['itemlogistics-update: nothing to resume']);
