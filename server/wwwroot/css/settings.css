@@ -118,6 +118,11 @@
 .il-upd-notes { max-height: 260px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .il-upd-bar { display: block; width: 100%; height: 10px; margin: 6px 0 12px; accent-color: var(--il-fill); }
 
+/* A certificate with other names: the addresses that lead here when the one of the page goes */
+.il-upd-links { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.il-upd-links a { display: inline-block; padding: 4px 0; }
+#cert-leaving.alert { margin: 16px 0 0; }
+
 /* The certificate for the devices: its code on white in the dark theme, too, as cameras want it */
 .il-ca-code { margin-bottom: 16px; }
 .il-ca-code > p { margin: 0 0 8px; }

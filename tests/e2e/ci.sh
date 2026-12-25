@@ -4,14 +4,14 @@
 # app, so their order does not matter; the long ones come first, so that no worker is left with one at the end. The
 # bundle of server/ must be built. Prints the lines of each test once it is done and exits 1 if any test failed or did not run. The output
 # of a test is in .data/out-<port>/ as with suite.sh.
-# t-network and t-certificates run their app on 5051, in a network namespace of their own where one can be made, else one after the
+# t-network, t-certificates and t-cert-names run their app on 5051, in a network namespace of their own where one can be made, else one after the
 # other (t-network.sh).
 # Left out: rv-regression-upd and t-restore9, which need builds of older versions (see README.md).
 H=$(cd "$(dirname "$0")" && pwd); base=${BASE_PORT:-7150} workers=${WORKERS:-5}
 tests=(
   t-update t-n7 t-notify t-mail-notify t-renew-late rv-regression t-client t-clients t-desk t-search t-shell t-frame t-accent t-lookup t-errs t-restore t-restore-signin
   t-old-cookie t-restore-aged t-brake t-roles rv-regression-term rv-regression-age rv-regression-edit rv-regression-restore
-  t-restore-session t-restore-upload t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs t-audit t-item-windows t-inventory t-today t-item-parts t-item-panel t-item-view t-keys t-settings t-label-sizes t-reqloc t-check t-boxes t-box-scan t-serial t-serial-list t-serial-card t-parts t-parts-client t-parts-list t-parts-install t-parts-back t-parts-new t-scan-window t-role-buttons t-own-password t-network t-certificates t-kits t-item-edit t-modules-off t-guide t-filter:chromium
+  t-restore-session t-restore-upload t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs t-audit t-item-windows t-inventory t-today t-item-parts t-item-panel t-item-view t-keys t-settings t-label-sizes t-reqloc t-check t-boxes t-box-scan t-serial t-serial-list t-serial-card t-parts t-parts-client t-parts-list t-parts-install t-parts-back t-parts-new t-scan-window t-role-buttons t-own-password t-network t-certificates t-cert-names t-kits t-item-edit t-modules-off t-guide t-filter:chromium
   t-look t-printrep-gh t-add
 )
 mkdir -p "$H/.data"; rm -f "$H"/.data/ci-*.txt; Q=$(mktemp -d); printf '%s\n' "${tests[@]}" >"$Q/list"

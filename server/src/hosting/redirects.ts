@@ -9,8 +9,8 @@ export const REDIRECT_PORT = 80;
 /** What Let's Encrypt asks for on port 80, with and without a name behind it */
 const CHALLENGE = /^\/\.well-known\/acme-challenge(?:\/|$)/i;
 
-/** The certificate for the devices (ca-routes.ts): they get it before they trust HTTPS */
-const CA_FILES = /^\/ca\.(?:crt|pem)$/i;
+/** The certificates for the devices (ca-routes.ts): they get it before they trust HTTPS */
+const CA_FILES = /^\/ca(?:\.crt|\.pem|-new\.crt)$/i;
 
 /**
  * Sends what came over the plain port `from` to the HTTPS port; /health too, and only the challenges of Let's Encrypt and

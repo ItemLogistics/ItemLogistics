@@ -172,7 +172,14 @@ lässt sich nicht anfragen: Dieses Zertifikat am Terminal ausstellen.
 - Die App wählt aus der Liste in `status.json` ([unten](#was-die-app-erfährt)). Wird eine Anfrage abgelehnt und stimmt diese
   Liste nicht mehr, etwa nach einem Wechsel der Adresse, schreibt root sie neu. Ebenso nach einem abgebrochenen Lauf, mit dem
   Zertifikat, das dann an seinem Platz liegt.
-- Die Seite dafür in der App kommt später.
+- **In der App:** Ein Admin wählt unter Einstellungen > Zertifikate aus, über HTTPS oder in einem Browser auf dem Server selbst;
+  auf einer von einem Anbieter betriebenen Seite nur der erste Admin. Das Formular zeigt die Namen dieser Liste und hat kein
+  Textfeld. `POST /api/certificates/names` (`{dns, ips}`) lehnt alles andere ab, bevor root gefragt wird, ebenso während einer
+  Aktualisierung, einer Wiederherstellung oder einer anderen Anfrage. Der Stand kommt aus `GET /api/updates/status`. Wer was
+  angefragt hat, steht im Änderungsnachweis. Fehlt die Adresse der Seite im neuen Zertifikat, lehnt der Browser den Server nach dem
+  Neustart ab: Die Rückfrage weist darauf hin, und die Links zu den neuen Adressen stehen auf der Seite, bevor der Server weg ist.
+- Welcher Updater solche Anfragen annimmt, steht in seiner `system/web-requests` (`cert`). Mit einem älteren zeigt die Seite die
+  Befehle.
 
 ## Was die App erfährt
 
@@ -183,6 +190,11 @@ die ausstellende CA (`ca`), eine wartende mit ihrem Zertifikat (`next`), die fre
 Adressen, für die die CA ausstellen darf (`names`), und je Warnung ein Kürzel (`codes`: `clock`, `ca-ended`, `ca-due`,
 `ca-soon`, `leaf-ended`, `leaf-soon`, `renew-failed`). Nie ein Schlüssel oder ein Pfad. Die nächtliche Erneuerung bringt
 alles auf den neuesten Stand, eine abgelehnte [Anfrage](#namen-aus-dem-browser) auch.
+
+Die App liest das bei jeder Anfrage und sagt in Worten, was die Kürzel bedeuten: auf dem Reiter Zertifikate und für Admins auf der
+Übersicht, dort ohne `ca-soon`, das Zeit hat. Dieser Hinweis lässt sich nicht schließen: Er verschwindet mit seiner Ursache. Die Tage des
+Zertifikats zählt die App selbst (unter 30), auch ohne Updater und bei einem Firmenzertifikat. Ohne HTTPS, hinter einem Proxy und
+mit Let's Encrypt sagt sie nichts.
 
 ## Erneuerung
 
@@ -219,8 +231,8 @@ und auf dem Rückweg die Prüfung von `/health` dauern je bis zu 15). Prüfen: `
 ## CA-Wechsel (Rollover)
 
 Eine CA gilt 10 Jahre; `status` warnt zwei Jahre vor dem Ende. `rollover` legt CA 2 in `ca/ca-2/` an und ändert sonst
-nichts: CA 1 stellt weiter aus, die App behält ihr Zertifikat. `export-ca` schreibt nun auch `ca-new.crt`: diese Datei
-auf jedes Gerät bringen, neben die aktuelle CA. Danach stellt `rollover --activate` ein Zertifikat von CA 2 aus
+nichts: CA 1 stellt weiter aus, die App behält ihr Zertifikat. Der Reiter Zertifikate zeigt nun CA 2 mit eigenem QR-Code,
+`http://<Server>/ca-new.crt`; auch `export-ca` schreibt diese Datei. Sie auf jedes Gerät bringen, neben die aktuelle CA. Danach stellt `rollover --activate` ein Zertifikat von CA 2 aus
 (dieselben Namen und Adressen, soweit [erlaubt](#die-freigegebenen-namen), sofern nicht `--dns`/`--ip` angegeben), schaltet es ein und lässt ab dann CA 2 ausstellen. Geräte
 ohne CA 2 warnen ab diesem Moment. Das Zertifikat von CA 1 erst von den Geräten entfernen, wenn alles läuft.
 
@@ -263,7 +275,8 @@ Solange die App ein Zertifikat dieser CA ausliefert (oder ein importiertes, dess
 jedem ohne Anmeldung: `http://<Server>/ca.crt` (DER, der Typ, den ein Telefon installiert) und `/ca.pem`, auf Port 80, auf 5050
 und über HTTPS. Für ein neues Gerät ist Port 80 der richtige: Über HTTPS würde es warnen, und 5050 ist womöglich gesperrt.
 Alles andere auf Port 80 führt weiter zu HTTPS. Unter Einstellungen > Zertifikate sieht ein Admin das verwendete Zertifikat
-mit Namen und Ablauf, den Fingerabdruck der CA, den QR-Code dieser Adresse und die Schritte für jede Art von Gerät.
+mit Namen und Ablauf, den Fingerabdruck der CA, den QR-Code dieser Adresse und die Schritte für jede Art von Gerät. Solange eine
+neue CA wartet, ist `/ca-new.crt` ihr Zertifikat, auf demselben Weg.
 
 Die Datei ist `ca.crt` im Datenordner. Die Antwort ist 404, wenn sie fehlt, eine Verknüpfung, größer als 64 KB oder kein
 CA-Zertifikat ist, wenn HTTPS aus ist, Let's Encrypt nutzt oder beim Proxy liegt, und wenn die CA das verwendete Zertifikat

@@ -10,7 +10,7 @@ import type { Setting } from '../modules/manifest.ts';
 /** value: stored as it is. address: scheme, host and port only, as the rest often holds a token. hidden: only that it changed. */
 export type Shown = 'value' | 'address' | 'hidden';
 
-/** What was asked of the updater in the browser (modules/updates/routes.ts): only for its entry, nothing reads it. */
+/** What was asked of the updater in the browser (modules/updates/routes.ts and cert-route.ts, with fields of their own): only for its entry, nothing reads it. */
 export const SERVER_REQUEST = 'server.request';
 
 const OWN: Readonly<Record<string, Shown>> = {

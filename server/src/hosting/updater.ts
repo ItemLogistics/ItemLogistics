@@ -1,4 +1,4 @@
-// Whether an update can be asked for in the browser here (#103, docs/offline-updates.md, section 4), and from where. The app only
+// Whether an update, or a certificate with other names, can be asked for in the browser here (#103, docs/offline-updates.md, section 4), and from where. The app only
 // looks: what it sees belongs to root, and root checks everything again. Asked for each request, as root may change it at any time.
 import { accessSync, constants, lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -13,6 +13,9 @@ import { layout, WEB_PATH_UNIT, WEB_UNIT } from '../update/paths.ts';
  * in place. ready: a request can be written.
  */
 export type UpdaterState = 'dev' | 'none' | 'terminal' | 'restart' | 'ready';
+
+/** What can be asked for: one word in the list of the updater (linux/system/web-requests) each */
+export type RequestKind = 'update' | 'cert';
 
 /** The folder every path of the updater is below: "/", and another one (IL_ROOT) only in a build that trusts test keys. */
 export const updaterRoot = (env: NodeJS.ProcessEnv): string => (isTestBuild() ? env['IL_ROOT'] || '/' : '/');
@@ -39,7 +42,7 @@ function writable(folder: string): boolean {
 }
 
 /** version and entry: of the running server, its version and its file (main.ts or server.mjs). It never throws. */
-export function updaterState({ version, entry }: { readonly version: string; readonly entry: string }, root = '/'): UpdaterState {
+export function updaterState({ version, entry }: { readonly version: string; readonly entry: string }, root = '/', kind: RequestKind = 'update'): UpdaterState {
     if (version === 'dev') return 'dev';
     const l = layout(root);
     if (!isBelow(entry, l.releases)) return 'none';
@@ -47,7 +50,7 @@ export function updaterState({ version, entry }: { readonly version: string; rea
         if (look(l.updater)?.isSymbolicLink() !== true) return 'none';
         // Of the release whose updater is in use, which may be another one than that of the app
         const kinds = readFileSync(join(l.updater, 'system', 'web-requests'), 'utf8').split('\n').map((line) => line.trim());
-        if (!kinds.includes('update') || look(l.webOffFile) !== undefined) return 'terminal';
+        if (!kinds.includes(kind) || look(l.webOffFile) !== undefined) return 'terminal';
         const units = [WEB_PATH_UNIT, WEB_UNIT].map((name) => look(join(l.units, name)));
         const inbox = look(l.inbox);
         // Made by hand, a masked unit for example: a restart changes nothing there
@@ -60,7 +63,7 @@ export function updaterState({ version, entry }: { readonly version: string; rea
 }
 
 /**
- * Whether a visitor may ask for an update over this connection: HTTPS, or a browser on the server itself. Behind a proxy the
+ * Whether a visitor may ask for an update or a certificate over this connection: HTTPS, or a browser on the server itself. Behind a proxy the
  * address does not count: the proxy names it, and without a list of trusted proxies every sender could.
  */
 export const secureEnough = (shell: { readonly https: boolean; readonly client: string }, app: Pick<AppInfo, 'proxy'>): boolean =>

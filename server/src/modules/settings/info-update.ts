@@ -3,7 +3,7 @@
 // GET /api/updates/status first and shows the one the update is at, so a page opened in the middle goes on there. Without the
 // script nothing of it is there.
 import { mayManageProtected } from '../../accounts/protected.ts';
-import { secureEnough, type UpdaterState } from '../../hosting/updater.ts';
+import { secureEnough, type RequestKind, type UpdaterState } from '../../hosting/updater.ts';
 import { html, type Html } from '../../pages/html.ts';
 import { sheet, windowFoot, windowHead } from '../../pages/sheet.ts';
 import { isAdmin } from './roles.ts';
@@ -11,18 +11,19 @@ import type { Script, View } from './types.ts';
 
 /**
  * Where updates are installed, for the admin who asks; "dev" for everybody else, who reads nothing of it. On a site run by a provider
- * only the first admin may ask for one (modules/updates/routes.ts): for the others that is done where the server is managed.
+ * only the first admin may ask for one (modules/updates/gate.ts): for the others that is done where the server is managed.
+ * kind 'cert': the same for a certificate with other names (certificates-names.ts).
  */
-export function updatesFor(v: View): UpdaterState {
+export function updatesFor(v: View, kind: RequestKind = 'update'): UpdaterState {
     if (!isAdmin(v.visitor)) return 'dev';
-    const state = v.deps.host.updates?.() ?? 'dev';
+    const state = v.deps.host.updates?.(kind) ?? 'dev';
     return state === 'dev' || mayManageProtected(v.db, v.visitor.id) ? state : 'none';
 }
 
 export const hasUpdater = (state: UpdaterState): boolean => state !== 'dev' && state !== 'none';
 
 export const updateScripts = (state: UpdaterState): readonly Script[] =>
-    (hasUpdater(state) ? ['/js/update-notice.js', '/js/settings-update.js'] : []);
+    (hasUpdater(state) ? ['/js/update-notice.js', '/js/update-wait.js', '/js/settings-update.js'] : []);
 
 /** Choosing the two files; the second one is open once the first was accepted. */
 const files = (t: View['ctx']['texts']['t']): Html => html`

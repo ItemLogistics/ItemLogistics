@@ -50,6 +50,18 @@ test('everything there: ready; without a package: dev, wherever it runs', (t) =>
     assert.equal(s.state(), 'ready');
 });
 
+test('a certificate has a word of its own in the list of the updater', (t) => {
+    const s = server(t), of = (kind: 'update' | 'cert') => updaterState({ version: NEW, entry: s.entry }, s.root, kind);
+    const list = (text: string): void => s.file(`opt/itemlogistics/releases/${NEW}/system/web-requests`, text);
+    assert.deepEqual([of('update'), of('cert')], ['ready', 'terminal'], 'an updater of an older version');
+    list('update\ncert\n');
+    assert.deepEqual([of('update'), of('cert')], ['ready', 'ready']);
+    for (const text of ['update\ncertificate\n', 'update cert\n', 'CERT\n']) {
+        list(text);
+        assert.equal(of('cert'), 'terminal', text);
+    }
+});
+
 test('none: a server that runs from another folder, or without the link of the updater', (t) => {
     const s = server(t);
     for (const from of ['/srv/app/node/server.mjs', `${s.l.releases}-old/${NEW}/node/server.mjs`, join(s.l.opt, 'server.mjs')]) assert.equal(s.state(NEW, from), 'none', from);

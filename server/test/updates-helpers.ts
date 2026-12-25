@@ -1,4 +1,4 @@
-// A server that can be updated in the browser (#103) for updates-routes.test.ts and updates-state.test.ts: the inbox of a test root
+// A server that can be updated in the browser (#103) for updates-*.test.ts and certificates-routes.test.ts: the inbox of a test root
 // (update-web.ts), signed packages, the routes on a real database file, and a clock that a test moves on.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -54,6 +54,8 @@ export interface Options {
     readonly proxy?: boolean;
     readonly wrap?: (db: DbAccess) => DbAccess;
     readonly file?: string;
+    /** More of the server, as its certificate */
+    readonly host?: Partial<HostState>;
 }
 
 export function updateServer(t: Test, options: Options = {}) {
@@ -68,12 +70,12 @@ export function updateServer(t: Test, options: Options = {}) {
     const start = (): Uploads => new Uploads({ root: l.root, here: () => state, log, now: () => time.now });
     const make = (uploads: Uploads) => {
         const db = (options.wrap ?? ((d) => d))(longer(dbAccess(file)));
-        const host: HostState = { app: { ...NO_HOST.app, version: OLD, proxy: { enabled: options.proxy === true, redirectToTls: false } }, updates: () => state, uploads };
+        const host: HostState = { app: { ...NO_HOST.app, version: OLD, proxy: { enabled: options.proxy === true, redirectToTls: false } }, updates: () => state, uploads, ...options.host };
         const app = new Hono(), sessions = createSessionStore(file, { now: () => NOW });
         registerUpdateRoutes(app, { db, sessions, texts, host, log, now: () => time.now, keys: trust([KEY, 'test']), ...(options.statfs && { statfs: options.statfs }) });
         const ask = async (path: string, o: Ask = {}): Promise<Response> => {
             const context = { ...shell({ user: {}, path }), client: o.client ?? '127.0.0.1', https: o.https === true };
-            return app.request(`http://node/api/updates/${path}`, {
+            return app.request(`http://node${path.startsWith('/') ? path : `/api/updates/${path}`}`, {
                 method: o.method ?? 'POST', ...(o.body === undefined ? {} : { body: o.body as RequestInit['body'], duplex: 'half' }),
                 headers: {
                     'X-Internal-Culture': o.lang ?? 'en', [SHELL_HEADER]: encodeShell(context), ...justSent(),

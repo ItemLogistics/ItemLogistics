@@ -1,5 +1,6 @@
 // Settings > App Info: installs an update from two files (#103), for an Admin and where the server can do it (server/src/modules/
-// settings/info-update.ts). Loaded by the Settings page on that tab only, after update-notice.js, which has the words for how it ended.
+// settings/info-update.ts). Loaded by the Settings page on that tab only, after update-notice.js, which has the words for how it ended,
+// and update-wait.js, which asks the server.
 //
 // The server knows where the update is, not the page: GET /api/updates/status decides what is shown when the page opens, is loaded
 // again or is open twice, and after every answer that did not come. Only its answer for the id of the update says that it ended.
@@ -13,11 +14,8 @@
     if (!lastSheet) return;
     const form = el('update-form'), signature = el('update-signature'), file = el('update-package'), place = el('update-say');
     const SECOND = 1000, MINUTE = 60 * SECOND;
-    const EVERY = 2 * SECOND;       // between two questions
     const MOST = 40 * MINUTE;       // so long the page asks for a result
-    const LONGEST = 130 * MINUTE;   // an answer that says "running" for longer is of no run any more
     const LOST = 30 * SECOND;       // so long the server may know nothing of an update that was asked for
-    const START = 'sudo systemctl start itemlogistics-update.path';
     const DONE = 'il-update-done';  // the id whose result the page says after it was loaded again (sessionStorage)
     const PARTS = ['update-form', 'update-blocked', 'update-about', 'update-sending', 'update-go'];
     const NO_SIGNATURE = t('This is not a signature file of an ItemLogistics release (.sig.json).');
@@ -31,15 +29,11 @@
     const show = (...parts) => { for (const part of PARTS) if (el(part)) el(part).hidden = !parts.includes(part); };
     const say = (tone, ...parts) => sayUpdate(place, { tone, parts });
     const quiet = () => { place.replaceChildren(); place.className = ''; delete place.dataset.said; };
-    const pause = ms => new Promise(resolve => { setTimeout(resolve, ms); });
 
     function signedOut(text) {
         turn++;
         show();
-        say('warning', text);
-        const link = Object.assign(document.createElement('a'), { className: 'alert-link', textContent: t('Sign In') });
-        link.href = '/Auth/Login?ReturnUrl=' + encodeURIComponent(location.pathname + location.search);
-        place.append(link);
+        sayUpdateSignIn(place, text);
     }
 
     function about({ from, to, size, notes, by, at }) {
@@ -90,18 +84,8 @@
     }
 
     // ── The state of the server ──────────────────────────────────────────
-    // { code, data, now }: 0 without an answer, also when one came that is none of ours, as from a proxy while the server restarts
-    async function ask() {
-        try {
-            const answer = await fetch('/api/updates/status', { cache: 'no-store', signal: AbortSignal.timeout(10 * SECOND) });
-            if (!answer.ok) return { code: answer.status };
-            const data = await answer.json();
-            return { code: 200, data, now: Date.parse(answer.headers.get('Date')) || Date.now() };
-        } catch { return { code: 0 }; }
-    }
     const uploadOf = data => (data.upload?.kind === 'update' ? data.upload : null);
-    const ageOf = (last, now) => (last.started ? now - Date.parse(last.started) : 0);
-    const isRunning = ({ last }, now) => last?.kind === 'update' && last.state === 'running' && ageOf(last, now) < LONGEST;
+    const isRunning = (data, now) => updateRuns('update', data, now);
 
     // The step the update is at
     function view(data, now) {
@@ -120,7 +104,7 @@
             choose();
             if (upload?.phase === 'withdrawn') {
                 if (data.last?.state === 'unreadable') ended(data);
-                else say('warning', t('The server did not begin, so the request was taken back. Nothing was changed. Run this at the server, then start again here:'), { command: START });
+                else say('warning', t('The server did not begin, so the request was taken back. Nothing was changed. Run this at the server, then start again here:'), { command: UPDATE_START });
             }
         }
     }
@@ -140,22 +124,16 @@
     }
     const hasEnded = ({ last }, id) => last?.id === id && last.state === 'done';
 
-    // Asks every two seconds until step says that it is over. A computer that slept has not waited for that time
-    async function wait(step, tooLong) {
+    // Asks until step says that it is over (update-wait.js)
+    function wait(step, tooLong) {
         const mine = ++turn;
-        for (let waited = 0, before = Date.now(); ;) {
-            const answer = await ask();
-            if (mine !== turn) return;
-            const passed = Math.min(Date.now() - before, 15 * SECOND);
-            waited += passed;
-            before = Date.now();
-            if (answer.code === 401) { signedOut(t('The sign-in has ended. The result is shown here after signing in again.')); return; }
-            if (answer.code === 403) { show(); say('danger', t('You do not have permission to do that.')); return; }
-            if (step(answer, passed)) return;
-            if (waited >= MOST) { tooLong(); return; }
-            await pause(EVERY);
-            if (mine !== turn) return;
-        }
+        waitForUpdates({
+            mine: () => mine === turn, step, tooLong, most: MOST,
+            stop: code => {
+                if (code === 401) signedOut(t('The sign-in has ended. The result is shown here after signing in again.'));
+                else { show(); say('danger', t('You do not have permission to do that.')); }
+            },
+        });
     }
 
     const long = () => say('warning', t('The update takes unusually long. At the server:'), { command: UPDATE_STATUS });
@@ -176,7 +154,7 @@
             if (hasEnded(data, id)) { result(id, data, now); return true; }
             const taken = last?.id === id;
             if (!taken && upload?.id === id && upload.phase !== 'requested') { view(data, now); return true; }
-            if (taken && ageOf(last, now) >= MOST) { long(); return true; }
+            if (taken && updateAge(last, now) >= MOST) { long(); return true; }
             nothing = taken || upload?.id === id ? 0 : nothing + passed;
             if (nothing >= LOST) {
                 view(data, now);
@@ -186,7 +164,7 @@
             // Its answer may be there all the same: root writes it anew with the next request, so nothing is over yet
             if (!taken && data.waiting && last?.state === 'unreadable') ended(data);
             else if (!taken && data.waiting) {
-                say('warning', t('The server has not begun yet. At the server:'), { command: START },
+                say('warning', t('The server has not begun yet. At the server:'), { command: UPDATE_START },
                     t('This helps until {0}. After that the request is taken back.', fmtUtc(data.until, 'time')));
             } else say('info', t('The update is being installed. This page can stay open.'));
             return false;
@@ -206,13 +184,7 @@
 
     // ── What was asked for ───────────────────────────────────────────────
     // The sentence of an answer that is an error; null: it has none of ours, as one of a proxy
-    function errorOf(status, text) {
-        try { if (JSON.parse(text).error) return JSON.parse(text).error; } catch { /* no answer of ours */ }
-        if (status === 400) return t('This page is out of date. Reload it and try again.');
-        if (status === 403) return t('You do not have permission to do that.');
-        if (status === 413) return t('The file is too large for the proxy in front of the app.');
-        return null;
-    }
+    const errorOf = (status, text) => errorOfUpdates(status, text) ?? (status === 413 ? t('The file is too large for the proxy in front of the app.') : null);
     const other = status => (status === 0 ? t('The upload was not complete. Nothing was changed.') : t('Something went wrong ({0}).', status));
 
     // After an answer that was refused or did not come: where the update is now, and why. began: it may be under way. Until the
@@ -235,12 +207,7 @@
         }, began ? long : () => {});
     }
 
-    async function post(address, body) {
-        try {
-            const answer = await fetch(address, { method: 'POST', ...body && { body, headers: { 'Content-Type': 'application/octet-stream' } }, signal: AbortSignal.timeout(MINUTE) });
-            return { status: answer.status, text: await answer.text() };
-        } catch { return { status: 0, text: '' }; }
-    }
+    const post = (address, body) => postUpdates(address, body, 'application/octet-stream');
     const NOT_SAVED = t('You have been signed out. Nothing was saved.');
 
     signature?.addEventListener('change', async () => {
@@ -331,14 +298,14 @@
 
     // ── At the start ─────────────────────────────────────────────────────
     (async function begin() {
-        const answer = await ask();
+        const answer = await askUpdates();
         if (!answer.data) {
             if (!sheet || turn > 0) return;
             if (answer.code === 401) signedOut(NOT_SAVED);
             else if (answer.code === 403) say('danger', t('You do not have permission to do that.'));
             else {
                 say('warning', t('No connection to the server.'));
-                await pause(EVERY);
+                await pauseUpdates();
                 begin();
             }
             return;

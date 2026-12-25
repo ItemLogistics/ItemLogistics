@@ -34,6 +34,7 @@ export const TOLD_ELSEWHERE = {
     'POST /Auth/Setup': 'refused once there is an account: server/test/audit-events-signin.test.ts',
     'POST /api/admin/restart': 'restarts the app: server/test/audit-events.test.ts',
     'POST /api/mail/test': 'needs a mail server that answers: server/test/audit-events.test.ts',
+    'POST /api/certificates/names': 'needs an installed package with its updater: server/test/certificates-routes.test.ts',
     'POST /api/updates/{id}/install': 'needs an installed package with its updater: server/test/updates-routes.test.ts',
 };
 const RESTORE = 'POST /Settings?handler=RestoreBackup';

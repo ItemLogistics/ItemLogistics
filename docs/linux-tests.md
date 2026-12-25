@@ -128,7 +128,7 @@ only a new or empty folder or one it made before (with `versions.env`).
 | `web-broken` | a version that does not run: rolled back; the same again is refused without a stop; after `web on` the good package of that version is installed |
 | `web-kill` | the run killed after `unpack`, `backup`, `switch`, `start` and in the health wait: the app is up again on v1 without a call of the test |
 | `web-cut` | the power cut after `unpack`, `backup`, `switch` and `start`: at boot v1 runs, the answer is ended, the inbox is watched, no ordering cycle in the journal |
-| `web-cert` | requests of the service user for a certificate: a wildcard, a field more, an outside and a foreign address, a name nobody approved, one outside the CA, the same names, HTTPS off: refused by name, the app is not restarted, its file and the CA stay; the name issued once at the terminal: the same request is served; fewer names; a name taken out; `status.json` not true any more: right again after a refusal; a process of the service user that is left: no file touched; the run killed while the app is stopped and while it starts: the app is up without a call of the test, `status.json` has its certificate; the renewal waits for a run and renews then |
+| `web-cert` | requests of the service user for a certificate: a wildcard, a field more, an outside and a foreign address, a name nobody approved, one outside the CA, the same names, HTTPS off: refused by name, the app is not restarted, its file and the CA stay; the app refuses such a name, too, over its route with the sign-in and the token of an Admin; the name issued once at the terminal: asked for in the app it is served, and the page has it; fewer names; a name taken out; `status.json` not true any more: right again after a refusal; a process of the service user that is left: no file touched; the run killed while the app is stopped and while it starts: the app is up without a call of the test, `status.json` has its certificate; the renewal waits for a run and renews then; a CA that waits: `/ca-new.crt` over plain HTTP is its certificate until it is activated |
 | `web-units` | set B, v1 = a published release without the units: `apply` at the terminal, one restart of the app brings them, a request is answered, the start takes less than 100 ms more, `rollback` takes them away, `install.sh` brings them at once |
 | `back-by-hand` | set B: the steps of "Back to a release with .NET" in [updating.md](updating.md), with N-1's release folder gone: N-1 runs on the data of the kept set, the sign-ins of before have ended, the admin signs in, `itemlogistics-update` knows the release and updates it again |
 
@@ -251,6 +251,13 @@ nobody had to sign in again.
 2026-12-25, #103, the certificate asked for in the browser, on top of commit 2667c2a (v1 `26.1225.1729-il`, v2
 `26.1225.1844-il`), in virtual machines on all three distributions: `web-cert` 102 checks, `web-inbox` 81, `web-kill`
 53, `web-left` 23, `https` 69 and `ca` 15; all pass.
+
+2026-12-25, #103, the names chosen in the app, on top of commit 5b7b2c2 (v1 `26.1225.1844-il`, v2 `26.1225.2028-il`), in virtual
+machines on all three distributions: `web-cert` 123 checks, all pass. On Debian 13 also with a browser as the client that trusts
+only the CA of the server, four sign-ins at once (a computer and a phone, light and dark, both languages): one name more, the
+page had the result after 2 to 4 seconds, nobody had to sign in again; then without the name of the page: it had the link to the
+other address at once, and the old name was refused there (a browser that has opened the app before shows the stored page "No
+connection" instead of its own warning); then the CA change: with `/ca-new.crt` installed before `rollover --activate`, no warning.
 
 | Distribution | systemd | OpenSSL | ICU |
 |---|---|---|---|

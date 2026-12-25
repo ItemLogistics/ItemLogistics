@@ -5,6 +5,7 @@ export default [
     // The certificate for the devices (#103): open to everybody, and there is none behind a proxy
     { name: 'ca-crt', path: '/ca.crt' },
     { name: 'ca-pem', path: '/ca.pem' },
+    { name: 'ca-new-crt', path: '/ca-new.crt' },
     { name: 'login-page', path: '/Auth/Login' },
     { name: 'local-status', path: '/api/local/status' },
     // The Public API skips localization, so it is recorded in English only.

@@ -68,7 +68,7 @@ const ASKED: readonly Asked[] = GET.filter((r) => r.pattern !== '/.well-known/ac
 /** The status of what is no 200 with every module on, for a visitor whose role is right. */
 const ON: Readonly<Record<string, number>> = {
     // Without HTTPS there is no certificate for the devices
-    '/ca.crt': 404, '/ca.pem': 404,
+    '/ca.crt': 404, '/ca.pem': 404, '/ca-new.crt': 404,
     '/language/de': 302, '/Inventory/Edit': 302, '/api/docs': 301,
     // A program on this computer has to show a key, and there are accounts already
     '/api/local/status': 403, '/Auth/Setup': 302,

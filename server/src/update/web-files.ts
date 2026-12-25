@@ -85,8 +85,9 @@ export interface Request {
     readonly asked?: Asked | null;
 }
 
-/** The text of a request for an update. */
-export const requestText = (id: string): string => `${JSON.stringify({ format: 1, kind: 'update', id })}\n`;
+/** The text of a request for an update; with asked, of one for a certificate. */
+export const requestText = (id: string, asked?: Asked): string =>
+    `${JSON.stringify(asked === undefined ? { format: 1, kind: 'update', id } : { format: 1, kind: 'cert', id, dns: asked.dns, ips: asked.ips })}\n`;
 
 const object = (text: string): Record<string, unknown> | null => {
     try {

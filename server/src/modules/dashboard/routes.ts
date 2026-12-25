@@ -12,6 +12,7 @@ import { tokenHeaders } from '../../pages/headers.ts';
 import { pageResponse } from '../../pages/html.ts';
 import { holderIn } from '../../stock/check-places.ts';
 import { user } from '../../visitor.ts';
+import { certificateWarnings } from '../updates/cert-notice.ts';
 import { updateNotice } from '../updates/notice.ts';
 import { dashboardSummary } from './summary.ts';
 import { dashboardPage } from './view/page.ts';
@@ -27,7 +28,8 @@ export function registerDashboardPage(app: Hono, deps: PageDeps & { readonly hos
             now: time, zone, hosted: isHosted(), maintenance: ctx.modules['maintenance'] === true, unknown: t('Unknown'), holder: holderIn(t),
         });
         const notice = await updateNotice({ host: deps.host, db: deps.db!, roles: ctx.roles, userId: user(c)?.id ?? null, now: time });
-        const page = dashboardPage(ctx, summary, today(zone, time), notice);
+        const warnings = ctx.roles.includes('Admin') ? certificateWarnings(ctx.texts, deps.host, time) : [];
+        const page = dashboardPage(ctx, summary, today(zone, time), notice, warnings);
         tokenHeaders(c);
         return pageResponse(c, page);
     });

@@ -29,6 +29,8 @@ export default withoutCsrf([
     ...[['signature', '/api/updates/signature'], ['package', `/api/updates/package/${UPLOAD}`, '/api/updates/package/{id}'],
         ['install', `/api/updates/${UPLOAD}/install`, '/api/updates/{id}/install'], ['discard', `/api/updates/${UPLOAD}/discard`, '/api/updates/{id}/discard'],
     ].map(([name, path, route]) => ({ name: `updates-${name}`, method: 'POST', path, ...(route && { route }), partial: 'only where the updater of a package is installed' })),
+    // A certificate with other names goes the same way (#103): server/test/certificates-routes.test.ts
+    { name: 'certificates-names', method: 'POST', path: '/api/certificates/names', partial: 'only where the updater of a package is installed' },
 
     // The saved lookups (#65 steps 7f and 15e), one route for each of the two modules; what they delete: phase B
     // (writes/lookups.mjs). While the module is off, a 404 also for Admin, so nothing is deleted

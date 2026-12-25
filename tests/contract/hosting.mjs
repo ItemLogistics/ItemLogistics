@@ -292,7 +292,7 @@ const SETUP = [
         'openapi': '/api/docs/v1/openapi.json', 'local': '/api/local/status',
         'unknown': '/nope', 'unknown-api': '/api/nope', 'unknown-css': '/css/nope.css', 'unknown-css-prefix': '/cssx', 'unknown-js': '/js/nope.js',
         'unknown-lib': '/library', 'unknown-ico': '/a/b.ico', 'unknown-ico-upper': '/a.ICO', 'internal': '/internal/health', 'acme': '/.well-known/acme-challenge/x',
-        'ca-crt': '/ca.crt', 'ca-pem': '/ca.pem', 'ca-slash': '/ca.crt/',
+        'ca-crt': '/ca.crt', 'ca-pem': '/ca.pem', 'ca-slash': '/ca.crt/', 'ca-new-crt': '/ca-new.crt',
     }).map(([name, target]) => get(name, target)),
     { ...CSS, name: 'file' }, { name: 'local-key', target: '/api/local/status', as: ['local'] },
     get('page-session-unknown', '/Reports', { cookie: only(`inv_session=${'A'.repeat(43)}`) }),

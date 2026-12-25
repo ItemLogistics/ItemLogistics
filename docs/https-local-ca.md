@@ -183,7 +183,13 @@ itself, such as one of a router in front of it, cannot be asked for: issue that 
 - The app chooses from the list in `status.json` ([below](#what-the-app-learns)). When a request is refused and that list is
   not true any more, such as after a change of the server's address, root writes it anew. So it does after a run that was
   killed, with the certificate that is in place then.
-- The page for it in the app comes later.
+- **In the app:** an Admin chooses under Settings > Certificates, over HTTPS or in a browser on the server itself; on a site run
+  by a provider only the first Admin. The form has the names of that list and no text field. `POST /api/certificates/names`
+  (`{dns, ips}`) refuses what is not in it before root is asked, and while an update, a restore or another request is under way.
+  How it stands comes from `GET /api/updates/status`. Who asked for what is in the audit history. When the address of the
+  page is not in the new certificate, the browser refuses the server after the restart: the question names that, and the page has the links to the new addresses
+  before the server goes.
+- Which updater takes such requests is in its `system/web-requests` (`cert`). With an older one the page shows the commands.
 
 ## What the app learns
 
@@ -193,6 +199,11 @@ or null without one; `fingerprint`, `notAfter`, and at most 100 each of `dns` an
 one with its certificate (`next`), the approved and own names and the addresses that the CA may issue for (`names`), and a
 code for each warning (`codes`: `clock`, `ca-ended`, `ca-due`, `ca-soon`, `leaf-ended`, `leaf-soon`, `renew-failed`).
 Never a key or a path. The nightly renewal brings it up to date, and so does a refused [request](#names-from-the-browser).
+
+The app reads it for each request (`server/src/hosting/root-certificates.ts`) and says what the codes mean on the tab
+Certificates and, for Admins, on the dashboard, all but `ca-soon`, which has time. That notice cannot be closed: it goes with its cause. The days
+of the certificate the app counts itself (under 30), also without an updater and for a certificate of a company. It says nothing
+without HTTPS, behind a proxy and with Let's Encrypt.
 
 ## Renewal
 
@@ -231,7 +242,8 @@ Check it with `systemctl list-timers itemlogistics-cert-renew.timer` and `journa
 
 A CA lasts 10 years; `status` warns two years before its end. `rollover` makes CA 2 in `ca/ca-2/` (same site and
 domains unless given) and changes nothing else: CA 1 still issues, the app keeps its certificate, renewals stay with
-CA 1. `export-ca` now also writes `ca-new.crt`: put it on every device beside the current CA. Then
+CA 1. The tab Certificates now shows CA 2 with a QR code of its own, `http://<server>/ca-new.crt`; `export-ca` also writes that file:
+put it on every device beside the current CA. Then
 `rollover --activate` issues a certificate of CA 2 (the served names and addresses that are [allowed](#the-approved-names) unless `--dns`/`--ip` are given), switches it in
 and lets CA 2 issue from then on; the app's `ca.crt` becomes CA 2. Devices without CA 2 warn from then on. CA 1's
 files stay; remove its certificate from the devices once everything works. A second `rollover` while one waits is
@@ -378,6 +390,9 @@ SHA-1. An empty password has two forms, and each one that is tried counts.
 - `server/test/ca-file.test.ts`, `settings-certificates.test.ts`, `hosting-https.test.ts`: when the app gives out the CA and
   when not, that nothing but the certificate leaves the file, the tab "Certificates" for each way to HTTPS, port 80, and three
   starts (local CA, Let's Encrypt, local CA). `tests/e2e/t-certificates` reads the QR code and follows it.
+- `server/test/certificates-routes.test.ts`, `root-certificates.test.ts`, `settings-certificates-names.test.ts`: who may ask for other
+  names and what is refused, `status.json` as the tool writes it, `/ca-new.crt`, and a sentence in both languages for every code.
+  `tests/e2e/t-cert-names` changes the names in the browser, with real certificates and the part of root played by the test.
 - `update.mjs selftest` (run before a release's updater is trusted): a fixed key (RFC 6979, A.2.5) and a fixed time
   must give known DER for both templates (SHA-256 of the TBS parts in `server/src/tls/selftest.ts`), the signed
   certificates must parse back and verify, a name outside the constraints must be refused, and the `.pfx` must load.
@@ -396,7 +411,8 @@ While the app serves a certificate of this CA (or an imported one whose root cam
 asks, without a sign-in: `http://<server>/ca.crt` (DER, the type a phone installs) and `/ca.pem`, on port 80, on 5050 and over
 HTTPS. Port 80 is the one for a new device: over HTTPS it would warn, and 5050 may be blocked. Everything else on port 80 still
 leads to HTTPS. Under Settings > Certificates an Admin sees the served certificate with its names and its end, the CA's fingerprint, the
-QR code of that address and the steps for each kind of device.
+QR code of that address and the steps for each kind of device. While a new CA waits, `/ca-new.crt` is its certificate, given in the same
+way: from `next` in `status.json`, read as a certificate of a CA and written anew, 404 without one.
 
 The file is `<data>/ca.crt`, looked at for each request (`server/src/hosting/ca-file.ts`). The answer is 404 when it is missing,
 a link, larger than 64 KB, or no certificate of a CA; when HTTPS is off, uses Let's Encrypt or a proxy handles it; and when the

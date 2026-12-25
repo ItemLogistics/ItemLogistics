@@ -352,7 +352,7 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
   on Let's Encrypt (`server.mjs https status`, in a transient unit as the service user). It renews only a
   `https.pfx` the local CA issued (`checkIssued`); imported or Let's Encrypt certificates are only watched. It skips
   while an update is open and is ordered against the update unit. It costs one night-time restart a year.
-- **Warnings** (`cert status`, every `itemlogistics-update status/apply`, `status.json`, later the UI): served
+- **Warnings** (`cert status`, every `itemlogistics-update status/apply`, `status.json`, the tab Certificates and the dashboard): served
   certificate under 30 days (unless the settings leave it unused) or renewal failed; CA under 2 years ("plan the CA change") and under 90 days; server
   clock before the CA's notBefore or behind the last seen time.
 - **CA change** (`cert rollover`): makes CA 2, both `ca.crt` offered; the server certificate moves to CA 2 only
@@ -455,7 +455,7 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
   `/ca.pem` (no sign-in, also on 5050); admin page "Certificates": fingerprints, valid-until, SANs, QR code, install
   steps per platform, rollover state; a SAN change is a `cert` request through the P5 inbox: root checks it again and
   issues only for names approved at the terminal, its own names and its own private addresses. The admin expiry banner comes with the Node layout (#65 step 8). Tests: contract per role; wildcard or
-  outside IP refused; e2e on the client VM. **Built** (#103): both files, also on port 80, the page, and root's side of the SAN change. **Open:** its form, rollover state, banner.
+  outside IP refused; e2e on the client VM. **Built** (#103): both files, also on port 80, the page, the SAN change, the rollover state with `/ca-new.crt`, and the banner. **Open:** the device test.
 - Order: P0, P1, P2; then P3 and PH1 side by side, P4 beside them; P5 early; P6 and PH2 after #65 step 5.
 
 ### 8.4 Fit with #65

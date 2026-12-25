@@ -163,6 +163,12 @@ started it, and the test starts it again).
 at first; then the QR code, read from its picture, leads to `/ca.crt` on port 80, and what comes from there without a sign-in is
 the certificate whose fingerprint the page shows; both files are saved from the page; the tab "Network" says what goes with
 this certificate before it is replaced or removed; in English and German, in the light and the dark theme, and on a phone.
+`t-cert-names` changes the names of the certificate there (#103), started in the same way on a server like that of `t-update`
+(`update-root.sh` makes it for both): the choice, one more name, every reason of root for a refusal, a request or its answer that gets
+lost, a root that does not begin; the certificate of an authority that waits, read from its code and fetched over plain HTTP; the notice on the
+overview, for Admins only; the names without the one the page was opened with, where the browser really refuses the server
+afterwards: the links are there before, the page asks no more, and the tab at the new address has the result; in English and German, in the light
+and the dark theme, and on a phone. The certificates are real ones; the part of root is played by the test.
 `t-brake` checks the sign-in brake (#65 step 8h) on two accounts of its own: 5 wrong passwords, then the wait text
 with its minutes (in English and German) and the right password refused too; another account from the same address and
 a browser that signed in to the account before still sign in; the app log names the wait once, without the account.

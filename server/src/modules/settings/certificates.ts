@@ -1,7 +1,8 @@
 // The tab "Certificates" of the Settings page (#103, docs/https-local-ca.md): what this server serves over HTTPS, and the
 // certificate every device needs once when it comes from the server's own authority, with the QR code that leads to it and the
-// steps for each kind of device. Nothing is changed here. What is shown is what the server has loaded at its start, not what is
-// saved for the next one, and the fingerprint is that of the file the server gives out (hosting/ca-file.ts).
+// steps for each kind of device; above it what is wrong with the certificate (updates/cert-notice.ts), and what can be changed here
+// (certificates-names.ts). What is shown is what the server has loaded at its start, not what is saved for the next one, and the
+// fingerprint is that of the file the server gives out (hosting/ca-file.ts).
 import type { X509Certificate } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -11,6 +12,8 @@ import { shortDate } from '../../pages/dates.ts';
 import { html, join as joined, type Html } from '../../pages/html.ts';
 import { sheet } from '../../pages/sheet.ts';
 import type { PageTexts } from '../../pages/texts.ts';
+import { certificateWarnings } from '../updates/cert-notice.ts';
+import { nameScripts, namesSheet, nextSheet } from './certificates-names.ts';
 import { hasUpdater, updatesFor } from './info-update.ts';
 import type { TabContent, View } from './types.ts';
 
@@ -22,6 +25,12 @@ const say = (text: string | Html): Html => html`
 const note = (text: string): Html => html`
             <div class="il-note">
                 <i class="bi bi-info-circle" aria-hidden="true"></i>
+                <div>${text}</div>
+            </div>`;
+
+const alarm = (text: string): Html => html`
+            <div class="il-note il-note-alarm">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
                 <div>${text}</div>
             </div>`;
 
@@ -127,10 +136,17 @@ function body(v: View): Html {
     const https = host.https ?? null, served = https?.chain()[0];
     if (https === null || served === undefined) return sheet(t('Certificates'), html`${note(t('HTTPS is off.'))}${makeOne(v)}`);
     const ca = host.ca?.() ?? null;
-    return html`${servedSheet(v, served, https.mode === 'letsencrypt')}${ca === null ? '' : devicesSheet(v, ca, served)}`;
+    const own = https.mode === 'manual' && fromLocalCa(served);
+    return html`${joined(certificateWarnings(v.ctx.texts, host, v.now, true).map(alarm))}${servedSheet(v, served, https.mode === 'letsencrypt')}${own ? namesSheet(v, served) : ''}${ca === null ? '' : devicesSheet(v, ca, served)}${own ? nextSheet(v, served, (cert) => until(v, cert)) : ''}`;
 }
 
 export const certificatesTab: TabContent = {
     body,
-    scripts: (v) => (!v.deps.app.proxy.enabled && (v.deps.host.ca?.() ?? null) !== null ? ['/lib/qrcode/qrcode.js', '/js/settings-certificates.js'] : []),
+    scripts: (v) => {
+        const { app, host } = v.deps, served = host.https?.chain()[0];
+        if (app.proxy.enabled || served === undefined) return [];
+        const own = host.https?.mode === 'manual' && fromLocalCa(served), names = own ? nameScripts(v) : [];
+        const codes = (host.ca?.() ?? null) !== null || (own && (host.nextCa?.() ?? null) !== null);
+        return [...(codes ? ['/lib/qrcode/qrcode.js'] as const : []), ...names, ...(codes || names.length > 0 ? ['/js/settings-certificates.js'] as const : [])];
+    },
 };

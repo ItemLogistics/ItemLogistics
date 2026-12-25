@@ -24,7 +24,8 @@ import { removeTunnelFiles, reportTunnelAddress } from '../hosting/old-tunnel-fi
 import { readyMessage } from '../hosting/ready.ts';
 import { redirectToHttps } from '../hosting/redirects.ts';
 import { HTTPS_OFF, loadHttpsSettings } from '../hosting/settings.ts';
-import { updaterRoot, updaterState, type UpdaterState } from '../hosting/updater.ts';
+import { certificatesHere } from '../hosting/root-certificates.ts';
+import { updaterRoot, updaterState, type RequestKind, type UpdaterState } from '../hosting/updater.ts';
 import type { AppInfo } from '../lib/app-info.ts';
 import { ownTimeZones, type TimeZones } from '../lib/time-zones.ts';
 import { errorText, log } from '../log.ts';
@@ -116,7 +117,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     const ready = readyMessage(env, log);
     openLogFile({ env, dataDir: config.dataDir });
     const root = updaterRoot(env);
-    const updates = (): UpdaterState => updaterState({ version: config.info.version, entry }, root);
+    const updates = (kind?: RequestKind): UpdaterState => updaterState({ version: config.info.version, entry }, root, kind);
     sayStart(config, updates());
     if (removed.length > 0) warn('NODE_* variables are set for the server; no program it starts gets them', { names: removed.join(', ') });
 
@@ -151,7 +152,8 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     const app = createApp(key, files.texts, log, {
         sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets: files.assets,
         zones: files.zones, signin: { failures: parts.failures },
-        host: { ...hostOf(config.info, tls), https: served, ca: caForDevices(config.dataDir, served), updates, uploads },
+        host: { ...hostOf(config.info, tls), https: served, ca: caForDevices(config.dataDir, served), updates, uploads,
+            ...certificatesHere(uploads.l.statusFile, updates, served) },
     });
     const front = createFront({
         info: config.info, sessions: parts.sessions, db: parts.db, texts: files.texts, log, proxy: config.proxy, commit: config.commit,
