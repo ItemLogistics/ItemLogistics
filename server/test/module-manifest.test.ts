@@ -52,7 +52,7 @@ function forms(s: Setting): [stored: string | null | undefined, value: unknown][
         case 'text': case 'secret': return [...without, ['', ''], [' ', ' '], ['Text', 'Text'], [' a ', ' a '], ['x'.repeat(s.max + 1), 'x'.repeat(s.max + 1)]];
         case 'number': return [...without, ['', none], [String(s.min), s.min], [String(s.min - 1), none], ['-3', none], [` ${s.min + 6} `, s.min + 6], ['+7', 7], ['007', 7], ['7.5', none], ['seven', none],
             ['2147483647', 2_147_483_647], ['2147483648', none]];
-        case 'choice': return [...without, ['', none], ...s.options.flatMap(({ value }): [string, unknown][] => [[value, value], [value.toUpperCase(), none], [` ${value}`, none]]), ['other', none]];
+        case 'choice': return [...without, ['', none], ...s.options.flatMap(({ value }): [string, unknown][] => [[value, value], [value.toUpperCase(), /[a-z]/.test(value) ? none : value], [` ${value}`, none]]), ['other', none]];
     }
 }
 
@@ -102,6 +102,7 @@ test('the settings: the keys, the kinds, the defaults and the limits; how a swit
         'search.closed switch module.search.closed false',
         'search.log switch module.search.log false',
         'search.similar switch module.search.similar true',
+        'audit.keep choice module.audit.keep "forever" forever|1|2|3|5|10',
     ]);
     assert.equal(new Set(SETTINGS.map(({ setting: s }) => s.key)).size, SETTINGS.length, 'a key twice');
     for (const { module, name, setting: s } of SETTINGS) {
@@ -198,7 +199,7 @@ test('the forms: each label, hint and option stands at its field on the screen o
         const field = s.type === 'switch' ? `${input()}\\s*<div>\\s*${label(s.label)}` : s.type === 'choice' ? `id="(${module.key}-${name}-label)">${quoted(escaped(s.label))}</span>\\s*<div role="radiogroup" aria-labelledby="\\1"`
             : `${label(s.label)}\\s*<div>\\s*${input()}`;
         assert.match(page, new RegExp(field), at);
-        if (s.type === 'choice') for (const o of s.options) assert.match(page, new RegExp(`${input(o.value)}\\s*${label(o.label)}`), `${at}: ${o.value}`);
+        if (s.type === 'choice') for (const o of s.options) assert.match(page, new RegExp(`${input(o.value)}\\s*${label(o.count === undefined ? o.label : o.label.replace('{0}', String(o.count)))}`), `${at}: ${o.value}`);
         if (s.hint !== undefined) assert.ok(page.includes(`class="form-text">${escaped(s.hint)}`), at);
     }
 });

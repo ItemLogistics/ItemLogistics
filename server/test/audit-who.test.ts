@@ -252,8 +252,8 @@ test('every write names the visitor of the request; these are all that do not', 
         'accounts/local-reset.ts': ['CLI'],
         // The indexes and caches the server keeps by itself
         'lib/db-access.ts': ['SERVER'], 'modules/lookup/cache.ts': ['SERVER'], 'modules/public-api/check.ts': ['SERVER'],
-        // ... and what it finds out about the end and the protection of the history
-        'audit/head-note.ts': ['SERVER', 'SERVER'],
+        // ... and what it finds out about the end and the protection of the history, and the end of its keep time
+        'audit/cut.ts': ['SERVER'], 'audit/head-note.ts': ['SERVER', 'SERVER'],
         'audit/updated.ts': ['SERVER'], 'modules/settings/database.ts': ['SERVER'], 'notify/mail-plan.ts': ['SERVER'], 'start-parts.ts': ['SERVER'],
         // A certificate from Let's Encrypt, and the number of the failed sign-ins of an hour
         'audit/events.ts': ['who', 'who', 'SERVER'], 'signin/failures.ts': ['who', 'SERVER'],

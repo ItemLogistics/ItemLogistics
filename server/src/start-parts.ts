@@ -3,6 +3,7 @@
 // them and starts the clean-ups, first of all that of a restore that was stopped (restore/settle.ts); begin starts what
 // sends by itself, and stop ends that first when the server stops.
 import { existsSync } from 'node:fs';
+import { scheduleCut } from './audit/cut.ts';
 import { HeadKeeper } from './audit/head-note.ts';
 import { lookForUpdate } from './audit/updated.ts';
 import { SERVER } from './audit/who.ts';
@@ -67,7 +68,7 @@ export function openParts({ db: file, version, env, texts, log, cleanUp, notify:
     if (db !== null) schedulePrune(db, log, cleanUp ?? CLEANUP_TIMES);
 
     const keeper = db === null ? null : new HeadKeeper(db, version, log);
-    let endKeeper = (): void => {};
+    let endKeeper = (): void => {}, endCut = (): void => {};
     const failures = new SignInFailures(log);
     let sender: Sender | null = null;
     let mailPlan: MailPlan | null = null;
@@ -79,6 +80,8 @@ export function openParts({ db: file, version, env, texts, log, cleanUp, notify:
         await lookForUpdate(access, version, log);
         await noted.keep();
         noted.logHead();
+        // The end of the keep time (audit/cut.ts), only behind the comparison
+        if (!stopped) endCut = scheduleCut(access, log, (cleanUp ?? CLEANUP_TIMES).firstMs);
     };
     return {
         sessions, notify, db, outbound, failures,
@@ -99,6 +102,7 @@ export function openParts({ db: file, version, env, texts, log, cleanUp, notify:
             sender?.stop();
             // Written at once, unless the database is busy
             void failures.end();
+            endCut();
             endKeeper();
             // Here already, as the server may be killed while it waits for its last requests
             keeper?.keepNow();

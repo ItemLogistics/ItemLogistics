@@ -50,8 +50,8 @@ const EVERY_ADDRESS = ['::', '0.0.0.0'];
 
 const LIMITS: ServerOptions = {
     headersTimeout: 30_000,
-    // The upload of a large backup; every other body has a clock of its own (front/limits.ts)
-    requestTimeout: 3_600_000,
+    // The upload of a backup of 4096 MB with 2.4 Mbit/s; every other body has a clock of its own (front/limits.ts)
+    requestTimeout: 4 * 3_600_000,
     keepAliveTimeout: 130_000,
     // How often the two above are looked at; the default of 30 s would let a slow client take twice its time
     connectionsCheckingInterval: 1_000,

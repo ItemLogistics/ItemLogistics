@@ -118,6 +118,17 @@ test('the files of an upload lie closed to others in the data folder, and the st
     assert.equal(await receive(body('abc'), `${file}5`, 6, 6), 'cut');
     const full = new ReadableStream<Uint8Array>({ pull: () => Promise.reject(Object.assign(new Error('full'), { code: 'ENOSPC' })) });
     assert.equal(await receive(full, `${file}6`, 6, null), 'full');
+    // A sender that says nothing more is given up; a slow one that goes on is not, however long the whole takes
+    const slow = (pieces: number, every: number): ReadableStream<Uint8Array> => new ReadableStream({
+        async pull(controller) {
+            await new Promise((resolve) => setTimeout(resolve, pieces > 0 ? every : 60_000).unref());
+            if (pieces-- > 0) controller.enqueue(new TextEncoder().encode('a'));
+        },
+    });
+    const from = performance.now();
+    assert.equal(await receive(slow(5, 300), `${file}7`, 6, 6, 1_000), 'cut');
+    assert.ok(performance.now() - from >= 2_300, 'all five pieces were waited for');
+    assert.equal(statSync(`${file}7`).size, 5);
     await assert.rejects(receive(body('abc'), file, 6, null), /EEXIST/, 'an error of the disk is not the visitor\'s');
     mkdirSync(join(s.folder, 'backups', 'pre-migrate'));
     clearTransfers(s.live, s.log);

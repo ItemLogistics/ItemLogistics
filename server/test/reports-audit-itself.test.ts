@@ -3,6 +3,7 @@
 // missed here.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { cutHistory } from '../src/audit/cut.ts';
 import { HeadKeeper } from '../src/audit/head-note.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { historyReport, type ReportOptions } from '../src/modules/audit/report.ts';
@@ -11,7 +12,7 @@ import { NO_QUERY } from './audit-report-helpers.ts';
 import { lines, on, OTHER_SERVER, recording, tamper } from './audit-restore-helpers.ts';
 import { allOn } from './pages-helpers.ts';
 import { textsOf } from './report-helpers.ts';
-import { damageTable } from './restore-helpers.ts';
+import { change, damageTable } from './restore-helpers.ts';
 
 /** The newest entries of the report, each with its action and its lines. Times are those of today, so they are only a mark here. */
 async function told(file: string, count = 1, lang = 'en'): Promise<(readonly [string, readonly string[]])[]> {
@@ -67,6 +68,17 @@ test('a missing end and a protection that was put back', async (t) => {
     assert.deepEqual((await told(s.live, 1, 'de'))[0]![1][0], 'Erwartet wurden Einträge bis 5, der letzte hier ist 3.');
     // None of its values is left out without a line that says it
     assert.deepEqual(Object.keys(lines(s.live).at(-1)!.data.values!), ['expected', 'expectedHash', 'expectedAt', 'last', 'lastHash']);
+});
+
+test('old entries that were deleted: how many, and from when until when', async (t) => {
+    const s = await recording(t);
+    await s.rename(s.screws, 'A');
+    change(s.live, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.keep', '1', 'x')");
+    const before = lines(s.live).length;
+    await cutHistory(dbAccess(s.live), () => {}, () => Date.now() + 800 * 86_400_000);
+    assert.deepEqual(await told(s.live), [['HistoryShortened', [`Number of deleted entries: ${before}`, 'Oldest deleted entry: <time>', 'Newest deleted entry: <time>']]]);
+    assert.deepEqual((await told(s.live, 1, 'de'))[0]![1][0], `Anzahl der gelöschten Einträge: ${before}`);
+    assert.deepEqual(Object.keys(lines(s.live).at(-1)!.data.values!), ['entries', 'from', 'to']);
 });
 
 test('the values the other tests do not make, and what the app never writes', () => {

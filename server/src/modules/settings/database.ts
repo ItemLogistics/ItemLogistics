@@ -14,10 +14,11 @@ import { event } from '../../audit/events.ts';
 import { HeadKeeper } from '../../audit/head-note.ts';
 import { SERVER, whoOf } from '../../audit/who.ts';
 import { databaseBytes, type SpaceProbe } from '../../db/backup.ts';
+import { scalar, type Db } from '../../db/sqlite.ts';
 import { zoneOfPage } from '../../lib/zone.ts';
 import { errorText } from '../../log.ts';
 import { requestShell } from '../../pages/context.ts';
-import { html } from '../../pages/html.ts';
+import { html, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import { sheet } from '../../pages/sheet.ts';
 import type { Run as RunCommand } from '../../restore/children.ts';
@@ -31,16 +32,33 @@ import { OLD_COOKIES } from '../../signin/pages/login.ts';
 import type { SignedIn } from '../../signin/store.ts';
 import type { Translate } from '../texts/catalog.ts';
 import { done, failed, jsonAnswer, signInAgain } from './answer.ts';
-import type { Request, Run, TabContent } from './types.ts';
+import type { Request, Run, TabContent, View } from './types.ts';
 
 const MB = 1024 * 1024;
 /** The largest backup the page takes; routes/table.ts gives the front the same limit. */
-export const MAX_BACKUP_BYTES = 1024 * MB;
+export const MAX_BACKUP_BYTES = 4096 * MB;
 const FILE = /^application\/octet-stream[ \t]*(;|$)/i;
 
-export const databaseTab: TabContent = {
+/** The bytes a backup of this data has: without the pages that deleted rows left free, which the file keeps. */
+const backupBytes = (db: Db): number =>
+    (Number(scalar(db, 'PRAGMA page_count')) - Number(scalar(db, 'PRAGMA freelist_count'))) * Number(scalar(db, 'PRAGMA page_size'));
+
+/** Said while there is still time: a backup of more than maxBytes cannot be restored on this page. */
+function sizeWarning({ db, ctx: { texts: { t } } }: View, maxBytes: number): Html | '' {
+    const bytes = backupBytes(db);
+    return bytes <= maxBytes * 3 / 4 ? '' : html`
+            <div class="il-note il-note-alarm" data-size-warning>
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div>${t('The database has {0} MB. A backup can be restored here up to {1} MB. A keep time for the audit history makes it smaller.', Math.ceil(bytes / MB), Math.floor(maxBytes / MB))}</div>
+            </div>`;
+}
+
+/** maxBytes: the tests give a smaller one. */
+export const databaseTabFor = (maxBytes: number): TabContent => ({
     scripts: ['/js/settings-database.js'],
-    body: ({ ctx: { texts: { t, THtml } }, raw }) => html`${sheet(t('Backup'), html`
+    body: (v) => {
+        const { ctx: { texts: { t, THtml } }, raw } = v;
+        return html`${sheet(t('Backup'), html`${sizeWarning(v, maxBytes)}
             <p class="il-set-say">
                 ${THtml('Downloads a consistent snapshot of the current database as a <code>.db</code> file.')}
                 ${t('The app continues running normally during the backup.')}
@@ -52,7 +70,7 @@ export const databaseTab: TabContent = {
                 <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
                 <div><strong>${t('This replaces all current data.')}</strong> ${t('Download a backup first.')} ${t('The server keeps the previous data as inventory.db.bak until the next restore.')}</div>
             </div>
-            <form method="post" enctype="multipart/form-data" data-max-bytes="${MAX_BACKUP_BYTES}"
+            <form method="post" enctype="multipart/form-data" data-max-bytes="${maxBytes}"
                   onsubmit="return confirm(t('Replace the current database with this backup? Everything entered since the backup is then missing.') + ' ' + t('The server keeps the previous data as inventory.db.bak until the next restore.'))" action="/Settings?handler=RestoreBackup">
                 <div class="il-form">
                     <label for="backup-file">${t('Backup File')} <span class="text-danger">*</span></label>
@@ -66,8 +84,10 @@ export const databaseTab: TabContent = {
                         <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>${t('Restore Database')}
                     </button>
                 </div>
-            ${tokenField(raw)}</form>`)}`,
-};
+            ${tokenField(raw)}</form>`)}`;
+    },
+});
+export const databaseTab: TabContent = databaseTabFor(MAX_BACKUP_BYTES);
 
 const roomText = (t: Translate, { folder, free, need }: Room): string =>
     t('The uploaded backup could not be brought up to date: {0} has {1} MB free, {2} MB are needed. Free some space and restore again. The data in use was not changed.', folder, free, need);

@@ -17,13 +17,13 @@ import { readStamps, sameData, settleSafetyCopy } from './settle.ts';
 import { roomIn, type Room } from './transfer.ts';
 
 export interface Limits {
-    /** For preparing the file, as long as a start gives migrate */
+    /** For preparing the file: checked, rebuilt and written several times over, while the app goes on. Enough for 4096 MB on a slow disk */
     readonly prepareMs: number;
     readonly copyMs: number;
     /** How long to look at data in use that cannot be read just now */
     readonly lookMs: number;
 }
-export const LIMITS: Limits = { prepareMs: 10 * 60_000, copyMs: COPY_LIMIT_MS, lookMs: 10_000 };
+export const LIMITS: Limits = { prepareMs: 40 * 60_000, copyMs: COPY_LIMIT_MS, lookMs: 10_000 };
 
 export interface RestoreParts {
     readonly log: Log;

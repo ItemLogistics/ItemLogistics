@@ -12,6 +12,7 @@ import { httpsSettings } from '../hosting/settings.ts';
 import { equalsIgnoreCase } from '../lib/dotnet-case.ts';
 import { setValue } from '../lib/settings.ts';
 import { errorText } from '../log.ts';
+import { audit } from '../modules/audit/module.ts';
 import type { Log } from './copy.ts';
 
 /**
@@ -22,8 +23,8 @@ export const SERVER_SETTINGS = ['https.enabled', 'https.mode', 'https.port', 'ht
     'https.letsencrypt.email', 'https.letsencrypt.tos'] as const;
 const KEYS = SERVER_SETTINGS.map((key) => `'${key}'`).join(', ');
 
-/** The switch of the audit history: an old backup must not switch it off without a word. */
-const HISTORY = 'module.audit.enabled';
+/** The switch of the audit history, and how long its entries are kept: an old backup must not switch it off or shorten it without a word. */
+const HISTORY = 'module.audit.enabled', KEEP_TIME = audit.form.keep.key;
 
 /**
  * No server gives out as many numbers. A counter beyond this comes from a file that was made or is broken: kept, it would stay through
@@ -114,12 +115,20 @@ function keepServerSettings(copy: Db): boolean {
     return true;
 }
 
+const isSet = (copy: Db, key: string): boolean => scalar(copy, 'SELECT EXISTS (SELECT 1 FROM live.AppSettings WHERE Key = ?)', key) === 1;
+
+/** The keep time stays as it is on this server: one without it keeps every entry, whatever the backup says. */
+function keepKeepTime(copy: Db): void {
+    if (isSet(copy, KEEP_TIME)) takeSetting(copy, KEEP_TIME);
+    else run(copy, 'DELETE FROM main.AppSettings WHERE Key = ?', KEEP_TIME);
+}
+
 /**
  * Whether the audit history is written stays as it is on this server. One that never chose takes a backup that has it on, and none
  * that has it off.
  */
 function keepHistorySwitch(copy: Db): void {
-    if (scalar(copy, 'SELECT EXISTS (SELECT 1 FROM live.AppSettings WHERE Key = ?)', HISTORY) === 1) takeSetting(copy, HISTORY);
+    if (isSet(copy, HISTORY)) takeSetting(copy, HISTORY);
     else run(copy, "DELETE FROM main.AppSettings WHERE Key = ? AND Value IS NOT 'true'", HISTORY);
 }
 
@@ -147,12 +156,16 @@ export function keepFromLive(copy: Db, live: string, newLocations: boolean, log:
             log('warn', `the restore could not take over ${what} from the data in use`, { event: 'restore-keep', error: errorText(error) });
         }
     };
+    // No warning but the end of the restore, as it needs only the backup: with its time, entries would be deleted for good. The row
+    // stays, as the history knows the setting by its Id
+    run(copy, "UPDATE main.AppSettings SET Value = 'forever' WHERE Key = ?", KEEP_TIME);
     let own = false;
     step('anything', () => {
         run(copy, 'ATTACH DATABASE ? AS live', `${pathToFileURL(live).href}?mode=ro`);
         try {
             step('the numbers already given', () => withImmediate(copy, () => keepIds(copy, newLocations)));
             step('the number templates', () => withImmediate(copy, () => keepNumbers(copy)));
+            step('how long the audit history is kept', () => withImmediate(copy, () => keepKeepTime(copy)));
             step('the settings of this server', () => void (own = withImmediate(copy, () => {
                 keepHistorySwitch(copy);
                 return keepServerSettings(copy);

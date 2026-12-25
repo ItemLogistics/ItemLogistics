@@ -151,9 +151,9 @@ test('a client that hangs up breaks the body, and the route answers', async () =
 });
 
 test('the upload entry has its own limit, for its handler and its roles, and no clock', async () => {
-    const upload = { handler: 'RestoreBackup', roles: 'Admin,Manager', maxBody: 1_073_741_824 };
+    const upload = { handler: 'RestoreBackup', roles: 'Admin,Manager', maxBody: 4_294_967_296 };
     const entry = { method: 'POST', pattern: '/Settings', roles: 'Admin,Viewer', page: true, upload } as const;
-    const large = { max: 1_073_741_824, clock: null };
+    const large = { max: 4_294_967_296, clock: null };
     for (const query of ['?handler=RestoreBackup', '?a=1&HANDLER=restorebackup']) assert.deepEqual(bodyLimits(entry, query, ['Admin']), large, query);
     for (const [query, roles] of [['?handler=RestoreBackup', ['Viewer']], ['?handler=RestoreBackup', null], ['?handler=RestoreBackup', []], ['?handler=Other', ['Admin']], ['', ['Admin']],
         ['?handler=Other&handler=RestoreBackup', ['Admin']]] as const) assert.equal(bodyLimits(entry, query, roles), BODY_LIMITS, `${query} ${roles}`);

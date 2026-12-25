@@ -21,7 +21,7 @@ export const STORED_TEXTS: readonly string[] = [
     // Notes of its entry of a restore (audit/carry.ts); the first one also says where such an entry comes from
     N('Taken over from the data before the restore'), N('The history since the backup could not be taken over.'),
     // Its entries about itself, and what the first one says (audit/head-note.ts)
-    N('HistoryGap'), N('HistoryUnprotected'), N('Entries up to {0} were expected, the last one here is {1}.'),
+    N('HistoryGap'), N('HistoryUnprotected'), N('HistoryShortened'), N('Entries up to {0} were expected, the last one here is {1}.'),
     // Actions of the jobs of an item
     N('Used'), N('Returned unused'),
     // Signal words and pictogram names of safety data

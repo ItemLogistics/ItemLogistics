@@ -121,7 +121,7 @@ ${g.steps([
     <li>Die HTTPS-Einstellungen dieses Servers bleiben.</li>
     <li>Eine Sicherung aus einer älteren Version wird von selbst auf den neuen Stand gebracht.</li>
     <li>Eine beschädigte oder fremde Datei wird abgelehnt. Dann ändert sich nichts.</li>
-    <li>Die Datei darf bis zu 1024 MB groß sein.</li>
+    <li>Die Datei darf bis zu 4096 MB groß sein.</li>
 </ul>
 <p>Der Server behält auch die vorherigen Daten bis zur nächsten Wiederherstellung, als <code>inventory.db.bak</code> in <code>/var/lib/itemlogistics</code>.</p>`,
     },

@@ -121,7 +121,7 @@ ${g.steps([
     <li>The HTTPS settings of this server stay.</li>
     <li>A backup of an older version is brought up to date by itself.</li>
     <li>A damaged file, or one that is not from ItemLogistics, is refused. Nothing is changed then.</li>
-    <li>The file may have up to 1024 MB.</li>
+    <li>The file may have up to 4096 MB.</li>
 </ul>
 <p>The server also keeps the previous data as <code>inventory.db.bak</code> in <code>/var/lib/itemlogistics</code>, until the next restore.</p>`,
     },

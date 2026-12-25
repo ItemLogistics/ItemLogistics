@@ -1,16 +1,17 @@
 // The version of the server in the audit history (#236). Its first entry, "HistoryStarted", says which version began it, with how
 // many migrations. "ServerUpdated" is the first start with another version, or with migrations that were not there at the last one,
 // also after a rollback; a start with nothing new adds nothing. Only a history without a first entry of this kind has no version
-// before its first update.
+// before its first update. When the keep time deletes these entries, the one that says so carries on what the last of them said (cut.ts).
 import { all, get, scalar, type Db } from '../db/sqlite.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { errorText } from '../log.ts';
 import type { Log } from '../signin/store.ts';
-import type { Addition } from './chain.ts';
+import { SHORTENED, type Addition } from './chain.ts';
 import { additionOf, recordEvent, switchedOn, THE_SERVER } from './events.ts';
 import { SERVER } from './who.ts';
 
-interface Known {
+/** What the history knows of the last start: in the values of these entries, and in the data of HistoryShortened under `server`. */
+export interface Known {
     readonly version: string | null;
     readonly migrations: number;
 }
@@ -26,12 +27,16 @@ export const historyStart = (db: Db, version: string | null): Addition[] =>
         : [additionOf({ action: 'HistoryStarted', about: THE_SERVER, values: { version, migrations: appliedMigrations(db).length } })]);
 
 /** What the last of these entries says; one taken over from other data tells nothing of this server. The + keeps to the index of the thing. */
-function lastKnown(db: Db): Known | null {
+export function lastKnown(db: Db): Known | null {
     const row = get(db, `SELECT v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id
-        WHERE e.EntityType = ? AND e.EntityId IS NULL AND e.Action IN ('HistoryStarted', 'ServerUpdated') AND e.TakenFrom IS NULL ORDER BY +e.Id DESC LIMIT 1`, THE_SERVER.type);
+        WHERE e.EntityType = ? AND e.EntityId IS NULL AND e.Action IN ('HistoryStarted', 'ServerUpdated', '${SHORTENED}') AND e.TakenFrom IS NULL ORDER BY +e.Id DESC LIMIT 1`, THE_SERVER.type);
     if (row === undefined) return null;
-    const { values } = JSON.parse(String(row['Data'])) as { values?: { version?: unknown; migrations?: unknown } };
-    return { version: typeof values?.version === 'string' ? values.version : null, migrations: Number(values?.migrations ?? 0) };
+    type Start = { version?: unknown; migrations?: unknown };
+    const said = JSON.parse(String(row['Data'])) as { cut?: object; server?: Start; values?: Start };
+    const known = said.cut === undefined ? said.values : said.server;
+    // It knew of none itself
+    if (said.cut !== undefined && known === undefined) return null;
+    return { version: typeof known?.version === 'string' ? known.version : null, migrations: Number(known?.migrations ?? 0) };
 }
 
 /** Inside a write: adds the entry when the version or the number of migrations is not that of the last one. */

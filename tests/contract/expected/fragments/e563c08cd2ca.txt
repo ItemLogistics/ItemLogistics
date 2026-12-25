@@ -1,166 +1,166 @@
 <link href="/css/settings.css?v=<v>" rel="stylesheet">
 <div class="il-inv-head">
 <h1 class="mb-0">
-"Einstellungen"
+"Settings"
 </h1>
 </div>
 <div class="page-layout">
-<select aria-label="Einstellungen" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Passwort ändern"
+"Change Password"
 </option>
 <option value="/Settings?tab=general">
-"Allgemein"
+"General"
 </option>
 <option value="/Settings?tab=users">
-"Benutzer"
+"Users"
 </option>
 <option value="/Settings?tab=network">
-"Netzwerk"
+"Network"
 </option>
 <option value="/Settings?tab=publicview">
-"Öffentliche Ansicht"
+"Public View"
 </option>
 <option value="/Settings?tab=database">
-"Datenbank"
+"Database"
 </option>
 <option value="/Settings?tab=notifications">
-"Benachrichtigungen"
+"Notifications"
 </option>
 <option selected="selected" value="/Settings?tab=modules">
-"Module"
+"Modules"
 </option>
 <option value="/Settings?tab=categories">
-"Kategorien"
+"Categories"
 </option>
 <option value="/Settings?tab=tags">
-"Schlagwörter"
+"Tags"
 </option>
 <option value="/Settings?tab=locations">
-"Lagerorte"
+"Locations"
 </option>
 <option value="/Settings?tab=numbers">
-"Nummernvorlagen"
+"Number Templates"
 </option>
 <option value="/Settings?tab=vendors">
-"Dienstleister"
+"Vendors"
 </option>
 <option value="/Settings?tab=info">
-"App-Info"
+"App Info"
 </option>
 </select>
-<nav aria-label="Einstellungen" class="page-sidenav il-side no-print">
+<nav aria-label="Settings" class="page-sidenav il-side no-print">
 <a class="nav-link il-line" href="/Settings?tab=account">
 <i aria-hidden="true" class="bi bi-person">
 </i>
 <span>
-"Passwort ändern"
+"Change Password"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Administration"
+"ADMIN"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=general">
 <i aria-hidden="true" class="bi bi-sliders">
 </i>
 <span>
-"Allgemein"
+"General"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=users">
 <i aria-hidden="true" class="bi bi-people">
 </i>
 <span>
-"Benutzer"
+"Users"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=network">
 <i aria-hidden="true" class="bi bi-diagram-3">
 </i>
 <span>
-"Netzwerk"
+"Network"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=publicview">
 <i aria-hidden="true" class="bi bi-eye">
 </i>
 <span>
-"Öffentliche Ansicht"
+"Public View"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=database">
 <i aria-hidden="true" class="bi bi-database">
 </i>
 <span>
-"Datenbank"
+"Database"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=notifications">
 <i aria-hidden="true" class="bi bi-bell">
 </i>
 <span>
-"Benachrichtigungen"
+"Notifications"
 </span>
 </a>
 <a aria-current="page" class="nav-link il-line active" href="/Settings?tab=modules">
 <i aria-hidden="true" class="bi bi-puzzle">
 </i>
 <span>
-"Module"
+"Modules"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Inventar"
+"Inventory"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=categories">
 <i aria-hidden="true" class="bi bi-tags">
 </i>
 <span>
-"Kategorien"
+"Categories"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=tags">
 <i aria-hidden="true" class="bi bi-tag">
 </i>
 <span>
-"Schlagwörter"
+"Tags"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=locations">
 <i aria-hidden="true" class="bi bi-geo-alt">
 </i>
 <span>
-"Lagerorte"
+"Locations"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=numbers">
 <i aria-hidden="true" class="bi bi-123">
 </i>
 <span>
-"Nummernvorlagen"
+"Number Templates"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=vendors">
 <i aria-hidden="true" class="bi bi-truck">
 </i>
 <span>
-"Dienstleister"
+"Vendors"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Über"
+"About"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=info">
 <i aria-hidden="true" class="bi bi-info-circle">
 </i>
 <span>
-"App-Info"
+"App Info"
 </span>
 </a>
 </nav>
 <div class="page-content il-rep il-set">
 <p class="il-set-say">
-"Optionale Erweiterungen. Die Funktionen eines Moduls erscheinen erst, wenn es aktiviert ist."
+"Optional add-ons. Turn one on to reveal its features; while it is off it stays out of everyone's way."
 </p>
 <div class="il-sheet il-set-sheet">
 <ul class="il-set-rows">
@@ -169,24 +169,24 @@
 </i>
 <span>
 <b>
-"Sicherheitsdatenblätter"
+"Safety Data Sheets"
 </b>
 <small>
-"Gefahrstoffdaten (GHS) zu Artikeln bei PubChem nachschlagen und speichern."
+"Look up chemical hazard data (GHS) for items from PubChem and keep it on file."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="sds">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Sicherheitsdatenblätter" checked="" class="form-check-input" id="module-sds" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Safety Data Sheets" checked="" class="form-check-input" id="module-sds" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-sds">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<a aria-label="Sicherheitsdatenblätter einrichten" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=sds" title="Einrichten">
+<a aria-label="Configure Safety Data Sheets" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=sds" title="Configure">
 <i aria-hidden="true" class="bi bi-gear">
 </i>
 </a>
@@ -196,24 +196,24 @@
 </i>
 <span>
 <b>
-"Kosten & Bewertung"
+"Cost & Valuation"
 </b>
 <small>
-"Stückpreise erfassen und Gesamtwert und Abschreibung des Inventars sehen."
+"Record a unit cost per item and see total inventory value and depreciation."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="cost">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Kosten & Bewertung" checked="" class="form-check-input" id="module-cost" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Cost & Valuation" checked="" class="form-check-input" id="module-cost" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-cost">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<a aria-label="Kosten & Bewertung einrichten" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=cost" title="Einrichten">
+<a aria-label="Configure Cost & Valuation" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=cost" title="Configure">
 <i aria-hidden="true" class="bi bi-gear">
 </i>
 </a>
@@ -223,24 +223,24 @@
 </i>
 <span>
 <b>
-"Verbrauchsprognose"
+"Consumption Forecasting"
 </b>
 <small>
-"Aus dem bisherigen Verbrauch berechnen, wann Verbrauchsartikel voraussichtlich leer sind."
+"Project run-out dates for consumables from their real usage history."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="forecast">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Verbrauchsprognose" checked="" class="form-check-input" id="module-forecast" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Consumption Forecasting" checked="" class="form-check-input" id="module-forecast" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-forecast">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<a aria-label="Verbrauchsprognose einrichten" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=forecast" title="Einrichten">
+<a aria-label="Configure Consumption Forecasting" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=forecast" title="Configure">
 <i aria-hidden="true" class="bi bi-gear">
 </i>
 </a>
@@ -250,24 +250,24 @@
 </i>
 <span>
 <b>
-"Webhooks & Integrationen"
+"Webhooks & Integrations"
 </b>
 <small>
-"Bei Ereignissen im Inventar signiertes JSON an externe URLs senden."
+"Send signed JSON to external URLs when inventory events happen."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="webhooks">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Webhooks & Integrationen" checked="" class="form-check-input" id="module-webhooks" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Webhooks & Integrations" checked="" class="form-check-input" id="module-webhooks" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-webhooks">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<a aria-label="Webhooks & Integrationen einrichten" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=webhooks" title="Einrichten">
+<a aria-label="Configure Webhooks & Integrations" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=webhooks" title="Configure">
 <i aria-hidden="true" class="bi bi-gear">
 </i>
 </a>
@@ -277,24 +277,24 @@
 </i>
 <span>
 <b>
-"Öffentliche API"
+"Public API"
 </b>
 <small>
-"Andere Systeme können über eine REST-API (mit Schlüssel) Bestände von Verbrauchsartikeln lesen und Verbrauch buchen."
+"Let other systems read consumable stock and record usage over a keyed REST API."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="api">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Öffentliche API" checked="" class="form-check-input" id="module-api" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Public API" checked="" class="form-check-input" id="module-api" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-api">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<a aria-label="Öffentliche API einrichten" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=api" title="Einrichten">
+<a aria-label="Configure Public API" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=api" title="Configure">
 <i aria-hidden="true" class="bi bi-gear">
 </i>
 </a>
@@ -304,24 +304,24 @@
 </i>
 <span>
 <b>
-"Kits & Sets"
+"Kits & Bundles"
 </b>
 <small>
-"Artikel zu Kits zusammenfassen und gemeinsam ausleihen, verbrauchen oder auffüllen."
+"Group items into kits that can be checked out, used, or restocked all at once."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="kits">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Kits & Sets" checked="" class="form-check-input" id="module-kits" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Kits & Bundles" checked="" class="form-check-input" id="module-kits" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-kits">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<a aria-label="Kits & Sets einrichten" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=kits" title="Einrichten">
+<a aria-label="Configure Kits & Bundles" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=kits" title="Configure">
 <i aria-hidden="true" class="bi bi-gear">
 </i>
 </a>
@@ -331,19 +331,19 @@
 </i>
 <span>
 <b>
-"Auftragsnummern"
+"Job Numbers"
 </b>
 <small>
-"Bei der Ausgabe eine Auftragsnummer erfassen und sehen, für welche Aufträge ein Artikel verwendet wurde."
+"Record a job number when stock goes out, and see every job an item has been used on."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="jobs">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Auftragsnummern" checked="" class="form-check-input" id="module-jobs" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Job Numbers" checked="" class="form-check-input" id="module-jobs" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-jobs">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -354,24 +354,24 @@
 </i>
 <span>
 <b>
-"Nummernvorlagen"
+"Number Templates"
 </b>
 <small>
-"Neuen Kunden und Artikeln die nächste Nummer einer Vorlage geben, etwa K-0100."
+"Give new clients and items the next number of a template, such as K-0100."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="numbers">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Nummernvorlagen" checked="" class="form-check-input" id="module-numbers" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Number Templates" checked="" class="form-check-input" id="module-numbers" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-numbers">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<a aria-label="Nummernvorlagen einrichten" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=numbers" title="Einrichten">
+<a aria-label="Configure Number Templates" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=numbers" title="Configure">
 <i aria-hidden="true" class="bi bi-gear">
 </i>
 </a>
@@ -381,24 +381,24 @@
 </i>
 <span>
 <b>
-"Wartung"
+"Maintenance"
 </b>
 <small>
-"Wartungspläne verwalten, Artikel an Dienstleister geben und Hinweise auf fällige und überfällige Wartungen erhalten."
+"Track service schedules, send items out to vendors, and get due / overdue alerts."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="maintenance">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Wartung" checked="" class="form-check-input" id="module-maintenance" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Maintenance" checked="" class="form-check-input" id="module-maintenance" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-maintenance">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<a aria-label="Wartung einrichten" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=maintenance" title="Einrichten">
+<a aria-label="Configure Maintenance" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=maintenance" title="Configure">
 <i aria-hidden="true" class="bi bi-gear">
 </i>
 </a>
@@ -408,24 +408,24 @@
 </i>
 <span>
 <b>
-"E-Mail-Versand"
+"Email Delivery"
 </b>
 <small>
-"Sendet E-Mails über einen eigenen Mailserver oder den eines Anbieters: Links zum Zurücksetzen des Passworts, Benachrichtigungen und die Zusammenfassung."
+"Sends emails through your own mail server or your provider's: password reset links, notifications and the summary."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="email">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="E-Mail-Versand" checked="" class="form-check-input" id="module-email" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Email Delivery" checked="" class="form-check-input" id="module-email" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-email">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<a aria-label="E-Mail-Versand einrichten" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=email" title="Einrichten">
+<a aria-label="Configure Email Delivery" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=email" title="Configure">
 <i aria-hidden="true" class="bi bi-gear">
 </i>
 </a>
@@ -435,24 +435,24 @@
 </i>
 <span>
 <b>
-"Online-Produktdaten"
+"Online Product Lookup"
 </b>
 <small>
-"Barcodes in öffentlichen Produktdatenbanken nachschlagen und Produktbilder daraus anzeigen."
+"Look up barcodes in public product databases and show product pictures from them."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="lookup">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Online-Produktdaten" checked="" class="form-check-input" id="module-lookup" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Online Product Lookup" checked="" class="form-check-input" id="module-lookup" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-lookup">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<a aria-label="Online-Produktdaten einrichten" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=lookup" title="Einrichten">
+<a aria-label="Configure Online Product Lookup" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=lookup" title="Configure">
 <i aria-hidden="true" class="bi bi-gear">
 </i>
 </a>
@@ -462,19 +462,19 @@
 </i>
 <span>
 <b>
-"Berichte"
+"Reports"
 </b>
 <small>
-"Berichte zu Beständen, Ausleihen, verlorenen und abgeschriebenen Artikeln, Aufträgen, Ablaufdaten, Wartung und zum Protokoll, mit Druck und CSV-Export. Die Liste der noch abzugleichenden Kits gehört dazu."
+"Reports on stock, checkouts, lost and written-off items, jobs, expiry, maintenance and the activity log, with printing and CSV export. The list of kits waiting to be reconciled is part of it."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="reports">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Berichte" checked="" class="form-check-input" id="module-reports" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Reports" checked="" class="form-check-input" id="module-reports" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-reports">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -485,19 +485,19 @@
 </i>
 <span>
 <b>
-"Etiketten"
+"Labels"
 </b>
 <small>
-"Barcodes und QR-Codes für Artikel, Seriennummern und Lagerorte drucken, als Liste, als Etiketten auf A4 oder mit einem Etikettendrucker. Der Barcode-Bogen ist ein Reiter der Berichte und deshalb nur da, solange das Modul „Berichte“ eingeschaltet ist."
+"Print barcodes and QR codes for items, serial numbers and locations, as a list, as labels on A4 or on a label printer. The Barcode Sheet is a tab of the reports, so it is only there while the Reports module is on."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="labels">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Etiketten" checked="" class="form-check-input" id="module-labels" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Labels" checked="" class="form-check-input" id="module-labels" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-labels">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -508,24 +508,24 @@
 </i>
 <span>
 <b>
-"Volltextsuche"
+"Full-text search"
 </b>
 <small>
-"Findet Artikel über mehrere Wörter in beliebiger Reihenfolge, über Wortteile und auch ohne Umlaute und Akzente, die besten Treffer zuerst. Name, SKU, Lagerort, Beschreibung, Kategorie und Schlagwörter werden immer durchsucht."
+"Find items by several words in any order, by parts of words and without umlauts and accents, the best match first. Name, SKU, location, description, category and tags are always searched."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="search">
 <input name="enabled" type="hidden" value="false">
 <div class="form-check form-switch">
-<input aria-label="Volltextsuche" checked="" class="form-check-input" id="module-search" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Full-text search" checked="" class="form-check-input" id="module-search" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-search">
-"Aktiviert"
+"Enabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<a aria-label="Volltextsuche einrichten" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=search" title="Einrichten">
+<a aria-label="Configure Full-text search" class="btn il-btn il-btn-sq" href="/Settings?tab=modules&section=search" title="Configure">
 <i aria-hidden="true" class="bi bi-gear">
 </i>
 </a>
@@ -535,19 +535,22 @@
 </i>
 <span>
 <b>
-"Änderungsnachweis"
+"Audit History"
 </b>
 <small>
-"Zeichnet auf, wer wann was geändert hat, mit altem und neuem Wert. Einträge lassen sich nicht bearbeiten."
+"Records who changed what and when, with the old and the new value. Entries cannot be edited."
+</small>
+<small class="il-mod-hint">
+"Enable to configure"
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="audit">
 <input name="enabled" type="hidden" value="true">
 <div class="form-check form-switch">
-<input aria-label="Änderungsnachweis" class="form-check-input" id="module-audit" onchange="this.form.submit()" role="switch" type="checkbox">
+<input aria-label="Audit History" class="form-check-input" id="module-audit" onchange="this.form.submit()" role="switch" type="checkbox">
 <label class="form-check-label" for="module-audit">
-"Deaktiviert"
+"Disabled"
 </label>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">

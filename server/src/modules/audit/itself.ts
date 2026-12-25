@@ -1,7 +1,9 @@
 // What the entries of the audit history (#236) about itself say: what a restore made of it (audit/carry.ts), that its end is
-// missing, and that a protection was put back (both audit/head-note.ts). describe.ts asks for each value of such an entry.
+// missing, that a protection was put back (both audit/head-note.ts), and that old entries were deleted (audit/cut.ts). describe.ts
+// asks for each value of such an entry.
 import type { FaultKind } from '../../audit/check.ts';
 import { LOST } from '../../audit/carry.ts';
+import { SHORTENED } from '../../audit/chain.ts';
 import { GAP } from '../../audit/head-note.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 
@@ -18,7 +20,7 @@ export interface Say {
     readonly sum: (value: string) => string;
 }
 
-const ACTIONS: ReadonlySet<string> = new Set(['BackupRestored', 'HistoryGap', 'HistoryUnprotected']);
+const ACTIONS: ReadonlySet<string> = new Set(['BackupRestored', 'HistoryGap', 'HistoryUnprotected', SHORTENED]);
 
 /** Whose history is there after a restore. */
 const FROM: Readonly<Record<string, string>> = {
@@ -32,7 +34,10 @@ const FAULTS: Readonly<Record<FaultKind, string>> = {
 const FAULT_OF: Readonly<Record<string, readonly [label: string, at: string]>> = {
     fault: [N('Fault in the data before the restore'), 'faultAt'], backupFault: [N('Fault in the backup'), 'backupFaultAt'],
 };
-const TIMES: Readonly<Record<string, string>> = { backupUntil: N('Last entry of the backup'), expectedAt: N('Last known entry'), repaired: N('Protection put back') };
+const TIMES: Readonly<Record<string, string>> = {
+    backupUntil: N('Last entry of the backup'), expectedAt: N('Last known entry'), repaired: N('Protection put back'),
+    from: N('Oldest deleted entry'), to: N('Newest deleted entry'),
+};
 const SUMS: Readonly<Record<string, string>> = { expectedHash: N('Check value of the expected entry'), lastHash: N('Check value of the last entry here') };
 
 const entryOf = <V>(map: Readonly<Record<string, V>>, key: unknown): V | undefined => (typeof key === 'string' && Object.hasOwn(map, key) ? map[key] : undefined);
@@ -56,6 +61,7 @@ export function aboutItself(action: string, values: Values, name: string, { t, t
             const from = entryOf(FROM, value);
             return from === undefined ? undefined : { field: t('Audit history from'), now: t(from) };
         }
+        case 'entries': return { field: t('Number of deleted entries'), now: String(value) };
         case 'takenOver': return value === 0 ? null : { field: t('Entries that were not in the backup'), now: String(value) };
         // The other note says the same as whose history it is
         case 'note': return value === LOST ? { sentence: t(LOST) } : entryOf(FROM, values['history']) === undefined ? undefined : null;

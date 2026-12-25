@@ -38,10 +38,10 @@ function options(v: View, id: string, name: string, setting: Choice): Html {
     const chosen = read(v.db, setting);
     return html`
                     <span class="il-set-label" id="${id}-label">${t(setting.label)}</span>
-                    <div role="radiogroup" aria-labelledby="${id}-label"${described(id, setting)}>${join(setting.options.map(({ value, label }) => html`
+                    <div role="radiogroup" aria-labelledby="${id}-label"${described(id, setting)}>${join(setting.options.map(({ value, label, count }) => html`
                         <div class="form-check">
                             <input class="form-check-input" type="radio" name="${name}" id="${id}-${value}" value="${value}"${attrs({ checked: value === chosen })} />
-                            <label class="form-check-label" for="${id}-${value}">${t(label)}</label>
+                            <label class="form-check-label" for="${id}-${value}">${count === undefined ? t(label) : t(label, count)}</label>
                         </div>`))}${hint(v, id, setting)}
                     </div>`;
 }
