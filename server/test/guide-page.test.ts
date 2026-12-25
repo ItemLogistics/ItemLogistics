@@ -131,7 +131,7 @@ test('GET /UserGuide: the page for every role with the token\'s headers, as reco
     assert.match(whole, /<link rel="stylesheet" href="\/css\/guide\.css\?v=[\w-]{43}" \/>/);
     assert.match(whole, /<script src="\/js\/guide\.js\?v=[\w-]{43}"><\/script>/);
     assert.match(whole, /ItemLogistics - Handbuch - v7\.8\.9/);
-    assert.doesNotMatch(whole, /<iframe|\/guide\//);
+    assert.doesNotMatch(whole, /<iframe|"\/guide\//);
     for (const roles of ROLES) assert.equal((await app.request(request('/UserGuide', { roles }))).status, 200, roles);
     const english = await (await app.request(request('/UserGuide?LANG=en&lang=de', { lang: 'de' }))).text();
     assert.match(english, /<html lang="de"[\s\S]*<article id="guide-text"[^>]* lang="en"/);

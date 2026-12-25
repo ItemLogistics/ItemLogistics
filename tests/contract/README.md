@@ -152,6 +152,9 @@ Of the user guide neither record keeps the text nor the contents (`withoutGuide`
 change of the app. Only the fingerprint holds the language of the text; the `?lang=` cases of `pages.json` show the page around it. The
 tests of the guide read the rest (`server/test/guide-page.test.ts`, `guide-text.test.ts`).
 
+The pictures of the user guide are files with a `?v=`, so `assets.json` holds them. `tests/e2e/guide-pictures.sh` makes them and writes
+their versions there. A picture that changed by hand needs `run.sh record`.
+
 ## The routes that moved first
 
 The contract compares parsed bodies and only the status of `/i18n/{code}.js`. The bytes and headers of the translation

@@ -8,6 +8,7 @@ export const overview: ChapterText<'overview'> = {
         title: 'Overview',
         body: (g) => html`
 <p>The page ${g.w('Dashboard')} opens after signing in and shows what is to be done today. Everybody sees it. Viewers have no buttons for booking.</p>
+${g.picture('overview', 'The overview "To do today": an item that is overdue, a piece in check and an item that is low, each with its button')}
 
 ${g.part(null, 'To do today')}
 <p>Each row is one thing to do, the most urgent first. A group without rows is not shown.</p>
@@ -40,6 +41,7 @@ ${g.part(null, 'Search from every page')}
         title: 'Inventory',
         body: (g) => html`
 <p>The page ${g.w('Inventory')} lists all items, with their location and how many are available. Everybody can search and look. Everybody except Viewers can check out, check in and use up items. Admins and Managers also add, change and delete items.</p>
+${g.picture('inventory', 'The list of the inventory with the state of each item, and beside it an open item with its stock bar and the form for checking out')}
 
 ${g.part(null, 'Find an item')}
 <ul>

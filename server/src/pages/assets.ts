@@ -20,9 +20,18 @@ export const MANIFEST_ICONS = ['/img/icon-192.png', '/img/icon-512.png', '/img/i
 /** The icon of the tab for each accent colour but petrol, which has /favicon.svg (pages/accent.ts). */
 export const ACCENT_ICONS = ['/favicon-berry.svg', '/favicon-blue.svg', '/favicon-copper.svg', '/favicon-green.svg', '/favicon-slate.svg', '/favicon-violet.svg'] as const;
 
+/** The pictures of the user guide with their size in pixels, the same in every language and theme. tests/e2e/guide-pictures.sh makes them (#200). */
+export const PICTURE_SIZES = {
+    overview: [1536, 960], inventory: [1472, 1311], desk: [1536, 960], several: [1152, 1536], client: [1536, 960], labels: [1536, 960], terminal: [1152, 1536], phone: [780, 1688],
+} as const;
+export type PictureName = keyof typeof PICTURE_SIZES;
+export type PictureTheme = 'light' | 'dark';
+const pictureFile = (name: PictureName, lang: 'en' | 'de', theme: PictureTheme) => `/img/guide/${name}-${lang}-${theme}.png` as const;
+export const GUIDE_PICTURES = (Object.keys(PICTURE_SIZES) as PictureName[]).flatMap((name) => (['en', 'de'] as const).flatMap((lang) => (['light', 'dark'] as const).map((theme) => pictureFile(name, lang, theme))));
+
 /** Every file the pages and the manifests link with a version. A page that links another adds it here. */
 export const ASSETS = [
-    '/favicon.ico', '/favicon.svg', ...ACCENT_ICONS, '/img/apple-touch-icon.png', ...MANIFEST_ICONS,
+    '/favicon.ico', '/favicon.svg', ...ACCENT_ICONS, '/img/apple-touch-icon.png', ...MANIFEST_ICONS, ...GUIDE_PICTURES,
     '/css/accents.css', '/css/dashboard.css', '/css/desk.css', '/css/frame.css', '/css/guide.css', '/css/inventory.css', '/css/item.css', '/css/parts.css', '/css/phone.css', '/css/print.css', '/css/reports.css', '/css/settings.css', '/css/site.css', '/css/terminal.css', '/css/ui.css', '/css/windows.css',
     '/js/app-config.js', '/js/barcode-scanner.js', '/js/box-card.js', '/js/check-in-undo.js', '/js/client-pick.js', '/js/clients.js', '/js/dashboard-todo.js', '/js/dashboard.js', '/js/desk-field.js', '/js/desk-keys.js', '/js/desk-scan.js', '/js/guide.js',
     '/js/i18n.js', '/js/inventory-add.js', '/js/inventory-book.js', '/js/inventory-detail.js', '/js/inventory-edit.js', '/js/inventory-import.js', '/js/inventory-list.js',
@@ -53,6 +62,9 @@ export interface Assets {
     /** The address with ?v=, or without it when the file is missing. */
     asset(path: AssetPath): string;
 }
+
+/** The address of a picture of the user guide, in the language of the guide. */
+export const guidePicture = (assets: Assets, name: PictureName, lang: string, theme: PictureTheme): string => assets.asset(pictureFile(name, lang === 'de' ? 'de' : 'en', theme));
 
 type Warn = (msg: string, fields: Readonly<Record<string, string>>) => void;
 

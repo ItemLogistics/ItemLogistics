@@ -8,6 +8,7 @@ export const terminal: ChapterText<'terminal'> = {
         title: 'Terminal',
         body: (g) => html`
 <p>The Terminal is a page with large buttons for handing out and taking back, for example on a tablet at the counter. Admins, Managers and Staff can use it.</p>
+${g.picture('terminal', 'An item on the Terminal: its stock, the field for the borrower, the quantity and the large button for checking out')}
 
 ${g.part(null, 'Open it')}
 <ul>
@@ -63,6 +64,7 @@ ${g.steps([
     html`Say under ${g.w('Where to')} where they go: scan a shelf, or enter who gets them. For a return, leave it empty.`,
     'Read the big button. It says what will be booked. Then tap it.',
 ])}
+${g.picture('several', 'Four scanned items in a list, below them the client who gets them and the button that books all of them')}
 <p>${g.w('One at a time')} leads back to scanning single items. The list stays until it is booked.</p>
 
 ${g.part(null, 'Fill the list')}

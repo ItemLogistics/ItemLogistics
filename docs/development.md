@@ -26,7 +26,7 @@ linux/system/        system/ of the package: installer, units, admin and backup 
 linux/start/         the start script InventoryStore.App of the package, for updaters and units of older releases
 tools/               the offline signing tool for releases
 .forgejo/            CI workflows, build scripts and the files of the test server
-docs/                these documents, the mark as a file, and the pictures of the README
+docs/                these documents, the mark as a file, and the pictures of the README (written by a command, see below)
 ```
 
 ## Build and run
@@ -103,6 +103,13 @@ review:
 cd server
 npm run schema           # schema/sqlite/current.sql, after a new migration
 npm run routes           # tests/contract/routes.json, after a change of a route
+```
+
+Whoever changes how one of the pages in the pictures looks makes the pictures of the user guide and of the README again in the
+same change (build the server first; needs `pngquant` and `oxipng`), and looks at them:
+
+```bash
+tests/e2e/guide-pictures.sh . 6901
 ```
 
 The recorded answers of the contract test: [tests/contract/README.md](../tests/contract/README.md).

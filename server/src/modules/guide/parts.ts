@@ -1,6 +1,7 @@
 // What a text of the user guide is made of (#200). A body in text/<language>/<chapter>.ts gets these functions as g and uses
 // plain <p>, <ul><li>, <strong> (a lead word, never a button), <em>, <kbd> and <code> beside them, nothing else.
 // test/guide-text.test.ts runs each body with a recorder in place of g and compares both languages by its calls.
+import { guidePicture, PICTURE_SIZES, type Assets, type PictureName } from '../../pages/assets.ts';
 import { attrs, html, join, type Html } from '../../pages/html.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import type { TextValue } from '../../lib/texts.ts';
@@ -36,6 +37,8 @@ export interface Guide {
     warn(text: Text): Html;
     /** Commands or the lines of a file, with a button that copies them */
     code(text: string): Html;
+    /** A picture of a page in the language and the theme of the guide, made by tests/e2e/guide-pictures.sh. alt: what it shows */
+    picture(name: PictureName, alt: string): Html;
     /** A note while that module is off, else nothing. For a part: a whole section has its modules in sections.ts */
     moduleOff(key: string): Html;
 }
@@ -57,7 +60,7 @@ export const sectionsOf = (text: GuideText): { readonly id: string; readonly tex
 export function titlesOf(text: GuideText): ReadonlyMap<string, string> {
     const titles = new Map<string, string>(), none = html``, nothing = () => none;
     const reader: Guide = {
-        w: nothing, path: nothing, file: nothing, see: nothing, steps: nothing, table: nothing, note: nothing, warn: nothing, code: nothing, moduleOff: nothing, yes: none, no: none,
+        w: nothing, path: nothing, file: nothing, see: nothing, steps: nothing, table: nothing, note: nothing, warn: nothing, code: nothing, picture: nothing, moduleOff: nothing, yes: none, no: none,
         part: (id, title) => {
             if (id !== null) titles.set(id, title);
             return none;
@@ -71,7 +74,7 @@ export function titlesOf(text: GuideText): ReadonlyMap<string, string> {
 }
 
 /** The parts for a page. texts: in the language of the guide, which can differ from that of the page around it. */
-export function guideParts({ t }: PageTexts, modules: ModuleMap, titles: ReadonlyMap<string, string>): Guide {
+export function guideParts({ t, lang }: PageTexts, modules: ModuleMap, titles: ReadonlyMap<string, string>, assets: Assets): Guide {
     const w: Guide['w'] = (text, ...values) => html`<b class="il-word">${t(text, ...values)}</b>`;
     const see: Guide['see'] = (id, words) => html`<a href="#${id}">${words ?? titles.get(id)!}</a>`;
     const note = (kind: string, icon: string, text: Text): Html => html`<div class="${kind}"><i class="bi ${icon}" aria-hidden="true"></i><div>${text}</div></div>`;
@@ -90,6 +93,12 @@ export function guideParts({ t }: PageTexts, modules: ModuleMap, titles: Readonl
         note: (text) => note('il-note', 'bi-info-circle', text),
         warn: (text) => note('il-note il-note-alarm', 'bi-exclamation-triangle', text),
         code: (text) => html`<div class="guide-code"><pre><code>${text}</code></pre><button type="button" class="btn il-btn guide-copy no-print" data-copied="${t('Copied')}">${t('Copy')}</button></div>`,
+        // guide.css shows the one of the theme. The light one is always loaded, as paper is light; the dark one only where it is seen
+        picture: (name, alt) => {
+            const [width, height] = PICTURE_SIZES[name], tall = height > width ? ' guide-picture-tall' : '';
+            return html`<div class="guide-picture${tall}"><img class="guide-light" src="${guidePicture(assets, name, lang, 'light')}" width="${width}" height="${height}" alt="${alt}">${
+                html`<img class="guide-dark" src="${guidePicture(assets, name, lang, 'dark')}" width="${width}" height="${height}" alt="${alt}" loading="lazy">`}</div>`;
+        },
         moduleOff: (key) => {
             const module = MODULES.find((m) => m.key === key);
             if (module === undefined) throw new RangeError(`no module ${key}`);

@@ -8,6 +8,7 @@ export const overview: ChapterText<'overview'> = {
         title: 'Übersicht',
         body: (g) => html`
 <p>Die Seite ${g.w('Dashboard')} öffnet sich nach dem Anmelden und zeigt, was heute zu tun ist. Jeder sieht sie. Betrachter haben keine Schaltflächen zum Buchen.</p>
+${g.picture('overview', 'Die Übersicht „Heute zu tun“: ein überfälliger Artikel, ein Stück in Prüfung und ein knapper Artikel, jeweils mit einer Schaltfläche')}
 
 ${g.part(null, 'Heute zu tun')}
 <p>Jede Zeile ist eine Aufgabe, die dringendste zuerst. Eine Gruppe ohne Zeilen erscheint nicht.</p>
@@ -40,6 +41,7 @@ ${g.part(null, 'Suchen auf jeder Seite')}
         title: 'Inventar',
         body: (g) => html`
 <p>Die Seite ${g.w('Inventory')} zeigt alle Artikel mit Lagerort und verfügbarer Menge. Jeder kann suchen und nachsehen. Alle außer Betrachtern können Artikel ausleihen, zurückgeben und verbrauchen. Administratoren und Manager können Artikel auch hinzufügen, ändern und löschen.</p>
+${g.picture('inventory', 'Die Liste im Inventar mit dem Status jedes Artikels, daneben ein geöffneter Artikel mit Bestandsbalken und Formular zum Ausleihen')}
 
 ${g.part(null, 'Einen Artikel finden')}
 <ul>

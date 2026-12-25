@@ -2,7 +2,7 @@
 // opens at the same section and leaves the app as it is; the contents and the select mark the section in view, on a phone on its side
 // too, where another box scrolls, and at the end of the text; the select of a phone goes to a section and lets go of the cursor, so that a
 // scan goes into the desk field; the buttons copy and print, one section alone on at most 3 pages; nothing scrolls sideways at 390, 820
-// and 1360 px, light and dark; without a script everything can be read. No request leaves the app nor asks for /guide/.
+// and 1360 px, light and dark; its pictures are there, in the language of the guide and the colours of the theme, light on paper; without a script everything can be read. No request leaves the app nor asks for /guide/.
 // PDFs and a picture of each size in .data/out-<port>/.
 import { writeFileSync } from 'node:fs';
 import { open, ok, until, out as outDir, summary, WAIT_MS } from './lib.mjs';
@@ -129,6 +129,25 @@ for (const [name, options] of [['390', phone], ['820', { ...phone, viewport: { w
   ok(!r.wide.length && !r.small.length && !r.tiny.length && r.theme === colorScheme && r.select === (name !== '1360') && r.list === (name === '1360'), `${name} px, ${colorScheme}: as wide as the screen, 44 px for a finger, no tiny letters`, r);
   ok(!r.broken.length && !r.unsaid && (name !== '390' || ['roles', 'modules', 'csv'].every(id => r.scrolled.includes(id))), `${name} px, ${colorScheme}: no word of a table is broken, a wide one says that it scrolls`, { broken: r.broken, scrolled: r.scrolled, unsaid: r.unsaid });
   await page.screenshot({ path: `${out}guide-${name}-${colorScheme}.png` });
+  // The pictures. The dark ones load when they come near: each is looked at once
+  const pictures = () => page.locator('.guide-picture img').evaluateAll(all => all.map(e => ({ file: new URL(e.src).pathname.split('/').pop(), theme: e.src.includes('-dark.') ? 'dark' : 'light', seen: e.checkVisibility(),
+    loaded: e.complete && e.naturalWidth === +e.getAttribute('width') && e.naturalHeight === +e.getAttribute('height'), wide: e.clientWidth, box: e.parentElement.clientWidth, scrolls: getComputedStyle(e.parentElement).overflowX === 'auto' })));
+  for (const picture of await page.locator('.guide-picture').all()) {
+    await picture.evaluate(e => e.scrollIntoView({ block: 'center' }));
+    await until(() => picture.evaluate(e => [...e.children].filter(img => img.checkVisibility()).every(img => img.complete && img.naturalWidth)));
+  }
+  await page.screenshot({ path: `${out}guide-pictures-${name}-${colorScheme}.png` });
+  const seen = (await pictures()).filter(p => p.seen), broken = seen.filter(p => !p.loaded || p.theme !== colorScheme || !p.file.endsWith(`-de-${colorScheme}.png`));
+  ok(seen.length === 8 && !broken.length, `${name} px, ${colorScheme}: eight pictures in German, each in the colours of the theme`, broken.length ? broken : seen.length);
+  const unloaded = (await pictures()).filter(p => p.theme === 'dark' && p.loaded).length;
+  ok(colorScheme === 'dark' || !unloaded, `${name} px, ${colorScheme}: the light theme loads no dark picture`, unloaded);
+  // On a phone exactly the wide ones are wider than their box
+  const scrolling = seen.filter(p => p.wide > p.box), names = scrolling.map(p => p.file.split('-')[0]).sort().join();
+  ok(names === (name === '390' ? 'client,desk,inventory,labels,overview' : '') && scrolling.every(p => p.wide >= 700 && p.scrolls), `${name} px, ${colorScheme}: ${name === '390' ? 'the five wide pictures stay readable and scroll in their box, the three tall ones fit' : 'every picture fits its column'}`, seen.map(p => [p.file, p.wide, p.box]));
+  // As the browser prints it from this theme, before site.js has a say
+  await page.emulateMedia({ media: 'print' });
+  const paper = (await pictures()).filter(p => p.seen);
+  ok(paper.length === 8 && paper.every(p => p.theme === 'light' && p.loaded), `${name} px, ${colorScheme}: paper has the light pictures`, paper.filter(p => p.theme !== 'light' || !p.loaded));
   await browser.close();
 }
 

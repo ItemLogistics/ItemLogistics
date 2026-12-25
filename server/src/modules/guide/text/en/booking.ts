@@ -77,6 +77,7 @@ ${g.part(null, 'What a client had')}
     <li>${g.w('Used')}: consumables that were recorded for the client</li>
 </ul>
 <p>${g.w('Export CSV')} saves what the list shows.</p>
+${g.picture('client', 'The window of a client with the items that are checked out and those that came back')}
 
 ${g.part('pick-client', 'Picking the client first')}
 <p>To hand out several items to one client, pick the client before the items. This works for Admins, Managers and Staff, also on the ${g.see('terminal', g.w('Terminal'))}.</p>

@@ -77,6 +77,7 @@ ${g.part(null, 'Was ein Kunde hatte')}
     <li>${g.w('Used')}: Verbrauchsartikel, die für den Kunden gebucht wurden</li>
 </ul>
 <p>${g.w('Export CSV')} speichert, was die Liste zeigt.</p>
+${g.picture('client', 'Das Fenster eines Kunden mit ausgeliehenen und zurückgegebenen Artikeln')}
 
 ${g.part('pick-client', 'Den Kunden zuerst wählen')}
 <p>Bekommt ein Kunde mehrere Artikel, den Kunden vor den Artikeln wählen. Das geht für Administratoren, Manager und Mitarbeiter, auch am ${g.see('terminal', g.w('Terminal'))}.</p>

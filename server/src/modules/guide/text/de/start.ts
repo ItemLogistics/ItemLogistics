@@ -34,6 +34,7 @@ ${g.part(null, 'Anmelden')}
         title: 'Als App auf Handy und Tablet',
         body: (g) => html`
 <p>ItemLogistics lässt sich ohne App-Store auf Handys und Tablets installieren. Die App hat dann ein eigenes Symbol und öffnet sich ohne die Adressleiste des Browsers. Alle Daten bleiben auf dem eigenen Server.</p>
+${g.picture('phone', 'Die Übersicht auf dem Handy, unten die Leiste mit den Seiten')}
 
 ${g.part(null, 'HTTPS ist nötig')}
 <p>Handys und Tablets installieren Apps und öffnen die Kamera nur bei einer Adresse, die mit <code>https://</code> beginnt. Mit <code>http://</code> funktionieren die Seiten, aber ${g.w('Install as app')} nennt nur, was fehlt. Ein Administrator kann HTTPS auf zwei Wegen einrichten:</p>

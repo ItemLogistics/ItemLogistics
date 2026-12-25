@@ -63,6 +63,13 @@
 .guide-body .guide-code code { padding: 0; background: none; font-size: inherit; overflow-wrap: normal; }
 .guide-code .btn { flex: none; }
 
+/* A picture of a page (parts.ts): the light one and the dark one, of which the theme shows one. The page keeps its height free while it loads */
+.guide-picture { position: relative; margin: 4px 0 18px; overflow-x: auto; border: 1px solid var(--il-line); border-radius: 8px; }
+.guide-picture img { display: block; width: 100%; height: auto; }
+.guide-picture-tall { max-width: 400px; }
+.guide-picture .guide-dark, [data-bs-theme="dark"] .guide-picture .guide-light { display: none; }
+[data-bs-theme="dark"] .guide-picture .guide-dark { display: block; }
+
 @media (min-width: 900px) {
     .page-layout:has(> #guide-contents) { gap: 32px; }
 }
@@ -76,6 +83,10 @@
 /* A phone on its side scrolls the desk away (frame.css) */
 @media screen and (min-width: 900px) and (max-height: 480px) {
     .guide-list { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+}
+/* A wide picture stays readable on a phone and scrolls in its own box */
+@media screen and (max-width: 599.98px) {
+    .guide-picture:not(.guide-picture-tall) img { width: 720px; max-width: none; }
 }
 @media screen and (max-width: 639.98px) {
     .guide-head h1 { flex-basis: 100%; }
@@ -98,8 +109,13 @@
     .guide-body h3 { font-size: 11pt; }
     .guide-body :is(p, ul, ol) { max-width: none; }
     .guide-chapter-title, #guide-text .il-grp, .guide-body h3 { break-after: avoid; }
-    .guide-body tr, .guide-body .il-note, .guide-code { break-inside: avoid; }
+    .guide-body tr, .guide-body .il-note, .guide-code, .guide-picture { break-inside: avoid; }
     .guide-body .il-note, .guide-code { border: 1px solid var(--il-line); }
+    /* Paper is light, whatever the theme of the screen */
+    .guide-picture img.guide-light, [data-bs-theme="dark"] .guide-picture img.guide-light { display: block; }
+    .guide-picture img.guide-dark, [data-bs-theme="dark"] .guide-picture img.guide-dark { display: none; }
+    .guide-picture { overflow: visible; }
+    .guide-picture-tall { max-width: 75mm; }
     .guide-body .table-responsive { border: 0; background: none; }
     .guide-body .table { font-size: 9pt; }
     .guide-body .table > * > tr > * { min-width: 0; padding: 4px 6px; }

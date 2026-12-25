@@ -16,6 +16,9 @@ export interface Used {
     /** Notes and warnings */
     readonly notes: string[];
     readonly off: string[];
+    /** The names of the pictures, and what their texts say */
+    readonly pictures: string[];
+    readonly alts: string[];
     readonly see: string[];
     readonly file: string[];
     /** The texts of the app: w() and each step of path() */
@@ -33,7 +36,7 @@ const commands = (text: string): string => text.split('\n').map((line) => line.r
 const comments = (text: string): string[] => text.split('\n').flatMap((line) => /(?:^|\s)#(.*)$/.exec(line)?.[1] ?? []);
 
 export function record(body: SectionText['body']): Used {
-    const found = { parts: [], tables: [], steps: [], code: [], notes: [], off: [], see: [], file: [], words: [], linked: [] } as Record<string, string[]>;
+    const found = { parts: [], tables: [], steps: [], code: [], notes: [], off: [], pictures: [], alts: [], see: [], file: [], words: [], linked: [] } as Record<string, string[]>;
     const say = (list: string, what: string): Html => {
         found[list]!.push(what);
         return html`${CALL}`;
@@ -73,6 +76,11 @@ export function record(body: SectionText['body']): Used {
             return blocks([text]);
         },
         code: (text) => html`${say('code', commands(text))}${blocks(comments(text))}`,
+        picture: (name, alt) => {
+            say('pictures', name);
+            say('alts', alt);
+            return blocks([alt]);
+        },
         moduleOff: (key) => {
             say('off', key);
             return html``;
@@ -84,7 +92,7 @@ export function record(body: SectionText['body']): Used {
 
 /** What one language of a section has and the other has not. */
 export function differences(a: Used, b: Used): string[] {
-    const inOrder = (['parts', 'tables', 'steps', 'code', 'notes', 'off'] as const).filter((list) => JSON.stringify(a[list]) !== JSON.stringify(b[list]))
+    const inOrder = (['parts', 'tables', 'steps', 'code', 'notes', 'off', 'pictures'] as const).filter((list) => JSON.stringify(a[list]) !== JSON.stringify(b[list]))
         .map((list) => `${list}: ${a[list].join(', ') || 'none'} / ${b[list].join(', ') || 'none'}`);
     const asSet = (['see', 'file', 'words'] as const).flatMap((list) => {
         const [one, two] = [new Set(a[list]), new Set(b[list])];
@@ -114,6 +122,7 @@ export function wrongGerman(title: string, markup: string): string[] {
 export function brokenHtml(page: string): string | null {
     const open: string[] = [];
     for (const [tag, end, name] of page.matchAll(/<(\/?)([a-z][a-z0-9]*)\b[^>]*>/g)) {
+        if (name === 'img') continue;
         if (end === '/') {
             if (open.pop() !== name) return tag;
         } else {

@@ -17,7 +17,7 @@ Inventory software for small teams, on your own Linux server, used in the browse
 [Get started](#get-started) · [Updating](#updating) · [Help](#help) · [Documents](#documents) ·
 [Releases](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases)
 
-<img src="docs/images/dashboard.png" alt="The dashboard: number of items, stock, low stock and checked out, and the items that can be checked out" width="860">
+<img src="docs/images/dashboard.png" alt="The dashboard: what is overdue, in check and low, and the number of items, stock and checkouts" width="860">
 
 </div>
 
@@ -36,9 +36,9 @@ The pictures show made-up demo data.
 
 | An item: who has it, check in, check out | Reports: stock levels |
 |:---:|:---:|
-| <img src="docs/images/item-window.png" alt="The window of an item with its numbers, the active checkouts and the check-out form" width="420"> | <img src="docs/images/reports.png" alt="The stock levels report with search, filter and low stock marked" width="420"> |
+| <img src="docs/images/item-window.png" alt="The inventory with the state of each item, and beside it an open item with its numbers, the active checkout and the check-out form" width="420"> | <img src="docs/images/reports.png" alt="The stock levels report with search, filter and low stock marked" width="420"> |
 | **The Terminal on a front desk tablet** | **The dashboard on a phone** |
-| <img src="docs/images/terminal.png" alt="The Terminal with large buttons to check an item out and in" width="380"> | <img src="docs/images/phone.png" alt="The dashboard on a phone" width="260"> |
+| <img src="docs/images/terminal.png" alt="The Terminal with large buttons to check an item out and in" width="340"> | <img src="docs/images/phone.png" alt="The dashboard on a phone" width="260"> |
 
 ## Features
 

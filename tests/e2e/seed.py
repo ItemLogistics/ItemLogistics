@@ -1,5 +1,5 @@
 """Fills an empty ItemLogistics database with demo data. Usage: seed.py <inventory.db>. The app must be stopped."""
-import random, sqlite3, sys
+import os, random, sqlite3, sys
 from datetime import datetime, timedelta, timezone
 
 random.seed(7)
@@ -7,7 +7,8 @@ db = sqlite3.connect(sys.argv[1])
 db.execute("PRAGMA foreign_keys = ON")
 if db.execute("SELECT count(*) FROM InventoryItems").fetchone()[0]:
     sys.exit("There are items in this database already, nothing changed.")
-now = datetime.now(timezone.utc).replace(tzinfo=None)
+# DEMO_NOW: another day than today, in UTC, for the pictures of the user guide (guide-pictures.sh)
+now = datetime.fromisoformat(os.environ["DEMO_NOW"]) if "DEMO_NOW" in os.environ else datetime.now(timezone.utc).replace(tzinfo=None)
 ts = lambda d: d.strftime("%Y-%m-%d %H:%M:%S.%f") + "0"
 day = lambda d: d.strftime("%Y-%m-%d")
 ago = lambda days: min(now - timedelta(minutes=5), (now - timedelta(days=days)).replace(hour=random.randint(7, 15), minute=random.randint(0, 59), second=random.randint(0, 59)))

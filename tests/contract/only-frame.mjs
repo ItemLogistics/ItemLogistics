@@ -46,11 +46,15 @@ export const MEMBERS = {};
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    assets: { lost: [], gained: [] },
-    records: { lost: [], gained: [] },
-    files: { lost: [], gained: ['modules-off-audit.json'] },
-    anew: [],
-    bodies: ['fingerprints.json: settings-modules|'], columns: {},
+    // The pictures of the user guide (#200), linked by its page, and one of them among the static files
+    assets: {
+        lost: [],
+        gained: ['overview', 'inventory', 'desk', 'several', 'client', 'labels', 'terminal', 'phone']
+            .flatMap(name => ['en-light', 'en-dark', 'de-light', 'de-dark'].map(look => `/img/guide/${name}-${look}.png`)),
+    },
+    records: { lost: [], gained: ['hosting.json: plain|static/guide-picture|'] },
+    files: { lost: [], gained: [] },
+    anew: [], bodies: [], columns: {},
     // A page with a frame of its own from now on, by its link in the navigation
     apart: [],
 };
@@ -58,10 +62,7 @@ const listed = (list, name) => list.some(n => n === name || (n.endsWith('|') && 
 
 /** The records ("file: record", the beginning) whose content changed: `order`, the same entries of a list in another order;
  *  `body`, another body of the page and nothing else of the record; `answer`, another answer, which is `is` as a whole. */
-export const CHANGED = [
-    // The page of the old guide is an unknown address now, for everybody
-    { record: 'hosting.json: plain|paths/guide|', by: 'answer', is: { status: 404, headers: { 'referrer-policy': 'same-origin' }, body: '' } },
-];
+export const CHANGED = [];
 
 /** What changed in the body of a page: [the text of before, the text of now], as the fragments have it. */
 export const BODIES = [];

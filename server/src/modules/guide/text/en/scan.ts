@@ -33,6 +33,7 @@ ${g.note(html`The live picture of the camera needs an address with <code>https:/
 
 ${g.part(null, 'Without a code')}
 <p>Type at least two characters into the field ${g.w('Search or scan')} at the top. The first matching items and clients appear below it. Open one with a click, or with the arrow keys and Enter. ${g.w('Show all hits')} leads to the whole list. On the ${g.w('Inventory')} page the field searches the list itself.</p>
+${g.picture('desk', 'The word "cable" typed into the field at the top, with the matching items below it')}
 <p>The scan window can also search by name: choose ${g.w('Name')} above its field, instead of ${g.w('SKU / Barcode')}.</p>
 
 ${g.part(null, 'Adding an unknown item')}
@@ -105,6 +106,7 @@ ${g.steps([
     html`Choose under ${g.w('Print as')} what the labels are printed on, and under ${g.w('Code')} the kind of code.`,
     html`Click ${g.w('Print')}. Print at 100 % scale, or the size is wrong.`,
 ])}
+${g.picture('labels', 'The barcode sheet with labels of 60 × 30 mm, two of them selected')}
 <p>Only items with a SKU are listed. ${g.w('Serial numbers')} is there as soon as a piece has a ${g.see('serial-numbers', 'serial number')}. The choices are remembered on this device.</p>
 
 ${g.part(null, 'Paper or label printer')}
