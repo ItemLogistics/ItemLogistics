@@ -73,9 +73,10 @@ function object(value: unknown): Record<string, unknown> {
     return value as Record<string, unknown>;
 }
 
-/** The check place of a return; a row without one has no such member. */
-const checkOf = (record: Record<string, unknown>): { check?: string } =>
-    (record['check'] === undefined ? {} : { check: text(record, 'check') });
+/** The check place of a return, and the machine of a part; a row without them has no such members. */
+const more = (record: Record<string, unknown>): { check?: string; machine?: string } => ({
+    ...(record['check'] === undefined ? {} : { check: text(record, 'check') }), ...(record['machine'] === undefined ? {} : { machine: text(record, 'machine') }),
+});
 
 /** One booking of a list (ItemPush): out = checked out, else returned. */
 export interface ItemPush {
@@ -85,44 +86,55 @@ export interface ItemPush {
     readonly quantity: number;
     /** The check place it came back to (#9), if any. */
     readonly check?: string;
+    /** The machine a part was installed in, or taken out of (#11), if any. */
+    readonly machine?: string;
 }
 
-const checkedOut = (who: string, item: string): Push => ({ title: 'Item Checked Out', body: `${who} checked out ${item}`, tags: 'arrow_up', priority: 'default' });
 const inCheck = (place: string | undefined): string => (place === undefined ? '' : ` (in check: ${place})`);
-const returned = (who: string, item: string, check?: string): Push => ({ title: 'Item Returned', body: `${who} returned ${item}${inCheck(check)}`, tags: 'white_check_mark', priority: 'low' });
+/** What happened, as a line; item as it is named there. */
+const line = ({ out, who, check, machine }: Omit<ItemPush, 'quantity'>, item: string): string => (out
+    ? machine === undefined ? `${who} checked out ${item}` : `${who} installed ${item} in ${machine}`
+    : `${machine === undefined ? `${who} returned ${item}` : `${who} took ${item} out of ${machine}`}${inCheck(check)}`);
+/** The push about one booking. */
+const single = (push: Omit<ItemPush, 'quantity'>): Push => {
+    const part = push.machine !== undefined, body = line(push, push.item);
+    return push.out ? { title: part ? 'Item Installed' : 'Item Checked Out', body, tags: 'arrow_up', priority: 'default' }
+        : { title: part ? 'Item Taken Out' : 'Item Returned', body, tags: 'white_check_mark', priority: 'low' };
+};
 
 /** BatchPush.MaxBytes (before 6c): a little room below ntfy's 4096, above which a message arrives as a file. */
 export const BATCH_MAX_BYTES = 4000;
 const bytes = (s: string): number => Buffer.byteLength(s, 'utf8');
-const more = (n: number): string => `…and ${n} more`;
+const rest = (n: number): string => `…and ${n} more`;
 
-/** BatchPush.Title (before 6c): the pieces counted, and the tags for out, back or both. */
+/** BatchPush.Title (before 6c): the pieces counted, and the tags for out, back or both. A list that is only about parts of machines says so. */
 export function batchTitle(pushes: readonly ItemPush[]): { title: string; tags: string } {
     const pieces = pushes.reduce((sum, p) => sum + p.quantity, 0);
     const outs = pushes.filter((p) => p.out).length;
-    return outs === pushes.length ? { title: `${pieces} Items Checked Out`, tags: 'arrow_up' }
-        : outs === 0 ? { title: `${pieces} Items Returned`, tags: 'white_check_mark' }
-            : { title: `${pieces} Items Checked Out or Returned`, tags: 'arrows_counterclockwise' };
+    const [what, out, back] = pushes.every((p) => p.machine !== undefined) ? ['Parts', 'Installed', 'Taken Out'] : ['Items', 'Checked Out', 'Returned'];
+    return outs === pushes.length ? { title: `${pieces} ${what} ${out}`, tags: 'arrow_up' }
+        : outs === 0 ? { title: `${pieces} ${what} ${back}`, tags: 'white_check_mark' }
+            : { title: `${pieces} ${what} ${out} or ${back}`, tags: 'arrows_counterclockwise' };
 }
 
-/** BatchPush.Body (before 6c): one line per kind, item and person in the order first seen, cut below maxBytes with "…and N more". */
+/** BatchPush.Body (before 6c): one line per kind, item, person and machine in the order first seen, cut below maxBytes with "…and N more". */
 export function batchBody(pushes: readonly ItemPush[], maxBytes = BATCH_MAX_BYTES): string {
-    const groups = new Map<string, { out: boolean; item: string; who: string; quantity: number; check?: string }>();
+    const groups = new Map<string, { -readonly [K in keyof ItemPush]: ItemPush[K] }>();
     for (const p of pushes) {
-        const key = JSON.stringify([p.out, p.item, p.who, p.check]);
+        const key = JSON.stringify([p.out, p.item, p.who, p.check, p.machine]);
         const group = groups.get(key);
         if (group) group.quantity += p.quantity;
         else groups.set(key, { ...p });
     }
-    const lines = [...groups.values()].map((g) => `${g.who} ${g.out ? 'checked out' : 'returned'} ${g.quantity}x ${g.item}${inCheck(g.check)}`);
+    const lines = [...groups.values()].map((g) => line(g, `${g.quantity}x ${g.item}`));
     let body = '';
     for (let i = 0; i < lines.length; i++) {
-        const rest = lines.length - i - 1;
+        const after = lines.length - i - 1;
         // The last line may use the room the note about the rest would need
-        const room = maxBytes - bytes(body) - (rest > 0 ? bytes(more(rest + 1)) + 1 : 0);
-        const line = (i > 0 ? '\n' : '') + lines[i];
-        if (bytes(line) > room) return body + (i > 0 ? '\n' : '') + more(lines.length - i);
-        body += line;
+        const room = maxBytes - bytes(body) - (after > 0 ? bytes(rest(after + 1)) + 1 : 0);
+        const next = (i > 0 ? '\n' : '') + lines[i];
+        if (bytes(next) > room) return body + (i > 0 ? '\n' : '') + rest(lines.length - i);
+        body += next;
     }
     return body;
 }
@@ -133,14 +145,11 @@ function batch(record: Record<string, unknown>, on: NoticeSwitches): Push | null
     const pushes: ItemPush[] = list.map((value) => {
         const p = object(value);
         if (typeof p['out'] !== 'boolean') throw new BadRow('out is not a boolean');
-        return { out: p['out'], item: text(p, 'item'), who: text(p, 'who'), quantity: count(p, 'quantity'), ...checkOf(p) };
+        return { out: p['out'], item: text(p, 'item'), who: text(p, 'who'), quantity: count(p, 'quantity'), ...more(p) };
     });
     const wanted = pushes.filter((p) => (p.out ? on.checkout : on.checkin));
     if (wanted.length === 0) return null;
-    if (wanted.length === 1) {
-        const [p] = wanted as [ItemPush];
-        return p.out ? checkedOut(p.who, p.item) : returned(p.who, p.item, p.check);
-    }
+    if (wanted.length === 1) return single(wanted[0]!);
     const { title, tags } = batchTitle(wanted);
     return { title, body: batchBody(wanted), tags, priority: wanted.some((p) => p.out) ? 'default' : 'low' };
 }
@@ -160,15 +169,16 @@ export function noticePush(name: string, payload: unknown, on: NoticeSwitches): 
             const client = p['client'] ?? null;
             if (client !== null && typeof client !== 'string') throw new BadRow('client is not a string');
             const by = text(p, 'by');
-            return client === null ? checkedOut(by, text(p, 'item'))
-                : { ...checkedOut(by, text(p, 'item')), body: `${by} (${client}) checked out ${text(p, 'item')}` };
+            return single({ out: true, item: text(p, 'item'), who: client === null ? by : `${by} (${client})`, ...more(p) });
         }
         case 'checkin':
-            return on.checkin ? returned(text(p, 'by'), text(p, 'item'), checkOf(p).check) : null;
+            return on.checkin ? single({ out: false, item: text(p, 'item'), who: text(p, 'by'), ...more(p) }) : null;
         case 'batch':
             return batch(p, on);
-        case 'lost':
-            return on.lost ? { title: 'Item Marked Lost', body: `${text(p, 'item')} (last with ${text(p, 'by')}) marked as lost`, tags: 'x', priority: 'high' } : null;
+        case 'lost': {
+            const { machine } = more(p), last = machine === undefined ? `last with ${text(p, 'by')}` : `last installed in ${machine}`;
+            return on.lost ? { title: 'Item Marked Lost', body: `${text(p, 'item')} (${last}) marked as lost`, tags: 'x', priority: 'high' } : null;
+        }
         case 'lowstock': {
             const body = `${text(p, 'item')} is low: ${count(p, 'available')} available (min ${count(p, 'minimum')})`;
             return on.lowstock ? { title: 'Low Stock Alert', body, tags: 'warning', priority: 'high' } : null;

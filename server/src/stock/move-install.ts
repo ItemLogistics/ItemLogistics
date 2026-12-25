@@ -17,7 +17,7 @@ import { KIT, REUSABLE } from './items.ts';
 import { hasPlace, machineOf, PART_LOG, sameMachine, type Machine, type Where } from './machines.ts';
 import { pieceToInstall, type Before } from './move-unit.ts';
 import { insertRecord } from './record-rows.ts';
-import { checkIn, itemOr, refuseUnlessWithout, release, setCheckedOut, takeOut } from './records.ts';
+import { checkIn, itemOr, refuseUnlessWithout, release, setCheckedOut, takeOut, tellInstalled } from './records.ts';
 import { itemText, openRecordOf, pieceCounts } from './units.ts';
 
 /** The machine of a list, the client it is with, and the job its parts are for. */
@@ -94,6 +94,7 @@ function putIn(change: StockChange, itemId: number, quantity: number, unit: Reco
     });
     setCheckedOut(change, item, item.checkedOut + quantity);
     change.log(PART_LOG.in, itemId, `${quantity}x '${itemText(item, record)}' installed in '${machine.text}'${jobSuffix(job)}`);
+    tellInstalled(change, item, record, machine.text);
 }
 
 /** Installs the pieces of a row; the kit checkout they came back from, if any. before and later: as for returnUnit. */

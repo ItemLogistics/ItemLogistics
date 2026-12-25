@@ -13,6 +13,7 @@ import { NOW } from './signin-helpers.ts';
 import { sql } from './stock-helpers.ts';
 
 const log = (s: Machines): string[] => s.logs().map((l) => `${String(l['Action'])}: ${String(l['Details'])}`);
+const names = (s: Machines): string[] => s.messages().map(([, name]) => name);
 const ask = (item: string): string => `Some pieces of ${item} are installed or with somebody. Choose which ones are meant.`;
 const nth = (s: Machines, item: number, at: number): number => Number(s.recordsOf(item).at(at)!['Id']);
 /** Who has how many of an item: the holder and pieces of its open records, added up. */
@@ -36,7 +37,7 @@ installs('four in, two out: two are inside, the rest is available, and the item 
     s.fresh();
     assert.deepEqual(await s.move(list([row(ram, 2)])), { rows: 1, kitsBack: [] });
     assert.deepEqual([told(s, ram), s.counters(ram)], [[[2, L, laptop.unit, 'open'], [2, L, laptop.unit, 'closed']], { quantity: 8, checkedOut: 2, lost: 0 }]);
-    assert.deepEqual([log(s), s.messages()], [[`PartOut: 2x 'RAM' taken out of '${L}'`], []]);
+    assert.deepEqual([log(s), names(s)], [[`PartOut: 2x 'RAM' taken out of '${L}'`], ['item.checkin', 'batch']]);
     await s.refuses(() => s.move(list([row(ram, 3)])), `Only 2 installed in ${L}.`);
     await s.move(list([row(ram, 2)]));
     assert.deepEqual([s.read((db) => partsIn(db, laptop.ref)), s.counters(ram).checkedOut], [[], 0]);
@@ -54,8 +55,8 @@ installs('the button takes out one record, with its note; a second time it is ou
     const { record } = await s.book((c) => checkIn(c, nth(s, ram, 0), 'spare'));
     assert.deepEqual([record.notes, record.installedIn, record.checkedInAt !== null], ['spare', laptop.ref, true]);
     await s.back(nth(s, disk.item, 0));
-    assert.deepEqual([log(s), s.messages(), s.recordsOf(ram)[0]!['Notes']],
-        [[`PartOut: 2x 'RAM' taken out of '${L}'`, `PartOut: 1x 'Disk (S/N D1)' taken out of '${L}'`], [], 'spare']);
+    assert.deepEqual([log(s), names(s), s.recordsOf(ram)[0]!['Notes']],
+        [[`PartOut: 2x 'RAM' taken out of '${L}'`, `PartOut: 1x 'Disk (S/N D1)' taken out of '${L}'`], ['checkin', 'item.checkin', 'checkin', 'item.checkin'], 'spare']);
     await s.refuses(() => s.back(nth(s, ram, 0)), 'This item is already checked in.');
     // It can say which piece it was
     const fan = s.drill('Fan', 3);
@@ -76,8 +77,8 @@ installs('onto a shelf the rules for the place are those of a return; into check
     s.fresh();
     await s.move(list([row(ram, 4), s.piece(disk)], check));
     assert.deepEqual([held(s, ram), held(s, disk.item)], [{ 'In check: Returns': 4 }, { 'In check: Returns': 1 }]);
-    assert.deepEqual([log(s), s.messages()], [[`PartOut: 4x 'RAM' taken out of '${L}'`, "CheckStart: 4x 'RAM' put into check at 'Returns'",
-        `PartOut: 1x 'Disk (S/N D1)' taken out of '${L}'`, "CheckStart: 1x 'Disk (S/N D1)' put into check at 'Returns'"], []]);
+    assert.deepEqual([log(s), names(s)], [[`PartOut: 4x 'RAM' taken out of '${L}'`, "CheckStart: 4x 'RAM' put into check at 'Returns'",
+        `PartOut: 1x 'Disk (S/N D1)' taken out of '${L}'`, "CheckStart: 1x 'Disk (S/N D1)' put into check at 'Returns'"], ['item.checkin', 'item.checkin', 'batch']]);
     assert.deepEqual(s.recordsOf(ram).at(-1)!['InstalledInUnitId'], null);
     await s.back(nth(s, disk.item, -1));
 });

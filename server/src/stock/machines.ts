@@ -15,9 +15,9 @@ import { efTicks } from '../lib/zone.ts';
 import { displayName } from '../modules/dashboard/summary.ts';
 import { inCheckOf, MARK_COLUMNS, markJoin } from './check-places.ts';
 import { flag, intOrNull, linkOf, textOrNull, type MachineRef, type RecordRow, type RecordUnit } from './dto.ts';
-import { availableOf, byCulture, itemById } from './item-row.ts';
+import { byCulture, itemById } from './item-row.ts';
 import { Availability, int32, ITEM_COLUMNS, stockItem } from './items.ts';
-import { itemText, lastBack, openRecordOf, serialKey, unitById, type Unit } from './units.ts';
+import { canBeThere, itemText, lastBack, openRecordOf, serialKey, unitById, type Unit } from './units.ts';
 
 export type { MachineRef };
 
@@ -213,7 +213,7 @@ export function hasPlace(db: Db, ref: MachineRef, seen: Set<number> = new Set())
     if (seen.has(top.id)) return false;
     seen.add(top.id);
     const item = itemById(db, top.itemId);
-    if (item === null || availableOf(item) >= 1 || item.maintenance > 0) return true;
+    if (item === null || canBeThere(db, item, top)) return true;
     return all(db, `SELECT DISTINCT "r"."InstalledInUnitId" FROM "CheckoutRecords" AS "r" LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "r"."UnitId" AND "n"."RetiredAt" IS NULL
         WHERE "r"."InventoryItemId" = ? AND ${INSIDE} AND "n"."Id" IS NULL AND ("r"."IsLost" OR "r"."CheckedOutAt" > ?) ORDER BY 1`, int(item.id), lastBack(db, top.id) ?? '')
         .some((r) => r['InstalledInUnitId'] === null || hasPlace(db, { kind: 'own', id: int32(r['InstalledInUnitId'], 'InstalledInUnitId') }, seen));

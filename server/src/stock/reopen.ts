@@ -8,7 +8,7 @@
 // none either; for any other record a receiver gets the checkout again, marked as undone.
 //
 // A part taken out of a machine (#11) is not put back in this way, also when that machine was deleted since: installing it again is
-// the way back. Nor is a return opened again whose pieces went straight into a machine.
+// the way back. Nor is a return opened again whose pieces went straight into a machine, deleted since or not.
 //
 // A return can also have said which numbered piece came back (#10, linkUnit in unit-write.ts). Its way back takes that away again
 // (unlink), or a click on the wrong person would leave the piece with somebody who never had it; the record then names again what
@@ -39,19 +39,22 @@ export interface Reopen {
     readonly unlink?: boolean | null;
 }
 
+/**
+ * Whether something of the item went into a machine at this time, as the log says it. The links of the records say it too, but a
+ * client's machine that is deleted takes them along. A list has one target, so nobody was lent something at that time, or just brought it back.
+ */
+const wentIn = (change: StockChange, itemId: number, at: string): boolean => get(change.db, `SELECT 1 FROM "ActivityLogs"
+    WHERE "Timestamp" = ? AND "Action" = ? AND "EntityType" = 'InventoryItem' AND "EntityId" = ?`, at, PART_LOG.in, int(itemId)) !== undefined;
+
 /** A return into a check place or a machine put the same pieces on a record there, at the same time: they would be out twice. */
 const wentOn = (change: StockChange, record: RecordRow): boolean => get(change.db, `SELECT 1 FROM "CheckoutRecords" AS "r"
     LEFT JOIN "CheckRecords" AS "m" ON "m"."CheckoutRecordId" = "r"."Id"
     WHERE "r"."InventoryItemId" = ? AND "r"."Id" <> ? AND "r"."CheckedOutAt" = ?
         AND ("m"."CheckoutRecordId" IS NOT NULL OR "r"."InstalledInUnitId" IS NOT NULL OR "r"."InstalledInClientMachineId" IS NOT NULL)`,
-int(record.itemId), int(record.id), record.checkedInAt) !== undefined;
+int(record.itemId), int(record.id), record.checkedInAt) !== undefined || wentIn(change, record.itemId, record.checkedInAt!);
 
-/**
- * Whether the record was one of a part in a machine. A client's machine that is deleted takes the link along, but the log says what went
- * into a machine, with the time at which such a record begins. A list has one target, so nobody was lent something at that time.
- */
-const wasInstalled = (change: StockChange, record: RecordRow): boolean => record.installedIn !== null || get(change.db, `SELECT 1 FROM "ActivityLogs"
-    WHERE "Timestamp" = ? AND "Action" = ? AND "EntityType" = 'InventoryItem' AND "EntityId" = ?`, record.checkedOutAt, PART_LOG.in, int(record.itemId)) !== undefined;
+/** Whether the record was one of a part in a machine. */
+const wasInstalled = (change: StockChange, record: RecordRow): boolean => record.installedIn !== null || wentIn(change, record.itemId, record.checkedOutAt);
 
 /** Whether the pieces of the record are still on the shelf: the numbered one itself, else as many without a number. */
 function areThere(change: StockChange, item: StockItem, record: RecordRow): boolean {
