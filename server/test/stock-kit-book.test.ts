@@ -46,6 +46,7 @@ test('a kit goes out: the reusable members as records, the consumable ones used 
     assert.deepEqual(f.messages(), [
         ['event', 'item.consumed', { item: { id: f.screws, name: 'Screws' }, actor: 'alex', quantity: 4, notes: "Kit 'Install kit' checkout" }],
         ['notice', 'lowstock', { itemId: f.screws, item: 'Screws', available: 16, minimum: 16 }],
+        ['event', 'item.lowstock', { item: { id: f.screws, name: 'Screws', sku: null, quantity: 16 }, available: 16, minimum: 16 }],
         ['notice', 'checkout', { item: 'Install kit', by: 'Müller', client: null, quantity: 2 }],
         ['event', 'kit.checkout', { kit: { id: f.kit, name: 'Install kit' }, actor: 'alex', checkedOutBy: 'Müller', quantity: 2 }],
     ]);

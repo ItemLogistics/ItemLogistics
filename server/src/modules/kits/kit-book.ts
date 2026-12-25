@@ -9,10 +9,10 @@ import { all, get, int, run, type Row } from '../../db/sqlite.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { findBorrower, jobNumber, jobSuffix, type Borrower } from '../../stock/borrower.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';
-import { addMovement, INT_MAX, setQuantity } from '../../stock/consume.ts';
+import { addMovement, INT_MAX, setQuantity, tellLowStock } from '../../stock/consume.ts';
 import { RECORD_COLUMNS, recordRow } from '../../stock/dto.ts';
 import { availableOf, itemById, type KitPart, type StockItem } from '../../stock/item-row.ts';
-import { CONSUMABLE, isLowStock, KIT, REUSABLE } from '../../stock/items.ts';
+import { CONSUMABLE, KIT, REUSABLE } from '../../stock/items.ts';
 import { count, kitLabel, kitOutOr, setsKitsAside, uncounted, type KitOut, type Usage } from './kit-count.ts';
 import { insertRecord } from '../../stock/record-rows.ts';
 import { atLeastOne, setCheckedOut, setCounters } from '../../stock/records.ts';
@@ -100,8 +100,7 @@ function takeConsumable(change: StockChange, item: StockItem, quantity: number, 
     setQuantity(change, item, left);
     addMovement(change, item, { type: 'Consume', quantity, notes, jobNumber: job, clientId, usedBy: name, kitCheckoutId });
     change.event('item.consumed', { item: { id: item.id, name: item.name }, actor: change.actor.username, quantity, notes });
-    if (isLowStock({ ...item, quantity: left }, left))
-        change.notice('lowstock', { itemId: item.id, item: item.name, available: left, minimum: item.minimum });
+    tellLowStock(change, item, left);
     run(change.db, `INSERT INTO "KitConsumableAllocations" ("KitCheckoutId", "ConsumableItemId", "AllocatedQuantity", "UsedQuantity", "ReconciledAt")
         VALUES (?, ?, ?, ?, NULL)`, int(kitCheckoutId), int(item.id), int(quantity), int(quantity));
 }

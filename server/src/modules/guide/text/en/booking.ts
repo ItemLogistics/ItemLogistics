@@ -31,7 +31,7 @@ ${g.steps([
 <p>If ${g.w('Check In')} was clicked by mistake, click ${g.w('Undo')} in the message at once. The message disappears after a few seconds. After a return on the ${g.w('Dashboard')}, the button stays in the row while the page is open, for ten minutes at most. There is no ${g.w('Undo')} for the parts of a kit. In the scan window and on the ${g.w('Terminal')} it is there only for a piece with a serial number.</p>
 
 ${g.part(null, 'When something is lost')}
-<p>If an item does not come back, an Admin or Manager clicks ${g.w('Mark Lost')} beside the checkout. The pieces then move from ${g.w('Active Checkouts')} to ${g.w('Lost Items')}. Two buttons are there for what happens next:</p>
+<p>If an item does not come back, an Admin or Manager clicks ${g.w('Mark Lost')} beside the checkout and confirms the question. The pieces then move from ${g.w('Active Checkouts')} to ${g.w('Lost Items')}. Two buttons are there for what happens next:</p>
 <ul>
     <li>${g.w('Mark Found')}: the item turned up. It counts as checked out to the same client again. If it is back on its shelf, also click ${g.w('Check In')}.</li>
     <li>${g.w('Write off')}: the item stays lost. The total quantity goes down by these pieces.</li>

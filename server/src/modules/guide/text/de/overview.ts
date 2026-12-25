@@ -22,7 +22,7 @@ ${g.table(['Gruppe', 'Was sie zeigt', 'Was zu tun ist'], [
 <p>Eine Gruppe zeigt höchstens 100 Zeilen. Der Link darunter öffnet die vollständige Liste im Inventar.</p>
 
 ${g.part(null, 'Die vier Zahlen')}
-<p>Oben stehen alle Artikel, alle Stücke, die knappen Artikel und die ausgeliehenen Stücke. ${g.w('In Stock')} zählt auch die Stücke mit, die gerade ausgeliehen sind. ${g.w('Low Stock')} und ${g.w('Checked Out')} öffnen die Liste dieser Artikel.</p>
+<p>Oben stehen alle Artikel, alle Stücke, die knappen Artikel und die ausgeliehenen Stücke. ${g.w('Total Quantity')} zählt auch die Stücke mit, die gerade ausgeliehen sind. ${g.w('Low Stock')} und ${g.w('Checked Out')} öffnen die Liste dieser Artikel.</p>
 
 ${g.part(null, 'Neben der Liste')}
 ${g.table(['Liste', 'Was sie zeigt'], [
@@ -110,7 +110,7 @@ ${g.table(['Schalter', 'Was er durchsucht', 'Am Anfang'], [
 <p>Treffer aus abgeschlossenen Ausleihen und aus dem Protokoll stehen in eigenen Gruppen unter den Artikeln.</p>
 
 ${g.part(null, 'Wo sie gilt')}
-<p>Die Volltextsuche gilt im Feld ganz oben auf jeder Seite, im Inventar und im Scan-Fenster. Das ${g.see('terminal', g.w('Terminal'))} hat eine einfachere Suche. Dort muss der Text genau so im Artikel stehen, in derselben Reihenfolge und mit Umlauten. Ist das Modul ausgeschaltet, gilt das überall.</p>`,
+<p>Die Volltextsuche gilt im Feld ganz oben auf jeder Seite, im Inventar, im Scan-Fenster unter ${g.w('Name')} und am ${g.see('terminal', g.w('Terminal'))}. Ein gescannter Code wird immer als Ganzes verglichen. Ist das Modul ausgeschaltet, muss der Text genau so im Artikel stehen, in derselben Reihenfolge und mit Umlauten.</p>`,
     },
     'status-badges': {
         title: 'Status',

@@ -53,6 +53,13 @@ export function addMovement(change: StockChange, item: StockItem, m: Movement): 
     m.clientId === null ? null : int(m.clientId), m.usedBy, m.kitCheckoutId === undefined || m.kitCheckoutId === null ? null : int(m.kitCheckoutId));
 }
 
+/** Says that a use left a consumable at its minimum or below: the push and mail notice, and the event of the webhooks. */
+export function tellLowStock(change: StockChange, item: StockItem, quantity: number): void {
+    if (!isLowStock({ ...item, quantity }, quantity)) return;
+    change.notice('lowstock', { itemId: item.id, item: item.name, available: quantity, minimum: item.minimum });
+    change.event('item.lowstock', { item: itemPayload(item, quantity), available: quantity, minimum: item.minimum });
+}
+
 /** Pieces of a consumable are used up, for a client or a job if given. */
 export function consume(change: StockChange, input: Consume): Changed {
     const { t } = change;
@@ -74,10 +81,7 @@ export function consume(change: StockChange, input: Consume): Changed {
         type: 'Consume', quantity: input.quantity, notes, jobNumber: job, clientId: client?.id ?? null, usedBy: input.usedBy ?? client?.displayName ?? null,
     });
     change.event('item.consumed', { item: itemPayload(item, quantity), actor: change.actor.username, quantity: input.quantity, notes });
-    if (isLowStock({ ...item, quantity }, quantity)) {
-        change.notice('lowstock', { itemId: item.id, item: item.name, available: quantity, minimum: item.minimum });
-        change.event('item.lowstock', { item: itemPayload(item, quantity), available: quantity, minimum: item.minimum });
-    }
+    tellLowStock(change, item, quantity);
     return { item, quantity };
 }
 

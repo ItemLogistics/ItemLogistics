@@ -52,6 +52,19 @@ test('an unknown code is looked up by name after the empty answer', async () => 
     assert.deepEqual(page.asked, ['/api/scan?code=X1', '/api/inventory/search?q=X1']);
 });
 
+test('what was typed is searched with the full-text search while it is on, after the codes; a similar item only as a choice', async () => {
+    const asked = async (words, search, found) => {
+        const page = answering({ '/api/scan': nothing, '/api/inventory/search': found, '/api/inventory/status': { id: 7, name: 'Cable Tester' } });
+        page.modules = { search };
+        const got = await page.findItems('tester cable', words);
+        return [page.asked.slice(1), got.name ?? got.length];
+    };
+    const as = '/api/inventory/search?q=tester%20cable', hit = [{ id: 7 }];
+    assert.deepEqual(await asked(true, true, hit), [[as + '&limit=50', '/api/inventory/status/7'], 'Cable Tester']);
+    assert.deepEqual(await asked(true, true, [{ id: 7, similar: true }]), [[as + '&limit=50'], 1]);
+    for (const [words, search] of [[true, false], [false, true], [undefined, true]]) assert.deepEqual(await asked(words, search, hit), [[as, '/api/inventory/status/7'], 'Cable Tester'], `${words} ${search}`);
+});
+
 test('a code finds its item, its location, its client, or the choice between them', async () => {
     const status = { id: 7, name: 'Drill' };
     const found = answer => answering({ '/api/scan': { ...nothing, ...answer }, '/api/inventory/': status }).findItems('X1');

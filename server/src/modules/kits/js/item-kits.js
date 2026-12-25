@@ -87,6 +87,7 @@ const kitCheckoutBody = () => {
 window.handleKitCheckout = () => keptClient.lapsed(document.getElementById('kit-co-by')) ? sayReleased() : runKitAction('checkout', kitCheckoutBody, t('Kit checked out.'));
 
 window.handleKitLost = function (kitCheckoutId) {
+    if (!confirm(t('Mark this item as lost?'))) return;
     return forItem(`lost ${kitCheckoutId}`, async item => {
         try { await kitApiPost('lost', { kitCheckoutId }); } catch (msg) { item.failed(msg || t('Action failed.')); return; }
         await item.done(t('Kit marked as lost.'));

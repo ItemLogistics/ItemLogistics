@@ -135,7 +135,7 @@ with one code, a scanner that sends Enter twice, scans and searches whose first 
 open its keyboard by itself.
 `t-accent` checks the accent colour of an account: a choice shows at once and is kept only when saved, on every page with the icon of the
 tab, on a second device, in the dark theme and at the Terminal; paper, other accounts and the sign-in page stay petrol.
-`t-search` checks the full-text search (#237): several words in the desk field, on the Inventory page (its filter too) and in the scan window, a scanned code there, similar
+`t-search` checks the full-text search (#237): several words in the desk field, on the Inventory page (its filter too), in the scan window and on the Terminal, a scanned code there, similar
 words, the groups of closed checkouts and of the activity log, and that with the module off the search is the one of before.
 `t-printrep-gh` prints the reports: a title and no navigation, and on
 A4 upright no table wider than the sheet and no icon of the screen; and that the list of the reports gives way to a select

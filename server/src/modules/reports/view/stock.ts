@@ -43,7 +43,7 @@ function row(ctx: PageContext, { item, available, low }: StockRow, today: string
 /** inCheck: the pieces in check by the Id of the item, which are not shown as out. */
 export function* stockTab(ctx: PageContext, report: StockReport, today: string, inCheck: ReadonlyMap<number, number>): Generator<Html> {
     const { t } = ctx.texts;
-    yield figures([report.totalItems, t('Total Items')], [report.totalQuantity, t('In Stock')], [report.lowStockCount, t('Low Stock')]);
+    yield figures([report.totalItems, t('Total Items')], [report.totalQuantity, t('Total Quantity')], [report.lowStockCount, t('Low Stock')]);
     yield html`
     <div class="il-sheet">
         <div class="il-rep-bar no-print">
@@ -69,7 +69,7 @@ export function* stockTab(ctx: PageContext, report: StockReport, today: string, 
                         <th class="d-none d-md-table-cell">${t('Location')}</th>
                         <th class="text-end d-none d-lg-table-cell">${t('Qty')}</th>
                         <th class="text-end">${t('Available')}</th>
-                        <th class="text-end d-none d-lg-table-cell">${t('Out')}</th>
+                        <th class="text-end d-none d-lg-table-cell">${t('Checked Out')}</th>
                         <th class="text-end d-none d-lg-table-cell">${t('Lost')}</th>
                         <th class="d-none d-md-table-cell">${t('Expiry')}</th>
                         <th>${t('Status')}</th>

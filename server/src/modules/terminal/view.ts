@@ -56,15 +56,15 @@ export function terminalPage(ctx: PageContext): Html {
                 </div>
             </div>
             <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-outline-secondary term-btn px-3" onclick="termToggleTheme()" title="${t('Toggle theme')}">
+                <button class="btn btn-outline-secondary term-btn px-3" onclick="termToggleTheme()" title="${t('Toggle theme')}" aria-label="${t('Toggle theme')}">
                     <i id="term-theme-icon" class="bi bi-moon"></i>
                 </button>
-                <a href="/" class="btn btn-outline-primary term-btn px-3" title="${t('Go to main app')}">
+                <a href="/" class="btn btn-outline-primary term-btn px-3" title="${t('Go to main app')}" aria-label="${t('Go to main app')}">
                     <i class="bi bi-house"></i>
                 </a>
                 <form method="post" action="/Auth/Logout" class="m-0" data-forget="${keep}">
                     <input type="hidden" name="returnUrl" value="/Terminal" />
-                    <button type="submit" class="btn btn-outline-danger term-btn px-3" title="${t('Log out')}">
+                    <button type="submit" class="btn btn-outline-danger term-btn px-3" title="${t('Log out')}" aria-label="${t('Log out')}">
                         <i class="bi bi-box-arrow-left"></i>
                     </button>
                 ${tokenField(decodeRaw(user.csrf))}</form>
@@ -76,8 +76,8 @@ export function terminalPage(ctx: PageContext): Html {
             <div class="card-body">
                 <div class="d-flex gap-2">
                     <input type="text" id="term-search-input" class="form-control term-input" placeholder="${t('Scan or type SKU or name…')}" autocomplete="off" autofocus />
-                    <button class="btn btn-outline-primary term-btn px-4" id="term-scan-btn" onclick="termStartScan()" title="${t('Scan with camera')}"><i class="bi bi-camera"></i></button>
-                    <button class="btn btn-primary term-btn px-4" onclick="termSearch()" title="${t('Search')}"><i class="bi bi-search"></i></button>
+                    <button class="btn btn-outline-primary term-btn px-4" id="term-scan-btn" onclick="termStartScan()" title="${t('Scan with camera')}" aria-label="${t('Scan with camera')}"><i class="bi bi-camera"></i></button>
+                    <button class="btn btn-primary term-btn px-4" onclick="termSearch()" title="${t('Search')}" aria-label="${t('Search')}"><i class="bi bi-search"></i></button>
                 </div>
                 <div id="term-for" class="mt-2"></div>
                 <button type="button" id="term-list-btn" class="btn btn-outline-primary term-btn w-100 mt-2" aria-pressed="false" onclick="termToggleList()">
@@ -164,12 +164,12 @@ export function terminalPage(ctx: PageContext): Html {
                     ${jobs ? html`<input type="text" id="term-adjust-job" class="form-control term-input mb-2" maxlength="50" placeholder="${t('Job number (optional)')}" aria-label="${t('Job number')}" autocomplete="off">` : ''}
                     <label class="form-label fs-6 fw-semibold mb-1">${t('Adjust stock')}</label>
                     <div class="input-group" style="max-width:300px">
-                        <button id="term-consume-btn" class="btn btn-danger term-step-btn" type="button" onclick="termConsume()" title="${t('Consume (use stock)')}">
+                        <button id="term-consume-btn" class="btn btn-danger term-step-btn" type="button" onclick="termConsume()" title="${t('Consume (use stock)')}" aria-label="${t('Consume (use stock)')}">
                             <i class="bi bi-dash-lg"></i>
                         </button>
                         <input type="number" id="term-adjust-qty" class="form-control term-step-input" value="1" min="1">
                         ${canRestock ? html`
-                            <button class="btn btn-success term-step-btn" type="button" id="term-restock-btn" onclick="termRestock()" title="${t('Restock (add stock)')}">
+                            <button class="btn btn-success term-step-btn" type="button" id="term-restock-btn" onclick="termRestock()" title="${t('Restock (add stock)')}" aria-label="${t('Restock (add stock)')}">
                                 <i class="bi bi-plus-lg"></i>
                             </button>` : ''}
                     </div>
@@ -211,7 +211,7 @@ export function terminalPage(ctx: PageContext): Html {
         <!-- Multiple matches picker -->
         <div id="term-picker" class="card term-card shadow-sm d-none">
             <div class="card-body">
-                <div class="term-head fs-5 mb-2">${t('Select an item')}</div>
+                <div id="term-picker-title" class="term-head fs-5 mb-2">${t('Select an item')}</div>
                 <div id="term-picker-list" class="d-grid gap-2"></div>
                 <button class="btn btn-outline-secondary term-btn w-100 mt-2" onclick="termReset()">${t('Cancel')}</button>
             </div>

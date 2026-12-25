@@ -166,6 +166,15 @@ test('what can be booked only once is booked once until the item was read again,
     }
 });
 
+test('"Mark Lost" asks first, for an item and for a kit: nothing is booked without a yes', async () => {
+    for (const [call, path] of [['handleMarkLost(7)', 'lost'], ['handleKitLost(7)', 'kit/lost']]) {
+        const { page, at, press, sent, said } = desk(10), asked = []; let answer = false;
+        page.confirm = text => { asked.push(text); return answer; }; page.run = () => vm.runInContext(call, page);
+        press('run'); await at(1000); assert.deepEqual([asked, sent.length, said()], [['Mark this item as lost?'], 0, ''], call);
+        answer = true; press('run'); await at(2000); assert.deepEqual([asked.length, sent.map(s => s[0])], [2, [path]], call);
+    }
+});
+
 test('two bookings wanted are two: later, after typing or by another button; the second click never lands on what is there now', async () => {
     const { at, type, press, sent } = desk(10), names = () => sent.map(([path, { quantity, checkedOutBy }]) => `${path} ${checkedOutBy ?? quantity}`).join();
     press('handleConsume'); await at(520); press('handleConsume'); await at(600);

@@ -209,7 +209,10 @@ function handleCheckIn(recordId, check) {
         else item.failed(res.error || t('Check in failed.'));
     }, { lock: `record ${recordId}`, once: true });
 }
-function handleMarkLost(recordId) { return bookRecord('lost', recordId, 'ci-notes-', t('Marked as lost.'), t('Action failed.')); }
+function handleMarkLost(recordId) {
+    if (!confirm(t('Mark this item as lost?'))) return;
+    return bookRecord('lost', recordId, 'ci-notes-', t('Marked as lost.'), t('Action failed.'));
+}
 function handleMarkFound(recordId) { return bookRecord('found', recordId, 'found-notes-', t('Marked as found.'), t('Action failed.')); }
 
 async function handleWriteOff(recordId, quantity) {

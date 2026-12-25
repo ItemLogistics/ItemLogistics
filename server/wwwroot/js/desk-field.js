@@ -102,8 +102,15 @@
     // The line below the hits, or in place of them
     function line(message, more, rest, add) {
         note.innerHTML = '';
-        if (message) fillAlert(note.appendChild(document.createElement('span')), message);
         said.textContent = message || '';
+        if (message) {
+            var shown = note.appendChild(document.createElement('span')), words = document.createElement('span');
+            fillAlert(shown, message);
+            // A screen reader has the message from #desk-said, and must not find it a second time
+            words.setAttribute('aria-hidden', 'true');
+            words.textContent = message;
+            shown.replaceChild(words, shown.firstChild);
+        }
         note.insertAdjacentHTML('beforeend', (more ? '<span>' + escHtml(tn(more, '{0} more hit', '{0} more hits')) + '</span>' : '') +
             rest.map(function (part) { return '<a href="' + escHtml(part[1]) + '">' + escHtml(part[0]) + '</a>'; }).join(''));
         if (!add) return;
