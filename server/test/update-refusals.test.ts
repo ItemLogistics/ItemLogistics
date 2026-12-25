@@ -131,9 +131,10 @@ test('an open run, an invalid record of one, a busy lock and an install.sh that 
     const t = caller();
     writeFileSync(t.l.stateFile, `${JSON.stringify({ format: 1, command: 'apply', step: 'verify', from: OLD, to: NEW, set: null })}\n`);
     const before = readFileSync(t.l.stateFile);
-    // Told before anything about the files: also the terminal's way, whose signature file is not there.
-    for (const body of [applyPackage(t.env, { ...files(good), sigFile: 'x' }), apply(t.env, 'none', 'none.sig.json')]) {
-        const error = await refusedBy(body);
+    // Told before anything about the files: also the terminal's way, whose signature file is not there. One after the other: a refusal
+    // that comes while the other call is waited for counts as an error of the test, which goes on beside the next one then.
+    for (const body of [() => applyPackage(t.env, { ...files(good), sigFile: 'x' }), () => apply(t.env, 'none', 'none.sig.json')]) {
+        const error = await refusedBy(body());
         assert.deepEqual([error.code, error.step], ['open', 0]);
         assert.match(error.message, /an earlier apply .* did not end/);
     }
