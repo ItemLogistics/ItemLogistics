@@ -131,4 +131,48 @@ ${g.part(null, 'Mit einem einzelnen Stück arbeiten')}
 <p>Hat jedes Stück auf Lager eine Nummer, reicht die SKU zum Ausleihen nicht. Dann die Seriennummer scannen oder aus der Liste wählen.</p>
 <p>Wurde ein Stück ohne Nummer verloren, können Administratoren und Manager später angeben, welches es war. Den Artikel öffnen, das Stück unter ${g.w('Which piece is it?')} wählen und auf ${g.w('Save')} klicken.</p>`,
     },
+    'installed-parts': {
+        title: 'Teile in einem Gerät',
+        body: (g) => html`
+<p>Teile wie Arbeitsspeicher und Festplatten lassen sich per Scan in ein Gerät einbauen. Die App zeigt dann, was in jedem Gerät ist und in welchem Gerät jedes Teil ist. Wird das Gerät ausgeliehen, gehen seine Teile mit. Administratoren, Manager und Mitarbeiter bauen ein und aus. Ein Administrator schaltet das Modul unter ${g.path('Settings', 'Modules', 'Installed Parts')} ein.</p>
+<p>Ein Gerät ist ein Mehrwegartikel mit einer ${g.see('serial-numbers', 'eigenen Seriennummer')} oder das eigene Gerät eines Kunden. Ein Gerät kann in einem anderen sein, zum Beispiel eine Festplatte in einem Adapter und der Adapter in einem Laptop.</p>
+
+${g.part(null, 'Teile einbauen')}
+${g.steps([
+    html`Das Gerät scannen und auf ${g.w('Install parts')} tippen. Die Schaltfläche steht auch neben jedem Stück, wenn der Artikel geöffnet ist.`,
+    'Die Teile scannen, eines nach dem anderen.',
+    html`Auf die große Schaltfläche tippen, zum Beispiel ${g.w('Install {0} in {1}', 3, 'Laptop T14 (S/N 5CG123)')}.`,
+])}
+<p>Oder auf ${g.w('Scan several')} tippen, zuerst die Teile scannen und danach das Gerät in das Feld ${g.w('Where to')}. Die Nummer lässt sich dort auch eintippen; danach <kbd>Enter</kbd> drücken.</p>
+<p>Ein Verbrauchsartikel, zum Beispiel Wärmeleitpaste, gilt beim Einbau als verbraucht.</p>
+
+${g.part(null, 'Ein Gerät ohne Seriennummer')}
+<p>Den Artikel scannen und auf ${g.w('Install parts')} tippen. Eines der Stücke mit Nummer wählen oder unter ${g.w('Another one')} die Nummer des Geräts scannen oder eintippen. Sind die Stücke ohne Nummer an verschiedenen Orten, fragt die App, wo dieses gerade ist, zum Beispiel ${g.w('It was on the shelf')} oder ${g.w('This is the one from {0}', 'Anna Berger')}. Die Nummer wird gespeichert, die Menge bleibt gleich.</p>
+
+${g.part(null, 'Kundengeräte')}
+<p>Das Gerät eines Kunden ist nicht im Inventar. Es hat nur einen Namen, eine Nummer und seinen Kunden. Es gibt drei Wege, eines hinzuzufügen:</p>
+<ul>
+    <li>Die Nummer in das Feld ${g.w('Where to')} scannen. Ist sie unbekannt, fragt die App, ob es ein Kundengerät ist.</li>
+    <li>Neben ${g.w('Where to')} auf ${g.w("Client's machine")} tippen.</li>
+    <li>Den Kunden unter ${g.w('Clients')} öffnen und auf ${g.w('Add machine')} klicken. Das Fenster des Kunden zeigt auch, was eingebaut ist.</li>
+</ul>
+<p>Später zeigt ein Scan der Nummer das Gerät und seine Teile. Administratoren und Manager können es im Fenster des Kunden ändern oder löschen. Löschen geht nur, wenn nichts mehr eingebaut ist.</p>
+
+${g.part(null, 'Teile ausbauen')}
+<p>Das Teil scannen oder in der Liste des Geräts öffnen und auf ${g.w('Take Out')} tippen. Danach ist es wieder verfügbar. Für mehrere Teile ${g.w('Scan several')} benutzen und ${g.w('Where to')} leer lassen oder den Lagerort scannen, an den sie kommen.</p>
+
+${g.part(null, 'Verlorene Geräte')}
+<p>Ist ein Gerät als verloren gemeldet, steht bei seinen Teilen ${g.w('Installed in {0} (lost)', '…')}. Wird es wiedergefunden, sind sie dort, wo das Gerät ist. Ein verlorenes Gerät mit eingebauten Teilen lässt sich nicht abschreiben. Zuerst die Teile ausbauen oder sie als verloren melden und abschreiben.</p>
+
+${g.part(null, 'Geräte in einem Kit oder in Wartung')}
+<ul>
+    <li><strong>In einem Kit:</strong> Bei ${g.see('kits', 'einem Kit')} zählt die App nur Mengen, nicht welches Gerät mitgegangen ist. Bis die Nummer des Geräts gescannt wird, steht bei Gerät und Teilen deshalb noch der Lagerort.</li>
+    <li><strong>In Wartung:</strong> Auch die ${g.see('maintenance')} zählt nur Stücke. Bei Gerät und Teilen steht nur dann, dass sie in Wartung sind, wenn kein anderes Stück gemeint sein kann. Sonst steht dort der Lagerort.</li>
+</ul>
+
+${g.part(null, 'Arbeitsspeicher und Festplatten als Mehrwegartikel')}
+<p>Nur ein Mehrwegartikel bleibt im Gerät verzeichnet und lässt sich wieder ausbauen. Ein Verbrauchsartikel ist nach dem Einbau weg. Arbeitsspeicher, Festplatten und andere Teile, die wieder verwendet werden, sind deshalb am besten Mehrwegartikel.</p>
+<p>Einen Verbrauchsartikel öffnet dafür ein Administrator oder Manager, klickt auf ${g.w('Edit')} und dann auf ${g.w('Convert to {0}', 'Mehrweg')}, siehe ${g.see('changing-type')}. Die Menge bleibt gleich. Was vorher verbraucht wurde, erscheint in keinem Gerät.</p>
+${g.note('Beim Ausschalten des Moduls verschwinden nur die Schaltflächen zum Einbauen und Hinzufügen. Was eingebaut ist, wird weiter angezeigt und lässt sich ausbauen.')}`,
+    },
 };

@@ -82,7 +82,7 @@ const keep = async (t, quantity) => { await t.open(); await t.p.evaluate(async (
   localStorage.setItem(document.getElementById('term-list-box').dataset.keep, JSON.stringify([{ at: Date.now(), n: quantity, target, rows, body: scanListCore.request(crypto.randomUUID(), rows, target, null) }]));
 }, { ram, l1, laptop, client, quantity, L }); await t.p.goto('/Terminal'); await t.act('discard').waitFor(); await settled(t.p); };
 await keep(w, 2); sent.length = 0;
-ok((await w.box.innerText()).includes(L + ' · Ada Miller') && await w.box.locator('.bi-pc-display').isVisible() && await w.says('LST-3') === 'From the shelf' && await w.button() === 'Send again', 'the open booking: the machine and what goes in', flat(await w.box.innerText()));
+ok((await w.box.innerText()).includes(L + ' · Ada Miller') && await w.box.locator('.alert .bi-pc-display').isVisible() && await w.says('LST-3') === 'From the shelf' && await w.button() === 'Send again', 'the open booking: the machine and what goes in', flat(await w.box.innerText()));
 await staff.route('**/api/scan/move', r => r.abort('connectionreset')); await w.send(); ok(await w.button() === 'Send again' && held(ram) === '', 'no answer: it stays open');
 await staff.screenshot({ path: shots + 'open.png' }); await staff.unroute('**/api/scan/move'); await staff.reload(); await w.act('discard').waitFor(); await w.send();
 ok(await until(() => held(ram) === L + ' 2') && await w.said() === `2 parts installed in ${L}.` && sent[0].requestId === sent[1].requestId && sent[1].intoUnitId === l1, 'sent again: they are installed', await w.said());

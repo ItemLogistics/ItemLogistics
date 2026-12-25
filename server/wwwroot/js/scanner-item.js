@@ -113,6 +113,7 @@ function renderReusableActions(item) {
             '<button type="button" class="btn il-btn" onclick="doCheckin(' + c.id + ',' + !!c.check + ')"><i class="bi bi-box-arrow-in-down"></i>' + escHtml(returnText(c)) + '</button>' +
             '</div>' : '') + '</div>';
     }).join('');
+    if (window.machineForm) machineForm.card(item, document.getElementById('active-checkouts'), { btn: 'btn il-btn', chosen: 'btn il-btn il-btn-go', input: 'form-control' }, function () { _scannerDidAction = true; });
 }
 
 // The label of the item was scanned, and every piece left has a serial number (#10). The next scan is that number: the cursor goes into

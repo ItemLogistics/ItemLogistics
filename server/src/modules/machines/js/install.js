@@ -29,14 +29,16 @@ window.partsInto = (function () {
         return own(found.id, found.name, found.unit);
     }
 
-    // What was typed into "Where to" by hand and Enter pressed: what findItems gives for it if it is the number of a machine, else null.
-    // A customer number goes first, as the field was for clients before
+    // What was typed into "Where to" by hand and Enter pressed: what findItems gives for it if it is the number of a machine, { unknown } if
+    // it is a number nobody has (machine-form.js), else null. A customer number goes first, as the field was for clients before
     function numbered(code) {
         return apiGet('/api/scan?code=' + encodeURIComponent(code)).then(function (found) {
             var own = found.items.filter(function (item) { return item.unit; }), clients = found.machines || [];
-            return found.client || !own.length && !clients.length ? null : findItems(code);
+            return !found.client && (own.length || clients.length) ? findItems(code) : machineForm.unknown(found, code);
         });
     }
+    // Whether a scan found nothing at all
+    function none(found) { return !found || Array.isArray(found) && (!found.length || !!found[0].similar); }
 
     // Not while a booking waits for its answer: the list is that booking then
     function button(classes, go) {
@@ -76,5 +78,5 @@ window.partsInto = (function () {
         });
     }
 
-    return { text: text, fits: fits, target: target, numbered: numbered, button: button, start: start, rows: rows };
+    return { text: text, fits: fits, target: target, numbered: numbered, none: none, button: button, start: start, rows: rows };
 }());

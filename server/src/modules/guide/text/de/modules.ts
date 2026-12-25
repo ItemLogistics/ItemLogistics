@@ -21,6 +21,7 @@ ${g.table(['Modul', 'Wofür es da ist', 'Am Anfang eingeschaltet'], [
     [g.see('webhooks', g.w('Webhooks & Integrations')), 'Nachrichten an andere Systeme, wenn etwas passiert', g.no],
     [g.see('public-api', g.w('Public API')), 'Andere Systeme lesen den Bestand und buchen Verbrauch', g.no],
     [g.see('kits', g.w('Kits & Bundles')), 'Mehrere Artikel zusammen ausleihen', g.no],
+    [g.see('installed-parts', g.w('Installed Parts')), 'Arbeitsspeicher, Festplatten und andere Teile in Geräten', g.no],
     [g.see('job-numbers', g.w('Job Numbers')), 'Für welchen Auftrag etwas ausgeliehen oder verbraucht wurde', g.no],
     [g.see('number-templates', g.w('Number Templates')), 'Nummern für Kunden und Artikel, die von selbst weiterzählen', g.no],
     [g.see('maintenance', g.w('Maintenance')), 'Wann ein Artikel zur Wartung muss und was gerade dort ist', g.no],

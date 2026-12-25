@@ -2,7 +2,7 @@
 // run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { element, load, press, several, later } from './scan-page.mjs';
+import { element, load, press, several, later, whole } from './scan-page.mjs';
 
 test('nothing scanned for 10 minutes: "Where to" keeps the client, but the list is not booked until it is picked again', async () => {
     const muster = { id: 5, displayName: 'Muster GmbH' };
@@ -343,4 +343,11 @@ test('opened for one item: the scans the list did not take are named once more, 
     t.scans.one();
     t.scans.held();
     assert.equal(t.alertBox.textContent, 'A booking of several items is still open. Show open booking');
+});
+
+test('without job numbers the list has no field for one, and no word in its place', () => {
+    for (const jobs of [true, false]) {
+        const t = whole({}, { more: { modules: { jobs } } });
+        assert.deepEqual([!!t.job, t.box.textContent.includes('null')], [jobs, false]);
+    }
 });

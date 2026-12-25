@@ -21,6 +21,7 @@ ${g.table(['Module', 'What it is for', 'On at first'], [
     [g.see('webhooks', g.w('Webhooks & Integrations')), 'Messages to other systems when something happens', g.no],
     [g.see('public-api', g.w('Public API')), 'Other systems read the stock and book usage', g.no],
     [g.see('kits', g.w('Kits & Bundles')), 'Several items handed out together', g.no],
+    [g.see('installed-parts', g.w('Installed Parts')), 'Memory, disks and other parts inside machines', g.no],
     [g.see('job-numbers', g.w('Job Numbers')), 'For which job something was lent or used', g.no],
     [g.see('number-templates', g.w('Number Templates')), 'Numbers for clients and items that count up by themselves', g.no],
     [g.see('maintenance', g.w('Maintenance')), 'When an item is due for service, and what is out for service', g.no],

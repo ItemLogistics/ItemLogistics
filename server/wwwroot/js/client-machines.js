@@ -1,6 +1,6 @@
 // The machines of a client in the window of the Clients page (#11, GET /api/clients/{id}/machines): the client's own, which are not in
 // the inventory, then the pieces of the inventory that are on loan to the client with parts inside, each with what is in it. Without
-// either there is nothing. Admin and Manager change and delete one of the client's own in its place, not in a second window.
+// either there is nothing, except for "Add machine" while the module is on (modules/machines/js/machine-form.js). Admin and Manager change and delete one of the client's own in its place, not in a second window.
 (function () {
     // box: gets the section. id: the client. on: { mayChange, open(itemId, unit): a part or a lent machine was chosen }.
     // A promise that ends once the section is there
@@ -12,12 +12,13 @@
 
     // A machine with a form that was not sent stays as it is, with what was typed: another one was saved or deleted meanwhile
     function draw(box, id, on, found) {
-        var open = {}, wanted = [], at;
+        var open = {}, wanted = [], at, add = window.machineForm ? box.querySelector('[data-add]') || machineForm.add(id, function () { return clientMachines(box, id, on); }) : null;
         box.querySelectorAll('[data-machine]').forEach(function (row) {
             if (row.querySelector('.il-cl-machine-form:not([data-sent])')) open[row.dataset.machine] = row;
         });
-        if (found.client.length || found.lent.length) wanted.push(heading('h3', t('Machines')));
+        if (found.client.length || found.lent.length || add) wanted.push(heading('h3', t('Machines')));
         found.client.forEach(function (machine) { wanted.push(open[machine.id] || own(box, id, on, machine)); });
+        if (add) wanted.push(add);
         if (found.lent.length) wanted.push(heading('h4', t('On loan to this client')));
         found.lent.forEach(function (machine) {
             var name = '<button type="button" class="btn btn-link" data-open>' + escHtml(machine.name) + '</button>', row = rowOf(on, machine, name, machine.serialNumber, '');
