@@ -18,7 +18,7 @@ const measure = () => {
 const errs = [];
 let added = false;
 for (const theme of ['light', 'dark']) {
-  const { browser, page } = await open(port, { viewport: { width: 1360, height: 900 }, onContext: async c => {
+  const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: async c => {
     await watchCalls(c); await c.addInitScript(measure); await c.addInitScript(t => localStorage.setItem('it-theme', t), theme);
   } });
   page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
@@ -74,6 +74,11 @@ for (const theme of ['light', 'dark']) {
     ok((await apiPost(page, '/api/scan/move', { requestId: 'look-1', rows: [{ itemId: id, quantity: 1, recordId: back.id, moveAll: false }], locationId: place, to: null, clientId: null, jobNumber: null })).ok(), 'one piece is in check');
   }
   await page.goto('/Terminal');
+  if (theme === 'light') {
+    // A title alone does not name them: the character of the icon font counts as their text, and the title is only a description
+    const named = await Promise.all(['Toggle theme', 'Scan with camera', 'Search', 'Log out'].map(name => page.getByRole('button', { name, exact: true }).count()));
+    ok(named.join() === '1,1,1,1' && await page.getByRole('link', { name: 'Go to main app', exact: true }).count() === 1, 'the buttons of the Terminal that are only an icon have a name', named);
+  }
   const card = async code => { await page.fill('#term-search-input', code); await page.press('#term-search-input', 'Enter'); await settled(page);
     return page.evaluate(async () => { await document.fonts.ready; const icon = e => !!e && getComputedStyle(e, '::before').fontFamily === 'bootstrap-icons' && getComputedStyle(e, '::before').content.length > 2;
       const texts = [...document.querySelectorAll('#term-app *')].filter(e => e.checkVisibility() && !e.closest('button:disabled') && (e.matches('i.bi') || [...e.childNodes].some(c => c.nodeType === 3 && c.data.trim())));

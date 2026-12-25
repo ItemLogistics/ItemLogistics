@@ -34,8 +34,10 @@ function hideAllCards() {
 }
 
 // ── Search / lookup ───────────────────────────────────────────────
-// One omni search box: try an exact SKU match first, then fall back to a name search.
+// One omni search box: try an exact SKU match first, then fall back to a name search. What is typed by hand is searched for as in the
+// field at the top of the other pages, a code from a scanner or the camera is compared as a whole.
 var searchInput = $('term-search-input');
+var codeEnded = scanEnds(searchInput), codeInField = null;    // the code in the field that a scanner typed or the camera read
 var liveTimer = null;
 var lookupNo = 0;    // the answer to an earlier lookup is ignored
 var pickNo = 0;      // the lookup the picked client is from
@@ -45,12 +47,13 @@ window.termSearch = function () {
     var val = searchInput.value.trim();
     clearTimeout(liveTimer);
     if (!val) return;
-    lookUp(findItems(val), val);
+    lookUp(findItems(val, codeInField !== val), val);
 };
 
 searchInput.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter') return;
     e.preventDefault();
+    codeInField = codeEnded(e.timeStamp) ? searchInput.value.trim() : null;
     termSearch();
     searchInput.select();    // the next scan replaces this code
 });
@@ -69,14 +72,14 @@ searchInput.addEventListener('input', function () {
 
 function liveSearch(q) {
     var no = lookupNo;
-    apiGet('/api/inventory/search?q=' + encodeURIComponent(q))
+    searchItems(q, true)
         .then(function (results) {
             // Too late: the box changed or Enter started the real lookup.
             if (no !== lookupNo || searchInput.value.trim() !== q) return;
             lookupNo++;
             currentItem = null;
             if (results && results.length) {
-                showPicker(results);
+                showPicker(results, null, q);
                 // While a label is typed by hand, the item before it is still needed
                 if (!/^LOC?\d*$/i.test(q)) { lastItem = null; trail.end(); }
             }
@@ -100,10 +103,10 @@ function lookUp(find, query) {
         // Also if the next item was scanned meanwhile, otherwise it is booked on the client of before
         if (found && found.displayName) { takeClient(found, no, before, since, query); return; }
         if (no !== lookupNo && at !== scans.switches()) { scans.switchedAway(query || found && (found.sku || found.name)); return; }
-        if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length ? t('Several matches. Scan it again.') : t('No item found.')); return; }
+        if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length && !found[0].similar ? t('Several matches. Scan it again.') : t('No item found.')); return; }
         if (found && found.contents) { showLocation(found); return; }
         if (found && found.id) { loadItem(found); return; }
-        if (found && found.length) showPicker(found, before);
+        if (found && found.length) showPicker(found, before, query);
         else showNotFound();
         if (!listed.location) lastItem = null;
     }).catch(function (msg) {
@@ -142,8 +145,9 @@ function showNotFound() {
     $('term-notfound').classList.remove('d-none');
 }
 
-function showPicker(results, before) {
+function showPicker(results, before, query) {
     hideAllCards();
+    $('term-picker-title').textContent = results[0].similar ? t('Nothing found for "{0}". These items have similar words.', query) : t('Select an item');
     listed = { location: results.find(function (r) { return r.contents; }), client: results.find(function (r) { return r.displayName; }), before: before, items: results };
     $('term-picker-list').innerHTML = results.map(function (r) {
         if (r.contents) return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPickLocation()"><i class="bi bi-geo-alt"></i>' +
@@ -162,7 +166,7 @@ function showPicker(results, before) {
             (r.location ? '<span class="text-muted">' + esc(placeText(r)) + '</span>' : '') +
             tags +
             '</button>';
-    }).join('');
+    }).join('') + (results.first ? '<p class="text-muted mb-0">' + esc(t('These are the first {0} hits. More words narrow the search down.', results.first)) + '</p>' : '');
     $('term-picker').classList.remove('d-none');
 }
 // In the list, a choice the list cannot take now is named like a scanned code. unit: the piece that was scanned (itemStatus)
@@ -362,7 +366,7 @@ var scans = scanSeveral($('term-list-box'),
         alert: showAlert, hide: hideAlert, alertBox: $('term-alert'), picked: picked, field: searchInput,
         active: function () { return !document.querySelector('.modal.show'); },
         begin: function () { lookupNo++; },
-        pick: function (found) { showPicker(found); }, clear: hideAllCards,
+        pick: function (found, query) { showPicker(found, null, query); }, clear: hideAllCards,
         openKit: function (kitId) { lookUp(itemStatus(kitId)); },
         switched: function (on) {
             lookupNo++;
@@ -398,6 +402,7 @@ window.termStartScan = function (ignored) {
             if (scans.on()) { scans.camera(text, picture, near, format, counted); return; }
             termStopScan();
             searchInput.value = text;
+            codeInField = searchInput.value.trim();    // as termSearch reads it: the field drops line breaks
             termSearch();
             cameraScan = { no: lookupNo, code: text };
         },

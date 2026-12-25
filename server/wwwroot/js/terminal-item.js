@@ -58,7 +58,7 @@ function loadItem(item) {
         var html = bar && '<div class="col-12 term-level">' + bar + (item.minimumQuantity > 0 ? '<span>' + sw('min') + t('Min Qty') + ' ' + item.minimumQuantity + '</span>' : '') + '</div>';
         html += statCell(item.quantity, t('Total'), '') +
             statCell(sw('on') + item.availableQuantity, t('Available'), outOfStock ? 'text-danger' : item.isLowStock ? 'text-warning' : 'text-success') +
-            statCell(sw('out') + outCount(item), t('Out'), '');
+            statCell(sw('out') + outCount(item), t('Checked Out'), '');
         if (item.outForMaintenanceCount > 0) html += statCell(sw('maint') + item.outForMaintenanceCount, t('In maintenance'), '');
         if (item.lostCount > 0) html += statCell(sw('lost') + item.lostCount, t('Lost'), 'text-danger');
         statsEl.innerHTML = html + checkLine(item);

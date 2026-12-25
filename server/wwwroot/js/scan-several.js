@@ -352,7 +352,7 @@ window.scanSeveral = function (box, look, page) {
                 if (taken && label) { label.list = null; list.uncount(found, label); }
                 else if (taken && from.camera && found.serials && !found.unit) from.seen.list = booked;
             }
-            else if (found && found.length) { page.pick(found, query || ''); choosing = { names: query, message: several }; problem(query, several, 'warning'); return; }
+            else if (found && found.length) { if (found[0].similar) several = t('No item found.'); page.pick(found, query || ''); choosing = { names: query, message: several }; problem(query, several, 'warning'); return; }
             else if (from.camera) { hold(query, from.frame, from.near, from.format); return; }
             else throw t('No item found.');
             if (taken) drop(function (l) { return quiet(l) && l.names.join() === query; });

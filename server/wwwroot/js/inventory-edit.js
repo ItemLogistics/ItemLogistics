@@ -155,7 +155,7 @@ function populateEditForm(data) {
     locList.innerHTML = (data.locations || []).map(l => `<option value="${esc(l)}"></option>`).join('');
 
     const catSel = document.getElementById('edit-category');
-    catSel.innerHTML = `<option value="">${t('-- None --')}</option>` +
+    catSel.innerHTML = `<option value="">${t('— None —')}</option>` +
         (data.categories || []).map(c =>
             `<option value="${c.id}"${item.categoryId === c.id ? ' selected' : ''}${c.locationRequired ? ' data-location-required="true"' : ''}${c.numberTemplateId ? ` data-number-template="${c.numberTemplateId}"` : ''}>${esc(c.name)}</option>`
         ).join('');

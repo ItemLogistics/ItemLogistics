@@ -25,9 +25,11 @@ ${g.table(['Event', 'When it is sent'], [
     [html`<code>item.writtenoff</code>`, 'Something lost was written off'],
     [html`<code>item.consumed</code>, <code>item.restocked</code>`, 'Stock was used up or added'],
     [html`<code>item.lowstock</code>`, 'After usage, a consumable is at or below its minimum quantity. Sent again with every further usage'],
+    [html`<code>kit.checkout</code>`, 'A kit was checked out'],
+    [html`<code>maintenance.out</code>, <code>maintenance.returned</code>`, 'Something was sent out for maintenance or came back from it'],
     [html`<code>item.created</code>, <code>item.updated</code>, <code>item.deleted</code>`, 'An item was added, changed or deleted'],
 ])}
-<p>Handing out a kit and taking it back sends only <code>item.consumed</code> and <code>item.restocked</code>, for the consumables in it.</p>
+<p>The events of kits and of maintenance can be chosen while their module is on. For the consumables in a kit, <code>item.consumed</code> and, at the minimum, <code>item.lowstock</code> are sent too when it is handed out. When a kit comes back, only <code>item.restocked</code> is sent, for the consumables that were not used.</p>
 
 ${g.part(null, 'What a message holds')}
 <p>Each message is a <code>POST</code> with JSON. <code>event</code> is the name of the event, <code>timestamp</code> the time and <code>data</code> the details. If a piece with a ${g.see('serial-numbers', 'serial number')} was booked, <code>data</code> also has <code>serialNumber</code>. After an undone return it has <code>"undone": true</code>.</p>

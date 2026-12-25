@@ -262,22 +262,8 @@ function clearCard(title) {
 }
 
 // The code in the field that a scanner typed or the camera read: also by name it is compared as a whole, never word by word.
-// A scan as in scan-keys.js, which not every visitor's page has: at least three keys less than 50 ms apart, then Enter.
 var codeInField = null;
-var codeEnded = (function () {
-    var GAP = 50, LEAST = 3, count = 0, last = -Infinity, ended = -Infinity;
-    window.addEventListener('keydown', function (e) {
-        if (e.ctrlKey || e.altKey || e.metaKey || !e.key || e.key.length !== 1 && e.key !== 'Enter') return;
-        var fast = e.timeStamp - last < GAP;
-        if (e.key === 'Enter') {
-            if (fast && count >= LEAST) ended = e.timeStamp;
-            count = 0;
-        } else { count = fast ? count + 1 : 1; last = e.timeStamp; }
-    }, true);
-    skuInput.addEventListener('input', function () { ended = -Infinity; });
-    // sendScansTo sends the Enter of a scan into a number field on to the search field, a moment later
-    return function (at) { return at - ended < 200; };
-}());
+var codeEnded = scanEnds(skuInput);
 
 skuInput.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter') return;
@@ -322,7 +308,7 @@ function lookUp(title, query, search) {
         if (found && found.displayName && !scans && no !== lookupNo) { missed(t('Not taken. Scan it again.')); return; }
         if (found && found.displayName) { takeClient(found, no, before, since, query); return; }
         if (no !== lookupNo && at !== switches()) { scans.switchedAway(query || found && (found.sku || found.name)); return; }
-        if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length ? t('Several matches. Scan it again.') : t('No item found.')); return; }
+        if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length && !found[0].similar ? t('Several matches. Scan it again.') : t('No item found.')); return; }
         if (found && found.contents) { showLocation(found); return; }
         if (found && found.id) { loadItemStatus(found); return; }
         if (found && found.length) showPickDialog(found, query, before);
@@ -351,7 +337,7 @@ function searchByName(query, code) {
 
 function showNotFound(query) {
     pendingAddQuery = query || '';
-    clearCard(t('Item not found'));
+    clearCard('');
     document.getElementById('not-found').classList.remove('d-none');
 }
 

@@ -65,7 +65,7 @@ function loadItemStatus(item) {
     var tone = stock <= 0 ? 'text-danger' : item.isLowStock ? 'text-warning' : isReusable ? 'text-success' : '';
     // A kit has no stock of its own, and it is handed out on the Terminal or in the item window
     var figures = isKit ? [[t('Available'), stock]]
-        : isReusable ? [[t('Total'), item.quantity], [t('Available'), stock, tone], [t('Out'), outCount(item)]].concat(item.lostCount > 0 ? [[t('Lost'), item.lostCount, 'text-danger']] : [])
+        : isReusable ? [[t('Total'), item.quantity], [t('Available'), stock, tone], [t('Checked Out'), outCount(item)]].concat(item.lostCount > 0 ? [[t('Lost'), item.lostCount, 'text-danger']] : [])
         : [[t('In Stock'), stock, tone], [t('Min Qty'), item.minimumQuantity]];
     document.getElementById('item-stats').innerHTML = figures.map(function (f) {
         return '<div><dt>' + f[0] + '</dt><dd' + (f[2] ? ' class="' + f[2] + '"' : '') + '>' + f[1] + '</dd></div>';

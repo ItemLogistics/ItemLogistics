@@ -1,0 +1,328 @@
+<link href="/css/settings.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Settings"
+</h1>
+</div>
+<div class="page-layout">
+<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Change Password"
+</option>
+<option value="/Settings?tab=general">
+"General"
+</option>
+<option value="/Settings?tab=users">
+"Users"
+</option>
+<option value="/Settings?tab=network">
+"Network"
+</option>
+<option value="/Settings?tab=publicview">
+"Public View"
+</option>
+<option value="/Settings?tab=database">
+"Database"
+</option>
+<option value="/Settings?tab=notifications">
+"Notifications"
+</option>
+<option selected="selected" value="/Settings?tab=modules">
+"Modules"
+</option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option value="/Settings?tab=tags">
+"Tags"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
+<option value="/Settings?tab=info">
+"App Info"
+</option>
+</select>
+<nav aria-label="Settings" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Settings?tab=account">
+<i aria-hidden="true" class="bi bi-person">
+</i>
+<span>
+"Change Password"
+</span>
+</a>
+<div class="page-sidenav-section">
+"ADMIN"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=general">
+<i aria-hidden="true" class="bi bi-sliders">
+</i>
+<span>
+"General"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=users">
+<i aria-hidden="true" class="bi bi-people">
+</i>
+<span>
+"Users"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=network">
+<i aria-hidden="true" class="bi bi-diagram-3">
+</i>
+<span>
+"Network"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=publicview">
+<i aria-hidden="true" class="bi bi-eye">
+</i>
+<span>
+"Public View"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=database">
+<i aria-hidden="true" class="bi bi-database">
+</i>
+<span>
+"Database"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=notifications">
+<i aria-hidden="true" class="bi bi-bell">
+</i>
+<span>
+"Notifications"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Settings?tab=modules">
+<i aria-hidden="true" class="bi bi-puzzle">
+</i>
+<span>
+"Modules"
+</span>
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=categories">
+<i aria-hidden="true" class="bi bi-tags">
+</i>
+<span>
+"Categories"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=tags">
+<i aria-hidden="true" class="bi bi-tag">
+</i>
+<span>
+"Tags"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=locations">
+<i aria-hidden="true" class="bi bi-geo-alt">
+</i>
+<span>
+"Locations"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=numbers">
+<i aria-hidden="true" class="bi bi-123">
+</i>
+<span>
+"Number Templates"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=vendors">
+<i aria-hidden="true" class="bi bi-truck">
+</i>
+<span>
+"Vendors"
+</span>
+</a>
+<div class="page-sidenav-section">
+"About"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=info">
+<i aria-hidden="true" class="bi bi-info-circle">
+</i>
+<span>
+"App Info"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep il-set">
+<a class="il-set-back" href="/Settings?tab=modules">
+<i aria-hidden="true" class="bi bi-arrow-left">
+</i>
+"Modules"
+</a>
+<section class="il-sheet il-set-sheet">
+<div class="il-grp">
+<h2>
+"Add endpoint"
+</h2>
+</div>
+<div class="il-set-body">
+<div class="il-form">
+<label for="wh-url">
+"Payload URL"
+</label>
+<input class="form-control" id="wh-url" placeholder="https://example.com/hook" type="url">
+<label for="wh-secret">
+"Shared secret"
+<small>
+"(optional, for HMAC signature)"
+</small>
+</label>
+<input class="form-control" id="wh-secret" placeholder="Leave blank for unsigned" type="text">
+<span class="il-set-label" id="wh-events-label">
+"Events"
+</span>
+<div aria-labelledby="wh-events-label" class="il-set-ticks" id="wh-events" role="group">
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-item.checkout" type="checkbox" value="item.checkout">
+<label class="form-check-label" for="wh-ev-item.checkout">
+"item.checkout"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-item.checkin" type="checkbox" value="item.checkin">
+<label class="form-check-label" for="wh-ev-item.checkin">
+"item.checkin"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-item.lost" type="checkbox" value="item.lost">
+<label class="form-check-label" for="wh-ev-item.lost">
+"item.lost"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-item.found" type="checkbox" value="item.found">
+<label class="form-check-label" for="wh-ev-item.found">
+"item.found"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-item.writtenoff" type="checkbox" value="item.writtenoff">
+<label class="form-check-label" for="wh-ev-item.writtenoff">
+"item.writtenoff"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-item.consumed" type="checkbox" value="item.consumed">
+<label class="form-check-label" for="wh-ev-item.consumed">
+"item.consumed"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-item.restocked" type="checkbox" value="item.restocked">
+<label class="form-check-label" for="wh-ev-item.restocked">
+"item.restocked"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-item.lowstock" type="checkbox" value="item.lowstock">
+<label class="form-check-label" for="wh-ev-item.lowstock">
+"item.lowstock"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-item.created" type="checkbox" value="item.created">
+<label class="form-check-label" for="wh-ev-item.created">
+"item.created"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-item.updated" type="checkbox" value="item.updated">
+<label class="form-check-label" for="wh-ev-item.updated">
+"item.updated"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-item.deleted" type="checkbox" value="item.deleted">
+<label class="form-check-label" for="wh-ev-item.deleted">
+"item.deleted"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-kit.checkout" type="checkbox" value="kit.checkout">
+<label class="form-check-label" for="wh-ev-kit.checkout">
+"kit.checkout"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-maintenance.out" type="checkbox" value="maintenance.out">
+<label class="form-check-label" for="wh-ev-maintenance.out">
+"maintenance.out"
+</label>
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input wh-event" id="wh-ev-maintenance.returned" type="checkbox" value="maintenance.returned">
+<label class="form-check-label" for="wh-ev-maintenance.returned">
+"maintenance.returned"
+</label>
+</div>
+</div>
+</div>
+<div class="il-set-go">
+<button class="btn il-btn il-btn-go" onclick="addWebhook()" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Add"
+</button>
+<span class="small" id="wh-add-status" role="status">
+</span>
+</div>
+</div>
+</section>
+<section class="il-sheet il-set-sheet">
+<div class="il-grp">
+<h2>
+"Endpoints"
+</h2>
+<button class="btn il-btn il-btn-quiet il-btn-sq" onclick="loadWebhooks()" title="Reload" type="button">
+<i aria-hidden="true" class="bi bi-arrow-repeat">
+</i>
+</button>
+</div>
+<div class="alert alert-danger d-none" id="wh-error" role="alert">
+</div>
+<div class="il-inv-none d-none" id="wh-empty">
+"No endpoints yet."
+</div>
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th>
+"URL"
+</th>
+<th class="d-none d-sm-table-cell">
+"Events"
+</th>
+<th class="d-none d-sm-table-cell">
+"Signed"
+</th>
+<th>
+"Last status"
+</th>
+<th>
+</th>
+</tr>
+</thead>
+<tbody id="wh-tbody">
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</div>

@@ -4,7 +4,7 @@
 // another one is on its way is not sent, and the window says so. A return is undone by its message. A whole checkout by keyboard; the Enter of a
 // scanner chooses a client and never books, whatever has the cursor, and a number field keeps what it had. The bar and its numbers, "Show all", the description, the full screen on a phone with its way back. Staff hand a kit
 // out and take it back, and see neither "Refill" nor "Mark Lost".
-import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, addUsers, dbFile, out, PASS, holds } from './lib.mjs'; import { clickAt, sendKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, apiPost, settled, watchCalls, watchToasts, toasts, addUsers, dbFile, out, PASS, holds } from './lib.mjs'; import { clickAt, sendKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port), base = `http://localhost:${port}`;
 const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const item = sku => db('select Id id, Name name from InventoryItems where SKU=?', sku)[0];
@@ -260,6 +260,14 @@ const s = db('select Quantity q, CheckedOutCount o, LostCount l, OutForMaintenan
 ok(await page.locator('#modal-level .il-level > i').count() === s.q && await page.locator('#modal-level .il-level-out').count() === s.o, 'one box in the bar for each piece', s);
 ok(await text(page, '#modal-stat-qty') === String(s.q) && await text(page, '#modal-stat-available') === String(s.q - s.o - s.l - s.m) && await text(page, '#modal-stat-out') === String(s.o), 'the numbers below it');
 await page.screenshot({ path: shots + 'item.png' });
+// "Mark Lost" asks as the scan window does; "Cancel" books nothing
+{
+  const lent = await (await apiPost(page, '/api/inventory/checkout', { itemId: dock.id, checkedOutBy: 'Lost Asked', quantity: 1 })).json();
+  await show(page, dock.id); const lose = page.locator(`button[onclick="handleMarkLost(${lent.id})"]`), isLost = () => db('select IsLost lost from CheckoutRecords where Id=?', lent.id)[0].lost, asked = [];
+  page.once('dialog', d => { asked.push(d.message()); return d.dismiss(); }); await lose.click(); await settled(page); ok(asked.join() === 'Mark this item as lost?' && isLost() === 0, '"Mark Lost" asks first, and "Cancel" books nothing', asked);
+  page.once('dialog', d => d.accept()); await lose.click(); ok(await until(() => isLost() === 1), 'after the yes it is lost'); await settled(page);
+}
+
 // A lost piece says since when, one of imported data without a day only who had it
 for (const [who, day] of [['Lost Dated', '2026-01-03 10:00:00'], ['Lost Dayless', null]]) db("insert into CheckoutRecords(InventoryItemId,Quantity,CheckedOutBy,CheckedOutAt,CheckedInAt,IsLost) values(?,1,?,'2026-01-02 10:00:00',?,1)", plug.id, who, day);
 await show(page, plug.id); const lostRow = who => page.locator('#lost-checkouts-list .il-out', { hasText: who }).locator('.il-out-say p').first().innerText();

@@ -2,11 +2,15 @@
 // which js/settings-webhooks.js fills from /api/webhooks.
 import { html, join, type Html } from '../../pages/html.ts';
 import { listSheet, sheet } from '../../pages/sheet.ts';
+import type { ModuleMap } from '../registry.ts';
 import type { View } from '../settings/types.ts';
 
-/** The events a new endpoint may be told, all chosen at first. */
-export const EVENTS = ['item.checkout', 'item.checkin', 'item.lost', 'item.found', 'item.writtenoff', 'item.consumed', 'item.restocked',
-    'item.lowstock', 'item.created', 'item.updated', 'item.deleted'] as const;
+/** The events a new endpoint may be told, all chosen at first: those of items, and those of a module only while it is on. */
+const EVENTS = ['item.checkout', 'item.checkin', 'item.lost', 'item.found', 'item.writtenoff', 'item.consumed', 'item.restocked',
+    'item.lowstock', 'item.created', 'item.updated', 'item.deleted'];
+
+export const eventsOf = (modules: ModuleMap): string[] => [...EVENTS, ...(modules['kits'] === true ? ['kit.checkout'] : []),
+    ...(modules['maintenance'] === true ? ['maintenance.out', 'maintenance.returned'] : [])];
 
 export function webhooksPanel(v: View): Html {
     const { t } = v.ctx.texts;
@@ -17,7 +21,7 @@ export function webhooksPanel(v: View): Html {
                 <label for="wh-secret">${t('Shared secret')} <small>${t('(optional, for HMAC signature)')}</small></label>
                 <input type="text" id="wh-secret" class="form-control" placeholder="${t('Leave blank for unsigned')}" />
                 <span class="il-set-label" id="wh-events-label">${t('Events')}</span>
-                <div id="wh-events" class="il-set-ticks" role="group" aria-labelledby="wh-events-label">${join(EVENTS.map((event) => html`
+                <div id="wh-events" class="il-set-ticks" role="group" aria-labelledby="wh-events-label">${join(eventsOf(v.ctx.modules).map((event) => html`
                     <div class="form-check">
                         <input class="form-check-input wh-event" type="checkbox" value="${event}" id="wh-ev-${event}" checked />
                         <label class="form-check-label" for="wh-ev-${event}">${event}</label>

@@ -22,7 +22,7 @@ ${g.table(['Group', 'What it shows', 'What to do'], [
 <p>A group lists at most 100 rows. The link below it opens the complete list in the inventory.</p>
 
 ${g.part(null, 'The four figures')}
-<p>At the top are all items, all pieces, the items that are low, and the pieces that are checked out. ${g.w('In Stock')} also counts the pieces that are out at the moment. ${g.w('Low Stock')} and ${g.w('Checked Out')} open the list of these items.</p>
+<p>At the top are all items, all pieces, the items that are low, and the pieces that are checked out. ${g.w('Total Quantity')} also counts the pieces that are out at the moment. ${g.w('Low Stock')} and ${g.w('Checked Out')} open the list of these items.</p>
 
 ${g.part(null, 'Beside the list')}
 ${g.table(['List', 'What it shows'], [
@@ -110,7 +110,7 @@ ${g.table(['Switch', 'What it searches', 'At first'], [
 <p>Hits from closed checkouts and from the activity log are in groups of their own, below the items.</p>
 
 ${g.part(null, 'Where it works')}
-<p>It works in the field at the top of every page, in the inventory and in the scan window. The ${g.see('terminal', g.w('Terminal'))} has a simpler search. There the item must contain the text as you type it, in the same order and with umlauts. If the module is off, this is so everywhere.</p>`,
+<p>It works in the field at the top of every page, in the inventory, in the scan window under ${g.w('Name')} and on the ${g.see('terminal', g.w('Terminal'))}. A scanned code is always compared as a whole. If the module is off, the item must contain the text as you type it, in the same order and with umlauts.</p>`,
     },
     'status-badges': {
         title: 'States',

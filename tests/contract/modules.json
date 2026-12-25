@@ -115,6 +115,7 @@
       "modules/reports/tabs.ts",
       "modules/reports/view/pagers.ts",
       "modules/stock/item-routes.ts",
+      "modules/webhooks/panel.ts",
       "pages/layout/tail.ts",
       "routes/table.ts"
     ],
@@ -217,6 +218,7 @@
       "modules/reports/tabs.ts",
       "modules/settings/nav.ts",
       "modules/settings/tabs.ts",
+      "modules/webhooks/panel.ts",
       "notify/mail-plan.ts",
       "notify/mail-write.ts",
       "pages/layout/tail.ts",

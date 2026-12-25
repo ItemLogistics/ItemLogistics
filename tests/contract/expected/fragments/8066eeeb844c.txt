@@ -1,0 +1,1351 @@
+<link href="/css/dashboard.css?v=<v>" rel="stylesheet">
+<div class="il-day">
+<div>
+<h1>
+"Heute zu tun"
+</h1>
+<p>
+<time datetime="<date>" id="day">
+"<day>"
+</time>
+</p>
+</div>
+<div class="il-sums" data-fresh="figures">
+<div>
+<b class="il-num">
+"196"
+</b>
+<span>
+"Artikel"
+</span>
+</div>
+<div>
+<b class="il-num">
+"3024"
+</b>
+<span>
+"Gesamtmenge"
+</span>
+</div>
+<a href="/Inventory?state=low">
+<b class="il-num">
+"7"
+</b>
+<span>
+"Knapp"
+</span>
+</a>
+<a href="/Inventory?state=out">
+<b class="il-num">
+"20"
+</b>
+<span>
+"Ausgeliehen"
+</span>
+<small>
+"In Prüfung: 1"
+</small>
+</a>
+</div>
+</div>
+<div class="il-cols il-over">
+<section aria-label="Heute zu tun" class="il-sheet il-todo" id="todo">
+<p class="visually-hidden" id="todo-said" role="status">
+</p>
+<div id="todo-list">
+<div class="il-grp">
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+</span>
+<h2>
+"Überfällig"
+</h2>
+<span class="il-cnt" data-fresh="late">
+"15"
+</span>
+</div>
+<ul>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(8)" type="button">
+<b>
+"W Ladder"
+</b>
+<small>
+<span>
+"Bei Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Auftrag J-300"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-controls="note-3" aria-expanded="false" aria-label="Notizen: W Ladder" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: W Ladder" class="btn il-btn" data-book="3" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: W Ladder" autocomplete="off" class="form-control il-remark" hidden="" id="note-3" placeholder="Notiz zur Rückgabe" type="text">
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(9)" type="button">
+<b>
+"W Multimeter"
+</b>
+<small>
+<span>
+"Bei Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-controls="note-4" aria-expanded="false" aria-label="Notizen: W Multimeter" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: W Multimeter" class="btn il-btn" data-book="4" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: W Multimeter" autocomplete="off" class="form-control il-remark" hidden="" id="note-4" placeholder="Notiz zur Rückgabe" type="text">
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(22)" type="button">
+<b>
+"W Clamp"
+</b>
+<small>
+<span>
+"Bei Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-controls="note-5" aria-expanded="false" aria-label="Notizen: W Clamp" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: W Clamp" class="btn il-btn" data-book="5" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: W Clamp" autocomplete="off" class="form-control il-remark" hidden="" id="note-5" placeholder="Notiz zur Rückgabe" type="text">
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(36)" type="button">
+<b>
+"W Site A Kit"
+</b>
+<small>
+<span>
+"Kit"
+</span>
+"·"
+<span>
+"Bei Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Auftrag J-400"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-label="Kit öffnen: W Site A Kit" class="btn il-btn" onclick="openItemModal(36)" type="button">
+"Kit öffnen"
+</button>
+</div>
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(39)" type="button">
+<b>
+"W Site B Kit"
+</b>
+<small>
+<span>
+"Kit"
+</span>
+"·"
+<span>
+"Bei Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Auftrag J-400"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-label="Kit öffnen: W Site B Kit" class="btn il-btn" onclick="openItemModal(39)" type="button">
+"Kit öffnen"
+</button>
+</div>
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(45)" type="button">
+<b>
+"W Site D Kit"
+</b>
+<small>
+<span>
+"Kit"
+</span>
+"·"
+<span>
+"Bei Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Auftrag J-400"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-label="Kit öffnen: W Site D Kit" class="btn il-btn" onclick="openItemModal(45)" type="button">
+"Kit öffnen"
+</button>
+</div>
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(48)" type="button">
+<b>
+"W Site E Kit"
+</b>
+<small>
+<span>
+"Kit"
+</span>
+"·"
+<span>
+"Bei Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Auftrag J-400"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-label="Kit öffnen: W Site E Kit" class="btn il-btn" onclick="openItemModal(48)" type="button">
+"Kit öffnen"
+</button>
+</div>
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(68)" type="button">
+<b>
+"P Checkin Level"
+</b>
+<small>
+<span>
+"Bei Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Auftrag J-700"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-controls="note-13" aria-expanded="false" aria-label="Notizen: P Checkin Level" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: P Checkin Level" class="btn il-btn" data-book="13" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: P Checkin Level" autocomplete="off" class="form-control il-remark" hidden="" id="note-13" placeholder="Notiz zur Rückgabe" type="text">
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(69)" type="button">
+<b>
+"P Lost Radio"
+</b>
+<small>
+<span>
+"Bei Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-controls="note-14" aria-expanded="false" aria-label="Notizen: P Lost Radio" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: P Lost Radio" class="btn il-btn" data-book="14" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: P Lost Radio" autocomplete="off" class="form-control il-remark" hidden="" id="note-14" placeholder="Notiz zur Rückgabe" type="text">
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(88)" type="button">
+<b>
+"N Level"
+</b>
+<small>
+<span>
+"Bei Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-controls="note-17" aria-expanded="false" aria-label="Notizen: N Level" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: N Level" class="btn il-btn" data-book="17" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: N Level" autocomplete="off" class="form-control il-remark" hidden="" id="note-17" placeholder="Notiz zur Rückgabe" type="text">
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(89)" type="button">
+<b>
+"N Radio"
+</b>
+<small>
+<span>
+"Bei Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-controls="note-18" aria-expanded="false" aria-label="Notizen: N Radio" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: N Radio" class="btn il-btn" data-book="18" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: N Radio" autocomplete="off" class="form-control il-remark" hidden="" id="note-18" placeholder="Notiz zur Rückgabe" type="text">
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(94)" type="button">
+<b>
+"N Return Kit"
+</b>
+<small>
+<span>
+"Kit"
+</span>
+"·"
+<span>
+"Bei Bob Builder"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-label="Kit öffnen: N Return Kit" class="btn il-btn" onclick="openItemModal(94)" type="button">
+"Kit öffnen"
+</button>
+</div>
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(3)" type="button">
+<b>
+"Cable Tester"
+</b>
+<small>
+<span>
+"Bei Ada Example"
+</span>
+"·"
+<span>
+"Workbench"
+</span>
+"·"
+<span>
+"Auftrag J-100"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-controls="note-2" aria-expanded="false" aria-label="Notizen: Cable Tester" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: Cable Tester" class="btn il-btn" data-book="2" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: Cable Tester" autocomplete="off" class="form-control il-remark" hidden="" id="note-2" placeholder="Notiz zur Rückgabe" type="text">
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"10"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(181)" type="button">
+<b>
+"D Drill"
+</b>
+<small>
+<span>
+"Bei Dana Data"
+</span>
+"·"
+<span>
+"Shelf D"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-controls="note-21" aria-expanded="false" aria-label="Notizen: D Drill" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notizen"
+</span>
+</button>
+<button aria-label="Zurückgeben: D Drill" class="btn il-btn" data-book="21" type="button">
+"Zurückgeben"
+</button>
+</div>
+<input aria-label="Notiz zur Rückgabe: D Drill" autocomplete="off" class="form-control il-remark" hidden="" id="note-21" placeholder="Notiz zur Rückgabe" type="text">
+</li>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"9"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(195)" type="button">
+<b>
+"D Radio Kit"
+</b>
+<small>
+<span>
+"Kit"
+</span>
+"·"
+<span>
+"Bei Dana Data"
+</span>
+"·"
+<span>
+"2 Stück"
+</span>
+"·"
+<span>
+"Shelf D"
+</span>
+"·"
+<span>
+"Auftrag D-7"
+</span>
+<i>
+"D for the fair"
+</i>
+</small>
+</button>
+<div class="il-act">
+<button aria-label="Kit öffnen: D Radio Kit" class="btn il-btn" onclick="openItemModal(195)" type="button">
+"Kit öffnen"
+</button>
+</div>
+</li>
+</ul>
+<div class="il-grp">
+<span class="il-st il-st-info">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+</span>
+<h2>
+"In Prüfung"
+</h2>
+<span class="il-cnt" data-fresh="check">
+"1"
+</span>
+</div>
+<ul>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-info">
+"2"
+</b>
+<small>
+"Tage"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(190)" type="button">
+<b>
+"D Meter"
+</b>
+<small>
+<span>
+"1 Stück"
+</span>
+"·"
+<span>
+"D Returns"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-label="OK, zurück ins Lager: D Meter" class="btn il-btn" data-book="26" data-check="" type="button">
+"OK, zurück ins Lager"
+</button>
+</div>
+</li>
+</ul>
+<div class="il-grp">
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-calendar-x">
+</i>
+</span>
+<h2>
+"Abgelaufen oder läuft bald ab"
+</h2>
+<span class="il-cnt" data-fresh="exp">
+"2"
+</span>
+</div>
+<ul>
+<li class="il-job">
+<div class="il-much il-when il-date">
+<b class="il-num il-bad">
+"<day>"
+</b>
+<small>
+"Abgelaufen"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(192)" type="button">
+<b>
+"D Salve"
+</b>
+<small>
+<span>
+"Shelf D"
+</span>
+"·"
+<span>
+"4 Stück"
+</span>
+"·"
+<span>
+"D-SALVE"
+</span>
+</small>
+</button>
+</li>
+<li class="il-job">
+<div class="il-much il-when il-date">
+<b class="il-num il-warn">
+"<day>"
+</b>
+<small>
+"Läuft bald ab"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(193)" type="button">
+<b>
+"D Glue"
+</b>
+<small>
+<span>
+"Shelf D"
+</span>
+"·"
+<span>
+"1 Stück"
+</span>
+</small>
+</button>
+</li>
+</ul>
+<div class="il-grp">
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-tools">
+</i>
+</span>
+<h2>
+"Wartung fällig"
+</h2>
+<span class="il-cnt" data-fresh="maint">
+"1"
+</span>
+</div>
+<ul>
+<li class="il-job">
+<div class="il-much il-when il-date">
+<b class="il-num il-bad">
+"<day>"
+</b>
+<small>
+"Überfällig"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(190)" type="button">
+<b>
+"D Meter"
+</b>
+<small>
+<span>
+"Shelf D"
+</span>
+</small>
+</button>
+</li>
+</ul>
+<div class="il-grp">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+</span>
+<h2>
+"Knapp"
+</h2>
+<span class="il-cnt" data-fresh="low">
+"7"
+</span>
+</div>
+<ul>
+<li class="il-job">
+<div class="il-much">
+<b class="il-num il-warn">
+"9"
+</b>
+<small>
+"Min. 9"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(117)" type="button">
+<b>
+"9 bolts"
+</b>
+<small>
+<span>
+"Sort Bin"
+</span>
+</small>
+</button>
+</li>
+<li class="il-job">
+<div class="il-much">
+<b class="il-num il-bad">
+"0"
+</b>
+<small>
+"Min. 5"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(196)" type="button">
+<b>
+"</script><script>alert(4)</script>"
+</b>
+<small>
+<span>
+"\"><img src=x onerror=alert(2)>"
+</span>
+</small>
+</button>
+</li>
+<li class="il-job">
+<div class="il-much">
+<b class="il-num il-warn">
+"1"
+</b>
+<small>
+"Min. 1"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(3)" type="button">
+<b>
+"Cable Tester"
+</b>
+<small>
+<span>
+"Workbench"
+</span>
+"·"
+<span>
+"TL-CABLE"
+</span>
+</small>
+</button>
+</li>
+<li class="il-job">
+<div class="il-much">
+<b class="il-num il-bad">
+"-3"
+</b>
+<small>
+"Min. 1"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(189)" type="button">
+<b>
+"D Fuel"
+</b>
+<small>
+<span>
+"Shelf D"
+</span>
+</small>
+</button>
+</li>
+<li class="il-job">
+<div class="il-much">
+<b class="il-num il-warn">
+"3"
+</b>
+<small>
+"Min. 4"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(2)" type="button">
+<b>
+"Label Tape 12 mm"
+</b>
+<small>
+<span>
+"Workbench"
+</span>
+"·"
+<span>
+"LT-12"
+</span>
+</small>
+</button>
+</li>
+<li class="il-job">
+<div class="il-much">
+<b class="il-num il-bad">
+"0"
+</b>
+<small>
+"Min. 4"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(109)" type="button">
+<b>
+"Zebra"
+</b>
+<small>
+<span>
+"Sort Bin"
+</span>
+</small>
+</button>
+</li>
+<li class="il-job">
+<div class="il-much">
+<b class="il-num il-warn">
+"2"
+</b>
+<small>
+"Min. 5"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(106)" type="button">
+<b>
+"apple"
+</b>
+<small>
+<span>
+"Sort Bin"
+</span>
+</small>
+</button>
+</li>
+</ul>
+</div>
+</section>
+<div class="il-beside">
+<section data-can-book="" id="avail">
+<div class="il-bar">
+<h2>
+"Zum Ausleihen verfügbar"
+</h2>
+<span class="il-all" data-fresh="free">
+<a href="/Inventory?type=reusable&state=free">
+"Alle 59"
+</a>
+</span>
+</div>
+<input aria-label="Name, Kategorie oder Lagerort…" autocomplete="off" class="form-control no-print" id="avail-filter" oninput="filterAvailItems()" placeholder="Name, Kategorie oder Lagerort…" type="search">
+<p class="il-none" id="avail-loading">
+<span aria-hidden="true" class="spinner-border spinner-border-sm">
+</span>
+"Wird geladen…"
+</p>
+<p class="il-none il-bad d-none" id="avail-error" role="alert">
+<i aria-hidden="true" class="bi bi-exclamation-circle">
+</i>
+"Artikel konnten nicht geladen werden."
+</p>
+<div class="il-none d-none" id="avail-empty">
+<span role="status">
+"Keine passenden Mehrwegartikel gefunden."
+</span>
+</div>
+<div class="d-none" id="avail-results">
+<ul id="avail-rows">
+</ul>
+<div class="il-turn">
+<span id="avail-range-label">
+</span>
+<select class="form-select" id="avail-page-size" onchange="changeAvailPageSize(this.value)">
+<option selected="" value="5">
+"5 / Seite"
+</option>
+<option value="10">
+"10 / Seite"
+</option>
+<option value="50">
+"50 / Seite"
+</option>
+<option value="100">
+"100 / Seite"
+</option>
+</select>
+<button aria-label="Vorherige Seite" class="btn il-btn il-btn-sq" id="avail-prev" onclick="changeAvailPage(-1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+</button>
+<button aria-label="Nächste Seite" class="btn il-btn il-btn-sq" id="avail-next" onclick="changeAvailPage(1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+</button>
+</div>
+</div>
+</section>
+<div class="il-beside" data-fresh="side">
+<section>
+<div class="il-bar">
+<h2>
+"Weitere Ausleihen"
+</h2>
+<span class="il-cnt">
+"4"
+</span>
+<span class="il-all">
+<a href="/Inventory?state=out">
+"Alle 22"
+</a>
+</span>
+</div>
+<ul id="co-rows">
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(181)" type="button">
+<b>
+"D Drill"
+</b>
+<small>
+<span>
+"Bei Dana Data, Dora"
+</span>
+"·"
+<span>
+"Shelf D"
+</span>
+</small>
+</button>
+<span class="il-when">
+"<ago>"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(181)" type="button">
+<b>
+"D Drill"
+</b>
+<small>
+<span>
+"Bei Dana Data"
+</span>
+"·"
+<span>
+"Shelf D"
+</span>
+</small>
+</button>
+<span class="il-when">
+"<ago>"
+</span>
+</li>
+<li class="il-line">
+<div class="il-open">
+<b>
+"Unbekannt"
+</b>
+<small>
+<span>
+"Bei Dana Data"
+</span>
+</small>
+</div>
+<span class="il-when">
+"<ago>"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(196)" type="button">
+<b>
+"</script><script>alert(4)</script>"
+</b>
+<small>
+<span>
+"Bei '><svg onload=alert(3)>, javascript:alert(5) a\u2028b"
+</span>
+"·"
+<span>
+"\"><img src=x onerror=alert(2)>"
+</span>
+</small>
+</button>
+<span class="il-when">
+"<ago>"
+</span>
+</li>
+</ul>
+<div class="il-turn" id="co-pg-bar">
+<span id="co-pg-range">
+</span>
+</div>
+</section>
+<section>
+<div class="il-bar">
+<h2>
+"Verlorene Artikel"
+</h2>
+<span class="il-all">
+<a href="/Inventory?state=lost">
+"Alle 3"
+</a>
+</span>
+</div>
+<ul id="lost-rows">
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(70)" type="button">
+<b>
+"P Found Lamp"
+</b>
+<small>
+<span>
+"Zuletzt bei:"
+<span>
+"Bob Builder"
+</span>
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Seit"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 Stück"
+</b>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(71)" type="button">
+<b>
+"P Write Off Meter"
+</b>
+<small>
+<span>
+"Zuletzt bei:"
+<span>
+"Bob Builder"
+</span>
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Seit"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 Stück"
+</b>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(182)" type="button">
+<b>
+"D Lantern"
+</b>
+<small>
+<span>
+"Zuletzt bei:"
+<span>
+"Dana Data"
+</span>
+</span>
+"·"
+<span>
+"Shelf D"
+</span>
+"·"
+<span>
+"Seit"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 Stück"
+</b>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(182)" type="button">
+<b>
+"D Lantern"
+</b>
+<small>
+<span>
+"Zuletzt bei:"
+<span>
+"Dana Data"
+</span>
+</span>
+"·"
+<span>
+"Shelf D"
+</span>
+"·"
+<span>
+"Seit"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 Stück"
+</b>
+</li>
+</ul>
+<div class="il-turn" id="lost-pg-bar">
+<span id="lost-pg-range">
+</span>
+</div>
+</section>
+</div>
+</div>
+<section class="il-log" data-fresh="activity">
+<div class="il-bar">
+<h2>
+"Letzte Aktivitäten"
+</h2>
+</div>
+<ul>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"c-admin"
+</b>
+": D activity at a fixed time"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"<script>alert(1)</script>"
+</b>
+": javascript:alert(5)"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"<script>alert(1)</script>"
+</b>
+": </script><script>alert(4)</script>"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"<script>alert(1)</script>"
+</b>
+": a\u2028b"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"<script>alert(1)</script>"
+</b>
+": &amp;&lt;"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"<script>alert(1)</script>"
+</b>
+": {{7*7}}"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"c-admin"
+</b>
+": D activity 7"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"c-admin"
+</b>
+": D activity 6"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"c-admin"
+</b>
+": D activity 5"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"c-admin"
+</b>
+": D activity 4"
+</span>
+</li>
+</ul>
+</section>
+</div>

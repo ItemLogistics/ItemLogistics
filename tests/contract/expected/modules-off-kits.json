@@ -341,10 +341,10 @@
 "settings/settings-modules-kits|apikey|en|off:kits": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dkits","body":""},
 "settings/settings-modules-kits|tray|de|off:kits": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dkits","body":""},
 "settings/settings-modules-kits|tray|en|off:kits": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dkits","body":""},
-"fingerprints/terminal|admin|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"1257ec1e4716","body":"","scripts":""}},
-"fingerprints/terminal|admin|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"bfddad1d43a0","body":"","scripts":""}},
-"fingerprints/terminal|manager|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"868fa7fc5064","body":"","scripts":""}},
-"fingerprints/terminal|manager|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"0b523ca07976","body":"","scripts":""}},
-"fingerprints/terminal|staff|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"4afe6d422c47","body":"","scripts":""}},
-"fingerprints/terminal|staff|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"4c222ac9c3da","body":"","scripts":""}}
+"fingerprints/terminal|admin|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"0fe51d8b6abf","body":"","scripts":""}},
+"fingerprints/terminal|admin|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"7e095ed82acd","body":"","scripts":""}},
+"fingerprints/terminal|manager|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"fe4f5eb75276","body":"","scripts":""}},
+"fingerprints/terminal|manager|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"738c97c57eb8","body":"","scripts":""}},
+"fingerprints/terminal|staff|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"710f44cbd361","body":"","scripts":""}},
+"fingerprints/terminal|staff|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"47b561678bb8","body":"","scripts":""}}
 }

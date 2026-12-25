@@ -169,23 +169,27 @@ window.itemStatus = function (id, unit) { return apiGet('/api/inventory/status/'
 
 // words: somebody searches, with the full-text search while it is on, which gives the best 50; `first` of the list says when
 // there can be more. A code that no item has is looked for as a whole, in all items.
-window.findItemsByName = function (text, words) {
+window.searchItems = function (text, words) {
     var most = words && window.modules && window.modules.search ? 50 : 0;
     return apiGet('/api/inventory/search?q=' + encodeURIComponent(text) + (most ? '&limit=' + most : '')).then(function (found) {
         if (most && found.length >= most) found.first = most;
-        return found.length === 1 && !found[0].similar ? itemStatus(found[0].id) : found;
+        return found;
     });
+};
+window.findItemsByName = function (text, words) {
+    return searchItems(text, words).then(function (found) { return found.length === 1 && !found[0].similar ? itemStatus(found[0].id) : found; });
 };
 
 // The label of a location gives the location, which has `contents`. A customer number gives the client, who has a `displayName`.
-window.findItems = function (code) {
+// words: typed by hand, so what is no code is searched for (searchItems).
+window.findItems = function (code, words) {
     return apiGet('/api/scan?code=' + encodeURIComponent(code)).then(function (found) {
         var others = [found.client, found.location].filter(Boolean);
         if (found.items.length + others.length > 1) return others.concat(found.items);
         if (others.length) return others[0];
         if (found.items.length) return itemStatus(found.items[0].id, found.items[0].unit);
         if (found.locationGone) throw t('This location no longer exists.');
-        return findItemsByName(code);
+        return findItemsByName(code, words);
     });
 };
 
@@ -240,6 +244,23 @@ window.sendScansTo = function (input, isActive) {
         }
         return false;
     }
+};
+
+// A function that says whether the Enter at this time (timeStamp) in the search field ended a scan, not a text typed by hand. A scan
+// as in scan-keys.js, which not every visitor's page has: at least three keys less than 50 ms apart, then Enter.
+window.scanEnds = function (input) {
+    var GAP = 50, LEAST = 3, count = 0, last = -Infinity, ended = -Infinity;
+    window.addEventListener('keydown', function (e) {
+        if (e.ctrlKey || e.altKey || e.metaKey || !e.key || e.key.length !== 1 && e.key !== 'Enter') return;
+        var fast = e.timeStamp - last < GAP;
+        if (e.key === 'Enter') {
+            if (fast && count >= LEAST) ended = e.timeStamp;
+            count = 0;
+        } else { count = fast ? count + 1 : 1; last = e.timeStamp; }
+    }, true);
+    input.addEventListener('input', function () { ended = -Infinity; });
+    // sendScansTo sends the Enter of a scan into a number field on to the search field, a moment later
+    return function (at) { return at - ended < 200; };
 };
 
 // Maintenance module: the warning for an item that is due, overdue or away. Returns {text, cls} or null.

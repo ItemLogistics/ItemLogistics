@@ -168,9 +168,10 @@ const vendor = page.locator('#vendors-tbody tr', { hasText: 'E2E <b>Vendor</b>' 
 ok(await soon(async () => await vendor.count() === 1), 'a vendor is added, its name only text');
 await vendor.locator('button[onclick*="Delete"]').first().click(); await modal('vendorDeleteModal');
 await page.locator('button[onclick="deleteVendor()"]').click(); ok(await soon(async () => await vendor.count() === 0), 'and deleted');
-await go('modules&section=webhooks'); await page.fill('#wh-url', 'http://127.0.0.1:9/e2e-hook'); await page.locator('button[onclick="addWebhook()"]').click();
+await go('modules&section=webhooks'); await page.fill('#wh-url', 'http://127.0.0.1:9/e2e-hook'); await page.uncheck('#wh-ev-item\\.created'); await page.locator('button[onclick="addWebhook()"]').click();
 const hook = page.locator('#wh-tbody tr', { hasText: 'e2e-hook' });
 ok(await soon(async () => await hook.count() === 1), 'a webhook endpoint is added');
+ok(/kit\.checkout, maintenance\.out, maintenance\.returned/.test(await hook.innerText()) && !(await hook.innerText()).includes('item.created'), 'with the events of kits and of maintenance, whose modules are on', await hook.innerText());
 asked.length = 0; await hook.locator('button[onclick^="deleteWebhook"]').click();
 ok(await soon(async () => await hook.count() === 0) && asked.join() === 'Delete this endpoint?', 'and deleted after the question', asked.join());
 for (const [section, table] of [['sds', 'sds-table'], ['cost', 'val'], ['forecast', 'fc']]) {

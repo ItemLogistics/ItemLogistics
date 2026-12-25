@@ -3,9 +3,10 @@
 // in both languages. Then the script of each section, what the sections show of the saved values, who may switch the email
 // module, and ToggleModule: its answers as recorded, the rows it writes, and an odd form. SaveModule: module-screen.test.ts.
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
 import { MODULES } from '../src/modules/registry.ts';
-import { EVENTS } from '../src/modules/webhooks/panel.ts';
+import { eventsOf } from '../src/modules/webhooks/panel.ts';
 import { contract, recorded, recordedPage } from './contract-records.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { fingerprintLib } from './pages-helpers.ts';
@@ -139,13 +140,24 @@ test('the values the sections show: the currency text exactly as entered, the da
 });
 
 test('the forms carry the token; the events of a new endpoint are all chosen', async (t) => {
-    const { ask } = settingsApp(t);
+    const { file, ask } = settingsApp(t);
     const tokens = (page: string, action: string): number =>
         [...page.matchAll(new RegExp(`action="/Settings\\?handler=${action}">[\\s\\S]*?name="__RequestVerificationToken" type="hidden" value="([\\w-]{86})"></form>`, 'g'))].length;
     assert.equal(tokens(await (await ask('?tab=modules')).text(), 'ToggleModule'), MODULES.length);
     for (const name of ['sds', 'cost', 'forecast', 'kits', 'lookup']) assert.equal(tokens(await (await ask(section(name))).text(), 'SaveModule'), 1, name);
-    const chosen = [...(await (await ask(section('webhooks'))).text()).matchAll(/class="form-check-input wh-event" type="checkbox" value="([a-z.]+)" id="wh-ev-\1" checked/g)];
-    assert.deepEqual(chosen.map((m) => m[1]), [...EVENTS]);
+    // Every event the app sends is offered, those of a module while it is on
+    const chosen = async (): Promise<string[]> => [...(await (await ask(section('webhooks'))).text()).matchAll(/class="form-check-input wh-event" type="checkbox" value="([a-z.]+)" id="wh-ev-\1" checked/g)].map((m) => m[1]!);
+    const all = eventsOf({ kits: true, maintenance: true }), ofItems = all.filter((event) => event.startsWith('item.'));
+    for (const [kits, maintenance, more] of [['false', 'false', []], ['true', 'false', ['kit.checkout']], ['false', 'true', ['maintenance.out', 'maintenance.returned']],
+        ['true', 'true', ['kit.checkout', 'maintenance.out', 'maintenance.returned']]] as const) {
+        setting(file, 'module.kits.enabled', kits);
+        setting(file, 'module.maintenance.enabled', maintenance);
+        assert.deepEqual(await chosen(), [...ofItems, ...more], `kits ${kits}, maintenance ${maintenance}`);
+    }
+    const src = new URL('../src/', import.meta.url), sent = new Set<string>();
+    for (const name of readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')))
+        for (const [, event] of readFileSync(new URL(name, src), 'utf8').matchAll(/(?:change\.event\(|recordEvent\(change, )'([a-z.]+)'/g)) sent.add(event!);
+    assert.deepEqual([...sent].sort(), [...all].sort(), 'the events of the bookings are those that can be chosen');
 });
 
 test('ToggleModule: the row of each module on and off, the message with its name, a key in any case', async (t) => {

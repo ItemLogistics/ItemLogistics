@@ -18,7 +18,7 @@ function available(ctx: PageContext, s: DashboardSummary): Html {
     return html`
     <section id="avail"${attrs({ 'data-can-book': canBookList })}>
         <div class="il-bar"><h2>${t('Available to Checkout')}</h2><span class="il-all" data-fresh="free">${all(ctx.texts, s.items.free, html`type=reusable&amp;state=free`)}</span></div>
-        <input type="search" id="avail-filter" class="form-control no-print" placeholder="${t('Filter by name or category…')}" aria-label="${t('Filter by name or category…')}" oninput="filterAvailItems()" autocomplete="off">
+        <input type="search" id="avail-filter" class="form-control no-print" placeholder="${t('Filter by name, category or location…')}" aria-label="${t('Filter by name, category or location…')}" oninput="filterAvailItems()" autocomplete="off">
         <p id="avail-loading" class="il-none"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>${t('Loading…')}</p>
         <p id="avail-error" class="il-none il-bad d-none" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>${t('Could not load items.')}</p>
         <div id="avail-empty" class="il-none d-none"><span role="status">${t('No reusable items match the filter.')}</span>${canWrite ? html`

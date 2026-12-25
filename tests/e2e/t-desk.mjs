@@ -146,6 +146,8 @@ role(0);
 
   await at('/'); await scanKeys(p, 'XX-99');
   ok(await shows('No item found: XX-99') && await value() === 'XX-99' && await picked(), 'an unknown code is named and stays in the field, selected', await note());
+  // As a screen reader finds it: said once, not a second time in the hits
+  ok((await p.locator('.desk-field').ariaSnapshot()).split('No item found: XX-99').length === 2 && await p.locator('#desk-said').innerText() === 'No item found: XX-99', 'and the message stands once', await p.locator('.desk-field').ariaSnapshot());
   await scanKeys(p, 'XX-55'); ok(await shows('No item found: XX-55') && await value() === 'XX-55', 'the next scan replaces it', await value());
   await p.click('#desk-note button');
   ok(await until(async () => await p.locator('#quick-add-form').isVisible() && await p.inputValue('#qa-sku') === 'XX-55' && await p.evaluate(() => document.activeElement.id === 'qa-name')),

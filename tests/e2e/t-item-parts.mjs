@@ -105,7 +105,9 @@ const WORK = {
   async kits(at) {
     const out = () => db('select Id id from KitCheckouts where KitItemId=? and CheckedInAt is null and IsLost=0 order by Id desc', kit.id).map(k => k.id), before = out();
     const win = await view(kit); await win.locator('#kit-co-by').fill('Sam'); await win.locator('#kit-co-form button[type=submit]').click();
-    ok(await until(() => out().length === before.length + 1), `${at}: a kit goes out`); await win.locator(`button[onclick="handleKitLost(${out()[0]})"]`).click();
+    ok(await until(() => out().length === before.length + 1), `${at}: a kit goes out`); const lose = win.locator(`button[onclick="handleKitLost(${out()[0]})"]`), asked = [];
+    page.once('dialog', d => { asked.push(d.message()); return d.dismiss(); }); await lose.click(); await settled(page); ok(asked.join() === 'Mark this item as lost?' && out().length === before.length + 1, `${at}: "Mark Lost" asks first, and "Cancel" books nothing`, asked);
+    page.once('dialog', d => d.accept()); await lose.click();
     ok(await until(() => out().length === before.length), `${at}: and is marked lost`); await settled(page);
     const form = await edit(kit); ok(await form.locator('#edit-kit-members > div').count() === 4, `${at}: the edit window shows what is in the kit`);
   },

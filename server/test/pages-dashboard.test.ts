@@ -82,8 +82,8 @@ test('an empty database: the cat, and the way to the first item for Admin and Ma
 });
 
 test('the day and the figures, in the language of the page; two of them lead to the list for every role', () => {
-    for (const [lang, day, figures] of [['en', 'Monday, December 21', '3 Items -2 In Stock 2 Low Stock 5 Checked Out In check: 2'],
-        ['de', 'Montag, 21. Dezember', '3 Artikel -2 Auf Lager 2 Knapp 5 Ausgeliehen In Prüfung: 2']] as const) {
+    for (const [lang, day, figures] of [['en', 'Monday, December 21', '3 Items -2 Total Quantity 2 Low Stock 5 Checked Out In check: 2'],
+        ['de', 'Montag, 21. Dezember', '3 Artikel -2 Gesamtmenge 2 Knapp 5 Ausgeliehen In Prüfung: 2']] as const) {
         const body = pageOf(FULL, { lang, roles: ['Staff'] });
         assert.ok(body.includes(`<time id="day" datetime="2026-12-21">${day}</time>`), lang);
         const part = body.slice(body.indexOf('class="il-sums"'), body.indexOf('id="todo"'));

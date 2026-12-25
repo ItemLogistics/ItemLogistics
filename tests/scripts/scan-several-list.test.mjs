@@ -252,6 +252,23 @@ test('several matches: a code typed by hand is to be chosen from, a scanned one 
     assert.equal(t.alertBox.textContent, 'SSD: Several matches. Choose one.');
 });
 
+test('only similar items: the line says that nothing was found, typed or searched with the button; choosing one drops it', async () => {
+    const alike = [{ id: 1, name: 'Cable Tester', similar: true }];
+    const t = several();
+    t.field.focus();
+    ['c', 'a', 'b'].forEach((key, i) => press(key, 1000 + i * 150));
+    press('Enter', 1600);
+    t.scans.take(Promise.resolve(alike), t.field.value);
+    await t.settled();
+    assert.deepEqual([t.alertBox.textContent, t.taken], ['cab: No item found.', ['choose 1 of 1 for cab']]);
+    t.scans.take(Promise.resolve(alike[0]), 'Cable Tester', { chosen: true });
+    await t.settled();
+    assert.deepEqual([t.alertBox.classList.contains('d-none'), t.taken.at(-1)], [true, 'Cable Tester']);
+    t.scans.take(Promise.resolve(alike), 'cabel testre');    // the search button
+    await t.settled();
+    assert.equal(t.alertBox.textContent, 'cabel testre: No item found.');
+});
+
 test('the camera: the quiet line of a maker\'s code goes when that code goes into the list after all, or the list is emptied', async () => {
     const QUIET = ': Unknown maker\'s code, not counted.';
     const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), ['4006381333931']: Promise.resolve([]), '5901234123457': Promise.resolve([]) };

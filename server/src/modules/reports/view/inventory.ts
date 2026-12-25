@@ -74,7 +74,7 @@ export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[], inChe
                         <th class="d-none d-md-table-cell">${t('Type')}</th>
                         <th class="text-end d-none d-sm-table-cell">${t('Expected')}</th>
                         <th class="text-end">${t('Available')}</th>
-                        <th class="text-end d-none d-lg-table-cell">${t('Out')}</th>
+                        <th class="text-end d-none d-lg-table-cell">${t('Checked Out')}</th>
                         <th class="text-end d-none d-lg-table-cell">${t('Lost')}</th>
                         <th class="d-none d-print-table-cell" style="width:90px">${t('Actual Count')}</th>
                         <th class="d-none d-print-table-cell" style="width:100px">${t('Notes')}</th>
