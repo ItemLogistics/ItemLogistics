@@ -29,7 +29,7 @@ const SETTINGS_TABS: Readonly<Record<string, string>> = { numbers: 'numbers', ve
 
 /** A path for a pattern: ids that exist in the seed. A new parameter needs a value here. */
 const VALUES: Readonly<Record<string, string>> = {
-    '/i18n/{code}.js': '/i18n/de.js', '/language/{code}': '/language/de', '/guide/{**path}': '/guide/theme.css', '/api/docs/{**file}': '/api/docs/index.html',
+    '/i18n/{code}.js': '/i18n/de.js', '/language/{code}': '/language/de', '/api/docs/{**file}': '/api/docs/index.html',
     '/api/inventory/kit/status/{id:int}': '/api/inventory/kit/status/3', '/api/inventory/kit/{id:int}/components': '/api/inventory/kit/3/components',
     '/api/inventory/kit/reconcile/meta/{kitCheckoutId:int}': '/api/inventory/kit/reconcile/meta/1',
     '/api/v1/consumables/by-sku/{sku}': '/api/v1/consumables/by-sku/TIES', '/api/scan/move/{requestId}': '/api/scan/move/b3c1f0de-0000-4000-8000-000000000001',

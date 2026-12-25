@@ -92,7 +92,7 @@ test('a file opened like a page never gets the offline page', async () => {
     ]) await assert.rejects(run('fetch', navigation(url)), TypeError, url);
     // Only a page the browser shows
     await assert.rejects(run('fetch', navigation('https://inventory.test/Inventory', 'GET', 'application/octet-stream')), TypeError);
-    assert.equal((await run('fetch', navigation('https://inventory.test/guide/index.html'))).url, '/Offline');
+    assert.equal((await run('fetch', navigation('https://inventory.test/nope.html'))).url, '/Offline');
 });
 
 test('a file comes from the answer the browser loaded ahead, so it is made once', async () => {

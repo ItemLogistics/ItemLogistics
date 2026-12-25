@@ -27,7 +27,7 @@ stopped, `seed-contract.mjs <data dir> writes` removes `c-wrong-en` and `c-wrong
 it fails if they are not the last users) and adds the rows of the allowed writes, the app starts again and
 `live/writes.test.mjs` sends each write once (see "Phase B: the allowed writes").
 Then phase L: the lookups against a fake upstream, on a copy of the data from before phase B; then the fresh run
-(`run-fresh.sh`, live/fresh-*.test.mjs: the first-run setup, the guide's files, the routes that moved first, the largest request, one API key's limits); then phase H, the front
+(`run-fresh.sh`, live/fresh-*.test.mjs: the first-run setup, the routes that moved first, the largest request, one API key's limits); then phase H, the front
 door (see "The front door"), and the direct run (`run-direct.sh`, see below: the forms the lock of the reverse proxy stops, against an app without
 one), each with starts and a database of its own. The app runs without a
 locale (`LC_ALL=C.UTF-8`, as in CI) and is stopped at the end, also on failure. A failing case prints the difference between
@@ -416,7 +416,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   leaves out of it (null: nothing). `NAMES` also has the records of a page that is drawn anew (`anew`: its h1, its digest
   entries, its script parts and its body may differ, its status, headers, title and shell may not), the assets, the records
   and the files of records that come or go, and the new columns of a table, which may only be empty. `CHANGED` has the
-  records whose answer changes, with how: the order of a list, or the body of a page. It prints the lines the shells lost
+  records whose answer changes, with how: the order of a list, the body of a page, or another answer as a whole, which the list then has. It prints the lines the shells lost
   and gained. Each list holds only what the change at hand needs, so the next change empties what is left of the one
   before. Any other difference is named, and the records of both sides are compared all the same.
 - **Outside effects.** The routes that act outside the database on any request that gets through (restart, update check)

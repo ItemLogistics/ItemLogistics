@@ -8,7 +8,7 @@ const set=o=>{const d=new DatabaseSync(live,{timeout:20000}); for(const[k,v]of O
 const mods=Object.fromEntries(['sds','cost','forecast','webhooks','api','kits','jobs','maintenance','email','lookup'].map(k=>['module.'+k+'.enabled','true']));
 set({...mods,'public.view.enabled':'true','module.lookup.enabled':'false'});
 const outside=[]; const watch=async ctx=>{await ctx.route(u=>!['localhost','127.0.0.1'].includes(u.hostname)&&/^https?:|^wss?:/.test(u.protocol),r=>{outside.push(r.request().url()+'  <- '+(r.request().frame()?.url()||'')); r.abort();});};
-const pages=['/','/Inventory','/Inventory?open=1','/Clients','/Terminal','/public','/UserGuide','/guide/index.html','/api/docs','/Auth/Login',
+const pages=['/','/Inventory','/Inventory?open=1','/Clients','/Terminal','/public','/UserGuide','/api/docs','/Auth/Login',
  ...['account','general','users','categories','tags','locations','network','modules','notifications','publicview','database','info','vendors','webhooks','api'].map(t=>'/Settings?tab='+t),
  ...['stock','checkout','lost','inventory','kits','expiry','barcodes','activity','valuation','forecast','jobs','maintenance'].map(t=>'/Reports?tab='+t)];
 for(const name of ['chromium','firefox']){

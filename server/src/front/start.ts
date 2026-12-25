@@ -26,7 +26,6 @@ import { HTTPS_OFF, loadHttpsSettings } from '../hosting/settings.ts';
 import type { AppInfo } from '../lib/app-info.ts';
 import { ownTimeZones, type TimeZones } from '../lib/time-zones.ts';
 import { errorText, log } from '../log.ts';
-import { guideFolder, loadGuide, type Guide } from '../modules/guide/files.ts';
 import { MODULES } from '../modules/registry.ts';
 import { loadTexts, textsFolder, type Texts } from '../modules/texts/catalog.ts';
 import { loadAssets, type Assets } from '../pages/assets.ts';
@@ -48,7 +47,7 @@ export const hostOf = (app: AppInfo, served: Pick<Certificate, 'missingIssuer'> 
     ({ app, missingIssuer: served?.missingIssuer ?? null });
 
 interface Files {
-    readonly texts: Texts; readonly assets: Assets; readonly guide: Guide; readonly zones: TimeZones;
+    readonly texts: Texts; readonly assets: Assets; readonly zones: TimeZones;
     readonly statics: StaticFiles; readonly docs: ApiDocs;
 }
 
@@ -59,10 +58,9 @@ async function loadFiles(env: NodeJS.ProcessEnv, serverFolder: string, { webroot
     // Without the folder the line of loadStaticFiles says it all
     const assets = loadAssets(webroot, existsSync(webroot) ? warn : () => {});
     const docs = await loadApiDocs(apiDocsFolder(serverFolder), warn);
-    const guide = await loadGuide(guideFolder(serverFolder), warn);
     const zones = ownTimeZones(serverFolder, warn);
-    log('info', 'files loaded', { texts: texts.folder, webroot, statics: statics.names.length, docs: docs.files.size, guide: guide.files.size, zones: zones.options.length });
-    return { texts, assets, guide, zones, statics, docs };
+    log('info', 'files loaded', { texts: texts.folder, webroot, statics: statics.names.length, docs: docs.files.size, zones: zones.options.length });
+    return { texts, assets, zones, statics, docs };
 }
 
 function settings(env: NodeJS.ProcessEnv, serverFolder: string) {
@@ -142,7 +140,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     const tls = acme?.tls ?? await httpsAtStart(https, config.dataDir, log);
     const key = randomBytes(32).toString('base64url');
     const app = createApp(key, files.texts, log, {
-        sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets: files.assets, guide: files.guide,
+        sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets: files.assets,
         zones: files.zones, signin: { failures: parts.failures }, host: hostOf(config.info, tls),
     });
     const front = createFront({

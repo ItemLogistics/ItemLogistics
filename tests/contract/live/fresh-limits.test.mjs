@@ -1,42 +1,17 @@
-// The user guide (#65 step 8f) and what the largest allowed request brings a page, on the fresh app of run-fresh.sh:
-//   - the guide's files as the app serves them under /guide/, compared with tests/fixtures/guide-files.json: per file
-//     the status, Content-Type, the header names, the length and the SHA-256 of the bytes, and HEAD, Range and
-//     If-Modified-Since. The fixture was recorded once from the .NET app, before Node served the guide; it is never
-//     written again (Node would be compared with itself), a file added to the list is added to it by hand. While a
-//     file's source in docs/ is as recorded, its bytes must be the recorded ones; after an edit, the current file's
-//     (the page: the source without its byte order mark and its pictures from other servers).
+// What the largest allowed request brings a page, on the fresh app of run-fresh.sh:
 //   - the user guide page signed in with a query at the request-line limit and a cookie that brings the request's
 //     headers near the limit of all headers: the page, not 431; the same for the Reports page, one of its files, the
 //     sign-in page and its POST (step 8h), which also takes a multipart form and refuses one over 64 KB
 //   - the Reports page with its module off (step 9): an empty 404 in every spelling of its address
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { USERS } from '../lib/fixtures.mjs';
 import { signIn } from '../lib/identities.mjs';
 
-const root = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
 const { BASE_URL: base, DATA_DIR: data } = process.env;
-const FIXTURE = join(root, 'tests/fixtures/guide-files.json');
-
-// The served paths under /guide/ and their files under docs/
-const FILES = {
-    'index.html': 'user-guide.html', 'theme.css': 'theme.css', 'site.css': 'site.css', 'favicon.svg': 'favicon.svg',
-    'fonts/Inter-latin.woff2': 'fonts/Inter-latin.woff2', 'fonts/Inter-OFL.txt': 'fonts/Inter-OFL.txt',
-    'fonts/Manrope-latin.woff2': 'fonts/Manrope-latin.woff2', 'fonts/Manrope-OFL.txt': 'fonts/Manrope-OFL.txt',
-    'lib/fontawesome/css/all.min.css': 'lib/fontawesome/css/all.min.css',
-    'lib/fontawesome/webfonts/fa-brands-400.woff2': 'lib/fontawesome/webfonts/fa-brands-400.woff2',
-    'lib/fontawesome/webfonts/fa-regular-400.woff2': 'lib/fontawesome/webfonts/fa-regular-400.woff2',
-    'lib/fontawesome/webfonts/fa-solid-900.woff2': 'lib/fontawesome/webfonts/fa-solid-900.woff2',
-};
-// Headers that only frame the answer, the name of the server, which only .NET sent, and the two on every answer (front/pipeline.ts)
-const FRAMING = new Set(['date', 'connection', 'keep-alive', 'server', 'x-content-type-options', 'referrer-policy']);
-const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-const source = path => readFileSync(join(root, 'docs', path));
 
 let jar;
 test.before(async () => { jar = await signIn(base, USERS.admin.username); });
@@ -54,65 +29,6 @@ function get(path, { method = 'GET', headers = {}, body } = {}) {
     });
 }
 const signedIn = () => ({ Cookie: jar.header });
-const answer = res => ({
-    status: res.status, type: res.headers['content-type'] ?? null,
-    names: Object.keys(res.headers).filter(n => !FRAMING.has(n)).sort(),
-});
-
-async function served() {
-    const files = {};
-    for (const path of Object.keys(FILES)) {
-        const res = await get(`/guide/${path}`, { headers: signedIn() });
-        files[path] = { ...answer(res), length: res.body.length, sha256: sha256(res.body), body: res.body };
-    }
-    const head = {};
-    for (const path of ['index.html', 'favicon.svg'])
-        for (const [who, headers] of [['signed-in', signedIn()], ['anonymous', {}]]) {
-            const res = await get(`/guide/${path}`, { method: 'HEAD', headers });
-            head[`${path}|${who}`] = { status: res.status, type: res.headers['content-type'] ?? null };
-        }
-    const font = '/guide/fonts/Inter-latin.woff2';
-    const ranged = await get(font, { headers: { ...signedIn(), Range: 'bytes=0-9' } });
-    const since = await get(font, { headers: { ...signedIn(), 'If-Modified-Since': new Date().toUTCString() } });
-    return {
-        files, head,
-        range: { status: ranged.status, length: ranged.body.length },
-        ifModifiedSince: { status: since.status, length: since.body.length },
-    };
-}
-
-// The page after an edit of docs/user-guide.html: no byte order mark, no picture from another server, and every byte
-// of the source kept except the whole <img ...> tags of such pictures (guide-filter.test.ts checks the filter's rule)
-function filtered(text, page) {
-    assert.ok(!page.startsWith('\ufeff'), 'index.html: no byte order mark');
-    assert.doesNotMatch(page, /<img\b[^>]*\bsrc="https?:/, 'index.html: a picture from another server');
-    const kept = text.replace(/^\ufeff/, '').split(/<img\b[^>]*\bsrc="https?:[^>]*>/);
-    let at = 0;
-    for (const part of kept) {
-        assert.equal(page.indexOf(part, at), at, `index.html: the source is not kept at ${at}`);
-        at += part.length;
-    }
-    assert.equal(at, page.length, 'index.html: more than the source');
-}
-
-test('the guide\'s files, HEAD, Range and If-Modified-Since as recorded (tests/fixtures/guide-files.json)', async () => {
-    const got = await served();
-    const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8'));
-    assert.deepEqual(Object.keys(fixture.files).sort(), Object.keys(FILES).sort(), 'the list of files');
-    for (const [path, want] of Object.entries(fixture.files)) {
-        const { body, ...have } = got.files[path];
-        assert.deepEqual([have.status, have.type, have.names], [want.status, want.type, want.names.filter(n => !FRAMING.has(n))], path);
-        const now = source(FILES[path]);
-        // The bytes as recorded while the source is; after an edit of a guide file, its current source
-        if (sha256(now) === fixture.sources[path])
-            assert.deepEqual([have.length, have.sha256], [want.length, want.sha256], `${path}: the bytes`);
-        else if (path === 'index.html') filtered(now.toString('utf8'), body.toString('utf8'));
-        else assert.ok(body.equals(now), `${path}: the bytes of docs/${FILES[path]}`);
-    }
-    assert.deepEqual(got.head, fixture.head, 'HEAD');
-    assert.deepEqual(got.range, fixture.range, 'Range');
-    assert.deepEqual(got.ifModifiedSince, fixture.ifModifiedSince, 'If-Modified-Since');
-});
 
 // The app takes a request line of 8 KB and 32 KB of headers (the limits themselves: lib/hosting-limit-cases.mjs)
 test('the user guide page with a query at the request-line limit and a cookie near the header limit: the page', async () => {

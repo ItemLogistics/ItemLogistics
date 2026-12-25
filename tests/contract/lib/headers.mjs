@@ -7,9 +7,7 @@
 // in step 8, the Inventory page (step 10h) and one that keeps its Razor body (Settings), whose frame Node writes from 8d on; the first-run
 // page is recorded by first-admin.mjs (expected/first-run.json), as only a fresh database shows it, and the sign-in and
 // forgot pages with mail ready by the write area signin-brake (writes/signin-brake.mjs, keepHeaders in lib/writes.mjs),
-// as only there the forgot page shows its form. Since #65 step 8f also the user guide's files (/guide/*), recorded from
-// the .NET app before Node served them: the page, one file of each type, a missing name, and the page not signed in.
-// Since #65 step 9 also the Reports page and one of its CSV downloads.
+// as only there the forgot page shows its form. Since #65 step 9 also the Reports page and one of its CSV downloads.
 //
 // Per key `case|identity|lang`: the status; Content-Type (with charset), Cache-Control, Vary, Location (the server's
 // own address in it masked, lib/mask.mjs), X-Frame-Options; ETag and Last-Modified as "<etag>"/"<date>" when present;
@@ -33,9 +31,6 @@ const i18n = (name, path) => ({ name, route: '/i18n/{code}.js', path, identities
 const language = (name, path, identities = anonymous, langs = ['en']) =>
     ({ name, route: '/language/{code}', path, identities, langs });
 const manifest = (name, path) => ({ name, path, identities: ['anonymous', 'viewer', 'admin'], langs: LANGS });
-// A file of the user guide, as a viewer; route null for the page's own literal route
-const guide = (name, path, route = '/guide/{**path}', identities = ['viewer']) =>
-    ({ name, path, ...(route === null ? {} : { route }), identities, langs: ['en'] });
 export const HEADER_CASES = [
     i18n('i18n-de', '/i18n/de.js?v=contract'),
     i18n('i18n-en', '/i18n/en.js'),
@@ -65,13 +60,6 @@ export const HEADER_CASES = [
     { name: 'reset-password', path: '/Auth/ResetPassword', identities: anonymous, langs: ['en'] },
     // With a code in the address the page shows its form, with the token's headers
     { name: 'reset-password-token', path: '/Auth/ResetPassword?token=not-a-real-token', identities: anonymous, langs: ['en'] },
-    guide('guide-page', '/guide/index.html', null),
-    guide('guide-css', '/guide/theme.css'),
-    guide('guide-svg', '/guide/favicon.svg'),
-    guide('guide-font', '/guide/lib/fontawesome/webfonts/fa-solid-900.woff2'),
-    guide('guide-text', '/guide/fonts/Inter-OFL.txt'),
-    guide('guide-missing', '/guide/nope.css'),
-    guide('guide-anonymous', '/guide/index.html', null, anonymous),
 ];
 
 // The keys in run order, like the contract test's.

@@ -112,7 +112,7 @@ test('a visitor who is not signed in goes to the sign-in page and back, a script
     const page = (location: string): unknown => ({ status: 302, location, body: '' });
     for (const [path, query, back] of [
         ['/Account', '?tab=a%20b&x=%C3%A4', '%2FAccount%3Ftab%3Da%2520b%26x%3D%25C3%25A4'], ['/rEPORTS/', '', '%2FrEPORTS%2F'], ['/Reports', '?', '%2FReports%3F'],
-        ['/Re%70orts', '?a=1', '%2FReports%3Fa%3D1'], ['/guide/..%2finternal%2fhealth', '', '%2Fguide%2F..%252finternal%252fhealth'],
+        ['/Re%70orts', '?a=1', '%2FReports%3Fa%3D1'], ['/x/..%2finternal%2fhealth', '', '%2Fx%2F..%252finternal%252fhealth'],
         ['/Reports', '?a=%ZZ&b=%', '%2FReports%3Fa%3D%25ZZ%26b%3D%25'], ['/a%20b%C3%A4', '', '%2Fa%2520b%25C3%25A4'], ['/apix', '', '%2Fapix'],
     ] as const) assert.deepEqual(await to({ path, query }), page(`http://shop.test/Auth/Login?ReturnUrl=${back}`), path);
     // The address the visitor sees, as the headers of a proxy give it

@@ -140,7 +140,7 @@ buttons are checked by the contract tests, the 405 by the browser tests). Step 8
 | back with `--keep-data` | The release before renders its own pages. Accounts made by the setup page, passwords set through a reset link (within its 30 minutes a link mailed by this release works there too), last sign-ins and the time zone are in its formats and work. It ignores `NodeState`, `zones.json` and the `inv_known` cookie; the brake is gone with the memory. |
 | forward again after it | As the first row. |
 | back with the data, or a backup of the release before restored | Nothing of step 8 to undo; the key of `inv_known` is made again at its first use, so older cookies stop counting. |
-| the user guide | Its files ship in the release folder (`app/node/guide/`), not in the data folder: each release serves its own copy. |
+| the user guide | It is part of the server program, not of the data folder: each release shows its own. |
 
 ## The first release without .NET
 

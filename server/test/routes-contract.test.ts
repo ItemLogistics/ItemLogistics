@@ -37,7 +37,7 @@ test('each route is registered in one file, which is its handler', () => {
     assert.equal(handler('GET', '/api/vendors/{id:int}'), 'modules/maintenance/vendors/routes.ts');
     assert.equal(handler('POST', '/Auth/Login'), 'signin/pages/login.ts');
     assert.equal(handler('POST', '/api/inventory/checkout'), 'modules/stock/book-routes.ts');
-    assert.equal(handler('GET', '/guide/{**path}'), 'modules/guide/routes.ts');
+    assert.equal(handler('GET', '/UserGuide'), 'modules/guide/page.ts');
 });
 
 test('the ways a file registers a route', () => {

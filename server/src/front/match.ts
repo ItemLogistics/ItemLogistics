@@ -109,7 +109,7 @@ interface Route {
 }
 
 const ANY_METHOD = '/Error';
-const CATCH_ALLS = ['/guide/{**path}', '/api/docs/{**file}'];
+const CATCH_ALLS = ['/api/docs/{**file}'];
 const VALUE = /^([^{}]*)\{([A-Za-z_][A-Za-z0-9_]*)(:int)?\}([^{}]*)$/;
 
 function partsOf(pattern: string): Part[] {

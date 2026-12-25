@@ -36,7 +36,11 @@ for (const [locale, app, other] of [['en-US', 'en', 'de'], ['de-DE', 'de', 'en']
   const { browser, page } = await start({ locale, viewport: { width: 1360, height: 900 } });
   await page.goto('/UserGuide#phone-app');
   await atTop(page, 'phone-app', `${app}: a link to a section shows it at the top, marked in the contents`, is => is.app === app && is.guide === app && is.other === `/UserGuide?lang=${other}#phone-app`);
-  await page.click('#guide-language');
+  // Its link is at the top of the guide: the way up to it marks the first section and must not lose the one the address names
+  await page.evaluate(() => document.getElementById('guide-language').scrollIntoView({ block: 'center' }));
+  const up = await until(async () => (await look(page, 'first-login')).marked === '#first-login');
+  ok(up && (await look(page, 'first-login')).other === `/UserGuide?lang=${other}#phone-app`, `${app}: scrolled up to the link of the other language: it keeps the section`, await look(page, 'first-login'));
+  await page.click('#guide-language'); await page.waitForURL(url => url.searchParams.get('lang') === other);
   await atTop(page, 'phone-app', `${app}: the other language opens at the same section, the app keeps its own`, is => is.app === app && is.guide === other && is.other === '/UserGuide#phone-app');
   // A part of a section keeps its address, and the link of the app's own language comes back without ?lang=
   await page.goto(`/UserGuide?lang=${other}#check-places`);

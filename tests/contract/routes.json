@@ -162,8 +162,6 @@
 {"method":"POST","path":"/api/webhooks","kind":"minimal","handler":"modules/webhooks/endpoints.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/webhooks/{id:int}/delete","kind":"minimal","handler":"modules/webhooks/endpoints.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/webhooks/{id:int}/test","kind":"minimal","handler":"notify/routes.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
-{"method":"GET","path":"/guide/index.html","kind":"minimal","handler":"modules/guide/routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
-{"method":"GET","path":"/guide/{**path}","kind":"minimal","handler":"modules/guide/routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"GET","path":"/health","kind":"minimal","handler":"front/health.ts","auth":"none","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"GET","path":"/i18n/{code}.js","kind":"minimal","handler":"modules/texts/routes.ts","auth":"none","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"GET","path":"/language/{code}","kind":"minimal","handler":"modules/texts/routes.ts","auth":"none","roles":[],"antiforgery":false,"group":null,"aliases":[]},

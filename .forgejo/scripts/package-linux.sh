@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Linux release once and packs it twice: the pinned Node with the TypeScript server (#65; app/node/ holds Node, server.mjs, update.mjs, texts/, the user guide's guide/, the API
+# Builds the Linux release once and packs it twice: the pinned Node with the TypeScript server (#65; app/node/ holds Node, server.mjs, update.mjs, texts/, the API
 # page's api-docs/ and zones.json, node-folder.sh), app/VERSION, app/COMMIT and app/system/ (linux/system: install.sh,
 # the unit, the wrappers and the admin scripts; docs/offline-updates.md, section 4.1).
 #
@@ -19,7 +19,7 @@
 # Both archives are packed reproducibly: sorted pax entries, owner 0, every time set to the commit time, gzip without
 # a name or time.
 # Before packing, the server is started once against an empty data folder: setup, a sign-in and /Inventory with its cookie
-# must work there, and the user guide's files with that cookie (#65 step 8f). Then once against the oldest tables (its
+# must work there, and the user guide with that cookie. Then once against the oldest tables (its
 # migrate brings them up to date, #65 step 4); then https-smoke.sh serves a .pfx of the local CA's code over HTTPS
 # (ports: SMOKE_PORT, the next one and the one after). It is started with the command of its unit, then with the start
 # script, both with NODE_* variables around them that must have no effect, as one process without a child; and the page of
@@ -173,14 +173,10 @@ start "$port"
 wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out.log"
 node_alone
 signin_smoke "http://127.0.0.1:$port"
-# The user guide with the sign-in (#65 step 8f): the page, a font, its page file under its own name refused, and /guide/
-# without a name, which the packed app (Production) answers 400 with no body
-guide() { curl -s -o "$tmp/guide.out" -w '%{http_code} %{content_type}' --max-time 60 -b "$tmp/signin.jar" "http://127.0.0.1:$port/guide/$1"; }
-[ "$(guide index.html)" = "200 text/html; charset=utf-8" ] && [ "$(wc -c <"$tmp/guide.out")" -gt 100000 ] \
-  || { cat "$tmp/out.log" >&2; fail "/guide/index.html is not the user guide"; }
-[ "$(guide lib/fontawesome/webfonts/fa-solid-900.woff2)" = "200 font/woff2" ] || fail "the guide's icon font is missing"
-[ "$(guide user-guide.html)" = "404 " ] || fail "/guide/user-guide.html is served"
-[ "$(guide '')" = "400 " ] && [ ! -s "$tmp/guide.out" ] || fail "/guide/ is not 400 with no body"
+# The user guide with the sign-in: a page of the server itself, its text is in server.mjs
+code=$(curl -s -o "$tmp/guide.out" -w '%{http_code} %{content_type}' --max-time 60 -b "$tmp/signin.jar" "http://127.0.0.1:$port/UserGuide")
+[ "$code" = "200 text/html; charset=utf-8" ] && grep -q 'id="phone-app"' "$tmp/guide.out" \
+  || { cat "$tmp/out.log" >&2; fail "/UserGuide is not the user guide: $code"; }
 # The Reports page and one of its files with the sign-in (#65 step 9)
 reports() { curl -s -o "$tmp/reports.out" -w '%{http_code} %{content_type}' --max-time 60 -b "$tmp/signin.jar" "http://127.0.0.1:$port/Reports$1"; }
 [ "$(reports '')" = "200 text/html; charset=utf-8" ] && grep -q 'id="stock-tbody"' "$tmp/reports.out" \
@@ -192,7 +188,7 @@ reports() { curl -s -o "$tmp/reports.out" -w '%{http_code} %{content_type}' --ma
 # there while the module is on, and only then; and the start script starts the same server, where the sign-in still counts.
 docs() { curl -s -o "$tmp/docs.out" -w '%{http_code}' --max-time 60 "http://127.0.0.1:$port/api/docs/index.html"; }
 files=$(grep '"msg":"files loaded"' "$tmp/out.log" | tail -n 1)
-for part in "\"texts\":\"$rel_path/node/texts\"" "\"webroot\":\"$rel_path/wwwroot\"" '"docs":8,' '"guide":12,'; do
+for part in "\"texts\":\"$rel_path/node/texts\"" "\"webroot\":\"$rel_path/wwwroot\"" '"docs":8,'; do
   printf '%s\n' "$files" | grep -qF "$part" || { cat "$tmp/out.log" >&2; fail "the server did not read its own files, $part is missing: $files"; }
 done
 printf '%s\n' "$files" | grep -Eq '"statics":[1-9][0-9]+,.*"zones":[1-9][0-9]{2}' || fail "static files or time zones are missing: $files"

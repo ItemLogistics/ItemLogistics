@@ -21,7 +21,7 @@
 #      between the start of the app and that of the upstream). There a second of the lookups lasts 6 (ITEMLOGISTICS_NODE_LOOKUP_MS),
 #      so that a computer that stands still for a while does not end one that is answered. The test CA and the copy are removed at the end of the run.
 #      Then the fresh run (run-fresh.sh, not with "record"): the app on a fresh database once more, for the first-run setup,
-#      the guide's files, the largest allowed request and the limits of an API key.
+#      the largest allowed request and the limits of an API key.
 #   7. phase H (#65 step 12): stops the app and runs hosting.sh, the front door records (hosting.mjs), with "record" too;
 #      it starts the app itself, on port 5051, once per setting.
 #   8. the direct run (#65 step 11, run-direct.sh): stops the app and compares or records the write area settings-network

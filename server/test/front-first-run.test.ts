@@ -10,7 +10,7 @@ const TO_SETUP = { status: 302, location: '/Auth/Setup', body: '' };
 const LEFT_ALONE = ['/Auth/Setup', '/auth/setup/', '/Auth/SetupX', '/%41uth/Setup', '/css/site.css', '/CSS/x', '/cssx', '/js/site.js', '/lib/a.js', '/library', '/i18n/de.js', '/fonts/Inter-latin.woff2', '/a/b.ico',
     '/a.ICO', '/manifest.webmanifest', '/Terminal.webmanifest', '/Offline', '/offline', '/health', '/Health'];
 const SENT_ON = ['/', '/Reports', '/Public', '/Auth/Login', '/Auth/Setu', '/x/Auth/Setup', '/i18n', '/i18nx', '/fonts', '/fontsx', '/Offline/', '/health/', '/manifest.webmanifest/', '/Error', '/api/local/status',
-    '/api/v1/consumables', '/language/de', '/guide/theme.css', '/nope', '/internal/health', '/.well-known/acme-challenge/x', '/x.icon', '/x/css', '/ico'];
+    '/api/v1/consumables', '/language/de', '/UserGuide', '/nope', '/internal/health', '/.well-known/acme-challenge/x', '/x.icon', '/x/css', '/ico'];
 
 test('without an account every path but those of the setup goes to the setup page, whatever the method', async (t) => {
     const file = signinDb(t);

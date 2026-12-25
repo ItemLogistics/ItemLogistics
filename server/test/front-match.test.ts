@@ -85,19 +85,18 @@ test('a broken escape and one that is no UTF-8 stay as they are', () => {
 });
 
 test('which entry wins: a literal, then a value, then a catch-all', () => {
-    assert.equal(ask('/GUIDE/INDEX.html'), '/guide/index.html > /guide/index.html');
-    assert.equal(ask('/guide'), '/guide/{**path} > /guide/');
-    assert.equal(ask('/guide//theme.css'), '/guide/{**path} > /guide//theme.css');
-    assert.equal(ask('/guide/favicon.svg/'), '/guide/{**path} > /guide/favicon.svg/');
-    assert.equal(ask('/guide/..%2finternal%2fhealth'), '/guide/{**path} > /guide/..%252finternal%252fhealth');
-    assert.equal(ask('/guide/%2e%2e/theme.css'), '404');
     assert.equal(ask('/api/vendors/search?q=a'), '/api/vendors/search > /api/vendors/search');
     assert.equal(ask('/api/docs/v1/openapi.json'), '/api/docs/v1/openapi.json > /api/docs/v1/openapi.json');
     assert.equal(ask('/API/Docs'), '/api/docs > /api/docs');
     assert.equal(ask('/api/docs/v1'), '/api/docs/{**file} > /api/docs/v1');
     assert.equal(ask('/api/docsx'), '404');
-    const own = matcher([route('GET', '/guide/{**path}'), route('GET', '/guide/{name}'), route('GET', '/guide/{id:int}'), route('GET', '/guide/{code}.js'), route('GET', '/guide/x')]);
-    for (const [path, pattern] of [['x', 'x'], ['a.js', '{code}.js'], ['7', '{id:int}'], ['a', '{name}'], ['a/b', '{**path}']]) assert.match(ask(`/guide/${path}`, 'GET', own), new RegExp(`^/guide/${RegExp.escape(pattern!)} > `), path);
+    assert.equal(ask('/api/docs//index.css'), '/api/docs/{**file} > /api/docs//index.css');
+    assert.equal(ask('/api/docs/index.css/'), '/api/docs/{**file} > /api/docs/index.css/');
+    assert.equal(ask('/api/docs/..%2finternal%2fhealth'), '/api/docs/{**file} > /api/docs/..%252finternal%252fhealth');
+    assert.equal(ask('/api/docs/%2e%2e/index.css'), '404');
+    for (const path of ['/guide', '/guide/', '/guide/index.html', '/guide/theme.css']) assert.equal(ask(path), '404', path);
+    const own = matcher(['{**file}', '{name}', '{id:int}', '{code}.js', 'x'].map((last) => route('GET', `/api/docs/${last}`)));
+    for (const [path, pattern] of [['x', 'x'], ['a.js', '{code}.js'], ['7', '{id:int}'], ['a', '{name}'], ['a/b', '{**file}']]) assert.match(ask(`/api/docs/${path}`, 'GET', own), new RegExp(`^/api/docs/${RegExp.escape(pattern!)} > `), path);
 });
 
 test('another method: 405 with the methods of the path, sorted', () => {
@@ -105,7 +104,7 @@ test('another method: 405 with the methods of the path, sorted', () => {
         ['OPTIONS', '/Reports', '405 GET, HEAD'], ['TRACE', '/Reports', '405 GET, HEAD'], ['POST', '/Reports', '405 GET, HEAD'], ['PATCH', '/Reports/Index', '405 GET, HEAD'],
         ['DELETE', '/Account', '405 GET, HEAD, POST'], ['GET', '/Auth/Logout', '405 POST'], ['HEAD', '/api/vendors/search', '405 GET'], ['PUT', '/api/vendors', '405 GET, POST'],
         ['DELETE', '/api/v1/consumables', '405 GET'], ['POST', '/api/local/status', '405 GET'], ['HEAD', '/health', '405 GET'], ['HEAD', '/api/docs/v1/openapi.json', '405 GET'],
-        ['HEAD', '/guide/theme.css', '405 GET'], ['HEAD', '/manifest.webmanifest', '405 GET'],
+        ['HEAD', '/manifest.webmanifest', '405 GET'],
         // The shape counts, not whether the value fits, unless a route of that shape takes the method
         ['HEAD', '/api/vendors/x', '405 DELETE, GET, PUT'], ['POST', '/api/vendors/x', '405 DELETE, GET, PUT'], ['PUT', '/api/vendors/x', '404'], ['DELETE', '/api/vendors/x', '404'],
         ['PUT', '/api/vendors/search', '405 GET'], ['PUT', '/i18n/x', '405 GET'],
@@ -125,11 +124,11 @@ test('HEAD for pages and the API page, every method for /Error, no 405 below the
 });
 
 test('the canonical path: the pattern as written, each value escaped once', () => {
-    const I = '/i18n/{code}.js', L = '/language/{code}', G = '/guide/{**path}';
+    const I = '/i18n/{code}.js', L = '/language/{code}', G = '/api/docs/{**file}';
     for (const [pattern, value, path] of [[I, 'de', '/i18n/de.js'], [I, 'DE', '/i18n/DE.js'], [L, 'a/b', '/language/a%2Fb'], [L, undefined, '/language/'], [L, '\u00e4 +?#', '/language/%C3%A4%20%2B%3F%23'],
-        [G, 'fonts/Inter-latin.woff2', '/guide/fonts/Inter-latin.woff2'], [G, undefined, '/guide/'], [G, '..\\x', '/guide/..%5Cx'], [G, '../x/./y', '/guide/%252E%252E/x/%252E/y'],
-        [G, 'favicon.svg/', '/guide/favicon.svg/'], [L, 'a%2Fb', '/language/a%252Fb'], [G, 'a%2Fb', '/guide/a%252Fb']] as const) {
-        const got = canonicalPath(pattern, value === undefined ? {} : { code: value, path: value });
+        [G, 'v1/a.css', '/api/docs/v1/a.css'], [G, undefined, '/api/docs/'], [G, '..\\x', '/api/docs/..%5Cx'], [G, '../x/./y', '/api/docs/%252E%252E/x/%252E/y'],
+        [G, 'index.css/', '/api/docs/index.css/'], [L, 'a%2Fb', '/language/a%252Fb'], [G, 'a%2Fb', '/api/docs/a%252Fb']] as const) {
+        const got = canonicalPath(pattern, value === undefined ? {} : { code: value, file: value });
         assert.equal(got, path);
         assert.equal(new URL(got, 'http://app.internal').pathname, path); // the inner request keeps it
     }
@@ -137,13 +136,13 @@ test('the canonical path: the pattern as written, each value escaped once', () =
 });
 
 test('a path in a link or a redirect', () => {
-    for (const [raw, shown] of [['/x%20y/%C3%A4%2Fz', '/x%20y/%C3%A4%2Fz'], ['/Re%70orts', '/Reports'], ['/a%ZZ', '/a%25ZZ'], ['/guide/..%2finternal', '/guide/..%2finternal'], ['/a"<\\b', '/a%22%3C%5Cb'],
+    for (const [raw, shown] of [['/x%20y/%C3%A4%2Fz', '/x%20y/%C3%A4%2Fz'], ['/Re%70orts', '/Reports'], ['/a%ZZ', '/a%25ZZ'], ['/x/..%2finternal', '/x/..%2finternal'], ['/a"<\\b', '/a%22%3C%5Cb'],
         ["/a!$&'()*+,:;=@~b", "/a!$&'()*+,:;=@~b"], ['', '']] as const) assert.equal(shownPath(raw), shown, raw);
 });
 
 test('a table that cannot be matched is refused at the start', () => {
-    for (const pattern of ['/internal/health', '/Internal/x', '/internal', 'relative', '/a/{code?}', '/a/{*rest}', '/a/{id:long}', '/a/{id:int?}', '/a/{x=1}', '/a/{{x}}', '/a/{**rest}', '/guide/{**rest}',
-        '/guide/x/{**path}', '/{**path}', '/Guide/{**path}', '/a/{x}{y}'])
+    for (const pattern of ['/internal/health', '/Internal/x', '/internal', 'relative', '/a/{code?}', '/a/{*rest}', '/a/{id:long}', '/a/{id:int?}', '/a/{x=1}', '/a/{{x}}', '/a/{**rest}', '/api/docs/{**rest}',
+        '/api/docs/x/{**file}', '/{**file}', '/API/docs/{**file}', '/guide/{**path}', '/a/{x}{y}'])
         assert.throws(() => matcher([route('GET', pattern)]), pattern);
     for (const [a, b] of [['/a', '/A'], ['/a/{x}', '/a/{y}'], ['/a/{x:int}/b', '/a/{y:int}/b']] as const) {
         assert.throws(() => matcher([route('GET', a), route('GET', b)]), /two entries for GET/);

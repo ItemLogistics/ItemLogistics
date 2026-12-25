@@ -41,13 +41,9 @@ export function readSources(folder: string): Source[] {
         .sort((a, b) => ordinal(a.file, b.file));
 }
 
-/** The pattern as the text of a Hono route: a parameter of any name, /guide/* for the catch-all. */
-function honoPath(pattern: string): string {
-    return pattern.split('/').map((segment) => {
-        if (/^\{\*\*/.test(segment)) return '\\*';
-        return segment.startsWith('{') ? ':\\w+' : escaped(segment);
-    }).join('/');
-}
+/** The pattern as the text of a Hono route: a parameter of any name. */
+const honoPath = (pattern: string): string =>
+    pattern.split('/').map((segment) => (segment.startsWith('{') ? ':\\w+' : escaped(segment))).join('/');
 
 /** The same, where a template literal may stand for any segment: `/api/inventory/${action}` */
 const templatePath = (pattern: string): string =>

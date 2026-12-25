@@ -31,7 +31,7 @@ test('HOSTING_STARTS and HOSTING_SKIP choose known names only', () => {
     const left = STARTS.flatMap(runs).map(c => recorded[c.key]);
     assert.equal(left.filter(r => r.headers && ('accept-ranges' in r.headers || 'x-swagger-ui-version' in r.headers || r.headers.etag)).length, 0);
     const names = new Set(runs('plain').map(c => `${c.group}/${c.name}`));
-    for (const name of ['paths/docs-openapi', 'paths/guide-file', 'methods/file-put', 'limits/body-largest', 'local/status']) assert.ok(names.has(name), name);
+    for (const name of ['paths/docs-openapi', 'paths/guide', 'methods/file-put', 'limits/body-largest', 'local/status']) assert.ok(names.has(name), name);
     for (const name of ['paths/docs-index', 'methods/file-head', 'methods/docs-head', 'limits/file-too-large', 'static/range']) assert.ok(!names.has(name), name);
     // Without "local" nothing is left that needs the restart or the local API itself
     const base = selection({ HOSTING_SKIP: 'static,local' }).runs('plain');

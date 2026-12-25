@@ -61,10 +61,8 @@ import { registerAccountPage } from './pages/account.ts';
 import { errorAnswer, registerErrorPage } from './pages/error-page.ts';
 import { registerNotFoundPage } from './pages/not-found.ts';
 import { registerOfflinePage } from './pages/offline.ts';
-import { NO_GUIDE, type Guide } from './modules/guide/files.ts';
 import { registerUserGuidePage } from './modules/guide/page.ts';
 import { NO_ZONES, type TimeZones } from './lib/time-zones.ts';
-import { registerGuideRoutes } from './modules/guide/routes.ts';
 
 export { CULTURE_HEADER, ROLES_HEADER } from './visitor.ts';
 export const KEY_HEADER = 'X-Internal-Key';
@@ -82,8 +80,6 @@ export interface AppOptions {
     readonly now?: () => number;
     /** The versions of the pages' scripts and style sheets (pages/assets.ts); without them, links have none. */
     readonly assets?: Assets | null;
-    /** The user guide's files (modules/guide/files.ts); without them, every /guide/ path answers 404. */
-    readonly guide?: Guide | null;
     /** The time zones of the setup page (lib/time-zones.ts); without them, only the device time zone. */
     readonly zones?: TimeZones;
     /** The sign-in pages' brake, hash turns, address rules, hashes and times (signin/pages/login.ts); the tests set some. */
@@ -167,7 +163,6 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerUpdateCheck(app, db, texts, host.app);
     registerLocalReset(app, db, signin, log, now);
     registerOfflinePage(app, texts);
-    registerGuideRoutes(app, options.guide ?? NO_GUIDE);
     registerHealth(app, db);
     registerErrorPage(app, pages);
     registerNotFoundPage(app, pages);
