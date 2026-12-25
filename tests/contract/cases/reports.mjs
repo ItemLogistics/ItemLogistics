@@ -17,5 +17,7 @@ export default [
         name: 'export-jobs-csv', module: 'jobs', path: '/Reports?handler=ExportJobsCsv&show=Returned', bytes: true,
         maskColumns: ['MinutesOut'],
     },
+    // Only while the audit history is off, as with it on the export is an entry: 404, and 403 for whoever is no admin
+    { name: 'export-audit-csv', module: 'audit', offOnly: true, path: '/Reports?handler=ExportAuditCsv' },
     { name: 'export-lost-csv', path: '/Reports?handler=ExportLostCsv', bytes: true },
 ];

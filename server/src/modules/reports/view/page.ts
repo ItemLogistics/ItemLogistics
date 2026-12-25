@@ -9,7 +9,7 @@ import { layout } from '../../../pages/layout/index.ts';
 import { sideList } from '../../../pages/side-list.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { ACTIVITY_LIMIT } from '../data/activity.ts';
-import type { ReportQuery } from '../query.ts';
+import { auditAsk, type ReportQuery } from '../query.ts';
 import { TABS, type Gates, type Tab } from '../tabs.ts';
 import { periodText } from './pagers.ts';
 
@@ -18,8 +18,9 @@ export const queryString = (values: Readonly<Record<string, string | null>>): st
     Object.entries(values).map(([name, value]) => `${urlEncode(name)}=${urlEncode(value ?? '')}`).join('&');
 
 /** The query of the export link: the file shows the same rows as the tab. */
-export function exportQuery({ tab, checkouts, jobs, lost }: ReportQuery): string {
+export function exportQuery({ tab, checkouts, jobs, lost, audit }: ReportQuery): string {
     const handler = tab.export;
+    if (handler === 'ExportAuditCsv') return queryString({ handler, ...auditAsk(audit) });
     if (handler === 'ExportJobsCsv')
         return queryString({ handler, client: jobs.client, job: jobs.jobNumber, item: jobs.item, show: jobs.show });
     if (handler === 'ExportCheckoutsCsv') return queryString({
@@ -43,10 +44,13 @@ function head(ctx: PageContext, query: ReportQuery, tabs: readonly Tab[], now: n
     <div>
         <a href="/Reports?${exportQuery(query)}" class="btn il-btn">
             <i class="bi bi-download" aria-hidden="true"></i>${tab.export === 'ExportCsv' ? t('Export inventory (CSV)') : t('Export CSV')}
-        </a>
+        </a>${tab.name === 'audit' ? html`
+        <a id="print-report" href="/Reports?${queryString({ tab: tab.name, ...auditAsk(query.audit), print: 'true' })}" class="btn il-btn">
+            <i class="bi bi-printer" aria-hidden="true"></i>${t('Print')}
+        </a>` : html`
         <button type="button" id="print-report" class="btn il-btn" onclick="printReport()">
             <i class="bi bi-printer" aria-hidden="true"></i>${t('Print')}
-        </button>
+        </button>`}
     </div>
 </div>
 

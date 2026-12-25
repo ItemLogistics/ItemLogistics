@@ -54,23 +54,31 @@ const BOM = Uint8Array.of(0xef, 0xbb, 0xbf);
 const utf8 = new TextEncoder();
 
 /**
- * The file as an answer. parts: its text in pieces that end at line ends, in order; each is encoded on its own and the
- * pieces are never joined, and the event loop is free before each is sent, so a large file never holds it for one long
- * step.
+ * The file as an answer. parts: its text in pieces that end at line ends, in order; each is encoded on its own when it is
+ * sent, unless it already is, and the pieces are never joined, and the event loop is free before each, so a large file never
+ * holds it for one long step nor is in memory twice. done: called when all of it is sent, or when the client has left.
  */
-export function csvDownload(c: Context, name: string, parts: readonly string[]): Response {
-    const chunks = [BOM, ...parts.filter((p) => p !== '').map((p) => utf8.encode(p))];
+export function csvDownload(c: Context, name: string, parts: readonly (string | Uint8Array)[], done: () => void = () => {}): Response {
+    const pieces = parts.filter((p) => p.length > 0);
     let next = 0;
     const body = new ReadableStream<Uint8Array>({
         async pull(controller) {
             await turn();
-            if (next < chunks.length) controller.enqueue(chunks[next++]!);
-            else controller.close();
+            if (next === 0) controller.enqueue(BOM.slice());
+            else if (next <= pieces.length) {
+                const piece = pieces[next - 1]!;
+                controller.enqueue(typeof piece === 'string' ? utf8.encode(piece) : piece);
+            } else {
+                controller.close();
+                done();
+            }
+            next++;
         },
+        cancel: done,
     });
     return c.body(body, 200, {
         'Content-Type': 'text/csv',
         'Content-Disposition': `attachment; filename=${name}; filename*=UTF-8''${name}`,
-        'Content-Length': String(chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0)),
+        'Content-Length': String(pieces.reduce((sum, p) => sum + Buffer.byteLength(p), BOM.length)),
     });
 }

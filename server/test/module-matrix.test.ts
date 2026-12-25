@@ -86,6 +86,8 @@ function usualStatus({ entry, target, handler }: Asked, role: Role): number {
     if (entry.pattern === '/api/scan/move/{requestId}' && role === 'Viewer') return 403; // checked by the route itself
     // A handler of the Settings page the role may not use leads to the sign-in page
     if (entry.pattern === '/Settings' && handler !== undefined && !GET_HANDLERS[handler]!.roles.includes(role!)) return 302;
+    // The file of the audit history is for an admin alone
+    if (handler === 'ExportAuditCsv' && role !== 'Admin') return 403;
     return ON[target] ?? 200;
 }
 /** Whether the visitor asks for it: without a sign-in only what is open, as the front lets nothing else through. */
@@ -131,9 +133,9 @@ async function matrix(t: { after(fn: () => void): void }) {
 
 const isPage = (res: Response): boolean => (res.headers.get('content-type') ?? '').startsWith('text/html');
 
-test('four handlers belong to a module (the routes: module-off.test.ts)', () => {
+test('five handlers belong to a module (the routes: module-off.test.ts)', () => {
     assert.deepEqual(HANDLER_MODULES, {
-        ExportJobsCsv: 'jobs', AddNumberTemplate: 'numbers', EditNumberTemplate: 'numbers', DeleteNumberTemplate: 'numbers',
+        ExportAuditCsv: 'audit', ExportJobsCsv: 'jobs', AddNumberTemplate: 'numbers', EditNumberTemplate: 'numbers', DeleteNumberTemplate: 'numbers',
     });
     const handlers = ROUTES.flatMap((r) => r.handlers ?? []);
     assert.deepEqual(Object.keys(HANDLER_MODULES).filter((name) => !handlers.includes(name)), []);
@@ -158,7 +160,7 @@ test('every page, tab and GET route with all modules on, all off, each alone off
                 if (leaks(body) && handler !== 'DownloadBackup') problems.push(`${at}: a stored secret`);
                 let wanted = usualStatus(asked, role);
                 const special = EXPECTED.find((e) => e.target.test(target) && off(e.module));
-                const gone = allowed(entry, role) && (off(entry.module) || off(HANDLER_MODULES[handler ?? '']));
+                const gone = allowed(entry, role) && (off(entry.module) || (wanted !== 403 && off(HANDLER_MODULES[handler ?? ''])));
                 if (special !== undefined) wanted = special.status;
                 else if (gone) wanted = 404;
                 if (res.status !== wanted) problems.push(`${at}: ${res.status} instead of ${wanted}`);

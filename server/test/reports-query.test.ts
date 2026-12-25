@@ -44,7 +44,7 @@ test('a tab the visitor does not have falls back to stock, whatever case it is w
 test('the tabs are in the order of the navigation, with their titles and exports', () => {
     assert.deepEqual(TABS.map((x) => x.name), ['stock', 'checkout', 'lost', 'inventory', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'audit', 'valuation', 'forecast', 'maintenance', 'jobs']);
     assert.deepEqual(TABS.filter((x) => x.export !== 'ExportCsv').map((x) => [x.name, x.export]),
-        [['checkout', 'ExportCheckoutsCsv'], ['lost', 'ExportLostCsv'], ['jobs', 'ExportJobsCsv']]);
+        [['checkout', 'ExportCheckoutsCsv'], ['lost', 'ExportLostCsv'], ['audit', 'ExportAuditCsv'], ['jobs', 'ExportJobsCsv']]);
     const titles = (lang: string, state: { onlyOut: boolean; writtenOff: boolean }): string[] => TABS.map((x) => x.title(textsOf(lang), state));
     assert.deepEqual(titles('en', { onlyOut: true, writtenOff: false }), ['Stock Levels Report', 'Checked Out Items', 'Lost Items Report', 'Take Inventory', 'Incomplete Kits',
         'Kit Reconciliation', 'Expiry Report', 'Barcode Sheet', 'Activity Log', 'Audit history', 'Inventory Valuation', 'Consumption Forecast', 'Maintenance Due Report', 'Jobs Report']);

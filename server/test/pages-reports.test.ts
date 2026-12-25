@@ -22,7 +22,7 @@ const KEY = 'reports-test-'.padEnd(43, 'k');
 // 23:30 UTC: already the next day in Berlin
 const NOW = Date.UTC(2026, 11, 21, 23, 30);
 const GATED = ['audit', 'cost', 'forecast', 'kits', 'maintenance', 'jobs'];
-const FILES = ['ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'];
+const FILES = ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'];
 
 interface Ask { readonly lang?: string; readonly roles?: string | null; readonly shell?: ShellOptions | null; readonly method?: string; readonly signal?: AbortSignal }
 function request(query: string, { lang = 'en', roles = 'Admin', shell: options = {}, method = 'GET', signal }: Ask = {}): Request {
@@ -100,7 +100,7 @@ test('the page has the recorded headers, its length, and HEAD has the same witho
     assert.deepEqual([res.headers.get('content-type'), res.headers.get('cache-control'), res.headers.get('x-frame-options')],
         ['text/html; charset=utf-8', recorded.cacheControl, 'SAMEORIGIN']);
     assert.equal(Number(res.headers.get('content-length')), Buffer.byteLength(await res.text()));
-    for (const query of ['', '?tab=activity', ...FILES.filter((f) => f !== 'ExportJobsCsv').map((f) => `?handler=${f}`)]) {
+    for (const query of ['', '?tab=activity', ...FILES.filter((f) => !['ExportAuditCsv', 'ExportJobsCsv'].includes(f)).map((f) => `?handler=${f}`)]) {
         const [head, full] = [await get(query, { method: 'HEAD' }), await get(query)];
         assert.deepEqual([head.status, await head.text(), [...head.headers.keys()]], [200, '', [...full.headers.keys()]], query);
     }

@@ -8,6 +8,7 @@
 "POST /Auth/Setup": "rows",
 "POST /Clients": "none: without the import the page answers 404",
 "POST /Clients?handler=ImportCsv": "rows",
+"GET /Reports?handler=ExportAuditCsv": "event",
 "GET /Reports?handler=ExportCheckoutsCsv": "event",
 "GET /Reports?handler=ExportCsv": "event",
 "GET /Reports?handler=ExportJobsCsv": "event",

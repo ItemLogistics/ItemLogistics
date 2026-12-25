@@ -5,6 +5,9 @@ function printReport() {
     window.print();
 }
 
+// The audit history as it is printed: a page of its own that has all the entries (view/audit.ts). Its times are written by then.
+if (document.querySelector('.il-sheet[data-print]')) window.addEventListener('load', printReport);
+
 // How many of the rows are shown, in what the list is of
 function shownOf(shown, all) {
     return {

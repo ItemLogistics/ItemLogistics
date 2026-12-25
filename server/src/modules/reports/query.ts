@@ -9,7 +9,7 @@ import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { addDays } from '../../lib/zone.ts';
 import { KINDS } from '../audit/kinds.ts';
 import { FROMS, type By } from '../audit/read.ts';
-import type { HistoryQuery } from '../audit/report.ts';
+import { REFUSALS, type HistoryQuery } from '../audit/report.ts';
 import type { CheckoutFilter } from './data/checkout-list.ts';
 import type { JobFilter } from './data/jobs.ts';
 import { tabOf, type Gates, type Tab } from './tabs.ts';
@@ -82,7 +82,14 @@ function audit(url: string): HistoryQuery {
     return {
         ...days(url), by: by(joined(url, 'user')), kind: KINDS.find((kind) => exact(url, 'kind', kind)) ?? null, origin: FROMS.find((from) => exact(url, 'origin', from)) ?? null,
         item: emptied ? null : id('item'), find, batch: id('batch'), before: id('before'), after: id('after'),
+        print: exact(url, 'print', 'true'), refused: REFUSALS.find((refusal) => exact(url, 'refused', refusal)) ?? null,
     };
+}
+export const byKey = (who: By | null): string | null => (who === null ? null : who === 'server' ? who : 'key' in who ? `key-${who.key}` : String(who.account));
+/** The keys of an address that asks for the same entries: only what is set. */
+export function auditAsk({ from, to, by: who, kind, origin, item, find, batch }: HistoryQuery): Record<string, string> {
+    const asked = batch !== null ? { batch: String(batch) } : { from, to, user: byKey(who), kind, origin, item: item === null ? null : String(item), find };
+    return Object.fromEntries(Object.entries(asked).filter((entry): entry is [string, string] => entry[1] !== null));
 }
 
 /** today: the day in the site's time zone. */

@@ -30,6 +30,7 @@ export const AUDIT_ROUTES = JSON.parse(readFileSync(new URL('../audit-routes.jso
 
 /** The routes that no case of this run brings as far as an entry, and the test that does. */
 export const TOLD_ELSEWHERE = {
+    'GET /Reports?handler=ExportAuditCsv': 'only phase A sends it, while the history is off: server/test/audit-events.test.ts',
     'GET /Settings?handler=DownloadBackup': 'only phase A sends it, which this run leaves out: server/test/audit-events.test.ts',
     'POST /Auth/Setup': 'refused once there is an account: server/test/audit-events-signin.test.ts',
     'POST /api/admin/restart': 'restarts the app: server/test/audit-events.test.ts',
