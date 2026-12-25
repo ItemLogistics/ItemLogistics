@@ -1,9 +1,9 @@
-// The keys the updater trusts: the two slots of trusted-keys.ts, plus test keys that only a test build carries
-// (docs/update-signing.md). Every build replaces __TEST_UPDATE_KEYS__ with a constant: `npm run build:update` with
+// The keys the updater and the server trust: the two slots of trusted-keys.ts, plus test keys that only a test build carries
+// (docs/update-signing.md). Every build replaces __TEST_UPDATE_KEYS__ with a constant: `npm run build` with
 // undefined, so a normal bundle has no such name left to look up and a global of that name set before it runs
 // changes nothing; a test build (TEST_UPDATE_KEYS for package-linux.sh) defines it again with its keys, and esbuild
 // takes the last definition. Only the tests, which run these sources unbundled, see a global. Test key ids start
-// with "test-", so the release check (.forgejo/scripts/check-trusted-keys.mjs) and `update.mjs keys` show such a
+// with "test-", so the release check (.forgejo/scripts/check-trusted-keys.mjs) and `keys` of update.mjs and server.mjs show such a
 // build at once.
 import { createHash, createPublicKey, type KeyObject } from 'node:crypto';
 import { TRUSTED_KEYS } from './trusted-keys.ts';
@@ -100,7 +100,7 @@ export function parseTrustedKeysSource(text: string): typeof TRUSTED_KEYS {
 
 let builtIn: TrustedKey[] | undefined;
 
-/** The keys compiled into this updater: the slots, then the test keys of a test build. */
+/** The keys compiled into this program: the slots, then the test keys of a test build. */
 export function builtInKeys(): TrustedKey[] {
     builtIn ??= makeKeys([
         ...slotEntries(TRUSTED_KEYS),
@@ -108,5 +108,9 @@ export function builtInKeys(): TrustedKey[] {
     ]);
     return builtIn;
 }
+
+/** `keys` of the updater and of the server: one JSON line for each key, which the release check reads. */
+export const keyLines = (keys: readonly TrustedKey[]): string[] =>
+    keys.map(({ keyId, slot, fingerprint }) => JSON.stringify({ keyId, slot, fingerprint }));
 
 export const isTestBuild = (keys: readonly TrustedKey[] = builtInKeys()): boolean => keys.some((k) => k.slot === 'test');

@@ -3,9 +3,8 @@
 // condition and proves nothing alone.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { isIPv4 } from 'node:net';
 import { join } from 'node:path';
-import { ipv6Bytes } from '../signin/address.ts';
+import { isLoopback } from '../lib/loopback.ts';
 
 export const LOCAL_KEY_HEADER = 'X-Local-Secret';
 export const LOCAL_KEY_FILE = 'local-api.key';
@@ -18,15 +17,6 @@ export function readLocalKey(dataDir: string): string | null {
     } catch {
         return null;
     }
-}
-
-/** IPAddress.IsLoopback: 127.0.0.0/8, ::1 and ::ffff:127.0.0.1; an address with a zone is none. */
-function isLoopback(address: string): boolean {
-    if (isIPv4(address)) return address.startsWith('127.');
-    const bytes = address.includes('%') ? null : ipv6Bytes(address);
-    if (bytes === null) return false;
-    const hex = Buffer.from(bytes).toString('hex');
-    return hex === '1'.padStart(32, '0') || hex === 'ffff7f000001'.padStart(32, '0');
 }
 
 const hash = (text: string): Buffer => createHash('sha256').update(text, 'utf8').digest();

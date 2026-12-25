@@ -14,6 +14,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { serve } from '@hono/node-server';
 import { readNote } from '../src/db/audit-head-file.ts';
+import { take } from '../src/hosting/busy.ts';
 import { failed } from '../src/modules/settings/answer.ts';
 import { databaseHandlers, databaseTabFor, MAX_BACKUP_BYTES, type DatabaseParts } from '../src/modules/settings/database.ts';
 import { TABS } from '../src/modules/settings/tabs.ts';
@@ -352,6 +353,18 @@ test('two at once: the second is refused at once, and the next one after it is n
     assert.equal(where(await s.send(upload, { lang: 'de' })), said('Gerade wird schon eine Sicherung eingespielt. Bitte erneut versuchen, wenn das fertig ist.'));
     go();
     assert.match(where(await first)!, /The%20data%20was%20restored/);
+    assert.match(where(await s.send(upload))!, /The%20data%20was%20restored/);
+});
+
+test('during an update from the browser no restore begins, and nothing of it is read', async (t) => {
+    const s = database(t), upload = readFileSync(backupOf(s.file)), release = take('update')!;
+    try {
+        assert.equal(where(await s.send(upload)), said('Another update or restore is under way. Try again when it is done.'));
+        assert.equal(where(await s.send(upload, { lang: 'de' })), said('Es läuft bereits ein anderes Update oder eine Wiederherstellung. Danach erneut versuchen.'));
+        assert.deepEqual(s.left(), []);
+    } finally {
+        release();
+    }
     assert.match(where(await s.send(upload))!, /The%20data%20was%20restored/);
 });
 

@@ -5,11 +5,11 @@ import { test } from 'node:test';
 import { MAIN } from './db-helpers.ts';
 
 test('start takes no argument; an unknown command, also one of an earlier version, and none are usage errors', () => {
-    for (const args of [['start', '--db'], ['start', ''], ['serve'], ['serve', '--db', '/x.db'], ['Start'], []]) {
+    for (const args of [['start', '--db'], ['start', ''], ['serve'], ['serve', '--db', '/x.db'], ['Start'], ['keys', 'x'], []]) {
         const run = spawnSync(process.execPath, [MAIN, ...args], { encoding: 'utf8', input: '', timeout: 60_000 });
         assert.deepEqual([run.status, run.stdout], [2, ''], args.join(' '));
         assert.match(run.stderr, /^usage: node server\.mjs start /);
-        for (const command of ['https', 'migrate', 'restore|backup', 'notify', 'audit check --db <file>'])
+        for (const command of ['https', 'migrate', 'restore|backup', 'notify', 'audit check --db <file>', 'keys'])
             assert.ok(run.stderr.includes(`node server.mjs ${command} `), command);
     }
 });

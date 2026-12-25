@@ -23,6 +23,7 @@ import { removeTunnelFiles, reportTunnelAddress } from '../hosting/old-tunnel-fi
 import { readyMessage } from '../hosting/ready.ts';
 import { redirectToHttps } from '../hosting/redirects.ts';
 import { HTTPS_OFF, loadHttpsSettings } from '../hosting/settings.ts';
+import { updaterRoot, updaterState, type UpdaterState } from '../hosting/updater.ts';
 import type { AppInfo } from '../lib/app-info.ts';
 import { ownTimeZones, type TimeZones } from '../lib/time-zones.ts';
 import { errorText, log } from '../log.ts';
@@ -78,10 +79,10 @@ function giveUp(message: string, error?: unknown): Promise<never> {
 }
 
 /** The first line: what the server runs with. No setting here is secret. */
-function sayStart({ info, database, proxy, development }: FrontConfig): void {
+function sayStart({ info, database, proxy, development }: FrontConfig, updates: UpdaterState): void {
     log('info', 'starting', {
         version: info.version, node: process.version, pid: process.pid, database, port: info.httpPort, development,
-        proxy: proxy.enabled, redirectToTls: proxy.redirectToTls, trustedProxies: proxy.trusted.length, supervised: info.supervised,
+        proxy: proxy.enabled, redirectToTls: proxy.redirectToTls, trustedProxies: proxy.trusted.length, supervised: info.supervised, updates,
     });
 }
 
@@ -112,7 +113,9 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     // Taken out of the environment before any other program is started
     const ready = readyMessage(env, log);
     openLogFile({ env, dataDir: config.dataDir });
-    sayStart(config);
+    const root = updaterRoot(env);
+    const updates = (): UpdaterState => updaterState({ version: config.info.version, entry }, root);
+    sayStart(config, updates());
     if (removed.length > 0) warn('NODE_* variables are set for the server; no program it starts gets them', { names: removed.join(', ') });
 
     let files: Files;
@@ -141,7 +144,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     const key = randomBytes(32).toString('base64url');
     const app = createApp(key, files.texts, log, {
         sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets: files.assets,
-        zones: files.zones, signin: { failures: parts.failures }, host: hostOf(config.info, tls),
+        zones: files.zones, signin: { failures: parts.failures }, host: { ...hostOf(config.info, tls), updates },
     });
     const front = createFront({
         info: config.info, sessions: parts.sessions, db: parts.db, texts: files.texts, log, proxy: config.proxy, commit: config.commit,

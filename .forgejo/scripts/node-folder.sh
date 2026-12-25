@@ -12,8 +12,8 @@
 #   texts/<code>.json   the translations of this same commit; those of single modules are in server.mjs
 #   api-docs/           the page of the Public API's document, server/api-docs/ as it is (#65 step 12c)
 #   zones.json          the time zones a site can choose, server/data/zones.json as it is (#65 step 12g)
-# TEST_UPDATE_KEYS="test-<name>:<base64 public key> ..." makes a test build whose updater also trusts these test keys
-# (docs/update-signing.md); release.yml refuses such a build. Without it the updater trusts only
+# TEST_UPDATE_KEYS="test-<name>:<base64 public key> ..." makes a test build whose updater and server also trust these test keys
+# (docs/update-signing.md); release.yml refuses such a build. Without it both trust only
 # server/src/update/trusted-keys.ts.
 # The bundle is built with the pinned linux-x64 Node from a copy of server/ (the working copy's node_modules and dist/
 # stay as they are), so the Node of the machine that runs this plays no part. linux-x64 is the only target; it is
@@ -49,10 +49,12 @@ mkdir "$tmp/server"
 cp -R server/package.json server/package-lock.json server/.npmrc server/tsconfig.json server/src "$tmp/server/"
 (cd "$tmp/server" && PATH="$node_dir/bin:$PATH" && export PATH && npm ci --no-audit && npm run build) >&2
 if [ -n "$test_keys" ]; then
-  # build:update defines __TEST_UPDATE_KEYS__ as undefined; this second define comes later, and esbuild takes the last.
+  # Both builds define __TEST_UPDATE_KEYS__ as undefined; this second define comes later, and esbuild takes the last.
   # $test_keys passed the pattern above: no quote or backslash can reach the define.
   (cd "$tmp/server" && PATH="$node_dir/bin:$PATH" && export PATH \
-    && npm run build:update -- "--define:__TEST_UPDATE_KEYS__=\"$(echo $test_keys)\"") >&2
+    && for bundle in build:server build:update; do
+      npm run "$bundle" -- "--define:__TEST_UPDATE_KEYS__=\"$(echo $test_keys)\"" || exit 1
+    done) >&2
 fi
 
 source="$node_dir/bin/node"
@@ -72,8 +74,11 @@ bundle_size=$(wc -c <"$dir/server.mjs")
 # bundled file with a comment line naming its path). It runs with an empty environment, as the wrappers start it.
 grep -q 'node_modules' "$dir/update.mjs" && fail "$dir/update.mjs carries third-party code"
 keys=$(env -i "$dir/$program" "$dir/update.mjs" keys 2>/dev/null) || fail "$dir/update.mjs does not run under env -i"
+# The server checks a signature before root does, so it has to trust the same keys.
+server_keys=$(env -i "$dir/$program" "$dir/server.mjs" keys 2>/dev/null) || fail "$dir/server.mjs does not list its keys"
+[ "$server_keys" = "$keys" ] || fail "$dir/server.mjs trusts other keys than $dir/update.mjs"
 if [ -n "$test_keys" ]; then
   printf '%s\n' "$keys" | grep -q '"slot":"test"' || fail "$dir/update.mjs lacks the test keys"
-  echo "[node-folder] TEST BUILD: update.mjs trusts the test keys of TEST_UPDATE_KEYS; never release it" >&2
+  echo "[node-folder] TEST BUILD: update.mjs and server.mjs trust the test keys of TEST_UPDATE_KEYS; never release it" >&2
 fi
 echo "[node-folder] $dir: Node v$node_version ($target) as $program, server.mjs ($bundle_size bytes), update.mjs, texts, api-docs, zones.json" >&2

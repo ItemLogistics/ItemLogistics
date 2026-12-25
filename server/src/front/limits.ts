@@ -76,9 +76,10 @@ export async function nextPiece(
     }
 }
 
-/** The field `upload` of a route entry: the one handler that takes a large file, for these roles. */
+/** The field `upload` of a route entry: what takes a large file, for these roles. */
 export interface Upload {
-    readonly handler: string;
+    /** Left out: the whole route */
+    readonly handler?: string;
     readonly roles: string;
     readonly maxBody: number;
 }
@@ -112,12 +113,17 @@ export function checkHead(incoming: IncomingMessage): Response | null {
     return null;
 }
 
-/** The limits of the matched route: those of its upload for its handler (?handler=) and a visitor with its role, else the usual ones. */
+/**
+ * The limits of the matched route: those of its upload for a visitor with its role, and only for its handler (?handler=) when it names
+ * one, else the usual ones.
+ */
 export function bodyLimits(entry: RouteEntry & { readonly upload?: Upload }, query: string, roles: readonly string[] | null): BodyLimits {
     const { upload } = entry;
     if (upload === undefined || roles === null || !upload.roles.split(',').some((role) => roles.includes(role))) return BODY_LIMITS;
+    const large: BodyLimits = { max: upload.maxBody, clock: null };
+    if (upload.handler === undefined) return large;
     const handler = queryValues(query, 'handler')[0];
-    return handler !== undefined && equalsIgnoreCase(handler, upload.handler) ? { max: upload.maxBody, clock: null } : BODY_LIMITS;
+    return handler !== undefined && equalsIgnoreCase(handler, upload.handler) ? large : BODY_LIMITS;
 }
 
 /**

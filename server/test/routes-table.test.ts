@@ -61,10 +61,11 @@ test('every route of the app is in the table but the page "not found": there is 
     assert.equal(appRoutes.length, ROUTES.length - EXTRA.length + 1);
 });
 
-test('an upload names a handler of its own page and only roles the entry lets in', () => {
+test('an upload names a handler of its own page, or none for the whole route, and only roles the entry lets in', () => {
     for (const { method, pattern, roles, handlers, upload } of ROUTES.filter((r) => r.upload !== undefined)) {
         assert.equal(method, 'POST', `${pattern}: only a body has the limits of an upload`);
-        assert.ok(handlers?.includes(upload!.handler), `${method} ${pattern}: ${upload!.handler}`);
+        const { handler } = upload!;
+        assert.ok(handler === undefined ? handlers === undefined : handlers?.includes(handler), `${method} ${pattern}: ${handler}`);
         assert.deepEqual(upload!.roles.split(',').filter((r) => !(roles === '*' ? ROLE_NAMES : (roles ?? '').split(',')).includes(r)), [], pattern);
         assert.ok(Number.isSafeInteger(upload!.maxBody) && upload!.maxBody > 0, pattern);
     }

@@ -157,6 +157,12 @@ test('the upload entry has its own limit, for its handler and its roles, and no 
     for (const query of ['?handler=RestoreBackup', '?a=1&HANDLER=restorebackup']) assert.deepEqual(bodyLimits(entry, query, ['Admin']), large, query);
     for (const [query, roles] of [['?handler=RestoreBackup', ['Viewer']], ['?handler=RestoreBackup', null], ['?handler=RestoreBackup', []], ['?handler=Other', ['Admin']], ['', ['Admin']],
         ['?handler=Other&handler=RestoreBackup', ['Admin']]] as const) assert.equal(bodyLimits(entry, query, roles), BODY_LIMITS, `${query} ${roles}`);
+    // Without a handler the whole route, still for its roles only
+    const route = { method: 'POST', pattern: '/api/x', roles: 'Admin,Viewer', upload: { roles: 'Admin', maxBody: 4_294_967_296 } } as const;
+    for (const query of ['', '?handler=Other']) {
+        assert.deepEqual(bodyLimits(route, query, ['Viewer', 'Admin']), large, query);
+        for (const roles of [['Viewer'], [], null]) assert.equal(bodyLimits(route, query, roles), BODY_LIMITS, `${query} ${roles}`);
+    }
     const { upload: _, ...plain } = entry;
     assert.equal(bodyLimits(plain, '?handler=RestoreBackup', ['Admin']), BODY_LIMITS);
     // Over the usual size and slower than the usual rate

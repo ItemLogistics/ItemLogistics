@@ -90,14 +90,17 @@ function certificateForm(v: View, uploaded: boolean): Html {
                         <button type="button" class="btn il-btn il-btn-risk" onclick="clearHttpsCert()">
                             <i class="bi bi-trash" aria-hidden="true"></i>${t('Remove Certificate')}
                         </button>` : ''}${v.deps.app.supervised ? html`
-                        <button type="button" class="btn il-btn" onclick="restartService()">
-                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>${t('Restart Service')}
-                        </button>
-                        <span id="restart-status" class="small text-muted" role="status"></span>` : ''}
+                        ${restartButton(t)}` : ''}
                     </div>
                     ${tokenField(v.raw)}
                 </form>`;
 }
+
+/** The button of wwwroot/js/settings-network.js and the place of its answer: only where systemd starts the server again. */
+export const restartButton = (t: Translate): Html => html`<button type="button" class="btn il-btn" onclick="restartService()">
+                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>${t('Restart Service')}
+                        </button>
+                        <span id="restart-status" class="small text-muted" role="status"></span>`;
 
 export function httpsCard(v: View): Html {
     const { t, THtml } = v.ctx.texts;
