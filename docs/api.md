@@ -25,6 +25,18 @@ events of a checkout, a return, a loss, a find and a write-off have `serialNumbe
 piece. Without it they are the same as before. Entering or removing a serial number sends `item.updated` only when the
 quantity changes with it.
 
+## Parts in machines
+
+A part that is installed in a machine is reported as `item.checkout`, and as `item.checkin` when it is taken out, so that
+the stock of a receiver stays right. `checkedOutBy` is then the machine, for example `Laptop T14 (S/N 5CG123)`, and
+`installedIn` has the same text. It is the name the machine had when the part was installed, also in the later events of that
+part, so they still belong together after the machine got another name or number. A part that goes from one machine into another sends both. `item.lost`, `item.found`
+and `item.writtenoff` have `installedIn` too when they are about a part in a machine. Without it they are about a loan, as before.
+A part that is taken out and put into check has `inCheck` with the name of the check place, like any other return.
+
+This is about reusable items. A consumable that is installed is used up: it sends `item.consumed`, without `installedIn` and with
+the machine only in `notes`, and nothing when it is taken out, as it does not come back into stock.
+
 ## Health check and other addresses
 
 `GET /health` answers `Healthy` (200) when the database answers, else 503. Every other `/api/*` route belongs to the app's own pages and is not a stable interface.

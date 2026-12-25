@@ -36,6 +36,16 @@ test('each notice gives its line, in both languages; a row without a quantity co
         [row('checkin', { item: 'Drill (S/N FXC)', by: 'Sam', quantity: 1, check: 'Returns' }), ['checkin: Sam returned 1x Drill (S/N FXC) (in check: Returns)'],
             ['checkin: Sam hat 1x Drill (S/N FXC) zurückgegeben (in Prüfung: Returns)']],
         [row('lost', { item: 'Drill (S/N FXC)', by: 'Sam', quantity: 1 }), ['lost: 1x Drill (S/N FXC) marked as lost, last with Sam'], ['lost: 1x Drill (S/N FXC) als verloren gemeldet, zuletzt bei Sam']],
+        // A part of a machine (#11)
+        [row('checkout', { item: 'RAM', by: 'alex', client: null, quantity: 4, machine: 'PC (S/N 1)' }), ['checkout: alex installed 4x RAM in PC (S/N 1)'], ['checkout: alex hat 4x RAM in PC (S/N 1) eingebaut']],
+        [row('checkin', { item: 'RAM', by: 'alex', quantity: 2, machine: 'PC (S/N 1)' }), ['checkin: alex took 2x RAM out of PC (S/N 1)'], ['checkin: alex hat 2x RAM aus PC (S/N 1) ausgebaut']],
+        [row('checkin', { item: 'RAM', by: 'alex', quantity: 2, check: 'Returns', machine: 'PC (S/N 1)' }), ['checkin: alex took 2x RAM out of PC (S/N 1) (in check: Returns)'],
+            ['checkin: alex hat 2x RAM aus PC (S/N 1) ausgebaut (in Prüfung: Returns)']],
+        [row('lost', { item: 'RAM', by: 'PC (S/N 1)', quantity: 1, machine: 'PC (S/N 1)' }), ['lost: 1x RAM marked as lost, last installed in PC (S/N 1)'],
+            ['lost: 1x RAM als verloren gemeldet, zuletzt eingebaut in PC (S/N 1)']],
+        [row('batch', { pushes: [{ out: false, item: 'RAM', who: 'Sam', quantity: 1 }, { out: true, item: 'RAM', who: 'alex', quantity: 1, machine: 'PC (S/N 1)' }, { out: false, item: 'Disk', who: 'alex', quantity: 1, machine: 'PC (S/N 1)' }] }),
+            ['checkin: Sam returned 1x RAM', 'checkout: alex installed 1x RAM in PC (S/N 1)', 'checkin: alex took 1x Disk out of PC (S/N 1)'],
+            ['checkin: Sam hat 1x RAM zurückgegeben', 'checkout: alex hat 1x RAM in PC (S/N 1) eingebaut', 'checkin: alex hat 1x Disk aus PC (S/N 1) ausgebaut']],
         [row('batch', { pushes: [] }), [], []],
         [row('checkout', { item: null, by: 'Sam\r\nKim\u2028Lee', client: null, quantity: 1 }), ['checkout: Sam Kim Lee checked out 1x '], ['checkout: Sam Kim Lee hat 1x  ausgeliehen']],
         [row('checkout', { item: '{0} {9} }', by: '{1}', client: null, quantity: 1 }), ['checkout: {1} checked out 1x {0} {9} }'], ['checkout: {1} hat 1x {0} {9} } ausgeliehen']],
@@ -56,7 +66,7 @@ test('a name of more than 200 characters is cut, in the lines and in the summary
 test('a notice that cannot be read is a bad row', () => {
     for (const r of [row('checkout', 'no json'), row('checkout', '[]'), row('checkout', 'null'), row('checkout', { by: 'Sam' }), row('checkout', { item: 'x', by: 'y', quantity: '3' }),
         row('checkout', { item: 'x', by: 'y', quantity: 1.5 }), row('batch', {}), row('batch', { pushes: [1] }), row('batch', { pushes: [{ item: 'x' }] }),
-        row('lowstock', { item: 'x', available: 1, minimum: 2 }), row('renamed', {}), row('checkout', '', { Payload: null })])
+        row('checkin', { item: 'x', by: 'y', machine: 1 }), row('lowstock', { item: 'x', available: 1, minimum: 2 }), row('renamed', {}), row('checkout', '', { Payload: null })])
         assert.throws(() => noticeLines(r, EN.t), BadRow, `${r.Name} ${r.Payload}`);
 });
 

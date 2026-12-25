@@ -10,6 +10,7 @@
 // The rows of a list say what the page saw before any of them was booked. So what a row means follows from the item as it was
 // then (Before), not from the rows before it: neither what they brought back nor what they put into check counts, and parts stay
 // with a client or not as the machine they are in was with one then.
+import type { Db } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
 import { groupWithout, intoCheck, namedGroup, openGroups, tooMany, type Group } from './check.ts';
 import { marksOf } from './check-places.ts';
@@ -18,10 +19,10 @@ import { refuseCircle } from './install.ts';
 import { setUnitPlace, type Place } from './item-location.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
-import { sameMachine, type Machine, type Where } from './machines.ts';
+import { sameMachine, type Machine, type MachineRef, type Where } from './machines.ts';
 import { checkIn, checkOut } from './records.ts';
 import { linkUnit, notOnShelf, pieceOf, refuseUnlessFree, refuseUnlessTakeable } from './unit-write.ts';
-import { itemText, lastBack, maybeOut, openRecordOf, pieceCounts, stillOutSince, unitById, type Unit } from './units.ts';
+import { certainlyThere, itemText, lastBack, maybeOut, openRecordOf, pieceCounts, stillOutSince, unitById, type Unit } from './units.ts';
 
 /** The part of a row that says which piece is meant and where it was. */
 export interface UnitRow {
@@ -41,10 +42,13 @@ export interface Before {
 }
 
 interface FreePiece {
+    readonly id: number;
     /** When it last came back (lastBack) */
     readonly back: string | null;
     /** The groups without a number its row may mean; none: it was on the shelf. */
     readonly meant: readonly Group[];
+    /** Whether a row that names no place takes it from the shelf when it goes into a machine (divide). */
+    readonly shelf: boolean;
 }
 
 /** The rows of a list about the same item, as far as they say which pieces they mean. */
@@ -56,19 +60,56 @@ function unnamed(groups: readonly Group[], available: number): readonly Group[] 
     return others.length > 0 || available >= 1 ? others : groups;
 }
 
-/** null: the item has no piece with a serial number, and its rows are booked one after the other, as ever. */
-export function beforeList({ db }: StockChange, itemId: number, rows: PieceRows, at: Where): Before | null {
+/** null: the item has no piece with a serial number, and its rows are booked one after the other, as ever. into: the machine the list goes into, if any. */
+export function beforeList({ db }: StockChange, itemId: number, rows: PieceRows, at: Where, into: MachineRef | null = null): Before | null {
     const item = itemById(db, itemId);
     if (item === null || pieceCounts(db, item) === null) return null;
     const available = availableOf(item), groups = openGroups(db, itemId, at), without = groups.filter(groupWithout), free = new Map<number, FreePiece>();
+    const named: FreePiece[] = [], unsaid: FreePiece[] = [];
     for (const { unitId, recordId } of rows) {
         const piece = unitId === null ? null : unitById(db, unitId);
         if (piece === null || openRecordOf(db, piece.id) !== null) continue;
         const back = lastBack(db, piece.id), mayBeIn = (g: Group): boolean => g.records.some((r) => fits(back, r));
-        free.set(piece.id, { back, meant: recordId !== null ? without.filter((g) => g.records.some((r) => r.id === recordId))
-            : available >= 1 && !maybeOut(db, piece) ? [] : unnamed(without.filter(mayBeIn), available) });
+        const row: FreePiece = { id: piece.id, back, shelf: recordId === 0, meant: recordId !== null ? without.filter((g) => g.records.some((r) => r.id === recordId))
+            : available >= 1 && !maybeOut(db, piece) ? [] : unnamed(without.filter(mayBeIn), available) };
+        free.set(piece.id, row);
+        (recordId !== null ? named : unsaid).push(row);
     }
+    if (into !== null) for (const piece of divide(db, item, without, into, named, unsaid)) free.set(piece.id, piece);
     return { available, groups, at, free };
+}
+
+/** The one group a free piece can be from when it is not on the shelf; those in this machine and those that stay with a client are none. */
+function onlyOther(without: readonly Group[], { back }: Pick<FreePiece, 'back'>, into: MachineRef): Group | null {
+    const [only, ...more] = without.filter((g) => !g.stays && !sameMachine(g.machine, into) && g.records.some((r) => fits(back, r)));
+    return only !== undefined && more.length === 0 ? only : null;
+}
+
+/**
+ * Which of the free pieces of a list come from the shelf, and which from the only place they can have been out at, when they go into a
+ * machine and their rows do not say it. The shelf comes first, but only as far as it is not certainly other pieces that lie there. It
+ * is given to those that are certainly there, then to those with no such place, then to the rest. So the order of the rows makes no
+ * difference. named: the pieces whose rows say where they were.
+ */
+function divide(db: Db, item: StockItem, without: readonly Group[], into: MachineRef, named: readonly FreePiece[], unsaid: readonly FreePiece[]): FreePiece[] {
+    if (unsaid.length === 0) return [];
+    const there = certainlyThere(db, item.id), said = named.filter((piece) => piece.shelf), certain = unsaid.filter((piece) => there.has(piece.id));
+    // Those that came back last have the fewest records to be from, so they choose first
+    const order = [...named, ...unsaid].filter((piece) => !there.has(piece.id)).sort((a, b) => laterBack(a.back, b.back) || a.id - b.id);
+    const left = new Map(without.flatMap((g) => g.records.map((r) => [r.id, r.quantity]))), only = new Map<number, Group>();
+    for (const piece of order) {
+        const group = named.includes(piece) ? piece.meant[0] ?? null : onlyOther(without, piece, into);
+        const record = group?.records.find((r) => left.get(r.id)! > 0 && fits(piece.back, r));
+        if (record === undefined) continue;
+        left.set(record.id, left.get(record.id)! - 1);
+        only.set(piece.id, group!);
+    }
+    const others = order.filter((piece) => unsaid.includes(piece)), first = [...certain, ...others.filter(({ id }) => !only.has(id)), ...others.filter(({ id }) => only.has(id))];
+    const room = availableOf(item) - said.length, unknown = availableOf(item) + item.maintenance - there.size - said.filter(({ id }) => !there.has(id)).length;
+    return first.map((piece, i) => {
+        const shelf = i < Math.min(room, certain.length + Math.max(0, unknown)), group = only.get(piece.id);
+        return { ...piece, shelf, meant: shelf ? [] : group === undefined ? piece.meant : [group] };
+    });
 }
 
 /** The pieces on the shelf that were there before the list; those its rows brought back do not count. */
@@ -120,6 +161,8 @@ export function takeUnit(change: StockChange, item: StockItem, row: UnitRow, { p
 
 /** Whether a free piece can be the one of a record: it did not come back since the loan began. */
 const fits = (back: string | null, record: RecordRow): boolean => stillOutSince(back, record.checkedOutAt);
+/** Sorts those that came back last first; never is the earliest. */
+const laterBack = (a: string | null, b: string | null): number => (a === b ? 0 : (a ?? '') > (b ?? '') ? -1 : 1);
 
 /** Which of the pieces out without a number a free one was, as a group; null: it was on the shelf. */
 function groupOf(change: StockChange, item: StockItem, piece: Unit, recordId: number | null, before: Before): Group | null {
@@ -147,7 +190,7 @@ function linkIn(change: StockChange, item: StockItem, piece: Unit, { records }: 
     const was = before.groups.find((g) => g.records.some((r) => r.id === records[0]!.id)), left = new Map(order.map((r) => [r.id, r.quantity]));
     const others = later.filter((id) => was !== undefined && before.free.get(id)?.meant.includes(was));
     const wanting = [piece.id, ...others].map((id) => ({ id, back: before.free.get(id)!.back }))
-        .sort((a, b) => (a.back === b.back ? 0 : (a.back ?? '') > (b.back ?? '') ? -1 : 1));
+        .sort((a, b) => laterBack(a.back, b.back));
     for (const { id, back } of wanting) {
         const record = order.find((r) => left.get(r.id)! > 0 && fits(back, r));
         if (id === piece.id) return linkUnit(change, item, record ?? order.find((r) => fits(back, r)) ?? order[0]!, id);
@@ -184,19 +227,20 @@ export function returnUnit(change: StockChange, item: StockItem, row: UnitRow, p
     return record?.kitCheckoutId ?? null;
 }
 
-/** The only group without a number a free piece can be from when nothing is on the shelf; null: there is none. */
+/** The only group without a number a free piece can be from when it is not on the shelf; null: there is none. */
 function onlyGroup(change: StockChange, item: StockItem, piece: Unit, machine: Machine, before: Before): Group | null {
-    const { back } = before.free.get(piece.id)!, found = before.groups.filter((g) => groupWithout(g) && g.records.some((r) => fits(back, r)));
-    const others = found.filter((g) => !sameMachine(g.machine, machine.ref)), [only, ...more] = others.filter((g) => !g.stays);
-    if (others.length === 0) return found[0] ?? null;
-    if (only === undefined || more.length > 0)
+    const free = before.free.get(piece.id)!, found = before.groups.filter((g) => groupWithout(g) && g.records.some((r) => fits(free.back, r)));
+    if (found.every((g) => sameMachine(g.machine, machine.ref))) return found[0] ?? null;
+    const only = onlyOther(found, free, machine.ref);
+    if (only === null)
         throw new Refused(change.t('Some pieces of {0} are out without a serial number. Choose where S/N {1} was.', item.name, piece.serialNumber));
     return leftOf(change, item.id, only, before.at);
 }
 
 /**
  * The piece of a row that goes into a machine, and the open record it comes from (null: the shelf). Nobody is asked while that is
- * known: a free piece is on the shelf as long as something of its item is there. Else it is one of those out without a number.
+ * known: a free piece is on the shelf as long as something of its item is there that is not certainly another piece (divide). Else
+ * it is one of those out without a number.
  */
 export function pieceToInstall(change: StockChange, item: StockItem, row: UnitRow, machine: Machine, before: Before | null,
     later: readonly number[]): { readonly piece: Unit; readonly record: RecordRow | null } {
@@ -211,7 +255,7 @@ export function pieceToInstall(change: StockChange, item: StockItem, row: UnitRo
     }
     // An item with an active piece has a Before
     const group = row.recordId !== null ? groupOf(change, item, piece, row.recordId, before!)
-        : availableOf(item) >= 1 ? null : onlyGroup(change, item, piece, machine, before!);
+        : before!.free.get(piece.id)!.shelf && availableOf(item) >= 1 ? null : onlyGroup(change, item, piece, machine, before!);
     if (group === null) return { piece: refuseUnlessTakeable(change, item, piece), record: null };
     if (sameMachine(group.machine, machine.ref)) throw already();
     return { piece, record: linkIn(change, item, piece, group, before!, later) };

@@ -211,6 +211,18 @@ books('in maintenance, lost, or taken by a kit: never put onto a checkout that m
     assert.deepEqual([(await number(pad, 'G1')).id, s.records(pad).map((r) => r[2])], [g1, [null, g1]]);
 });
 
+books('on no checkout are at most as many as there are pieces without a number', async (s) => {
+    const { asksWhere, number, kitOut, service } = numbering(s);
+    for (const [quantity, numbered, away] of [[6, 5, 0], [6, 3, 0], [3, 2, 1]] as const) {
+        const name = `Fan ${quantity} ${numbered}`, fan = s.drill(name, quantity);
+        for (let i = 0; i < numbered; i++) s.add(fan, `${name} ${i}`);
+        // Without a number are: one with Bea, or none, as her kit took it by count, and the rest on the shelf
+        const bea = await kitOut(`Case ${name}`, fan);
+        if (away > 0) await service(fan);
+        await asksWhere(() => number(fan, `${name} new`), [{ recordId: 0, holder: 'Shelf A', quantity: Math.max(1, quantity - numbered - 1) }, { recordId: bea, holder: 'Bea', quantity: 1 }]);
+    }
+});
+
 books('said once that a piece is on no checkout: the next number is not asked about because of it', async (s) => {
     const { later, asksWhere, remove, kitOut } = numbering(s);
     const laptop = s.drill('Laptop', 2), pump = s.drill('Pump', 2), saw = s.drill('Saw', 2), old = s.add(saw, 'A');

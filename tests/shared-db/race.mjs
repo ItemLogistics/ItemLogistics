@@ -410,7 +410,7 @@ async function race(dir, baseUrl) {
         if (!k.ok) failed = true;
         mostKitSaves = Math.max(mostKitSaves, k.during);
         if (!await pieceRound(file, baseUrl, admin, n, deliveries.got)) failed = true;
-        if (!await partRound(file, baseUrl, admin, n)) failed = true;
+        if (!await partRound(file, baseUrl, admin, n, deliveries.got)) failed = true;
     }
     if (mostSaves < 10) { console.log(`FAIL the second process hardly saved during the checkouts (at most ${mostSaves} saves in a round)`); failed = true; }
     if (mostScanSaves < 10) { console.log(`FAIL the second process hardly saved during the scanned lists (at most ${mostScanSaves} saves in a round)`); failed = true; }

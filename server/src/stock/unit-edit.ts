@@ -193,7 +193,8 @@ function placesFor(change: StockChange, item: StockItem, pieces: readonly Unit[]
     // A kit, or a loan from before the numbers, may have a numbered piece: then the one without may be on the shelf or in maintenance
     const there = availableOf(item) + item.maintenance;
     const swapped = there > 0 && active.some((piece) => maybeOut(db, piece) || maybeInKit(db, piece));
-    const free = withoutAnything(db, item, active.length) || (swapped ? there : 0);
+    // It is one of the pieces without a number, so what is there counts only as far as that
+    const free = withoutAnything(db, item, active.length) || (swapped ? Math.min(there, item.quantity - active.length) : 0);
     if (free > 0) return [{ records: [], choice: { recordId: 0, holder: item.location, quantity: free } }, ...held];
     if (held.length > 0) return held;
     throw new Refused(removed !== undefined && groups.length > 0

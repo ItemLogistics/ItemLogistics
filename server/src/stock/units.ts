@@ -177,6 +177,32 @@ export const maybeOut = (db: Db, piece: Unit): boolean => piece.locationId === n
 /** Whether a free piece may be in a kit that went out after it got its number: kits take pieces by count. */
 export const maybeInKit = (db: Db, piece: Unit): boolean => unsaid(db, piece, '"r"."KitCheckoutId" IS NOT NULL AND "r"."CheckedOutAt" > "p"."CreatedAt"');
 
+/**
+ * The free pieces of an item that are not out or lost without a number either, by the rules of maybeOut and maybeInKit: they are
+ * certainly on the shelf or in maintenance, so what is there is not room for another piece as far as it is them. What was written off
+ * without a number does not count: that is only possible for a piece that had none.
+ */
+export function certainlyThere(db: Db, itemId: number): Set<number> {
+    const loans = all(db, `SELECT "r"."CheckedOutAt", "r"."KitCheckoutId" FROM "CheckoutRecords" AS "r"
+        LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
+        WHERE "r"."InventoryItemId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost") AND "u"."Id" IS NULL`, int(itemId))
+        .map((r) => ({ since: String(r['CheckedOutAt']), kit: r['KitCheckoutId'] !== null }));
+    const created = new Map(all(db, 'SELECT "Id", "CreatedAt" FROM "ItemUnits" WHERE "InventoryItemId" = ?', int(itemId)).map((r) => [int32(r['Id'], 'Id'), String(r['CreatedAt'])]));
+    const pieces = new Map(unitsOf(db, itemId).map((piece) => [piece.id, piece]));
+    return new Set(freePieces(db, itemId).filter(({ id, back }) => {
+        const piece = pieces.get(id)!, since = created.get(id)!, open = loans.filter((loan) => stillOutSince(back, loan.since));
+        return !open.some((loan) => loan.kit && loan.since > since)
+            && !(piece.locationId === null && open.some((loan) => loan.since < since) && !saidNotOut(db, piece));
+    }).map(({ id }) => id));
+}
+
+/** Whether a free piece can be on the shelf or in maintenance: not when all that is there is certainly other pieces. */
+export function canBeThere(db: Db, item: StockItem, piece: Unit): boolean {
+    const there = availableOf(item) + item.maintenance;
+    if (there < 1 || !(maybeOut(db, piece) || maybeInKit(db, piece))) return there >= 1;
+    return certainlyThere(db, item.id).size < there;
+}
+
 /** Whether a record is about a piece that has its number still. */
 export const hasPiece = (db: Db, recordId: number): boolean => get(db, `SELECT 1 FROM "CheckoutRecords" AS "r"
     INNER JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL WHERE "r"."Id" = ?`, int(recordId)) !== undefined;

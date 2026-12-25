@@ -123,7 +123,7 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
     // A row can move a machine, but where its parts were is what the page saw
     const ids = [...new Set(rows.map((row) => row.itemId))], at = machinesNow(change.db, ids);
     const target = targetOf(change, list, at), kitCheckouts = new Set<number>();
-    const items = new Map(ids.map((id) => [id, beforeList(change, id, rows.filter((row) => row.itemId === id), at)]));
+    const items = new Map(ids.map((id) => [id, beforeList(change, id, rows.filter((row) => row.itemId === id), at, target.into?.machine.ref)]));
     // A row that names the open record of a numbered piece is about that piece; for a person the record means nothing
     const meant = target.person !== null ? rows : rows.map((row) => ({ ...row, unitId: row.unitId ?? pieceOn(items.get(row.itemId)!, row.recordId) }));
     refuseTwice(change, meant);

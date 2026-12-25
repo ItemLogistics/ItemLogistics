@@ -16,7 +16,7 @@
 //   answered 200, the others 400 with its name; one record, one push and one webhook. Then it comes back, sent twice: once 200.
 // parts (#11): 10 people install the same piece in one machine at the same time, 10 more another piece in one of two machines, each
 //   of them as it lay on the shelf, and two machines go into each other. Wanted: one is answered 200 each time, the others 400
-//   with the reason; one open record of each piece, and one of the two machines is in the other.
+//   with the reason; one open record of each piece, one of the two machines is in the other, and one push and one webhook for each 200.
 // restore: a backup is downloaded, then checkouts go on, 10 at a time, while it is restored through the Settings page
 //   (the server holds its own writes back, server/src/restore/run.ts). Every checkout carries a note of its own. Wanted: each one answered 200 is in <db>.bak or in the live file, none answered otherwise is in either,
 //   those answered before the restore began are all in <db>.bak, and the counters of both files match their open records.
@@ -299,8 +299,8 @@ export async function pieceRound(file, baseUrl, admin, n, got) {
     return problems.length === 0;
 }
 
-export async function partRound(file, baseUrl, admin, n) {
-    const problems = [], db = new DatabaseSync(file, { timeout: 5000 }), now = new Date().toISOString().replace('T', ' ').replace('Z', '');
+export async function partRound(file, baseUrl, admin, n, got) {
+    const seen = got.length, problems = [], db = new DatabaseSync(file, { timeout: 5000 }), now = new Date().toISOString().replace('T', ' ').replace('Z', '');
     // New ones in every round, so that nothing has to come out again
     const machine = name => {
         const itemId = Number(db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
@@ -311,6 +311,7 @@ export async function partRound(file, baseUrl, admin, n) {
         return { itemId, unitId, serial, text: `${name} (S/N ${serial})` };
     };
     const [a, b, disk, fan] = ['Race A', 'Race B', 'Race disk', 'Race fan'].map(machine), visitor = await browser(baseUrl, admin);
+    const mark = db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id;
     const install = (part, into, k, recordId = null) => visitor.post('/api/scan/move', {
         json: { requestId: `part-${n}-${part.unitId}-${k}`, rows: [{ itemId: part.itemId, unitId: part.unitId, quantity: 1, recordId }], intoUnitId: into.unitId },
     });
@@ -335,6 +336,13 @@ export async function partRound(file, baseUrl, admin, n) {
     const inside = (x, y) => `${x.text} cannot be installed in ${y.text}, because ${y.text} is inside ${x.text}.`;
     answers.push(...oneOf('into each other', await Promise.all([install(a, b, 0), install(b, a, 0)]), [inside(a, b), inside(b, a)]));
     if (where(a).length + where(b).length !== 1) problems.push(`A is in ${where(a).length} machines and B in ${where(b).length}`);
+    // Each of the three that succeeded is told once, and all of it is waited for, or it would count in the next round
+    const end = performance.now(), queued = db.prepare("SELECT Name FROM Notifications WHERE Id > ? AND Name <> 'login' ORDER BY Id").all(mark).map(r => r.Name).join();
+    if (queued !== Array(3).fill('item.checkout,batch').join()) problems.push(`messages: ${queued}`);
+    const sent = path => got.slice(seen).filter(r => r.path === path).length;
+    while ((sent('/hook') < 3 || sent('/ntfy/race') < 3) && performance.now() - end < WAIT_MS) await sleep(50);
+    await sleep(300);
+    if (sent('/hook') - repeated(got.slice(seen)) !== 3 || sent('/ntfy/race') !== 3) problems.push(`${sent('/hook')} webhooks and ${sent('/ntfy/race')} pushes, expected 3 each`);
     db.close();
     console.log(`round ${n}, installed: ${AT_ONCE} times one piece, ${AT_ONCE} times another in two machines, two machines in each other (max ${slowest(answers)} ms)`
         + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));

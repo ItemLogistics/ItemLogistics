@@ -5,7 +5,9 @@
 // The counters of an item follow its records: CheckedOutCount is the sum of the open ones, LostCount that of the lost
 // ones, and a piece written off leaves the quantity. A record's IsLost, CheckedInAt and WrittenOffAt say which it is.
 // A record in check (check-places.ts) is booked like any other; only its return is a release without a message. So is one of a
-// part in a machine (#11, machines.ts): its return takes the part out.
+// part in a machine (#11, machines.ts): its return takes the part out. Its messages say who did it and name the machine as it
+// is called now. For a webhook the machine is who has the part, always with the name it had when the part went in: so all events
+// of a record name the same holder, as those of a loan do, and whoever counts along stays right.
 //
 // A record can be about one piece with a serial number (#10, units.ts). It is booked like any other; its messages and log
 // lines name the piece.
@@ -83,9 +85,11 @@ export function setCounters(change: StockChange, item: StockItem, checkedOut: nu
         int(int32(Math.max(0, checkedOut), 'CheckedOutCount')), int(int32(Math.max(0, lost), 'LostCount')), change.at, int(item.id));
 }
 
-const recordEvent = (change: StockChange, name: string, item: StockItem, record: RecordRow, quantity = item.quantity, more: { readonly [key: string]: Json } = {}): void =>
-    change.event(name, { item: itemPayload(item, quantity), actor: change.actor.username, checkedOutBy: record.checkedOutBy, quantity: record.quantity,
-        ...(record.unit === null ? {} : { serialNumber: record.unit.serialNumber }), ...more });
+function recordEvent(change: StockChange, name: string, item: StockItem, record: RecordRow, quantity = item.quantity, more: { readonly [key: string]: Json } = {}): void {
+    const { checkedOutBy } = record;
+    change.event(name, { item: itemPayload(item, quantity), actor: change.actor.username, checkedOutBy, quantity: record.quantity,
+        ...(record.unit === null ? {} : { serialNumber: record.unit.serialNumber }), ...(record.installedIn === null ? {} : { installedIn: checkedOutBy }), ...more });
+}
 
 /** Refuses to take more pieces off the shelf than there are, or than there are without a serial number. */
 export function refuseUnlessWithout(change: StockChange, item: StockItem, quantity: number): void {
@@ -136,22 +140,38 @@ function closeRecord(change: StockChange, old: RecordRow, notes: string | null):
     return record;
 }
 
-/** The pieces of these records of an item are available again; the answer names them for the log. */
-function closeRecords(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): string {
-    const pieces = records.reduce((sum, record) => sum + closeRecord(change, record, notes).quantity, 0);
-    setCheckedOut(change, item, item.checkedOut - pieces);
-    return `${pieces}x '${records.length === 1 ? itemText(item, records[0]!) : item.name}'`;
+/** The pieces of these records of an item, all in one place, are available again; the answer is them as one record. */
+function closeRecords(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): RecordRow {
+    const quantity = records.reduce((sum, record) => sum + closeRecord(change, record, notes).quantity, 0);
+    setCheckedOut(change, item, item.checkedOut - quantity);
+    return { ...records[0]!, quantity, unit: records.length === 1 ? records[0]!.unit : null };
 }
 
 /** Records in check are released: their pieces are available again. No message, as the return was reported when they went into check. */
 export function release(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): void {
-    change.log(CHECK_LOG.done, item.id, `${closeRecords(change, item, records, notes)} checked and back in stock`);
+    const closed = closeRecords(change, item, records, notes);
+    change.log(CHECK_LOG.done, item.id, `${closed.quantity}x '${itemText(item, closed)}' checked and back in stock`);
 }
 
-/** Parts come out of the one machine these records say they are in (#11): they are available again. No message yet. */
-export function takeOut(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): void {
-    const machine = machineText(change.db, records[0]!);
-    change.log(PART_LOG.out, item.id, `${closeRecords(change, item, records, notes)} taken out of '${machine}'`);
+/** Parts are in a machine now, on this record (#11): told as a checkout, by whoever did it. */
+export function tellInstalled(change: StockChange, item: StockItem, record: RecordRow, machine: string): void {
+    const what = itemText(item, record), who = change.actor.username, { quantity } = record;
+    change.push({ out: true, item: what, who, quantity, machine }, () => change.notice('checkout', { item: what, by: who, client: null, quantity, machine }));
+    recordEvent(change, 'item.checkout', item, record);
+}
+
+/** Parts come out of the one machine these records say they are in (#11): they are available again, unless they go into check next. */
+export function takeOut(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null, intoCheck?: string): void {
+    const machine = machineText(change.db, records[0]!)!, closed = closeRecords(change, item, records, notes);
+    const what = itemText(item, closed), who = change.actor.username, { quantity } = closed;
+    change.log(PART_LOG.out, item.id, `${quantity}x '${what}' taken out of '${machine}'`);
+    const check = intoCheck === undefined ? {} : { check: intoCheck };
+    change.push({ out: false, item: what, who, quantity, ...check, machine }, () => change.notice('checkin', { item: what, by: who, quantity, ...check, machine }));
+    // Records from before and after the machine got another name have a different holder, so each has its own event
+    for (const checkedOutBy of new Set(records.map((r) => r.checkedOutBy))) {
+        const those = records.filter((r) => r.checkedOutBy === checkedOutBy).reduce((sum, r) => sum + r.quantity, 0);
+        recordEvent(change, 'item.checkin', item, { ...closed, checkedOutBy, quantity: those }, item.quantity, intoCheck === undefined ? {} : { inCheck: intoCheck });
+    }
 }
 
 export interface CheckIn {
@@ -194,8 +214,8 @@ export function markLost(change: StockChange, recordId: number, notes: string | 
     run(change.db, 'UPDATE "CheckoutRecords" SET "IsLost" = 1, "CheckedInAt" = ?, "Notes" = ? WHERE "Id" = ?', record.checkedInAt, record.notes, int(record.id));
     setCounters(change, item, item.checkedOut - record.quantity, item.lost + record.quantity);
     change.log('Lost', item.id, `${record.quantity}x '${itemText(item, record)}' marked as lost (checked out by '${record.checkedOutBy}')`);
-    const place = marksOf(change.db, item.id).get(record.id)?.name ?? null;
-    change.notice('lost', { item: itemText(item, record), by: record.checkedOutBy, quantity: record.quantity, ...(place === null ? {} : { check: place }) });
+    const place = marksOf(change.db, item.id).get(record.id)?.name ?? null, machine = machineText(change.db, record);
+    change.notice('lost', { item: itemText(item, record), by: record.checkedOutBy, quantity: record.quantity, ...(place === null ? {} : { check: place }), ...(machine === null ? {} : { machine }) });
     recordEvent(change, 'item.lost', item, record);
     return { record, item };
 }

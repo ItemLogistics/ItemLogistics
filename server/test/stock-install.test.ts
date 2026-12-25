@@ -14,7 +14,7 @@ const names = (s: Machines): string[] => s.messages().map(([, name]) => name);
 const some = (item: string): string => `Some pieces of ${item} are installed or with somebody. Choose which ones are meant.`;
 const inside = (what: string, machine: string): string => `${what} cannot be installed in ${machine}, because ${machine} is inside ${what}.`;
 
-installs('three parts go in with one list: installed, not available, still owned, and nobody is told yet', async (s) => {
+installs('three parts go in with one list: installed, not available, still owned, and one message for all', async (s) => {
     const disk = s.machine('Disk', 'D1', 1), dock = s.drill('Dock', 2);
     assert.deepEqual(await s.into(s.laptop.ref, [row(s.ram, 4), s.piece(disk), row(dock)], ' J-7 '), { rows: 3, kitsBack: [] });
     assert.deepEqual([s.ram, disk.item, dock].map((item) => [told(s, item), s.counters(item)]), [
@@ -25,7 +25,7 @@ installs('three parts go in with one list: installed, not available, still owned
     assert.deepEqual(['UnitId', 'JobNumber', 'ClientId', 'Notes', 'ComesBack', 'KitCheckoutId', 'CheckedOutAt'].map((column) => record![column]),
         [disk.unit, 'J-7', null, null, null, null, NOW_TEXT]);
     assert.deepEqual([log(s), names(s)], [[`PartIn: 4x 'RAM' installed in '${L}' (job J-7)`, `PartIn: 1x 'Disk (S/N D1)' installed in '${L}' (job J-7)`,
-        `PartIn: 1x 'Dock' installed in '${L}' (job J-7)`], []]);
+        `PartIn: 1x 'Dock' installed in '${L}' (job J-7)`], ['item.checkout', 'item.checkout', 'item.checkout', 'batch']]);
     assert.equal(s.item(s.ram)['Location'], 'Shelf A', 'its usual place stays');
 });
 
@@ -83,13 +83,13 @@ installs('nobody is asked twice: two people, or somebody and a check, as for eve
     await s.refuses(() => s.into(laptop.ref, [row(drill)]), 'Some pieces of Drill are in check. Choose which ones are meant.');
 });
 
-installs('a loan ends with its usual messages, a check without one, and the kit it was part of is named', async (s) => {
+installs('a loan ends with its usual messages, a check without one of its own, and the kit it was part of is named', async (s) => {
     const { laptop, other, ram } = s, { kit, checkout } = s.kitOut('Set', [ram], 2);
     const disk = s.machine('Disk', 'D1'), dock = s.machine('Dock', 'K1');
     await s.out(disk.item, disk.unit);
     s.fresh();
     await s.into(other.ref, [s.piece(disk)]);
-    assert.deepEqual([log(s), names(s)], [["CheckIn: 'Sam' checked in 1x 'Disk (S/N D1)'", `PartIn: 1x 'Disk (S/N D1)' installed in '${T}'`], ['item.checkin', 'batch']]);
+    assert.deepEqual([log(s), names(s)], [["CheckIn: 'Sam' checked in 1x 'Disk (S/N D1)'", `PartIn: 1x 'Disk (S/N D1)' installed in '${T}'`], ['item.checkin', 'item.checkout', 'batch']]);
     const [bea] = s.recordsOf(ram), part = Number(bea!['Id']);
     assert.deepEqual(await s.into(laptop.ref, [row(ram, 1, { recordId: part })]), { rows: 1, kitsBack: [] });
     assert.deepEqual(await s.into(laptop.ref, [row(ram, 1, { recordId: part })]), { rows: 1, kitsBack: [{ kitId: kit, name: 'Set' }] });
@@ -101,7 +101,7 @@ installs('a loan ends with its usual messages, a check without one, and the kit 
     s.fresh();
     await s.into(laptop.ref, [s.piece(dock), row(checks)]);
     assert.deepEqual([log(s), names(s)], [["CheckDone: 1x 'Dock (S/N K1)' checked and back in stock", `PartIn: 1x 'Dock (S/N K1)' installed in '${L}'`,
-        "CheckDone: 1x 'Cable' checked and back in stock", `PartIn: 1x 'Cable' installed in '${L}'`], []]);
+        "CheckDone: 1x 'Cable' checked and back in stock", `PartIn: 1x 'Cable' installed in '${L}'`], ['item.checkout', 'item.checkout', 'batch']]);
 });
 
 installs('from one machine into another: the first row is closed, then a second one opens', async (s) => {
@@ -115,7 +115,7 @@ installs('from one machine into another: the first row is closed, then a second 
     assert.deepEqual([first, second!['InstalledInUnitId'], second!['CheckedInAt'], none], [{ ...was, CheckedInAt: NOW_TEXT }, other.unit, null, []]);
     assert.deepEqual(told(s, ram), [[6, L, laptop.unit, 'open'], [2, L, laptop.unit, 'closed'], [2, T, other.unit, 'open']]);
     assert.deepEqual([log(s), names(s)], [[`PartOut: 1x 'Disk (S/N D1)' taken out of '${L}'`, `PartIn: 1x 'Disk (S/N D1)' installed in '${T}'`,
-        `PartOut: 2x 'RAM' taken out of '${L}'`, `PartIn: 2x 'RAM' installed in '${T}'`], []]);
+        `PartOut: 2x 'RAM' taken out of '${L}'`, `PartIn: 2x 'RAM' installed in '${T}'`], ['item.checkin', 'item.checkout', 'item.checkin', 'item.checkout', 'batch']]);
     // The page saw it on the shelf, or in the first machine: somebody else was faster
     for (const recordId of [0, Number(first!['Id'])])
         await s.refuses(() => s.into(laptop.ref, [s.piece(disk, recordId)]), `S/N D1 is installed in ${T}. Take it out first.`);

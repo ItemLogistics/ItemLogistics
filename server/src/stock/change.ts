@@ -31,6 +31,8 @@ export interface ItemPush {
     readonly quantity: number;
     /** The check place the pieces came back to (#9); only there when they did. */
     readonly check?: string;
+    /** The machine a part was installed in, or taken out of (#11); only there for a part. */
+    readonly machine?: string;
 }
 
 type Payload = { readonly [key: string]: Json };
@@ -133,7 +135,8 @@ export function bookStock<T>(access: DbAccess, who: Who, t: Translate, now: () =
         const pushes: ItemPush[] | null = options.batch === true ? [] : null;
         const result = body(new StockChange(db, actor, new Date(at), t, messages, pushes));
         if (pushes !== null && pushes.length > 0)
-            messages.push({ kind: 'notice', name: 'batch', payload: { pushes: pushes.map(({ out, item, who, quantity, check }) => ({ out, item, who, quantity, ...(check === undefined ? {} : { check }) })) } });
+            messages.push({ kind: 'notice', name: 'batch', payload: { pushes: pushes.map(({ out, item, who, quantity, check, machine }) =>
+                ({ out, item, who, quantity, ...(check === undefined ? {} : { check }), ...(machine === undefined ? {} : { machine }) })) } });
         for (const m of messages) enqueue(db, m.kind, m.name, toJson(m.payload, 'default'), at);
         return result;
     };

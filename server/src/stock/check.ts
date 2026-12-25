@@ -154,7 +154,7 @@ function startCheck(change: StockChange, itemId: number, quantity: number, place
 export function intoCheck(change: StockChange, item: StockItem, { records, mark, machine, quantity, unit }: Omit<Group, 'stays'>, place: Place): number | null {
     let kit: number | null = null;
     if (mark === null) {
-        if (machine !== null) takeOut(change, item, records, null);
+        if (machine !== null) takeOut(change, item, records, null, place.name);
         else for (const record of records) {
             checkIn(change, record.id, null, { intoCheck: place.name });
             kit = record.kitCheckoutId;

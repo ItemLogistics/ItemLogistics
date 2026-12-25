@@ -62,6 +62,39 @@ test('the texts of NtfyService, the client of a checkout, and nothing when a swi
     assert.deepEqual(noticePush('batch', mixed, ALL)?.tags, 'arrows_counterclockwise');
 });
 
+test('parts of machines (#11): installed, taken out, also into check, and lost; a list of only such rows has titles of its own', () => {
+    const machine = 'Laptop T14 (S/N 5CG123)', item = 'RAM 8 GB', anna = 'anna';
+    const [inn, back] = [{ title: 'Item Installed', body: `anna installed RAM 8 GB in ${machine}`, tags: 'arrow_up', priority: 'default' },
+        { title: 'Item Taken Out', body: `anna took RAM 8 GB out of ${machine}`, tags: 'white_check_mark', priority: 'low' }];
+    assert.deepEqual(noticePush('checkout', { item, by: anna, client: null, quantity: 4, machine }, ALL), inn);
+    assert.deepEqual(noticePush('checkin', { item, by: anna, quantity: 4, machine }, ALL), back);
+    assert.deepEqual(noticePush('checkin', { item, by: anna, quantity: 4, check: 'Returns', machine }, ALL), { ...back, body: `${back.body} (in check: Returns)` });
+    assert.deepEqual(noticePush('lost', { item, by: machine, quantity: 1, machine }, ALL),
+        { title: 'Item Marked Lost', body: `RAM 8 GB (last installed in ${machine}) marked as lost`, tags: 'x', priority: 'high' });
+    const put: ItemPush = { out: true, item, who: anna, quantity: 4, machine }, took: ItemPush = { ...put, out: false, quantity: 2 }, disk = { ...put, item: 'Disk', quantity: 1 };
+    const said = (pushes: readonly ItemPush[], on = ALL): unknown[] => {
+        const push = noticePush('batch', { pushes }, on);
+        return [push?.title, push?.body, push?.tags, push?.priority];
+    };
+    assert.deepEqual(noticePush('batch', { pushes: [put] }, ALL), inn);
+    assert.deepEqual(noticePush('batch', { pushes: [took] }, ALL), back);
+    assert.deepEqual(said([put, disk, put]), ['9 Parts Installed', `anna installed 8x RAM 8 GB in ${machine}\nanna installed 1x Disk in ${machine}`, 'arrow_up', 'default']);
+    assert.deepEqual(said([took, { ...took, machine: 'PC (S/N 1)' }, { ...took, check: 'Returns' }]), ['6 Parts Taken Out',
+        `anna took 2x RAM 8 GB out of ${machine}\nanna took 2x RAM 8 GB out of PC (S/N 1)\nanna took 2x RAM 8 GB out of ${machine} (in check: Returns)`, 'white_check_mark', 'low']);
+    assert.deepEqual(said([took, put]), ['6 Parts Installed or Taken Out', `anna took 2x RAM 8 GB out of ${machine}\nanna installed 4x RAM 8 GB in ${machine}`, 'arrows_counterclockwise', 'default']);
+    // With a loan in the list the titles are those of every list
+    assert.deepEqual(said([put, out('Saw', 1)]).slice(0, 2), ['5 Items Checked Out', `anna installed 4x RAM 8 GB in ${machine}\nBob Builder checked out 1x Saw`]);
+    assert.equal(said([{ out: false, item, who: 'Sam', quantity: 4 }, put])[0], '8 Items Checked Out or Returned');
+    // The switches are those of check-out and check-in; what is left decides about the title
+    assert.deepEqual(said([took, put], { ...ALL, checkout: false }), Object.values(back));
+    assert.deepEqual(said([{ out: false, item, who: 'Sam', quantity: 4 }, put, disk], { ...ALL, checkin: false })[0], '5 Parts Installed');
+    for (const [name, payload] of [['checkout', { item, by: anna, client: null, machine }], ['checkin', { item, by: anna, machine }], ['lost', { item, by: anna, machine }], ['batch', { pushes: [put, took] }]] as const) {
+        assert.equal(noticePush(name, payload, NONE), null, name);
+        const wrong = name === 'batch' ? { pushes: [{ ...put, machine: 7 }] } : { ...payload, machine: 7 };
+        assert.throws(() => noticePush(name, wrong, ALL), BadRow, name);
+    }
+});
+
 test('a payload of the wrong shape or an unknown name is a bad row', () => {
     for (const [name, payload] of [['checkout', []], ['checkout', null], ['checkout', { item: 1, by: 'b', client: null }],
         ['checkout', { item: 'a', by: 'b', client: 7 }], ['lowstock', { item: 'a', available: '1', minimum: 2 }],

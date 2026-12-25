@@ -146,15 +146,16 @@ installs('nor when the client\'s machine was deleted since, alone or with its cl
     const { ram } = s, disk = s.machine('Disk', 'D1');
     s.client(4, 'K-4', 'Ada', 'Miller');
     s.client(5, null, 'Bea', null);
-    for (const [client, remove] of [[4, (c: StockChange, id: number) => deleteClientMachine(c, id)], [5, (c: StockChange) => deleteClient(c, 5)]] as const) {
-        const ref = s.clientMachine(client, 'PC', 'P1');
+    for (const [i, client, remove] of [[1, 4, (c: StockChange, id: number) => deleteClientMachine(c, id)], [3, 5, (c: StockChange) => deleteClient(c, 5)]] as const) {
+        const ref = s.clientMachine(client, 'PC', 'P1'), now = NOW + i * 60_000;
         await s.into(ref, [scanned(ram, 2), s.piece(disk)]);
         const parts = [ram, disk.item].map((item) => Number(s.records(item).at(-1)![0]));
-        for (const id of parts) await s.back(id);
-        await s.book((c) => remove(c, ref.id));
+        // Taken out later than they were installed, so only the time at which the record began says that it was one of a part
+        for (const id of parts) await s.book((c) => checkIn(c, id, null), { now });
+        await s.book((c) => remove(c, ref.id), { now });
         for (const id of parts) {
             assert.equal(row(s, id)['InstalledInClientMachineId'], null);
-            await refuses(s, id);
+            await refuses(s, id, { checkedInAt: apiDate(String(row(s, id)['CheckedInAt'])), now: now + 20_000 });
         }
     }
 });
@@ -186,6 +187,26 @@ for (const whose of ['own', 'client']) installs(`a return whose pieces went into
     await s.back(kim);
     await undo(s, kim);
     assert.deepEqual([s.records(ram).at(-1)![3], groupsOf(s, ram).map((g) => g.records[0]!.checkedOutBy).sort()], ['out', ['Kim', whose === 'own' ? L : 'PC (S/N P1)']]);
+});
+
+installs('a return whose pieces went into a client\'s machine, when they came out again and the machine was deleted, alone or with its client', async (s) => {
+    const { ram } = s;
+    s.client(4, 'K-4', 'Ada', 'Miller');
+    s.client(5, null, 'Bea', null);
+    for (const [i, client, remove] of [[1, 4, (c: StockChange, id: number) => deleteClientMachine(c, id)], [2, 5, (c: StockChange) => deleteClient(c, 5)]] as const) {
+        const ref = s.clientMachine(client, 'PC', 'P1'), anna = await s.out(ram, null, { by: 'Anna', quantity: 2 }), now = NOW + i * 60_000;
+        await s.move(list([scanned(ram, 2, { recordId: anna })], { intoClientMachineId: ref.id }), { now });
+        const checkedInAt = apiDate(String(row(s, anna)['CheckedInAt'])), refused = () => refuses(s, anna, { checkedInAt, now: now + 20_000 });
+        await s.move(list([scanned(ram, 2, { recordId: Number(s.records(ram).at(-1)![0]) })]), { now: now + 10_000 });
+        await refused();
+        await s.book((c) => remove(c, ref.id), { now: now + 10_000 });
+        assert.equal(rows(s.file, 'SELECT count(*) AS n FROM CheckoutRecords WHERE InstalledInClientMachineId IS NOT NULL')[0]!['n'], 0);
+        await refused();
+    }
+    // Kim's return at another time is an ordinary one
+    const kim = await s.out(ram, null, { by: 'Kim' });
+    await s.back(kim);
+    await undo(s, kim);
 });
 
 books('the pieces have to be there still', async (s) => {
