@@ -49,16 +49,31 @@ If the room is missing, the new version does not start and the update goes back 
 
 ## From the browser
 
-The app cannot install anything itself. It can only ask: `itemlogistics-update.path` watches for one file of the app, and
-`itemlogistics-update.service` checks signature and version again as root and does the same as `apply`. No page of the app
-asks yet. Only a newer version is taken, and after each attempt the next one may have to wait (`status`: until when).
+An Admin installs an update without a terminal under **Settings > App Info > Install update from file**, over HTTPS or in a
+browser on the server itself:
 
+1. Get both files, the package and its `.sig.json`, onto the computer with the browser.
+2. Choose the signature file: the server checks it and the page shows the new version, its size and what is new.
+3. Choose the package: it is sent and checked. Behind a proxy that refuses a file of this size, see "HTTPS and reverse proxy"
+   in [operation.md](operation.md).
+4. "Install update" and the question after it. The page may stay open: it says when the server restarts and how it ended.
+   "Last update" below keeps the last result, also of `apply` and `rollback` at the terminal; for seven days the
+   dashboard shows how the last update from the browser ended to each Admin, until it is closed on that device or the updater
+   runs at the terminal.
+
+The app cannot install anything itself. It can only ask: `itemlogistics-update.path` watches for one file of the app, and
+`itemlogistics-update.service` checks signature and version again as root and does the same as `apply`. Only a newer version
+is taken, and after each attempt the next one may have to wait (`status`: until when).
+
+- **"The server has not begun yet."** Run the command the page shows, `sudo systemctl start itemlogistics-update.path`, before
+  the time it names. After ten minutes the app takes the request back, and nothing was changed.
 - Requests are taken while the app runs: `systemctl status itemlogistics-update.path`. What a run did:
   `journalctl -u itemlogistics-update`. `sudo itemlogistics-update web off` switches this off until `web on`.
 - A version that did not succeed here is refused. Install it with `apply --reinstall`, or run `web on`, which also ends the wait.
 - `apply` and `rollback` at the terminal wait for the end of such a run, at most 10 minutes.
 - The first update to a release that brings this is made at the terminal; then restart the app once, for the two units.
-  Settings > App Info tells an Admin when that restart is still missing, or that updates are installed at the terminal here.
+  Settings > App Info tells an Admin when that restart is still missing, or that updates are installed at the terminal here. From
+  then on there is the form.
 
 ## The nightly backup after the update from v26.1218.0849-il
 

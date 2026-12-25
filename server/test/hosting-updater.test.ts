@@ -218,7 +218,7 @@ test('the bundle lists its signing keys and trusts no others; only a test build 
     unlinkSync(s.l.webOffFile);
     const page = await other.page();
     assert.match(page, new RegExp(`<dd>v${NEW.replaceAll('.', '\\.')}</dd>`));
-    assert.doesNotMatch(page, TERMINAL);
+    assert.match(page, /id="update-sheet"/);
     assert.doesNotMatch(page, ELSEWHERE);
     const status = JSON.parse(await other.page('/api/updates/status')) as { version: string; here: unknown; upload: { id: string; phase: string } };
     // In proxy mode, as here, the address of the browser does not count

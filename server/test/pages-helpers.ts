@@ -34,6 +34,8 @@ export interface ShellOptions {
     readonly trace?: string;
     readonly path?: string;
     readonly sw?: string;
+    readonly https?: boolean;
+    readonly client?: string;
 }
 
 export function shell(options: ShellOptions = {}): ShellContext {
@@ -41,7 +43,7 @@ export function shell(options: ShellOptions = {}): ShellContext {
         displayName: 'Contract Admin', name: 'contract admin', account: '1:1', csrf: CLAIM, accent: DEFAULT_ACCENT, ...options.user,
     };
     return {
-        v: 1, path: options.path ?? '/Error', returnUrl: options.returnUrl ?? '%2FError', https: false, host: 'localhost', client: '127.0.0.1',
+        v: 1, path: options.path ?? '/Error', returnUrl: options.returnUrl ?? '%2FError', https: options.https === true, host: 'localhost', client: options.client ?? '127.0.0.1',
         trace: options.trace ?? '0HN0000000001:00000001', year: 2026, tz: options.tz ?? 'Europe/Berlin', zone: options.zone ?? 'Europe/Berlin',
         sw: options.sw ?? '/sw.js?v=1',
         update: options.update ?? null, user,

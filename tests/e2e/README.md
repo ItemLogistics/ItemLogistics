@@ -92,6 +92,11 @@ webhook endpoints, and the tables of the safety data sheets, the valuation and t
 nothing saved; the way from the list of the modules over the screens of the number templates and of maintenance to their
 tabs; at 390 px every tab and every module's screen without sideways scrolling, with buttons of 44 px that all show a text or an
 icon, and the list of the tabs as a select (#199); and the line of a module that is off.
+`t-update` installs updates from files in Settings > App Info (#103): who sees the form, files that are not taken, a package cut in the
+middle and sent again, a second admin, a request or its answer that gets lost, a second tab, a computer that slept, the server away, and
+every way it can end, in German on a phone too. `t-update.sh` builds the server with a throwaway key and puts it into a folder like
+`/opt/itemlogistics` (`.data/update-<port>/root`); the part of root is played by the test, and nothing is installed. The real one is the
+scenario `web-upload` ([docs/linux-tests.md](../../docs/linux-tests.md)).
 `t-check` covers the check place (#9): a location becomes one in Settings, pieces go into check from the card and from the
 list of the Terminal, every page says so, and they come back into stock by the button or by the scan of a shelf; a viewer may
 do none of it.

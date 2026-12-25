@@ -14,9 +14,11 @@ const recorded = JSON.parse(readFileSync(new URL('../../tests/contract/expected/
 
 test('every recorded version comes out the same, and every recorded path is known', () => {
     const files = Object.keys(recorded).filter((p) => !p.startsWith('/i18n/'));
-    // No page links the icons of the manifests, so the contract test records them with the manifests; its accounts chose no
-    // colour, so no page of theirs has the icon of one (accent.test.ts)
-    const elsewhere: readonly string[] = [...MANIFEST_ICONS, ...ACCENT_ICONS], linked = ASSETS.filter((p) => !elsewhere.includes(p));
+    // The records are made on a server that cannot install updates, so without the two scripts of the update from files
+    // (#103; settings-update.test.ts). No page links the icons of the manifests, so the contract test records them with the
+    // manifests; its accounts chose no colour, so no page of theirs has the icon of one (accent.test.ts)
+    const elsewhere: readonly string[] = [...MANIFEST_ICONS, ...ACCENT_ICONS, '/js/settings-update.js', '/js/update-notice.js'];
+    const linked = ASSETS.filter((p) => !elsewhere.includes(p));
     assert.deepEqual([...linked].sort(), files.sort());
     for (const path of linked) assert.equal(assets.asset(path), `${path}?v=${recorded[path]}`, path);
     // The translation file's version is the catalog's (the texts route, /i18n/<code>.js?v=)
