@@ -432,5 +432,19 @@
 "job-history|apikey|de": {"status":401,"type":"","body":""},
 "job-history|apikey|en": {"status":401,"type":"","body":""},
 "job-history|tray|de": {"status":401,"type":"","body":""},
-"job-history|tray|en": {"status":401,"type":"","body":""}
+"job-history|tray|en": {"status":401,"type":"","body":""},
+"item-audit|anonymous|de": {"status":401,"type":"","body":""},
+"item-audit|anonymous|en": {"status":401,"type":"","body":""},
+"item-audit|admin|de": {"status":200,"type":"application/json","body":{"entries":[],"more":null,"newest":true}},
+"item-audit|admin|en": {"status":200,"type":"application/json","body":{"entries":[],"more":null,"newest":true}},
+"item-audit|manager|de": {"status":200,"type":"application/json","body":{"entries":[],"more":null,"newest":true}},
+"item-audit|manager|en": {"status":200,"type":"application/json","body":{"entries":[],"more":null,"newest":true}},
+"item-audit|viewer|de": {"status":403,"type":"","body":""},
+"item-audit|viewer|en": {"status":403,"type":"","body":""},
+"item-audit|staff|de": {"status":403,"type":"","body":""},
+"item-audit|staff|en": {"status":403,"type":"","body":""},
+"item-audit|apikey|de": {"status":401,"type":"","body":""},
+"item-audit|apikey|en": {"status":401,"type":"","body":""},
+"item-audit|tray|de": {"status":401,"type":"","body":""},
+"item-audit|tray|en": {"status":401,"type":"","body":""}
 }

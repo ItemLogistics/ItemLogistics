@@ -70,8 +70,8 @@ Sheets off. Their screens there also switch each lookup service alone.
 
 ### Modules
 
-Off until an admin turns them on under Settings > Modules, except Online Product Lookup, Reports, Labels and
-Full-text search.
+Off until an admin turns them on under Settings > Modules, except Online Product Lookup, Reports, Labels,
+Full-text search and Audit History.
 
 | Module | What it adds | Needs internet |
 |---|---|---|
@@ -89,6 +89,7 @@ Full-text search.
 | Reports | the Reports page with printing and CSV files, and the list of kits waiting to be reconciled; **on by default** | |
 | Labels | the Barcode Sheet: labels for items, serial numbers and locations as barcodes or QR codes, on A4 or a label printer. It is a tab of the Reports page, so it needs Reports; **on by default** | |
 | Full-text search | finds items by several words in any order, by parts of words and without umlauts, and shows similar words when nothing is found; **on by default** | |
+| Audit History | records who changed what and when, with the old and the new value, in a chain of check values that shows a later change ([docs/operation.md](docs/operation.md#check-the-audit-history)); **on by default** | |
 
 ## Get started
 

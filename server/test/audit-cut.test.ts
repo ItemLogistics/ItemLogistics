@@ -118,8 +118,9 @@ test('nothing goes without a time, with one that is no option, and while the mod
     change(s.live, `UPDATE AppSettings SET Value = NULL WHERE Key = '${KEEP}'`);
     await s.cut();
     set(s.live, KEEP, '1');
-    for (const state of ['false', '']) {
-        set(s.live, SWITCH, state);
+    for (const state of ['false', null]) {
+        if (state === null) change(s.live, `UPDATE AppSettings SET Value = NULL WHERE Key = '${SWITCH}'`);
+        else set(s.live, SWITCH, state);
         await s.cut();
         assert.equal(inOne(s.live, (db) => cutOldest(db, new Date(NOW))), null);
     }

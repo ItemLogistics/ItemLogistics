@@ -2,7 +2,7 @@
 # run-direct.sh [record]: the direct run of the contract test (#65 step 11), called by run.sh at its end: the write areas
 # of DIRECT_AREAS in lib/writes.mjs against an app as installed, without the reverse proxy in front, on a fresh database
 # of its own with the same seed as phase B. Compares with expected/writes-<area>.json, or records them.
-# With AUDIT=1 the audit history is on and must have every case, as in run.sh (#236).
+# The audit history must have every case, and its chain no fault, as in run.sh (#236).
 # Such an app listens on 5051 whatever the port (tests/e2e/app.sh, NOPROXY), so all of it runs in a network namespace of
 # its own, as tests/e2e/suite.sh does it. Where none can be made (the container of the CI, whose network is its own
 # already) it runs without one, and fails when something listens on 5051. PORT only names the data (tests/e2e/.data/<port>-direct).
@@ -28,9 +28,8 @@ FIRST_RUN= node "$H/first-admin.mjs"
 "$E/app.sh" stop "$name"
 node "$H/seed-contract.mjs" "$DATA_DIR"
 node "$H/seed-contract.mjs" "$DATA_DIR" writes
-[ -z "${AUDIT:-}" ] || node "$H/seed-contract.mjs" "$DATA_DIR" history
 "$E/app.sh" start "$root" "$name"
 areas=$(node -e "import(process.argv[1]).then(m => console.log(m.DIRECT_AREAS.join(' ')))" "$H/lib/writes.mjs")
 if [ "$mode" = record ]; then node "$H/record.mjs" writes $areas
 else CONTRACT_AREAS=${areas// /,} node --test --test-reporter=spec "$H/live/writes.test.mjs"; fi
-[ -z "${AUDIT:-}" ] || "${ITEMLOGISTICS_NODE_EXE:-node}" "$root/server/dist/server.mjs" audit check --db "$DATA_DIR/inventory-dev.db"
+"${ITEMLOGISTICS_NODE_EXE:-node}" "$root/server/dist/server.mjs" audit check --db "$DATA_DIR/inventory-dev.db"

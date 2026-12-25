@@ -1,0 +1,300 @@
+<link href="/css/reports.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head no-print">
+<h1 class="mb-0">
+"Reports"
+</h1>
+<div>
+<a class="btn il-btn" href="/Reports?handler=ExportCsv">
+<i aria-hidden="true" class="bi bi-download">
+</i>
+"Export inventory (CSV)"
+</a>
+<button class="btn il-btn" id="print-report" onclick="printReport()" type="button">
+<i aria-hidden="true" class="bi bi-printer">
+</i>
+"Print"
+</button>
+</div>
+</div>
+<div class="page-layout">
+<select aria-label="Reports" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Stock Levels"
+</option>
+<option value="/Reports?tab=checkout">
+"Checked Out"
+</option>
+<option value="/Reports?tab=lost">
+"Lost Items"
+</option>
+<option value="/Reports?tab=inventory">
+"Take Inventory"
+</option>
+<option value="/Reports?tab=kits">
+"Incomplete Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Reconciliation"
+</option>
+<option value="/Reports?tab=expiry">
+"Expiry"
+</option>
+<option selected="selected" value="/Reports?tab=barcodes">
+"Barcode Sheet"
+</option>
+<option value="/Reports?tab=activity">
+"Activity Log"
+</option>
+<option value="/Reports?tab=audit">
+"Audit history"
+</option>
+<option value="/Reports?tab=valuation">
+"Valuation"
+</option>
+<option value="/Reports?tab=forecast">
+"Forecast"
+</option>
+<option value="/Reports?tab=maintenance">
+"Maintenance Due"
+</option>
+<option value="/Reports?tab=jobs">
+"Jobs"
+</option>
+</select>
+<nav aria-label="Reports" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Reports?tab=stock">
+<i aria-hidden="true" class="bi bi-bar-chart">
+</i>
+<span>
+"Stock Levels"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=checkout">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+<span>
+"Checked Out"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=lost">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+<span>
+"Lost Items"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=inventory">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Take Inventory"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=kits">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+<span>
+"Incomplete Kits"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=reconcile">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Reconciliation"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=expiry">
+<i aria-hidden="true" class="bi bi-calendar-x">
+</i>
+<span>
+"Expiry"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Reports?tab=barcodes">
+<i aria-hidden="true" class="bi bi-upc">
+</i>
+<span>
+"Barcode Sheet"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=activity">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+<span>
+"Activity Log"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=audit">
+<i aria-hidden="true" class="bi bi-shield-check">
+</i>
+<span>
+"Audit history"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=valuation">
+<i aria-hidden="true" class="bi bi-cash-coin">
+</i>
+<span>
+"Valuation"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=forecast">
+<i aria-hidden="true" class="bi bi-graph-down-arrow">
+</i>
+<span>
+"Forecast"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=maintenance">
+<i aria-hidden="true" class="bi bi-tools">
+</i>
+<span>
+"Maintenance Due"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=jobs">
+<i aria-hidden="true" class="bi bi-hash">
+</i>
+<span>
+"Jobs"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep">
+<div class="print-title">
+"Barcode Sheet -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="locations" id="print-filter">
+</p>
+<div aria-label="Labels for" class="il-chips no-print" role="group">
+<a class="il-chip" href="/Reports?tab=barcodes">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+"Items"
+</a>
+<a aria-current="true" class="il-chip" href="/Reports?tab=barcodes&show=locations">
+<i aria-hidden="true" class="bi bi-geo-alt">
+</i>
+"Locations"
+</a>
+</div>
+<div class="il-sheet mb-3 no-print">
+<div class="il-rep-form">
+<div>
+<label for="label-paper">
+"Print as"
+</label>
+<select autocomplete="off" class="form-select" id="label-paper">
+<option value="list">
+"List on A4"
+</option>
+<option value="a4">
+"Labels on A4"
+</option>
+<option value="printer">
+"Label printer"
+</option>
+</select>
+</div>
+<div>
+<label for="label-code">
+"Code"
+</label>
+<select autocomplete="off" class="form-select" id="label-code">
+<option value="barcode">
+"Barcode"
+</option>
+<option value="qr">
+"QR code"
+</option>
+</select>
+</div>
+<div class="label-size d-none">
+<label for="label-width">
+"Width (mm)"
+</label>
+<input autocomplete="off" class="form-control" id="label-width" max="200" min="15" step="any" style="width:6.5rem" type="number">
+</div>
+<div class="label-size d-none">
+<label for="label-height">
+"Height (mm)"
+</label>
+<input autocomplete="off" class="form-control" id="label-height" max="200" min="15" step="any" style="width:6.5rem" type="number">
+</div>
+<div class="label-size d-none">
+<button class="btn il-btn" id="label-sizes-edit" type="button">
+"Edit label sizes"
+</button>
+</div>
+</div>
+<div class="il-bad il-rep-wrong d-none" id="label-size-error" role="alert">
+</div>
+<div class="il-rep-bar">
+<input aria-label="Search" class="form-control" id="f-bc-q" placeholder="Search by name…" type="search">
+<div class="d-none" id="label-ticked">
+<span id="label-ticked-text">
+</span>
+<button class="btn btn-link" id="label-clear" type="button">
+"Clear selection"
+</button>
+</div>
+<span id="f-bc-count">
+</span>
+</div>
+</div>
+<div class="il-note align-items-center mb-3 d-none no-print" id="label-missing">
+<i aria-hidden="true" class="bi bi-exclamation-triangle il-warn">
+</i>
+<span id="label-missing-text">
+</span>
+<button class="btn il-btn" id="label-use-qr" type="button">
+"Use QR codes"
+</button>
+</div>
+<div class="barcode-grid" id="barcode-grid">
+<div class="barcode-card" data-location="" data-name="Shelf A" data-pick="" data-sku-val="LOC00001">
+<input aria-label="Shelf A" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Does not fit"
+</div>
+<div class="barcode-sku">
+"LOC00001"
+</div>
+</div>
+<div class="barcode-card" data-location="" data-name="Workbench" data-pick="" data-sku-val="LOC00002">
+<input aria-label="Workbench" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"Workbench"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Does not fit"
+</div>
+<div class="barcode-sku">
+"LOC00002"
+</div>
+</div>
+</div>
+<script src="/lib/jsbarcode/JsBarcode.all.min.js">
+</script>
+<script src="/lib/qrcode/qrcode.js">
+</script>
+<script src="/js/labels.js?v=<v>">
+</script>
+<script id="label-sizes" type="application/json">
+"{\"rev\":\"\",\"sizes\":[],\"locations\":null,\"uncategorized\":null,\"categories\":{},\"categoryList\":[{\"id\":1,\"name\":\"Cables\"},{\"id\":2,\"name\":\"Tools\"}]}"
+</script>
+<script src="/js/label-sizes.js?v=<v>">
+</script>
+</div>
+</div>

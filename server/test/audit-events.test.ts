@@ -20,7 +20,7 @@ import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, isBusy } from '../src/signin/store.ts';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import { tempFolder } from './db-helpers.ts';
+import { beginHistory, tempFolder } from './db-helpers.ts';
 import { addEndpoint, ntfyOn, receiver, SECOND } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { addSession, holdLock, NOW, signinDb } from './signin-helpers.ts';
@@ -32,8 +32,8 @@ const KEY = 'events-test-'.padEnd(43, 'k'), TOKEN = 't'.repeat(43), PASSWORD = '
 const ALEX = Buffer.from(JSON.stringify({ id: 1, username: 'alex', account: '1-1' })).toString('base64url');
 type Data = { name: string | null; values?: Record<string, unknown>; hidden?: Record<string, string>; rows: unknown[] };
 
-/** The entries of events: [action, user, origin, thing, its Id, its name, the values, what is hidden]. */
-const events = (file: string): unknown[][] => rows(file, 'SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id ORDER BY e.Id')
+/** The entries of events after the first, which says that the history began: [action, user, origin, thing, its Id, its name, the values, what is hidden]. */
+const events = (file: string): unknown[][] => rows(file, 'SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Action <> \'HistoryStarted\' ORDER BY e.Id')
     .map((row) => ({ row, data: JSON.parse(String(row['Data'])) as Data })).filter(({ data }) => data.values !== undefined)
     .map(({ row, data }) => [row['Action'], row['Username'], row['Origin'], row['EntityType'], row['EntityId'], data.name, data.values, ...(data.hidden === undefined ? [] : [data.hidden])]);
 
@@ -42,6 +42,7 @@ interface Ask { json?: unknown; form?: Record<string, string> | FormData; method
 function setUp(t: TestContext, on = true) {
     const file = signinDb(t), db = longer(dbAccess(file)), lines: string[] = [];
     for (const { key } of MODULES) setting(file, `module.${key}.enabled`, String(on || key !== 'audit'));
+    if (on) beginHistory(file);
     sql(file, 'UPDATE Users SET PasswordHash = ?', `h:${PASSWORD}`);
     const log = (level: string, msg: string, fields = {}): void => void lines.push(JSON.stringify([level, msg, fields]));
     const make = (access = db) => createApp(KEY, texts, log, {
@@ -164,7 +165,7 @@ test('each event says who, from where and what, and nothing of a person, an addr
         jobs: one('Exported', { list: 'jobs', show: 'All', rows: 0 }, { jobNumber: 'set', item: 'set', client: 'set' }),
         lost: one('Exported', { list: 'lost', rows: 0 }), 'written off': one('Exported', { list: 'written-off', to: '2026-12-31', rows: 0 }),
         client: [['Exported', 'alex', 'page', 'Client', 7, 'K-7', { list: 'client', show: 'Out', rows: 1 }]],
-        // A line for each value of the six exports before it
+        // A line for each value of the six exports before it, and two for the beginning
         history: one('Exported', { list: 'audit', from: '2026-12-01', kind: 'data', rows: 23 }), 'HEAD history': [],
         'HEAD /Reports?handler=ExportCsv': [], 'HEAD /api/clients/7/history.csv': [], 'HEAD /Settings?handler=DownloadBackup': [], pages: [],
         backup: one('BackupDownloaded', {}),

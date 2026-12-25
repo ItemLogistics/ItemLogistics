@@ -1,7 +1,7 @@
 // What the audit history (#236) has of each route that changes data or hands it out: tests/contract/audit-routes.json says "rows"
 // (an entry follows from the changed rows), "event" (src/audit/events.ts), or "none: " and why. A new route, a new handler of a
 // page or a new file to download fails here until somebody decides. Whether the list is true is checked by
-// AUDIT=1 tests/contract/run.sh, which sends every write and compares the rows with the entries.
+// tests/contract/run.sh, which sends every write and compares the rows with the entries.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

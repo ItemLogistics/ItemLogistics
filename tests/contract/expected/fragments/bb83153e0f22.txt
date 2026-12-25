@@ -1,0 +1,2 @@
+<script src="/js/settings-audit.js?v=<v>">
+</script>

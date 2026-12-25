@@ -142,7 +142,8 @@ words, the groups of closed checkouts and of the activity log, and that with the
 `t-printrep-gh` prints the reports: a title and no navigation, and on
 A4 upright no table wider than the sheet and no icon of the screen; and that the list of the reports gives way to a select
 below 900 px, with every report as wide as a phone.
-`t-audit` checks the audit history of the reports (#236): not there while its module is off and never for a Manager; a booking, a sign-in
+`t-audit` checks the audit history of the reports (#236): there from the start, not while its module is off and never for a Manager; "Check now"
+in the settings with no fault, while a check is running and with a changed entry; a booking, a sign-in
 with a wrong password and an export are in it; with 30,000 older entries each filter, the row for a change of many items, folded
 lines, older and newer pages, the print with all the filter finds and the CSV file, both with the check value of the last entry at
 their end, the tab "History" of an item with both values of a change and fifty entries at a time, which Staff and Viewer do not have,
@@ -172,7 +173,7 @@ Barcode Sheet and the links to it are gone and the other reports stay. Controls 
 `onclick`, `onchange` or `oninput`; one that a script binds with `addEventListener` is not seen. At the end the edit
 window saves a kit without a change to what is in it, and a kit that is out comes back in the item window. The same tour
 with every module on comes first and has to meet an address of each module but reports and labels, whose scripts are on
-the Reports page only, and the audit history, which has none; a control that is there then and gone with the modules off must be one the test knows as a
+the Reports page only, and the audit history, which is asked only with a click; a control that is there then and gone with the modules off must be one the test knows as a
 module's. It puts back the switches.
 `t-serial` enters serial numbers in the edit window (#10): ten with Enter only, with and without the question about the quantity; the
 number of a product, answered by no scan; refused numbers, a corrected one, both ways to remove one, one that comes back; which of them

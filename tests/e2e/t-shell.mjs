@@ -34,7 +34,7 @@ const old = { public: stored('public.view.enabled'), currency: stored('module.co
 setting('public.view.enabled', 'true'); db('update InventoryItems set IsPublic=1');
 setting('module.cost.currency', CURRENCY);
 const MODULES = { sds: false, cost: false, forecast: false, webhooks: false, api: false, kits: false, jobs: false, numbers: false,
-  maintenance: false, email: false, lookup: true, reports: true, labels: true, search: true, audit: false };      // the key and the default of each module (ModuleRegistry)
+  maintenance: false, email: false, lookup: true, reports: true, labels: true, search: true, audit: true };      // the key and the default of each module (ModuleRegistry)
 
 // Script errors, console errors (but the blocked way out of the test browser, and the refusal a step asks for while
 // w.refused holds its status) and answers 400 of every page of a context
@@ -235,7 +235,7 @@ async function reportsOff() {
     setting('module.maintenance.enabled', 'true');
     const opened = await open(port, { locale: 'de-DE', onContext: c => watch(c, w) }); browser = opened.browser;
     const { page } = opened;
-    const places = db('select count(*) as n from Locations')[0].n, on = [6, 2, 2 + places, 3];
+    const places = db('select count(*) as n from Locations')[0].n, on = [7, 3, 3 + places, 4];    // one of them in the window of an item: its history
     const before = await counts(page);
     ok(JSON.stringify(before) === JSON.stringify(on), 'reports on: the links to them are there', { before, on });
     ok(await toggleReports(page, false), 'reports: switched off on the Settings page');

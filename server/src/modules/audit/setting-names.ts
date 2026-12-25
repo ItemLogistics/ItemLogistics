@@ -17,16 +17,16 @@ export function settingName({ t }: PageTexts, key: string): { readonly kind: str
     return { kind: t('Setting'), name: known === undefined ? key : `${t(known.module.name)}: ${t(known.setting.label)}` };
 }
 
-/** What a switch without a stored value means; null for a setting that is none. */
-const unset = (key: string): boolean | null => {
-    const module = SWITCHES.get(key), setting = SETTINGS.get(key)?.setting;
-    return module !== undefined ? module.enabledByDefault : setting?.type === 'switch' ? setting.default : null;
+/** What a switch without a value or with an empty text means: a module as registry.ts reads it; null for a setting that is none. */
+const emptied = (key: string, value: unknown): boolean | null => {
+    const setting = SETTINGS.get(key)?.setting, module = SWITCHES.get(key);
+    return module !== undefined ? value === '' && module.enabledByDefault : setting?.type === 'switch' ? setting.default : null;
 };
 
 /** The stored value of a switch as "on" or "off", also of one that was emptied; null for any other setting or value. */
 export function switchText({ t }: PageTexts, key: string | null, value: unknown): string | null {
-    const byDefault = key === null ? null : unset(key);
-    if (byDefault === null) return null;
-    const on = value === 'true' ? true : value === 'false' ? false : value === null || value === '' ? byDefault : null;
+    const whenEmpty = key === null ? null : emptied(key, value);
+    if (whenEmpty === null) return null;
+    const on = value === 'true' ? true : value === 'false' ? false : value === null || value === '' ? whenEmpty : null;
     return on === null ? null : on ? t('on') : t('off');
 }

@@ -173,7 +173,7 @@ const problems = (check: (template: string) => string[]): string[] =>
 test('the templates are read, and each address and handler in them is read as an attribute', () => {
     assert.ok(pages.some((p) => p.file === 'pages/layout/nav.ts'));
     assert.deepEqual(views.map((v) => v.file).filter((file) => !WHOLE.some((name) => file.startsWith(`modules/${name}/`))).sort(), [
-        'modules/clients/view.ts', 'modules/cost/panel.ts', ...['figures', 'page', 'parts', 'side', 'todo'].map((name) => `modules/dashboard/view/${name}.ts`), 'modules/email/panel.ts', 'modules/forecast/panel.ts',
+        'modules/audit/panel.ts', 'modules/clients/view.ts', 'modules/cost/panel.ts', ...['figures', 'page', 'parts', 'side', 'todo'].map((name) => `modules/dashboard/view/${name}.ts`), 'modules/email/panel.ts', 'modules/forecast/panel.ts',
         ...['add-window', 'filters', 'page', 'table', 'windows'].map((name) => `modules/inventory/view/${name}.ts`), 'modules/lookup/panel.ts',
         'modules/maintenance/panel.ts', 'modules/maintenance/vendors/tab.ts', 'modules/numbers/tab.ts', 'modules/public-api/panel.ts', 'modules/public-view/view.ts',
         ...['activity', 'audit', 'barcodes', 'checkouts', 'expiry', 'inventory', 'jobs', 'kits', 'lost', 'maintenance', 'marks', 'money', 'page', 'pagers',

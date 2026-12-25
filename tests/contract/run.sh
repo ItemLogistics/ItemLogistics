@@ -29,9 +29,9 @@
 #      Both take ports of their own and share nothing with the phases before; HOSTING=0 leaves them out: CI runs them beside this script.
 # Each start of the app overwrites tests/e2e/.data/log-<port>, so the logs of phases A and B are kept beside it as
 # log-<port>-phase-a, log-<port>-phase-b and log-<port>-phase-l (CI keeps log-* of a failed run).
-# With AUDIT=1 (#236) the audit history is switched on in the database before phase B, and only the phases with allowed writes run:
-# B, L and the direct run. Each case must then also be in the history, with everything it changed and who sent it
-# (lib/audit-cover.mjs), and after each phase the chain of the history is checked (server.mjs audit check).
+# The audit history (#236) is on, as it is by default: each allowed write (phases B and L and the direct run) must also be in it,
+# with everything it changed and who sent it (lib/audit-cover.mjs), and after each of these phases its chain is checked
+# (server.mjs audit check).
 # The app runs without a locale (LC_ALL=C.UTF-8), as in CI.
 # Its time zone is UTC (TZ), as in CI: without a zone in the settings the reports count their days in the process zone.
 # With CHECK_WRITES=1 the database is saved before step 4 and compared after it, before phase B writes (db-writes.mjs):
@@ -52,11 +52,8 @@ target=${CONTRACT_TARGET:-today}
 case $target in today) ;; next) [ "$mode" = test ] || { echo "run.sh record records today's server only" >&2; exit 2; } ;;
   *) echo "CONTRACT_TARGET is today (the default) or next" >&2; exit 2 ;; esac
 [ -z "${CONTRACT_STEP:-}" ] || [ "$target" = next ] || { echo "CONTRACT_STEP needs CONTRACT_TARGET=next" >&2; exit 2; }
-audit=${AUDIT:-}
-[ -z "$audit" ] || [ "$mode$target${CHECK_WRITES:-}" = testtoday ] || { echo "AUDIT=1 only compares, without CONTRACT_TARGET and CHECK_WRITES" >&2; exit 2; }
 # check_history <data dir>: the chain of the history a phase left there has no fault
 check_history() {
-  [ -n "$audit" ] || return 0
   "${ITEMLOGISTICS_NODE_EXE:-node}" "$root/server/dist/server.mjs" audit check --db "$1/inventory-dev.db" || { echo "run.sh: the audit history of $1 has a fault" >&2; failed=1; }
 }
 failed=0 phase_a=0
@@ -74,7 +71,6 @@ FIRST_RUN=$([ "$mode" = record ] && echo record || echo compare) node "$H/first-
 [ $first -eq 0 ] || failed=$first
 "$E/app.sh" stop "$port"
 node "$H/seed-contract.mjs" "$DATA_DIR"
-if [ -z "$audit" ]; then # phase A
 "$E/app.sh" start "$root" "$port"
 snapshot="$DATA_DIR/db-before.txt"
 [ -z "${CHECK_WRITES:-}" ] || node "$H/db-writes.mjs" "$DATA_DIR" "$snapshot"
@@ -88,9 +84,7 @@ if [ -n "${CHECK_WRITES:-}" ]; then
   else echo "CHECK_WRITES: phase A failed, the database is not compared (db-writes.mjs skipped)" >&2; fi
 fi
 "$E/app.sh" stop "$port"
-fi
 node "$H/seed-contract.mjs" "$DATA_DIR" writes
-[ -z "$audit" ] || node "$H/seed-contract.mjs" "$DATA_DIR" history
 rm -rf "$copy" && cp -a "$DATA_DIR" "$copy"
 cp "$E/.data/log-$port" "$E/.data/log-$port-phase-a"
 "$E/app.sh" start "$root" "$port"
@@ -116,12 +110,12 @@ else
 fi
 "$E/app.sh" stop "$port"
 check_history "$DATA_DIR"
-if [ "$mode" = test ] && [ -z "$audit" ]; then
+if [ "$mode" = test ]; then
   cp "$E/.data/log-$port" "$E/.data/log-$port-phase-l"
   PORT=$port "$H/run-fresh.sh" || failed=$?
 fi
 if [ "${HOSTING:-1}" != 0 ]; then
-  [ -n "$audit" ] || "$H/hosting.sh" "$mode" || failed=$?
+  "$H/hosting.sh" "$mode" || failed=$?
   PORT=$port "$H/run-direct.sh" "$mode" || failed=$?
 fi
 exit $failed

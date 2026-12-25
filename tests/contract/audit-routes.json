@@ -56,6 +56,7 @@
 "POST /api/apikeys/{id:int}/delete": "rows",
 "POST /api/apikeys/{id:int}/enabled": "rows",
 "POST /api/apikeys/{id:int}/rotate": "rows",
+"POST /api/audit/check": "event",
 "POST /api/barcode-lookup": "rows",
 "POST /api/clients": "rows",
 "POST /api/clients/quick-create": "rows",

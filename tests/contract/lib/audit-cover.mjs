@@ -1,5 +1,4 @@
-// The proof that no route writes past the audit history (#236), run by AUDIT=1 tests/contract/run.sh with the history switched
-// on: for each write case every row that changed in a recorded table (server/src/audit/tables.ts) must be in an entry of that
+// The proof that no route writes past the audit history (#236), a part of every run of the allowed writes (run.sh): for each write case every row that changed in a recorded table (server/src/audit/tables.ts) must be in an entry of that
 // request, with the table, its key, every changed column with its value, and whoever sent the request. The rows are compared
 // from outside (lib/db-rows.mjs), so a write that slips past the recorder shows whatever way it took.
 //
@@ -30,8 +29,8 @@ export const AUDIT_ROUTES = JSON.parse(readFileSync(new URL('../audit-routes.jso
 
 /** The routes that no case of this run brings as far as an entry, and the test that does. */
 export const TOLD_ELSEWHERE = {
-    'GET /Reports?handler=ExportAuditCsv': 'only phase A sends it, while the history is off: server/test/audit-events.test.ts',
-    'GET /Settings?handler=DownloadBackup': 'only phase A sends it, which this run leaves out: server/test/audit-events.test.ts',
+    'GET /Reports?handler=ExportAuditCsv': 'only phase A sends it: server/test/audit-events.test.ts',
+    'GET /Settings?handler=DownloadBackup': 'only phase A sends it: server/test/audit-events.test.ts',
     'POST /Auth/Setup': 'refused once there is an account: server/test/audit-events-signin.test.ts',
     'POST /api/admin/restart': 'restarts the app: server/test/audit-events.test.ts',
     'POST /api/mail/test': 'needs a mail server that answers: server/test/audit-events.test.ts',
@@ -53,18 +52,6 @@ const query = (file, sql, ...values) => {
         db.close();
     }
 };
-
-/**
- * A page of this run as the records have it, which are made with the history off: its key in the values of the page
- * (window.modules) is turned, the way to its report is taken out of the two lists of the reports, and the tab "History" with its
- * script out of the item window. Whatever else the module changes shows as a difference.
- */
-export const asRecorded = text => text.replace(/(<script\b[^>]* id="app-config"[^>]*>[^<]*"modules":\{[^{}<]*"audit":)true(?=[,}])/, '$1false')
-    .replace(/\n {4}<option value="\/Reports\?tab=audit">[^<]*<\/option>/, '')
-    .replace(/\n {4}<a href="\/Reports\?tab=audit" class="nav-link il-line"><i class="bi bi-shield-check" aria-hidden="true"><\/i><span>[^<]*<\/span><\/a>/, '')
-    .replace(/\n {16}<li class="nav-item" role="presentation">\n {18}<button class="nav-link" id="view-tab-audit-btn"[^>]*>[^<]*<\/button>\n {16}<\/li>/, '')
-    .replace(/\n\n {16}<div class="tab-pane fade" id="view-pane-audit"[^>]*>[\s\S]*?\n {16}<\/div>/, '')
-    .replace(/<script src="\/js\/item-audit\.js(?:\?v=[\w-]+)?"><\/script>\n {4}/, '');
 
 // historyEnd(file): the number of the last entry, 0 for an empty history. entriesSince(file, end): the entries after it, their values read.
 export const historyEnd = file => query(file, 'SELECT coalesce(max(Id), 0) AS id FROM AuditEntries')[0].id;

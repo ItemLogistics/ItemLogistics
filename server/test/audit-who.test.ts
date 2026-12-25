@@ -17,6 +17,7 @@ import { createSessionStore } from '../src/signin/store.ts';
 import { issueToken } from '../src/signin/reset-tokens.ts';
 import { bookStock } from '../src/stock/change.ts';
 import { SITE_HEADER, USER_HEADER } from '../src/visitor.ts';
+import { beginHistory } from './db-helpers.ts';
 import { openSteps, plainMatcher, serveFront } from './front-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { addConsumable, addKey, keyRow } from './public-api-helpers.ts';
@@ -107,11 +108,11 @@ function setUp(t: TestContext) {
     return { file, db, named, send };
 }
 
-test('a sign-in names the account that signed in; a wrong password writes nothing', async (t) => {
+test('a sign-in names the account that signed in; one with a wrong password is written for nobody', async (t) => {
     const { file, named, send } = setUp(t);
     sql(file, 'UPDATE Users SET PasswordHash = ? WHERE Id = 1', `h:${PASSWORD}`);
     assert.equal(await send('/Auth/Login', { username: 'alex', password: 'wrong' }), 400);
-    assert.deepEqual(named, []);
+    assert.deepEqual(named, [{ id: null, username: null, origin: 'page' }]);
     assert.equal(await send('/Auth/Login', { username: 'alex', password: PASSWORD }), 200);
     assert.deepEqual(named, [{ id: 1, username: 'alex', origin: 'page' }]);
 });
@@ -172,7 +173,7 @@ test('a booking names who is signed in and the Terminal; a handler of the settin
 
 test('the accent colour leaves no entry, as anyone could add them without end; the next write does', async (t) => {
     const { file, send } = setUp(t);
-    setting(file, 'module.audit.enabled', 'true');
+    beginHistory(file);
     addSession(file, { Id: sessionId(TOKEN), UserId: 1 });
     const count = () => rows(file, 'SELECT Id FROM AuditEntries').length, before = count();
     for (const accent of ['blue', 'berry']) assert.equal(await send('/Account?handler=Accent', { accent }, { user: true }), 302);
@@ -258,7 +259,7 @@ test('every write names the visitor of the request; these are all that do not', 
         // A certificate from Let's Encrypt, and the number of the failed sign-ins of an hour
         'audit/events.ts': ['who', 'who', 'SERVER'], 'signin/failures.ts': ['who', 'SERVER'],
         // Handed on from the caller, which is looked at too
-        'modules/lookup/barcode.ts': ['who', 'who'], 'modules/settings/index.ts': ['who'], 'notify/mail-write.ts': ['who'], 'stock/change.ts': ['who'],
+        'modules/audit/check-now.ts': ['who'], 'modules/lookup/barcode.ts': ['who', 'who'], 'modules/settings/index.ts': ['who'], 'notify/mail-write.ts': ['who'], 'stock/change.ts': ['who'],
         'modules/public-api/v1-stock.ts': ['whoKey(key)'],
         // The account the request is about, once it is proven
         'signin/logout.ts': ['whoIs(c, userId, username)'],

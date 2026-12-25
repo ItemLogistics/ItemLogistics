@@ -78,6 +78,7 @@ test('every tab for each role: its title, its place in the navigation, its scrip
 
 test('a tab whose module is off, or that does not exist, is the stock report, in any spelling', async (t) => {
     const seed = reportDb(t);
+    seed.run("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.enabled', 'false', '2026-01-01')");
     const get = serve(seed);
     for (const tab of ['audit', 'kits', 'KITS', 'reconcile', 'Reconcile', 'valuation', 'FORECAST', 'maintenance', 'Maintenance', 'jobs', 'JOBS', 'checkouts', '', '%20', 'nope']) {
         const page = await (await get(`?tab=${tab}`)).text();

@@ -27,6 +27,7 @@ ${g.table(['Bericht', 'Was er zeigt'], [
     [g.w('Forecast'), html`Wann Verbrauchsartikel leer sind, siehe ${g.see('forecasting')}. Nur für Administratoren und Manager.`],
     [g.w('Maintenance Due'), html`Artikel, deren Wartung fällig oder überfällig ist, und Artikel in Wartung, siehe ${g.see('maintenance')}.`],
     [g.w('Jobs'), html`Was für jeden Auftrag verbraucht und ausgeliehen wurde, siehe ${g.see('job-numbers')}.`],
+    [g.w('Audit history'), html`Wer was geändert hat, mit dem alten und dem neuen Wert, siehe ${g.see('audit-history')}. Nur für Administratoren.`],
 ])}
 <p>Manche Berichte gehören zu einem ${g.see('modules', 'Modul')}. Es gibt sie nur, solange das Modul eingeschaltet ist.</p>
 
@@ -55,6 +56,41 @@ ${g.part(null, 'Drucken und als Datei speichern')}
 
 ${g.part(null, 'Die Berichte ausschalten')}
 <p>Ein Administrator kann die Berichte unter ${g.path('Settings', 'Modules', 'Reports')} ausschalten. Dann verschwinden alle Berichte, auch der Export des Inventars und die Etiketten. Gelöscht wird nichts, und das Protokoll läuft weiter. Die Übersicht zeigt weiterhin die letzten Einträge, das Fenster eines Kunden seine Ausleihen.</p>`,
+    },
+    'audit-history': {
+        title: 'Änderungsnachweis',
+        body: (g) => html`
+<p>Der Änderungsnachweis zeichnet auf, wer wann was geändert hat, mit dem alten und dem neuen Wert. In der App kann niemand einen Eintrag ändern. Das Modul ist von Anfang an eingeschaltet.</p>
+
+${g.part(null, 'Eine Änderung finden')}
+${g.steps([
+    html`Als Administrator ${g.path('Reports', 'Audit history')} öffnen.`,
+    html`Mit ${g.w('From')} und ${g.w('To')} die Zeit auswählen. Die übrigen Felder grenzen die Liste auf einen Benutzer, eine Art von Einträgen oder einen Artikel ein.`,
+    html`Auf ${g.w('Apply')} klicken.`,
+])}
+<p>Administratoren und Manager finden die Änderungen eines einzelnen Artikels auch in seinem Fenster, auf dem Reiter ${g.w('History')}.</p>
+<p>Ein Eintrag nennt auch, woher die Änderung kam, zum Beispiel vom Terminal oder von einer Seite. Das ist eine Angabe des Browsers. Der Benutzer ist das angemeldete Konto. Wer sich ein Passwort teilt, teilt sich auch die Einträge.</p>
+
+${g.part(null, 'Prüfen, ob etwas verändert wurde')}
+<p>Jeder Eintrag hat einen Prüfwert, der aus seinem Inhalt und dem Eintrag davor entsteht. So findet die Prüfung einen Eintrag, den jemand in der Datei der Datenbank geändert oder entfernt hat.</p>
+${g.steps([
+    html`Als Administrator ${g.path('Settings', 'Modules', 'Audit History')} öffnen.`,
+    html`Auf ${g.w('Check now')} klicken. Bei vielen Einträgen kann das eine Minute dauern.`,
+    'Die Antwort lesen. Darin steht, wie viele Einträge geprüft wurden, welcher als erster einen Fehler hat und ob alte Einträge gelöscht wurden.',
+])}
+<p>Auch die Prüfung ist ein Eintrag im Nachweis. So ist später zu sehen, wer geprüft hat und was dabei herauskam.</p>
+
+${g.part(null, 'Was der Nachweis nicht beweisen kann')}
+<ul>
+    <li><strong>Wer den Server verwaltet,</strong> könnte den ganzen Nachweis neu schreiben, mit passenden Prüfwerten. Keine Software auf demselben Server verhindert das. Dagegen helfen Nummer und Prüfwert des letzten Eintrags an einem Ort, an dem diese Person sie nicht ändern kann. Beides steht in jeder Datei aus ${g.w('Export CSV')} und auf jedem Ausdruck mit ${g.w('Print')}.</li>
+    <li><strong>Änderungen an der App vorbei</strong> werden nicht aufgezeichnet, zum Beispiel ein Befehl direkt an die Datei der Datenbank.</li>
+</ul>
+<p>Zum Vergleichen im Bericht die Zeit des notierten Eintrags auswählen und auf ${g.w('Export CSV')} klicken. In der Spalte ${g.file('Entry')} stehen die Nummern, in der Spalte ${g.file('Hash')} die Prüfwerte. Ein anderer Prüfwert oder eine fehlende Nummer bedeutet, dass der Nachweis verändert wurde. Ausnahmen: Seitdem wurde eine Sicherung eingespielt, oder der Eintrag wurde nach Ablauf der Aufbewahrungszeit gelöscht.</p>
+
+${g.part(null, 'Wie lange Einträge bleiben')}
+<p>Einträge bleiben unbegrenzt, außer ein Administrator wählt unter ${g.path('Settings', 'Modules', 'Audit History')} eine Zahl von Jahren. Dann löscht der Server die älteren einmal am Tag. Das lässt sich nicht rückgängig machen. Ein eigener Eintrag sagt, wie viele gelöscht wurden.</p>
+<p>Wird ein Kunde oder ein Konto gelöscht, bleiben die Einträge, aber die Namen und Werte dieser Person werden daraus entfernt.</p>
+<p>Solange das Modul ausgeschaltet ist, wird nichts aufgezeichnet. Vorhandene Einträge bleiben, und auch das Aus- und Einschalten wird aufgezeichnet.</p>`,
     },
     csv: {
         title: 'CSV-Import und -Export',

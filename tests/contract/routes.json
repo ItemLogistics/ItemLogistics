@@ -62,6 +62,7 @@
 {"method":"POST","path":"/api/apikeys/{id:int}/delete","kind":"minimal","handler":"modules/public-api/keys.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/apikeys/{id:int}/enabled","kind":"minimal","handler":"modules/public-api/keys.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/apikeys/{id:int}/rotate","kind":"minimal","handler":"modules/public-api/keys.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
+{"method":"POST","path":"/api/audit/check","kind":"minimal","handler":"modules/audit/routes.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/barcode-lookup","kind":"minimal","handler":"modules/lookup/routes.ts","auth":"cookie","roles":[],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/clients","kind":"minimal","handler":"modules/clients/routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/clients/quick-create","kind":"minimal","handler":"modules/clients/routes.ts","auth":"cookie","roles":["Admin","Manager","Staff"],"antiforgery":true,"group":null,"aliases":[]},

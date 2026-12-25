@@ -6,7 +6,7 @@
 // address that is not there: a route of a module that is off answers 404. The Reports page is off as well (404).
 // The same tour with every module on comes first and has to meet an address of each of them, so that it is known to reach
 // their scripts. Not of reports and labels: their scripts are on the Reports page only, which is not there while reports is
-// off; the audit history has none. So labels is switched off alone as well: the Barcode Sheet and every link to it are gone, the other reports stay.
+// off. Nor of the audit history, whose addresses are asked only with a click. So labels is switched off alone as well: the Barcode Sheet and every link to it are gone, the other reports stay.
 // A control of a module that is off must not be there either: found by the function in its onclick, onchange or oninput, not
 // when a script binds it with addEventListener. With kits off a kit that is out can still come back, and its edit window saves
 // the rest of the kit; both are done at the end.
@@ -42,7 +42,7 @@ const TABS = ['account', 'general', 'users', 'network', 'publicview', 'database'
 // The functions of a module's controls, told by their names, each with the first step that shows it. What is on a tab of a
 // window counts as shown when the tab can be chosen. What is there with all modules on and gone with all off has to match,
 // so a name the pattern does not know is reported. (lookupById opens an item in the scan window: no module.)
-const MODULE_CONTROL = /kit|recon|sds|cost|valuation|forecast|webhook|apikey|job|template|maint|vendor|mail|upc|lookup(?!ById)|metadata|^md[A-Z]/i;
+const MODULE_CONTROL = /kit|recon|sds|cost|valuation|forecast|webhook|apikey|job|template|maint|vendor|mail|upc|lookup(?!ById)|metadata|^md[A-Z]|audit|checkHistory/i;
 let controls = new Map();
 const done = async () => {
   await settled(page);

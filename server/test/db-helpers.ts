@@ -6,9 +6,10 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { recordUpdate } from '../src/audit/updated.ts';
 import { readSchema } from '../src/db/schema.ts';
 import { isDerived } from '../src/db/search-names.ts';
-import { ident, int, roundTripDate, runScript } from '../src/db/sqlite.ts';
+import { ident, int, openDb, roundTripDate, runScript, withImmediate } from '../src/db/sqlite.ts';
 import { SEARCH_TABLES } from '../src/db/migrations/m0015-search.ts';
 import type { Running } from './helpers.ts';
 
@@ -24,6 +25,16 @@ export const INSTALLED = ['CheckoutRecords.InstalledInUnitId', 'CheckoutRecords.
 
 /** Takes the full-text search out of a database (m0015), as a release before it has none. */
 export const NO_SEARCH = [...SEARCH_TABLES.matchAll(/^CREATE (?:VIRTUAL )?(TABLE|TRIGGER) ("\w+")/gm)].reverse().map(([, type, name]) => `DROP ${type} ${name};`).join(' ');
+
+/** Begins the audit history of a file, whose module is on, as the first start of a server does (#236). */
+export function beginHistory(file: string, version = '1.0'): void {
+    const db = openDb(file);
+    try {
+        withImmediate(db, () => recordUpdate(db, version));
+    } finally {
+        db.close();
+    }
+}
 
 type Test = { after(fn: () => void): void };
 type Program = Pick<Running, 'kill' | 'exited'>;

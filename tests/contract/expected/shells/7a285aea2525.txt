@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
+<title>
+"Terminal - ItemLogistics"
+</title>
+<script src="/js/theme.js?v=<v>">
+</script>
+<script src="/js/i18n.js?v=<v>">
+</script>
+<link href="/favicon.svg?v=<v>" rel="icon" type="image/svg+xml">
+<link crossorigin="use-credentials" href="/terminal.webmanifest" rel="manifest">
+<meta content="#0f5561" name="theme-color">
+<meta content="yes" name="mobile-web-app-capable">
+<meta content="yes" name="apple-mobile-web-app-capable">
+<meta content="default" name="apple-mobile-web-app-status-bar-style">
+<meta content="Terminal" name="apple-mobile-web-app-title">
+<link href="/img/apple-touch-icon.png?v=<v>" rel="apple-touch-icon">
+<link href="/lib/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+<link href="/lib/bootstrap-icons/font/bootstrap-icons.min.css" rel="stylesheet">
+<link as="font" crossorigin="" href="/fonts/Inter-latin.woff2" rel="preload" type="font/woff2">
+<link href="/css/site.css?v=<v>" rel="stylesheet">
+<link href="/css/accents.css?v=<v>" rel="stylesheet">
+<link href="/css/frame.css?v=<v>" rel="stylesheet">
+<link href="/css/parts.css?v=<v>" rel="stylesheet">
+<link href="/css/print.css?v=<v>" rel="stylesheet">
+<link href="/css/windows.css?v=<v>" rel="stylesheet">
+<link href="/css/ui.css?v=<v>" rel="stylesheet">
+<link href="/css/desk.css?v=<v>" rel="stylesheet">
+<link href="/css/item.css?v=<v>" rel="stylesheet">
+<link href="/css/phone.css?v=<v>" rel="stylesheet">
+</head>
+<body class="bg-body-tertiary">
+<link href="/css/terminal.css?v=<v>" rel="stylesheet">
+<div id="term-app">
+<div class="d-flex align-items-center justify-content-between mb-3">
+<div class="d-flex align-items-center gap-2">
+<i class="bi bi-upc-scan fs-3 text-primary">
+</i>
+<div>
+<div class="term-head fs-5 lh-1">
+"Terminal"
+</div>
+<div class="text-muted small">
+"Staff Contract · Staff"
+</div>
+<a class="text-muted small text-decoration-none" href="/language/de?returnUrl=%2FTerminal" hreflang="de" lang="de">
+<i class="bi bi-translate me-2">
+</i>
+"Deutsch"
+</a>
+</div>
+</div>
+<div class="d-flex align-items-center gap-2">
+<button aria-label="Toggle theme" class="btn btn-outline-secondary term-btn px-3" onclick="termToggleTheme()" title="Toggle theme">
+<i class="bi bi-moon" id="term-theme-icon">
+</i>
+</button>
+<a aria-label="Go to main app" class="btn btn-outline-primary term-btn px-3" href="/" title="Go to main app">
+<i class="bi bi-house">
+</i>
+</a>
+<form action="/Auth/Logout" class="m-0" data-forget="<acct>" method="post">
+<input name="returnUrl" type="hidden" value="/Terminal">
+<button aria-label="Log out" class="btn btn-outline-danger term-btn px-3" title="Log out" type="submit">
+<i class="bi bi-box-arrow-left">
+</i>
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+<div class="card term-card shadow-sm mb-3">
+<div class="card-body">
+<div class="d-flex gap-2">
+<input autocomplete="off" autofocus="" class="form-control term-input" id="term-search-input" placeholder="Scan or type SKU or name…" type="text">
+<button aria-label="Scan with camera" class="btn btn-outline-primary term-btn px-4" id="term-scan-btn" onclick="termStartScan()" title="Scan with camera">
+<i class="bi bi-camera">
+</i>
+</button>
+<button aria-label="Search" class="btn btn-primary term-btn px-4" onclick="termSearch()" title="Search">
+<i class="bi bi-search">
+</i>
+</button>
+</div>
+<div class="mt-2" id="term-for">
+</div>
+<button aria-pressed="false" class="btn btn-outline-primary term-btn w-100 mt-2" id="term-list-btn" onclick="termToggleList()" type="button">
+<i class="bi bi-list-check">
+</i>
+<span id="term-list-text">
+"Scan several"
+</span>
+</button>
+</div>
+</div>
+<div class="card term-card shadow-sm mb-3 d-none" id="term-scan-wrap">
+<div class="card-body">
+<video autoplay="" id="term-scan-video" muted="" playsinline="">
+</video>
+<button class="btn btn-danger term-btn w-100 mt-2" id="term-scan-stop" onclick="termStopScan()" title="Stop camera">
+<i class="bi bi-stop-circle me-1">
+</i>
+<span>
+"Stop camera"
+</span>
+</button>
+<div class="text-muted mt-1" id="term-scan-hint">
+"Hold the labels in front of the camera one after the other. Each counts once while it stays in the picture. For one more piece, take it out of the picture briefly."
+</div>
+</div>
+</div>
+<div class="alert d-none term-card fs-5 py-3" id="term-alert" role="alert">
+</div>
+<div class="card term-card shadow-sm mb-3 d-none" id="term-list">
+<div class="card-body" data-account="<acct>" data-keep="<acct>" data-name="Staff Contract" id="term-list-box">
+</div>
+</div>
+<div class="card term-card shadow-sm d-none" id="term-result">
+<div class="card-body">
+<div class="d-flex align-items-start justify-content-between mb-2">
+<div>
+<div class="term-head fs-3 lh-1" id="term-item-name">
+</div>
+<div class="text-muted" id="term-item-meta">
+</div>
+</div>
+<span class="badge fs-6 d-none" id="term-stock-badge">
+</span>
+</div>
+<div class="alert alert-danger d-none py-3 px-3 fs-5 fw-semibold" id="term-stock-warning">
+<i class="bi bi-exclamation-octagon-fill me-1">
+</i>
+<span id="term-stock-warning-text">
+</span>
+</div>
+<div class="alert alert-warning d-none py-2 px-3 fs-6" id="term-warning">
+<i class="bi bi-exclamation-triangle-fill me-1">
+</i>
+<span id="term-warning-text">
+</span>
+</div>
+<div class="alert alert-warning d-none py-2 px-3 fs-6" id="term-maintenance-warning">
+<i class="bi bi-tools me-1">
+</i>
+<span id="term-maintenance-text">
+</span>
+</div>
+<div class="row g-2 text-center mb-3" id="term-stats">
+</div>
+<div class="d-none" id="term-reusable">
+<div id="term-checkout-box">
+<div id="term-client">
+<label class="form-label fs-6 fw-semibold mb-1">
+"Borrower"
+</label>
+<div class="position-relative mb-2">
+<input autocomplete="off" class="form-control term-input" id="term-client-input" placeholder="Search name…" type="text">
+<input id="term-client-id" type="hidden">
+<div class="client-list d-none" id="term-client-dd">
+</div>
+</div>
+</div>
+<div class="d-flex align-items-center gap-2 mb-2">
+<div class="input-group" style="max-width:230px">
+<button class="btn btn-outline-secondary term-step-btn" onclick="termStep('term-co-qty',-1)" type="button">
+"−"
+</button>
+<input class="form-control term-step-input" id="term-co-qty" min="1" type="number" value="1">
+<button class="btn btn-outline-secondary term-step-btn" onclick="termStep('term-co-qty',1)" type="button">
+"+"
+</button>
+</div>
+</div>
+<input aria-label="Job number" autocomplete="off" class="form-control term-input mb-2" id="term-co-job" maxlength="50" placeholder="Job number (optional)" type="text">
+<button class="btn btn-primary term-btn term-btn-lg w-100" id="term-checkout-btn" onclick="termCheckout()">
+<i class="bi bi-box-arrow-up-right me-1">
+</i>
+<span class="text-break" id="term-checkout-text">
+"Check Out"
+</span>
+</button>
+</div>
+<div class="mt-3 d-none" id="term-active">
+<div class="term-head fs-6 mb-1">
+"Currently out"
+</div>
+<div id="term-active-list">
+</div>
+</div>
+</div>
+<div class="d-none" id="term-consumable">
+<input aria-label="Job number" autocomplete="off" class="form-control term-input mb-2" id="term-adjust-job" maxlength="50" placeholder="Job number (optional)" type="text">
+<label class="form-label fs-6 fw-semibold mb-1">
+"Adjust stock"
+</label>
+<div class="input-group" style="max-width:300px">
+<button aria-label="Consume (use stock)" class="btn btn-danger term-step-btn" id="term-consume-btn" onclick="termConsume()" title="Consume (use stock)" type="button">
+<i class="bi bi-dash-lg">
+</i>
+</button>
+<input class="form-control term-step-input" id="term-adjust-qty" min="1" type="number" value="1">
+</div>
+<div class="form-text">
+"Tap"
+<span class="text-danger fw-semibold">
+"−"
+</span>
+"to use stock."
+</div>
+</div>
+<div class="d-none" data-can-restock="0" id="term-kit">
+</div>
+<button class="btn btn-outline-secondary term-btn w-100 mt-3" onclick="termReset()">
+<i class="bi bi-arrow-left me-1">
+</i>
+"Next item"
+</button>
+</div>
+</div>
+<div class="card term-card shadow-sm d-none" id="term-location">
+<div class="card-body">
+<div id="term-location-box">
+</div>
+<button class="btn btn-outline-secondary term-btn w-100 mt-3" onclick="termReset()">
+<i class="bi bi-arrow-left me-1">
+</i>
+"Next item"
+</button>
+</div>
+</div>
+<div class="card term-card shadow-sm d-none" id="term-notfound">
+<div class="card-body text-center py-4">
+<i class="bi bi-question-circle fs-1 text-muted d-block mb-2">
+</i>
+<div class="fs-5 mb-3">
+"No item found."
+</div>
+<button class="btn btn-outline-secondary term-btn" onclick="termReset()">
+<i class="bi bi-arrow-left me-1">
+</i>
+"Try again"
+</button>
+</div>
+</div>
+<div class="card term-card shadow-sm d-none" id="term-picker">
+<div class="card-body">
+<div class="term-head fs-5 mb-2" id="term-picker-title">
+"Select an item"
+</div>
+<div class="d-grid gap-2" id="term-picker-list">
+</div>
+<button class="btn btn-outline-secondary term-btn w-100 mt-2" onclick="termReset()">
+"Cancel"
+</button>
+</div>
+</div>
+</div>
+<div class="position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index:1200">
+</div>
+<script id="app-config" type="application/json">
+"{\"tz\":\"Europe/Berlin\",\"modules\":{\"sds\":true,\"cost\":true,\"forecast\":true,\"webhooks\":true,\"api\":true,\"kits\":true,\"jobs\":true,\"numbers\":true,\"maintenance\":false,\"email\":true,\"lookup\":true,\"reports\":true,\"labels\":true,\"search\":true,\"audit\":true}}"
+</script>
+<script src="/lib/bootstrap/js/bootstrap.bundle.min.js">
+</script>
+<script src="/js/app-config.js?v=<v>">
+</script>
+<script src="/js/barcode-scanner.js?v=<v>">
+</script>
+<script src="/js/site.js?v=<v>">
+</script>
+<script src="/js/tag-input.js?v=<v>">
+</script>
+<script src="/js/location-card.js?v=<v>">
+</script>
+<script src="/js/parts-card.js?v=<v>">
+</script>
+<script src="/js/box-card.js?v=<v>">
+</script>
+<script src="/js/unit-card.js?v=<v>">
+</script>
+<script src="/js/item-level.js?v=<v>">
+</script>
+<script src="/js/check-in-undo.js?v=<v>">
+</script>
+<script src="/js/client-pick.js?v=<v>">
+</script>
+<script src="/js/scan-pieces.js?v=<v>">
+</script>
+<script src="/js/scan-machines.js?v=<v>">
+</script>
+<script src="/js/scan-list-core.js?v=<v>">
+</script>
+<script src="/js/scan-list.js?v=<v>">
+</script>
+<script src="/js/scan-keys.js?v=<v>">
+</script>
+<script src="/js/scan-feedback.js?v=<v>">
+</script>
+<script src="/js/scan-several.js?v=<v>">
+</script>
+<script src="/js/terminal-item.js?v=<v>">
+</script>
+<script src="/js/terminal-kits.js?v=<v>">
+</script>
+<script src="/js/terminal.js?v=<v>">
+</script>
+<script data-sw="/sw.js?v=<v>" src="/js/pwa.js?v=<v>">
+</script>
+</body>
+</html>

@@ -7,8 +7,7 @@
 // CONTRACT_TARGET=next the records covered by an intended change (changes.mjs) are judged by it, see lib/changes.mjs.
 // CONTRACT_AREAS (area names, comma-separated) runs only those areas: run.sh runs phase L so (lookups-online, against the
 // fake upstream of UPSTREAM_PORT and UPSTREAM_DIR, lib/upstream.mjs); without it every area but those of phase L
-// and of the direct run (run-direct.sh). With AUDIT=1, for which run.sh switches the audit history on, every case must also
-// be in the history (lib/audit-cover.mjs, #236).
+// and of the direct run (run-direct.sh). Every case must also be in the audit history (lib/audit-cover.mjs, #236).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { identities } from '../lib/identities.mjs';
@@ -31,7 +30,7 @@ const every = await loadWrites(), areas = phaseAreas(every, only);
 const receiver = await startReceiver();
 const upstream = areas.some(a => PHASE_L_AREAS.includes(a.area)) ? await phaseUpstream() : null;
 const run = newRun();
-const audit = process.env.AUDIT ? new AuditCover() : undefined;
+const audit = new AuditCover();
 test.after(async () => {
     await receiver.close();
     await upstream?.close();
@@ -75,7 +74,7 @@ for (const { area, cases, setUp } of areas) {
 // A push, delivery or upstream request after the last case would be in no record
 test('nothing sent after the last write', async () => assert.equal(await leftAfterRun(receiver, upstream), null));
 
-if (audit) test('the audit history has of each route what audit-routes.json says', () => {
+test('the audit history has of each route what audit-routes.json says', () => {
     const others = only ? undefined : every.filter(area => !areas.includes(area)).flatMap(area => area.cases);
     assert.deepEqual(audit.routesWrong(others), []);
 });

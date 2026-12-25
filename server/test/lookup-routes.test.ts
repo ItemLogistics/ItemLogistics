@@ -48,7 +48,8 @@ test('the module first; then the barcode: missing, the empty 400; then "barcode 
         assert.deepEqual(await answer(await app.call('/api/barcode-lookup?Barcode', { method: 'POST', type: null })),
             on === 'true' ? [400, JSON_TYPE, '"barcode required"'] : [404, null, ''], `empty value ${on}`);
     }
-    setting(app.file, 'module.lookup.enabled', null);
+    // Nothing is stored: the default
+    sql(app.file, "DELETE FROM AppSettings WHERE Key = 'module.lookup.enabled'");
     assert.deepEqual(await answer(await app.lookUp(' \t　')), [400, JSON_TYPE, '"barcode required"']);
     assert.deepEqual(await answer(await app.lookUp('4000000000024')), [200, JSON_TYPE, '[]']);
     // Module off: every lookup route 404 without a body, and nothing is deleted

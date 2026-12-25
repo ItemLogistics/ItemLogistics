@@ -410,9 +410,9 @@ test('a new certificate is in the audit history, by the server; without a databa
         assert.ok((await served(port))[0]!.raw.equals(ca.orders[0]!.cert!));
         assert.deepEqual(said('warn'), warnings);
     }
-    const entries = rows(file, 'SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id');
-    assert.deepEqual(entries.map((e) => [e['Action'], e['Origin'], e['UserId'], e['EntityType']]), [['CertificateChanged', 'server', null, 'Server']]);
-    const { values } = JSON.parse(String(entries[0]!['Data'])) as { values: { change: string; names: string[]; until: string } };
+    const entries = rows(file, 'SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id ORDER BY e.Id');
+    assert.deepEqual(entries.map((e) => [e['Action'], e['Origin'], e['UserId'], e['EntityType']]), [['HistoryStarted', 'server', null, 'Server'], ['CertificateChanged', 'server', null, 'Server']]);
+    const { values } = JSON.parse(String(entries[1]!['Data'])) as { values: { change: string; names: string[]; until: string } };
     assert.deepEqual([values.change, values.names], ['saved', [DOMAIN]]);
     assert.ok(Date.parse(values.until) > Date.now());
 });

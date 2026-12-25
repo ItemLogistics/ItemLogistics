@@ -91,9 +91,12 @@ test('the frame links the part of a module in the item window right after the wi
     assert.doesNotMatch(layout(context({ user: null, modules: allOn() }), { title: 'T', active: null, body: html`` }).toString(), /\/js\/item-/);
 });
 
-test('the tab "History" is all the audit history adds to the frame, for Admin and Manager alone, the way to the report for an admin while the reports are on', async () => {
-    // What AUDIT=1 takes out of a page before it is compared with the records, which are made with the history off
-    const { asRecorded } = await contract('lib/audit-cover.mjs') as { asRecorded: (text: string) => string };
+test('the tab "History" is all the audit history adds to the frame, for Admin and Manager alone, the way to the report for an admin while the reports are on', () => {
+    /** A page without the module's key in window.modules, the tab with its pane, and the script of it */
+    const without = (text: string): string => text.replace(/(<script\b[^>]* id="app-config"[^>]*>[^<]*"modules":\{[^{}<]*"audit":)true(?=[,}])/, '$1false')
+        .replace(/\n {16}<li class="nav-item" role="presentation">\n {18}<button class="nav-link" id="view-tab-audit-btn"[^>]*>[^<]*<\/button>\n {16}<\/li>/, '')
+        .replace(/\n\n {16}<div class="tab-pane fade" id="view-pane-audit"[^>]*>[\s\S]*?\n {16}<\/div>/, '')
+        .replace(/<script src="\/js\/item-audit\.js(?:\?v=[\w-]+)?"><\/script>\n {4}/, '');
     for (const beside of [false, true]) for (const lang of ['en', 'de']) for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) for (const reports of [true, false]) {
         const page = (audit: boolean): string => {
             const ctx = context({ user: {}, lang, roles: [role], modules: { ...allOn(), reports, audit } });
@@ -103,7 +106,7 @@ test('the tab "History" is all the audit history adds to the frame, for Admin an
         const on = page(true), seen = ['Admin', 'Manager'].includes(role), at = `${role} ${lang} ${reports} ${beside}`;
         assert.deepEqual(['view-tab-audit-btn', 'view-pane-audit', 'audit-list', 'audit-show-more'].map((id) => on.split(`id="${id}"`).length - 1), Array(4).fill(seen ? 1 : 0), at);
         assert.equal(on.includes('id="audit-report"'), role === 'Admin' && reports, at);
-        assert.equal(asRecorded(on), page(false), at);
+        assert.equal(without(on), page(false), at);
     }
 });
 

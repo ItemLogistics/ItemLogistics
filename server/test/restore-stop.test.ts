@@ -217,7 +217,7 @@ test('the server is killed just before the copy: it is not begun any more', asyn
     writeFileSync(go, '');
     await until(() => !alive(pid));
     assert.ok(!alive(pid));
-    assert.equal(readFileSync(seen, 'utf8'), 'kept\nadjusted\n', 'the copy was not begun');
+    assert.equal(readFileSync(seen, 'utf8'), 'kept\nhistory\nadjusted\n', 'the copy was not begun');
     assert.equal(s.quantity(), PLENTY - 1);
     settleSafetyCopy(s.live, s.log);
     assert.deepEqual(s.copies(), ['inventory.db.bak']);

@@ -24,8 +24,6 @@ export const assets = loadAssets(REPOSITORY_WEBROOT, (msg, fields) => {
 export const CLAIM = 'buwGImTZlGwaBbFimjb5WkQz0SB2b_LXB26FVzQVP50';
 
 export const allOn = (off: string | null = null): ModuleMap => Object.fromEntries(MODULES.map((m) => [m.key, m.key !== off]));
-/** The modules of the contract test's records: all on but the audit history, which its seed leaves off (tests/contract/modules.md). */
-export const asRecorded = (off: string | null = null): ModuleMap => ({ ...allOn(off), audit: false });
 
 export interface ShellOptions {
     readonly user?: Partial<ShellUser> | null;
