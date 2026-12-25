@@ -25,11 +25,6 @@ ItemLogistics runs as a service on one Linux server (Debian or Ubuntu with syste
 browser, on a PC, a tablet or a phone in the same network. Nothing is installed on the clients. After the server is set
 up, it works without internet.
 
-> [!NOTE]
-> ItemLogistics is a fork of [JTCozart/inventory-store](https://github.com/JTCozart/inventory-store) (MIT). A few
-> technical names still come from it, such as the start script `InventoryStore.App`, the `INVENTORYSTORE_*` settings and the
-> `X-InventoryStore-*` headers of the webhooks.
-
 ## Screenshots
 
 The pictures show made-up demo data.
@@ -230,6 +225,10 @@ Layout of the repository, build, tests and CI: [docs/development.md](docs/develo
 
 ## License and credits
 
-MIT, see [LICENSE](LICENSE). ItemLogistics is a fork of
-[JTCozart/inventory-store](https://github.com/JTCozart/inventory-store) by Jake Cozart and keeps its license.
-Third-party software, including the bundled Node.js, is listed in [NOTICES.md](NOTICES.md).
+MIT, see [LICENSE](LICENSE). Third-party software, including the bundled Node.js, is listed in [NOTICES.md](NOTICES.md).
+
+The idea came from [JTCozart/inventory-store](https://github.com/JTCozart/inventory-store) by Jake Cozart, and ItemLogistics
+began as a fork of it. Since then the server has been written anew in TypeScript, the pages have a new design, and many
+features were added. Small parts of the original are still in the code, so its license notice stays in LICENSE. A few
+technical names come from it too: the start script `InventoryStore.App`, the `INVENTORYSTORE_*` settings and the
+`X-InventoryStore-*` headers of the webhooks.
