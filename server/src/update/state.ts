@@ -58,7 +58,7 @@ export class StateInvalid extends UpdateRefused {
             + 'trusted, so nothing was changed and the app does not start. By hand: read the newest run log in '
             + `${l.state}; point ${l.current} at the release that ran before it; if the new release had started, put `
             + `the run's backup set in ${l.backups} back: ${restoreByHand(l, '<set>')}; then remove ${l.stateFile} and `
-            + 'start the app (docs/updating.md, "After a power cut").');
+            + 'start the app (docs/updating.md, "After a power cut").', { code: 'open' });
     }
 }
 
@@ -120,7 +120,7 @@ export async function refuseOpen(l: Layout): Promise<void> {
     const open = await readState(l);
     if (open) {
         throw new UpdateRefused(0, `an earlier ${open.command} ${open.from} -> ${open.to} did not end (it stopped after the `
-            + `step ${open.step}); run: sudo itemlogistics-update resume (it also runs before the app starts)`);
+            + `step ${open.step}); run: sudo itemlogistics-update resume (it also runs before the app starts)`, { code: 'open' });
     }
 }
 

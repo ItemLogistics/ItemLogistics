@@ -7,6 +7,7 @@
 // Both run as root, so only processes that root started and that run as root count, whatever the arguments of others say.
 import { access, link, readdir, readFile, readlink, rename, stat, unlink } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
+import { uidsIn } from './app-processes.ts';
 import { createNew, errno, readSmall, syncDir } from './files.ts';
 import type { Layout } from './paths.ts';
 import { UpdateRefused } from './verify.ts';
@@ -21,8 +22,8 @@ async function rootCommandLine(l: Layout, pid: number): Promise<string[] | null>
     const folder = join(l.proc, String(pid));
     try {
         if ((await stat(folder)).uid !== l.rootUid) return null;
-        const started = /^Uid:\s*(\d+)/m.exec(await readFile(join(folder, 'status'), 'utf8').catch(() => ''))?.[1];
-        if (started !== undefined && Number(started) !== l.rootUid) return null;
+        const [started] = uidsIn(await readFile(join(folder, 'status'), 'utf8').catch(() => ''));
+        if (started !== undefined && started !== l.rootUid) return null;
         const text = await readFile(join(folder, 'cmdline'), 'utf8');
         return text.split('\0').filter(Boolean);
     } catch {
@@ -100,7 +101,7 @@ export async function liveHolder(l: Layout): Promise<{ pid: number; command: str
 export class LockBusy extends UpdateRefused {
     readonly holder: string;
     constructor(message: string, holder: string) {
-        super(0, message);
+        super(0, message, { code: 'busy' });
         this.holder = holder;
     }
 }
@@ -137,7 +138,7 @@ export async function breakStaleLock(l: Layout, held: string): Promise<boolean> 
 /** Takes the lock for command; refuses while another updater holds it or install.sh runs. note() tells of a stale lock. */
 export async function takeLock(l: Layout, command: string, note: (line: string) => void): Promise<Lock> {
     const installer = await runningInstaller(l);
-    if (installer !== null) throw new UpdateRefused(0, `install.sh runs (process ${installer}); wait until it is done`);
+    if (installer !== null) throw new UpdateRefused(0, `install.sh runs (process ${installer}); wait until it is done`, { code: 'busy' });
     const content = `${process.pid} ${command}\n`;
     const busy = (pid: number, held: string): never => {
         const holder = held.trim().split(' ').slice(1).join(' ');

@@ -12,13 +12,39 @@ export const MAX_PACKAGE = 2 * 1024 ** 3;
 export const MAX_UNPACKED = 8 * 1024 ** 3;
 const MAX_NOTE = 1500;
 
-export class UpdateRefused extends Error {
+/**
+ * The name of a refusal, for whoever cannot use its sentence: the checks 1 to 3 (signature), 4 (older) and 5 and 6
+ * (package), a version that failed here before, too little space, a damaged database, another updater or install.sh
+ * that runs (busy), and an earlier run that did not end (open).
+ */
+export type RefusalCode = 'signature' | 'older' | 'package' | 'failed-before' | 'space' | 'database' | 'busy' | 'open';
+
+export interface Refusal {
+    readonly code?: RefusalCode;
+    /** With the code space: what is needed and what is free, the numbers of the message. */
+    readonly needMb?: number;
+    readonly freeMb?: number;
+}
+
+const CODE_OF_STEP: readonly (RefusalCode | undefined)[] = [undefined, 'signature', 'signature', 'signature', 'older', 'package', 'package'];
+
+/** A refusal: the check it failed (1 to 6, 0 for every other reason), a plain message, and its name when it has one. */
+export class UpdateRefused extends Error implements Refusal {
     readonly step: number;
-    constructor(step: number, message: string) {
+    readonly code?: RefusalCode;
+    readonly needMb?: number;
+    readonly freeMb?: number;
+    constructor(step: number, message: string, refusal: Refusal = {}) {
         super(message);
         this.step = step;
+        this.code = refusal.code ?? CODE_OF_STEP[step];
+        this.needMb = refusal.needMb;
+        this.freeMb = refusal.freeMb;
     }
 }
+
+/** The name and the numbers of a refusal, without its message. */
+export const refusalOf = ({ code, needMb, freeMb }: UpdateRefused): Refusal => ({ code, needMb, freeMb });
 
 const refuse = (step: number, message: string): never => {
     throw new UpdateRefused(step, message);
@@ -142,11 +168,16 @@ export function checkVersions(manifest: Manifest, installed: string, options: Ve
     }
 }
 
+export interface OpenFile {
+    readonly handle: FileHandle;
+    readonly size: number;
+}
+
 /**
  * Opens a file the way root must (section 4.2): no symbolic link followed, no waiting on a FIFO, a regular file only,
  * at most max bytes. The caller closes the handle.
  */
-export async function openRegular(path: string, max: number, step: number): Promise<{ handle: FileHandle; size: number }> {
+export async function openRegular(path: string, max: number, step: number): Promise<OpenFile> {
     let handle: FileHandle;
     try {
         handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);

@@ -14,6 +14,7 @@ import {
 import { restoreCarrying } from './sessions-carry.ts';
 import type { FileSystems } from './staging.ts';
 import { restoreByHand, type Step } from './state.ts';
+import type { Refusal } from './verify.ts';
 
 export type { Step } from './state.ts';
 
@@ -26,6 +27,10 @@ export interface Env {
     readonly record?: (step: Step, detail: Record<string, string>) => Promise<void>;
     /** Called once the app is about to stop: from then on a closed terminal or Ctrl-C must not end the run. */
     readonly protect?: () => void;
+    /** Not set at the terminal: called last before the stop, with everything checked and unpacked. It may refuse. */
+    readonly beforeStop?: () => Promise<void>;
+    /** Not set at the terminal: called once the stop is recorded, before the data folder is touched. A refusal starts the old release again. */
+    readonly afterStop?: () => Promise<void>;
     /** Test builds only: the health wait instead of the unit's TimeoutStartSec, and a failure injected after a step. */
     readonly healthTimeoutMs?: number;
     readonly healthIntervalMs?: number;
@@ -51,6 +56,8 @@ export interface Outcome {
     readonly to?: string;
     readonly message: string;
     readonly backup?: string;
+    /** With `refused`: the name of the refusal and its numbers, for the caller. Not kept in status.json. */
+    readonly refusal?: Refusal;
 }
 
 /**
