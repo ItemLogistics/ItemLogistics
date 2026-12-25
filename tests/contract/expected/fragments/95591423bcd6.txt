@@ -1,160 +1,160 @@
 <link href="/css/settings.css?v=<v>" rel="stylesheet">
 <div class="il-inv-head">
 <h1 class="mb-0">
-"Settings"
+"Einstellungen"
 </h1>
 </div>
 <div class="page-layout">
-<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<select aria-label="Einstellungen" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Change Password"
+"Passwort ändern"
 </option>
 <option value="/Settings?tab=general">
-"General"
+"Allgemein"
 </option>
 <option value="/Settings?tab=users">
-"Users"
+"Benutzer"
 </option>
 <option value="/Settings?tab=network">
-"Network"
+"Netzwerk"
 </option>
 <option value="/Settings?tab=publicview">
-"Public View"
+"Öffentliche Ansicht"
 </option>
 <option selected="selected" value="/Settings?tab=database">
-"Database"
+"Datenbank"
 </option>
 <option value="/Settings?tab=notifications">
-"Notifications"
+"Benachrichtigungen"
 </option>
 <option value="/Settings?tab=modules">
-"Modules"
+"Module"
 </option>
 <option value="/Settings?tab=categories">
-"Categories"
+"Kategorien"
 </option>
 <option value="/Settings?tab=tags">
-"Tags"
+"Schlagwörter"
 </option>
 <option value="/Settings?tab=locations">
-"Locations"
+"Lagerorte"
 </option>
 <option value="/Settings?tab=numbers">
-"Number Templates"
+"Nummernvorlagen"
 </option>
 <option value="/Settings?tab=vendors">
-"Vendors"
+"Dienstleister"
 </option>
 <option value="/Settings?tab=info">
-"App Info"
+"App-Info"
 </option>
 </select>
-<nav aria-label="Settings" class="page-sidenav il-side no-print">
+<nav aria-label="Einstellungen" class="page-sidenav il-side no-print">
 <a class="nav-link il-line" href="/Settings?tab=account">
 <i aria-hidden="true" class="bi bi-person">
 </i>
 <span>
-"Change Password"
+"Passwort ändern"
 </span>
 </a>
 <div class="page-sidenav-section">
-"ADMIN"
+"Administration"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=general">
 <i aria-hidden="true" class="bi bi-sliders">
 </i>
 <span>
-"General"
+"Allgemein"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=users">
 <i aria-hidden="true" class="bi bi-people">
 </i>
 <span>
-"Users"
+"Benutzer"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=network">
 <i aria-hidden="true" class="bi bi-diagram-3">
 </i>
 <span>
-"Network"
+"Netzwerk"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=publicview">
 <i aria-hidden="true" class="bi bi-eye">
 </i>
 <span>
-"Public View"
+"Öffentliche Ansicht"
 </span>
 </a>
 <a aria-current="page" class="nav-link il-line active" href="/Settings?tab=database">
 <i aria-hidden="true" class="bi bi-database">
 </i>
 <span>
-"Database"
+"Datenbank"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=notifications">
 <i aria-hidden="true" class="bi bi-bell">
 </i>
 <span>
-"Notifications"
+"Benachrichtigungen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=modules">
 <i aria-hidden="true" class="bi bi-puzzle">
 </i>
 <span>
-"Modules"
+"Module"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Inventory"
+"Inventar"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=categories">
 <i aria-hidden="true" class="bi bi-tags">
 </i>
 <span>
-"Categories"
+"Kategorien"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=tags">
 <i aria-hidden="true" class="bi bi-tag">
 </i>
 <span>
-"Tags"
+"Schlagwörter"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=locations">
 <i aria-hidden="true" class="bi bi-geo-alt">
 </i>
 <span>
-"Locations"
+"Lagerorte"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=numbers">
 <i aria-hidden="true" class="bi bi-123">
 </i>
 <span>
-"Number Templates"
+"Nummernvorlagen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=vendors">
 <i aria-hidden="true" class="bi bi-truck">
 </i>
 <span>
-"Vendors"
+"Dienstleister"
 </span>
 </a>
 <div class="page-sidenav-section">
-"About"
+"Über"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=info">
 <i aria-hidden="true" class="bi bi-info-circle">
 </i>
 <span>
-"App Info"
+"App-Info"
 </span>
 </a>
 </nav>
@@ -162,28 +162,28 @@
 <section class="il-sheet il-set-sheet">
 <div class="il-grp">
 <h2>
-"Backup"
+"Sicherung"
 </h2>
 </div>
 <div class="il-set-body">
 <p class="il-set-say">
-"Downloads a consistent snapshot of the current database as a"
+"Lädt den aktuellen Stand der Datenbank als"
 <code>
 ".db"
 </code>
-"file. The app continues running normally during the backup."
+"-Datei herunter. Die Anwendung läuft währenddessen normal weiter."
 </p>
 <a class="btn il-btn il-btn-go" href="/Settings?handler=DownloadBackup">
 <i aria-hidden="true" class="bi bi-download">
 </i>
-"Download Backup"
+"Sicherung herunterladen"
 </a>
 </div>
 </section>
 <section class="il-sheet il-set-sheet">
 <div class="il-grp">
 <h2>
-"Restore from Backup"
+"Aus Sicherung wiederherstellen"
 </h2>
 </div>
 <div class="il-set-body">
@@ -192,15 +192,15 @@
 </i>
 <div>
 <strong>
-"This replaces all current data."
+"Alle aktuellen Daten werden ersetzt."
 </strong>
-"Download a backup first. This action cannot be undone."
+"Vorher eine Sicherung herunterladen. Der Server behält die vorherigen Daten bis zur nächsten Wiederherstellung als inventory.db.bak."
 </div>
 </div>
-<form action="/Settings?handler=RestoreBackup" data-max-bytes="1073741824" enctype="multipart/form-data" method="post" onsubmit="return confirm(t('Replace the current database with this backup? All data since the backup will be lost.'))">
+<form action="/Settings?handler=RestoreBackup" data-max-bytes="1073741824" enctype="multipart/form-data" method="post" onsubmit="return confirm(t('Replace the current database with this backup? Everything entered since the backup is then missing.') + ' ' + t('The server keeps the previous data as inventory.db.bak until the next restore.'))">
 <div class="il-form">
 <label for="backup-file">
-"Backup File"
+"Sicherungsdatei"
 <span class="text-danger">
 "*"
 </span>
@@ -208,11 +208,11 @@
 <div>
 <input accept=".db" class="form-control" id="backup-file" name="backupFile" required="" type="file">
 <div class="form-text">
-"Must be a"
+"Nur"
 <code>
 ".db"
 </code>
-"file created by the Download Backup function."
+"-Dateien, die mit „Sicherung herunterladen“ erstellt wurden."
 </div>
 </div>
 </div>
@@ -220,7 +220,7 @@
 <button class="btn il-btn il-btn-risk" type="submit">
 <i aria-hidden="true" class="bi bi-arrow-counterclockwise">
 </i>
-"Restore Database"
+"Datenbank wiederherstellen"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">

@@ -367,6 +367,20 @@ s_admin_reset() {
   check "neither the key nor the password is in the journal or the log files" sh -c \
     "! journalctl --no-pager -o cat | grep -qF -e '$(cat "$DATA/local-api.key")' -e '$NEW_PASS' && ! grep -rqF -e '$(cat "$DATA/local-api.key")' -e '$NEW_PASS' '$DATA/logs'"
   note "$(journalctl --no-pager -o cat --since "$t" | grep '^{' | tail -n 1 | cut -c1-160)"
+  # A suspended account is passed over; when every admin is suspended the oldest one is active again
+  again=ctest-pass-2026-again
+  sql "INSERT INTO Users (Username, PasswordHash, Role, IsActive, CreatedAt, SecurityStamp) SELECT 'ctest-second', PasswordHash, 0, 1, CreatedAt, 'ctest' FROM Users WHERE Username = 'ctest-admin'; UPDATE Users SET IsActive = 0 WHERE Username = 'ctest-admin';"
+  reset_admin "$again" >"$RESET.out" 2>&1
+  check "the oldest admin suspended: the script takes the next one" test $? = 0
+  has "  ... names it" "$(cat "$RESET.out")" "The password of the admin account 'ctest-second' is set"
+  expect "  ... and leaves the other one suspended" "$(sql "SELECT IsActive FROM Users WHERE Username = 'ctest-admin';")" 0
+  check "  ... its new password signs in" login_pw second ctest-second "$again"
+  sql "UPDATE Users SET IsActive = 0 WHERE Role = 0;"
+  reset_admin "$again" >"$RESET.out" 2>&1
+  check "every admin suspended: the script takes the oldest one" test $? = 0
+  has "  ... names it" "$(cat "$RESET.out")" "The password of the admin account 'ctest-admin' is set"
+  has "  ... and says that it is active again" "$(cat "$RESET.out")" 'was suspended, so this one was reactivated'
+  check "  ... its new password signs in" login_pw admin ctest-admin "$again"
   systemctl stop itemlogistics
   reset_admin "$PASS" >"$RESET.out" 2>&1
   check "with the service stopped the script refuses" test $? != 0

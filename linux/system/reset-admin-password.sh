@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Sets a new password for the admin account of an installed ItemLogistics, for when it is lost and no email is
-# set up for "Forgot your password?".
+# set up for "Forgot your password?". It is the oldest admin account that is not suspended; when all of them are, the oldest one,
+# which is reactivated.
 #
 # Usage:
 #   sudo sh /opt/itemlogistics/current/system/reset-admin-password.sh [unit]
@@ -122,4 +123,5 @@ code=$(printf '{"newPassword":"%s"}' "$escaped" \
 
 user=$(sed -n 's/.*"username":"\([^"]*\)".*/\1/p' "$work/answer")
 echo "The password of the admin account '${user:-?}' is set. Every sign-in of that account has ended."
+if grep -q '"reactivated":true' "$work/answer"; then echo "Every admin account was suspended, so this one was reactivated."; fi
 echo "If the sign-in page asks to wait after failed sign-ins, the wait ends within 15 minutes, or at once with: systemctl restart $UNIT"

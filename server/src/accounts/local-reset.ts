@@ -1,15 +1,15 @@
 // POST /api/local/reset-admin (#65 step 11d, Program.cs before): linux/system/reset-admin-password.sh sets a new password for
-// the first admin, for when it is lost and no mail is set up. No sign-in: the request has to come from this computer and with
+// the oldest active admin, for when it is lost and no mail is set up. No sign-in: the request has to come from this computer and with
 // the key of the data folder (local-key.ts); the front says in the shell context which address it came from. Every other
 // request is answered 403 before its body is read.
 //
 // The body is {"newPassword": "..."}, at least 8 characters; 400 with a JSON text without it. Then the hash in a turn of the
 // sign-in pages (signin/hash-turns.ts) and one write: the password, a new stamp, which ends every sign-in of the account, and
-// a line of the activity log. The answer is {"username": ...}. No turn or no lock in time: 503, nothing written.
+// a line of the activity log. When every admin is suspended, it is the oldest one, which is reactivated first, or the password would
+// not help. The answer is {"username": ...}, then with "reactivated": true. No turn or no lock in time: 503, nothing written.
 // The texts are English: the script shows them.
 import { dirname } from 'node:path';
 import type { Hono } from 'hono';
-import { firstAdmin } from '../activity/recent.ts';
 import { CLI } from '../audit/who.ts';
 import { get, int, type Db } from '../db/sqlite.ts';
 import { empty, ok } from '../lib/answers.ts';
@@ -23,17 +23,24 @@ import type { SignInParts } from '../signin/pages/login.ts';
 import { isBlank } from '../signin/rules.ts';
 import { isBusy, type Log } from '../signin/store.ts';
 import { LOCAL_KEY_HEADER, localKeyFits } from './local-key.ts';
-import { MIN_PASSWORD, setPassword } from './users.ts';
+import { ADMIN, MIN_PASSWORD, setPassword, writeActive } from './users.ts';
 
 export const RESET_ADMIN_PATH = '/api/local/reset-admin';
 
-/** The new password of the first admin; its name, or null when there is no admin. */
-export function resetAdmin(db: Db, hash: string, now: Date): string | null {
-    const id = firstAdmin(db);
-    if (id === null) return null;
-    const username = String(get(db, 'SELECT Username FROM Users WHERE Id = ?', int(id))!['Username']);
-    setPassword(db, { id, username }, hash, now, 'Admin password reset on the server');
-    return username;
+type ResetAdmin = {
+    readonly username: string;
+    /** It was suspended, as every admin was */
+    readonly reactivated?: true;
+};
+
+/** The new password of the oldest active admin, or of the oldest one, reactivated, when none is active; null when there is no admin. */
+export function resetAdmin(db: Db, hash: string, now: Date): ResetAdmin | null {
+    const row = get(db, 'SELECT Id AS id, Username AS username, IsActive = 1 AS active FROM Users WHERE Role = ? ORDER BY active DESC, Id LIMIT 1', int(ADMIN));
+    if (row === undefined) return null;
+    const user = { id: Number(row['id']), username: String(row['username']) }, suspended = row['active'] !== 1;
+    if (suspended) writeActive(db, user, true, now);
+    setPassword(db, user, hash, now, 'Admin password reset on the server');
+    return { username: user.username, ...(suspended ? { reactivated: true } : {}) };
 }
 
 export function registerLocalReset(app: Hono, db: DbAccess | null, { turns, hash }: Pick<SignInParts, 'turns' | 'hash'>, log: Log, now: () => number): void {
@@ -47,8 +54,8 @@ export function registerLocalReset(app: Hono, db: DbAccess | null, { turns, hash
         if (password.length < MIN_PASSWORD) return ok(c, 'Password must be at least 8 characters.', 400);
         try {
             const hashed = await turns.run('local', () => hash(password));
-            const username = await db.write(CLI, (d) => resetAdmin(d, hashed, new Date(now())), bookingTime(c));
-            return username === null ? ok(c, 'No admin account found.', 400) : ok(c, { username });
+            const reset = await db.write(CLI, (d) => resetAdmin(d, hashed, new Date(now())), bookingTime(c));
+            return reset === null ? ok(c, 'No admin account found.', 400) : ok(c, reset);
         } catch (error) {
             if (!(error instanceof NoTurn) && !isBusy(error)) throw error;
             log('warn', 'the reset of the admin password was not made in time: 503, nothing was written', { event: 'local-reset-busy' });

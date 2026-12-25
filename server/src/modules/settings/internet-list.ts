@@ -7,9 +7,11 @@ import { httpsSettings } from '../../hosting/settings.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import { setting, switchOn } from '../../lib/settings.ts';
 import { UPDATES_KEY, updatesConfigured } from '../../lib/update-check.ts';
+import { mailReady } from '../../notify/adapters/mail/index.ts';
+import { mailSettings } from '../../notify/settings.ts';
 import { attrs, html, join, localUrl, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
-import { onOff, sheet } from '../../pages/sheet.ts';
+import { onOff, sheet, state } from '../../pages/sheet.ts';
 import { read, type Connection, type Module } from '../manifest.ts';
 import { MODULES } from '../registry.ts';
 import type { View } from './types.ts';
@@ -26,6 +28,8 @@ interface Row {
     /** Where it is switched */
     readonly link: string;
     readonly on: boolean;
+    /** What is missing while it is on, in place of "On" */
+    readonly lacks?: string | undefined;
 }
 
 /** Whether a connection can be used: its module is on, and its own switch, when it has one. */
@@ -40,9 +44,11 @@ function rows(v: View): Row[] {
     // Behind a proxy the certificate is the proxy's
     const https = httpsSettings(db);
     const letsEncrypt = !deps.app.proxy.enabled && https.enabled && https.mode === 'letsencrypt';
+    const noServer = mailReady(mailSettings(db)) ? undefined : t('On, no mail server set');
     return [
         ...MODULES.flatMap((module) => (module.connections ?? []).map((connection) => ({
             name: t(connection.name), servers: t(connection.servers), on: connected(v, module, connection),
+            lacks: module.key === 'email' ? noServer : undefined,
             link: modules[module.key] === true ? `/Settings?tab=modules&section=${module.key}` : '/Settings?tab=modules',
         }))),
         { name: t('Notifications'), servers: setting(db, 'ntfy.server') ?? NTFY_SERVER, link: '/Settings?tab=notifications', on: !isBlank(setting(db, 'ntfy.topic')) },
@@ -86,10 +92,10 @@ export function internetList(v: View): Html {
             })}
                 <div class="il-set-go"><button type="submit" class="btn il-btn il-btn-go">${t('Save')}</button></div>
             ${tokenField(raw)}</form>
-            <ul class="il-set-rows" id="connections">${join(rows(v).map(({ name, servers, link, on }) => html`
+            <ul class="il-set-rows" id="connections">${join(rows(v).map(({ name, servers, link, on, lacks }) => html`
                 <li class="il-line">
                     <span><a href="${localUrl(link)}">${name}</a><small>${servers}</small></span>
-                    ${onOff(on, on ? t('On') : t('Off'))}
+                    ${on && lacks !== undefined ? state('warn', 'bi-exclamation-triangle', lacks) : onOff(on, on ? t('On') : t('Off'))}
                 </li>`))}
             </ul>`);
 }

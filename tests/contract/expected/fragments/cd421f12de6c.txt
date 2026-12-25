@@ -1,160 +1,160 @@
 <link href="/css/settings.css?v=<v>" rel="stylesheet">
 <div class="il-inv-head">
 <h1 class="mb-0">
-"Settings"
+"Einstellungen"
 </h1>
 </div>
 <div class="page-layout">
-<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<select aria-label="Einstellungen" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Change Password"
+"Passwort ändern"
 </option>
 <option selected="selected" value="/Settings?tab=general">
-"General"
+"Allgemein"
 </option>
 <option value="/Settings?tab=users">
-"Users"
+"Benutzer"
 </option>
 <option value="/Settings?tab=network">
-"Network"
+"Netzwerk"
 </option>
 <option value="/Settings?tab=publicview">
-"Public View"
+"Öffentliche Ansicht"
 </option>
 <option value="/Settings?tab=database">
-"Database"
+"Datenbank"
 </option>
 <option value="/Settings?tab=notifications">
-"Notifications"
+"Benachrichtigungen"
 </option>
 <option value="/Settings?tab=modules">
-"Modules"
+"Module"
 </option>
 <option value="/Settings?tab=categories">
-"Categories"
+"Kategorien"
 </option>
 <option value="/Settings?tab=tags">
-"Tags"
+"Schlagwörter"
 </option>
 <option value="/Settings?tab=locations">
-"Locations"
+"Lagerorte"
 </option>
 <option value="/Settings?tab=numbers">
-"Number Templates"
+"Nummernvorlagen"
 </option>
 <option value="/Settings?tab=vendors">
-"Vendors"
+"Dienstleister"
 </option>
 <option value="/Settings?tab=info">
-"App Info"
+"App-Info"
 </option>
 </select>
-<nav aria-label="Settings" class="page-sidenav il-side no-print">
+<nav aria-label="Einstellungen" class="page-sidenav il-side no-print">
 <a class="nav-link il-line" href="/Settings?tab=account">
 <i aria-hidden="true" class="bi bi-person">
 </i>
 <span>
-"Change Password"
+"Passwort ändern"
 </span>
 </a>
 <div class="page-sidenav-section">
-"ADMIN"
+"Administration"
 </div>
 <a aria-current="page" class="nav-link il-line active" href="/Settings?tab=general">
 <i aria-hidden="true" class="bi bi-sliders">
 </i>
 <span>
-"General"
+"Allgemein"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=users">
 <i aria-hidden="true" class="bi bi-people">
 </i>
 <span>
-"Users"
+"Benutzer"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=network">
 <i aria-hidden="true" class="bi bi-diagram-3">
 </i>
 <span>
-"Network"
+"Netzwerk"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=publicview">
 <i aria-hidden="true" class="bi bi-eye">
 </i>
 <span>
-"Public View"
+"Öffentliche Ansicht"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=database">
 <i aria-hidden="true" class="bi bi-database">
 </i>
 <span>
-"Database"
+"Datenbank"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=notifications">
 <i aria-hidden="true" class="bi bi-bell">
 </i>
 <span>
-"Notifications"
+"Benachrichtigungen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=modules">
 <i aria-hidden="true" class="bi bi-puzzle">
 </i>
 <span>
-"Modules"
+"Module"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Inventory"
+"Inventar"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=categories">
 <i aria-hidden="true" class="bi bi-tags">
 </i>
 <span>
-"Categories"
+"Kategorien"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=tags">
 <i aria-hidden="true" class="bi bi-tag">
 </i>
 <span>
-"Tags"
+"Schlagwörter"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=locations">
 <i aria-hidden="true" class="bi bi-geo-alt">
 </i>
 <span>
-"Locations"
+"Lagerorte"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=numbers">
 <i aria-hidden="true" class="bi bi-123">
 </i>
 <span>
-"Number Templates"
+"Nummernvorlagen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=vendors">
 <i aria-hidden="true" class="bi bi-truck">
 </i>
 <span>
-"Vendors"
+"Dienstleister"
 </span>
 </a>
 <div class="page-sidenav-section">
-"About"
+"Über"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=info">
 <i aria-hidden="true" class="bi bi-info-circle">
 </i>
 <span>
-"App Info"
+"App-Info"
 </span>
 </a>
 </nav>
@@ -162,24 +162,24 @@
 <section class="il-sheet il-set-sheet">
 <div class="il-grp">
 <h2>
-"Time Zone"
+"Zeitzone"
 </h2>
 </div>
 <div class="il-set-body">
 <p class="il-set-say">
-"Times are stored in UTC and shown in the time zone you pick here — the time zone of your location. This keeps everyone on the same clock no matter where the server runs or which device people use. If left unset, each person sees times in their own device's time zone."
+"Zeiten werden in UTC gespeichert und in der hier gewählten Zeitzone angezeigt, also der Zeitzone des Standorts. So sehen alle dieselbe Uhrzeit, egal wo der Server läuft oder welches Gerät verwendet wird. Ohne Auswahl gilt die Zeitzone des jeweiligen Geräts."
 </p>
 <form action="/Settings?handler=SaveGeneral" method="post">
 <div class="il-form">
 <label for="site-zone">
-"Time zone"
+"Zeitzone"
 </label>
 <select class="form-select" id="site-zone" name="timeZoneId">
 </select>
 </div>
 <div class="il-set-go">
 <button class="btn il-btn il-btn-go" type="submit">
-"Save"
+"Speichern"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -189,27 +189,27 @@
 <section class="il-sheet il-set-sheet">
 <div class="il-grp">
 <h2>
-"Public Base URL"
+"Öffentliche Basis-URL"
 </h2>
 </div>
 <div class="il-set-body">
 <p class="il-set-say">
-"The address people use to reach this app from outside — used wherever the app needs to build an absolute link back to itself server-side (currently: password-reset emails and the link to My Account in other emails)."
+"Die Adresse, unter der die App von außen erreichbar ist. Sie wird überall verwendet, wo der Server einen vollständigen Link auf die App erstellt (derzeit: E-Mails zum Zurücksetzen des Passworts und der Link auf „Mein Konto“ in anderen E-Mails)."
 <strong>
-"Set this if the app is reachable over the internet"
+"Angeben, wenn die App über das Internet"
 </strong>
-"or through a proxy. Without it, password-reset emails are only sent if the app was opened with the name or IP address of this computer, and other emails come without the link."
+"oder über einen Proxy erreichbar ist. Sonst werden E-Mails zum Zurücksetzen des Passworts nur gesendet, wenn die App mit dem Namen oder der IP-Adresse dieses Rechners geöffnet wurde, und andere E-Mails enthalten den Link nicht."
 </p>
 <form action="/Settings?handler=SavePublicBaseUrl" method="post">
 <div class="il-form">
 <label for="public-base-url">
-"Public base URL"
+"Öffentliche Basis-URL"
 </label>
 <input class="form-control" id="public-base-url" name="publicBaseUrl" placeholder="https://inventory.example.com" type="url">
 </div>
 <div class="il-set-go">
 <button class="btn il-btn il-btn-go" type="submit">
-"Save"
+"Speichern"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -219,22 +219,22 @@
 <section class="il-sheet il-set-sheet">
 <div class="il-grp">
 <h2>
-"Connections to the internet"
+"Verbindungen ins Internet"
 </h2>
 </div>
 <div class="il-set-body">
 <p class="il-set-say">
-"The app works without internet. Only these functions contact other servers. Map links and the update check are switched here, the others where their name leads."
+"Die Anwendung läuft ohne Internet. Nur diese Funktionen verbinden sich mit anderen Servern. Die Karten-Links und die Suche nach Updates werden hier geschaltet, alle anderen dort, wohin ihr Name führt."
 </p>
 <form action="/Settings?handler=SaveInternet" method="post">
 <div class="form-check form-switch">
 <input aria-describedby="inet-maps-hint" checked="checked" class="form-check-input" id="inet-maps" name="maps" type="checkbox" value="true">
 <div>
 <label class="form-check-label" for="inet-maps">
-"Map links"
+"Karten-Links"
 </label>
 <div class="form-text" id="inet-maps-hint">
-"Opens a client's address in Google Maps. When off, the address is plain text."
+"Öffnet die Adresse eines Kunden in Google Maps. Ausgeschaltet steht die Adresse nur als Text da."
 </div>
 </div>
 </div>
@@ -242,16 +242,16 @@
 <input aria-describedby="inet-updates-hint" checked="checked" class="form-check-input" id="inet-updates" name="updates" type="checkbox" value="true">
 <div>
 <label class="form-check-label" for="inet-updates">
-"Update check"
+"Suche nach Updates"
 </label>
 <div class="form-text" id="inet-updates-hint">
-"Asks GitHub once a day for a newer version."
+"Fragt einmal am Tag bei GitHub nach einer neueren Version."
 </div>
 </div>
 </div>
 <div class="il-set-go">
 <button class="btn il-btn il-btn-go" type="submit">
-"Save"
+"Speichern"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -260,7 +260,7 @@
 <li class="il-line">
 <span>
 <a href="/Settings?tab=modules&section=sds">
-"Safety Data Sheets"
+"Sicherheitsdatenblätter"
 </a>
 <small>
 "PubChem"
@@ -269,43 +269,43 @@
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"On"
+"An"
 </span>
 </li>
 <li class="il-line">
 <span>
 <a href="/Settings?tab=modules&section=webhooks">
-"Webhooks & Integrations"
+"Webhooks & Integrationen"
 </a>
 <small>
-"addresses entered there"
+"dort eingetragene Adressen"
 </small>
 </span>
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"On"
+"An"
 </span>
 </li>
 <li class="il-line">
 <span>
 <a href="/Settings?tab=modules&section=email">
-"Email Delivery"
+"E-Mail-Versand"
 </a>
 <small>
-"the mail server entered there"
+"der dort eingetragene Mailserver"
 </small>
 </span>
-<span class="il-st il-st-ok">
-<i aria-hidden="true" class="bi bi-check-circle">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
 </i>
-"On"
+"An, kein Mailserver eingetragen"
 </span>
 </li>
 <li class="il-line">
 <span>
 <a href="/Settings?tab=modules&section=lookup">
-"Online Product Lookup"
+"Online-Produktdaten"
 </a>
 <small>
 "Open Library"
@@ -314,13 +314,13 @@
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"On"
+"An"
 </span>
 </li>
 <li class="il-line">
 <span>
 <a href="/Settings?tab=modules&section=lookup">
-"Online Product Lookup"
+"Online-Produktdaten"
 </a>
 <small>
 "UPC Item DB"
@@ -329,13 +329,13 @@
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"On"
+"An"
 </span>
 </li>
 <li class="il-line">
 <span>
 <a href="/Settings?tab=modules&section=lookup">
-"Online Product Lookup"
+"Online-Produktdaten"
 </a>
 <small>
 "Open Food Facts"
@@ -344,28 +344,28 @@
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"On"
+"An"
 </span>
 </li>
 <li class="il-line">
 <span>
 <a href="/Settings?tab=modules&section=lookup">
-"Product pictures"
+"Produktbilder"
 </a>
 <small>
-"picture servers"
+"Server mit den Bildern"
 </small>
 </span>
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"On"
+"An"
 </span>
 </li>
 <li class="il-line">
 <span>
 <a href="/Settings?tab=notifications">
-"Notifications"
+"Benachrichtigungen"
 </a>
 <small>
 "https://ntfy.sh"
@@ -374,13 +374,13 @@
 <span class="il-st">
 <i aria-hidden="true" class="bi bi-dash-circle">
 </i>
-"Off"
+"Aus"
 </span>
 </li>
 <li class="il-line">
 <span>
 <a href="/Settings?tab=network">
-"Automatic certificate (Let's Encrypt)"
+"Automatisches Zertifikat (Let's Encrypt)"
 </a>
 <small>
 "Let's Encrypt"
@@ -389,7 +389,7 @@
 <span class="il-st">
 <i aria-hidden="true" class="bi bi-dash-circle">
 </i>
-"Off"
+"Aus"
 </span>
 </li>
 </ul>

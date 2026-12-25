@@ -66,7 +66,7 @@ ${g.steps([
     html`${g.path('Settings', 'Network')} öffnen.`,
     html`Unter ${g.w('Or upload your own certificate')} den Schalter ${g.w('Enable HTTPS')} einschalten. ${g.w('Domain')} und ${g.w('Port')} ausfüllen, meist 443.`,
     html`Unter ${g.w('Certificate (.pfx)')} die Datei auswählen und ihr ${g.w('Certificate Password')} eingeben.`,
-    html`Auf ${g.w('Save')} klicken. Passt das Passwort nicht zur Datei, sagt das die Seite und speichert nichts.`,
+    html`Auf ${g.w('Save')} klicken. Fehlt die Datei oder passt das Passwort nicht zu ihr, sagt das die Seite und speichert nichts.`,
     html`Auf ${g.w('Restart Service')} klicken.`,
 ])}
 <p>Ein neues Zertifikat kommt auf demselben Weg hinein, bevor das alte abläuft. Es gilt ab dem Neustart.</p>
@@ -75,6 +75,7 @@ ${g.note(html`Das Zertifikat ist in ${g.w('Download Backup')} nicht enthalten. D
 ${g.part(null, 'Nach dem Einschalten')}
 <ul>
     <li>Vom automatischen und vom hochgeladenen Zertifikat gilt das, was zuletzt gespeichert wurde.</li>
+    <li>Solange das automatische Zertifikat gilt, ist ${g.w('Enable HTTPS')} im Formular für das eigene ausgeschaltet. Zum Wechsel auf das eigene dort einschalten.</li>
     <li>${g.w('Restart Service')} kann fehlen, wenn der Server nicht mit dem Installationsprogramm eingerichtet wurde. Die App dann von Hand neu starten.</li>
     <li>Adressen mit <code>http://</code> ohne Port führen zur verschlüsselten Adresse. <code>http://&lt;Server&gt;:5050</code> antwortet im eigenen Netz weiter, ohne Verschlüsselung.</li>
     <li>In jedem Browser nur eine Adresse verwenden. Nach einer Anmeldung unter <code>https://</code> geht dort die Anmeldung unter <code>http://</code> mit demselben Servernamen nicht.</li>
@@ -116,7 +117,7 @@ ${g.table(['Funktion', 'Verbindung mit', 'Schalter unter'], [
     [g.w('Notifications'), html`dem ntfy-Server, siehe ${g.see('notifications')}`, g.path('Settings', 'Notifications')],
     [g.w("Automatic certificate (Let's Encrypt)"), html`Let's Encrypt, siehe ${g.see('custom-https')}`, g.path('Settings', 'Network')],
 ])}
-<p>Unter ${g.w('Connections to the internet')} lassen sich ${g.w('Map links')} und ${g.w('Update check')} direkt schalten, danach auf ${g.w('Save')} klicken. Die Liste darunter zeigt für die übrigen ${g.w('On')} oder ${g.w('Off')}. Ein Klick auf den Namen führt zu der Seite mit dem Schalter.</p>
+<p>Unter ${g.w('Connections to the internet')} lassen sich ${g.w('Map links')} und ${g.w('Update check')} direkt schalten, danach auf ${g.w('Save')} klicken. Die Liste darunter zeigt für die übrigen ${g.w('On')} oder ${g.w('Off')}. ${g.w('On, no mail server set')} bedeutet: Das Modul ist eingeschaltet, aber E-Mails können noch nicht hinausgehen. Ein Klick auf den Namen führt zu der Seite mit dem Schalter.</p>
 ${g.note(html`Auf einem Server ohne Internet ${g.w('Online Product Lookup')} ausschalten und ${g.w('Safety Data Sheets')} ausgeschaltet lassen. Sonst dauert jedes Nachschlagen bis zu 10 Sekunden, bevor es aufgibt.`)}
 
 ${g.part(null, 'Wenn die App nur bestimmte Netze erreichen darf')}

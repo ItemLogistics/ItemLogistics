@@ -109,7 +109,7 @@ ${g.code('sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh')}
 <p>The page ${g.path('Settings', 'Database')} cannot restore this file. The commands for it are in <code>docs/operation.md</code>, on the project page the package comes from, not on the server. Keep a copy of these instructions with the backups.</p>
 
 ${g.part(null, 'Restore a backup')}
-${g.warn('Restoring replaces all data. Everything entered since the backup is lost.')}
+${g.warn('Restoring replaces all data. Everything entered since the backup is then missing.')}
 ${g.steps([
     html`Open ${g.path('Settings', 'Database')} and click ${g.w('Download Backup')}, so that the data of now is kept.`,
     html`Under ${g.w('Restore from Backup')}, choose the <code>.db</code> file at ${g.w('Backup File')}.`,
@@ -123,7 +123,7 @@ ${g.steps([
     <li>A damaged file, or one that is not from ItemLogistics, is refused. Nothing is changed then.</li>
     <li>The file may have up to 1024 MB.</li>
 </ul>
-<p>The server also keeps the data from before the last restore, as <code>inventory.db.bak</code> in <code>/var/lib/itemlogistics</code>.</p>`,
+<p>The server also keeps the previous data as <code>inventory.db.bak</code> in <code>/var/lib/itemlogistics</code>, until the next restore.</p>`,
     },
     'admin-reset': {
         title: 'Reset the Admin Password',
@@ -133,7 +133,7 @@ ${g.steps([
 ${g.code('sudo sh /opt/itemlogistics/current/system/reset-admin-password.sh')}
 <ul>
     <li>The command asks for the new password twice. It needs at least 8 characters.</li>
-    <li>It applies to the first Admin account that was created. At the end, the command names it.</li>
+    <li>It applies to the oldest Admin account that is not suspended. If all of them are suspended, it takes the oldest one and reactivates it. At the end, the command names the account.</li>
     <li>This account is signed out on all devices.</li>
     <li>If the sign-in page still asks to wait after failed sign-ins, the wait ends within 15 minutes. It ends at once with <code>sudo systemctl restart itemlogistics</code>.</li>
 </ul>

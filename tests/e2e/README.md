@@ -143,7 +143,8 @@ below 900 px, with every report as wide as a phone.
 `t-network` checks Settings > Network of an app as installed, without a reverse proxy in front: `t-network.sh` stops the
 app that `suite.sh` started and starts it again on the same data with `NOPROXY=1`, in a network namespace of its own (see
 below; where none can be made, as in the CI's container, on port 5051 of the machine, and it fails when something listens
-there). It uploads and removes a certificate, and restarts the service (`SUPERVISED=1` of `app.sh`: the app believes that systemd
+there). With the automatic certificate on, the form for a certificate of one's own has no tick and saves nothing without a
+file. It uploads and removes a certificate, and restarts the service (`SUPERVISED=1` of `app.sh`: the app believes that systemd
 started it, and the test starts it again).
 `t-brake` checks the sign-in brake (#65 step 8h) on two accounts of its own: 5 wrong passwords, then the wait text
 with its minutes (in English and German) and the right password refused too; another account from the same address and
