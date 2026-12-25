@@ -18,7 +18,7 @@ ${g.steps([
     'Enter a username and a password. The username has at least 3 characters, the password at least 8. The name and the email address can stay empty.',
     html`Choose the ${g.see('roles', 'role')}. It decides what the user may do.`,
     html`Click ${g.w('Create User')}.`,
-    html`Tell the user the username and the password. Admins, Managers and Viewers can change the password themselves under ${g.w('My Account')}, Staff cannot.`,
+    html`Tell the user the username and the password. Users can change the password themselves under ${g.w('My Account')}.`,
 ])}
 
 ${g.part(null, 'Changing a user')}
@@ -61,7 +61,7 @@ ${g.table(['What', 'Admin', 'Manager', 'Staff', 'Viewer'], [
     ['Categories, tags, locations, number templates, vendors', g.yes, g.yes, g.no, g.no],
     ['Reports, with printing and export', g.yes, g.yes, g.no, g.yes],
     ['The reports on value and forecast', g.yes, g.yes, g.no, g.no],
-    ['Change their own password', g.yes, g.yes, g.no, g.yes],
+    ['Change their own password', g.yes, g.yes, g.yes, g.yes],
     ['Choose their own emails and accent colour', g.yes, g.yes, g.yes, g.yes],
     ['Manage users', g.yes, g.no, g.no, g.no],
     ['Switch modules, set up webhooks and API keys', g.yes, g.no, g.no, g.no],

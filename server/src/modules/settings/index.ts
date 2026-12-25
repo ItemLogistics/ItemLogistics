@@ -108,7 +108,8 @@ async function page(c: Context, deps: SettingsDeps, access: DbAccess, tabs: read
 const refusal = (c: Context, deps: SettingsDeps, handler: Handler): Response => (handler.refusal === 'json'
     ? jsonAnswer({ success: false, error: deps.texts.translator(language(c))('Insufficient permissions.') }, 403) : forbidden());
 
-async function answer(c: Context, deps: SettingsDeps, access: DbAccess, visitor: Visitor, name: string, handler: Handler): Promise<Response> {
+/** Runs a handler as above. pages/account.ts has one too, the own password for every role. */
+export async function answer(c: Context, deps: SettingsDeps, access: DbAccess, visitor: Visitor, name: string, handler: Handler): Promise<Response> {
     if (!visitor.roles.some((role) => handler.roles.includes(role))) return refusal(c, deps, handler);
     const lang = language(c);
     const t = deps.texts.translator(lang);

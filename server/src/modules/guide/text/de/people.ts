@@ -18,7 +18,7 @@ ${g.steps([
     'Benutzername und Passwort eingeben. Der Benutzername hat mindestens 3 Zeichen, das Passwort mindestens 8. Name und E-Mail-Adresse dürfen leer bleiben.',
     html`Die ${g.see('roles', 'passende Rolle')} auswählen. Davon hängt ab, was der Benutzer darf.`,
     html`Auf ${g.w('Create User')} klicken.`,
-    html`Benutzername und Passwort weitergeben. Administratoren, Manager und Betrachter können ihr Passwort unter ${g.w('My Account')} selbst ändern, Mitarbeiter nicht.`,
+    html`Benutzername und Passwort weitergeben. Jeder Benutzer kann das eigene Passwort unter ${g.w('My Account')} selbst ändern.`,
 ])}
 
 ${g.part(null, 'Einen Benutzer ändern')}
@@ -61,7 +61,7 @@ ${g.table(['Was', 'Admin', 'Manager', 'Mitarbeiter', 'Betrachter'], [
     ['Kategorien, Schlagwörter, Lagerorte, Nummernvorlagen, Dienstleister', g.yes, g.yes, g.no, g.no],
     ['Berichte, auch drucken und exportieren', g.yes, g.yes, g.no, g.yes],
     ['Die Berichte zu Wert und Prognose', g.yes, g.yes, g.no, g.no],
-    ['Das eigene Passwort ändern', g.yes, g.yes, g.no, g.yes],
+    ['Das eigene Passwort ändern', g.yes, g.yes, g.yes, g.yes],
     ['Eigene E-Mails und Akzentfarbe wählen', g.yes, g.yes, g.yes, g.yes],
     ['Benutzer verwalten', g.yes, g.no, g.no, g.no],
     ['Module ein- und ausschalten, Webhooks und API-Schlüssel einrichten', g.yes, g.no, g.no, g.no],

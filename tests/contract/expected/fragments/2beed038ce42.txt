@@ -83,13 +83,32 @@
 <section class="il-sheet il-set-sheet">
 <div class="il-grp">
 <h2>
-"Passwort"
+"Passwort ändern"
 </h2>
 </div>
 <div class="il-set-body">
-<p class="il-set-say mb-0">
-"Ein Administrator kann ein neues Passwort setzen."
-</p>
+<form action="/Account?handler=ChangePassword" method="post">
+<div class="il-form">
+<label for="own-password">
+"Aktuelles Passwort"
+</label>
+<input class="form-control" id="own-password" name="CurrentPassword" required="" type="password">
+<label for="own-password-new">
+"Neues Passwort"
+</label>
+<input class="form-control" id="own-password-new" minlength="8" name="NewPassword" required="" type="password">
+<label for="own-password-again">
+"Passwort bestätigen"
+</label>
+<input class="form-control" id="own-password-again" name="ConfirmPassword" required="" type="password">
+</div>
+<div class="il-set-go">
+<button class="btn il-btn il-btn-go" type="submit">
+"Passwort ändern"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
 </div>
 </section>
 </div>

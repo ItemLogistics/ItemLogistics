@@ -57,5 +57,5 @@ test('"My Account" has them, too, with the switches and without', () => {
     const topics = [{ topic: 'lost', on: true }, { topic: 'summary', on: false }] as const;
     for (const lang of ['en', 'de'] as const) for (const role of ['Admin', 'Staff'])
         for (const mine of [{ topics: [], summary: 'off', note: 'none' }, { topics, summary: 'daily', note: null }] as const)
-            check(accountPage(context({ user: {}, roles: [role], lang }), mine, null, true).toString(), `${role} ${lang}`);
+            check(accountPage(context({ user: {}, roles: [role], lang }), mine, null, { success: 'saved', error: 'wrong' }).toString(), `${role} ${lang}`);
 });

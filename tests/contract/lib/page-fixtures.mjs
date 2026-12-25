@@ -26,6 +26,8 @@ const USER_ROLES = {
     ntfyLogin: 'Viewer',
     // Deleted while a reset link of it is open (#65 step 8): the link goes with the user
     deleteWithToken: 'Viewer',
+    // Changes its password on My Account (#200), as Staff may not open the Settings
+    selfStaff: 'Staff',
 };
 const kebab = name => name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
 
@@ -71,7 +73,7 @@ export const P = {
     // The new passwords the cases set
     password: {
         added: 'Page-Added-Pass-1', setPass: 'Page-Set-Pass-22', selfEn: 'Page-Own-Pass-33', selfDe: 'Page-Eigenes-44',
-        resetEn: 'Page-Reset-Pass-55', resetDe: 'Page-Neues-Pass-66',
+        resetEn: 'Page-Reset-Pass-55', resetDe: 'Page-Neues-Pass-66', selfStaff: 'Page-Staff-Pass-77',
     },
     // Secrets the settings forms save; recorded as <secret>, checked before masking
     secret: {

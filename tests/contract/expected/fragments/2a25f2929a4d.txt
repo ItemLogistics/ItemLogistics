@@ -2,18 +2,18 @@
 <div class="il-rep il-set il-set-own">
 <div class="il-inv-head">
 <h1 class="mb-0">
-"Mein Konto"
+"My Account"
 </h1>
 </div>
 <section class="il-sheet il-set-sheet">
 <div class="il-grp">
 <h2>
-"Meine E-Mails"
+"My emails"
 </h2>
 </div>
 <div class="il-set-body">
 <p class="il-set-say mb-0">
-"Dieses Konto erhält zurzeit keine E-Mails."
+"This account gets no emails at the moment."
 </p>
 </div>
 </section>
@@ -21,7 +21,7 @@
 <div class="il-grp">
 <h2>
 <span id="accent-title">
-"Akzentfarbe"
+"Accent colour"
 </span>
 </h2>
 </div>
@@ -38,42 +38,42 @@
 <input class="form-check-input" name="accent" type="radio" value="blue">
 <span aria-hidden="true" data-accent="blue">
 </span>
-"Blau"
+"Blue"
 </label>
 <label class="il-swatch">
 <input class="form-check-input" name="accent" type="radio" value="violet">
 <span aria-hidden="true" data-accent="violet">
 </span>
-"Violett"
+"Violet"
 </label>
 <label class="il-swatch">
 <input class="form-check-input" name="accent" type="radio" value="berry">
 <span aria-hidden="true" data-accent="berry">
 </span>
-"Beere"
+"Berry"
 </label>
 <label class="il-swatch">
 <input class="form-check-input" name="accent" type="radio" value="copper">
 <span aria-hidden="true" data-accent="copper">
 </span>
-"Kupfer"
+"Copper"
 </label>
 <label class="il-swatch">
 <input class="form-check-input" name="accent" type="radio" value="green">
 <span aria-hidden="true" data-accent="green">
 </span>
-"Grün"
+"Green"
 </label>
 <label class="il-swatch">
 <input class="form-check-input" name="accent" type="radio" value="slate">
 <span aria-hidden="true" data-accent="slate">
 </span>
-"Schiefer"
+"Slate"
 </label>
 </div>
 <div class="il-set-go">
 <button class="btn il-btn il-btn-go" type="submit">
-"Speichern"
+"Save"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -83,13 +83,32 @@
 <section class="il-sheet il-set-sheet">
 <div class="il-grp">
 <h2>
-"Passwort"
+"Change Password"
 </h2>
 </div>
 <div class="il-set-body">
-<a class="btn il-btn" href="/Settings?tab=account">
-"Passwort ändern"
-</a>
+<form action="/Account?handler=ChangePassword" method="post">
+<div class="il-form">
+<label for="own-password">
+"Current Password"
+</label>
+<input class="form-control" id="own-password" name="CurrentPassword" required="" type="password">
+<label for="own-password-new">
+"New Password"
+</label>
+<input class="form-control" id="own-password-new" minlength="8" name="NewPassword" required="" type="password">
+<label for="own-password-again">
+"Confirm Password"
+</label>
+<input class="form-control" id="own-password-again" name="ConfirmPassword" required="" type="password">
+</div>
+<div class="il-set-go">
+<button class="btn il-btn il-btn-go" type="submit">
+"Update Password"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
 </div>
 </section>
 </div>

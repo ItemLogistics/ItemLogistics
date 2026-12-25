@@ -1,6 +1,7 @@
 {
 "POST /Account": "rows",
 "POST /Account?handler=Accent": "none: only how the app looks for this person, and any account could add entries without end",
+"POST /Account?handler=ChangePassword": "rows",
 "POST /Auth/ForgotPassword": "event",
 "POST /Auth/Login": "event",
 "POST /Auth/Logout": "event",

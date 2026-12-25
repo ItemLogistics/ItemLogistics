@@ -77,6 +77,12 @@ export default [
         form: { currentPassword: PASSWORD, newPassword: password.selfDe, confirmPassword: password.selfDe },
         ...about('selfDe', { password: password.selfDe, verify: 'own-password' }),
     },
+    // The same on My Account, for Staff. Its address has a word and no message, so once is enough
+    {
+        name: 'change-password-staff', path: '/Account?handler=ChangePassword', owner: '/Account', identity: username.selfStaff,
+        form: { CurrentPassword: PASSWORD, NewPassword: password.selfStaff, ConfirmPassword: password.selfStaff },
+        ...about('selfStaff', { password: password.selfStaff, verify: 'own-password' }),
+    },
     settings('toggle-suspend-en', 'ToggleSuspend', { userId: String(user.suspendEn), suspend: 'true' }, about('suspendEn', { verify: 'locked-out' })),
     settings('toggle-suspend-de', 'ToggleSuspend', { userId: String(user.suspendDe), suspend: 'true' },
         { ...de, ...about('suspendDe', { verify: 'locked-out' }) }),

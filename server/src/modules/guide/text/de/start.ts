@@ -78,7 +78,7 @@ ${g.table(['Gerät', 'Unterstützt ab', 'Älteste Geräte'], [
 <ul>
     <li>${g.w('My emails')}: unerwünschte E-Mails ausschalten, dann auf ${g.w('Save')} klicken. Aufgeführt sind nur die Arten, die ein Administrator eingeschaltet hat. Fehlt dem Konto die E-Mail-Adresse, kann ein Administrator sie eintragen.</li>
     <li>${g.w('Accent colour')}: eine von sieben Farben für Schaltflächen und Links wählen, dann auf ${g.w('Save')} klicken. Die Farbe gilt auf jedem Gerät mit diesem Konto.</li>
-    <li>${g.w('Password')}: ${g.w('Change Password')} führt zum Formular für ein neues Passwort. Mitarbeiter bekommen ein neues Passwort von einem Administrator.</li>
+    <li>${g.w('Change Password')}: das aktuelle Passwort und zweimal das neue eingeben, dann auf ${g.w('Update Password')} klicken. Dieses Gerät bleibt angemeldet, alle anderen werden abgemeldet.</li>
 </ul>
 <p>Eine Adresse unter ${g.w('More addresses')} bekommt alle E-Mails. Für sie gibt es keine Schalter.</p>
 <p>Zum Wechseln der Sprache auf das Personensymbol klicken, dann auf den Namen der anderen Sprache. Auf dem Handy steht sie unter ${g.w('Menu')}, am ${g.see('terminal', g.w('Terminal'))} unter dem eigenen Namen.</p>`,
