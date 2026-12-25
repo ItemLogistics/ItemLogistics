@@ -43,14 +43,25 @@ interface Message {
 /** A rule said no: nothing is written, and the message, in the language of the change, is the answer. */
 export class Refused extends Error {}
 
+/** One answer to the question where a piece is: an open checkout, or 0 when it is on none. */
+export interface Choice {
+    readonly recordId: number;
+    /** Who has it; in check the name of the place, and with 0 that of its shelf, if it has one. */
+    readonly holder: string | null;
+    readonly quantity: number;
+    readonly check?: true;
+}
+
 /** A rule needs an answer first: nothing is written, and the same request comes again with it (unit-edit.ts). */
 export class Question extends Refused {
-    readonly ask: 'product' | 'quantity' | 'back';
+    readonly ask: 'product' | 'quantity' | 'back' | 'where';
     /** The quantity a yes leaves the item with; undefined when the question is not about it. */
     readonly quantity: number | undefined;
-    constructor(message: string, ask: Question['ask'], quantity?: number) {
+    /** What can be answered to 'where'. */
+    readonly choices: readonly Choice[] | undefined;
+    constructor(message: string, ask: Question['ask'], quantity?: number, choices?: readonly Choice[]) {
         super(message);
-        [this.ask, this.quantity] = [ask, quantity];
+        [this.ask, this.quantity, this.choices] = [ask, quantity, choices];
     }
 }
 

@@ -1,20 +1,22 @@
 // Serial numbers entered, changed and removed by Admin and Manager (#10): the rules of a number, the questions an add can ask,
-// and what the quantity does. The pieces themselves are described in units.ts, the bookings of one in unit-write.ts.
+// and what the quantity does. Whoever installs parts, Staff too, gives a machine the number it is missing (numberMachine, #11).
+// The pieces themselves are described in units.ts, the bookings of one in unit-write.ts.
 //
 // A question is answered by sending the same number again with every answer so far, so nothing about it is stored.
 import { insert, int, run } from '../db/sqlite.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
-import { Question, Refused, type StockChange } from './change.ts';
-import { groupWithout, openGroups } from './check.ts';
+import { Question, Refused, type Choice, type StockChange } from './change.ts';
+import { groupWithout, openGroups, type Group } from './check.ts';
 import { codeForms, inEitherForm, isProductCode } from './code-forms.ts';
 import { INT_MAX, setQuantity } from './consume.ts';
+import type { RecordRow } from './dto.ts';
 import { refuseFilled } from './install.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
-import { machinesNow } from './machines.ts';
+import { machinesNow, machineText } from './machines.ts';
 import { itemOr, itemPayload } from './records.ts';
-import { pieceOf, retire } from './unit-write.ts';
-import { cameBackSince, openRecordOf, pieceCounts, serialKey, UNIT_LOG, unitsOf, type Unit } from './units.ts';
+import { linkUnit, pieceOf, retire } from './unit-write.ts';
+import { cameBackSince, maybeInKit, maybeOut, NOT_OUT, openRecordOf, pieceCounts, serialKey, UNIT_LOG, unitsOf, withoutAnything, type Unit } from './units.ts';
 
 /** The longest serial number. */
 export const SERIAL_MAX = 100;
@@ -23,9 +25,9 @@ export const SERIAL_MAX = 100;
 // the writing direction, half a character. A number with one looks like the one on the label, and a scan does not find it
 const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
 
-/** A number as it is stored; refused when it is none, or when a label or a CSV file could not hold it. */
-export function serialText({ t }: Pick<StockChange, 't'>, entered: string | null): string {
-    if (isBlank(entered)) throw new Refused(t('Enter or scan a serial number.'));
+/** A number as it is stored; refused when it is none (with this text), or when a label or a CSV file could not hold it. */
+export function serialText({ t }: Pick<StockChange, 't'>, entered: string | null, none: string = t('Enter or scan a serial number.')): string {
+    if (isBlank(entered)) throw new Refused(none);
     const serial = trimNet(entered!);
     if (serial.length > SERIAL_MAX) throw new Refused(t('A serial number can have at most {0} characters.', SERIAL_MAX));
     if (serial.includes(';')) throw new Refused(t('A serial number cannot contain a semicolon.'));
@@ -70,6 +72,15 @@ export function insertUnit(change: StockChange, itemId: number, serial: string):
 function restore(change: StockChange, unitId: number, serial: string): void {
     run(change.db, 'UPDATE "ItemUnits" SET "SerialNumber" = ?, "SerialKey" = ?, "RetiredAt" = NULL, "LeftStock" = 0, "LocationId" = NULL, "CreatedAt" = ? WHERE "Id" = ?',
         serial, serialKey(serial), change.at, int(unitId));
+}
+
+/** A piece gets a number that the rules have let through: a new one, or the removed one that had it. The answer is its Id. more: the end of the log line. */
+function enter(change: StockChange, item: StockItem & { readonly name: string }, serial: string, removed: Unit | undefined, more: string): number {
+    if (removed !== undefined) restore(change, removed.id, serial);
+    const id = removed?.id ?? insertUnit(change, item.id, serial);
+    if (removed === undefined) change.log(UNIT_LOG.added, item.id, `Added serial number '${serial}' to '${item.name}'${more}`);
+    else change.log(UNIT_LOG.restored, item.id, `Added removed serial number '${serial}' to '${item.name}' again${more}`);
+    return id;
 }
 
 /** The quantity the item gets with a new number; asks before it is raised. */
@@ -136,12 +147,83 @@ export function addSerial(change: StockChange, { itemId, serialNumber, sameOnEve
     const removed = removedWith(pieces, serial);
     const quantity = quantityWith(change, item, active, removed?.leftStock === true, raise);
 
-    if (removed !== undefined) restore(change, removed.id, serial);
-    const id = removed?.id ?? insertUnit(change, itemId, serial);
-    const more = changeQuantity(change, item, quantity);
-    if (removed === undefined) change.log(UNIT_LOG.added, itemId, `Added serial number '${serial}' to '${item.name}'${more}`);
-    else change.log(UNIT_LOG.restored, itemId, `Added removed serial number '${serial}' to '${item.name}' again${more}`);
+    const id = enter(change, item, serial, removed, changeQuantity(change, item, quantity));
     return { id, serialNumber: serial, quantity, active: active + 1, restored: removed !== undefined, outWithout: outWithout(change, itemId, id) };
+}
+
+export interface NumberMachine {
+    readonly itemId: number;
+    readonly number: string | null;
+    /** The answer to the question where the piece is: its open checkout, 0 for none; null: not asked yet. */
+    readonly recordId?: number | null;
+    /** The answer to the question whether it is the number of the product. */
+    readonly sameOnEvery?: boolean | null;
+}
+
+/** An answer to the question where the piece is, and the records it stands for; the first one becomes that of the piece. */
+interface Place {
+    readonly choice: Choice;
+    readonly records: readonly RecordRow[];
+}
+
+/** An open checkout as an answer; its machine has the name of today. */
+const placeOf = ({ db }: StockChange, { mark }: Group, records: readonly RecordRow[]): Place => ({ records, choice: {
+    recordId: records[0]!.id, holder: mark !== null ? mark.name ?? '-' : machineText(db, records[0]!) ?? records[0]!.checkedOutBy,
+    quantity: records.reduce((sum, r) => sum + r.quantity, 0), ...(mark === null ? {} : { check: true as const }),
+} });
+
+/**
+ * Where the piece can be that gets its number now: on no checkout, or on one without a number. removed: the piece that had this
+ * number. Its record can be open still, as a return can be undone after the number was removed (reopen.ts): then it is there.
+ * Else it cannot be on a checkout from before it came back.
+ */
+function placesFor(change: StockChange, item: StockItem, pieces: readonly Unit[], removed: Unit | undefined): Place[] {
+    const { db, t } = change, active = pieces.filter((piece) => !piece.retired);
+    const groups = openGroups(db, item.id, machinesNow(db, [item.id])).filter(groupWithout);
+    const own = removed === undefined ? null : openRecordOf(db, removed.id);
+    if (own?.isLost === true) throw new Refused(t('S/N {0} is marked as lost. Mark it as found first.', removed!.serialNumber));
+    if (own !== null) return groups.filter((g) => g.records.some((r) => r.id === own.id)).map((g) => placeOf(change, g, [own]));
+
+    const held = groups.flatMap((group): Place[] => {
+        // One that is about a piece whose number was removed is the last choice, as in a list (move-unit.ts linkIn)
+        const records = group.records.filter((r) => removed === undefined || !cameBackSince(db, removed.id, r.checkedOutAt))
+            .sort((a, b) => Number(a.unit !== null) - Number(b.unit !== null));
+        return records.length === 0 ? [] : [placeOf(change, group, records)];
+    });
+    // A kit, or a loan from before the numbers, may have a numbered piece: then the one without may be on the shelf or in maintenance
+    const there = availableOf(item) + item.maintenance;
+    const swapped = there > 0 && active.some((piece) => maybeOut(db, piece) || maybeInKit(db, piece));
+    const free = withoutAnything(db, item, active.length) || (swapped ? there : 0);
+    if (free > 0) return [{ records: [], choice: { recordId: 0, holder: item.location, quantity: free } }, ...held];
+    if (held.length > 0) return held;
+    throw new Refused(removed !== undefined && groups.length > 0
+        ? t('S/N {0} has come back since this checkout began, so it is not one of the pieces still out.', removed.serialNumber)
+        : t('The other pieces of {0} are lost. Mark one of them as found first.', item.name));
+}
+
+/**
+ * Gives a piece its missing number, so that parts can be installed in it (#11). The rules are those of an add, but the quantity
+ * never changes: it is one of the pieces that are there without a number. Its loan or check stays, and has the number from now on.
+ */
+export function numberMachine(change: StockChange, { itemId, number, recordId = null, sameOnEvery = null }: NumberMachine): { id: number; serialNumber: string } {
+    const { db, t } = change, serial = serialText(change, number, t('Enter or scan the number of the machine.')), item = itemOr(change, itemId);
+    refuseUnlessReusable(change, item);
+    const pieces = unitsOf(db, itemId);
+    refuseTaken(change, item, pieces, serial);
+    if (pieces.filter((piece) => !piece.retired).length >= item.quantity) throw new Refused(t('Every piece of {0} already has a number. Choose one of them.', item.name));
+    const removed = removedWith(pieces, serial), places = placesFor(change, item, pieces, removed);
+    askProduct(change, pieces, serial, sameOnEvery === true);
+    const place = recordId === null && places.length === 1 ? places[0]
+        : places.find(({ choice, records }) => (recordId === 0 ? choice.recordId === 0 : records.some((r) => r.id === recordId)));
+    // Also when the answer is one that no longer holds
+    if (place === undefined) throw new Question(t('Where is this machine right now?'), 'where', undefined, places.map(({ choice }) => choice));
+
+    const record = place.records.find((r) => r.id === recordId) ?? place.records[0];
+    // Said once, it is not asked again for the next number (units.ts maybeOut)
+    const id = enter(change, item, serial, removed, record === undefined && places.length > 1 ? NOT_OUT : '');
+    // The record of a removed piece has its number again by itself
+    if (record !== undefined && record.unit?.id !== id) linkUnit(change, item, record, id);
+    return { id, serialNumber: serial };
 }
 
 export interface RenameSerial {

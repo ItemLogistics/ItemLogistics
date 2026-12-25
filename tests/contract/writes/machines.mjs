@@ -1,6 +1,8 @@
 // Phase B, parts in a machine (#11): lists of scanned items (writes/scan.mjs) whose target is a machine, and parts that come out
 // again, by the button on a card (writes/stock.mjs) and by a list. The rows are those of lib/machine-fixtures.mjs: an adapter is in
-// the laptop. A refusal writes nothing, so it is sent in both languages.
+// the laptop. Then the machines of clients, and the number a machine did not have. A refusal and a question (409) write nothing, so
+// they are sent in both languages.
+import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { M, setUpMachines, undoFrom } from '../lib/machine-fixtures.mjs';
 
 const { item, unit, record, place } = M;
@@ -11,6 +13,10 @@ const laptop = { intoUnitId: unit.laptop }, theirs = { intoClientMachineId: M.cl
 
 const book = (name, action, json, more = {}) => ({ name, path: `/api/inventory/${action}`, json, identity: 'staff', ...more });
 const shelf = { locationId: 2 }, check = { locationId: place, check: true };
+
+const machine = (name, action, json, more = {}) => ({ name, path: `/api/machines/${action}`, json, identity: 'staff', ...more });
+const manager = { identity: 'manager' };
+const EAN = '4042448563446';
 
 export const setUp = setUpMachines;
 
@@ -46,4 +52,20 @@ export default [
     install('take-out-stays', [{ itemId: item.stays }], shelf),
     ...both(install('take-out-stays-ask', [{ itemId: item.staysAll }], shelf)),
     install('take-out-stays-chosen', [{ itemId: item.staysAll, recordId: record.staysAll }], check),
+
+    machine('client-machine-add', 'client/add', { clientId: M.client, name: ' New PC ', number: 'M-new' }),
+    ...both(machine('client-machine-add-again', 'client/add', { clientId: M.client, name: 'New PC', number: 'm-PC' })),
+    machine('client-machine-change', 'client/change', { id: M.changedMachine, clientId: F.client, name: 'Desk', number: 'M-desk-2' }, manager),
+    ...both(machine('client-machine-delete-filled', 'client/delete', { id: M.clientMachine }, manager)),
+    // The part it had once keeps the text
+    machine('client-machine-delete', 'client/delete', { id: M.oldMachine }, manager),
+
+    machine('machine-number', 'number', { itemId: item.shelved, number: 'M-shelved' }),
+    ...both(machine('machine-number-product', 'number', { itemId: item.shelved, number: EAN })),
+    // The only one is lent: the loan has the number now
+    machine('machine-number-lent', 'number', { itemId: item.given, number: 'M-given' }),
+    ...both(machine('machine-number-where', 'number', { itemId: item.where, number: 'M-where' })),
+    // Of the two that are out one is split off
+    machine('machine-number-chosen', 'number', { itemId: item.where, number: 'M-where', recordId: record.where }, { idTable: 'ItemUnits', after: 'machine-number-where' }),
+    ...both(machine('machine-number-all', 'number', { itemId: item.numbered, number: 'M-more' })),
 ];

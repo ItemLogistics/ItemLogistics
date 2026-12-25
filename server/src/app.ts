@@ -30,6 +30,7 @@ import { registerBookRoutes } from './modules/stock/book-routes.ts';
 import { registerUnitRoutes } from './modules/stock/unit-routes.ts';
 import { registerItemRoutes } from './modules/stock/item-routes.ts';
 import { registerKitRoutes } from './modules/kits/kit-routes.ts';
+import { registerMachineRoutes } from './modules/machines/routes.ts';
 import { registerMaintenanceRoutes } from './modules/maintenance/maintenance-routes.ts';
 import { registerSearchRoutes } from './modules/search/routes.ts';
 import { registerStockReadRoutes } from './modules/stock/read-routes.ts';
@@ -125,6 +126,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerLabelRoutes(app, db, texts, now);
     registerBookRoutes(app, db, texts, now, log);
     registerUnitRoutes(app, db, texts, now, log);
+    registerMachineRoutes(app, db, texts, now, log);
     registerItemRoutes(app, db, texts, now, log);
     registerItemImportRoute(app, db, texts, now, log);
     registerStockReadRoutes(app, db, texts);

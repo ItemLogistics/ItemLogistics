@@ -7,6 +7,9 @@ import assert from 'node:assert/strict';
 import { apiDate } from '../src/lib/answers.ts';
 import { checkInKit, checkOutKit } from '../src/modules/kits/kit-book.ts';
 import { sendOut } from '../src/modules/maintenance/maintenance.ts';
+import type { StockChange } from '../src/stock/change.ts';
+import { deleteClientMachine } from '../src/stock/client-machines.ts';
+import { deleteClient } from '../src/stock/clients.ts';
 import { createLocation, deleteLocation, renameLocation, setCheckPlace } from '../src/stock/locations.ts';
 import { checkIn, checkOut } from '../src/stock/records.ts';
 import { reopen, UNDO_MS } from '../src/stock/reopen.ts';
@@ -137,6 +140,23 @@ installs('a part taken out of a machine is not put back in: it is installed agai
         }
     }
     await s.into(laptop.ref, [s.piece(disk)]);
+});
+
+installs('nor when the client\'s machine was deleted since, alone or with its client: nobody would have the part', async (s) => {
+    const { ram } = s, disk = s.machine('Disk', 'D1');
+    s.client(4, 'K-4', 'Ada', 'Miller');
+    s.client(5, null, 'Bea', null);
+    for (const [client, remove] of [[4, (c: StockChange, id: number) => deleteClientMachine(c, id)], [5, (c: StockChange) => deleteClient(c, 5)]] as const) {
+        const ref = s.clientMachine(client, 'PC', 'P1');
+        await s.into(ref, [scanned(ram, 2), s.piece(disk)]);
+        const parts = [ram, disk.item].map((item) => Number(s.records(item).at(-1)![0]));
+        for (const id of parts) await s.back(id);
+        await s.book((c) => remove(c, ref.id));
+        for (const id of parts) {
+            assert.equal(row(s, id)['InstalledInClientMachineId'], null);
+            await refuses(s, id);
+        }
+    }
 });
 
 for (const whose of ['own', 'client']) installs(`a return whose pieces went into a machine (${whose}): they would count twice, also after they came out again`, async (s) => {

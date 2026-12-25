@@ -89,7 +89,8 @@ const clientMachines = (db: Db, where: string, ...values: readonly (bigint | str
         FROM "ClientMachines" AS "k" LEFT JOIN "Clients" AS "c" ON "c"."Id" = "k"."ClientId" ${where} ORDER BY "k"."Id"`, ...values)
         .map((r) => ({ ...machine({ kind: 'client', id: int32(r['Id'], 'Id') }, null, String(r['Name']), String(r['Number'])), client: clientOf(r) }));
 
-const clientMachine = (db: Db, id: number): ClientMachine | null => clientMachines(db, 'WHERE "k"."Id" = ?', int(id))[0] ?? null;
+/** null: it is gone. */
+export const clientMachineById = (db: Db, id: number): ClientMachine | null => clientMachines(db, 'WHERE "k"."Id" = ?', int(id))[0] ?? null;
 
 /** The machines of all clients with this number. */
 export const clientMachinesByNumber = (db: Db, number: string): ClientMachine[] => clientMachines(db, 'WHERE "k"."NumberKey" = ?', serialKey(number));
@@ -100,7 +101,7 @@ export const machinesOfClient = (db: Db, clientId: number): ClientMachine[] => c
 /** null: it is gone, or its number was removed. */
 export function machineOf(db: Db, ref: MachineRef): Machine | null {
     if (ref.kind === 'client') {
-        const found = clientMachine(db, ref.id);
+        const found = clientMachineById(db, ref.id);
         return found === null ? null : machine(found.ref, null, found.name, found.number);
     }
     const r = get(db, `SELECT "i"."Id", "i"."Name", "u"."SerialNumber" FROM "ItemUnits" AS "u" INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "u"."InventoryItemId"
@@ -187,7 +188,7 @@ const UP = `WITH RECURSIVE "up" ("Id") AS (SELECT ?1 UNION SELECT "r"."Installed
 
 /** Where a machine is; for a list of parts machineIndex. */
 export const whereIs = (db: Db, ref: MachineRef): Whereabouts =>
-    follow(ref.kind === 'own' ? ownMachines(db, UP, 'SELECT "Id" FROM "up"', int(ref.id)) : new Map(), (id) => clientMachine(db, id), ref);
+    follow(ref.kind === 'own' ? ownMachines(db, UP, 'SELECT "Id" FROM "up"', int(ref.id)) : new Map(), (id) => clientMachineById(db, id), ref);
 
 /** The Ids of a numbered piece and of every machine it is in, at any depth, also over lost ones: none of them can go into it. */
 export const machinesAround = (db: Db, unitId: number): Set<number> => new Set(all(db, `${UP} SELECT "Id" FROM "up"`, int(unitId)).map((r) => int32(r['Id'], 'Id')));

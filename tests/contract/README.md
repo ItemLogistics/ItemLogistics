@@ -269,8 +269,9 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   no list of another area shows a serial number.
 - **Parts in a machine (#11).** `machines` installs parts by lists of scanned items: from the shelf, from a person, from
   another machine, into a client's machine, and what is refused, above all a machine inside itself. It takes parts out by the
-  button and by a list: onto a shelf, into check, one that stays with a client only when it is named. Its rows are those of
-  `lib/machine-fixtures.mjs`, added in its `setUp` like those of `units`.
+  button and by a list: onto a shelf, into check, one that stays with a client only when it is named. It adds, changes and
+  deletes a client's machine, and gives a machine of the inventory the number it did not have, with the question where it is
+  (409). Its rows are those of `lib/machine-fixtures.mjs`, added in its `setUp` like those of `units`.
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
   them at its end; it also keeps the users and the categories tab of Settings with the rows phase A has not (suspended
