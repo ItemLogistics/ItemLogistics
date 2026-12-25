@@ -1,8 +1,8 @@
 # Third-Party Software Notices
 
-ItemLogistics is licensed under the [MIT licence](#mit-licence), Copyright (c) 2026 Jake Cozart. A release package also
-contains the software below. Each entry names its version, its licence and where it is in the package. The licence texts
-that are not files of the package are at the end.
+ItemLogistics is licensed under the [MIT licence](#mit-licence), Copyright (c) 2026 Jake Cozart and Copyright (c) 2026
+LevelXStudios. A release package also contains the software below. Each entry names its version, its licence and where
+it is in the package. The licence texts that are not files of the package are at the end.
 
 ---
 
