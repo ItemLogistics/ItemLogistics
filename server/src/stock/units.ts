@@ -38,10 +38,14 @@ const N = (text: string): string => text;
 export const UNIT_LOG = {
     added: N('UnitAdded'), renamed: N('UnitRenamed'), removed: N('UnitRemoved'), restored: N('UnitRestored'), linked: N('UnitLinked'), moved: N('UnitMoved'),
 };
+/** What it calls a part that goes into a machine (#11, machines.ts) or comes out of one. */
+export const PART_LOG = { in: N('PartIn'), out: N('PartOut') };
 
 /** The name of an item in a message or the activity log, with the serial number when it is about one piece: Drill (S/N FXC). */
 export const itemText = (item: { readonly name: string }, { unit }: { readonly unit: Pick<RecordUnit, 'serialNumber'> | null }): string =>
     (unit === null ? item.name : `${item.name} (S/N ${unit.serialNumber})`);
+/** Whether a text is such a name with a serial number, as every machine (#11) has one. */
+export const namesPiece = (text: string): boolean => / \(S\/N .+\)$/s.test(text);
 
 /** How a serial number is compared: in upper case, as every other name of the app. */
 export const serialKey = (text: string): string => upperOrdinal(text);

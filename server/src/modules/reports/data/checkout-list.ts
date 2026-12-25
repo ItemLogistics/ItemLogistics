@@ -13,7 +13,7 @@ import { ascending, descending } from '../../../lib/collate.ts';
 import { containsIgnoreCase } from '../../../lib/dotnet-case.ts';
 import { inTurns, sortInTurns } from '../../../lib/event-loop.ts';
 import { dayRange, efTicks, MAX_TICKS, msToTicks } from '../../../lib/zone.ts';
-import { activeCheckouts, allCheckouts, clientCheckouts, daysOut, endedAt, installedCheckouts, standing, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
+import { activeCheckouts, allCheckouts, clientCheckouts, daysOut, endedAt, installedCheckouts, isInside, standing, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
 import { holderInEnglish, type Holder } from '../../../stock/check-places.ts';
 import { isOverdueAfter } from '../../../stock/due.ts';
 import { byCulture } from '../../../stock/item-row.ts';
@@ -25,7 +25,7 @@ import { placesAbove } from '../../../stock/place-tree.ts';
 import type { Installed } from '../../../stock/where-text.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import { isOpen, type CheckoutShow } from '../query.ts';
-import { clientNames, itemNames } from './lookups.ts';
+import { clientIdOf, clientNames, itemNames } from './lookups.ts';
 
 export interface CheckoutFilter {
     readonly show: CheckoutShow;
@@ -68,6 +68,8 @@ export interface CheckoutRow {
     readonly serial: string | null;
     /** The machine it is in, or was, and where that is now; null: it was in none */
     readonly installed: Omit<Installed, 'stays'> | null;
+    /** The name of that machine; of one that was deleted since only this is left */
+    readonly machine: string | null;
 }
 
 export interface ListOptions {
@@ -103,8 +105,6 @@ function uses(movements: readonly StockMovement[]): { first: StockMovement; used
     return [...groups.values()].map((group) => ({ first: group[0]!, used: group.reduce((sum, m) => sum + usedPieces(m), 0) })).filter(({ used }) => used > 0);
 }
 
-/** Whether a record still has its pieces in the machine; the lost ones too, as they are listed in there. */
-const isInside = (state: Standing): boolean => state === 'Installed' || state === 'Lost';
 /** What the text finds a part by, besides its machine: the machines that one is in, and who has it or where it stands. Not one that came out. */
 const machinePlace = ({ installed, standing: state }: CheckoutRow): (string | null)[] => (installed === null || !isInside(state) ? []
     : [...installed.in, installed.holder ?? null, installed.location ?? null, ...installed.locationIn ?? []]);
@@ -167,11 +167,10 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
         const at = r.installedIn === null ? null : where(r.installedIn);
         const installed = at === null ? null : machineAt(r.installedIn!, r.checkedOutBy, at, above);
         add({
-            // One that came out has no client: nobody stored where the machine was then
-            id: r.id, ...about({ ...r, clientId: r.clientId ?? (isInside(state) ? at?.client?.id ?? null : null) }, r.shelf),
+            id: r.id, ...about({ ...r, clientId: clientIdOf(r, where) }, r.shelf),
             checkedOutBy: installed !== null ? installed.machine : r.check === null ? r.checkedOutBy : holder(r.check.place), checkPlace: state === 'In check' ? r.check?.place ?? null : null, storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
-            standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial, installed,
+            standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial, installed, machine: installed?.machine ?? (r.inMachine ? r.checkedOutBy : null),
         });
     });
     if (filter.withUsed && clientId !== null && (show === 'All' || show === 'Used'))
@@ -179,7 +178,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
             const names = about(first);
             add({
                 id: first.id, ...names, checkedOutBy: names.clientName ?? '', checkPlace: null, storedBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
-                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null, installed: null,
+                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null, installed: null, machine: null,
             });
         }
 

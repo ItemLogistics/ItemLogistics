@@ -2,6 +2,10 @@
 // shown), the consumables used, less what came back unused, and the reusables with each of their checkouts; the job
 // with the last activity first. What all came back is not listed, nor a job of which nothing else is left to show. The
 // texts of the filter are searched for anywhere, ignoring case.
+//
+// A part installed in a machine for the job (#11) is listed with its state, not with what is out. Its client is the one of the
+// machine; the machine itself is no client, so the filter by client does not look at its name, nor at that of one something was
+// used up in. Of a machine that was deleted since only the name is left, so its parts have no client any more.
 import type { Db } from '../../../db/sqlite.ts';
 import { ascending, cultureCompare, descending, sortBy } from '../../../lib/collate.ts';
 import { containsIgnoreCase, upperOrdinal } from '../../../lib/dotnet-case.ts';
@@ -9,10 +13,11 @@ import { inTurns, turn } from '../../../lib/event-loop.ts';
 import { efTicks, msToTicks } from '../../../lib/zone.ts';
 import { jobCheckouts, standing, timeOut, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
 import { kitCheckouts, type KitCheckout } from '../../../stock/kits.ts';
-import { jobMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
+import { machinesLater } from '../../../stock/machines.ts';
+import { jobMovements, usedInMachine, usedPieces, type StockMovement } from '../../../stock/movements.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import type { JobLines } from '../query.ts';
-import { clientNames, itemNames } from './lookups.ts';
+import { clientIdOf, clientNames, itemNames } from './lookups.ts';
 
 export interface JobFilter {
     readonly client: string | null;
@@ -30,7 +35,9 @@ export interface JobConsumable {
 }
 
 export interface JobCheckout {
+    /** Who has or had it, or the machine it is or was in */
     readonly who: string;
+    readonly inMachine: boolean;
     readonly quantity: number;
     /** The times as stored (UTC); ended when it came back or was marked lost */
     readonly checkedOutAt: string;
@@ -113,7 +120,7 @@ export async function jobReport(db: Db, filter: JobFilter, { lang, now, deleted 
     const kits = await byJob([...(await kitCheckouts(db)).values()].filter((k) => k.jobNumber !== null));
     const [items, clients] = [await itemNames(db), clientNames(db)];
     const byText = cultureCompare(lang);
-    const nowTicks = msToTicks(now);
+    const nowTicks = msToTicks(now), where = machinesLater(db);
 
     const nameOf = (itemId: number): string => items.get(itemId)?.name ?? deleted;
     const clientOf = (clientId: number | null): string | null => (clientId === null ? null : clients.get(clientId)?.name ?? null);
@@ -122,10 +129,15 @@ export async function jobReport(db: Db, filter: JobFilter, { lang, now, deleted 
         const client = clientId === null ? undefined : clients.get(clientId);
         return matches(filter.client, who) || (client !== undefined && (matches(filter.client, client.name) || matches(filter.client, client.number)));
     };
-    const isUsedByClient = (m: StockMovement): boolean => isClient(m.usedBy, m.clientId);
+    const whoOf = (c: CheckoutRecord): string => (c.installedIn === null ? null : where(c.installedIn).chain[0]?.text) ?? c.checkedOutBy;
+    /** Also of a part that came out of a client's machine: that one is with its client. */
+    const ownerOf = (c: CheckoutRecord): number | null =>
+        clientIdOf(c, where) ?? (c.installedIn?.kind === 'client' ? where(c.installedIn).client?.id ?? null : null);
+    const isTakenByClient = (c: CheckoutRecord): boolean => isClient(c.inMachine ? null : c.checkedOutBy, ownerOf(c));
+    const isUsedByClient = (m: StockMovement): boolean => isClient(usedInMachine(m) ? null : m.usedBy, m.clientId);
 
     const consumables = (rows: readonly StockMovement[]): JobConsumable[] => {
-        const client = (m: StockMovement): string | null => (m.clientId === null ? null : clientOf(m.clientId) ?? m.usedBy);
+        const client = (m: StockMovement): string | null => (m.clientId === null ? null : clientOf(m.clientId) ?? (usedInMachine(m) ? null : m.usedBy));
         const lines = [...groupBy(rows, (m) => JSON.stringify([m.itemId, m.clientId, client(m)])).values()].map((group) => ({
             itemName: nameOf(group[0]!.itemId), quantityUsed: sumOf(group.map(usedPieces)), client: client(group[0]!),
         })).filter(({ quantityUsed }) => quantityUsed > 0);
@@ -135,8 +147,8 @@ export async function jobReport(db: Db, filter: JobFilter, { lang, now, deleted 
         const taken = [...groupBy(rows, (c) => c.itemId)].map(([itemId, group]) => ({
             itemName: nameOf(itemId),
             checkouts: sortBy(group.map((c) => ({ c, out: efTicks(c.checkedOutAt) })), (a, b) => ascending(a.out, b.out)).map(({ c }) => ({
-                who: c.checkedOutBy, quantity: c.quantity, checkedOutAt: c.checkedOutAt, endedAt: c.checkedInAt, duration: timeOut(c, nowTicks),
-                standing: standing(c), client: clientOf(c.clientId), serial: c.serial,
+                who: whoOf(c), inMachine: c.inMachine, quantity: c.quantity, checkedOutAt: c.checkedOutAt,
+                endedAt: c.checkedInAt, duration: timeOut(c, nowTicks), standing: standing(c), client: clientOf(ownerOf(c)), serial: c.serial,
             })),
         }));
         return sortBy(taken, (a, b) => byText(a.itemName, b.itemName));
@@ -153,12 +165,13 @@ export async function jobReport(db: Db, filter: JobFilter, { lang, now, deleted 
         const jobNumber = (out[0] ?? moved[0]!).jobNumber!;
         if (!matches(filter.jobNumber, jobNumber)) continue;
 
-        const shownCheckouts = out.filter((c) => isShown(c, filter.show) && isClient(c.checkedOutBy, c.clientId) && isItem(c.itemId));
+        const shownCheckouts = out.filter((c) => isShown(c, filter.show) && isTakenByClient(c) && isItem(c.itemId));
         // Used items without a client of their own belong to the client only if the whole job does. A kit of used items
-        // only has no checkout records, its client is stored with the kit.
+        // only has no checkout records, its client is stored with the kit. What went into a machine that is with no client, or
+        // with one that was deleted since, says nothing about whose job it is, a part as well as what was used up there.
         const takers = filter.client === null ? [] : [
-            ...out.map((c) => isClient(c.checkedOutBy, c.clientId)), ...taken.map((k) => isClient(k.checkedOutBy, k.clientId)),
-            ...moved.filter((m) => m.usedBy !== null).map(isUsedByClient),
+            ...out.filter((c) => !c.inMachine || ownerOf(c) !== null).map(isTakenByClient), ...taken.map((k) => isClient(k.checkedOutBy, k.clientId)),
+            ...moved.filter((m) => m.usedBy !== null && (clientOf(m.clientId) !== null || !usedInMachine(m))).map(isUsedByClient),
         ];
         const isWholeJob = filter.client === null || (takers.length > 0 && takers.every((yes) => yes));
         const shownMovements = filter.show === 'All' || filter.show === 'Used'

@@ -6,7 +6,7 @@ const N = (text: string): string => text;
 export const STORED_TEXTS: readonly string[] = [
     // Item types, roles, units of a maintenance interval, state of a checkout
     N('Consumable'), N('Reusable'), N('Kit'), N('Admin'), N('Manager'), N('Viewer'), N('Staff'), N('Days'), N('Months'), N('Years'),
-    N('Lost'), N('Written off'), N('Returned'), N('Checked out'),
+    N('Lost'), N('Written off'), N('Returned'), N('Checked out'), N('Installed'),
     // Actions of the activity log
     N('CategoryChanged'), N('CheckIn'), N('CheckInUndone'), N('CheckOut'), N('Consume'), N('Created'), N('Deleted'), N('Found'), N('LocationChanged'),
     N('LocationCleared'), N('LocationCreated'), N('LocationDeleted'), N('LocationMerged'), N('LocationMoved'), N('LocationRenamed'), N('Login'),

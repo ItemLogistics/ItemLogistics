@@ -96,10 +96,10 @@ test('the file: the rows of the asked state in the order of the window; every ot
     const get = (query: string, culture = 'en') => call(`/api/clients/${MUELLER}/history.csv${query}`, { roles: 'Staff', culture });
     const all = (await (await get('')).text()).trimEnd().split('\n').slice(1);
     // A cell that starts with a line feed is guarded: it stands in quotes and goes over two lines
-    assert.deepEqual(all, [',Sam,Drill,DR-1,2,Checked out,2026-02-20 10:00,,J-1,"\'', 'line",,'].concat([
-        'Müller GmbH,Müller GmbH,Screws,,3,Used,2026-03-01 08:00,2026-03-01 08:00,,,,', 'Müller GmbH,Sam,Drill,DR-1,1,Returned,2026-02-20 10:00,2026-02-25 10:00,,,,',
-        'Müller GmbH,Sam,Drill,DR-1,1,Written off,2026-02-20 10:00,2026-02-24 10:00,,,,', 'Müller GmbH,Sam,Drill,DR-1,1,Lost,2026-02-20 10:00,2026-02-22 10:00,,,,',
-        'Müller GmbH,Sam,Drill,DR-1,1,Returned,2026-02-20 10:00,2026-02-21 10:00,,,,']).map((l, i) => (i === 0 ? `Müller GmbH${l}` : l)));
+    assert.deepEqual(all, [',Sam,Drill,DR-1,2,Checked out,2026-02-20 10:00,,J-1,"\'', 'line",,,'].concat([
+        'Müller GmbH,Müller GmbH,Screws,,3,Used,2026-03-01 08:00,2026-03-01 08:00,,,,,', 'Müller GmbH,Sam,Drill,DR-1,1,Returned,2026-02-20 10:00,2026-02-25 10:00,,,,,',
+        'Müller GmbH,Sam,Drill,DR-1,1,Written off,2026-02-20 10:00,2026-02-24 10:00,,,,,', 'Müller GmbH,Sam,Drill,DR-1,1,Lost,2026-02-20 10:00,2026-02-22 10:00,,,,,',
+        'Müller GmbH,Sam,Drill,DR-1,1,Returned,2026-02-20 10:00,2026-02-21 10:00,,,,,']).map((l, i) => (i === 0 ? `Müller GmbH${l}` : l)));
     const lines = async (query: string): Promise<string[]> => {
         const text = await (await get(query)).text();
         return all.filter((line) => text.includes(`${line}\n`));
@@ -142,7 +142,7 @@ test('the file is named after the client and the day in the time zone of the sit
             [200, 'text/csv', `attachment; filename=client-99-${day}.csv; filename*=UTF-8''client-99-${day}.csv`]);
         // Nobody with this Id: only the head line
         const bytes = Buffer.from(await res.arrayBuffer());
-        assert.equal(bytes.toString('utf8'), '\ufeffClient,Person,Item,SKU,Quantity,Status,CheckedOut (UTC),Ended (UTC),Job,Notes,Kit,SerialNumber\n');
+        assert.equal(bytes.toString('utf8'), '\ufeffClient,Person,Item,SKU,Quantity,Status,CheckedOut (UTC),Ended (UTC),Job,Notes,Kit,SerialNumber,Machine\n');
         assert.equal(Number(res.headers.get('content-length')), bytes.length);
     }
 });

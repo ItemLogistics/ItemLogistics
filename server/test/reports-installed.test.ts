@@ -79,7 +79,7 @@ test('what is installed: the machine, who has it or where it stands, and since w
     assert.deepEqual(cells(german).map((row) => row.slice(0, 3)), [['RAM', 'PC (S/N P1)', 'Anna']]);
     // The file has the same rows
     assert.ok(german.includes(`/Reports?handler=ExportCheckoutsCsv&amp;show=Installed&amp;client=${ANNA}&amp;q=&amp;from=&amp;to=&amp;overdue=`));
-    assert.match(await get(`?handler=ExportCheckoutsCsv&show=Installed&client=${ANNA}`), /SerialNumber Anna,PC \(S\/N P1\),RAM,,1,Installed,2026-10-01 10:00,,,,, $/);
+    assert.match(await get(`?handler=ExportCheckoutsCsv&show=Installed&client=${ANNA}`), /SerialNumber,Machine Anna,,RAM,,1,Installed,2026-10-01 10:00,,,,,,PC \(S\/N P1\) $/);
 });
 
 test('what is installed: a machine in another one, the job, "-" when nothing says where the machine is, and 50 rows at first', async (t) => {
@@ -124,4 +124,12 @@ test('with people and in check: the days and places of what is out, a loan of we
     const held = await get('?tab=checkout&show=InCheck');
     assert.deepEqual([cells(held).length, held.includes('<p class="text-muted">In check: 3</p>'), held.includes(' in total')], [1, true, false]);
     assert.equal(cells(await get('?tab=checkout&show=People')).length, 0);
+});
+
+test('Stock and Take Inventory read what is installed: a line of its own, and not checked out', async (t) => {
+    const { get, install } = seeded(t);
+    const out = (page: string): string => [...page.split('>RAM</td>')[1]!.split('</tr>')[0]!.matchAll(/<td class="text-end[^"]* d-lg-table-cell">([^<]*)<\/td>/g)].at(-2)![1]!;
+    for (const tab of ['stock', 'inventory']) assert.deepEqual([(await get(`?tab=${tab}`)).includes('Installed: '), out(await get(`?tab=${tab}`))], [false, '6'], tab);
+    install();
+    for (const tab of ['stock', 'inventory']) assert.deepEqual([(await get(`?tab=${tab}`)).split('Installed: 3<').length, out(await get(`?tab=${tab}`))], [2, '3'], tab);
 });

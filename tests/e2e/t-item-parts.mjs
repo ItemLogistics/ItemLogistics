@@ -4,7 +4,8 @@
 // other, no script fails and nothing asks for a module that is off. What a part does is done once while its module is alone
 // (a sheet shown, a cost and a schedule saved, a tool away for maintenance and back, with a vendor that is only typed refused, a kit out and marked lost, the jobs of an
 // item filtered, the history of an item read when its tab is opened), and in every state an item and a kit are saved and a kit that is out comes back. A Viewer opens the three in
-// the item window with all modules on and with kits alone: shown, without a control. What is booked is read from the database.
+// the item window with all modules on and with kits alone: shown, without a control. The jobs of an item name a part in a machine as
+// installed, in German. What is booked is read from the database.
 import { open, ok, summary, dbFile, settled, until, watchCalls, addUsers, PASS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -153,6 +154,17 @@ for (const [name, on] of [['all on', [...PARTS, ...OTHERS]], ['all off', []], ..
   ok(bad.length === 0, `${at}: every address asked for answers`, bad.map(r => r.path + ' ' + r.status).join());
   ok(errors.length === 0, `${at}: no script error`, errors.join(' | '));
 }
+
+// A piece of the tool that is in a machine for a job (#11), in German: the state and the machine by its name of today
+setModules(['jobs']);
+const machine = db("insert into ItemUnits(InventoryItemId,SerialNumber,SerialKey,CreatedAt) values(?,'M-<b>1','M-<B>1','2026-01-01 00:00:00') returning Id id", consumable.id)[0].id;
+db("insert into CheckoutRecords(InventoryItemId,Quantity,CheckedOutBy,CheckedOutAt,IsLost,JobNumber,InstalledInUnitId) values(?,1,'Old name','2026-01-04 10:00:00',0,'J-17',?)", tool.id, machine);
+const german = await browser.newContext({ baseURL: `http://localhost:${port}`, locale: 'de-DE', storageState: await page.context().storageState() }), inGerman = await german.newPage();
+await inGerman.goto('/Inventory?open=' + tool.id); await inGerman.locator('#item-panel:not(.is-empty) #modal-content').waitFor(); await settled(inGerman);
+await inGerman.locator('#item-panel [data-bs-toggle=tab][id$="-tab-jobs-btn"]').click(); const installed = inGerman.locator('#jobs-list tbody tr', { hasText: 'J-17' }); await installed.waitFor();
+const cells = (await installed.locator('td').allInnerTexts()).map(text => text.trim());
+ok(cells[3] === 'Eingebaut' && cells[2] === `${consumable.name} (S/N M-<b>1)`, 'in German: a part in a machine is installed, with its machine', cells);
+await german.close();
 
 // A Viewer has no fields to book with, so a part must not reach for them
 ok((await addUsers(page, [['vic', 'Viewer']]))[0].includes('success='), 'a Viewer is there');

@@ -29,6 +29,7 @@ import { partsResponse, renderParts, type Html } from '../../pages/html.ts';
 import { holderIn, inCheckByItem, type Holder } from '../../stock/check-places.ts';
 import { itemTags, reportItems, stopWith } from '../../stock/items.ts';
 import { pendingReconciliations } from '../../stock/kits.ts';
+import { installedByItem } from '../../stock/machines.ts';
 import { placesAbove } from '../../stock/place-tree.ts';
 import { anyPiece, ownShelves, serialNumbers } from '../../stock/units.ts';
 import { language, roles, user } from '../../visitor.ts';
@@ -59,6 +60,7 @@ import { lostTab } from './view/lost.ts';
 import { maintenanceTab } from './view/maintenance.ts';
 import { forecastTab, valuationTab } from './view/money.ts';
 import { queryString, reportsBody, reportsFrame } from './view/page.ts';
+import type { Held } from './view/pagers.ts';
 import { reconcileTab } from './view/reconcile.ts';
 import { stockTab } from './view/stock.ts';
 
@@ -75,12 +77,14 @@ interface Moment {
 const lost = (db: Db, { lost: view }: ReportQuery, zone: string, texts: { readonly unknown: string; readonly holder: Holder }) =>
     (view.writtenOff ? writtenOffReport(db, view, zone, texts) : lostReport(db, texts));
 
+const heldPieces = (db: Db): Held => ({ inCheck: inCheckByItem(db), installed: installedByItem(db) });
+
 /** Reads what the tab shows; its markup is made when it is asked for, after the read. */
 async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone, today: day, viewer }: Moment, signal: AbortSignal): Promise<Iterable<Html>> {
     const { lang, texts } = ctx;
     const unknown = texts.t('Unknown'), holder = holderIn(texts.t);
     switch (query.tab.name) {
-        case 'stock': return stockTab(ctx, stockReport(await reportItems(db)), day, inCheckByItem(db));
+        case 'stock': return stockTab(ctx, stockReport(await reportItems(db)), day, heldPieces(db));
         case 'checkout': {
             const machines = inMachines(db), rows = await checkoutList(db, query.checkouts, { zone, now, unknown, holder, machines });
             return checkoutsTab(ctx, { filter: query.checkouts, rows, clients: clientNames(db), installed: await installedPieces(db, query.checkouts.clientId, machines) });
@@ -88,7 +92,7 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
         case 'lost': return lostTab(ctx, query.lost, await lost(db, query, zone, { unknown, holder }));
         case 'inventory': {
             const above = placesAbove(db);
-            return inventoryTab(ctx, await takeInventory(await reportItems(db), lang, above), inCheckByItem(db), await ownShelves(db), above);
+            return inventoryTab(ctx, await takeInventory(await reportItems(db), lang, above), heldPieces(db), await ownShelves(db), above);
         }
         case 'kits': return kitsTab(ctx, incompleteKits(await reportItems(db), lang));
         case 'reconcile': return reconcileTab(ctx, pendingReconciliations(db));

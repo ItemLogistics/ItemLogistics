@@ -1,7 +1,8 @@
-// The names the report lists look up by Id (#65 step 9): the items and the clients.
+// The names the report lists look up by Id (#65 step 9): the items and the clients; and the client of a checkout.
 import { all, type Db } from '../../../db/sqlite.ts';
-import { textColumn } from '../../../stock/checkouts.ts';
+import { isInside, standing, textColumn, type CheckoutRecord } from '../../../stock/checkouts.ts';
 import { int32, pagedRows } from '../../../stock/items.ts';
+import type { Where } from '../../../stock/machines.ts';
 import { displayName } from '../../dashboard/summary.ts';
 
 export interface ItemNames {
@@ -27,3 +28,10 @@ export interface ClientNames {
 export const clientNames = (db: Db): Map<number, ClientNames> =>
     new Map(all(db, 'SELECT "c"."Id", "c"."FirstName", "c"."LastName", "c"."Number" FROM "Clients" AS "c" ORDER BY "c"."LastName", "c"."FirstName"')
         .map((r) => [int32(r['Id'], 'Id'), { name: displayName(String(r['FirstName']), textColumn(r['LastName'])), number: textColumn(r['Number']) }]));
+
+/**
+ * The client of a checkout. A part in a machine (#11), or lost there, has the one its machine is with now, which its record does
+ * not say; one that came out has none, as nobody stored where the machine was then.
+ */
+export const clientIdOf = (r: CheckoutRecord, where: Where): number | null =>
+    r.clientId ?? (r.installedIn !== null && isInside(standing(r)) ? where(r.installedIn).client?.id ?? null : null);
