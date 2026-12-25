@@ -1,5 +1,7 @@
 // What the audit history (#236) calls a setting: a module by its name on the page of the modules, a setting of a module by the name
-// of the module and the label of its field. Any other one, also of a module that is no longer there, keeps its key.
+// of the module and the label of its field, and a request to the updater by what it is. Any other one, also of a module that is no
+// longer there, keeps its key.
+import { SERVER_REQUEST } from '../../audit/setting-values.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import { email } from '../email/module.ts';
 import type { Module, Setting } from '../manifest.ts';
@@ -14,6 +16,7 @@ const SETTINGS: ReadonlyMap<string, { readonly module: Module; readonly setting:
 export function settingName({ t }: PageTexts, key: string): { readonly kind: string; readonly name: string } {
     const switched = SWITCHES.get(key), known = SETTINGS.get(key);
     if (switched !== undefined) return { kind: t('Module'), name: t(switched.name) };
+    if (key === SERVER_REQUEST) return { kind: t('Setting'), name: t('Request to the server from the browser') };
     return { kind: t('Setting'), name: known === undefined ? key : `${t(known.module.name)}: ${t(known.setting.label)}` };
 }
 

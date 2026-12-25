@@ -2,8 +2,9 @@
 // off writes web-off, which the app can see (root 0644), and stops the unit that watches the inbox. The file lasts over
 // restarts and updates; nothing but `web on` removes it. A run that has begun goes on. off waits for nobody and stops the
 // unit also when the file cannot be written. on refuses while another updater or install.sh runs. It also forgets what
-// holds up the next request: the pause, and the versions that did not succeed here (web-state.ts and failed.ts). Without
-// the second file a version that was rolled back would stay refused in the browser whatever root switches.
+// holds up the next request: the pause, also in the answer the app reads (web-files.ts), and the versions that did not
+// succeed here (web-state.ts and failed.ts). Without the last file a version that was rolled back would stay refused in
+// the browser whatever root switches.
 import { rm } from 'node:fs/promises';
 import { lstatOrNull, syncDir, writeAtomic } from './files.ts';
 import type { Context } from './locked.ts';
@@ -11,6 +12,7 @@ import { nobodyChanges, takeLock } from './lock.ts';
 import { Log, printable } from './log.ts';
 import { layout, WEB_PATH_UNIT, type Layout } from './paths.ts';
 import { systemctl, type Systemctl } from './service.ts';
+import { clearNext } from './web-files.ts';
 import { repairWebUnits, unitStates, type Watch } from './web-units.ts';
 import { pausedUntil, readWebState } from './web-state.ts';
 
@@ -55,6 +57,9 @@ export async function webSwitch(context: Context, to: 'off' | 'on'): Promise<num
         try {
             for (const file of [l.webStateFile, l.failedFile]) await rm(file, { force: true });
             await syncDir(l.state);
+            // No reason to stay switched off: what root counts is forgotten, only the app waits for the time it has read
+            await clearNext(l.webFile).catch((error: Error) =>
+                log.error(`${l.webFile} could not be written, so the app may still name the end of the pause: ${printable(error.message)}`));
             await rm(l.webOffFile, { force: true });
             await syncDir(l.updateDir);
         } finally {

@@ -10,6 +10,9 @@ import type { Setting } from '../modules/manifest.ts';
 /** value: stored as it is. address: scheme, host and port only, as the rest often holds a token. hidden: only that it changed. */
 export type Shown = 'value' | 'address' | 'hidden';
 
+/** What was asked of the updater in the browser (modules/updates/routes.ts): only for its entry, nothing reads it. */
+export const SERVER_REQUEST = 'server.request';
+
 const OWN: Readonly<Record<string, Shown>> = {
     'app.publicBaseUrl': 'address',
     'general.timezone': 'value',
@@ -24,6 +27,7 @@ const OWN: Readonly<Record<string, Shown>> = {
     'privacy.maps': 'value',
     'privacy.updates': 'value',
     'public.view.enabled': 'value',
+    [SERVER_REQUEST]: 'value',
 };
 /** The switches of the modules, those of the pushes, and what an account turned off for itself. */
 const SWITCHES = /^(?:module\.[a-z]+\.enabled|ntfy\.notify\.[a-z]+|email\.off\.\d+)$/;

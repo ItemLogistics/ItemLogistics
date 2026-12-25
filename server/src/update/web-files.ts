@@ -136,3 +136,9 @@ export async function runningAnswer(path: string): Promise<Answer | null> {
 export async function writeAnswer(path: string, answer: Answer): Promise<void> {
     await writeAtomic(path, `${JSON.stringify(answer)}\n`, 0o644);
 }
+
+/** Ends the pause that a finished answer names: the app knows the pause only from there. A running answer is left to its run. */
+export async function clearNext(path: string): Promise<void> {
+    const answer = await readAnswer(path);
+    if (answer !== null && answer !== 'unreadable' && answer.state === 'done' && answer.next !== null) await writeAnswer(path, { ...answer, next: null });
+}

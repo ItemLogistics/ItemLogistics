@@ -126,7 +126,7 @@ test('the files of an upload lie closed to others in the data folder, and the st
         },
     });
     const from = performance.now();
-    assert.equal(await receive(slow(5, 300), `${file}7`, 6, 6, 1_000), 'cut');
+    assert.equal(await receive(slow(5, 300), `${file}7`, 6, 6, { silentMs: 1_000 }), 'cut');
     assert.ok(performance.now() - from >= 2_300, 'all five pieces were waited for');
     assert.equal(statSync(`${file}7`).size, 5);
     await assert.rejects(receive(body('abc'), file, 6, null), /EEXIST/, 'an error of the disk is not the visitor\'s');

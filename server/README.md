@@ -61,7 +61,8 @@ The builds of both entries define `__TEST_UPDATE_KEYS__` as `undefined`, so no b
 `.forgejo/scripts/node-folder.sh` (`TEST_UPDATE_KEYS`) defines it again. `src/update/rules.ts` is the one copy of the
 version rules and the manifest text; the build scripts and `tools/sign-update.mjs` import it too. The keys it trusts are
 in `src/update/trusted-keys.ts`; see `docs/update-signing.md`. The server uses some of these files too:
-`src/hosting/updater.ts` tells from the updater's files whether an update can be asked for in the browser here.
+`src/hosting/updater.ts` tells from the updater's files whether an update can be asked for in the browser here, and
+`src/modules/updates/` takes the files of one, checks them and writes the request for the updater.
 
 ## The front (`src/front`, `src/hosting`)
 

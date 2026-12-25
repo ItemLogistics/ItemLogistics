@@ -3,7 +3,7 @@
 // only a build with test keys reads IL_ROOT.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,6 +15,7 @@ import { createSessionStore } from '../src/signin/store.ts';
 import { slotEntries } from '../src/update/keys.ts';
 import { layout } from '../src/update/paths.ts';
 import { TRUSTED_KEYS } from '../src/update/trusted-keys.ts';
+import { requestText } from '../src/update/web-files.ts';
 import { endsFirst, tempFolder } from './db-helpers.ts';
 import { exitWithin, freePort, start } from './helpers.ts';
 import { ALEX, signinDb } from './signin-helpers.ts';
@@ -190,7 +191,7 @@ test('the bundle lists its signing keys and trusts no others; only a test build 
         await running.ready;
         return {
             said: () => running.lines().find((line) => line['msg'] === 'starting')!['updates'],
-            page: async (): Promise<string> => (await fetch(`http://127.0.0.1:${port}/Settings?tab=info`, {
+            page: async (path = '/Settings?tab=info'): Promise<string> => (await fetch(`http://127.0.0.1:${port}${path}`, {
                 headers: { Cookie: sessionCookie(token, false, false, Date.now()).split(';')[0]!, 'Accept-Language': 'en' }, redirect: 'manual',
             })).text(),
             stop: async (): Promise<void> => {
@@ -205,7 +206,12 @@ test('the bundle lists its signing keys and trusts no others; only a test build 
     assert.match(await shipped.page(), ELSEWHERE);
     await shipped.stop();
 
+    // What a server that is gone left in the inbox goes at the start, and a request is taken over (modules/updates/state.ts)
+    const id = 'ab'.repeat(16);
+    s.file('var/lib/itemlogistics-update/inbox/left.tar.gz');
+    s.file('var/lib/itemlogistics-update/inbox/request', requestText(id));
     const other = await app(testBuild);
+    assert.deepEqual(readdirSync(s.l.inbox), ['request']);
     assert.equal(other.said(), 'terminal');
     assert.match(await other.page(), TERMINAL);
     // Asked for each request: root switches requests on
@@ -214,6 +220,9 @@ test('the bundle lists its signing keys and trusts no others; only a test build 
     assert.match(page, new RegExp(`<dd>v${NEW.replaceAll('.', '\\.')}</dd>`));
     assert.doesNotMatch(page, TERMINAL);
     assert.doesNotMatch(page, ELSEWHERE);
+    const status = JSON.parse(await other.page('/api/updates/status')) as { version: string; here: unknown; upload: { id: string; phase: string } };
+    // In proxy mode, as here, the address of the browser does not count
+    assert.deepEqual([status.version, status.here, status.upload.id, status.upload.phase], [NEW, { state: 'ready', secure: false }, id, 'requested']);
     await other.stop();
 });
 

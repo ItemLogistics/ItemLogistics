@@ -446,7 +446,7 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
   `request` without files -> refused and deleted, no retrigger loop; a `cert` request outside the constraints refused.
   **Built** for `update` (#103); scenarios `web-*` in [linux-tests.md](linux-tests.md). **Open:** `cert`.
 - **P6 (M) Phase W: web upload.** Node handlers, form, result notice. The front checks the sign-in and
-  the CSRF token of every changing request (`server/src/front`). Tests: contract per role (403 Manager/Viewer/Staff/API key; 400
+  the CSRF token of every changing request (`server/src/front`). Tests: contract per role (403 Manager/Viewer/Staff; 401 API key; 400
   without CSRF, body unread; 403 plain HTTP from another host; 413 above the manifest size); e2e with a test-key build:
   upload, escaped notes, tampered and older files refused; VM: upload-update-rollback from the client VM.
 - **PH2 (M) Certificates in the web UI (P-HTTPS UI).** Beside P6. Public `/ca.crt` and

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import type { Addition } from '../src/audit/chain.ts';
+import { SERVER_REQUEST } from '../src/audit/setting-values.ts';
 import { SERVER } from '../src/audit/who.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import type { ShownEntry } from '../src/modules/audit/describe.ts';
@@ -388,6 +389,8 @@ test('a setting by the name people know: a module on or off, a field with its mo
     assert.deepEqual(await said('module.kits.enabled', 'true', ''), [`Module: ${kits.name}`, 'Value: on → off']);
     assert.deepEqual(await said('module.audit.enabled', 'yes', 'true'), ['Module: Audit History', 'Value: yes → on']);
     assert.deepEqual(await said(email.own.recipients.key, 'a@b.example', undefined), [`Setting: ${email.name}: ${email.own.recipients.label}`, 'Value: was a@b.example']);
+    assert.equal((await said(SERVER_REQUEST, undefined, '{}'))[0], 'Setting: Request to the server from the browser');
+    assert.equal((await said(SERVER_REQUEST, undefined, '{}', 'de'))[0], 'Einstellung: Anfrage an den Server aus dem Browser');
     for (const key of ['general.timezone', 'module.gone.enabled', 'constructor']) assert.deepEqual(await said(key, 'false', 'true'), [`Setting: ${key}`, 'Value: false → true'], key);
     // Of an entry that is taken over too: a key means the same in all data
     const taken = take(seed, '2026-05-01 10:00:00', { type: 'AppSetting', id: 9, data: { name: 'module.audit.enabled', rows: [{ table: 'AppSettings', id: 9, old: { Value: 'true' }, new: { Value: 'false' } }] } });

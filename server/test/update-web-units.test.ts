@@ -8,7 +8,7 @@ import { rememberFailed } from '../src/update/failed.ts';
 import { WEB_WAIT_MS } from '../src/update/lock.ts';
 import { WEB_PATH_UNIT, WEB_UNIT, type Layout } from '../src/update/paths.ts';
 import type { Systemctl } from '../src/update/service.ts';
-import { newAnswer, writeAnswer } from '../src/update/web-files.ts';
+import { newAnswer, writeAnswer, type Answer } from '../src/update/web-files.ts';
 import { recordRun } from '../src/update/web-state.ts';
 import { webUnits } from '../src/update/web-units.ts';
 import { certServer } from './cert-helpers.ts';
@@ -224,6 +224,29 @@ test('web off: the file for the app to see, no watching, also after a start and 
     // That release has none: there is nothing to switch on
     assert.equal(await w.run('web', 'on'), 1);
     assert.match(w.err.at(-1)!, /takes no requests from the browser/);
+});
+
+test('web on ends the pause for the app too, which reads it from the answer; an answer that is still running is not touched', async (t) => {
+    const w = setup();
+    const { l } = w;
+    bring(l, OLD);
+    const made: Answer = { ...newAnswer(newId(), 'update', new Date()), state: 'done', result: 'refused', code: 'space', needMb: 9, message: 'x' };
+    const next = await recordRun(l, { to: NEW, updated: false, stopped: false }, new Date());
+    await writeAnswer(l.webFile, { ...made, next });
+    assert.equal(await w.run('web', 'on'), 0, w.err.join('\n'));
+    assert.deepEqual([answer(l), statSync(l.webFile).mode & 0o777], [{ ...made, next: null }, 0o644]);
+    for (const content of ['damaged', `${JSON.stringify({ ...made, state: 'running', next })}\n`]) {
+        writeFileSync(l.webFile, content);
+        assert.equal(await w.run('web', 'on'), 0);
+        assert.equal(readFileSync(l.webFile, 'utf8'), content);
+    }
+    // A full disk: root takes requests again, and it says that the app may not know it
+    await w.run('web', 'off');
+    await writeAnswer(l.webFile, { ...made, next });
+    await fullDisk(t, join(dir, 'probe'), /"state":"done"/);
+    assert.equal(await w.run('web', 'on'), 0);
+    assert.deepEqual([existsSync(l.webOffFile), answer(l).next], [false, next]);
+    assert.match(w.err.at(-1)!, /web\.json could not be written, so the app may still name the end of the pause: ENOSPC/);
 });
 
 test('web on with a state that is not valid, with the app down and behind a mask; web off when the unit cannot be stopped', async () => {
