@@ -53,13 +53,13 @@ export default [...withoutCsrf([
     post('units-remove-missing', '/api/inventory/units/remove', { id: missing, gone: true }, { identities: MANAGERS }),
 
     // Machines of clients, and the missing number of an own one (#11)
-    post('client-machine-add-empty', '/api/machines/client/add', {}),
-    post('client-machine-add-client-missing', '/api/machines/client/add', { clientId: missing, name: 'PC', number: 'PC-1' }, { identities: BOOKERS }),
+    post('client-machine-add-empty', '/api/machines/client/add', {}, { module: 'machines' }),
+    post('client-machine-add-client-missing', '/api/machines/client/add', { clientId: missing, name: 'PC', number: 'PC-1' }, { identities: BOOKERS, module: 'machines' }),
     post('client-machine-change-empty', '/api/machines/client/change', {}),
     post('client-machine-change-missing', '/api/machines/client/change', { id: missing, clientId: F.client, name: 'PC', number: 'PC-1' }, { identities: MANAGERS }),
     post('client-machine-delete-empty', '/api/machines/client/delete', {}),
-    post('machine-number-empty', '/api/machines/number', {}),
-    post('machine-number-consumable', '/api/machines/number', { itemId: item.ties, number: 'FXC' }, { identities: BOOKERS }),
+    post('machine-number-empty', '/api/machines/number', {}, { module: 'machines' }),
+    post('machine-number-consumable', '/api/machines/number', { itemId: item.ties, number: 'FXC' }, { identities: BOOKERS, module: 'machines' }),
 
     post('checkin-empty', '/api/inventory/checkin', {}),
     post('checkin-returned', '/api/inventory/checkin', { recordId: F.returnedRecord }, { identities: BOOKERS }),

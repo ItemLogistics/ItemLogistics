@@ -69,6 +69,8 @@
             (machine.client ? '<a class="' + look.row + ' mt-2" href="/Clients?open=' + machine.client.id + '"><i class="bi bi-person me-1" aria-hidden="true"></i>' + escHtml(machine.client.name) + '</a>' : '') +
             '<h4 class="fs-6 mt-3 mb-2">' + t('Installed parts') + '</h4>' + (machine.inside.length ? '' : '<div class="text-muted">' + tn(0, '{0} part', '{0} parts') + '</div>');
         if (machine.inside.length) box.append(insideList(machine.inside, { row: look.row, open: on.open }));
+        var into = window.partsInto && partsInto.button(look.row + ' mt-3', function () { partsInto.start(partsInto.target({ machine: machine })); });
+        if (into) box.append(into);
     };
 
     // One whose number was removed since is like one without, as openGroups in server/src/stock/check.ts

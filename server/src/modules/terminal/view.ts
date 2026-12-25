@@ -239,7 +239,8 @@ export function terminalPage(ctx: PageContext): Html {
     <script src="${a.asset('/js/scan-list.js')}"></script>
     <script src="${a.asset('/js/scan-keys.js')}"></script>
     <script src="${a.asset('/js/scan-feedback.js')}"></script>
-    <script src="${a.asset('/js/scan-several.js')}"></script>
+    <script src="${a.asset('/js/scan-several.js')}"></script>${ctx.modules['machines'] === true ? html`
+    <script src="${a.asset('/js/install.js')}"></script>` : ''}
     <script src="${a.asset('/js/terminal-item.js')}"></script>
     <script src="${a.asset('/js/terminal-kits.js')}"></script>
     <script src="${a.asset('/js/terminal.js')}"></script>

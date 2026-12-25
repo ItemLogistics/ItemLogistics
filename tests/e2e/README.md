@@ -196,7 +196,7 @@ else's; into check and out of it with the labels of the places; lost, found, and
 the item, also while that list cannot be read; the label of an item whose pieces all have a number asks for it, also
 from a camera with a replaced barcode detector, which goes on past the label it has read; a serial number in the mode "Name";
 the label of a shelf with only single pieces; Staff, a Viewer, German, and a phone, where no keyboard opens.
-`t-parts` covers parts in machines (#11), put in through the route: the view of the part names its machine and that of the machine
+`t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf
 takes it out onto that shelf; the edit window; nothing of it before something is installed; a Viewer, German, and a phone in light and dark.
@@ -204,6 +204,10 @@ takes it out onto that shelf; the edit window; nothing of it before something is
 stays with a client only when chosen, with the pieces on the shelf as a choice beside it; the number of a client's machine is no row,
 also when it is chosen among two. A booking into a machine that is kept on the device is sent again, discarded and scanned on; and a phone
 and a computer in German, in light and dark.
+`t-parts-install` covers "Install parts" (#11), in the scan window and on the Terminal in German on a phone: the button on the card of a
+machine, on its row in the list and in the list of pieces of its item, and a number typed or scanned into "Where to"; three parts with
+one confirmation, a client's machine, a machine in a machine and the circle that is refused, a machine on loan; no button for a Viewer,
+on a lost piece and while a booking waits; and the module switched off with parts inside.
 `t-parts-client` covers the machines in the window of a client (#11): the client's own and the filled ones on loan with their parts, one
 changed, given to another client and deleted by a Manager, two forms at once, a machine that somebody else changed meanwhile, each
 refusal with its reason, also that of deleting the client, a late

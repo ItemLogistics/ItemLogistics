@@ -111,11 +111,11 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/inventory/units/add', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/units/rename', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/units/remove', roles: WRITERS },
-    // The machines of clients, and the missing number of an own one (#11)
-    { method: 'POST', pattern: '/api/machines/client/add', roles: 'Admin,Manager,Staff' },
+    // The machines of clients, and the missing number of an own one (#11). What is there can be changed and deleted while the module is off
+    { method: 'POST', pattern: '/api/machines/client/add', roles: 'Admin,Manager,Staff', module: 'machines' },
     { method: 'POST', pattern: '/api/machines/client/change', roles: WRITERS },
     { method: 'POST', pattern: '/api/machines/client/delete', roles: WRITERS },
-    { method: 'POST', pattern: '/api/machines/number', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/machines/number', roles: 'Admin,Manager,Staff', module: 'machines' },
     { method: 'GET', pattern: '/api/machines/client/{id:int}', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/clients/{id:int}/machines', roles: SIGNED_IN },
     // Scan lists and moves (step 10c). Every role: Node first answers a page of another account (409), then the role (403)

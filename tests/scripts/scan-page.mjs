@@ -1,7 +1,8 @@
 // The page of "Scan several" for the script tests: elements, keys, a barcode scanner and a list stand-in (#8). Not a
-// test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs and scan-where-to.test.mjs.
+// test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs, scan-where-to.test.mjs and scan-install.test.mjs.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { webPath } from './script-page.mjs';
 // An element as far as these scripts use it
 export function element(tag = 'div', type = '', attributes = {}) {
     const el = {
@@ -54,7 +55,7 @@ export function load(names, more = {}) {
     page.keydown = keydown;
     vm.createContext(page);
     for (const name of names)
-        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(readFileSync(webPath(`js/${name}`), 'utf8'), page);
     return page;
 }
 
@@ -149,10 +150,11 @@ export function several({ locked = '', answers = {}, target = null, timed = fals
 // from there], to the listeners in the browser's order. empty(field): emptied by hand. ms.at is the time of the page (event.timeStamp, performance.now()). A field that is
 // left tells of its change. settled() fails after a minute and the page stops waiting, so that the run ends.
 export const GONE = {};
-export function whole(codes, { statuses = () => null, keep, more = {} } = {}) {
+// install: the page has "Install parts" as well (#11).
+export function whole(codes, { statuses = () => null, keep, install = false, more = {} } = {}) {
     const end = Date.now() + 60000, ms = { at: 10000 }, asked = [], find = code => { asked.push(code); return Promise.resolve(codes[code]); };
     const played = [], messages = [], cleared = [], known = found => !found ? {} : found.displayName ? { client: found } : found.contents ? { location: found } : found.machine ? { machines: [found.machine] } : { items: [found] };
-    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-list.js', 'scan-keys.js', 'scan-several.js'], {
+    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-list.js', 'scan-keys.js', 'scan-several.js', ...install ? ['install.js'] : []], {
         setTimeout: (f, after) => after < 60000 && Date.now() < end ? setTimeout(f, after) : 0,    // nor the 10 minutes of the client
         performance: { now: () => ms.at }, escHtml: text => text, modules: { jobs: true }, maintenanceWarning: () => null,
         fmtUtc: date => date.slice(0, 10), itemStatus: (id, unit) => { asked.push([id, unit && unit.id]); return Promise.resolve(statuses(id, unit)); },
@@ -170,6 +172,7 @@ export function whole(codes, { statuses = () => null, keep, more = {} } = {}) {
         alert: (message, type) => { alertBox.textContent = message; alertBox.className = 'alert-' + type; messages.push(message); },
         hide: () => alertBox.classList.add('d-none'), alertBox, picked, field, active: () => true, begin() {}, pick() {}, clear: () => cleared.push(messages.length), switched() {}, openKit() {}
     });
+    page.scans = scans;
     const { settled } = scans;
     scans.settled = () => Promise.race([settled(), new Promise((_, fail) => { setTimeout(() => fail(new Error('still waiting')), 60000).unref(); })]);
     const all = el => [el, ...el.children.flatMap(all)], input = label => all(box).find(el => el.attributes['aria-label'] === label);

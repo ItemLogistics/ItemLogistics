@@ -7,7 +7,8 @@
 // back. on.failed(message): nothing was booked, or the list cannot be changed now. on.kit(item): a kit was scanned, it
 // cannot be in the list. on.canSend(): optional, false stops the booking. on.scan(code, early, decided): optional, a
 // scanner typed a code into one of the fields; the field gets back what it had and the code is looked up like any scan
-// (scanKeys.field); decided gives back true if "Where to" was typed over or emptied by hand before. on.person(client):
+// (scanKeys.field); decided gives back true if "Where to" was typed over or emptied by hand before; into: it was typed there.
+// on.into(find, text): text was typed there by hand and Enter pressed; find: a machine with that number, or null (#11). on.person(client):
 // optional, the person in "Where to" was changed by hand: the client chosen, or null for a typed name or an empty field.
 // on.typed(): optional, each key in it; what it gives back is undone for a scan. on.notice(message): optional, news that
 // is not an error. on.twice(message): optional, a piece with a serial number was scanned that is in the list; it counts
@@ -17,9 +18,8 @@
 // the server refuses it (409) when another account signed in on this device meanwhile.
 (function () {
     var core = window.scanListCore, MAX = core.MAX, keeping = core.keeping;
-    var meaning = core.meaning, count = core.count, buttonText = core.buttonText, doneText = core.doneText, newId = core.newId, h = core.h;
+    var meaning = core.meaning, count = core.count, isCounted = core.isCounted, buttonText = core.buttonText, doneText = core.doneText, newId = core.newId, h = core.h, icon = core.icon;
     var pieces = window.scanPieces;    // pieces with a serial number (#10)
-    function icon(name) { return h('i', { class: 'bi ' + name }); }
 
     window.scanList = function (box, look, on, options) {
         var rows = [], drawn = [], target = null, requestId = newId(), sending = false, checking = false;    // drawn: the rows as drawn
@@ -76,7 +76,7 @@
         // A scanner types fast and ends with Enter. In these fields that is a scan, not a name or a job number: the field
         // gets back what it had (scanKeys.field). While a booking is on its way or open, nothing in them changes.
         function catchScans(field, state, putBack, typed, left) {
-            return scanKeys.field(field, { scan: on.scan, state: state, left: left, typed: function () { return !busy() && typed(); },
+            return scanKeys.field(field, { scan: on.scan && function (text, early, decided) { on.scan(text, early, decided, field === who); }, state: state, left: left, typed: function () { return !busy() && typed(); },
                 back: function (before) { if (!busy()) putBack(before); } });
         }
         // "Where to" was changed by hand and on.person has not been told yet: the number of that change, else 0
@@ -105,6 +105,15 @@
             findLocation(who.value.trim()).then(function (location) {
                 if (location) { list.setPlace(location); who.blur(); } else on.failed(t('This location no longer exists.'));
             }).catch(on.failed);
+        });
+        // The number of a machine typed by hand (#11), once the module is on. It is looked up in its turn, as a scan is; typedIn takes the answer
+        who.addEventListener('keydown', function (e) {
+            var text = who.value.trim();
+            if (e.key !== 'Enter' || e.isComposing || !window.partsInto || !on.into || !text || whoId.value || who.hasAttribute('aria-activedescendant')) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (busy()) { on.failed(busy()); return; }
+            on.into(partsInto.numbered(text), text);
         });
         var whoField = clientField(who, whoId, found, {
             // Chosen: the cursor leaves the field, so that the next scan is not typed into it
@@ -144,6 +153,7 @@
                 case 'plus': row.quantity++; break;
                 case 'whose': row.recordId = +button.dataset.record; break;
                 case 'moveall': row.moveAll = !row.moveAll; break;
+                case 'into': list.setMachine(partsInto.target(row.item)); return;
                 default: return;
             }
             changed();
@@ -287,9 +297,10 @@
             pieces.lower(rows, target);
             countBadge.textContent = rows.filter(isCounted).length;
             drawn = rows.slice();
-            rowsBox.replaceChildren.apply(rowsBox, rows.map(rowNode).reverse());
+            rowsBox.replaceChildren.apply(rowsBox, rows.map(function (row, i) { return core.rowNode(row, i, target, look, !!busy()); }).reverse());
             rowsBox.classList.toggle('opacity-75', !!busy());
             label.textContent = pending ? t('Send again') : buttonText(rows, target);
+            label.className = 'text-break' + (target && target.machine ? ' text-wrap' : '');    // the name of a machine can be long
             sendButton.disabled = sending || checking || !pending && (!rows.length || !count(rows, target) || rows.some(function (row) { return !!meaning(row, target).problem; }));
             discardButton.classList.toggle('d-none', !pending);
             discardButton.disabled = sending || checking;
@@ -307,32 +318,6 @@
                 again = null;
                 if (node) core.flash(node);
             }
-        }
-
-        // Not a row that is in the list by serial number altogether: one line says so
-        function isCounted(row) { return row.quantity > 0; }
-        function rowNode(row, i) {
-            if (!isCounted(row)) return h('div', { class: 'text-muted small mb-2', 'data-i': i, 'data-less': true }, row.item.name + ': ' + pieces.lessText(row));
-            var item = row.item, m = meaning(row, target), problem = row.error || m.problem, failed = !!row.error || !!m.problem && !m.question;
-            var maintenance = maintenanceWarning(item);
-            var whose = m.ask ? core.choices(m, look) : null, less = pieces.lessText(row);
-            var moveAll = m.canMoveAll ? h('button', { type: 'button', class: look.btn + ' w-100 my-1', 'data-act': 'moveall' },
-                row.moveAll ? t('Keep usual place {0}', item.location) : t('Move all pieces to {0} instead', target.place.name)) : null;
-            var quantity = m.kind === 'move' || m.kind === 'refused' || item.unit ? null : h('div', { class: 'd-flex align-items-center gap-2 mt-1' },
-                h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'minus', 'aria-label': '−' }, '−'),
-                h('input', { type: 'number', min: '1', class: look.input + ' text-center', style: 'max-width:7rem', value: String(row.quantity), 'data-qty': true, readonly: !!busy(), 'aria-label': t('Quantity') }),
-                h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'plus', 'aria-label': '+' }, '+'));
-            var colour = failed ? ' border-danger bg-danger-subtle' : problem ? ' border-warning bg-warning-subtle' : '';
-            return h('div', { class: 'border rounded-3 p-2 mb-2' + colour, 'data-i': i },
-                h('div', { class: 'd-flex align-items-start gap-2' },
-                    h('div', { class: 'flex-grow-1 text-break' },
-                        h('div', { class: 'fw-semibold fs-5 lh-sm' }, item.name),
-                        h('div', { class: 'text-muted small' }, [item.unit && 'S/N ' + item.unit.serialNumber, item.sku, placeText(item.unit || item)].filter(Boolean).join(' · '))),
-                    h('button', { type: 'button', class: look.remove, 'data-act': 'remove', title: t('Remove'), 'aria-label': t('Remove {0} from the list', pieces.title(item)) }, icon('bi-x-lg'))),
-                item.scanWarning ? h('div', { class: 'alert alert-warning py-1 px-2 my-1' }, icon('bi-exclamation-triangle-fill me-1'), item.scanWarning) : null,
-                maintenance ? h('div', { class: 'alert ' + maintenance.cls + ' py-1 px-2 my-1' }, icon('bi-tools me-1'), maintenance.text) : null,
-                h('div', { class: 'fw-semibold ' + (failed ? 'text-danger' : problem ? 'text-warning-emphasis' : 'text-primary-emphasis'), 'data-meaning': true }, problem || m.text),
-                less ? h('div', { class: 'text-muted small', 'data-less': true }, less) : null, whose, moveAll, quantity);
         }
 
         function signedOut() { return t('You have been signed out. Nothing was saved.'); }
@@ -455,6 +440,20 @@
             setPlace: function (location) {
                 if (busy()) { on.failed(busy()); return false; }
                 setTarget({ place: { id: location.id, name: location.name, check: !!location.check } });
+                return true;
+            },
+            // What was typed into "Where to" by hand is looked up (#11). False if the field shows something else by now. A number of a
+            // machine leaves the field; any other text is looked for among the clients, as without the module
+            typedIn: function (text, isMachine) {
+                if (!target || target.person !== text || target.clientId) return false;
+                if (isMachine) { setTarget(null); who.blur(); } else whoField.search();
+                return true;
+            },
+            // A machine to be filled (target.machine, scan-machines.js). It is no part of itself, so its own row goes
+            setMachine: function (machine) {
+                if (busy()) { on.failed(busy()); return false; }
+                if (machine.unitId) rows = pieces.without(rows, machine.unitId);
+                setTarget({ machine: machine });
                 return true;
             },
             // The client picked for everything: the list goes to them. Released, the list goes nowhere. Removing a shelf

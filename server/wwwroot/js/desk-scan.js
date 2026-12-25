@@ -443,6 +443,11 @@
         });
     };
 
+    // The scan window from the view of an item, for what then happens in it (partsInto in modules/machines/js/install.js)
+    window.scanWindowThen = function (run) {
+        leaveItem(function () { whenClosed(function () { openScannerModal(null); run(); }); });
+    };
+
     document.addEventListener('show.bs.modal', function (e) {
         if (e.defaultPrevented) return;
         if (e.target === modalEl) held = held || []; else coming.add(e.target);

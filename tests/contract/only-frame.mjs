@@ -32,7 +32,8 @@ export const ENTRIES = {
     nav: { lost: [], gained: [] },
     buttons: { lost: [], gained: [] },
     headings: { lost: [], gained: [] },
-    forms: { lost: [], gained: [] },
+    // The switch of Installed Parts in the list of the modules
+    forms: { lost: [], gained: [JSON.stringify({ method: 'post', action: '/Settings?handler=ToggleModule', fields: ['key', 'enabled', '__RequestVerificationToken'] })] },
     tabs: { lost: [], gained: [] },
     alerts: { lost: [], gained: [] },
 };
@@ -45,14 +46,12 @@ export const MEMBERS = {};
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    // The machines in the window of a client (#11): one more script of the Clients page
-    assets: { lost: [], gained: ['/js/client-machines.js'] },
+    // The module that puts parts into a machine (#11): its script, the records with it off, and its line in the list of the modules
+    assets: { lost: [], gained: ['/js/install.js'] },
     records: { lost: [], gained: [] },
-    files: { lost: [], gained: [] },
-    anew: [...['', '-alias', '-search', '-search-number', '-search-none', '-search-blank', '-open-text'].map(name => `fingerprints.json: clients${name}`),
-        'modules-off-all-fingerprints.json: fingerprints/clients', 'modules-off-numbers.json: fingerprints/clients',
-        ...['clients-rows', 'clients-rows-de', 'clients-no-maps', 'hostile-clients'].map(name => `writes-pages-data.json: ${name}`)].map(name => `${name}|`),
-    bodies: [], columns: {},
+    files: { lost: [], gained: ['modules-off-machines.json', 'modules-off-all-unsafe-inventory.json'] },
+    anew: [],
+    bodies: ['fingerprints.json: settings-modules|'], columns: {},
     // A page with a frame of its own from now on, by its link in the navigation
     apart: [],
 };
@@ -63,11 +62,7 @@ const listed = (list, name) => list.some(n => n === name || (n.endsWith('|') && 
 export const CHANGED = [];
 
 /** What changed in the body of a page: [the text of before, the text of now], as the fragments have it. */
-export const BODIES = [
-    // The description of the module Labels names the serial numbers as well
-    ['codes for items and locations, as a list,', 'codes for items, serial numbers and locations, as a list,'],
-    ['Codes für Artikel und Lagerorte drucken', 'Codes für Artikel, Seriennummern und Lagerorte drucken'],
-];
+export const BODIES = [];
 
 /** Keeps of a body everything but the windows with these ids, each cut from its <div> to the end of it, one tag a line. */
 export const withoutWindows = windows => text => {

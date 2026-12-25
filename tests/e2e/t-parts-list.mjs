@@ -1,6 +1,6 @@
 // t-parts-list.mjs <port>: parts in machines (#11) in "Scan several", in the scan window and on the Terminal. A part comes out of a machine of
 // the house unasked, one that stays with a client only when it is chosen, and the pieces on the shelf are a choice beside it; the number of a
-// client's machine is no row. No page makes a machine the target of a list yet, so a booking kept on the device does: the machine is shown, it
+// client's machine is no row. A booking kept on the device goes into a machine (t-parts-install.mjs has the ways a page makes one the target): the machine is shown, it
 // is sent again and stays without an answer, discarded it can be changed and goes on into the machine. Then a phone in German, light and dark.
 import { open, ok, summary, until, settled, watchCalls, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port);
@@ -16,6 +16,7 @@ const add = (name, sku, quantity) => {
   return db('select Id from InventoryItems where SKU=?', sku)[0].Id;
 };
 const laptop = add('Laptop T14', 'LST-1', 1), tower = add('Tower', 'LST-2', 1), ram = add('RAM 16 GB', 'LST-3', 12), ssd = add('SSD', 'LST-4', 2);
+db("insert or replace into AppSettings (Key, Value, UpdatedAt) values ('module.machines.enabled', 'true', '2026-01-01 00:00:00')");
 const { browser, page } = await open(port, { locale: 'en-US', onContext: watchCalls }); await holds(page.context());
 const errors = [], sent = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept());
   p.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/scan/move')) sent.push(r.postDataJSON()); }); return p; }; watch(page);

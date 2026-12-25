@@ -200,6 +200,22 @@
         }
         return { undecided: undecided, ended: ended };
     };
+    // A maker's code: by the format the camera read it in (BarcodeScanner's names); not known, 8, 12, 13 or 14 digits with
+    // their check digit (EAN, UPC, GTIN; 8 also as UPC-E). ITF is one as the ITF-14 of a carton, a GTIN: shops and
+    // couriers use ITF of other lengths. The labels of this app are Code 128 or QR, never one.
+    window.scanKeys.maker = function (code, format) {
+        if (format && format !== 'itf') return ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'databar', 'databar_exp'].indexOf(format) >= 0;
+        if (!(format ? /^\d{14}$/ : /^(\d{8}|\d{12,14})$/).test(code)) return false;
+        var d = code.split('').map(Number), m = d.slice(1, 7), f = m[5];
+        function valid(digits) {
+            var sum = 0;
+            for (var i = digits.length - 2, weight = 3; i >= 0; i--, weight = 4 - weight) sum += digits[i] * weight;
+            return (10 - sum % 10) % 10 === digits[digits.length - 1];
+        }
+        return valid(d) || d.length === 8 && valid([d[0]].concat(f < 3 ? [m[0], m[1], f, 0, 0, 0, 0, m[2], m[3], m[4]]
+            : f === 3 ? [m[0], m[1], m[2], 0, 0, 0, 0, 0, m[3], m[4]] : f === 4 ? [m[0], m[1], m[2], m[3], 0, 0, 0, 0, 0, m[4]]
+            : [m[0], m[1], m[2], m[3], m[4], 0, 0, 0, 0, f], [d[7]]));
+    };
     window.scanKeys.reader = reader;
     window.scanKeys.kind = kind;
 }());

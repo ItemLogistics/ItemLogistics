@@ -85,8 +85,8 @@ for (const [Key, Value] of [
     ['contract.reserved', 'true'],
     ...MODULES.map(m => [`module.${m}.enabled`, 'true']), ['module.kits.reconcile', 'true'],
     ['usage.prompt.resolved', 'true'], ['general.timezone', 'Europe/Berlin'], ['public.view.enabled', 'true'],
-    // On by default and written like lookup, but last, so the ids of the rows before them stay
-    ['module.reports.enabled', 'true'], ['module.labels.enabled', 'true'], ['module.search.enabled', 'true'],
+    // On by default (the parts in machines are not) and written like lookup, but last, so the ids of the rows before them stay
+    ['module.reports.enabled', 'true'], ['module.labels.enabled', 'true'], ['module.search.enabled', 'true'], ['module.machines.enabled', 'true'],
 ]) add('AppSettings', { Key, Value, UpdatedAt: T });
 
 const cables = add('Categories', { Name: 'Cables', Color: '#20c997', LocationRequired: 0 });

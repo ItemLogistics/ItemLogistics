@@ -47,7 +47,6 @@
   "For each item, count how many came back unused. The leftover is returned to stock.": "Für jeden Artikel zählen, wie viel unverbraucht zurückgekommen ist. Der Rest kommt zurück in den Bestand.",
   "From {0}": "Ab {0}",
   "Incomplete Kits": "Unvollständige Kits",
-  "Installed Parts": "Eingebaute Teile",
   "Installed since": "Eingebaut seit",
   "Inventory Valuation": "Bestandsbewertung",
   "Item or person": "Artikel oder Person",

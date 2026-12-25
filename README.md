@@ -88,6 +88,7 @@ Full-text search and Audit History.
 | Online Product Lookup | fills in product data after a scan (Open Library, UPC Item DB, Open Food Facts); **on by default** | yes |
 | Reports | the Reports page with printing and CSV files, and the list of kits waiting to be reconciled; **on by default** | |
 | Labels | the Barcode Sheet: labels for items, serial numbers and locations as barcodes or QR codes, on A4 or a label printer. It is a tab of the Reports page, so it needs Reports; **on by default** | |
+| Installed Parts | puts parts into a machine by scanning, and shows what is inside and where it is; what is inside stays visible and can be taken out while the module is off | |
 | Full-text search | finds items by several words in any order, by parts of words and without umlauts, and shows similar words when nothing is found; **on by default** | |
 | Audit History | records who changed what and when, with the old and the new value, in a chain of check values that shows a later change ([docs/operation.md](docs/operation.md#check-the-audit-history)); **on by default** | |
 

@@ -6,7 +6,7 @@
 //   GET /api/machines/client/{id:int}                                every signed-in role: {id, name, number, client, inside}, what is
 //                                                                    in it; no such machine: 404 without a body
 //   POST /api/machines/number          {itemId, number, recordId, sameOnEvery}   {id, serialNumber}
-// Staff may add a client's machine, as they may make a client, and may give a piece its number, as that never raises the quantity.
+// While the module is off, client/add and number are not there (routes/table.ts). Staff may add a client's machine, as they may make a client, and may give a piece its number, as that never raises the quantity.
 // stock/booking.ts has what every booking checks. A question about a number is 409 {"error": text, "ask": ...}, and nothing is
 // written. The same request with every answer given so far goes on:
 //   product   probably the number of the product                                 sameOnEvery: true

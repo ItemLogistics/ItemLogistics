@@ -6,6 +6,7 @@
 // in a machine come out of it where a loan would end.
 import { get, int } from '../db/sqlite.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
+import { isOn } from '../modules/registry.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { clientById, findBorrower } from './borrower.ts';
 import { Refused, type StockChange } from './change.ts';
@@ -115,7 +116,7 @@ function refuseTwice(change: StockChange, rows: readonly ScanRow[]): void {
     });
 }
 
-/** Books every row or none. A list booked before, by the same user with the same id, gets its answer again. */
+/** Books every row or none. Into a machine only while the module machines is on; out of one always. A list booked before, by the same user with the same id, gets its answer again. */
 export function bookList(change: StockChange, list: ScanList): ScanResult {
     const { requestId, rows } = checkList(change.t, list);
     const saved = savedList(change, requestId);
@@ -159,6 +160,7 @@ export function discardUnlessBooked(change: StockChange, requestId: string): Sca
 function targetOf(change: StockChange, list: ScanList, at: Where): Target {
     const { intoUnitId: own, intoClientMachineId: clients } = list;
     if (own !== null || clients !== null) {
+        if (!isOn(change.db, 'machines')) throw new Refused(change.t('Installing parts is switched off.'));
         if ((own !== null && clients !== null) || list.locationId !== null || list.clientId !== null || !isBlank(list.to))
             throw new Refused(change.t('A list can only have one target.'));
         return { ...NOWHERE, into: machineTarget(change, own !== null ? { kind: 'own', id: own } : { kind: 'client', id: clients! }, list.jobNumber, at) };

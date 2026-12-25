@@ -12,8 +12,7 @@
     // then is no news to say
     window.itemUnits = { scanned: take, booked(id) { if (asked?.id === id) asked = null; } };
 
-    const section = () => document.getElementById('serials-section');
-    const form = () => document.getElementById('co-form');
+    const section = () => document.getElementById('serials-section'), form = () => document.getElementById('co-form');
 
     async function view(s) {
         const mine = ++reading;
@@ -70,6 +69,7 @@
             ${u.parts ? `<button type="button" class="btn btn-link px-0" data-parts="${u.id}" aria-expanded="false">${tn(u.parts, '{0} part', '{0} parts')}</button>` : ''}</div>`).join('') +
             (rows.length < pieces.length ? `<button type="button" class="btn btn-link px-0" data-all>${t('Show all {0}', pieces.length)}</button>` : '') +
             (units.outWithout > 0 ? `<p class="text-muted mt-2" data-without>${tn(units.outWithout, '{0} piece is out without a serial number.', '{0} pieces are out without a serial number.')}</p>` : '');
+        window.partsInto?.rows(section(), s, rows);
         section().classList.remove('d-none');
         section().querySelectorAll('[data-choose]').forEach(button => button.addEventListener('click', () => {
             choose(s, units.pieces.find(u => u.id === +button.dataset.choose));

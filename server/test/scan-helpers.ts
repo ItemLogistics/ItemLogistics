@@ -20,6 +20,8 @@ export interface Options {
 
 export function scans(t: { after(fn: () => void): void }) {
     const s = stock(t);
+    // Off at first; stock-install-off.test.ts switches it off again
+    sql(s.file, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.machines.enabled', 'true', '2026-01-01 00:00:00')");
     const lastId = (table: string): number => Number(rows(s.file, `SELECT max(Id) AS n FROM ${table}`)[0]!['n']);
     return {
         ...s,

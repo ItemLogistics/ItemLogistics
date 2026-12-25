@@ -8,7 +8,7 @@ import { holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { checkOutKit } from '../src/modules/kits/kit-book.ts';
 import { SENT_HEADER, USER_HEADER } from '../src/visitor.ts';
 import { timed } from './helpers.ts';
-import { answer, JSON_TYPE, rows, sentAgo, stepApp, type Call } from './step7-helpers.ts';
+import { answer, JSON_TYPE, rows, sentAgo, setting, stepApp, type Call } from './step7-helpers.ts';
 import { stock } from './stock-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';
 
@@ -17,6 +17,7 @@ const KIM = { id: 7, username: 'kim-ü', account: '7:2026' };
 
 function fixture(t: { after(fn: () => void): void }) {
     const s = stock(t);
+    setting(s.file, 'module.machines.enabled', 'true');
     const drill = s.reusable('Drill', 5, 'DR-1'), screws = s.consumable('Screws', 20);
     const lines: unknown[] = [];
     const { call } = stepApp(s.file, undefined, undefined, { log: (level, msg) => lines.push([level, msg]) });

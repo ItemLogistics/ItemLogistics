@@ -37,6 +37,7 @@ window.scanSeveral = function (box, look, page) {
     var stale = null;       // the "Where to" whose client went so: it stays on the screen, but nothing is booked on it
     var told = false;       // said once: how to move a location itself, for whoever scans a box and then a shelf (#23)
     var left = null;        // the scans not taken that were listed when the window was opened for one item: { lines }
+    var looking = '';       // the last text typed into "Where to" by hand and Enter, while it is being looked up (#11)
     var keepKey = box.dataset.keep;
 
     var list = scanList(box, look, {
@@ -52,7 +53,10 @@ window.scanSeveral = function (box, look, page) {
         notice: function (message) { page.alert(message, 'info'); },
         twice: say,
         // A scanner typed into "Where to" or the job number: it is a scan like any other
-        scan: function (text, early, decided) { if (early) slowStart(text, early, decided); else code(text); },
+        // into: typed into "Where to", where the number of a machine is where the list goes (#11), unless what was typed there before is
+        // still there and being looked up: then the scan is the next one after it
+        scan: function (text, early, decided, into) { into = into && !(looking && ((list.target() || {}).person || '').startsWith(looking)); if (early) slowStart(text, early, decided, into); else take(findItems(text), text, { into: into }); },
+        into: function (find, text) { looking = text; take(find, text, { into: true, typed: true }); turn.then(function () { if (looking === text) looking = ''; }); },
         // The client in "Where to" is the client picked for everything, there is only one on the screen. Emptied or typed
         // over, it is let go of by hand even if it was released already (after 10 minutes): a customer number
         // answered later does not come back (#51).
@@ -219,22 +223,6 @@ window.scanSeveral = function (box, look, page) {
             return !fits.length ? null : piece ? fits[fits.length - 1] : true;
         });
     }
-    // A maker's code: by the format the camera read it in (BarcodeScanner's names); not known, 8, 12, 13 or 14 digits with
-    // their check digit (EAN, UPC, GTIN; 8 also as UPC-E). ITF is one as the ITF-14 of a carton, a GTIN: shops and
-    // couriers use ITF of other lengths. The labels of this app are Code 128 or QR, never one.
-    function maker(code, format) {
-        if (format && format !== 'itf') return ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'databar', 'databar_exp'].indexOf(format) >= 0;
-        if (!(format ? /^\d{14}$/ : /^(\d{8}|\d{12,14})$/).test(code)) return false;
-        var d = code.split('').map(Number), m = d.slice(1, 7), f = m[5];
-        function valid(digits) {
-            var sum = 0;
-            for (var i = digits.length - 2, weight = 3; i >= 0; i--, weight = 4 - weight) sum += digits[i] * weight;
-            return (10 - sum % 10) % 10 === digits[digits.length - 1];
-        }
-        return valid(d) || d.length === 8 && valid([d[0]].concat(f < 3 ? [m[0], m[1], f, 0, 0, 0, 0, m[2], m[3], m[4]]
-            : f === 3 ? [m[0], m[1], m[2], 0, 0, 0, 0, 0, m[3], m[4]] : f === 4 ? [m[0], m[1], m[2], m[3], 0, 0, 0, 0, 0, m[4]]
-            : [m[0], m[1], m[2], m[3], m[4], 0, 0, 0, 0, f], [d[7]]));
-    }
     // A code of the camera that is not found: not named at once. Beside a known label it is the other code on that box:
     // known are a code in its picture or one counted within HOLD before it or until it is named (it came into the picture
     // just before the label). A maker's code is also beside one read in the pictures of the last moment (near: a box
@@ -243,7 +231,7 @@ window.scanSeveral = function (box, look, page) {
     // not when the list was booked meanwhile: that box was booked, and the message says so (#68). Any other code is
     // dropped (a serial number sticker).
     function hold(code, frame, near, format) {
-        var at = switches, was = booked, since = lately.has(code) ? lately.get(code).at : Date.now(), makers = maker(code, format);
+        var at = switches, was = booked, since = lately.has(code) ? lately.get(code).at : Date.now(), makers = scanKeys.maker(code, format);
         holding++;
         var held = new Promise(function (resolve) { setTimeout(resolve, makers ? HOLD + BACK : HOLD); }).then(function () {
             var others = [];
@@ -304,15 +292,18 @@ window.scanSeveral = function (box, look, page) {
     // A customer number picks the client, a shelf label is where it goes, several matches are asked about.
     // from: { camera, frame, near, format, counted } for a code of the camera, with the other codes of its picture and of the
     // last moment, the format it was read in, which of its picture have counted since they came into it, and seen, beside (sameBox);
-    // { chosen } for a choice among the matches of a code, whose line then goes; { code } once slowStart knows the code.
+    // { chosen } for a choice among the matches of a code, whose line then goes; { code } once slowStart knows the code; { into }
+    // for a code typed into "Where to": a machine becomes the target (modules/machines/js/install.js), but not over a name typed there;
+    // typed: by hand, find gives null if it is no machine.
     function take(find, query, from) {
         from = from || {};
         if (from.chosen && choosing) {
             var was = choosing;
             choosing = null;
+            from.into = was.into;
             drop(function (l) { return l.names.join() === was.names && l.message === was.message; });
         }
-        var several = slowEnter && query && page.field.value.trim() === query ? t('Several matches. Choose one.') : t('Several matches. Scan it again.');
+        var several = from.typed || slowEnter && query && page.field.value.trim() === query ? t('Several matches. Choose one.') : t('Several matches. Scan it again.');
         find.catch(function () {});    // answered in its turn, after the scans before it: not an unhandled error meanwhile
         if (list.locked()) { problem(query, list.lockedScan(), 'warning'); return; }
         var since = page.picked.hand();
@@ -328,15 +319,17 @@ window.scanSeveral = function (box, look, page) {
         turn = turn.then(function () { return find; }).then(function (found) {
             // Late because "Where to" is being typed in: if that is a scan, it is not changed by hand after all. So the
             // answer waits until the scan has ended or the keys are certain to be typed by hand (#68).
-            return found && found.displayName && page.picked.late(since) ? list.typed().then(function () { return found; }) : found;
+            return from.typed || found && found.displayName && page.picked.late(since) ? list.typed().then(function () { return found; }) : found;
         }).then(function (found) {
             // Only an item with numbered pieces has both labels (sameBox)
             return from.camera && found && found.id && found.serials ? sameBox(from, found).then(function (other) { label = other; return found; }) : found;
         }).then(function (found) {
             query = from.code || query;
+            if (from.typed && !found && at !== switches) return;
             // Switched to one at a time meanwhile: not into the hidden list. A client is picked in both modes.
             if (at !== switches) { if (found && found.displayName) pick(found, query, since); else switchedAway(query || found && (found.sku || found.name)); return; }
             if (list.locked()) { problem(query || found && (found.sku || found.name || found.displayName), list.lockedScan(), 'warning'); return; }    // a booking began meanwhile
+            if (from.typed && !(list.typedIn(query, !!found) && found)) return;
             // A camera that stays on sees the shelf labels of an aisle: it fills an empty "Where to", it never changes it.
             // The released client shown there is picked again, and the same shelf is taken again after it was switched.
             if (from.camera && found && (found.displayName || found.contents) && list.target() && !(same(found) && (switched(found) || released()))) {
@@ -344,15 +337,16 @@ window.scanSeveral = function (box, look, page) {
                 return;
             }
             if (label === true) return;    // the piece is in the list, or comes with its own scan
-            var taken = true;
-            if (found && found.displayName) { if (!pick(found, query, since)) return; }
+            var taken = true, now = list.target(), machine = from.into && window.partsInto && !(now && now.person && !now.clientId) && partsInto.target(found);
+            if (machine) taken = list.setMachine(machine);
+            else if (found && found.displayName) { if (!pick(found, query, since)) return; }
             else if (found && found.contents) { var first = list.size() ? null : (list.target() || {}).place; taken = list.setPlace(found); }
             else if (found && found.id) {
                 taken = list.add(found, from.seen);
                 if (taken && label) { label.list = null; list.uncount(found, label); }
                 else if (taken && from.camera && found.serials && !found.unit) from.seen.list = booked;
             }
-            else if (found && found.length) { if (found[0].similar) several = t('No item found.'); page.pick(found, query || ''); choosing = { names: query, message: several }; problem(query, several, 'warning'); return; }
+            else if (found && found.length) { if (found[0].similar) several = t('No item found.'); page.pick(found, query || ''); choosing = { names: query, message: several, into: from.into }; problem(query, several, 'warning'); return; }
             else if (found && found.machine) { problem(null, scanMachines.noRow(found.machine), 'warning'); page.clear(); return; }
             else if (from.camera) { hold(query, from.frame, from.near, from.format); return; }
             else throw t('No item found.');
@@ -368,8 +362,8 @@ window.scanSeveral = function (box, look, page) {
     // A scan into "Where to" or the job number, with keys typed less than 200 ms before it: the first keys of its code, sent
     // slowly, or typed by hand (#68). The server knows the code: with all of these keys, some or none. They are taken out
     // of the field only if they belong to it. None or several of these codes known: nothing is taken, the field stays.
-    function slowStart(text, early, decided) {
-        var from = {}, codes = [], was = page.picked.get();
+    function slowStart(text, early, decided, into) {
+        var from = { into: into }, codes = [], was = page.picked.get();
         // Typed over by hand before the scan: the client is let go of now, "Where to" could not say so when it was left. Its
         // keys counted as a change by hand when they came. Not one picked since then.
         function own(n) { if (decided(n) && was && page.picked.get() === was) page.picked.set(null); }
@@ -422,6 +416,9 @@ window.scanSeveral = function (box, look, page) {
         if (said) page.alert(said.text, said.warning ? 'warning' : 'info');
     }
 
+    // A booking of several waits on this device or on this page
+    function open() { return !!(keepKey && window.scanListCore && scanListCore.keeping.size(keepKey) || list.locked()); }
+
     // Typed on a keyboard while no field had the cursor: into the search field. The keys come from a keyboard or a
     // scanner, so the on-screen one stays closed (inputmode none) until the field is tapped or left.
     function typed(append) {
@@ -471,6 +468,7 @@ window.scanSeveral = function (box, look, page) {
         camera: camera,
         switchedAway: switchedAway,
         start: start,
+        open: open,
         // Opened for one item: one at a time all the same. The scans not taken that were still listed stay named.
         one: function () {
             var was = listing() ? problems : null;
@@ -480,11 +478,11 @@ window.scanSeveral = function (box, look, page) {
         // Then, and the list closed in this mode: the scans not taken, still named once (one()), and while a booking of
         // several waits on this device a note with a button that shows the booking
         held: function () {
-            var kept = keepKey && window.scanListCore ? scanListCore.keeping.size(keepKey) : 0, was = left;
+            var was = left;
             left = null;
             if (on) return;
             if (was) { show(was.lines); problems = null; }    // seen now: not kept for the list
-            if (!(kept || list.locked())) return;
+            if (!open()) return;
             var words = document.createElement('div');
             words.textContent = t('A booking of several items is still open.') + ' ';
             if (was) page.alertBox.appendChild(words); else page.alert(words.textContent, 'warning');

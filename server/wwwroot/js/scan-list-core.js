@@ -339,6 +339,38 @@
         field.blur();
     }
 
+    function icon(name) { return h('i', { class: 'bi ' + name }); }
+
+    // Not a row that is in the list by serial number altogether: one line says so
+    function isCounted(row) { return row.quantity > 0; }
+    // One row, as it is drawn: what it is about, what it will do, and its buttons. locked: the list cannot be changed now
+    function rowNode(row, i, target, look, locked) {
+        if (!isCounted(row)) return h('div', { class: 'text-muted small mb-2', 'data-i': i, 'data-less': true }, row.item.name + ': ' + scanPieces.lessText(row));
+        var item = row.item, m = meaning(row, target), problem = row.error || m.problem, failed = !!row.error || !!m.problem && !m.question;
+        var maintenance = maintenanceWarning(item);
+        var whose = m.ask ? choices(m, look) : null, less = scanPieces.lessText(row);
+        var moveAll = m.canMoveAll ? h('button', { type: 'button', class: look.btn + ' w-100 my-1', 'data-act': 'moveall' },
+            row.moveAll ? t('Keep usual place {0}', item.location) : t('Move all pieces to {0} instead', target.place.name)) : null;
+        var quantity = m.kind === 'move' || m.kind === 'refused' || item.unit ? null : h('div', { class: 'd-flex align-items-center gap-2 mt-1' },
+            h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'minus', 'aria-label': '−' }, '−'),
+            h('input', { type: 'number', min: '1', class: look.input + ' text-center', style: 'max-width:7rem', value: String(row.quantity), 'data-qty': true, readonly: locked, 'aria-label': t('Quantity') }),
+            h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'plus', 'aria-label': '+' }, '+'));
+        // A piece can be the machine that is filled instead (#11, modules/machines/js/install.js)
+        var into = !locked && !(target && target.machine) && window.partsInto && partsInto.fits(item)
+            ? h('button', { type: 'button', class: look.btn + ' w-100 mt-1', 'data-act': 'into' }, icon('bi-pc-display me-1'), partsInto.text()) : null;
+        var colour = failed ? ' border-danger bg-danger-subtle' : problem ? ' border-warning bg-warning-subtle' : '';
+        return h('div', { class: 'border rounded-3 p-2 mb-2' + colour, 'data-i': i },
+            h('div', { class: 'd-flex align-items-start gap-2' },
+                h('div', { class: 'flex-grow-1 text-break' },
+                    h('div', { class: 'fw-semibold fs-5 lh-sm' }, item.name),
+                    h('div', { class: 'text-muted small' }, [item.unit && 'S/N ' + item.unit.serialNumber, item.sku, placeText(item.unit || item)].filter(Boolean).join(' · '))),
+                h('button', { type: 'button', class: look.remove, 'data-act': 'remove', title: t('Remove'), 'aria-label': t('Remove {0} from the list', scanPieces.title(item)) }, icon('bi-x-lg'))),
+            item.scanWarning ? h('div', { class: 'alert alert-warning py-1 px-2 my-1' }, icon('bi-exclamation-triangle-fill me-1'), item.scanWarning) : null,
+            maintenance ? h('div', { class: 'alert ' + maintenance.cls + ' py-1 px-2 my-1' }, icon('bi-tools me-1'), maintenance.text) : null,
+            h('div', { class: 'fw-semibold ' + (failed ? 'text-danger' : problem ? 'text-warning-emphasis' : 'text-primary-emphasis'), 'data-meaning': true }, problem || m.text),
+            less ? h('div', { class: 'text-muted small', 'data-less': true }, less) : null, whose, moveAll, quantity, into);
+    }
+
     // A row scanned once more, shown for a moment
     function flash(node) {
         node.setAttribute('data-again', '');
@@ -355,6 +387,6 @@
     }
 
     window.scanListCore = { MAX: MAX, DAYS: DAYS, PREFIX: PREFIX, keeping: keeping, meaning: meaning, count: count, buttonText: buttonText, doneText: doneText,
-        request: request, openText: openText, h: h, choices: choices, flash: flash, newId: newId, quantity: quantity, setQuantity: setQuantity, settle: settle,
+        request: request, openText: openText, h: h, icon: icon, isCounted: isCounted, rowNode: rowNode, choices: choices, flash: flash, newId: newId, quantity: quantity, setQuantity: setQuantity, settle: settle,
         groupsOf: groupsOf, named: named, whose: whose, free: free, fromShelf: fromShelf, tooMany: tooMany, takesShelf: takesShelf };
 }());

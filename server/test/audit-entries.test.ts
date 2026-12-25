@@ -398,7 +398,7 @@ test('a visit names its vendor and a loan its piece, also when they are deleted'
     assert.deepEqual(rowsOf(gone, 'CheckoutRecords')[0], { table: 'CheckoutRecords', id: 1, old: { UnitId: piece }, new: { UnitId: null } });
 });
 
-/** Installs a part, as the booking will write it: no page does it yet. */
+/** Installs a part, as the booking writes it. */
 const into = (itemId: number, installedIn: MachineRef, checkedOutBy: string, quantity = 1) => (c: StockChange): RecordRow => {
     setCheckedOut(c, itemOr(c, itemId), itemOr(c, itemId).checkedOut + quantity);
     c.log('CheckOut', itemId, 'in');
