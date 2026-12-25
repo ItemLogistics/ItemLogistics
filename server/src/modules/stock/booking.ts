@@ -9,6 +9,7 @@
 //      400 with its text as text/plain, and one that asks first 409 (unit-routes.ts); a database busy or held back to the
 //      end answers 503, nothing booked; so does a request sent on more than 12 s ago, or without that time (guard.ts bookingTime)
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import type { Db } from '../../db/sqlite.ts';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -49,7 +50,7 @@ export const bookingRoutes = (app: Hono, db: DbAccess | null, texts: Texts, now:
         const input = await bindBody(c, { fields, onError: 'json' }, t);
         if (input instanceof Response) return input;
         try {
-            const answer = await bookStock(db!, visitor, t, now, (change) => book(change, input), { request: bookingTime(c) });
+            const answer = await bookStock(db!, whoOf(c), t, now, (change) => book(change, input), { request: bookingTime(c) });
             return answer === undefined ? empty(c, 200) : ok(c, answer);
         } catch (error) {
             if (error instanceof Question) return ok(c, { error: error.message, ask: error.ask, ...(error.quantity === undefined ? {} : { quantity: error.quantity }) }, 409);

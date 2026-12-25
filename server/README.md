@@ -85,8 +85,8 @@ environment ([docs/operation.md](../docs/operation.md#configuration), read by `f
   run, the app. The order decides the answer: a file needs no sign-in, a role is refused before the token is looked at.
 - **The app** (`src/app.ts`) opens no port. The front calls it in the same process, with an internal key that is new at every
   start (`X-Internal-Key`), the language (`X-Internal-Culture`), for a signed-in visitor the roles (`X-Internal-Roles`) and the
-  account (`X-Internal-User`), and for a page what its frame shows (`X-Internal-Shell`). It takes every `X-Internal-*` header off
-  what a client sends and off the answers. A booking not saved 12 s after `X-Internal-Sent` is not made at all, and answers 503.
+  account (`X-Internal-User`), the host the visitor asked for (`X-Internal-Site`), and for a page what its frame shows
+  (`X-Internal-Shell`). It takes every `X-Internal-*` header off what a client sends and off the answers. A booking not saved 12 s after `X-Internal-Sent` is not made at all, and answers 503.
 - **Limits** (`front/limits.ts`): a body may have 30 MB and must arrive at 240 bytes a second or faster and within 5 minutes; a
   backup to restore may be larger and take an hour.
 - **The stop** (`front/stop.ts`): on SIGTERM and SIGINT. Exit codes: 0 stopped; 1 the database could not be set up, a port could
@@ -421,7 +421,8 @@ Only the commands of this server write `inventory.db`, most of them the running 
 `migrate`), and `start` holds one idle connection open (`holdOpen`), else each booking takes twice as long. Reads take one read
 transaction for each answer. Every stock change runs in `bookStock` (`src/stock/change.ts`), which starts with
 `BEGIN IMMEDIATE`: it holds the write lock before it reads anything. It alone makes the `StockChange` every booking function
-takes first; the log rows and messages are in the same transaction. A restore (`src/restore/run.ts`) holds every write through
+takes first; the log rows and messages are in the same transaction. Every `DbAccess.write` names first who makes the change
+(`src/audit/who.ts`), so a new write without it does not compile. A restore (`src/restore/run.ts`) holds every write through
 `DbAccess.write` back while it replaces the file; writers with a connection of their own (sign-ins, the notification sender and
 its clean-up) go on. These checks keep it so:
 

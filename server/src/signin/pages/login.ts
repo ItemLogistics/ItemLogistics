@@ -15,6 +15,7 @@
 // 10 s of them, else 503 and nothing is counted.
 import { createHash } from 'node:crypto';
 import type { Context, Hono } from 'hono';
+import { whoIs } from '../../audit/who.ts';
 import { efDate, get, int, run, type Db } from '../../db/sqlite.ts';
 import { empty } from '../../lib/answers.ts';
 import { isThisComputer } from '../../lib/own-address.ts';
@@ -197,7 +198,7 @@ export function registerLoginPage(app: Hono, deps: PageDeps, sessions: SessionSt
 
             let made: { token: string; secret: Buffer } | null;
             try {
-                made = await db.write((d) => {
+                made = await db.write(whoIs(c, user.Id, user.Username), (d) => {
                     const token = startIn(d, { userId: user.Id, username: user.Username, persistent: stay, replaces: candidateTokens(cookieHeader),
                         login: true, stamp: user.SecurityStamp ?? null }, sessions.now());
                     if (token === null) return null;

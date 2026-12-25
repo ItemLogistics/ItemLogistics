@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
+import { SERVER } from '../src/audit/who.ts';
 import { emptyIndex, resetSearch } from '../src/db/search-index.ts';
 import { all, openDb, run } from '../src/db/sqlite.ts';
 import { dbAccess, holdWrites, releaseWrites } from '../src/lib/db-access.ts';
@@ -31,7 +32,7 @@ async function right(file: string, what: string): Promise<void> {
     const db = dbAccess(file);
     assert.equal(indexState(file).queue, 0, what);
     const kept = holds(file);
-    await db.write(resetSearch);
+    await db.write(SERVER, resetSearch);
     await ready(file);
     assert.deepEqual(kept, holds(file), what);
     db.read((d) => all(d, "SELECT 1 FROM SearchItems WHERE SearchItems MATCH 'zebra'"));
@@ -62,7 +63,7 @@ test('after every kind of change the index is what a new one would be, in the sa
     ];
     for (const step of steps) {
         const before = holds(file);
-        await db.write((d) => d.exec(step));
+        await db.write(SERVER, (d) => d.exec(step));
         assert.equal(indexState(file).queue, 0, step);
         const kept = holds(file);
         assert.notDeepEqual(kept, before, `${step}: it is in the index`);
@@ -98,7 +99,7 @@ test('every column that is in the index is watched: a change of it alone is in t
     assert.deepEqual([...new Set(COLUMNS.map(([column]) => column))].sort(), watched.sort());
     for (const [column, value, where] of COLUMNS) {
         const what = `${column} = ${value} where ${where}`, [table, name] = column.split('.'), before = holds(file);
-        await db.write((d) => assert.equal(run(d, `UPDATE ${table} SET ${name} = ${value} WHERE ${where}`), 1, what));
+        await db.write(SERVER, (d) => assert.equal(run(d, `UPDATE ${table} SET ${name} = ${value} WHERE ${where}`), 1, what));
         assert.notDeepEqual(holds(file), before, `${what}: it is in the index`);
         await right(file, what);
     }
@@ -132,12 +133,12 @@ test('a search alone begins the index, when nothing was written since the start'
 
 test('a write that fails leaves the index as it was, and what does not concern the search costs no row', async (t) => {
     const { file, db } = await searchDb(t), was = holds(file);
-    await assert.rejects(db.write((d) => {
+    await assert.rejects(db.write(SERVER, (d) => {
         run(d, "UPDATE InventoryItems SET Name = 'Never'");
         throw new Error('no');
     }), /no/);
     assert.deepEqual([holds(file), indexState(file).queue], [was, 0]);
-    await db.write((d) => {
+    await db.write(SERVER, (d) => {
         run(d, 'UPDATE InventoryItems SET Quantity = 7, MinimumQuantity = 2');
         run(d, "UPDATE Clients SET Notes = 'x', Phone = '1', Address = 'y'");
         assert.equal(all(d, 'SELECT * FROM SearchQueue').length, 0);
@@ -147,7 +148,7 @@ test('a write that fails leaves the index as it was, and what does not concern t
 test('off: nothing is kept and nothing is noted; on again: everything is there', async (t) => {
     const { file, db, set, found } = await searchDb(t);
     await set('search.enabled', false);
-    await db.write((d) => run(d, "UPDATE InventoryItems SET Name = 'Changed while off' WHERE Id = 1"));
+    await db.write(SERVER, (d) => run(d, "UPDATE InventoryItems SET Name = 'Changed while off' WHERE Id = 1"));
     assert.deepEqual(indexState(file), { parts: [], queue: 0, items: 0, checkouts: 0, log: 0 });
     assert.equal(found('off while'), null);
     await set('search.enabled', true);
@@ -175,14 +176,14 @@ test('a change to many items at once: the booking does not wait for them, and bo
     await touch(db);
     await ready(file);
     sql(file, "INSERT INTO Categories (Id, Name, LocationRequired) VALUES (9, 'Schrauben', 0)");
-    await db.write((d) => run(d, 'UPDATE InventoryItems SET CategoryId = 9 WHERE Id >= 100'));
+    await db.write(SERVER, (d) => run(d, 'UPDATE InventoryItems SET CategoryId = 9 WHERE Id >= 100'));
     assert.ok(indexState(file).queue > 1000, 'left for later');
     assert.equal(found('schrauben 100'), null, 'an index that is not right is not used');
-    await db.write((d) => run(d, 'UPDATE InventoryItems SET Quantity = 5 WHERE Id = 1'));
+    await db.write(SERVER, (d) => run(d, 'UPDATE InventoryItems SET Quantity = 5 WHERE Id = 1'));
     await ready(file);
     assert.deepEqual([found('schrauben 1599'), found('schrauben')!.length], [[1599], 1500]);
     // One row of the queue that leads to all of them
-    await db.write((d) => run(d, "UPDATE Categories SET Name = 'Muttern' WHERE Id = 9"));
+    await db.write(SERVER, (d) => run(d, "UPDATE Categories SET Name = 'Muttern' WHERE Id = 9"));
     await ready(file);
     assert.equal(found('muttern')!.length, 1500);
     await right(file, 'after both');
@@ -206,23 +207,24 @@ test('while writes are held back for a restore the background waits, and goes on
 
 const second = promisify(execFile);
 /** What another server on the same file does: the same code in a process of its own. */
-const SERVER = `
+const OTHER = `
 const [, file, work] = process.argv, src = new URL(${JSON.stringify(new URL('../src/', import.meta.url).href)});
 const { dbAccess } = await import(new URL('lib/db-access.ts', src));
 const { run } = await import(new URL('db/sqlite.ts', src));
+const { SERVER } = await import(new URL('audit/who.ts', src));
 const db = dbAccess(file);
-if (work === 'once') await db.write((d) => run(d, "UPDATE InventoryItems SET Name = 'From the other server' WHERE Id = 1"), { deadlineMs: 60000 });
-else for (let i = 0; i < 40; i++) await db.write((d) => run(d, "UPDATE InventoryItems SET Description = 'other server ' || ? WHERE Id % 40 = ?", String(i), BigInt(i)), { deadlineMs: 60000 });
+if (work === 'once') await db.write(SERVER, (d) => run(d, "UPDATE InventoryItems SET Name = 'From the other server' WHERE Id = 1"), { deadlineMs: 60000 });
+else for (let i = 0; i < 40; i++) await db.write(SERVER, (d) => run(d, "UPDATE InventoryItems SET Description = 'other server ' || ? WHERE Id % 40 = ?", String(i), BigInt(i)), { deadlineMs: 60000 });
 `;
 test('two servers on one database: what one writes the other finds, also while both make the index', async (t) => {
     const { file, db, found } = await searchDb(t);
-    const other = (work: string) => second(process.execPath, ['--input-type=module', '-e', SERVER, file, work], { env: { PATH: process.env['PATH'] } });
+    const other = (work: string) => second(process.execPath, ['--input-type=module', '-e', OTHER, file, work], { env: { PATH: process.env['PATH'] } });
     await other('once');
     assert.deepEqual(found('server other'), [1], 'at once: it was committed with the change');
     mass(file, 100, 1599);
     await touch(db);
     const running = other('many');
-    for (let i = 0; i < 40; i++) await db.write((d) => run(d, "UPDATE InventoryItems SET Name = 'mine ' || ? WHERE Id % 37 = ?", String(i), BigInt(i % 37)), { deadlineMs: 60_000 });
+    for (let i = 0; i < 40; i++) await db.write(SERVER, (d) => run(d, "UPDATE InventoryItems SET Name = 'mine ' || ? WHERE Id % 37 = ?", String(i), BigInt(i % 37)), { deadlineMs: 60_000 });
     await running;
     // The process of the other one is gone; this one goes on with what it left
     await touch(db);
@@ -245,7 +247,7 @@ for (const [what, damage] of Object.entries({
     raw.close();
     const search = await call('/api/inventory/search?q=Zebraname&limit=9');
     assert.equal(search.status, 200);
-    await db.write((d) => run(d, "UPDATE InventoryItems SET Name = 'Booked all the same' WHERE Id = 1"));
+    await db.write(SERVER, (d) => run(d, "UPDATE InventoryItems SET Name = 'Booked all the same' WHERE Id = 1"));
     assert.equal(rows(file, 'SELECT Name FROM InventoryItems WHERE Id = 1')[0]!['Name'], 'Booked all the same');
     db.read((d) => findItems(d, 'same booked'));
     await touch(db);
@@ -259,7 +261,7 @@ test('a write without the tables of the search, or in a database of another kind
     const db = openDb(file);
     db.exec('CREATE TABLE T (A TEXT)');
     db.close();
-    await dbAccess(file).write((d) => run(d, "INSERT INTO T VALUES ('x')"));
+    await dbAccess(file).write(SERVER, (d) => run(d, "INSERT INTO T VALUES ('x')"));
     assert.equal(rows(file, 'SELECT * FROM T').length, 1);
 });
 
@@ -271,7 +273,7 @@ test('a restore: the backup brings no index, everything else is the same, and th
     await set(db, 'module.search.log', true);
     const upload = s.backup();
     assert.ok(indexState(upload).items > 0, 'the download has it, as it is a copy of the file');
-    await db.write((d) => run(d, "UPDATE InventoryItems SET Name = 'After the backup'"));
+    await db.write(SERVER, (d) => run(d, "UPDATE InventoryItems SET Name = 'After the backup'"));
     assert.equal(await s.restore(upload), null);
     assert.deepEqual(indexState(s.live), { parts: [], queue: 0, items: 0, checkouts: 0, log: 0 });
     assert.equal(db.read((d) => findItems(d, 'zebraname 5')), null);

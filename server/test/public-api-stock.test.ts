@@ -74,7 +74,7 @@ test('not in time: 503 DATABASE_BUSY in the envelope and a warning, nothing book
         app.call(`/api/v1/consumables/${item}/${action}`, { method: 'POST', body: { quantity: 1 }, headers: { 'X-Api-Key': key } }).then(answer);
     // Held back past the deadline, as during a long restore: the real write, with a shorter deadline
     t.after(releaseWrites);
-    const short = stepApp(file, undefined, (db) => ({ ...db, write: (body, options) => db.write(body, { ...options, deadlineMs: 40 }) }));
+    const short = stepApp(file, undefined, (db) => ({ ...db, write: (who, body, options) => db.write(who, body, { ...options, deadlineMs: 40 }) }));
     for (const action of ['consume', 'restock']) {
         const busy = failing(Object.assign(new Error('database is locked'), { errcode: 5 }));
         const wanted = error(503, 'DATABASE_BUSY', 'The data is in use right now. Nothing was booked. Try again.');

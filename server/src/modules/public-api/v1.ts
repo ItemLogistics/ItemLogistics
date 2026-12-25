@@ -25,7 +25,7 @@ import { toJson } from '../../lib/dotnet-json.ts';
 import { bindQuery } from '../../lib/query.ts';
 import type { Log } from '../../signin/store.ts';
 import { errorText } from '../../log.ts';
-import { apiError, type KeyCheck } from './check.ts';
+import { apiError, type Key, type KeyCheck } from './check.ts';
 import { changeStock, itemNotFound, notConsumable } from './v1-stock.ts';
 
 const PAGE = 1_000;
@@ -170,12 +170,12 @@ async function list(c: Context, db: DbAccess, q: string | null | undefined, lowS
 export function registerV1Routes(app: Hono, db: DbAccess | null, keys: KeyCheck | null, log: Log, now: () => number): void {
     const lists = new Slots(LISTS);
     // The key check, then the route; 503 without the database. A route that throws is 500 INTERNAL_ERROR, logged.
-    const checked = async (c: Context, route: (db: DbAccess, keyName: string) => Promise<Response> | Response): Promise<Response> => {
+    const checked = async (c: Context, route: (db: DbAccess, key: Key) => Promise<Response> | Response): Promise<Response> => {
         if (db === null || keys === null) return empty(c, 503);
         const result = await keys.check(c, c.req.header('X-Api-Key'), c.req.header('Authorization'));
         if (result instanceof Response) return result;
         try {
-            return await route(db, result.name);
+            return await route(db, result);
         } catch (error) {
             log('error', 'Public API request failed', { path: c.req.path, error: errorText(error) });
             return apiError(c, 500, 'INTERNAL_ERROR', 'Something went wrong on the server. Check the server log.');
@@ -218,6 +218,6 @@ export function registerV1Routes(app: Hono, db: DbAccess | null, keys: KeyCheck 
         app.post(`/api/v1/consumables/:id/${change}`, async (c) => {
             const id = routeInt(c.req.param('id'));
             if (id === null) return empty(c, 404);
-            return checked(c, (d, keyName) => changeStock(c, d, { change, id, keyName, now, log }));
+            return checked(c, (d, key) => changeStock(c, d, { change, id, key, now, log }));
         });
 }

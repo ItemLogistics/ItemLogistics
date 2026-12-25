@@ -23,6 +23,7 @@
 // the deadline counts from the time the front sent the request on (guard.ts bookingTime) and is looked at before every try and
 // once more before the COMMIT; the signal ends the wait for a client that left.
 import { setTimeout as sleep } from 'node:timers/promises';
+import { SERVER, type Who } from '../audit/who.ts';
 import { openDb, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
 import { errorText } from '../log.ts';
 import { goOn, refreshSearch, writesWith } from '../modules/search/keep.ts';
@@ -65,6 +66,9 @@ export interface WriteOptions {
     readonly signal?: AbortSignal | null;
 }
 
+/** Who makes a change, or what reads it once the change is made. */
+export type Writer = Who | ((db: Db) => Who);
+
 export interface DbAccess {
     readonly file: string;
     /** Runs body on a read-only connection that waits up to 2 s for a lock. */
@@ -79,12 +83,15 @@ export interface DbAccess {
      * Runs body in BEGIN IMMEDIATE; while busy or held back (holdWrites), tried again until the deadline, then the busy error is
      * thrown. No try starts after the deadline but the first, with a signal not even that; one that was given up
      * gets the busy error too.
+     *
+     * who made the change, for the audit history (#236): never left out, so that no change is without a name. A function is
+     * asked after body, in the same transaction: the first account has no Id before body has made it.
      */
-    write<T>(body: (db: Db) => T, options?: WriteOptions): Promise<T>;
+    write<T>(who: Writer, body: (db: Db) => T, options?: WriteOptions): Promise<T>;
 }
 
 export function dbAccess(file: string): DbAccess {
-    const more = (body: (db: Db) => boolean): Promise<boolean> => access.write(body);
+    const more = (body: (db: Db) => boolean): Promise<boolean> => access.write(SERVER, body);
     const access: DbAccess = {
         file,
         read<T>(body: (db: Db) => T): T {
@@ -110,7 +117,7 @@ export function dbAccess(file: string): DbAccess {
                 db.close();
             }
         },
-        async write<T>(body: (db: Db) => T, { deadlineMs = WRITE_DEADLINE_MS, signal = null }: WriteOptions = {}): Promise<T> {
+        async write<T>(who: Writer, body: (db: Db) => T, { deadlineMs = WRITE_DEADLINE_MS, signal = null }: WriteOptions = {}): Promise<T> {
             const until = performance.now() + deadlineMs;
             for (;;) {
                 if (signal !== null) {
@@ -126,6 +133,7 @@ export function dbAccess(file: string): DbAccess {
                         writesWith(db, more);
                         return withImmediate(db, () => {
                             const result = body(db);
+                            if (typeof who === 'function') who(db);
                             left = refreshSearch(db);
                             // Node may have stood still while BEGIN waited for the lock
                             if (signal !== null && performance.now() >= until) throw notMade('the deadline passed during the write');

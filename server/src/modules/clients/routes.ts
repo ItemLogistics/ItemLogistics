@@ -17,6 +17,7 @@
 // clients.js takes them out of the address once they are shown. A name or number in them can be as long as the file
 // allows, so a message is cut before the address gets too long for a header.
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { notUsed } from '../../lib/csv-columns.ts';
@@ -69,7 +70,7 @@ export function registerClientRoutes(app: Hono, deps: PageDeps, texts: Texts, no
             return empty(c, 503);
         }
         try {
-            return await bookStock(db!, visitor, t, now, body, { request: bookingTime(c) });
+            return await bookStock(db!, whoOf(c), t, now, body, { request: bookingTime(c) });
         } catch (error) {
             if (error instanceof Refused) return no(400, error.message);
             if (!isBusy(error)) throw error;

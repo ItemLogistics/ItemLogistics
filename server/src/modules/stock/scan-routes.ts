@@ -15,6 +15,7 @@
 //      booked and discarded nothing, but the list may be booked since an earlier one, and that
 //      cannot be read now, so the text says nothing about it.
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
@@ -52,9 +53,9 @@ export function registerScanRoutes(app: Hono, db: DbAccess | null, texts: Texts,
         return refused(c, db, BOOK_LIST_ROLES) ?? visitor;
     };
 
-    const answer = async (c: Context, t: Translate, visitor: Visitor, body: (change: StockChange) => Json): Promise<Response> => {
+    const answer = async (c: Context, t: Translate, body: (change: StockChange) => Json): Promise<Response> => {
         try {
-            return ok(c, await bookStock(db!, visitor, t, now, body, { request: bookingTime(c), batch: true }));
+            return ok(c, await bookStock(db!, whoOf(c), t, now, body, { request: bookingTime(c), batch: true }));
         } catch (error) {
             if (error instanceof Refused) return refusal(c, error);
             if (!isBusy(error)) throw error;
@@ -75,14 +76,14 @@ export function registerScanRoutes(app: Hono, db: DbAccess | null, texts: Texts,
             if (error instanceof Refused) return refusal(c, error);
             throw error;
         }
-        return answer(c, t, visitor, (change) => bookList(change, list));
+        return answer(c, t, (change) => bookList(change, list));
     });
 
     app.get('/api/scan/move/:requestId', async (c) => {
         const t = texts.translator(language(c));
         const visitor = visitorOr(c, t);
         if (visitor instanceof Response) return visitor;
-        return answer(c, t, visitor, (change) => {
+        return answer(c, t, (change) => {
             const result = discardUnlessBooked(change, c.req.param('requestId'));
             return { booked: result !== null, result };
         });

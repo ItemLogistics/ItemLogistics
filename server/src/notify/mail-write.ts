@@ -1,6 +1,7 @@
 // What writes the mails of #13 as deliveries: the plan (mail-plan.ts, on its timer) and "Send summary now" of the card
 // "Email notifications" (modules/email/mail-notify-routes.ts). Each function runs on the caller's connection, those that write inside
 // the caller's BEGIN IMMEDIATE; the sender (sender.ts) then sends, retries, expires and drops the rows.
+import type { Who } from '../audit/who.ts';
 import { enqueue, newKey } from '../db/notify-queue.ts';
 import { int, run, type Db } from '../db/sqlite.ts';
 import type { DbAccess } from '../lib/db-access.ts';
@@ -60,14 +61,14 @@ const NOW_LOCK_MS = 5_000;
  * The summary at once, whatever its mode and without moving the mark of the regular one: how many addresses get it, 0
  * with nothing to report, null when nobody would get it.
  */
-export async function summaryNow(access: DbAccess, texts: Texts, now: number, second: number): Promise<number | null> {
+export async function summaryNow(access: DbAccess, who: Who, texts: Texts, now: number, second: number): Promise<number | null> {
     const read = await access.readPaged(async (db) => {
         if (summaryPeople(db).length === 0) return null;
         const { date } = localTime(now, zoneOf(db));
         return { date, data: await summaryData(db, date, isOn(db, 'maintenance')) };
     });
     if (read === null) return null;
-    return access.write((db) => {
+    return access.write(who, (db) => {
         const people = summaryPeople(db); // again: a role or the module can be off since
         return people.length === 0 ? null : writeSummary(db, read.data, read.date, people, texts, now, second);
     }, { deadlineMs: NOW_LOCK_MS });

@@ -17,6 +17,7 @@
 //     (start-parts.ts) deletes expired rows, rows of another Version, then the oldest by FetchedAt until both limits hold.
 //   - A cache error is logged (one line until the cache works again) and never fails a request.
 // Nothing of a query (a barcode or a chemical name) is ever logged.
+import { SERVER } from '../../audit/who.ts';
 import { errorText } from '../../log.ts';
 import { all, efDate, get, int, run, type Db } from '../../db/sqlite.ts';
 import { CLEANUP_TIMES, type CleanUpTimes, type Log } from '../../signin/store.ts';
@@ -161,7 +162,7 @@ export function pruneCache(db: Db, now: Date, limits = { rows: MAX_ROWS, bytes: 
 export function schedulePrune(db: DbAccess, log: Log, times: CleanUpTimes = CLEANUP_TIMES, now: () => number = Date.now): () => void {
     const once = async (): Promise<void> => {
         try {
-            const deleted = await db.write((d) => pruneCache(d, new Date(now())));
+            const deleted = await db.write(SERVER, (d) => pruneCache(d, new Date(now())));
             if (deleted > 0) log('info', 'saved lookups pruned', { event: 'lookup-cache-pruned', deleted });
         } catch (error) {
             log('warn', 'saved lookups not pruned', { event: 'lookup-cache-pruned', error: errorText(error) });

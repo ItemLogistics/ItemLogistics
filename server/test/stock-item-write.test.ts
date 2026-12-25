@@ -2,6 +2,7 @@
 // template gives, what a blank field means, and that an edit undoes nothing booked while its form was open.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { whoKey } from '../src/audit/who.ts';
 import { checkNew, createItem, StockChanged, updateItem, type NewItem } from '../src/stock/item-write.ts';
 import { KIT } from '../src/stock/items.ts';
 import { CLIENT_NUMBER } from '../src/stock/numbers.ts';
@@ -86,7 +87,7 @@ test('every refusal of a new item leaves the database as it was, and checkNew al
     }
     await s.book((c) => checkNew(c, newItem({ location: 'New shelf', tags: ['new'], newCategory: 'New' })));
     assert.equal(s.whole(), before, 'also when nothing is wrong');
-    await assert.rejects(s.book((c) => createItem(c, newItem()), { actor: { id: null, username: 'api' } }), /account/);
+    await assert.rejects(s.book((c) => createItem(c, newItem()), { actor: whoKey({ id: 1, name: 'shop' }) }), /account/);
     assert.equal(s.whole(), before);
 });
 

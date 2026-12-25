@@ -28,7 +28,7 @@ const say = texts.translator('en');
 async function goesOn(s: Site): Promise<void> {
     const before = s.quantity();
     // One try: it would fail if the writes were still held back
-    await s.consume({ ...s.access, write: (body, o) => s.access.write(body, { ...o, deadlineMs: 0 }) });
+    await s.consume({ ...s.access, write: (who, body, o) => s.access.write(who, body, { ...o, deadlineMs: 0 }) });
     assert.equal(s.quantity(), before - 1);
 }
 

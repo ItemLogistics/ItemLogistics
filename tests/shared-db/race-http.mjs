@@ -70,7 +70,7 @@ export function secondProcess(file) {
     const access = dbAccess(file), text = (sentence, ...values) => sentence.replace(/\{(\d)\}/g, (_, i) => String(values[i]));
     const save = async body => {
         try {
-            await bookStock(access, { id: null, username: 'race' }, text, Date.now, body, { request: null });
+            await bookStock(access, { id: null, username: 'race', origin: 'server' }, text, Date.now, body, { request: null });
             return { status: 200, text: '{"success":true}' };
         } catch (e) { return { status: 0, text: e.message, busy: isBusy(e) }; }
     };

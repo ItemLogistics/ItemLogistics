@@ -1,6 +1,7 @@
 // Machines with parts in them (#11) on a database file of this release, for stock-machines and stock-filled. Nothing installs a
 // part yet, so the rows are written as an installation will write them: an open record with a link, counted as checked out.
 import type { TestContext } from 'node:test';
+import { SERVER } from '../src/audit/who.ts';
 import type { MachineRef } from '../src/stock/machines.ts';
 import { serialKey } from '../src/stock/units.ts';
 import { rows, sql } from './stock-helpers.ts';
@@ -21,7 +22,7 @@ export function machines(t: TestContext) {
     return {
         ...s,
         /** Changes the file as a release before this one can, or a hand: without a look at the references. */
-        raw: (text: string, ...values: readonly number[]): Promise<unknown> => s.access.write((db) => db.prepare(text).run(...values.map(BigInt))),
+        raw: (text: string, ...values: readonly number[]): Promise<unknown> => s.access.write(SERVER, (db) => db.prepare(text).run(...values.map(BigInt))),
         /** A client's machine; its Ref. */
         clientMachine: (client: number, name: string, number: string): MachineRef => {
             sql(s.file, 'INSERT INTO ClientMachines (ClientId, Name, Number, NumberKey, CreatedAt) VALUES (?, ?, ?, ?, ?)', client, name, number, serialKey(number), SINCE);

@@ -7,6 +7,7 @@ import { addUser, changeOwnPassword, editUser, ownPassword, setPassword, type By
 import { resetAdmin } from '../src/accounts/local-reset.ts';
 import { readChangeset } from '../src/audit/changeset.ts';
 import { entriesOf, LONGEST, type Entry, type EntryRow, type Stored, type Values } from '../src/audit/entries.ts';
+import { SERVER } from '../src/audit/who.ts';
 import { run, type Db } from '../src/db/sqlite.ts';
 import type { DbAccess } from '../src/lib/db-access.ts';
 import { bookImport, readImport } from '../src/modules/inventory/import.ts';
@@ -53,7 +54,7 @@ function fixture(t: TestContext) {
     const s = stock(t);
     const recorded = (entries: (found: Entry[]) => void): DbAccess => ({
         ...s.access,
-        write: (body, options) => s.access.write((db) => {
+        write: (who, body, options) => s.access.write(who, (db) => {
             let result!: ReturnType<typeof body>;
             entries(noted(db, () => result = body(db)));
             return result;
@@ -64,7 +65,7 @@ function fixture(t: TestContext) {
         /** A write of the app, its messages too, and its entries */
         entries: async (body: (db: Db) => unknown): Promise<Entry[]> => {
             let found: Entry[] = [];
-            await recorded((entries) => found = entries).write(body);
+            await recorded((entries) => found = entries).write(SERVER, body);
             return found;
         },
         /** A booking and its entries, by default a day later than the last one, so that no two have the same time */
@@ -257,7 +258,7 @@ test('an account: by the admin, the script, the mail or itself, the entry is abo
     assert.deepEqual([set.action, set.entityId, set.data], ['PasswordReset', 2, { name: 'sam', rows: [{ table: 'Users', id: 2, old: {}, new: {}, hidden: secrets }] }]);
     const own = await account((db) => changeOwnPassword(db, ownPassword(db, 2, 'sam')!, HASH + 2, by(2)));
     const script = await account((db) => resetAdmin(db, HASH + 3, new Date(NOW)));
-    const raw = await f.access.write((db) => issueToken(db, 2, NOW));
+    const raw = await f.access.write(SERVER, (db) => issueToken(db, 2, NOW));
     const mail = await account((db) => useToken(db, raw, HASH + 4, NOW));
     assert.deepEqual(brief([own, script, mail]), [['PasswordReset', 'User', 2, 'sam'], ['PasswordReset', 'User', 1, 'alex'], ['PasswordResetCompleted', 'User', 2, 'sam']]);
     const added = await account((db) => addUser(db, { username: 'new', firstName: null, lastName: null, email: 'n@example.test', role: 2 }, HASH + 5, by()));

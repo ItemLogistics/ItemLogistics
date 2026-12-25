@@ -147,7 +147,7 @@ test('a full file: each statement is prepared once, and every row is there', asy
     f.insert('Categories', { Name: 'Tools', LocationRequired: 0, NumberTemplateId: f.template('GERÄT-', 1, 4) });
     const file = HEADER + Array.from({ length: 5_000 }, (_, i) => `Reusable,item ${i},1,,,Shelf ${i % 9},Tools,,,,tag ${i};all\n`).join('');
     let prepared = 0;
-    const counted = f.appOn((access) => ({ ...access, write: (body, options) => patient(access).write((db) => {
+    const counted = f.appOn((access) => ({ ...access, write: (who, body, options) => patient(access).write(who, (db) => {
         const { prepare } = db;
         db.prepare = function (sql) { prepared++; return prepare.call(this, sql); };
         try { return body(db); } finally { db.prepare = prepare; }

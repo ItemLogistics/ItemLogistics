@@ -11,6 +11,7 @@
 //   - Update of a vendor that does not exist: 404 without a body; delete always 200 without a body.
 //   - Quick create reuses a vendor of the same name in another letter case (store.ts), else creates one.
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../../../audit/who.ts';
 import { empty, jsonError, ok, routeInt } from '../../../lib/answers.ts';
 import type { DbAccess } from '../../../lib/db-access.ts';
 import { isBlank, trimNet } from '../../../lib/dotnet-case.ts';
@@ -74,7 +75,7 @@ export function registerVendorRoutes(app: Hono, db: DbAccess | null, texts: Text
         const input = await body(c, VENDOR_INPUT);
         if (input instanceof Response) return input;
         if (input === null || isBlank(input.name)) return nameRequired(c);
-        const row = await db!.write((d) => insertVendor(d, fields(input), new Date(now())));
+        const row = await db!.write(whoOf(c), (d) => insertVendor(d, fields(input), new Date(now())));
         return ok(c, vendorJson(row));
     });
 
@@ -86,7 +87,7 @@ export function registerVendorRoutes(app: Hono, db: DbAccess | null, texts: Text
         const input = await body(c, VENDOR_INPUT);
         if (input instanceof Response) return input;
         if (input === null || isBlank(input.name)) return nameRequired(c);
-        const found = await db!.write((d) => updateVendor(d, id, fields(input), new Date(now())));
+        const found = await db!.write(whoOf(c), (d) => updateVendor(d, id, fields(input), new Date(now())));
         return empty(c, found ? 200 : 404);
     });
 
@@ -95,7 +96,7 @@ export function registerVendorRoutes(app: Hono, db: DbAccess | null, texts: Text
         if (stop !== null) return stop;
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
-        await db!.write((d) => deleteVendor(d, id));
+        await db!.write(whoOf(c), (d) => deleteVendor(d, id));
         return empty(c, 200);
     });
 
@@ -107,7 +108,7 @@ export function registerVendorRoutes(app: Hono, db: DbAccess | null, texts: Text
         if (input === null || isBlank(input.name)) return nameRequired(c);
         const name = trimNet(input.name!);
         // Read and written under one lock, so two quick creates of one name make one vendor
-        const row = await db!.write((d) => vendorByName(d, name)
+        const row = await db!.write(whoOf(c), (d) => vendorByName(d, name)
             ?? insertVendor(d, { name, phone: null, email: null, address: null, notes: null }, new Date(now())));
         return ok(c, vendorJson(row));
     });

@@ -9,6 +9,7 @@
 // front checks the sign-in, the role and the token first.
 import type { Context, Hono } from 'hono';
 import { firstAdmin, isHosted } from '../../activity/recent.ts';
+import { whoOf } from '../../audit/who.ts';
 import type { Db } from '../../db/sqlite.ts';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
 import { refused } from '../../lib/guard.ts';
@@ -59,7 +60,7 @@ export function registerMailNotifyRoutes(app: Hono, o: MailRouteOptions): void {
         const form = await bindBody(c, FORM, t);
         if (form instanceof Response) return form;
         const locked = lockedFor(c);
-        const refusal = await db!.write((d) => saveNotify(d, form as NotifyForm, locked(d), lang, t, now()));
+        const refusal = await db!.write(whoOf(c), (d) => saveNotify(d, form as NotifyForm, locked(d), lang, t, now()));
         return refusal === null ? ok(c, { success: true }) : jsonError(c, refusal.status, refusal.error);
     });
 
@@ -77,7 +78,7 @@ export function registerMailNotifyRoutes(app: Hono, o: MailRouteOptions): void {
         last = at; // before the first wait, so a second request meanwhile is refused
         let sent: number | null = null;
         try {
-            sent = await summaryNow(db!, texts, at, notify!.second);
+            sent = await summaryNow(db!, whoOf(c), texts, at, notify!.second);
         } finally {
             if (sent === null) last = before; // it failed, or nobody would get it: that does not count
         }

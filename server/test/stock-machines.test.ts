@@ -3,6 +3,7 @@
 // an older release can have them, end the way.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { SERVER } from '../src/audit/who.ts';
 import { all } from '../src/db/sqlite.ts';
 import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
 import {
@@ -191,13 +192,13 @@ test('what is in a machine: by name, lost pieces apart, what was taken out or wr
 
 test('a list without machines costs one small query; a list with them reads them once', async (t) => {
     const { s, laptop, adapter } = nested(t);
-    await s.access.write((db) => {
+    await s.access.write(SERVER, (db) => {
         const { db: seen, statements } = watched(db), index = machineIndex(seen), read = statements.length;
         for (let i = 0; i < 3; i++) [adapter.ref, laptop.ref].forEach(index);
         assert.deepEqual([read, statements.length], [3, 3], statements.join('\n'));
     });
     sql(s.file, 'UPDATE CheckoutRecords SET InstalledInUnitId = NULL');
-    await s.access.write((db) => {
+    await s.access.write(SERVER, (db) => {
         const { db: seen, statements } = watched(db);
         machineIndex(seen);
         assert.equal(statements.length, 1);

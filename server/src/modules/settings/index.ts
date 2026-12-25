@@ -14,6 +14,7 @@
 //
 // The page reads in one read transaction, only what its tab shows, and is rendered after it (pages/html.ts renderParts).
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { openDb, type Db } from '../../db/sqlite.ts';
 import type { HostState } from '../../hosting/host-state.ts';
 import { empty } from '../../lib/answers.ts';
@@ -133,8 +134,8 @@ async function answer(c: Context, deps: SettingsDeps, access: DbAccess, visitor:
     let saved = false;
     const tracked: DbAccess = {
         ...access,
-        write: async (body, options) => {
-            const result = await access.write(body, options);
+        write: async (who, body, options) => {
+            const result = await access.write(who, body, options);
             saved = true;
             return result;
         },
@@ -144,7 +145,7 @@ async function answer(c: Context, deps: SettingsDeps, access: DbAccess, visitor:
         get db() {
             return db ??= openDb(access.file, { readOnly: true, timeoutMs: READ_TIMEOUT_MS });
         },
-        write: (body) => tracked.write(body, bookingTime(c)),
+        write: (body) => tracked.write(whoOf(c), body, bookingTime(c)),
         saved: () => void (saved = true),
     };
     try {

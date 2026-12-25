@@ -12,6 +12,7 @@
 // for a booking is over (guard.ts bookingTime: 12 s after the front sent it on, or the client left), answers 503 and
 // writes nothing, so an item sent again is not made twice.
 import type { Context, Hono } from 'hono';
+import { whoOf } from '../../audit/who.ts';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
@@ -68,7 +69,7 @@ export function registerItemRoutes(app: Hono, db: DbAccess | null, texts: Texts,
             if (input instanceof Response) return input;
             try {
                 check(input, t);
-                const answer = await bookStock(db!, visitor, t, now, (change) => book(change, input), { request: bookingTime(c) });
+                const answer = await bookStock(db!, whoOf(c), t, now, (change) => book(change, input), { request: bookingTime(c) });
                 return answer === null ? empty(c, 200) : ok(c, answer);
             } catch (error) {
                 if (error instanceof StockChanged) return ok(c, { error: error.message, currentQuantity: error.current }, 409);

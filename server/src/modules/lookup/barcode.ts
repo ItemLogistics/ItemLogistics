@@ -12,6 +12,7 @@
 //     connection."} (#65 step 8e, owner decision O3). No source asked (all off, none fitting the code, or each with a
 //     saved miss), a mix of a miss and a failure, and a saved miss of a source that is on and fits the code stay []: a
 //     miss, fresh or saved, is a true "not found" of that source.
+import type { Who } from '../../audit/who.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { WRITE_DEADLINE_MS } from '../../lib/db-access.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
@@ -61,11 +62,14 @@ export interface BarcodeDeps {
 /** What a barcode lookup gives: the rows found (or none), or 'offline' when every source asked failed to connect. */
 export type BarcodeAnswer = Row[] | 'offline';
 
-/** The lookup of a barcode (trimmed, not blank); never rejects for a source or the cache, only for the database. */
-export function createBarcodeLookup(deps: BarcodeDeps): (barcode: string) => Promise<BarcodeAnswer> {
+/**
+ * The lookup of a barcode (trimmed, not blank); never rejects for a source or the cache, only for the database.
+ * Several who ask for the same one at the same time share one lookup, which saves in the name of the first.
+ */
+export function createBarcodeLookup(deps: BarcodeDeps): (barcode: string, who: Who) => Promise<BarcodeAnswer> {
     const inFlight = new Map<string, Promise<BarcodeAnswer>>();
 
-    async function lookUp(barcode: string): Promise<BarcodeAnswer> {
+    async function lookUp(barcode: string, who: Who): Promise<BarcodeAnswer> {
         const started = deps.lookups.now();
         const signal = deps.lookups.budget();
         const at = new Date(deps.now());
@@ -82,7 +86,7 @@ export function createBarcodeLookup(deps: BarcodeDeps): (barcode: string) => Pro
         if (found.length === 0 && misses.length === 0)
             return !missSaved && answers.length > 0 && answers.every(connectionFailed) ? 'offline' : [];
         const written = new Date(deps.now());
-        return deps.db.write((d) => {
+        return deps.db.write(who, (d) => {
             writeCache(d, misses, written, deps.cacheLog);
             if (found.length === 0) return [];
             const stored = storedRows(d, barcode);
@@ -90,12 +94,12 @@ export function createBarcodeLookup(deps: BarcodeDeps): (barcode: string) => Pro
         }, writeLeft(deps.lookups, started));
     }
 
-    return async (barcode) => {
+    return async (barcode, who) => {
         const stored = deps.db.read((d) => storedRows(d, barcode));
         if (stored.length > 0) return stored;
         let shared = inFlight.get(barcode);
         if (shared === undefined) {
-            shared = lookUp(barcode).finally(() => inFlight.delete(barcode));
+            shared = lookUp(barcode, who).finally(() => inFlight.delete(barcode));
             inFlight.set(barcode, shared);
         }
         return shared;

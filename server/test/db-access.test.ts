@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../src/app.ts';
+import { SERVER, type Who } from '../src/audit/who.ts';
 import { run, scalar, type Db } from '../src/db/sqlite.ts';
 import { dbAccess, holdWrites, releaseWrites, stepDbAccess } from '../src/lib/db-access.ts';
 import { isBusy, openSessionStore } from '../src/signin/store.ts';
@@ -45,10 +46,23 @@ test('a database with the tables: reads, paged reads and writes work', async (t)
     const db = access(file);
     assert.notEqual(db, null);
     assert.equal(db!.file, file);
-    assert.equal(await db!.write(addSetting), 1);
+    assert.equal(await db!.write(SERVER, addSetting), 1);
     assert.equal(db!.read((d) => scalar(d, "SELECT Value FROM AppSettings WHERE Key = 'a'")), 'b');
     assert.equal(await db!.readPaged(async (d) => scalar(d, "SELECT Value FROM AppSettings WHERE Key = 'a'")), 'b');
     assert.deepEqual(await statuses(file), [200, 200, 200, 200]);
+});
+
+test('a write names who makes it: a function is asked after the change, in the same transaction, and its error undoes the change', async (t) => {
+    const file = signinDb(t), db = dbAccess(file);
+    const seen: unknown[] = [];
+    const asked = (d: Db): Who => {
+        seen.push(d.isTransaction, scalar(d, "SELECT Value FROM AppSettings WHERE Key = 'a'"));
+        return SERVER;
+    };
+    assert.equal(await db.write(asked, addSetting), 1);
+    assert.deepEqual(seen, [true, 'b']);
+    await assert.rejects(db.write(() => { throw new Error('nobody'); }, (d) => run(d, "UPDATE AppSettings SET Value = 'c' WHERE Key = 'a'")), /nobody/);
+    assert.equal(db.read((d) => scalar(d, "SELECT Value FROM AppSettings WHERE Key = 'a'")), 'b');
 });
 
 test('a read opens the file read-only: it makes no missing file and writes nothing', async (t) => {
@@ -71,9 +85,9 @@ test('writes held back: the body does not run, not even the file is opened; rele
     let runs = 0;
     const count = (d: Db): number => (runs++, addSetting(d));
     holdWrites();
-    const held = dbAccess(file).write(count);
+    const held = dbAccess(file).write(SERVER, count);
     const missing = join(tempFolder(t), 'gone.db');
-    const other = dbAccess(missing).write(() => 1).catch(() => 'no tables needed');
+    const other = dbAccess(missing).write(SERVER, () => 1).catch(() => 'no tables needed');
     await pause(60);
     assert.deepEqual([runs, existsSync(missing)], [0, false]);
     assert.equal(dbAccess(file).read((d) => scalar(d, 'SELECT count(*) FROM Users')), 3, 'reads go on');
@@ -87,7 +101,7 @@ test('writes still held at the deadline: a busy error, nothing written', async (
     t.after(releaseWrites);
     const file = signinDb(t);
     holdWrites();
-    const took = await timed(2_000, () => assert.rejects(dbAccess(file).write(addSetting, { deadlineMs: 50 }), isBusy));
+    const took = await timed(2_000, () => assert.rejects(dbAccess(file).write(SERVER, addSetting, { deadlineMs: 50 }), isBusy));
     assert.ok(took.at(-1)! < 2_000, `${took.join(', ')} ms`);
     assert.deepEqual(rows(file, "SELECT * FROM AppSettings WHERE Key = 'a'"), []);
 });
@@ -100,20 +114,20 @@ test('a request that was given up is not written: before the first try, a turn l
     const file = signinDb(t);
     let runs = 0;
     const count = (d: Db): number => (runs++, addSetting(d));
-    await assert.rejects(dbAccess(file).write(count, { signal: AbortSignal.abort() }), isBusy);
+    await assert.rejects(dbAccess(file).write(SERVER, count, { signal: AbortSignal.abort() }), isBusy);
     const late = new AbortController();
-    const first = dbAccess(file).write(count, { signal: late.signal });
+    const first = dbAccess(file).write(SERVER, count, { signal: late.signal });
     setImmediate(() => late.abort());
     await assert.rejects(first, isBusy);
     holdWrites();
     const waiting = new AbortController();
-    const held = assert.rejects(dbAccess(file).write(count, { signal: waiting.signal }), /given up/);
+    const held = assert.rejects(dbAccess(file).write(SERVER, count, { signal: waiting.signal }), /given up/);
     await pause(30);
     waiting.abort();
     releaseWrites();
     await held;
     assert.equal(runs, 0);
-    assert.equal(await dbAccess(file).write(count, { signal: new AbortController().signal }), 1);
+    assert.equal(await dbAccess(file).write(SERVER, count, { signal: new AbortController().signal }), 1);
 });
 
 test('a standstill past the deadline: a waiting write makes no further try, and one with a signal is not committed', async (t) => {
@@ -121,14 +135,14 @@ test('a standstill past the deadline: a waiting write makes no further try, and 
     const file = signinDb(t);
     for (const signal of [null, new AbortController().signal]) {
         holdWrites();
-        const waiting = assert.rejects(dbAccess(file).write(addSetting, { deadlineMs: 200, signal }), isBusy);
+        const waiting = assert.rejects(dbAccess(file).write(SERVER, addSetting, { deadlineMs: 200, signal }), isBusy);
         await pause(30);
         releaseWrites();
         standstill(250);
         await waiting;
     }
     const slow = (d: Db): number => (standstill(60), addSetting(d));
-    await assert.rejects(dbAccess(file).write(slow, { deadlineMs: 50, signal: new AbortController().signal }), /deadline passed/);
+    await assert.rejects(dbAccess(file).write(SERVER, slow, { deadlineMs: 50, signal: new AbortController().signal }), /deadline passed/);
     assert.deepEqual(rows(file, "SELECT * FROM AppSettings WHERE Key = 'a'"), []);
-    assert.equal(await dbAccess(file).write(slow, { deadlineMs: 50 }), 1, 'without a request behind it a write that began is kept');
+    assert.equal(await dbAccess(file).write(SERVER, slow, { deadlineMs: 50 }), 1, 'without a request behind it a write that began is kept');
 });

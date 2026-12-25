@@ -10,6 +10,7 @@
 import type { Context, Hono } from 'hono';
 import { mayManageProtected } from '../../accounts/protected.ts';
 import { isHosted } from '../../activity/recent.ts';
+import { whoOf } from '../../audit/who.ts';
 import { mailUp } from '../../db/notify-queue.ts';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -70,7 +71,7 @@ export function registerMailRoutes(app: Hono, o: MailRouteOptions): void {
         const t = texts.translator(language(c));
         const form = await bindBody(c, FORM, t);
         if (form instanceof Response) return form;
-        const error = await db!.write((d) => saveMail(d, form as MailForm, t, now()));
+        const error = await db!.write(whoOf(c), (d) => saveMail(d, form as MailForm, t, now()));
         return error === null ? ok(c, { success: true }) : jsonError(c, 400, error);
     });
 
@@ -87,7 +88,7 @@ export function registerMailRoutes(app: Hono, o: MailRouteOptions): void {
         const result = await sendOne(notify!, settings, { to, subject: t('ItemLogistics test email'), html, text: stripHtml(html) }, log, TEST_LIMIT_MS);
         if (result.reason !== 'sent') return ok(c, { ok: false, message: testText(t, result, settings) });
         try {
-            await db!.write((d) => mailUp(d, now()), { deadlineMs: LOCK_WAIT_MS });
+            await db!.write(whoOf(c), (d) => mailUp(d, now()), { deadlineMs: LOCK_WAIT_MS });
         } catch (error) {
             log(isBusy(error) ? 'warn' : 'error', 'target state not written', { event: 'notify-test', error: errorText(error) });
         }

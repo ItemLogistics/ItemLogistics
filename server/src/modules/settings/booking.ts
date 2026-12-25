@@ -1,5 +1,6 @@
 // The handlers of the Settings page that write to the stock tables (#65 step 11): locations, number templates, single fields
 // of an item. Each is one stock change (stock/change.ts), and a rule that says no is the message the visitor gets.
+import { whoOf } from '../../audit/who.ts';
 import { bookingTime } from '../../lib/guard.ts';
 import { bookStock, Refused, type StockChange } from '../../stock/change.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
@@ -7,7 +8,7 @@ import { done, failed, jsonAnswer } from './answer.ts';
 import type { Request } from './types.ts';
 
 const book = <T>(r: Request, body: (change: StockChange) => T): Promise<T> =>
-    bookStock(r.deps.db!, { id: r.visitor.id, username: r.visitor.username }, r.t, r.deps.now, body, { request: bookingTime(r.c) });
+    bookStock(r.deps.db!, whoOf(r.c), r.t, r.deps.now, body, { request: bookingTime(r.c) });
 
 /** What a refused change answers; any other error goes on. */
 async function orRefused(change: Promise<Response>, answer: (error: Refused) => Response): Promise<Response> {

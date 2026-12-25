@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
+import { SERVER } from '../src/audit/who.ts';
 import { efDate } from '../src/db/sqlite.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { Brakes, isRefused } from '../src/signin/brake.ts';
@@ -37,7 +38,7 @@ function setUp(t: { after(fn: () => void): void }, signin: Partial<SignInParts> 
         assets, db: options.db === false ? null : access, now: () => NOW,
         signin: { brakes, hash: async (pw) => (hashes.push(pw), hashPassword(pw)), ...signin },
     });
-    const issue = async (userId = 1, at = NOW): Promise<string> => dbAccess(file).write((d) => issueToken(d, userId, at));
+    const issue = async (userId = 1, at = NOW): Promise<string> => dbAccess(file).write(SERVER, (d) => issueToken(d, userId, at));
     return { file, app, lines, brakes, hashes, waits, issue };
 }
 
