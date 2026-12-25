@@ -41,7 +41,8 @@ export interface Whole extends Base {
 export interface Choice extends Base {
     readonly type: 'choice';
     readonly default: string;
-    readonly options: readonly { readonly value: string; readonly label: string }[];
+    /** count: the number for {0} in the label */
+    readonly options: readonly { readonly value: string; readonly label: string; readonly count?: number }[];
 }
 /** Never shown, so it has no default: a page only learns whether there is one */
 export interface Secret extends Base {

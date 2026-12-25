@@ -59,7 +59,7 @@ export function plain(value: unknown): unknown {
     if (typeof value === 'bigint') return Number.isSafeInteger(Number(value)) ? Number(value) : String(value);
     return typeof value === 'number' && !Number.isFinite(value) ? String(value) : value;
 }
-type Line = Record<string, unknown>;
+export type Line = Record<string, unknown>;
 const plainRow = (row: Line | undefined): Line | undefined =>
     (row === undefined ? undefined : Object.fromEntries(Object.entries(row).map(([name, value]) => [name, plain(value)])));
 
@@ -156,36 +156,61 @@ function strayValues(db: Db, first: number, last: number): HistoryCheck['fault']
     return behind === null ? null : { id: Number(behind) + 1, kind: 'missing' };
 }
 
+/** What compares the entries in their order, for the check and for what deletes the oldest ones (cut.ts). */
+export interface HistoryReader {
+    /** The number of the first entry; null when there is none */
+    readonly lowest: bigint | null;
+    /** null: entries were deleted, and the history does not say so */
+    readonly start: Start | null;
+    readonly further: Ahead;
+    /** The entries from this number on, with their values */
+    page(from: bigint, atMost: number): Generator<Line>;
+    /** What is wrong with an entry that follows before; null for nothing */
+    faultOf(entry: Line, before: Head): FaultKind | null;
+}
+
+/** damaged: for a file that may be. It asks no index, and a page that cannot be read hides no fault before it. */
+export function historyReader(db: Db, damaged = false): HistoryReader {
+    const lowest = prepared(db, 'SELECT min(Id) AS Id FROM AuditEntries').get()!['Id'] as bigint | null, further = ahead(damaged);
+    const start = startOf(db, plain(lowest), further), wasErased = erasures(db, damaged, further);
+    const page = prepared(db, `SELECT ${HASHED.map((name) => `e.${name}`).join(', ')}, e.Hash, v.EntryId, v.Data
+        FROM AuditEntries AS e LEFT JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Id >= ? ORDER BY e.Id LIMIT ?`);
+    return {
+        lowest, start, further,
+        *page(from, atMost) {
+            for (const row of page.iterate(from, int(atMost))) yield plainRow(row as Line)!;
+        },
+        faultOf(entry, before) {
+            const id = Number(entry['Id']), expected = before.id + 1;
+            if (id !== expected) return id > expected ? 'missing' : 'changed';
+            if (entryHash(before.hash, HASHED.map((name) => entry[name])) !== entry['Hash']) return 'changed';
+            // A blob with the same bytes has the same hash
+            if (entry['EntryId'] !== null) return typeof entry['Data'] !== 'string' || valuesHash(entry['Data']) !== entry['ValuesHash'] ? 'values-changed' : null;
+            return entry['ValuesHash'] !== null && !wasErased(entry) ? 'values-missing' : null;
+        },
+    };
+}
+
 /**
  * Checks the whole history. db is in a read transaction (DbAccess.readPaged), so that all reads see one state of the file. damaged:
- * for a file that may be. It asks no index, and a page that cannot be read hides no fault before it; without one, it throws.
+ * as in historyReader; without a fault before a page that cannot be read, it throws.
  */
 export async function checkHistory(db: Db, signal: AbortSignal | null, { damaged = false } = {}): Promise<HistoryCheck> {
-    const lowest = prepared(db, 'SELECT min(Id) AS Id FROM AuditEntries').get()!['Id'] as bigint | null;
+    const { lowest, start, further, page, faultOf } = historyReader(db, damaged);
     let entries = 0, erased = 0, from: string | null = null, to: string | null = null, last: Head | null = null, shortened: HistoryCheck['shortened'] = null;
     const result = (fault: HistoryCheck['fault']): HistoryCheck => ({ entries, from, to, last, shortened, erased, fault });
 
-    const further = ahead(damaged), start = startOf(db, plain(lowest), further);
     if (start === null) return result({ id: Number(lowest ?? 0), kind: 'cut' });
-    const { after, saidBy } = start, wasErased = erasures(db, damaged, further);
-    const page = prepared(db, `SELECT ${HASHED.map((name) => `e.${name}`).join(', ')}, e.Hash, v.EntryId, v.Data
-        FROM AuditEntries AS e LEFT JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Id >= ? ORDER BY e.Id LIMIT ${PAGE}`);
+    const { after, saidBy } = start;
 
     let before = after;
     for (let next = lowest; next !== null;) {
         signal?.throwIfAborted();
         const had = entries;
-        for (const row of page.iterate(next)) {
-            const entry = plainRow(row as Line)!, id = Number(entry['Id']), expected = before.id + 1;
-            if (id !== expected) return result({ id, kind: id > expected ? 'missing' : 'changed' });
-            if (entryHash(before.hash, HASHED.map((name) => entry[name])) !== entry['Hash']) return result({ id, kind: 'changed' });
-            if (entry['EntryId'] !== null) {
-                // A blob with the same bytes has the same hash
-                if (typeof entry['Data'] !== 'string' || valuesHash(entry['Data']) !== entry['ValuesHash']) return result({ id, kind: 'values-changed' });
-            } else if (entry['ValuesHash'] !== null) {
-                if (!wasErased(entry)) return result({ id, kind: 'values-missing' });
-                erased++;
-            }
+        for (const entry of page(next, PAGE)) {
+            const id = Number(entry['Id']), kind = faultOf(entry, before);
+            if (kind !== null) return result({ id, kind });
+            if (entry['EntryId'] === null && entry['ValuesHash'] !== null) erased++;
             const at = entry['At'] as string;
             if (id === saidBy) shortened = { entries: after.id, at };
             from ??= at;

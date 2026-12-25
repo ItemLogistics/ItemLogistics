@@ -98,7 +98,7 @@ test('the limits of the HTTPS server are those of the plain one', async (t) => {
     t.after(() => void unsubscribe('http.server.request.start', seen));
     await get(t, https);
     assert.ok(server !== undefined);
-    assert.deepEqual([server.headersTimeout, server.requestTimeout, server.keepAliveTimeout], [30_000, 3_600_000, 130_000]);
+    assert.deepEqual([server.headersTimeout, server.requestTimeout, server.keepAliveTimeout], [30_000, 14_400_000, 130_000]);
 });
 
 test('port 80 leads to the HTTPS port; the plain port and the challenges stay', async (t) => {

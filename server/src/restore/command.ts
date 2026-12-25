@@ -25,8 +25,8 @@ import { emptyWal, isFull, keepPrevious, matchPageSize, previousFile, replaceDat
 import { keepFromLive } from './keep.ts';
 import { readWho } from './who-file.ts';
 
-/** How long the server lets the restore command run, long enough for a history of millions of entries; the command ends by itself a little later. */
-export const COPY_LIMIT_MS = 15 * 60_000;
+/** How long the server lets the restore command run, long enough for a history of 4096 MB on a slow disk; the command ends by itself a little later. */
+export const COPY_LIMIT_MS = 60 * 60_000;
 const OWN_LIMIT_MS = COPY_LIMIT_MS + 10_000;
 const BUSY_MS = 2_000;
 const READ_BUSY_MS = 30_000;

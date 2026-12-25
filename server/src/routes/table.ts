@@ -230,7 +230,7 @@ export const ROUTES: readonly RouteEntry[] = [
             'SetCheckPlace', 'SetItemCategory', 'SetItemLocation', 'SetItemTag', 'ToggleModule', 'TogglePublicItem',
             'ToggleSuspend',
         ],
-        upload: { handler: 'RestoreBackup', roles: ADMIN, maxBody: 1_073_741_824 },
+        upload: { handler: 'RestoreBackup', roles: ADMIN, maxBody: 4_294_967_296 },
     },
     { method: 'POST', pattern: '/api/updates/check', roles: SIGNED_IN },
     // The reset of the admin password on the server itself: open, as the key file of the data folder decides (accounts/local-key.ts)

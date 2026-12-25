@@ -35,7 +35,7 @@ test('the limits: 30 s for the headers, 1 h for a request, 130 s idle, 64 KiB of
     t.after(() => void unsubscribe('http.server.request.start', seen));
     await (await fetch(`http://127.0.0.1:${httpPort}/`)).text();
     assert.ok(server !== undefined);
-    assert.deepEqual([server.headersTimeout, server.requestTimeout, server.keepAliveTimeout], [30_000, 3_600_000, 130_000]);
+    assert.deepEqual([server.headersTimeout, server.requestTimeout, server.keepAliveTimeout], [30_000, 14_400_000, 130_000]);
     // Over 64 KiB the server answers by itself, under it the front does (limits.ts)
     const status = async (size: number): Promise<number> => (await fetch(`http://127.0.0.1:${httpPort}/`, { headers: { 'X-Long': 'a'.repeat(size) } })).status;
     assert.deepEqual([await status(63_000), await status(66_000)], [200, 431]);

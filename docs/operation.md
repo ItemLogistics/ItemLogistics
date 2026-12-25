@@ -118,15 +118,22 @@ ends every sign-in but the restoring device's (if its account is in the backup);
   in it after the restore, with an entry that says who restored. With a file of another installation, the history of that file
   stays and the entries of the data before come behind it, marked as taken over; what they said about clients, their machines
   and accounts is left out. A history in the file that was changed by hand takes no entry of this server out: those
-  that differ come behind it in the same way, and the entry of the restore names the fault. Whether the module is on stays as it is on
-  this server. When the history of the data in use is damaged and cannot be read, the restore goes on without it, and its entry says so.
+  that differ come behind it in the same way, and the entry of the restore names the fault. Whether the module is on and how long entries are kept stay as they
+  are on this server; one without a keep time keeps all entries, as does one whose keep time cannot be read. When the history of the data in use is damaged and cannot be read, the restore goes on without it, and its entry says so.
 - **Numbers are not given again:** a new item, client, location, account and so on gets a number after the highest one ever given,
   also when the backup did not have those any more.
 - **Free space in the data folder:** four times the file plus 16 MB for the upload, then the size of `inventory.db` plus
   twice the file plus three times the audit history in `inventory.db` (about 0.6 to 1.1 KB for each entry). Without it nothing is changed, and the page names what is missing. The upload lies in
-  `backups/transfer/` until the restore is done. A file may have up to 1024 MB.
-- **Time:** nothing can be booked while the data is replaced, usually for a few seconds, with a million entries in the audit
-  history for about a minute. After 15 minutes the restore is stopped, and nothing is changed.
+  `backups/transfer/` until the restore is done. A file may have up to 4096 MB. The page warns when the database has more than
+  three quarters of that; a larger one is [restored by hand](#restore-a-backup-that-is-too-large-for-the-page).
+- **Time for the file:** its upload may take 4 hours, so a file of 4096 MB needs a connection of at least 2.5 Mbit/s, and a file
+  that takes longer has to be [restored by hand](#restore-a-backup-that-is-too-large-for-the-page) too. An upload of which nothing more
+  comes for three minutes is given up, and another one can begin. Then the file is checked and rebuilt, for
+  40 minutes at most, while the app goes on. A browser or a reverse proxy may stop waiting for the answer before that. The restore
+  goes on all the same: the journal says how it ended (`restore-ended`).
+- **Time without bookings:** nothing can be booked while the data is replaced, usually for a few seconds, with a million entries in the audit
+  history for about a minute, with the 6 million that a file of 4096 MB can hold for up to half an hour on a busy computer. After
+  an hour the restore is stopped, and nothing is changed.
 - **`inventory.db.bak` is replaced only when the new data is in.** Until then the copy is `inventory.db.bak.new`; one a power cut
   leaves behind is put in order at the next start. `inventory.db.bak.kept` is such a copy that could be read while
   `inventory.db` could not: the log names both, and nothing deletes it.
@@ -157,9 +164,9 @@ systemctl list-timers itemlogistics-backup.timer        # next run
 
 ```bash
 sudo systemctl stop itemlogistics
-sudo tar -xzf ~/backups/autobackups/itemlogistics-autobackup-<date>.tar.gz -C /var/lib --exclude=itemlogistics/audit-head.json
+sudo tar -xzf ~/backups/autobackups/itemlogistics-autobackup-<date>.tar.gz -C /var/lib --exclude=itemlogistics/audit-head.json &&
 cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
-  /opt/itemlogistics/current/node/server.mjs migrate --for-restore --db /var/lib/itemlogistics/inventory.db
+  /opt/itemlogistics/current/node/server.mjs migrate --for-restore --db /var/lib/itemlogistics/inventory.db &&
 sudo systemctl start itemlogistics
 ```
 
@@ -171,12 +178,49 @@ is `https.pfx`, and the audit history ends where the archive was made. With the 
 line leaves out the one of the archive. Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal`
 file would be missing.
 
+### Restore a backup that is too large for the page
+
+A file from Download Backup of more than 4096 MB is put in place by hand, and so is one whose upload takes too long. The disk needs four times its size: for the file itself
+and for bringing it up to date. Copy it to the server first, here as `~/backup.db`.
+
+```bash
+sudo systemctl stop itemlogistics
+sudo sh -c 'cd /var/lib/itemlogistics && if [ -e before-inventory.db ]; then echo "before-inventory.db is still there: nothing was changed"; exit 1; fi; for f in inventory.db-wal inventory.db-shm inventory.db; do [ ! -e $f ] || mv $f before-$f || exit 1; done' &&
+sudo install -o itemlogistics -g itemlogistics -m 600 ~/backup.db /var/lib/itemlogistics/inventory.db &&
+cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
+  /opt/itemlogistics/current/node/server.mjs migrate --for-restore --db /var/lib/itemlogistics/inventory.db &&
+sudo systemctl start itemlogistics
+```
+
+The `&&` matter: the service starts only when every line before went well. The `migrate` line checks the file, ends every sign-in in
+it and refuses one that is no intact backup or holds triggers or views the app never made. A normal start does not check that.
+
+What to do when it stops:
+
+- **"before-inventory.db is still there: nothing was changed":** the file is from an earlier restore, and `inventory.db` is still the
+  data in use. **Do not go back**, that would replace it by the older data. Start the service again, move the files `before-...` to
+  another folder, and begin anew.
+- **Any later refusal or error:** do not start the service with this file. Go back as below.
+
+As with an archive, nothing of the data before is taken over. The file holds the HTTPS settings of the time it was made: when they do
+not fit `https.pfx`, HTTPS stays off, and the page on the plain HTTP port takes the certificate again (Settings > Network). The audit history ends
+where the file was made; `audit-head.json` stays, so with the module "Audit History" on the next start writes the entry `HistoryGap`.
+
+To go back, stop the service, delete `inventory.db`, `inventory.db-wal` and `inventory.db-shm`, give the files
+`before-...` their names again, and start the service. Once the restored data is right, delete the files `before-...`.
+
 ### Check the audit history
 
 The database can hold an audit history: entries that say who changed what. It is written while the module "Audit History" is on
 (Settings > Modules, off at first), and begins with an entry of the admin who switched it on. Off and on again are entries too, and
 those already there stay. Each entry has a check value made from its content and from the entry before it. Without a history the
 check finds 0 entries.
+
+**Keep time:** all entries are kept, unless an admin chooses 1, 2, 3, 5 or 10 years on the screen of the module. Then the server deletes the older ones
+once a day, always from the oldest end, at most 5,000 at a time with a pause in which bookings go on (so the first time may take some minutes), and the entry `HistoryShortened` says how many went and from which time. While the module is off
+nothing is deleted. An entry that was changed by hand is not deleted, nor any behind it: the log warns each day (`audit-cut`, with
+the number and the kind of the fault). The deleted entries are gone for good, but still in older backups. The file `inventory.db` does not get
+smaller by it, its free room is used again; a backup does.
 
 ```bash
 cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \

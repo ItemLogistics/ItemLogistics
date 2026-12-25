@@ -6,7 +6,7 @@ import { OWN_TABLE } from '../src/audit/things.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { setValue } from '../src/lib/settings.ts';
 import { lines, OTHER_SERVER, recording } from './audit-restore-helpers.ts';
-import { change, value } from './restore-helpers.ts';
+import { change, damageTable, site, value } from './restore-helpers.ts';
 import { ALEX, rows, sql } from './stock-helpers.ts';
 
 test('a new item, client, account, tag and location after a restore get new numbers', async (t) => {
@@ -56,4 +56,33 @@ test('the settings of this server stay the same things of its history, also one 
     const foreign = s.backup(`${OTHER_SERVER}; DELETE FROM AppSettings WHERE Key LIKE 'https.%'; INSERT INTO AppSettings (Id, Key, Value, UpdatedAt) VALUES (${id}, 'general.timezone', 'UTC', 'x')`);
     assert.equal(await s.restore(foreign), null);
     assert.equal(value(s.live, `SELECT group_concat(Key || ' ' || Value || ' ' || (Id = ${id}), ', ' ORDER BY Key) FROM AppSettings WHERE Key LIKE 'https.%' OR Id = ${id}`), 'general.timezone UTC 1, https.port 9443 0');
+});
+
+test('the keep time of a backup never counts, also when that of this server cannot be read or written', async (t) => {
+    const KEEP = 'module.audit.keep', TIME = `SELECT Value FROM AppSettings WHERE Key = '${KEEP}'`;
+    const put = (key: string, to: string, id = 'NULL'): string => `INSERT INTO AppSettings (Id, Key, Value, UpdatedAt) VALUES (${id}, '${key}', '${to}', 'x');`;
+    const warned = (s: { lines: { msg: string; [field: string]: unknown }[] }): string[] => s.lines.splice(0).filter((l) => l['event'] === 'restore-keep').map(({ msg }) => /take over (.*) from the/.exec(msg)![1]!);
+    // The settings in use are in the damaged part of the file
+    for (const [here, left, lost] of [['', null, []], [put(KEEP, '5'), 'forever', ['how long the audit history is kept']]] as const) {
+        const damaged = site(t);
+        change(damaged.live, here + put('https.port', '8443'));
+        const upload = damaged.backup(`DELETE FROM AppSettings WHERE Key = '${KEEP}'; ${put(KEEP, '1')}`);
+        damageTable(damaged.live, 'AppSettings');
+        assert.equal(await damaged.restore(upload), null);
+        assert.equal(value(damaged.live, TIME), left);
+        assert.deepEqual(warned(damaged), [...lost, 'the settings of this server']);
+    }
+    // A file that was made so that no new setting finds an Id: what fails for the others does not bring its time back
+    const s = site(t), last = '9223372036854775807';
+    change(s.live, put('https.port', '8443', '50'));
+    const made = put('x.last', 'x', last) + put('x.taken', 'x', '50');
+    assert.equal(await s.restore(s.backup(`DELETE FROM AppSettings WHERE Key = 'https.port'; ${put(KEEP, '1')} ${made}`)), null);
+    assert.equal(value(s.live, TIME), null);
+    assert.deepEqual(warned(s), ['the settings of this server']);
+    // Also when it is the time of this server that finds none: all entries stay
+    const own = site(t);
+    change(own.live, put(KEEP, '5', '50'));
+    assert.equal(await own.restore(own.backup(`DELETE FROM AppSettings WHERE Key = '${KEEP}'; ${made}`)), null);
+    assert.equal(value(own.live, TIME), null);
+    assert.deepEqual(warned(own), ['how long the audit history is kept']);
 });

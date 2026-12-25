@@ -5,7 +5,7 @@
 // 401, a token that is not in the header of a request without a form) gets that answer, however large or slow its body
 // is. So withBodyLimits stands around the call of the app, and also around a step before it that reads the body: the
 // token step, when the token can only be in a form field. That one takes FORM_LIMITS. Without it such a body would have
-// no clock but the hour the HTTP server gives a whole request.
+// no clock but the four hours the HTTP server gives a whole request.
 import type { IncomingMessage } from 'node:http';
 import { queryValues } from '../lib/aspnet-query.ts';
 import { equalsIgnoreCase } from '../lib/dotnet-case.ts';

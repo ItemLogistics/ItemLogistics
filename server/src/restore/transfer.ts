@@ -50,7 +50,7 @@ export function roomIn(folder: string, bytes: number, statfs: SpaceProbe = statf
     return { folder, free: Math.floor(free / MB), need: Math.ceil(need / MB), enough: free >= need };
 }
 
-/** received: a whole body; empty; cut: the sender went away; large: more than the limit; full: no room on the disk */
+/** received: a whole body; empty; cut: the sender went away or said nothing more; large: more than the limit; full: no room on the disk */
 export type Received = 'received' | 'empty' | 'cut' | 'large' | 'full';
 
 class TooLarge extends Error {}
@@ -58,24 +58,33 @@ const isFull = (error: unknown): boolean => ['ENOSPC', 'EDQUOT'].includes(String
 /** An error of the file, not of the sender */
 const ofTheFile = (error: unknown): boolean => ['open', 'write', 'close'].includes(String((error as NodeJS.ErrnoException).syscall));
 
+/** So long may a sender be silent: one whose connection broke without a word would otherwise hold up every other restore for hours. */
+export const SILENT_MS = 3 * 60_000;
+
 /** Writes the body of a request to a new file as it comes; length: what the request said, null when it said nothing. */
-export async function receive(body: ReadableStream<Uint8Array> | null, file: string, limit: number, length: number | null): Promise<Received> {
+export async function receive(
+    body: ReadableStream<Uint8Array> | null, file: string, limit: number, length: number | null, silentMs = SILENT_MS,
+): Promise<Received> {
     if (body === null) return 'empty';
     let bytes = 0;
+    const silent = new AbortController(), timer = setTimeout(() => silent.abort(), silentMs);
     const count = new Transform({
         transform(chunk: Uint8Array, _encoding, next) {
+            timer.refresh();
             bytes += chunk.byteLength;
             if (bytes > limit) next(new TooLarge());
             else next(null, chunk);
         },
     });
     try {
-        await pipeline(Readable.fromWeb(body), count, createWriteStream(file, { flags: 'wx', mode: 0o600 }));
+        await pipeline(Readable.fromWeb(body), count, createWriteStream(file, { flags: 'wx', mode: 0o600 }), { signal: silent.signal });
     } catch (error) {
         if (error instanceof TooLarge) return 'large';
         if (isFull(error)) return 'full';
         if (ofTheFile(error)) throw error;
         return 'cut';
+    } finally {
+        clearTimeout(timer);
     }
     if (length !== null && bytes !== length) return 'cut';
     return bytes === 0 ? 'empty' : 'received';

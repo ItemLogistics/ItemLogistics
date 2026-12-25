@@ -34,7 +34,7 @@ properties), and imports name the `.ts` file.
 | `pages/` | the page kit and the frame of the pages ([docs/pages.md](docs/pages.md)) |
 | `stock/` | the rules of the bookings, the items and numbers; every write of the stock but those of the kits, the maintenance and the number templates |
 | `signin/`, `accounts/` | sign-ins, passwords and the pages for them; the accounts |
-| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to, what is erased from it when a client or an account is deleted (`erase.ts`), which settings are in it with their value (`setting-values.ts`: only those known to be harmless), its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)), the recorder every write runs in, and the events that change no recorded row (`events.ts`: sign-ins, exports, a backup, a restart; `updated.ts`: another version of the server), and the note of the last entry beside the database, which shows that the end of the history is missing (`head-note.ts`); it records only while the module `audit` is on, whose manifest is in `modules/audit` |
+| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to, what is erased from it when a client or an account is deleted (`erase.ts`), which settings are in it with their value (`setting-values.ts`: only those known to be harmless), its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)), the recorder every write runs in, and the events that change no recorded row (`events.ts`: sign-ins, exports, a backup, a restart; `updated.ts`: another version of the server), the note of the last entry beside the database, which shows that the end of the history is missing (`head-note.ts`), and the end of the keep time (`cut.ts`); it records only while the module `audit` is on, whose manifest is in `modules/audit` |
 | `notify/` | the queue of the pushes, webhooks and mails, and what sends them |
 | `lib/` | helpers: answers, dates, numbers, the calls to other servers (`outbound/`) |
 | `db/`, `restore/` | the tables and their migrations; backup and restore |
@@ -88,7 +88,7 @@ environment ([docs/operation.md](../docs/operation.md#configuration), read by `f
   account (`X-Internal-User`), the host the visitor asked for (`X-Internal-Site`), and for a page what its frame shows
   (`X-Internal-Shell`). It takes every `X-Internal-*` header off what a client sends and off the answers. A booking not saved 12 s after `X-Internal-Sent` is not made at all, and answers 503.
 - **Limits** (`front/limits.ts`): a body may have 30 MB and must arrive at 240 bytes a second or faster and within 5 minutes; a
-  backup to restore may be larger and take an hour.
+  backup to restore may be larger and take four hours.
 - **The stop** (`front/stop.ts`): on SIGTERM and SIGINT. Exit codes: 0 stopped; 1 the database could not be set up, a port could
   not be opened or the stop took too long; 2 a wrong setting or missing translations.
 
@@ -440,6 +440,9 @@ The server notes the last entry in `<data folder>/audit-head.json` (`src/audit/h
 the note only once the history still has that entry; else it writes `HistoryGap`. The updater's `rollback` with data adds the name of the
 backup set that has the newer entries (`src/update/audit-note.ts`), and keeps the note of before in that set, for when the
 rollback fails and that data comes back.
+With a keep time set, the server deletes the older entries once a day (`src/audit/cut.ts`), in steps of at most 5,000: the entry
+`HistoryShortened`, the row in `AuditCuts` that says the same, and the deletion are one transaction, and the triggers let nothing else go.
+Each entry is checked before; one that does not fit stays, with all behind it. After each step comes a pause as long as the step.
 These checks keep it so:
 
 ```bash

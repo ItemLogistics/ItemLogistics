@@ -14,6 +14,8 @@ import { settingsApp } from './settings-helpers.ts';
 import { ALEX } from './signin-helpers.ts';
 
 const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'lookup', 'search'];
+/** Those with a button in the list: the contract test leaves the audit history off, so its screen has no record (audit-cut.test.ts) */
+const CONFIGURED = [...SECTIONS, 'audit'];
 const LANGS = ['en', 'de'] as const;
 const section = (name: string): string => `?tab=modules&section=${name}`;
 
@@ -63,7 +65,7 @@ test('with its module off the list has no button to a section, and the section s
     // The digest holds no values, checked boxes or labels: the switches are compared on their own
     const WORDS = { en: { on: 'Enabled', off: 'Disabled', hint: 'Enable to configure' }, de: { on: 'Aktiviert', off: 'Deaktiviert', hint: 'Zum Einrichten aktivieren' } };
     for (const module of [...SECTIONS, 'reports', 'labels', 'audit']) {
-        // The records are made with the audit history off
+        // As in the seed of the contract test, whose list has no button to the audit history
         const { file, ask } = settingsApp(t, { off: [module, 'audit'] });
         setting(file, 'module.kits.reconcile', 'true');
         for (const lang of LANGS) for (const name of (module === 'labels' || module === 'audit' ? [null] : [null, module === 'reports' ? 'maintenance' : module])) {
@@ -76,7 +78,7 @@ test('with its module off the list has no button to a section, and the section s
                 { forms: want.forms, headings: want.headings, tabs: want.tabs, buttons: want.buttons, nav: want.nav, alerts: want.alerts }, key);
             if (name === module) assert.deepEqual(ownScripts(page), [], key);
             if (name === null) assert.deepEqual(switchesOf(page), Object.fromEntries(MODULES.map((m) => {
-                const [on, configure] = [m.key !== module && m.key !== 'audit', SECTIONS.includes(m.key)];
+                const [on, configure] = [m.key !== module && m.key !== 'audit', CONFIGURED.includes(m.key)];
                 return [m.key, { sends: on ? 'false' : 'true', checked: on, label: WORDS[lang][on ? 'on' : 'off'], button: on && configure,
                     hint: !on && configure ? WORDS[lang].hint : null }];
             })), key);

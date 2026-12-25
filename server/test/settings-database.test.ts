@@ -15,8 +15,9 @@ import { runInNewContext } from 'node:vm';
 import { serve } from '@hono/node-server';
 import { readNote } from '../src/db/audit-head-file.ts';
 import { failed } from '../src/modules/settings/answer.ts';
-import { databaseHandlers, MAX_BACKUP_BYTES, type DatabaseParts } from '../src/modules/settings/database.ts';
+import { databaseHandlers, databaseTabFor, MAX_BACKUP_BYTES, type DatabaseParts } from '../src/modules/settings/database.ts';
 import { TABS } from '../src/modules/settings/tabs.ts';
+import type { View } from '../src/modules/settings/types.ts';
 import { runner, type Run } from '../src/restore/children.ts';
 import { backupCommand } from '../src/restore/command.ts';
 import { sessionCookie } from '../src/signin/cookies.ts';
@@ -73,6 +74,28 @@ test('the page of every role is the recorded one, and its form has the mark for 
         assert.equal(page.includes(assets.asset('/js/settings-database.js')), identity === 'admin');
         assert.equal(page.includes(` data-max-bytes="${MAX_BACKUP_BYTES}"`), identity === 'admin');
     }
+});
+
+test('a database of more than three quarters of what can be restored here: a warning above the download, until rows are gone', async (t) => {
+    let max = 0;
+    const tabs = TABS.map((tab) => (tab.key === 'database' ? { ...tab, body: (v: View) => databaseTabFor(max).body(v) } : tab));
+    const s = settingsApp(t, { tables: { tabs, get: {}, post: {} } });
+    change(s.file, 'CREATE TABLE Filler (x); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 9) INSERT INTO Filler SELECT zeroblob(1048576) FROM n');
+    const size = (pages: string): number => Number(value(s.file, `SELECT (${pages}) * page_size FROM pragma_page_count, pragma_freelist_count, pragma_page_size`));
+    const bytes = size('page_count - freelist_count'), file = size('page_count');
+    const page = async (lang = 'en', roles = 'Admin'): Promise<string> => (await s.ask('?tab=database', { lang, roles })).text();
+    max = Math.ceil(bytes / 3 * 4);
+    assert.ok(!(await page()).includes('data-size-warning'), 'exactly three quarters');
+    max -= 4;
+    const [mb, most] = [Math.ceil(bytes / 1048576), Math.floor(max / 1048576)], en = await page();
+    assert.ok(en.includes(`<div>The database has ${mb} MB. A backup can be restored here up to ${most} MB. A keep time for the audit history makes it smaller.</div>`));
+    assert.ok(en.indexOf('data-size-warning') < en.indexOf('handler=DownloadBackup'));
+    assert.ok((await page('de')).includes(`Die Datenbank hat ${mb} MB. Eine Sicherung lässt sich hier bis ${most} MB einspielen.`));
+    assert.ok(!(await page('en', 'Manager')).includes('data-size-warning'));
+    // The file keeps its size when rows go, a backup does not
+    change(s.file, 'DELETE FROM Filler');
+    assert.ok(size('page_count') === file && size('freelist_count') > 9 * 1048576);
+    assert.ok(!(await page()).includes('data-size-warning'));
 });
 
 test('the download: a complete copy with its name and length, and nothing is left behind', async (t) => {

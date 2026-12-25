@@ -96,7 +96,7 @@ test('the kind of every action the app stores, about the thing it is stored with
         accounts: { User: 'Created Updated Deleted Login SignedOut SignInFailed PasswordReset PasswordResetCompleted PasswordResetRequested Suspended Unsuspended System' },
         settings: { AppSetting: 'Created Updated Deleted', ApiKey: 'Created Updated Deleted', WebhookEndpoint: 'Created Updated Deleted', Server: 'CertificateChanged', '': 'TestSent' },
         data: { '': 'Exported BackupDownloaded', Server: 'BackupRestored BackupDownloaded', InventoryItem: 'Exported', Client: 'Exported' },
-        server: { Server: 'RestartRequested NotificationsPaused NotificationsResumed ServerUpdated ValuesErased HistoryStarted HistoryGap HistoryUnprotected', '': 'Whatever' },
+        server: { Server: 'RestartRequested NotificationsPaused NotificationsResumed ServerUpdated ValuesErased HistoryStarted HistoryGap HistoryUnprotected HistoryShortened', '': 'Whatever' },
     };
     const listed = new Set<string>();
     for (const [kind, types] of Object.entries(table)) for (const [type, actions] of Object.entries(types)) for (const action of actions.split(' ')) {

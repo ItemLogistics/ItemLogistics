@@ -10,7 +10,8 @@ import { runner, type Run } from './children.ts';
 import type { Log } from './copy.ts';
 import { removeFolder, roomIn, transferFolder, type Room } from './transfer.ts';
 
-export const BACKUP_LIMIT_MS = 2 * 60_000;
+/** Long enough for a database of 4096 MB on a slow disk. */
+export const BACKUP_LIMIT_MS = 20 * 60_000;
 
 export interface BackupParts {
     readonly log: Log;
