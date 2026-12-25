@@ -34,7 +34,7 @@ const VALUES: Readonly<Record<string, string>> = {
     '/api/inventory/kit/reconcile/meta/{kitCheckoutId:int}': '/api/inventory/kit/reconcile/meta/1',
     '/api/v1/consumables/by-sku/{sku}': '/api/v1/consumables/by-sku/TIES', '/api/scan/move/{requestId}': '/api/scan/move/b3c1f0de-0000-4000-8000-000000000001',
 };
-/** An address of its own for a GET route: item 1 is a consumable, 2 a tool, 3 a kit; client, vendor and the others are 1. */
+/** An address of its own for a GET route: item 1 is a consumable, 2 a tool, 3 a kit; client, vendor, the client's machine and the others are 1. */
 export const pathOf = (pattern: string): string => VALUES[pattern] ?? pattern.replace(/\{(?:id|itemId):int\}/g, '1');
 
 /** A text every secret of the seed holds, but the key of the Public API and the sign-in of the run (secretsOf). */
@@ -76,6 +76,7 @@ export function matrixDb(t: { after(fn: () => void): void }): Seed {
     sql(file, "INSERT INTO ProductMetadata (Barcode, Source, Name, FetchedAt) VALUES ('4000000000006', 'openlibrary', 'Book', ?)", made);
     sql(file, "INSERT INTO WebhookEndpoints (Url, Events, Secret, Enabled, CreatedAt) VALUES ('http://127.0.0.1:9/hook', '*', ?, 1, ?)", `${SECRET}-hook`, made);
     for (const kind of [0, 1]) sql(file, "INSERT INTO NumberTemplates (Kind, Prefix, NextNumber, Digits) VALUES (?, 'N-', 1, 4)", kind);
+    sql(file, "INSERT INTO ClientMachines (ClientId, Name, Number, NumberKey, CreatedAt) VALUES (?, 'Office PC', 'pc-1', 'PC-1', ?)", client, made);
     addKey(file, 'matrix');
     sql(file, 'UPDATE Users SET PasswordHash = ?, SecurityStamp = ?', `${SECRET}-hash`, `${SECRET}-stamp`);
     sql(file, 'INSERT INTO PasswordResetTokens (UserId, TokenHash, ExpiresAt, CreatedAt) VALUES (1, ?, ?, ?)', `${SECRET}-reset`, ago(-1), made);

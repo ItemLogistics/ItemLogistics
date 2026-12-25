@@ -13,6 +13,8 @@ import { textOrNull, type RecordUnit } from './dto.ts';
 import { byCulture } from './item-row.ts';
 import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, pagedRows, REUSABLE, stockItem, type StockItem } from './items.ts';
 import { labelledId, locationLabel } from './location-label.ts';
+import { installedPieces, scannedMachines } from './machine-status.ts';
+import { clientMachinesByNumber, machinesLater } from './machines.ts';
 import { boxesIn, itemsWithin, locationIn, namesInside, placesAbove, type Above } from './place-tree.ts';
 import { ranked } from './search-rank.ts';
 import { checkedAt, shelvedAt } from './unit-status.ts';
@@ -172,10 +174,12 @@ function pieceRows(db: Db, pieces: readonly Unit[], above: Above): Json[] {
     return itemRows(db, items, above).map((row, i) => ({ ...(row as object), unit: byItem.get(items[i]!.id)! }));
 }
 
-/** The rows of a location's contents, each with its numbered pieces that are there: pieces. */
-const withPieces = (db: Db, items: readonly ListedItem[], there: ReadonlyMap<number, RecordUnit[]>): Json[] => itemRows(db, items, NO_PLACES).map((row, i) => {
+/** The rows of a location's contents, each with its numbered pieces that are there: pieces. more: further members of a piece, by its Id. */
+const withPieces = (
+    db: Db, items: readonly ListedItem[], there: ReadonlyMap<number, RecordUnit[]>, more: ReadonlyMap<number, object> = new Map(),
+): Json[] => itemRows(db, items, NO_PLACES).map((row, i) => {
     const pieces = there.get(items[i]!.id);
-    return pieces === undefined ? row : { ...(row as object), pieces: pieces.map((p) => ({ ...p })) };
+    return pieces === undefined ? row : { ...(row as object), pieces: pieces.map((p) => ({ ...p, ...more.get(p.id) })) };
 });
 
 /**
@@ -183,10 +187,13 @@ const withPieces = (db: Db, items: readonly ListedItem[], there: ReadonlyMap<num
  * location with this label, the client with this number, or several of them. locationGone: it is the label of a location that
  * was deleted or merged. An item found both ways is there once, by its SKU; a serial number that was removed counts only
  * when the code stands for nothing else. A UPC-A also finds the items and pieces of its EAN-13 and the other way round
- * (code-forms.ts), but only if the code as it was scanned stands for nothing at all. The contents of a location are the
+ * (code-forms.ts), but only if the code as it was scanned stands for none, and for no client or location. The contents of a location are the
  * items that have their place there, and those with single pieces that do. A check place (#9) has check, and its contents are the items in check there, each with how many pieces.
  * A location in another one (#23) has inside, the places it is in, the nearest first. One with others directly in it has boxes,
  * each with the number of its items at any depth, and itemsWithin, that number for itself.
+ * Only when machines of clients (#11) have this number there is machines, each with its client and the number of its parts. They
+ * are looked up beside the items, in either form too, so that none of the two hides the other. A
+ * piece with its own shelf that is in a machine now is still listed at that shelf, and has installed.
  */
 export function scanned(db: Db, text: string, canMove: boolean): Json {
     const code = trimNet(text);
@@ -194,10 +201,11 @@ export function scanned(db: Db, text: string, canMove: boolean): Json {
     const id = labelledId(code);
     const place = id === null ? undefined : get(db, 'SELECT "l"."Id", "l"."Name" FROM "Locations" AS "l" WHERE "l"."Id" = ?', int(id));
     const elsewhere = client !== null || place !== undefined;
+    const machines = elsewhere ? clientMachinesByNumber(db, code) : inEitherForm(code, (form) => clientMachinesByNumber(db, form));
     const itemsOf = (form: string): Json[] => {
         const bySku = itemsBySku(db, form), units = unitsBySerial(db, form);
         const found = [...itemRows(db, bySku, above), ...pieceRows(db, units.filter((u) => !u.retired && !bySku.some((i) => i.id === u.itemId)), above)];
-        return found.length > 0 || elsewhere ? found : pieceRows(db, units.filter((u) => u.retired), above);
+        return found.length > 0 || elsewhere || machines.length > 0 ? found : pieceRows(db, units.filter((u) => u.retired), above);
     };
     const location = (at: number, name: string): Json => {
         const its = { id: at, name, code: locationLabel(at) }, inside = above.get(name), boxes = boxesIn(db, at);
@@ -210,7 +218,8 @@ export function scanned(db: Db, text: string, canMove: boolean): Json {
         };
         if (!isCheckPlace(db, at)) {
             const own = shelvedAt(db, at), items = listed(db, `"i"."Location" = ? OR "i"."Id" ${IN_IDS}`, name, JSON.stringify([...own.keys()]));
-            return { ...its, contents: withPieces(db, items, own), canMove, ...nested };
+            const installed = installedPieces(db, [...own.values()].flat().map((p) => p.id), machinesLater(db), above);
+            return { ...its, contents: withPieces(db, items, own, installed), canMove, ...nested };
         }
         const held = heldAt(db, at), items = listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify([...held.keys()]));
         const contents = withPieces(db, items, checkedAt(db, at)).map((row, i) => ({ ...(row as object), inCheck: held.get(items[i]!.id)! }));
@@ -221,5 +230,6 @@ export function scanned(db: Db, text: string, canMove: boolean): Json {
         client: client === null ? null : { id: client.id, displayName: client.displayName, number: client.number },
         locationGone: id !== null && place === undefined,
         items: elsewhere ? itemsOf(code) : inEitherForm(code, itemsOf),
+        ...(machines.length === 0 ? {} : { machines: scannedMachines(db, machines) }),
     };
 }

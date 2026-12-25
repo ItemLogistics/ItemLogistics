@@ -1,0 +1,41 @@
+// Where an installed part is (#11), as a person reads it: the one text for it. The pages make the same from the member installed of
+// an answer; tests/fixtures/installed-texts.json has the cases of both.
+import type { Translate } from '../modules/texts/catalog.ts';
+import type { Whereabouts } from './machines.ts';
+import { placeText } from './place-tree.ts';
+
+/** The member installed of an answer (machine-status.ts): the machine of a record, and where that is. What has no value is left out. */
+export type Installed = {
+    /** An own machine; itemId only while it is there and has its number */
+    readonly unitId?: number;
+    readonly itemId?: number;
+    readonly clientMachineId?: number;
+    /** Laptop T14 (S/N 5CG123) */
+    readonly machine: string;
+    /** The machines that one is in, the nearest first, up to the first lost one */
+    readonly in: readonly string[];
+    /** Of the last of them all */
+    readonly state: Whereabouts['state'];
+    readonly holder?: string;
+    readonly client?: { readonly id: number; readonly name: string };
+    readonly location?: string;
+    readonly locationIn?: readonly string[];
+    /** It stays with the client who has the machine (stays in machines.ts). */
+    readonly stays: boolean;
+};
+
+/** lost: the part itself is. Then the text says only which machine it was in. */
+export function whereText(t: Translate, at: Omit<Installed, 'stays'>, lost = false): string {
+    const machine = [at.machine, ...at.in].reduceRight((outer, inner) => t('{0}, in {1}', inner, outer));
+    if (lost) return t('Last installed in {0}', machine);
+    const place = at.location === undefined ? null : placeText(t, at.location, (at.locationIn ?? []).map((name) => ({ name })));
+    switch (at.state) {
+        case 'lost': return t('Installed in {0} (lost)', machine);
+        case 'maintenance': return t('Installed in {0}, in maintenance', machine);
+        case 'check': return place === null ? t('Installed in {0}, in check', machine) : t('Installed in {0}, in check at {1}', machine, place);
+        case 'out':
+            if (at.client !== undefined) return t('Installed in {0}, with client {1}', machine, at.client.name);
+            return at.holder === undefined ? t('Installed in {0}', machine) : t('Installed in {0}, with {1}', machine, at.holder);
+        case 'free': return place === null ? t('Installed in {0}', machine) : t('Installed in {0}, {1}', machine, place);
+    }
+}

@@ -4,6 +4,9 @@
 //                                (compared here, because SQLite ignores it only for A to Z), by last, then first name; a
 //                                blank q finds nobody
 //   GET /api/clients/{id:int}    one client; no such client: 404 without a body
+//   GET /api/clients/{id:int}/machines   {client, lent}: the machines of the client (#11), and the numbered pieces of the inventory
+//                                that are out to the client with parts inside, each with these (stock/machine-status.ts); no
+//                                such client: 404 without a body
 import type { Hono } from 'hono';
 import { all, type Db } from '../../db/sqlite.ts';
 import { apiDate, empty, ok, routeInt } from '../../lib/answers.ts';
@@ -13,6 +16,7 @@ import { isBlank, trimNet, upperOrdinal } from '../../lib/dotnet-case.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import { clientById, clientRow, type ClientRow } from '../../stock/borrower.ts';
+import { clientMachinesStatus } from '../../stock/machine-status.ts';
 
 /** The clients a text finds; equal names in the order SQLite gives them. */
 export function searchClients(db: Db, query: string): ClientRow[] {
@@ -44,5 +48,13 @@ export function registerClientReadRoutes(app: Hono, db: DbAccess | null): void {
         const id = routeInt(c.req.param('id'));
         const client = id === null ? null : db!.read((d) => clientById(d, id));
         return client === null ? empty(c, 404) : ok(c, clientJson(client));
+    });
+
+    app.get('/api/clients/:id/machines', async (c) => {
+        const stop = refused(c, db, SIGNED_IN);
+        if (stop !== null) return stop;
+        const id = routeInt(c.req.param('id'));
+        const machines = id === null ? null : await db!.readPaged(async (d) => (clientById(d, id) === null ? null : clientMachinesStatus(d, id)));
+        return machines === null ? empty(c, 404) : ok(c, machines);
     });
 }

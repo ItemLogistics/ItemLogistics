@@ -1,0 +1,16 @@
+[
+  { "at": { "machine": "Laptop T14 (S/N L1)", "in": [], "state": "free", "location": "Shelf A" }, "en": "Installed in Laptop T14 (S/N L1), Shelf A", "de": "Eingebaut in Laptop T14 (S/N L1), Shelf A" },
+  { "at": { "machine": "Laptop T14 (S/N L1)", "in": [], "state": "free", "location": "Box 7", "locationIn": ["Shelf A", "Room 1"] }, "en": "Installed in Laptop T14 (S/N L1), Box 7, on Shelf A, on Room 1", "de": "Eingebaut in Laptop T14 (S/N L1), Box 7, in Shelf A, in Room 1" },
+  { "at": { "machine": "Laptop T14 (S/N L1)", "in": [], "state": "free" }, "en": "Installed in Laptop T14 (S/N L1)", "de": "Eingebaut in Laptop T14 (S/N L1)" },
+  { "at": { "machine": "Laptop T14 (S/N L1)", "in": [], "state": "out", "holder": "A. Miller", "client": { "id": 4, "name": "Ada Miller" } }, "en": "Installed in Laptop T14 (S/N L1), with client Ada Miller", "de": "Eingebaut in Laptop T14 (S/N L1), bei Kunde Ada Miller" },
+  { "at": { "machine": "Laptop T14 (S/N L1)", "in": [], "state": "out", "holder": "Sam" }, "en": "Installed in Laptop T14 (S/N L1), with Sam", "de": "Eingebaut in Laptop T14 (S/N L1), bei Sam" },
+  { "at": { "machine": "Office PC (S/N P1)", "in": [], "state": "out" }, "en": "Installed in Office PC (S/N P1)", "de": "Eingebaut in Office PC (S/N P1)" },
+  { "at": { "machine": "Laptop T14 (S/N L1)", "in": [], "state": "check", "location": "Returns" }, "en": "Installed in Laptop T14 (S/N L1), in check at Returns", "de": "Eingebaut in Laptop T14 (S/N L1), in Prüfung: Returns" },
+  { "at": { "machine": "Laptop T14 (S/N L1)", "in": [], "state": "check", "location": "Box 7", "locationIn": ["Shelf A"] }, "en": "Installed in Laptop T14 (S/N L1), in check at Box 7, on Shelf A", "de": "Eingebaut in Laptop T14 (S/N L1), in Prüfung: Box 7, in Shelf A" },
+  { "at": { "machine": "Laptop T14 (S/N L1)", "in": [], "state": "check" }, "en": "Installed in Laptop T14 (S/N L1), in check", "de": "Eingebaut in Laptop T14 (S/N L1), in Prüfung" },
+  { "at": { "machine": "Laptop T14 (S/N L1)", "in": [], "state": "maintenance" }, "en": "Installed in Laptop T14 (S/N L1), in maintenance", "de": "Eingebaut in Laptop T14 (S/N L1), in Wartung" },
+  { "at": { "machine": "Laptop T14 (S/N L1)", "in": [], "state": "lost" }, "en": "Installed in Laptop T14 (S/N L1) (lost)", "de": "Eingebaut in Laptop T14 (S/N L1) (verloren)" },
+  { "at": { "machine": "SSD <1> (S/N {0})", "in": ["Adapter (S/N A1)", "Laptop T14 (S/N L1)"], "state": "out", "holder": "{1}" }, "en": "Installed in SSD <1> (S/N {0}), in Adapter (S/N A1), in Laptop T14 (S/N L1), with {1}", "de": "Eingebaut in SSD <1> (S/N {0}), in Adapter (S/N A1), in Laptop T14 (S/N L1), bei {1}" },
+  { "at": { "machine": "SSD (S/N S1)", "in": ["Adapter (S/N A1)"], "state": "lost" }, "en": "Installed in SSD (S/N S1), in Adapter (S/N A1) (lost)", "de": "Eingebaut in SSD (S/N S1), in Adapter (S/N A1) (verloren)" },
+  { "at": { "machine": "Adapter (S/N A1)", "in": ["Laptop T14 (S/N L1)"], "state": "out", "holder": "Sam" }, "lost": true, "en": "Last installed in Adapter (S/N A1), in Laptop T14 (S/N L1)", "de": "Zuletzt eingebaut in Adapter (S/N A1), in Laptop T14 (S/N L1)" }
+]

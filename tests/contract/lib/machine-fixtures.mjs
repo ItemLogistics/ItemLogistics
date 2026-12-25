@@ -14,10 +14,12 @@ export const M = {
         // Parts that come out: one of an item each; the last two are with a client, one with others on the shelf and one without
         'button', 'part', 'out', 'shelf', 'check', 'person', 'stays', 'staysAll',
         // Machines without a number: on the shelf, lent, one of each, and none left
-        'shelved', 'given', 'where', 'numbered']),
+        'shelved', 'given', 'where', 'numbered',
+        // A machine that is lent to the client, and its parts, one of them lost
+        'loaned', 'inLoaned']),
     // The pieces of the items of these names; laptop, tower, adapter and lost are the machines
-    unit: counter(['laptop', 'tower', 'adapter', 'lost', 'disk', 'lent', 'moved', 'check', 'person', 'numbered']),
-    record: counter(['adapter', 'lost', 'lent', 'moved', 'severalAda', 'severalTower', 'button', 'part', 'out', 'shelf', 'check', 'person', 'stays', 'staysAll', 'undo', 'given', 'where', 'old']),
+    unit: counter(['laptop', 'tower', 'adapter', 'lost', 'disk', 'lent', 'moved', 'check', 'person', 'numbered', 'loaned']),
+    record: counter(['adapter', 'lost', 'lent', 'moved', 'severalAda', 'severalTower', 'button', 'part', 'out', 'shelf', 'check', 'person', 'stays', 'staysAll', 'undo', 'given', 'where', 'old', 'loaned', 'inLoaned', 'lostInLoaned']),
     // A check place of its own
     place: FIRST,
     client: FIRST,
@@ -38,7 +40,8 @@ export function setUpMachines({ dataDir }) {
         for (const [name, Quantity, counts] of [['laptop', 1], ['tower', 1], ['adapter', 1, out], ['lost', 1, { LostCount: 1 }], ['ram', 8], ['disk', 2],
             ['lent', 1, out], ['moved', 1, out], ['several', 2, { CheckedOutCount: 2 }], ['button', 2, out], ['part', 8, { CheckedOutCount: 4 }], ['out', 3, out],
             ['shelf', 3, out], ['check', 2, out], ['person', 1, out], ['stays', 8, out], ['staysAll', 1, out],
-            ['shelved', 2], ['given', 1, out], ['where', 3, { CheckedOutCount: 2 }], ['numbered', 1]]) item(M.item[name], `M ${name}`, REUSABLE, Quantity, counts);
+            ['shelved', 2], ['given', 1, out], ['where', 3, { CheckedOutCount: 2 }], ['numbered', 1],
+            ['loaned', 1, out], ['inLoaned', 4, { CheckedOutCount: 2, LostCount: 1 }]]) item(M.item[name], `M ${name}`, REUSABLE, Quantity, counts);
         item(M.item.paste, 'M paste', CONSUMABLE, 5);
         item(M.item.kit, 'M kit', KIT, 1);
         for (const name of Object.keys(M.unit))
@@ -64,5 +67,8 @@ export function setUpMachines({ dataDir }) {
         record('given');
         record('where', { Quantity: 2 });
         record('old', { InventoryItemId: M.item.ram, CheckedOutBy: 'Old PC (S/N M-old)', CheckedInAt: T2, InstalledInClientMachineId: M.oldMachine });
+        record('loaned', { CheckedOutBy: 'Mia Machine', ClientId: M.client });
+        record('inLoaned', { ...inside('loaned'), Quantity: 2 });
+        record('lostInLoaned', { InventoryItemId: M.item.inLoaned, ...inside('loaned'), IsLost: 1, CheckedInAt: T2 });
     });
 }

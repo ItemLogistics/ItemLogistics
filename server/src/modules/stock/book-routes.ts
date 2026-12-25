@@ -27,7 +27,7 @@ import { consume, restock } from '../../stock/consume.ts';
 import { recordJson } from '../../stock/dto.ts';
 import { moveItem, setUnitPlace } from '../../stock/item-location.ts';
 import { putInside } from '../../stock/locations.ts';
-import { machineText } from '../../stock/machines.ts';
+import { bookedInstalled } from '../../stock/machine-status.ts';
 import { checkIn, checkOut, linkRecord, markFound, markLost, writeOff, type Booked } from '../../stock/records.ts';
 import { reopen } from '../../stock/reopen.ts';
 import type { Texts } from '../texts/catalog.ts';
@@ -43,25 +43,24 @@ const MOVE = { itemId: 'int', locationId: 'int', unitId: 'int?' } as const;
 const PUT = { id: 'int', parentId: 'int' } as const;
 const LINK = { id: 'int', recordId: 'int' } as const;
 
-const recordOf = ({ record, item }: Booked): Json => recordJson(record, item.name);
+/** Only a record of a part in a machine (#11), or of one that came out of it, has installed, at the end. */
+const recordOf = ({ db }: StockChange, { record, item }: Booked): Json => ({ ...(recordJson(record, item.name) as object), ...bookedInstalled(db, record) });
 /**
- * Only the return of a piece that belongs to a kit has kitCheckoutId, and only that of a part from a machine (#11) installed, at the
- * end: they cannot be undone, so the page does not offer it.
+ * Only the return of a piece that belongs to a kit has kitCheckoutId. That one and the return of a part from a machine (installed)
+ * cannot be undone, so the page does not offer it.
  */
-const returnOf = ({ db }: StockChange, { record, item }: Booked): Json => {
-    const machine = machineText(db, record);
-    return { ...(recordJson(record, item.name) as object), ...(record.kitCheckoutId === null ? {} : { kitCheckoutId: record.kitCheckoutId }),
-        ...(machine === null ? {} : { installed: { machine } }) };
-};
+const returnOf = ({ db }: StockChange, { record, item }: Booked): Json => ({
+    ...(recordJson(record, item.name) as object), ...(record.kitCheckoutId === null ? {} : { kitCheckoutId: record.kitCheckoutId }), ...bookedInstalled(db, record),
+});
 
 export function registerBookRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): void {
     const route = bookingRoutes(app, db, texts, now, log);
-    route('/api/inventory/checkout', STAFF, CHECKOUT, (change, input) => recordOf(checkOut(change, input)));
+    route('/api/inventory/checkout', STAFF, CHECKOUT, (change, input) => recordOf(change, checkOut(change, input)));
     route('/api/inventory/checkin', STAFF, CHECKIN, (change, input) => returnOf(change, checkIn(change, input.recordId, input.notes, { unitId: input.unitId })));
-    route('/api/inventory/checkin/undo', STAFF, REOPEN, (change, input) => recordOf(reopen(change, input)));
-    route('/api/inventory/lost', WRITERS, RECORD, (change, input) => recordOf(markLost(change, input.recordId, input.notes)));
-    route('/api/inventory/found', WRITERS, RECORD, (change, input) => recordOf(markFound(change, input.recordId, input.notes)));
-    route('/api/inventory/writeoff', WRITERS, RECORD, (change, input) => recordOf(writeOff(change, input.recordId, input.notes)));
+    route('/api/inventory/checkin/undo', STAFF, REOPEN, (change, input) => recordOf(change, reopen(change, input)));
+    route('/api/inventory/lost', WRITERS, RECORD, (change, input) => recordOf(change, markLost(change, input.recordId, input.notes)));
+    route('/api/inventory/found', WRITERS, RECORD, (change, input) => recordOf(change, markFound(change, input.recordId, input.notes)));
+    route('/api/inventory/writeoff', WRITERS, RECORD, (change, input) => recordOf(change, writeOff(change, input.recordId, input.notes)));
     route('/api/inventory/consume', STAFF, CONSUME, (change, input) => void consume(change, input));
     route('/api/inventory/restock', WRITERS, RESTOCK, (change, input) => void restock(change, input));
     route('/api/inventory/move', STAFF, MOVE, (change, { itemId, locationId, unitId }) =>

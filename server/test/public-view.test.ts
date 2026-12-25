@@ -184,6 +184,18 @@ test('GET /Public: switched on only by "true", the public items by name, with th
     assert.match(await page(), /No items are marked as public yet\./);
 });
 
+test('GET /Public: a part in a machine (#11) counts as checked out, as if a person had it', async (t) => {
+    const file = signinDb(t);
+    setting(file, 'public.view.enabled', 'true');
+    const ram = addItem(file, 'RAM', { type: REUSABLE, quantity: 5 }), laptop = addUnit(file, addItem(file, 'Laptop', { type: REUSABLE, isPublic: false }), 'L1');
+    sql(file, "INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (?, 'Laptop (S/N L1)', 2, '2026-01-02', 0)", ram);
+    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const page = async () => (await app.request(request())).text(), lent = await page();
+    assert.match(lent, /<div>3 available<\/div>/);
+    sql(file, 'UPDATE CheckoutRecords SET InstalledInUnitId = ?', laptop);
+    assert.equal(await page(), lent);
+});
+
 test('GET /Public: a kit shows how many can be put together from its parts, which need not be public', async (t) => {
     const file = signinDb(t);
     setting(file, 'public.view.enabled', 'true');

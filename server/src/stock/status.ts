@@ -1,8 +1,10 @@
 // The status of one item (#65 step 10b, read only), as CheckoutService.GetItemStatusAsync built it for the item window,
 // the scan window and the Terminal: the item with its counts, its open and lost checkouts, a kit's lines and the kits
 // that are out, and its maintenance. The members and their order are those of ItemStatusDto. Only while something of it is in
-// check (#9) there is inCheck, the number of those pieces, and in each such record check, where it is. Only an item with numbered
-// pieces (#10) has serials, how many they are and what is there without a number, and only the status asked for one has unit.
+// check (#9) there is inCheck, the number of those pieces, and in each such record check, where it is. The same for what is in
+// a machine (#11): installed, the number of those pieces, and in each such record, also a lost one, its machine. Only an item
+// with numbered pieces (#10) has serials, how many they are and what is there without a number, and only the status asked for
+// one has unit.
 // The unit of an open record has removed: true when its number was removed since: such a record counts as one without a number.
 // Only when its place is inside another one (#23) there is locationIn, the names of the places above, the nearest first; the
 // place of a piece (unit) and that of a record in check have it in the same way.
@@ -13,6 +15,7 @@ import { marksOf, type Mark } from './check-places.ts';
 import { dateOnly, flag, intOrNull, RECORD_COLUMNS, recordRow, textOrNull, type RecordRow } from './dto.ts';
 import { availableOf, byCulture, itemById, type StockItem } from './item-row.ts';
 import { int32, isLowStock, KIT, REUSABLE, type ItemType } from './items.ts';
+import { machinesLater } from './machines.ts';
 import { nextDueDate } from './maintenance-due.ts';
 import { locationIn, placesAbove } from './place-tree.ts';
 import { markedJson, unitJson } from './unit-status.ts';
@@ -59,18 +62,19 @@ function dueDate(db: Db, item: number): string | null {
 export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: number | null = null): Json {
     const item = itemById(db, id);
     if (item === null) return null;
-    const above = placesAbove(db);
-    const unit = unitId === null ? null : unitJson(db, item, unitId, above);
+    const above = placesAbove(db), where = machinesLater(db);
+    const unit = unitId === null ? null : unitJson(db, item, unitId, above, where);
     if (unitId !== null && unit === null) return null;
     const available = availableOf(item);
     const reusable = item.type === REUSABLE, kit = item.type === KIT;
     const marks = reusable ? marksOf(db, id) : new Map<number, Mark>();
-    const asJson = (record: RecordRow): Json => markedJson(record, item, marks, above);
+    const asJson = (record: RecordRow): Json => markedJson(record, item, marks, above, where);
     const active = reusable ? records(db, item, '"r"."CheckedInAt" IS NULL AND NOT ("r"."IsLost")', '"r"."CheckedOutAt"') : [];
     const removed = new Set(active.some((r) => r.unit !== null) ? unitsOf(db, id).filter((piece) => piece.retired).map((piece) => piece.id) : []);
     const activeJson = (r: RecordRow): Json => (r.unit !== null && removed.has(r.unit.id) ? { ...(asJson(r) as object), unit: { ...r.unit, removed: true } } : asJson(r));
     const serials = pieceCounts(db, item);
     const inCheck = active.reduce((sum, r) => sum + (marks.has(r.id) ? r.quantity : 0), 0);
+    const installed = active.reduce((sum, r) => sum + (r.installedIn === null ? 0 : r.quantity), 0);
     return {
         id: item.id, name: item.name, sku: item.sku, location: item.location, itemType: typeJson(item.type, as),
         quantity: item.quantity, availableQuantity: available, checkedOutCount: item.checkedOut, lostCount: item.lost,
@@ -87,6 +91,7 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: nu
         outForMaintenanceCount: item.maintenance, nextMaintenanceDue: dueDate(db, item.id),
         maintenanceOut: get(db, 'SELECT 1 FROM "MaintenanceVisits" AS "v" WHERE "v"."InventoryItemId" = ? AND "v"."ReturnedAt" IS NULL LIMIT 1', int(item.id)) !== undefined,
         ...(inCheck === 0 ? {} : { inCheck }),
+        ...(installed === 0 ? {} : { installed }),
         ...(serials === null ? {} : { serials: { ...serials } }),
         ...(unit === null ? {} : { unit }),
         ...locationIn(above, item.location),

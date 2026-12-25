@@ -47,7 +47,7 @@ export const namesInside = (above: Above, fits: (name: string) => boolean): stri
     [...above].filter(([, places]) => places.some((p) => fits(p.name))).map(([name]) => name);
 
 /** A place as a person reads it, with every place it is in: "Box 3, on Box 7, on Shelf A". */
-export const placeText = (t: Translate, name: string, above: readonly Place[]): string =>
+export const placeText = (t: Translate, name: string, above: readonly Pick<Place, 'name'>[]): string =>
     [name, ...above.map((p) => p.name)].reduceRight((outer, inner) => t('{0}, on {1}', inner, outer));
 
 /** The Ids of a location and of everything in it, at any depth. */

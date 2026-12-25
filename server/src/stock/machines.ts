@@ -14,7 +14,7 @@ import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
 import { efTicks } from '../lib/zone.ts';
 import { displayName } from '../modules/dashboard/summary.ts';
 import { inCheckOf, MARK_COLUMNS, markJoin } from './check-places.ts';
-import { flag, intOrNull, linkOf, textOrNull, type MachineRef, type RecordRow, type RecordUnit } from './dto.ts';
+import { flag, intOrNull, linkOf, RECORD_COLUMNS, recordRow, textOrNull, type MachineRef, type RecordRow, type RecordUnit } from './dto.ts';
 import { byCulture, itemById } from './item-row.ts';
 import { Availability, int32, ITEM_COLUMNS, stockItem } from './items.ts';
 import { canBeThere, itemText, lastBack, openRecordOf, serialKey, unitById, type Unit } from './units.ts';
@@ -244,6 +244,12 @@ export function machineIndex(db: Db): Where {
     return (ref) => (ref.kind === 'own' && !own.has(ref.id) ? whereIs(db, ref) : follow(own, (id) => clients.get(id), ref));
 }
 
+/** machineIndex for an answer that may not need it: the machines are read when the first one is asked for. */
+export function machinesLater(db: Db): Where {
+    let read: Where | null = null;
+    return (ref) => (read ??= machineIndex(db))(ref);
+}
+
 /** Where a machine is, or was at some moment. */
 export type Where = (ref: MachineRef) => Whereabouts;
 
@@ -306,6 +312,16 @@ export function partCount(db: Db, ref: MachineRef): number {
     const { installed, lost } = countsIn(db, ref);
     return installed + lost;
 }
+
+/** partCount for the numbered pieces of an item, by their Id; one with nothing inside is not in it. */
+export const partCounts = (db: Db, item: number): Map<number, number> => new Map(all(db, `SELECT "r"."InstalledInUnitId", sum("r"."Quantity") AS "Parts"
+    FROM "CheckoutRecords" AS "r" INNER JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."InstalledInUnitId"
+    WHERE "u"."InventoryItemId" = ? AND ${INSIDE} GROUP BY "r"."InstalledInUnitId"`, int(item))
+    .map((r) => [int32(r['InstalledInUnitId'], 'InstalledInUnitId'), int32(r['Parts'], 'Quantity')]));
+
+/** The records by which numbered pieces are installed now, of those of these Ids that are. */
+export const installedRecords = (db: Db, units: readonly number[]): RecordRow[] => (units.length === 0 ? [] : all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
+    WHERE "r"."UnitId" IN (SELECT "value" FROM json_each(?)) AND ${INSTALLED} ORDER BY "r"."Id"`, JSON.stringify(units)).map(recordRow));
 
 /** The numbered pieces that are out to a client and have something inside, with their names. */
 export const filledWith = (db: Db, clientId: number): Machine[] =>
