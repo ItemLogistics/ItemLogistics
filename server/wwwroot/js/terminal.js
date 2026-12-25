@@ -181,7 +181,7 @@ window.termPickLocation = function () { if (listed.location) scans.on() ? scans.
 window.termPickClient = function () { if (listed.client) scans.on() ? scans.take(Promise.resolve(listed.client), listed.client.displayName, { chosen: true }) : takeClient(listed.client, ++lookupNo, listed.before); };
 window.termPickMachine = function (id) {
     var found = (listed.items || []).find(function (r) { return r.machine && r.machine.id === id; });
-    if (found) lookUp(Promise.resolve(found), found.machine.name);
+    if (found) scans.on() ? scans.take(Promise.resolve(found), found.machine.name, { chosen: true }) : lookUp(Promise.resolve(found), found.machine.name);
 };
 
 // ── The client everything is booked on ────────────────────────────

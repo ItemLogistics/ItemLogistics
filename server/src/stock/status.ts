@@ -5,7 +5,7 @@
 // a machine (#11): installed, the number of those pieces, and in each such record, also a lost one, its machine. Only an item
 // with numbered pieces (#10) has serials, how many they are and what is there without a number, and only the status asked for
 // one has unit.
-// The unit of an open record has removed: true when its number was removed since: such a record counts as one without a number.
+// The unit of an open or lost record has removed: true when its number was removed since: such a record counts as one without a number.
 // Only when its place is inside another one (#23) there is locationIn, the names of the places above, the nearest first; the
 // place of a piece (unit) and that of a record in check have it in the same way.
 import { all, get, int, type Db } from '../db/sqlite.ts';
@@ -70,8 +70,9 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: nu
     const marks = reusable ? marksOf(db, id) : new Map<number, Mark>();
     const asJson = (record: RecordRow): Json => markedJson(record, item, marks, above, where);
     const active = reusable ? records(db, item, '"r"."CheckedInAt" IS NULL AND NOT ("r"."IsLost")', '"r"."CheckedOutAt"') : [];
-    const removed = new Set(active.some((r) => r.unit !== null) ? unitsOf(db, id).filter((piece) => piece.retired).map((piece) => piece.id) : []);
-    const activeJson = (r: RecordRow): Json => (r.unit !== null && removed.has(r.unit.id) ? { ...(asJson(r) as object), unit: { ...r.unit, removed: true } } : asJson(r));
+    const lost = reusable ? records(db, item, '"r"."IsLost"', '"r"."CheckedInAt"') : [];
+    const removed = new Set([...active, ...lost].some((r) => r.unit !== null) ? unitsOf(db, id).filter((piece) => piece.retired).map((piece) => piece.id) : []);
+    const statusJson = (r: RecordRow): Json => (r.unit !== null && removed.has(r.unit.id) ? { ...(asJson(r) as object), unit: { ...r.unit, removed: true } } : asJson(r));
     const serials = pieceCounts(db, item);
     const inCheck = active.reduce((sum, r) => sum + (marks.has(r.id) ? r.quantity : 0), 0);
     const installed = active.reduce((sum, r) => sum + (r.installedIn === null ? 0 : r.quantity), 0);
@@ -80,8 +81,8 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: nu
         quantity: item.quantity, availableQuantity: available, checkedOutCount: item.checkedOut, lostCount: item.lost,
         isLowStock: isLowStock(item, available), minimumQuantity: item.minimum, scanWarning: item.scanWarning,
         description: item.description,
-        activeCheckouts: active.map(activeJson),
-        lostCheckouts: reusable ? records(db, item, '"r"."IsLost"', '"r"."CheckedInAt"').map(asJson) : [],
+        activeCheckouts: active.map(statusJson),
+        lostCheckouts: lost.map(statusJson),
         expiryDate: item.expiryDate, categoryName: item.category?.name ?? null, categoryColor: item.category?.color ?? null,
         tags: item.tags.map((t) => ({ id: t.id, name: t.name })),
         metadataImageUrl: item.product?.imageUrl ?? null, metadataBrand: item.product?.brand ?? null,

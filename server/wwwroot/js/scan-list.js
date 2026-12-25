@@ -50,8 +50,8 @@
         var undoBox = h('div', { class: 'alert alert-secondary d-flex align-items-center justify-content-between gap-2 py-2 px-3 d-none', role: 'status' },
             h('span', null, t('The list was emptied.')), h('button', { type: 'button', class: look.btn + ' px-3', 'data-act': 'undo' }, t('Undo')));
         var rowsBox = h('div');
-        var placeName = h('div', { class: 'flex-grow-1 text-break' });
-        var placeBar = h('div', { class: 'alert alert-primary d-flex align-items-center gap-2 py-2 px-3 fs-5 d-none' }, icon('bi-geo-alt-fill'), placeName,
+        var placeName = h('div', { class: 'flex-grow-1 text-break' }), placeIcon = icon('bi-geo-alt-fill');    // a shelf, or a machine (#11)
+        var placeBar = h('div', { class: 'alert alert-primary d-flex align-items-center gap-2 py-2 px-3 fs-5 d-none' }, placeIcon, placeName,
             h('button', { type: 'button', class: look.close, 'data-act': 'unplace', title: t('Remove'), 'aria-label': t('Remove') }, icon('bi-x-lg')));
         var who = h('input', { type: 'text', class: look.input, placeholder: t('Name, customer number or shelf label…'), 'aria-label': t('Where to'), autocomplete: 'off' });
         var whoId = h('input', { type: 'hidden' });
@@ -175,10 +175,11 @@
         // typing: the field already shows what was typed
         function setTarget(next, typing) {
             target = next;
-            var place = target && target.place;
+            var machine = target && target.machine, place = target && target.place || machine;
             placeBar.classList.toggle('d-none', !place);
             personBox.classList.toggle('d-none', !!place);
-            placeName.textContent = place ? place.name : '';
+            placeIcon.className = machine ? 'bi bi-pc-display' : 'bi bi-geo-alt-fill';
+            placeName.textContent = machine ? scanMachines.title(machine) : place ? place.name : '';
             if (!typing) {
                 who.value = target && target.person ? target.person : '';
                 whoId.value = target && target.clientId ? target.clientId : '';    // a client stays a client when a scan is put back
@@ -190,7 +191,7 @@
         function changed() {
             requestId = newId();
             refused = null;
-            rows.forEach(function (row) { row.error = null; if (!row.recordId && !row.item.unit && !(target && target.place && target.place.check)) row.recordId = null; });    // 0, from the shelf: only into check, or a numbered piece
+            rows.forEach(function (row) { row.error = null; if (!row.recordId && !core.takesShelf(row, target)) row.recordId = null; });
             draw();
         }
 
@@ -335,7 +336,6 @@
         }
 
         function signedOut() { return t('You have been signed out. Nothing was saved.'); }
-
         // Another account signed in on this device meanwhile (in another tab): the list is not its own, and stays as it is
         function otherAccount() { return t('This list belongs to another sign-in. Sign in as {0} to send or discard it.', accountName); }
         function accountHeader() { return account ? { 'X-Scan-Account': account } : {}; }

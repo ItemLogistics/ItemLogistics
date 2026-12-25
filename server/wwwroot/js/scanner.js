@@ -346,7 +346,8 @@ window.pickListedLocation = function () { if (listed.location) listOn() ? scans.
 window.pickListedClient = function () { if (listed.client) listOn() ? scans.take(Promise.resolve(listed.client), listed.client.displayName, { chosen: true }) : takeClient(listed.client, ++lookupNo, listed.before); };
 window.pickListedMachine = function (id) {
     var found = (listed.items || []).find(function (r) { return r.machine && r.machine.id === id; });
-    if (found) lookUp(t('Loading…'), found.machine.name, function () { return Promise.resolve(found); });
+    if (found && listOn()) scans.take(Promise.resolve(found), found.machine.name, { chosen: true });
+    else if (found) lookUp(t('Loading…'), found.machine.name, function () { return Promise.resolve(found); });
 };
 
 function showPickDialog(results, query, before) {

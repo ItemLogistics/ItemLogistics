@@ -190,7 +190,7 @@ window.scanSeveral = function (box, look, page) {
 
     // A code the camera counted: when, and whether it is known once it is looked up. A later count of it wins in lately.
     function count(code, find) {
-        var known = find.then(function (f) { return !!f && !f.length && !!(f.id || f.displayName || f.contents); }, function () { return false; });
+        var known = find.then(function (f) { return !!f && !f.length && !!(f.id || f.displayName || f.contents || f.machine); }, function () { return false; });
         lately.delete(code);
         var item = find.then(function (f) { return f && f.id && !f.displayName && !f.contents ? { id: f.id, piece: hasNumber(f) } : null; }, function () { return null; });
         var seen = { code: code, at: Date.now(), known: known, item: item };
@@ -353,11 +353,11 @@ window.scanSeveral = function (box, look, page) {
                 else if (taken && from.camera && found.serials && !found.unit) from.seen.list = booked;
             }
             else if (found && found.length) { if (found[0].similar) several = t('No item found.'); page.pick(found, query || ''); choosing = { names: query, message: several }; problem(query, several, 'warning'); return; }
+            else if (found && found.machine) { problem(null, scanMachines.noRow(found.machine), 'warning'); page.clear(); return; }
             else if (from.camera) { hold(query, from.frame, from.near, from.format); return; }
             else throw t('No item found.');
             if (taken) drop(function (l) { return quiet(l) && l.names.join() === query; });
-            sound(taken ? 'ok' : 'bad');
-            page.clear();
+            sound(taken ? 'ok' : 'bad'); page.clear();
             if (taken && first && first.id !== found.id && !found.check && !told) { told = true; say(t('To move {0} itself, tap “{1}” first.', first.name, t('One at a time'))); }
         }).catch(function (msg) { problem(from.code || query, typeof msg === 'string' ? msg : t('Action failed.'), 'danger'); })
             .then(function () { wait(-1); });
@@ -375,7 +375,7 @@ window.scanSeveral = function (box, look, page) {
         function own(n) { if (decided(n) && was && page.picked.get() === was) page.picked.set(null); }
         for (var i = 0; i <= early.length; i++) if (early[i] !== ' ') codes.push(early.slice(i) + text);
         take(Promise.all(codes.map(function (c) {
-            return apiGet('/api/scan?code=' + encodeURIComponent(c)).then(function (found) { return (found.client || found.location || found.locationGone || found.items.length) && JSON.stringify(found); });
+            return apiGet('/api/scan?code=' + encodeURIComponent(c)).then(function (found) { return (found.client || found.location || found.locationGone || found.items.length || (found.machines || []).length) && JSON.stringify(found); });
         })).then(function (known) {
             // With a zero in front a maker's code of 12 digits is the same code: then the zero is one of its keys
             var those = codes.filter(function (c, i) { return known[i] && known[codes.indexOf('0' + c)] !== known[i]; });
