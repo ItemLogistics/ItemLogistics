@@ -9,7 +9,7 @@ import { plain, whole } from './scan-page.mjs';
 const page = { console, navigator: { languages: ['en'] }, document: { documentElement: { lang: 'en' } } };
 page.window = page;
 vm.createContext(page);
-for (const name of ['i18n.js', 'location-card.js', 'scan-pieces.js', 'scan-list-core.js'])
+for (const name of ['i18n.js', 'location-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
     vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
 const { meaning, request, buttonText, count } = page.scanListCore, { same, title, lower } = page.scanPieces;
 

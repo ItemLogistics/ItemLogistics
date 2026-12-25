@@ -19,18 +19,23 @@ window.scanPieces = (function () {
         return !(unit.history || []).some(function (r) { return Date.parse(r.checkedInAt) >= since; });
     }
     function choice(group) {
-        return { id: group.id, ids: group.ids, check: group.check, checkedOutBy: group.checkedOutBy, checkedOutAt: group.checkedOutAt, jobNumber: group.jobNumber, quantity: 1,
-            label: group.check ? t('It was in check at {0}', checkPlace(group) || '-') : t('This is the one from {0}', group.checkedOutBy) };
+        return { id: group.id, ids: group.ids, check: group.check, installed: group.installed, checkedOutBy: group.checkedOutBy, checkedOutAt: group.checkedOutAt, jobNumber: group.jobNumber, quantity: 1,
+            label: group.check ? t('It was in check at {0}', checkPlace(group) || '-') : t('This is the one from {0}', group.installed ? group.installed.machine : group.checkedOutBy) };
     }
+    // Parts that stay with a client in a machine (#11): they are out for years, so a row means them only when they are chosen
+    function stays(group) { return !!group.installed && group.installed.stays; }
+    // The checkouts to choose from: several, or one that is taken only so
+    function offered(ask) { return ask.length > 1 || ask.some(stays) ? ask : null; }
 
-    // It comes back from this checkout, or from the check: into check, or to its place, which a shelf changes for it alone
+    // It comes back from this checkout, out of a machine, or from the check: into check, or to its place, which a shelf changes for it alone
     function back(item, record, place) {
         if (place && place.check) return { kind: 'check', record: record,
-            text: record.check ? t('Put into check') : t('Return from {0}, then into check', record.checkedOutBy),
+            text: record.check ? t('Put into check') : record.installed ? t('Take out of {0}, then into check', record.installed.machine) : t('Return from {0}, then into check', record.checkedOutBy),
             problem: record.check && record.check.id === place.id ? t('{0} is already in check at {1}.', title(item), place.name) : null };
         var home = item.unit.location, other = place && home !== place.name;
         return { kind: 'return', record: record,
             text: record.check ? (other ? t('Check finished. Usual place becomes {0}', place.name) : home ? t('Check finished. Usual place stays {0}', home) : t('OK, back to stock'))
+                : record.installed ? scanMachines.outOf(record, other ? place.name : '')
                 : other ? t('Return from {0}. Usual place becomes {1}', record.checkedOutBy, place.name) : t('Return from {0}', record.checkedOutBy) };
     }
 
@@ -67,30 +72,34 @@ window.scanPieces = (function () {
         if (shelf) ask.push(shelf);
         var chosen = row.recordId === null || row.recordId === undefined ? null
             : ask.find(function (g) { return g.id === row.recordId || !!g.ids && g.ids.indexOf(row.recordId) >= 0; }) || null;
-        if (!chosen) chosen = shelf ? (unit.maybeOut ? null : shelf) : ask.length === 1 ? ask[0] : null;
+        var coming = ask.filter(function (g) { return g !== shelf && !stays(g); });
+        if (!chosen) chosen = shelf ? (unit.maybeOut && coming.length ? null : shelf) : coming.length === 1 ? coming[0] : null;
         var m = !chosen ? { kind: place && place.check ? 'check' : 'return', record: null, question: true,
                 problem: t('Some pieces of {0} are out without a serial number. Choose where S/N {1} was.', item.name, unit.serialNumber) }
             : chosen === shelf ? fromShelf(item, shelf, place) : back(item, chosen, place);
         m.record = chosen;
-        m.ask = ask.length > 1 ? ask : null;
+        m.ask = offered(ask);
         return m;
     }
 
     // A box often has the label of its item and the sticker of its serial number, and a scanner reads both. What the rows by
     // SKU have more than there are without a number was meant by the pieces of the item in the list: that many fewer
     // (row.less), and none at 0. Counted again at every change, as "Where to" is often filled in last: a person can only
-    // get what is there, a return may also bring what is out without a number.
+    // get what is there, a return may also bring what is out without a number, but not the parts in machines the row does not mean.
+    // row.free: how many free pieces of its item are in the list (isThere in scan-machines.js).
     function lower(rows, target) {
         rows.forEach(function (row) {
+            if (row.item.unit) row.free = rows.filter(function (r) { return r.item.id === row.item.id && !!r.item.unit && r.item.unit.state === 'free'; }).length;
             var item = row.item, less = row.less || 0, all = row.quantity + less;
             if (item.unit || !item.serials && !less) return;
             var pieces = rows.filter(function (r) { return r.item.unit && r.item.id === item.id; }).length;
-            var most = !item.serials ? all : item.serials.withoutNumber + (target && target.person ? 0 : item.serials.outWithout);
+            var most = !item.serials ? all : item.serials.withoutNumber + (target && target.person ? 0
+                : item.serials.outWithout - (item.installed ? scanMachines.apart(row, target && target.machine) : 0));
             row.less = Math.min(pieces, Math.max(0, all - most));
             row.quantity = all - row.less;
         });
     }
     function lessText(row) { return row.less ? t('Less by {0}: in the list by serial number.', row.less) : ''; }
 
-    return { title: title, same: same, fits: fits, notThere: notThere, meaning: meaning, lower: lower, lessText: lessText };
+    return { title: title, same: same, fits: fits, choice: choice, stays: stays, offered: offered, notThere: notThere, meaning: meaning, lower: lower, lessText: lessText };
 }());

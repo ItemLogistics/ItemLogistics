@@ -85,6 +85,10 @@ test('the status of an item: serials at the end, and the piece in each of its re
     assert.deepEqual([after.serials.outWithout, after.activeCheckouts.map((r: any) => r.unit)], [2, [{ id: ids.out, serialNumber: 'FXC' }, { id: ids.check, serialNumber: 'C3', removed: true }, undefined]]);
     write(s.file, ['UPDATE ItemUnits SET RetiredAt = NULL WHERE Id = ?', ids.check]);
     assert.deepEqual(s.status(1), status);
+    // The same for a lost one: the window "Scan several" counts the free pieces from both
+    write(s.file, ['UPDATE ItemUnits SET RetiredAt = ? WHERE Id = ?', AT, ids.lost]);
+    assert.deepEqual(s.status(1).lostCheckouts[0].unit, { id: ids.lost, serialNumber: 'D4', removed: true });
+    write(s.file, ['UPDATE ItemUnits SET RetiredAt = NULL WHERE Id = ?', ids.lost]);
 
     s.item(2, { Quantity: 3 });
     const before = Object.keys(s.status(2));
