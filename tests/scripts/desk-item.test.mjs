@@ -41,7 +41,7 @@ test('a scan in the middle of which the window of an item opened, or that came r
 });
 
 test('a scan into a field of the view: the field gets back what it had, its Enter books nothing, and the code is dealt with', async () => {
-    for (const view of ['window', 'panel']) for (const id of ['co-qty', 'co-notes', 'adjust-qty', 'kit-co-qty', 'ci-notes-7', 'found-notes-7']) {
+    for (const view of ['window', 'panel']) for (const id of ['co-qty', 'co-notes', 'adjust-qty', 'kit-co-qty', 'ci-notes-7', 'found-notes-7', 'take-qty-7']) {
         const page = desk({ BBBB: [20, item(2)], 'K-1': [20, { client: { id: 5, displayName: 'Ada' } }] }, { view });
         page.openItemModal(1);
         await page.wait(1000);

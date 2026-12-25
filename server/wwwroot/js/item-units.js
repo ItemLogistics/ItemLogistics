@@ -64,8 +64,9 @@
         const rows = isAll ? pieces : pieces.slice(0, FIRST);
         section().innerHTML = `<h3>${t('Serial numbers')}</h3>` + rows.map(u => `<div class="il-out" data-piece="${u.id}"><div class="il-out-say">
             <p><b>${esc(serialText({ unit: u }))}</b> <span data-state="${u.state}">${unitState(u)}</span>
-                ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(placeText(u) || t('no location yet'))}</span></p>
-            ${u.state === 'free' && _canBook && s.availableQuantity > 0 ? `<div class="il-out-do"><button type="button" class="btn il-btn" data-choose="${u.id}">${t('Check Out')}</button></div>` : ''}</div></div>`).join('') +
+                ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(usualPlace(u))}</span></p>
+            ${u.state === 'free' && _canBook && s.availableQuantity > 0 ? `<div class="il-out-do"><button type="button" class="btn il-btn" data-choose="${u.id}">${t('Check Out')}</button></div>` : ''}</div>
+            ${u.parts ? `<button type="button" class="btn btn-link px-0" data-parts="${u.id}" aria-expanded="false">${tn(u.parts, '{0} part', '{0} parts')}</button>` : ''}</div>`).join('') +
             (rows.length < pieces.length ? `<button type="button" class="btn btn-link px-0" data-all>${t('Show all {0}', pieces.length)}</button>` : '') +
             (units.outWithout > 0 ? `<p class="text-muted mt-2" data-without>${tn(units.outWithout, '{0} piece is out without a serial number.', '{0} pieces are out without a serial number.')}</p>` : '');
         section().classList.remove('d-none');
@@ -75,11 +76,28 @@
             form().scrollIntoView({ block: 'nearest' });
             if (window.matchMedia('(pointer: fine)').matches) document.getElementById('co-by').focus(); else itemView.el.focus({ preventScroll: true });
         }));
+        section().querySelectorAll('[data-parts]').forEach(button => button.addEventListener('click', () => showParts(s.id, button)));
         section().querySelector('[data-all]')?.addEventListener('click', () => {
             isAll = true;
             showList(s, units);
             (section().querySelectorAll('[data-piece]')[FIRST].querySelector('button') || itemView.el).focus();
         });
+    }
+
+    // What is in a filled piece, below it; pressed again it is hidden
+    async function showParts(id, button) {
+        const isOpen = button.getAttribute('aria-expanded') === 'true';
+        button.parentElement.querySelector('.il-inside')?.remove();
+        button.setAttribute('aria-expanded', String(!isOpen));
+        if (isOpen) return;
+        try {
+            const { unit } = await itemStatus(id, { id: button.dataset.parts });
+            if (!button.isConnected || button.getAttribute('aria-expanded') !== 'true' || button.parentElement.querySelector('.il-inside')) return;
+            button.after(insideList(unit?.inside || [], { row: 'btn il-btn', open: (part, piece) => openItemModal(part, piece && { unit: piece }) }));
+        } catch (msg) {
+            button.setAttribute('aria-expanded', 'false');
+            if (id === _currentItemId) showAlert('modal-alert', msg, 'danger');
+        }
     }
 
     // ── The piece in the form that hands out ──
@@ -362,7 +380,7 @@
         if (offers.length && w.item.availableQuantity > 0) offers.unshift(button('shelf', t('It was on the shelf')));
         return `<div class="il-out" data-piece="${u.id}"><div class="il-out-say">
             <p><b>${name}</b> <span data-state="${u.state}">${unitState(u)}</span>
-                ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(placeText(u) || t('no location yet'))}</span></p>
+                ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(usualPlace(u))}</span></p>
             ${open ? '' : `<div class="il-out-do">
                 <button type="button" class="btn il-btn il-btn-sq" data-act="rename" title="${t('Edit')}" aria-label="${t('Edit')}: ${name}"><i class="bi bi-pencil"></i></button>
                 ${u.state === 'free' ? `<button type="button" class="btn il-btn il-btn-sq" data-act="remove" title="${t('Remove')}" aria-label="${esc(t('Remove {0}', serialText({ unit: u })))}"><i class="bi bi-x-lg"></i></button>` : ''}</div>`}</div>

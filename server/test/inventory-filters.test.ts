@@ -222,10 +222,12 @@ test('the chips: the chosen one is marked and leads back, three show only while 
     const { query, list } = await read(plain, '');
     for (const [modules, there] of [[MODULES, true], [allOn('kits'), false]] as const)
         assert.equal(join([...inventoryBody(context({ user: {}, modules }), { query, list, canWrite: true })]).toString().includes('type=kit'), there);
-    // Nothing is in a machine: no chip, unless the address asks for it
-    const words = async (address: string) => { const found = await read(plain, address); return join([...inventoryBody(context({ user: {} }), { ...found, canWrite: true })]).toString(); };
-    assert.doesNotMatch(await words(''), /Installed|state=inst/);
-    assert.match(await words('?state=inst'), /<a class="il-chip" href="\/Inventory" data-keep-search aria-current="true">Installed 0<\/a>/);
+    // Nothing is in a machine: no chip, unless the address asks for it. The view of an item on the same page has the word for its figure
+    const page = async (address: string) => { const found = await read(plain, address); return join([...inventoryBody(context({ user: {} }), { ...found, canWrite: true })]).toString(); };
+    const none = await page('');
+    assert.match(none, /<a class="il-chip" href="\/Inventory\?state=out"/);
+    assert.doesNotMatch(none, />Installed \d|state=inst/);
+    assert.match(await page('?state=inst'), /<a class="il-chip" href="\/Inventory" data-keep-search aria-current="true">Installed 0<\/a>/);
 });
 
 test('every ?sort=, both ways: numbers by value, nothing at the end, the same by name', async (t) => {

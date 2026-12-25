@@ -200,14 +200,26 @@ function bookRecord(action, recordId, field, done, failed) {
     }, { lock: `record ${recordId}`, once: true });
 }
 
-// A return, with "Undo" (check-in-undo.js)
+// A return, with "Undo" (check-in-undo.js). A part comes out of its machine with the same button, without it
 function handleCheckIn(recordId, check) {
+    const part = _currentItemData.activeCheckouts?.find(c => c.id === recordId && c.installed);
+    if (part) return takePart(part);
     return forItem(`checkin ${recordId}`, async item => {
         const typed = (document.getElementById('ci-notes-' + recordId)?.value || '').trim(), { name, activeCheckouts } = _currentItemData;
         const before = activeCheckouts?.find(c => c.id === recordId)?.notes, res = await bookItem('checkin', { recordId, notes: typed });
         if (res.success) await item.done(check ? t('Back in stock.') : t('Checked in successfully.'), undoOffer(res.answer, { name, check, typed, before }));
         else item.failed(res.error || t('Check in failed.'));
     }, { lock: `record ${recordId}`, once: true });
+}
+function takePart(record) {
+    return takeOut(record, {
+        at: document.querySelector(`#active-checkouts-list [data-record="${record.id}"]`), look: { go: 'btn il-btn il-btn-go', btn: 'btn il-btn' },
+        notes: (document.getElementById('ci-notes-' + record.id)?.value || '').trim(),
+        book: (url, body) => forItem(`checkin ${record.id}`, async item => {
+            try { await sendBooking(url, body); } catch (msg) { item.failed(msg || t('Action failed.')); return; }
+            await item.done(t('Taken out.'));
+        }, { lock: `record ${record.id}`, once: true })
+    });
 }
 function handleMarkLost(recordId) {
     if (!confirm(t('Mark this item as lost?'))) return;

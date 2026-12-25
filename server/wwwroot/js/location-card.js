@@ -9,13 +9,14 @@ window.placeText = function (at) {
 window.checkPlace = function (record) { return placeText({ location: record.check.name, locationIn: record.check.locationIn }); };
 // Who has the pieces of a checkout, and what the button beside it says.
 window.holderText = function (record) {
-    return !record.check ? record.checkedOutBy : record.check.name ? t('In check: {0}', checkPlace(record)) : t('In check');
+    return record.installed ? whereText(record) : !record.check ? record.checkedOutBy : record.check.name ? t('In check: {0}', checkPlace(record)) : t('In check');
 };
-window.returnText = function (record) { return record.check ? t('OK, back to stock') : t('Check In'); };
-// What is with people, without the pieces in check, and the line under the numbers that names those.
-window.outCount = function (item) { return item.checkedOutCount - (item.inCheck || 0); };
+window.returnText = function (record) { return record.installed ? t('Take Out') : record.check ? t('OK, back to stock') : t('Check In'); };
+// What is with people, without the pieces in check and in machines (#11), and the lines under the numbers that name those.
+window.outCount = function (item) { return item.checkedOutCount - (item.inCheck || 0) - (item.installed || 0); };
 window.checkLine = function (item) {
-    return item.inCheck ? '<div class="col-12 w-100 text-muted small" data-in-check>' + t('In check: {0}', item.inCheck) + '</div>' : '';
+    return (item.inCheck ? '<div class="col-12 w-100 text-muted small" data-in-check>' + t('In check: {0}', item.inCheck) + '</div>' : '') +
+        (item.installed ? '<div class="col-12 w-100 text-muted small" data-installed>' + t('Installed: {0}', item.installed) + '</div>' : '');
 };
 
 // What the Terminal and the scan window show for a scanned location label: its name, what is in it (a check place: what is in
@@ -25,17 +26,19 @@ window.checkLine = function (item) {
 // was moved. on.failed(message): not done. on.scans: "Scan several" of the page (scan-several.js), if it has it.
 // on.box: the location scanned directly before, for the offer to put it here, and what that offer and the list of boxes need (box-card.js).
 window.showLocationCard = function (box, location, item, look, on) {
-    var unit = item && item.unit, place = unit ? unit.location : item && item.location;
-    var isHere = item && !location.check && place === location.name, isOut = unit ? unit.state === 'out' : item && outCount(item) > 0;
+    var unit = item && item.unit, place = unit ? unit.location : item && item.location, isPart = !!unit && unit.state === 'installed';
+    var isHere = item && !isPart && !location.check && place === location.name, isOut = unit ? unit.state === 'out' : item && outCount(item) > 0;
+    var isIn = unit ? isPart : item && item.installed > 0;
     var name = item && escHtml(unit ? item.name + ' (' + serialText(item) + ')' : item.name);
     var offer = '';
     if (isHere) {
         offer = '<div class="alert alert-info py-2 px-3 mb-3">' + t('{0} is already here.', name) + '</div>';
-    } else if (item && location.canMove && !location.check && !(unit && unit.state === 'removed')) {
+    } else if (item && location.canMove && !location.check && !(unit && unit.state === 'removed') && !(isPart && place === location.name)) {
         offer = '<div class="alert alert-primary py-2 px-3 mb-3">' +
             '<div><span class="fw-semibold">' + name + '</span> ' +
-            '<span class="small">(' + (place ? t('now: {0}', escHtml(placeText(unit || item))) : t('no location yet')) + ')</span></div>' +
-            (isOut ? '<div class="small">' + t('This changes its usual place. What is checked out stays checked out.') + '</div>' : '') +
+            '<span class="small">(' + (isPart ? t('now: {0}', escHtml(whereText(unit.record))) : place ? t('now: {0}', escHtml(placeText(unit || item))) : t('no location yet')) + ')</span></div>' +
+            (isIn ? '<div class="small">' + t('This changes its usual place. What is checked out or installed stays where it is.') + '</div>' :
+                isOut ? '<div class="small">' + t('This changes its usual place. What is checked out stays checked out.') + '</div>' : '') +
             '<button type="button" class="' + look.move + ' mt-2" data-move><i class="bi bi-geo-alt me-1"></i>' +
             t('Move to {0}', escHtml(location.name)) + '</button></div>';
     }
@@ -44,11 +47,12 @@ window.showLocationCard = function (box, location, item, look, on) {
     var home = location.contents.filter(function (r) { return single.indexOf(r) < 0; });
     var pieces = [].concat.apply([], single.map(function (r) { return r.pieces.map(function (piece) { return { id: r.id, name: r.name, unit: piece }; }); }));
     var pieceRows = pieces.map(function (r, i) {
-        return '<button type="button" class="' + look.row + '" data-piece="' + i + '"><span class="fw-semibold">' + escHtml(r.name) + '</span><span class="ms-2">' + escHtml(serialText(r)) + '</span></button>';
+        return '<button type="button" class="' + look.row + '" data-piece="' + i + '"><span class="fw-semibold">' + escHtml(r.name) + '</span><span class="ms-2">' + escHtml(serialText(r)) + '</span>' +
+            (r.unit.installed ? '<span class="text-muted ms-2">' + escHtml(whereText(r.unit)) + '</span>' : '') + '</button>';
     }).join('');
     var rows = home.map(function (r) {
         return '<button type="button" class="' + look.row + '" data-item="' + r.id + '">' +
-            '<span class="fw-semibold">' + escHtml(r.name) + '</span>' + (r.pieces ? '<span class="ms-2">' + escHtml(r.pieces.map(function (piece) { return serialText({ unit: piece }); }).join(', ')) + '</span>' : '') + (location.check ? '<span class="badge bg-info text-dark ms-2">×' + r.inCheck + '</span></button>' :
+            '<span class="fw-semibold">' + escHtml(r.name) + '</span>' + (r.pieces ? '<span class="ms-2">' + escHtml(r.pieces.map(function (piece) { return serialText({ unit: piece }) + (piece.installed ? ' (' + whereText(piece) + ')' : ''); }).join(', ')) + '</span>' : '') + (location.check ? '<span class="badge bg-info text-dark ms-2">×' + r.inCheck + '</span></button>' :
             '<span class="badge bg-' + (r.availableQuantity > 0 ? 'success' : 'secondary') + ' ms-2">' + t('{0} avail', r.availableQuantity) + '</span></button>');
     }).join('');
     var n = home.length;
@@ -78,11 +82,14 @@ window.showLocationCard = function (box, location, item, look, on) {
     if (move) move.addEventListener('click', function () {
         move.disabled = true;
         apiSend('/api/inventory/move', unit ? { itemId: item.id, locationId: location.id, unitId: unit.id } : { itemId: item.id, locationId: location.id })
-            .then(function () { on.moved(); }, function (message) { move.disabled = false; on.failed(message); });
+            .then(function () { on.moved(isPart ? scanPieces.title(item) + ': ' + t('Usual place: {0}', location.name) : undefined); }, function (message) { move.disabled = false; on.failed(message); });
     });
     if (item && location.canMove && (location.check || (unit ? unit.state === 'check' : item.inCheck))) box.querySelector('[data-heading]').before(checkOffer(location, item, look, on));
+    // Its pieces in a machine come out onto this shelf (parts-card.js)
+    var parts = item && location.canMove && !location.check ? partsOffer(location, item, look, on) : null;
+    if (parts) box.querySelector('[data-heading]').before(parts);
     // Below what is offered for the item that was scanned before both labels
-    var into = boxOffer(location, look, on, !!box.querySelector('[data-move], [data-check], [data-choose]')), boxes = boxList(location, look, on);
+    var into = boxOffer(location, look, on, !!box.querySelector('[data-move], [data-check], [data-choose], [data-take]')), boxes = boxList(location, look, on);
     if (into) box.querySelector('[data-heading]').before(into);
     if (boxes) box.append(boxes);
 };
@@ -123,11 +130,14 @@ function checkOffer(location, item, look, on) {
     if (m.ask && on.scans) {
         var choose = h('button', { type: 'button', class: (m.record ? 'btn btn-link w-100' : look.move) + ' mt-2', 'data-choose': true }, t('Choose in the list'));
         offer.appendChild(choose);
-        choose.addEventListener('click', function () {
-            if (!on.scans.on()) on.scans.toggle();
-            on.scans.take(Promise.resolve(item), scanPieces.title(item), { chosen: true });
-            on.scans.take(Promise.resolve(location), location.name, { chosen: true });
-        });
+        choose.addEventListener('click', function () { chooseInList(location, item, on); });
     }
     return offer;
+}
+
+// Both in "Scan several", where the pieces that are meant can be chosen
+function chooseInList(location, item, on) {
+    if (!on.scans.on()) on.scans.toggle();
+    on.scans.take(Promise.resolve(item), scanPieces.title(item), { chosen: true });
+    on.scans.take(Promise.resolve(location), location.name, { chosen: true });
 }

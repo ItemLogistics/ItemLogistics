@@ -37,7 +37,7 @@ export const ASSETS = [
     '/js/i18n.js', '/js/inventory-add.js', '/js/inventory-book.js', '/js/inventory-detail.js', '/js/inventory-edit.js', '/js/inventory-import.js', '/js/inventory-list.js',
     '/js/item-cost.js', '/js/item-jobs.js', '/js/item-kits.js', '/js/item-level.js', '/js/item-maintenance.js', '/js/item-panel.js', '/js/item-sds.js', '/js/item-units.js',
     '/js/kept-client.js', '/js/label-sizes.js', '/js/labels.js', '/js/location-card.js', '/js/login.js', '/js/mail-notify.js', '/js/mail-settings.js',
-    '/js/metadata-explorer.js', '/js/notifications.js', '/js/own-number.js', '/js/phone-bar.js', '/js/public-view.js', '/js/pwa.js',
+    '/js/metadata-explorer.js', '/js/notifications.js', '/js/own-number.js', '/js/parts-card.js', '/js/phone-bar.js', '/js/public-view.js', '/js/pwa.js',
     '/js/reports-forecast.js', '/js/reports-reconcile.js', '/js/reports-valuation.js', '/js/reports.js',
     '/js/scan-feedback.js', '/js/scan-keys.js', '/js/scan-list-core.js', '/js/scan-list.js', '/js/scan-pieces.js', '/js/scan-several.js',
     '/js/scanner-add.js', '/js/scanner-book.js', '/js/scanner-item.js', '/js/scanner.js', '/js/search-text.js',

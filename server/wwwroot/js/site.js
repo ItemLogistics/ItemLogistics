@@ -181,10 +181,11 @@ window.findItemsByName = function (text, words) {
 };
 
 // The label of a location gives the location, which has `contents`. A customer number gives the client, who has a `displayName`.
+// The number of a client's machine (#11) gives { machine }: it is no item, and nothing can be booked on it.
 // words: typed by hand, so what is no code is searched for (searchItems).
 window.findItems = function (code, words) {
     return apiGet('/api/scan?code=' + encodeURIComponent(code)).then(function (found) {
-        var others = [found.client, found.location].filter(Boolean);
+        var others = [found.client, found.location].filter(Boolean).concat((found.machines || []).map(function (machine) { return { machine: machine }; }));
         if (found.items.length + others.length > 1) return others.concat(found.items);
         if (others.length) return others[0];
         if (found.items.length) return itemStatus(found.items[0].id, found.items[0].unit);

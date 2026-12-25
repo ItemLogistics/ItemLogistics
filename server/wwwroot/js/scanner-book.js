@@ -68,10 +68,15 @@ function bookOne(url, body, said, failed) {
 }
 
 // unitId: the piece that came back, when the record does not name it yet (#10). The return of a piece can be undone (check-in-undo.js)
+// A part comes out of its machine with the same button (parts-card.js); how many is asked below its row
 window.doCheckin = function (recordId, check, unitId) {
-    var item = currentItem, sent = { recordId: recordId, notes: null };
+    var item = currentItem, sent = { recordId: recordId, notes: null }, part = installedRecord(item, recordId);
+    if (part && !unitId) return takeOut(part, {
+        at: document.querySelector('#checkout-list [data-record="' + recordId + '"]'), look: { go: 'btn il-btn il-btn-go', btn: 'btn il-btn' },
+        book: function (url, body) { return bookOne(url, body, t('Taken out.'), t('Action failed.')); }
+    });
     if (unitId) sent.unitId = unitId;
-    return bookOne('/api/inventory/checkin', sent, check ? t('Back in stock.') : t('Checked in successfully.'), t('Check in failed.'))
+    return bookOne('/api/inventory/checkin', sent, part ? t('Taken out.') : check ? t('Back in stock.') : t('Checked in successfully.'), t('Check in failed.'))
         .then(function (record) { if (record && record.unit) offerPieceUndo(record, item.name, check, !!unitId); });
 };
 

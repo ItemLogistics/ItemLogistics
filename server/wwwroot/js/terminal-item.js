@@ -102,13 +102,13 @@ function updateStockBadge(item) {
 }
 
 function renderActive(item) {
-    var checkouts = item.unit ? [] : item.activeCheckouts || [];    // a piece has its own card
+    var checkouts = item.unit ? [] : partsLast(item.activeCheckouts || []);    // a piece has its own card
     var box = $('term-active');
     var list = $('term-active-list');
     if (!checkouts.length) { box.classList.add('d-none'); list.innerHTML = ''; return; }
     box.classList.remove('d-none');
     list.innerHTML = checkouts.map(function (c) {
-        return '<div class="d-flex align-items-center justify-content-between border rounded p-2 mb-2 term-co-item">' +
+        return '<div class="d-flex align-items-center justify-content-between border rounded p-2 mb-2 term-co-item' + (c.installed ? ' flex-wrap gap-2" data-record="' + c.id : '') + '">' +
             '<div><span class="fw-semibold">' + esc(holderText(c)) + '</span>' +
             '<span class="text-muted ms-1">' + (c.unit ? esc(serialText(c)) : '×' + c.quantity) + '</span>' +
             '<div class="text-muted small">' + window.fmtUtc(c.checkedOutAt, 'date') + '</div></div>' +
@@ -129,7 +129,8 @@ function showPiece(item) {
     stepper.parentElement.classList.toggle('d-none', !!unit);
     stepper.querySelectorAll('button, input').forEach(function (el) { el.disabled = !!unit; });
     if (unit) {
-        box.prepend(unitCard(item, { book: true, manage: manage }, { btn: 'btn btn-success term-btn px-3' }, {
+        box.prepend(unitCard(item, { book: true, manage: manage }, { btn: 'btn btn-success term-btn px-3', row: 'btn btn-outline-secondary term-btn' }, {
+            open: termPick,
             back: function (r, isLinked) { termCheckin(r.id, !!r.check, isLinked ? unit.id : null); },
             found: function (r) { termOnPiece('/api/inventory/found', { recordId: r.id, notes: null }, t('Marked as found.')); },
             link: function (r) { termOnPiece('/api/inventory/units/link', { id: unit.id, recordId: r.id }, t('Changes saved.')); }
@@ -153,4 +154,15 @@ function resetCheckoutInputs() {
     $('term-co-qty').value = '1';
     clearJobNumber('term-co-job');
     clearJobNumber('term-adjust-job');
+}
+
+// The number of a client's machine was scanned (#11): what is in it now
+function showMachine(machine) {
+    var no = lookupNo;
+    apiGet('/api/machines/client/' + machine.id).then(function (now) {
+        if (no !== lookupNo) return;
+        hideAllCards();
+        $('term-location').classList.remove('d-none');
+        machineCard($('term-location-box'), now, { title: 'fw-bold fs-3 lh-sm', row: 'btn btn-outline-secondary term-btn' }, { open: termPick });
+    }).catch(function (message) { if (no === lookupNo) { hideAllCards(); showAlert(message || t('Action failed.')); } });
 }

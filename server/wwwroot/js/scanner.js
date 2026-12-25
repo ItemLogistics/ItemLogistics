@@ -308,8 +308,9 @@ function lookUp(title, query, search) {
         if (found && found.displayName && !scans && no !== lookupNo) { missed(t('Not taken. Scan it again.')); return; }
         if (found && found.displayName) { takeClient(found, no, before, since, query); return; }
         if (no !== lookupNo && at !== switches()) { scans.switchedAway(query || found && (found.sku || found.name)); return; }
-        if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length && !found[0].similar ? t('Several matches. Scan it again.') : t('No item found.')); return; }
+        if (no !== lookupNo) { if (!found || !found.id && !found.machine) missed(found && found.length && !found[0].similar ? t('Several matches. Scan it again.') : t('No item found.')); return; }
         if (found && found.contents) { showLocation(found); return; }
+        if (found && found.machine) { showMachine(found.machine); return; }
         if (found && found.id) { loadItemStatus(found); return; }
         if (found && found.length) showPickDialog(found, query, before);
         else showNotFound(query);
@@ -328,9 +329,9 @@ function lookUp(title, query, search) {
 function searchByName(query, code) {
     currentScannedSku = null;
     lookUp(t('Searching…'), query, function () {
-        // A scanned customer number works in this mode too, and a serial number, which stands for its piece (#10)
+        // A scanned customer number works in this mode too, the number of a client's machine (#11), and a serial number, which stands for its piece (#10)
         return apiGet('/api/scan?code=' + encodeURIComponent(query)).then(function (found) {
-            return found.client || found.items.some(function (item) { return item.unit; }) ? findItems(query) : findItemsByName(query, !code);
+            return found.client || found.machines || found.items.some(function (item) { return item.unit; }) ? findItems(query) : findItemsByName(query, !code);
         });
     });
 }
@@ -343,6 +344,10 @@ function showNotFound(query) {
 
 window.pickListedLocation = function () { if (listed.location) listOn() ? scans.take(Promise.resolve(listed.location), listed.location.name, { chosen: true }) : showLocation(listed.location); };
 window.pickListedClient = function () { if (listed.client) listOn() ? scans.take(Promise.resolve(listed.client), listed.client.displayName, { chosen: true }) : takeClient(listed.client, ++lookupNo, listed.before); };
+window.pickListedMachine = function (id) {
+    var found = (listed.items || []).find(function (r) { return r.machine && r.machine.id === id; });
+    if (found) lookUp(t('Loading…'), found.machine.name, function () { return Promise.resolve(found); });
+};
 
 function showPickDialog(results, query, before) {
     pendingAddQuery = query || '';
@@ -358,6 +363,8 @@ function showPickDialog(results, query, before) {
             '<i class="bi bi-geo-alt"></i><span>' + escHtml(r.name) + '</span></button>';
         if (r.displayName) return '<button type="button" class="btn il-btn text-start" onclick="pickListedClient()">' +
             '<i class="bi bi-person"></i><span>' + escHtml(r.displayName) + '</span></button>';
+        if (r.machine) return '<button type="button" class="btn il-btn text-start" onclick="pickListedMachine(' + r.machine.id + ')">' +
+            '<i class="bi bi-pc-display"></i><span>' + escHtml(r.machine.name) + '</span><span class="il-pick-say">' + escHtml(machineSays(r.machine)) + '</span></button>';
         return '<button type="button" class="btn il-btn text-start" onclick="lookupById(' + r.id + (r.unit ? ', { id: ' + r.unit.id + ' }' : '') + ')">' +
             '<span>' + escHtml(r.name) + '</span>' + (r.unit ? '<span class="il-pick-say">' + escHtml(serialText(r)) + '</span>' : '') + (r.location ? '<span class="il-pick-say">' + escHtml(placeText(r)) + '</span>' : '') +
             '<span class="il-pick-say ms-auto">' + t('{0} avail', Math.max(0, r.availableQuantity)) + '</span></button>';

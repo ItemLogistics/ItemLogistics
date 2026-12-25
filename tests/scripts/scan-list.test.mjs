@@ -21,7 +21,7 @@ function load(localStorage = storage()) {
     const page = { console, localStorage, navigator: { languages: ['en'] }, document: { addEventListener() {}, documentElement: { lang: 'en' } } };
     page.window = page;
     vm.createContext(page);
-    for (const name of ['i18n.js', 'location-card.js', 'scan-pieces.js', 'scan-list-core.js', 'scan-list.js'])
+    for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-list-core.js', 'scan-list.js'])
         vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
     return page.scanList;
 }
@@ -317,7 +317,7 @@ function cardPage() {
         document: { documentElement: { lang: 'en' }, createElement: element, createTextNode: text => ({ text, children: [], attributes: {} }) } };
     page.window = page;
     vm.createContext(page);
-    for (const name of ['i18n.js', 'location-card.js', 'scan-pieces.js', 'scan-list-core.js'])
+    for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-list-core.js'])
         vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
     return page;
 }

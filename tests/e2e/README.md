@@ -186,6 +186,10 @@ else's; into check and out of it with the labels of the places; lost, found, and
 the item, also while that list cannot be read; the label of an item whose pieces all have a number asks for it, also
 from a camera with a replaced barcode detector, which goes on past the label it has read; a serial number in the mode "Name";
 the label of a shelf with only single pieces; Staff, a Viewer, German, and a phone, where no keyboard opens.
+`t-parts` covers parts in machines (#11), put in through the route: the view of the part names its machine and that of the machine
+its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
+piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf
+takes it out onto that shelf; the edit window; nothing of it before something is installed; a Viewer, German, and a phone in light and dark.
 `t-item-parts` opens a tool, a consumable and a kit in the item view (beside the list and as the window over another page) and the edit window with every module on, with every
 module off, and with each of kits, sds, cost, maintenance and jobs alone (#49): only the scripts and the tabs of the
 modules that are on are there, no script fails, and nothing asks for a module that is off. Alone, each module does its
