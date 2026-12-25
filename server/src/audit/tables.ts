@@ -87,6 +87,7 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
             WrittenOffAt: { label: N('Written off on') }, WrittenOffBy: { label: N('Written off by') },
             KitCheckoutId: { label: N('Checkout of the kit') }, UnitId: { label: N('Serial number') },
             InstalledInUnitId: { label: N('Installed in') }, InstalledInClientMachineId: { label: N('Installed in') }, ComesBack: { label: N('Comes back') },
+            InstalledForClientId: { label: N('Comes back from') },
         },
     },
     // A thing of its own (#11); the client it belongs to is in it by Id

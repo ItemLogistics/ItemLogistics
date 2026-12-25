@@ -24,6 +24,7 @@ import { LOCATION_PARENT } from '../src/db/migrations/m0014-location-parent.ts';
 import { SEARCH_TABLES } from '../src/db/migrations/m0015-search.ts';
 import { INSTALLED_PARTS } from '../src/db/migrations/m0016-installed-parts.ts';
 import { AUDIT_ERASED } from '../src/db/migrations/m0017-audit-erased.ts';
+import { INSTALLED_FOR } from '../src/db/migrations/m0018-installed-for.ts';
 import { headSchema, migrate } from '../src/db/migrator.ts';
 import { runScript } from '../src/db/sqlite.ts';
 import { renderCurrentSql } from '../src/db/schema-file.ts';
@@ -64,6 +65,7 @@ test('the shipped migrations are as they were released', () => {
     assert.equal(sha256(SEARCH_TABLES), '010b7714f06bc48a7ffaf625c778406d4862a26ea4199f3c22fa4dce43dd4b22');
     assert.equal(sha256(INSTALLED_PARTS), 'fc84367e831a15d160f380f09e15e8a57d09472beaa80edec4c586a05e7be3b5');
     assert.equal(sha256(AUDIT_ERASED), 'a02036105f18855253c538e056ba03b08bfce3daeb629c390a3f80069a49414d');
+    assert.equal(sha256(INSTALLED_FOR), '6e06cd3971ffff1899696df2b66d3a41c5414474b672b12746f3399fcd40b47a');
 });
 
 /** Every row of every table (SchemaMigrations by Id only), as text; without AppSettings (see below). */

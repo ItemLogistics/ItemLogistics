@@ -98,7 +98,7 @@ CREATE TABLE "CheckoutRecords" (
     "JobNumber" TEXT NULL,
     "WrittenOffAt" TEXT NULL,
     "WrittenOffBy" TEXT NULL,
-    "KitCheckoutId" INTEGER NULL, "UnitId" INTEGER NULL REFERENCES "ItemUnits" ("Id") ON DELETE SET NULL, "InstalledInUnitId" INTEGER NULL REFERENCES "ItemUnits" ("Id"), "InstalledInClientMachineId" INTEGER NULL REFERENCES "ClientMachines" ("Id"), "ComesBack" INTEGER NULL,
+    "KitCheckoutId" INTEGER NULL, "UnitId" INTEGER NULL REFERENCES "ItemUnits" ("Id") ON DELETE SET NULL, "InstalledInUnitId" INTEGER NULL REFERENCES "ItemUnits" ("Id"), "InstalledInClientMachineId" INTEGER NULL REFERENCES "ClientMachines" ("Id"), "ComesBack" INTEGER NULL, "InstalledForClientId" INTEGER NULL,
     CONSTRAINT "FK_CheckoutRecords_KitCheckouts_KitCheckoutId" FOREIGN KEY ("KitCheckoutId") REFERENCES "KitCheckouts" ("Id") ON DELETE CASCADE
 );
 
@@ -672,3 +672,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0014_location_paren
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0015_search', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0016_installed_parts', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0017_audit_erased', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0018_installed_for', '2000-01-01 00:00:00');

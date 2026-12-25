@@ -15,9 +15,9 @@ import { groupWithout, openGroups, takeFrom, type Group } from './groups.ts';
 import { hasPlace, refuseItself, refuseNoPlace } from './install.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { KIT, REUSABLE } from './items.ts';
-import { machineOf, needsAnswer, PART_LOG, sameMachine, type Machine, type Where } from './machines.ts';
+import { answersIn, machineOf, needsAnswer, PART_LOG, sameMachine, withClient, type Machine, type Where } from './machines.ts';
 import { pieceToInstall, type Before } from './move-unit.ts';
-import { insertRecord } from './record-rows.ts';
+import { endAnswer, insertRecord } from './record-rows.ts';
 import { checkIn, itemOr, refuseUnlessWithout, release, setCheckedOut, takeOut, tellInstalled } from './records.ts';
 import { itemText, openRecordOf, pieceCounts } from './units.ts';
 
@@ -95,12 +95,32 @@ function leave(change: StockChange, item: StockItem, { records, mark, machine }:
     return records[0]!.kitCheckoutId;
 }
 
-function putIn(change: StockChange, itemId: number, quantity: number, unit: RecordUnit | null, { machine, job, comesBack }: MachineTarget): void {
+/**
+ * A machine of a list goes straight from a client to another one, or into a machine that somebody has who is none: what was said about the parts
+ * in it, at any depth, was said for the one before, and is over for good, also when it comes to that one again. That it was at home in between
+ * its records say (comesBack in machines.ts). Called before the first row, as they are read then; the answer ends them, after the last one, as
+ * other rows can be about these parts and mean them as they were.
+ */
+export function endAnswers(units: readonly number[], { machine, clientId, at }: MachineTarget): (change: StockChange) => void {
+    if (at(machine.ref).state !== 'out') return () => {};
+    const moved = units.map((id): MachineRef => ({ kind: 'own', id })).map((ref) => ({ ref, was: at(ref) })).filter(({ was }) => was.state === 'out' || was.state === 'lost');
+    return (change) => {
+        for (const { ref, was } of moved) for (const { id, installedFor } of answersIn(change.db, ref)) {
+            const saidFor = installedFor ?? was.client?.id ?? null;
+            // It can have come to somebody else before, with a machine that was lost when it went into that one
+            const elsewhere = was.state === 'out' && (was.client === null ? !withClient(was) : was.client.id !== saidFor);
+            if (elsewhere || saidFor === null || saidFor !== clientId) endAnswer(change, id);
+        }
+    };
+}
+
+function putIn(change: StockChange, itemId: number, quantity: number, unit: RecordUnit | null, { machine, clientId, job, comesBack }: MachineTarget): void {
     // Read again: what the pieces left has changed its counters
     const item = itemOr(change, itemId);
     const record = insertRecord(change, {
         itemId, checkedOutBy: machine.text, quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes: null, clientId: null,
         jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: machine.ref, comesBack,
+        installedFor: comesBack === true ? clientId : null,
     });
     setCheckedOut(change, item, item.checkedOut + quantity);
     change.log(PART_LOG.in, itemId, `${quantity}x '${itemText(item, record)}' installed in '${machine.text}'${jobSuffix(job)}`);

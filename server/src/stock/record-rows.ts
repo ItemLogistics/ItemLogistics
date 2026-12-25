@@ -8,13 +8,13 @@ export function insertRecord(change: StockChange, record: Omit<RecordRow, 'id'>)
     const { db } = change;
     const machine = (kind: MachineRef['kind']): bigint | null => (record.installedIn?.kind === kind ? int(record.installedIn.id) : null);
     const id = db.prepare(`INSERT INTO "CheckoutRecords" ("InventoryItemId", "CheckedOutBy", "Quantity", "CheckedOutAt", "CheckedInAt",
-        "IsLost", "Notes", "ClientId", "JobNumber", "WrittenOffAt", "WrittenOffBy", "KitCheckoutId", "UnitId", "InstalledInUnitId", "InstalledInClientMachineId", "ComesBack")
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        "IsLost", "Notes", "ClientId", "JobNumber", "WrittenOffAt", "WrittenOffBy", "KitCheckoutId", "UnitId", "InstalledInUnitId", "InstalledInClientMachineId", "ComesBack",
+        "InstalledForClientId") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(int(record.itemId), record.checkedOutBy, int(record.quantity), record.checkedOutAt, record.checkedInAt, int(record.isLost ? 1 : 0),
             record.notes, record.clientId === null ? null : int(record.clientId), record.jobNumber, record.writtenOffAt, record.writtenOffBy,
             record.kitCheckoutId === null ? null : int(record.kitCheckoutId),
             record.unit === null ? null : int(record.unit.id), machine('own'), machine('client'),
-            record.comesBack === null ? null : int(record.comesBack ? 1 : 0)).lastInsertRowid;
+            record.comesBack === null ? null : int(record.comesBack ? 1 : 0), record.installedFor === null ? null : int(record.installedFor)).lastInsertRowid;
     return { id: Number(id), ...record };
 }
 
@@ -31,4 +31,9 @@ export function splitOff(change: StockChange, record: RecordRow, quantity: numbe
     const part = insertRecord(change, { ...rest, quantity });
     run(change.db, 'INSERT INTO "CheckRecords" SELECT ?, "LocationId" FROM "CheckRecords" WHERE "CheckoutRecordId" = ?', int(part.id), int(id));
     return part;
+}
+
+/** The part on this record does not come back any more: it stays with its machine. */
+export function endAnswer(change: StockChange, id: number): void {
+    run(change.db, 'UPDATE "CheckoutRecords" SET "ComesBack" = 0, "InstalledForClientId" = NULL WHERE "Id" = ?', int(id));
 }

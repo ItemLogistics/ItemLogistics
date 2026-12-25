@@ -77,14 +77,14 @@ for (const name of [...HISTORY, 'empty']) {
             // m0007 the empty table of the saved lookups; m0009 the empty tables of the check places;
             // m0011 the empty table of the numbered pieces and a column of the checkouts, empty too; m0012 the empty tables of the
             // audit history; m0013 an empty column of the accounts; m0014 a column of the locations, empty; m0016 the empty table of the
-            // clients' machines and three columns of the checkouts, empty
+            // clients' machines and three columns of the checkouts, empty; m0018 one more
             const got = digest(db, { ignoreColumns: [...INSTALLED, 'CheckoutRecords.UnitId', 'Users.AccentColor', 'Locations.ParentId'] });
             assert.deepEqual(got.tables, {
                 ...want.tables, Sessions: EMPTY, NodeState: MARK_ONLY, Notifications: EMPTY, NotificationDeliveries: EMPTY, LookupCache: EMPTY,
                 CheckPlaces: EMPTY, CheckRecords: EMPTY, ItemUnits: EMPTY, AuditEntries: EMPTY, AuditValues: EMPTY, AuditCuts: EMPTY, ClientMachines: EMPTY,
             });
             assert.equal(db.prepare('SELECT count(UnitId) AS n FROM CheckoutRecords').get()?.n, 0);
-            assert.equal(db.prepare('SELECT count(InstalledInUnitId) + count(InstalledInClientMachineId) + count(ComesBack) AS n FROM CheckoutRecords').get()?.n, 0);
+            assert.equal(db.prepare('SELECT count(InstalledInUnitId) + count(InstalledInClientMachineId) + count(ComesBack) + count(InstalledForClientId) AS n FROM CheckoutRecords').get()?.n, 0);
             assert.equal(db.prepare('SELECT count(AccentColor) AS n FROM Users').get()?.n, 0);
             assert.equal(db.prepare('SELECT count(ParentId) AS n FROM Locations').get()?.n, 0);
             assert.deepEqual(got.sequences, want.sequences);

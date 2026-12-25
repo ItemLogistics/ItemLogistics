@@ -2,6 +2,7 @@
   "server/src/db/migrations/m0001-tables.ts :: CheckoutRecords :: DELETE": "Runs in the migrator (server.mjs migrate), which the app runs before it serves (front/migrate.ts): no other writer is there yet.",
   "server/src/db/migrations/m0001-tables.ts :: InventoryItems :: UPDATE(Location)": "Runs in the migrator (server.mjs migrate), which the app runs before it serves (front/migrate.ts): no other writer is there yet.",
   "server/src/db/migrations/m0001-tables.ts :: Locations :: INSERT": "Runs in the migrator (server.mjs migrate), which the app runs before it serves (front/migrate.ts): no other writer is there yet.",
+  "server/src/db/migrations/m0018-installed-for.ts :: CheckoutRecords :: UPDATE(ComesBack,InstalledForClientId)": "Runs in the migrator (server.mjs migrate), which the app runs before it serves (front/migrate.ts): no other writer is there yet.",
   "server/src/db/rebuild.ts :: <dynamic> :: INSERT": "Copies a table into its rebuilt copy inside the migrator, before the app serves (front/migrate.ts); nothing else writes then.",
   "server/src/db/rebuild.ts :: <dynamic> :: UPDATE": "Sets orphaned foreign keys to NULL while the migrator rebuilds a table, before the app serves (front/migrate.ts).",
   "server/src/db/schema.ts :: <dynamic> :: UPDATE": "The tables are the settings tables behind the three indexes of the full-text search (INDEX_NAMES), written only to check a database with a damaged one, and always taken back; none holds stock.",

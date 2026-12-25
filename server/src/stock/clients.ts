@@ -31,8 +31,8 @@ export function changeClient(change: StockChange, id: number, c: ClientInput): v
 
 /**
  * Deletes a client; one that is not there is left alone, too. Its checkouts keep the name as text and no longer point to it
- * (#87); kit checkouts and movements keep the Id, as before. Its machines (#11) go with it, and what was once installed in one
- * keeps the text of it. Refused while something is in one of them, or in a machine of the inventory that is out to the client.
+ * (#87); kit checkouts and movements keep the Id, as before, and so does an old answer that a part comes back from it. Its machines
+ * (#11) go with it, and what was once installed in one keeps the text of it. Refused while something is in one of them, or in a machine of the inventory that is out to the client.
  */
 export function deleteClient(change: StockChange, id: number): void {
     const { db, t } = change;

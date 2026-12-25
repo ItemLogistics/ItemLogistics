@@ -279,7 +279,7 @@ test('comes back or stays: only with a client, and the answer only for the loan 
     const at = (more: Partial<Whereabouts>): Whereabouts => ({ chain: chain('own'), state: 'free', holder: null, client: null, location: null, since: null, ...more });
     const ada = { id: 4, name: 'Ada' }, since = '2026-12-01 08:00:00.5';
     const both = (comes: boolean | null, when: string, where: Whereabouts): boolean[] => {
-        const record = { comesBack: comes, checkedOutAt: when };
+        const record = { comesBack: comes, checkedOutAt: when, installedFor: comes === null ? null : ada.id };
         return [comesBack(record, where), stays(record, where)];
     };
     const lent = at({ state: 'out', client: ada, since }), theirs = at({ chain: chain('client'), state: 'out', client: ada });

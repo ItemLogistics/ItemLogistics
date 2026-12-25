@@ -135,7 +135,7 @@ export function checkOut(change: StockChange, input: CheckOut, can?: Possible): 
     const job = jobNumber(input.jobNumber);
     const record = insertRecord(change, {
         itemId: item.id, checkedOutBy: name, quantity: input.quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false,
-        notes: input.notes, clientId, jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null,
+        notes: input.notes, clientId, jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null, installedFor: null,
     }), what = itemText(item, record);
     setCheckedOut(change, item, item.checkedOut + input.quantity);
     change.log('CheckOut', item.id, `'${name}' checked out ${input.quantity}x '${what}'${jobSuffix(job)}`);

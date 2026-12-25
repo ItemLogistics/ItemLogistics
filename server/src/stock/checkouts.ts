@@ -31,6 +31,8 @@ export interface CheckoutRecord {
     readonly installedIn: MachineRef | null;
     /** What was said about it when it went in; whether it counts now says comesBack in machines.ts. */
     readonly comesBack: boolean | null;
+    /** The client it was given for. */
+    readonly installedFor: number | null;
     /** Whether it is about a part in a machine, also when that was deleted since, which takes installedIn along: checkedOutBy is the machine then. */
     readonly inMachine: boolean;
     /** The serial number of the piece it is about (#10), also of one that was removed since; null: none is known. */
@@ -52,7 +54,7 @@ function record(r: Row): CheckoutRecord {
         lost: Boolean(r['IsLost']), notes: textColumn(r['Notes']), clientId: idColumn(r['ClientId'], 'ClientId'),
         jobNumber: textColumn(r['JobNumber']), writtenOffAt: textColumn(r['WrittenOffAt']), writtenOffBy: textColumn(r['WrittenOffBy']),
         kitCheckoutId: idColumn(r['KitCheckoutId'], 'KitCheckoutId'),
-        check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']) }, installedIn: linkOf(r), comesBack: r['ComesBack'] === null ? null : Boolean(r['ComesBack']), inMachine: Boolean(r['InMachine']),
+        check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']) }, installedIn: linkOf(r), comesBack: r['ComesBack'] === null ? null : Boolean(r['ComesBack']), installedFor: idColumn(r['InstalledForClientId'], 'InstalledForClientId'), inMachine: Boolean(r['InMachine']),
         serial: textColumn(r['SerialNumber']), shelf: textColumn(r['OwnShelf']),
     };
 }

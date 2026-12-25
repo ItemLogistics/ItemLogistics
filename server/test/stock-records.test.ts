@@ -31,7 +31,7 @@ test('checkOut: the record, the counter, the log and the messages', async (t) =>
     assert.deepEqual(s.records(), [{
         Id: record.id, InventoryItemId: drill, CheckedOutBy: 'Sam', Quantity: 2, CheckedOutAt: NOW_TEXT, CheckedInAt: null, IsLost: 0,
         Notes: 'with case', ClientId: null, JobNumber: 'J-7', WrittenOffAt: null, WrittenOffBy: null, KitCheckoutId: null, UnitId: null,
-        InstalledInUnitId: null, InstalledInClientMachineId: null, ComesBack: null,
+        InstalledInUnitId: null, InstalledInClientMachineId: null, ComesBack: null, InstalledForClientId: null,
     }]);
     assert.deepEqual(s.counters(drill), { quantity: 5, checkedOut: 2, lost: 0 });
     assert.equal(s.item(drill)['UpdatedAt'], NOW_TEXT);
@@ -170,8 +170,8 @@ test('splitOff: a copy with the split quantity; the sum stays', async (t) => {
     const { record } = await take(s, drill, 3, { job: 'J-1', notes: 'n' });
     sql(s.file, `INSERT INTO KitCheckouts (Id, KitItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, NeedsReconciliation)
         VALUES (8, 99, 'Sam', 1, '2026-01-01 00:00:00', 0, 0)`);
-    await s.access.write(SERVER, (db) => db.exec('UPDATE CheckoutRecords SET KitCheckoutId = 8, ClientId = 4, InstalledInUnitId = 6, ComesBack = 1'));
-    const whole = { ...record, kitCheckoutId: 8, clientId: 4, installedIn: { kind: 'own' as const, id: 6 }, comesBack: true };
+    await s.access.write(SERVER, (db) => db.exec('UPDATE CheckoutRecords SET KitCheckoutId = 8, ClientId = 4, InstalledInUnitId = 6, ComesBack = 1, InstalledForClientId = 4'));
+    const whole = { ...record, kitCheckoutId: 8, clientId: 4, installedIn: { kind: 'own' as const, id: 6 }, comesBack: true, installedFor: 4 };
     const part = await s.book((c) => splitOff(c, whole, 1));
     const [first, second] = s.records();
     assert.deepEqual([first!['Quantity'], second], [2, { ...first, Id: part.id, Quantity: 1 }]);

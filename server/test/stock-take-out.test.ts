@@ -230,7 +230,7 @@ installs('expected back only in the loan it was said in: not at home, not with t
     const lend = async (clientId: number, now: number): Promise<number> =>
         (await s.book((c) => checkOut(c, { itemId: laptop.item, checkedOutBy: null, quantity: 1, notes: null, clientId, unitId: laptop.unit }), { now })).record.id;
     const expected = (ref: MachineRef): boolean[] => s.read((db) => s.recordsOf(ram).filter((r) => r['CheckedInAt'] === null && (r['InstalledInUnitId'] === null) === (ref.kind === 'client'))
-        .map((r) => comesBack({ comesBack: r['ComesBack'] === null ? null : r['ComesBack'] === 1, checkedOutAt: String(r['CheckedOutAt']) }, whereIs(db, ref))));
+        .map((r) => comesBack({ comesBack: r['ComesBack'] === null ? null : r['ComesBack'] === 1, checkedOutAt: String(r['CheckedOutAt']), installedFor: r['InstalledForClientId'] as number | null }, whereIs(db, ref))));
     const first = await lend(4, NOW - 2 * DAY);
     await into(laptop.ref, [row(ram)]);
     await into(pc, [row(ram, 1, { recordId: 0 })]);

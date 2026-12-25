@@ -391,7 +391,7 @@ export class Describer {
         if (DAYS.has(name)) return this.#day(value);
         if (TIME.test(name)) return this.#time(value);
         if (name in NAMED || NUMBERS.has(name)) return `#${String(value)}`;
-        if (id !== null && name === 'ClientId') return taken ? `#${id}` : names.client(id);
+        if (id !== null && (name === 'ClientId' || name === 'InstalledForClientId')) return taken ? `#${id}` : names.client(id);
         if (id !== null && name === 'InstalledInClientMachineId') return (taken ? null : names.today('ClientMachine', id)) || `#${id}`;
         if (id !== null && (name === 'UserId' || name === 'CreatedByUserId')) return (taken ? null : names.account(null, id)) ?? `#${id}`;
         if (LOGINS.has(name) && typeof value === 'string') return names.account(value)!;
