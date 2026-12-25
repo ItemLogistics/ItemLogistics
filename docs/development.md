@@ -78,6 +78,7 @@ These start the bundle, so run `npm run build` in `server/` first. They need `py
 
 ```bash
 CHECK_WRITES=1 tests/contract/run.sh        # every route against its recorded answers
+AUDIT=1 tests/contract/run.sh               # every write is in the audit history
 tests/shared-db/run.sh                      # many bookings at once
 ```
 

@@ -70,7 +70,9 @@ export default [
     post('set-item-location', 'SetItemLocation', { itemId: String(item.setLocation), newLocation: 'P Shed' }),
     post('set-item-tag-add', 'SetItemTag', { itemId: String(item.tagAdd), tagId: String(tag.assign), assigned: 'true' }),
     post('set-item-tag-remove', 'SetItemTag', { itemId: String(item.tagRemove), tagId: String(tag.assign), assigned: 'false' }),
+    // For an admin only: a manager is refused
     post('toggle-public-item', 'TogglePublicItem', { itemId: String(item.public), isPublic: 'true' }),
+    post('toggle-public-item-admin', 'TogglePublicItem', { itemId: String(item.public), isPublic: 'true' }, { identity: 'admin' }),
     // A tag that does not exist: the item keeps its tags, the activity log gets a row with the number
     post('set-item-tag-unknown', 'SetItemTag', { itemId: String(item.tagRemove), tagId: '999999', assigned: 'true' }),
     // A check place (#9): an empty location, one whose item moves to another place in the same step, and an ordinary location again

@@ -330,14 +330,15 @@ export async function leftAfterRun(receiver, upstream) {
     return { ...(anySent(left) ? sentRecord(left) : {}), ...(asked.length ? { upstream: recordUpstream(asked) } : {}) };
 }
 
-// runWrite(who, c, { dataDir, receiver, run, baseUrl, upstream }): sends the write case and returns its record
+// runWrite(who, c, { dataDir, receiver, run, baseUrl, upstream, audit }): sends the write case and returns its record
 // { answer, db[, numbers][, upstream][, shown][, deliveries][, pushes][, late][, checks] }; upstream (phase L, the fake
 // upstream of lib/upstream.mjs) adds the requests the case made the server send there. The rows are read before the
 // request and after it (and after the webhooks and pushes it sends, and after a module switched off, ntfy set up or an endpoint pointed for it is
 // put back), so the diff holds what the request wrote and nothing else: the harness signs in (the case's own jar,
 // watch, the checks) only before the first read or after the second, so no sign-in of its own is in a record. run
-// (newRun()) collects the rows each case added, for the relative ids and the cases after it.
-export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstream }) {
+// (newRun()) collects the rows each case added, for the relative ids and the cases after it. audit (an AuditCover of
+// lib/audit-cover.mjs, AUDIT=1) also compares them with the entries of the audit history: `untold`, [] when nothing is missing.
+export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstream, audit }) {
     const { method, lang, owner, statusOnly, text, type } = c;
     const headers = caseHeaders(c.headers);
     const path = run.resolve(c.path);
@@ -357,7 +358,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
     // A request that reached the upstream between two cases would be in no record
     const stray = upstream?.take() ?? [];
     if (stray.length) throw new Error(`the upstream got requests before ${c.name}: ${JSON.stringify(recordUpstream(stray))}`);
-    const before = readRows(dbFile(dataDir), { signIns: true });
+    const before = readRows(dbFile(dataDir), { signIns: true }), end = audit?.end(dbFile(dataDir));
     const restores = [];
     let res, shown, sent, asked, heads;
     try {
@@ -387,6 +388,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
         putBack(restores);
     }
     const after = readRows(dbFile(dataDir), { signIns: true });
+    const untold = audit?.look(c, dbFile(dataDir), end, before, after);
     const raw = dropColumns(diffRows(before, after), c.ignore);
     const fresh = newIds(before, raw);
     const label = run.labeler(fresh);
@@ -397,6 +399,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
         db: relabelDiff(maskDiff(raw, { dataDir, today: todays() }), label, tables),
     };
     run.remember(c.name, fresh);
+    if (untold) record.untold = untold;
     if (c.exactNumbers) record.numbers = numberLexemes(res.text);
     if (heads) record.headers = heads;
     if (c.times) record.times = utcTimes(res.text, UTC_TIMES);

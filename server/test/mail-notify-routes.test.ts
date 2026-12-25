@@ -173,6 +173,7 @@ test('a provider-hosted site: every admin sets roles and events, only the first 
 
 test('the summary now: one mail to each who would get it, with the summary off too; once a minute; the regular one stays due', async (t) => {
     const s = setUp(t);
+    setting(s.file, 'module.audit.enabled', 'true');
     const now = async (lang = 'en') => {
         const res = await s.call('POST', '/api/mail/summary', { lang });
         return [res.status, res.json, res.headers.get('retry-after')];
@@ -196,6 +197,9 @@ test('the summary now: one mail to each who would get it, with the summary off t
     setting(s.file, 'email.off.4', 'summary');
     s.time.add(60_000);
     assert.deepEqual(await now(), [200, { sent: 1 }, null]);
+    // What was sent is in the audit history as data that left the app (#236), without an address
+    assert.deepEqual(rows(s.file, "SELECT v.Data ->> '$.values' AS v FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Action = 'Exported' ORDER BY e.Id")
+        .map((row) => JSON.parse(String(row['v'])) as unknown), [{ list: 'summary', recipients: 2 }, { list: 'summary', recipients: 1 }]);
     for (const text of [...s.answers, JSON.stringify(s.lines)]) assert.ok(!text.includes('secret'), text);
 });
 

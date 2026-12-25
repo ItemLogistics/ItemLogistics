@@ -1,6 +1,7 @@
 // What writes the mails of #13 as deliveries: the plan (mail-plan.ts, on its timer) and "Send summary now" of the card
 // "Email notifications" (modules/email/mail-notify-routes.ts). Each function runs on the caller's connection, those that write inside
 // the caller's BEGIN IMMEDIATE; the sender (sender.ts) then sends, retries, expires and drops the rows.
+import { recordEvent } from '../audit/events.ts';
 import type { Who } from '../audit/who.ts';
 import { enqueue, newKey } from '../db/notify-queue.ts';
 import { int, run, type Db } from '../db/sqlite.ts';
@@ -70,6 +71,10 @@ export async function summaryNow(access: DbAccess, who: Who, texts: Texts, now: 
     if (read === null) return null;
     return access.write(who, (db) => {
         const people = summaryPeople(db); // again: a role or the module can be off since
-        return people.length === 0 ? null : writeSummary(db, read.data, read.date, people, texts, now, second);
+        if (people.length === 0) return null;
+        const sent = writeSummary(db, read.data, read.date, people, texts, now, second);
+        // Data somebody has sent out of the app, as a file is; the regular summary is the server's own work
+        if (sent > 0) recordEvent(db, { action: 'Exported', values: { list: 'summary', recipients: sent } });
+        return sent;
     }, { deadlineMs: NOW_LOCK_MS });
 }

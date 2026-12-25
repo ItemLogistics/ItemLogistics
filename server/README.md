@@ -438,6 +438,8 @@ node tests/scripts/stock-writes.mjs               # the list of all of them
 node --test tests/scripts/audit-writes.test.mjs   # nothing writes past the recorder, or it is listed with its reason
                                                   # (tests/scripts/audit-writes-allowed.json)
 node tests/scripts/audit-writes.mjs               # the list of all places that write
+AUDIT=1 tests/contract/run.sh                     # every row a write changes is in an entry with the user, and each route
+                                                  # does what tests/contract/audit-routes.json says
 PORT=7191 tests/shared-db/run.sh                  # the server and a second process write one item at once, lists and kits
                                                   # too, then a restore under load
 ```
