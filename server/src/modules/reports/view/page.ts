@@ -9,7 +9,7 @@ import { layout } from '../../../pages/layout/index.ts';
 import { sideList } from '../../../pages/side-list.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { ACTIVITY_LIMIT } from '../data/activity.ts';
-import { auditAsk, type ReportQuery } from '../query.ts';
+import { auditAsk, isOpen, type ReportQuery } from '../query.ts';
 import { TABS, type Gates, type Tab } from '../tabs.ts';
 import { periodText } from './pagers.ts';
 
@@ -32,7 +32,7 @@ export function exportQuery({ tab, checkouts, jobs, lost, audit }: ReportQuery):
 }
 
 const titleOf = (ctx: PageContext, { tab, checkouts, lost }: ReportQuery): string =>
-    tab.title(ctx.texts, { onlyOut: checkouts.show === 'Out', writtenOff: lost.writtenOff });
+    tab.title(ctx.texts, { onlyOut: isOpen(checkouts.show), installed: checkouts.show === 'Installed', writtenOff: lost.writtenOff });
 
 function head(ctx: PageContext, query: ReportQuery, tabs: readonly Tab[], now: number): Html {
     const { t } = ctx.texts;

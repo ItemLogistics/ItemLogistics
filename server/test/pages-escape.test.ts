@@ -121,7 +121,7 @@ const reportItem = (v: string): ReportItem => ({
 });
 const checkoutRow = (v: string): CheckoutRow => ({
     id: 1, itemId: 1, itemName: v, itemLocation: v, sku: v, kitName: v, checkedOutBy: v, checkPlace: null, storedBy: v, clientId: 7, clientName: v, quantity: 1, checkedOutAt: TIME,
-    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v, installed: false,
+    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v, installed: null,
 });
 const lostRow = (v: string): LostRow => ({
     itemId: 1, itemName: v, itemLocation: v, sku: v, lastCheckedOutBy: v, storedBy: v, clientName: v, quantity: 1, lostAt: TIME, jobNumber: v, notes: v,
@@ -143,8 +143,14 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
         overdueCount: 1, dueSoonCount: 0, outCount: 1,
     }),
     checkout: (v) => checkoutsTab(ctx, {
-        filter: { show: 'Out', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false }, rows: [checkoutRow(v), { ...checkoutRow(v), standing: 'In check', checkPlace: v }],
-        clients: new Map([[7, { name: v, number: v }]]),
+        filter: { show: 'Out', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows: [checkoutRow(v), { ...checkoutRow(v), standing: 'In check', checkPlace: v }],
+        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 },
+    }),
+    'checkout&show=Installed': (v) => checkoutsTab(ctx, {
+        filter: { show: 'Installed', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: true },
+        rows: ([{ state: 'out', holder: v }, { state: 'out', client: { id: 7, name: v } }, { state: 'free', location: v, locationIn: [v] }, { state: 'check', location: v }] as const)
+            .map((at) => ({ ...checkoutRow(v), standing: 'Installed', installed: { machine: v, in: [v], ...at } })),
+        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 },
     }),
     jobs: (v) => jobsTab(ctx, { client: v, jobNumber: v, item: v, show: 'All' }, [{
         jobNumber: v, lastActivityAt: TIME, consumables: [{ itemName: v, quantityUsed: 1, client: v }],
@@ -159,7 +165,7 @@ test('the Reports page (#65 step 9): no text of a tab, a filter or the export li
         const page = (v: string): string => {
             const q = encodeURIComponent(v);
             const query = reportQuery(`http://node/Reports?tab=${tab}&q=${q}&client=${q}&job=${q}&item=${q}&pick=${q}&show=${q}&from=${q}`, GATES, DAY);
-            assert.equal(query.tab.name, tab);
+            assert.equal(query.tab.name, tab.split('&')[0]);
             return join([...reportsBody(ctx, query, GATES, 0, rows(v))]).toString();
         };
         const plain = structure(page(PLAIN));

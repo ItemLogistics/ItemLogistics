@@ -45,23 +45,36 @@ test('the tabs are in the order of the navigation, with their titles and exports
     assert.deepEqual(TABS.map((x) => x.name), ['stock', 'checkout', 'lost', 'inventory', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'audit', 'valuation', 'forecast', 'maintenance', 'jobs']);
     assert.deepEqual(TABS.filter((x) => x.export !== 'ExportCsv').map((x) => [x.name, x.export]),
         [['checkout', 'ExportCheckoutsCsv'], ['lost', 'ExportLostCsv'], ['audit', 'ExportAuditCsv'], ['jobs', 'ExportJobsCsv']]);
-    const titles = (lang: string, state: { onlyOut: boolean; writtenOff: boolean }): string[] => TABS.map((x) => x.title(textsOf(lang), state));
+    const titles = (lang: string, state: { onlyOut: boolean; writtenOff: boolean; installed?: boolean }): string[] => TABS.map((x) => x.title(textsOf(lang), { installed: false, ...state }));
     assert.deepEqual(titles('en', { onlyOut: true, writtenOff: false }), ['Stock Levels Report', 'Checked Out Items', 'Lost Items Report', 'Take Inventory', 'Incomplete Kits',
         'Kit Reconciliation', 'Expiry Report', 'Barcode Sheet', 'Activity Log', 'Audit history', 'Inventory Valuation', 'Consumption Forecast', 'Maintenance Due Report', 'Jobs Report']);
     assert.deepEqual(titles('en', { onlyOut: false, writtenOff: true }).slice(1, 3), ['Checkouts', 'Written-Off Items']);
+    assert.equal(titles('en', { onlyOut: true, installed: true, writtenOff: false })[1], 'Installed Parts');
     // Every text is translated
-    for (const state of [{ onlyOut: true, writtenOff: false }, { onlyOut: false, writtenOff: true }])
+    for (const state of [{ onlyOut: true, writtenOff: false }, { onlyOut: false, writtenOff: true }, { onlyOut: true, installed: true, writtenOff: false }])
         titles('de', state).forEach((title, i) => assert.notEqual(title, titles('en', state)[i]));
 });
 
 const checkouts = (text: string): CheckoutFilter => query(text).checkouts;
-const OUT: CheckoutFilter = { show: 'Out', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false };
+const OUT: CheckoutFilter = { show: 'Out', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: true };
 
 test('the checkouts show what is out unless one other state is named', () => {
     for (const text of ['', '?show=', '?show=nope', '?show=out', '?show=0', '?show=Used', '?show=4', '?show=6', '?show=Lost,Lost', '?show=Lost&show=Lost', '?show=Returned,Lost', '?from=2026-01-01&to=2026-01-02'])
         assert.deepEqual(checkouts(text), OUT, text);
     for (const [text, show] of [['?show=lost', 'Lost'], ['?show=%20WRITTENOFF%20', 'WrittenOff'], ['?show=5', 'All'], ['?show=%2B1', 'Returned'], ['?show=&show=All', 'All']] as const)
         assert.deepEqual(checkouts(text), { ...OUT, show, from: '2026-03-01' }, text);
+});
+
+test('people, installed parts and what is in check are lists of their own, by name in any case and without a period (#11)', () => {
+    for (const [text, show] of [['People', 'People'], ['people', 'People'], ['INSTALLED', 'Installed'], ['inCheck', 'InCheck'], ['%20installed%20', 'Installed']] as const) {
+        assert.deepEqual(checkouts(`?show=${text}`), { ...OUT, show }, text);
+        assert.deepEqual(checkouts(`?show=${text}&from=2026-01-01&to=2026-01-02&client=4&q=a`), { ...OUT, show, clientId: 4, text: 'a' }, text);
+        assert.equal(checkouts(`?show=${text}&overdue=true`).onlyOverdue, show === 'People', text);
+    }
+    assert.equal(checkouts('?show=Installed&show=').show, 'Installed');
+    // One value, no number, and no list
+    for (const text of ['Installed,People', 'Installed,Lost', 'Installed&show=Lost', 'In%20check', '7', '8']) assert.deepEqual(checkouts(`?show=${text}`), OUT, text);
+    assert.equal(query('?show=Installed').jobs.show, 'All');
 });
 
 test('overdue is one value, exactly true, and only for what is out', () => {

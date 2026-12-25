@@ -10,7 +10,7 @@ import { sendOut } from '../src/modules/maintenance/maintenance.ts';
 import { scanned } from '../src/stock/list.ts';
 import { itemStatus } from '../src/stock/status.ts';
 import { itemUnits } from '../src/stock/unit-status.ts';
-import { whereText, type Installed } from '../src/stock/where-text.ts';
+import { whereText, withText, type Installed } from '../src/stock/where-text.ts';
 import { machines } from './machine-helpers.ts';
 import { list, row } from './scan-helpers.ts';
 import { answer, JSON_TYPE, stepApp } from './step7-helpers.ts';
@@ -49,6 +49,15 @@ test('where a part is, in one text: every state in both languages, as the pages 
     const texts = repositoryTexts();
     for (const { at, lost, en, de } of CASES) assert.deepEqual([whereText(texts.translator('en'), at, lost), whereText(texts.translator('de'), at, lost)], [en, de]);
     assert.deepEqual([...new Set(CASES.map((c) => c.at.state))].sort(), ['check', 'free', 'lost', 'maintenance', 'out']);
+});
+
+test('who has the machine or where it stands, for a list with the machine in its own column', () => {
+    const texts = repositoryTexts();
+    const says = (at: object): string[] => ['en', 'de'].map((lang) => withText(texts.translator(lang), { machine: L, in: [], ...at } as unknown as Installed));
+    for (const [at, en, de] of [[{ state: 'free', location: 'Box 7', locationIn: ['Shelf A'] }, 'Box 7, on Shelf A', 'Box 7, in Shelf A'], [{ state: 'free' }, '', ''],
+        [{ state: 'out', holder: 'Ann' }, 'Ann', 'Ann'], [{ state: 'out', holder: 'old name', client: { id: 1, name: 'Acme' } }, 'Acme', 'Acme'], [{ state: 'out' }, '', ''],
+        [{ state: 'check', location: 'Bench' }, 'In check: Bench', 'In Prüfung: Bench'], [{ state: 'check' }, 'In check', 'In Prüfung'],
+        [{ state: 'maintenance' }, 'In maintenance', 'In Wartung'], [{ state: 'lost' }, 'Lost', 'Verloren']] as const) assert.deepEqual(says(at), [en, de]);
 });
 
 test('the status of a part: how many are installed, and the machine in each record; what is with people has none', async (t) => {

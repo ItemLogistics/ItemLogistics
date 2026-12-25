@@ -27,7 +27,7 @@ test('returning two of five leaves three out: the job and the client\'s history 
     assert.ok(lines.every((l) => l.client === 'Müller GmbH'));
 
     const list = (show: CheckoutFilter['show']): Promise<CheckoutRow[]> => seed.read((db) => checkoutList(db,
-        { show, clientId: 1, text: null, from: null, to: null, onlyOverdue: false, withUsed: false }, { zone: 'UTC', now: NOW, unknown: 'Unknown' }));
+        { show, clientId: 1, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, { zone: 'UTC', now: NOW, unknown: 'Unknown' }));
     const history = await list('All');
     assert.equal(sum(history), 5);
     assert.equal(sum(history.filter((r) => r.checkedInAt === null)), 3);

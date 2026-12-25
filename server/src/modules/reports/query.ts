@@ -3,7 +3,7 @@
 // with commas, empty ones left out; and a switch (show=writtenoff, overdue=true) only as the one value of its key.
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { parseDateInput } from '../../lib/date-input.ts';
-import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
+import { equalsIgnoreCase, isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { reportChoice } from '../../lib/dotnet-enum.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { addDays } from '../../lib/zone.ts';
@@ -17,6 +17,18 @@ import { tabOf, type Gates, type Tab } from './tabs.ts';
 /** The states of a checkout list, in the order of .NET's enum, whose numbers a query may name too. */
 export const CHECKOUT_STATES = ['Out', 'Returned', 'Lost', 'WrittenOff', 'Used', 'All'] as const;
 export type CheckoutState = (typeof CHECKOUT_STATES)[number];
+/**
+ * The other lists of what is open, by name only: what people have, what is installed in machines (#11) and what is in check (#9).
+ * They are no states: the numbers count in CHECKOUT_STATES, and the file of a client (clients/history.ts) knows no others.
+ */
+export const REPORT_VIEWS = ['People', 'Installed', 'InCheck'] as const;
+/** What the report Checked Out can show. */
+export type CheckoutShow = CheckoutState | (typeof REPORT_VIEWS)[number];
+/** Whether it is a list of what is open: it has no period, as nothing in it ended. */
+export const isOpen = (show: CheckoutShow): boolean => show === 'Out' || (REPORT_VIEWS as readonly string[]).includes(show);
+/** Whether something in it can be overdue. */
+export const canBeOverdue = (show: CheckoutShow): boolean => show === 'Out' || show === 'People';
+
 /** The lines of the Jobs report, in the order of .NET's enum. */
 export const JOB_LINES = ['All', 'Reusable', 'Out', 'Returned', 'Lost', 'WrittenOff', 'Used'] as const;
 export type JobLines = (typeof JOB_LINES)[number];
@@ -60,14 +72,14 @@ const day = (url: string, name: string): string | null => parseDateInput(joined(
 const days = (url: string): Days => ({ from: day(url, 'from'), to: day(url, 'to') });
 
 function checkouts(url: string, today: string): CheckoutFilter {
-    const show = reportChoice(joined(url, 'show'), CHECKOUT_STATES, 'Out');
-    const shared = { clientId: tryParseInt(joined(url, 'client')), text: text(url, 'q') };
+    const asked = joined(url, 'show'), state = reportChoice(asked, CHECKOUT_STATES, 'Out');
     // What was used is no checkout; its lines are only in the window of a client
-    if (show === 'Out' || show === 'Used')
-        return { show: 'Out', ...shared, from: null, to: null, onlyOverdue: exact(url, 'overdue', 'true'), withUsed: false };
+    const show = REPORT_VIEWS.find((view) => equalsIgnoreCase(view, trimNet(asked))) ?? (state === 'Used' ? 'Out' : state);
+    const shared = { clientId: tryParseInt(joined(url, 'client')), text: text(url, 'q'), withUsed: false, withInstalled: true };
+    if (isOpen(show)) return { show, ...shared, from: null, to: null, onlyOverdue: canBeOverdue(show) && exact(url, 'overdue', 'true') };
     // Without a first day in the address the last 30 days, or the list would hold everything that ever came back
     const from = queryValues(url, 'from').length > 0 ? day(url, 'from') : addDays(today, -DEFAULT_DAYS);
-    return { show, ...shared, from, to: day(url, 'to'), onlyOverdue: false, withUsed: false };
+    return { show, ...shared, from, to: day(url, 'to'), onlyOverdue: false };
 }
 
 /** Whose entries: the Id of an account, key-<Id> of the public API, or server. */

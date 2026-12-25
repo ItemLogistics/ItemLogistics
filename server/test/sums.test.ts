@@ -67,7 +67,7 @@ test('the used items in the list of a client', async (t) => {
     const seed = seeded(t);
     seed.run('UPDATE StockMovements SET KitCheckoutId = 7');
     const rows = await seed.read((db) => checkoutList(db,
-        { show: 'Used', clientId: 1, text: null, from: null, to: null, onlyOverdue: false, withUsed: true }, { zone: 'UTC', now: NOW, unknown: 'Unknown' }));
+        { show: 'Used', clientId: 1, text: null, from: null, to: null, onlyOverdue: false, withUsed: true, withInstalled: false }, { zone: 'UTC', now: NOW, unknown: 'Unknown' }));
     assert.deepEqual(rows.map((r) => r.quantity), [TWICE]);
 });
 

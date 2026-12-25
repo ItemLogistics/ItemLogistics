@@ -10,6 +10,7 @@ import type { ShownEntry } from '../src/modules/audit/describe.ts';
 import { KINDS, kindOf, type Kind } from '../src/modules/audit/kinds.ts';
 import { FOLD, FROM_THE_NEWEST, FROMS, PAGE, type HistoryFilter, type Start } from '../src/modules/audit/read.ts';
 import { email } from '../src/modules/email/module.ts';
+import { CHECKOUT_STATES, JOB_LINES, REPORT_VIEWS } from '../src/modules/reports/query.ts';
 import { STORED_TEXTS } from '../src/modules/texts/stored.ts';
 import { dayRange } from '../src/lib/zone.ts';
 import { about, add, ALEX, changed, CLI, ids, KEY, MINUTE, NO_QUERY, NOBODY, page, queryOf, read, report, SAM, T0, take, within } from './audit-report-helpers.ts';
@@ -279,6 +280,13 @@ test('what an entry says: old and new values in words, first those of the thing 
     assert.deepEqual(await lines(seed, { lang: 'de' }), ['Signalwort: auf Gefahr gesetzt', 'Gefahrenpiktogramme: auf Entzündbar; Ätzend gesetzt']);
     next(about(null, null, 'Exported', { name: null, values: { list: 'checkouts', rows: 12, show: 'Out', clientId: 1, from: '2026-06-01', to: null, onlyOverdue: 'yes' }, hidden: { text: 'set' }, rows: [] }));
     assert.deepEqual(await lines(seed), ['List: Checkouts', 'Rows: 12', 'Selection: Out now', 'Client: Nadia Roth', 'From: Jun 1, 2026', 'Overdue: yes', 'Search (the value is not kept)']);
+    // Each choice of the reports has its word, in both languages
+    for (const show of new Set([...CHECKOUT_STATES, ...REPORT_VIEWS, ...JOB_LINES])) {
+        next(about(null, null, 'Exported', { name: null, values: { list: 'checkouts', show }, rows: [] }));
+        const [english, german] = [(await lines(seed))[1]!, (await lines(seed, { lang: 'de' }))[1]!].map((line) => line.split(': ')[1]!);
+        assert.ok(show === 'Returned' || show === 'Lost' || show === 'Used' || show === 'Reusable' || show === 'Installed' || english !== show, show);
+        assert.ok(german !== show && german !== english, show);
+    }
     next(about('Location', 1, 'Deleted', { name: 'Shelf', unlinked: 2, rows: [] }), about('User', null, 'SignInFailed', { name: 'unknown name', values: { more: 7 }, rows: [] }));
     assert.deepEqual((await report(seed)).rows.slice(0, 2).map(({ changes }) => changes), [['7 more failed sign-ins'], ['2 checkouts no longer point to it']]);
     // A client is called what it is called today, and only by its number once it is deleted; its values are gone then

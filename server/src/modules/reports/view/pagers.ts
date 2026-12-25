@@ -103,6 +103,7 @@ export function standingText({ t }: PageTexts, standing: Standing): string {
     switch (standing) {
         case 'Checked out': return t('Checked out');
         case 'In check': return t('In check');
+        case 'Installed': return t('Installed');
         case 'Returned': return t('Returned');
         case 'Lost': return t('Lost');
         case 'Written off': return t('Written off');

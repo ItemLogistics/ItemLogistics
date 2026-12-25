@@ -2,23 +2,33 @@
 // filter for both: what is out the longest first; in every other list what is still out first, then
 // from the last that ended to the first. withUsed adds the consumables used for the client, one row for each kit
 // checkout and item or single movement, less what came back unused. What is in check (#9) is listed with what is out, but nobody
-// has it, so it is never overdue, nor is what is installed in a machine (#11); once it is released it is no checkout that ended: the return before it is in the list.
+// has it, so it is never overdue; once it is released it is no checkout that ended: the return before it is in the list.
+//
+// A part in a machine (#11) is never overdue either, and in a list of its own, by machine; the list of what is out leaves it out.
+// Its row says where the machine is now, and has the client who has that. withInstalled: with a client, the parts in the machines
+// the client has now are listed too, as the report wants it. One that came out again is found without a client only: nobody
+// stored where its machine was then.
 import type { Db } from '../../../db/sqlite.ts';
 import { ascending, descending } from '../../../lib/collate.ts';
 import { containsIgnoreCase } from '../../../lib/dotnet-case.ts';
 import { inTurns, sortInTurns } from '../../../lib/event-loop.ts';
 import { dayRange, efTicks, MAX_TICKS, msToTicks } from '../../../lib/zone.ts';
-import { activeCheckouts, allCheckouts, clientCheckouts, daysOut, endedAt, standing, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
+import { activeCheckouts, allCheckouts, clientCheckouts, daysOut, endedAt, installedCheckouts, standing, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
 import { holderInEnglish, type Holder } from '../../../stock/check-places.ts';
 import { isOverdueAfter } from '../../../stock/due.ts';
+import { byCulture } from '../../../stock/item-row.ts';
 import { kitCheckouts } from '../../../stock/kits.ts';
+import { machineAt } from '../../../stock/machine-status.ts';
+import { installedByItem, machinesLater, type Where } from '../../../stock/machines.ts';
 import { clientMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
 import { placesAbove } from '../../../stock/place-tree.ts';
-import type { CheckoutState } from '../query.ts';
+import type { Installed } from '../../../stock/where-text.ts';
+import { sumOf } from '../../dashboard/summary.ts';
+import { isOpen, type CheckoutShow } from '../query.ts';
 import { clientNames, itemNames } from './lookups.ts';
 
 export interface CheckoutFilter {
-    readonly show: CheckoutState;
+    readonly show: CheckoutShow;
     readonly clientId: number | null;
     readonly text: string | null;
     /** The days yyyy-MM-dd a checkout ended in; what is still out is always listed */
@@ -26,6 +36,7 @@ export interface CheckoutFilter {
     readonly to: string | null;
     readonly onlyOverdue: boolean;
     readonly withUsed: boolean;
+    readonly withInstalled: boolean;
 }
 
 export interface CheckoutRow {
@@ -55,8 +66,8 @@ export interface CheckoutRow {
     readonly daysOut: number;
     /** The serial number of the piece it is about; null: none is known. */
     readonly serial: string | null;
-    /** It is or was in a machine */
-    readonly installed: boolean;
+    /** The machine it is in, or was, and where that is now; null: it was in none */
+    readonly installed: Omit<Installed, 'stays'> | null;
 }
 
 export interface ListOptions {
@@ -67,15 +78,17 @@ export interface ListOptions {
     readonly unknown: string;
     /** The request's text for who has pieces in check; without it in English */
     readonly holder?: Holder;
+    /** What is in machines, when installedPieces reads it for the same page too */
+    readonly machines?: InMachines;
 }
 
-export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && row.standing !== 'In check' && !row.installed && isOverdueAfter(row.daysOut);
+export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && row.standing !== 'In check' && row.installed === null && isOverdueAfter(row.daysOut);
 
-const STANDINGS: Readonly<Record<Exclude<CheckoutState, 'All'>, Standing>> = {
-    Out: 'Checked out', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used',
+const STANDINGS: Readonly<Record<Exclude<CheckoutShow, 'All'>, Standing>> = {
+    Out: 'Checked out', People: 'Checked out', InCheck: 'In check', Installed: 'Installed', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used',
 };
 /** The standing of a state, the untranslated text. */
-export const standingOf = (state: Exclude<CheckoutState, 'All'>): Standing => STANDINGS[state];
+export const standingOf = (state: Exclude<CheckoutShow, 'All'>): Standing => STANDINGS[state];
 
 /** The movements of one use: those of a kit checkout and an item together, any other one alone. */
 function uses(movements: readonly StockMovement[]): { first: StockMovement; used: number }[] {
@@ -90,9 +103,38 @@ function uses(movements: readonly StockMovement[]): { first: StockMovement; used
     return [...groups.values()].map((group) => ({ first: group[0]!, used: group.reduce((sum, m) => sum + usedPieces(m), 0) })).filter(({ used }) => used > 0);
 }
 
-export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, unknown, holder = holderInEnglish }: ListOptions): Promise<CheckoutRow[]> {
+/** Whether a record still has its pieces in the machine; the lost ones too, as they are listed in there. */
+const isInside = (state: Standing): boolean => state === 'Installed' || state === 'Lost';
+/** What the text finds a part by, besides its machine: the machines that one is in, and who has it or where it stands. Not one that came out. */
+const machinePlace = ({ installed, standing: state }: CheckoutRow): (string | null)[] => (installed === null || !isInside(state) ? []
+    : [...installed.in, installed.holder ?? null, installed.location ?? null, ...installed.locationIn ?? []]);
+
+/** Where the machines are and what is in them or was lost there, for the reads of one page: each is read once, when it is asked for first. */
+export interface InMachines {
+    readonly where: Where;
+    records(): Promise<readonly CheckoutRecord[]>;
+}
+export function inMachines(db: Db): InMachines {
+    let read: Promise<readonly CheckoutRecord[]> | null = null;
+    return { where: machinesLater(db), records: () => read ??= installedCheckouts(db) };
+}
+
+/** What is in a machine that this client has now, or was lost there. */
+const installedWith = async (client: number, { where, records }: InMachines): Promise<CheckoutRecord[]> =>
+    (await records()).filter((r) => where(r.installedIn!).client?.id === client);
+
+/** How many pieces are installed: all, and those in the machines of the client the list is about. */
+export async function installedPieces(db: Db, clientId: number | null, machines: InMachines = inMachines(db)): Promise<{ readonly all: number; readonly here: number }> {
+    const all = sumOf([...installedByItem(db).values()]);
+    if (all === 0 || clientId === null) return { all, here: all };
+    return { all, here: sumOf((await installedWith(clientId, machines)).filter((r) => standing(r) === 'Installed').map((r) => r.quantity)) };
+}
+
+export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, unknown, holder = holderInEnglish, machines = inMachines(db) }: ListOptions): Promise<CheckoutRow[]> {
     const { show, clientId, text } = filter;
-    const records = clientId !== null ? clientCheckouts(db, clientId) : await (show === 'Out' ? activeCheckouts(db) : allCheckouts(db));
+    const { where } = machines;
+    const records = clientId === null ? await (show === 'Installed' ? machines.records() : isOpen(show) ? activeCheckouts(db) : allCheckouts(db))
+        : [...clientCheckouts(db, clientId), ...(filter.withInstalled ? await installedWith(clientId, machines) : [])];
     const [items, clients, kits] = [await itemNames(db), clientNames(db), await kitCheckouts(db)];
     const nowTicks = msToTicks(now);
     const { start, end } = dayRange(zone, filter.from, filter.to);
@@ -109,7 +151,8 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
     // What is in a box is found by its shelf too (#23)
     const above = placesAbove(db), around = (place: string | null): string[] => (place === null ? [] : above.get(place) ?? []).map((p) => p.name);
     const found = (row: CheckoutRow): boolean => text === null
-        || [row.itemName, row.kitName, row.sku, row.itemLocation, row.checkedOutBy, row.clientName, row.jobNumber, row.serial, ...around(row.itemLocation), ...around(row.checkPlace)]
+        || [row.itemName, row.kitName, row.sku, row.itemLocation, row.checkedOutBy, row.clientName, row.jobNumber, row.serial, ...around(row.itemLocation), ...around(row.checkPlace),
+            ...machinePlace(row)]
             .some((value) => value !== null && containsIgnoreCase(value, text));
     const listed: { row: CheckoutRow; out: bigint; ended: bigint | null }[] = [];
     const add = (row: CheckoutRow): void => {
@@ -120,10 +163,15 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
     await inTurns(records, (r) => {
         const state = standing(r);
         if (r.check !== null && state === 'Returned') return;
-        if (show === 'All' || state === standingOf(show) || (show === 'Out' && state === 'In check')) add({
-            id: r.id, ...about(r, r.shelf), checkedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), checkPlace: state === 'In check' ? r.check?.place ?? null : null, storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
+        if (show !== 'All' && state !== standingOf(show) && !(show === 'Out' && state === 'In check')) return;
+        const at = r.installedIn === null ? null : where(r.installedIn);
+        const installed = at === null ? null : machineAt(r.installedIn!, r.checkedOutBy, at, above);
+        add({
+            // One that came out has no client: nobody stored where the machine was then
+            id: r.id, ...about({ ...r, clientId: r.clientId ?? (isInside(state) ? at?.client?.id ?? null : null) }, r.shelf),
+            checkedOutBy: installed !== null ? installed.machine : r.check === null ? r.checkedOutBy : holder(r.check.place), checkPlace: state === 'In check' ? r.check?.place ?? null : null, storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
-            standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial, installed: r.installedIn !== null,
+            standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial, installed,
         });
     });
     if (filter.withUsed && clientId !== null && (show === 'All' || show === 'Used'))
@@ -131,12 +179,13 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
             const names = about(first);
             add({
                 id: first.id, ...names, checkedOutBy: names.clientName ?? '', checkPlace: null, storedBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
-                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null, installed: false,
+                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null, installed: null,
             });
         }
 
-    const sorted = show === 'Out'
-        ? await sortInTurns(listed, (a, b) => ascending(a.out, b.out))
+    const sorted = show === 'Installed'
+        ? await sortInTurns(listed, (a, b) => byCulture(a.row.checkedOutBy, b.row.checkedOutBy), (a, b) => byCulture(a.row.itemName, b.row.itemName))
+        : isOpen(show) ? await sortInTurns(listed, (a, b) => ascending(a.out, b.out))
         : await sortInTurns(listed, (a, b) => descending(a.ended ?? MAX_TICKS, b.ended ?? MAX_TICKS), (a, b) => descending(a.out, b.out));
     return sorted.map(({ row }) => row);
 }

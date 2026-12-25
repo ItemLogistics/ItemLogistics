@@ -197,7 +197,7 @@ test('the history of a client and of a job: the loan that ended, and nothing of 
     assert.deepEqual(await history(), before, 'and released');
 });
 
-const FILTER: CheckoutFilter = { show: 'Out', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false };
+const FILTER: CheckoutFilter = { show: 'Out', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false };
 
 test('dashboard and reports: in check is not checked out, never overdue, and counted once', async (t) => {
     const s = places(t), returns = s.shelf('Returns'), drill = s.drill('Drill', 9);

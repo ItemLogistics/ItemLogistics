@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkoutsCsv } from '../src/modules/reports/csv.ts';
-import { checkoutList, isOverdue, standingOf, type CheckoutFilter, type CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
+import { checkoutList, installedPieces, isOverdue, standingOf, type CheckoutFilter, type CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
 import { activeCheckouts } from '../src/stock/checkouts.ts';
 import { at, KIT, LANGUAGES, reportDb, reusable, textsOf, type Seed, type Values } from './report-helpers.ts';
 
@@ -11,7 +11,7 @@ const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 2, 31, 12);
 const DRILL = 1, LADDER = 2, INSTALL_KIT = 3, SCREWS = 4, BATTERIES = 5;
 const ACME = 1, OTHER = 2;
-const ALL: CheckoutFilter = { show: 'All', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false };
+const ALL: CheckoutFilter = { show: 'All', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false };
 const OUT: CheckoutFilter = { ...ALL, show: 'Out' };
 
 function seeded(t: { after(fn: () => void): void }): Seed {
@@ -89,7 +89,94 @@ test('what is installed in a machine is never overdue (#11)', async (t) => {
     seed.add('CheckoutRecords', { CheckedOutBy: 'Own', InventoryItemId: LADDER, CheckedOutAt: at(NOW - 30 * DAY), InstalledInUnitId: 1 });
     seed.add('CheckoutRecords', { CheckedOutBy: 'Theirs', InventoryItemId: LADDER, CheckedOutAt: at(NOW - 30 * DAY), InstalledInClientMachineId: 1 });
     assert.equal(await names(seed, { ...OUT, onlyOverdue: true }), 'Long');
-    assert.deepEqual((await list(seed, OUT)).filter(isOverdue).map((r) => r.checkedOutBy), ['Long']);
+    for (const show of ['All', 'Installed'] as const) {
+        const rows = await list(seed, { ...ALL, show });
+        assert.deepEqual([rows.filter((r) => r.standing === 'Installed').length, rows.filter(isOverdue).map((r) => r.checkedOutBy)], [2, show === 'All' ? ['Long'] : []]);
+    }
+});
+
+/** A laptop lent to Acme, an adapter in it, a PC of Acme, one of the other client and a tower on a shelf in a box; each with parts. */
+function filled(t: { after(fn: () => void): void }): Seed {
+    const seed = seeded(t);
+    const [LAPTOP, TOWER, ADAPTER, RAM] = [11, 12, 13, 14];
+    seed.add('Locations', { Id: 1, Name: 'Shelf A' });
+    seed.add('Locations', { Id: 2, Name: 'Box 7', ParentId: 1 });
+    for (const [Id, name, Location] of [[LAPTOP, 'Laptop', null], [TOWER, 'Tower', 'Box 7'], [ADAPTER, 'Adapter', null]] as const) {
+        seed.add('InventoryItems', reusable(name, { Id, Location, Quantity: 1 }));
+        seed.add('ItemUnits', { Id, InventoryItemId: Id, SerialNumber: `${name[0]}-1`, SerialKey: `${name[0]}-1` });
+    }
+    seed.add('InventoryItems', reusable('RAM', { Id: RAM, Location: 'Shelf 4', Quantity: 20 }));
+    seed.add('ClientMachines', { Id: 1, ClientId: ACME, Name: 'PC', Number: 'P-1', NumberKey: 'P-1' });
+    seed.add('ClientMachines', { Id: 2, ClientId: OTHER, Name: 'PC', Number: 'P-2', NumberKey: 'P-2' });
+    seed.add('CheckoutRecords', { InventoryItemId: LAPTOP, UnitId: LAPTOP, CheckedOutBy: 'Acme', ClientId: ACME, CheckedOutAt: at(NOW - 60 * DAY) });
+    const part = (Quantity: number, where: Values, more: Values = {}): void =>
+        void seed.add('CheckoutRecords', { InventoryItemId: RAM, CheckedOutBy: 'as stored', Quantity, CheckedOutAt: at(NOW - 60 * DAY), ...where, ...more });
+    part(1, { InstalledInClientMachineId: 2 });
+    part(2, { InstalledInUnitId: TOWER });
+    part(3, { InstalledInUnitId: ADAPTER });
+    part(4, { InstalledInClientMachineId: 1 }, { JobNumber: 'J-11' });
+    part(1, { InstalledInUnitId: LAPTOP }, { InventoryItemId: ADAPTER, UnitId: ADAPTER });
+    part(5, { InstalledInClientMachineId: 1 }, { IsLost: 1, CheckedInAt: at(NOW - DAY) });
+    part(6, { InstalledInClientMachineId: 1 }, { CheckedInAt: at(NOW - DAY) });
+    seed.run(`UPDATE InventoryItems SET CheckedOutCount = 10, LostCount = 5 WHERE Id = ${RAM}; UPDATE InventoryItems SET CheckedOutCount = 1 WHERE Id IN (${LAPTOP}, ${ADAPTER})`);
+    return seed;
+}
+const REPORT: CheckoutFilter = { ...ALL, withInstalled: true };
+const parts = async (seed: Seed, filter: CheckoutFilter): Promise<string[]> =>
+    (await list(seed, filter)).map((r) => `${r.quantity} ${r.itemName} ${r.checkedOutBy} ${r.clientName ?? '-'} ${r.standing}`);
+
+test('installed parts: each with its machine and who has that now, by machine and then by name (#11)', async (t) => {
+    const seed = filled(t), show = 'Installed';
+    const every = ['3 RAM Adapter (S/N A-1) Acme Installed', '1 Adapter Laptop (S/N L-1) Acme Installed', '4 RAM PC (S/N P-1) Acme Installed',
+        '1 RAM PC (S/N P-2) Müller GmbH Installed', '2 RAM Tower (S/N T-1) - Installed'];
+    assert.deepEqual(await parts(seed, { ...REPORT, show }), every);
+    const rows = await list(seed, { ...REPORT, show });
+    assert.deepEqual(rows.map((r) => [r.installed!.state, r.installed!.in, r.installed!.location]), [['out', ['Laptop (S/N L-1)'], undefined], ['out', [], undefined],
+        ['out', [], undefined], ['out', [], undefined], ['free', [], 'Box 7']]);
+    assert.deepEqual([rows[4]!.installed!.locationIn, rows[2]!.storedBy], [['Shelf A'], 'as stored']);
+    // Found by its machine, that of the machine, who has it and the shelf it stands on
+    for (const [text, found] of [['p-2', [3]], ['laptop', [0, 1]], ['tower', [4]], ['acme', [0, 1, 2]], ['box 7', [4]], ['shelf a', [4]], ['j-11', [2]], ['ram', [0, 2, 3, 4]], ['as stored', []]] as const)
+        assert.deepEqual(await parts(seed, { ...REPORT, show, text }), found.map((i) => every[i]), text);
+    // Its client follows the machine: also the part in an adapter in a laptop that is lent
+    assert.deepEqual(await parts(seed, { ...REPORT, show, clientId: ACME }), every.slice(0, 3));
+    assert.deepEqual(await parts(seed, { ...REPORT, show, clientId: OTHER }), [every[3]]);
+    assert.deepEqual(await parts(seed, { ...REPORT, show, clientId: 99 }), []);
+    for (const [client, expected] of [[null, { all: 11, here: 11 }], [ACME, { all: 11, here: 8 }], [OTHER, { all: 11, here: 1 }], [99, { all: 11, here: 0 }]] as const)
+        assert.deepEqual(await seed.read((db) => installedPieces(db, client)), expected);
+    // The laptop comes back, and its parts with it
+    seed.run(`UPDATE CheckoutRecords SET CheckedInAt = '${at(NOW)}' WHERE UnitId = 11`);
+    assert.deepEqual(await parts(seed, { ...REPORT, show, clientId: ACME }), [every[2]]);
+    // A machine that is gone: what the record says
+    seed.run('PRAGMA foreign_keys = OFF; DELETE FROM ClientMachines WHERE Id = 2');
+    assert.ok((await parts(seed, { ...REPORT, show })).includes('1 RAM as stored - Installed'));
+    // Two in one machine: by name, whichever went in first
+    seed.add('CheckoutRecords', { InventoryItemId: DRILL, CheckedOutBy: 'as stored', CheckedOutAt: at(NOW), InstalledInUnitId: 12 });
+    assert.deepEqual((await parts(seed, { ...REPORT, show })).filter((row) => row.includes('Tower')), ['1 Drill Tower (S/N T-1) - Installed', every[4]]);
+});
+
+test('installed parts are in no list of what is out; with a client the lists of what ended have what was lost in its machines, not what came out (#11)', async (t) => {
+    const seed = filled(t);
+    for (const show of ['Out', 'People'] as const) {
+        assert.equal(await names(seed, { ...REPORT, show }), 'Long Acme Kit', 'also one of 60 days');
+        assert.equal(await names(seed, { ...REPORT, show, clientId: ACME }), 'Long Acme Kit');
+        assert.equal(await names(seed, { ...REPORT, show, onlyOverdue: true }), 'Long Acme');
+    }
+    assert.deepEqual(await parts(seed, { ...REPORT, show: 'Lost', clientId: ACME }), ['5 RAM PC (S/N P-1) Acme Lost']);
+    assert.deepEqual(await parts(seed, { ...REPORT, show: 'Returned', clientId: ACME }), ['1 Drill Back Acme Returned']);
+    assert.deepEqual(await parts(seed, { ...REPORT, show: 'Returned', text: 'ram' }), ['6 RAM PC (S/N P-1) - Returned']);
+    // The one that came out is not found by who has the machine today
+    assert.deepEqual(await parts(seed, { ...REPORT, show: 'Returned', text: 'acme' }), ['1 Drill Back Acme Returned']);
+    assert.equal((await list(seed, { ...REPORT, clientId: ACME })).filter((r) => r.standing === 'Installed').length, 3);
+    // The window of the client has what it borrowed, as ever
+    assert.equal(await names(seed, { ...ALL, clientId: ACME, withUsed: true }), 'Kit Acme Long Back');
+});
+
+test('what is in check is a list of its own, and not with people (#9, #11)', async (t) => {
+    const seed = filled(t), record = seed.add('CheckoutRecords', { CheckedOutBy: 'In check: Shelf A', InventoryItemId: LADDER, CheckedOutAt: at(NOW - 60 * DAY) });
+    seed.run(`INSERT INTO CheckRecords (CheckoutRecordId, LocationId) VALUES (${record}, 1)`);
+    assert.equal(await names(seed, { ...REPORT, show: 'InCheck' }), 'In check: Shelf A');
+    assert.equal(await names(seed, { ...REPORT, show: 'People' }), 'Long Acme Kit');
+    assert.equal(await names(seed, { ...REPORT, show: 'Out' }), 'Long Acme In check: Shelf A Kit');
 });
 
 test('what is out the longest comes first, whichever was entered first', async (t) => {

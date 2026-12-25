@@ -1,6 +1,6 @@
 // Reports > Checked Out (#65 step 9), a 1:1 port of _Checkouts.cshtml: the form of the filter, which the address, the
 // print and the file share, the total, and a row for each checkout: what is out with its place and days, any other
-// list with when it ended and how.
+// list with when it ended and how. What is installed in machines (#11) has a table of its own, with the machine and who has it.
 import type { ClientNames } from '../data/lookups.ts';
 import { isOverdue, standingOf, type CheckoutFilter, type CheckoutRow } from '../data/checkout-list.ts';
 import type { PageContext } from '../../../pages/context.ts';
@@ -9,22 +9,31 @@ import { utcTime } from '../../../pages/utc-time.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../../../lib/collate.ts';
 import { holderIn } from '../../../stock/check-places.ts';
 import { endedAt } from '../../../stock/checkouts.ts';
+import { namesText, withText } from '../../../stock/where-text.ts';
 import { sumOf } from '../../dashboard/summary.ts';
-import { CHECKOUT_STATES, type CheckoutState } from '../query.ts';
+import { canBeOverdue, CHECKOUT_STATES, isOpen, REPORT_VIEWS, type CheckoutShow } from '../query.ts';
 import { mark, placeCell, serialLine, standing } from './marks.ts';
 import { pager, PAGERS, periodText, standingText, zoneNote } from './pagers.ts';
 
 /** The rows the pager shows first. The browser is much faster if the others start hidden. */
 const FIRST_ROWS = 50;
 
-const stateText = (ctx: PageContext, state: CheckoutState): string =>
-    state === 'All' ? ctx.texts.t('Everything') : standingText(ctx.texts, standingOf(state));
+const stateText = (ctx: PageContext, state: CheckoutShow): string =>
+    state === 'All' ? ctx.texts.t('Everything') : state === 'People' ? ctx.texts.t('With people') : standingText(ctx.texts, standingOf(state));
 
 export interface CheckoutsData {
     readonly filter: CheckoutFilter;
     readonly rows: readonly CheckoutRow[];
     readonly clients: ReadonlyMap<number, ClientNames>;
+    /** The pieces installed in machines: all, and those in the machines of the client the filter names */
+    readonly installed: { readonly all: number; readonly here: number };
 }
+
+/** The choices of the list: what is installed only while something is, or while it is shown. */
+const choices = ({ filter, installed }: CheckoutsData): CheckoutShow[] => {
+    const [out, ...ended] = CHECKOUT_STATES.filter((state) => state !== 'Used');
+    return [out!, ...REPORT_VIEWS.filter((view) => view !== 'Installed' || installed.all > 0 || filter.show === 'Installed'), ...ended];
+};
 
 /** The filter in words, for the print. */
 function activeFilter(ctx: PageContext, { filter, clients }: CheckoutsData): string[] {
@@ -38,7 +47,8 @@ function activeFilter(ctx: PageContext, { filter, clients }: CheckoutsData): str
     ].filter((text) => text !== null);
 }
 
-function form(ctx: PageContext, { filter, clients }: CheckoutsData, plain: boolean): Html {
+function form(ctx: PageContext, data: CheckoutsData, plain: boolean): Html {
+    const { filter, clients } = data;
     const { t } = ctx.texts;
     const byName = cultureCompareIgnoreCase(ctx.lang);
     return html`
@@ -47,7 +57,7 @@ function form(ctx: PageContext, { filter, clients }: CheckoutsData, plain: boole
     <div>
         <label for="co-show">${t('Show')}</label>
         <select id="co-show" name="show" class="form-select" autocomplete="off">${
-    join(CHECKOUT_STATES.filter((state) => state !== 'Used').map((state) => html`
+    join(choices(data).map((state) => html`
             <option value="${state}"${attrs({ selected: state === filter.show ? 'selected' : null })}>${stateText(ctx, state)}</option>`))}
         </select>
     </div>
@@ -62,11 +72,11 @@ function form(ctx: PageContext, { filter, clients }: CheckoutsData, plain: boole
     <div>
         <label for="co-text">${t('Item or person')}</label>
         <input type="search" id="co-text" name="q" class="form-control"${attrs({ value: filter.text })} autocomplete="off" />
-    </div>${filter.show === 'Out' ? html`
+    </div>${canBeOverdue(filter.show) ? html`
     <div class="form-check">
         <input class="form-check-input" type="checkbox" id="co-overdue" name="overdue" value="true"${attrs({ checked: filter.onlyOverdue ? 'checked' : null })} autocomplete="off">
         <label class="form-check-label" for="co-overdue">${t('Overdue Only (>7 days)')}</label>
-    </div>` : html`
+    </div>` : isOpen(filter.show) ? '' : html`
     <div>
         <label for="co-from">${t('Ended from')}</label>
         <input type="date" id="co-from" name="from" class="form-control"${attrs({ value: filter.from })} autocomplete="off" />
@@ -82,12 +92,24 @@ function form(ctx: PageContext, { filter, clients }: CheckoutsData, plain: boole
 </form>`;
 }
 
-function total(ctx: PageContext, rows: readonly CheckoutRow[], plainOut: boolean): Html {
+/** Under the list of what is out: how much is installed, which is not in it, and the way to that list. */
+function installedLink(ctx: PageContext, { filter, installed }: CheckoutsData): Html | string {
+    if (filter.show !== 'Out' || filter.text !== null || filter.onlyOverdue || installed.here === 0) return '';
+    return html`
+<p class="il-rep-more"><a href="/Reports?tab=checkout&show=Installed${filter.clientId === null ? '' : html`&client=${filter.clientId}`}">${ctx.texts.t('Installed: {0}', installed.here)}</a></p>`;
+}
+
+function total(ctx: PageContext, show: CheckoutShow, rows: readonly CheckoutRow[], plainOut: boolean): Html {
     const { t, tn, THtml } = ctx.texts;
-    const out = rows.filter((r) => r.standing !== 'In check');
-    const pieces = sumOf(out.map((r) => r.quantity));
-    const held = out.length === rows.length ? '' : html`
-<p class="text-muted">${t('In check: {0}', sumOf(rows.map((r) => r.quantity)) - pieces)}</p>`;
+    const { check = [], installed = [], out = [] } = Object.groupBy(rows, ({ standing: is }) => (is === 'In check' ? 'check' : is === 'Installed' ? 'installed' : 'out'));
+    const count = (of: readonly CheckoutRow[]): number => sumOf(of.map((r) => r.quantity));
+    if (show === 'Installed' && rows.length > 0) return html`
+<p class="text-muted">${tn(count(rows), '{0} part installed in machines.', '{0} parts installed in machines.')}</p>`;
+    const pieces = count(out);
+    const held = html`${check.length === 0 ? '' : html`
+<p class="text-muted">${t('In check: {0}', count(check))}</p>`}${installed.length === 0 ? '' : html`
+<p class="text-muted">${t('Installed: {0}', count(installed))}</p>`}`;
+    if (show === 'InCheck' && rows.length > 0) return held;
     if (!plainOut) return html`
 <p class="text-muted">
     ${rows.length === 0 ? t('Nothing matches the filter.')
@@ -127,18 +149,55 @@ function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boole
                     </tr>`;
 }
 
+/** The rows of what is installed: the machine with those it is in, and who has it or where it stands. */
+function* installedTable(ctx: PageContext, rows: readonly CheckoutRow[]): Generator<Html> {
+    const { t } = ctx.texts;
+    yield html`
+    <div class="il-sheet">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0" id="checkout-table">
+                <thead class="table-light">
+                    <tr>
+                        <th>${t('Item')}</th>
+                        <th>${t('Machine')}</th>
+                        <th>${t('With')}</th>
+                        <th class="text-end d-none d-sm-table-cell">${t('Qty')}</th>
+                        <th class="d-none d-md-table-cell">${t('Installed since')}</th>
+                    </tr>
+                </thead>
+                <tbody id="rco-tbody">`;
+    yield* rows.values().map((row, index) => html`
+                    <tr${attrs({ style: index < FIRST_ROWS ? null : 'display:none!important' })}>
+                        <td class="fw-semibold">
+                            ${row.itemName}${serialLine(row.serial)}${row.jobNumber === null ? '' : html`
+                            <div class="text-muted small fw-normal">${t('Job {0}', row.jobNumber)}</div>`}
+                        </td>
+                        <td class="text-break">${namesText(t, row.installed!)}</td>
+                        <td>${withText(t, row.installed!) || '-'}</td>
+                        <td class="text-end d-none d-sm-table-cell">${row.quantity}</td>
+                        <td class="small d-none d-md-table-cell">${utcTime(row.checkedOutAt, 'date')}</td>
+                    </tr>`);
+    yield html`
+                </tbody>
+            </table>
+        </div>${pager(ctx, PAGERS.checkouts)}
+    </div>`;
+}
+
 export function* checkoutsTab(ctx: PageContext, data: CheckoutsData): Generator<Html> {
     const { t } = ctx.texts;
     const { filter, rows } = data;
-    const onlyOut = filter.show === 'Out';
-    const plain = onlyOut && filter.clientId === null && filter.text === null && !filter.onlyOverdue;
+    const onlyOut = isOpen(filter.show), isOut = filter.show === 'Out';
+    const plain = isOut && filter.clientId === null && filter.text === null && !filter.onlyOverdue;
     const active = activeFilter(ctx, data);
     if (!onlyOut) yield zoneNote(ctx);
     yield form(ctx, data, plain);
     if (active.length > 0) yield html`
 <p class="d-none d-print-block small mb-2">${t('Filter: {0}', active.join(', '))}</p>`;
-    yield total(ctx, rows, onlyOut && (plain || rows.length > 0));
+    yield total(ctx, filter.show, rows, isOut && (plain || rows.length > 0));
+    yield html`${installedLink(ctx, data)}`;
     if (rows.length === 0) return;
+    if (filter.show === 'Installed') return yield* installedTable(ctx, rows);
     yield html`
     <div class="il-sheet">
         <div class="table-responsive">

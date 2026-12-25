@@ -36,6 +36,10 @@ export default [
     get('client-machine', `/api/machines/client/${M.clientMachine}`, '/api/machines/client/{id:int}'),
     get('client-machines', `/api/clients/${M.client}/machines`, '/api/clients/{id:int}/machines'),
 
+    // The report of all that is installed, and of what a client has in its machines
+    ...[['', ''], ['-client', `&client=${M.client}`]].flatMap(([name, query]) => ['de', 'en'].map(lang =>
+        ({ ...get(`installed-report${name}-${lang}`, `/Reports?tab=checkout&show=Installed${query}`), lang, fingerprint: { maskTimes: true } }))),
+
     // From the shelf, by count and one piece, with a consumable that is used up
     install('install-list', [{ itemId: item.ram, quantity: 4 }, piece('disk'), { itemId: item.paste, quantity: 2 }], { ...laptop, jobNumber: 'J-901' }),
     install('install-client-machine', [{ itemId: item.ram }, { itemId: item.paste }], theirs),

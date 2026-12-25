@@ -40,7 +40,7 @@ function ended(db: Db, words: readonly string[], reader: boolean, t: Translate):
                 id: Number(r['Id']), itemId: Number(r['InventoryItemId']), itemName: String(r['Name']), sku: textOrNull(r['SKU']), quantity: Number(r['Quantity']),
                 checkedOutBy: r['Marked'] !== null ? holderIn(t)(textOrNull(r['CheckName']))
                     : r['FirstName'] === null ? String(r['CheckedOutBy']) : displayName(String(r['FirstName']), textOrNull(r['LastName'])),
-                standing: t(standing({ writtenOffAt: textOrNull(r['WrittenOffAt']), lost: flag(r['IsLost']), checkedInAt: textOrNull(r['CheckedInAt']), check: null })),
+                standing: t(standing({ writtenOffAt: textOrNull(r['WrittenOffAt']), lost: flag(r['IsLost']), checkedInAt: textOrNull(r['CheckedInAt']), check: null, installedIn: null })),
                 endedAt: apiDate(r['WrittenOffAt'] ?? r['CheckedInAt']), jobNumber: jobs ? textOrNull(r['JobNumber']) : null, notes: textOrNull(r['Notes']),
             }));
     });
