@@ -179,6 +179,8 @@ window.machineForm = (function () {
         if (!open) return;
         el.appendChild(open);
         before.before(el);
+        if (asked === item.id) open.click();
+        asked = null;
 
         function pieces() {
             return apiGet('/api/inventory/units/' + item.id).then(function (units) {
@@ -294,6 +296,30 @@ window.machineForm = (function () {
             }
         }
     }
+
+    // The same button in the view of an item (inventory-detail.js), while some of its pieces have no number: those that have one have a
+    // button of their own there (rows in install.js). The question comes in the scan window, which has the camera and the list
+    var asked = null;    // the item whose card asks at once
+    function view(item) {
+        var section = document.getElementById('serials-section'), old = section.parentNode.querySelector('[data-into]:not([data-piece] *)');
+        if (old) old.remove();
+        if (item.itemType !== 'Reusable' || item.quantity <= (item.serials ? item.serials.active : 0)) return;
+        var el = partsInto.button('btn il-btn mt-3', function () {
+            scanWindowThen(function () {
+                if (scans.on()) scans.toggle();
+                asked = item.id;
+                lookupById(item.id);
+                // The window gives its own field the cursor once it is open, which can be after the question came
+                document.getElementById('scannerModal').addEventListener('shown.bs.modal', function () {
+                    var number = document.querySelector('#scannerModal [data-which] input');
+                    if (number) number.focus();
+                }, { once: true });
+            });
+        });
+        if (el) section.after(el);
+    }
+    // The Terminal has no such view
+    if (typeof itemParts !== 'undefined') itemParts.push({ module: 'machines', view: view });
 
     return { whereTo: whereTo, unknown: unknown, add: add, card: card };
 }());

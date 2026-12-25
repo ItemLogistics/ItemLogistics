@@ -136,6 +136,19 @@ for (const w of [window_(await as('newstaff', 'light', PHONE)), terminal(await a
   ok(await until(async () => (await w.target())?.startsWith('Rack (S/N R-30)')) && db('select count(*) n from CheckRecords c join CheckoutRecords r on r.Id=c.CheckoutRecordId join ItemUnits u on u.Id=r.UnitId where u.SerialNumber=? and r.CheckedInAt is null', 'R-30')[0].n === 1, 'it has the number and stays in check', await w.target());
   await p.context().close(); }
 
+// ── The view of an item on a computer: its window and the panel beside the list ──
+{ const tower = add('Tower', 'NEW-V', 2), p = await as('newstaff', 'dark', { ...DESK, locale: 'de-DE' }), w = window_(p), into = p.locator('#actions-reusable').getByRole('button', { name: INTO });
+  const start = async path => { await p.goto(path); await p.evaluate(id => openItemModal(id), tower); await p.locator('#modal-item-name', { hasText: 'Tower' }).waitFor(); await settled(p); };
+  const which = w.which.getByText('Welches Gerät ist es?');
+  for (const [path, code, name] of [['/', 'V-1', 'window'], ['/Inventory', 'V-2', 'panel']]) {
+    await start(path); ok(await into.count() === (code === 'V-1' ? 1 : 2), `${name} of an item: one button, and one beside each piece with a number`, String(await into.count()));
+    await p.screenshot({ path: `${shots}item-${name}.png` }); await into.last().click(); await which.waitFor(); await settled(p);
+    ok(await until(() => w.number.evaluate(el => el === document.activeElement)), `${name} of an item: it asks at once which machine it is`, await says(w.which));
+    await w.key(code); ok(await until(async () => await w.target() === `Tower (S/N ${code})`) && numbers(tower).endsWith(code), `${name} of an item: the machine is the target`, `${await w.target()} | ${numbers(tower)}`); }
+  await start('/'); ok(await into.count() === 2, 'every piece has a number: only the buttons beside them', String(await into.count()));
+  await w.open(false); await w.scan('NEW-V');
+  ok(!await which.isVisible(), 'a scan by itself asks nothing'); await p.context().close(); }
+
 // ── "Add machine" in the window of a client ──
 const view = async (p, id) => { await p.goto('/Clients?open=' + id); await p.locator('#clientViewModal.show').waitFor(); await settled(p); return p.locator('#client-machines'); };
 const empty = person('Cleo', 'Clear', 'CL-NEW-2');

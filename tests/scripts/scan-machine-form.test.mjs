@@ -177,6 +177,7 @@ test('Cancel after a client was scanned into the form of a number typed by hand 
     const t = page({ more: { 'K-2': ben } });
     t.type(t.who, byHand('PC-9')); await t.done();
     t.scans.code('K-2'); await t.scans.settled();
+    await later(null, 250);    // the search for what was typed comes 200 ms after it
     const before = t.searched.length;
     t.press('data-no'); await t.done();
     assert.deepEqual([t.searched.length, t.target(), t.isOpen()], [before, { person: 'Ben', clientId: 6 }, false]);
