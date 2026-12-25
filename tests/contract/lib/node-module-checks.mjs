@@ -28,6 +28,8 @@ const SRC = new URL('../../../server/src/', import.meta.url).pathname;
 export const HELPERS = {
     // The module of the route that was asked for, from the route table
     'lib/module-guard.ts': { takes: [], unread: ['isOn(d, key)', 'moduleRefused(c, db, entry.module)'] },
+    // The module a part of the user guide needs, for the note above it
+    'modules/guide/parts.ts': { takes: [], unread: ['modules[key]'] },
     'modules/registry.ts': { takes: [], unread: ['`module.${key}.enabled`'] },
     'modules/reports/tabs.ts': { takes: ['withModule', 'managed'], unread: ['modules[key]', 'modules[key]'] },
     // The module of the handler that was asked for, from handlers.ts
