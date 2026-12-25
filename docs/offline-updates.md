@@ -35,11 +35,10 @@ database stays as the new version left it), no signature, no version order and n
 ## 2. First installation (precondition; the full guide: [install.md](install.md) and the user guide)
 
 Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64. The online window is used for exactly three things:
-1. **OS:** `apt update && apt full-upgrade`, reboot. The installer checks native libraries while `apt` can still
-   fetch them: `ldd` on `node/node` (glibc/libstdc++ floor) and `ldconfig -p` for `libatomic.so.1`. Node has ICU and
-   OpenSSL built in, but needs libatomic.
-   Afterwards the OS patch level is frozen (the site's matter). Point chrony at a LAN time source if there is one:
-   the updater needs no clock, the CA does (section 7).
+1. **OS:** `apt update && apt full-upgrade`, reboot. The installer checks native libraries while `apt` can still fetch
+   them: `ldd` on `node/node` (glibc/libstdc++ floor) and `ldconfig -p` for `libatomic.so.1`. Node has ICU and OpenSSL
+   built in, but needs libatomic. Afterwards the OS patch level is frozen (the site's matter). Point chrony at a LAN
+   time source if there is one: the updater needs no clock, the CA does (section 7).
 2. **The package:** copy `itemlogistics-<version>-linux-x64.tar.gz` + `.sig.json` (P1: `.sha256`), unpack,
    `sudo sh app/system/install.sh`. It creates the user `itemlogistics`, `/opt/itemlogistics/releases/<version>/`
    (root 0755), the symlinks `current` and `updater`, the app unit `itemlogistics.service` of 4.1 (P1 ships only
@@ -49,13 +48,12 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
    asks for the client networks of the air-gap drop-in (section 6, or `--lan`/`--no-airgap`). Create the
    first admin **before** LAN clients can reach port 5050 (the setup page is open to whoever comes first). No
    trusted key exists yet: compare the tar.gz's sha256 with the maintainer's value from a second channel (phone, paper).
-3. **HTTPS:** Let's Encrypt cannot work air-gapped. Built with PH1: a first `install.sh` at a terminal
-   asks for HTTPS with the local CA (`--https-local` without one; section 7): `itemlogistics-cert init`, `issue`,
-   `use` make the CA and server certificate and turn HTTPS on. A company certificate is the alternative (`cert
-   import`, or the `.pfx` upload under Settings > Network). Then the air-gap checklist (section 6) and the CA on each
-   client (7.3). Moving existing data: Settings > Database > Download Backup, then Restore from Backup on the new
-   server (`server/src/restore/run.ts`); everybody signs
-   in again.
+3. **HTTPS:** Let's Encrypt cannot work air-gapped. Built with PH1: a first `install.sh` at a terminal asks for HTTPS
+   with the local CA (`--https-local` without one; section 7): `itemlogistics-cert init`, `issue`, `use` make the CA and
+   server certificate and turn HTTPS on. A company certificate is the alternative (`cert import`, or the `.pfx` upload
+   under Settings > Network). Then the air-gap checklist (section 6) and the CA on each client (7.3). Moving existing
+   data: Settings > Database > Download Backup, then Restore from Backup on the new server
+   (`server/src/restore/run.ts`); everybody signs in again.
 
 ## 3. The update bundle
 
@@ -134,68 +132,74 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
 | `/opt/itemlogistics/updater` | root symlink | release whose `node/update.mjs` runs updater and cert tool: the last known good one |
 | `/var/lib/itemlogistics/` | itemlogistics 0750 | data (DB, sign-in keys, `https.pfx`, public `ca.crt`) |
 | `/var/lib/itemlogistics-update/` | root 0755 | parent of the next rows; root-owned so the service user cannot swap a folder below it |
-| `.../itemlogistics-update/inbox/` | itemlogistics 0700 | web uploads and certificate requests only (P5) |
+| `.../itemlogistics-update/inbox/` | itemlogistics 0750 | requests from the browser and their files (4.3), made by `StateDirectory=` |
 | `.../itemlogistics-update/{staging,backups,state,ca}/` | root 0700 | verified copies, backup sets, `state.json`, CA key (7.2) |
 | `.../itemlogistics-update/status.json` | root 0644 | last update and certificate result, readable by app and CLI |
+| `.../itemlogistics-update/web.json` | root 0644 | the answer to the last request from the browser |
+| `.../itemlogistics-update/web-off` | root 0644 | while it is there, no request is taken (`web off`, until `web on`) |
 
-- `itemlogistics.service` (app): `User=itemlogistics`, `ExecStart=/opt/itemlogistics/current/node/node … node/server.mjs start`,
-  `NoNewPrivileges=true`, `ProtectSystem=strict` and the test instance's other sandbox settings
-  (`linux/system/itemlogistics.service`), `StateDirectory=itemlogistics` + `StateDirectoryMode=0750` (writable
-  besides `ReadWritePaths=<inbox>` only), `AmbientCapabilities=` + `CapabilityBoundingSet=CAP_NET_BIND_SERVICE`
-  (HTTPS binds 80 and 443, `server/src/hosting/listen.ts`; the test instance's empty set
-  fits only its proxy mode), `TimeoutStartSec=15min` (READY comes after `server.mjs migrate`), `Requires=` +
-  `After=itemlogistics-update-resume.service`.
+- `itemlogistics.service` (app): `User=itemlogistics`, `ExecStart=/opt/itemlogistics/current/node/node … node/server.mjs
+  start`, `NoNewPrivileges=true`, `ProtectSystem=strict` and the test instance's other sandbox settings
+  (`linux/system/itemlogistics.service`), `StateDirectory=itemlogistics itemlogistics-update/inbox` +
+  `StateDirectoryMode=0750` (nothing else is writable), `AmbientCapabilities=` +
+  `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` (HTTPS binds 80 and 443, `server/src/hosting/listen.ts`; the test
+  instance's empty set fits only its proxy mode), `TimeoutStartSec=15min` (READY comes after `server.mjs migrate`),
+  `Requires=` + `After=itemlogistics-update-resume.service`, `Wants=itemlogistics-update.path`.
 - `itemlogistics-update.service`: root oneshot, fixed `ExecStart=/opt/itemlogistics/updater/node/node
-  /opt/itemlogistics/updater/node/update.mjs run`, no arguments from anyone, empty environment, `IPAddressDeny=any`
-  + `IPAddressAllow=localhost`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `ReadWritePaths=` the
-  paths above and `/etc/systemd/system`; tools by absolute path. `TimeoutStartSec=45min` (oneshot default: none).
-  `ExecStopPost=` `update.mjs resume`, so a crashed or timed-out run is finished at once. One instance at a time:
-  that is the global lock.
-- `itemlogistics-update.path`: `PathExistsGlob=/var/lib/itemlogistics-update/inbox/*.ready` -> the oneshot.
-- `itemlogistics-update-resume.service`: root oneshot `update.mjs resume`, `Before=itemlogistics.service`, pulled in
-  by the app's `Requires=` (no `[Install]`); no `RemainAfterExit`, so it runs before every start of the app, also one
+  /opt/itemlogistics/updater/node/update.mjs run`, no arguments from anyone, empty environment, `IPAddressDeny=any` +
+  `IPAddressAllow=localhost`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `ReadWritePaths=` the paths
+  above and `/etc/systemd/system`; tools by absolute path. `TimeoutStartSec=2h`: a kill half way costs more than
+  waiting. `ExecStopPost=` `update.mjs ended`: after a crash or a kill it starts the app again if the run had stopped
+  it, and with the app the resume. Before that `rm -f` of the request, for an updater that does not start at all; if
+  that fails (a folder), the path unit is stopped until the app starts again.
+  `StartLimitIntervalSec=0`; exit code 1 (refused, went back) is no failure of the unit.
+- `itemlogistics-update.path`: `PathExistsGlob=/var/lib/itemlogistics-update/inbox/request` -> the oneshot. One fixed
+  name, no pattern, so root never lists the inbox; `PathExists=` would look through a link. `PartOf=` and `After=` the app: whoever stops the app stops the watching, and its start
+  brings it back. `ConditionPathExists=!.../web-off`. `StartLimitIntervalSec=0`, as quick restarts of the app would
+  end the watching. `DefaultDependencies=no`, or it would come before `paths.target` and every service: a circle at boot.
+- These two follow `updater`, not `current`: `finish` puts them in place or takes them away right after the link has
+  moved, every start of the app repairs them (the resume, never at the cost of the start), `install.sh` brings them once
+  the app is healthy. They are in no backup set. A link at their place (a mask made by hand) is left alone.
+- `system/web-requests` of a release: the kinds of request its updater takes, one word per line.
+- `itemlogistics-update-resume.service`: root oneshot `update.mjs resume`, `Before=itemlogistics.service`, pulled in by
+  the app's `Requires=` (no `[Install]`); no `RemainAfterExit`, so it runs before every start of the app, also one
   without a reboot after a killed run. Exits 0 at once when `state.json` has nothing open or a live updater holds the
   lock (the app's start at step 6 runs it too); never starts the app itself (its start job waits behind this one).
 - Wrappers `itemlogistics-update` and `itemlogistics-cert`: three lines of sh, `exec env -i <updater>/node/node
   <updater>/node/update.mjs [cert] "$@"`; root only.
-- The service user cannot write `releases/`, `current`, `updater`, the units or `ca/`, has no sudo rule, and cannot
-  pass arguments to root: it can only offer a file or request, which root verifies itself.
-- Built in P1: the layout above (without `inbox/`), `itemlogistics.service` (then without `Requires=`/`After=` on
-  the resume unit) and the wrappers; `update.mjs` came with P2 (`verify` and `keys` only) and P3. Before P3a,
-  `install.sh` of a newer package was the only way to update (switch back, no data rollback). P3a: the CLI runs 4.4
-  under `state/apply.lock` (written whole, then hard-linked into place: atomic, never seen empty; a stale lock is
-  renamed aside and removed only if it is still the one judged stale); `install.sh` and the updater refuse while the
-  other runs (also `sh install.sh` started in its folder, found through the process's folder). P3b: the resume unit
-  (installed by `install.sh` and the unit refresh; the app unit `Requires=`/`After=` it); `install.sh` moves
-  `updater` with `current` (an older updater has no `resume`) and refuses while a run is open. Not shipped yet: the
-  update and path units and `ReadWritePaths=<inbox>` (the inbox comes with P5).
+- The service user cannot write `releases/`, `current`, `updater`, the units or `ca/`, has no sudo rule, and cannot pass
+  arguments to root: it can only offer a file or request, which root verifies itself.
+- The CLI runs 4.4 under `state/apply.lock` (written whole, then hard-linked into place: atomic, never seen empty; a
+  stale lock is renamed aside and removed only if it is still the one judged stale); `install.sh` and the updater refuse
+  while the other runs (also `sh install.sh` started in its folder, found through the process's folder). `install.sh`
+  moves `updater` with `current` (an older updater has no `resume`) and refuses while a run is open.
 
 ### 4.2 Entry (a): CLI at the server
 `sudo itemlogistics-update verify|apply|status|rollback [file]`, flags `--reinstall`, `--allow-downgrade`,
-`rollback --restore-data <set>` (P3a: `rollback [--keep-data] --yes`, `prune`; without `--yes` rollback only says
-what it would do, exits 0 and leaves `status.json` alone; `apply` and `rollback` ignore SIGHUP, SIGINT, SIGTERM and
-SIGTSTP once the app is stopped, and run `systemctl` and the self test in a process group and session of their own,
-so a Ctrl-C or a closed SSH session reaches neither; the updater sets umask 022 and gives every folder and file of a
-release an explicit mode, so a strict umask of the caller does not lock the app out). The guide mounts the stick `-o ro,nosuid,nodev,noexec`. `apply` (and `rollback`):
+`rollback --restore-data <set>` (built: `rollback [--keep-data] --yes`, `prune`, `web off|on`; without `--yes` rollback
+only says what it would do, exits 0 and leaves `status.json` alone; `apply` and `rollback` ignore SIGHUP, SIGINT,
+SIGTERM and SIGTSTP once the app is stopped, and run `systemctl` and the self test in a process group and session of
+their own, so a Ctrl-C or a closed SSH session reaches neither; the updater sets umask 022 and gives every folder and
+file of a release an explicit mode, so a strict umask of the caller does not lock the app out). The guide mounts the
+stick `-o ro,nosuid,nodev,noexec`. `apply` (and `rollback`):
 1. Opens `<file>` and `<file>.sig.json` with `O_NOFOLLOW`, `fstat`: regular file, size cap; checks 3.2 1-4.
-2. `mkdir staging/pending` (atomic; exists -> "another update is waiting"), copies the tar.gz in while hashing
-   (3.2 5), writes `request.json`; `systemctl start --no-block` the update unit, prints progress from `status.json`
-   (after an SSH drop the unit goes on; `status` shows the result).
+2. Takes the lock, copies the tar.gz into `staging/` while hashing (3.2 5) and runs the steps of 4.4 itself, in the
+   terminal. While a run from the browser goes on, it waits for its end (at most 10 minutes); so does the nightly renewal.
 
 ### 4.3 Entry (b): web upload by an Admin (P5/P6, decided: after #65 step 5)
 Settings > App Info > "Install update from file": tar.gz + `.sig.json` -> summary (versions, escaped notes, "away
 for about a minute, a backup is taken first") -> Install.
-- Node handler, two POSTs: `.sig.json` first (4 KB, checks 3.2 1-4; a refused file never sends the 100 MB); then
-  the tar.gz as a raw streamed body, hashed while written to `inbox/<id>.tar.gz`, aborted at the manifest's `size`;
-  one upload at a time; free-space check first. Ids are random hex, validated on every request; client file names
-  ignored. Install = a third POST that writes `<id>.ready` last. Unconfirmed uploads are deleted after 1 hour.
+- Node handler, two POSTs: `.sig.json` first (4 KB, checks 3.2 1-4; a refused file never sends the 100 MB); then the
+  tar.gz as a raw streamed body, hashed while written to `inbox/<id>.tar.gz`, aborted at the manifest's `size`; one
+  upload at a time; free-space check first. Ids are random hex, validated on every request; client file names ignored.
+  Install = a third POST that writes `request` last, always under this name. Unconfirmed ones go after 1 hour.
 - Admin role, CSRF token checked before any body is read, HTTPS or loopback only (port 5050 stays plain HTTP). No
-  re-entered password: signature and newer-only rule limit an admin session to genuine newer releases, and
-  "Restore from Backup" already replaces all data without one.
-- Root trusts nothing the web process says. The oneshot ingests the inbox (root-owned parent, so only names inside
-  can be raced; Node has no `openat`): id matches `^[0-9a-f]{32}$`, `open(O_NOFOLLOW|O_NONBLOCK)`, `fstat` regular,
-  owner = service uid, link count 1, size <= cap; copies into `staging/pending/` while hashing; deletes the inbox
-  files whether they pass or not (no retrigger loop); then the CLI steps. Kinds: `update`, `cert` (PH2).
+  re-entered password: signature and newer-only rule limit an admin session to genuine newer releases, and "Restore from
+  Backup" already replaces all data without one.
+- Root trusts nothing the web process says. The oneshot ingests the inbox (root-owned parent, so only names inside can
+  be raced; Node has no `openat`): id matches `^[0-9a-f]{32}$`, `open(O_NOFOLLOW|O_NONBLOCK)`, `fstat` regular, owner =
+  service uid, link count 1, size <= cap; copies into `staging/` while hashing; deletes the inbox files whether they
+  pass or not (no retrigger loop); then the CLI steps. Kinds: `update`, `cert` (PH2).
 - The result notice: Node shows `status.json` once to admins after the restart.
 
 ### 4.4 The updater run (`update.mjs run`), steps recorded in `state.json`
@@ -290,16 +294,15 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 
 What the app still tries to reach on the internet, and how each is handled (HTTPS itself is section 7):
 - **Air-gap drop-in** `itemlogistics.service.d/airgap.conf`, offered by `install.sh`: `IPAddressDeny=any`,
-  `IPAddressAllow=localhost` + LAN ranges (as `.forgejo/deploy/inventar.service`). It blocks every internet call,
-  bounds certificate status lookups. It drops the packets: a
-  lookup fails at once only where names do not resolve; where a LAN resolver knows them it waits 10 s (down for 5 min
-  after two), hence the switches below. It also drops incoming packets, so `install.sh` checks the ranges against the
-  server's own addresses. Built in P1: the ranges come from the prompt (default: the server's own networks without
-  Docker and VM bridges, and without networks that hold only the server's own addresses) or `--lan`;
-  `linux/system/lan-check.mjs` refuses anything that is not an address, wider than /8 (IPv6 /16, except inside
-  `fc00::/7` and `fe80::/10`), a range that holds only the server's own addresses, or ranges that hold none of them
-  (`ip -o addr`), before anything is written. `--no-airgap` writes a drop-in with comments only, so later runs keep the
-  choice.
+  `IPAddressAllow=localhost` + LAN ranges (as `.forgejo/deploy/inventar.service`). It blocks every internet call, bounds
+  certificate status lookups. It drops the packets: a lookup fails at once only where names do not resolve; where a LAN
+  resolver knows them it waits 10 s (down for 5 min after two), hence the switches below. It also drops incoming
+  packets, so `install.sh` checks the ranges against the server's own addresses. Built in P1: the ranges come from the
+  prompt (default: the server's own networks without Docker and VM bridges, and without networks that hold only the
+  server's own addresses) or `--lan`; `linux/system/lan-check.mjs` refuses anything that is not an address, wider than
+  /8 (IPv6 /16, except inside `fc00::/7` and `fe80::/10`), a range that holds only the server's own addresses, or ranges
+  that hold none of them (`ip -o addr`), before anything is written. `--no-airgap` writes a drop-in with comments only,
+  so later runs keep the choice.
 - The `lookup` and `sds` modules off (Settings > Modules), or the four lookup services on their screens (PubChem is in `sds`).
 - **Certificate status lookups (OCSP/AIA):** the server makes none for its own certificate
   (`server/src/hosting/certificate.ts`). An issuer that is missing in the `.pfx` is named in a warning: put the chain in the
@@ -438,9 +441,10 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
   in `itemlogistics-update status`/`status.json`, `https-smoke.sh`. Tested: 59 against 61 days (shifted clock), failed
   switch restores `.pfx` and settings, linked `https.pfx` not followed, import never renewed, rollover, passphrases,
   `ca/` in backups. **Open:** container/VM test of the units and the switch under a real systemd; device test (7.3).
-- **P5 (M) Root side of the web path.** Path unit and inbox ingest (4.3, kinds `update` and `cert`), with a fake
-  writer as the service user: wrong owner, symlink, FIFO, hard link, oversize, bad id, `.ready` without files ->
-  refused and deleted, no retrigger loop; a `cert` request outside the constraints refused.
+- **P5 (M) Root side of the web path.** The app writes no request before P6. Path unit and inbox ingest (4.3, kinds
+  `update` and `cert`), with a fake writer as the service user: wrong owner, symlink, FIFO, hard link, oversize, bad id,
+  `request` without files -> refused and deleted, no retrigger loop; a `cert` request outside the constraints refused.
+  **Built** for `update` (#103); scenarios `web-*` in [linux-tests.md](linux-tests.md). **Open:** `cert`.
 - **P6 (M) Phase W: web upload.** Node handlers, form, result notice. The front checks the sign-in and
   the CSRF token of every changing request (`server/src/front`). Tests: contract per role (403 Manager/Viewer/Staff/API key; 400
   without CSRF, body unread; 403 plain HTTP from another host; 413 above the manifest size); e2e with a test-key build:
@@ -455,8 +459,7 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
 ### 8.4 Fit with #65
 - Step 4: `server.mjs migrate --check` on a staging copy before stopping. Step 5: unlocks P6 and PH2 (cookie bridge
   in the checklist). Step 8: update notice and certificate banner in the Node layout. Step 11: shared DB restore rule.
-- Step 12: Node hosting loads the same `https.pfx`. Step 13: the
-  new unit comes via the unit refresh (tested in P3b). Step 14: the updater reads the start command from the release's unit.
+- Step 12: Node hosting loads the same `https.pfx`. Step 14: the updater reads the start command from the release's unit.
 
 ## 9. Open decisions (each with a recommendation)
 
@@ -496,5 +499,3 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
 - **Certificate status lookups** unverified for imported company chains; **CI** may not run systemd containers (then
   run locally per release); **skipped releases** rely on the checklist and `minFromVersion`, tested only from the
   oldest version.
-- **Release uploads:** the first real run of `release.yml` is the first test of the Forgejo release API with the
-  automatic token and a 50 MB attachment; a failure there leaves at most a draft, which the next run reuses.

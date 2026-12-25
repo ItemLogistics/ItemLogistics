@@ -131,8 +131,8 @@ minutes; `Persistent=true` catches up a night the server was off (then possibly 
 CA. The service runs `renew-if-due` as root in a sandbox (read-only system, writes only the data and update folders,
 localhost only). It:
 
-- skips (exit 0) while `itemlogistics-update` runs or an update run is open, or another certificate command holds
-  the lock; the next night tries again;
+- waits for an update from the browser to end, at most 10 minutes; skips (exit 0) while `itemlogistics-update` still
+  runs, an update run is open or another certificate command holds the lock; the next night tries again;
 - renews only a served certificate the local CA issued (its issuer and signature checked against every local CA);
   an imported or other certificate is only watched;
 - renews when under 60 days are left: issue with the served names for 397 days, then the switch. So the app restarts
@@ -166,7 +166,8 @@ and lets CA 2 issue from then on; the app's `ca.crt` becomes CA 2. Devices witho
 files stay; remove its certificate from the devices once everything works. A second `rollover` while one waits is
 refused.
 
-The service may run for 45 minutes (the app's start and, on a way back, the wait for `/health` take up to 15 each).
+The service may run for an hour (up to 10 minutes of waiting for an update from the browser; the app's start and, on a
+way back, the wait for `/health` take up to 15 each).
 
 ## Moving a server, restoring the CA
 
@@ -185,7 +186,7 @@ device the new `ca.crt`.
 Every command that changes the server (`init`, `issue`, `use`, `import`, `renew-if-due`, `rollover`) refuses while
 `itemlogistics-update` runs or an update run is open (`itemlogistics-update resume` first): updates back up `ca/` and
 the data folder and may put them back. All but `init` also hold the update lock while they work (without waiting:
-refused when it is taken; `renew-if-due` skips instead). They refuse while `install.sh` runs, unless that `install.sh`
+refused when it is taken; `renew-if-due` waits or skips, see [Renewal](#renewal)). They refuse while `install.sh` runs, unless that `install.sh`
 is their own parent: that is how `install.sh` calls `init`, `issue` and `use` at its end, after its own checks and the
 app's first health. `status`, `export-ca` and `export --with-key` only read `ca/` and never refuse for this.
 

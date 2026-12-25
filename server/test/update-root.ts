@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { layout, type Layout } from '../src/update/paths.ts';
+import { layout, WEB_PATH_UNIT, WEB_UNIT, type Layout } from '../src/update/paths.ts';
 import { assetName, manifestText } from '../src/update/rules.ts';
 import type { Result, Systemctl } from '../src/update/service.ts';
 import { tarArchive, type TarEntry } from '../src/update/tar-write.ts';
@@ -177,6 +177,13 @@ export interface FakeService {
     /** Versions that crash while starting: systemd restarts them again and again, `systemctl start` waits until a stop. */
     readonly crashLoop: Set<string>;
     active: boolean;
+    /** The unit that watches the inbox is active, and a start of the app waits in systemd's queue. */
+    watching: boolean;
+    job: boolean;
+    /** The same for the unit that watches the inbox, which the app's Wants= asks for. */
+    pathJob: boolean;
+    /** Units whose file systemd has not read again. */
+    readonly stale: Set<string>;
     /** What the app does when it starts, e.g. write to its database as a migration would. */
     onStart?: (version: string) => void;
 }
@@ -185,12 +192,21 @@ export interface FakeService {
 export function fakeService(l: Layout, port: number): FakeService {
     let waiting: ((r: Result) => void) | null = null;
     const fake: FakeService = {
-        calls: [], failStart: new Set(), unhealthy: new Set(), crashLoop: new Set(), active: true,
+        calls: [], failStart: new Set(), unhealthy: new Set(), crashLoop: new Set(), active: true, watching: false, job: false, pathJob: false, stale: new Set(),
         sc: async (...args) => {
             fake.calls.push(args.join(' '));
             const ok = (stdout = ''): Result => ({ code: 0, stdout, stderr: '' });
             const no = (stderr = ''): Result => ({ code: 3, stdout: '', stderr });
             const current = readlinkSync(l.current).replace('releases/', '');
+            if (args.at(-1) === WEB_PATH_UNIT && (args[0] === 'stop' || args[0] === 'start')) {
+                fake.watching = args[0] === 'start';
+                return ok();
+            }
+            if (args[0] === 'show' && args.includes('Id')) {
+                const state = (unit: string) => (unit === WEB_PATH_UNIT ? fake.watching : unit !== WEB_UNIT && fake.active);
+                return ok(args.slice(args.lastIndexOf('-p') + 2).map((unit) => `Id=${unit}\nActiveState=${state(unit) ? 'active' : 'inactive'}\n`
+                    + `NeedDaemonReload=${fake.stale.has(unit) ? 'yes' : 'no'}\n${(unit === WEB_PATH_UNIT ? fake.pathJob : unit !== WEB_UNIT && fake.job) ? 'Job=4711\n' : ''}`).join('\n'));
+            }
             // Only a job is asked for; what it does is not played here.
             if (args[1] === '--no-block') return ok();
             switch (args[0]) {
@@ -203,7 +219,7 @@ export function fakeService(l: Layout, port: number): FakeService {
                     return ok();
                 case 'is-active': return fake.active ? ok() : no();
                 case 'is-failed': return no();
-                case 'daemon-reload': return ok();
+                case 'daemon-reload': fake.stale.clear(); return ok();
                 case 'start': {
                     if (fake.failStart.has(current)) return { code: 1, stdout: '', stderr: 'Job for itemlogistics.service failed.' };
                     if (fake.crashLoop.has(current)) return new Promise<Result>((resolve) => { waiting = resolve; });

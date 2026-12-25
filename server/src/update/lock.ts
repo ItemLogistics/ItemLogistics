@@ -11,6 +11,7 @@ import { uidsIn } from './app-processes.ts';
 import { createNew, errno, readSmall, syncDir } from './files.ts';
 import type { Layout } from './paths.ts';
 import { UpdateRefused } from './verify.ts';
+import { runningAnswer } from './web-files.ts';
 
 /**
  * The arguments of a process of root, from <proc>/<pid>/cmdline; null when it is gone or belongs to another user. The
@@ -96,6 +97,9 @@ export async function liveHolder(l: Layout): Promise<{ pid: number; command: str
     if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return null;
     return isUpdater(await rootCommandLine(l, pid)) ? { pid, command } : null;
 }
+
+/** Whether neither an updater that holds the lock nor install.sh runs; a walk through all processes. */
+export const nobodyChanges = async (l: Layout): Promise<boolean> => await liveHolder(l) === null && await runningInstaller(l) === null;
 
 /** The lock is held by an updater that runs; holder is its command (apply, rollback, resume, prune). */
 export class LockBusy extends UpdateRefused {
@@ -187,4 +191,32 @@ export async function takeLock(l: Layout, command: string, note: (line: string) 
             if ((await readSmall(l.lockFile)) === content) await unlink(l.lockFile);
         },
     };
+}
+
+/** How long a run from the browser is waited for (docs/updating.md, "From the browser"). */
+export const WEB_WAIT_MS = 10 * 60_000;
+/** Between its answer and the end of its process: the lock goes last. */
+const WEB_ENDS_MS = 10_000;
+
+/**
+ * takeLock that first waits for a run from the browser to end: nobody at the terminal started it, and after it the pause
+ * (web-state.ts) keeps the next one away. Such a run holds the lock while the answer for the browser says running. Every
+ * other holder is refused at once.
+ */
+export async function takeLockAfterWeb(l: Layout, command: string, note: (line: string) => void, waitMs = WEB_WAIT_MS): Promise<Lock> {
+    const end = performance.now() + waitMs;
+    let seen: number | null = null;
+    for (;;) {
+        try {
+            return await takeLock(l, command, note);
+        } catch (error) {
+            if (!(error instanceof LockBusy)) throw error;
+            const now = performance.now();
+            const runs = await runningAnswer(l.webFile).then((answer) => answer !== null, () => false);
+            if (runs && seen === null) note(`an update from the browser runs; waiting for its end (at most ${Math.round(waitMs / 60_000)} minutes)`);
+            if (runs) seen = now;
+            if (seen === null || now >= end || now - seen > WEB_ENDS_MS) throw error;
+            await new Promise((resolve) => setTimeout(resolve, Math.min(500, waitMs)));
+        }
+    }
 }

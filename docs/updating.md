@@ -28,11 +28,10 @@ file it unpacks; a refusal leaves the app untouched and says which check failed.
    Setting up the database may take at most 10 of these minutes. If it takes longer, it is stopped, the app does not
    start, and the update goes back. It also needs [free space](#free-space-for-an-update).
 
-If the new version does not get healthy, the old version, its units and all of the backup set come back, byte for
-byte; what was entered in between is lost (sign-ins: "Going back by hand" below). Once the app is stopped, Ctrl-C or
-a dropped SSH session does not interrupt the run. After a good update, the new release's updater becomes the one that
-runs the next update (after its self test), and old releases and sets are pruned (three releases, five sets are
-kept).
+If the new version does not get healthy, the old version, its units and all of the backup set come back, byte for byte;
+what was entered in between is lost (sign-ins: "Going back by hand" below). Once the app is stopped, Ctrl-C or a dropped
+SSH session does not interrupt the run. After a good update, the new release's updater becomes the one that runs the
+next update (after its self test), and old releases and sets are pruned (three releases, five sets are kept).
 
 ### Free space for an update
 
@@ -47,6 +46,18 @@ the first start of the new version needs. When a version changes the tables of t
 
 If the room is missing, the new version does not start and the update goes back to the old version and its data.
 `sudo ls -lh /var/lib/itemlogistics` shows the size of `inventory.db`, `df -h /var/lib/itemlogistics` the free space.
+
+## From the browser
+
+The app cannot install anything itself. It can only ask: `itemlogistics-update.path` watches for one file of the app, and
+`itemlogistics-update.service` checks signature and version again as root and does the same as `apply`. No page of the app
+asks yet. Only a newer version is taken, and after each attempt the next one may have to wait (`status`: until when).
+
+- Requests are taken while the app runs: `systemctl status itemlogistics-update.path`. What a run did:
+  `journalctl -u itemlogistics-update`. `sudo itemlogistics-update web off` switches this off until `web on`.
+- A version that did not succeed here is refused. Install it with `apply --reinstall`, or run `web on`, which also ends the wait.
+- `apply` and `rollback` at the terminal wait for the end of such a run, at most 10 minutes.
+- The first update to a release that brings this is made at the terminal; then restart the app once, for the two units.
 
 ## The nightly backup after the update from v26.1218.0849-il
 
@@ -79,18 +90,17 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   (`/terminal`) and the app installed on a phone (close it fully and open it again).
 - **Scripts** that send a sign-in cookie copied from a browser get 400 on every changing request (they have no token).
   Use the Public API under `/api/v1` with a key instead ([api.md](api.md); it covers consumables).
-- **While Node is not up** (starting or stopped, no answer within 3 s, a write that found the database locked for
-  2 s), pages that need a sign-in answer a signed-in browser 503 "Signing in is not possible just now. Try again in a
-  minute." (a browser that is not signed in is sent to the sign-in page, which answers as below). Nobody is
-  signed out: a sign-out answers 503 too and keeps the cookies. From the release with #65 step 8 on, Node writes the
-  frame of every page. While it is down, the pages that need no sign-in (sign-in, first-run setup, forgot and reset
-  password; before, they opened and only signing in failed), and any page whose frame does not come within 3 s,
-  answer 503 "Node server unavailable"; pages that need a sign-in keep the answer above. An error page is still
-  shown, in a simple frame. From step 8g on, the public stock page (`/Public`, also when it is embedded in another
-  site) is Node's own page and answers that 503 as well; before, it kept working while Node was down. From step 8h
-  on, a sign-in form sent while Node is down gets that 503 too, and the sign-in page shows its English text; before,
-  it showed "Signing in is not possible just now. Try again in a minute." (or, for a wrong password, "Invalid username
-  or password.") in the page's language.
+- **While Node is not up** (starting or stopped, no answer within 3 s, a write that found the database locked for 2 s),
+  pages that need a sign-in answer a signed-in browser 503 "Signing in is not possible just now. Try again in a minute."
+  (a browser that is not signed in is sent to the sign-in page, which answers as below). Nobody is signed out: a
+  sign-out answers 503 too and keeps the cookies. From the release with #65 step 8 on, Node writes the frame of every
+  page. While it is down, the pages that need no sign-in (sign-in, first-run setup, forgot and reset password; before,
+  they opened and only signing in failed), and any page whose frame does not come within 3 s, answer 503 "Node server
+  unavailable"; pages that need a sign-in keep the answer above. An error page is still shown, in a simple frame. From
+  step 8g on, the public stock page (`/Public`, also when it is embedded in another site) is Node's own page and answers
+  that 503 as well; before, it kept working while Node was down. From step 8h on, a sign-in form sent while Node is down
+  gets that 503 too, and the sign-in page shows its English text; before, it showed "Signing in is not possible just
+  now. Try again in a minute." (or, for a wrong password, "Invalid username or password.") in the page's language.
 - **Failed sign-ins make a wait** (from #65 step 8h on). After 5 wrong passwords for one account from one address
   within 15 minutes, the sign-in page answers "Too many failed sign-ins. Try again in 15 minutes." for that account
   from that address, also for the right password. The account itself is never locked: other addresses, and a browser
@@ -110,12 +120,11 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   failed sign-ins. Try again in 15 minutes.", also for the right password and in every browser of that account. Signing
   in is not held back by it. The wait runs out within 15 minutes, or a restart of the service ends it.
 - The log names each wait: `sign-in brake: login from <address> waits 15 min`, `forgot from <address>` for reset
-  requests, and `password from account <id>` for the own password. A browser with its own counter writes
-  `from known browser` and a request without a readable address `from unknown`, after `login` or `forgot` alike. The
-  lines without an address are never for banning. Feed fail2ban or CrowdSec from the lines with an address only
-  in two setups: direct access without a reverse proxy and without proxy mode, or a reverse proxy on another computer
-  whose address is the only entry in `Proxy:TrustedProxies`. Never ban the proxy's address or 127.0.0.1, or every
-  visitor is locked out.
+  requests, and `password from account <id>` for the own password. A browser with its own counter writes `from known
+  browser` and a request without a readable address `from unknown`, after `login` or `forgot` alike. The lines without
+  an address are never for banning. Feed fail2ban or CrowdSec from the lines with an address only in two setups: direct
+  access without a reverse proxy and without proxy mode, or a reverse proxy on another computer whose address is the
+  only entry in `Proxy:TrustedProxies`. Never ban the proxy's address or 127.0.0.1, or every visitor is locked out.
 - **One host name, one scheme.** Over HTTPS the sign-in cookies are `Secure`. A browser that holds them cannot sign
   in over plain HTTP on the same host name, whatever the port (`https://server` and `http://server:5050` share their
   cookies), until they are gone: use one address, or delete the site's cookies in that browser.
@@ -164,12 +173,11 @@ the .NET app (server/README.md, "Notifications"):
 
 - **A queue in the database, for pushes and webhooks.** A stock change writes its pushes and webhooks into the table
   `Notifications` in the same transaction as the change: a saved change always has them, also after a crash or a power
-  cut, and a change that fails has none. Node gives each one a row per target in `NotificationDeliveries` and sends
-  them one at a time per target, oldest first. A row that waits for its retry can be overtaken by later rows of the
-  same target, and so can a row sent again after a crash: a receiver must not rely on the order. While a target
-  cannot be reached or Node is down, the rows wait and go out once it is back, within their maximum age: 6 hours for
-  ntfy, 24 hours for webhooks. A target with 10,000 waiting rows gets new ones dropped (`notify-dropped`, reason
-  `overflow`).
+  cut, and a change that fails has none. Node gives each one a row per target in `NotificationDeliveries` and sends them
+  one at a time per target, oldest first. A row that waits for its retry can be overtaken by later rows of the same
+  target, and so can a row sent again after a crash: a receiver must not rely on the order. While a target cannot be
+  reached or Node is down, the rows wait and go out once it is back, within their maximum age: 6 hours for ntfy, 24
+  hours for webhooks. A target with 10,000 waiting rows gets new ones dropped (`notify-dropped`, reason `overflow`).
 - **Mail goes out through a mail server (SMTP, #12)**, your own or a provider's: Settings > Modules > Email Delivery. The
   forgot-password and test mails are not queued: they are sent once, at the moment they are asked for, and one that
   fails is lost. Node logs `mail-failed` with the reason and the server's words, without the login and the recipient.
@@ -183,19 +191,17 @@ the .NET app (server/README.md, "Notifications"):
   hex digits, the same on every attempt: a receiver that keeps the keys of the last day can skip the second copy.
   Header names, user agent, signature and texts are otherwise unchanged.
 - **Retries.** An answer 408, 425, 429 or 5xx is tried again after 1, 5, 15 and 60 minutes, then the row fails; any
-  other error answer fails at once, also a 401 or 403 from a webhook receiver. A target that cannot be reached
-  (refused, no DNS, a TLS or certificate error, a reset connection, the time limit, the air-gap drop-in) waits as a
-  whole, 1, 5, 15, then 60 minutes each time, without using up attempts, and the journal gets one warning
-  (`notify-target-down`), not one per message or retry. A 401 or 403 from ntfy stops pushes until the ntfy server,
-  topic or token changes or Send Test gets through. Each send has 10 s (ntfy, webhooks) or 15 s (mail, the test mail 12
-  s), so the Test buttons answer within 10 s. A receiver that answers later counts as not reachable even if it did the
-  work: the same message, with the same key, is sent again at each try of the target (1, 5, 15, then every 60 minutes)
-  until an answer comes in time or the row expires, and the later rows of that target wait meanwhile. So a webhook
-  receiver must answer within 10 s and do slow work after answering. All mail is one target, the mail server; one that
-  takes the login but does not finish a mail in time (`stalled`) uses up an attempt of that mail, so the others still
-  go.
-- **The brake.** To stop every push and webhook at once, without a release (rows wait and expire at their maximum
-  age):
+  other error answer fails at once, also a 401 or 403 from a webhook receiver. A target that cannot be reached (refused,
+  no DNS, a TLS or certificate error, a reset connection, the time limit, the air-gap drop-in) waits as a whole, 1, 5,
+  15, then 60 minutes each time, without using up attempts, and the journal gets one warning (`notify-target-down`), not
+  one per message or retry. A 401 or 403 from ntfy stops pushes until the ntfy server, topic or token changes or Send
+  Test gets through. Each send has 10 s (ntfy, webhooks) or 15 s (mail, the test mail 12 s), so the Test buttons answer
+  within 10 s. A receiver that answers later counts as not reachable even if it did the work: the same message, with the
+  same key, is sent again at each try of the target (1, 5, 15, then every 60 minutes) until an answer comes in time or
+  the row expires, and the later rows of that target wait meanwhile. So a webhook receiver must answer within 10 s and
+  do slow work after answering. All mail is one target, the mail server; one that takes the login but does not finish a
+  mail in time (`stalled`) uses up an attempt of that mail, so the others still go.
+- **The brake.** To stop every push and webhook at once, without a release (rows wait and expire at their maximum age):
 
   ```bash
   cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
@@ -336,8 +342,7 @@ downloads, and `.ssh/known_hosts` when it names nobody but serveo.net (log line 
 - `inventory.db` with its `-wal`, `-shm` and `-journal` files, exactly as they were after the stop;
 - the rest of the data folder `/var/lib/itemlogistics`: sign-in keys (`keys/`), `https.pfx`, `local-api.key` and
   anything else there, except the app's own `backups/`, its `logs/` and `tools/` (a program older releases downloaded there);
-- the certificate tool's folder `/var/lib/itemlogistics-update/ca/`;
-- the units and the air-gap drop-in;
+- the certificate tool's folder `/var/lib/itemlogistics-update/ca/`, the units and the air-gap drop-in;
 - `backup.json` with the size, sha256, mode and owner of each file, and what was skipped.
 
 The updater never follows a symbolic link in the data folder: a link (or a pipe or device) is skipped and named in the
@@ -365,8 +370,7 @@ update's backup set; the current data is kept in a new set first, so the rollbac
 air-gap drop-in of that time: check `itemlogistics.service.d/airgap.conf` afterwards.
 
 **Sign-ins.** Since #65 step 5 they are rows of the database and go back with the data. `v26.1218.0849-il`, the
-release before, keeps none there: it reads only its own cookie, which the browser keeps until a sign-out or a new
-sign-in deletes it.
+release before, keeps none there: its own cookie stays in the browser until a sign-out or a new sign-in deletes it.
 
 | Going | Sign-ins afterwards |
 |---|---|
@@ -436,29 +440,28 @@ requires it), so after a power cut or a killed run, the server is put in order b
 
 resume never retries the update and never starts the app itself: at boot systemd starts it right after, otherwise run
 `sudo systemctl start itemlogistics`. A version that was rolled back after it had started counts as failed (above); a
-run that was only interrupted does not. While a run is open, `apply`, `rollback` and `install.sh` refuse; `status`
-shows it. While an update or rollback changes files, a start of the app from outside (by hand, or a backup script
-that restarts it) fails, and succeeds again once the run starts the app itself. To see it happen, run
+run that was only interrupted does not. While a run is open, `apply`, `rollback` and `install.sh` refuse; `status` shows
+it. While an update or rollback changes files, a start of the app from outside (by hand, or a backup script that
+restarts it) fails, and succeeds again once the run starts the app itself. To see it happen, run
 `sudo itemlogistics-update resume` yourself.
 
 ### When the run was killed but the new version kept running
 
-If the updater itself is killed (not the power) while it waits for the new version to get healthy, the new version
-keeps serving and `state.json` stays open. `status` then warns: `WARNING: itemlogistics runs while the apply ... is
-open`. Decide right away: `sudo itemlogistics-update resume` goes back to the old version and the backup set's data
-(what was entered since is lost); `sudo rm /var/lib/itemlogistics-update/state/state.json` keeps the new version (the
-updater link and the pruning follow with the next update; `rollback` still works). Left as it is, the next start of
-the app runs resume. If the database changed long after the run was killed (more than twice the app's
-`TimeoutStartSec` plus ten minutes), resume does not discard that work: it refuses, changes nothing, and the app does
-not start until you choose. To keep the new version: remove `state.json`, then `sudo systemctl start itemlogistics`.
-To go back with the backup set's data: remove `state.json`, then `sudo itemlogistics-update rollback --yes` (it
-first saves the current data in a new backup set).
+If the updater itself is killed (not the power) while it waits for the new version to get healthy, the new version keeps
+serving and `state.json` stays open. `status` then warns: `WARNING: itemlogistics runs while the apply ... is open`.
+Decide right away: `sudo itemlogistics-update resume` goes back to the old version and the backup set's data (what was entered since is
+lost); `sudo rm /var/lib/itemlogistics-update/state/state.json` keeps the new version (the updater link and the pruning
+follow with the next update; `rollback` still works). Left as it is, the next start of the app runs resume. If the
+database changed long after the run was killed (more than twice the app's `TimeoutStartSec` plus ten minutes), resume
+does not discard that work: it refuses, changes nothing, and the app does not start until you choose. To keep the new
+version: remove `state.json`, then `sudo systemctl start itemlogistics`. To go back with the backup set's data: remove
+`state.json`, then `sudo itemlogistics-update rollback --yes` (it first saves the current data in a new backup set).
 
 ### When resume fails
 
-If resume fails or refuses, `state.json` stays, so every start of the app fails until resume succeeds; nobody writes
-into half-restored data. The same holds when `state.json` is not valid. Fix the cause the message names and start the
-app again, or put the server in order by hand:
+If resume fails or refuses, `state.json` stays, so every start of the app fails until resume succeeds: nobody writes
+into half-restored data. An invalid `state.json` does the same. Fix the cause the message names and start the app again,
+or put the server in order by hand:
 
 1. `sudo systemctl stop itemlogistics`, and read the newest run log in `/var/lib/itemlogistics-update/state/`.
 2. Point `current` at the release that ran before: `sudo ln -sfn releases/<old version> /opt/itemlogistics/current`.
@@ -485,15 +488,14 @@ cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
   /opt/itemlogistics/current/node/server.mjs migrate --for-restore --db /var/lib/itemlogistics/inventory.db
 ```
 
-It runs as the service user (never as root), brings an older database up to date as a start would (without the
-start's copy in `backups/`), and refuses a database of a newer release. Bringing it up to date needs free space of
-three times the database and 16 MB in `/var/lib/itemlogistics`; without it the command exits 1 before anything is
-changed, and its `refused` line names the folder and the MB free and needed. Its last step rebuilds the file, so that
-nothing deleted stays in its free space; that needs free space of about twice the database in
-`/var/lib/itemlogistics` and once the database in SQLite's temporary folder (`/var/tmp`, or `SQLITE_TMPDIR` when
-set). Without it the command exits 1, its `refused` line names the folder, and the note says the file was brought up
-to date but not rebuilt. Either way, free some room and run it again before the app starts (exit 0 once it is
-rebuilt). `v26.1218.0849-il` and older releases have no
-such command and keep no sign-ins in the database: skip it for them. It also drops the open notification rows of the
+It runs as the service user (never as root), brings an older database up to date as a start would (without the start's
+copy in `backups/`), and refuses a database of a newer release. Bringing it up to date needs free space of three times
+the database and 16 MB in `/var/lib/itemlogistics`; without it the command exits 1 before anything is changed, and its
+`refused` line names the folder and the MB free and needed. Its last step rebuilds the file, so that nothing deleted
+stays in its free space; that needs free space of about twice the database in `/var/lib/itemlogistics` and once the
+database in SQLite's temporary folder (`/var/tmp`, or `SQLITE_TMPDIR` when set). Without it the command exits 1, its
+`refused` line names the folder, and the note says the file was brought up to date but not rebuilt. Either way, free
+some room and run it again before the app starts (exit 0 once it is rebuilt). `v26.1218.0849-il` and older releases have
+no such command and keep no sign-ins in the database: skip it for them. It also drops the open notification rows of the
 database (`notify-dropped`, reason `restore`), so its waiting pushes and webhooks are not sent. The app's own Restore
 from Backup does this by itself.

@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { APP_RULES } from '../src/update/service.ts';
+import { KINDS } from '../src/update/web-run.ts';
 
 const repo = (path: string): string => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const unit = repo('linux/system/itemlogistics.service');
@@ -43,12 +44,16 @@ test('the unit takes away every NODE_* variable the pinned Node reads', () => {
 test('it differs from the unit of the .NET app only in how the server is started and stopped', () => {
     const old = settings(repo('tests/fixtures/itemlogistics-dotnet.service'));
     const mine = settings(unit);
-    assert.deepEqual(old.filter((line) => !mine.includes(line)), ['[Service] ExecStart=/opt/itemlogistics/current/InventoryStore.App']);
+    assert.deepEqual(old.filter((line) => !mine.includes(line)), [
+        '[Service] ExecStart=/opt/itemlogistics/current/InventoryStore.App', '[Service] StateDirectory=itemlogistics',
+    ]);
     assert.deepEqual(mine.filter((line) => !old.includes(line) && !line.includes('UnsetEnvironment=')), [
+        '[Unit] Wants=itemlogistics-update.path',
         '[Unit] StartLimitIntervalSec=0',
         '[Service] NotifyAccess=all',
         '[Service] ExecStart=/opt/itemlogistics/current/node/node --disable-sigusr1 --use-system-ca --openssl-legacy-provider /opt/itemlogistics/current/node/server.mjs start',
         '[Service] SuccessExitStatus=SIGKILL',
+        '[Service] StateDirectory=itemlogistics itemlogistics-update/inbox',
         '[Service] Environment=UV_THREADPOOL_SIZE=8',
     ]);
 });
@@ -65,4 +70,45 @@ test('a few quick restarts do not keep the app down: neither its unit nor the re
     for (const text of [unit, repo('linux/system/itemlogistics-update-resume.service')])
         assert.ok(settings(text).includes('[Unit] StartLimitIntervalSec=0'));
     assert.ok(settings(unit).includes('[Unit] Requires=itemlogistics-update-resume.service'));
+});
+
+test('the units of an update from the browser: fixed commands, no limit that ends the watching, nothing that starts for ever', () => {
+    const update = 'ExecStart=/opt/itemlogistics/updater/node/node /opt/itemlogistics/updater/node/update.mjs';
+    const service = settings(repo('linux/system/itemlogistics-update.service'));
+    assert.deepEqual(service.filter((line) => /Exec|Environment|User=|Restart/.test(line)), [
+        `[Service] ${update} run`,
+        // systemd leaves out the rest after one that fails, so the one for an updater that does not start comes first
+        // What rm leaves there, such as a folder, ends the watching
+        "[Service] ExecStopPost=-/bin/sh -c '/usr/bin/rm -f /var/lib/itemlogistics-update/inbox/request "
+            + "|| /usr/bin/systemctl stop --no-block itemlogistics-update.path'",
+        `[Service] ${update.replace('ExecStart', 'ExecStopPost')} ended`,
+    ]);
+    for (const line of ['[Unit] StartLimitIntervalSec=0', '[Service] Type=oneshot', '[Service] SuccessExitStatus=1', '[Service] TimeoutStartSec=2h',
+        '[Service] ProtectSystem=strict', '[Service] IPAddressDeny=any', '[Service] IPAddressAllow=localhost']) assert.ok(service.includes(line), line);
+    // A start that a condition leaves out would leave the request there
+    assert.deepEqual(service.filter((line) => /Condition|Assert/.test(line)), []);
+
+    assert.deepEqual(settings(repo('linux/system/itemlogistics-update.path')), [
+        '[Unit] Description=ItemLogistics: watch for a request from the browser',
+        '[Unit] PartOf=itemlogistics.service',
+        '[Unit] After=itemlogistics.service',
+        '[Unit] ConditionPathExists=!/var/lib/itemlogistics-update/web-off',
+        '[Unit] RequiresMountsFor=/var/lib/itemlogistics-update',
+        // Every start of the app starts it: five within ten seconds would end the watching
+        '[Unit] StartLimitIntervalSec=0',
+        // Else it comes before paths.target, and that before every service: a circle at boot
+        '[Unit] DefaultDependencies=no',
+        '[Unit] Conflicts=shutdown.target',
+        '[Unit] Before=shutdown.target',
+        // Not PathExists=, which looks through a link; never a pattern
+        '[Path] PathExistsGlob=/var/lib/itemlogistics-update/inbox/request',
+        '[Path] Unit=itemlogistics-update.service',
+    ]);
+    for (const text of [service, settings(repo('linux/system/itemlogistics-update.path'))]) assert.ok(!text.some((line) => line.startsWith('[Install]')));
+    // The run stops and starts the app: an app ordered after it would wait for the run that waits for the app
+    assert.deepEqual(settings(unit).filter((line) => /(After|Before|Requires|BindsTo|PartOf)=.*itemlogistics-update\.(path|service)/.test(line)), []);
+});
+
+test('web-requests names the kinds of request this updater takes', () => {
+    assert.deepEqual(repo('linux/system/web-requests').trimEnd().split('\n'), [...KINDS]);
 });

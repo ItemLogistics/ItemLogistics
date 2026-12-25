@@ -114,7 +114,8 @@ sie die neue nicht und startet nicht. Dann `use` erneut ausführen oder `https.p
 Zufall; `Persistent=true` holt eine verpasste Nacht nach (dann womöglich am Tag). `init` schaltet den Timer ein;
 `install.sh` und die Aktualisierung installieren beide Units, schalten den Timer aber nie ohne CA ein. Der Dienst:
 
-- überspringt (Exit 0), solange eine Aktualisierung läuft oder offen ist; die nächste Nacht versucht es wieder;
+- wartet höchstens 10 Minuten auf das Ende einer Aktualisierung aus dem Browser; überspringt (Exit 0), solange dann noch
+  eine Aktualisierung läuft oder eine offen ist; die nächste Nacht versucht es wieder;
 - erneuert nur ein ausgeliefertes Zertifikat, das die lokale CA ausgestellt hat; ein importiertes wird nur beobachtet;
 - erneuert, wenn weniger als 60 Tage bleiben: neues Zertifikat mit denselben Namen für 397 Tage, dann der Wechsel. Die
   App startet also etwa alle 11 Monate einmal neu, nachts;
@@ -136,8 +137,8 @@ Zufall; `Persistent=true` holt eine verpasste Nacht nach (dann womöglich am Tag
   Fehler vorbei ist: nach einer Erneuerung, einem `use`, `import` oder `rollover --activate`, die gelungen sind, oder
   sobald nachts nichts zu erneuern ist.
 
-Der Dienst darf 45 Minuten laufen (der Start der App und auf dem Rückweg die Prüfung von `/health` dauern je bis zu
-15). Prüfen: `systemctl list-timers itemlogistics-cert-renew.timer` und `journalctl -u itemlogistics-cert-renew`.
+Der Dienst darf eine Stunde laufen (bis zu 10 Minuten Warten auf eine Aktualisierung aus dem Browser; der Start der App
+und auf dem Rückweg die Prüfung von `/health` dauern je bis zu 15). Prüfen: `systemctl list-timers itemlogistics-cert-renew.timer` und `journalctl -u itemlogistics-cert-renew`.
 
 ## CA-Wechsel (Rollover)
 

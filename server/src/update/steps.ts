@@ -16,6 +16,7 @@ import { restoreCarrying } from './sessions-carry.ts';
 import type { FileSystems } from './staging.ts';
 import { restoreByHand, type Step } from './state.ts';
 import type { Refusal } from './verify.ts';
+import { webUnits } from './web-units.ts';
 
 export type { Step } from './state.ts';
 
@@ -144,14 +145,16 @@ export async function putBack(env: Env, back: Back): Promise<void> {
 }
 
 /**
- * Step 7 once the release `to` ran healthy: the updater link (only when the new updater passes its self test) and the
- * wrappers, then prune. Records `finish`. Errors are logged: the release runs, the rest is tidied by a later run.
+ * Step 7 once the release `to` ran healthy: the updater link (only when the new updater passes its self test), the units
+ * that start it for the browser and the wrappers, then prune. Records `finish`. Errors are logged: the release runs, the
+ * rest is tidied by a later run.
  */
 export async function finish(env: Env, to: string): Promise<void> {
     const { l, log } = env;
     try {
         if (await env.selftest(to)) {
             await pointAt(l, 'updater', to);
+            await webUnits(l, env.sc, to, log);
             await putWrappers(l, to);
             log.info(`the updater is now the one of ${to}`);
         } else {

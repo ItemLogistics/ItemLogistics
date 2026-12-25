@@ -16,9 +16,9 @@
 # earlier install (kept only disabled, moved only with drop-ins that fit), the free port and the ranges. Then it creates
 # the user itemlogistics, copies the package to /opt/itemlogistics/releases/<version>/ (root's), points current and
 # updater at it, installs the units (app, resume, certificate renewal and its timer), the air-gap drop-in and the
-# wrappers itemlogistics-update and itemlogistics-cert, starts the app and waits for /health?node=1. A newer package
-# goes in beside the running one; if it does not get healthy, current, updater, the units and the drop-in go back.
-# Running it again with the same package changes nothing and restarts nothing.
+# wrappers itemlogistics-update and itemlogistics-cert, starts the app, waits for /health?node=1 and then installs the
+# two units that take requests from the browser. A newer package goes in beside the running one; if it does not get
+# healthy, all of that goes back. Running it again with the same package changes nothing and restarts nothing.
 #
 # IL_ROOT=<folder> puts every path below that folder, and IL_HEALTH_TRIES the seconds to wait for health: for the
 # tests in tests/scripts/install.test.mjs only, which also put stand-ins for systemctl and the like first in PATH.
@@ -84,7 +84,8 @@ pkg=$(dirname "$here")
 # Only -f here: on a noexec mount -x is false too, and the Node run below names that case.
 for f in node/node node/server.mjs node/update.mjs VERSION COMMIT system/itemlogistics.service system/lan-check.mjs \
   system/itemlogistics-update system/itemlogistics-cert system/itemlogistics-update-resume.service \
-  system/itemlogistics-cert-renew.service system/itemlogistics-cert-renew.timer; do
+  system/itemlogistics-cert-renew.service system/itemlogistics-cert-renew.timer \
+  system/itemlogistics-update.path system/itemlogistics-update.service system/web-requests; do
   [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
 done
 version=$(head -n 1 "$pkg/VERSION")
@@ -292,16 +293,19 @@ changed=no
 # An update keeps the units and the air-gap drop-in it replaces, to put them back if it switches back.
 RESUME=$UNITS/itemlogistics-update-resume.service
 RENEW=$UNITS/itemlogistics-cert-renew
+WEB=$UNITS/itemlogistics-update
+WATCH=itemlogistics-update.path
 if [ -n "$installed" ] && [ "$installed" != "$version" ]; then
   saved=$(mktemp -d)
-  for f in "$UNITS/$NAME.service" "$RESUME" "$RENEW.service" "$RENEW.timer" "$DROPINS/airgap.conf"; do
+  for f in "$UNITS/$NAME.service" "$RESUME" "$RENEW.service" "$RENEW.timer" "$WEB.path" "$WEB.service" "$DROPINS/airgap.conf"; do
     if [ -f "$f" ]; then cp -p "$f" "$saved/" || fail "could not keep a copy of $f"; fi
   done
 fi
-# Puts them back: the files of $saved, and no unit or air-gap drop-in where there was none.
+# Puts them back: the files of $saved, and no unit or air-gap drop-in where there was none. A link (a mask) stays.
 restore() {
-  for f in "$UNITS/$NAME.service" "$RESUME" "$RENEW.service" "$RENEW.timer" "$DROPINS/airgap.conf"; do
-    if [ -f "$saved/${f##*/}" ]; then
+  for f in "$UNITS/$NAME.service" "$RESUME" "$RENEW.service" "$RENEW.timer" "$WEB.path" "$WEB.service" "$DROPINS/airgap.conf"; do
+    if [ -L "$f" ]; then :
+    elif [ -f "$saved/${f##*/}" ]; then
       cmp -s "$saved/${f##*/}" "$f" || { cp -p "$saved/${f##*/}" "$f.new" && mv -f "$f.new" "$f"; } || return 1
     else
       rm -f "$f"
@@ -393,9 +397,11 @@ link() {
   mv -T "$OPT/.$1.new" "$OPT/$1"
 }
 # updater moves with current: the resume unit runs its update.mjs before the app starts (an earlier one may lack it).
-switched=no
+switched=no watched=no
 old_updater=$(readlink "$OPT/updater" 2>/dev/null || true)
 if [ "$installed" != "$version" ]; then
+  # No request from the browser may come in between: the updater would refuse it, and it would be lost.
+  if systemctl is-active --quiet "$WATCH" 2>/dev/null; then watched=yes; systemctl stop "$WATCH" || true; fi
   link current "$version"
   link updater "$version"
   switched=yes
@@ -440,12 +446,21 @@ if ! healthy; then
       saved=
     fi
     systemctl restart "$NAME" || true
+    [ "$watched" = no ] || systemctl start --no-block "$WATCH" || true
     fail "$version did not get healthy on port $port; $installed runs again with its units and air-gap drop-in.
   See: journalctl -u $NAME"
   fi
   fail "$NAME.service did not get healthy on port $port. See: journalctl -u $NAME"
 fi
 link updater "$version"
+
+# They run the program behind updater, so they come last. One that an admin masked (a link) stays masked.
+web=no masked=no
+for f in "$WEB.path" "$WEB.service"; do
+  if [ -L "$f" ]; then masked=yes; elif put "$f" "$here/${f##*/}" 0644; then web=yes; fi
+done
+[ "$web" = no ] || systemctl daemon-reload
+[ "$masked" = yes ] || systemctl start "$WATCH" || say "$WATCH did not start"
 
 say "ItemLogistics $version runs: http://127.0.0.1:$port/health?node=1 answers Healthy."
 if [ -n "$installed" ] && [ "$installed" != "$version" ]; then

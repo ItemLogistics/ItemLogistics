@@ -8,7 +8,7 @@ import type { HostFacts } from '../tls/names.ts';
 import type { Prompt } from './cert-tty.ts';
 import { noteOutcome } from './failed.ts';
 import type { TrustedKey } from './keys.ts';
-import { LockBusy, takeLock } from './lock.ts';
+import { LockBusy, nobodyChanges, takeLock, takeLockAfterWeb } from './lock.ts';
 import { Log, printable, type Io } from './log.ts';
 import { layout, type Layout } from './paths.ts';
 import { resume } from './resume.ts';
@@ -19,6 +19,7 @@ import { writeStatus } from './status.ts';
 import type { Env, Outcome } from './steps.ts';
 import { refusalOf, UpdateRefused } from './verify.ts';
 import { closeLeft, closeResumed, endedBeforeStop } from './web-close.ts';
+import { repairWebUnits } from './web-units.ts';
 
 export interface Context {
     readonly keys: readonly TrustedKey[];
@@ -46,6 +47,8 @@ export interface Context {
     readonly selftest?: (version: string) => Promise<boolean>;
     /** Tests only: how long a run from the browser waits for something to end (else WAIT_MS, web-run.ts). */
     readonly waitMs?: number;
+    /** Tests only: how long apply, rollback and the renewal wait for a run from the browser (else WEB_WAIT_MS, lock.ts). */
+    readonly webWaitMs?: number;
 }
 
 /** A refusal as one line: the check of section 3.2 it failed, or none for the other reasons (space, lock, ...). */
@@ -78,16 +81,18 @@ export interface Ending {
 /**
  * Runs body with the lock held, a run log open and, for apply and rollback, state.json written at each step; records
  * the outcome in status.json (not for prune), then removes state.json unless the run failed half way back or a resume
- * did not end its work. A resume that finds another updater running ends at once (busyResume).
+ * did not end its work. A resume that finds another updater running ends at once (busyResume). afterWeb: a run from the
+ * browser is waited for.
  */
 export async function locked(
-    context: Context, command: string, body: (env: Env, state: RunState) => Promise<Outcome>, ending: Ending = {},
+    context: Context, command: string, body: (env: Env, state: RunState) => Promise<Outcome>, ending: Ending = {}, afterWeb = false,
 ): Promise<number> {
     const l = layout(context.root);
     const log = new Log(context.io);
     let lock;
     try {
-        lock = await takeLock(l, command, (line) => log.info(line));
+        lock = afterWeb ? await takeLockAfterWeb(l, command, (line) => log.info(line), context.webWaitMs)
+            : await takeLock(l, command, (line) => log.info(line));
     } catch (error) {
         if (!(error instanceof LockBusy) || command !== 'resume') throw error;
         return await busyResume(l, log, error);
@@ -172,7 +177,7 @@ async function busyResume(l: Layout, log: Log, error: LockBusy): Promise<number>
 /**
  * `resume`: nothing to do without an open run (no lock, no log); an invalid state.json fails, so the app stays down.
  * The answer for the browser that a run left as running is ended too; whatever goes wrong there is one line, as it
- * must not keep the app from starting.
+ * must not keep the app from starting. The same for the units that watch the inbox, which are repaired here (web-units.ts).
  */
 export async function resumeCommand(context: Context, l: Layout): Promise<number> {
     const clock = () => context.now ?? new Date();
@@ -180,7 +185,11 @@ export async function resumeCommand(context: Context, l: Layout): Promise<number
         error(`could not end the answer for the browser in ${l.webFile}: ${printable(e.message)}`));
     if ((await readState(l)) === null) {
         context.io.out('itemlogistics-update: nothing to resume');
-        await answered(closeLeft(l, clock), (line) => context.io.err(`itemlogistics-update: ${line}`));
+        const log = new Log(context.io);
+        await answered(closeLeft(l, clock), (line) => log.error(line));
+        // While another updater or install.sh runs, the units are its business. Looking for them takes a walk through all
+        // processes, so not at every start of the app.
+        await repairWebUnits(l, context.systemctl ?? systemctl(l), log, () => nobodyChanges(l));
         return 0;
     }
     let open: RunRecord | null = null;

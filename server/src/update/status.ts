@@ -1,6 +1,7 @@
 // `itemlogistics-update status` and status.json (docs/offline-updates.md, section 4.1): the running and previous
 // release, the updater, the releases on disk, an open run (state.json), the versions that failed here, the last run's
-// result, the served HTTPS certificate with the certificate warnings (cert-served.ts) and the backup sets. status.json
+// result, the served HTTPS certificate with the certificate warnings (cert-served.ts), whether requests from the browser
+// are taken (web-switch.ts) and the backup sets. status.json
 // (/var/lib/itemlogistics-update/status.json, root 0644) holds the last run's result and the certificate warnings for
 // the CLI and, later, the app; the status commands only print, they never write it.
 import { readdir } from 'node:fs/promises';
@@ -17,6 +18,7 @@ import { installedRelease, linkedVersion, listReleases } from './release.ts';
 import { activeState, RUNNING, type Systemctl } from './service.ts';
 import { LEFT_OPEN, readState, type RunRecord } from './state.ts';
 import type { Outcome } from './steps.ts';
+import { webLine } from './web-switch.ts';
 
 /** The certificate part of status.json: when it was looked at, the served certificate, the warnings. */
 export interface CertNote {
@@ -141,6 +143,8 @@ export async function printStatus(
     const report = await certReport(l, now);
     log.info(`https:     ${printable(report.served)}`);
     for (const line of report.warnings) log.error(`WARNING:  ${printable(line)}`);
+
+    log.info(`browser:   ${await webLine(l, sc, now)}`);
 
     const lock = await readSmall(l.lockFile).catch(() => null);
     if (lock) log.info(`lock:      ${printable(lock.trim())} (an update may be running)`);

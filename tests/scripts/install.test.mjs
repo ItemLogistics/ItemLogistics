@@ -12,6 +12,9 @@ import {
     both, LIBS, mode, ok, refused, repo, SH, snapshot, unitOf, UPDATER, V1, V2, withSetup,
 } from './install-helpers.mjs';
 
+/** The units for requests from the browser (#103). */
+const WEB = ['itemlogistics-update.path', 'itemlogistics-update.service'];
+
 both('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and data folders', (t) => {
     const app = t.pkg(V1);
     ok(t.run(app, ['--lan', '192.168.10.0/24']));
@@ -29,8 +32,9 @@ both('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and d
     assert.equal(readFileSync(t.at('etc/systemd/system/itemlogistics-update-resume.service'), 'utf8'),
         readFileSync(repo('linux/system/itemlogistics-update-resume.service'), 'utf8'));
     assert.match(readFileSync(t.at('etc/systemd/system/itemlogistics.service'), 'utf8'), /^Requires=itemlogistics-update-resume\.service$/m);
-    // The certificate renewal and its timer are installed; only `itemlogistics-cert init` enables the timer.
-    for (const unit of ['itemlogistics-cert-renew.service', 'itemlogistics-cert-renew.timer']) {
+    // The certificate renewal and its timer are installed (only `itemlogistics-cert init` enables the timer), and the two
+    // units for requests from the browser.
+    for (const unit of ['itemlogistics-cert-renew.service', 'itemlogistics-cert-renew.timer', ...WEB]) {
         assert.equal(readFileSync(t.at(`etc/systemd/system/${unit}`), 'utf8'), readFileSync(repo(`linux/system/${unit}`), 'utf8'));
         assert.equal(mode(t.at(`etc/systemd/system/${unit}`)), '644');
     }
@@ -54,12 +58,14 @@ both('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and d
     assert.match(calls, /^systemctl enable --quiet itemlogistics$/m);
     assert.match(calls, /^systemctl restart itemlogistics$/m);
     assert.match(calls, /^url http:\/\/127\.0\.0\.1:5050\/health\?node=1$/m);
+    // They run the program behind updater: not before the app is healthy
+    assert.match(calls, /^url .*\n(.*\n)*systemctl daemon-reload\nsystemctl start itemlogistics-update\.path\n/m);
     assert.doesNotMatch(calls, /enable .*cert-renew|update\.mjs/, 'no timer and no HTTPS without --https-local');
 
     // The unit and the drop-in as systemd reads them, where systemd-analyze is installed and new enough for --root
     // with verify (older ones say "--root is only supported for cat-config").
     const verify = spawnSync('systemd-analyze', ['verify', `--root=${t.root}`, 'itemlogistics.service', 'itemlogistics-update-resume.service',
-        'itemlogistics-cert-renew.service', 'itemlogistics-cert-renew.timer'], { encoding: 'utf8' });
+        'itemlogistics-cert-renew.service', 'itemlogistics-cert-renew.timer', ...WEB], { encoding: 'utf8' });
     if (!verify.error && !/unrecognized option|unknown option|only supported for/i.test(verify.stderr)) {
         assert.equal(`${verify.status} ${verify.stderr}`, '0 ', 'systemd-analyze verify');
     }

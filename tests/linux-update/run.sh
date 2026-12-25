@@ -7,9 +7,10 @@
 # Scenarios (default: all of set A, the ones of ALL below): install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https
 # move-old sessions-carry n1-update n1-keep-data n1-notify-update n1-notify-keep-data notify-rollback notify-power-cut
 # notify-airgap n1-simple-apis lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap
-# n1-reset-hosts n1-stock admin-reset service.
+# n1-reset-hosts n1-stock admin-reset service web-inbox web-stopped web-off web-left web-broken web-kill web-cut.
 # With the packages of set B, where v1 is the release before (V1_IS_N1=1 of packages.sh), the default is SWITCH below: the
-# change from a release with .NET to one without it and the way back, front-switch back-by-hand rollback kill power-cut https.
+# change from a release with .NET to one without it and the way back, front-switch back-by-hand rollback kill power-cut https,
+# and web-units, how a server of a published release gets the units of an update from the browser.
 # PKGS=<folder of packages.sh> uses packages built before; without it packages.sh builds them into a temporary folder,
 # which is removed at the end with its throwaway key (with N1=1, n1/ for the n1-* scenarios, when one of them is asked
 # for; N1_COMMIT and V1_IS_N1 are passed on). KEEP=1 keeps the container of a failed scenario.
@@ -34,8 +35,8 @@ repo=$(cd "$here/../.." && pwd -P)
 ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https move-old sessions-carry
 n1-update n1-keep-data n1-notify-update n1-notify-keep-data notify-rollback notify-power-cut notify-airgap
 n1-simple-apis lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap n1-reset-hosts
-n1-stock admin-reset service"
-SWITCH="front-switch back-by-hand rollback kill power-cut https"
+n1-stock admin-reset service web-inbox web-stopped web-off web-left web-broken web-kill web-cut"
+SWITCH="front-switch back-by-hand rollback kill power-cut https web-units"
 PREFIX=${PREFIX:-il-ctest}
 DOCKER=${DOCKER:-docker}
 fail() { echo "[ctest] $*" >&2; exit 1; }
@@ -53,7 +54,7 @@ for s in ${scenarios:-$ALL}; do
   case " $(echo $ALL $SWITCH) " in *" $s "*) ;; *) fail "unknown scenario: $s" ;; esac
   case $s in
     n1-*) n1=1 ;;
-    front-switch | back-by-hand)
+    front-switch | back-by-hand | web-units)
       [ -n "${PKGS:-}" ] || [ -n "${V1_IS_N1:-}" ] || fail "$s needs the packages of set B: N1_COMMIT=<commit> V1_IS_N1=1, or PKGS" ;;
   esac
 done
@@ -88,7 +89,7 @@ fi
 n1=
 for s in $scenarios; do
   case $s in
-    front-switch | back-by-hand) n1=1; [ -n "$set_b" ] || fail "$s needs v1 to be the release before: build $PKGS with V1_IS_N1=1" ;;
+    front-switch | back-by-hand | web-units) n1=1; [ -n "$set_b" ] || fail "$s needs v1 to be the release before: build $PKGS with V1_IS_N1=1" ;;
     n1-*) n1=1 ;;
   esac
 done
@@ -104,7 +105,7 @@ image() {
 }
 # image_of <distro> <scenario>: with ICU where a release with .NET is installed
 image_of() {
-  case $2 in n1-* | front-switch | back-by-hand) echo "$1"; return ;; esac
+  case $2 in n1-* | front-switch | back-by-hand | web-units) echo "$1"; return ;; esac
   if [ -n "$set_b" ]; then echo "$1"; else echo "$1-bare"; fi
 }
 built=
@@ -134,7 +135,7 @@ start() {
     "$img" sh -c 'mount -o remount,rw /sys/fs/cgroup && exec /sbin/init' >/dev/null
   booted "$c"
   "$DOCKER" exec "$c" mkdir -p /root/ctest
-  for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh simple-apis.sh lookups-airgap.sh pages.sh stock.sh service.sh front-switch.sh receiver.py inventorystore.service; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
+  for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh simple-apis.sh lookups-airgap.sh pages.sh stock.sh service.sh front-switch.sh web.sh receiver.py inventorystore.service; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
   for f in inventar.service backup-db.sh; do "$DOCKER" cp "$repo/.forgejo/deploy/$f" "$c:/root/ctest/$f"; done
 }
 # Waits for systemd in $1, then adds the dummy LAN interface (again after a restart: the network namespace is new).
@@ -181,6 +182,12 @@ scenario() {
       for step in backup start healthy switch; do
         [ "$step" = backup ] || start "$c" "$PREFIX-$(image_of "$d" "$s")"
         cut_at "$c" power-cut "$step" || rc=1
+      done
+      return $rc ;;
+    web-cut)
+      for step in unpack backup switch start; do
+        [ "$step" = unpack ] || start "$c" "$PREFIX-$(image_of "$d" "$s")"
+        cut_at "$c" web-cut "$step" || rc=1
       done
       return $rc ;;
     front-switch)

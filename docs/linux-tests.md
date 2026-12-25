@@ -31,9 +31,10 @@ There are two sets of packages (#65 step 13b):
   an update may start from). The whole default list runs with it.
 - **Set B**: v1 is `n1/` too, a release with .NET that keeps its sign-ins in the database (`N1_COMMIT`, the commit of the last
   release with .NET or of master before the first one without), v2 is without .NET. `run.sh` sees that from `versions.env` and
-  runs `front-switch`, `back-by-hand`, `rollback`, `kill`, `power-cut` and `https` by default: the change itself and the way
-  back. v2 must be at least a minute younger than N-1; while `N1_COMMIT` is `HEAD`, make an empty commit in a clone and give
-  it as `V2_COMMIT`.
+  runs `front-switch`, `back-by-hand`, `rollback`, `kill`, `power-cut`, `https` and `web-units` by default: the change itself
+  and the way back. For `web-units` alone any published release from before the update from the browser (#103) serves as
+  `N1_COMMIT`, also one without .NET. v2 must be at least a minute younger than N-1; while `N1_COMMIT` is `HEAD`, make an
+  empty commit in a clone and give it as `V2_COMMIT`.
 
 The default scenario list includes `n1-update`, `n1-keep-data`, `n1-notify-update` and `n1-notify-keep-data`, so a
 run of all scenarios without `PKGS` also builds the release before (a few minutes more), and `PKGS` must hold `n1/`
@@ -81,7 +82,7 @@ only a new or empty folder or one it made before (with `versions.env`).
   dummy interface: 10.77.0.1/24 is the LAN of `install.sh --lan 10.77.0.0/24`, 192.0.2.1 an address outside it.
   Only containers and images named `il-ctest-*` are created and removed.
 
-## Scenarios (`tests/linux-update/scenarios.sh`, the `n1-*` ones in `n1.sh`, the notification ones in `notify*.sh`, those of #65 step 7 in `simple-apis.sh` and `lookups-airgap.sh`, those of step 8 in `pages.sh`, those of step 13b in `service.sh` and `front-switch.sh`)
+## Scenarios (`tests/linux-update/scenarios.sh`, the `n1-*` ones in `n1.sh`, the notification ones in `notify*.sh`, those of #65 step 7 in `simple-apis.sh` and `lookups-airgap.sh`, those of step 8 in `pages.sh`, those of step 13b in `service.sh` and `front-switch.sh`, those of #103 in `web.sh`)
 
 | Scenario | What it checks |
 |---|---|
@@ -117,6 +118,14 @@ only a new or empty folder or one it made before (with `versions.env`).
 | `service` | the server under its unit: it said that it is ready, and the unit has one process; a stop and a start with an upload under way take less than 6 s, and the server ends by itself: exit code 0, `stopped` as its last line, no error; seven restarts in a row each start it, and each server before ended so too; the server has loaded no ICU or OpenSSL library of the system; an `https.pfx` that is none gives one error line (`journalctl -p err`) and port 5050 answers; pages, files, a CSV list, checkouts and their check-ins, four at a time for `SOAK_MINUTES` (default 1; 60 before a release): every answer 200, all pieces back with a record of each booking, then less than 300 MB of memory; the log file and the journal hold the same lines, and `journalctl -p warning` gives those of warnings and errors. Then the test instance's unit (`.forgejo/deploy/inventar.service`), which starts the start script, `/bin/sh` being dash: ready (on Debian 12 with `NotifyAccess=all`, as systemd 252 has no `systemd-notify --exec`), the main process has become the server and is the only one, no `NODE_*` variable of the unit reaches it, restart and stop end as wanted |
 | `admin-reset` | `reset-admin-password.sh` as an admin runs it, without `DATA_DIR` and `PORT`: with the unit naming a port that another program answers it refuses and sends nothing; then the new password signs in and the sign-in of before has ended; neither the key nor the password is in the journal or the log files; a suspended admin is passed over for the next one, and when all are suspended the oldest is active again and the script says so; with the service stopped it refuses |
 | `front-switch` | set B: N-1 (with .NET) with an account per role, each signed in, a vendor, items, unit costs, an API key, open loans and HTTPS with a certificate of the local CA; `apply` to the package without .NET, `rollback --keep-data`, `apply` again, `rollback --keep-data`, then a broken package without .NET, which goes back to .NET with its data. After each change: the program that runs; each of the 18 pages answers each role as before, the reads of the API are the same byte for byte, every table but `NodeState` has as many rows (a new table is empty, the list of migrations may grow), every browser is signed in with the sign-in it had, the counters of every item are those of its records, no warning of the stock counters, HTTPS serves the issued certificate. In between, loans are taken back and made by the release that runs. At last the updater killed after `switch` and after `start` and the power cut each time: at boot N-1 runs again with everything as before |
+| `web-inbox` | requests of the service user in the inbox: links, a hard link, a pipe, folders, a file of root, too large, empty, one field more, bad ids, an unknown kind or format, 30 bad ones in a row, 5,000 other files beside them; no files, a link or a pipe as a file, a package too long, too short or changed, a changed manifest, the installed version, one within the pause: each is gone, the app runs on with the same process, the inbox is watched. What the service user cannot write or rename. An updater that does not start: the unit runs once, with a folder as the request too, and then the inbox is not watched until the app starts. Then a good one: updated, the data kept |
+| `web-stopped` | an app that is stopped is not started and its database stays byte for byte; the watching comes back with the app, also after SIGTERM and SIGABRT; a request that lay there is then carried out |
+| `web-off` | `web off` lasts over a restart and an update at the terminal; `web on` carries the request out; a unit masked by hand stays masked through a restart, an update and `install.sh` |
+| `web-left` | a process of the service user that is left after the stop, in two forms: refused, no backup set, data and keys as before, v1 runs again |
+| `web-broken` | a version that does not run: rolled back; the same again is refused without a stop; after `web on` the good package of that version is installed |
+| `web-kill` | the run killed after `unpack`, `backup`, `switch`, `start` and in the health wait: the app is up again on v1 without a call of the test |
+| `web-cut` | the power cut after `unpack`, `backup`, `switch` and `start`: at boot v1 runs, the answer is ended, the inbox is watched, no ordering cycle in the journal |
+| `web-units` | set B, v1 = a published release without the units: `apply` at the terminal, one restart of the app brings them, a request is answered, the start takes less than 100 ms more, `rollback` takes them away, `install.sh` brings them at once |
 | `back-by-hand` | set B: the steps of "Back to a release with .NET" in [updating.md](updating.md), with N-1's release folder gone: N-1 runs on the data of the kept set, the sign-ins of before have ended, the admin signs in, `itemlogistics-update` knows the release and updates it again |
 
 The notification scenarios send only to `receiver.py`, a Python HTTP server on 127.0.0.1:7901 inside the container
@@ -222,6 +231,12 @@ v1 `26.1223.0537-il`): `install` 40 checks, `service` 60, `lookups-dns-hang` 41,
 2026-12-25, #103, the renewal that keeps to the settings, on top of commit 258f2e0 (v1 `26.1225.0206-il`, v2
 `26.1225.0331-il`), each scenario in a fresh virtual machine without a network card, on all three distributions: `https` 42
 checks, `ca` 15, `apply` 42, all pass.
+
+2026-12-25, #103, the units and the inbox, on top of commit 39b6063 (v1 `26.1225.1114-il`, v2 `26.1225.1125-il`; `web-units`: v1
+`26.1223.2006-il`), in virtual machines as before, on all three distributions: `web-inbox` 79 checks, `web-stopped` 23, `web-off`
+31, `web-left` 23, `web-broken` 17, `web-kill` 53, `web-cut` 56 (the power really cut), `web-units` 27 (a start of the app takes
+21 to 51 ms more, measured before), `install` 40, `apply` 42, `rollback` 17, `kill` 64, `power-cut` 44, `reinstall` 12, `broken` 28,
+`resume-fails` 12, `service` 60, `https` 42 and `ca` 15; all pass.
 
 | Distribution | systemd | OpenSSL | ICU |
 |---|---|---|---|
