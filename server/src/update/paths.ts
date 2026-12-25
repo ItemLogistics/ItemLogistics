@@ -14,6 +14,8 @@ export const SERVICE_USER = 'itemlogistics';
 
 export interface Layout {
     readonly root: string;
+    /** The user whose processes count as the updater or install.sh (lock.ts). */
+    readonly rootUid: number;
     readonly opt: string;
     readonly releases: string;
     readonly current: string;
@@ -51,6 +53,9 @@ export interface Layout {
     aside(version: string): string;
 }
 
+/** Root on a server; in a test root the user of this process, as no test can make another user's files. */
+const rootUidOf = (root: string): number => (root === '/' ? 0 : process.getuid?.() ?? 0);
+
 export function layout(root: string): Layout {
     const at = (path: string) => join(root, path);
     const opt = at('opt/itemlogistics');
@@ -62,6 +67,7 @@ export function layout(root: string): Layout {
     };
     return {
         root, opt, updateDir, units,
+        rootUid: rootUidOf(root),
         releases: join(opt, 'releases'),
         current: join(opt, 'current'),
         updater: join(opt, 'updater'),

@@ -16,7 +16,7 @@ set -u
 . /root/ctest/pages.sh
 # Items made and changed by Node (#65 step 10i) over updates and rollbacks.
 . /root/ctest/stock.sh
-# The server as a service of systemd, and the change from the last release with .NET (#65 step 13b).
+# The server as a service of systemd, whose processes hold up an update, and the change from the last release with .NET (#65 step 13b).
 . /root/ctest/service.sh
 . /root/ctest/front-switch.sh
 
@@ -96,6 +96,7 @@ s_reinstall() {
 s_apply() {
   check "install v1" install_v1
   check "healthy" wait_health 10
+  only_root_counts
   check "a row written before the update" mark before kept-by-update
   t0=$(app_started)
   out=$(update apply "$V2_PKG" 2>&1)

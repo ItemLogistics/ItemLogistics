@@ -1,6 +1,7 @@
 // Throwaway keys and signed packages for the updater tests. Every key is made here, at test time, and never stored.
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { open, type FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after } from 'node:test';
@@ -31,6 +32,25 @@ export function workFolder(): string {
     const dir = mkdtempSync(join(tmpdir(), 'il-update-test-'));
     after(() => rmSync(dir, { recursive: true, force: true }));
     return dir;
+}
+
+/** Runs body while every write through a file handle takes only its first byte, as the system may do. probe: a file it may make. */
+export async function oneByteWrites(probe: string, body: () => Promise<void>): Promise<void> {
+    const handle = await open(probe, 'w');
+    const proto = Object.getPrototypeOf(handle) as FileHandle;
+    await handle.close();
+    const real = proto.write;
+    let writes = 0;
+    proto.write = function (this: FileHandle, buffer: Uint8Array, offset = 0, _length?: number, position?: number | null) {
+        writes++;
+        return (real as (b: Uint8Array, o: number, n: number, p?: number | null) => ReturnType<typeof real>).call(this, buffer, offset, 1, position);
+    } as FileHandle['write'];
+    try {
+        await body();
+    } finally {
+        proto.write = real;
+    }
+    if (writes < 2) throw new Error('nothing was written through a file handle');
 }
 
 /** Some bytes standing in for a package, written as <dir>/<asset name>, and the manifest of exactly them. */

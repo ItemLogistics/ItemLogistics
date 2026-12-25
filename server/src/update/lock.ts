@@ -4,16 +4,26 @@
 // after a crash cannot both take it. They also refuse while install.sh runs, which changes the same folders;
 // install.sh in turn refuses while the lock is held by a running updater. An install.sh that is an ancestor of this
 // process does not count: it called the certificate tool itself at its end, after its own changes (its HTTPS setup).
-import { access, link, readdir, readFile, readlink, rename, unlink } from 'node:fs/promises';
+// Both run as root, so only processes that root started and that run as root count, whatever the arguments of others say.
+import { access, link, readdir, readFile, readlink, rename, stat, unlink } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { createNew, errno, readSmall, syncDir } from './files.ts';
 import type { Layout } from './paths.ts';
 import { UpdateRefused } from './verify.ts';
 
-/** The arguments of a process, from <proc>/<pid>/cmdline; null when it is gone. */
-async function commandLine(proc: string, pid: number): Promise<string[] | null> {
+/**
+ * The arguments of a process of root, from <proc>/<pid>/cmdline; null when it is gone or belongs to another user. The
+ * owner of the folder is the user the process runs as; the files in it may belong to root although the process does not.
+ * The first number of the line Uid in status is the user who started it. When that line cannot be read, the owner alone
+ * decides: better a refusal than two writers.
+ */
+async function rootCommandLine(l: Layout, pid: number): Promise<string[] | null> {
+    const folder = join(l.proc, String(pid));
     try {
-        const text = await readFile(join(proc, String(pid), 'cmdline'), 'utf8');
+        if ((await stat(folder)).uid !== l.rootUid) return null;
+        const started = /^Uid:\s*(\d+)/m.exec(await readFile(join(folder, 'status'), 'utf8').catch(() => ''))?.[1];
+        if (started !== undefined && Number(started) !== l.rootUid) return null;
+        const text = await readFile(join(folder, 'cmdline'), 'utf8');
         return text.split('\0').filter(Boolean);
     } catch {
         return null;
@@ -61,19 +71,19 @@ async function ancestors(proc: string): Promise<Set<number>> {
     return found;
 }
 
-/** The process id of a running install.sh that did not start this process, or null. */
-export async function runningInstaller(proc: string): Promise<number | null> {
+/** The process id of an install.sh that root runs and that did not start this process, or null. */
+export async function runningInstaller(l: Layout): Promise<number | null> {
     let names: string[];
     try {
-        names = await readdir(proc);
+        names = await readdir(l.proc);
     } catch {
         return null;
     }
-    const callers = await ancestors(proc);
+    const callers = await ancestors(l.proc);
     for (const name of names) {
         if (!/^\d+$/.test(name) || Number(name) === process.pid || callers.has(Number(name))) continue;
-        const args = await commandLine(proc, Number(name));
-        if (args && await isInstaller(proc, Number(name), args)) return Number(name);
+        const args = await rootCommandLine(l, Number(name));
+        if (args && await isInstaller(l.proc, Number(name), args)) return Number(name);
     }
     return null;
 }
@@ -83,7 +93,7 @@ export async function liveHolder(l: Layout): Promise<{ pid: number; command: str
     const held = await readSmall(l.lockFile).catch(() => null);
     const [pid = 0, command = ''] = (held ?? '').trim().split(' ').map((w, i) => (i === 0 ? Number(w) : w)) as [number, string];
     if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return null;
-    return isUpdater(await commandLine(l.proc, pid)) ? { pid, command } : null;
+    return isUpdater(await rootCommandLine(l, pid)) ? { pid, command } : null;
 }
 
 /** The lock is held by an updater that runs; holder is its command (apply, rollback, resume, prune). */
@@ -126,7 +136,7 @@ export async function breakStaleLock(l: Layout, held: string): Promise<boolean> 
 
 /** Takes the lock for command; refuses while another updater holds it or install.sh runs. note() tells of a stale lock. */
 export async function takeLock(l: Layout, command: string, note: (line: string) => void): Promise<Lock> {
-    const installer = await runningInstaller(l.proc);
+    const installer = await runningInstaller(l);
     if (installer !== null) throw new UpdateRefused(0, `install.sh runs (process ${installer}); wait until it is done`);
     const content = `${process.pid} ${command}\n`;
     const busy = (pid: number, held: string): never => {
@@ -163,9 +173,9 @@ export async function takeLock(l: Layout, command: string, note: (line: string) 
         const held = (await readSmall(l.lockFile)) ?? '';
         const pid = Number(held.split(' ')[0]);
         // A lock with this process's own id is left from before a reboot: the id was given out again.
-        if (Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid && isUpdater(await commandLine(l.proc, pid))) busy(pid, held);
+        if (Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid && isUpdater(await rootCommandLine(l, pid))) busy(pid, held);
         if (await breakStaleLock(l, held)) {
-            note(`removed a stale lock (${JSON.stringify(held.trim())}): its process is gone`);
+            note(`removed a stale lock (${JSON.stringify(held.trim())}): no other updater of root runs under its process id`);
         } else {
             const now = (await readSmall(l.lockFile)) ?? '';
             busy(Number(now.split(' ')[0]) || 0, now);

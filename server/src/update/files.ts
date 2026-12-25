@@ -45,6 +45,15 @@ export async function openForReading(path: string): Promise<{ handle: FileHandle
 export const createNew = (path: string, mode: number): Promise<FileHandle> =>
     open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, mode);
 
+/** Writes all of bytes at the position of file: one write may take less than it was given. */
+export async function writeAll(file: Pick<FileHandle, 'write'>, bytes: Uint8Array): Promise<void> {
+    for (let done = 0; done < bytes.length;) {
+        const { bytesWritten } = await file.write(bytes, done, bytes.length - done, null);
+        if (bytesWritten === 0) throw new Error(`nothing more could be written after ${done} of ${bytes.length} bytes`);
+        done += bytesWritten;
+    }
+}
+
 export interface Owner {
     readonly uid: number;
     readonly gid: number;
@@ -78,7 +87,7 @@ export async function copyHashed(
                 if (size > max) throw new Error(`${from} grew beyond ${max} bytes while it was copied`);
                 const chunk = buffer.subarray(0, bytesRead);
                 hash.update(chunk);
-                await output.write(chunk, 0, chunk.length, null);
+                await writeAll(output, chunk);
             }
             await output.chmod(mode);
             if (owner) await output.chown(owner.uid, owner.gid);

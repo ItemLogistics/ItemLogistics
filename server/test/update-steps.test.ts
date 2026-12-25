@@ -10,13 +10,14 @@ import {
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkBackup, databaseSize, listBackups, readBackup, restoreData, restoreUnits, takeBackup } from '../src/update/backup.ts';
-import { breakStaleLock, takeLock } from '../src/update/lock.ts';
+import { breakStaleLock, liveHolder, runningInstaller, takeLock } from '../src/update/lock.ts';
+import { layout } from '../src/update/paths.ts';
 import { installedRelease, linkedVersion, pointAt, putUnits } from '../src/update/release.ts';
 import { parseTimespan, startWatched, waitHealthy, type Result, type Systemctl } from '../src/update/service.ts';
 import { checkSpace, checkTree, SPACE_MARGIN, stagePackage, unpackRelease, type FileSystems } from '../src/update/staging.ts';
 import { checkSigned, UpdateRefused } from '../src/update/verify.ts';
 import { until } from './notify-helpers.ts';
-import { newKey, trust, workFolder } from './update-helpers.ts';
+import { newKey, oneByteWrites, trust, workFolder } from './update-helpers.ts';
 import { DB, installRelease, makeRoot, NEW, OLD, releaseFiles, WAL, writeSignedPackage } from './update-root.ts';
 
 const dir = workFolder();
@@ -106,6 +107,55 @@ test('the lock: one holder, a stale lock removed, a running updater or install.s
     // Without the state folder there is no install.
     rmSync(l.state, { recursive: true });
     await assert.rejects(takeLock(l, 'apply', () => {}), isRefused(/state is missing/));
+});
+
+test('only processes of root count: an install.sh or a lock holder of another user holds up nothing', async () => {
+    // A test cannot make the files of another user, so here another user than this one is the one that counts.
+    const { l } = makeRoot(dir);
+    const own = process.getuid!();
+    assert.equal(l.rootUid, own, 'in a test root: the user of this process');
+    assert.equal(layout('/').rootUid, 0, 'on a server: root');
+    const foreign = { ...l, rootUid: own + 1 };
+    const add = (pid: string, ...args: string[]) => {
+        mkdirSync(join(l.proc, pid));
+        writeFileSync(join(l.proc, pid, 'cmdline'), args.map((a) => `${a}\0`).join(''));
+    };
+    add('4711', 'sh', '/root/pkg/app/system/install.sh');
+    add('4712', 'sh', 'install.sh'); // its folder cannot be read
+    assert.ok([4711, 4712].includes((await runningInstaller(l))!));
+    assert.equal(await runningInstaller(foreign), null);
+    await assert.rejects(takeLock(l, 'apply', () => {}), isRefused(/install\.sh runs \(process 471[12]\)/));
+    await (await takeLock(foreign, 'apply', () => {})).release();
+    // The user who started it counts too: the first number of the line Uid. The others are the one it runs as.
+    const startedBy = (pid: string, uid: number) =>
+        writeFileSync(join(l.proc, pid, 'status'), `Name:\tsh\nUmask:\t0022\nUid:\t${uid}\t${own}\t${own}\t${own}\nGid:\t0\t0\t0\t0\n`);
+    for (const pid of ['4711', '4712']) startedBy(pid, own + 1);
+    assert.equal(await runningInstaller(l), null);
+    startedBy('4712', own);
+    assert.equal(await runningInstaller(l), 4712);
+    for (const pid of ['4711', '4712']) rmSync(join(l.proc, pid), { recursive: true });
+
+    add('4243', 'node', '/opt/itemlogistics/updater/node/update.mjs', 'apply', 'x');
+    writeFileSync(l.lockFile, '4243 apply\n');
+    assert.deepEqual(await liveHolder(l), { pid: 4243, command: 'apply' });
+    assert.equal(await liveHolder(foreign), null);
+    await assert.rejects(takeLock(l, 'rollback', () => {}), isRefused(/another itemlogistics-update runs \(process 4243, apply\)/));
+    const notes: string[] = [];
+    await (await takeLock(foreign, 'rollback', (n) => notes.push(n))).release();
+    assert.deepEqual(notes, ['removed a stale lock ("4243 apply"): no other updater of root runs under its process id']);
+    writeFileSync(l.lockFile, '4243 apply\n');
+    startedBy('4243', own);
+    assert.deepEqual(await liveHolder(l), { pid: 4243, command: 'apply' });
+    startedBy('4243', own + 1);
+    assert.equal(await liveHolder(l), null);
+    await (await takeLock(l, 'rollback', (n) => notes.push(n))).release();
+    assert.equal(notes.length, 2, 'the lock was stale');
+
+    // A process that ended after the list was read: its folder is gone, or a link in it leads nowhere.
+    rmSync(join(l.proc, '4243'), { recursive: true });
+    symlinkSync(join(dir, 'ended'), join(l.proc, '4244'));
+    mkdirSync(join(l.proc, '4245'));
+    assert.equal(await runningInstaller(l), null);
 });
 
 test('a stale lock is removed only while it is still the one judged stale', async () => {
@@ -238,6 +288,15 @@ test('staging copies and checks the package; the tree check wants VERSION, COMMI
     const incoming = await unpackRelease(l, staged, manifest);
     assert.equal(incoming, l.incoming(NEW));
     assert.equal(readFileSync(join(incoming, 'VERSION'), 'utf8'), `${NEW}\n`);
+
+    // The same copy when each write takes only one byte.
+    await oneByteWrites(join(dir, 'probe'), async () => {
+        assert.deepEqual(readFileSync(await stagePackage(l, built.path, manifest)), readFileSync(built.path));
+        await unpackRelease(l, staged, manifest);
+    });
+    for (const [file, [content]] of Object.entries(releaseFiles(NEW))) {
+        assert.equal(readFileSync(join(incoming, file), 'utf8'), content, file);
+    }
 
     // A symlink on the stick, and bytes that differ from the manifest, are refused at check 5.
     const link = join(dir, 'stick/link.tar.gz');

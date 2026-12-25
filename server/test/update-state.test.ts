@@ -7,15 +7,17 @@ import assert from 'node:assert/strict';
 import {
     existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { readBackup, restoreData, takeBackup } from '../src/update/backup.ts';
 import { run } from '../src/update/cli.ts';
+import { copyHashed, writeAll } from '../src/update/files.ts';
 import { layout, type Layout } from '../src/update/paths.ts';
 import { prune } from '../src/update/prune.ts';
 import { parseState, readState, refuseOpen, RunState, StateInvalid, stateText, type RunRecord } from '../src/update/state.ts';
 import { UpdateRefused } from '../src/update/verify.ts';
 import { Log } from '../src/update/log.ts';
-import { newKey, trust, workFolder } from './update-helpers.ts';
+import { newKey, oneByteWrites, trust, workFolder } from './update-helpers.ts';
 import {
     DATA_FILES, DB, fakeService, healthAnswer, healthServer, installRelease, makeRoot, NEW, NEWER, NOT_SAVED, OLD,
     releaseFiles, WAL, writeSignedPackage, type FakeService,
@@ -178,6 +180,28 @@ test('the backup set holds the rest of the data and ca/, skips links, and a rest
     writeFileSync(join(l.data, 'https.pfx'), 'kept');
     await assert.rejects(restoreData(l, set), /damaged: data\/keys\/key-1\.xml does not have the bytes it had/);
     assert.equal(readFileSync(join(l.data, 'https.pfx'), 'utf8'), 'kept');
+});
+
+test('a write that takes less than it was given goes on with the rest; one that takes nothing is an error', async () => {
+    const got: number[] = [];
+    const handle = (most: number) => ({
+        write: async (bytes: Uint8Array, offset: number, length: number) => {
+            const part = bytes.subarray(offset, offset + Math.min(most, length));
+            got.push(...part);
+            return { bytesWritten: part.length, buffer: bytes };
+        },
+    }) as unknown as Parameters<typeof writeAll>[0];
+    await writeAll(handle(3), Buffer.from('abcdefgh').subarray(1));
+    assert.equal(Buffer.from(got).toString(), 'bcdefgh');
+    await writeAll(handle(0), Buffer.alloc(0));
+    await assert.rejects(writeAll(handle(0), Buffer.from('x')), /nothing more could be written after 0 of 1 bytes/);
+
+    const to = join(dir, 'copied');
+    await oneByteWrites(join(dir, 'probe'), async () => {
+        assert.deepEqual(await copyHashed(good.path, to, 0o600),
+            { size: statSync(good.path).size, sha256: createHash('sha256').update(readFileSync(good.path)).digest('hex') });
+    });
+    assert.deepEqual(readFileSync(to), readFileSync(good.path));
 });
 
 test('a second set of the same versions in the same second gets the next free second in its name', async () => {
