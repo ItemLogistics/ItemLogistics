@@ -198,9 +198,12 @@ function showHead(s) {
         (s.categoryName ? categoryPill(s) : '') + (s.sku ? `<span>${esc(s.sku)}</span>` : '') + tagPills(s);
     document.getElementById('modal-info-col').classList.remove('d-none');
 
-    const hasPicture = !!(window.modules && window.modules.lookup && s.metadataImageUrl);
+    const isLookupOn = !!(window.modules && window.modules.lookup), hasPicture = isLookupOn && !!s.metadataImageUrl;
     if (hasPicture) document.getElementById('modal-item-image').src = s.metadataImageUrl;
-    for (const id of ['modal-image-col', 'item-product']) document.getElementById(id).classList.toggle('d-none', !hasPicture);
+    document.getElementById('modal-image-col').classList.toggle('d-none', !hasPicture);
+    // A product without a picture can have details all the same
+    const hasDetails = hasPicture || isLookupOn && !!(s.metadataBrand || s.metadataCategory || s.metadataDescription);
+    document.getElementById('item-product').classList.toggle('d-none', !hasDetails);
 
     if (_canWrite) {
         const edit = document.getElementById('btn-switch-edit');

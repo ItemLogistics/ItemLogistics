@@ -1,5 +1,5 @@
 // The barcode lookup window of the item and scan windows: asks /api/barcode-lookup for a barcode and fills in the
-// product that is chosen. openUpcLookup, applyUpcMatch and _upcEsc are used by scanner-add.js and the edit window.
+// product that is chosen. openUpcLookup, applyUpcMatch and _upcEsc are used by scanner-add.js and the add and edit windows.
 // Loaded by the layout for signed-in visitors, after the lookup window and the safety data sheet window.
 var _upcLookupConfig = null;
 var _upcResults = [];
@@ -7,7 +7,8 @@ var _upcResults = [];
 var _upcLookupSeq = 0;
 var _upcSourceLabels = { 'openlibrary': 'Open Library', 'upcitemdb': 'UPC Item DB', 'openfoodfacts': 'Open Food Facts' };
 
-function openUpcLookup(skuInputId, nameInputId, matchedInputId, sourceInputId, badgeId, metadataIdInputId) {
+// The third and fourth argument mean nothing any more: the add and edit windows pass null for them
+function openUpcLookup(skuInputId, nameInputId, _unused1, _unused2, badgeId, metadataIdInputId) {
     var sku = (document.getElementById(skuInputId)?.value || '').trim();
     if (!sku) {
         var toast = document.createElement('div');
@@ -18,8 +19,14 @@ function openUpcLookup(skuInputId, nameInputId, matchedInputId, sourceInputId, b
         setTimeout(function() { toast.remove(); }, 3000);
         return;
     }
-    _upcLookupConfig = { skuInputId: skuInputId, nameInputId: nameInputId, matchedInputId: matchedInputId || null, sourceInputId: sourceInputId || null, badgeId: badgeId || null, metadataIdInputId: metadataIdInputId || null };
+    _upcLookupConfig = { skuInputId: skuInputId, nameInputId: nameInputId, badgeId: badgeId || null, metadataIdInputId: metadataIdInputId || null, barcode: sku };
     _upcResults = [];
+    // Another barcode than the one the chosen product was found with: that product is not the one looked for
+    var chosen = metadataIdInputId && document.getElementById(metadataIdInputId);
+    if (chosen && chosen.value && chosen.dataset.barcode !== sku) {
+        chosen.value = '';
+        document.getElementById(badgeId)?.classList.add('d-none');
+    }
     var seq = ++_upcLookupSeq;
 
     var spinner  = document.getElementById('upc-lookup-spinner');
@@ -88,7 +95,7 @@ function applyUpcMatch(idx) {
     // and surface a confirmation badge.
     if (c.metadataIdInputId) {
         var midEl = document.getElementById(c.metadataIdInputId);
-        if (midEl) midEl.value = r.id || '';
+        if (midEl) { midEl.value = r.id || ''; midEl.dataset.barcode = c.barcode; }
     }
     if (c.badgeId) {
         var badgeEl = document.getElementById(c.badgeId);

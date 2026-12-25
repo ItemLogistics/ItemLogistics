@@ -46,21 +46,10 @@ export const MEMBERS = {};
  */
 export const NAMES = {
     assets: { lost: [], gained: [] },
-    // The files of the old user guide under /guide/ are gone (#200)
-    records: {
-        lost: [
-            ...['', '-file', '-missing', '-raw', '-css', '-upper', '-index-upper', '-case', '-encoded-slash', '-trailing-slash', '-dotfile', '-backslash', '-empty']
-                .map(name => `static.json: guide${name}|`),
-            ...['page', 'css', 'svg', 'font', 'text', 'missing', 'anonymous'].map(name => `headers.json: guide-${name}|`),
-            ...['other-case', 'file', 'prefix', 'dots', 'double', 'escaped-dots', 'internal'].map(name => `hosting.json: plain|paths/guide-${name}|`),
-            ...['plain|methods', 'setup|setup-methods'].flatMap(group => ['head', 'options', 'post', 'post-token', 'put', 'put-token', 'delete', 'delete-token']
-                .map(method => `hosting.json: ${group}/guide-${method}|`)),
-            'hosting.json: plain|sign-in/guide|', 'hosting.json: plain|sign-in/guide-file|', 'hosting.json: setup|setup/guide|',
-        ],
-        gained: [],
-    },
+    records: { lost: [], gained: [] },
     files: { lost: [], gained: [] },
-    anew: [], bodies: [], columns: {},
+    anew: [],
+    bodies: [], columns: {},
     // A page with a frame of its own from now on, by its link in the navigation
     apart: [],
 };
@@ -87,7 +76,7 @@ export const withoutWindows = windows => text => {
 };
 /** The part of a body that has to stay, as withoutWindows(['addItemModal']) in a change that draws these windows anew; a body without
     them has to stay as a whole. Null in a change that touches no body, or only those of BODIES. */
-export const BODY_KEPT = null;
+export const BODY_KEPT = withoutWindows(['addItemModal']);    // it keeps the product that was looked up (#200)
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isDigest = v => isObject(v) && Array.isArray(v.nav) && Array.isArray(v.buttons) && Array.isArray(v.forms);

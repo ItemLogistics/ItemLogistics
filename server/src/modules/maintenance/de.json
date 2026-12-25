@@ -30,6 +30,7 @@
   "This item is currently being serviced.": "Dieser Artikel wird gerade gewartet.",
   "This item is not currently out for maintenance.": "Dieser Artikel ist derzeit nicht in Wartung.",
   "This item is not out for maintenance.": "Dieser Artikel ist nicht in Wartung.",
+  "This vendor is not chosen yet. Choose or create it in the list, or leave the field empty. Nothing was booked.": "Dieser Dienstleister ist noch nicht ausgewählt. In der Liste auswählen oder anlegen, oder das Feld leer lassen. Es wurde nichts gebucht.",
   "Track service schedules, send items out to vendors, and get due / overdue alerts.": "Wartungspläne verwalten, Artikel an Dienstleister geben und Hinweise auf fällige und überfällige Wartungen erhalten.",
   "Vendor added.": "Dienstleister hinzugefügt.",
   "Vendor deleted.": "Dienstleister gelöscht.",

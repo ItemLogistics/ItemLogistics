@@ -30,8 +30,10 @@ export interface NewItem {
     readonly categoryId: number | null;
     /** Only the import: the name of a category that is made with the item if there is none yet; categoryId is null then. */
     readonly newCategory?: string;
-    /** Only quick-add: the product data found for the scanned code. */
+    /** The product data found for its code; an import has none. */
     readonly metadataId: number | null;
+    /** The product was chosen in the add window: marked like one chosen in the edit window. Quick-add does not mark it. */
+    readonly isMatched?: boolean;
     /** As it was typed (parseDateInput); one that cannot be read is none. */
     readonly expiry: string | null;
     readonly scanWarning: string | null;
@@ -139,9 +141,9 @@ export function insertNew(change: StockChange, item: CheckedItem, names?: Names,
     const id = insert(db, `INSERT INTO "InventoryItems" ("Name", "Quantity", "Description", "Location", "LocationRequired", "SKU",
         "MinimumQuantity", "ScanWarning", "ExpiryDate", "CategoryId", "IsPublic", "IsMetadataMatched", "SelectedMetadataId", "CreatedAt", "UpdatedAt",
         "CreatedByUserId", "ItemType", "AllowPartial", "CheckedOutCount", "LostCount", "OutForMaintenanceCount")
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     name, int(item.quantity), textOf(item.description), location, bit(item.locationRequired), sku, int(item.minimum), textOf(item.scanWarning),
-    parseDateInput(item.expiry), idOf(categoryId), idOf(item.metadataId), at, at, int(actor.id), int(item.type),
+    parseDateInput(item.expiry), idOf(categoryId), bit(item.isMatched ?? false), idOf(item.metadataId), at, at, int(actor.id), int(item.type),
     item.type === KIT ? bit(item.allowPartial) : null, counter, counter, counter);
     if (item.tags.length > 0) for (const tag of findOrCreateTags(change, item.tags, names)) addItemTag(change, id, tag);
     change.log('Created', id, `Created ${TYPE_NAMES[item.type]} item '${name}'`);

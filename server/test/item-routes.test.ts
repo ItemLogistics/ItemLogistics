@@ -73,6 +73,17 @@ test('the six change as the visitor, each with its answer', async (t) => {
     f.sound();
 });
 
+test('a product chosen in the add window is linked as in the edit window, and the item has its details', async (t) => {
+    const f = fixture(t), product = f.product();
+    const linked = (id: number) => [f.item(id)['SelectedMetadataId'], f.item(id)['IsMetadataMatched']];
+    const { id } = await f.created({ name: 'Glue', quantity: 1, selectedMetadataId: product });
+    assert.equal((await f.post('edit', f.form(f.drill, { selectedMetadataId: product })))[0], 200);
+    assert.deepEqual([linked(id), linked(f.drill)], [[product, 1], [product, 1]]);
+    const { id: plain } = await f.created({ name: 'Tape', quantity: 1, selectedMetadataId: null });
+    assert.deepEqual(linked(plain), [null, 0]);
+    f.sound();
+});
+
 test('what is left out: no tags, no kit options, no quantity of a kit; a kind that is none is a consumable', async (t) => {
     const f = fixture(t);
     setting(f.file, 'module.kits.enabled', 'true');
@@ -105,6 +116,7 @@ test('a refusal: 400 with its text, in the language of the visitor, and nothing 
         ['create', { name: 'Glue' }, WHOLE], ['create', { name: 'Glue', quantity: null }, WHOLE], ['create', { name: 'Glue', quantity: -1 }, 'Quantity cannot be negative.'],
         ['create', { name: 'Glue', quantity: 1, categoryId: 99, tags: 'new', location: 'New' }, gone],
         ['create', { name: 'Glue', quantity: 1, locationRequired: true }, 'Location is required for this item.'],
+        ['create', { name: 'Glue', quantity: 1, selectedMetadataId: 99, tags: 'new', location: 'New' }, product],
         ['edit', { id: 999, name: 'x', quantity: 1 }, 'Item not found.'], ['edit', f.form(f.screws, { name: ' ' }), 'Name is required.'],
         ['edit', f.form(f.screws, { quantity: null }), WHOLE], ['edit', f.form(f.screws, { quantity: -1 }), 'Quantity cannot be negative.'],
         ['edit', f.form(f.screws, { categoryId: 99, tags: 'new', location: 'New' }), gone], ['edit', f.form(f.screws, { selectedMetadataId: 99 }), product],

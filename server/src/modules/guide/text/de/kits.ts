@@ -87,6 +87,6 @@ ${g.steps([
 <p>Die Stücke sind wieder verfügbar. Der Tag gilt als letzte Wartung, und der nächste Termin verschiebt sich von selbst.</p>
 
 ${g.part(null, 'Dienstleister für die Wartung')}
-<p>Unter ${g.path('Settings', 'Vendors')} stehen die Dienstleister mit Telefon, E-Mail und Adresse. ${g.w('Add Vendor')} legt einen neuen an. Fehlt der Dienstleister noch, wenn ein Artikel in Wartung geht, seinen Namen in das Feld ${g.w('Vendor')} eingeben und darunter ${g.w('Create "{0}"', '…')} wählen. Ein nur eingetippter Name wird nicht gespeichert.</p>`,
+<p>Unter ${g.path('Settings', 'Vendors')} stehen die Dienstleister mit Telefon, E-Mail und Adresse. ${g.w('Add Vendor')} legt einen neuen an. Fehlt der Dienstleister noch, wenn ein Artikel in Wartung geht, seinen Namen in das Feld ${g.w('Vendor')} eingeben und darunter ${g.w('Create "{0}"', '…')} wählen. Bei einem nur eingetippten Namen fragt die App nach: auswählen, anlegen oder das Feld leer lassen.</p>`,
     },
 };

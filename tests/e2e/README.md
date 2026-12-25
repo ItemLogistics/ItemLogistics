@@ -181,7 +181,7 @@ the label of a shelf with only single pieces; Staff, a Viewer, German, and a pho
 `t-item-parts` opens a tool, a consumable and a kit in the item view (beside the list and as the window over another page) and the edit window with every module on, with every
 module off, and with each of kits, sds, cost, maintenance and jobs alone (#49): only the scripts and the tabs of the
 modules that are on are there, no script fails, and nothing asks for a module that is off. Alone, each module does its
-work in the windows once; in every state an item and a kit are saved, and a kit that is out comes back. A Viewer sees the
+work in the windows once (a vendor that is only typed is asked for, and nothing is booked before); in every state an item and a kit are saved, and a kit that is out comes back. A Viewer sees the
 three beside the list without a control.
 `t-item-windows` checks the windows of an item: a file dropped into the import, the categories the add window offers, and that after
 a booking and an edit the row in the list shows the new numbers without a reload.
@@ -241,7 +241,8 @@ what Staff and a Viewer get. The rules of the client one by one are in `tests/sc
 - `t-lookup.mjs` covers the barcode lookup, the product data list and the lookup switches through Node (#65 step 7f; the
   switches on the screens of their modules, the overview that links there, and Clear with either module off: step 15e),
   and the safety data sheet in the item's Edit view (7g): attached from the fake PubChem, a PubChem that hangs given
-  up within the budget, then the saved sheet attached while offline. Of three lookups in a row whose first answers and
+  up within the budget, a lookup that finds nothing, which leaves the sheet on the screen, then the saved sheet attached while offline.
+  The product chosen in the add window is linked to the new item, and its details are there without a picture too. Of three lookups in a row whose first answers and
   second fails last, the product modal keeps the third's answer (#65 step 8e; the browser holds the first two calls).
   It stops the app and starts it again with `APP_HTTPS_PROXY` and `APP_CA_FILE` pointing at the fake upstream of the
   contract's phase L (`tests/contract/lib/upstream.mjs`, on `127.0.0.1`, answers from fixture files, a barcode source

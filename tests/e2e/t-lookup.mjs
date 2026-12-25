@@ -1,11 +1,11 @@
 // t-lookup.mjs <port>: the barcode lookup in the browser, answered by Node (#65 step 7f), against the fake upstream of
 // the contract's phase L (tests/contract/lib/upstream.mjs; the app is started again with it as its https proxy and its
-// CA, app.sh APP_HTTPS_PROXY and APP_CA_FILE): the product modal finds a book, and of three lookups in a row it keeps
+// CA, app.sh APP_HTTPS_PROXY and APP_CA_FILE): the product modal finds a book, the new item is linked to it and shows its details, also without a picture, and of three lookups in a row it keeps
 // the third's answer when the first two answer or fail last; a source that hangs is given up within
 // the budget (closed by 10.5 s), a barcode source and PubChem each; the explorer refreshes a row from its own source only and deletes a linked row;
 // the switches on the screens of the two modules (Settings > Modules) turn a source off, which the rows of the card
 // "Connections to the internet" (Settings > General) and the refresh then say, in English and German (with PubChem off the
-// safety data lookup asks nobody and the Edit view keeps the item's sheet); the Edit view attaches a safety data sheet from PubChem, answered by Node since 7g;
+// safety data lookup asks nobody and the Edit view keeps the item's sheet); the Edit view attaches a safety data sheet from PubChem, answered by Node since 7g, and keeps it when a later lookup finds nothing;
 // without a network the product modal (a barcode asked nowhere before), the refresh and the safety data lookup say so
 // in both, and a saved sheet is still attached; Clear
 // deletes the saved lookups, on the screen of either module while the other one is off; a GET to either lookup route
@@ -30,7 +30,7 @@ const ISBN = '9780000000002', UPC = '4000000000024', REFRESH = '4000000000079', 
 const OFFLINE_UPC = '4000000000130';
 // No source knows it: the third of three lookups in a row
 const MISS = '4000000000147';
-const HANGS_SDS = 'Hexane';
+const HANGS_SDS = 'Hexane', UNKNOWN_SDS = 'Pool Bleach';
 
 // The fake upstream, and the app again with it (the data of demo.sh is kept)
 const caDir = join(H, `.data/upstream-${port}`);
@@ -98,7 +98,35 @@ ok(isbn.status === 200 && await book.count() === 1, 'modal: the book is found', 
 ok((await book.innerText()).includes('Open Library'), 'modal: its source is named');
 ok(hosts() === 'api.upcitemdb.com,openlibrary.org,world.openfoodfacts.org', 'modal: the three sources are asked');
 await page.screenshot({ path: shots + 'lookup-modal.png' });
-await page.keyboard.press('Escape');
+// "Use This" links the product, not only its name: the new item has its picture and "Product Details" at once
+const badge = page.locator('#add-match-badge');
+ok(!await badge.isVisible(), 'add: no product is matched yet');
+await book.getByRole('button', { name: 'Use This' }).click();
+await badge.waitFor();
+await page.locator('#upcLookupModal').waitFor({ state: 'hidden' });
+ok(await page.inputValue('#add-name') === 'The Contract Handbook', 'add: the name is filled in');
+await Promise.all([page.waitForEvent('load'), page.click('#add-save-btn')]);
+const [made] = db(`SELECT i.Id id, i.IsMetadataMatched matched, p.Barcode barcode, p.Id product FROM InventoryItems i
+  LEFT JOIN ProductMetadata p ON p.Id = i.SelectedMetadataId WHERE i.SKU = ?`, ISBN);
+ok(made?.barcode === ISBN && made.matched === 1, 'add: the new item is linked to the product', made);
+const details = page.locator('#item-product'), picture = page.locator('#modal-image-col');
+const viewMade = async () => { await page.goto('/Inventory?open=' + made.id); await page.locator('#item-panel #modal-content').waitFor(); };
+await viewMade();
+ok(await details.isVisible() && await picture.isVisible(), 'add: the item has the picture and the details');
+await details.click();
+await page.locator('#metadataInfoModal.show').waitFor();
+ok(await page.innerText('#metadata-info-description') === 'How to record what a server does.', 'add: the details are those of the product');
+// Any one of the brand, the category and the description is enough for the details, a picture is not needed
+for (const [column, shows] of [['Brand', true], ['Category', true], ['Description', true], [null, false]]) {
+  db('UPDATE ProductMetadata SET ImageUrl = NULL, Brand = ?, Category = ?, Description = ? WHERE Id = ?',
+    ...['Brand', 'Category', 'Description'].map(name => (name === column ? 'Only this' : null)), made.product);
+  await viewMade();
+  ok(await details.isVisible() === shows && !await picture.isVisible(), `details: ${column ?? 'nothing'} known, no picture`);
+}
+// The next new item starts without a product
+await page.evaluate(() => openAddItemModal());
+await page.locator('#addItemModal.show').waitFor();
+ok(!await badge.isVisible() && await page.inputValue('#add-metadata-id') === '', 'add: the window opened again has no product');
 
 // Three lookups in a row, the first two answered last: the browser holds the first two calls, then answers the first
 // with a product of its own and lets the second fail (route.abort, as a dropped connection). Both late answers are
@@ -274,6 +302,12 @@ const attached = db('SELECT ChemicalName, Cid, CasNumber FROM SafetyDataSheets W
 ok(attached.length === 1 && attached[0].Cid === '180' && attached[0].CasNumber === '67-64-1', 'sds: one sheet stored', attached);
 ok(db("SELECT Outcome FROM LookupCache WHERE Service = 'pubchem' AND Query = 'acetone'")[0]?.Outcome === 'found', 'sds: the sheet is saved');
 await page.locator('#edit-sds-result').screenshot({ path: shots + 'lookup-sds.png' });
+// Nothing found: said, with similar names, and the sheet the item has stays, stored and shown
+ok(await sdsLookup(page, UNKNOWN_SDS, 'No exact chemical match') && await page.locator('#edit-sds-status button').count() === 3,
+  'sds not found: said, with similar names');
+ok((await page.innerText('#edit-sds-result')).includes('67-64-1')
+  && db('SELECT Cid FROM SafetyDataSheets WHERE InventoryItemId = ?', itemId)[0]?.Cid === '180', 'sds not found: the attached sheet stays on the screen');
+up.take();
 // PubChem hangs: given up within the budget (as the barcode source above), said as no connection, the sheet kept
 const sdsHangSaid = await sdsLookup(page, HANGS_SDS, 'Lookup failed: no connection.');
 dropped = await gaveUp(sdsCall);
@@ -373,7 +407,7 @@ await browser.close();
 // The server's log: neither its output nor its log file holds a barcode that was looked up
 const files = dir => readdirSync(dir).flatMap(f => statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]);
 const logs = [join(H, `.data/log-${port}`), ...files(join(H, `.data/${port}/logs`))];
-const leaked = logs.filter(f => [ISBN, UPC, REFRESH, HANGS, GONE, OFFLINE_UPC, MISS, HANGS_SDS, 'Acetone', 'acetone', 'Xylene', 'Aceton']
+const leaked = logs.filter(f => [ISBN, UPC, REFRESH, HANGS, GONE, OFFLINE_UPC, MISS, HANGS_SDS, UNKNOWN_SDS, 'Acetone', 'acetone', 'Xylene', 'Aceton']
   .some(b => readFileSync(f, 'utf8').includes(b)));
 ok(logs.length >= 2 && leaked.length === 0, 'logs: no barcode or chemical name in the server\'s log', { logs: logs.length, leaked });
 rmSync(caDir, { recursive: true, force: true });
