@@ -412,11 +412,13 @@
     "routes": [
       "GET /api/inventory/item/{id:int}/audit",
       "GET /Reports",
-      "GET /Reports?handler=ExportAuditCsv"
+      "GET /Reports?handler=ExportAuditCsv",
+      "POST /api/audit/check"
     ],
     "pages": [
       "reports/reports",
-      "settings/settings-modules"
+      "settings/settings-modules",
+      "settings/settings-modules-audit"
     ]
   }
 ]

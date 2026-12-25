@@ -8,14 +8,13 @@ import { test, type TestContext } from 'node:test';
 import { MODULES } from '../src/modules/registry.ts';
 import { eventsOf } from '../src/modules/webhooks/panel.ts';
 import { contract, recorded, recordedPage } from './contract-records.ts';
+import { beginHistory } from './db-helpers.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { fingerprintLib } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 import { ALEX } from './signin-helpers.ts';
 
-const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'lookup', 'search'];
-/** Those with a button in the list: the contract test leaves the audit history off, so its screen has no record (audit-cut.test.ts) */
-const CONFIGURED = [...SECTIONS, 'audit'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'lookup', 'search', 'audit'];
 const LANGS = ['en', 'de'] as const;
 const section = (name: string): string => `?tab=modules&section=${name}`;
 
@@ -23,8 +22,8 @@ interface Digest { readonly forms: unknown[]; readonly headings: string[]; reado
 const digest = (await contract('lib/digest.mjs')).htmlDigest as (html: string) => Digest;
 const recordedDigest = (area: string, key: string): Digest => (recorded(area, key) as unknown as { body: Digest }).body;
 /** The page's content as the contract test writes it: a line for each tag and text */
-const contentOf = (page: string): { hash: string; text: string } => {
-    const { record, parts } = fingerprintLib.fingerprint(page);
+const contentOf = (page: string, options?: object): { hash: string; text: string } => {
+    const { record, parts } = fingerprintLib.fingerprint(page, options);
     return { hash: record.body, text: parts.find((part) => part.hash === record.body)!.lines.join('\n') };
 };
 const ownScripts = (page: string): string[] => [...page.matchAll(/<script src="(\/js\/(?:settings|mail)-[a-z-]+\.js)\?v=/g)].map((m) => m[1]!);
@@ -49,13 +48,14 @@ function hosted(t: TestContext, value: string): void {
 }
 
 test('the list and every section with the modules on: the whole content is the recorded one', async (t) => {
-    // The seed of the contract test leaves the audit history off
-    const { file, ask } = settingsApp(t, { off: ['audit'] });
+    const { file, ask } = settingsApp(t);
     setting(file, 'module.kits.reconcile', 'true');
+    // The contract test has a history, and nobody has checked it; how long it is, is not recorded (cases/fingerprints.mjs)
+    beginHistory(file);
     for (const [name, query] of [['settings-modules', '?tab=modules'], ...SECTIONS.map((s) => [`settings-modules-${s}`, section(s)] as const)] as const)
         for (const lang of LANGS) {
             const key = `${name}|admin|${lang}`;
-            const got = contentOf(await (await ask(query, { lang })).text());
+            const got = contentOf(await (await ask(query, { lang })).text(), name === 'settings-modules-audit' ? { maskIds: ['audit-entries', 'audit-size', 'audit-last'] } : {});
             assert.equal(`${got.text}\n`.trim(), recordedPage('fingerprints', key).trim(), key);
             assert.equal(got.hash, recorded('fingerprints', key).fingerprint!.body, key);
         }
@@ -64,11 +64,10 @@ test('the list and every section with the modules on: the whole content is the r
 test('with its module off the list has no button to a section, and the section says only that', async (t) => {
     // The digest holds no values, checked boxes or labels: the switches are compared on their own
     const WORDS = { en: { on: 'Enabled', off: 'Disabled', hint: 'Enable to configure' }, de: { on: 'Aktiviert', off: 'Deaktiviert', hint: 'Zum Einrichten aktivieren' } };
-    for (const module of [...SECTIONS, 'reports', 'labels', 'audit']) {
-        // As in the seed of the contract test, whose list has no button to the audit history
-        const { file, ask } = settingsApp(t, { off: [module, 'audit'] });
+    for (const module of [...SECTIONS, 'reports', 'labels']) {
+        const { file, ask } = settingsApp(t, { off: [module] });
         setting(file, 'module.kits.reconcile', 'true');
-        for (const lang of LANGS) for (const name of (module === 'labels' || module === 'audit' ? [null] : [null, module === 'reports' ? 'maintenance' : module])) {
+        for (const lang of LANGS) for (const name of (module === 'labels' ? [null] : [null, module === 'reports' ? 'maintenance' : module])) {
             const key = `settings/settings-modules${name === null ? '' : `-${name}`}|admin|${lang}|off:${module}`;
             const query = name === null ? '?tab=modules' : section(name);
             const want = recordedDigest(`modules-off-${module}`, key);
@@ -78,7 +77,7 @@ test('with its module off the list has no button to a section, and the section s
                 { forms: want.forms, headings: want.headings, tabs: want.tabs, buttons: want.buttons, nav: want.nav, alerts: want.alerts }, key);
             if (name === module) assert.deepEqual(ownScripts(page), [], key);
             if (name === null) assert.deepEqual(switchesOf(page), Object.fromEntries(MODULES.map((m) => {
-                const [on, configure] = [m.key !== module && m.key !== 'audit', CONFIGURED.includes(m.key)];
+                const [on, configure] = [m.key !== module, SECTIONS.includes(m.key)];
                 return [m.key, { sends: on ? 'false' : 'true', checked: on, label: WORDS[lang][on ? 'on' : 'off'], button: on && configure,
                     hint: !on && configure ? WORDS[lang].hint : null }];
             })), key);
@@ -89,7 +88,7 @@ test('with its module off the list has no button to a section, and the section s
 test('each section loads its own script; an unknown or differently spelled section shows nothing', async (t) => {
     const { ask } = settingsApp(t);
     const scripts: Record<string, string[]> = { sds: ['/js/settings-lookups.js', '/js/settings-sds.js'], lookup: ['/js/settings-lookups.js'], cost: ['/js/settings-cost.js'], forecast: ['/js/settings-forecast.js'],
-        webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js', '/js/mail-notify.js'], maintenance: [], kits: [], numbers: [], search: [] };
+        webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js', '/js/mail-notify.js'], maintenance: [], kits: [], numbers: [], search: [], audit: ['/js/settings-audit.js'] };
     for (const name of SECTIONS) assert.deepEqual(ownScripts(await (await ask(section(name))).text()), scripts[name], name);
     assert.deepEqual(ownScripts(await (await ask('?tab=modules')).text()), []);
     const nothing = contentOf(await (await ask(section('nothing'))).text());

@@ -81,7 +81,6 @@ import { htmlDigest } from './digest.mjs';
 import { caseRecord } from './cases.mjs';
 import { answerHeaders } from './headers.mjs';
 import { utcTimes } from './fingerprint.mjs';
-import { asRecorded } from './audit-cover.mjs';
 import { DATA_USERS, UTC_TIMES } from './data-fixtures.mjs';
 import { dbFile, diffRows, keyHash, maskDiff, readRows, todays } from './db-rows.mjs';
 import { WAIT_MS, recordDelivery, recordPush } from './receiver.mjs';
@@ -338,8 +337,7 @@ export async function leftAfterRun(receiver, upstream) {
 // put back), so the diff holds what the request wrote and nothing else: the harness signs in (the case's own jar,
 // watch, the checks) only before the first read or after the second, so no sign-in of its own is in a record. run
 // (newRun()) collects the rows each case added, for the relative ids and the cases after it. audit (an AuditCover of
-// lib/audit-cover.mjs, AUDIT=1) also compares them with the entries of the audit history: `untold`, [] when nothing is missing;
-// a page says then that the history is off, as in the records (asRecorded).
+// lib/audit-cover.mjs; not while recording) also compares them with the entries of the audit history: `untold`, [] when nothing is missing.
 export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstream, audit }) {
     const { method, lang, owner, statusOnly, text, type } = c;
     const headers = caseHeaders(c.headers);
@@ -369,7 +367,6 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
         if (c.pointHook !== undefined) restores.push(pointHook(dataDir, c.pointHook, receiver.url));
         if (c.setting) restores.push(putSettings(dataDir, c.setting));
         res = await send({ method, path, lang, form, json, files, owner, text, type, bytes: c.bytes, ...(headers ? { headers, raw: true } : {}) });
-        if (audit) res = { ...res, text: asRecorded(res.text) };
         if (c.show) {
             const target = res.headers.get('location') ?? '';
             shown = htmlDigest((await send({ path: target.startsWith(`${c.show}?`) ? target : c.show, lang })).text, { dataDir }).alerts;

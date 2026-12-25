@@ -5,12 +5,14 @@ import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
 import { checkHistory } from '../src/audit/check.ts';
 import { lookForUpdate } from '../src/audit/updated.ts';
+import { CLI } from '../src/audit/who.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import { setSwitch } from '../src/lib/settings.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { SignInFailures } from '../src/signin/failures.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { openParts } from '../src/start-parts.ts';
+import { beginHistory } from './db-helpers.ts';
 import { until } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { holdLock, NOW, signinDb } from './signin-helpers.ts';
@@ -21,8 +23,9 @@ const KEY = 'failed-test-'.padEnd(43, 'k'), PASSWORD = 'a long password';
 const SWITCH = 'module.audit.enabled';
 const silent = (): void => {};
 
-/** The entries: [action, user, thing, its Id, its name, the values]. */
-const entries = (file: string): unknown[][] => rows(file, 'SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id ORDER BY e.Id').map((row) => {
+/** The entries after the first, which says that the history began: [action, user, thing, its Id, its name, the values]. */
+const entries = (file: string): unknown[][] => rows(file, `SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id
+    WHERE e.Action <> 'HistoryStarted' ORDER BY e.Id`).map((row) => {
     const { name, values } = JSON.parse(String(row['Data'])) as { name: string | null; values: unknown };
     return [row['Action'], row['Username'], row['EntityType'], row['EntityId'], name, values];
 });
@@ -31,7 +34,8 @@ const values = (file: string): unknown[] => entries(file).map((entry) => entry[5
 
 function setUp(t: TestContext, on = true, wrap: (db: DbAccess) => DbAccess = (db) => db) {
     const file = signinDb(t), lines: string[] = [];
-    if (on) setting(file, SWITCH, 'true');
+    setting(file, SWITCH, String(on));
+    if (on) beginHistory(file);
     sql(file, 'UPDATE Users SET PasswordHash = ?', `h:${PASSWORD}`);
     const log = (level: string, msg: string, fields = {}): void => void lines.push(JSON.stringify([level, msg, fields]));
     const failures = new SignInFailures(log);
@@ -120,6 +124,7 @@ test('tries before the first entry count too when their entry cannot be written,
     let locked = true;
     const db: DbAccess = { ...access, write: (by, body, o) => (locked ? Promise.reject(Object.assign(new Error('locked'), { errcode: 5 })) : access.write(by, body, o)) };
     // With the module off a try is nothing at all
+    setting(file, SWITCH, 'false');
     for (let i = 0; i < 120; i++) await failures.failed(db, who, undefined);
     failures.refused();
     setting(file, SWITCH, 'true');
@@ -134,7 +139,7 @@ test('tries before the first entry count too when their entry cannot be written,
 
 test('a number that cannot be written is kept for the next hour', async (t) => {
     const file = signinDb(t), access = dbAccess(file), failures = new SignInFailures(silent);
-    setting(file, SWITCH, 'true');
+    beginHistory(file);
     let locked = false;
     const db: DbAccess = { ...access, write: (who, body, o) => (locked ? Promise.reject(Object.assign(new Error('locked'), { errcode: 5 })) : access.write(who, body, o)) };
     await failures.failed(db, { id: null, username: null, origin: 'page' }, undefined);
@@ -157,52 +162,62 @@ test('the first account is in the history with its own name as the one who made 
 test('another version or more migrations are an entry at the next start, the same ones none', async (t) => {
     const file = signinDb(t), db = dbAccess(file), start = (version: string): Promise<void> => lookForUpdate(db, version, (_, msg) => assert.fail(msg));
     const applied = rows(file, 'SELECT Id FROM SchemaMigrations ORDER BY Id').map((row) => String(row['Id'])), count = applied.length;
-    await start('1.0');
-    assert.deepEqual(entries(file), [], 'the module is off');
-    setting(file, SWITCH, 'true');
+    // The first change came from a command, which does not know the version
+    await db.write(CLI, (d) => setSwitch(d, SWITCH, true));
     for (const version of ['1.0', '1.0', '1.1', '1.1']) await start(version);
-    assert.deepEqual(entries(file).map((entry) => entry.slice(0, 5)), Array(2).fill(['ServerUpdated', null, 'Server', null, null]));
+    assert.deepEqual(entries(file).slice(1).map((entry) => entry.slice(0, 5)), Array(2).fill(['ServerUpdated', null, 'Server', null, null]));
     sql(file, "INSERT INTO SchemaMigrations (Id, AppliedAt) VALUES ('m9999_next', '2026-01-01 00:00:00')");
     await start('1.1');
     sql(file, "DELETE FROM SchemaMigrations WHERE Id = 'm9999_next'");
     await start('1.0');
-    assert.deepEqual(values(file), [
+    assert.deepEqual(values(file).slice(1), [
         { version: '1.0', before: null, migrations: count, added: [] }, { version: '1.1', before: '1.0', migrations: count, added: [] },
         { version: '1.1', before: '1.1', migrations: count + 1, added: ['m9999_next'] }, { version: '1.0', before: '1.1', migrations: count, added: [] },
     ]);
     assert.equal(await fault(file), null);
     // One taken over from other data says nothing of this server
-    sql(file, `INSERT INTO AuditEntries SELECT Id + 1, At, Batch, UserId, Username, Origin, ApiKeyId, ApiKeyName, Action, EntityType, EntityId, ValuesHash, '1 x', Hash FROM AuditEntries WHERE Id = 4`);
-    sql(file, 'INSERT INTO AuditValues SELECT 5, replace(Data, \'"1.0"\', \'"9.9"\') FROM AuditValues WHERE EntryId = 4');
+    sql(file, `INSERT INTO AuditEntries SELECT Id + 1, At, Batch, UserId, Username, Origin, ApiKeyId, ApiKeyName, Action, EntityType, EntityId, ValuesHash, '1 x', Hash FROM AuditEntries WHERE Id = 6`);
+    sql(file, 'INSERT INTO AuditValues SELECT 7, replace(Data, \'"1.0"\', \'"9.9"\') FROM AuditValues WHERE EntryId = 6');
     await start('1.0');
-    assert.equal(entries(file).length, 5);
+    assert.equal(entries(file).length, 6);
     const plan = rows(file, `EXPLAIN QUERY PLAN SELECT v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id
         WHERE e.EntityType = 'Server' AND e.EntityId IS NULL AND e.Action IN ('HistoryStarted', 'ServerUpdated') AND e.TakenFrom IS NULL ORDER BY +e.Id DESC LIMIT 1`).map((row) => String(row['detail'])).join('\n');
     assert.match(plan, /IX_AuditEntries_EntityType_EntityId_At/, 'it does not read the whole history');
 });
 
-test('a history that is switched on while the server runs begins with its version, so the next start adds nothing', async (t) => {
-    const file = signinDb(t);
+test('the first start begins the history with its version; one that begins with a change while the server runs too, so the next start adds nothing', async (t) => {
+    let file = signinDb(t);
     const start = () => {
         const parts = openParts({ db: file, version: '2.0', env: {}, texts: repositoryTexts(), log: silent, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' } });
         t.after(parts.stop);
         return parts;
     };
+    const all = (): unknown[][] => rows(file, 'SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id ORDER BY e.Id')
+        .map((row) => [row['Action'], row['Username'], row['Origin'], (JSON.parse(String(row['Data'])) as { values?: { version?: string } }).values?.version]);
+    const look = (): Promise<void> => lookForUpdate(start().db!, '2.0', (_, msg) => assert.fail(msg));
     await start().db!.write({ id: 1, username: 'alex', origin: 'page' }, (db) => setSwitch(db, SWITCH, true));
-    await lookForUpdate(start().db!, '2.0', (_, msg) => assert.fail(msg));
-    assert.deepEqual(entries(file).map(([action, , , , , data]) => [action, (data as { version?: string } | undefined)?.version]), [['HistoryStarted', '2.0'], ['Created', undefined]]);
+    await look();
+    assert.deepEqual(all(), [['HistoryStarted', 'alex', 'page', '2.0'], ['Created', 'alex', 'page', undefined]]);
+    file = signinDb(t);
+    await look();
+    await look();
+    assert.deepEqual(all(), [['HistoryStarted', null, 'server', '2.0']]);
+    // Off, nothing begins
+    file = signinDb(t);
+    setting(file, SWITCH, 'false');
+    await look();
+    assert.deepEqual(all(), []);
 });
 
 test('begin writes the version, and stop the failed sign-ins that were only counted', async (t) => {
     const file = signinDb(t);
-    setting(file, SWITCH, 'true');
     const parts = openParts({ db: file, version: '2.0', env: {}, texts: repositoryTexts(), log: silent, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' } });
     t.after(parts.stop);
     parts.begin();
-    await until(() => entries(file).length === 1);
+    await until(() => rows(file, 'SELECT Id FROM AuditEntries').length === 1);
     await parts.failures.failed(parts.db!, { id: null, username: null, origin: 'page' }, undefined);
     parts.failures.refused();
     parts.stop();
-    assert.deepEqual(entries(file).map((entry) => [entry[0], (entry[5] as { version?: string; more?: number }).version ?? (entry[5] as { more?: number }).more]),
-        [['ServerUpdated', '2.0'], ['SignInFailed', undefined], ['SignInFailed', 1]]);
+    assert.deepEqual(entries(file).map((entry) => [entry[0], (entry[5] as { more?: number }).more]), [['SignInFailed', undefined], ['SignInFailed', 1]]);
+    assert.deepEqual(rows(file, 'SELECT Action, Origin FROM AuditEntries WHERE Id = 1'), [{ Action: 'HistoryStarted', Origin: 'server' }]);
 });

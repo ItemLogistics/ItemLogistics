@@ -10,6 +10,7 @@ import type { ShownEntry } from '../src/modules/audit/describe.ts';
 import { KINDS, kindOf, type Kind } from '../src/modules/audit/kinds.ts';
 import { FOLD, FROM_THE_NEWEST, FROMS, PAGE, type HistoryFilter, type Start } from '../src/modules/audit/read.ts';
 import { email } from '../src/modules/email/module.ts';
+import { kits } from '../src/modules/kits/module.ts';
 import { CHECKOUT_STATES, JOB_LINES, REPORT_VIEWS } from '../src/modules/reports/query.ts';
 import { STORED_TEXTS } from '../src/modules/texts/stored.ts';
 import { dayRange } from '../src/lib/zone.ts';
@@ -96,7 +97,7 @@ test('the kind of every action the app stores, about the thing it is stored with
         accounts: { User: 'Created Updated Deleted Login SignedOut SignInFailed PasswordReset PasswordResetCompleted PasswordResetRequested Suspended Unsuspended System' },
         settings: { AppSetting: 'Created Updated Deleted', ApiKey: 'Created Updated Deleted', WebhookEndpoint: 'Created Updated Deleted', Server: 'CertificateChanged', '': 'TestSent' },
         data: { '': 'Exported BackupDownloaded', Server: 'BackupRestored BackupDownloaded', InventoryItem: 'Exported', Client: 'Exported' },
-        server: { Server: 'RestartRequested NotificationsPaused NotificationsResumed ServerUpdated ValuesErased HistoryStarted HistoryGap HistoryUnprotected HistoryShortened', '': 'Whatever' },
+        server: { Server: 'RestartRequested NotificationsPaused NotificationsResumed ServerUpdated ValuesErased HistoryStarted HistoryGap HistoryUnprotected HistoryShortened HistoryChecked', '': 'Whatever' },
     };
     const listed = new Set<string>();
     for (const [kind, types] of Object.entries(table)) for (const [type, actions] of Object.entries(types)) for (const action of actions.split(' ')) {
@@ -381,8 +382,10 @@ test('a setting by the name people know: a module on or off, a field with its mo
     };
     assert.deepEqual(await said('module.audit.enabled', undefined, 'true'), ['Module: Audit History', 'Value: on']);
     assert.deepEqual(await said('module.audit.enabled', 'false', 'true', 'de'), ['Modul: Änderungsnachweis', 'Wert: aus → an']);
-    // An emptied switch is as it is by default, and an odd value stays as it is
-    assert.deepEqual(await said('module.audit.enabled', 'true', ''), ['Module: Audit History', 'Value: on → off']);
+    // As the registry reads it: without a value it is off, with an empty text it is as without a setting. An odd value stays as it is
+    assert.deepEqual(await said('module.audit.enabled', 'true', null), ['Module: Audit History', 'Value: on → off']);
+    assert.deepEqual(await said('module.audit.enabled', 'false', ''), ['Module: Audit History', 'Value: off → on']);
+    assert.deepEqual(await said('module.kits.enabled', 'true', ''), [`Module: ${kits.name}`, 'Value: on → off']);
     assert.deepEqual(await said('module.audit.enabled', 'yes', 'true'), ['Module: Audit History', 'Value: yes → on']);
     assert.deepEqual(await said(email.own.recipients.key, 'a@b.example', undefined), [`Setting: ${email.name}: ${email.own.recipients.label}`, 'Value: was a@b.example']);
     for (const key of ['general.timezone', 'module.gone.enabled', 'constructor']) assert.deepEqual(await said(key, 'false', 'true'), [`Setting: ${key}`, 'Value: false → true'], key);

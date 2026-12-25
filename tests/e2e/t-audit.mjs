@@ -1,12 +1,13 @@
-// t-audit.mjs <port>: Reports > Audit history (#236). It is not there while the module is off, and never for a Manager. Switched on,
-// what is done in the app is in it: a booking, a changed place, a sign-in with a wrong password, an export. Then with 30,000 older entries: each filter alone
+// t-audit.mjs <port>: Reports > Audit history (#236). It is there from the start, begun by the server, gone while the module is switched off, and
+// never there for a Manager. "Check now" in the settings says what it found, on the page and in an entry: no fault, a check that is running already,
+// an entry changed in the database file. What is done in the app is in the history: a booking, a changed place, a sign-in with a wrong password, an export. Then with 30,000 older entries: each filter alone
 // and together, an item by its name, the many entries of one change behind one row, more than five lines folded and open on paper,
 // older and newer pages, and the way back, an emptied item field. The print has all the filter finds and opens by itself, the file has every
 // entry, and both end with the check value of the last one. In the item window the tab "History" has what was done to the item, fifty entries at
 // a time, for Admin and Manager; Staff and Viewer have no such tab. On a phone nothing is wider than the page, in the light and in the dark theme, in German too.
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { open, ok, summary, settled, until, watchCalls, addUsers, signIn, apiPost, dbFile, launch, out, WAIT_MS } from './lib.mjs';
+import { open, ok, summary, settled, until, watchCalls, addUsers, signIn, apiPost, dbFile, holds, launch, out, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], base = `http://localhost:${port}`, O = out(port);
 const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const { browser, page } = await open(port, { locale: 'en-US', onContext: watchCalls, viewport: { width: 1300, height: 950 } });
@@ -17,9 +18,26 @@ const tabs = p => p.locator('.page-sidenav a[href="/Reports?tab=audit"], .page-s
 const apply = async (p = page) => { await Promise.all([p.waitForNavigation({ timeout: WAIT_MS }), p.locator('.il-rep-form button[type=submit]').click()]); await settled(p); };
 
 await go();
-ok(await tabs(page) === 0 && await page.locator('#audit-table').count() === 0, 'the module is off: no such report');
-await page.goto('/Settings?tab=modules'); await settled(page);
-db("insert into AppSettings (Key,Value,UpdatedAt) values ('module.audit.enabled','true','2026-01-01') on conflict (Key) do update set Value='true'");
+ok(await tabs(page) > 0 && (await rows()).at(-1)?.text.includes('HistoryStarted') && db("select count(*) n from AppSettings where Key='module.audit.enabled'")[0].n === 0, 'on without a setting: the history begins by itself', (await rows()).at(-1));
+const turn = async on => { await page.goto('/Settings?tab=modules'); await settled(page); await Promise.all([page.waitForNavigation({ timeout: WAIT_MS }), page.locator('#module-audit').setChecked(on)]); await settled(page); };
+await turn(false); await go();
+ok(await tabs(page) === 0 && await page.locator('#audit-table').count() === 0, 'switched off: no such report');
+await turn(true);
+
+// "Check now". The request is held once, then answered as for a second one
+const screen = async (p = page) => { await p.goto('/Settings?tab=modules&section=audit'); await settled(p); };
+const check = page.locator('#audit-check'), says = page.locator('#audit-check-status'), result = page.locator('#audit-result');
+await holds(page.context()); await screen();
+const begun = db('select max(Id) id from AuditEntries')[0].id;
+ok(await page.locator('#audit-checked').innerText() === 'Never' && !await result.isVisible() && await page.locator('#audit-entries').innerText() === String(begun) && (await page.locator('#audit-last').innerText()).startsWith(`No. ${begun} `), 'the screen of the module: how many entries, the last one, not checked yet');
+let free; const held = new Promise(r => { free = r; }); await page.route('**/api/audit/check', async route => { await held; await route.continue(); }); await check.click();
+ok(await until(async () => await says.innerText() === 'Checking…') && await check.isDisabled(), 'it says that it is checking, and cannot be clicked again'); free();
+ok(await until(() => result.isVisible()) && (await result.innerText()).trim() === `${begun} entries checked. None was changed or removed.` && await check.isEnabled(), 'no fault', await result.innerText());
+ok(await page.locator('#audit-entries').innerText() === String(begun + 1) && (await page.locator('#audit-last').innerText()).startsWith(`No. ${begun + 1} `) && await page.locator('#audit-hash').innerText() === db('select Hash h from AuditEntries order by Id desc limit 1')[0].h && await page.locator('#audit-checked').innerText() !== 'Never', 'the check is the last entry now');
+await page.unroute('**/api/audit/check'); await page.route('**/api/audit/check', route => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'The history is being checked already. Try again when that is done.' }) })); await check.click();
+ok(await until(async () => await says.innerText() === 'The history is being checked already. Try again when that is done.') && await check.isEnabled(), 'a check that is running already', await says.innerText()); await page.unroute('**/api/audit/check');
+await screen(); ok((await result.innerText()).trim() === `${begun} entries checked. None was changed or removed.`, 'what the last check found is there later too', await result.innerText());
+await go(); ok((await rows())[0].text.includes('HistoryChecked') && (await rows())[0].text.includes('testadmin'), 'and in the report, with who checked', (await rows())[0]);
 await addUsers(page, [['auditmanager', 'Manager'], ['auditstaff', 'Staff'], ['auditviewer', 'Viewer']]);
 
 const item = db("select Id id, Name name, Quantity n from InventoryItems where ItemType=0 and Quantity>5 order by Id")[0];
@@ -38,6 +56,7 @@ ok(await page.locator('#audit-table a[href="/Inventory?open=' + item.id + '"]').
 await page.locator('#audit-table a[href="/Inventory?open=' + item.id + '"]').first().click(); await page.waitForURL(/\/Inventory\?open=/, { timeout: WAIT_MS });
 
 // 30,000 older entries, one each ten minutes; one change of 400 items, and one with many lines and odd names
+const bad = db('select max(Id)+1 id from AuditEntries')[0].id;
 { const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
   const first = d.prepare('select max(Id)+1 n from AuditEntries').get().n, me = d.prepare("select Id id from Users where Username='testadmin'").get().id;
   d.exec('begin immediate');
@@ -74,7 +93,7 @@ ok(JSON.stringify(await turnTo('audit-newer')) === JSON.stringify(second), 'and 
 
 // The filters by the form
 await go(); await page.selectOption('#audit-kind', 'accounts'); await apply(); now = await rows();
-ok(now.length > 0 && now.every(r => /Account/.test(r.text)), 'accounts and sign-in', now.length);
+ok(now.length > 0 && now.every(r => /Account|Login/.test(r.text)), 'accounts and sign-in', now);
 await page.selectOption('#audit-origin', 'cli'); await apply();
 ok(await page.locator('#audit-none').count() === 1 && await page.inputValue('#audit-kind') === 'accounts', 'both filters: nothing recorded', await page.locator('#audit-none').innerText().catch(() => ''));
 await go(); await page.selectOption('#audit-user', { label: 'testadmin' }); await page.selectOption('#audit-kind', 'accounts'); await apply(); now = await rows();
@@ -171,5 +190,21 @@ for (const locale of ['en-US', 'de-DE']) for (const width of [1300, 1000, 390, 3
   }
   await o.browser.close();
 }
+// The entries made by hand above have no check value that fits: the check names the first of them, on every screen
+await screen(); await check.click(); const fault = `Entry ${bad} was changed.`; ok(await until(async () => (await result.innerText()).includes(fault)) && await result.evaluate(e => e.classList.contains('il-note-alarm')), 'an entry that does not fit is named', await result.innerText());
+for (const locale of ['en-US', 'de-DE']) for (const width of [1300, 390]) {
+  const o = await open(port, { locale, onContext: watchCalls, reducedMotion: 'reduce', viewport: { width, height: width < 500 ? 800 : 1100 }, ...(width < 500 ? { hasTouch: true } : {}) }); watch(o.page); await screen(o.page);
+  for (const theme of ['light', 'dark']) {
+    await o.page.evaluate(theme => document.documentElement.setAttribute('data-bs-theme', theme), theme);
+    const over = await o.page.evaluate(() => { const sheet = document.getElementById('audit-check').closest('.il-sheet'), edge = sheet.getBoundingClientRect().right; return [document.getElementById('content-wrapper').scrollWidth - document.getElementById('content-wrapper').clientWidth, Math.max(...[...sheet.querySelectorAll('*')].map(e => e.getBoundingClientRect().right)) - edge]; });
+    ok(over[0] <= 0 && over[1] <= 1, `${locale}, ${width} px, ${theme}: "Check now" and what it found are not wider than the page`, over); await o.page.locator('#audit-result').scrollIntoViewIfNeeded(); await o.page.screenshot({ path: `${O}audit-check-${locale}-${width}-${theme}.png`, fullPage: true });
+  }
+  ok((await o.page.locator('#audit-result').innerText()).includes(locale === 'de-DE' ? `Eintrag ${bad} wurde geändert.` : fault), `${locale}, ${width} px: in its language`, await o.page.locator('#audit-result').innerText()); await o.browser.close();
+}
+// A time that is none, put into the file past the app: the page still opens, and the check says what is wrong
+{ const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); for (const { name } of d.prepare("select name from sqlite_schema where type='trigger' and tbl_name='AuditEntries'").all()) d.exec(`drop trigger "${name}"`); d.exec("update AuditEntries set At='x' where Id=1"); d.close(); }
+const began = page.locator('#audit-first'); await page.evaluate(() => document.getElementById('audit-first').replaceChildren('before')); await check.click();
+ok(await until(async () => (await result.innerText()).includes('Entry 1 was changed.')) && await began.innerText() === '—', 'a first entry without a time: the check names it, and the time is a dash', [await began.innerText(), await result.innerText()]);
+await screen(); ok(await began.innerText() === '—' && (await result.innerText()).includes('Entry 1 was changed.'), 'and so after the page is opened again', await result.innerText());
 ok(!errs.length, 'no script errors', errs.join('|'));
 await browser.close(); summary();

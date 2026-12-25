@@ -29,6 +29,7 @@ ${g.table(['Module', 'What it is for', 'On at first'], [
     [g.see('reports', g.w('Reports')), 'Lists to filter, print and save', g.yes],
     [g.see('labels', g.w('Labels')), 'Labels with a barcode or QR code. Needs the reports', g.yes],
     [g.see('search', g.w('Full-text search')), 'Finds more: several words in any order, and despite typing errors', g.yes],
+    [g.see('audit-history', g.w('Audit History')), 'Who changed what and when, with the old and the new value', g.yes],
 ])}`,
     },
     'product-lookup': {

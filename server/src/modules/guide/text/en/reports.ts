@@ -27,6 +27,7 @@ ${g.table(['Report', 'What it shows'], [
     [g.w('Forecast'), html`When consumables will run out, see ${g.see('forecasting')}. Only for Admins and Managers.`],
     [g.w('Maintenance Due'), html`Items whose service is due or overdue, and items out for service, see ${g.see('maintenance')}.`],
     [g.w('Jobs'), html`What was used and lent for each job, see ${g.see('job-numbers')}.`],
+    [g.w('Audit history'), html`Who changed what, with the old and the new value, see ${g.see('audit-history')}. Only for Admins.`],
 ])}
 <p>Some reports belong to a ${g.see('modules', 'module')} and are there only while it is on.</p>
 
@@ -55,6 +56,41 @@ ${g.part(null, 'Printing and saving as a file')}
 
 ${g.part(null, 'Switching the reports off')}
 <p>An Admin can switch the reports off under ${g.path('Settings', 'Modules', 'Reports')}. All reports then disappear, with the inventory export and the labels. Nothing is deleted, and the app keeps writing the activity log. The dashboard still shows the latest entries, and the window of a client still shows its checkouts.</p>`,
+    },
+    'audit-history': {
+        title: 'Audit history',
+        body: (g) => html`
+<p>The audit history records who changed what and when, with the old and the new value. Nobody can edit an entry in the app. The module is on from the start.</p>
+
+${g.part(null, 'Finding a change')}
+${g.steps([
+    html`As an Admin, open ${g.path('Reports', 'Audit history')}.`,
+    html`Choose the time with ${g.w('From')} and ${g.w('To')}. The other fields narrow the list to a user, a kind of entry or an item.`,
+    html`Click ${g.w('Apply')}.`,
+])}
+<p>Admins and Managers also find the changes of a single item: the window of the item has the tab ${g.w('History')}.</p>
+<p>An entry also says where the change came from, such as the Terminal or a page. That is what the browser says of itself. The user is the account that was signed in. People who share a password share their entries too.</p>
+
+${g.part(null, 'Checking that nothing was changed')}
+<p>Each entry has a check value, made from its content and from the entry before it. So the check finds an entry that somebody changed or removed in the database file.</p>
+${g.steps([
+    html`As an Admin, open ${g.path('Settings', 'Modules', 'Audit History')}.`,
+    html`Click ${g.w('Check now')}. With many entries this can take a minute.`,
+    'Read the answer. It says how many entries were checked, and names the first entry with a fault. It also says when old entries were deleted.',
+])}
+<p>The check is an entry of the history too, so it is seen later who checked and what was found.</p>
+
+${g.part(null, 'What the history cannot prove')}
+<ul>
+    <li><strong>Whoever controls the server</strong> could write the whole history anew, with check values that fit. No software on the same server prevents that. What helps is the number and the check value of the last entry, kept where this person cannot change them. Every ${g.w('Export CSV')} and every ${g.w('Print')} of the report has both.</li>
+    <li><strong>Changes past the app</strong> are not recorded, such as a command on the database file.</li>
+</ul>
+<p>To compare, choose the time of the noted entry in the report and click ${g.w('Export CSV')}. The column ${g.file('Entry')} has the numbers, the column ${g.file('Hash')} the check values. Another check value, or no entry with this number, means that the history was changed, unless a backup was restored since then or the entry was deleted at the end of the keep time.</p>
+
+${g.part(null, 'How long entries are kept')}
+<p>Entries are kept forever, unless an Admin chooses a number of years under ${g.path('Settings', 'Modules', 'Audit History')}. Then the server deletes the older ones once a day. This cannot be undone. An entry of its own says how many were deleted.</p>
+<p>When a client or an account is deleted, the entries stay, but the names and values of this person are taken out of them.</p>
+<p>While the module is off, nothing is recorded. The entries already there stay, and switching the module off and on is recorded as well.</p>`,
     },
     csv: {
         title: 'CSV Import & Export',

@@ -211,10 +211,27 @@ To go back, stop the service, delete `inventory.db`, `inventory.db-wal` and `inv
 
 ### Check the audit history
 
-The database can hold an audit history: entries that say who changed what. It is written while the module "Audit History" is on
-(Settings > Modules, off at first), and begins with an entry of the admin who switched it on. Off and on again are entries too, and
-those already there stay. Each entry has a check value made from its content and from the entry before it. Without a history the
-check finds 0 entries.
+The database holds an audit history: entries that say who changed what. It is written while the module "Audit History" is on
+(Settings > Modules), as it is from the start, also after an update from a version without it. It begins with the entry
+`HistoryStarted` of the server. Off and on again are entries too, and those already there stay. Each entry has a check value made
+from its content and from the entry before it. Without a history the check finds 0 entries.
+
+**In the browser:** Settings > Modules > Audit History shows how many entries there are, the last one with its number and check value,
+and what the last check found. "Check now" checks all of them, compares the end with the note of the app (`audit-head.json`,
+see below) and says what it found, also in the entry `HistoryChecked`. Without a note that can be used it says that the end was not compared. One check runs at a time. Closing the page ends it. The command below does the same
+without the app, and adds no entry.
+
+**What the history can prove:** it shows every change made through ItemLogistics, and any later change or removal of a single entry by
+somebody who only edits the database file. It has limits:
+
+- The oldest entries can go at the end of the keep time. The check accepts that only with an entry that says so, so whoever deletes
+  them by hand leaves either a fault or that entry.
+- Whoever controls the server can write the whole history anew, and no software on the same server prevents that. What helps is the
+  number and the check value of the last entry in a place that person does not control. Every CSV file and every print of the report has
+  them, and the app writes them into the journal once a day.
+- Changes past the app are not recorded: SQL on the file, or an older release started on newer data.
+- "Terminal" or a page as the place of a change is what the browser says of itself. The user is what the sign-in says: who shares a
+  password shares the entries.
 
 **Keep time:** all entries are kept, unless an admin chooses 1, 2, 3, 5 or 10 years on the screen of the module. Then the server deletes the older ones
 once a day, always from the oldest end, at most 5,000 at a time with a pause in which bookings go on (so the first time may take some minutes), and the entry `HistoryShortened` says how many went and from which time. While the module is off

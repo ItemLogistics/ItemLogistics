@@ -11,7 +11,6 @@ on the pinned 26.15.0 (`.forgejo/scripts/fetch-node.sh`).
 tests/contract/run.sh             # compare with expected/, port 7190 (PORT=7191 tests/contract/run.sh for another)
 tests/contract/run.sh record      # rewrite expected/ with today's answers, then read the diff
 CHECK_WRITES=1 tests/contract/run.sh   # also fail if a case of phase A changed a row of the database (db-writes.mjs)
-AUDIT=1 tests/contract/run.sh     # only the allowed writes, each of which must be in the audit history (see "The audit history")
 CONTRACT_TARGET=next tests/contract/run.sh   # with the intended changes applied (see "Intended changes")
 node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server)
 tests/contract/run-fresh.sh       # only the fresh run, on a database without an account
@@ -21,7 +20,7 @@ tests/contract/hosting.sh         # only phase H, the front door records (see "T
 `run.sh` starts the app on a fresh database with `tests/e2e/app.sh` (build the bundle first: `cd server && npm run build`), creates the first admin `c-admin`
 through `/Auth/Setup` (`first-admin.mjs`), stops the app, seeds it (`seed-contract.mjs`: the users `c-mgr`, `c-view`,
 `c-staff` with the admin's password, and `c-wrong-en`, `c-wrong-de` (ids 5 and 6, named only by phase A's failed
-sign-ins), an API key, every module on but the audit history, the app's time zone fixed to Europe/Berlin, a few items and the fixtures of the
+sign-ins), an API key, every module on, the app's time zone fixed to Europe/Berlin, a few items and the fixtures of the
 cases, a fixed `local-api.key`), starts it again and runs `live/contract.test.mjs`: every case, then each module
 switched off in turn (see "Modules switched off"). That is phase A, which writes nothing. Then phase B: the app is
 stopped, `seed-contract.mjs <data dir> writes` removes `c-wrong-en` and `c-wrong-de` again (the Users counter back to 4;
@@ -141,7 +140,7 @@ Since #65 step 8 a case with `fingerprint` (`cases/fingerprints.mjs`, `cases/rep
 user, so one shell serves a role, language and module state: `title`, `active`, `returnUrl`, `search` (of the list, in the desk
 field) and `user` (`menu`, `name`: the user menu, `data-name` of `#scan-list-box`); a shell built elsewhere (8c's `layout-shell.test.ts`) is compared after
 the same lifting. Pages without the frame are `whole`; `bodyHashOnly` keeps a hash only; `maskTimes` masks clock dates,
-`maskPort` the listening port on the network tab of Settings.
+`maskPort` the listening port on the network tab of Settings, `maskIds` the text of elements that count what the run itself makes.
 The reports count from the day of the run: `maskDays`, `relative` and `keepYear` mask that (`lib/report-masks.mjs`).
 `expected/assets.json` holds every `?v=`, `first-run.json` the setup page before the first admin (`first-admin.mjs`, its
 `?v=` too). Phase A runs its two test files one after the other, as the dashboard shows their sign-ins.
@@ -232,23 +231,19 @@ the run prints that the compare was skipped. The CI job runs with `CHECK_WRITES=
 
 ## The audit history
 
-`AUDIT=1 tests/contract/run.sh` proves that no route writes past the audit history (#236). It switches the history on in the
-database, sends the allowed writes (phases B and L and the direct run, compared with the same records as always; the records are made
-with the history off, so its key in the values of a page, `window.modules`, is turned before, its report taken out of the list
-of the reports, and the tab "History" with its pane and its script `item-audit.js` out of the item window: `asRecorded`) and
-compares the rows each of them changed with the entries it added (`lib/audit-cover.mjs`, tested in `audit-cover.test.mjs`): every changed row of a
+The audit history is on, as it is by default, and every run proves that no route writes past it (#236): for each allowed write
+(phases B and L and the direct run) it compares the rows it changed with the entries it added (`lib/audit-cover.mjs`, tested in `audit-cover.test.mjs`): every changed row of a
 table that `server/src/audit/tables.ts` records needs an entry with the table, the key, each changed column with its old and
 new value, and whoever sent the request. A value that must not be stored (a secret, an unknown setting, what follows the host
 in an address, a note with a client's name) must only be said to have changed. The only changes that need no entry, and the
-few values that are not compared, are listed at the top of the file. At the end `server.mjs
+few values that are not compared, are listed at the top of the file. At the end of each of these phases `server.mjs
 audit check` must find no fault. Of the restore only its own entry is looked at, as the backup takes the place of all other rows.
 
 `audit-routes.json` says of each route that changes data or hands it out what the history has of it: `rows`, `event`, or
 `none: ` with the reason. `server/test/audit-routes.test.ts` fails for a new route or handler until it is in the list, and
 this run fails when the list is wrong: when no case of a route with `rows` or `event` is sent or adds that, when a route with
 `event` adds a changed row, or one with `none` anything. A route with `rows` may add events too. The routes this run cannot
-bring as far as an entry are named in `TOLD_ELSEWHERE` (`lib/audit-cover.mjs`), each with the test that proves it. The CI job
-runs it beside the contract.
+bring as far as an entry are named in `TOLD_ELSEWHERE` (`lib/audit-cover.mjs`), each with the test that proves it.
 
 ## Phase B: the allowed writes
 

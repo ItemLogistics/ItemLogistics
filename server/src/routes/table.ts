@@ -164,6 +164,8 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'GET', pattern: '/api/inventory/units/{id:int}', roles: SIGNED_IN },
     // What happened to one item, for its window (#236)
     { method: 'GET', pattern: '/api/inventory/item/{id:int}/audit', roles: WRITERS, module: 'audit' },
+    // "Check now" on the screen of the audit history
+    { method: 'POST', pattern: '/api/audit/check', roles: ADMIN, module: 'audit' },
     { method: 'GET', pattern: '/api/inventory/kit/status/{id:int}', roles: SIGNED_IN, module: 'kits' },
     { method: 'GET', pattern: '/api/inventory/search', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/search/items', roles: SIGNED_IN, module: 'search' },

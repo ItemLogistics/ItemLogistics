@@ -131,7 +131,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerItemRoutes(app, db, texts, now, log);
     registerItemImportRoute(app, db, texts, now, log);
     registerStockReadRoutes(app, db, texts);
-    registerAuditRoutes(app, db, texts);
+    registerAuditRoutes(app, db, texts, log);
     registerSearchRoutes(app, db, texts);
     registerKitRoutes(app, db, texts, now, log);
     registerMaintenanceRoutes(app, db, texts, now, log);

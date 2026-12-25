@@ -324,18 +324,23 @@ test('a damaged history of the data in use: the restore goes on, and its entry s
     await sound(s.live, 3);
 });
 
-test('the switch stays that of this server, and without a history a restore begins none', async (t) => {
+test('the switch stays that of this server; switched off and without a history a restore begins none', async (t) => {
     const setTo = (file: string): unknown => value(file, `SELECT group_concat(coalesce(Value, 'null')) FROM AppSettings WHERE Key = '${SWITCH}'`);
+    const off = site(t);
+    change(off.live, `INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('${SWITCH}', 'false', 'x')`);
+    assert.equal(await off.restore(off.backup(`DELETE FROM AppSettings WHERE Key = '${SWITCH}'`)), null);
+    assert.deepEqual([lines(off.live), off.event('restore-history'), setTo(off.live)], [[], undefined, 'false']);
+    // Never chosen: on, so the restore is the first thing of a history that had not begun
     const never = site(t);
     assert.equal(await never.restore(never.backup()), null);
-    assert.deepEqual([lines(never.live), never.event('restore-history'), setTo(never.live)], [[], undefined, null]);
+    assert.deepEqual([actions(lines(never.live)), setTo(never.live)], [['HistoryStarted', 'BackupRestored'], null]);
     // One that never chose, such as a new server, goes on with that of the backup, but only with one that is on
     assert.equal(await never.restore(never.backup(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('${SWITCH}', 'false', 'x')`)), null);
-    assert.deepEqual([setTo(never.live), lines(never.live)], [null, []]);
+    assert.deepEqual([setTo(never.live), actions(lines(never.live))], [null, ['HistoryStarted', 'BackupRestored', 'BackupRestored']]);
     const its = never.backup();
     await on(its).module();
     assert.equal(await never.restore(its), null);
-    assert.deepEqual([setTo(never.live), actions(lines(never.live))], ['true', ['HistoryStarted', 'Created', 'BackupRestored']]);
+    assert.deepEqual([setTo(never.live), actions(lines(never.live))], ['true', ['HistoryStarted', 'BackupRestored', 'BackupRestored', 'Created', 'BackupRestored']]);
 
     // Switched off here: it stays off, and the history that is there says what happened to it
     const s = await recording(t), upload = s.backup();

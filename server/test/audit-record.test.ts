@@ -15,7 +15,7 @@ import { isBusy } from '../src/signin/store.ts';
 import { Refused, type StockChange } from '../src/stock/change.ts';
 import { checkOut } from '../src/stock/records.ts';
 import { SITE_HEADER, USER_HEADER } from '../src/visitor.ts';
-import { indexState } from './db-helpers.ts';
+import { beginHistory, indexState } from './db-helpers.ts';
 import { PATIENT_MS } from './helpers.ts';
 import { addConsumable, addKey } from './public-api-helpers.ts';
 import { holdLock } from './signin-helpers.ts';
@@ -25,19 +25,21 @@ import { setting, stepApp } from './step7-helpers.ts';
 const SWITCH = 'module.audit.enabled';
 const SITE = 'stock.example';
 
-/** The entries, without what their hashes hold. */
-const entries = (file: string): Row[] => rows(file, 'SELECT Id, Batch, UserId, Username, Origin, ApiKeyId, ApiKeyName, Action, EntityType, EntityId FROM AuditEntries ORDER BY Id');
+/** The entries after the first, which says that the history began, without what their hashes hold. */
+const entries = (file: string): Row[] => rows(file, `SELECT Id, Batch, UserId, Username, Origin, ApiKeyId, ApiKeyName, Action, EntityType, EntityId FROM AuditEntries
+    WHERE Action <> 'HistoryStarted' ORDER BY Id`);
 const brief = (file: string): unknown[] => entries(file).map((e) => [e['Username'], e['Origin'], e['Action'], e['EntityType']]);
 const check = (file: string) => dbAccess(file).readPaged((db) => checkHistory(db, null));
-/** The history has no fault, and this many entries. */
+/** The history has no fault, one beginning and this many entries after it. */
 async function sound(file: string, count: number): Promise<void> {
     const { entries: found, fault } = await check(file);
-    assert.deepEqual([found, fault], [count, null]);
+    assert.deepEqual([rows(file, 'SELECT Action FROM AuditEntries WHERE Id = 1')[0]?.['Action'], entries(file).length, found, fault], ['HistoryStarted', count, count + 1, null]);
 }
 
 function fixture(t: TestContext, on = true) {
     const s = stock(t);
-    if (on) setting(s.file, SWITCH, 'true');
+    setting(s.file, SWITCH, on ? 'true' : 'false');
+    if (on) beginHistory(s.file);
     return { ...s, drill: s.reusable('Drill', 5) };
 }
 const out = (itemId: number, quantity = 1) => (change: StockChange) => checkOut(change, { itemId, checkedOutBy: 'Sam', quantity, notes: null });
@@ -46,19 +48,17 @@ const rename = (id: number, name: string) => (db: Db): number => run(db, 'UPDATE
 test('a booking and its entry are in one transaction; with the module off there is no entry', async (t) => {
     const s = fixture(t, false);
     await s.book(out(s.drill));
-    setting(s.file, SWITCH, 'false');
-    await s.book(out(s.drill));
-    assert.deepEqual(entries(s.file), []);
+    assert.deepEqual(rows(s.file, 'SELECT * FROM AuditEntries'), []);
     setting(s.file, SWITCH, 'true');
     const before = Date.now();
     await s.book(out(s.drill));
-    assert.deepEqual(entries(s.file), [{ Id: 1, Batch: 1, UserId: 1, Username: 'alex', Origin: 'page', ApiKeyId: null, ApiKeyName: null, Action: 'CheckOut', EntityType: 'InventoryItem', EntityId: s.drill }]);
+    assert.deepEqual(entries(s.file), [{ Id: 2, Batch: 1, UserId: 1, Username: 'alex', Origin: 'page', ApiKeyId: null, ApiKeyName: null, Action: 'CheckOut', EntityType: 'InventoryItem', EntityId: s.drill }]);
     const at = Date.parse(`${String(rows(s.file, 'SELECT At FROM AuditEntries')[0]!['At']).replace(' ', 'T')}Z`);
     assert.ok(at >= before && at <= Date.now(), 'the time of the server, not of the request');
     // One write, two things: one batch. Nothing changed, or changed and changed back: nothing said
     const saw = s.reusable('Saw', 1);
     await s.access.write(ALEX, (db) => [s.drill, saw].map((id) => rename(id, 'Tool')(db)));
-    assert.deepEqual(entries(s.file).slice(1).map((e) => [e['Id'], e['Batch'], e['EntityId']]), [[2, 2, s.drill], [3, 2, saw]]);
+    assert.deepEqual(entries(s.file).slice(1).map((e) => [e['Id'], e['Batch'], e['EntityId']]), [[3, 3, s.drill], [4, 3, saw]]);
     await s.access.write(ALEX, (db) => [rename(saw, 'Tool')(db), rename(saw, 'Other')(db), rename(saw, 'Tool')(db)]);
     await s.access.write(ALEX, () => 1);
     await sound(s.file, 3);
@@ -74,8 +74,8 @@ test('switching the module on and off is recorded, and after it is off nothing m
     await turn(false);
     await s.book(out(s.drill));
     await turn(false);
-    assert.deepEqual(brief(s.file), [['alex', 'page', 'HistoryStarted', 'Server'], ['alex', 'page', 'Created', 'AppSetting'], ['alex', 'page', 'Updated', 'AppSetting']]);
-    await sound(s.file, 3);
+    assert.deepEqual(brief(s.file), [['alex', 'page', 'Updated', 'AppSetting'], ['alex', 'page', 'Updated', 'AppSetting']]);
+    await sound(s.file, 2);
 });
 
 test('nothing is saved when a rule refuses, the body throws, the deadline passes or an entry cannot be added', async (t) => {
@@ -129,7 +129,7 @@ test('who is asked after the change, as with the first account', async (t) => {
     await s.access.write(made, (db) => run(db, "INSERT INTO Users (Username, PasswordHash, Role, IsActive, CreatedAt) VALUES ('first', 'geheim', 0, 1, '2026-01-01 00:00:00')"));
     const { UserId, EntityId, EntityType } = entries(s.file)[0]!;
     assert.deepEqual([UserId, EntityType], [EntityId, 'User']);
-    assert.doesNotMatch(String(rows(s.file, 'SELECT Data FROM AuditValues')[0]!['Data']), /geheim/);
+    assert.doesNotMatch(String(rows(s.file, 'SELECT Data FROM AuditValues WHERE EntryId = 2')[0]!['Data']), /geheim/);
 });
 
 test('the index of the search is in no entry, also when it is made in the background', async (t) => {
@@ -152,7 +152,7 @@ test('the HTTPS settings of the command line are in the history, the password wi
     const io = { out: (line: string) => void said.push(line), err: (line: string) => void said.push(line), stdin: () => JSON.stringify((JSON.parse(said[0]!) as { before: unknown }).before), uid: 1000 };
     assert.equal(httpsCommand(['use-local', '--data', folder, '--port', '8443'], io), 0, said.join('\n'));
     assert.deepEqual(brief(file).toSorted(), [['Created', 3], ['Deleted', 1]].flatMap(([action, n]) => Array.from({ length: Number(n) }, () => [null, 'cli', action, 'AppSetting'])));
-    const values = rows(file, 'SELECT Data FROM AuditValues').map((r) => String(r['Data'])).join('\n');
+    const values = rows(file, 'SELECT Data FROM AuditValues WHERE EntryId > 1').map((r) => String(r['Data'])).join('\n');
     assert.match(values, /https\.cert\.password[^]*8443/);
     assert.doesNotMatch(values, /geheim/);
     assert.equal(httpsCommand(['restore', '--data', folder], io), 0, said.join('\n'));

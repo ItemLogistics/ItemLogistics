@@ -4,7 +4,7 @@
 #
 # The contract test and the shared database test run in a second job beside it, "Contract and shared database". It has
 # to be green for a merge as well. Each job builds the bundle itself; their ports do not overlap (7160-7165 here, 7153
-# to 7157 there).
+# to 7156 there).
 
 name: Browser tests
 
@@ -110,12 +110,11 @@ jobs:
 
       # The tests side by side, each with an app and a database of its own; each prints its whole output when all are done.
       # contract, port 7153 (#65): the recorded answers of the routes (tests/contract/expected/) against the server as it
-      #   ships, with fetch and no browser. Every record must stay the same, and no request is left out.
+      #   ships, with fetch and no browser. Every record must stay the same, and no request is left out. Each allowed
+      #   write must be in the audit history, with everything it changed and who sent it (#236).
       # hosting, ports 5051, 80, 443 and 8443 of this container: the last two phases of the contract run, the front door (#65
       #   step 12) and the direct run without a reverse proxy (step 11). They take ports of their own, so they run beside it
       #   here, one after the other (HOSTING=0 leaves them out there).
-      # audit, port 7155 (7157 for its direct run, which needs port 5051 and so comes after hosting): the allowed writes once more
-      #   with the audit history on, each of which must be in it, with everything it changed and who sent it (#236).
       # shared-db, port 7154: many bookings of one item at the same time (#65, step 2): no change
       #   may be lost and nobody may see "database is locked"; with ntfy and a webhook on, every booking's webhook
       #   arrives once, within 10 s (#65 step 6c); sign-ins through Node's sign-in page during the bookings answer 200
@@ -126,16 +125,15 @@ jobs:
           out=$(mktemp -d)
           run() { name=$1; shift; "$@" >"$out/$name" 2>&1 && echo 0 >"$out/$name.rc" || echo $? >"$out/$name.rc"; }
           run contract env PORT=7153 CHECK_WRITES=1 HOSTING=0 tests/contract/run.sh &
-          run hosting sh -c 'rc=0; tests/contract/hosting.sh || rc=1; PORT=7156 tests/contract/run-direct.sh || rc=1; AUDIT=1 PORT=7157 tests/contract/run-direct.sh || rc=1; exit $rc' &
-          run audit env AUDIT=1 PORT=7155 HOSTING=0 tests/contract/run.sh &
+          run hosting sh -c 'rc=0; tests/contract/hosting.sh || rc=1; PORT=7156 tests/contract/run-direct.sh || rc=1; exit $rc' &
           run shared-db env PORT=7154 SIGNINS=10 tests/shared-db/run.sh &
           wait
           bad=0
-          for name in contract hosting audit shared-db; do
+          for name in contract hosting shared-db; do
             echo "== $name: exit code $(cat "$out/$name.rc")"; cat "$out/$name"
             [ "$(cat "$out/$name.rc")" = 0 ] || bad=1
           done
-          for name in contract hosting audit shared-db; do echo "$name: exit code $(cat "$out/$name.rc")"; done
+          for name in contract hosting shared-db; do echo "$name: exit code $(cat "$out/$name.rc")"; done
           exit $bad
 
       # Only the app logs: never .data/<port>/, which holds a database and keys. Copied as in the job above

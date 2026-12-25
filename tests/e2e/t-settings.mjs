@@ -34,7 +34,7 @@ for (const [where, file] of Object.entries({
   database: 'settings-database', info: 'settings-info', vendors: 'settings-vendors', modules: '',
   'modules&section=sds': 'settings-lookups,settings-sds', 'modules&section=lookup': 'settings-lookups', 'modules&section=cost': 'settings-cost', 'modules&section=forecast': 'settings-forecast',
   'modules&section=kits': '', 'modules&section=maintenance': '', 'modules&section=numbers': '',
-  'modules&section=webhooks': 'settings-webhooks', 'modules&section=api': 'settings-apikeys',
+  'modules&section=webhooks': 'settings-webhooks', 'modules&section=api': 'settings-apikeys', 'modules&section=audit': 'settings-audit',
 })) {
   await go(where); await page.waitForLoadState('networkidle');
   const got = await files(); ok(got === file, `${where}: its script`, got || 'none');
@@ -213,7 +213,7 @@ await note.locator('.btn-close').click(); await note.waitFor({ state: 'detached'
 await page.setViewportSize({ width: 390, height: 844 });
 db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.email.enabled', 'true', '2026-01-01 00:00:00')");
 const tabs = ['general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags', 'locations', 'numbers', 'vendors', 'info', 'account'];
-for (const where of [...tabs, ...['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'numbers', 'maintenance', 'email', 'lookup'].map(section => `modules&section=${section}`)]) {
+for (const where of [...tabs, ...['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'numbers', 'maintenance', 'email', 'lookup', 'audit'].map(section => `modules&section=${section}`)]) {
   await go(where); await page.waitForLoadState('networkidle');
   const got = await page.evaluate(() => {
     const main = document.querySelector('.page-content'), shown = [...main.querySelectorAll('.il-btn')].filter(e => e.checkVisibility());

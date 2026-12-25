@@ -14,7 +14,7 @@ import { clockTime, today } from '../../lib/zone.ts';
 import { shortDate } from '../../pages/dates.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import { pictogramNames } from '../inventory/pictograms.ts';
-import { aboutItself } from './itself.ts';
+import { aboutItself, shortSum } from './itself.ts';
 import { KINDS, type Kind } from './kinds.ts';
 import type { Names } from './names.ts';
 import type { EntryHead, From, HistoryRow } from './read.ts';
@@ -163,6 +163,17 @@ function readable(data: string): Fields {
         return isObject(value) ? value : {};
     } catch {
         return {};
+    }
+}
+
+/** A time of the history in the zone of the site; zoneName: behind it, when the page shows its others in another one. null: it is no time. */
+export function timeText(texts: PageTexts, zone: string, zoneName: string | null, value: unknown, plain = false): string | null {
+    try {
+        const { ms, key } = moment(value);
+        if (plain) return `${key.slice(0, 16)} (UTC)`;
+        return `${shortDate(texts, today(zone, ms))} ${clockTime(zone, ms)}${zoneName === null ? '' : ` (${zoneName})`}`;
+    } catch {
+        return null;
     }
 }
 
@@ -401,7 +412,7 @@ export class Describer {
 
     /** A check value: all of it for a file, else enough to compare it. */
     #sum(hash: string): string {
-        return this.#o.plainTimes === true ? hash : hash.slice(0, 12);
+        return this.#o.plainTimes === true ? hash : shortSum(hash);
     }
 
     #day(value: unknown): string {
@@ -411,12 +422,6 @@ export class Describer {
 
     #time(value: unknown): string {
         const { texts, zone, zoneName, plainTimes } = this.#o;
-        try {
-            const { ms, key } = moment(value);
-            if (plainTimes === true) return `${key.slice(0, 16)} (UTC)`;
-            return `${shortDate(texts, today(zone, ms))} ${clockTime(zone, ms)}${zoneName === null ? '' : ` (${zoneName})`}`;
-        } catch {
-            return this.#plain(value);
-        }
+        return timeText(texts, zone, zoneName, value, plainTimes) ?? this.#plain(value);
     }
 }

@@ -3,8 +3,7 @@
 Part of [README.md](README.md): what the run sends while a module is off, and how `modules.json` and the tags stay complete.
 
 Each of the fifteen modules (`server/src/modules/registry.ts`: sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance,
-email, lookup, reports, labels, search, audit) is switched off once, after the cases ran with every module on but the audit
-history, which stays off as it is by default: only `AUDIT=1` switches it on ([README.md](README.md#the-audit-history)). While it is off, the run sends the
+email, lookup, reports, labels, search, audit) is switched off once, after the cases ran with every module on. While it is off, the run sends the
 cases tagged with it (`module: 'cost'` in `cases/*.mjs`, as every identity and language they name) and the pages listed
 for it in `modules.json` (`"pages"`, cases of other areas whose menu, tabs or sections change), then switches it back
 on. The answers are in `expected/modules-off-<module>.json`, keyed `<area>/<case>|identity|lang|off:<module>`, compared
@@ -19,7 +18,7 @@ The module part takes about 12 of the run's seconds, 5 of them with every module
 The switch is the row `module.<key>.enabled` of `AppSettings`. The app reads it from the database on every request (no
 cache in `SettingsService` or `AppSettingRepository`), so the harness writes the row directly through `node:sqlite`
 while the server runs: `"false"` turns any module off, whatever its default. Afterwards the row gets back its value,
-or is removed if there was none (the seed writes all but that of the audit history), so `CHECK_WRITES=1` needs no exception. The Settings page's
+or is removed if there was none (the seed writes all but that of the audit history, which is on without one), so `CHECK_WRITES=1` needs no exception. The Settings page's
 `ToggleModule` is not used: it writes a new `UpdatedAt`, and for a module that is off by default it stores no value
 instead of `"false"`. A rebuilt server that keeps the switches somewhere else, or caches them, needs the same direct
 way in for its test run.

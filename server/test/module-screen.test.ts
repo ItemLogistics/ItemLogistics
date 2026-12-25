@@ -46,7 +46,7 @@ test('a form: no field is called "key", no text holds markup, and it is on the s
 test('SaveModule: the recorded answers, in both languages', async (t) => {
     const { save } = savesIn(t);
     const answer = (name: string, lang: string): string => (recorded('writes-page-config', `${name}|admin|${lang}`) as unknown as { location: string }).location;
-    // The contract test leaves the audit history off (audit-cut.test.ts)
+    // The contract test has no case that saves the keep time of the audit history: audit-cut.test.ts
     for (const module of FORMS.filter(({ key }) => key !== 'audit')) for (const lang of ['en', 'de'])
         assert.equal(await save({ key: module.key, ...usual(module.form!) }, lang), answer(`save-module-${module.key}-${lang}`, lang), `${module.key} ${lang}`);
 });

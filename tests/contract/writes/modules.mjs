@@ -42,4 +42,6 @@ export default [
     }, { identity: 'manager' }),
     labels('label-sizes-stale', { rev: '', sizes: [] }, { lang: 'de', after: 'label-sizes-save' }),
     labels('label-sizes-clear', { rev: SAVED, sizes: [] }, { after: 'label-sizes-save', cleanup: true }),
+    // The check of the audit history by hand (#236): no row but its entry (audit-routes.json). Its numbers are those of the run
+    { name: 'audit-check', path: '/api/audit/check', statusOnly: true },
 ];

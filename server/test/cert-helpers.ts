@@ -26,7 +26,7 @@ export const HOST = {
 };
 const mainTs = fileURLToPath(new URL('../src/main.ts', import.meta.url));
 
-/** The table as EF Core created it for AppSetting. */
+/** The table as EF Core created it for AppSetting. There is no other one, so makeDatabase switches the audit history off. */
 export const APP_SETTINGS_DDL = [
     'CREATE TABLE "AppSettings" ("Id" INTEGER NOT NULL CONSTRAINT "PK_AppSettings" PRIMARY KEY AUTOINCREMENT, '
         + '"Key" TEXT NOT NULL, "Value" TEXT NULL, "UpdatedAt" TEXT NOT NULL)',
@@ -37,7 +37,7 @@ export function makeDatabase(path: string, settings: Record<string, string | nul
     const db = new DatabaseSync(path);
     db.prepare('PRAGMA journal_mode = WAL').get();
     for (const sql of APP_SETTINGS_DDL) db.prepare(sql).run();
-    for (const [key, value] of Object.entries(settings)) {
+    for (const [key, value] of Object.entries({ 'module.audit.enabled': 'false', ...settings })) {
         db.prepare('INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?)').run(key, value, '2026-01-01 00:00:00');
     }
     db.close();

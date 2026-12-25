@@ -77,7 +77,7 @@ test('every role has the form of the tab on its own page and changes its passwor
         assert.equal(alert((await send(null, { path: '/Account?success=password', role })).page), 'success: Password updated successfully.');
         // The log and the history say that it was changed and by whom, never a value
         assert.deepEqual(rows(file, 'SELECT UserId, Username, Action, Details FROM ActivityLogs'), [{ UserId: 2, Username: 'sam', Action: 'PasswordReset', Details: "Password reset for user 'sam'" }]);
-        const history = [...rows(file, 'SELECT * FROM AuditEntries WHERE UserId = 2'), ...rows(file, 'SELECT * FROM AuditValues')];
+        const history = [...rows(file, "SELECT * FROM AuditEntries WHERE UserId = 2 AND Action <> 'HistoryStarted'"), ...rows(file, 'SELECT * FROM AuditValues WHERE EntryId = 2')];
         assert.equal(history.length, 2, role);
         assert.ok(JSON.stringify(history).includes('PasswordHash') && ![OLD, NEW].some((p) => JSON.stringify([history, lines]).includes(p)));
         assert.deepEqual(await change(OLD, NEW, NEW, { role }), WRONG, 'the old one is over');

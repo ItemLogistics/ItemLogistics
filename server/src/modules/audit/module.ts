@@ -5,7 +5,7 @@ import de from './de.json' with { type: 'json' };
 const years = <V extends string>(value: V) => ({ value, label: N('{0} years'), count: Number(value) });
 
 export const audit = {
-    key: 'audit', name: N('Audit History'), icon: 'bi-shield-check', enabledByDefault: false,
+    key: 'audit', name: N('Audit History'), icon: 'bi-shield-check', enabledByDefault: true,
     description: N('Records who changed what and when, with the old and the new value. Entries cannot be edited.'),
     form: {
         // Not less than a year, so that nobody empties the history in a day. What deletes them is audit/cut.ts
@@ -15,6 +15,9 @@ export const audit = {
             hint: N('Older entries are deleted once a day. This cannot be undone.'),
         },
     },
+    panel: true, // its size and its end, the last check and "Check now"
+    links: [{ label: N('Show the entries'), href: '/Reports?tab=audit', icon: 'bi-list-ul', needs: 'reports' }],
+    scripts: ['/js/settings-audit.js'],
     tables: ['AuditEntries', 'AuditValues', 'AuditCuts'],
     texts: { de },
 } as const satisfies Module;

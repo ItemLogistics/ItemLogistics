@@ -27,10 +27,12 @@ const REPORT_TABS = ['checkout', 'lost', 'inventory', 'kits', 'reconcile', 'jobs
     'activity', 'valuation', 'forecast'];
 const SETTINGS_TABS = ['general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories',
     'tags', 'locations', 'numbers', 'vendors', 'info'];
-const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'lookup', 'search'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'lookup', 'search', 'audit'];
 // The reports count from the day of the run: the times, the dates of rows set relative to it and what is still out
 // (lib/report-masks.mjs)
 export const REPORT_FINGERPRINT = { maskTimes: true, maskDays: true, relative: ['jobs-duration', 'jobs-total', 'days-out'] };
+// How long the history of the run is, how large, and its last entry
+const AUDIT_FACTS = ['audit-entries', 'audit-size', 'audit-last'];
 // The time zones of the general tab come from the machine, labelled and ordered by the offset of the day; the users tab
 // shows the last sign-ins of the run, the network tab the port the app listens on
 const SETTINGS_FINGERPRINT = { general: { dropOptions: 'timeZoneId' }, users: { maskTimes: true }, network: { maskPort: true } };
@@ -74,5 +76,5 @@ export default [
     ...REPORT_TABS.map(tab => fp(`reports-${tab}`, `/Reports?tab=${tab}`, { identities: READERS, fingerprint: REPORT_FINGERPRINT })),
     fp('settings', '/Settings', { identities: READERS }),
     ...SETTINGS_TABS.map(tab => fp(`settings-${tab}`, `/Settings?tab=${tab}`, { identities: READERS, fingerprint: SETTINGS_FINGERPRINT[tab] ?? true })),
-    ...SECTIONS.map(s => fp(`settings-modules-${s}`, `/Settings?tab=modules&section=${s}`, { identities: ['admin'] })),
+    ...SECTIONS.map(s => fp(`settings-modules-${s}`, `/Settings?tab=modules&section=${s}`, { identities: ['admin'], fingerprint: s === 'audit' ? { maskIds: AUDIT_FACTS } : true })),
 ];

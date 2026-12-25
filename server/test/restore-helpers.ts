@@ -2,7 +2,7 @@
 // mode with one item, "Screws", backups of it with changes, and the children, which a test can stop at a known point.
 import assert from 'node:assert/strict';
 import { spawn as spawnProcess, type ChildProcess } from 'node:child_process';
-import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, writeSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, writeSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -75,13 +75,18 @@ export const BEFORE_MIGRATOR = `${NO_SEARCH} DROP TABLE SchemaMigrations; DROP T
     DROP INDEX IX_Locations_ParentId; ALTER TABLE Locations DROP COLUMN ParentId;`;
 export const intact = (file: string): void => assert.equal(value(file, 'PRAGMA integrity_check'), 'ok', file);
 
-/** Overwrites the first page of a table, as a bad disk does; the -wal file is emptied first. */
-export function damageTable(file: string, table: string): void {
+/** Overwrites the first page of a table, or the last one of its rows, as a bad disk does; the -wal file is emptied first. */
+export function damageTable(file: string, table: string, which: 'root' | 'last page' = 'root'): void {
     value(file, 'PRAGMA wal_checkpoint(TRUNCATE)');
-    const page = Number(value(file, `SELECT rootpage FROM sqlite_master WHERE name = '${table}'`));
+    let page = Number(value(file, `SELECT rootpage FROM sqlite_master WHERE name = '${table}'`));
     const size = Number(value(file, 'PRAGMA page_size'));
     const fd = openSync(file, 'r+');
     try {
+        // A page of type 5 has only pages below it, and names the last one from its eighth byte on
+        for (const head = Buffer.alloc(12); which === 'last page'; page = head.readUInt32BE(8)) {
+            readSync(fd, head, 0, 12, (page - 1) * size);
+            if (head[0] !== 5) break;
+        }
         writeSync(fd, Buffer.alloc(size, 0xab), 0, size, (page - 1) * size);
     } finally {
         closeSync(fd);

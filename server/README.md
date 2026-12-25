@@ -44,7 +44,7 @@ properties), and imports name the `.ts` file.
 items), `stock` (the routes of the bookings and items), `clients`, `terminal`, `public-view`, `reports`,
 `labels` (the label sizes), `settings`, `kits`, `maintenance` (with the vendors), `numbers` (the number templates), `jobs`, `email` (the mail
 server and who gets mails), `webhooks` (their endpoints), `cost`, `forecast`, `lookup` (product data), `sds` (safety data sheets),
-`public-api`, `search` (the full-text search), `audit` (the switch of the audit history, and what its report and the tab "History" of an item read and say: `read.ts`, `describe.ts`, `itself.ts`; the page is in `reports`) and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
+`public-api`, `search` (the full-text search), `audit` (the switch of the audit history, its screen with "Check now" (`panel.ts`, `check-now.ts`), and what its report and the tab "History" of an item read and say: `read.ts`, `describe.ts`, `itself.ts`; the page is in `reports`) and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
 of each names its settings, from which `settings/module-screen.ts` makes its screen under Settings > Modules; the part written by
 hand is its `panel.ts`, and a tab of its own on that page its `tab.ts`. The rules the APIs share, the online lookups and
 a benchmark: [docs/simple-apis.md](docs/simple-apis.md).
@@ -425,8 +425,9 @@ transaction for each answer. Every stock change runs in `bookStock` (`src/stock/
 takes first; the log rows and messages are in the same transaction. Every `DbAccess.write` names first who makes the change
 (`src/audit/who.ts`), so a new write without it does not compile, and runs in the recorder of the audit history
 (`src/audit/record.ts`): while the module `audit` is on, the entries of the change are in its transaction too, else the change
-is not saved either. The first is `HistoryStarted`, in the change that switches the module on, with the version of the server
-and the number of its migrations; a later start with others is `ServerUpdated` (`src/audit/updated.ts`). When a client or an
+is not saved either. The module is on by default, also for a database from before it; a row `module.audit.enabled` that says
+`false` or holds NULL (an admin switched it off) keeps it off. The first entry is `HistoryStarted`, with the version of the server and the number of its
+migrations: made by the server at its start, or by the first change recorded after that. A later start with others is `ServerUpdated` (`src/audit/updated.ts`). When a client or an
 account is deleted, that transaction also takes every value about it out of the history, those of the client's machines too,
 and leaves the customer number or the login name (`src/audit/erase.ts`), even while the module is off. What changes no
 recorded row but belongs to the proof is an event (`recordEvent` in a write, `event` alone, `src/audit/events.ts`): a file
@@ -443,7 +444,11 @@ rollback fails and that data comes back.
 With a keep time set, the server deletes the older entries once a day (`src/audit/cut.ts`), in steps of at most 5,000: the entry
 `HistoryShortened`, the row in `AuditCuts` that says the same, and the deletion are one transaction, and the triggers let nothing else go.
 Each entry is checked before; one that does not fit stays, with all behind it. After each step comes a pause as long as the step.
-These checks keep it so:
+
+Four locks keep a new write from going past the history: `DbAccess.write` takes who writes as its first parameter, without a default,
+so a write without it does not compile. `src/audit/tables.ts` names every table and column, and says why one is not recorded
+(`test/audit-tables.test.ts`). `tests/scripts/audit-writes.test.mjs` finds each write past the recorder in the source. And the contract test compares
+the rows every allowed write changed with the entries it added (`tests/contract/lib/audit-cover.mjs`). These checks run them:
 
 ```bash
 node --test tests/scripts/stock-writes.test.mjs   # each stock write takes a StockChange, or is listed with its
@@ -452,7 +457,7 @@ node tests/scripts/stock-writes.mjs               # the list of all of them
 node --test tests/scripts/audit-writes.test.mjs   # nothing writes past the recorder, or it is listed with its reason
                                                   # (tests/scripts/audit-writes-allowed.json)
 node tests/scripts/audit-writes.mjs               # the list of all places that write
-AUDIT=1 tests/contract/run.sh                     # every row a write changes is in an entry with the user, and each route
+tests/contract/run.sh                             # every row a write changes is in an entry with the user, and each route
                                                   # does what tests/contract/audit-routes.json says
 PORT=7191 tests/shared-db/run.sh                  # the server and a second process write one item at once, lists and kits
                                                   # too, then a restore under load

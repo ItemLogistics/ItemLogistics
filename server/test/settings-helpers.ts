@@ -49,6 +49,11 @@ export interface SettingsOptions {
 export function settingsApp(t: { after(fn: () => void): void }, o: SettingsOptions = {}) {
     const file = signinDb(t);
     for (const { key } of MODULES) setting(file, `module.${key}.enabled`, o.off?.includes(key) === true ? 'false' : 'true');
+    return settingsOn(file, o);
+}
+
+/** The same on a file as it is. */
+export function settingsOn(file: string, o: SettingsOptions = {}) {
     const lines: { level: string; msg: string; [field: string]: unknown }[] = [];
     const log = (level: string, msg: string, fields = {}): void => void lines.push({ level, msg, ...fields });
     const host = o.host ?? NO_HOST;

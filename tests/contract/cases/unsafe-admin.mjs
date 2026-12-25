@@ -30,6 +30,10 @@ export default withoutCsrf([
         { name: `${module}-cache-clear-off`, module, offOnly: true, method: 'POST', path: `/api/${module}/cache/clear`, identities: ADMIN },
     ]),
 
+    // The check of the audit history by hand (#236); what an admin gets: phase B (writes/modules.mjs)
+    refusalOnly('audit-check', '/api/audit/check', ADMIN, 'an admin adds an entry to the history', { module: 'audit' }),
+    { name: 'audit-check-off', module: 'audit', offOnly: true, method: 'POST', path: '/api/audit/check', identities: ADMIN },
+
     // The mail server and the test mail (#12); the writes are phase B cases (writes/page-config.mjs)
     { name: 'mail-settings-save-empty', module: 'email', method: 'POST', path: '/api/mail/settings', json: {}, partial: 'a whole form saves the mail server' },
     { name: 'mail-test-empty', module: 'email', method: 'POST', path: '/api/mail/test', json: { to: ' ' }, partial: 'an address sends a mail' },

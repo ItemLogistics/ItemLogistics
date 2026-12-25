@@ -41,7 +41,7 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
         }
     };
     /** The entry of a test that was answered. */
-    const tell = (c: Context, event: Omit<AuditEvent, 'action'>): Promise<void> =>
+    const tell = (c: Context, event: Omit<AuditEvent, 'action'>): Promise<boolean> =>
         eventOrWarning(dbAccess(ctx!.file), whoOf(c), { ...event, action: 'TestSent' }, log, TEST_ENTRY_MS);
     const admin = (c: Context): boolean => roles(c)?.includes('Admin') ?? false;
 

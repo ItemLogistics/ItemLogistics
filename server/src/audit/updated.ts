@@ -1,12 +1,13 @@
 // The version of the server in the audit history (#236). Its first entry, "HistoryStarted", says which version began it, with how
-// many migrations. "ServerUpdated" is the first start with another version, or with migrations that were not there at the last one,
-// also after a rollback; a start with nothing new adds nothing. Only a history without a first entry of this kind has no version
-// before its first update. When the keep time deletes these entries, the one that says so carries on what the last of them said (cut.ts).
+// many migrations: the module is on by default, so the server adds it at its first start, unless a change came before. "ServerUpdated"
+// is the first start with another version, or with migrations that were not there at the last one, also after a rollback; a start with
+// nothing new adds nothing. Only a history without a first entry of this kind has no version before its first update. When the keep
+// time deletes these entries, the one that says so carries on what the last of them said (cut.ts).
 import { all, get, scalar, type Db } from '../db/sqlite.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { errorText } from '../log.ts';
 import type { Log } from '../signin/store.ts';
-import { SHORTENED, type Addition } from './chain.ts';
+import { append, SHORTENED, type Addition } from './chain.ts';
 import { additionOf, recordEvent, switchedOn, THE_SERVER } from './events.ts';
 import { SERVER } from './who.ts';
 
@@ -19,8 +20,8 @@ export interface Known {
 const appliedMigrations = (db: Db): string[] => all(db, 'SELECT Id FROM SchemaMigrations ORDER BY Id').map((row) => String(row['Id']));
 
 /**
- * The first entry of a history, by the admin who switched it on; none when there is one already, so off and on again is no new
- * start. version: null when the writer does not know it; the next start of the server says it then.
+ * The first entry of a history, by the server at its start or by whoever made the first change before; none when there is one
+ * already, so off and on again is no new start. version: null when the writer does not know it; the next start of the server says it then.
  */
 export const historyStart = (db: Db, version: string | null): Addition[] =>
     (scalar(db, 'SELECT EXISTS (SELECT 1 FROM AuditEntries)') === 1 ? []
@@ -39,9 +40,14 @@ export function lastKnown(db: Db): Known | null {
     return { version: typeof known?.version === 'string' ? known.version : null, migrations: Number(known?.migrations ?? 0) };
 }
 
-/** Inside a write: adds the entry when the version or the number of migrations is not that of the last one. */
+/** Inside a write: begins an empty history, else adds the entry when the version or the number of migrations is not that of the last one. */
 export function recordUpdate(db: Db, version: string): void {
     if (!switchedOn(db)) return;
+    const start = historyStart(db, version);
+    if (start.length > 0) {
+        append(db, SERVER, new Date(), start);
+        return;
+    }
     const applied = appliedMigrations(db);
     const last = lastKnown(db);
     if (last !== null && last.version === version && last.migrations === applied.length) return;

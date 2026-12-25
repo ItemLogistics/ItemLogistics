@@ -21,7 +21,7 @@ const ADDRESSES = ['installation', 'first-login', 'phone-app', 'dashboard', 'inv
     'serial-numbers', 'expiry-dates', 'clients', 'checkout', 'consumables', 'barcode-scanning', 'terminal', 'product-lookup', 'modules', 'safety-data-sheets', 'cost-valuation',
     'forecasting', 'job-numbers', 'number-templates', 'webhooks', 'public-api', 'kits', 'csv', 'reports', 'manage-categories', 'manage-locations', 'users', 'remote-access', 'custom-https',
     'public-view', 'notifications', 'my-account', 'password-reset', 'dark-mode', 'database', 'internet', 'updates', 'admin-reset', 'roles', 'status-badges',
-    'changing-type', 'pick-client', 'location-labels', 'scan-several', 'product-lookup-off', 'nested-locations', 'check-places', 'email-notifications'];
+    'audit-history', 'changing-type', 'pick-client', 'location-labels', 'scan-several', 'product-lookup-off', 'nested-locations', 'check-places', 'email-notifications'];
 
 const { node, scripts, used } = usedTexts();
 /** The texts of the app. What only the guide itself uses does not count, nor what only the list of stored values has: "Restock"
@@ -38,7 +38,7 @@ const each = (check: (section: { readonly id: string; readonly lang: string; rea
     texts.flatMap((section) => check(section).map((found) => `${section.lang} ${section.id}: ${found}`));
 
 test('every address people have leads to a section or a part', () => {
-    assert.equal(new Set(ADDRESSES).size, 54);
+    assert.equal(new Set(ADDRESSES).size, 55);
     assert.deepEqual(ADDRESSES.filter((id) => !places.has(id)), []);
     const linked = [...node, ...scripts].flatMap((file) => [...readFileSync(join(REPOSITORY, file), 'utf8').replace(/^\s*(?:\/\/|\/?\*).*$/gm, '').matchAll(/\/UserGuide#([\w-]+)/g)]
         .map(([, id]) => ({ file, id: id! })));

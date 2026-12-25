@@ -6,8 +6,13 @@
 // For Admin and Manager, while the module is on (routes/table.ts). A Manager sees nothing here that the window does not show: only entries
 // about this item, never those of an account, a setting or another thing, and none from the data before a restore, where the number may be
 // that of another item (read.ts). An item that is gone is 404 with a text; the report still finds its entries.
+//
+// POST /api/audit/check   the check of the whole history (#236, check-now.ts), for an Admin, while the module is on: {sound, lines, checkedAt,
+//   facts}. lines say what it found in the language of the visitor; facts are the numbers of the screen, read after it. One at a time: 409 with
+//   a text for a second one. It ends with the request. What was found is the entry HistoryChecked too.
 import type { Hono } from 'hono';
 import { isHosted } from '../../activity/recent.ts';
+import { whoOf } from '../../audit/who.ts';
 import { get, int, type Db } from '../../db/sqlite.ts';
 import { apiDate, empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -17,9 +22,11 @@ import { bindQuery } from '../../lib/query.ts';
 import { setting } from '../../lib/settings.ts';
 import { zoneOfDb } from '../../lib/zone.ts';
 import { pageTexts, type PageTexts } from '../../pages/texts.ts';
+import type { Log } from '../../signin/store.ts';
 import { language } from '../../visitor.ts';
 import { enabledMap } from '../registry.ts';
 import type { Texts } from '../texts/catalog.ts';
+import { checkLines, checkNow, factsOf, isSound } from './check-now.ts';
 import { Describer } from './describe.ts';
 import { Names } from './names.ts';
 import { historyEntries, NO_FILTER } from './read.ts';
@@ -52,7 +59,8 @@ export async function itemHistory(db: Db, item: number, { texts, before, hosted 
     };
 }
 
-export function registerAuditRoutes(app: Hono, db: DbAccess | null, texts: Texts): void {
+export function registerAuditRoutes(app: Hono, db: DbAccess | null, texts: Texts, log: Log): void {
+    let checking = false;
     app.get('/api/inventory/item/:id/audit', async (c) => {
         const stop = refused(c, db, ['Admin', 'Manager']);
         if (stop !== null) return stop;
@@ -62,5 +70,18 @@ export function registerAuditRoutes(app: Hono, db: DbAccess | null, texts: Texts
         const said = pageTexts(texts, language(c));
         const history = await db!.readPaged((d) => itemHistory(d, id, { texts: said, before: query.before ?? null, signal }));
         return history === null ? jsonError(c, 404, said.t('Item not found.')) : ok(c, history);
+    });
+    app.post('/api/audit/check', async (c) => {
+        const stop = refused(c, db, ['Admin']);
+        if (stop !== null) return stop;
+        const said = pageTexts(texts, language(c));
+        if (checking) return jsonError(c, 409, said.t('The history is being checked already. Try again when that is done.'));
+        checking = true;
+        try {
+            const values = await checkNow(db!, whoOf(c), log, c.req.raw.signal);
+            return ok(c, db!.read((d) => ({ sound: isSound(values), lines: checkLines(d, said, values), checkedAt: new Date().toISOString(), facts: { ...factsOf(d, db!.file, said.lang) } })));
+        } finally {
+            checking = false;
+        }
     });
 }

@@ -1,6 +1,6 @@
 // What the entries of the audit history (#236) about itself say: what a restore made of it (audit/carry.ts), that its end is
-// missing, that a protection was put back (both audit/head-note.ts), and that old entries were deleted (audit/cut.ts). describe.ts
-// asks for each value of such an entry.
+// missing, that a protection was put back (both audit/head-note.ts), that old entries were deleted (audit/cut.ts), and what a check by hand
+// found (check-now.ts, whose screen has the same words). describe.ts asks for each value of such an entry.
 import type { FaultKind } from '../../audit/check.ts';
 import { LOST } from '../../audit/carry.ts';
 import { SHORTENED } from '../../audit/chain.ts';
@@ -20,6 +20,10 @@ export interface Say {
     readonly sum: (value: string) => string;
 }
 
+/** A check value as a person reads it on a screen. */
+export const shortSum = (hash: string): string => hash.slice(0, 12);
+/** The entry of a check by hand. */
+export const CHECKED = 'HistoryChecked';
 const ACTIONS: ReadonlySet<string> = new Set(['BackupRestored', 'HistoryGap', 'HistoryUnprotected', SHORTENED]);
 
 /** Whose history is there after a restore. */
@@ -42,8 +46,51 @@ const SUMS: Readonly<Record<string, string>> = { expectedHash: N('Check value of
 
 const entryOf = <V>(map: Readonly<Record<string, V>>, key: unknown): V | undefined => (typeof key === 'string' && Object.hasOwn(map, key) ? map[key] : undefined);
 
+/** The values of a check that could not read the history. */
+export const UNREADABLE = { fault: 'unreadable' } as const;
+/** What a check found, as whole sentences. */
+const FOUND: Readonly<Record<FaultKind, string>> = {
+    changed: N('Entry {0} was changed.'), 'values-changed': N('Entry {0} was changed.'), missing: N('Entries are missing before {0}.'),
+    'values-missing': N('The values of entry {0} are missing.'), cut: N('Old entries were deleted, and the history does not say so.'),
+};
+
+/** The values of a check. The first line says it all when nothing is wrong, also that old entries were deleted. A changed file can hold any number. */
+function ofCheck(values: Values, name: string, { t: text, time, sum }: Say): Said | undefined {
+    // A text is only filled with a number that is exact
+    const t: Say['t'] = (sentence, ...filled) => text(sentence, ...filled.map((one) => (typeof one === 'number' && !Number.isSafeInteger(one) ? String(one) : one)));
+    const number = (of: string): number | null => (Number.isInteger(values[of]) ? values[of] as number : null), value = number(name);
+    const [entries, expected, last, deleted, fault] = [number('entries'), number('expected'), number('last'), number('deleted'), entryOf(FOUND, values['fault'])];
+    const isSound = values['fault'] === undefined && values['expected'] === undefined;
+    if (name === 'fault') {
+        if (values['fault'] === UNREADABLE.fault) return { sentence: t('The history could not be read to its end. The database file is damaged.') };
+        const at = number('faultAt');
+        if (fault === undefined || at === null) return undefined;
+        return { sentence: values['fault'] === 'cut' ? t(fault) : `${t(fault, at)} ${t('Entries after this one could not be judged.')}` };
+    }
+    if (name === 'deletedAt') return deleted === null ? undefined : null;
+    if (name === 'note') return typeof values[name] !== 'string' ? undefined : { sentence: t('The end of the history could not be compared, as the server has no usable note of the last entry. Entries removed there would not be noticed.') };
+    if (name === 'expectedHash') return typeof values[name] === 'string' ? { field: t(SUMS[name]!), now: sum(values[name]) } : undefined;
+    if (value === null) return undefined;
+    switch (name) {
+        case 'entries':
+            if (!isSound) return { field: t('Entries checked without a fault'), now: String(value) };
+            if (deleted !== null) return { sentence: t('{0} entries checked. None of them was changed. The {1} entries before them were deleted at the end of the keep time, the last time on {2}.', value, deleted, time(values['deletedAt'])) };
+            return { sentence: number('gaps') === null && values['note'] === undefined ? t('{0} entries checked. None was changed or removed.', value) : t('{0} entries checked. None of them was changed.', value) };
+        case 'faultAt': return fault === undefined ? undefined : null;
+        // An entry with that number is there, so it is another one
+        case 'expected': return last === null ? undefined : { sentence: last < value ? t(GAP, value, last) : t('Entry {0} is not the one that the server noted. The end of the history was removed or written anew.', value) };
+        case 'last': return expected === null ? undefined : null;
+        case 'deleted': return isSound && entries !== null ? null : { field: t('Number of deleted entries'), now: String(value) };
+        case 'erased': return { field: t('Entries without values, as a client or an account was deleted'), now: String(value) };
+        case 'gaps': return { field: t('Entries that tell of a gap or a fault'), now: String(value) };
+        default: return undefined;
+    }
+}
+
 /** undefined: it is none of these values, or not what the app writes there, and is shown as it is. */
-export function aboutItself(action: string, values: Values, name: string, { t, time, sum }: Say): Said | undefined {
+export function aboutItself(action: string, values: Values, name: string, say: Say): Said | undefined {
+    if (action === CHECKED) return ofCheck(values, name, say);
+    const { t, time, sum } = say;
     if (!ACTIONS.has(action)) return undefined;
     const value = values[name], isNumber = (of: string): boolean => Number.isSafeInteger(values[of]);
     const when = entryOf(TIMES, name), hash = entryOf(SUMS, name), fault = entryOf(FAULT_OF, name);

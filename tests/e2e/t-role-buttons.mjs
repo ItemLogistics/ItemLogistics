@@ -25,8 +25,6 @@ const post = async (action, body) => { const r = await apiPost(page, '/api/inven
 const item = sku => db('select Id id from InventoryItems where SKU=?', sku)[0].id;
 const [laptop, meter, kit, cable] = ['NB-14', 'TL-OPM', 'KIT-WORK', 'PC-6A-3'].map(item), tool = item('TL-CABLE');
 const lend = (itemId, more = {}) => post('checkout', { itemId, checkedOutBy: 'Anna Berger', quantity: 1, ...more });
-// The history of an item is a tab for who may change it (#236)
-db("insert into AppSettings (Key,Value,UpdatedAt) values ('module.audit.enabled','true','2026-01-01') on conflict (Key) do update set Value='true'");
 await page.goto('/Inventory');
 db('update InventoryItems set Quantity=Quantity+9 where Id in (?,?)', tool, meter);
 await lend(tool); await post('lost', { recordId: db('select max(Id) id from CheckoutRecords')[0].id }); await lend(tool); await lend(meter);

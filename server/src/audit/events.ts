@@ -75,12 +75,14 @@ export async function event(access: DbAccess, who: Who, what: AuditEvent, option
     return true;
 }
 
-/** event for what must go on whatever happens: an entry that cannot be written in time is a warning in the log. */
-export async function eventOrWarning(access: DbAccess, who: Who, what: AuditEvent, log: Log, deadlineMs: number): Promise<void> {
+/** event for what must go on whatever happens: an entry that cannot be written in time is a warning in the log, and the answer is false. */
+export async function eventOrWarning(access: DbAccess, who: Who, what: AuditEvent, log: Log, deadlineMs: number): Promise<boolean> {
     try {
         await event(access, who, what, { deadlineMs });
+        return true;
     } catch (error) {
         log('warn', 'an event is not in the audit history', { event: 'audit-event', action: what.action, error: errorText(error) });
+        return false;
     }
 }
 

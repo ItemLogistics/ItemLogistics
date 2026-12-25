@@ -22,10 +22,13 @@ import { webhooks } from './webhooks/module.ts';
 
 export const MODULES: readonly Module[] = [sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance, email, lookup, reports, labels, search, audit];
 
-/** A module that is off by default is on only with "true", one that is on by default is off only with "false". */
+/**
+ * A module that is off by default is on only with "true", one that is on by default is off only with "false", or with a row that has no
+ * value: so a module that is off by default is switched off (settings/modules.ts), and it stays off when a later release has it on.
+ */
 function switched(db: Db, { key, enabledByDefault }: Module): boolean {
     const stored = setting(db, `module.${key}.enabled`);
-    return enabledByDefault ? stored !== 'false' : stored === 'true';
+    return enabledByDefault ? stored !== 'false' && stored !== null : stored === 'true';
 }
 
 /** Every module and whether it is on, in the registry's order (GetEnabledMapAsync): one read of AppSettings each. */

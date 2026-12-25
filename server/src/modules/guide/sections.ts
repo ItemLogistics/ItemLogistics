@@ -69,6 +69,7 @@ const LIST = [
     ] },
     { key: 'reports', sections: [
         { id: 'reports', icon: 'bi-bar-chart', modules: ['reports'] },
+        { id: 'audit-history', icon: 'bi-shield-check', modules: ['audit'] },
         { id: 'csv', icon: 'bi-filetype-csv' },
     ] },
     { key: 'modules', sections: [

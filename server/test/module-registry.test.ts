@@ -5,14 +5,14 @@ import { test } from 'node:test';
 import { hasScreen } from '../src/modules/manifest.ts';
 import { enabledMap, isOn, MODULES } from '../src/modules/registry.ts';
 
-test('fifteen modules, each key once in lower case, with a name, a description and an icon; four are on by default', () => {
+test('fifteen modules, each key once in lower case, with a name, a description and an icon; five are on by default', () => {
     assert.deepEqual(MODULES.map((m) => m.key),
         ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance', 'email', 'lookup', 'reports', 'labels', 'search', 'audit']);
     for (const m of MODULES) {
         assert.ok(m.name.trim() !== '' && m.description.trim() !== '', m.key);
         assert.match(m.icon, /^bi-[a-z0-9-]+$/, m.key);
     }
-    assert.deepEqual(MODULES.filter((m) => m.enabledByDefault).map((m) => m.key), ['lookup', 'reports', 'labels', 'search']);
+    assert.deepEqual(MODULES.filter((m) => m.enabledByDefault).map((m) => m.key), ['lookup', 'reports', 'labels', 'search', 'audit']);
     assert.deepEqual(MODULES.filter((m) => !hasScreen(m)).map((m) => m.key), ['jobs', 'reports', 'labels']);
 });
 
@@ -22,7 +22,7 @@ test('enabledMap and isOn read module.<key>.enabled: only "true" and "false" cou
     const set = db.prepare('INSERT OR REPLACE INTO "AppSettings" ("Key", "Value") VALUES (?, ?)');
     const all = enabledMap(db);
     assert.deepEqual(Object.keys(all), MODULES.map((m) => m.key));
-    assert.deepEqual(Object.entries(all).filter(([, on]) => on).map(([k]) => k), ['lookup', 'reports', 'labels', 'search']);
+    assert.deepEqual(Object.entries(all).filter(([, on]) => on).map(([k]) => k), ['lookup', 'reports', 'labels', 'search', 'audit']);
     set.run('module.jobs.enabled', 'true');
     set.run('module.lookup.enabled', 'false');
     set.run('module.sds.enabled', 'True');
@@ -31,8 +31,9 @@ test('enabledMap and isOn read module.<key>.enabled: only "true" and "false" cou
     assert.equal(enabledMap(db)['sds'], false);
     assert.equal(isOn(db, 'JOBS'), true);
     assert.equal(isOn(db, 'unknown'), false);
-    // A module that is off by default is on only with "true", one that is on by default is off only with "false"
-    for (const { key, enabledByDefault } of MODULES) for (const [value, on] of [['true', true], ['false', false], ['True', enabledByDefault], ['', enabledByDefault], [null, enabledByDefault]] as const) {
+    // A module that is off by default is on only with "true", one that is on by default is off only with "false", or with a row that
+    // lost its value when somebody switched the module off while it was off by default
+    for (const { key, enabledByDefault } of MODULES) for (const [value, on] of [['true', true], ['false', false], ['True', enabledByDefault], ['', enabledByDefault], [null, false]] as const) {
         set.run(`module.${key}.enabled`, value);
         assert.deepEqual([isOn(db, key), enabledMap(db)[key]], [on, on], `${key} ${JSON.stringify(value)}`);
     }
