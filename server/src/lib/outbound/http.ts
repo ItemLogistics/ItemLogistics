@@ -27,6 +27,9 @@ import type { Answer, ErrorCode } from '../../notify/rules.ts';
 
 export type Outbound = 'any' | 'loopback';
 
+/** The User-Agent of the webhooks and the lookups, with the part of the app that asks. */
+export const userAgent = (part: 'webhooks' | 'barcode-lookup' | 'sds-lookup'): string => `ItemLogistics/1.0 (${part})`;
+
 export interface Post {
     readonly url: string;
     readonly headers: Readonly<Record<string, string>>;

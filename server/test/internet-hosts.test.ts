@@ -70,7 +70,7 @@ const CALLS: Readonly<Record<string, readonly string[] | string>> = {
 const SENDERS = ['lib/outbound/', 'notify/adapters/mail/', 'notify/deliver.ts', 'notify/send-one.ts'];
 /** What the network modules and the senders have that opens no connection */
 const HARMLESS = new Set(['isIP', 'isIPv4', 'isIPv6', 'BlockList', 'createServer', 'createSecureContext']);
-const HARMLESS_OF_SENDERS = new Set(['hostOf', 'smtpReady', 'mailReady', 'mailFingerprint', 'mailOutcome', 'isAddress']);
+const HARMLESS_OF_SENDERS = new Set(['hostOf', 'userAgent', 'smtpReady', 'mailReady', 'mailFingerprint', 'mailOutcome', 'isAddress']);
 const NETWORK = /^(?:node:)?(?:net|tls|https?|http2|dgram|dns(?:\/promises)?|child_process)$|^(?:undici|nodemailer)(?:\/|$)/;
 const IMPORT = /^(?:import|export)\s+(?!type\b)((?:[\w$]+\s*,\s*)?(?:\{[^}]*\}|\*(?:\s*as\s+[\w$]+)?)|[\w$]+)\s*from\s*['"]([^'"]+)['"]/gm;
 const LOADED = /\b(?:import|require|getBuiltinModule)\(\s*['"`]([^'"`]+)['"`]/g;
@@ -155,7 +155,7 @@ test('a call is found however it is written, a check of an address is none', () 
     const guide = `${PROSE}en/network.ts`, sentence = 'html`<p>The app will fetch a free certificate.</p>`';
     assert.ok(!opens(sentence, guide) && opens(sentence), 'only the text of the guide may have the word');
     assert.ok(opens("import { connect } from 'node:net';", guide) && opens("await import('node:net')", guide) && opens("import { send } from '../../../../notify/deliver.ts';", guide), 'an import counts there too');
-    for (const source of ["import { isIP, isIPv4 } from 'node:net';", "import type { Server } from 'node:http';", "import { type Post, hostOf } from '../lib/outbound/http.ts';",
+    for (const source of ["import { isIP, isIPv4 } from 'node:net';", "import type { Server } from 'node:http';", "import { type Post, hostOf, userAgent } from '../lib/outbound/http.ts';",
         "import { mailReady } from '../notify/adapters/mail/index.ts';", "import type { Sent } from '../notify/deliver.ts';", 'serve({ fetch: app.fetch })', 'const a = 1; // fetch(url)',
         "app.fetch(request)", '// fetch(url) goes out', ' * fetch(url)', "import { createServer } from 'node:http';"]) assert.ok(!opens(source), source);
 });

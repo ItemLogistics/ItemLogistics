@@ -1,7 +1,7 @@
 // PubChem's safety data (#65 step 7g), ported from the .NET app's PubChemSdsFetcher: a chemical name to a CID, then the
 // GHS classification (signal word, pictograms, hazard and precautionary statements) and the CAS number of that CID, or,
 // without a CID, the names PubChem's autocomplete suggests. Each call is a GET of lib/outbound/get.ts with the
-// User-Agent "InventoryStore/1.0 (sds-lookup)", inside the request's one budget of 10 s.
+// User-Agent "ItemLogistics/1.0 (sds-lookup)", inside the request's one budget of 10 s.
 //
 // Answers are read as System.Text.Json's JsonElement read them there (the readers of ../lookup/sources.ts): whatever
 // made .NET throw into one of its catches ends that part where it threw. The CID part then has no CID; the GHS part
@@ -20,9 +20,10 @@
 // failed.
 import { containsIgnoreCase, escapeDataString, isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import type { Failure, Got, Lookups } from '../../lib/outbound/get.ts';
+import { userAgent } from '../../lib/outbound/http.ts';
 import { Drop, isObject, Num, prop, reviver, str, tooDeep } from '../lookup/sources.ts';
 
-export const SDS_UA = 'InventoryStore/1.0 (sds-lookup)';
+const SDS_UA = userAgent('sds-lookup');
 export const SUGGESTIONS = 6;
 const COMPOUND_PAGE = 'https://pubchem.ncbi.nlm.nih.gov/compound/';
 /** Failures where PubChem answered, just without data (as the refresh of the barcode lookup counts them). */

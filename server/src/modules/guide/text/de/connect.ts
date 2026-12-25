@@ -35,9 +35,10 @@ ${g.part(null, 'Was in einer Nachricht steht')}
 <p>Jede Nachricht ist ein <code>POST</code> mit JSON. <code>event</code> ist der Name des Ereignisses, <code>timestamp</code> die Zeit, und <code>data</code> enthält die Einzelheiten. Wurde ein ${g.see('serial-numbers', 'Stück mit Seriennummer')} gebucht, steht in <code>data</code> auch <code>serialNumber</code>. Nach einer rückgängig gemachten Rückgabe steht dort <code>"undone": true</code>.</p>
 <ul>
     <li><code>X-ItemLogistics-Delivery</code> ist eine Kennung für jede Nachricht. Eine Nachricht kann zweimal ankommen, dann ist die Kennung gleich.</li>
-    <li><code>X-InventoryStore-Event</code> ist der Name des Ereignisses.</li>
-    <li><code>X-InventoryStore-Signature</code> gibt es mit einem gemeinsamen Schlüssel: <code>sha256=</code> und der HMAC-SHA256 des Inhalts.</li>
+    <li><code>X-ItemLogistics-Event</code> ist der Name des Ereignisses.</li>
+    <li><code>X-ItemLogistics-Signature</code> gibt es mit einem gemeinsamen Schlüssel: <code>sha256=</code> und der HMAC-SHA256 des Inhalts.</li>
 </ul>
+<p>Früher hießen diese beiden Header <code>X-InventoryStore-Event</code> und <code>X-InventoryStore-Signature</code>; ein älterer Empfänger muss auf die neuen Namen umgestellt werden, die Signatur wird berechnet wie bisher.</p>
 
 ${g.part(null, 'Wenn der Empfänger nicht antwortet')}
 <ul>

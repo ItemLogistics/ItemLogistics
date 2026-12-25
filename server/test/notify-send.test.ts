@@ -48,11 +48,11 @@ test('webhook: JSON, the user agent, the event, the HMAC of the body, and the de
     assert.equal(signed!.path, '/in?x=1');
     assert.equal(signed!.body, body);
     assert.equal(signed!.headers['content-type'], 'application/json; charset=utf-8');
-    assert.equal(signed!.headers['user-agent'], 'InventoryStore/1.0 (webhooks)');
-    assert.equal(signed!.headers['x-inventorystore-event'], 'item.checkout');
-    assert.equal(signed!.headers['x-inventorystore-signature'], `sha256=${createHmac('sha256', 'hook-secret').update(body).digest('hex')}`);
+    assert.equal(signed!.headers['user-agent'], 'ItemLogistics/1.0 (webhooks)');
+    assert.equal(signed!.headers['x-itemlogistics-event'], 'item.checkout');
+    assert.equal(signed!.headers['x-itemlogistics-signature'], `sha256=${createHmac('sha256', 'hook-secret').update(body).digest('hex')}`);
     assert.equal(signed!.headers['x-itemlogistics-delivery'], 'a'.repeat(32));
-    assert.equal(plain!.headers['x-inventorystore-signature'], undefined);
+    assert.equal(plain!.headers['x-itemlogistics-signature'], undefined);
 });
 
 test('a server that takes the request and never answers: timeout after 10 s, scaled', async (t) => {

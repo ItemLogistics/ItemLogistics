@@ -1,6 +1,6 @@
 // The three barcode sources of the product lookup (#65 step 7f), ported from the .NET app's BarcodeMetadataFetcher:
 // Open Library (ISBNs only: barcodes that start with 978 or 979), UPC Item DB and Open Food Facts (with its fields
-// filter), each asked by a GET of lib/outbound/get.ts with the User-Agent "InventoryStore/1.0 (barcode-lookup)".
+// filter), each asked by a GET of lib/outbound/get.ts with the User-Agent "ItemLogistics/1.0 (barcode-lookup)".
 //
 // An answer is read as System.Text.Json's JsonElement read it there, and taken whole or dropped whole: whatever made
 // .NET throw into its catch drops the source ('unreadable'): an answer that is no JSON or nests deeper than 64, a
@@ -18,10 +18,11 @@
 import { isIP } from 'node:net';
 import { escapeDataString, isBlank } from '../../lib/dotnet-case.ts';
 import type { Failure, Lookups, Reviver } from '../../lib/outbound/get.ts';
+import { userAgent } from '../../lib/outbound/http.ts';
 
 export type BarcodeService = 'openlibrary' | 'upcitemdb' | 'openfoodfacts';
 export const BARCODE_SERVICES: readonly BarcodeService[] = ['openlibrary', 'upcitemdb', 'openfoodfacts'];
-export const BARCODE_UA = 'InventoryStore/1.0 (barcode-lookup)';
+const BARCODE_UA = userAgent('barcode-lookup');
 export const MAX_QUERY = 128;
 const MAX_DEPTH = 64;
 

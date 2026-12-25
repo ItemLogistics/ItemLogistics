@@ -1,8 +1,9 @@
 # The loopback receiver of the notification scenarios (notify.sh, docs/linux-tests.md): ntfy pushes and webhooks of
 # the app go to it on 127.0.0.1 only, never to a real service. Each POST is one JSON line in <folder>/log.jsonl: the
-# path, the status it answered, the X-ItemLogistics-Delivery key, the X-InventoryStore-Event name, the ntfy Title and,
-# for a webhook, data.checkedOutBy of its body. It answers the status in <folder>/status (default 200), after the delay
-# in <folder>/delay (milliseconds, default 0); both are read at each request, so a scenario changes them while it runs.
+# path, the status it answered, the X-ItemLogistics-Delivery key, the X-ItemLogistics-Event name (the scenarios start
+# from releases before #344, which send it as X-InventoryStore-Event), the ntfy Title and, for a webhook,
+# data.checkedOutBy of its body. It answers the status in <folder>/status (default 200), after the delay in
+# <folder>/delay (milliseconds, default 0); both are read at each request, so a scenario changes them while it runs.
 #
 #   python3 receiver.py serve <port> <folder>
 #   python3 receiver.py <report> <folder> [<argument>]     the reports below, read from log.jsonl
@@ -34,7 +35,8 @@ def serve(port, folder):
             status = number(os.path.join(folder, 'status'), 200)
             record = {'t': round(time.time(), 3), 'path': self.path, 'status': status,
                       'key': self.headers.get('X-ItemLogistics-Delivery'),
-                      'event': self.headers.get('X-InventoryStore-Event'), 'title': self.headers.get('Title'), 'by': None}
+                      'event': self.headers.get('X-ItemLogistics-Event') or self.headers.get('X-InventoryStore-Event'),
+                      'title': self.headers.get('Title'), 'by': None}
             if record['event']:
                 try:
                     record['by'] = json.loads(body)['data'].get('checkedOutBy')

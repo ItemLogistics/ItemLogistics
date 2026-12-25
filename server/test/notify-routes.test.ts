@@ -85,8 +85,8 @@ test('webhook test: module off 404 without a body; unknown id in the visitor\'s 
     assert.deepEqual(await json(await call(`/api/webhooks/+${id}/test`)), recorded.answer.body);
     const [got] = r.got;
     assert.deepEqual(JSON.parse(got!.body), { event: 'test', timestamp: '2026-12-15T12:00:00Z', data: { message: 'Test delivery from ItemLogistics.' } });
-    assert.equal(got!.headers['x-inventorystore-event'], 'test');
-    assert.match(String(got!.headers['x-inventorystore-signature']), /^sha256=[0-9a-f]{64}$/);
+    assert.equal(got!.headers['x-itemlogistics-event'], 'test');
+    assert.match(String(got!.headers['x-itemlogistics-signature']), /^sha256=[0-9a-f]{64}$/);
     assert.match(String(got!.headers['x-itemlogistics-delivery']), /^[0-9a-f]{32}$/);
     assert.deepEqual(rows(file, 'SELECT LastStatus, LastSentAt FROM WebhookEndpoints')[0], { LastStatus: '200', LastSentAt: '2026-12-15 12:00:00' });
     assert.equal(fact(file, 'notify.targets'), '{}', 'opened again');

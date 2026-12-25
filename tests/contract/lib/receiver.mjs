@@ -62,7 +62,7 @@ const TIMESTAMP_FORM = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,7})?Z$/;
 // the body's timestamp has the form .NET writes (timestampForm; null without a JSON body with a timestamp), and the
 // body, masked (its timestamp changes with every run). Deliveries arrive in any order, so callers sort them.
 export function recordDelivery({ method, path, headers, body }, secret) {
-    const signature = headers['x-inventorystore-signature'];
+    const signature = headers['x-itemlogistics-signature'];
     const valid = signature === undefined ? null
         : signature === `sha256=${createHmac('sha256', secret ?? '').update(body).digest('hex')}`;
     let json = null;
@@ -74,7 +74,7 @@ export function recordDelivery({ method, path, headers, body }, secret) {
     const timestamp = json?.timestamp;
     return {
         method, path, contentType: (headers['content-type'] ?? '').split(';')[0], userAgent: headers['user-agent'] ?? null,
-        event: headers['x-inventorystore-event'] ?? null, signatureValid: valid,
+        event: headers['x-itemlogistics-event'] ?? null, signatureValid: valid,
         timestampForm: typeof timestamp === 'string' ? TIMESTAMP_FORM.test(timestamp) : null,
         body: json === null ? maskText(body) : maskJson(json),
     };

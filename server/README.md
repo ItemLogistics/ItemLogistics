@@ -189,7 +189,7 @@ cannot be written fails the change and a failed change leaves no message; a sign
   `{"event":..,"timestamp":..,"data":<Payload as written>}`. A notification older than 24 h gets none (`too-old`); a
   target with 10,000 open deliveries gets new ones as dropped (`overflow`).
 - **Sends:** ntfy (`POST <server>/<topic>`, `Title`, `Priority`, `Tags`, Bearer token), 10 s; webhooks
-  (JSON, `User-Agent: InventoryStore/1.0 (webhooks)`, `X-InventoryStore-Event`, `X-InventoryStore-Signature`),
+  (JSON, `User-Agent: ItemLogistics/1.0 (webhooks)`, `X-ItemLogistics-Event`, `X-ItemLogistics-Signature`),
   plus `X-ItemLogistics-Delivery`, the same key on every attempt, 10 s; mail over SMTP, 15 s (below). Up to 50
   redirects are followed (`src/lib/outbound/http.ts`). Settings, endpoints and secrets are read at each send. User information in a
   URL (`https://user:pw@host/`) is left out. A port on `fetch`'s block list (for example
