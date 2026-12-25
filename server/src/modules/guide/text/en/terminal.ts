@@ -5,59 +5,110 @@ import type { ChapterText } from '../../parts.ts';
 export const terminal: ChapterText<'terminal'> = {
     title: 'Terminal',
     terminal: {
-        title: 'Terminal Mode',
+        title: 'Terminal',
         body: (g) => html`
-<p>Terminal Mode is a simple, full-screen page built for a tablet or shared front-desk device. It has large touch-friendly buttons and only the controls needed to hand items out, take them back, and use up stock. It lives at <code>/terminal</code> (for example <code>http://&lt;your-server-ip&gt;:5050/terminal</code>).</p>
+<p>The Terminal is a page with large buttons for handing out and taking back, for example on a tablet at the counter. Admins, Managers and Staff can use it.</p>
 
-${g.part(null, 'Finding an item')}
-<p>There is one search box at the top. Type a SKU or part of an item name and matches appear as you type, or tap ${g.w('Scan with camera')} to read a barcode. Pick a result to open it. If only one item matches it opens on its own. The ${g.see('location-labels', 'label of a shelf or container')} shows what is in it.</p>
-
-${g.part(null, 'What you can do on the Terminal')}
+${g.part(null, 'Open it')}
 <ul>
-    <li><strong>Move</strong> an item to another location: scan the item, then the label of the location, and tap the button</li>
-    <li><strong>Check out</strong> a reusable item to a person, and <strong>check in</strong> items that come back</li>
-    <li>${g.w('Put into check')} what must be looked at first, and release it: scan the item, then the label of the ${g.see('check-places', 'check place')} or of a normal shelf</li>
-    <li><strong>Consume</strong> (use up) consumable stock by tapping the red <strong>−</strong> button next to the quantity</li>
-    <li><strong>Restock</strong> with the <strong>+</strong> button - only Admins and Managers see this</li>
+    <li><strong>Admins and Managers</strong> tap the tablet icon at the top right. On a phone it is under ${g.path('Menu', 'Terminal')}.</li>
+    <li><strong>Staff users</strong> open the address with <code>/terminal</code> at the end, for example <code>http://&lt;your-server-ip&gt;:5050/terminal</code>. On a fixed device, install the page ${g.see('phone-app', 'as an app')} or save it as a bookmark.</li>
 </ul>
-<p>There is no add, edit, or delete on the Terminal. It is meant for quick day-to-day handouts, not for managing the catalog.</p>
-${g.note(html`If an item has none left, an ${g.w('Out of stock')} message appears at the top of its card and the check out or consume button is turned off, so you cannot hand out something you do not have.`)}
+<p>Whoever signs in there stays on the Terminal. The red button with the arrow at the top right is ${g.w('Log out')}. After that the next person can sign in. The button with the house, ${g.w('Go to main app')}, leads to the other pages.</p>
 
-${g.part(null, 'The Staff role')}
-<p>There is a user role called ${g.w('Staff')} for people who lend and return, on the Terminal or in the app. A Staff user can check out, check in, consume stock, move items to another location and put them into and out of check, but cannot add items, restock, or open the reports or settings. After signing in, a Staff user sees the overview like everybody else. Whoever signs in on the Terminal comes back to the Terminal, and signing out there leads to its sign-in, so the device is always ready for the next person.</p>
-<p>Create a Staff user the same way as any other - go to ${g.path('Settings', 'Users')}, click ${g.w('Add User')}, and choose ${g.w('Staff')} as the role.</p>
-${g.note(html`Admins, Managers and Staff can open the Terminal any time from the tablet icon in the top bar, and its <strong>home</strong> button leads back to the main app. Admins and Managers also get the <strong>Restock</strong> button.`)}
+${g.part(null, 'Check out')}
+${g.steps([
+    html`Scan the item. Or type its name or SKU and choose it from the list. The button with the camera, ${g.w('Scan with camera')}, uses the camera of the device.`,
+    html`Enter under ${g.w('Borrower')} who gets it.`,
+    'Set the quantity.',
+    html`Tap ${g.w('Check Out')}.`,
+    html`Tap ${g.w('Next item')}, or simply scan the next one.`,
+])}
+<p>If nothing is left, the card says ${g.w('Out of stock')}, and the button cannot be tapped.</p>
+<p>Does one client get several items? Tap ${g.w('Pick a client first')}. Every item is then checked out to this client. After 10 minutes without a scan the client is removed.</p>
 
-${g.part(null, 'Using it on a tablet')}
-<p>Open <code>/terminal</code> in the tablet's browser. Buttons are sized for fingers, and the page remembers your light or dark theme choice using the moon and sun button in the corner. When you are done with one item, tap ${g.w('Next item')} to clear the screen for the next person.</p>`,
+${g.part(null, 'Check in')}
+<p>Scan the item. Under ${g.w('Currently out')}, tap ${g.w('Check In')} beside the person who brings it back.</p>
+
+${g.part(null, 'Use up and refill')}
+<p>Scan a consumable and set the quantity. The red button with the minus is ${g.w('Consume (use stock)')}. The button with the plus is ${g.w('Restock (add stock)')}, only for Admins and Managers.</p>
+
+${g.part(null, 'Kits')}
+<p>Open the ${g.see('kits', 'kit')}, enter who gets it, set ${g.w('Number of kits')} and tap ${g.w('Check Out Kit')}. If parts are short, the Terminal lists them. If the kit may go out incomplete, tap ${g.w("Use what's available")}. Kits come back under ${g.w('Kits out')}.</p>
+
+${g.part(null, 'Pieces with a serial number')}
+<p>Scan the ${g.see('serial-numbers', 'serial number')} instead of the item. The card then shows this one piece, where it is and who has it. What you tap applies only to this piece.</p>
+
+${g.part(null, 'Move items')}
+<ul>
+    <li><strong>One item:</strong> scan the item, then the ${g.see('location-labels', 'label of the shelf')}. Tap ${g.w('Move to {0}', '…')}.</li>
+    <li><strong>A box with everything in it:</strong> scan the label of the box, then the label of the shelf. Tap ${g.w('Move to {0}', '…')}.</li>
+    <li><strong>For checking:</strong> scan the item, then the label of the ${g.see('check-places', 'check place')}. Tap ${g.w('From the shelf into check')}. If somebody still has the item, the button says ${g.w('Return from {0}, then into check', '…')}.</li>
+    <li><strong>Check finished:</strong> scan the item. Under ${g.w('Currently out')}, tap ${g.w('OK, back to stock')}.</li>
+    <li><strong>Look only:</strong> the label of a shelf alone shows what is in it.</li>
+</ul>
+
+${g.part(null, 'What Staff can do')}
+<p>${g.w('Staff')} is the role for people who only hand out and take back. They can check out, check in, use up and move items, and put them into check. They cannot refill, change items, or open reports and settings. An admin chooses the role under ${g.path('Settings', 'Users', 'Add User')}. All roles are compared under ${g.see('roles')}.</p>`,
     },
     'scan-several': {
         title: 'Scan several items',
         body: (g) => html`
-<p>To hand out, take back or put away several items at once, tap ${g.w('Scan several')} under the search box. Everything you scan now goes into a list instead of opening its card, the newest on top. Scanning an item that is already in the list adds one piece and brings its row to the top for a moment. Tap ${g.w('One at a time')} to go back; the list stays until you book it. A scan whose answer arrives only after you switched is not shown in the other mode; the Terminal says so, scan it again.</p>
-<p>The scan window has the same button under its search field, with the same list. Opening the scan window for one item, for example with ${g.w('Checkout')} on the Dashboard or with a code typed on the Dashboard, switches back to one at a time and shows that item; the list stays. If a booking of several items is still open on this device (sent without an answer), a note says so, with a button that shows it. A list that is not booked yet also stays when the scan window is closed, together with its ${g.w('Where to')}, and is there again unchanged when it is opened. Scans that are still being looked up when the window is closed go into the list when their answers come; a code that is not found or cannot be looked up is named when the window is opened again, also when it is opened for one item.</p>
+<p>With ${g.w('Scan several')} you hand out, take back or put away many items in one go. Everything you scan goes into a list, and you book the list at the end. Admins, Managers and Staff can use it.</p>
+
+${g.part(null, 'In short')}
+${g.steps([
+    html`Tap ${g.w('Scan several')}. The button is on the ${g.see('terminal', g.w('Terminal'))}, in the field at the top of every page and in the scan window. On a phone or a small tablet, first tap ${g.w('Scan')} at the bottom.`,
+    'Scan the items, one after the other.',
+    html`Say under ${g.w('Where to')} where they go: scan a shelf, or enter who gets them. For a return, leave it empty.`,
+    'Read the big button. It says what will be booked. Then tap it.',
+])}
+<p>${g.w('One at a time')} leads back to scanning single items. The list stays until it is booked.</p>
+
+${g.part(null, 'Fill the list')}
 <ul>
-    <li><strong>With a barcode scanner</strong> (USB or Bluetooth, set to end each code with Enter): scan item after item, nothing needs to be tapped or clicked in between. Each code goes into the list wherever the cursor is: if no field has it, the code goes through the search field, and the Enter of the scanner presses no button. A field you were typing in keeps what you typed; only the scanned code goes into the list, and the cursor moves on to the search field, so that the next code does not go into that field. Codes scanned faster than the app can look them up go into the list in the order they were scanned; while answers are on their way, a line under the heading says how many. On a phone or tablet the on-screen keyboard stays closed while the scanner types; tap the search field to open it. A scanned shelf label or customer number sets ${g.w('Where to')}. A quantity you typed in a row and did not confirm yet stays when the next scan comes, also from the camera. If a Bluetooth scanner sends its keys slowly and a code ends up in the quantity of a row, set the scanner to its fast key rate, or scan while no field has the cursor.</li>
-    <li><strong>With the camera:</strong> tap the camera button. In the list it stays on and adds one label after the other; the line under the picture says how. On the Terminal its stop button is a small red one in the corner of the picture, so that the middle stays free for aiming, and on the low screen of a phone or tablet the picture is lower and shows the whole frame, so that the newest row stays in sight below it. A low window on a computer keeps the larger picture; on the Terminal a very low one (600 pixels or less) shows a narrower band of it. In a window 720 pixels high or less, the message with the codes the list did not take is lower too, so that the newest row stays in sight; scroll in it for the older lines. A label counts once while it stays in the picture, however long you hold it. To add one more piece, take the label out of the picture briefly (about a second) and show it again, or tap <strong>+</strong> on its row. A shelf label or customer number the camera sees only fills an empty ${g.w('Where to')}; if another one is set already, it stays, and the code is named with two low beeps (the shelves of an aisle in one line). The same shelf or client again only gives the short beep. A code the camera does not know is named after about a second, with two low beeps: it can be the label of another box, also one shown right after a known label. Another code on the same box, such as a serial number sticker, is not named: one in the same picture as a known label, or one that counts less than about a second before or after it. A maker's barcode on the box (EAN or UPC; on devices whose browser has no barcode reader of its own, such as an iPhone, also the ITF-14 code of a carton and DataBar codes) waits about one and a half seconds. Alone, it is named with two low beeps like any unknown code. If a known label was in the picture with it or just before it (the box turned past the camera), or counts until then, it gets a quiet line instead, without the beeps: <em>unknown maker's code, not counted</em>. So a box that has only its maker's barcode is not lost without a word in a pile: scan its label, or add it by hand. The quiet line does not stop the booking; it goes when that code goes into the list after all or the list is emptied. Camera and barcode scanner can be used for the same list.</li>
-    <li><strong>Without the mouse:</strong> when the list is ready, press Enter in the empty search field to book it. Enter after a code typed by hand searches the code, and the Enter of a scanner never books. While a scan is still being looked up, Enter and the button book nothing, so that the list is not booked without it; the button says so, and the message goes when the answers are in; and an Enter within a second of the one that searched a code is taken as pressed twice by mistake. Press Enter again after that.</li>
+    <li>The newest item is at the top. Scanning an item again adds one more piece.</li>
+    <li>Change the quantity with <strong>−</strong> and <strong>+</strong> or type it.</li>
+    <li>The cross on a row takes the item out. ${g.w('Empty the list')} removes all of them. ${g.w('Undo')} brings them back for a few seconds.</li>
+    <li>A short beep means: the item is in the list. Two low beeps mean: it is not. The page then names the code. Scan it again or look for the item by name.</li>
+    <li>Each piece with a serial number is in the list only once.</li>
+    <li>A list holds up to 200 rows.</li>
 </ul>
-<p>Each scan the list takes gives a short beep and, on a phone that can, a short vibration. A scan it does not take (an unknown code, a kit, a code that several items match, a scan while a booking is being sent) gives two low beeps and a longer vibration, and the message names the code; several such codes are listed together until the next message, a kit in one line with its ${g.w('Open kit')} button. If you choose one of the items a code matches, it goes into the list and its line goes. For a code typed by hand the line says to choose one, for a scanned code to scan it again. A long list scrolls in its box, the newest line shown, so that the rows below stay in sight. Sounds and vibrations of scans answered at the same moment come one after the other. The sound follows the device: an iPhone set to silent stays silent, elsewhere the media volume applies. iPhones do not vibrate for a web page. Scanning one item at a time makes no sound, as before.</p>
-<p>Under the list, ${g.w('Where to')} says where all of it goes:</p>
+<p><strong>With the camera:</strong> it stays on until you stop it. On the Terminal, tap the red button in the corner of the picture (${g.w('Stop camera')}). In the scan window, tap ${g.w('Stop')}. A label counts once while it is in the picture. For one more piece, take the label out of the picture for a moment and show it again.</p>
+<p><strong>With a barcode scanner:</strong> just scan, no matter where the cursor is. When the list is complete, press <kbd>Enter</kbd> in the empty search field to book it.</p>
+
+${g.part(null, 'Say where the items go')}
+${g.table([g.w('Where to'), 'What happens'], [
+    ['A name or a customer number', 'The items are checked out to this person. Consumables are used up'],
+    [html`The ${g.see('location-labels', 'label of a shelf')}`, 'The items are put there. What was checked out is returned there'],
+    [html`The label of a ${g.see('check-places', 'check place')}`, 'The items go into check'],
+    ['Nothing', 'What was checked out is returned. What was in check is released'],
+])}
+<p>A ${g.see('job-numbers', 'job number')} applies to the whole list. The cross beside a shelf removes it.</p>
+<p>The camera never replaces a shelf or client that is already set. Remove it first, then scan the new one.</p>
+<p>After 10 minutes without a scan the client has to be chosen again. Until then the list is not booked.</p>
+
+${g.part(null, 'Read the button')}
+<p>The button says what happens to all rows, for example ${g.w('Check out {0} to {1}', 6, 'Muster GmbH')}, ${g.w('Put {0} on {1}', 5, 'A3')} or ${g.w('Return {0}', 3)}. If something is missing, it says that instead, for example ${g.w('Scan a shelf or enter who gets it')}.</p>
+
+${g.part(null, 'Take items back')}
 <ul>
-    <li>a <strong>name</strong>, or a <strong>customer number</strong> (typed or scanned): the items are checked out to that person or client, and consumables are used up for them. With the Job Numbers module on, a job number can be added for the whole list.</li>
-    <li>the ${g.see('location-labels', 'label of a shelf')} (scanned, or typed and Enter): the items are put on that shelf. Tap the ✕ on the shelf to go back to the client you picked. With the label of a ${g.see('check-places', 'check place')} they go into check there.</li>
-    <li>nothing: items that are checked out come back, and items in check are released.</li>
+    <li><strong>Only a part comes back:</strong> set the quantity to the pieces that are there. The rest stays checked out.</li>
+    <li><strong>Several people have the item:</strong> the row asks ${g.w('Several people have it. Whose is it?')} Tap the name.</li>
+    <li><strong>Onto another shelf:</strong> the usual place of the item stays while pieces are still there. To change it, tap ${g.w('Move all pieces to {0} instead', '…')}.</li>
 </ul>
-<p>A client in ${g.w('Where to')} is released after 10 minutes without a scan, as on a single item, also while the scan window was closed. Items scanned one at a time for the same client in the meantime count as scans. If you empty ${g.w('Where to')} or type in it while a scanned customer number is still being looked up, its answer is ignored and the message says so (that the client was removed, or, if no client was shown there, that ${g.w('Where to')} was changed), also when the client shown there was released already and while the cursor is still in the field; a code a barcode scanner types into the field is no change, the customer number still picks its client; a client you pick in the meantime stays. If you pick that client after all, the message about it goes. The list keeps showing the client, so that it does not turn into something else, but the button books nothing and says why: after 10 minutes without a scan, or, if scans went on one at a time without that client, that the client is to be picked again. Scan the customer number again or pick the client in ${g.w('Where to')}, then book.</p>
-<p>Each row says what will happen to it, and the big button says what happens to all of them, for example ${g.w('Check out {0} to {1}', 6, 'Muster GmbH')}, ${g.w('Put {0} on {1}', 5, 'Workbench')} or ${g.w('Return {0}', 3)}. Items that are not checked out and have nowhere to go turn the button into ${g.w('Scan a shelf or enter who gets it')}. An item that is already on the shelf is not counted.</p>
+
+${g.part(null, 'Kits and boxes')}
+<p>A kit cannot be in the list. Tap ${g.w('Open kit')} in the message and book the kit on its own. The parts of a kit can come back in the list one by one. When all parts are back, the app says so. Tap ${g.w('Open kit')} and check the kit in to finish.</p>
+<p>In the list, the label of a box only says where the items go. To move the box itself, tap ${g.w('One at a time')} first.</p>
+
+${g.part(null, 'If something goes wrong')}
 <ul>
-    <li><strong>Whose is it?</strong> If several people have the same item, or some of it is in check, its row asks which pieces are meant. Tap the right one.</li>
-    <li><strong>Part of it back:</strong> set the quantity to the number of pieces that came back. The rest stays checked out to the same person, with the same date and job number.</li>
-    <li><strong>Back onto another shelf:</strong> if pieces of the item are still on their usual shelf, the usual place stays and only the returned pieces are booked. Tap ${g.w('Move all pieces to {0} instead', '…')} to make the new shelf the usual place of all of them.</li>
-    <li>${g.w('Kits')} cannot be in the list. Scanning one shows a hint with an ${g.w('Open kit')} button, which switches to one at a time and opens the kit. The parts of a kit can be returned in the list one by one; when the last one is back, the Terminal says so and offers to open the kit to check it in.</li>
+    <li><strong>A row turns red:</strong> nothing was booked, not even the other rows. The reason is under the button. Correct or remove the row, then tap the button again.</li>
+    <li><strong>The connection breaks while booking:</strong> the list is locked, because it may already be booked. Tap ${g.w('Send again')}. It is never booked twice.</li>
+    <li><strong>You do not want to book it any more:</strong> tap ${g.w('Discard')}. The app first asks the server whether the list was booked.</li>
 </ul>
-<p>All rows are booked together or not at all. If one row cannot be booked, nothing is saved, that row turns red and is brought into view, and the reason is shown under the button. Fix or remove the row and tap the button again.</p>
-${g.note(html`While a list is being sent, it cannot be changed. A scan in the meantime is not added to the list: the message names its code, so scan it again once the answer is there. If the connection drops while booking, the Terminal cannot know whether the list was saved. The list is then locked. ${g.w('Send again')} sends it with the same number as before, and the server books it only once, also after a restart (it remembers booked lists for 30 days). ${g.w('Discard')} first asks the server: if the list was saved, it is shown as booked and emptied; if not, the server will not book it any more, even if the lost request still arrives, and the list can be changed and sent again. If the server cannot be reached, the list stays locked.`)}
-<p>A list that is being sent or is locked is kept on the device, for your account only. After a reload, a closed tab, or a phone that closed the app, the Terminal opens it again under ${g.w('Scan several')}, locked; it is never sent by itself. If several are kept (for example from two tabs), the oldest opens first and the Terminal says how many more are waiting; the next one opens when the Terminal is opened again. If you were signed out, sign in again and the list is still there. If someone else signed in on the device meanwhile, the list cannot be sent or discarded until you sign in again as yourself. If you send or discard the same list in another tab, the other tabs say so and drop their copy; a discarded one can be brought back with ${g.w('Undo')}. If the server answers that the list was discarded, wherever that happened, nothing is saved and the list is emptied with ${g.w('Undo')} instead of being offered again: check whether it was booked another way before you scan it again. Only signing out on the Terminal removes your lists from the device, and it asks first; signing out on another page, or a sign-out held back without a connection, keeps them. After 30 days a list is removed with a note, because ${g.w('Send again')} could then book it twice: check whether it was saved. On a shared device, the lists of someone whose session ended without signing out stay on the device, never shown to anyone else, until that person opens the Terminal again or for at most 30 days. A list that has not been sent yet lives only in the open page: reloading or leaving the page loses it, so the browser asks first, also while scans are still being looked up. ${g.w('Empty the list')} can be undone for a few seconds.</p>`,
+<p>A locked list stays on this device for 30 days, also after closing the page. It is never sent by itself. Only the account that made it can send it.</p>
+${g.warn(html`A list that was not sent yet is lost when the page is closed or loaded again. ${g.w('Log out')} on the Terminal also removes your locked lists. It asks first.`)}`,
     },
 };

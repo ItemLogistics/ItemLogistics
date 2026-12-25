@@ -1,4 +1,134 @@
-// The user guide in German, chapter "Items" (#200): not translated yet, so the English text is shown.
+// The user guide in German, chapter "Items" (#200). What g has is in parts.ts.
+import { html } from '../../../../pages/html.ts';
 import type { ChapterText } from '../../parts.ts';
 
-export const items: ChapterText<'items'> | null = null;
+export const items: ChapterText<'items'> = {
+    title: 'Artikel',
+    'item-types': {
+        title: 'Artikelarten',
+        body: (g) => html`
+<p>Jeder Artikel hat eine Art. Danach richtet sich, ob er zurückkommt oder verbraucht wird.</p>
+${g.table(['Art', 'Wofür', 'Schaltflächen'], [
+    [g.w('Reusable'), 'Dinge, die ausgegeben werden und zurückkommen, etwa Laptops, Werkzeuge und Schlüssel', html`${g.w('Check Out')}, ${g.w('Check In')}, ${g.w('Mark Lost')}`],
+    [g.w('Consumable'), 'Material, das verbraucht wird, etwa Batterien, Kabelbinder und Putzmittel', html`${g.w('Consume stock')}, ${g.w('Refill')}`],
+])}
+<p>Bei einem Mehrwegartikel steht unter ${g.w('Available')}, was gerade ausgegeben werden kann. Stücke, die ausgeliehen, ${g.see('check-places', 'in Prüfung')}, verloren oder ${g.see('maintenance', 'in Wartung')} sind, zählen nicht mit. Ein Verbrauchsartikel hat nur eine Zahl, ${g.w('In Stock')}.</p>
+<p>Die dritte Art ist das ${g.w('Kit')}. Es fasst mehrere Artikel zusammen, die dann in einem Schritt ausgegeben werden. Es steht zur Wahl, solange das Modul ${g.w('Kits & Bundles')} eingeschaltet ist, siehe ${g.see('kits')}.</p>
+
+${g.part('changing-type', 'Die Artikelart ändern')}
+<p>Administratoren und Manager können aus einem Mehrwegartikel einen Verbrauchsartikel machen und umgekehrt.</p>
+${g.steps([
+    html`Den Artikel öffnen und auf ${g.w('Edit')} klicken.`,
+    html`Auf die Schaltfläche unter der Art klicken, zum Beispiel ${g.w('Convert to {0}', 'Verbrauch')}.`,
+    html`Die Schaltfläche fragt jetzt ${g.w('Confirm convert to {0}?', 'Verbrauch')} Innerhalb von vier Sekunden noch einmal darauf klicken.`,
+])}
+<p>Ein Mehrwegartikel lässt sich nur ändern, wenn alle Stücke zurück sind. Keines darf ausgeliehen, in Prüfung, verloren oder in Wartung sein. Vorher auch ${g.see('serial-numbers', 'die Seriennummern entfernen')}. Die Art eines Kits lässt sich nicht ändern.</p>
+${g.note('Die Menge bleibt, wie sie ist. Die Änderung steht im Protokoll.')}`,
+    },
+    'adding-items': {
+        title: 'Artikel hinzufügen',
+        body: (g) => html`
+<p>Administratoren und Manager legen neue Artikel auf der Seite ${g.w('Inventory')} an.</p>
+${g.steps([
+    html`Auf ${g.w('Add Item')} klicken oder <kbd>F8</kbd> drücken.`,
+    html`Das Feld ${g.w('Name')} ausfüllen und die ${g.w('Item Type')} wählen. Zuerst ist ${g.w('Consumable')} gewählt.`,
+    html`Den Code unter ${g.w('SKU / Barcode')} scannen oder eintippen, falls der Artikel einen hat.`,
+    html`Unter ${g.w('In Stock')} eintragen, wie viele da sind. Bei einem Mehrwegartikel heißt das Feld ${g.w('Total Quantity')}.`,
+    html`Bei Bedarf ${g.w('Minimum Quantity')}, ${g.w('Location')} und ${g.w('Category')} ausfüllen.`,
+    html`Für die übrigen Felder auf ${g.w('More details')} klicken.`,
+    html`Unten auf ${g.w('Add Item')} klicken.`,
+])}
+<p>Pflicht sind nur der Name, die Art und die Menge. Die Menge ist eine ganze Zahl. Ein Kit hat keine eigene Menge, dort fehlt das Feld.</p>
+${g.table(['Feld', 'Wofür'], [
+    [g.w('SKU / Barcode'), html`Der Code auf dem Artikel. Beim Scannen findet die App damit den Artikel. Die Kamera-Schaltfläche liest ihn mit der Kamera, ${g.w('Lookup Product')} ${g.see('product-lookup', 'sucht das Produkt')} im Internet.`],
+    [g.w('Minimum Quantity'), html`Ist nur noch so viel oder weniger da, steht am Artikel ${g.w('Low Stock')}. Bei 0 gibt es keine Warnung.`],
+    [g.w('Location'), html`Der feste Platz des Artikels. Ein neuer Name legt den Lagerort an, siehe ${g.see('locations')}.`],
+    [g.w('Category'), html`Die Gruppe des Artikels, siehe ${g.see('categories')}. Die Plus-Schaltfläche legt eine neue an.`],
+    [g.w('Expiry Date'), html`Nur für Verbrauchsartikel, siehe ${g.see('expiry-dates')}.`],
+    [g.w('Tags'), html`Kurze Begriffe zum Wiederfinden, siehe ${g.see('tags')}.`],
+    [g.w('Scan Warning'), 'Ein Hinweis, der bei jedem Scan des Artikels erscheint, zum Beispiel „Handschuhe tragen“.'],
+    [g.w('Description'), 'Alles, was sonst noch wichtig ist. Der Text steht in den Details des Artikels.'],
+    [g.w('Safety Data Sheet'), html`Für Gefahrstoffe, solange das Modul eingeschaltet ist, siehe ${g.see('safety-data-sheets')}.`],
+    [g.w('Location required'), html`Der Artikel lässt sich nicht ohne Lagerort speichern, siehe ${g.see('locations')}.`],
+])}
+<p>Einiges kommt erst nach dem Speichern über ${g.w('Edit')} dazu: ${g.see('serial-numbers', 'die Seriennummern')} der Stücke, die Artikel eines Kits, ${g.see('cost-valuation', 'der Preis')} und ${g.see('maintenance', 'der Wartungsplan')}.</p>
+${g.note(html`Viele Artikel auf einmal kommen schneller mit ${g.see('csv', 'einer CSV-Datei')} in die App.`)}`,
+    },
+    'editing-items': {
+        title: 'Artikel bearbeiten',
+        body: (g) => html`
+<p>Ein Klick auf einen Artikel in der Liste zeigt alles über ihn. Er öffnet sich neben der Liste. Auf einem kleinen Bildschirm erscheint er anstelle der Liste, und ${g.w('Back to the list')} führt zurück.</p>
+<p>Oben stehen das Bild, die Art, der Lagerort, die Kategorie, die SKU und die Schlagwörter. Darunter stehen die Zahlen, soweit sie zutreffen: ${g.w('Total')}, ${g.w('Available')}, ${g.w('Checked Out')}, ${g.w('In check')}, ${g.w('In maintenance')}, ${g.w('Lost')} und ${g.w('Min Qty')}. Ein Verbrauchsartikel zeigt ${g.w('In Stock')} und ${g.w('Min Qty')}.</p>
+
+${g.part(null, 'Einen Artikel ändern')}
+<p>Administratoren und Manager können einen Artikel ändern.</p>
+${g.steps([
+    html`Den Artikel öffnen und auf ${g.w('Edit')} klicken.`,
+    'Die Felder ändern. Es gibt dafür mehrere Reiter.',
+    html`Auf ${g.w('Save')} klicken.`,
+])}
+${g.table(['Reiter', 'Was dort steht'], [
+    [g.w('General'), 'Name, Menge, Mindestmenge, Seriennummern, Lagerort und Kategorie. Bei einem Kit auch seine Artikel'],
+    [g.w('Details'), 'SKU, Ablaufdatum, Schlagwörter, Scan-Hinweis und Beschreibung'],
+    [g.w('Safety'), g.see('safety-data-sheets', 'Das Sicherheitsdatenblatt')],
+    [g.w('Cost'), html`Der ${g.see('cost-valuation', 'Preis')}, mit der eigenen Schaltfläche ${g.w('Save Cost')}`],
+    [g.w('Maintenance'), html`Der ${g.see('maintenance', 'Wartungsplan')} eines Mehrwegartikels, mit der eigenen Schaltfläche ${g.w('Save Schedule')}`],
+])}
+<p>Die letzten drei Reiter gehören zu Modulen und sind nur da, solange das Modul eingeschaltet ist.</p>
+<p>Die Menge eines Mehrwegartikels kann nicht kleiner werden als das, was ausgeliehen, in Prüfung, verloren und in Wartung ist. Bucht jemand den Artikel, während er bearbeitet wird, zeigt die App die neue Menge. Dann die Menge prüfen und noch einmal speichern.</p>
+
+${g.part(null, 'Einen Artikel löschen')}
+<p>Administratoren und Manager löschen einen Artikel auf der Seite ${g.w('Inventory')}: ihn öffnen, oben auf den Papierkorb klicken und mit ${g.w('Delete')} bestätigen. Das geht nicht, solange Stücke ausgeliehen oder in Prüfung sind. Ein Kit darf nicht ausgeliehen sein.</p>
+${g.warn('Das Löschen lässt sich nicht rückgängig machen. Auch der Ausleihverlauf des Artikels wird gelöscht.')}`,
+    },
+    'expiry-dates': {
+        title: 'Ablaufdaten',
+        body: (g) => html`
+<p>Ein Verbrauchsartikel kann ein Ablaufdatum haben, damit er rechtzeitig verbraucht wird.</p>
+
+${g.part(null, 'Das Datum eintragen')}
+<p>Administratoren und Manager tragen es unter ${g.w('Expiry Date')} ein. Bei einem neuen Artikel steht das Feld unter ${g.w('More details')}. Bei einem vorhandenen steht es unter ${g.w('Edit')} auf dem Reiter ${g.w('Details')}. Läuft der Artikel nicht ab, bleibt das Feld leer.</p>
+
+${g.part(null, 'Finden, was abläuft')}
+<ul>
+    <li><strong>In der Liste:</strong> Ab 30 Tagen vor dem Datum steht am Artikel ${g.w('Expiring soon')}, danach ${g.w('Expired')}. ${g.w('Expired or expiring soon')} über der Liste zeigt nur diese Artikel.</li>
+    <li><strong>Im Artikel:</strong> Das Datum selbst steht auf dem Reiter ${g.w('Details')}.</li>
+    <li><strong>Im Bericht</strong> ${g.path('Reports', 'Expiry')}: Eine Liste heißt ${g.w('Expired')}, die andere ${g.w('Expiring within 90 days')}. Die Spalte ${g.w('Days Left')} ist ab 30 Tagen gelb und ab 7 Tagen rot.</li>
+</ul>`,
+    },
+    'serial-numbers': {
+        title: 'Seriennummern',
+        body: (g) => html`
+<p>Mit Seriennummern unterscheidet die App die Stücke eines Mehrwegartikels, zum Beispiel zehn gleiche Funkgeräte. Dann ist bekannt, wo jedes Stück ist, wer es hat und wer es vorher hatte. In Listen steht vor einer Seriennummer <strong>S/N</strong>.</p>
+<p>Ein Artikel kann Stücke mit und ohne Seriennummer haben. Administratoren und Manager tragen die Nummern ein und ändern sie.</p>
+
+${g.part(null, 'Seriennummern eintragen')}
+${g.steps([
+    html`Den Artikel öffnen und auf ${g.w('Edit')} klicken.`,
+    html`In das Feld ${g.w('Serial numbers')} unter der Menge klicken.`,
+    html`Eine Nummer nach der anderen scannen. Oder eine Nummer eintippen und <kbd>Enter</kbd> drücken. Jede Nummer wird sofort gespeichert.`,
+])}
+<p>Manchmal stellt die App eine Frage. Weitere Scans warten, bis sie beantwortet ist:</p>
+<ul>
+    <li><strong>Mehr Nummern als Stücke:</strong> ${g.w('Raise the quantity')} fügt ein Stück hinzu, ${g.w('Do not add')} lässt die Nummer weg. Nach dem Erhöhen fragt die App nicht mehr, bis das Fenster geschlossen wird.</li>
+    <li><strong>Der Code des Produkts</strong> (EAN oder UPC): Er ist auf jedem Stück gleich und selten die Seriennummer. ${g.w('Add anyway')} nimmt ihn dennoch als Seriennummer.</li>
+</ul>
+<p>Sind Stücke ohne Nummer unterwegs, erscheinen unter der neuen Nummer Schaltflächen. Das Scannen kann weitergehen. Wählen, welches Stück es ist, zum Beispiel ${g.w('This is the one from {0}', 'Anna Berger')}, ${g.w('It was in check at {0}', 'Werkbank')} oder ${g.w('It was on the shelf')}.</p>
+<p>Eine Nummer, die nicht übernommen werden kann, bleibt mit dem Grund unter dem Feld stehen.</p>
+<p>${g.w('Print labels')} über den Nummern öffnet den ${g.see('labels', g.w('Barcode Sheet'))} für alle Stücke des Artikels. Die Schaltfläche ist da, solange die Module ${g.w('Reports')} und ${g.w('Labels')} eingeschaltet sind. Neue Artikel können ihre Nummern auch in ${g.see('csv', 'einer CSV-Datei')} mitbringen.</p>
+
+${g.part(null, 'Eine Nummer korrigieren oder entfernen')}
+<p>Der Stift neben einer Nummer korrigiert sie. Der Verlauf des Stücks bleibt. Das Kreuz entfernt die Nummer, solange das Stück auf Lager ist, und fragt, was mit ihm geschehen ist:</p>
+<ul>
+    <li>${g.w('Piece is gone (quantity -1)')} senkt die Menge um eins.</li>
+    <li>${g.w('Only remove the number')} behält die Menge. Das Stück hat dann keine Nummer.</li>
+</ul>
+<p>Wird dieselbe Nummer später wieder eingetragen, ist das Stück mit seinem Verlauf zurück.</p>
+
+${g.part(null, 'Mit einem einzelnen Stück arbeiten')}
+<p>Statt der SKU die Seriennummer scannen. Das geht im Feld oben, im Scan-Fenster, auf dem ${g.see('terminal', g.w('Terminal'))} und unter ${g.see('scan-several')}. Die Karte des Stücks zeigt, wo es ist, wer es hat und seinen ${g.w('Checkout History')}. Dort lässt es sich ausleihen und zurückgeben. Nach der Seriennummer ein Etikett scannen und auf die Schaltfläche klicken: So bekommt das Stück einen ${g.see('location-labels', 'eigenen Lagerort')} oder kommt ${g.see('check-places', 'in Prüfung')}. Administratoren und Manager können es auch als verloren oder gefunden melden.</p>
+<p>Im geöffneten Artikel stehen alle Seriennummern mit ihrem Zustand. ${g.w('Check Out')} neben einem freien Stück übernimmt es in das Formular.</p>
+<p>Hat jedes Stück auf Lager eine Nummer, reicht die SKU zum Ausleihen nicht. Dann die Seriennummer scannen oder aus der Liste wählen.</p>
+<p>Wurde ein Stück ohne Nummer verloren, können Administratoren und Manager später angeben, welches es war. Den Artikel öffnen, das Stück unter ${g.w('Which piece is it?')} wählen und auf ${g.w('Save')} klicken.</p>`,
+    },
+};

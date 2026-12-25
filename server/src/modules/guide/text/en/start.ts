@@ -5,69 +5,88 @@ import type { ChapterText } from '../../parts.ts';
 export const start: ChapterText<'start'> = {
     title: 'First steps',
     'first-login': {
-        title: 'First Login',
+        title: 'First sign-in',
         body: (g) => html`
-<p>Open <strong>http://&lt;your-server-ip&gt;:5050</strong> in a browser. You will see a one-time setup page - create your admin username and password (minimum 8 characters) and choose the time zone. This page disappears permanently once an account is created.</p>
-<p>All pages show times in the zone set under ${g.path('Settings', 'General', 'Time Zone')}, so set it to the zone of your location. If none is set, everybody sees the times of their own device.</p>
-<p>To share access with your team, create additional user accounts in ${g.path('Settings', 'Users')}.</p>
-<p>On the sign-in page, ${g.w('Stay signed in on this device')} keeps you signed in for 30 days from the last use, also after closing the browser or the app. Leave it off on a shared device: then the sign-in ends when the browser is closed, or after 8 hours without use. Signing out ends the sign-in on this device. A new password, a suspended account or a changed role ends the sign-in on all other devices at once; the device where the change was made stays signed in. To end the sign-in on a lost device, change the password. After 5 failed sign-ins for one account from one network address within 15 minutes, the sign-in page asks to wait 15 minutes before that account can be tried again from there, also with the right password; it says how long. The account itself is never locked: other addresses, and a browser that has signed in to the account before, can still sign in. A new password set through the emailed link ends the wait at once.</p>`,
+<p>The first visit creates the account of the first admin. After that, everybody signs in with an account of their own.</p>
+
+${g.part(null, 'Set up the app')}
+${g.steps([
+    html`Open <strong>http://&lt;your-server-ip&gt;:5050</strong> in a browser. The page ${g.w('Welcome to ItemLogistics')} opens.`,
+    'Enter a username with at least 3 characters and a password with at least 8. Name and email address are optional.',
+    html`Choose the ${g.w('Time Zone')} of the place where the items are. All pages then show times in this zone.`,
+    html`Click ${g.w('Create Admin Account')}.`,
+])}
+<p>This page appears only once. An admin can change the time zone later under ${g.path('Settings', 'General', 'Time Zone')}.</p>
+
+${g.part(null, 'Accounts for the others')}
+<p>Under ${g.path('Settings', 'Users')} an admin creates more accounts with ${g.w('Add User')}. What each role may do is listed under ${g.see('roles')}.</p>
+
+${g.part(null, 'Sign in')}
+<p>Enter username and password, then click ${g.w('Sign In')}. The link below the form changes the language.</p>
+<ul>
+    <li><strong>On your own device:</strong> tick ${g.w('Stay signed in on this device')}. The sign-in then ends only after 30 days without use.</li>
+    <li><strong>On a shared device:</strong> leave it off. The sign-in then ends when the browser is closed, or after 8 hours without use.</li>
+    <li><strong>Lost device:</strong> change the password. This ends the sign-in on all other devices.</li>
+</ul>
+<p>After 5 wrong passwords within 15 minutes, wait 15 minutes. Until then not even the right password works. The page says how long to wait. How to get a new password is described under ${g.see('password-reset')}.</p>`,
     },
     'phone-app': {
         title: 'Use it as an app on the phone or tablet',
         body: (g) => html`
-<p>ItemLogistics can be installed on iPhones, iPads and Android phones and tablets, without an app store. The installed app opens with its own icon and without the address bar of the browser. It is the same ItemLogistics: everything stays on your server.</p>
+<p>ItemLogistics can be installed on phones and tablets, without an app store. It then has its own icon and opens without the address bar of the browser. All data stays on your server.</p>
 
 ${g.part(null, 'HTTPS is needed')}
-<p>Phones and tablets install apps and open the camera only from a secure address that starts with <code>https://</code>. A plain <code>http://</code> address in the local network works in the browser, but cannot be installed, and ${g.w('Install as app')} says so. Two ways give the app an https address:</p>
+<p>Phones and tablets install apps and open the camera only from an address that starts with <code>https://</code>. With <code>http://</code> the pages work, but ${g.w('Install as app')} only says what is missing. An admin has two ways to set up HTTPS:</p>
 <ul>
     <li>${g.see('remote-access', 'A reverse proxy')} in front of the server, which holds the certificate</li>
-    <li>${g.see('custom-https')} with your own domain, for example with a free certificate from Let's Encrypt, or on a server without internet with its own local certificate authority</li>
+    <li>${g.see('custom-https')}, with a certificate in ItemLogistics itself</li>
 </ul>
 
 ${g.part(null, 'Install it')}
-<p>Open ItemLogistics on the phone or tablet, sign in, then open ${g.w('Menu')} (at the bottom right; on a wide screen the person icon at the top right) and choose ${g.w('Install as app')}.</p>
+${g.steps([
+    'Open ItemLogistics on the phone or tablet and sign in.',
+    html`Tap ${g.w('Menu')} at the bottom right. On a wide screen, tap the person icon at the top right.`,
+    html`Tap ${g.w('Install as app')}.`,
+    'Follow the dialog for your device:',
+])}
 <ul>
-    <li><strong>Android</strong> (Chrome, also Edge and Samsung Internet): the phone asks right away. Tap ${g.w('Install')}. The app appears on the home screen.</li>
-    <li><strong>iPhone and iPad</strong> (Safari): a short dialog shows the two steps. Tap <strong>Share</strong> (on newer iPhones it is in the <strong>⋯</strong> menu of Safari), choose <strong>Add to Home Screen</strong>, then ${g.w('Add')}.</li>
-    <li><strong>On a computer</strong>: the dialog shows a QR code of the page. Scan it with the camera of the phone to open ItemLogistics there, then install it on the phone. Chrome and Edge can also install it on the computer.</li>
+    <li><strong>Android:</strong> the phone asks right away. Tap ${g.w('Install')}.</li>
+    <li><strong>iPhone and iPad (Safari):</strong> tap <strong>Share</strong>, choose <strong>Add to Home Screen</strong>, then ${g.w('Add')}. On newer iPhones, Share is in the <strong>⋯</strong> menu.</li>
+    <li><strong>Computer:</strong> the dialog shows a QR code. Scan it with the camera of the phone and install the app there. In Chrome and Edge, ${g.w('Install')} installs the app on the computer itself.</li>
 </ul>
-<p>In the installed app the entry is not shown. On Android phones with Google Play, a long press on the icon offers ${g.w('Scan')}, ${g.w('Terminal')} and ${g.w('Inventory')} (Terminal only for users who may use it). The ${g.see('terminal', g.w('Terminal'))} can be installed as an app of its own for a tablet at the counter: open it, then use <strong>Add to Home Screen</strong> or <strong>Install app</strong> from the menu of the browser.</p>
-<p>The name and the shortcuts of the app follow the language chosen in ItemLogistics. The phone takes a new language over when it checks the app again, which can take a day.</p>
-<p>To stay signed in after closing the app, tick ${g.w('Stay signed in on this device')} when signing in (see ${g.see('first-login')}).</p>
+<p>In the installed app this entry is gone. The ${g.see('terminal', g.w('Terminal'))} can be installed as an app of its own: open it on the tablet, then use the menu of the browser.</p>
+<p>On Android, a long press on the icon offers ${g.w('Scan')}, ${g.w('Terminal')} and ${g.w('Inventory')}. Viewers do not get the ${g.w('Terminal')}.</p>
 
 ${g.part(null, 'Without a network')}
-<p>When the server cannot be reached, the app shows its own page ${g.w('No connection')}. It continues by itself as soon as the connection is back.</p>
-<p><strong>Nothing is booked offline.</strong> A checkout, return or other booking that cannot be sent says so, and what was typed stays on the screen: send it again when the connection is back. If the connection breaks while a booking is on its way, the app cannot know whether the server saved it. It then says <strong>No answer from the server</strong> and, where it can, shows the item as it is now: check it before sending again. Bookings are never kept to be sent later, because two people could otherwise take the same item and the stock would be wrong.</p>
-<p>After an update of ItemLogistics the app uses the new version the next time a page is opened. There is nothing to clear by hand.</p>
+<p>If the server cannot be reached, the page ${g.w('No connection')} appears. The app continues by itself once the connection is back.</p>
+${g.warn(html`<strong>Nothing is booked offline.</strong> If a booking cannot be sent, the app says so and keeps what you typed. Send it again when the connection is back. If the app says that there was no answer from the server, look at the item first: the booking may have been saved.`)}
 
 ${g.part(null, 'Supported versions')}
 <p>Supported is every version that still gets security updates from Apple or Google. As of December 2026:</p>
-${g.table(['', 'Supported from', 'Oldest devices'], [
+${g.table(['Device', 'Supported from', 'Oldest devices'], [
     ['iPhone', 'iOS 18', 'iPhone XS, XR'],
     ['iPad', 'iPadOS 18', 'iPad 7th generation, Air 3, mini 5'],
     ['Android phones and tablets', 'Android 14', 'depends on the maker'],
 ])}
-<ul>
-    <li>The browser is Safari on iPhone and iPad, and the current Chrome on Android. Samsung Internet and Edge should work too, because they use the same technology.</li>
-    <li>Older devices are not locked out. Chrome still runs on Android 10 and newer, so the app will probably work there, but it is not tested.</li>
-    <li>When Apple or Google drop a version, ItemLogistics drops it too.</li>
-</ul>`,
+<p>Use Safari on iPhone and iPad, and the current Chrome on Android. Samsung Internet and Edge should work too. Older devices are not locked out, but they are not tested.</p>`,
     },
     'my-account': {
-        title: 'My Account',
+        title: 'My account',
         body: (g) => html`
-<p>Click the person icon in the top navigation bar and choose ${g.w('My Account')}. The page is open to every role.</p>
+<p>Here each user sets what applies only to their own account. Open it with the person icon at the top right and ${g.w('My Account')}. On a phone it is under ${g.w('Menu')}.</p>
 <ul>
-    <li><strong>My emails:</strong> a switch for each kind of email an admin has turned on for your role. Turn off what you do not want and click ${g.w('Save')}. It changes only your own emails. An address that is also listed under ${g.w('More addresses')} gets all emails, so there are no switches for it. If no email address is stored for your account, an admin can add it.</li>
-    <li><strong>Password:</strong> ${g.w('Change Password')} leads to the form for a new password. For Staff, an admin sets a new password.</li>
-</ul>`,
+    <li>${g.w('My emails')}: turn off the emails you do not want, then click ${g.w('Save')}. Only the kinds that an admin has turned on are listed. If your account has no email address, an admin can add it.</li>
+    <li>${g.w('Accent colour')}: choose one of seven colours for buttons and links, then click ${g.w('Save')}. The colour applies on every device where you sign in.</li>
+    <li>${g.w('Password')}: ${g.w('Change Password')} leads to the form for a new password. Staff ask an admin for a new one.</li>
+</ul>
+<p>An address that is listed under ${g.w('More addresses')} gets all emails. There are no switches for it.</p>
+<p>To change the language, click the person icon and then the name of the other language. On a phone it is under ${g.w('Menu')}, on the ${g.see('terminal', g.w('Terminal'))} below your name.</p>`,
     },
     'dark-mode': {
-        title: 'Dark Mode',
+        title: 'Light and dark',
         body: (g) => html`
-<p>ItemLogistics includes a built-in dark theme. Click the <strong>moon icon</strong> in the top navigation bar to switch to dark mode. Click the <strong>sun icon</strong> to return to light mode.</p>
-<p>If your operating system is set to dark mode and you have not chosen a preference in the app, the app (including the login page) will automatically follow your system setting.</p>
-<p>Your preference is remembered per device and persists across sessions. Changing the theme on one device does not affect other devices or other users.</p>
-${g.note('Dark mode applies to the full app UI including panels, tables, cards, and forms. It does not affect printed reports - those always print in light mode.')}`,
+<p>The app can be shown light or dark. Click the person icon at the top right, then ${g.w('Toggle theme')}. On a phone it is under ${g.w('Menu')}, on the ${g.see('terminal', g.w('Terminal'))} it is the button with the moon or the sun.</p>
+<p>The choice applies only to this device and is kept there. Without a choice the app is light, also when the device itself is set to dark.</p>
+<p>Printed pages are always light.</p>`,
     },
 };
