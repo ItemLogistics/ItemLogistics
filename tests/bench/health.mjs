@@ -3,8 +3,8 @@
 //   1. 20 pages are loaded at once, ten times: the dashboard, the lists, the reports
 //   2. a backup of at least BENCH_BACKUP_MB (default 100) of its own database is made, sent to the restore of Settings, checked and
 //      put in place
-// Exits 1 when an answer of /health was not 200 or took longer than 1 s, or when a page or the restore failed. run.sh runs it last:
-// afterwards the server has the restored database, and every sign-in of before has ended.
+// Exits 1 when an answer of /health was not 200 or took longer than 1 s, or when a page or the restore failed. Afterwards the
+// server has the restored database, and every sign-in of before has ended: in run.sh only audit.mjs comes after it, which signs in anew.
 import { DatabaseSync } from 'node:sqlite';
 import { fork } from 'node:child_process';
 import { readFileSync, rmSync, statSync } from 'node:fs';

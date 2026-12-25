@@ -1,6 +1,7 @@
 // Who made a change, and from where, as an entry of the audit history says it (#236). Every write of the app names it
 // (lib/db-access.ts write), so a new route that does not say who changes the data does not compile.
 import type { Context } from 'hono';
+import type { Db } from '../db/sqlite.ts';
 import { SITE_HEADER, user } from '../visitor.ts';
 
 export type Origin = 'page' | 'terminal' | 'api' | 'cli' | 'server';
@@ -13,6 +14,9 @@ export interface Who {
     /** The key of the public API that was used */
     readonly key?: { readonly id: number; readonly name: string };
 }
+
+/** Who makes a change, or what reads it once the change is made, in the same transaction. */
+export type Writer = Who | ((db: Db) => Who);
 
 /** What the server does by itself. */
 export const SERVER: Who = { id: null, username: null, origin: 'server' };

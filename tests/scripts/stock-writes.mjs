@@ -66,14 +66,13 @@ const quotedName = name => String.raw`(?:\\?"${name}\\?"|\[${name}\]|\\?\x60${na
 // ends at a line break only (SQLite reads \r as part of it), real or written \n; \\ and a line continuation do not end it.
 const space = String.raw`(?:\s|\\[nrt])`;
 const gap = String.raw`(?:${space}|/\*[\s\S]*?\*/|--(?:[^\n\\]|\\[^n])*(?:\n|\\n))+`;
-// A write and its table: a stock table (group 2), or a table from code (group 3): ${...} in a template, or the string
+// A write and its table: one of those asked for (group 2), or a table from code (group 3): ${...} in a template, or the string
 // ends and + joins the table on ('UPDATE ' + t, 'DELETE FROM "' + t + '"')
-const nodeWrite = new RegExp(String.raw`\b(UPDATE(?:${gap}OR${gap}\w+)?|INSERT(?:${gap}OR${gap}\w+)?${gap}INTO|REPLACE${gap}INTO|DELETE${gap}FROM)`
-    + String.raw`(?:${gap}(?:${quotedName(String.raw`\w+`)}\s*\.\s*)?(?:(${quotedName(`(?:${stockTables.join('|')})`)})|(\$\{))`
+const writeTo = tables => new RegExp(String.raw`\b(UPDATE(?:${gap}OR${gap}\w+)?|INSERT(?:${gap}OR${gap}\w+)?${gap}INTO|REPLACE${gap}INTO|DELETE${gap}FROM)`
+    + String.raw`(?:${gap}(?:${quotedName(String.raw`\w+`)}\s*\.\s*)?(?:(${quotedName(`(?:${tables.join('|')})`)})|(\$\{))`
     + String.raw`|(?:${gap})?(["[\x60]?['"\x60]\s*\+))`, 'gi');
 // The rest of an UPDATE up to its SET (after the table, an alias may come)
 const setAfter = new RegExp(String.raw`^(?:\$\{[^}]*\}|(?!${space})[^\s])*${space}+SET${space}+`, 'i');
-const stockTableNamed = new Map(stockTables.map(t => [t.toLowerCase(), t]));
 
 // The columns of the SET clause that starts at `from`, inside the string or template literal span [start, end, quote]
 // of blankTsComments: up to WHERE or ; or the end of the literal, split at the commas outside parentheses, SQL strings
@@ -144,10 +143,10 @@ function booked(file, code, at) {
     return start !== undefined && takesChange.test(code.slice(start, at));
 }
 
-// Every write of Node to a stock table: { key, file, line, table, write, booked }. Several places of a file with one key
-// are reported once, at the first that is not booked, else at the first.
-export function findNodeStockWrites(root) {
-    const found = new Map();
+// Every write of Node to a stock table, or to one of the tables given (audit-writes.mjs): { key, file, line, table, write,
+// booked }. Several places of a file with one key are reported once, at the first that is not booked, else at the first.
+export function findNodeStockWrites(root, tables = stockTables) {
+    const found = new Map(), named = new Map(tables.map(t => [t.toLowerCase(), t])), nodeWrite = writeTo(tables);
     const walk = dir => {
         for (const entry of readdirSync(dir, { withFileTypes: true })) {
             const path = join(dir, entry.name);
@@ -162,7 +161,7 @@ export function findNodeStockWrites(root) {
                 // after it (a statement needs one). Every other dynamic write counts in any letter case.
                 if (m[2] === undefined && keyword === 'UPDATE' && m[1] !== m[1].toUpperCase()
                     && !/(?<![.\w$])set\s/i.test(code.slice(m.index + m[0].length, m.index + m[0].length + 300))) continue;
-                const table = m[2] === undefined ? '<dynamic>' : stockTableNamed.get(m[2].replace(/[\\"[\]\x60]/g, '').toLowerCase());
+                const table = m[2] === undefined ? '<dynamic>' : named.get(m[2].replace(/[\\"[\]\x60]/g, '').toLowerCase());
                 const after = code.slice(m.index + m[0].length).match(setAfter);
                 const set = m.index + m[0].length + (after?.[0].length ?? 0);
                 // The innermost string or template literal the SET clause starts in

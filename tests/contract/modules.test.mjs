@@ -52,7 +52,8 @@ test('modules.json lists every file of Node that checks a module, and only those
     for (const m of modules)
         assert.deepEqual(m.node, found[m.module] ?? [],
             `${m.module}: the files under server/src that check it changed; list them in modules.json ("node") and give their routes a case (modules.md)`);
-    assert.deepEqual(Object.keys(found).filter(k => !MODULES.includes(k)), [], 'checks of modules the app does not have');
+    // The switch of the audit history (#236) is read already, but no page offers it yet: with its module this line goes
+    assert.deepEqual(Object.entries(found).filter(([k]) => !MODULES.includes(k)), [['audit', ['audit/record.ts']]], 'checks of modules the app does not have');
     assert.deepEqual(unread, Object.fromEntries(Object.entries(HELPERS).map(([file, h]) => [file, h.unread])),
         'checks that do not name their module: write the key as text, or add the place and its helper to HELPERS of lib/node-module-checks.mjs');
 });

@@ -15,6 +15,7 @@
 // and no push (the item never runs low, and a consume pushes nothing else). The sender runs at the installed pace
 // (run.sh sets ITEMLOGISTICS_NODE_NOTIFY_MS=1000): a target that stays up sends its
 // rows one after the other, so the last webhook follows the last booking within about a tick and the 60 answers.
+// The audit history is on (#236): after the rounds it must have an entry for each consume of the app.
 // With SIGNINS=n (#65 step 8h) each round also signs in through the sign-in page while the bookings run: n sign-ins one
 // after the other and 10 at once, spread over the 5 accounts seed adds, 2 each at once (every request comes from
 // 127.0.0.1, and tries in flight count toward the 5 of the sign-in brake per address and account). Node writes each
@@ -110,8 +111,8 @@ function seed(dir) {
     run(db, 'BEGIN');
     db.prepare(`INSERT INTO ApiKeys (Name, KeyHash, Prefix, Enabled, CreatedAt) VALUES ('race', ?, ?, 1, ?)`)
         .run(createHash('sha256').update(API_KEY).digest('hex'), API_KEY.slice(0, 8), now);
-    db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.api.enabled', 'true', ?)
-        ON CONFLICT (Key) DO UPDATE SET Value = 'true'`).run(now);
+    for (const key of ['module.api.enabled', 'module.audit.enabled']) db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, 'true', ?)
+        ON CONFLICT (Key) DO UPDATE SET Value = 'true'`).run(key, now);
     db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
         CreatedAt, UpdatedAt, CreatedByUserId, ItemType) VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, 0)`).run(ITEM, START, now, now, admin?.Id ?? 1);
     seedDrill(db, now, admin?.Id ?? 1);
@@ -178,6 +179,19 @@ async function setupDuringBookings(file, baseUrl, id, bookings, workers) {
     console.log(`setup: ${res.status} after ${took.toFixed(0)} ms while Node booked ${okNode} times (${ms(node.map(r => r.ms))})`
         + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
     return problems.length === 0;
+}
+
+// The audit history (#236) has one entry for each consume of the app, and some of the checkouts of the app and of the second process,
+// which the counts of the rounds have already compared; run.sh checks its chain after the restores
+function historyComplete(file) {
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const count = (sql, ...values) => db.prepare(`SELECT count(*) AS n FROM ${sql}`).get(...values).n;
+    const consumed = count("StockMovements WHERE Username = 'api:race'"), entries = count("AuditEntries WHERE ApiKeyName = 'race' AND Action = 'Consume'");
+    const others = ['page', 'server'].map(origin => count('AuditEntries WHERE Origin = ?', origin));
+    db.close();
+    const ok = consumed > 0 && consumed === entries && others.every(n => n > 0);
+    console.log(`history: ${entries} entries for ${consumed} consumes of the app, ${others[0]} of the pages, ${others[1]} of the second process${ok ? ' ok' : '\n  FAIL changes without an entry'}`);
+    return ok;
 }
 
 const quantile = (list, q) => list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(q * list.length))] : 0;
@@ -401,6 +415,7 @@ async function race(dir, baseUrl) {
     if (mostScanSaves < 10) { console.log(`FAIL the second process hardly saved during the scanned lists (at most ${mostScanSaves} saves in a round)`); failed = true; }
     if (mostKitSaves < 10) { console.log(`FAIL the second process hardly saved during the kits (at most ${mostKitSaves} saves in a round)`); failed = true; }
     if (mostTurns < 4) { console.log(`FAIL the two sides never overlapped (at most ${mostTurns} turns in a round)`); failed = true; }
+    if (!historyComplete(file)) failed = true;
     for (let n = 1; n <= 3; n++) if (!await restoreUnderLoad(file, baseUrl, admin, n)) failed = true;
     deliveries.close();
     if (repeatedRequests()) console.log(`the computer stood still: ${repeatedRequests()} requests or saves refused as too late were sent again`);
