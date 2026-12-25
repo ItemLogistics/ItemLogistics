@@ -10,7 +10,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync,
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
-import { forServiceUser, makeDatabase, runuserStub, settingsOf } from './cert-helpers.ts';
+import { forServiceUser, makeDatabase, runuserStub, settingsOf, systemdRunStub } from './cert-helpers.ts';
 import { freePort } from './helpers.ts';
 import { newKey, workFolder } from './update-helpers.ts';
 
@@ -125,6 +125,8 @@ test('the bundle switches a certificate in (runuser, server.mjs https use-local)
     symlinkSync('releases/27.0101.1200-il', join(root, 'opt/itemlogistics/current'));
     makeDatabase(join(data, 'inventory.db'), { 'https.enabled': 'false' });
     writeFileSync(join(root, 'usr/sbin/runuser'), runuserStub(), { mode: 0o755 });
+    writeFileSync(join(root, 'usr/bin/systemd-run'), systemdRunStub(), { mode: 0o755 });
+    symlinkSync('/usr/bin/env', join(root, 'usr/bin/env'));
     forServiceUser(data);
     const port = await freePort();
     const app = join(root, 'app.mjs');

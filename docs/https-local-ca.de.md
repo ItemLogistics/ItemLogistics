@@ -8,8 +8,9 @@ lässt sich auch ein Firmenzertifikat importieren. Jeder Befehl läuft als root.
 und die Tests; der Entwurf steht in [offline-updates.md](offline-updates.md), Abschnitt 7.
 
 **Stand:** gebaut und gegen Platzhalter für systemd und die App getestet (der echte HTTPS-Modus der App in
-`https-smoke.sh`). Offen sind ein Test unter echtem systemd (Container oder VM) und der Gerätetest; die Schritte für die
-Geräte am Ende sind noch nicht bestätigt.
+`https-smoke.sh`). Der Wechsel und die Erneuerung sind auch unter echtem systemd in
+virtuellen Maschinen getestet ([linux-tests.md](linux-tests.md)). Offen ist der Gerätetest; die Schritte für die Geräte
+am Ende sind noch nicht bestätigt.
 
 ## Schnellstart
 
@@ -73,8 +74,8 @@ sind englisch.
 - **`rollover`** legt die nächste CA neben der aktuellen an, **`rollover --activate`** lässt sie ausstellen (unten).
 - **`status`** zeigt die CA (und eine wartende neue), das zuletzt ausgestellte und das von der App ausgelieferte
   Zertifikat. Warnungen auf stderr: weniger als zwei Jahre Laufzeit der CA („plan the CA change“) oder weniger als
-  90 Tage; weniger als 30 Tage für das ausgelieferte Zertifikat; eine fehlgeschlagene Erneuerung; eine Serveruhr vor
-  dem Start der CA oder mehr als eine Stunde hinter dem letzten Lauf. Dieselben Zeilen zeigt
+  90 Tage; weniger als 30 Tage für das ausgelieferte Zertifikat (nicht, solange es nach den Einstellungen unbenutzt
+  ist, siehe unten); eine fehlgeschlagene Erneuerung; eine Serveruhr vor dem Start der CA oder mehr als eine Stunde hinter dem letzten Lauf. Dieselben Zeilen zeigt
   `itemlogistics-update status` (`https:` und `WARNING:`), und `status.json` enthält sie unter `certificates`. Beide
   Statusbefehle geben nur aus; `status.json` schreiben unter der Aktualisierungssperre jeder Aktualisierungslauf sowie
   `use`, `import`, `renew-if-due` und `rollover`, damit kein Zertifikatsbefehl das Ergebnis einer Aktualisierung
@@ -115,13 +116,25 @@ Zufall; `Persistent=true` holt eine verpasste Nacht nach (dann womöglich am Tag
 
 - überspringt (Exit 0), solange eine Aktualisierung läuft oder offen ist; die nächste Nacht versucht es wieder;
 - erneuert nur ein ausgeliefertes Zertifikat, das die lokale CA ausgestellt hat; ein importiertes wird nur beobachtet;
-- erneuert, wenn weniger als 60 Tage bleiben oder neue Namen in `ca/request.json` warten: neues Zertifikat für
-  397 Tage, dann der Wechsel. Die App startet also etwa alle 11 Monate einmal neu, nachts;
+- erneuert, wenn weniger als 60 Tage bleiben: neues Zertifikat mit denselben Namen für 397 Tage, dann der Wechsel. Die
+  App startet also etwa alle 11 Monate einmal neu, nachts;
+- hält sich an die Einstellungen der App: Ist HTTPS dort aus oder auf Let's Encrypt gestellt, ändert er nichts, Exit 0
+  („nothing to renew: HTTPS is off in the settings“). Er fragt nur, wenn eine Erneuerung fällig ist, und bevor er etwas
+  ausstellt, mit `server.mjs https status --data <Daten>` (eine JSON-Zeile: an oder aus, Modus, Port, nie das Passwort).
+  Weil die App dabei läuft, läuft der Befehl als Dienstbenutzer in einer eigenen Unit (`systemd-run --wait`) mit den
+  Regeln der Unit der App, ohne Capabilities, mit leerer Umgebung und ganz ohne Netzwerk; kein Prozess davon ist
+  übrig, wenn die Erneuerung weitergeht. `systemd-run` braucht den Systembus (Paket `dbus`, das Debian und Ubuntu mit
+  systemd installieren). Eine Version ohne diesen Befehl erneuert wie bisher; Einstellungen, die sich nicht lesen lassen
+  (eine gesperrte Datenbank), sind eine gescheiterte Erneuerung;
+- solange er HTTPS jede Nacht aus oder auf Let's Encrypt vorfindet, warnt `status` nicht vor dem Ende des unbenutzten
+  Zertifikats und schreibt „not in use“ dazu. Nach drei Tagen ohne eine solche Nacht ist die Warnung wieder da. Benutzt
+  HTTPS das Zertifikat wieder, erneuert es die nächste Nacht oder sofort `sudo itemlogistics-cert renew-if-due`;
 - erneuert nicht, wenn das ausgelieferte Zertifikat schon mit der CA endet (ein Zertifikat gilt nie länger als seine
   CA; ein neues würde die App nur jede Nacht neu starten): vermerkt „the CA ends on <Datum>: renewal cannot extend the
   certificate“, womit `status` warnt, Exit 0. Abhilfe: `rollover`, dann `rollover --activate`;
-- vermerkt einen Fehler in `ca/state.json`; `status` warnt damit, bis eine Erneuerung gelingt. Eine `request.json`, die
-  kein JSON ist, scheitert genauso: korrigieren oder löschen.
+- vermerkt einen Fehler in `ca/state.json` und versucht es in der nächsten Nacht wieder; `status` warnt damit, bis der
+  Fehler vorbei ist: nach einer Erneuerung, einem `use`, `import` oder `rollover --activate`, die gelungen sind, oder
+  sobald nachts nichts zu erneuern ist.
 
 Der Dienst darf 45 Minuten laufen (der Start der App und auf dem Rückweg die Prüfung von `/health` dauern je bis zu
 15). Prüfen: `systemctl list-timers itemlogistics-cert-renew.timer` und `journalctl -u itemlogistics-cert-renew`.
@@ -158,7 +171,7 @@ lesen nur.
 ## Dateien und Sicherungen
 
 `/var/lib/itemlogistics-update/ca/` (root, 0700): `ca.key`, `ca.crt`, `ca.pem`, `ca.json` der CA 1, `state.json`,
-`ca-<n>/` für CA n eines Rollovers, `issued/<Seriennummer>/` je Zertifikat, `request.json` für gewünschte Namen. Im
+`ca-<n>/` für CA n eines Rollovers, `issued/<Seriennummer>/` je Zertifikat. Im
 Datenordner `/var/lib/itemlogistics`: `https.pfx` (was die App ausliefert), `https.pfx.prev` (das vorige) und `ca.crt`
 (die CA, die die App den Geräten anbietet).
 

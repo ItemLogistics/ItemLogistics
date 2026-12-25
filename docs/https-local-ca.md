@@ -7,8 +7,9 @@ imported instead. The design is in [offline-updates.md](offline-updates.md), sec
 as root. German: [https-local-ca.de.md](https-local-ca.de.md).
 
 **State:** built and tested against stand-ins for systemd and the app (and the app's real HTTPS mode in
-`https-smoke.sh`). Still open: a test under a real systemd (container or VM) and the device test; the steps for the
-client devices at the end are not confirmed yet.
+`https-smoke.sh`), the switch and the renewal also under a real systemd in virtual machines
+([linux-tests.md](linux-tests.md)). Still open: the device test; the steps for the client devices at the end are not
+confirmed yet.
 
 ## Quick start
 
@@ -82,7 +83,7 @@ nothing; a failed switch says how its way back went. The wrapper `/usr/local/sbi
 - **`status`** shows the CA (and a waiting new one), the last issued certificate and the certificate the app serves
   (from `https.pfx`: local CA with serial, or imported, with its end and days left). Warnings go to stderr: the CA
   has under two years left ("plan the CA change") or under 90 days; the served (or, without one, the last issued)
-  certificate has under 30 days left; the last renewal failed; the server clock is before the CA's start or more than
+  certificate has under 30 days left (not while the settings leave it unused, see below); the last renewal failed; the server clock is before the CA's start or more than
   an hour behind the tool's last run. The same lines appear in `itemlogistics-update status` (`https:` and `WARNING:`)
   and as `certificates` in `/var/lib/itemlogistics-update/status.json`. Warnings do not change the exit code. Both
   status commands only print; `status.json` is written under the update lock, by every update run and by `use`,
@@ -134,14 +135,24 @@ localhost only). It:
   the lock; the next night tries again;
 - renews only a served certificate the local CA issued (its issuer and signature checked against every local CA);
   an imported or other certificate is only watched;
-- renews when under 60 days are left, or when new names wait in `ca/request.json` (`{"dns": [...], "ips": [...]}`,
-  written by the web page of PH2; removed after the switch): issue with the served names (or the requested ones) for
-  397 days, then the switch. So the app restarts about every 11 months, at night;
+- renews when under 60 days are left: issue with the served names for 397 days, then the switch. So the app restarts
+  about every 11 months, at night;
+- keeps to the app's settings: with HTTPS off, or on Let's Encrypt, it changes nothing and exits 0 ("nothing to renew:
+  HTTPS is off in the settings"). It asks only when a renewal is due, before it issues anything, with
+  `server.mjs https status --data <data>` (one JSON line: on or off, the mode, the port, never the password). The app
+  runs meanwhile, so the command runs as the service user in a unit of its own (`systemd-run --wait`) with the rules of
+  the app's unit, without capabilities, with an empty environment and without any network; no process of it is left when
+  the renewal goes on. `systemd-run` needs the system bus (package `dbus`, which Debian and Ubuntu install with systemd).
+  A release without the command renews as before; settings that cannot be read (a locked database) are a failed renewal;
+- while it finds HTTPS off or on Let's Encrypt each night, `status` does not warn about the end of the unused
+  certificate and says "not in use" beside it. After three days without such a night the warning is back. Once HTTPS
+  uses the certificate again, the next night renews it, or `sudo itemlogistics-cert renew-if-due` at once;
 - does not renew when the served certificate already ends with the CA (a certificate never outlives its CA, so a new
   one would only restart the app every night): it records "the CA ends on <date>: renewal cannot extend the
   certificate", which `status` warns with, and exits 0. `rollover`, then `rollover --activate` ends that;
-- on failure records it in `ca/state.json`; `status` warns with the message until a renewal succeeds. A refused
-  request (names outside the CA) or a `request.json` that is no JSON fails the same way: fix or delete it.
+- on failure records it in `ca/state.json` and tries again the next night; `status` warns with the message until the
+  failure is over: after a renewal, `use`, `import` or `rollover --activate` that worked, or once a night finds nothing
+  to renew.
 
 Check it with `systemctl list-timers itemlogistics-cert-renew.timer` and `journalctl -u itemlogistics-cert-renew`.
 
@@ -190,10 +201,9 @@ parent when it is a symbolic link, not owned by root or open to others; it creat
 | `ca.key` | CA 1's private key, PKCS#8 PEM, 0600; written first, so a second `init` stops at it |
 | `ca.crt`, `ca.pem` | CA 1's certificate, DER and PEM |
 | `ca.json` | what `init` was given (site, domains, criticality, serial, fingerprint); written last |
-| `state.json` | last issued serial, last run, the issuing CA (`active`), a waiting one (`next`), a failed renewal |
+| `state.json` | last issued serial, last run, the issuing CA (`active`), a waiting one (`next`), a failed renewal, a certificate that is due but not in use (`notUsed`) |
 | `ca-<n>/` | CA n of a rollover: `ca.key`, `ca.crt`, `ca.pem`, `ca.json` |
 | `issued/<serial>/` | `server.crt`, `server.key`, `https.pfx` of each issue |
-| `request.json` | names asked for (PH2); the next `renew-if-due` uses and removes it |
 
 In the data folder `/var/lib/itemlogistics` (the service user's): `https.pfx` (what the app serves),
 `https.pfx.prev` (the one before the last switch) and `ca.crt` (the CA the app offers the devices).
@@ -287,7 +297,7 @@ SHA-1. An empty password has two forms, and each one that is tried counts.
   stand-in `systemctl` that serves the `.pfx` over TLS; a certificate that is not served or a start that fails puts
   the old `.pfx`, `ca.crt` and settings back; a write that fails (read-only folder) still starts the app; a linked
   `https.pfx` or `ca.crt` is not followed; renewal at 59 days and not at 61 (shifted clock, also as the bundle with
-  `IL_TEST_NOW`), with `request.json`, after a failure, and no nightly restart once it ends with the CA; an
+  `IL_TEST_NOW`), after a failure, not with HTTPS off or on Let's Encrypt (and no warning about the unused certificate), a failure forgotten once it is over, and no nightly restart once it ends with the CA; an
   imported certificate never renewed; rollover and activate; export and `init --from` with wrong, short and different
   passphrases and without a terminal; `install.sh` as the parent; the warnings in `itemlogistics-update status` and
   `status.json`; `ca/` in a backup set and back. `tests/scripts/install.test.mjs`: the prompt, `--https-local`,

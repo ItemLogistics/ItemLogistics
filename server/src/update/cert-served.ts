@@ -7,7 +7,7 @@ import { X509Certificate } from 'node:crypto';
 import { join } from 'node:path';
 import { readPkcs12 } from '../tls/pkcs12-read.ts';
 import { serialOf, validity } from '../tls/x509.ts';
-import { daysLeft } from './cert-args.ts';
+import { DAY, daysLeft } from './cert-args.ts';
 import { issuerAmong, loadAllCas, loadCa, pemBody, type Ca } from './cert-store.ts';
 import { certWarnings } from './cert-warnings.ts';
 import { lstatOrNull, openForReading, readSmall } from './files.ts';
@@ -57,6 +57,12 @@ export const cn = (name: string): string => name.match(/(?:^|\n)CN=([^\n]+)/)?.[
 const subject = (der: Buffer): string => cn(new X509Certificate(der).subject);
 const issuerName = (der: Buffer): string => cn(new X509Certificate(der).issuer);
 
+/**
+ * How long the note of a night counts that the app does not use the certificate. The nightly renewal renews the note, so
+ * an older one means that the renewal does not run, and then the end of the certificate is warned about again.
+ */
+const NOT_USED_DAYS = 3;
+
 export interface CertReport {
     /** The served certificate in one line, or why there is none. */
     readonly served: string;
@@ -81,12 +87,16 @@ export async function certReport(l: Layout, now: Date): Promise<CertReport> {
     let leaf: { notBefore: Date; notAfter: Date } | null = null;
     let leafName: string | undefined;
     let leafAction: string | undefined;
+    let unused = false;
     if (served.kind === 'cert') {
         leaf = validity(served.der);
         const left = daysLeft(now, leaf.notAfter);
         line = `${subject(served.der)}, ${served.issuer ? `local CA${served.issuer.generation > 1 ? ` ${served.issuer.generation}` : ''}, serial `
             + `${serialOf(served.der)}` : `issued by ${issuerName(served.der)} (only watched, never renewed here)`}, valid to `
             + `${leaf.notAfter.toISOString().slice(0, 10)} (${left} days)`;
+        const note = served.issuer ? active?.state.notUsed : null;
+        unused = !!note && Math.abs(now.getTime() - Date.parse(note.at)) <= NOT_USED_DAYS * DAY;
+        if (note && unused) line += `; not in use: ${note.why} (looked at on ${note.at.slice(0, 10)})`;
         leafName = 'the served certificate';
         leafAction = served.issuer
             ? 'the nightly renewal renews it from 60 days left; check: systemctl status itemlogistics-cert-renew.timer'
@@ -101,7 +111,7 @@ export async function certReport(l: Layout, now: Date): Promise<CertReport> {
         if (text) leaf = validity(pemBody(text));
     }
     warnings.push(...certWarnings({
-        now, ca: active ? validity(active.cert) : null, leaf, leafName, leafAction,
+        now, ca: active ? validity(active.cert) : null, leaf: unused ? null : leaf, leafName, leafAction,
         lastSeen: active ? new Date(active.state.lastSeen) : null, renewFailed: active?.state.renewFailed ?? null,
     }));
     return { served: line, warnings, hasCa: active !== null };

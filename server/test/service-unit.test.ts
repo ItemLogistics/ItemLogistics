@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { APP_RULES } from '../src/update/service.ts';
 
 const repo = (path: string): string => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const unit = repo('linux/system/itemlogistics.service');
@@ -50,6 +51,14 @@ test('it differs from the unit of the .NET app only in how the server is started
         '[Service] SuccessExitStatus=SIGKILL',
         '[Service] Environment=UV_THREADPOOL_SIZE=8',
     ]);
+});
+
+test('what the updater runs beside the app has every rule of the unit against a program that was taken over', () => {
+    const rules = settings(unit).filter((line) => /^\[Service\] (NoNewPrivileges|Protect|Private|Restrict(?!art)|LockPersonality|SystemCall)/.test(line));
+    assert.deepEqual(APP_RULES.map((rule) => `[Service] ${rule}`), rules);
+    // From NoNewPrivileges= on, the unit holds nothing but these rules, so that a new one of another kind shows up here
+    const mine = settings(unit);
+    assert.deepEqual(mine.slice(mine.indexOf('[Service] NoNewPrivileges=true'), mine.indexOf('[Install] WantedBy=multi-user.target')), rules);
 });
 
 test('a few quick restarts do not keep the app down: neither its unit nor the resume unit before it has a start limit', () => {

@@ -46,7 +46,7 @@ export interface Layout {
     readonly sbin: string;
     readonly proc: string;
     /** A program by its absolute path, never looked up in PATH (the root unit has none). */
-    tool(name: 'systemctl' | 'runuser'): string;
+    tool(name: 'systemctl' | 'systemd-run' | 'env' | 'runuser'): string;
     release(version: string): string;
     incoming(version: string): string;
     /** Where a release is moved aside while `apply --reinstall` puts the package's copy of it in place. */
@@ -90,7 +90,7 @@ export function layout(root: string): Layout {
         airgapDropIn: join(units, `${SERVICE}.service.d`, 'airgap.conf'),
         sbin: at('usr/local/sbin'),
         proc: at('proc'),
-        // runuser is in /usr/sbin on Debian and Ubuntu (util-linux), systemctl in /usr/bin.
+        // runuser is in /usr/sbin on Debian and Ubuntu (util-linux), the others in /usr/bin.
         tool: (name) => at(name === 'runuser' ? 'usr/sbin/runuser' : `usr/bin/${name}`),
         release: (version) => join(opt, 'releases', checked(version)),
         incoming: (version) => join(opt, 'releases', `.incoming-${checked(version)}`),

@@ -1,7 +1,7 @@
 // A server below a test folder for the certificate tool's switch (use, import, renew-if-due, rollover --activate): the
 // data folder with an app database (AppSettings as EF Core makes it), the CA folder, a release whose node/node is this
-// Node and whose node/server.mjs runs server/src/main.ts (so `https use-local` is the real code), a stand-in for
-// runuser that records the user and runs the rest, and a stand-in for systemctl whose `start` serves <data>/https.pfx
+// Node and whose node/server.mjs runs server/src/main.ts (so `https use-local` is the real code), stand-ins for
+// runuser and systemd-run that record what they are given and run the rest, and a stand-in for systemctl whose `start` serves <data>/https.pfx
 // over TLS on a free port (ports.ts), beside a /health server on another one.
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer as createTlsServer, type Server as TlsServer } from 'node:tls';
@@ -104,6 +104,15 @@ export function runuserStub(record?: string): string {
         + 'exec "$@"\n';
 }
 
+/** The stand-in for systemd-run: runs what follows `--` in the same way, and writes its arguments to the file record, one per line. */
+export function systemdRunStub(record?: string): string {
+    return '#!/bin/sh\n'
+        + (record ? `printf '%s\\n' "$@" >'${record}'\n` : '')
+        + 'while [ "$1" != -- ]; do shift; done\nshift\n'
+        + `[ "$(id -u)" = 0 ] && exec /usr/bin/setpriv --reuid=${NOBODY} --regid=${NOBODY} --clear-groups -- "$@"\n`
+        + 'exec "$@"\n';
+}
+
 const NOBODY = 65534;
 
 /**
@@ -129,7 +138,7 @@ let count = 0;
 export async function certServer(dir: string, { database = true } = {}): Promise<CertServer> {
     const root = join(dir, `server-${++count}`);
     const l = layout(root);
-    for (const folder of [l.state, l.data, l.proc, join(root, 'usr/sbin'), join(l.release(VERSION), 'node')]) mkdirSync(folder, { recursive: true });
+    for (const folder of [l.state, l.data, l.proc, join(root, 'usr/sbin'), join(root, 'usr/bin'), join(l.release(VERSION), 'node')]) mkdirSync(folder, { recursive: true });
     mkdirSync(l.ca, { mode: 0o700 });
     chmodSync(l.updateDir, 0o755);
     chmodSync(l.state, 0o700);
@@ -138,6 +147,8 @@ export async function certServer(dir: string, { database = true } = {}): Promise
     writeFileSync(join(l.release(VERSION), 'VERSION'), `${VERSION}\n`);
     symlinkSync(`releases/${VERSION}`, l.current);
     writeFileSync(l.tool('runuser'), runuserStub(join(root, 'runuser-users')), { mode: 0o755 });
+    writeFileSync(l.tool('systemd-run'), systemdRunStub(join(root, 'systemd-run-args')), { mode: 0o755 });
+    symlinkSync('/usr/bin/env', l.tool('env'));
     if (database) makeDatabase(join(l.data, 'inventory.db'), { 'https.enabled': 'false', 'https.cert.password': 'old secret' });
     forServiceUser(l.data);
 

@@ -9,7 +9,6 @@
 //   ca-<n>/                  the same four files of CA n (2, 3, ...), made by rollover
 //   state.json               the CA that issues, one that waits for rollover --activate, the last issued serial,
 //                            the last time the tool ran and the last failed renewal (rewritten whole)
-//   request.json             names for the next renewal ({"dns": [...], "ips": [...]}; PH2 writes it, root only)
 //   issued/<serial>/         server.crt (PEM), server.key (PEM, 0600), https.pfx (0600, leaf + CA, no password)
 import { createPrivateKey, X509Certificate, type KeyObject } from 'node:crypto';
 import { mkdir, readdir } from 'node:fs/promises';
@@ -40,8 +39,10 @@ export interface CaState {
     readonly active?: number;
     /** A CA made by rollover that waits for rollover --activate; null or missing: none. */
     readonly next?: number | null;
-    /** The last renewal that failed, until one succeeds. */
+    /** The last renewal that failed, until one succeeds or there is nothing left to renew. */
     readonly renewFailed?: { readonly at: string; readonly message: string } | null;
+    /** The last night that left a due certificate alone because the app does not use it, and why (its HTTPS settings). */
+    readonly notUsed?: { readonly at: string; readonly why: string } | null;
 }
 
 export interface CaPaths {
@@ -50,7 +51,6 @@ export interface CaPaths {
     readonly generation: number;
     /** Where this CA's key, certificate and ca.json lie. */
     readonly own: string;
-    readonly request: string;
     readonly key: string;
     readonly crt: string;
     readonly pem: string;
@@ -68,7 +68,7 @@ export function caPaths(l: Layout, generation = 1): CaPaths {
     const own = generation === 1 ? dir : join(dir, `ca-${generation}`);
     return {
         dir, generation, own, key: join(own, 'ca.key'), crt: join(own, 'ca.crt'), pem: join(own, 'ca.pem'), info: join(own, 'ca.json'),
-        state: join(dir, 'state.json'), request: join(dir, 'request.json'), issued: join(dir, 'issued'),
+        state: join(dir, 'state.json'), issued: join(dir, 'issued'),
         serial: (serial) => {
             if (!SERIAL.test(serial)) throw new CertRefused(`not a serial of this tool: ${serial}`);
             return join(dir, 'issued', serial);

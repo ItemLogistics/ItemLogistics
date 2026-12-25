@@ -1,10 +1,9 @@
 // `use [<serial>]` switches a certificate of the local CA into the app, `import` a company certificate, and
-// `renew-if-due` (the nightly timer) a new one of the local CA when the served one has under 60 days left or new names
-// wait (docs/https-local-ca.md). All three hold the update lock and refuse while an update run is open; renew-if-due
-// skips then instead, leaves an imported certificate alone and does not restart the app for a certificate that cannot
-// get longer (it ends with the CA already).
+// `renew-if-due` (the nightly timer) a new one of the local CA when the served one has under 60 days left
+// (docs/https-local-ca.md). All three hold the update lock and refuse while an update run is open; renew-if-due skips
+// then instead, leaves an imported certificate alone, changes nothing while the app's settings have HTTPS off or on
+// Let's Encrypt, and does not restart the app for a certificate that cannot get longer (it ends with the CA already).
 import { createPrivateKey, X509Certificate, type KeyObject } from 'node:crypto';
-import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createSecureContext } from 'node:tls';
 import { ipAddress, NameRefused } from '../tls/names.ts';
@@ -12,14 +11,14 @@ import { pkcs12 } from '../tls/pkcs12.ts';
 import { Pkcs12Error, readPkcs12 } from '../tls/pkcs12-read.ts';
 import { fingerprint, SERVER_DAYS, serialOf, subjectAltNames, validity } from '../tls/x509.ts';
 import { DAY, daysLeft, type CertContext, type Options } from './cert-args.ts';
-import { issueCert, type Names } from './cert-issue.ts';
+import { issueCert } from './cert-issue.ts';
 import { certReport, cn, leafOf, servedCertificate } from './cert-served.ts';
 import {
-    CertRefused, issuerAmong, loadAllCas, loadCa, pemBody, readBytes, readCaState, refuseWhileUpdating, writeCaState, type Ca,
+    caFolder, CertRefused, issuerAmong, loadAllCas, loadCa, pemBody, readBytes, readCaState, refuseWhileUpdating, writeCaState, type Ca, type CaState,
 } from './cert-store.ts';
-import { switchIn, type Switched } from './cert-switch.ts';
+import { httpsStatus, switchIn, type Switched } from './cert-switch.ts';
 import { terminalPrompt } from './cert-tty.ts';
-import { readSmall } from './files.ts';
+import { lstatOrNull, readSmall } from './files.ts';
 import { takeLock } from './lock.ts';
 import type { Layout } from './paths.ts';
 import { noteCertificates } from './status.ts';
@@ -72,6 +71,19 @@ const done = (context: CertContext, what: string, der: Buffer, switched: Switche
     context.io.out(`  SHA-256 fingerprint ${fingerprint(der)}${kept}`);
 };
 
+/** Forgets what a night noted, a failed renewal or a certificate not in use: over once another one is served or none is due. */
+async function forgetNight(l: Layout, now: Date): Promise<void> {
+    if ((await lstatOrNull(l.ca)) === null) return;
+    const paths = await caFolder(l);
+    const state = await readCaState(paths.dir, now.toISOString());
+    if (state.renewFailed || state.notUsed) await writeCaState(paths, { ...state, renewFailed: null, notUsed: null });
+}
+
+/** The same after a switch, which is done and stays done when the record cannot be written. */
+const forgetAfterSwitch = (context: CertContext, l: Layout): Promise<void> =>
+    forgetNight(l, context.now ?? new Date()).catch((error: unknown) =>
+        context.io.err(`the record of the last renewal was not cleared: ${(error as Error).message}`));
+
 /** `use [<serial>]`: an issued certificate (default: the last) into the app. */
 export async function use(o: Options, context: CertContext, l: Layout): Promise<number> {
     const port = portOf(o);
@@ -93,6 +105,7 @@ export async function use(o: Options, context: CertContext, l: Layout): Promise<
         const pfx = await readBytes(join(dir, 'https.pfx'));
         const switched = await switchIn({ pfx, leaf: der, caCert: issuer.cert, port }, context, l);
         done(context, `the local CA's certificate ${serial}`, der, switched);
+        await forgetAfterSwitch(context, l);
         return 0;
     });
 }
@@ -183,22 +196,9 @@ export async function importCert(o: Options, context: CertContext, l: Layout): P
         done(context, 'the imported certificate', leaf, switched);
         context.io.out(`  it is only watched here, never renewed: import a new one before ${notAfter.toISOString().slice(0, 10)}`
             + `${o.switches.has('--ca') ? `; ca.crt is now the company root ${cn(root!.subject)}` : ''}`);
+        await forgetAfterSwitch(context, l);
         return 0;
     });
-}
-
-/** The names waiting in ca/request.json ({"dns": [...], "ips": [...]}); null when there is none. */
-async function request(path: string): Promise<Names | null> {
-    const text = await readSmall(path).catch(() => null);
-    if (text === null) return null;
-    let o: { dns?: unknown; ips?: unknown };
-    try {
-        o = JSON.parse(text) as typeof o;
-    } catch (error) {
-        throw new CertRefused(`${path} is not JSON (${(error as Error).message}); remove it and ask for the names again`);
-    }
-    const list = (v: unknown): string[] => (Array.isArray(v) && v.every((s) => typeof s === 'string') ? v : []);
-    return { dns: list(o.dns), ips: list(o.ips).map(ipAddress) };
 }
 
 /** `renew-if-due`: what the nightly timer runs. 0 also when it skipped or had nothing to do. */
@@ -240,27 +240,36 @@ export async function renewIfDue(context: CertContext, l: Layout): Promise<numbe
 async function renewLocked(context: CertContext, l: Layout, now: Date, cas: readonly Ca[]): Promise<number> {
     const { io } = context;
     const active = await loadCa(l, { withKey: true });
-    const record = async (message: string | null): Promise<void> => {
-        const state = await readCaState(active.paths.dir, now.toISOString());
-        await writeCaState(active.paths, { ...state, renewFailed: message === null ? null : { at: now.toISOString(), message: message.slice(0, 500) } });
-    };
+    const at = now.toISOString();
+    const note = async (night: Pick<CaState, 'renewFailed' | 'notUsed'>): Promise<void> =>
+        writeCaState(active.paths, { ...await readCaState(active.paths.dir, at), renewFailed: null, notUsed: null, ...night });
+    const record = (message: string): Promise<void> => note({ renewFailed: { at, message: message.slice(0, 500) } });
     const served = await servedCertificate(l, cas);
     if (served.kind !== 'cert' || !served.issuer) {
         io.out(`renew-if-due: nothing to renew: ${served.kind === 'none' ? 'the app serves no certificate (sudo itemlogistics-cert use)'
             : served.kind === 'unreadable' ? served.why : `the served certificate was issued by ${cn(new X509Certificate(served.der).issuer)}, `
                 + 'not by the local CA: it is only watched'}`);
+        await forgetNight(l, now);
         return 0;
     }
     try {
         const left = daysLeft(now, validity(served.der).notAfter);
-        const wanted = await request(active.paths.request);
-        if (left >= RENEW_DAYS && !wanted) {
+        if (left >= RENEW_DAYS) {
             io.out(`renew-if-due: not due: the served certificate ${serialOf(served.der)} has ${left} days left (renewal from ${RENEW_DAYS})`);
+            await forgetNight(l, now);
+            return 0;
+        }
+        // use-local would turn HTTPS on and set it to manual, whatever an admin chose since.
+        const settings = await httpsStatus(l);
+        if (settings && (!settings.enabled || settings.mode !== 'manual')) {
+            const why = settings.enabled ? "HTTPS uses Let's Encrypt" : 'HTTPS is off in the settings';
+            io.out(`renew-if-due: nothing to renew: ${why}`);
+            await note({ notUsed: { at, why } });
             return 0;
         }
         // A certificate ends with its CA at the latest: once the served one does, a new one would only restart the app.
         const caEnd = validity(active.cert).notAfter;
-        if (!wanted && caEnd <= validity(served.der).notAfter) {
+        if (caEnd <= validity(served.der).notAfter) {
             const message = `the CA ends on ${caEnd.toISOString().slice(0, 10)}: renewal cannot extend the certificate; `
                 + `${active.state.next ? '' : 'sudo itemlogistics-cert rollover, then '}sudo itemlogistics-cert rollover --activate`;
             io.out(`renew-if-due: not renewed: ${message}`);
@@ -268,12 +277,10 @@ async function renewLocked(context: CertContext, l: Layout, now: Date, cas: read
             return 0;
         }
         const san = subjectAltNames(served.der);
-        const names = wanted ?? { dns: san.dns, ips: san.ips.map(ipAddress) };
-        io.out(`renew-if-due: ${wanted ? 'new names were asked for' : `the served certificate has ${left} days left`}; renewing`);
-        const issued = await issueCert(active, names, SERVER_DAYS.default, context);
+        io.out(`renew-if-due: the served certificate has ${left} days left; renewing`);
+        const issued = await issueCert(active, { dns: san.dns, ips: san.ips.map(ipAddress) }, SERVER_DAYS.default, context);
         const switched = await switchIn({ pfx: issued.pfx, leaf: issued.der, caCert: active.cert, port: null }, context, l);
-        if (wanted) await rm(active.paths.request, { force: true });
-        await record(null);
+        await note({});
         done(context, `the renewed certificate ${issued.serial}`, issued.der, switched);
         return 0;
     } catch (error) {
