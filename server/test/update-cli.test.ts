@@ -54,15 +54,15 @@ test('verify reports what it checked, and refuses with the step', async () => {
     assert.match(other.errors[0]!, /check 2 of 6\): signed with the key il-2027-1, which this updater does not trust/);
 });
 
-test('wrong use exits 2, the unit\'s commands say they come later', async () => {
-    for (const argv of [[], ['verify'], ['verify', 'a', 'b', 'c'], ['verify', '--reinstall', tarball], ['keys', 'x'], ['nonsense']]) {
+test('wrong use exits 2; the unit\'s commands take no argument and find nothing to do', async () => {
+    for (const argv of [[], ['verify'], ['verify', 'a', 'b', 'c'], ['verify', '--reinstall', tarball], ['keys', 'x'], ['nonsense'], ['run', 'x'], ['ended', '--now']]) {
         const c = context(installed(null));
         assert.equal(await run(argv, c), 2, argv.join(' '));
         assert.match(c.errors.join('\n'), /^usage: itemlogistics-update verify/);
     }
     const unit = context(installed(null));
-    assert.equal(await run(['run'], unit), 1);
-    assert.match(unit.errors.join('\n'), /comes with a later version; use apply, status and rollback/);
+    assert.equal(await run(['ended'], unit), 0);
+    assert.deepEqual([unit.output, unit.errors], [[], []]);
     const cert = context(installed(null));
     assert.equal(await run(['cert', 'nonsense'], cert), 2);
     assert.match(cert.errors.join('\n'), /^usage: itemlogistics-cert init/);

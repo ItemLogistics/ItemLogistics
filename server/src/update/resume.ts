@@ -13,7 +13,7 @@
 // discard what was entered meanwhile. resume then refuses, changes nothing and keeps the app down with the two ways on.
 // It never starts the app: at boot systemd starts it right after this, by hand `systemctl start itemlogistics` does
 // (and runs the resume unit first). A running app is stopped before files are put back. While apply or rollback holds
-// the lock, cli.ts lets the app start only at the steps where that run starts it itself (state.ts, APP_MAY_START).
+// the lock, locked.ts lets the app start only at the steps where that run starts it itself (state.ts, APP_MAY_START).
 // Whatever the step, it first removes the scratch copy a carry of sign-ins may have left in a read (sessions-carry.ts).
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -73,7 +73,9 @@ export async function resume(env: Env, s: RunRecord): Promise<Outcome> {
     }
     if (SETTLED.includes(s.step)) {
         const result = s.step === 'finish' ? forward : 'rolled-back';
-        return { result, ...pair, message: `${cut}; nothing was left to put back` };
+        // A run from the browser that was refused after the stop removes its set at `restored` (web-run.ts).
+        const backup = s.set !== null && await readBackup(l, s.set) ? s.set : undefined;
+        return { result, ...pair, backup, message: `${cut}; nothing was left to put back` };
     }
 
     // stop, backup, switch, restore, start, back: back to <from>.

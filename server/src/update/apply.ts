@@ -25,7 +25,7 @@ export interface ApplyOptions {
 }
 
 /** Check 4 needs an installed release; without one the update is refused before anything is read. */
-export async function requireInstalled(env: Env): Promise<string> {
+export async function requireInstalled(env: Pick<Env, 'l'>): Promise<string> {
     const installed = await installedRelease(env.l).catch((error: Error) => {
         throw new UpdateRefused(4, error.message);
     });

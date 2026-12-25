@@ -7,6 +7,7 @@ import { readSmall, writeAtomic } from './files.ts';
 import type { Layout } from './paths.ts';
 import { isOtherVersion, isVersion } from './rules.ts';
 import { UpdateRefused } from './verify.ts';
+import { unblock } from './web-state.ts';
 
 export const MAX_FAILED = 20;
 
@@ -63,7 +64,10 @@ export async function forgetFailed(l: Layout, version: string): Promise<void> {
     if (all.some((f) => f.version === version)) await write(l, all.filter((f) => f.version !== version));
 }
 
-/** After an apply (or the resume of one): a rolled back or failed version is remembered, an installed one forgotten. */
+/**
+ * After an apply (or the resume of one): a rolled back or failed version is remembered, an installed one forgotten,
+ * here and among the versions blocked for the browser (web-state.ts).
+ */
 export async function noteOutcome(l: Layout, outcome: { result: string; to?: string }, warn: (line: string) => void): Promise<void> {
     if (!outcome.to) return;
     try {
@@ -72,4 +76,6 @@ export async function noteOutcome(l: Layout, outcome: { result: string; to?: str
     } catch (error) {
         warn(`could not note the result of ${outcome.to} in ${l.failedFile}: ${(error as Error).message}`);
     }
+    if (outcome.result !== 'updated') return;
+    await unblock(l, outcome.to).catch((error: Error) => warn(`could not note the result of ${outcome.to} in ${l.webStateFile}: ${error.message}`));
 }

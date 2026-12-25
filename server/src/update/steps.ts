@@ -23,7 +23,7 @@ export interface Env {
     readonly keys: readonly TrustedKey[];
     readonly log: Log;
     readonly sc: Systemctl;
-    /** Records that a step is done: writes state.json (cli.ts, a RunState). */
+    /** Records that a step is done: writes state.json (locked.ts, a RunState). */
     readonly record?: (step: Step, detail: Record<string, string>) => Promise<void>;
     /** Called once the app is about to stop: from then on a closed terminal or Ctrl-C must not end the run. */
     readonly protect?: () => void;

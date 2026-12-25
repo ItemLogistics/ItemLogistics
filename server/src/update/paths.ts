@@ -9,6 +9,8 @@ export const RESUME_UNIT = 'itemlogistics-update-resume.service';
 /** The daily renewal of the local CA's server certificate (docs/https-local-ca.md): a root oneshot and its timer. */
 export const RENEW_UNIT = 'itemlogistics-cert-renew.service';
 export const RENEW_TIMER = 'itemlogistics-cert-renew.timer';
+/** The unit that watches the inbox for a request from the browser and starts `update.mjs run` (it is not shipped yet). */
+export const WEB_PATH_UNIT = 'itemlogistics-update.path';
 /** The app's service user, which owns the data folder. */
 export const SERVICE_USER = 'itemlogistics';
 
@@ -35,6 +37,14 @@ export interface Layout {
     readonly carryScratch: string;
     /** The versions whose apply ended rolled back or failed (failed.ts). */
     readonly failedFile: string;
+    /** Where the app leaves a request and the files of an update (inbox.ts): the only folder of these the service user owns. */
+    readonly inbox: string;
+    /** The updater's answer to the last request (web-files.ts), which the app reads. */
+    readonly webFile: string;
+    /** The pause between two requests and the versions blocked for the browser (web-state.ts). */
+    readonly webStateFile: string;
+    /** While this file is there, every request from the browser is refused. */
+    readonly webOffFile: string;
     /** The certificate tool's folder (CA key and state, root 0700; section 7.2): part of every backup set. */
     readonly ca: string;
     readonly units: string;
@@ -82,6 +92,10 @@ export function layout(root: string): Layout {
         // In backups/, on the file system the sets' space check counts; listBackups and prune skip dot names.
         carryScratch: join(updateDir, 'backups', '.carry'),
         failedFile: join(updateDir, 'state', 'failed-versions.json'),
+        inbox: join(updateDir, 'inbox'),
+        webFile: join(updateDir, 'web.json'),
+        webStateFile: join(updateDir, 'state', 'web-state.json'),
+        webOffFile: join(updateDir, 'web-off'),
         ca: join(updateDir, 'ca'),
         unitFile: join(units, `${SERVICE}.service`),
         resumeUnitFile: join(units, RESUME_UNIT),

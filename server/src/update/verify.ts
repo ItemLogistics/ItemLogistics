@@ -5,6 +5,7 @@ import { constants } from 'node:fs';
 import { open, type FileHandle } from 'node:fs/promises';
 import type { TrustedKey } from './keys.ts';
 import { assetName, compareVersions, isVersion, PLATFORM, PRODUCT, serializeManifest, type Manifest } from './rules.ts';
+import type { Code } from './web-files.ts';
 
 /** The .sig.json is small (section 3.1); a bigger file is refused before it is read. */
 export const MAX_SIG_FILE = 4096;
@@ -12,12 +13,8 @@ export const MAX_PACKAGE = 2 * 1024 ** 3;
 export const MAX_UNPACKED = 8 * 1024 ** 3;
 const MAX_NOTE = 1500;
 
-/**
- * The name of a refusal, for whoever cannot use its sentence: the checks 1 to 3 (signature), 4 (older) and 5 and 6
- * (package), a version that failed here before, too little space, a damaged database, another updater or install.sh
- * that runs (busy), and an earlier run that did not end (open).
- */
-export type RefusalCode = 'signature' | 'older' | 'package' | 'failed-before' | 'space' | 'database' | 'busy' | 'open';
+/** The name of a refusal, for whoever cannot use its sentence (the list with its meanings: web-files.ts). */
+export type RefusalCode = Code;
 
 export interface Refusal {
     readonly code?: RefusalCode;
@@ -173,34 +170,44 @@ export interface OpenFile {
     readonly size: number;
 }
 
+/** For a file from the inbox: the user it must belong to and the names it may have. */
+export interface FileRule {
+    readonly owner: number;
+    readonly links: 1;
+}
+
 /**
  * Opens a file the way root must (section 4.2): no symbolic link followed, no waiting on a FIFO, a regular file only,
- * at most max bytes. The caller closes the handle.
+ * at most max bytes. With a rule also only a file of that owner with this one name; every refusal then has the code
+ * request. The caller closes the handle.
  */
-export async function openRegular(path: string, max: number, step: number): Promise<OpenFile> {
+export async function openRegular(path: string, max: number, step: number, rule?: FileRule): Promise<OpenFile> {
+    const refuse = (why: string): never => {
+        throw new UpdateRefused(step, `${path} ${why}`, rule ? { code: 'request' } : {});
+    };
     let handle: FileHandle;
     try {
         handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         const why = code === 'ELOOP' ? 'is a symbolic link' : code === 'ENOENT' ? 'does not exist' : `cannot be opened (${code})`;
-        return refuse(step, `${path} ${why}`);
+        return refuse(why);
     }
     const stat = await handle.stat();
-    if (!stat.isFile()) {
+    const why = !stat.isFile() ? 'is not a regular file'
+        : rule && stat.uid !== rule.owner ? `belongs to the user ${stat.uid}, not to ${rule.owner}`
+        : rule && stat.nlink !== rule.links ? `has ${stat.nlink} names, not one`
+        : stat.size > max ? `is bigger than ${max} bytes` : null;
+    if (why !== null) {
         await handle.close();
-        return refuse(step, `${path} is not a regular file`);
-    }
-    if (stat.size > max) {
-        await handle.close();
-        return refuse(step, `${path} is bigger than ${max} bytes`);
+        return refuse(why);
     }
     return { handle, size: stat.size };
 }
 
 /** Reads a .sig.json through openRegular. */
-export async function readSignedFile(path: string): Promise<string> {
-    const { handle, size } = await openRegular(path, MAX_SIG_FILE, 1);
+export async function readSignedFile(path: string, rule?: FileRule): Promise<string> {
+    const { handle, size } = await openRegular(path, MAX_SIG_FILE, 1, rule);
     try {
         const buffer = Buffer.alloc(size);
         const { bytesRead } = await handle.read(buffer, 0, size, 0);
