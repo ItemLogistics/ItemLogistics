@@ -355,7 +355,7 @@ async function busy(l: Layout, running: boolean): Promise<() => Promise<void>> {
         rmSync(l.lockFile);
     };
 }
-const WAITS = /^an update from the browser runs; waiting for its end \(at most (\d+) minutes\)$/;
+const WAITS = /^a request from the browser is carried out; waiting for its end \(at most (\d+) minutes\)$/;
 
 test('apply and rollback wait for a run from the browser, but not for another updater and not without end', async () => {
     assert.equal(WEB_WAIT_MS, 600_000);

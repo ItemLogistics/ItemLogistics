@@ -5,6 +5,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { HostFacts } from '../tls/names.ts';
+import { noteKilled } from './cert-request.ts';
 import type { Prompt } from './cert-tty.ts';
 import { noteOutcome } from './failed.ts';
 import type { TrustedKey } from './keys.ts';
@@ -186,6 +187,7 @@ export async function resumeCommand(context: Context, l: Layout): Promise<number
     if ((await readState(l)) === null) {
         context.io.out('itemlogistics-update: nothing to resume');
         const log = new Log(context.io);
+        await noteKilled(l, context, true).catch((e: Error) => log.error(`the certificates were not noted: ${printable(e.message)}`));
         await answered(closeLeft(l, clock), (line) => log.error(line));
         // While another updater or install.sh runs, the units are its business. Looking for them takes a walk through all
         // processes, so not at every start of the app.

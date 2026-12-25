@@ -213,7 +213,7 @@ export async function takeLockAfterWeb(l: Layout, command: string, note: (line: 
             if (!(error instanceof LockBusy)) throw error;
             const now = performance.now();
             const runs = await runningAnswer(l.webFile).then((answer) => answer !== null, () => false);
-            if (runs && seen === null) note(`an update from the browser runs; waiting for its end (at most ${Math.round(waitMs / 60_000)} minutes)`);
+            if (runs && seen === null) note(`a request from the browser is carried out; waiting for its end (at most ${Math.round(waitMs / 60_000)} minutes)`);
             if (runs) seen = now;
             if (seen === null || now >= end || now - seen > WEB_ENDS_MS) throw error;
             await new Promise((resolve) => setTimeout(resolve, Math.min(500, waitMs)));

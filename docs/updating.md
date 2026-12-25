@@ -71,6 +71,8 @@ is taken, and after each attempt the next one may have to wait (`status`: until 
   `journalctl -u itemlogistics-update`. `sudo itemlogistics-update web off` switches this off until `web on`.
 - A version that did not succeed here is refused. Install it with `apply --reinstall`, or run `web on`, which also ends the wait.
 - `apply` and `rollback` at the terminal wait for the end of such a run, at most 10 minutes.
+- A request for a certificate with other names ([https-local-ca.md](https-local-ca.md#names-from-the-browser)) goes the same
+  way: it shares the wait with the updates, and `web off` switches off both.
 - The first update to a release that brings this is made at the terminal; then restart the app once, for the two units.
   Settings > App Info tells an Admin when that restart is still missing, or that updates are installed at the terminal here. From
   then on there is the form.

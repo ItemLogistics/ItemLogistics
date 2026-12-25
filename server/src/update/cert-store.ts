@@ -11,6 +11,7 @@
 //                            the last time the tool ran and the last failed renewal (rewritten whole)
 //   names.json               the DNS names approved at the terminal (cert-names.ts; 0600, rewritten whole)
 //   issued/<serial>/         server.crt (PEM), server.key (PEM, 0600), https.pfx (0600, leaf + CA, no password)
+//                            web: an empty file, only with a certificate that was asked for in the browser
 import { createPrivateKey, X509Certificate, type KeyObject } from 'node:crypto';
 import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';

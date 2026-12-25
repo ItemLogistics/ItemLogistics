@@ -36,7 +36,7 @@ repo=$(cd "$here/../.." && pwd -P)
 ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https https-question move-old sessions-carry
 n1-update n1-keep-data n1-notify-update n1-notify-keep-data notify-rollback notify-power-cut notify-airgap
 n1-simple-apis lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap n1-reset-hosts
-n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut"
+n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut web-cert"
 SWITCH="front-switch back-by-hand rollback kill power-cut https web-units"
 PREFIX=${PREFIX:-il-ctest}
 DOCKER=${DOCKER:-docker}
@@ -136,7 +136,7 @@ start() {
     "$img" sh -c 'mount -o remount,rw /sys/fs/cgroup && exec /sbin/init' >/dev/null
   booted "$c"
   "$DOCKER" exec "$c" mkdir -p /root/ctest
-  for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh simple-apis.sh lookups-airgap.sh pages.sh stock.sh service.sh front-switch.sh web.sh receiver.py inventorystore.service; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
+  for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh simple-apis.sh lookups-airgap.sh pages.sh stock.sh service.sh front-switch.sh web.sh web-cert.sh receiver.py inventorystore.service; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
   for f in inventar.service backup-db.sh; do "$DOCKER" cp "$repo/.forgejo/deploy/$f" "$c:/root/ctest/$f"; done
 }
 # Waits for systemd in $1, then adds the dummy LAN interface (again after a restart: the network namespace is new).

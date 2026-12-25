@@ -1,7 +1,6 @@
 #!/bin/sh
 # The scenarios, run inside a fresh test container as root (docs/linux-tests.md): sh scenarios.sh <name>.
-# run.sh starts the container, runs one scenario, and for the reboot scenario restarts the container between the parts
-# (power-cut-a, then power-cut-b).
+# run.sh starts the container and runs one, for power-cut with a restart between the parts (power-cut-a, power-cut-b).
 set -u
 . /root/ctest/lib.sh
 # The scenarios with the release before (n1-update, n1-keep-data), in their own file.
@@ -19,8 +18,9 @@ set -u
 # The server as a service of systemd, whose processes hold up an update, and the change from the last release with .NET (#65 step 13b).
 . /root/ctest/service.sh
 . /root/ctest/front-switch.sh
-# Requests from the browser (#103): the two units, the inbox, `web off` (web-*).
+# Requests from the browser (#103): the two units, the inbox, `web off` (web-*), certificates (web-cert).
 . /root/ctest/web.sh
+. /root/ctest/web-cert.sh
 
 # 1. Fresh install with the air-gap drop-in; health; what the service user may write; the sandbox; the air gap.
 s_install() {
@@ -358,8 +358,7 @@ s_ca() {
 }
 
 # 9. HTTPS by hand: the issued .pfx in manual mode, port 443 as the service user (https_by_hand and https_answers in
-# service.sh); then the nightly renewal and `use` (https_renewal there),
-# and the certificate for the devices (https_devices there).
+# service.sh); then the nightly renewal, `use` (https_renewal) and the certificate for the devices (https_devices there).
 s_https() {
   check "install v1" install_v1
   check "healthy" wait_health 10
@@ -493,6 +492,7 @@ case ${1:-} in
   back-by-hand) s_back_by_hand ;;
   front-switch-cut-a) s_front_switch_cut_a "$2" ;;
   front-switch-cut-b) s_front_switch_cut_b "$2" ;;
+  web-cert) s_web_cert ;;
   web-*) web_scenario "$@" ;;
   *) echo "usage: scenarios.sh <scenario>" >&2; exit 2 ;;
 esac

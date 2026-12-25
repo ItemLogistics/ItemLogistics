@@ -16,6 +16,12 @@ export interface CertContext {
     readonly host?: HostFacts;
     /** Called when the app is about to stop: signals must not end the run from then on (main.ts). */
     readonly protect?: () => void;
+    /** For a request from the browser (web-run.ts): the last look before the stop of the app, which may refuse it. */
+    readonly beforeStop?: () => Promise<void>;
+    /** The same right after the stop, before a file of the data folder is touched: a refusal starts the app again as it was. */
+    readonly afterStop?: () => Promise<void>;
+    /** The caller starts the app itself when the way back of a switch has to leave it stopped (web-run.ts). */
+    readonly startsAgain?: boolean;
     /** Test builds only (IL_HEALTH_TIMEOUT): how long to wait for the new certificate and for health. */
     readonly healthTimeoutMs?: number;
     /** Tests only: how long one question to the app may take, 0 for no limit (else ASK_MS, service.ts). */

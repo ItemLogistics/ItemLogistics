@@ -1,7 +1,8 @@
-// `update.mjs run` and `update.mjs ended` (docs/offline-updates.md, section 4.3): root's side of an update from the
-// browser. Neither takes an argument. run takes one request out of the inbox (inbox.ts), makes every check itself on
-// bytes it holds, installs the package with the steps of `apply` (apply.ts) and leaves the answer in web.json
-// (web-files.ts), which the app reads. A request can only ask for a genuine newer package. What differs from the terminal:
+// `update.mjs run` and `update.mjs ended` (docs/offline-updates.md, section 4.3): root's side of a request from
+// the browser. Neither takes an argument. run takes one request out of the inbox (inbox.ts), makes every check itself on
+// bytes it holds, installs the package with the steps of `apply` (apply.ts), or changes the certificate (cert-request.ts),
+// and leaves the answer in web.json (web-files.ts), which the app reads. A request can only ask for a genuine newer
+// package or for a certificate with names this server has already. What differs from the terminal:
 //   - it starts no app that somebody has stopped, and refuses while `web-off` is there or within the pause (web-state.ts);
 //   - while the app runs it starts no program as the service user, and it touches the data folder only when no process
 //     of that user is left after the stop;
@@ -10,12 +11,17 @@
 // ended comes after every end of run, also a kill: it ends the answer and brings back the app that the run had stopped.
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { NameRefused } from '../tls/names.ts';
 import { appProcesses } from './app-processes.ts';
 import { applyPackage, requireInstalled } from './apply.ts';
+import type { CertContext } from './cert-args.ts';
+import { fillLocked, isNoted, noteLocked, noteWhenFree } from './cert-lock.ts';
+import { changeCertificate, checkCertRequest, noteKilled } from './cert-request.ts';
+import { CertRefused } from './cert-store.ts';
 import { failedEntry } from './failed.ts';
 import { lstatOrNull, syncDir } from './files.ts';
 import { openInbox, removeFrom, REQUEST, takeRequest, type Inbox, type Taken } from './inbox.ts';
-import { liveHolder } from './lock.ts';
+import { liveHolder, takeLock, type Lock } from './lock.ts';
 import { locked, refusal, resumeCommand, type Context, type Ending } from './locked.ts';
 import { Log, printable } from './log.ts';
 import { layout, SERVICE, WEB_PATH_UNIT, type Layout } from './paths.ts';
@@ -25,11 +31,11 @@ import { LEFT_OPEN, readState, refuseOpen } from './state.ts';
 import type { Env, Outcome } from './steps.ts';
 import { checkSigned, checkVersions, MAX_PACKAGE, openRegular, readSignedFile, refusalOf, UpdateRefused } from './verify.ts';
 import { closeAnswer, closeLeft, endedAnswer, requestLine, type Clock, type End } from './web-close.ts';
-import { isWebResult, newAnswer, parseRequest, runningAnswer, writeAnswer, type Answer, type Request } from './web-files.ts';
+import { isWebResult, newAnswer, parseRequest, runningAnswer, writeAnswer, type Answer, type Asked, type Request } from './web-files.ts';
 import { pausedUntil, readWebState } from './web-state.ts';
 
 /** The kinds of request this updater takes. */
-export const KINDS = ['update'] as const;
+export const KINDS = ['update', 'cert'] as const;
 
 /** How long the processes of the service user have to end after the stop, and how long ended waits for the lock. */
 export const WAIT_MS = 10_000;
@@ -139,9 +145,21 @@ async function requireAlone({ l, waitMs }: Tools, uid: number): Promise<void> {
     }
 }
 
-const failure = (error: unknown): End => (error instanceof UpdateRefused
-    ? { result: 'refused', message: refusal(error), ...refusalOf(error) }
-    : { result: 'failed', message: `${words(error)} (the app was not stopped)` });
+const failure = (error: unknown, stopped = false): End => {
+    if (error instanceof UpdateRefused) return { result: 'refused', message: refusal(error), ...refusalOf(error) };
+    if (!stopped && (error instanceof CertRefused || error instanceof NameRefused)) return { result: 'refused', message: `refused: ${words(error)}` };
+    return { result: 'failed', message: `${words(error)}${stopped ? '' : ' (the app was not stopped)'}` };
+};
+
+const appIsUp = async ({ sc }: Tools): Promise<boolean> => ['active', 'activating'].includes(await activeState(sc));
+
+/** Starts the app without waiting for it. 0 when systemd took the order. */
+async function startAgain({ sc, log }: Tools, verb: 'start' | 'restart', why: string): Promise<number> {
+    log.info(`${verb}ing ${SERVICE}: ${why}`);
+    const r = await sc(verb, '--no-block', `${SERVICE}.service`);
+    if (r.code !== 0) log.error(`systemctl ${verb} ${SERVICE} failed: ${printable(r.stderr.trim())}`);
+    return r.code === 0 ? 0 : 1;
+}
 
 /** One request with a valid id, from the first check to the answer. */
 class WebRun {
@@ -153,11 +171,14 @@ class WebRun {
     private readonly t: Tools;
     private readonly inbox: Inbox;
     private readonly id: string;
+    /** What a request for a certificate asks for; null when it is not of its form. */
+    private readonly asked: Asked | null;
 
     constructor(t: Tools, inbox: Inbox, request: Request) {
         this.t = t;
         this.inbox = inbox;
         this.id = request.id;
+        this.asked = request.asked ?? null;
         this.answer = newAnswer(request.id, request.kind, new Date());
     }
 
@@ -165,7 +186,7 @@ class WebRun {
     async refuse(error: unknown): Promise<number> {
         const { l, log, clock } = this.t;
         const end = failure(error);
-        log.error(end.message);
+        log.error(printable(end.message));
         const next = await readWebState(l).then((s) => pausedUntil(s, clock()), () => null);
         await writeAnswer(l.webFile, endedAnswer(this.answer, end, next));
         return 1;
@@ -205,6 +226,86 @@ class WebRun {
         }
     }
 
+    /** A request for a certificate. */
+    async change(): Promise<number> {
+        const { t, asked } = this;
+        const { l, log } = t;
+        const context: CertContext = {
+            ...t.context, io: { out: (line) => log.info(printable(line)), err: (line) => log.error(printable(line)) }, startsAgain: true,
+            beforeStop: () => this.markStopped(), afterStop: () => requireAlone(t, this.inbox.rule.owner),
+        };
+        let lock: Lock;
+        try {
+            await checkMoment(t);
+            // Only to save the lock and the pause after it: what counts is found once more with the lock held. An error
+            // is left to that second look, as another command may be changing the files just now.
+            await checkCertRequest(asked, context, l).catch(async (error: unknown) => {
+                if (!(error instanceof UpdateRefused)) return;
+                await this.noteAgain(context);
+                throw error;
+            });
+            lock = await takeLock(l, 'cert web', (line) => log.info(line));
+        } catch (error) {
+            return await this.refuse(error);
+        }
+        try {
+            await refuseOpen(l);
+            await writeAnswer(l.webFile, this.answer);
+            this.published = true;
+            let end: End;
+            try {
+                await fillLocked(l, context);
+                end = await changeCertificate(asked, context, l);
+            } catch (error) {
+                end = failure(error, this.answer.stopped);
+            }
+            if (this.answer.stopped) {
+                await clearRequest(t);
+                // Whatever the way back could not do: the settings are those from before or the same again, and both
+                // certificates are without a password, so the app can start with either of them.
+                if (end.result !== 'changed' && !await appIsUp(t) && await startAgain(t, 'start', 'it ran before the request') !== 0) {
+                    end = { ...end, message: `${end.message}. The app could not be started: sudo systemctl start itemlogistics` };
+                }
+            }
+            await noteLocked(l, context);
+            (end.result === 'changed' ? log.info : log.error).call(log, printable(end.message));
+            await closeAnswer(l, this.answer, end, t.clock);
+            return end.result === 'changed' ? 0 : 1;
+        } catch (error) {
+            if (!this.published) return await this.refuse(error);
+            log.error(`the run broke off: ${words(error)}`);
+            return 1;
+        } finally {
+            await lock.release();
+        }
+    }
+
+    /**
+     * The app chose from the list in status.json. When that is not what root sees now, such as after a new address, it is
+     * written again before the refusal: a page loaded again then offers what can be asked for. The answer says running
+     * meanwhile, so the renewal waits for this moment too.
+     */
+    private async noteAgain(context: CertContext): Promise<void> {
+        const { l, log } = this.t;
+        try {
+            if (await isNoted(l, context)) return;
+            await noteWhenFree(l, context, 'cert web', async () => {
+                await refuseOpen(l);
+                await writeAnswer(l.webFile, this.answer);
+            });
+        } catch (error) {
+            log.error(`the certificates in status.json were not noted again: ${words(error)}`);
+        }
+    }
+
+    /** The app is about to be stopped. On the disk before the stop: `ended` starts the app again only when it reads this. */
+    private async markStopped(): Promise<void> {
+        await requireRunning(this.t.sc);
+        const stopped = { ...this.answer, stopped: true };
+        await writeAnswer(this.t.l.webFile, stopped);
+        this.answer = stopped;
+    }
+
     /** The package in the inbox. Its names go as soon as it is open: what was opened is what is copied and checked. */
     private tarball(remove: boolean): PackageSource {
         const { inbox, id, t } = this;
@@ -236,13 +337,7 @@ class WebRun {
                     await env.record?.(step, detail);
                     this.launched ||= step === 'start';
                 },
-                beforeStop: async () => {
-                    await requireRunning(t.sc);
-                    // On the disk before the stop: `ended` starts the app again only when it reads this.
-                    const stopped = { ...this.answer, stopped: true };
-                    await writeAnswer(t.l.webFile, stopped);
-                    this.answer = stopped;
-                },
+                beforeStop: () => this.markStopped(),
                 afterStop: () => requireAlone(t, inbox.rule.owner),
             }, { sigFile, tarball: this.tarball(true) });
         } finally {
@@ -280,7 +375,7 @@ class WebRun {
     };
 }
 
-/** `run`: one request. 0 when there is none or the update was installed, else 1. */
+/** `run`: one request. 0 when there is none or what it asked for was done, else 1. */
 export async function webRun(context: Context): Promise<number> {
     const t = tools(context);
     let taken: Taken | null;
@@ -317,7 +412,7 @@ export async function webRun(context: Context): Promise<number> {
         if (!request.known) {
             return await run.refuse(new UpdateRefused(0, 'the request has a format or a kind that this updater does not know', { code: 'unknown' }));
         }
-        return await run.run();
+        return await (request.kind === 'cert' ? run.change() : run.run());
     } catch (error) {
         t.log.error(words(error));
         return 1;
@@ -331,7 +426,7 @@ export async function webRun(context: Context): Promise<number> {
  */
 export async function webEnded(context: Context): Promise<number> {
     const t = tools(context);
-    const { l, sc, log } = t;
+    const { l, log } = t;
     if ((await runningAnswer(l.webFile)) === null) return 0;
     // Another command may just look at the lock, or refuse because of the open run: that takes a moment.
     if (!await until(t.waitMs, async () => (await liveHolder(l)) === null)) {
@@ -341,21 +436,18 @@ export async function webEnded(context: Context): Promise<number> {
     const answer = await runningAnswer(l.webFile);
     if (answer === null) return 0;
     if (answer.stopped) await clearRequest(t);
-    const later = async (verb: 'start' | 'restart'): Promise<number> => {
-        log.info(`${verb}ing ${SERVICE}: the run that stopped it was ended from outside`);
-        const r = await sc(verb, '--no-block', `${SERVICE}.service`);
-        if (r.code !== 0) log.error(`systemctl ${verb} ${SERVICE} failed: ${printable(r.stderr.trim())}`);
-        return r.code === 0 ? 0 : 1;
-    };
-    const running = async () => ['active', 'activating'].includes(await activeState(sc));
+    const later = (verb: 'start' | 'restart') => startAgain(t, verb, 'the run that stopped it was ended from outside');
 
     const open = await readState(l);
     // The resume runs before the app starts and puts the files back. With the app running a mere start would run only
     // the resume, which stops the app and leaves its start to others.
-    if (open && LEFT_OPEN.includes(open.step)) return await later(await running() ? 'restart' : 'start');
+    if (open && LEFT_OPEN.includes(open.step)) return await later(await appIsUp(t) ? 'restart' : 'start');
     if (open) {
         const code = await resumeCommand(context, l);
         if (code !== 0) return code;
-    } else await closeLeft(l, t.clock);
-    return answer.stopped && !await running() ? await later('start') : 0;
+    } else {
+        await noteKilled(l, context).catch((error: unknown) => log.error(`the certificates were not noted: ${words(error)}`));
+        await closeLeft(l, t.clock);
+    }
+    return answer.stopped && !await appIsUp(t) ? await later('start') : 0;
 }

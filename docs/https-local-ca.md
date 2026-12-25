@@ -125,7 +125,9 @@ app stays stopped and the message says so. Signals (a closed SSH session, Ctrl-C
 
 Not covered yet: a power cut inside the switch. At the next boot the app may find the new `https.pfx` with the old
 settings; if those have HTTPS on with a password (a `.pfx` uploaded on the Settings page), it cannot load the new one
-and does not start. Then run `use` again, or put `https.pfx.prev` back as `https.pfx`.
+and does not start. Then run `use` again, or put `https.pfx.prev` back as `https.pfx`. This does not concern a request
+from the browser (below): the certificates before and after it are both from the local CA and without a password, and the
+settings stay as they are, so the app starts with either file.
 
 ## The approved names
 
@@ -148,6 +150,41 @@ not listed: they are compared with those of the server.
   backup set, or remove it: it is then made again from the issued certificates, as above. Names that were taken out come
   back that way as long as such a certificate has not ended; look with `names` and take them out again.
 
+## Names from the browser
+
+The app can ask root for a certificate with other names: through the inbox, as for an update
+([updating.md](updating.md#from-the-browser)). Such a request holds DNS names and addresses, 1 to 20 in all, and nothing
+else. Root checks it with the update lock held; the first check that fails is the reason in the answer (`web.json`):
+
+| Reason | What has to be true |
+|---|---|
+| `request` | the form, DNS names without a wildcard, addresses without a prefix or zone |
+| `no-ca` | there is a local CA, and the served certificate comes from it |
+| `settings` | HTTPS is on with a certificate of one's own (not Let's Encrypt), and no proxy handles it |
+| `address` | the server has each address now, in a private range |
+| `name` | each DNS name is the server's own or [approved](#the-approved-names), and all are inside the limits of the CA |
+| `same` | the names differ from those of the served certificate, or the last renewal failed, or fewer than 60 days are left |
+| `ca-end` | the CA has more than 30 days left |
+
+Then root issues a certificate for 397 days and [switches](#the-switch-use-import-renewal-rollover---activate) it in at once;
+the app restarts. It goes back by itself when the app does not serve the new certificate, and touches no file when a
+program of the service user still runs after the stop (`process`). A new DNS name is issued once at the terminal
+(`issue --dns <name>`); from then on it can be asked for, until `names --remove`. An address that the server does not have
+itself, such as one of a router in front of it, cannot be asked for: issue that certificate at the terminal.
+
+- Never this way: making, changing, importing or exporting a CA or a certificate, `use` of a serial, the days, the port, or
+  what is approved.
+- After each such run the next request waits, a minute at first and up to an hour after failures; the renewal and the
+  commands at the terminal get their turn then. The nightly renewal waits for a run to end.
+  `sudo itemlogistics-update web off` switches requests off, for certificates too.
+- The folder of such a certificate in `issued/` has an empty file `web`. `use <serial>` puts it in without approving its
+  names. The 10 newest of them stay, and the served one, the last issued one and the one put into use last; what was issued
+  at the terminal always stays.
+- The app chooses from the list in `status.json` ([below](#what-the-app-learns)). When a request is refused and that list is
+  not true any more, such as after a change of the server's address, root writes it anew. So it does after a run that was
+  killed, with the certificate that is in place then.
+- The page for it in the app comes later.
+
 ## What the app learns
 
 `certificates` in `/var/lib/itemlogistics-update/status.json` (readable by all) has the time of the look (`checked`), the
@@ -155,7 +192,7 @@ lines of `status` (`served`, `warnings`) and `details` for the app: the served c
 or null without one; `fingerprint`, `notAfter`, and at most 100 each of `dns` and `ips`), the issuing CA (`ca`), a waiting
 one with its certificate (`next`), the approved and own names and the addresses that the CA may issue for (`names`), and a
 code for each warning (`codes`: `clock`, `ca-ended`, `ca-due`, `ca-soon`, `leaf-ended`, `leaf-soon`, `renew-failed`).
-Never a key or a path. The nightly renewal brings it up to date.
+Never a key or a path. The nightly renewal brings it up to date, and so does a refused [request](#names-from-the-browser).
 
 ## Renewal
 
@@ -165,7 +202,7 @@ minutes; `Persistent=true` catches up a night the server was off (then possibly 
 CA. The service runs `renew-if-due` as root in a sandbox (read-only system, writes only the data and update folders,
 localhost only). It:
 
-- waits for an update from the browser to end, at most 10 minutes; skips (exit 0) while `itemlogistics-update` still
+- waits for a request from the browser to end, at most 10 minutes; skips (exit 0) while `itemlogistics-update` still
   runs, an update run is open or another certificate command holds the lock; the next night tries again;
 - renews only a served certificate the local CA issued (its issuer and signature checked against every local CA);
   an imported or other certificate is only watched;
@@ -200,7 +237,7 @@ and lets CA 2 issue from then on; the app's `ca.crt` becomes CA 2. Devices witho
 files stay; remove its certificate from the devices once everything works. A second `rollover` while one waits is
 refused.
 
-The service may run for an hour (up to 10 minutes of waiting for an update from the browser; the app's start and, on a
+The service may run for an hour (up to 10 minutes of waiting for a request from the browser; the app's start and, on a
 way back, the wait for `/health` take up to 15 each).
 
 ## Moving a server, restoring the CA
@@ -239,7 +276,7 @@ parent when it is a symbolic link, not owned by root or open to others; it creat
 | `state.json` | last issued serial, the serial put into use last (`inUse`), last run, the issuing CA (`active`), a waiting one (`next`), a failed renewal, a certificate that is due but not in use (`notUsed`) |
 | `names.json` | the [approved names](#the-approved-names), 0600 |
 | `ca-<n>/` | CA n of a rollover: `ca.key`, `ca.crt`, `ca.pem`, `ca.json` |
-| `issued/<serial>/` | `server.crt`, `server.key`, `https.pfx` of each issue |
+| `issued/<serial>/` | `server.crt`, `server.key`, `https.pfx` of each issue; `web` when it was asked for in the browser |
 
 In the data folder `/var/lib/itemlogistics` (the service user's): `https.pfx` (what the app serves),
 `https.pfx.prev` (the one before the last switch) and `ca.crt` (the CA the app offers the devices).

@@ -112,6 +112,8 @@ unbekannt: Die Dateien kommen zurück, die App bleibt angehalten, und die Meldun
 Noch nicht abgedeckt: ein Stromausfall mitten im Wechsel. Beim nächsten Start findet die App womöglich die neue
 `https.pfx` mit den alten Einstellungen; ist dort HTTPS mit Passwort an (eine `.pfx` von der Einstellungsseite), lädt
 sie die neue nicht und startet nicht. Dann `use` erneut ausführen oder `https.pfx.prev` als `https.pfx` zurücklegen.
+Für eine Anfrage aus dem Browser (unten) gilt das nicht: Das Zertifikat davor und das danach stammen beide von der lokalen
+CA und haben kein Passwort, die Einstellungen bleiben gleich, und die App startet mit jeder der beiden Dateien.
 
 ## Die freigegebenen Namen
 
@@ -136,6 +138,42 @@ keine Freigabe. Adressen stehen nicht in der Liste: Sie werden mit denen des Ser
   oben. Herausgenommene Namen kommen so zurück, solange ein solches Zertifikat nicht abgelaufen ist; mit `names` nachsehen
   und sie erneut herausnehmen.
 
+## Namen aus dem Browser
+
+Die App kann root um ein Zertifikat mit anderen Namen bitten: über den Eingang, wie bei einer Aktualisierung
+([updating.md](updating.md#from-the-browser)). Eine solche Anfrage enthält DNS-Namen und Adressen, zusammen 1 bis 20, und
+sonst nichts. Root prüft sie mit gehaltener Sperre; die erste Prüfung, die scheitert, ist der Grund in der Antwort
+(`web.json`):
+
+| Grund | Was gelten muss |
+|---|---|
+| `request` | die Form, DNS-Namen ohne Platzhalter, Adressen ohne Präfix und Zone |
+| `no-ca` | es gibt eine lokale CA, und das ausgelieferte Zertifikat stammt von ihr |
+| `settings` | HTTPS ist mit eigenem Zertifikat eingeschaltet (nicht Let's Encrypt), und kein Proxy übernimmt es |
+| `address` | der Server hat jede Adresse jetzt, in einem privaten Bereich |
+| `name` | jeder DNS-Name ist ein eigener des Servers oder [freigegeben](#die-freigegebenen-namen), und alle liegen in den Grenzen der CA |
+| `same` | die Namen sind andere als im ausgelieferten Zertifikat, oder die letzte Erneuerung ist gescheitert, oder es bleiben weniger als 60 Tage |
+| `ca-end` | die CA gilt noch mehr als 30 Tage |
+
+Dann stellt root ein Zertifikat für 397 Tage aus und schaltet es sofort ein; die App startet neu. Liefert sie das neue
+Zertifikat nicht aus, geht root von selbst zurück. Läuft nach dem Anhalten noch ein Programm des Dienstbenutzers, fasst
+root keine Datei an (`process`). Ein neuer DNS-Name wird einmal am Terminal ausgestellt (`issue --dns <Name>`); danach lässt
+er sich anfragen, bis zu `names --remove`. Eine Adresse, die der Server nicht selbst hat, etwa die eines Routers davor,
+lässt sich nicht anfragen: Dieses Zertifikat am Terminal ausstellen.
+
+- Nie auf diesem Weg: eine CA oder ein Zertifikat erzeugen, wechseln, importieren oder exportieren, `use` mit Seriennummer,
+  die Tage, der Port und die Freigaben.
+- Nach jedem solchen Lauf wartet die nächste Anfrage, zuerst eine Minute, nach Fehlschlägen bis zu einer Stunde; dann kommen
+  die Erneuerung und die Befehle am Terminal an die Reihe. Die nächtliche Erneuerung wartet auf das Ende eines Laufs.
+  `sudo itemlogistics-update web off` schaltet Anfragen aus, auch die für Zertifikate.
+- Der Ordner eines solchen Zertifikats in `issued/` hat eine leere Datei `web`. `use <Seriennummer>` schaltet es ein, ohne
+  seine Namen freizugeben. Die 10 neuesten bleiben, dazu das ausgelieferte, das zuletzt ausgestellte und das zuletzt in
+  Betrieb genommene; was am Terminal ausgestellt wurde, bleibt immer.
+- Die App wählt aus der Liste in `status.json` ([unten](#was-die-app-erfährt)). Wird eine Anfrage abgelehnt und stimmt diese
+  Liste nicht mehr, etwa nach einem Wechsel der Adresse, schreibt root sie neu. Ebenso nach einem abgebrochenen Lauf, mit dem
+  Zertifikat, das dann an seinem Platz liegt.
+- Die Seite dafür in der App kommt später.
+
 ## Was die App erfährt
 
 `certificates` in `/var/lib/itemlogistics-update/status.json` (für alle lesbar) enthält den Zeitpunkt der Prüfung
@@ -144,7 +182,7 @@ keine Freigabe. Adressen stehen nicht in der Liste: Sie werden mit denen des Ser
 die ausstellende CA (`ca`), eine wartende mit ihrem Zertifikat (`next`), die freigegebenen und eigenen Namen und die
 Adressen, für die die CA ausstellen darf (`names`), und je Warnung ein Kürzel (`codes`: `clock`, `ca-ended`, `ca-due`,
 `ca-soon`, `leaf-ended`, `leaf-soon`, `renew-failed`). Nie ein Schlüssel oder ein Pfad. Die nächtliche Erneuerung bringt
-alles auf den neuesten Stand.
+alles auf den neuesten Stand, eine abgelehnte [Anfrage](#namen-aus-dem-browser) auch.
 
 ## Erneuerung
 
@@ -152,7 +190,7 @@ alles auf den neuesten Stand.
 Zufall; `Persistent=true` holt eine verpasste Nacht nach (dann womöglich am Tag). `init` schaltet den Timer ein;
 `install.sh` und die Aktualisierung installieren beide Units, schalten den Timer aber nie ohne CA ein. Der Dienst:
 
-- wartet höchstens 10 Minuten auf das Ende einer Aktualisierung aus dem Browser; überspringt (Exit 0), solange dann noch
+- wartet höchstens 10 Minuten auf das Ende einer Anfrage aus dem Browser; überspringt (Exit 0), solange dann noch
   eine Aktualisierung läuft oder eine offen ist; die nächste Nacht versucht es wieder;
 - erneuert nur ein ausgeliefertes Zertifikat, das die lokale CA ausgestellt hat; ein importiertes wird nur beobachtet;
 - erneuert, wenn weniger als 60 Tage bleiben: neues Zertifikat mit denselben Namen und Adressen (soweit [erlaubt](#die-freigegebenen-namen)) für 397 Tage, dann der Wechsel. Die
@@ -175,7 +213,7 @@ Zufall; `Persistent=true` holt eine verpasste Nacht nach (dann womöglich am Tag
   Fehler vorbei ist: nach einer Erneuerung, einem `use`, `import` oder `rollover --activate`, die gelungen sind, oder
   sobald nachts nichts zu erneuern ist.
 
-Der Dienst darf eine Stunde laufen (bis zu 10 Minuten Warten auf eine Aktualisierung aus dem Browser; der Start der App
+Der Dienst darf eine Stunde laufen (bis zu 10 Minuten Warten auf eine Anfrage aus dem Browser; der Start der App
 und auf dem Rückweg die Prüfung von `/health` dauern je bis zu 15). Prüfen: `systemctl list-timers itemlogistics-cert-renew.timer` und `journalctl -u itemlogistics-cert-renew`.
 
 ## CA-Wechsel (Rollover)
@@ -210,7 +248,8 @@ lesen nur.
 ## Dateien und Sicherungen
 
 `/var/lib/itemlogistics-update/ca/` (root, 0700): `ca.key`, `ca.crt`, `ca.pem`, `ca.json` der CA 1, `state.json`,
-`names.json` (die freigegebenen Namen), `ca-<n>/` für CA n eines Rollovers, `issued/<Seriennummer>/` je Zertifikat. Im
+`names.json` (die freigegebenen Namen), `ca-<n>/` für CA n eines Rollovers, `issued/<Seriennummer>/` je Zertifikat (mit `web`, wenn es im
+Browser angefragt wurde). Im
 Datenordner `/var/lib/itemlogistics`: `https.pfx` (was die App ausliefert), `https.pfx.prev` (das vorige) und `ca.crt`
 (die CA, die die App den Geräten anbietet).
 

@@ -1,8 +1,7 @@
 # Carries out one request from the browser as root (docs/offline-updates.md, sections 4.1 and 4.3): the updater takes it out
-# of the inbox, makes every check itself and installs the package as `itemlogistics-update apply` does. Started by
-# itemlogistics-update.path only. Its commands are fixed; nothing of a request reaches them. install.sh and the updater put
-# it in place with the release that /opt/itemlogistics/updater points at.
-
+# of the inbox, makes every check itself and installs the package as `itemlogistics-update apply` does, or changes the
+# certificate. Started by itemlogistics-update.path only. Its commands are fixed; nothing of a request reaches them.
+# install.sh and the updater put it in place with the release that /opt/itemlogistics/updater points at.
 [Unit]
 Description=ItemLogistics: carry out a request from the browser
 After=itemlogistics-update-resume.service
