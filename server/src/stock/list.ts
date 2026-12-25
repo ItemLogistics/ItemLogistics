@@ -64,7 +64,7 @@ function itemRows(db: Db, items: readonly ListedItem[], above: Above): Json[] {
 /**
  * Name, SKU, location, description, category or a tag holds the query (the parameter), or the serial number of one of its
  * pieces or the name of that piece's own shelf (#10). SQLite lowers only A to Z in the columns. inside: the parameter with the
- * locations inside one that holds the query (asked), whose items and pieces are found too; without it they are not.
+ * locations inside one that holds the query (search), whose items and pieces are found too; without it they are not.
  */
 function matches(query: '?1' | '?2', inside?: '?2' | '?3'): string {
     const has = (column: string): string => `instr(lower(${column}), ${query}) > 0`;
@@ -79,7 +79,6 @@ function matches(query: '?1' | '?2', inside?: '?2' | '?3'): string {
     OR EXISTS (SELECT 1 FROM "ItemUnits" AS "u" INNER JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
         WHERE "u"."InventoryItemId" = "i"."Id" AND "u"."RetiredAt" IS NULL AND (${has('"l"."Name"')}${orInside('"l"."Name"')})))))`;
 }
-const MATCHES = matches('?1', '?2');
 
 /**
  * The query as string.ToLower() gave it here, in the visitor's language (de or en), not in the invariant culture:
@@ -87,10 +86,15 @@ const MATCHES = matches('?1', '?2');
  */
 const lowered = (query: string): string => toLowerNet(query.replaceAll('\u0130', 'i'));
 
-/** What matches() is asked with: the query, and as one JSON text the locations inside one whose name holds it (#23), as the columns are compared. */
-function asked(above: Above, query: string): [string, string] {
-    const text = lowered(inBoth(query));
-    return [text, JSON.stringify(namesInside(above, (name) => name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase()).includes(text)))];
+/**
+ * The search for the query with its parameters, the first of them ?1, or ?2 after the Id of pagedRows: the query, and as one JSON
+ * text the locations inside one whose name holds it (#23), as the columns are compared. Without any the search is the one
+ * without boxes, as looking into an empty list for each item costs time too.
+ */
+function search(above: Above, query: string, first: 1 | 2 = 1): { readonly where: string; readonly params: string[] } {
+    const text = lowered(inBoth(query)), inside = namesInside(above, (name) => name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase()).includes(text));
+    return inside.length === 0 ? { where: matches(`?${first}`), params: [text] }
+        : { where: matches(`?${first}`, first === 1 ? '?2' : '?3'), params: [text, JSON.stringify(inside)] };
 }
 
 /**
@@ -98,13 +102,14 @@ function asked(above: Above, query: string): [string, string] {
  * EAN-13 that is a UPC-A with a zero in front is looked for without it, as in the lists below (code-forms.ts inBoth).
  */
 export function searchItems(db: Db, query: string): Json[] {
-    const above = placesAbove(db);
-    return itemRows(db, listed(db, MATCHES, ...asked(above, query)), above);
+    const above = placesAbove(db), { where, params } = search(above, query);
+    return itemRows(db, listed(db, where, ...params), above);
 }
 
 /** The Ids of the first items the query finds as a whole, the best first (search-rank.ts), those with the code as it is before its other form. */
 function firstIds(db: Db, query: string, limit: number): number[] {
-    const found = all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU" FROM ${FROM} WHERE ${MATCHES}`, ...asked(placesAbove(db), query))
+    const { where, params } = search(placesAbove(db), query);
+    const found = all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU" FROM ${FROM} WHERE ${where}`, ...params)
         .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']), sku: textOrNull(r['SKU']) }));
     return ranked(found, lowered(query)).slice(0, limit).map(({ id }) => id);
 }
@@ -130,9 +135,9 @@ export async function matchingIds(db: Db, query: string): Promise<{ readonly ids
 
 /** Those that hold the query as a whole: 1,000 items are looked at in one go (pagedRows). */
 async function wholeIds(db: Db, query: string): Promise<Set<number>> {
-    const found = new Set<number>();
-    await pagedRows(db, `SELECT "i"."Id", ${matches('?2', '?3')} AS "Found" FROM ${FROM} WHERE "i"."Id" > ?1 ORDER BY "i"."Id" LIMIT ?4`,
-        (r) => void (Number(r['Found']) === 1 && found.add(int32(r['Id'], 'Id'))), ...asked(placesAbove(db), query));
+    const found = new Set<number>(), { where, params } = search(placesAbove(db), query, 2);
+    await pagedRows(db, `SELECT "i"."Id", ${where} AS "Found" FROM ${FROM} WHERE "i"."Id" > ?1 ORDER BY "i"."Id" LIMIT ?${params.length + 2}`,
+        (r) => void (Number(r['Found']) === 1 && found.add(int32(r['Id'], 'Id'))), ...params);
     return found;
 }
 
