@@ -355,8 +355,8 @@ s_ca() {
   check "a name outside the constraints is refused" sh -c '! itemlogistics-cert issue --dns www.example.com'
 }
 
-# 9. HTTPS by hand (PH1b's `use` does not exist yet): the issued .pfx in manual mode, port 443 as the service user
-# (https_by_hand and https_answers in service.sh).
+# 9. HTTPS by hand: the issued .pfx in manual mode, port 443 as the service user (https_by_hand and https_answers in
+# service.sh); then the nightly renewal and `use` (https_renewal there).
 s_https() {
   check "install v1" install_v1
   check "healthy" wait_health 10
@@ -376,6 +376,7 @@ s_https() {
   check "apply v2 with HTTPS on" update apply "$V2_PKG"
   check "healthy on v2" wait_health 30
   https_answers "after the update"
+  https_renewal
 }
 
 # 10. install.sh --move-old from an install by the README's old steps (/opt/inventorystore, inventorystore.service).

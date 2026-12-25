@@ -7,7 +7,7 @@ import { constants } from 'node:os';
 import { request } from 'node:http';
 import { readlink, realpath } from 'node:fs/promises';
 import { join, sep } from 'node:path';
-import { SERVICE, type Layout } from './paths.ts';
+import { SERVICE, SERVICE_USER, type Layout } from './paths.ts';
 
 export interface Result {
     readonly code: number;
@@ -59,6 +59,32 @@ export function runApart(file: string, args: readonly string[], env: NodeJS.Proc
 /** Runs <root>/usr/bin/systemctl with only LC_ALL=C in its environment, apart from the terminal (runApart). */
 export function systemctl(l: Layout): Systemctl {
     return (...args) => runApart(l.tool('systemctl'), args, { LC_ALL: 'C' });
+}
+
+/**
+ * The rules of the app's unit (linux/system/itemlogistics.service; service-unit.test.ts compares them), for a program
+ * that runs beside the app as its user.
+ */
+export const APP_RULES: readonly string[] = [
+    'NoNewPrivileges=true', 'ProtectSystem=strict', 'ProtectHome=true', 'PrivateTmp=true', 'PrivateDevices=true',
+    'ProtectKernelTunables=true', 'ProtectKernelModules=true', 'ProtectKernelLogs=true', 'ProtectControlGroups=true',
+    'ProtectClock=true', 'ProtectHostname=true', 'RestrictSUIDSGID=true', 'RestrictRealtime=true', 'RestrictNamespaces=true',
+    'LockPersonality=true', 'RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK', 'SystemCallArchitectures=native',
+];
+
+/**
+ * Runs a program as the service user while the app may run, in a unit of its own with the rules of the app's unit, no
+ * capability, an empty environment and no IP network, not even this computer's: a drop-in of the app's unit, such as the
+ * airgap.conf of install.sh, does not count for this unit. It returns when the whole unit has ended: no process of it is left then. The unit
+ * ends after 70 s at the latest. systemd-run hands on the program's exit code; it needs the system bus (dbus).
+ */
+export function runAsService(l: Layout, file: string, args: readonly string[]): Promise<Result> {
+    const properties = [
+        `User=${SERVICE_USER}`, `Group=${SERVICE_USER}`, 'KillMode=control-group', 'RuntimeMaxSec=60', 'TimeoutStopSec=10',
+        ...APP_RULES, 'IPAddressDeny=any', 'CapabilityBoundingSet=', `ReadWritePaths=${l.data}`,
+    ];
+    return runApart(l.tool('systemd-run'), ['--wait', '--pipe', '--collect', '--quiet', ...properties.map((p) => `--property=${p}`),
+        '--', l.tool('env'), '-i', file, ...args], {}, 120_000);
 }
 
 const lastLine = (r: Result): string => (r.stderr || r.stdout).trim().split('\n').at(-1) ?? '';

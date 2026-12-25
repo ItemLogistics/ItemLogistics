@@ -1,6 +1,6 @@
 // Entry point: node src/main.ts <command> (development) or node server.mjs <command> (the bundle).
 //   start           the server (front/start.ts); its settings come from the environment, it takes no arguments
-//   https           sets the HTTPS settings for the certificate tool and exits (https-cli.ts)
+//   https           sets or shows the HTTPS settings for the certificate tool and exits (https-cli.ts)
 //   migrate         sets up or updates the tables of the database file and exits (migrate-cli.ts, src/db)
 //   notify          shows or brakes the notification sender (notify/cli.ts)
 //   audit           checks the audit history of a database file (audit/cli.ts)
@@ -24,7 +24,7 @@ if (command === 'audit') process.exit(await auditCommand(args));
 // It never comes back here
 if (command === 'start' && args.length === 0) await startServer(process.env, fileURLToPath(import.meta.url));
 process.stderr.write('usage: node server.mjs start   (the server; its settings come from the environment)\n'
-    + '       node server.mjs https use-local|restore ...   (the certificate tool runs it)\n'
+    + '       node server.mjs https use-local|restore|status ...   (the certificate tool runs it)\n'
     + '       node server.mjs migrate [--check | --for-restore | --wipe] --db <file>   (the server runs it before it starts)\n'
     + '       node server.mjs restore|backup ...   (the server runs them)\n'
     + '       node server.mjs notify status|pause|resume --db <file>   (the notification sender)\n'

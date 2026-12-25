@@ -6,6 +6,7 @@
 #   instance (.forgejo/deploy/inventar.service), which starts the start script and takes the ready message from its main
 #   process only.
 # - admin-reset: linux/system/reset-admin-password.sh as an admin runs it, without DATA_DIR and PORT.
+# - https_renewal, part of https: the renewal keeps to the app's settings and leaves no process beside the app.
 # - only_root_counts, part of apply: only processes of root hold up install.sh and the updater.
 # shellcheck shell=sh
 
@@ -95,6 +96,85 @@ https_by_hand() {
   check "manual HTTPS on port 443, no password" sql "DELETE FROM AppSettings WHERE Key IN ('https.enabled','https.mode','https.port','https.cert.password');
     INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('https.enabled','true','2026-12-18T00:00:00Z'), ('https.mode','manual','2026-12-18T00:00:00Z'), ('https.port','443','2026-12-18T00:00:00Z');"
   check "the app starts" systemctl start itemlogistics
+}
+
+# The nightly renewal on a server that serves a certificate of its CA. IL_TEST_NOW is a time at which that one is due.
+renew_at() { tupdate IL_TEST_NOW="$1" cert renew-if-due 2>&1; }
+https_choose() { sql "UPDATE AppSettings SET Value = '$2' WHERE Key = 'https.$1';"; }
+https_state() { echo "$(main_pid) $(ls "$UPD/ca/issued" | wc -l) $(sha256sum <"$DATA/https.pfx") $(sql "SELECT Key, Value FROM AppSettings WHERE Key LIKE 'https.%' ORDER BY Key;" | tr '\n' ' ')"; }
+https_renewal() {
+  soon=$(date -u -d '+390 days' +%Y-%m-%dT%H:%M:%SZ)
+  https_choose enabled false
+  before=$(https_state)
+  out=$(renew_at "$soon")
+  check "HTTPS off in the settings, a renewal that is due: exit 0" test $? = 0
+  has "  ... and nothing to renew" "$out" 'nothing to renew: HTTPS is off in the settings'
+  https_choose enabled true
+  https_choose mode letsencrypt
+  out=$(renew_at "$soon")
+  check "on Let's Encrypt: exit 0" test $? = 0
+  has "  ... and nothing to renew" "$out" "nothing to renew: HTTPS uses Let's Encrypt"
+  https_choose mode manual
+  https_choose enabled false
+  expect "the app was not restarted, no certificate made, https.pfx and the settings are as before" "$(https_state)" "$before"
+  check "no failure recorded" sh -c "! grep -q 'renewal failed' $UPD/status.json"
+  check "  ... and the certificate is noted as not in use" grep -q "not in use: HTTPS uses Let's Encrypt" "$UPD/status.json"
+  https_leaves_no_process "a process" ''
+  has "  ... with the answer of the program" "$out" 'nothing to renew: HTTPS is off in the settings'
+  https_leaves_no_process "a process that SIGTERM does not end" "trap '' TERM;"
+  has "  ... which is a failed renewal" "$out" 'failed: the HTTPS settings cannot be read'
+  check "  ... that status warns about" grep -q 'renewal failed' "$UPD/status.json"
+  expect "nothing else has changed" "$(https_state)" "$before"
+  https_choose enabled true
+
+  # A certificate that is due now, renewed by the unit of the timer with its sandbox
+  check "a certificate for 30 days" itemlogistics-cert issue --days 30 --dns il-ctest.ctest.lan --dns il-ctest --ip "$LAN_IP"
+  check "  ... put in" itemlogistics-cert use
+  check "  ... and the failed renewal is forgotten" sh -c "! grep -q 'renewal failed' $UPD/status.json"
+  old=$(served_cert) pid=$(main_pid)
+  check "itemlogistics-cert-renew.service runs" systemctl start itemlogistics-cert-renew
+  has "  ... and renews" "$(journalctl -u itemlogistics-cert-renew --no-pager -o cat)" 'the served certificate has [0-9]+ days left; renewing'
+  check "HTTPS answers, checked with the local CA" wait_for 60 https_health
+  check "  ... with another certificate" test "$(served_cert)" != "$old"
+  check "  ... from a restarted app" test "$(main_pid)" != "$pid"
+}
+# https_leaves_no_process <what> <shell words>: in place of `https status`, a program that leaves a process behind, which
+# begins with the words, and says what it may do itself. The output of the renewal is in $out.
+https_leaves_no_process() {
+  server=$OPT/current/node/server.mjs
+  cp -p "$server" /root/server.mjs.real
+  echo "const first = \"$2\";" >"$server"
+  cat >>"$server" <<'EOF'
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
+const data = '/var/lib/itemlogistics';
+let etc = 'not writable';
+try { writeFileSync('/etc/il-ctest-left', ''); etc = 'writable'; } catch {}
+const left = spawn('/bin/sh', ['-c', `${first} echo $$ >${data}/il-ctest-left; while :; do sleep 1; done`], { detached: true, stdio: 'ignore' });
+left.unref();
+while (!existsSync(`${data}/il-ctest-left`) || !readFileSync(`${data}/il-ctest-left`, 'utf8').endsWith('\n')) await new Promise((r) => setTimeout(r, 20));
+// The app answers there at once, so a second without an answer means that this unit has no network
+const net = await new Promise((resolve) => {
+  const socket = connect(5050, '127.0.0.1', () => resolve('open'));
+  socket.on('error', () => resolve('closed'));
+  setTimeout(() => resolve('closed'), 1000);
+});
+const status = readFileSync('/proc/self/status', 'utf8');
+const field = (name) => status.match(new RegExp(`^${name}:\\s*(\\S+)`, 'm'))[1];
+writeFileSync(`${data}/il-ctest-rules`, `uid ${field('Uid')} caps ${field('CapEff')} ${field('CapBnd')} nnp ${field('NoNewPrivs')} env ${Object.keys(process.env).length} etc ${etc} net ${net} ${process.execArgv.join(' ')}\n`);
+console.log(JSON.stringify({ event: 'https-status', enabled: false, mode: 'manual', port: 443 }));
+process.exit(0);
+EOF
+  out=$(renew_at "$soon")
+  # Before anything else: the process would live on, and nobody else ends it
+  left=$(cat "$DATA/il-ctest-left")
+  if [ -n "$left" ] && [ ! -e "/proc/$left" ]; then gone=yes; else gone=no; fi
+  cp -p /root/server.mjs.real "$server"
+  expect "a program in the unit of its own leaves $1 behind: it is gone when the unit has ended" "$gone" yes
+  expect "  ... it ran as the service user, without capabilities, environment and network, on a read-only system" "$(cat "$DATA/il-ctest-rules")" \
+    "uid $(id -u itemlogistics) caps 0000000000000000 0000000000000000 nnp 1 env 0 etc not writable net closed --disable-sigusr1"
+  rm -f "$DATA/il-ctest-left" "$DATA/il-ctest-rules"
 }
 
 LOG_FILE=$DATA/logs/inventorystore/inventorystore.log

@@ -342,11 +342,12 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
   -- node server.mjs https use-local` (sets `https.enabled=true`, `https.mode=manual`, `https.cert.password=NULL`;
   Node writes the shared DB since #65 step 2); start; a localhost TLS probe must see the new fingerprint, else undo.
 - **Renewal offline:** `itemlogistics-cert-renew.timer` (daily, `Persistent=true`, night window, random delay) ->
-  root oneshot `cert renew-if-due`: under 60 days left or a SAN request waiting -> issue + switch. It renews only a
+  root oneshot `cert renew-if-due`: under 60 days left -> issue + switch, unless the app's settings have HTTPS off or
+  on Let's Encrypt (`server.mjs https status`, in a transient unit as the service user). It renews only a
   `https.pfx` the local CA issued (`checkIssued`); imported or Let's Encrypt certificates are only watched. It skips
   while an update is open and is ordered against the update unit. It costs one night-time restart a year.
 - **Warnings** (`cert status`, every `itemlogistics-update status/apply`, `status.json`, later the UI): served
-  certificate under 30 days or renewal failed; CA under 2 years ("plan the CA change") and under 90 days; server
+  certificate under 30 days (unless the settings leave it unused) or renewal failed; CA under 2 years ("plan the CA change") and under 90 days; server
   clock before the CA's notBefore or behind the last seen time.
 - **CA change** (`cert rollover`): makes CA 2, both `ca.crt` offered; the server certificate moves to CA 2 only
   with `cert rollover --activate`, after the admins put CA 2 on all devices.
@@ -431,7 +432,7 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
 - **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2; lands before the site's first install.
   **PH1 built** (`server/src/tls/`, `server/src/update/cert*.ts`, `server/src/https-cli.ts`; `docs/https-local-ca.md`,
   German twin): `itemlogistics-cert init [--from]|issue|use|import|renew-if-due|rollover [--activate]|status|export-ca|
-  export --with-key`, `server.mjs https use-local|restore` as the service user, the switch with TLS probe and way back
+  export --with-key`, `server.mjs https use-local|restore|status` as the service user, the switch with TLS probe and way back
   (7.2), `itemlogistics-cert-renew.timer` (daily, enabled by `init`), `install.sh` prompt and `--https-local`, warnings
   in `itemlogistics-update status`/`status.json`, `https-smoke.sh`. Tested: 59 against 61 days (shifted clock), failed
   switch restores `.pfx` and settings, linked `https.pfx` not followed, import never renewed, rollover, passphrases,

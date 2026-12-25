@@ -199,15 +199,14 @@ test('a backup set keeps the certificate files of ca/ and the data folder; a res
     assert.equal(await s.cert(['issue', '--dns', 'inventar.lager.example']), 0);
     assert.equal(await s.cert(['use', '--port', String(s.httpsPort)]), 0, s.err.join('\n'));
     assert.equal(await s.cert(['rollover']), 0);
-    writeFileSync(join(s.l.ca, 'request.json'), '{"dns":["lager.lager.example"],"ips":[]}');
-    const files = ['data/https.pfx', 'data/ca.crt', 'ca/state.json', 'ca/request.json', 'ca/ca-2/ca.key', 'ca/ca-2/ca.json'];
+    const files = ['data/https.pfx', 'data/ca.crt', 'ca/state.json', 'ca/ca-2/ca.key', 'ca/ca-2/ca.json'];
     const read = (f: string) => readFileSync(join(f.startsWith('data/') ? s.l.data : s.l.ca, f.slice(f.indexOf('/') + 1)));
     const before = files.map(read);
     const set = await takeBackup(s.l, '27.0101.1200-il', '27.0115.0930-il', NOW);
     assert.ok(set.info.ca.some((e) => e.path === 'ca-2/ca.key' && e.mode === 0o600), 'the new CA\'s key, 0600');
     assert.ok(set.info.data.some((e) => e.path === 'https.pfx'));
 
-    // Changed after the set: CA 2 issues and is served, the request is used.
+    // Changed after the set: CA 2 issues and is served.
     assert.equal(await s.cert(['rollover', '--activate']), 0, s.err.join('\n'));
     assert.notDeepEqual(read('data/https.pfx'), before[0]);
     s.active = false;

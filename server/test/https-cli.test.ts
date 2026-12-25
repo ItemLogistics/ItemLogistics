@@ -1,9 +1,9 @@
-// `server.mjs https use-local|restore` (src/https-cli.ts): the app's HTTPS settings in a database with the AppSettings
+// `server.mjs https use-local|restore|status` (src/https-cli.ts): the app's HTTPS settings in a database with the AppSettings
 // table as EF Core makes it, in-process and through the real entry point (src/main.ts) as a child process.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, symlinkSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -80,6 +80,71 @@ test('use-local refuses root, a missing or linked database, a database without A
     for (const args of [[], ['use-local'], ['use-local', '--data'], ['restore', '--data', folder, '--port', '1'], ['other', '--data', folder]]) {
         assert.equal(call(args).code, 2, args.join(' '));
     }
+});
+
+test('status says what the server would serve, for each mode, changes nothing and never shows the password', () => {
+    const status = (settings: Record<string, string | null>) => {
+        const folder = data(settings);
+        const before = settingsOf(join(folder, 'inventory.db'));
+        const r = call(['status', '--data', folder]);
+        assert.deepEqual([r.code, r.err], [0, []]);
+        assert.equal(r.out.length, 1);
+        assert.deepEqual(settingsOf(join(folder, 'inventory.db')), before);
+        assert.doesNotMatch(r.out[0]!, /secret|password/);
+        return JSON.parse(r.out[0]!);
+    };
+    const said = (enabled: boolean, mode: string, port: number) => ({ event: 'https-status', enabled, mode, port });
+    assert.deepEqual(status({ 'https.enabled': 'true', 'https.mode': 'manual', 'https.port': '8443', 'https.cert.password': 'secret' }), said(true, 'manual', 8443));
+    assert.deepEqual(status({ 'https.enabled': 'true', 'https.mode': 'letsencrypt', 'https.cert.password': 'secret' }), said(true, 'letsencrypt', 443));
+    assert.deepEqual(status({ 'https.enabled': 'false', 'https.mode': 'manual' }), said(false, 'manual', 443));
+    assert.deepEqual(status({}), said(false, 'manual', 443), 'nothing set');
+    assert.deepEqual(status({ 'https.enabled': null, 'https.mode': null, 'https.port': null }), said(false, 'manual', 443), 'rows without a value');
+    // Any other mode is manual for the server, and a port that is none is 443
+    assert.deepEqual(status({ 'https.enabled': 'true', 'https.mode': 'secret', 'https.port': '99999' }), said(true, 'manual', 443));
+});
+
+test('status opens the database read-only: what an app that was cut off left beside it stays as it is', () => {
+    // A connection that may write takes the -wal file into the database when it closes as the last one
+    const folder = data({ 'https.enabled': 'false' });
+    const left = join(dir, 'status-left');
+    mkdirSync(left);
+    const app = new DatabaseSync(join(folder, 'inventory.db'));
+    try {
+        app.exec("UPDATE AppSettings SET Value = 'true'");
+        for (const name of ['inventory.db', 'inventory.db-wal']) copyFileSync(join(folder, name), join(left, name));
+    } finally {
+        app.close();
+    }
+    const files = () => ['inventory.db', 'inventory.db-wal'].map((name) => readFileSync(join(left, name)));
+    const before = files();
+    assert.ok(before[1]!.length > 0);
+    assert.equal(JSON.parse(call(['status', '--data', left]).out[0]!).enabled, true, 'the row in the -wal file counts');
+    assert.deepEqual(files(), before);
+});
+
+test('status works beside a writer; it refuses root, a missing table or database, and --port', () => {
+    const folder = data({ 'https.enabled': 'true' });
+    const app = new DatabaseSync(join(folder, 'inventory.db'));
+    try {
+        app.exec("BEGIN IMMEDIATE; UPDATE AppSettings SET Value = 'false'");
+        assert.equal(JSON.parse(call(['status', '--data', folder]).out[0]!).enabled, true, 'what is saved, without waiting for the writer');
+        app.exec('COMMIT');
+        assert.equal(JSON.parse(call(['status', '--data', folder]).out[0]!).enabled, false);
+    } finally {
+        app.close();
+    }
+    const root = call(['status', '--data', folder], { uid: 0 });
+    assert.deepEqual([root.code, root.out], [1, []]);
+    assert.match(root.err[0]!, /never as root/);
+    const none = join(dir, 'status-none');
+    mkdirSync(none);
+    const missing = call(['status', '--data', none]);
+    assert.deepEqual([missing.code, missing.out], [1, []]);
+    assert.match(missing.err[0]!, /https status: refused: .*inventory\.db is missing/);
+    new DatabaseSync(join(none, 'inventory.db')).close();
+    assert.match(call(['status', '--data', none]).err[0]!, /has no AppSettings table/);
+    assert.equal(call(['status', '--data', folder, '--port', '443']).code, 2);
+    assert.equal(call(['status']).code, 2);
 });
 
 test('the entry point: node main.ts https use-local runs the command and exits', () => {

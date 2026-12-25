@@ -1,7 +1,7 @@
 // itemlogistics-cert use and renew-if-due through the command runner (cli.ts -> cert.ts), against a test server
 // (cert-helpers.ts): the switch into the app with `server.mjs https use-local` as the service user, the TLS probe, the
 // way back when the new certificate is not served or a step fails, the refusals before anything stops, and the renewal
-// by the clock (also near the CA's end).
+// by the clock (also near the CA's end); by the app's HTTPS settings: cert-renew-settings.test.ts.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { X509Certificate } from 'node:crypto';
@@ -9,10 +9,12 @@ import {
     chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
 import { pemBody } from '../src/update/cert-store.ts';
 import { writeData } from '../src/update/cert-switch.ts';
 import { certServer, DAY, NOW, settingsOf, type CertServer } from './cert-helpers.ts';
+import { issue } from './tls-helpers.ts';
 import { workFolder } from './update-helpers.ts';
 
 const dir = workFolder();
@@ -231,7 +233,7 @@ test('install.sh: refused while one runs, allowed when it called the tool itself
     assert.equal(await s.cert(['use', '--port', String(s.httpsPort)]), 0, s.err.join('\n'));
 });
 
-test('renew-if-due: not due at 61 days, renews at 59 (shifted clock), honours waiting names, records a failure', async () => {
+test('renew-if-due: not due at 61 days, renews at 59 (shifted clock), records a failure', async () => {
     const s = await ready();
     assert.equal(await s.cert(['use', '--port', String(s.httpsPort)]), 0, s.err.join('\n'));
     const first = leafIn(readFileSync(dataFile(s, 'https.pfx')));
@@ -251,12 +253,6 @@ test('renew-if-due: not due at 61 days, renews at 59 (shifted clock), honours wa
     assert.equal(second.validFromDate.getTime(), at(59).getTime() - DAY - (at(59).getTime() % 1000));
     assert.deepEqual(readFileSync(dataFile(s, 'https.pfx.prev')), readFileSync(join(s.l.ca, 'issued', first.serialNumber.toLowerCase(), 'https.pfx')));
 
-    // New names asked for (request.json, PH2 writes it): renewed at once, the request removed.
-    writeFileSync(join(s.l.ca, 'request.json'), JSON.stringify({ dns: ['lager.lager.example'], ips: ['192.168.10.6'] }));
-    assert.equal(await s.cert(['renew-if-due'], { now: at(59) }), 0, s.err.join('\n'));
-    assert.equal(leafIn(readFileSync(dataFile(s, 'https.pfx'))).subjectAltName, 'DNS:lager.lager.example, IP Address:192.168.10.6');
-    assert.ok(!existsSync(join(s.l.ca, 'request.json')));
-
     // A failed renewal is recorded and warned about until one succeeds; the old certificate stays served.
     const served = readFileSync(dataFile(s, 'https.pfx'));
     s.failStart = true;
@@ -271,13 +267,6 @@ test('renew-if-due: not due at 61 days, renews at 59 (shifted clock), honours wa
     s.err.length = 0;
     await s.cert(['status'], { now: late });
     assert.doesNotMatch(s.err.join('\n'), /renewal failed/);
-
-    // A request.json that is not JSON fails the renewal and is warned about, instead of failing unseen each night.
-    writeFileSync(join(s.l.ca, 'request.json'), '{"dns": [');
-    assert.equal(await s.cert(['renew-if-due'], { now: late }), 1);
-    s.err.length = 0;
-    await s.cert(['status'], { now: late });
-    assert.match(s.err.join('\n'), /WARNING: +the renewal failed on .*request\.json is not JSON/);
 });
 
 test('renew-if-due near the CA\'s end: renews once up to it, then no more restarts, a warning to roll over', async () => {

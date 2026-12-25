@@ -216,7 +216,7 @@ async function activate(o: Options, port: string | null, context: CertContext, l
     const issued = await issueCert(next, names, daysOf(o), context);
     const switched = await switchIn({ pfx: issued.pfx, leaf: issued.der, caCert: next.cert, port }, context, l);
     const state = await readCaState(active.paths.dir, now.toISOString());
-    await writeCaState(active.paths, { ...state, active: next.generation, next: null, renewFailed: null });
+    await writeCaState(active.paths, { ...state, active: next.generation, next: null, renewFailed: null, notUsed: null });
     context.io.out(`CA ${next.generation} issues from now on; the app serves its certificate on port ${switched.port}`);
     context.io.out(`  CA ${active.generation} stays in ${active.paths.own}; devices may drop it once nothing it issued is in use`);
     return 0;

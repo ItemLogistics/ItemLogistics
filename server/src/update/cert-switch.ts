@@ -19,7 +19,7 @@ import { CertRefused } from './cert-store.ts';
 import { createNew, lstatOrNull, openForReading, syncDir, type Owner } from './files.ts';
 import { SERVICE_USER, type Layout } from './paths.ts';
 import {
-    ASK_MS, crashed, runApart, servicePort, startTimeout, startWatched, stopService, systemctl, waitHealthy, type Systemctl,
+    ASK_MS, crashed, runApart, runAsService, servicePort, startTimeout, startWatched, stopService, systemctl, waitHealthy, type Systemctl,
 } from './service.ts';
 
 /** The settings `https use-local` reports (server/src/https-cli.ts; the updater bundle takes no code from outside). */
@@ -139,6 +139,29 @@ function runHttps(l: Layout, command: string, args: string[], input?: string) {
     const node = join(l.current, 'node');
     return runApart(l.tool('runuser'), ['-u', SERVICE_USER, '--', join(node, 'node'), join(node, 'server.mjs'), 'https', command,
         '--data', l.data, ...args], {}, 120_000, input);
+}
+
+/**
+ * What the app's settings say about HTTPS, read as the service user beside the running app (`https status`); null when the
+ * current release does not know the command. The answer is a hint, not a proof: the settings belong to the app.
+ */
+export async function httpsStatus(l: Layout): Promise<{ readonly enabled: boolean; readonly mode: string } | null> {
+    const node = join(l.current, 'node');
+    // As in the app's unit, no signal opens the debugger: a process of the app has the same user and could send it
+    const r = await runAsService(l, join(node, 'node'), ['--disable-sigusr1', join(node, 'server.mjs'), 'https', 'status', '--data', l.data]);
+    if (r.code === 2) return null;
+    if (r.code !== 0) {
+        // SQLite's messages can hold text out of the database file
+        const said = (r.stderr.trim().split('\n').at(-1) ?? '').replace(/[^\x20-\x7e]/g, '?');
+        throw new Error(`the HTTPS settings cannot be read: ${said || `exit code ${r.code}`}`);
+    }
+    try {
+        const o = JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '') as { event?: unknown; enabled?: unknown; mode?: unknown };
+        if (o.event === 'https-status' && typeof o.enabled === 'boolean' && (o.mode === 'manual' || o.mode === 'letsencrypt')) {
+            return { enabled: o.enabled, mode: o.mode };
+        }
+    } catch { /* no JSON */ }
+    throw new Error('the HTTPS settings cannot be read: server.mjs https status did not report them');
 }
 
 function parseUseLocal(stdout: string): Settings {

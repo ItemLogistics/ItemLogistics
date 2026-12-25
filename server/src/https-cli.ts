@@ -1,13 +1,16 @@
-// `node server.mjs https use-local|restore --data <folder> [--port <n>]`: the app's HTTPS settings in the shared
-// database, for the certificate tool (itemlogistics-cert use, docs/https-local-ca.md). Root runs it as the service
-// user (`runuser -u itemlogistics -- ...`) while the app is stopped, so the database and its -wal and -shm files stay
-// the service user's; it refuses to run as root.
+// `node server.mjs https use-local|restore|status --data <folder> [--port <n>]`: the app's HTTPS settings in the shared
+// database, for the certificate tool (itemlogistics-cert, docs/https-local-ca.md). Root runs it as the service user, so
+// the database and its -wal and -shm files stay the service user's; it refuses to run as root. use-local and restore run
+// while the app is stopped (`runuser -u itemlogistics -- ...`), status beside it in a unit of its own
+// (update/service.ts).
 //
 //   use-local  sets the app's manual HTTPS mode for the .pfx the tool wrote: https.enabled = true, https.mode = manual,
 //              https.cert.password = NULL (the .pfx has no password) and https.port when --port is given. Prints one
 //              JSON line: the four settings as they were ("before") and the HTTPS port that now applies ("port").
 //   restore    puts the four settings back from such a "before" object, read as JSON from stdin (a NULL setting is
 //              removed): the way back when the new certificate is not served.
+//   status     changes nothing; prints one JSON line: whether HTTPS is on, its mode (manual or letsencrypt) and port, as
+//              the server takes them at its start. Never the password.
 //
 // The settings are the keys the server reads at its start (hosting/settings.ts) and
 // the Settings page writes; for the server a local-CA certificate is just a manual .pfx. The write runs in one
@@ -19,6 +22,7 @@ import { isAbsolute, join } from 'node:path';
 import { audited } from './audit/record.ts';
 import { CLI } from './audit/who.ts';
 import { get, openDb, withImmediate, type Db } from './db/sqlite.ts';
+import { httpsSettings } from './hosting/settings.ts';
 import { deleteSetting, setting, setValue } from './lib/settings.ts';
 
 export const HTTPS_KEYS = ['https.enabled', 'https.mode', 'https.port', 'https.cert.password'] as const;
@@ -26,7 +30,8 @@ type Key = typeof HTTPS_KEYS[number];
 export type HttpsSettings = Record<Key, string | null>;
 
 const USAGE = 'usage: node server.mjs https use-local --data <data folder> [--port <https port>]\n'
-    + '       node server.mjs https restore --data <data folder>   (the settings as JSON on stdin)';
+    + '       node server.mjs https restore --data <data folder>   (the settings as JSON on stdin)\n'
+    + '       node server.mjs https status --data <data folder>   (reads only)';
 
 export interface HttpsIo {
     out(line: string): void;
@@ -38,7 +43,7 @@ export interface HttpsIo {
 
 class Refused extends Error {}
 
-function openDatabase(data: string): Db {
+function openDatabase(data: string, readOnly = false): Db {
     if (!isAbsolute(data)) throw new Refused(`--data ${JSON.stringify(data)} is not an absolute path`);
     const file = join(data, 'inventory.db');
     let stat;
@@ -48,7 +53,7 @@ function openDatabase(data: string): Db {
         throw new Refused(`${file} is missing: start the app once first, it makes the database`);
     }
     if (!stat.isFile()) throw new Refused(`${file} is not a regular file`);
-    const db = openDb(file, { timeoutMs: 30_000 });
+    const db = openDb(file, { readOnly, timeoutMs: 30_000 });
     if (get(db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'AppSettings'") === undefined) {
         db.close();
         throw new Refused(`${file} has no AppSettings table: start the app once first, it sets up the database`);
@@ -108,7 +113,7 @@ export function httpsCommand(args: readonly string[], io: HttpsIo): number {
         }
         flags.set(flag, value);
     }
-    if (!['use-local', 'restore'].includes(command) || !flags.has('--data') || (command === 'restore' && flags.has('--port'))) {
+    if (!['use-local', 'restore', 'status'].includes(command) || !flags.has('--data') || (command !== 'use-local' && flags.has('--port'))) {
         io.err(USAGE);
         return 2;
     }
@@ -119,8 +124,14 @@ export function httpsCommand(args: readonly string[], io: HttpsIo): number {
         }
         const before = command === 'restore' ? parseBefore(io.stdin()) : null;
         const given = flags.has('--port') ? port(flags.get('--port')!) : null;
-        const db = openDatabase(flags.get('--data')!);
+        const db = openDatabase(flags.get('--data')!, command === 'status');
         try {
+            if (command === 'status') {
+                const { enabled, mode, port: applies } = httpsSettings(db);
+                // The server takes every mode but this one as manual
+                io.out(JSON.stringify({ event: 'https-status', enabled, mode: mode === 'letsencrypt' ? mode : 'manual', port: applies }));
+                return 0;
+            }
             if (before) {
                 write(db, () => setSettings(db, before));
                 io.out(JSON.stringify({ event: 'https-restored' }));
