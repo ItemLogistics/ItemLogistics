@@ -29,6 +29,7 @@ import { deleteItem } from '../src/stock/item-delete.ts';
 import { setItemTag } from '../src/stock/item-fields.ts';
 import { createItem, updateItem, type ItemEdit, type NewItem } from '../src/stock/item-write.ts';
 import { deleteLocation, renameLocation, setCheckPlace } from '../src/stock/locations.ts';
+import { machinesNow } from '../src/stock/machines.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { consume } from '../src/stock/consume.ts';
 import { bookList } from '../src/stock/move.ts';
@@ -187,7 +188,7 @@ test('a location: the lines of the log without a thing are its own, and each of 
 
 /** Puts pieces of an item into check at a check place with this Id. */
 const intoCheck = (itemId: number, quantity: number, recordId: number | null, place: number) => (c: StockChange) =>
-    handIn(c, itemOr(c, itemId), { quantity, recordId }, { id: place, name: 'Check' });
+    handIn(c, itemOr(c, itemId), { quantity, recordId }, { id: place, name: 'Check' }, machinesNow(c.db, [itemId]));
 function checkPlace(file: string): number {
     sql(file, "INSERT INTO Locations (Id, Name) VALUES (9, 'Check')");
     sql(file, 'INSERT INTO CheckPlaces (LocationId) VALUES (9)');

@@ -49,7 +49,7 @@ test('the page and the server mean the same by a row, in every state of an item 
         /** The effect of a request as "who: more or fewer", or its refusal; keep: it stays booked. */
         const send = async (body: ScanList, keep = false): Promise<Record<string, number> | string> => {
             let after = new Map<string, number>();
-            const before = open(), sent = { ...body, rows: body.rows!.map((r) => ({ ...r!, unitId: r!.unitId ?? null })) };
+            const before = open(), sent = { ...body, intoUnitId: null, intoClientMachineId: null, rows: body.rows!.map((r) => ({ ...r!, unitId: r!.unitId ?? null })) };
             const effect = (): Record<string, number> => Object.fromEntries([...new Set([...before.keys(), ...after.keys()])]
                 .map((who) => [who, (after.get(who) ?? 0) - (before.get(who) ?? 0)] as const).filter(([, n]) => n !== 0));
             const run = (c: StockChange): void => {

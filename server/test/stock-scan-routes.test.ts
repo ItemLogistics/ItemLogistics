@@ -11,6 +11,7 @@ import { newKey } from './helpers.ts';
 import { answer, JSON_TYPE, sentAgo, stepApp, type Call } from './step7-helpers.ts';
 import { scans } from './scan-helpers.ts';
 import { rows } from './stock-helpers.ts';
+import { addUnit } from './stock-read-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 const encode = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -177,6 +178,20 @@ test('a database that stays busy: 503, which does not say whether the list was b
     await inUse();
     assert.deepEqual(await f.ask('b'), [200, JSON_TYPE, '{"booked":true,"result":{"rows":1,"kitsBack":[]}}']);
     assert.equal(f.out(f.drill), 1);
+});
+
+test('a list into a machine: booked for Staff, sent again it gets its answer, refused in the language of the page, with the row', async (t) => {
+    const f = fixture(t), laptop = f.drill, unit = addUnit(f.file, laptop, 'L1'), ram = f.reusable('RAM', 4);
+    const body = { requestId: 'm-1', rows: [{ itemId: ram, quantity: 2 }], intoUnitId: unit, intoClientMachineId: null };
+    for (let i = 0; i < 2; i++) assert.deepEqual(await f.post(body, { roles: 'Staff' }), [200, JSON_TYPE, '{"rows":1,"kitsBack":[]}']);
+    assert.deepEqual([f.out(ram), f.recordsOf(ram).map((r) => r['InstalledInUnitId'])], [2, [unit]]);
+    const itself = { ...body, requestId: 'm-2', rows: [{ itemId: ram }, { itemId: laptop, unitId: unit }] };
+    assert.deepEqual(await f.post(itself, { culture: 'de' }), [400, JSON_TYPE, '{"row":1,"error":"Drill (S/N L1) kann nicht in sich selbst eingebaut werden."}']);
+    assert.deepEqual(await f.post({ ...body, requestId: 'm-3', to: 'Anna' }, { culture: 'de' }), [400, JSON_TYPE, '{"row":null,"error":"Eine Liste kann nur ein Ziel haben."}']);
+    assert.deepEqual(await f.post({ ...body, requestId: 'm-4', intoUnitId: null, intoClientMachineId: 5 }), [400, JSON_TYPE, '{"row":null,"error":"This machine no longer exists."}']);
+    assert.deepEqual(await f.post({ ...body, requestId: 'm-5', intoUnitId: 'L1' }), [400, JSON_TYPE, '{"error":"The request is not valid."}']);
+    assert.deepEqual(await f.post(body, { roles: 'Viewer' }), [403, null, '']);
+    assert.equal(f.out(ram), 2);
 });
 
 test('one item is moved to a location: 200 without a body, a refusal as plain text', async (t) => {

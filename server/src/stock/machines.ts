@@ -1,6 +1,6 @@
 // Parts installed in machines (#11, read only). A machine is a piece with a serial number (#10), or a client's machine that is
-// not in the inventory (ClientMachines). A part is any reusable item in one; a part with a number can be a machine itself. What
-// is written about them is in install.ts.
+// not in the inventory (ClientMachines). A part is any reusable item in one; a part with a number can be a machine itself. They
+// go in by move-install.ts and come out by takeOut (records.ts); what is refused because of them is in install.ts.
 //
 // An installed part is an open checkout record with a link to its machine, as a piece in check is an open record with a mark
 // (check-places.ts). The link stays when the record ends, as its history. A lost part still counts as inside, one that was
@@ -11,14 +11,19 @@
 // that is gone, or has no number any more, counts as none, its parts then have only the text in CheckedOutBy, and a circle ends
 // at the first machine seen twice.
 import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
+import { efTicks } from '../lib/zone.ts';
 import { displayName } from '../modules/dashboard/summary.ts';
 import { inCheckOf, MARK_COLUMNS, markJoin } from './check-places.ts';
-import { flag, intOrNull, linkOf, textOrNull, type MachineRef, type RecordUnit } from './dto.ts';
-import { byCulture } from './item-row.ts';
+import { flag, intOrNull, linkOf, textOrNull, type MachineRef, type RecordRow, type RecordUnit } from './dto.ts';
+import { availableOf, byCulture, itemById } from './item-row.ts';
 import { Availability, int32, ITEM_COLUMNS, stockItem } from './items.ts';
-import { itemText, serialKey } from './units.ts';
+import { itemText, lastBack, openRecordOf, serialKey, unitById, type Unit } from './units.ts';
 
 export type { MachineRef };
+
+const N = (text: string): string => text;
+/** What the activity log calls a part that goes into a machine or comes out of one, translated where it is shown. */
+export const PART_LOG = { in: N('PartIn'), out: N('PartOut') };
 
 export interface Machine {
     readonly ref: MachineRef;
@@ -70,6 +75,8 @@ export interface Part {
 const LINK = { own: 'InstalledInUnitId', client: 'InstalledInClientMachineId' } as const;
 const INSIDE = '("r"."CheckedInAt" IS NULL OR "r"."IsLost")';
 const INSTALLED = '("r"."InstalledInUnitId" IS NOT NULL OR "r"."InstalledInClientMachineId" IS NOT NULL) AND "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0';
+
+export const sameMachine = (a: MachineRef | null, b: MachineRef | null): boolean => a !== null && b !== null && a.kind === b.kind && a.id === b.id;
 
 const machine = (ref: MachineRef, itemId: number | null, name: string, number: string): Machine =>
     ({ ref, itemId, name, number, text: itemText({ name }, { unit: { serialNumber: number } }) });
@@ -178,16 +185,74 @@ const UP = `WITH RECURSIVE "up" ("Id") AS (SELECT ?1 UNION SELECT "r"."Installed
 export const whereIs = (db: Db, ref: MachineRef): Whereabouts =>
     follow(ref.kind === 'own' ? ownMachines(db, UP, 'SELECT "Id" FROM "up"', int(ref.id)) : new Map(), (id) => clientMachine(db, id), ref);
 
+/** The Ids of a numbered piece and of every machine it is in, at any depth, also over lost ones: none of them can go into it. */
+export const machinesAround = (db: Db, unitId: number): Set<number> => new Set(all(db, `${UP} SELECT "Id" FROM "up"`, int(unitId)).map((r) => int32(r['Id'], 'Id')));
+
+/**
+ * The machine, or the outermost one it is in, also over lost ones, when no record says where that one is. Then it is on the
+ * shelf, or it is one of the pieces that are out without a number. null: a record says it.
+ */
+export function unsaidTop(db: Db, ref: MachineRef): Unit | null {
+    if (ref.kind !== 'own') return null;
+    const top = [...machinesAround(db, ref.id)].find((id) => openRecordOf(db, id) === null), piece = top === undefined ? null : unitById(db, top);
+    return piece === null || piece.retired ? null : piece;
+}
+
+/**
+ * Whether a machine can be anywhere at all. It cannot when each piece without a number that the outermost one may be is
+ * inside that one itself, directly or by way of other machines of which the same is true. seen: those looked at already.
+ */
+export function hasPlace(db: Db, ref: MachineRef, seen: Set<number> = new Set()): boolean {
+    const top = unsaidTop(db, ref);
+    if (top === null) return true;
+    if (seen.has(top.id)) return false;
+    seen.add(top.id);
+    const item = itemById(db, top.itemId);
+    if (item === null || availableOf(item) >= 1 || item.maintenance > 0) return true;
+    return all(db, `SELECT DISTINCT "r"."InstalledInUnitId" FROM "CheckoutRecords" AS "r" LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "r"."UnitId" AND "n"."RetiredAt" IS NULL
+        WHERE "r"."InventoryItemId" = ? AND ${INSIDE} AND "n"."Id" IS NULL AND ("r"."IsLost" OR "r"."CheckedOutAt" > ?) ORDER BY 1`, int(item.id), lastBack(db, top.id) ?? '')
+        .some((r) => r['InstalledInUnitId'] === null || hasPlace(db, { kind: 'own', id: int32(r['InstalledInUnitId'], 'InstalledInUnitId') }, seen));
+}
+
+/** Whether a machine is with a client, by its whereabouts: a client's machine always, also when that client is gone. */
+const withClient = ({ chain, client }: Whereabouts): boolean => client !== null || chain.at(-1)?.ref.kind === 'client';
+
+/**
+ * Whether an installed part is expected back. The answer given when it was installed counts only while its machine is with a
+ * client, and only for the loan it was given in: a part that was in there before the machine went out belongs to the machine.
+ */
+export const comesBack = (record: Pick<RecordRow, 'comesBack' | 'checkedOutAt'>, at: Whereabouts): boolean => record.comesBack === true && withClient(at)
+    && (at.since === null || efTicks(record.checkedOutAt) >= efTicks(at.since));
+
+/** Whether an installed part stays with the client who has its machine. at: where that machine is. */
+export const stays = (record: Pick<RecordRow, 'comesBack' | 'checkedOutAt'>, at: Whereabouts): boolean => withClient(at) && !comesBack(record, at);
+
 const ANY_LINK = `SELECT 1 WHERE EXISTS (SELECT 1 FROM "CheckoutRecords" WHERE "InstalledInUnitId" IS NOT NULL)
     OR EXISTS (SELECT 1 FROM "CheckoutRecords" WHERE "InstalledInClientMachineId" IS NOT NULL)`;
 
 /** whereIs for a list: every machine that has or had something in it is read once. */
-export function machineIndex(db: Db): (ref: MachineRef) => Whereabouts {
+export function machineIndex(db: Db): Where {
     // Without machines this is all it costs
     if (get(db, ANY_LINK) === undefined) return (ref) => whereIs(db, ref);
     const own = ownMachines(db, '', 'SELECT "InstalledInUnitId" FROM "CheckoutRecords" WHERE "InstalledInUnitId" IS NOT NULL');
     const clients = new Map(clientMachines(db, '').map((found) => [found.ref.id, found]));
     return (ref) => (ref.kind === 'own' && !own.has(ref.id) ? whereIs(db, ref) : follow(own, (id) => clients.get(id), ref));
+}
+
+/** Where a machine is, or was at some moment. */
+export type Where = (ref: MachineRef) => Whereabouts;
+
+/**
+ * Where the machines are now, for a booking of these items that asks for each of their records and may move the machines
+ * meanwhile: each answer stays what it is now. Only a machine that gets its first part afterwards is read when it is asked for.
+ */
+export function machinesNow(db: Db, items: readonly number[]): Where {
+    const read = items.some((id) => installedOf(db, id) > 0) ? machineIndex(db) : (ref: MachineRef) => whereIs(db, ref), known = new Map<string, Whereabouts>();
+    return (ref) => {
+        const key = `${ref.kind} ${ref.id}`, at = known.get(key) ?? read(ref);
+        known.set(key, at);
+        return at;
+    };
 }
 
 /** Everything in a machine, at any depth, by name; what is lost is still listed. */

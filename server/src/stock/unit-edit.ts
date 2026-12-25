@@ -11,6 +11,7 @@ import { INT_MAX, setQuantity } from './consume.ts';
 import { refuseFilled } from './install.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
+import { machinesNow } from './machines.ts';
 import { itemOr, itemPayload } from './records.ts';
 import { pieceOf, retire } from './unit-write.ts';
 import { cameBackSince, openRecordOf, pieceCounts, serialKey, UNIT_LOG, unitsOf, type Unit } from './units.ts';
@@ -100,7 +101,7 @@ export interface OutWithout {
 }
 
 /** The open records linkUnit would take for this piece. */
-const outWithout = ({ db }: StockChange, itemId: number, unitId: number): OutWithout[] => openGroups(db, itemId).filter(groupWithout)
+const outWithout = ({ db }: StockChange, itemId: number, unitId: number): OutWithout[] => openGroups(db, itemId, machinesNow(db, [itemId])).filter(groupWithout)
     .flatMap(({ records, mark }) => records.filter((r) => !cameBackSince(db, unitId, r.checkedOutAt)).map((r) => ({
         recordId: r.id, holder: mark === null ? r.checkedOutBy : mark.name ?? '-', quantity: r.quantity, check: mark !== null,
     })));

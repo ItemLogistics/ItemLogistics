@@ -2,7 +2,7 @@
 // person, onto a shelf, or back. It uses the checkout, return, use and move of one item, all in one stock change, so one
 // refused row saves nothing. The pushes of a list are one message (bookStock with batch). A check place as the target puts the
 // pieces into check (check.ts, #9). A row about a piece with a serial number goes on in move-unit.ts (#10), and a row without
-// one never books a piece that has one.
+// one never books a piece that has one. With a machine as the target the rows are installed in it (move-install.ts, #11).
 import { get, int } from '../db/sqlite.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
@@ -14,6 +14,8 @@ import { consume } from './consume.ts';
 import type { StockItem } from './item-row.ts';
 import { moveItem, placeOr, type Place } from './item-location.ts';
 import { int32, KIT, REUSABLE } from './items.ts';
+import { machinesNow, type Where } from './machines.ts';
+import { install, machineTarget, type MachineTarget } from './move-install.ts';
 import { beforeList, onShelf, pieceOn, returnUnit, stillOpen, takeUnit, type Before } from './move-unit.ts';
 import { checkIn, checkOut, itemOr, release } from './records.ts';
 import { savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
@@ -27,7 +29,7 @@ const MAX_ID = 100;
 export interface ScanRow {
     readonly itemId: number;
     readonly quantity: number;
-    /** Whose pieces come back, if several people have the item; 0 for a check place or a numbered piece: from the shelf. */
+    /** Whose pieces come back, if several people have the item; 0 for a check place, a machine or a numbered piece: from the shelf. */
     readonly recordId: number | null;
     /** A return onto another shelf also makes that shelf the usual place of all pieces; not for a numbered piece. */
     readonly moveAll: boolean;
@@ -35,7 +37,7 @@ export interface ScanRow {
     readonly unitId: number | null;
 }
 
-/** Where a list goes: the location, else the client, else the person of that name, else back where it came from. */
+/** Where a list goes: the location, else the client, else the person of that name, else back where it came from. A machine is named alone. */
 export interface ScanList {
     /** Made by the page once per list. */
     readonly requestId: string | null;
@@ -46,6 +48,9 @@ export interface ScanList {
     readonly to: string | null;
     readonly clientId: number | null;
     readonly jobNumber: string | null;
+    /** The machine the rows are installed in: a numbered piece, or a client's machine. */
+    readonly intoUnitId: number | null;
+    readonly intoClientMachineId: number | null;
 }
 
 /** A row of a list that was refused. Nothing of the list was saved. */
@@ -66,7 +71,10 @@ interface Target {
     readonly check: boolean;
     readonly person: string | null;
     readonly clientId: number | null;
+    /** Then all others are null. */
+    readonly into: MachineTarget | null;
 }
+const NOWHERE: Target = { shelf: null, check: false, person: null, clientId: null, into: null };
 
 function checkId(t: Translate, requestId: string | null): string {
     if (requestId === null || isBlank(requestId) || requestId.length > MAX_ID) throw new Refused(t('The request has no valid id.'));
@@ -111,15 +119,16 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
     if (saved === 'discarded') throw new ListDiscarded(change.t('This list was discarded.'));
     if (saved !== null) return saved;
 
-    const target = targetOf(change, list), kitCheckouts = new Set<number>();
-    const items = new Map([...new Set(rows.map((row) => row.itemId))].map((id) =>
-        [id, beforeList(change, id, rows.filter((row) => row.itemId === id))]));
+    // A row can move a machine, but where its parts were is what the page saw
+    const ids = [...new Set(rows.map((row) => row.itemId))], at = machinesNow(change.db, ids);
+    const target = targetOf(change, list, at), kitCheckouts = new Set<number>();
+    const items = new Map(ids.map((id) => [id, beforeList(change, id, rows.filter((row) => row.itemId === id), at)]));
     // A row that names the open record of a numbered piece is about that piece; for a person the record means nothing
     const meant = target.person !== null ? rows : rows.map((row) => ({ ...row, unitId: row.unitId ?? pieceOn(items.get(row.itemId)!, row.recordId) }));
     refuseTwice(change, meant);
     meant.forEach((row, i) => {
         try {
-            bookRow(change, row, target, list.jobNumber, kitCheckouts, items.get(row.itemId)!,
+            bookRow(change, row, target, at, list.jobNumber, kitCheckouts, items.get(row.itemId)!,
                 meant.slice(i + 1).flatMap(({ itemId, unitId }) => (itemId === row.itemId && unitId !== null ? [unitId] : [])));
         } catch (error) {
             throw error instanceof Refused ? new RowRefused(i, error.message) : error;
@@ -140,29 +149,40 @@ export function discardUnlessBooked(change: StockChange, requestId: string): Sca
     return saved === 'discarded' ? null : saved;
 }
 
-function targetOf(change: StockChange, list: ScanList): Target {
+function targetOf(change: StockChange, list: ScanList, at: Where): Target {
+    const { intoUnitId: own, intoClientMachineId: clients } = list;
+    if (own !== null || clients !== null) {
+        if ((own !== null && clients !== null) || list.locationId !== null || list.clientId !== null || !isBlank(list.to))
+            throw new Refused(change.t('A list can only have one target.'));
+        return { ...NOWHERE, into: machineTarget(change, own !== null ? { kind: 'own', id: own } : { kind: 'client', id: clients! }, list.jobNumber, at) };
+    }
     if (list.locationId !== null) {
         const shelf = placeOr(change, list.locationId), check = isCheckPlace(change.db, list.locationId);
         // Switched since the label was scanned: the rows would do something else than the page said
         if (list.check !== null && list.check !== check) throw new Refused(check
             ? change.t("'{0}' is now a check place. Scan its label again.", shelf.name)
             : change.t("'{0}' is no longer a check place. Scan its label again.", shelf.name));
-        return { shelf, check, person: null, clientId: null };
+        return { ...NOWHERE, shelf, check };
     }
     if (list.clientId !== null) {
         const client = clientById(change.db, list.clientId);
         if (client === null) throw new Refused(change.t('Client not found.'));
-        return { shelf: null, check: false, person: client.displayName, clientId: client.id };
+        return { ...NOWHERE, person: client.displayName, clientId: client.id };
     }
-    if (isBlank(list.to)) return { shelf: null, check: false, person: null, clientId: null };
+    if (isBlank(list.to)) return NOWHERE;
     const { clientId, name } = findBorrower(change.db, null, trimNet(list.to!));
-    return { shelf: null, check: false, person: name, clientId };
+    return { ...NOWHERE, person: name, clientId };
 }
 
-function bookRow(change: StockChange, row: ScanRow, target: Target, job: string | null, kitCheckouts: Set<number>, before: Before | null,
+function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, job: string | null, kitCheckouts: Set<number>, before: Before | null,
     later: readonly number[]): void {
     const { t } = change, { quantity, unitId } = row;
     const item = itemOr(change, row.itemId);
+    if (target.into !== null) {
+        const kit = install(change, item, { unitId, quantity, recordId: stillOpen(change, before, item.id, row.recordId) }, target.into, before, later);
+        if (kit !== null) kitCheckouts.add(kit);
+        return;
+    }
     if (item.type === KIT) throw new Refused(t('{0} is a kit. Open the kit to check it out or return it.', item.name));
 
     if (target.person !== null) {
@@ -176,13 +196,13 @@ function bookRow(change: StockChange, row: ScanRow, target: Target, job: string 
     const recordId = stillOpen(change, before, item.id, row.recordId);
     if (unitId !== null || target.check) {
         const kit = unitId !== null ? returnUnit(change, item, { unitId, quantity, recordId }, target.shelf, target.check, before, later)
-            : handIn(change, item, { quantity, recordId }, target.shelf!);
+            : handIn(change, item, { quantity, recordId }, target.shelf!, at);
         if (kit !== null) kitCheckouts.add(kit);
         return;
     }
 
     // Pieces that are out and scanned again come back, also onto a shelf
-    const open = item.type === REUSABLE ? openGroups(change.db, item.id).filter(groupWithout) : [];
+    const open = item.type === REUSABLE ? openGroups(change.db, item.id, at).filter(groupWithout) : [];
     if (open.length > 0) return giveBack(change, item, open, { ...row, recordId }, target.shelf, kitCheckouts, before);
     // It names a loan that has ended since; it may have been that of a numbered piece, and then the others stay where they are
     if (before !== null && recordId !== null && recordId !== 0) throw new Refused(t('This checkout of {0} is no longer open.', item.name));

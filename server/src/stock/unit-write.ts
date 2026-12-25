@@ -5,7 +5,9 @@ import { int, run } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
 import { isMarked } from './check-places.ts';
 import type { RecordRow } from './dto.ts';
+import { refuseCircle } from './install.ts';
 import type { StockItem } from './items.ts';
+import { machineOf } from './machines.ts';
 import { splitOff } from './record-rows.ts';
 import { cameBackSince, freeAndAvailable, hasPiece, itemText, openRecordOf, pieceCounts, UNIT_LOG, unitById, type Unit } from './units.ts';
 
@@ -70,6 +72,7 @@ export const linkedText = (item: { readonly name: string }, record: RecordRow, b
  * answer. The kit it went out with and its check stay, and no counter changes. That nothing is available does not matter:
  * the piece is the one that is away. A piece that came back since the loan began is refused, or a return sent twice would take
  * back a second piece; not for a lost record, where nothing comes back, and which must get its piece to be written off.
+ * A record of a part in a machine (#11) is not that of the machine itself, nor of a piece this machine is in.
  */
 export function linkUnit(change: StockChange, item: StockItem & { readonly name: string }, record: RecordRow, unitId: number): RecordRow {
     if (hasPiece(change.db, record.id)) throw new Refused(change.t('This checkout already has a serial number.'));
@@ -77,6 +80,8 @@ export function linkUnit(change: StockChange, item: StockItem & { readonly name:
     refuseUnlessFree(change, piece);
     if (!record.isLost && cameBackSince(change.db, piece.id, record.checkedOutAt))
         throw new Refused(change.t('S/N {0} has come back since this checkout began, so it is not one of the pieces still out.', piece.serialNumber));
+    if (record.installedIn !== null)
+        refuseCircle(change, piece.id, itemText(item, { unit: piece }), { ref: record.installedIn, text: machineOf(change.db, record.installedIn)?.text ?? record.checkedOutBy });
     const one = record.quantity > 1 ? splitOff(change, record, 1) : record;
     run(change.db, 'UPDATE "CheckoutRecords" SET "UnitId" = ? WHERE "Id" = ?', int(piece.id), int(one.id));
     const linked = { ...one, unit: { id: piece.id, serialNumber: piece.serialNumber } };

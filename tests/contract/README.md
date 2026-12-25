@@ -263,6 +263,9 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   reads: the status of an item and of a piece in each state, the pieces of an item, the search, and the scan of a serial
   number, a shelf and a check place. Its `setUp` adds the rows of `lib/unit-fixtures.mjs`, with ids far above the seed's, so
   no list of another area shows a serial number.
+- **Parts in a machine (#11).** `machines` installs parts by lists of scanned items: from the shelf, from a person, from
+  another machine, into a client's machine, and what is refused, above all a machine inside itself. Its rows are those of
+  `lib/machine-fixtures.mjs`, added in its `setUp` like those of `units`.
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
   them at its end; it also keeps the users and the categories tab of Settings with the rows phase A has not (suspended
@@ -425,7 +428,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   that write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed
   or on no route, when a write that ends a sign-in is not in one of the last areas, and when `expected/writes-*.json`
   does not hold exactly the keys of the cases.
-- **Order.** The `/api` writes, then the page writes (`page-items`, `page-items-edge`, `page-import`, `units` (`/api` writes on rows of their own), `page-stock`, `page-catalog`, `page-config`,
+- **Order.** The `/api` writes, then the page writes (`page-items`, `page-items-edge`, `page-import`, `units` and `machines` (`/api` writes on rows of their own), `page-stock`, `page-catalog`, `page-config`,
   `page-clients`, `page-auth`), then the writes that end a sign-in, in this order: `page-users` (each on a user of its
   own), the reset of the admin password through the local API (`writes/admin.mjs`, which ends the admin's sign-in) and the
   restore (`writes/restore.mjs`, which ends every sign-in but its own) last.

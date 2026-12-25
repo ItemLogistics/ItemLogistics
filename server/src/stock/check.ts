@@ -9,6 +9,9 @@
 //
 // A piece with a serial number (#10) can be told apart: its record is always a group of its own, also in check, and only a row
 // that is about this piece books it (move-unit.ts). handIn is for the pieces without a number.
+//
+// The parts of one item in one machine (#11, machines.ts) are one group too, so nobody is asked which of them is meant. Those that
+// stay with the client who has the machine are one, those that are expected back another.
 import { all, int, run, type Db } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
 import { CHECK_LOG, marksOf, storedHolder, type Mark } from './check-places.ts';
@@ -16,6 +19,7 @@ import { flag, RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from
 import type { Place } from './item-location.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
+import { stays, type MachineRef, type Where } from './machines.ts';
 import { insertRecord, splitOff } from './record-rows.ts';
 import { checkIn, itemOr, refuseUnlessWithout, setCheckedOut } from './records.ts';
 import { itemText, pieceCounts } from './units.ts';
@@ -23,8 +27,12 @@ import { itemText, pieceCounts } from './units.ts';
 export interface Group {
     /** The oldest first */
     readonly records: readonly RecordRow[];
-    /** Where they are in check; null for the record of a person. */
+    /** Where they are in check; null for the record of a person, and in a machine. */
     readonly mark: Mark | null;
+    /** The machine they are in; it can be gone. */
+    readonly machine: MachineRef | null;
+    /** They stay with the client who has the machine: a row means them only when it names them. */
+    readonly stays: boolean;
     readonly quantity: number;
     /** The numbered piece it is about; null: its pieces have no number, or it was removed since. */
     readonly unit: RecordUnit | null;
@@ -33,26 +41,28 @@ export interface Group {
 /** The pieces of a group have no serial number. */
 export const groupWithout = (group: Group): boolean => group.unit === null;
 
-/** The records of an item that are out, as groups; marks whose location is gone count as one place. */
-export function openGroups(db: Db, itemId: number): Group[] {
-    const marks = marksOf(db, itemId), held = new Map<number | null, RecordRow[]>();
-    const groups: { records: RecordRow[]; mark: Mark | null; unit: RecordUnit | null }[] = [];
+/** The records of an item that are out, as groups; marks whose location is gone count as one place. at: where the machines were before the booking (machinesNow). */
+export function openGroups(db: Db, itemId: number, at: Where): Group[] {
+    const marks = marksOf(db, itemId), held = new Map<string, RecordRow[]>();
+    const groups: Omit<Group, 'quantity'>[] = [];
     for (const row of all(db, `SELECT ${RECORD_COLUMNS}, "n"."Id" IS NOT NULL AS "Numbered" FROM "CheckoutRecords" AS "r"
         LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "r"."UnitId" AND "n"."RetiredAt" IS NULL
         WHERE "r"."InventoryItemId" = ? AND "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0 ORDER BY "r"."CheckedOutAt", "r"."Id"`, int(itemId))) {
         const record = recordRow(row), mark = marks.get(record.id) ?? null;
+        const machine = mark === null ? record.installedIn : null, there = { mark, machine, stays: machine !== null && stays(record, at(machine)) };
         if (flag(row['Numbered'])) {
-            groups.push({ records: [record], mark, unit: record.unit });
+            groups.push({ records: [record], ...there, unit: record.unit });
             continue;
         }
-        const known = mark === null ? undefined : held.get(mark.id);
+        const place = mark !== null ? `check ${mark.id}` : machine !== null ? `${machine.kind} ${machine.id} ${there.stays}` : null;
+        const known = place === null ? undefined : held.get(place);
         if (known !== undefined) {
             known.push(record);
             continue;
         }
         const records = [record];
-        groups.push({ records, mark, unit: null });
-        if (mark !== null) held.set(mark.id, records);
+        groups.push({ records, ...there, unit: null });
+        if (place !== null) held.set(place, records);
     }
     return groups.map((group) => ({ ...group, quantity: group.records.reduce((sum, r) => sum + r.quantity, 0) }));
 }
@@ -65,7 +75,8 @@ export function namedGroup(change: StockChange, item: StockItem, groups: readonl
 }
 
 /** Several readings are possible, and none is guessed. */
-const ask = (change: StockChange, item: StockItem, groups: readonly Group[]): Refused => new Refused(groups.every((g) => g.mark === null)
+export const ask = (change: StockChange, item: StockItem, groups: readonly Group[]): Refused => new Refused(groups.some((g) => g.machine !== null)
+    ? change.t('Some pieces of {0} are installed or with somebody. Choose which ones are meant.', item.name) : groups.every((g) => g.mark === null)
     ? change.t('Several people have {0}. Choose whose it is.', item.name)
     : change.t('Some pieces of {0} are in check. Choose which ones are meant.', item.name));
 
@@ -94,9 +105,9 @@ export function takeFrom(change: StockChange, group: Group, quantity: number, re
 }
 
 /** Where the pieces of a row without a serial number come from: a group, or the shelf (null). */
-function sourceOf(change: StockChange, item: StockItem, row: { readonly quantity: number; readonly recordId: number | null }, place: Place): Group | null {
+function sourceOf(change: StockChange, item: StockItem, row: { readonly quantity: number; readonly recordId: number | null }, place: Place, at: Where): Group | null {
     const { t } = change, without = pieceCounts(change.db, item)?.withoutNumber ?? availableOf(item);
-    const all = openGroups(change.db, item.id).filter(groupWithout), here = all.find((g) => g.mark?.id === place.id), others = all.filter((g) => g !== here);
+    const all = openGroups(change.db, item.id, at).filter(groupWithout), here = all.find((g) => g.mark?.id === place.id), others = all.filter((g) => g !== here);
     const already = (): Refused => new Refused(t('{0} is already in check at {1}.', item.name, place.name));
     if (row.recordId !== null && row.recordId !== 0) {
         const group = namedGroup(change, item, all, row.recordId);
@@ -129,7 +140,7 @@ function startCheck(change: StockChange, itemId: number, quantity: number, place
  * place, or, without a record, from the shelf. The usual place never changes. The answer is the kit checkout they came back
  * from, if any.
  */
-export function intoCheck(change: StockChange, item: StockItem, { records, mark, quantity, unit }: Group, place: Place): number | null {
+export function intoCheck(change: StockChange, item: StockItem, { records, mark, quantity, unit }: Omit<Group, 'machine' | 'stays'>, place: Place): number | null {
     let kit: number | null = null;
     if (mark === null) {
         for (const record of records) {
@@ -145,10 +156,10 @@ export function intoCheck(change: StockChange, item: StockItem, { records, mark,
     return kit;
 }
 
-/** Puts the pieces of a row without a serial number into check at a place. */
-export function handIn(change: StockChange, item: StockItem, row: { readonly quantity: number; readonly recordId: number | null }, place: Place): number | null {
+/** Puts the pieces of a row without a serial number into check at a place. at: as for openGroups. */
+export function handIn(change: StockChange, item: StockItem, row: { readonly quantity: number; readonly recordId: number | null }, place: Place, at: Where): number | null {
     if (item.type !== REUSABLE) throw new Refused(change.t('{0} is a consumable. Only reusable items can go into check.', item.name));
-    const { quantity } = row, source = sourceOf(change, item, row, place);
+    const { quantity } = row, source = sourceOf(change, item, row, place, at);
     if (source === null) return intoCheck(change, item, { records: [], mark: null, quantity, unit: null }, place);
     if (quantity > source.quantity) throw tooMany(change, source);
     const records = takeFrom(change, source, quantity, row.recordId);

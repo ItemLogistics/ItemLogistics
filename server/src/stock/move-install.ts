@@ -1,0 +1,122 @@
+// A row of a scanned list whose target is a machine (#11, machines.ts): its pieces are installed there, from wherever they are. A
+// loan or a check they come from ends first, with its usual messages, and what was in another machine is taken out of it, so the
+// history has both. Then they are on an open record of their own with a link to the machine: they count as checked out, are not
+// available, and stay in the quantity. A consumable is used up instead.
+//
+// Pieces with a serial number are told apart (move-unit.ts). For the others the shelf comes first, then the only other place they
+// can be from; those already in the machine are no source, and those that stay with a client only when the row names them.
+import { jobNumber, jobSuffix } from './borrower.ts';
+import { Refused, type StockChange } from './change.ts';
+import { ask, groupWithout, namedGroup, openGroups, takeFrom, tooMany, type Group } from './check.ts';
+import { marksOf } from './check-places.ts';
+import { consume } from './consume.ts';
+import type { MachineRef, RecordUnit } from './dto.ts';
+import { refuseItself, refuseNoPlace } from './install.ts';
+import { availableOf, itemById, type StockItem } from './item-row.ts';
+import { KIT, REUSABLE } from './items.ts';
+import { hasPlace, machineOf, PART_LOG, sameMachine, type Machine, type Where } from './machines.ts';
+import { pieceToInstall, type Before } from './move-unit.ts';
+import { insertRecord } from './record-rows.ts';
+import { checkIn, itemOr, refuseUnlessWithout, release, setCheckedOut, takeOut } from './records.ts';
+import { itemText, openRecordOf, pieceCounts } from './units.ts';
+
+/** The machine of a list, the client it is with, and the job its parts are for. */
+export interface MachineTarget {
+    readonly machine: Machine;
+    readonly clientId: number | null;
+    readonly job: string | null;
+    /** Where the machines were before the list */
+    readonly at: Where;
+}
+
+export interface InstallRow {
+    readonly quantity: number;
+    /** The open record they come from; 0: the shelf; null: the row does not say. */
+    readonly recordId: number | null;
+    readonly unitId: number | null;
+}
+
+/** Where the pieces of a row come from: open records, all in one place; none: the shelf. */
+type Source = Pick<Group, 'records' | 'mark' | 'machine' | 'unit'>;
+const SHELF: Source = { records: [], mark: null, machine: null, unit: null };
+
+/** The machine a list names. Where it is does not matter, unless nobody knows. */
+export function machineTarget(change: StockChange, ref: MachineRef, job: string | null, at: Where): MachineTarget {
+    const { db, t } = change, machine = machineOf(db, ref);
+    // A consumable has no numbered pieces; an older release can have left some
+    if (machine === null || (machine.itemId !== null && itemById(db, machine.itemId)?.type !== REUSABLE)) throw new Refused(t('This machine no longer exists.'));
+    if (ref.kind === 'own' && openRecordOf(db, ref.id)?.isLost === true) throw new Refused(t('S/N {0} is marked as lost. Mark it as found first.', machine.number));
+    return { machine, clientId: at(ref).client?.id ?? null, job: jobNumber(job), at };
+}
+
+/** Where the pieces of a row without a serial number come from. */
+function sourceOf(change: StockChange, item: StockItem, { quantity, recordId }: InstallRow, { machine, at }: MachineTarget): Source {
+    const { db, t } = change, without = pieceCounts(db, item)?.withoutNumber ?? availableOf(item);
+    const open = openGroups(db, item.id, at).filter(groupWithout), others = open.filter((g) => !sameMachine(g.machine, machine.ref));
+    const already = (): Refused => new Refused(t('{0} is already installed in {1}.', item.name, machine.text));
+    let group: Group;
+    if (recordId !== null && recordId !== 0) {
+        group = namedGroup(change, item, open, recordId);
+        if (!others.includes(group)) throw already();
+    } else {
+        if (recordId === 0 || without >= quantity || others.length === 0) {
+            if (recordId === null && without === 0 && open.length > 0) throw already();
+            refuseUnlessWithout(change, item, quantity);
+            return SHELF;
+        }
+        const [only, ...more] = others.filter((g) => !g.stays);
+        if (only === undefined || more.length > 0) throw ask(change, item, others);
+        // Neither the shelf nor that group has enough: then the answer is what the shelf has
+        if (quantity > only.quantity && without > 0) refuseUnlessWithout(change, item, quantity);
+        group = only;
+    }
+    if (quantity > group.quantity) throw tooMany(change, group);
+    const records = takeFrom(change, group, quantity, recordId);
+    // One record keeps what it says of a number that was removed
+    return { records, mark: group.mark, machine: group.machine, unit: records.length === 1 ? records[0]!.unit : null };
+}
+
+/** The pieces leave where they were; the kit checkout they came back from, if any. */
+function leave(change: StockChange, item: StockItem, { records, mark, machine }: Source): number | null {
+    if (records.length === 0) return null;
+    if (mark !== null) release(change, item, records, null);
+    else if (machine !== null) takeOut(change, item, records, null);
+    else for (const { id } of records) checkIn(change, id, null);
+    return records[0]!.kitCheckoutId;
+}
+
+function putIn(change: StockChange, itemId: number, quantity: number, unit: RecordUnit | null, { machine, job }: MachineTarget): void {
+    // Read again: what the pieces left has changed its counters
+    const item = itemOr(change, itemId);
+    const record = insertRecord(change, {
+        itemId, checkedOutBy: machine.text, quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes: null, clientId: null,
+        jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: machine.ref, comesBack: null,
+    });
+    setCheckedOut(change, item, item.checkedOut + quantity);
+    change.log(PART_LOG.in, itemId, `${quantity}x '${itemText(item, record)}' installed in '${machine.text}'${jobSuffix(job)}`);
+}
+
+/** Installs the pieces of a row; the kit checkout they came back from, if any. before and later: as for returnUnit. */
+export function install(change: StockChange, item: StockItem, row: InstallRow, target: MachineTarget, before: Before | null, later: readonly number[]): number | null {
+    const { db, t } = change, { quantity, unitId } = row, { machine, clientId, job } = target;
+    if (item.type === KIT) throw new Refused(t('{0} is a kit. Kits cannot be installed. Scan the single items instead.', item.name));
+    if (item.type !== REUSABLE && unitId === null) {
+        consume(change, { itemId: item.id, quantity, notes: t('Installed in {0}', machine.text), jobNumber: job, clientId, usedBy: machine.text });
+        return null;
+    }
+    // Only an item with numbered pieces can have a machine among those without a number
+    const had = before !== null && hasPlace(db, machine.ref);
+    let source: Source;
+    if (unitId === null) {
+        source = sourceOf(change, item, row, target);
+        if (before !== null) refuseItself(change, item, source.records, machine);
+    } else {
+        const { piece, record } = pieceToInstall(change, item, { ...row, unitId }, machine, before, later);
+        const unit = { id: piece.id, serialNumber: piece.serialNumber };
+        source = record === null ? { ...SHELF, unit } : { records: [record], mark: marksOf(db, item.id).get(record.id) ?? null, machine: record.installedIn, unit };
+    }
+    const kit = leave(change, item, source);
+    putIn(change, item.id, quantity, source.unit, target);
+    if (had) refuseNoPlace(change, itemText(item, { unit: unitId === null ? null : source.unit }), machine);
+    return kit;
+}

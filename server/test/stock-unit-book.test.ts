@@ -8,6 +8,7 @@ import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
 import type { Json } from '../src/lib/dotnet-json.ts';
 import { openGroups } from '../src/stock/check.ts';
 import { itemById } from '../src/stock/item-row.ts';
+import { machinesNow } from '../src/stock/machines.ts';
 import { bookList } from '../src/stock/move.ts';
 import { checkOut, release } from '../src/stock/records.ts';
 import { list, row } from './scan-helpers.ts';
@@ -213,7 +214,7 @@ books('from one check place to another, and released: only a booking of one reco
     // Two records at once are not about one piece
     await s.move(list([row(drill, 1, { recordId: 0 })], { locationId: second }));
     s.fresh();
-    await s.book((c) => release(c, itemById(c.db, drill)!, openGroups(c.db, drill).flatMap((g) => g.records), null));
+    await s.book((c) => release(c, itemById(c.db, drill)!, openGroups(c.db, drill, machinesNow(c.db, [drill])).flatMap((g) => g.records), null));
     assert.deepEqual([s.details(), s.counters(drill).checkedOut], [["2x 'Drill' checked and back in stock"], 0]);
 });
 
