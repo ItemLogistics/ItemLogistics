@@ -34,7 +34,7 @@ properties), and imports name the `.ts` file.
 | `pages/` | the page kit and the frame of the pages ([docs/pages.md](docs/pages.md)) |
 | `stock/` | the rules of the bookings, the items and numbers; every write of the stock but those of the kits, the maintenance and the number templates |
 | `signin/`, `accounts/` | sign-ins, passwords and the pages for them; the accounts |
-| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to, what is erased from it when a client or an account is deleted (`erase.ts`), which settings are in it with their value (`setting-values.ts`: only those known to be harmless), its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)), the recorder every write runs in, and the events that change no recorded row (`events.ts`: sign-ins, exports, a backup, a restart; `updated.ts`: another version of the server); it records only with `module.audit.enabled` on, which no page can set yet |
+| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to, what is erased from it when a client or an account is deleted (`erase.ts`), which settings are in it with their value (`setting-values.ts`: only those known to be harmless), its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)), the recorder every write runs in, and the events that change no recorded row (`events.ts`: sign-ins, exports, a backup, a restart; `updated.ts`: another version of the server); it records only while the module `audit` is on, whose manifest is in `modules/audit` |
 | `notify/` | the queue of the pushes, webhooks and mails, and what sends them |
 | `lib/` | helpers: answers, dates, numbers, the calls to other servers (`outbound/`) |
 | `db/`, `restore/` | the tables and their migrations; backup and restore |
@@ -44,7 +44,7 @@ properties), and imports name the `.ts` file.
 items), `stock` (the routes of the bookings and items), `clients`, `terminal`, `public-view`, `reports`,
 `labels` (the label sizes), `settings`, `kits`, `maintenance` (with the vendors), `numbers` (the number templates), `jobs`, `email` (the mail
 server and who gets mails), `webhooks` (their endpoints), `cost`, `forecast`, `lookup` (product data), `sds` (safety data sheets),
-`public-api`, `search` (the full-text search) and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
+`public-api`, `search` (the full-text search), `audit` (only the switch of the audit history) and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
 of each names its settings, from which `settings/module-screen.ts` makes its screen under Settings > Modules; the part written by
 hand is its `panel.ts`, and a tab of its own on that page its `tab.ts`. The rules the APIs share, the online lookups and
 a benchmark: [docs/simple-apis.md](docs/simple-apis.md).
@@ -423,13 +423,15 @@ transaction for each answer. Every stock change runs in `bookStock` (`src/stock/
 `BEGIN IMMEDIATE`: it holds the write lock before it reads anything. It alone makes the `StockChange` every booking function
 takes first; the log rows and messages are in the same transaction. Every `DbAccess.write` names first who makes the change
 (`src/audit/who.ts`), so a new write without it does not compile, and runs in the recorder of the audit history
-(`src/audit/record.ts`): with `module.audit.enabled` on, the entries of the change are in its transaction too, else the change
-is not saved either. When a client or an account is deleted, that transaction also takes every value about it out of the
-history, those of the client's machines too, and leaves the customer number or the login name (`src/audit/erase.ts`), even
-while the module is off. What changes no recorded row but belongs to the proof is an event (`recordEvent` in a write, `event`
-alone, `src/audit/events.ts`): a file with data is sent only once its entry is saved. A restore (`src/restore/run.ts`) holds
-every write through `DbAccess.write` back while it replaces the file; writers with a connection of their own (sign-ins, the
-notification sender and its clean-up) go on. These checks keep it so:
+(`src/audit/record.ts`): while the module `audit` is on, the entries of the change are in its transaction too, else the change
+is not saved either. The first is `HistoryStarted`, in the change that switches the module on, with the version of the server
+and the number of its migrations; a later start with others is `ServerUpdated` (`src/audit/updated.ts`). When a client or an
+account is deleted, that transaction also takes every value about it out of the history, those of the client's machines too,
+and leaves the customer number or the login name (`src/audit/erase.ts`), even while the module is off. What changes no
+recorded row but belongs to the proof is an event (`recordEvent` in a write, `event` alone, `src/audit/events.ts`): a file
+with data is sent only once its entry is saved. A restore (`src/restore/run.ts`) holds every write through `DbAccess.write` back
+while it replaces the file; writers with a connection of their own (sign-ins, the notification sender and its clean-up) go on.
+These checks keep it so:
 
 ```bash
 node --test tests/scripts/stock-writes.test.mjs   # each stock write takes a StockChange, or is listed with its

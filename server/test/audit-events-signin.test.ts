@@ -6,6 +6,7 @@ import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
 import { checkHistory } from '../src/audit/check.ts';
 import { lookForUpdate } from '../src/audit/updated.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import { setSwitch } from '../src/lib/settings.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { SignInFailures } from '../src/signin/failures.ts';
 import { createSessionStore } from '../src/signin/store.ts';
@@ -176,8 +177,20 @@ test('another version or more migrations are an entry at the next start, the sam
     await start('1.0');
     assert.equal(entries(file).length, 5);
     const plan = rows(file, `EXPLAIN QUERY PLAN SELECT v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id
-        WHERE e.EntityType = 'Server' AND e.EntityId IS NULL AND e.Action = 'ServerUpdated' AND e.TakenFrom IS NULL ORDER BY +e.Id DESC LIMIT 1`).map((row) => String(row['detail'])).join('\n');
+        WHERE e.EntityType = 'Server' AND e.EntityId IS NULL AND e.Action IN ('HistoryStarted', 'ServerUpdated') AND e.TakenFrom IS NULL ORDER BY +e.Id DESC LIMIT 1`).map((row) => String(row['detail'])).join('\n');
     assert.match(plan, /IX_AuditEntries_EntityType_EntityId_At/, 'it does not read the whole history');
+});
+
+test('a history that is switched on while the server runs begins with its version, so the next start adds nothing', async (t) => {
+    const file = signinDb(t);
+    const start = () => {
+        const parts = openParts({ db: file, version: '2.0', env: {}, texts: repositoryTexts(), log: silent, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' } });
+        t.after(parts.stop);
+        return parts;
+    };
+    await start().db!.write({ id: 1, username: 'alex', origin: 'page' }, (db) => setSwitch(db, SWITCH, true));
+    await lookForUpdate(start().db!, '2.0', (_, msg) => assert.fail(msg));
+    assert.deepEqual(entries(file).map(([action, , , , , data]) => [action, (data as { version?: string } | undefined)?.version]), [['HistoryStarted', '2.0'], ['Created', undefined]]);
 });
 
 test('begin writes the version, and stop the failed sign-ins that were only counted', async (t) => {

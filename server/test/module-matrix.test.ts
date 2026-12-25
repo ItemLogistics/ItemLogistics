@@ -1,4 +1,4 @@
-// The modules in every combination that matters (#65 step 15a, #49): all on, all off, each alone off and each alone on, 28
+// The modules in every combination that matters (#65 step 15a, #49): all on, all off, each alone off and each alone on, 32
 // states. In each of them every page, every tab of Reports and Settings, every file and every other GET route is asked for, as
 // Admin and Viewer, with all on and all off as all four roles, and the open ones without a sign-in:
 //   - nothing fails (500) and nothing is logged as an error;

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { html } from '../src/pages/html.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { layout, type Active, type Page } from '../src/pages/layout/index.ts';
-import { allOn, context, fingerprintLib, type FingerprintRecord } from './pages-helpers.ts';
+import { asRecorded, context, fingerprintLib, type FingerprintRecord } from './pages-helpers.ts';
 
 const EXPECTED = new URL('../../tests/contract/expected/', import.meta.url);
 const shells = new Set(readdirSync(new URL('shells/', EXPECTED)).map((f) => f.replace(/\.txt$/, '')));
@@ -91,7 +91,7 @@ function contextOf({ file, key, record }: Case) {
         ctx: context({
             lang, user, roles: role === null ? [] : [role], returnUrl: page.returnUrl ?? '%2F',
             // off:all, every module (tests/contract/lib/modules.mjs)
-            modules: off === 'off:all' ? Object.fromEntries(MODULES.map((m) => [m.key, false])) : allOn(off?.replace(/^off:/, '') ?? state?.off ?? null),
+            modules: off === 'off:all' ? Object.fromEntries(MODULES.map((m) => [m.key, false])) : asRecorded(off?.replace(/^off:/, '') ?? state?.off ?? null),
             currency: HOSTILE_FRAMES.has(name) ? HOSTILE_CURRENCY['module.cost.currency']! : '$',
             tz: file === 'first-run.json' ? '' : state?.tz ?? 'Europe/Berlin',
         }),

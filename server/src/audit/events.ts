@@ -8,8 +8,8 @@ import type { Context } from 'hono';
 import { scalar, type Db } from '../db/sqlite.ts';
 import { empty } from '../lib/answers.ts';
 import type { DbAccess, WriteOptions } from '../lib/db-access.ts';
-import { setting } from '../lib/settings.ts';
 import { errorText } from '../log.ts';
+import { isOn } from '../modules/registry.ts';
 import { isBusy, type Log } from '../signin/store.ts';
 import type { Addition } from './chain.ts';
 import { stored, type Hidden } from './entries.ts';
@@ -35,9 +35,9 @@ export interface AuditEvent {
 /** The server itself, as a thing of the history. */
 export const THE_SERVER: About = { type: 'Server', id: null };
 
-/** Whether the module is on: only with "true", and never in a file that is no database of the app. */
+/** Whether the module is on, and never in a file that is no database of the app. */
 export const switchedOn = (db: Db): boolean =>
-    scalar(db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'AppSettings'") === 1 && setting(db, 'module.audit.enabled') === 'true';
+    scalar(db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'AppSettings'") === 1 && isOn(db, 'audit');
 
 const pending = new WeakMap<Db, Addition[]>();
 
@@ -52,15 +52,20 @@ export function withEvents<T>(db: Db, work: () => T): { readonly result: T; read
     }
 }
 
-/** Adds an event to the entries of the write that runs on this connection; while the module is off it is dropped. */
-export function recordEvent(db: Db, { action, about, values = {}, hidden = {} }: AuditEvent): void {
-    const events = pending.get(db);
-    if (events === undefined) throw new Error('An event is only recorded inside a write of the recorder');
+/** The entry of an event, for what puts it in a place of its own (updated.ts); all others go through recordEvent. */
+export function additionOf({ action, about, values = {}, hidden = {} }: AuditEvent): Addition {
     const kept = Object.entries(values).map(([name, value]) => [name, typeof value === 'object' && value !== null ? value.map(stored) : stored(value)]);
-    events.push({
+    return {
         action, entityType: about?.type ?? null, entityId: about?.id ?? null,
         data: { name: stored(about?.name), values: Object.fromEntries(kept) as object, ...(Object.keys(hidden).length > 0 ? { hidden } : {}), rows: [] },
-    });
+    };
+}
+
+/** Adds an event to the entries of the write that runs on this connection; while the module is off it is dropped. */
+export function recordEvent(db: Db, what: AuditEvent): void {
+    const events = pending.get(db);
+    if (events === undefined) throw new Error('An event is only recorded inside a write of the recorder');
+    events.push(additionOf(what));
 }
 
 /** Records an event that comes with no change; false, and nothing written, while the module is off. A busy database throws (isBusy). */

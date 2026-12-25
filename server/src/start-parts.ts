@@ -58,7 +58,7 @@ export function openParts({ db: file, version, env, texts, log, cleanUp, notify:
     const notify = sessions === null ? null : openNotify(file, log, times);
     // The database and the online lookups of the routes of #65 step 7: no database (the routes answer 503) without the
     // session store, that is without a file or without its tables.
-    const db = stepDbAccess(file, sessions);
+    const db = stepDbAccess(file, sessions, version);
     const outbound = createLookups({ log, outbound: times.outbound, second: lookups?.second });
     // The saved lookups (modules/lookup/cache.ts): expired rows and the limits, every hour, beside the session clean-up
     if (db !== null) schedulePrune(db, log, cleanUp ?? CLEANUP_TIMES);

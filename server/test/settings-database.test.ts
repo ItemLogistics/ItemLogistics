@@ -150,6 +150,8 @@ test('no download: no room, a command that fails, a visitor who has left', async
     assert.equal(backupCommand(['--live', s.file, '--to', 'relative.db']), 2);
     const gone = new AbortController();
     gone.abort();
+    // While the audit history is on, its entry comes first, and there is no time left for it
+    setting(full.file, 'module.audit.enabled', 'false');
     const left = await full.app.request(new Request(full.request('?handler=DownloadBackup'), { signal: gone.signal }));
     assert.equal(left.status, 400);
 });

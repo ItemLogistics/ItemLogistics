@@ -10,6 +10,7 @@ import { readChangeset } from './changeset.ts';
 import { entriesOf } from './entries.ts';
 import { addEntries, erasedRows, erasedWhileOff } from './erase.ts';
 import { switchedOn, withEvents } from './events.ts';
+import { historyStart } from './updated.ts';
 import type { Writer } from './who.ts';
 
 /** Whether the history holds any values: an older file may not even have the table. */
@@ -29,16 +30,19 @@ function noted<T>(db: Db, work: () => T, wanted: () => boolean): { readonly resu
 
 /**
  * Runs work, which changes the data, and adds its entries to the history, all in the caller's BEGIN IMMEDIATE (withImmediate).
- * Recorded is what begins or ends with the module on, so that switching it on and off is in the history too; while it is off, a
- * deleted client or account is still erased from it. A busy database makes the caller run all of it again: nothing of it is kept
- * outside the transaction. who is asked after work, so that it can name an account that work has made.
+ * Recorded is what begins or ends with the module on, so that switching it on and off is in the history too, the first time behind
+ * an entry that says that the history began, and with which version of the server; while it is off, a deleted client or account is
+ * still erased from it. A busy database makes the caller run all of it again: nothing of it is kept outside the transaction. who is
+ * asked after work, so that it can name an account that work has made. version: of the server; the commands, which switch nothing
+ * on, leave it out.
  */
-export function audited<T>(db: Db, who: Writer, at: Date, work: () => T): T {
-    let on = switchedOn(db);
+export function audited<T>(db: Db, who: Writer, at: Date, work: () => T, version: string | null = null): T {
+    const before = switchedOn(db);
+    let on = before;
     const { result: { result, events }, rows } = noted(db, () => withEvents(db, work), () => (on ||= switchedOn(db)) || hasValues(db));
     const by = typeof who === 'function' ? who(db) : who;
     if (rows === null) return result;
     const changes = readChangeset(rows), gone = on ? erasedRows(changes) : erasedWhileOff(changes);
-    if (on || gone.size > 0) addEntries(db, by, at, entriesOf(db, changes, gone), gone, on, events);
+    if (on || gone.size > 0) addEntries(db, by, at, [...(on && !before ? historyStart(db, version) : []), ...entriesOf(db, changes, gone)], gone, on, events);
     return result;
 }

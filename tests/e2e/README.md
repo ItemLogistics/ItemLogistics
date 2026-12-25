@@ -164,7 +164,7 @@ Barcode Sheet and the links to it are gone and the other reports stay. Controls 
 `onclick`, `onchange` or `oninput`; one that a script binds with `addEventListener` is not seen. At the end the edit
 window saves a kit without a change to what is in it, and a kit that is out comes back in the item window. The same tour
 with every module on comes first and has to meet an address of each module but reports and labels, whose scripts are on
-the Reports page only; a control that is there then and gone with the modules off must be one the test knows as a
+the Reports page only, and the audit history, which has none; a control that is there then and gone with the modules off must be one the test knows as a
 module's. It puts back the switches.
 `t-serial` enters serial numbers in the edit window (#10): ten with Enter only, with and without the question about the quantity; the
 number of a product, answered by no scan; refused numbers, a corrected one, both ways to remove one, one that comes back; which of them

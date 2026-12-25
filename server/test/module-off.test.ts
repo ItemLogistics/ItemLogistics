@@ -74,7 +74,7 @@ const isGone = ({ res, text }: { res: Response; text: string }): boolean => res.
 test('53 routes name their module', () => {
     assert.deepEqual(GATED.filter((r) => !MODULES.some((m) => m.key === r.module)), []);
     assert.deepEqual(Object.fromEntries(MODULES.map(({ key }) => [key, GATED.filter((r) => r.module === key).length])),
-        { sds: 5, cost: 3, forecast: 1, webhooks: 4, api: 5, kits: 8, jobs: 1, numbers: 1, maintenance: 11, email: 6, lookup: 5, reports: 1, labels: 1, search: 2 });
+        { sds: 5, cost: 3, forecast: 1, webhooks: 4, api: 5, kits: 8, jobs: 1, numbers: 1, maintenance: 11, email: 6, lookup: 5, reports: 1, labels: 1, search: 2, audit: 0 });
     assert.deepEqual(GATED.filter((r) => r.roles === null).map(name), [], 'each needs a sign-in, so nobody else learns whether the module is on');
 });
 

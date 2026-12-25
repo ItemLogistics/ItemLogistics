@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { AUDIT_ROUTES, AuditCover, TOLD_ELSEWHERE, authorOf, uncovered } from './lib/audit-cover.mjs';
+import { AUDIT_ROUTES, AuditCover, TOLD_ELSEWHERE, asRecorded, authorOf, uncovered } from './lib/audit-cover.mjs';
 import { API_KEY } from './lib/fixtures.mjs';
 import { keyHash } from './lib/db-rows.mjs';
 import { loadWrites } from './lib/writes.mjs';
@@ -196,6 +196,13 @@ test('the list of routes: "none" adds nothing, "event" no changed row, "rows" an
     send('POST', '/api/clients', () => add('Created', [{ table: 'Clients', id: 1 }]));
     send('POST', '/api/lookup/cache/clear', () => add('LookupCacheCleared', []));
     assert.deepEqual(audit.routesWrong(), []);
+});
+
+test('a page is compared with the records, which are made with the history off: only its key in the page values is turned', () => {
+    const page = (on, more = '') => `<p>"audit":true</p><script type="application/json" id="app-config">{"tz":"","modules":{"api":true,"audit":${on}${more}},"currency":"\\u003C"}</script><b>"audit":true</b>`;
+    assert.equal(asRecorded(page(true)), page(false));
+    assert.equal(asRecorded(page(true, ',"later":true')), page(false, ',"later":true'));
+    for (const text of [page(false), '{"modules":{"audit":true}}', '']) assert.equal(asRecorded(text), text);
 });
 
 test('every route with "rows" or "event" has a write case, or is proved elsewhere', async () => {

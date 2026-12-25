@@ -21,7 +21,7 @@ tests/contract/hosting.sh         # only phase H, the front door records (see "T
 `run.sh` starts the app on a fresh database with `tests/e2e/app.sh` (build the bundle first: `cd server && npm run build`), creates the first admin `c-admin`
 through `/Auth/Setup` (`first-admin.mjs`), stops the app, seeds it (`seed-contract.mjs`: the users `c-mgr`, `c-view`,
 `c-staff` with the admin's password, and `c-wrong-en`, `c-wrong-de` (ids 5 and 6, named only by phase A's failed
-sign-ins), an API key, every module on, the app's time zone fixed to Europe/Berlin, a few items and the fixtures of the
+sign-ins), an API key, every module on but the audit history, the app's time zone fixed to Europe/Berlin, a few items and the fixtures of the
 cases, a fixed `local-api.key`), starts it again and runs `live/contract.test.mjs`: every case, then each module
 switched off in turn (see "Modules switched off"). That is phase A, which writes nothing. Then phase B: the app is
 stopped, `seed-contract.mjs <data dir> writes` removes `c-wrong-en` and `c-wrong-de` again (the Users counter back to 4;
@@ -230,7 +230,8 @@ the run prints that the compare was skipped. The CI job runs with `CHECK_WRITES=
 ## The audit history
 
 `AUDIT=1 tests/contract/run.sh` proves that no route writes past the audit history (#236). It switches the history on in the
-database, sends the allowed writes (phases B and L and the direct run, compared with the same records as always) and
+database, sends the allowed writes (phases B and L and the direct run, compared with the same records as always; the records are made
+with the history off, so its key in the values of a page, `window.modules`, is turned before) and
 compares the rows each of them changed with the entries it added (`lib/audit-cover.mjs`, tested in `audit-cover.test.mjs`): every changed row of a
 table that `server/src/audit/tables.ts` records needs an entry with the table, the key, each changed column with its old and
 new value, and whoever sent the request. A value that must not be stored (a secret, an unknown setting, what follows the host

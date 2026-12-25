@@ -89,7 +89,8 @@ export interface DbAccess {
     write<T>(who: Writer, body: (db: Db) => T, options?: WriteOptions): Promise<T>;
 }
 
-export function dbAccess(file: string): DbAccess {
+/** version: of the server, for the entry a history begins with (audit/updated.ts). */
+export function dbAccess(file: string, version: string | null = null): DbAccess {
     const more = (body: (db: Db) => boolean): Promise<boolean> => access.write(SERVER, body);
     const access: DbAccess = {
         file,
@@ -131,7 +132,7 @@ export function dbAccess(file: string): DbAccess {
                     try {
                         writesWith(db, more);
                         return withImmediate(db, () => {
-                            const result = audited(db, who, new Date(), () => body(db));
+                            const result = audited(db, who, new Date(), () => body(db), version);
                             left = refreshSearch(db);
                             // Node may have stood still while BEGIN waited for the lock
                             if (signal !== null && performance.now() >= until) throw notMade('the deadline passed during the write');
@@ -175,6 +176,6 @@ export function holdOpen(file: string, log: Log): () => void {
  * the session store opened (openSessionStore): the file exists and has the tables. Otherwise no route opens the file,
  * so none answers 500 or creates an empty file at the path.
  */
-export function stepDbAccess(file: string | undefined, sessions: SessionStore | null): DbAccess | null {
-    return file === undefined || sessions === null ? null : dbAccess(file);
+export function stepDbAccess(file: string | undefined, sessions: SessionStore | null, version: string | null = null): DbAccess | null {
+    return file === undefined || sessions === null ? null : dbAccess(file, version);
 }

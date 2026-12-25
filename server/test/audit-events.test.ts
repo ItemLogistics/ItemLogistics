@@ -41,8 +41,7 @@ interface Ask { json?: unknown; form?: Record<string, string> | FormData; method
 
 function setUp(t: TestContext, on = true) {
     const file = signinDb(t), db = longer(dbAccess(file)), lines: string[] = [];
-    for (const { key } of MODULES) setting(file, `module.${key}.enabled`, 'true');
-    if (on) setting(file, 'module.audit.enabled', 'true');
+    for (const { key } of MODULES) setting(file, `module.${key}.enabled`, String(on || key !== 'audit'));
     sql(file, 'UPDATE Users SET PasswordHash = ?', `h:${PASSWORD}`);
     const log = (level: string, msg: string, fields = {}): void => void lines.push(JSON.stringify([level, msg, fields]));
     const make = (access = db) => createApp(KEY, texts, log, {

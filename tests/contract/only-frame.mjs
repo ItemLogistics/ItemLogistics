@@ -32,7 +32,8 @@ export const ENTRIES = {
     nav: { lost: [], gained: [] },
     buttons: { lost: [], gained: [] },
     headings: { lost: [], gained: [] },
-    forms: { lost: [], gained: [] },
+    // The switch of the audit history in the list of the modules
+    forms: { lost: [], gained: [JSON.stringify({ method: 'post', action: '/Settings?handler=ToggleModule', fields: ['key', 'enabled', '__RequestVerificationToken'] })] },
     tabs: { lost: [], gained: [] },
     alerts: { lost: [], gained: [] },
 };
@@ -47,9 +48,9 @@ export const MEMBERS = {};
 export const NAMES = {
     assets: { lost: [], gained: [] },
     records: { lost: [], gained: [] },
-    files: { lost: [], gained: [] },
+    files: { lost: [], gained: ['modules-off-audit.json'] },
     anew: [],
-    bodies: [], columns: {},
+    bodies: ['fingerprints.json: settings-modules|'], columns: {},
     // A page with a frame of its own from now on, by its link in the navigation
     apart: [],
 };
