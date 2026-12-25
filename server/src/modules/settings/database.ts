@@ -48,10 +48,10 @@ export const databaseTab: TabContent = {
             </a>`)}${sheet(t('Restore from Backup'), html`
             <div class="il-note il-note-alarm">
                 <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-                <div><strong>${t('This replaces all current data.')}</strong> ${t('Download a backup first. This action cannot be undone.')}</div>
+                <div><strong>${t('This replaces all current data.')}</strong> ${t('Download a backup first.')} ${t('The server keeps the previous data as inventory.db.bak until the next restore.')}</div>
             </div>
             <form method="post" enctype="multipart/form-data" data-max-bytes="${MAX_BACKUP_BYTES}"
-                  onsubmit="return confirm(t('Replace the current database with this backup? All data since the backup will be lost.'))" action="/Settings?handler=RestoreBackup">
+                  onsubmit="return confirm(t('Replace the current database with this backup? Everything entered since the backup is then missing.') + ' ' + t('The server keeps the previous data as inventory.db.bak until the next restore.'))" action="/Settings?handler=RestoreBackup">
                 <div class="il-form">
                     <label for="backup-file">${t('Backup File')} <span class="text-danger">*</span></label>
                     <div>

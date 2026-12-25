@@ -151,7 +151,7 @@ test('a certificate is saved with its password, for the service user only; what 
     assert.deepEqual([saved(file), readFileSync(path)], [{ ...now, 'https.cert.password': null }, open]);
 });
 
-test('switching HTTPS on checks the file in place; off, already on, or without a file, there is nothing to check', async (t) => {
+test('switching HTTPS on checks the file in place; already on, or off without a file, there is nothing to check', async (t) => {
     const { post, file } = network(t, { cert: Buffer.from('no certificate') });
     assert.deepEqual(said(await post('SaveHttps', { httpsEnabled: 'true' })), NO_CERT);
     assert.deepEqual(saved(file), {});
@@ -164,8 +164,38 @@ test('switching HTTPS on checks the file in place; off, already on, or without a
     const back = network(t, { values: LETS, cert: Buffer.from('of another form') });
     assert.deepEqual(said(await back.post('SaveHttps', { httpsEnabled: 'true' })), NO_CERT);
     const none = network(t);
-    assert.deepEqual(said(await none.post('SaveHttps', { httpsEnabled: 'true', httpsCertPassword: 'later' })), ['success', SAVED]);
+    assert.deepEqual(said(await none.post('SaveHttps', { httpsCertPassword: 'later' })), ['success', SAVED]);
     assert.equal(saved(none.file)['https.cert.password'], 'later');
+});
+
+test('without a certificate file HTTPS is not switched on: refused, and nothing changes, also not the automatic certificate', async (t) => {
+    const refused = ['error', 'There is no certificate yet. Choose a .pfx file. Nothing was saved.'];
+    for (const values of [{}, LETS, { ...LETS, 'https.enabled': 'false' }, { ...MANUAL, 'https.enabled': 'false' }]) {
+        const { post, send, file, path } = network(t, { values });
+        const on = { httpsEnabled: 'true', httpsPort: '8443', httpsDomain: 'a.example' };
+        for (const form of [on, { ...on, httpsCertPassword: 'later' }]) for (const answer of [await post('SaveHttps', form), await send(null, form)]) assert.deepEqual(said(answer), refused);
+        assert.deepEqual([saved(file), existsSync(path)], [values, false]);
+    }
+    const { post } = network(t, { values: LETS });
+    assert.deepEqual(said(await post('SaveHttps', { httpsEnabled: 'true' }, { lang: 'de' })), ['error', 'Es gibt noch kein Zertifikat. Eine .pfx-Datei auswählen. Es wurde nichts gespeichert.']);
+});
+
+test("the automatic certificate: the form for one's own has no tick, and does not end it without one; with one it changes to the stored or a new file", async (t) => {
+    const ticks = (page: string): string[] => [...page.matchAll(/id="(le-enabled|https-enabled)"[^>]*? checked/g)].map((m) => m[1]!);
+    const stays = "The automatic certificate is in use. To change to your own, switch on 'Enable HTTPS'. To end it, switch off 'Enable automatic HTTPS' in its form. Nothing was saved.";
+    for (const cert of [null, pfx(PASSWORD)]) {
+        const { page, post, send, file, path } = network(t, { values: { ...LETS, 'https.cert.password': PASSWORD }, cert });
+        assert.deepEqual(ticks(await page()), ['le-enabled']);
+        const before = saved(file);
+        for (const answer of [await post('SaveHttps', {}), await post('SaveHttps', { httpsPort: '8443', httpsCertPassword: PASSWORD }), await send(null), await send(pfx(PASSWORD))])
+            assert.deepEqual(said(answer), ['error', stays]);
+        assert.deepEqual([saved(file), existsSync(path) ? readFileSync(path) : null], [before, cert]);
+        // With the stored file the tick is enough; without one it takes a file
+        assert.deepEqual(said(await send(cert === null ? pfx(PASSWORD) : null, { httpsEnabled: 'true' })), ['success', SAVED]);
+        assert.deepEqual([saved(file)['https.mode'], saved(file)['https.enabled'], existsSync(path)], ['manual', 'true', true]);
+        assert.deepEqual(ticks(await page()), ['https-enabled']);
+    }
+    assert.deepEqual(ticks(await network(t, { values: { ...LETS, 'https.enabled': 'false' } }).page()), []);
 });
 
 test('the port: 1 to 65535, everything else is 443', async (t) => {

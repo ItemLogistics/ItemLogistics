@@ -76,6 +76,17 @@ test('it sends the key from the data folder and the password from stdin, as JSON
     });
 });
 
+test('it says when the account was suspended and is active again, and only then', async () => {
+    for (const [answer, says] of [['{"username":"admin","reactivated":true}', true], ['{"username":"\\"reactivated\\":true"}', false]]) {
+        await withService((req, body) => (req.url.endsWith('/reset-admin') ? [200, answer] : app(req, body)), async (service) => {
+            writeFileSync(join(service.dir, 'local-api.key'), KEY);
+            const result = await run(service, 'long enough password\n');
+            assert.equal(result.status, 0, result.stderr);
+            assert.equal(result.stdout.includes('Every admin account was suspended, so this one was reactivated.'), says, answer);
+        });
+    }
+});
+
 test('nothing is sent without a key, and a short or broken password is refused before the reset', async () => {
     await withService(app, async (service) => {
         let result = await run(service, 'long enough password\n');

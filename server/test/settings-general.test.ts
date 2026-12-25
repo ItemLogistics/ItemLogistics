@@ -116,12 +116,12 @@ async function card(ask: (query: string) => Promise<Response>) {
     const page = await (await ask(GENERAL)).text();
     return {
         page,
-        on: Object.fromEntries([...page.matchAll(/<a href="([^"]*)">([^<]*)<\/a><small>([^<]*)<\/small><\/span>\s*<span class="il-st( il-st-ok)?"><i class="bi [\w-]+" aria-hidden="true"><\/i>([^<]*)</g)]
+        on: Object.fromEntries([...page.matchAll(/<a href="([^"]*)">([^<]*)<\/a><small>([^<]*)<\/small><\/span>\s*<span class="il-st( il-st-ok| il-st-warn)?"><i class="bi [\w-]+" aria-hidden="true"><\/i>([^<]*)</g)]
             .map(([, link, name, servers, color, state]) => {
-                assert.equal(color, state === 'On' ? ' il-st-ok' : undefined, name);
+                assert.equal(color, state === 'On' ? ' il-st-ok' : state === 'Off' ? undefined : ' il-st-warn', name);
                 // The product lookup has a row for each service, which is named by its server
                 const row = name === 'Online Product Lookup' ? servers! : name!;
-                return [row.replaceAll('&#39;', "'").replaceAll('&amp;', '&'), [state === 'On', servers, link!.replaceAll('&amp;', '&')]];
+                return [row.replaceAll('&#39;', "'").replaceAll('&amp;', '&'), [state !== 'Off', servers, link!.replaceAll('&amp;', '&')]];
             })) as Record<string, [boolean, string, string]>,
         switches: [...page.matchAll(/id="inet-(\w+)"[^>]*? checked="checked"/g)].map((m) => m[1]),
     };
@@ -165,6 +165,25 @@ test('the card of the connections: each row is on exactly while its connection c
         setting(file, key, 'false');
         assert.ok(!(await card(ask)).switches.includes(name), name);
     }
+});
+
+test('the email module on, but nothing to send through: its row says so, until the mail server is entered', async (t) => {
+    const { file, ask } = settingsApp(t);
+    const state = async (lang: 'en' | 'de' = 'en'): Promise<string> =>
+        /<small>(?:the mail server entered there|[^<]*Mailserver)<\/small><\/span>\s*<span class="([^"]*)"><i [^>]*><\/i>([^<]*)</.exec(await (await ask(GENERAL, { lang })).text())!.slice(1).join(': ');
+    const missing = 'il-st il-st-warn: On, no mail server set';
+    setting(file, 'module.email.enabled', 'true');
+    assert.deepEqual([await state(), await state('de')], [missing, 'il-st il-st-warn: An, kein Mailserver eingetragen']);
+    for (const [key, value] of [['smtpHost', 'mail.example.test'], ['smtpPort', '587'], ['smtpSecurity', 'starttls']] as const) {
+        setting(file, `module.email.${key}`, value);
+        assert.equal(await state(), missing, key);
+    }
+    setting(file, 'module.email.fromAddress', 'stock@example.test');
+    assert.equal(await state(), 'il-st il-st-ok: On');
+    setting(file, 'module.email.smtpHost', ' ');
+    assert.equal(await state(), missing);
+    setting(file, 'module.email.enabled', 'false');
+    assert.equal(await state(), 'il-st: Off');
 });
 
 test('behind a proxy the certificate is not from Let\'s Encrypt; without a repository the update check says it is not used', async (t) => {

@@ -28,6 +28,16 @@ openssl('pkcs12', '-export', '-out', made + 'site.pfx', '-inkey', made + 'key.pe
 const form = page.locator('form[action*=SaveHttps]', { has: page.locator('input[name=certFile]') });
 await network(); ok(await remove.count() === 0, 'no button to remove a certificate that is not there');
 await section();
+// The automatic certificate on: the form for one's own has no tick, and neither with one nor without does it end it without a file.
+// Nothing is started again before the upload below, so no certificate is asked for
+const lets = page.locator('form[action*=SaveLetsEncrypt]'), own = form.locator('[name=httpsEnabled]'), said = page.locator('.alert-danger');
+const send = f => Promise.all([page.waitForNavigation(), f.locator('button[type=submit]').click()]);
+await lets.locator('[name=leEnabled]').check(); await lets.locator('[name=leDomain]').fill('inventory.example.test');
+await lets.locator('[name=leEmail]').fill('admin@example.test'); await lets.locator('[name=leAcceptTos]').check(); await send(lets);
+const automatic = async () => await lets.locator('[name=leEnabled]').isChecked() && !await own.isChecked();
+ok(await automatic(), 'automatic HTTPS on: the form for an own certificate has no tick');
+await send(form); ok((await said.innerText()).includes('The automatic certificate is in use.') && await automatic(), 'that form saved as it is: refused, the automatic one stays');
+await own.check(); await send(form); ok((await said.innerText()).includes('There is no certificate yet.') && await automatic(), 'with the tick but no file: refused, the automatic one stays');
 await page.setInputFiles('input[name=certFile]', made + 'site.pfx');
 await form.locator('[name=httpsEnabled]').check(); await form.locator('[name=httpsPort]').fill('8443'); await form.locator('[name=httpsCertPassword]').fill(PASSWORD);
 await Promise.all([page.waitForNavigation(), form.locator('button[type=submit]').click()]);

@@ -66,7 +66,7 @@ ${g.steps([
     html`Open ${g.path('Settings', 'Network')}.`,
     html`Under ${g.w('Or upload your own certificate')}, switch on ${g.w('Enable HTTPS')}. Enter ${g.w('Domain')} and ${g.w('Port')}, usually 443.`,
     html`Choose the file under ${g.w('Certificate (.pfx)')} and enter its ${g.w('Certificate Password')}.`,
-    html`Click ${g.w('Save')}. If the password does not fit the file, the page says so and saves nothing.`,
+    html`Click ${g.w('Save')}. If the file is missing or the password does not fit it, the page says so and saves nothing.`,
     html`Click ${g.w('Restart Service')}.`,
 ])}
 <p>A new certificate goes in the same way, before the old one expires. It counts from the restart on.</p>
@@ -75,6 +75,7 @@ ${g.note(html`The certificate is not part of ${g.w('Download Backup')}. Keep a c
 ${g.part(null, 'After switching on')}
 <ul>
     <li>Of the automatic and the uploaded certificate, the one saved last counts.</li>
+    <li>While the automatic certificate is in use, ${g.w('Enable HTTPS')} is off in the form for your own. Switch it on there to change to your own.</li>
     <li>${g.w('Restart Service')} can be missing on a server that was not set up with the installer. Then restart the app by hand.</li>
     <li><code>http://</code> addresses without a port lead to the encrypted address. <code>http://&lt;server&gt;:5050</code> still answers in your own network, without encryption.</li>
     <li>Use only one address in each browser. After a sign-in at <code>https://</code>, signing in at <code>http://</code> with the same server name does not work there.</li>
@@ -116,7 +117,7 @@ ${g.table(['Function', 'Contacts', 'Switched under'], [
     [g.w('Notifications'), html`the ntfy server, see ${g.see('notifications')}`, g.path('Settings', 'Notifications')],
     [g.w("Automatic certificate (Let's Encrypt)"), html`Let's Encrypt, see ${g.see('custom-https')}`, g.path('Settings', 'Network')],
 ])}
-<p>Under ${g.w('Connections to the internet')}, switch ${g.w('Map links')} and ${g.w('Update check')} directly and click ${g.w('Save')}. The list below them shows ${g.w('On')} or ${g.w('Off')} for the others. Click a name to get to the page where it is switched.</p>
+<p>Under ${g.w('Connections to the internet')}, switch ${g.w('Map links')} and ${g.w('Update check')} directly and click ${g.w('Save')}. The list below them shows ${g.w('On')} or ${g.w('Off')} for the others. ${g.w('On, no mail server set')} means that the module is on, but no email can go out yet. Click a name to get to the page where it is switched.</p>
 ${g.note(html`On a server without internet, switch off ${g.w('Online Product Lookup')} and leave ${g.w('Safety Data Sheets')} off. Otherwise each lookup can take up to 10 seconds before it gives up.`)}
 
 ${g.part(null, 'When the app may reach only certain networks')}

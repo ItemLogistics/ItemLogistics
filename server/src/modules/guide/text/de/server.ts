@@ -109,7 +109,7 @@ ${g.code('sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh')}
 <p>Die Seite ${g.path('Settings', 'Database')} kann diese Datei nicht wiederherstellen. Die Befehle dafür stehen in <code>docs/operation.md</code> (auf Englisch), auf der Projektseite, von der das Paket stammt, nicht auf dem Server. Eine Kopie dieser Anleitung bei den Sicherungen aufbewahren.</p>
 
 ${g.part(null, 'Eine Sicherung wiederherstellen')}
-${g.warn('Das Wiederherstellen ersetzt alle Daten. Alles, was seit der Sicherung eingegeben wurde, geht verloren.')}
+${g.warn('Das Wiederherstellen ersetzt alle Daten. Alles, was seit der Sicherung eingegeben wurde, fehlt dann.')}
 ${g.steps([
     html`${g.path('Settings', 'Database')} öffnen und auf ${g.w('Download Backup')} klicken, damit der jetzige Stand erhalten bleibt.`,
     html`Unter ${g.w('Restore from Backup')} bei ${g.w('Backup File')} die <code>.db</code>-Datei auswählen.`,
@@ -123,7 +123,7 @@ ${g.steps([
     <li>Eine beschädigte oder fremde Datei wird abgelehnt. Dann ändert sich nichts.</li>
     <li>Die Datei darf bis zu 1024 MB groß sein.</li>
 </ul>
-<p>Der Server behält auch die Daten von vor der letzten Wiederherstellung, als <code>inventory.db.bak</code> in <code>/var/lib/itemlogistics</code>.</p>`,
+<p>Der Server behält auch die vorherigen Daten bis zur nächsten Wiederherstellung, als <code>inventory.db.bak</code> in <code>/var/lib/itemlogistics</code>.</p>`,
     },
     'admin-reset': {
         title: 'Passwort des Administrators zurücksetzen',
@@ -133,7 +133,7 @@ ${g.steps([
 ${g.code('sudo sh /opt/itemlogistics/current/system/reset-admin-password.sh')}
 <ul>
     <li>Der Befehl fragt zweimal nach dem neuen Passwort. Es braucht mindestens 8 Zeichen.</li>
-    <li>Er gilt für das Administratorkonto, das zuerst angelegt wurde. Am Ende nennt der Befehl dessen Namen.</li>
+    <li>Er gilt für das älteste Administratorkonto, das nicht gesperrt ist. Sind alle gesperrt, nimmt er das älteste und entsperrt es. Am Ende nennt der Befehl den Namen des Kontos.</li>
     <li>Dieses Konto wird auf allen Geräten abgemeldet.</li>
     <li>Verlangt die Anmeldeseite nach falschen Anmeldungen noch eine Wartezeit, endet diese innerhalb von 15 Minuten. Sofort endet sie mit <code>sudo systemctl restart itemlogistics</code>.</li>
 </ul>

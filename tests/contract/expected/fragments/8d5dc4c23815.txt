@@ -237,7 +237,7 @@
 <form action="/Settings?handler=SaveHttps" enctype="multipart/form-data" method="post">
 <div class="il-form">
 <div class="form-check form-switch il-full">
-<input checked="" class="form-check-input" id="https-enabled" name="httpsEnabled" type="checkbox" value="true">
+<input class="form-check-input" id="https-enabled" name="httpsEnabled" type="checkbox" value="true">
 <label class="form-check-label" for="https-enabled">
 "Enable HTTPS"
 </label>

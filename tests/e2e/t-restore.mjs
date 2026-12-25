@@ -5,7 +5,7 @@
 import { open, ok, summary, apiPost, until, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs';
 const port = +process.argv[2]; const dir = new URL(`./.data/${port}/`, import.meta.url).pathname, live = dir + 'inventory-dev.db';
 const { browser, context, page } = await open(port, { locale: 'de-DE', acceptDownloads: true });
-const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
+const errs = []; page.on('pageerror', e => errs.push(e.message)); const asked = new Set(); page.on('dialog', d => { asked.add(d.message()); return d.accept(); });
 const q = (f, sql, ...a) => { const d = new DatabaseSync(f, { readOnly: true, timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const run = (f, sql) => { const d = new DatabaseSync(f, { timeout: 20000 }); d.exec(sql); d.close(); };
 const backup = async name => {
@@ -80,6 +80,8 @@ try {
   r = await restore(b); console.log('     big:', r.ms, 'ms', r.text);
   ok(q(live, "select count(*) n from sqlite_master where name='Filler'")[0].n === 1, 'big backup restored');
 } catch (e) { ok(false, 'big backup', e.message.split('\n')[0]); }
+ok(asked.size === 1 && [...asked][0].endsWith(' Der Server behält die vorherigen Daten bis zur nächsten Wiederherstellung als inventory.db.bak.') && fs.existsSync(dir + 'inventory-dev.db.bak'),
+  'the question before a restore names the copy the server keeps, and it is there', [...asked].join(' | '));
 ok(!errs.length, 'no script errors', errs.join());
 
 // #61 ("Restoring a backup can sign out the admin who restores it"): other tabs of the same browser load the app through

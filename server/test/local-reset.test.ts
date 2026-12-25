@@ -57,6 +57,26 @@ test('the key of the file from this computer: a new password, a new stamp, which
     assert.ok(!JSON.stringify([log(), lines]).includes(PASSWORD));
 });
 
+test('a suspended admin is passed over for the oldest active one; when all are suspended the oldest is reactivated, and the answer says so', async (t) => {
+    const { file, reset, admin, log } = setUp(t);
+    const users = () => rows(file, 'SELECT Id, PasswordHash, IsActive FROM Users ORDER BY Id').map((r) => Object.values(r));
+    const others = users().slice(2);
+    sql(file, 'UPDATE Users SET Role = 0 WHERE Id = 2');
+    sql(file, 'UPDATE Users SET IsActive = 0 WHERE Id = 1');
+    const name = String(rows(file, 'SELECT Username FROM Users WHERE Id = 2')[0]!['Username']), stamp = admin()['SecurityStamp'];
+    assert.deepEqual(await reset(), [200, JSON.stringify({ username: name })]);
+    assert.deepEqual(users(), [[1, 'x', 0], [2, `h:${PASSWORD}`, 1], ...others]);
+    assert.equal(admin()['SecurityStamp'], stamp);
+
+    sql(file, "UPDATE Users SET IsActive = 0, PasswordHash = 'y' WHERE Id = 2");
+    sql(file, 'DELETE FROM ActivityLogs');
+    assert.deepEqual(await reset(), [200, '{"username":"alex","reactivated":true}']);
+    assert.deepEqual(users(), [[1, `h:${PASSWORD}`, 1], [2, 'y', 0], ...others]);
+    assert.notEqual(admin()['SecurityStamp'], stamp);
+    assert.deepEqual(log().map((r) => [r['UserId'], r['Action'], r['Details']]),
+        [[1, 'Unsuspended', "User 'alex' reactivated"], [1, 'PasswordReset', 'Admin password reset on the server']]);
+});
+
 test('from this computer in each way it is written; from any other one never, with the right key too', async (t) => {
     const { reset, admin, hashed } = setUp(t);
     for (const client of ['192.0.2.10', '::ffff:192.0.2.10', '10.0.0.1', 'fe80::1', '0.0.0.0', 'localhost', ''])

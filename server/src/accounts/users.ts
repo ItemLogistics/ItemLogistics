@@ -154,7 +154,8 @@ export function editUser(db: Db, id: number, edit: Edit, hash: string | null, by
     return hash === null ? stamp : setPassword(db, user, hash, by.now);
 }
 
-function writeActive(db: Db, user: Account, active: boolean, now: Date): string {
+/** Suspends or reactivates, whatever the rules say; the new stamp, which ends the account's sign-ins. */
+export function writeActive(db: Db, user: Pick<Account, 'id' | 'username'>, active: boolean, now: Date): string {
     const stamp = newStamp();
     run(db, 'UPDATE Users SET IsActive = ?, SecurityStamp = ? WHERE Id = ?', int(active ? 1 : 0), stamp, int(user.id));
     log(db, user, active ? 'Unsuspended' : 'Suspended', `User '${user.username}' ${active ? 'reactivated' : 'suspended'}`, now);

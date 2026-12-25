@@ -282,6 +282,7 @@ sudo sh /opt/itemlogistics/current/system/reset-admin-password.sh   # or: ... <u
 ```
 
 It asks for the new password twice (at least 8 characters; from a pipe it takes the first line), sets it for the
-oldest admin account and signs that admin out everywhere. It finds the data folder and port in the service's
+oldest admin account that is not suspended and signs that admin out everywhere. When every admin account is suspended, it takes
+the oldest one and reactivates it. It finds the data folder and port in the service's
 settings, talks only to the service's own process on 127.0.0.1 and proves it runs on the server with the key file
 `local-api.key` from the data folder. The service must be running.

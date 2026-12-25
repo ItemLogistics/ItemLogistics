@@ -1,14 +1,15 @@
 // The card "HTTPS / TLS" of the tab "Network" of the Settings page, and what its forms save (#65 step 11): a
 // certificate from Let's Encrypt, or a file of one's own, and the restart. What is saved here counts from the next
 // start of the server on. So a certificate file is checked with its password before it is saved, and refused when the server could
-// not serve it (hosting/cert-file.ts). Its password is never on the page, in the log or in a message.
+// not serve it (hosting/cert-file.ts); HTTPS with a file of one's own is refused without one. Its password is never on the page, in
+// the log or in a message.
 import { dirname } from 'node:path';
 import { certificateChanged, recordEvent, switchedOn } from '../../audit/events.ts';
 import {
     CERT_MAX_BYTES, exchangeCertificate, hasCertificate, readCertificate, readFit, removeCertificate, type ReadFit,
 } from '../../hosting/cert-file.ts';
 import { issuerNotice } from '../../hosting/certificate.ts';
-import { HTTPS_PORT, httpsSettings } from '../../hosting/settings.ts';
+import { HTTPS_PORT, httpsSettings, type HttpsSettings } from '../../hosting/settings.ts';
 import { empty } from '../../lib/answers.ts';
 import { trimNet } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
@@ -19,21 +20,25 @@ import { attrs, html, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import { sheet, state } from '../../pages/sheet.ts';
 import { readForm, type Form } from '../../signin/logout.ts';
+import type { Translate } from '../texts/catalog.ts';
 import { done, failed, flag, number, textOrNull } from './answer.ts';
 import type { Request, Run, SettingsDeps, View } from './types.ts';
 
 const PASSWORD = 'https.cert.password';
 const dataDir = (deps: SettingsDeps): string => dirname(deps.db!.file);
 
+/** Whether the server takes its certificate from Let's Encrypt, and not from the file. */
+const automatic = ({ enabled, mode }: HttpsSettings): boolean => enabled && mode === 'letsencrypt';
+
 function letsEncryptForm(v: View): Html {
     const { t, THtml } = v.ctx.texts;
-    const { mode, enabled, domain, letsencrypt } = httpsSettings(v.db);
+    const settings = httpsSettings(v.db), { domain, letsencrypt } = settings;
     return html`
                 <form method="post" action="/Settings?handler=SaveLetsEncrypt">
                     <div class="il-form">
                         <div class="form-check form-switch il-full">
                             <input class="form-check-input" type="checkbox" id="le-enabled"
-                                   name="leEnabled" value="true"${attrs({ checked: mode === 'letsencrypt' && enabled })} />
+                                   name="leEnabled" value="true"${attrs({ checked: automatic(settings) })} />
                             <label class="form-check-label" for="le-enabled">${t('Enable automatic HTTPS')}</label>
                         </div>
                         <label for="le-domain">${t('Domain')}</label>
@@ -56,13 +61,13 @@ function letsEncryptForm(v: View): Html {
 
 function certificateForm(v: View, uploaded: boolean): Html {
     const { t } = v.ctx.texts;
-    const { enabled, domain } = httpsSettings(v.db);
+    const settings = httpsSettings(v.db), { enabled, domain } = settings;
     const missing = v.deps.host.missingIssuer; // of the certificate served since the start
     return html`
                 <form method="post" action="/Settings?handler=SaveHttps" enctype="multipart/form-data">
                     <div class="il-form">
                         <div class="form-check form-switch il-full">
-                            <input class="form-check-input" type="checkbox" id="https-enabled" name="httpsEnabled" value="true"${attrs({ checked: enabled })} />
+                            <input class="form-check-input" type="checkbox" id="https-enabled" name="httpsEnabled" value="true"${attrs({ checked: enabled && !automatic(settings) })} />
                             <label class="form-check-label" for="https-enabled">${t('Enable HTTPS')}</label>
                         </div>
                         <label for="https-domain">${t('Domain')} <small>${t('(for display only)')}</small></label>
@@ -150,14 +155,22 @@ interface Checked {
     readonly found?: ReadFit;
 }
 
+/** This form without its tick must not end the automatic certificate: its tick is off while that one is on. */
+const keepsAutomatic = (t: Translate): string =>
+    t("The automatic certificate is in use. To change to your own, switch on '{0}'. To end it, switch off '{1}' in its form. Nothing was saved.", t('Enable HTTPS'), t('Enable automatic HTTPS'));
+
 /**
  * Whether the pair that would count from now on fits: the new file or the one in place, the typed password or the saved one. Each
- * password is tried once, so the check inside the write costs nothing when the one before it saw the same settings.
+ * password is tried once, so the check inside the write costs nothing when the one before it saw the same settings. Without any file
+ * HTTPS cannot be on.
  */
 function checker({ t, deps }: Request, file: Uint8Array | null, typed: string | null, enabled: boolean): (db: Db) => Checked {
     const password = typed === null ? {} : { password: typed };
     const counts = file === null && typed === null && !enabled ? null : file ?? readCertificate(dataDir(deps));
-    if (counts === null) return () => ({ problem: null, ...password });
+    if (counts === null) return (db) => {
+        if (enabled) return { problem: t('There is no certificate yet. Choose a .pfx file. Nothing was saved.') };
+        return automatic(httpsSettings(db)) ? { problem: keepsAutomatic(t) } : { problem: null, ...password };
+    };
     const changes = file !== null || typed !== null;
     const tried = new Map<string | null, ReadFit>();
     const read = (tryWith: string | null): ReadFit => {
@@ -166,8 +179,9 @@ function checker({ t, deps }: Request, file: Uint8Array | null, typed: string | 
         return fit;
     };
     return (db) => {
-        // The pair that counts already: a new port or domain must not depend on it
         const before = httpsSettings(db);
+        if (!enabled && automatic(before)) return { problem: keepsAutomatic(t) };
+        // The pair that counts already: a new port or domain must not depend on it
         if (!changes && before.enabled && before.mode === 'manual') return { problem: null };
         const saved = setting(db, PASSWORD) ?? null;
         const found = read(typed ?? saved), { fit } = found;
