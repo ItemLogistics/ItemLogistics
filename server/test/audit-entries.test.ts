@@ -428,7 +428,7 @@ test("a part names its machine, a client's by its Id only, which is a thing of i
     for (const id of [1, 2, 3]) later.push(...await f.booked((c) => checkIn(c, id, null)));
     assert.deepEqual(rows(f.file, "SELECT count(*) AS n FROM CheckoutRecords WHERE CheckedOutBy LIKE '%Geheim%'")[0]!['n'], 2);
     later.push(...await f.booked((c) => deleteItem(c, ram)));
-    assert.deepEqual(later.map((e) => e.action), ['Updated', 'CheckIn', 'CheckIn', 'CheckIn', 'Deleted']);
+    assert.deepEqual(later.map((e) => e.action), ['Updated', 'PartOut', 'PartOut', 'PartOut', 'Deleted']);
     assert.doesNotMatch(JSON.stringify([theirs, later]), /Geheim|p-1/);
 });
 

@@ -118,7 +118,7 @@ installs('from one machine into another: the first row is closed, then a second 
         `PartOut: 2x 'RAM' taken out of '${L}'`, `PartIn: 2x 'RAM' installed in '${T}'`], []]);
     // The page saw it on the shelf, or in the first machine: somebody else was faster
     for (const recordId of [0, Number(first!['Id'])])
-        await s.refuses(() => s.into(laptop.ref, [s.piece(disk, recordId)]), `S/N D1 is already checked out to ${T}.`);
+        await s.refuses(() => s.into(laptop.ref, [s.piece(disk, recordId)]), `S/N D1 is installed in ${T}. Take it out first.`);
     await s.into(laptop.ref, [s.piece(disk, Number(second!['Id']))]);
     // A row that names the record of a numbered piece is about that piece
     await s.into(other.ref, [row(disk.item, 1, { recordId: Number(s.recordsOf(disk.item).at(-1)!['Id']) })]);
@@ -327,5 +327,5 @@ installs('several rows of a list name the same parts of an item with numbers: ea
         [1, laptop.unit, null], [1, other.unit, 'F1'], [2, other.unit, null]].sort());
     // One is left in the laptop, and both rows want it
     const last = row(fan, 1, { recordId: groupsOf(s, fan).find((g) => g.machine?.id === laptop.unit)!.records[0]!.id });
-    await s.refuses(() => s.into(other.ref, [last, last]), `${L} has only 1 of them.`);
+    await s.refuses(() => s.into(other.ref, [last, last]), `Only 1 installed in ${L}.`);
 });

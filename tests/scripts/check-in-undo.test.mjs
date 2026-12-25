@@ -30,6 +30,7 @@ test('the message names a piece by its serial number (#10), and the note to put 
     assert.deepEqual({ ...page.undoOffer(answer, more) }, OFFER);
     assert.deepEqual({ ...page.undoOffer({ ...answer, unit: { id: 3, serialNumber: 'FXC' }, notes: 'torn' }, { ...more, typed: 'torn', before: 'before' }) }, { ...OFFER, name: 'Drill (S/N FXC)' });
     assert.equal(page.undoOffer({ ...answer, kitCheckoutId: 1 }, more), null, 'a piece of a kit');
+    assert.equal(page.undoOffer({ ...answer, installed: { machine: 'Laptop (S/N L1)' } }, more), null, 'a part taken out of a machine (#11)');
 });
 
 test('pressed at two places while it is on its way: sent once, and both hear what came of it', async () => {

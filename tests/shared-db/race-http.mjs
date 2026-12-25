@@ -331,7 +331,7 @@ export async function partRound(file, baseUrl, admin, n) {
     if (where(disk).length !== 1) problems.push(`${where(disk).length} open records of ${disk.text}`);
     const two = await Promise.all(people.map(k => install(fan, k % 2 ? a : b, k, 0))), [won, ...more] = where(fan);
     if (won === undefined || more.length) problems.push(`${more.length + (won ? 1 : 0)} open records of ${fan.text}`);
-    else answers.push(...oneOf('two machines', two, [`${fan.text} is already installed in ${won.text}.`, `S/N ${fan.serial} is already checked out to ${won.text}.`]));
+    else answers.push(...oneOf('two machines', two, [`${fan.text} is already installed in ${won.text}.`, `S/N ${fan.serial} is installed in ${won.text}. Take it out first.`]));
     const inside = (x, y) => `${x.text} cannot be installed in ${y.text}, because ${y.text} is inside ${x.text}.`;
     answers.push(...oneOf('into each other', await Promise.all([install(a, b, 0), install(b, a, 0)]), [inside(a, b), inside(b, a)]));
     if (where(a).length + where(b).length !== 1) problems.push(`A is in ${where(a).length} machines and B in ${where(b).length}`);

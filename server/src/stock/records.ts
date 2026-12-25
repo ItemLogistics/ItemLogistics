@@ -4,7 +4,8 @@
 //
 // The counters of an item follow its records: CheckedOutCount is the sum of the open ones, LostCount that of the lost
 // ones, and a piece written off leaves the quantity. A record's IsLost, CheckedInAt and WrittenOffAt say which it is.
-// A record in check (check-places.ts) is booked like any other; only its return is a release without a message.
+// A record in check (check-places.ts) is booked like any other; only its return is a release without a message. So is one of a
+// part in a machine (#11, machines.ts): its return takes the part out.
 //
 // A record can be about one piece with a serial number (#10, units.ts). It is booked like any other; its messages and log
 // lines name the piece.
@@ -17,7 +18,7 @@ import { RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dt
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
 import { refuseFilled } from './install.ts';
-import { machineOf, PART_LOG } from './machines.ts';
+import { machineText, PART_LOG } from './machines.ts';
 import { insertRecord } from './record-rows.ts';
 import { linkUnit, pieceOf, refuseUnlessTakeable, retire } from './unit-write.ts';
 import { hasPiece, itemText, pieceCounts } from './units.ts';
@@ -147,10 +148,10 @@ export function release(change: StockChange, item: StockItem, records: readonly 
     change.log(CHECK_LOG.done, item.id, `${closeRecords(change, item, records, notes)} checked and back in stock`);
 }
 
-/** Parts come out of the one machine these records say they are in (#11): they are available again. */
+/** Parts come out of the one machine these records say they are in (#11): they are available again. No message yet. */
 export function takeOut(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): void {
-    const { installedIn, checkedOutBy } = records[0]!, machine = installedIn === null ? null : machineOf(change.db, installedIn);
-    change.log(PART_LOG.out, item.id, `${closeRecords(change, item, records, notes)} taken out of '${machine?.text ?? checkedOutBy}'`);
+    const machine = machineText(change.db, records[0]!);
+    change.log(PART_LOG.out, item.id, `${closeRecords(change, item, records, notes)} taken out of '${machine}'`);
 }
 
 export interface CheckIn {
@@ -160,7 +161,7 @@ export interface CheckIn {
     readonly unitId?: number | null;
 }
 
-/** The pieces of a record come back. notes null keeps the note of the record. */
+/** The pieces of a record come back, from a person, a check place or a machine. notes null keeps the note of the record. */
 export function checkIn(change: StockChange, recordId: number, notes: string | null, { intoCheck, unitId = null }: CheckIn = {}): Booked {
     let old = openRecord(change, recordId);
     // Marking as lost also closes the record, so this comes first
@@ -168,8 +169,9 @@ export function checkIn(change: StockChange, recordId: number, notes: string | n
     if (old.checkedInAt !== null) throw new Refused(change.t('This item is already checked in.'));
     const item = reusableOf(change, old);
     if (unitId !== null && old.unit?.id !== unitId) old = linkUnit(change, item, old, unitId);
-    if (isMarked(change.db, old.id)) {
-        release(change, item, [old], notes);
+    const back = isMarked(change.db, old.id) ? release : old.installedIn !== null ? takeOut : null;
+    if (back !== null) {
+        back(change, item, [old], notes);
         return { record: { ...old, checkedInAt: change.at, notes: notes ?? old.notes }, item };
     }
     const record = closeRecord(change, old, notes), what = itemText(item, record);

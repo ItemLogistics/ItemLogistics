@@ -20,8 +20,8 @@
     const keep = value => { try { if (value) sessionStorage.setItem(KEPT, JSON.stringify(value)); else sessionStorage.removeItem(KEPT); } catch { /* no storage */ } };
 
     // answer: that of the return; typed: the note that was sent with it; before: the note the page showed until then. null: it
-    // cannot be undone, as a piece of a kit
-    window.undoOffer = (answer, { name, check, typed, before }) => (!answer?.checkedInAt || answer.kitCheckoutId ? null
+    // cannot be undone, as a piece of a kit or a part taken out of a machine
+    window.undoOffer = (answer, { name, check, typed, before }) => (!answer?.checkedInAt || answer.kitCheckoutId || answer.installed ? null
         : { recordId: answer.id, itemId: answer.inventoryItemId, checkedInAt: answer.checkedInAt, notes: typed ? before || null : answer.notes, name: answer.unit ? `${name} (S/N ${answer.unit.serialNumber})` : name, check: !!check });
 
     // The return of a piece with a serial number, on the cards of the scan window and the Terminal, which have said it already.

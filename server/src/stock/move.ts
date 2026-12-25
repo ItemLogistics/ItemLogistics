@@ -2,7 +2,8 @@
 // person, onto a shelf, or back. It uses the checkout, return, use and move of one item, all in one stock change, so one
 // refused row saves nothing. The pushes of a list are one message (bookStock with batch). A check place as the target puts the
 // pieces into check (check.ts, #9). A row about a piece with a serial number goes on in move-unit.ts (#10), and a row without
-// one never books a piece that has one. With a machine as the target the rows are installed in it (move-install.ts, #11).
+// one never books a piece that has one. With a machine as the target the rows are installed in it (move-install.ts, #11); parts
+// in a machine come out of it where a loan would end.
 import { get, int } from '../db/sqlite.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
@@ -14,10 +15,10 @@ import { consume } from './consume.ts';
 import type { StockItem } from './item-row.ts';
 import { moveItem, placeOr, type Place } from './item-location.ts';
 import { int32, KIT, REUSABLE } from './items.ts';
-import { machinesNow, type Where } from './machines.ts';
+import { anyInstalled, machinesNow, type Where } from './machines.ts';
 import { install, machineTarget, type MachineTarget } from './move-install.ts';
 import { beforeList, onShelf, pieceOn, returnUnit, stillOpen, takeUnit, type Before } from './move-unit.ts';
-import { checkIn, checkOut, itemOr, release } from './records.ts';
+import { checkIn, checkOut, itemOr, release, takeOut } from './records.ts';
 import { savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
 import { pieceCounts, unitById } from './units.ts';
 
@@ -29,7 +30,7 @@ const MAX_ID = 100;
 export interface ScanRow {
     readonly itemId: number;
     readonly quantity: number;
-    /** Whose pieces come back, if several people have the item; 0 for a check place, a machine or a numbered piece: from the shelf. */
+    /** Whose pieces come back, if several people have the item; 0: those on the shelf (not without a target, and onto a shelf only for an item with an installed part). */
     readonly recordId: number | null;
     /** A return onto another shelf also makes that shelf the usual place of all pieces; not for a numbered piece. */
     readonly moveAll: boolean;
@@ -201,9 +202,12 @@ function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, j
         return;
     }
 
+    // Not the installed pieces, but those on the shelf
+    if (recordId === 0 && target.shelf !== null && item.type === REUSABLE && anyInstalled(change.db, item.id, change.at)) return moveItem(change, item.id, target.shelf.id);
     // Pieces that are out and scanned again come back, also onto a shelf
     const open = item.type === REUSABLE ? openGroups(change.db, item.id, at).filter(groupWithout) : [];
-    if (open.length > 0) return giveBack(change, item, open, { ...row, recordId }, target.shelf, kitCheckouts, before);
+    const group = open.length === 0 ? null : recordId === null ? chosenGroup(change, item, open) : namedGroup(change, item, open, recordId);
+    if (group !== null) return giveBack(change, item, group, { ...row, recordId }, target.shelf, kitCheckouts, before);
     // It names a loan that has ended since; it may have been that of a numbered piece, and then the others stay where they are
     if (before !== null && recordId !== null && recordId !== 0) throw new Refused(t('This checkout of {0} is no longer open.', item.name));
     // Only numbered pieces were out, and one of them is meant if no other is on the shelf
@@ -213,21 +217,15 @@ function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, j
     moveItem(change, item.id, target.shelf.id);
 }
 
-/** What a row means: the group with the record it names, else the only one. */
-function groupOf(change: StockChange, item: StockItem, open: readonly Group[], row: ScanRow): Group {
-    const group = row.recordId === null ? chosenGroup(change, item, open) : namedGroup(change, item, open, row.recordId);
-    if (row.quantity > group.quantity) throw tooMany(change, group);
-    return group;
-}
-
-function giveBack(change: StockChange, item: StockItem, open: readonly Group[], row: ScanRow, shelf: Place | null, kitCheckouts: Set<number>,
+function giveBack(change: StockChange, item: StockItem, group: Group, row: ScanRow, shelf: Place | null, kitCheckouts: Set<number>,
     before: Before | null): void {
-    const group = groupOf(change, item, open, row);
+    if (row.quantity > group.quantity) throw tooMany(change, group);
     // Of the item as it was before the return: pieces on the shelf keep their place. So do all when a check is finished
     const keeps = group.mark !== null || onShelf(before, item) > 0;
     // A part of the pieces: the rest stays out on a record of its own with everything else the same
     const records = takeFrom(change, group, row.quantity, row.recordId);
     if (group.mark !== null) release(change, item, records, null);
+    else if (group.machine !== null) takeOut(change, item, records, null);
     else for (const record of records) {
         checkIn(change, record.id, null);
         if (record.kitCheckoutId !== null) kitCheckouts.add(record.kitCheckoutId);

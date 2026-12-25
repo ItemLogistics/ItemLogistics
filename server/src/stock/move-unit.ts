@@ -2,9 +2,10 @@
 //   free     to a person, into check, or onto a shelf of its own
 //   out      back; from there into check, or onto a shelf of its own
 //   in check to another check place, or released; also onto a shelf of its own
+//   installed   out of the machine (#11), like one that is out; not to a person
 //   lost     refused, as only Admin and Manager say that something was found
-// A free piece may be one of those that are out without a number. Then the record it was on becomes that of the piece first.
-// Into a machine (#11, move-install.ts) it goes from wherever it is, unless it is lost.
+// A free piece may be one of those that are out without a number. Then the record it was on becomes that of the piece first; never
+// unasked that of a part that stays with a client. Into a machine (move-install.ts) it goes from wherever it is, unless it is lost.
 //
 // The rows of a list say what the page saw before any of them was booked. So what a row means follows from the item as it was
 // then (Before), not from the rows before it: neither what they brought back nor what they put into check counts, and parts stay
@@ -49,6 +50,12 @@ interface FreePiece {
 /** The rows of a list about the same item, as far as they say which pieces they mean. */
 export type PieceRows = readonly { readonly unitId: number | null; readonly recordId: number | null }[];
 
+/** The groups a row can mean without naming one: those that stay with a client only when nothing else is out and nothing on the shelf. Then it asks. */
+function unnamed(groups: readonly Group[], available: number): readonly Group[] {
+    const others = groups.filter((g) => !g.stays);
+    return others.length > 0 || available >= 1 ? others : groups;
+}
+
 /** null: the item has no piece with a serial number, and its rows are booked one after the other, as ever. */
 export function beforeList({ db }: StockChange, itemId: number, rows: PieceRows, at: Where): Before | null {
     const item = itemById(db, itemId);
@@ -58,9 +65,8 @@ export function beforeList({ db }: StockChange, itemId: number, rows: PieceRows,
         const piece = unitId === null ? null : unitById(db, unitId);
         if (piece === null || openRecordOf(db, piece.id) !== null) continue;
         const back = lastBack(db, piece.id), mayBeIn = (g: Group): boolean => g.records.some((r) => fits(back, r));
-        const meant = recordId !== null ? without.filter((g) => g.records.some((r) => r.id === recordId))
-            : available >= 1 && !maybeOut(db, piece) ? [] : without.filter(mayBeIn);
-        free.set(piece.id, { back, meant });
+        free.set(piece.id, { back, meant: recordId !== null ? without.filter((g) => g.records.some((r) => r.id === recordId))
+            : available >= 1 && !maybeOut(db, piece) ? [] : unnamed(without.filter(mayBeIn), available) });
     }
     return { available, groups, at, free };
 }
@@ -125,7 +131,7 @@ function groupOf(change: StockChange, item: StockItem, piece: Unit, recordId: nu
     }
     const found = before.free.get(piece.id)!.meant;
     if (found.length === 0) return null;
-    if (before.available >= 1 || found.length > 1)
+    if (before.available >= 1 || found.length > 1 || found[0]!.stays)
         throw new Refused(t('Some pieces of {0} are out without a serial number. Choose where S/N {1} was.', item.name, piece.serialNumber));
     return leftOf(change, item.id, found[0]!, before.at);
 }
@@ -164,14 +170,14 @@ export function returnUnit(change: StockChange, item: StockItem, row: UnitRow, p
     if (check && place !== null) {
         if (record === null) {
             refuseUnlessTakeable(change, item, piece);
-            return intoCheck(change, item, { records: [], mark: null, quantity: 1, unit: piece }, place);
+            return intoCheck(change, item, { records: [], mark: null, machine: null, quantity: 1, unit: piece }, place);
         }
         const mark = marksOf(db, item.id).get(record.id) ?? null;
         if (mark?.id === place.id) throw new Refused(t('{0} is already in check at {1}.', what, place.name));
-        return intoCheck(change, item, { records: [record], mark, quantity: 1, unit: record.unit }, place);
+        return intoCheck(change, item, { records: [record], mark, machine: record.installedIn, quantity: 1, unit: record.unit }, place);
     }
 
-    if (record !== null) checkIn(change, record.id, null); // or released, when it is in check
+    if (record !== null) checkIn(change, record.id, null); // or released or taken out
     else if (place === null) throw new Refused(t('{0} is not checked out. Scan a shelf or enter who gets it.', what));
     // Only this piece: the others stay where they are
     if (place !== null) setUnitPlace(change, item.id, piece.id, place.id);
