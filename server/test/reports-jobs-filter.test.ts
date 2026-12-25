@@ -117,14 +117,14 @@ test('a written-off piece ends for its job when it came back, not when it was wr
     assert.deepEqual([checkout!.standing, checkout!.endedAt, spanMs(checkout!.duration), job!.lastActivityAt], ['Written off', back, 2 * HOUR, back]);
 });
 
-test('the export contains the same lines, with the serial number of a piece last (#10)', async (t) => {
+test('the export contains the same lines, with the serial number of a piece (#10)', async (t) => {
     const seed = jobs(t);
     const lines = async (): Promise<string[]> => (await jobsCsv(await seed.report({ show: 'Lost' }), 'en')).join('').trim().split('\n').slice(1);
     const line = 'J-1,Drill,Reusable,1,Kim,2026-03-02 09:00,2026-03-02 11:00,120,Lost,Acme,';
-    assert.deepEqual(await lines(), [line]);
+    assert.deepEqual(await lines(), [`${line},`]);
     seed.run("INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) SELECT 7, InventoryItemId, 'FXC', 'FXC', CheckedOutAt FROM CheckoutRecords WHERE IsLost");
     seed.run('UPDATE CheckoutRecords SET UnitId = 7 WHERE IsLost');
-    assert.deepEqual(await lines(), [`${line}FXC`]);
+    assert.deepEqual(await lines(), [`${line}FXC,`]);
 });
 
 test('used items with their own client are shown for this client only', async (t) => {
@@ -165,4 +165,83 @@ test('a typed borrower of a kit is no client but can be found', async (t) => {
     seed.use('J-5', 4, { UsedBy: 'Alex' });
     const [job] = await seed.report({ client: 'alex' });
     assert.deepEqual(job!.consumables.map((c) => c.client), [null]);
+});
+
+/** J-7: 40 screws for no client; a laptop in the house and a PC of Müller, for the parts that go into them. */
+function withMachines(t: { after(fn: () => void): void }): Jobs & { install(quantity: number, where: Values, more?: Values): void } {
+    const seed = jobs(t);
+    seed.add('InventoryItems', reusable('Laptop', { Id: 4 }));
+    seed.add('InventoryItems', reusable('RAM', { Id: 5 }));
+    seed.add('ItemUnits', { Id: 1, InventoryItemId: 4, SerialNumber: 'L-1', SerialKey: 'L-1' });
+    seed.add('ClientMachines', { Id: 1, ClientId: 1, Name: 'PC', Number: 'P-1', NumberKey: 'P-1' });
+    seed.use('J-7', 40);
+    return {
+        ...seed,
+        install: (quantity, where, more = {}) => void seed.add('CheckoutRecords', { JobNumber: 'J-7', InventoryItemId: 5, CheckedOutBy: 'as stored', Quantity: quantity, CheckedOutAt: at(MONDAY), ...where, ...more }),
+    };
+}
+const LAPTOP: Values = { InstalledInUnitId: 1 }, PC: Values = { InstalledInClientMachineId: 1 };
+const of = (lines: readonly string[]): string[] => lines.filter((line) => line.startsWith('J-7'));
+
+test('a part in a machine of the client is found by the client, with what was used there; so is one that came out again (#11)', async (t) => {
+    const seed = withMachines(t);
+    seed.install(1, PC);
+    const both = ['J-7 RAM 1 Installed', 'J-7 Screws 40 Used'];
+    assert.deepEqual([of(await seed.lines()), of(await seed.lines({ client: 'müller' })), of(await seed.lines({ client: 'acme' }))], [both, both, []]);
+    // The machine is no client
+    for (const client of ['pc', 'as stored']) assert.deepEqual(of(await seed.lines({ client })), [], client);
+    const [checkout] = (await seed.report({ jobNumber: 'J-7' }))[0]!.reusables[0]!.checkouts;
+    assert.deepEqual([checkout!.who, checkout!.inMachine, checkout!.client], ['PC (S/N P-1)', true, 'Müller GmbH']);
+    seed.run(`UPDATE CheckoutRecords SET CheckedInAt = '${at(MONDAY + HOUR)}' WHERE JobNumber = 'J-7'`);
+    assert.deepEqual(of(await seed.lines({ client: 'müller' })), ['J-7 RAM 1 Returned', 'J-7 Screws 40 Used']);
+    // Of two clients, the used items belong to neither
+    seed.add('CheckoutRecords', { JobNumber: 'J-7', InventoryItemId: 1, CheckedOutBy: 'Kim', ClientId: 2, CheckedOutAt: at(MONDAY) });
+    assert.deepEqual(of(await seed.lines({ client: 'müller' })), ['J-7 RAM 1 Returned']);
+});
+
+test('a part in a machine that is with no client says nothing about whose job it is (#11)', async (t) => {
+    const seed = withMachines(t);
+    seed.add('CheckoutRecords', { JobNumber: 'J-7', InventoryItemId: 1, CheckedOutBy: 'Sam', ClientId: 1, CheckedOutAt: at(MONDAY) });
+    const loan = ['J-7 Drill 1 Checked out', 'J-7 Screws 40 Used'];
+    assert.deepEqual(of(await seed.lines({ client: 'müller' })), loan);
+    // In the laptop in the house, and one that came out of it
+    seed.install(2, LAPTOP);
+    seed.install(3, LAPTOP, { CheckedInAt: at(MONDAY + HOUR) });
+    assert.deepEqual(of(await seed.lines({ client: 'müller' })), loan);
+    // The laptop is lent: its part goes along, to Müller and then to the other client; the one that came out has no client
+    const lent = seed.add('CheckoutRecords', { InventoryItemId: 4, UnitId: 1, CheckedOutBy: 'Sam', ClientId: 1, CheckedOutAt: at(MONDAY + DAY) });
+    assert.deepEqual(of(await seed.lines({ client: 'müller' })), ['J-7 Drill 1 Checked out', 'J-7 RAM 2 Installed', 'J-7 Screws 40 Used']);
+    seed.run(`UPDATE CheckoutRecords SET ClientId = 2 WHERE Id = ${lent}`);
+    assert.deepEqual([of(await seed.lines({ client: 'müller' })), of(await seed.lines({ client: 'acme' }))], [['J-7 Drill 1 Checked out'], ['J-7 RAM 2 Installed']]);
+});
+
+test('with only parts in the house the used items of a job belong to no client (#11)', async (t) => {
+    const seed = withMachines(t);
+    seed.install(1, LAPTOP);
+    assert.deepEqual(of(await seed.lines({ client: 'müller' })), []);
+    assert.deepEqual(of(await seed.lines({ show: 'Reusable' })), ['J-7 RAM 1 Installed']);
+    assert.deepEqual(of(await seed.lines({ show: 'Out' })), []);
+});
+
+test('what is used up in a machine that is with no client says nothing about whose job it is either, and the machine is no client (#11)', async (t) => {
+    const seed = withMachines(t), paste = (where: string, ClientId: number | null = null): void => seed.use('J-7', 1, { UsedBy: where, Notes: `Installed in ${where}`, ClientId });
+    seed.add('CheckoutRecords', { JobNumber: 'J-7', InventoryItemId: 1, CheckedOutBy: 'Sam', ClientId: 1, CheckedOutAt: at(MONDAY) });
+    paste('Müller PC (S/N M-1)');
+    const all = ['J-7 Drill 1 Checked out', 'J-7 Screws 41 Used'];
+    assert.deepEqual([of(await seed.lines({ client: 'müller' })), of(await seed.lines({ client: 's/n' }))], [all, []]);
+    // In a client's machine it is for that client, of whom only the Id is left once it is deleted: the machine is not named in its place
+    paste('PC (S/N P-1)', 2);
+    assert.deepEqual([of(await seed.lines({ client: 'müller' })), of(await seed.lines({ client: 'acme' })), of(await seed.lines({ client: 'pc' }))], [['J-7 Drill 1 Checked out'], ['J-7 Screws 1 Used'], []]);
+    seed.run('DELETE FROM Clients WHERE Id = 2');
+    assert.deepEqual((await seed.report({ jobNumber: 'J-7' }))[0]!.consumables.map((c) => [c.client, c.quantityUsed]), [[null, 41], [null, 1]]);
+    // ... and it says nothing about whose job it is any more, like a part from there
+    assert.deepEqual(of(await seed.lines({ client: 'müller' })), ['J-7 Drill 1 Checked out', 'J-7 Screws 1 Used', 'J-7 Screws 41 Used']);
+    // Nothing else of the job: a machine called like the client does not make it the job of the client
+    seed.use('J-8', 9);
+    seed.use('J-8', 1, { UsedBy: 'Müller PC (S/N M-1)' });
+    assert.deepEqual((await seed.lines({ client: 'müller' })).filter((line) => line.startsWith('J-8')), []);
+    // With a kit it is always a person
+    seed.add('KitCheckouts', { Id: 1, KitItemId: 9, CheckedOutBy: 'Kim (S/N 1)' });
+    seed.use('J-9', 3, { UsedBy: 'Kim (S/N 1)', KitCheckoutId: 1 });
+    assert.deepEqual(await seed.lines({ client: 'kim (' }), ['J-9 Screws 3 Used']);
 });

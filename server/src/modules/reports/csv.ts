@@ -2,9 +2,11 @@
 // them (lib/csv.ts csvDownload sends them): the checkouts, the jobs, the lost or written-off pieces, and the inventory.
 // A request given up (signal) stops them there. Their headers, types and states are English in every language. The
 // inventory file is what the import reads, so it keeps rules of its own: always commas, and quotes only around a comma,
-// a quote or a line end. The import takes the apostrophe of a guarded cell off again. The three lists end with
-// SerialNumber, the piece a line is about, and the inventory with SerialNumbers, which the import reads (#10). The audit
-// history (#236) has a line for each value that changed, and at its end the number and the check value of the last entry.
+// a quote or a line end. The import takes the apostrophe of a guarded cell off again. The inventory ends with
+// SerialNumbers, which the import reads (#10). The three lists end with SerialNumber, the piece a line is about, and Machine, the
+// one a part is in or was in (#11). A machine is only there and never in the column of who had it, and the client is the one who
+// has the machine. The audit history (#236) has a line for each value that changed, and at its end the
+// number and the check value of the last entry.
 import { csvLine, csvNumber, csvSeparator, csvTime, guarded } from '../../lib/csv.ts';
 import { spanMs } from '../../lib/zone.ts';
 import { endedAt } from '../../stock/checkouts.ts';
@@ -37,33 +39,33 @@ const parts = (header: string, lines: Iterable<string>, signal?: AbortSignal): P
 
 export function checkoutsCsv(rows: readonly CheckoutRow[], lang: string, signal?: AbortSignal): Promise<string[]> {
     const separator = csvSeparator(lang);
-    return parts(csvLine(['Client', 'Person', 'Item', 'SKU', 'Quantity', 'Status', 'CheckedOut (UTC)', 'Ended (UTC)', 'Job', 'Notes', 'Kit', 'SerialNumber'], separator),
-        rows.values().map((r) => csvLine([r.clientName, r.standing === 'In check' ? '' : r.storedBy, r.itemName, r.sku, csvNumber(r.quantity), r.standing, csvTime(r.checkedOutAt),
-            csvTime(endedAt(r)), r.jobNumber, r.notes, r.kitName, r.serial], separator)), signal);
+    return parts(csvLine(['Client', 'Person', 'Item', 'SKU', 'Quantity', 'Status', 'CheckedOut (UTC)', 'Ended (UTC)', 'Job', 'Notes', 'Kit', 'SerialNumber', 'Machine'], separator),
+        rows.values().map((r) => csvLine([r.clientName, r.standing === 'In check' || r.machine !== null ? '' : r.storedBy, r.itemName, r.sku, csvNumber(r.quantity), r.standing, csvTime(r.checkedOutAt),
+            csvTime(endedAt(r)), r.jobNumber, r.notes, r.kitName, r.serial, r.machine], separator)), signal);
 }
 
 function* jobLines(jobs: readonly JobSummary[]): Generator<(string | null)[]> {
     for (const { jobNumber, consumables, reusables } of jobs) {
         for (const used of consumables)
-            yield [jobNumber, used.itemName, 'Consumable', csvNumber(used.quantityUsed), '', '', '', '', '', used.client, ''];
+            yield [jobNumber, used.itemName, 'Consumable', csvNumber(used.quantityUsed), '', '', '', '', '', used.client, '', ''];
         for (const { itemName, checkouts } of reusables)
             for (const c of checkouts)
-                yield [jobNumber, itemName, 'Reusable', csvNumber(c.quantity), c.who, csvTime(c.checkedOutAt), csvTime(c.endedAt),
-                    csvNumber(Math.trunc(spanMs(c.duration) / 60_000)), c.standing, c.client, c.serial];
+                yield [jobNumber, itemName, 'Reusable', csvNumber(c.quantity), c.inMachine ? '' : c.who, csvTime(c.checkedOutAt), csvTime(c.endedAt),
+                    csvNumber(Math.trunc(spanMs(c.duration) / 60_000)), c.standing, c.client, c.serial, c.inMachine ? c.who : ''];
     }
 }
 
 export function jobsCsv(jobs: readonly JobSummary[], lang: string, signal?: AbortSignal): Promise<string[]> {
     const separator = csvSeparator(lang);
-    return parts(csvLine(['Job', 'Item', 'Type', 'Quantity', 'Who', 'CheckedOut (UTC)', 'Ended (UTC)', 'MinutesOut', 'Status', 'Client', 'SerialNumber'], separator),
+    return parts(csvLine(['Job', 'Item', 'Type', 'Quantity', 'Who', 'CheckedOut (UTC)', 'Ended (UTC)', 'MinutesOut', 'Status', 'Client', 'SerialNumber', 'Machine'], separator),
         jobLines(jobs).map((cells) => csvLine(cells, separator)), signal);
 }
 
 export function lostCsv(rows: readonly LostRow[], lang: string, signal?: AbortSignal): Promise<string[]> {
     const separator = csvSeparator(lang);
-    return parts(csvLine(['Item', 'SKU', 'Location', 'Quantity', 'LastWith', 'Client', 'Job', 'Lost (UTC)', 'WrittenOff (UTC)', 'WrittenOffBy', 'Notes', 'SerialNumber'], separator),
-        rows.values().map((r) => csvLine([r.itemName, r.sku, r.itemLocation, csvNumber(r.quantity), r.storedBy, r.clientName, r.jobNumber,
-            csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes, r.serial], separator)), signal);
+    return parts(csvLine(['Item', 'SKU', 'Location', 'Quantity', 'LastWith', 'Client', 'Job', 'Lost (UTC)', 'WrittenOff (UTC)', 'WrittenOffBy', 'Notes', 'SerialNumber', 'Machine'], separator),
+        rows.values().map((r) => csvLine([r.itemName, r.sku, r.itemLocation, csvNumber(r.quantity), r.wasIn === null ? r.storedBy : '', r.clientName, r.jobNumber,
+            csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes, r.serial, r.wasIn?.machine ?? null], separator)), signal);
 }
 
 function inventoryCell(text: string | null): string {

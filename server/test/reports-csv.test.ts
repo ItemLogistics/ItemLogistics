@@ -9,13 +9,20 @@ import { today } from '../src/lib/zone.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv } from '../src/modules/reports/csv.ts';
 import { checkoutList, type CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
-import { jobReport, type JobSummary } from '../src/modules/reports/data/jobs.ts';
+import { jobReport, NO_JOB_FILTER, type JobSummary } from '../src/modules/reports/data/jobs.ts';
 import { lostReport, writtenOffReport, type LostRow } from '../src/modules/reports/data/lost.ts';
 import { reportQuery } from '../src/modules/reports/query.ts';
+import { deleteClientMachine } from '../src/stock/client-machines.ts';
+import { deleteClient } from '../src/stock/clients.ts';
+import { consume } from '../src/stock/consume.ts';
+import { deleteItem } from '../src/stock/item-delete.ts';
 import { itemTags, reportItems } from '../src/stock/items.ts';
+import { checkIn } from '../src/stock/records.ts';
 import { serialNumbers } from '../src/stock/units.ts';
 import { contract, recorded } from './contract-records.ts';
+import { installs } from './machine-helpers.ts';
 import { KIT, LANGUAGES, reportDb, reusable, textsOf, type Seed, type Values } from './report-helpers.ts';
+import { list, row } from './scan-helpers.ts';
 
 const MONDAY = '2026-03-02 09:00:00';
 /** A drill that was out for an hour and a half and, almost, a minute more. */
@@ -24,16 +31,16 @@ const job = (jobNumber: string, who: string): JobSummary => ({
     consumables: [{ itemName: 'Screws, wood', quantityUsed: 11, client: null }, { itemName: 'Glue', quantityUsed: 2, client: 'Müller' }],
     reusables: [{
         itemName: 'Drill',
-        checkouts: [{ who, quantity: 1, checkedOutAt: MONDAY, endedAt: '2026-03-02 10:30:59.9999999', duration: 91n * 600_000_000n - 1n, standing: 'Returned', client: 'Acme', serial: 'FXC' }],
+        checkouts: [{ who, inMachine: false, quantity: 1, checkedOutAt: MONDAY, endedAt: '2026-03-02 10:30:59.9999999', duration: 91n * 600_000_000n - 1n, standing: 'Returned', client: 'Acme', serial: 'FXC' }],
     }],
 });
 
 test('there is one row per consumable and per checkout, with the duration in whole minutes, the rest cut', async () => {
     const lines = (await jobsCsv([job('J-1', 'Sam')], 'en')).join('').split('\n');
-    assert.deepEqual(lines, ['Job,Item,Type,Quantity,Who,CheckedOut (UTC),Ended (UTC),MinutesOut,Status,Client,SerialNumber',
-        'J-1,"Screws, wood",Consumable,11,,,,,,,', 'J-1,Glue,Consumable,2,,,,,,Müller,', 'J-1,Drill,Reusable,1,Sam,2026-03-02 09:00,2026-03-02 10:30,90,Returned,Acme,FXC', '']);
+    assert.deepEqual(lines, ['Job,Item,Type,Quantity,Who,CheckedOut (UTC),Ended (UTC),MinutesOut,Status,Client,SerialNumber,Machine',
+        'J-1,"Screws, wood",Consumable,11,,,,,,,,', 'J-1,Glue,Consumable,2,,,,,,Müller,,', 'J-1,Drill,Reusable,1,Sam,2026-03-02 09:00,2026-03-02 10:30,90,Returned,Acme,FXC,', '']);
     assert.deepEqual((await jobsCsv([job('J-1', 'Sam')], 'de')).join('').split('\n').slice(1),
-        ['J-1;"Screws, wood";Consumable;11;;;;;;;', 'J-1;Glue;Consumable;2;;;;;;Müller;', 'J-1;Drill;Reusable;1;Sam;2026-03-02 09:00;2026-03-02 10:30;90;Returned;Acme;FXC', '']);
+        ['J-1;"Screws, wood";Consumable;11;;;;;;;;', 'J-1;Glue;Consumable;2;;;;;;Müller;;', 'J-1;Drill;Reusable;1;Sam;2026-03-02 09:00;2026-03-02 10:30;90;Returned;Acme;FXC;', '']);
 });
 
 test('the minutes of a checkout stamped after the clock are cut toward 0 too', async () => {
@@ -54,15 +61,79 @@ test('a text that starts with = or @ gets an apostrophe', async () => {
 test('the lost pieces have one line for each record', async () => {
     const lost: LostRow = {
         itemId: 1, itemName: 'Drill, large', itemLocation: 'A1', sku: 'DR-1', lastCheckedOutBy: '=Sam', storedBy: '=Sam', clientName: null, quantity: 2, lostAt: '2026-03-02 09:05:00',
-        jobNumber: 'J-7', notes: 'two\nlines', writtenOffAt: '2026-03-03 09:05:00', writtenOffBy: 'kim', serial: '=1+1',
+        jobNumber: 'J-7', notes: 'two\nlines', writtenOffAt: '2026-03-03 09:05:00', writtenOffBy: 'kim', serial: '=1+1', wasIn: null,
     };
     const lamp: LostRow = { ...lost, itemId: 2, itemName: 'Lamp', itemLocation: null, sku: null, lastCheckedOutBy: 'Kai', storedBy: 'Kai', clientName: 'Acme', quantity: 1,
         jobNumber: null, notes: null, writtenOffAt: null, writtenOffBy: null, serial: null };
     assert.equal((await lostCsv([lost, lamp], 'en')).join(''),
-        'Item,SKU,Location,Quantity,LastWith,Client,Job,Lost (UTC),WrittenOff (UTC),WrittenOffBy,Notes,SerialNumber\n'
-        + '"Drill, large",DR-1,A1,2,\'=Sam,,J-7,2026-03-02 09:05,2026-03-03 09:05,kim,"two\nlines",\'=1+1\n'
-        + 'Lamp,,,1,Kai,Acme,,2026-03-02 09:05,,,,\n');
-    assert.equal((await lostCsv([lamp], 'de')).join('').split('\n')[1], 'Lamp;;;1;Kai;Acme;;2026-03-02 09:05;;;;');
+        'Item,SKU,Location,Quantity,LastWith,Client,Job,Lost (UTC),WrittenOff (UTC),WrittenOffBy,Notes,SerialNumber,Machine\n'
+        + '"Drill, large",DR-1,A1,2,\'=Sam,,J-7,2026-03-02 09:05,2026-03-03 09:05,kim,"two\nlines",\'=1+1,\n'
+        + 'Lamp,,,1,Kai,Acme,,2026-03-02 09:05,,,,,\n');
+    assert.equal((await lostCsv([lamp], 'de')).join('').split('\n')[1], 'Lamp;;;1;Kai;Acme;;2026-03-02 09:05;;;;;');
+});
+
+test('a machine is in the last column of the three lists and never in that of a person; the client is the one who has it (#11)', async (t) => {
+    const seed = reportDb(t), LAPTOP = 1, RAM = 2, now = Date.UTC(2026, 2, 2, 10);
+    seed.add('InventoryItems', reusable('Laptop', { Id: LAPTOP }));
+    seed.add('InventoryItems', reusable('RAM', { Id: RAM }));
+    seed.add('ItemUnits', { Id: 1, InventoryItemId: LAPTOP, SerialNumber: 'L-1', SerialKey: 'L-1' });
+    seed.add('Clients', { Id: 1, FirstName: 'Acme' });
+    seed.add('ClientMachines', { Id: 1, ClientId: 1, Name: '=PC', Number: 'P-1', NumberKey: 'P-1' });
+    // Named in the records as it was called then
+    const part = (more: Values): number => seed.add('CheckoutRecords', { InventoryItemId: RAM, JobNumber: 'J', CheckedOutBy: 'Old name', CheckedOutAt: MONDAY, ...more });
+    part({ Quantity: 1, InstalledInUnitId: 1 });
+    part({ Quantity: 2, InstalledInClientMachineId: 1 });
+    part({ Quantity: 3, InstalledInClientMachineId: 1, IsLost: 1, CheckedInAt: MONDAY });
+    part({ Quantity: 4, InstalledInUnitId: 1, CheckedInAt: MONDAY });
+    const lines = (parts: readonly string[]): string[] => parts.join('').trimEnd().split('\n').slice(1);
+    const filter = { show: 'All', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: true } as const;
+    assert.deepEqual(lines(await checkoutsCsv(await seed.read((db) => checkoutList(db, filter, { zone: 'UTC', now, unknown: '' })), 'en')).sort(), [
+        ',,RAM,,1,Installed,2026-03-02 09:00,,J,,,,Laptop (S/N L-1)', ',,RAM,,4,Returned,2026-03-02 09:00,2026-03-02 09:00,J,,,,Laptop (S/N L-1)',
+        "Acme,,RAM,,2,Installed,2026-03-02 09:00,,J,,,,'=PC (S/N P-1)", "Acme,,RAM,,3,Lost,2026-03-02 09:00,2026-03-02 09:00,J,,,,'=PC (S/N P-1)",
+    ]);
+    assert.deepEqual(lines(await jobsCsv(await seed.read((db) => jobReport(db, NO_JOB_FILTER, { lang: 'en', now, deleted: '' })), 'en')).sort(), [
+        'J,RAM,Reusable,1,,2026-03-02 09:00,,60,Installed,,,Laptop (S/N L-1)', "J,RAM,Reusable,2,,2026-03-02 09:00,,60,Installed,Acme,,'=PC (S/N P-1)",
+        "J,RAM,Reusable,3,,2026-03-02 09:00,2026-03-02 09:00,0,Lost,Acme,,'=PC (S/N P-1)", 'J,RAM,Reusable,4,,2026-03-02 09:00,2026-03-02 09:00,0,Returned,,,Laptop (S/N L-1)',
+    ]);
+    assert.deepEqual(lines(await lostCsv((await seed.read((db) => lostReport(db, { unknown: '' }))).rows, 'en')), ["RAM,,,3,,Acme,J,2026-03-02 09:00,,,,,'=PC (S/N P-1)"]);
+});
+
+installs('a machine that was deleted since is no person and no client in the three lists: only its name is left (#11)', async (s) => {
+    const NOW = Date.UTC(2026, 11, 20, 10), at = (minutes: number): { now: number } => ({ now: NOW + minutes * 60_000 }), J = { jobNumber: 'J' };
+    s.client(4, null, 'Ada', 'Miller');
+    s.client(5, null, 'Bea', null);
+    const pc = s.clientMachine(4, 'PC', 'P1'), old = s.clientMachine(5, 'Old', 'O1'), { laptop, ram } = s, screws = s.consumable('Screws', 50);
+    // Ada has a drill and screws were used, so they are hers; RAM was in her PC, in Bea's machine and in the laptop, and one is written off
+    await s.move(list([row(s.drill('Drill', 1))], { ...J, clientId: 4 }), at(0));
+    await s.book((c) => void consume(c, { itemId: screws, quantity: 40, notes: null, ...J }));
+    for (const [i, into] of [{ intoClientMachineId: pc.id }, { intoClientMachineId: old.id }, { intoUnitId: laptop.unit }].entries()) {
+        await s.move(list([row(ram, i + 1)], { ...J, ...into }), at(i + 1));
+        const id = Number(s.recordsOf(ram).at(-1)!['Id']);
+        if (i === 0) {
+            await s.lose(id);
+            await s.writeOff(id);
+        } else await s.book((c) => checkIn(c, id, null), at(10));
+    }
+    const lines = (parts: readonly string[], who: number, machine: number): string[][] => parts.join('').trimEnd().split('\n').slice(1).map((line) => line.split(','))
+        .filter((cells) => cells.includes('RAM')).map((cells) => [cells[who]!, cells[machine]!]).sort();
+    const filter = { show: 'All', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: true } as const;
+    const jobs = (client: string | null) => s.access.readPaged((db) => jobReport(db, { ...NO_JOB_FILTER, client }, { lang: 'en', now: NOW, deleted: '' }));
+    const inFiles = async (): Promise<unknown> => [
+        lines(await checkoutsCsv(await s.access.readPaged((db) => checkoutList(db, filter, { zone: 'UTC', now: NOW, unknown: '' })), 'en'), 1, 12),
+        lines(await jobsCsv(await jobs(null), 'en'), 4, 11),
+        lines(await lostCsv((await s.access.readPaged((db) => writtenOffReport(db, { from: null, to: null }, 'UTC', { unknown: '' }))).rows, 'en'), 4, 12),
+    ];
+    const all = [['', 'Laptop (S/N L1)'], ['', 'Old (S/N O1)'], ['', 'PC (S/N P1)']], wanted = [all, all, [['', 'PC (S/N P1)']]];
+    assert.deepEqual(await inFiles(), wanted);
+    const used = async (client: string): Promise<unknown[]> => (await jobs(client)).map((job) => [job.reusables.map((r) => r.itemName), job.consumables.map((c) => c.itemName)]);
+    // Bea's machine is still known, so it is not only Ada's job
+    assert.deepEqual(await used('miller'), [[['Drill', 'RAM'], []]]);
+    await s.book((c) => deleteClientMachine(c, pc.id));
+    await s.book((c) => deleteClient(c, 5));
+    await s.book((c) => deleteItem(c, laptop.item));
+    assert.equal(s.recordsOf(ram).filter((r) => r['InstalledInUnitId'] !== null || r['InstalledInClientMachineId'] !== null).length, 0);
+    assert.deepEqual(await inFiles(), wanted);
+    assert.deepEqual([await used('miller'), await used('pc'), await used('bea')], [[[['Drill'], ['Screws']]], [], []]);
 });
 
 /** The inventory file of a database, as the route makes it. */
@@ -121,12 +192,12 @@ test('the inventory names a location inside another one (#23) alone', async (t) 
 test('a long file comes in parts that end at line ends', async () => {
     const row: CheckoutRow = {
         id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', checkPlace: null, storedBy: 'Sam', clientId: null, clientName: null, quantity: 1,
-        checkedOutAt: MONDAY, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 0, serial: null, installed: null,
+        checkedOutAt: MONDAY, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 0, serial: null, installed: null, machine: null,
     };
     const parts = await checkoutsCsv(Array<CheckoutRow>(2_500).fill(row), 'en');
     assert.deepEqual(parts.map((p) => p.match(/\n/g)!.length), [1_000, 1_000, 501]);
     assert.ok(parts.every((p) => p.endsWith('\n')));
-    assert.equal(parts.join('').split('\n')[2_500], ',Sam,Drill,,1,Checked out,2026-03-02 09:00,,,,,');
+    assert.equal(parts.join('').split('\n')[2_500], ',Sam,Drill,,1,Checked out,2026-03-02 09:00,,,,,,');
     assert.equal((await checkoutsCsv([], 'en')).length, 1);
 });
 

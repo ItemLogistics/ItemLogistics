@@ -6,7 +6,7 @@ import { html, type Html } from '../../../pages/html.ts';
 import { daysBetween } from '../../../lib/zone.ts';
 import { typeName, type StockReport, type StockRow } from '../data/stock.ts';
 import { figures, kind, mark, placeCell } from './marks.ts';
-import { inCheckLine, kitOption, pager, PAGERS } from './pagers.ts';
+import { kitOption, outAndHeld, pager, PAGERS, type Held } from './pagers.ts';
 
 /** An expiry up to so many days ahead is marked. */
 const SOON_DAYS = 30;
@@ -18,9 +18,9 @@ function expiry(ctx: PageContext, day: string | null, today: string): Html | str
     return days <= SOON_DAYS ? mark('warn', 'clock-history', dayMonth(ctx.texts, day)) : shortDate(ctx.texts, day);
 }
 
-function row(ctx: PageContext, { item, available, low }: StockRow, today: string, inCheck: number): Html {
+function row(ctx: PageContext, { item, available, low }: StockRow, today: string, held: Held): Html {
     const { t } = ctx.texts;
-    const out = item.checkedOut - inCheck;
+    const { out, lines } = outAndHeld(ctx.texts, item, held);
     const type = typeName(item.type);
     return html`
                     <tr class="${low ? 'il-paper-warn' : ''}"
@@ -32,7 +32,7 @@ function row(ctx: PageContext, { item, available, low }: StockRow, today: string
                         <td class="text-muted small d-none d-lg-table-cell">${item.sku ?? '-'}</td>
                         <td class="text-muted small d-none d-md-table-cell">${placeCell(ctx, item.location)}</td>
                         <td class="text-end d-none d-lg-table-cell">${item.quantity}</td>
-                        <td class="text-end fw-semibold ${low ? 'il-warn il-paper-bad' : 'il-paper-ok'}">${available}${inCheckLine(ctx.texts, inCheck)}</td>
+                        <td class="text-end fw-semibold ${low ? 'il-warn il-paper-bad' : 'il-paper-ok'}">${available}${lines}</td>
                         <td class="text-end il-paper-warn d-none d-lg-table-cell">${out > 0 ? out : '-'}</td>
                         <td class="text-end il-paper-bad d-none d-lg-table-cell">${item.lost > 0 ? item.lost : '-'}</td>
                         <td class="small text-nowrap d-none d-md-table-cell">${expiry(ctx, item.expiry, today)}</td>
@@ -40,8 +40,8 @@ function row(ctx: PageContext, { item, available, low }: StockRow, today: string
                     </tr>`;
 }
 
-/** inCheck: the pieces in check by the Id of the item, which are not shown as out. */
-export function* stockTab(ctx: PageContext, report: StockReport, today: string, inCheck: ReadonlyMap<number, number>): Generator<Html> {
+/** held: the pieces in check and in machines, which are not shown as out. */
+export function* stockTab(ctx: PageContext, report: StockReport, today: string, held: Held): Generator<Html> {
     const { t } = ctx.texts;
     yield figures([report.totalItems, t('Total Items')], [report.totalQuantity, t('Total Quantity')], [report.lowStockCount, t('Low Stock')]);
     yield html`
@@ -76,7 +76,7 @@ export function* stockTab(ctx: PageContext, report: StockReport, today: string, 
                     </tr>
                 </thead>
                 <tbody id="stock-tbody">`;
-    yield* report.rows.values().map((r) => row(ctx, r, today, inCheck.get(r.item.id) ?? 0));
+    yield* report.rows.values().map((r) => row(ctx, r, today, held));
     yield html`
                 </tbody>
             </table>

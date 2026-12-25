@@ -17,13 +17,10 @@ import { inCheckOf, MARK_COLUMNS, markJoin } from './check-places.ts';
 import { flag, intOrNull, linkOf, RECORD_COLUMNS, recordRow, textOrNull, type MachineRef, type RecordRow, type RecordUnit } from './dto.ts';
 import { byCulture, itemById } from './item-row.ts';
 import { Availability, int32, ITEM_COLUMNS, stockItem } from './items.ts';
-import { canBeThere, itemText, lastBack, openRecordOf, serialKey, unitById, type Unit } from './units.ts';
+import { canBeThere, itemText, lastBack, openRecordOf, PART_LOG, serialKey, unitById, type Unit } from './units.ts';
 
+export { PART_LOG };
 export type { MachineRef };
-
-const N = (text: string): string => text;
-/** What the activity log calls a part that goes into a machine or comes out of one, translated where it is shown. */
-export const PART_LOG = { in: N('PartIn'), out: N('PartOut') };
 
 export interface Machine {
     readonly ref: MachineRef;

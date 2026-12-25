@@ -150,6 +150,18 @@ test('jobs: a checkout shows where it stands; times are compared to the last dig
     assert.equal(jobs(db, 1)[0]!.jobNumber, 'J-3');
 });
 
+test('jobs: a part in a machine is installed, with the machine by its name of today; once it came out it is returned (#11)', (t) => {
+    const { file, db } = database(t);
+    addItem(file, 1, REUSABLE);
+    addItem(file, 2, REUSABLE, { Name: 'Laptop' });
+    const part = { JobNumber: 'J-1', CheckedOutBy: 'Old name (S/N L-1)', InstalledInUnitId: addUnit(file, 2, 'L-1') };
+    const rows: Cells[] = [{}, { CheckedInAt: AT }, { CheckedInAt: AT, IsLost: 1 }];
+    rows.forEach((row, i) => addRecord(file, i + 1, 1, { ...part, CheckedOutAt: `2026-01-05 08:00:0${4 - i}`, ...row }));
+    assert.deepEqual(jobs(db, 1).map((j) => [j.who, j.action]), ['Installed', 'Returned', 'Lost'].map((action) => ['Laptop (S/N L-1)', action]));
+    write(file, ['PRAGMA foreign_keys = OFF'], ['DELETE FROM ItemUnits']);
+    assert.deepEqual([jobs(db, 1)[0]!.who, jobs(db, 1)[0]!.action], ['Old name (S/N L-1)', 'Installed']);
+});
+
 test('the places above that of an item, and above a check place only for what is in check there now', (t) => {
     const { file, db } = database(t);
     for (const [Id, Name] of [[1, 'Workshop'], [2, 'Shelf A'], [3, 'Box 7'], [4, 'Returns']] as const) add(file, 'Locations', { Id, Name });

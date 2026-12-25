@@ -7,7 +7,7 @@ import type { ReportItem } from '../../../stock/items.ts';
 import type { Above } from '../../../stock/place-tree.ts';
 import { typeName } from '../data/stock.ts';
 import { kind, placeCell } from './marks.ts';
-import { inCheckLine, kitOption, pager, PAGERS, placeOptions } from './pagers.ts';
+import { kitOption, outAndHeld, pager, PAGERS, placeOptions, type Held } from './pagers.ts';
 
 export interface CountRow {
     readonly item: ReportItem;
@@ -18,8 +18,8 @@ export interface CountRow {
 type Shelves = ReadonlyMap<string, number>;
 const NO_SHELVES: Shelves = new Map();
 
-function row(ctx: PageContext, { item, available }: CountRow, inCheck: number, own: Shelves, around: readonly string[]): Html {
-    const out = item.checkedOut - inCheck;
+function row(ctx: PageContext, { item, available }: CountRow, held: Held, own: Shelves, around: readonly string[]): Html {
+    const { out, lines } = outAndHeld(ctx.texts, item, held);
     const type = typeName(item.type);
     const byText = cultureCompare(ctx.lang), shelves = sortBy(own, ([a], [b]) => byText(a, b));
     return html`
@@ -31,7 +31,7 @@ function row(ctx: PageContext, { item, available }: CountRow, inCheck: number, o
                         <td class="text-muted small d-none d-md-table-cell">${placeCell(ctx, item.location)}${join(shelves.map(([shelf, pieces]) => html`<div>${ctx.place(shelf)}: ${pieces}</div>`))}</td>
                         <td class="d-none d-md-table-cell">${kind(ctx, type)}</td>
                         <td class="text-end d-none d-sm-table-cell">${item.quantity}</td>
-                        <td class="text-end">${available}${inCheckLine(ctx.texts, inCheck)}</td>
+                        <td class="text-end">${available}${lines}</td>
                         <td class="text-end d-none d-lg-table-cell">${out > 0 ? out : '-'}</td>
                         <td class="text-end d-none d-lg-table-cell">${item.lost > 0 ? item.lost : '-'}</td>
                         <td class="d-none d-print-table-cell"><div class="print-input-box"></div></td>
@@ -40,11 +40,11 @@ function row(ctx: PageContext, { item, available }: CountRow, inCheck: number, o
 }
 
 /**
- * inCheck: the pieces in check by the Id of the item: they are in the house, but not available and not out. own: how many
+ * held: the pieces in check, which are in the house, and those in machines: neither are available or out. own: how many
  * pieces have which shelf of their own, by the Id of the item; the filter by location finds them there too. above: the places each
  * location is in; the filter finds what is in a box by its shelf as well (data-within).
  */
-export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[], inCheck: ReadonlyMap<number, number>, own: ReadonlyMap<number, Shelves>, above: Above): Generator<Html> {
+export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[], held: Held, own: ReadonlyMap<number, Shelves>, above: Above): Generator<Html> {
     const { t, tn } = ctx.texts, shelvesOf = (item: ReportItem): Shelves => own.get(item.id) ?? NO_SHELVES;
     const around = (item: ReportItem): string[] => [...new Set([item.location ?? '', ...shelvesOf(item).keys()].flatMap((place) => above.get(place) ?? []).map((p) => p.name))];
     const places = placeOptions(ctx, [...rows.flatMap((r) => [r.item.location, ...around(r.item)]), ...own.values().flatMap((shelves) => shelves.keys())]);
@@ -81,7 +81,7 @@ export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[], inChe
                     </tr>
                 </thead>
                 <tbody id="rinv-tbody">`;
-    yield* rows.values().map((r) => row(ctx, r, inCheck.get(r.item.id) ?? 0, shelvesOf(r.item), around(r.item)));
+    yield* rows.values().map((r) => row(ctx, r, held, shelvesOf(r.item), around(r.item)));
     yield html`
                 </tbody>
             </table>

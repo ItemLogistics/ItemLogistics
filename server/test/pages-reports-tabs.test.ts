@@ -14,6 +14,7 @@ import { inventoryTab } from '../src/modules/reports/view/inventory.ts';
 import { jobsTab } from '../src/modules/reports/view/jobs.ts';
 import { kitsTab } from '../src/modules/reports/view/kits.ts';
 import { lostTab } from '../src/modules/reports/view/lost.ts';
+import type { Held } from '../src/modules/reports/view/pagers.ts';
 import { reconcileTab } from '../src/modules/reports/view/reconcile.ts';
 import { stockTab } from '../src/modules/reports/view/stock.ts';
 import { NONE } from '../src/modules/labels/sizes.ts';
@@ -32,21 +33,22 @@ const item = (more: Partial<ReportItem> = {}): ReportItem => ({
 const KIT = item({ id: 2, name: 'Set', type: 2 });
 const checkoutRow = (quantity: number): CheckoutRow => ({
     id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', checkPlace: null, storedBy: 'Sam', clientId: null, clientName: null, quantity,
-    checkedOutAt: TIME, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 1, serial: null, installed: null,
+    checkedOutAt: TIME, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 1, serial: null, installed: null, machine: null,
 });
 const lostRow = (quantity: number): LostRow => ({
     itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, lastCheckedOutBy: 'Sam', storedBy: 'Sam', clientName: null, quantity, lostAt: TIME, jobNumber: null, notes: null,
-    writtenOffAt: null, writtenOffBy: null, serial: null,
+    writtenOffAt: null, writtenOffBy: null, serial: null, wasIn: null,
 });
 const checkouts = (ctx: PageContext, show: CheckoutState, rows: readonly CheckoutRow[] = []): string => text(checkoutsTab(ctx, {
     filter: { show, clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows, clients: new Map(), installed: { all: 0, here: 0 },
 }));
 const lost = (ctx: PageContext, writtenOff: boolean, rows: readonly LostRow[] = []): string =>
     text(lostTab(ctx, { from: null, to: null, writtenOff }, { rows, total: rows.reduce((sum, r) => sum + r.quantity, 0) }));
-const stock = (ctx: PageContext, items: readonly ReportItem[]): string => text(stockTab(ctx,
-    { rows: items.map((i) => ({ item: i, available: 1, low: false })), totalItems: items.length, totalQuantity: 1, lowStockCount: 0 }, TODAY, new Map()));
-const inventory = (ctx: PageContext, items: readonly ReportItem[], own: ReadonlyMap<number, ReadonlyMap<string, number>> = new Map()): string =>
-    text(inventoryTab(ctx, items.map((i) => ({ item: i, available: 1 })), new Map(), own, new Map()));
+const NOTHING: Held = { inCheck: new Map(), installed: new Map() };
+const stock = (ctx: PageContext, items: readonly ReportItem[], held = NOTHING): string => text(stockTab(ctx,
+    { rows: items.map((i) => ({ item: i, available: 1, low: false })), totalItems: items.length, totalQuantity: 1, lowStockCount: 0 }, TODAY, held));
+const inventory = (ctx: PageContext, items: readonly ReportItem[], own: ReadonlyMap<number, ReadonlyMap<string, number>> = new Map(), held = NOTHING): string =>
+    text(inventoryTab(ctx, items.map((i) => ({ item: i, available: 1 })), held, own, new Map()));
 
 test('what is out, what is lost and what is counted, with one and with more', () => {
     const cases: [string, number, string, string, string][] = [
@@ -106,7 +108,7 @@ test('an overdue checkout says so on the screen only, and what became of a check
 
 test('the serial number of a piece is below the name of its item, in the jobs below who had it; without one the row is as ever (#10)', () => {
     const ctx = context({ user: {}, lang: 'de' }), line = ' <div class="text-muted small fw-normal text-break">S/N F&amp;1</div>';
-    const checkout = (serial: string | null): JobCheckout => ({ who: 'Sam', quantity: 1, checkedOutAt: TIME, endedAt: TIME, duration: 1n, standing: 'Returned', client: 'Acme', serial });
+    const checkout = (serial: string | null): JobCheckout => ({ who: 'Sam', inMachine: false, quantity: 1, checkedOutAt: TIME, endedAt: TIME, duration: 1n, standing: 'Returned', client: 'Acme', serial });
     const jobs = (serial: string | null): string => text(jobsTab(ctx, NO_JOB_FILTER, [{ jobNumber: 'J-1', lastActivityAt: TIME, consumables: [], reusables: [{ itemName: 'Drill', checkouts: [checkout(serial)] }] }]));
     for (const [page, at] of [[(serial: string | null) => checkouts(ctx, 'Out', [{ ...checkoutRow(1), kitName: 'Set', serial }]), 'Drill'],
         [(serial: string | null) => checkouts(ctx, 'All', [{ ...checkoutRow(1), serial }]), 'Drill'], [jobs, 'Acme</div>'],
@@ -117,6 +119,25 @@ test('the serial number of a piece is below the name of its item, in the jobs be
     }
     // The search box above the list finds it too
     assert.ok(lost(ctx, false, [{ ...lostRow(1), serial: 'F&1' }]).includes('data-search="Drill Sam F&amp;1">'));
+});
+
+test('Stock and Take Inventory: what is in check and what is installed are lines below the available pieces and not out (#11)', () => {
+    const ctx = context({ user: {}, lang: 'de' }), some = [item({ type: 1, checkedOut: 6 })], line = (words: string): string => `<div class="text-muted small fw-normal text-nowrap">${words}</div>`;
+    const held = (inCheck: number, installed: number): Held => ({ inCheck: new Map([[1, inCheck]]), installed: new Map([[1, installed]]) });
+    for (const page of [(of: Held) => stock(ctx, some, of), (of: Held) => inventory(ctx, some, undefined, of)]) {
+        const out = (of: Held): string => [...page(of).matchAll(/<td class="text-end[^"]* d-lg-table-cell">([^<]*)<\/td>/g)].at(-2)![1]!;
+        assert.ok(page(held(1, 2)).includes(`>1${line('In Prüfung: 1')}${line('Eingebaut: 2')}</td>`));
+        assert.ok(page(held(0, 2)).includes(`>1${line('Eingebaut: 2')}</td>`));
+        assert.deepEqual([out(NOTHING), out(held(1, 0)), out(held(1, 2)), out(held(2, 4))], ['6', '5', '3', '-']);
+    }
+});
+
+test('a lost part says which machine it was in last, and the search box finds it by that (#11)', () => {
+    const row = { ...lostRow(1), lastCheckedOutBy: 'as stored', wasIn: { machine: 'Adapter (S/N A&1)', in: ['Laptop (S/N L1)'] } };
+    const page = lost(context({ user: {}, lang: 'de' }), false, [row]);
+    assert.ok(page.includes('<td>Zuletzt eingebaut in Adapter (S/N A&amp;1), in Laptop (S/N L1)</td>'));
+    assert.match(page, /data-search="Drill Zuletzt eingebaut in Adapter \(S\/N A&amp;1\), in Laptop \(S\/N L1\) /);
+    assert.ok(!page.includes('as stored'));
 });
 
 test('Take Inventory names the shelves single pieces have of their own, and the filter by location has them (#10)', () => {

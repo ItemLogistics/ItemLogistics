@@ -8,6 +8,7 @@ import { efBound, efTicks, type DayRange } from '../lib/zone.ts';
 import { MARK_COLUMNS, markJoin } from './check-places.ts';
 import { linkOf, type MachineRef } from './dto.ts';
 import { int32, pagedRows } from './items.ts';
+import { PART_LOG } from './units.ts';
 
 export interface CheckoutRecord {
     readonly id: number;
@@ -28,6 +29,8 @@ export interface CheckoutRecord {
     readonly check: { readonly place: string | null } | null;
     /** The machine its pieces are in (#11), or were when the record ended. */
     readonly installedIn: MachineRef | null;
+    /** Whether it is about a part in a machine, also when that was deleted since, which takes installedIn along: checkedOutBy is the machine then. */
+    readonly inMachine: boolean;
     /** The serial number of the piece it is about (#10), also of one that was removed since; null: none is known. */
     readonly serial: string | null;
     /** The shelf that piece has of its own, by name; null: it belongs where its item is. */
@@ -47,12 +50,17 @@ function record(r: Row): CheckoutRecord {
         lost: Boolean(r['IsLost']), notes: textColumn(r['Notes']), clientId: idColumn(r['ClientId'], 'ClientId'),
         jobNumber: textColumn(r['JobNumber']), writtenOffAt: textColumn(r['WrittenOffAt']), writtenOffBy: textColumn(r['WrittenOffBy']),
         kitCheckoutId: idColumn(r['KitCheckoutId'], 'KitCheckoutId'),
-        check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']) }, installedIn: linkOf(r),
+        check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']) }, installedIn: linkOf(r), inMachine: Boolean(r['InMachine']),
         serial: textColumn(r['SerialNumber']), shelf: textColumn(r['OwnShelf']),
     };
 }
 
-const SELECT = `SELECT "i".*, "u"."SerialNumber", "s"."Name" AS "OwnShelf", ${MARK_COLUMNS} FROM "CheckoutRecords" AS "i"
+// Something of the item went into a machine when this record began, as reopen.ts asks the activity log too. Nothing in a machine can be deleted with it, so
+// only what ended is looked up
+const IN_MACHINE = `CASE WHEN "i"."InstalledInUnitId" IS NOT NULL OR "i"."InstalledInClientMachineId" IS NOT NULL THEN 1 WHEN "i"."CheckedInAt" IS NULL THEN 0
+    ELSE EXISTS (SELECT 1 FROM "ActivityLogs" AS "a" WHERE "a"."Timestamp" = "i"."CheckedOutAt" AND "a"."Action" = '${PART_LOG.in}'
+        AND "a"."EntityType" = 'InventoryItem' AND "a"."EntityId" = "i"."InventoryItemId") END`;
+const SELECT = `SELECT "i".*, "u"."SerialNumber", "s"."Name" AS "OwnShelf", ${IN_MACHINE} AS "InMachine", ${MARK_COLUMNS} FROM "CheckoutRecords" AS "i"
     LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "i"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId" ${markJoin('i')}`;
 
 async function byId(db: Db, where = '', ...params: string[]): Promise<CheckoutRecord[]> {
@@ -85,6 +93,9 @@ export const writtenOffCheckouts = async (db: Db, { start, end }: DayRange): Pro
 export const standing = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'lost' | 'checkedInAt' | 'check' | 'installedIn'>): Standing =>
     r.writtenOffAt !== null ? 'Written off' : r.lost ? 'Lost' : r.checkedInAt !== null ? 'Returned' : r.check !== null ? 'In check'
         : r.installedIn !== null ? 'Installed' : 'Checked out';
+
+/** Of a record with a machine: whether its pieces are still in there; the lost ones too, as they are listed in there. */
+export const isInside = (state: Standing): boolean => state === 'Installed' || state === 'Lost';
 
 /** When it came back, was marked lost or written off; null while it is out. */
 export const endedAt = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'checkedInAt'>): string | null => r.writtenOffAt ?? r.checkedInAt;

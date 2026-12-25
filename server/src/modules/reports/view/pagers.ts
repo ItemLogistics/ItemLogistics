@@ -45,9 +45,17 @@ export const PAGERS = {
         next: html`<button type="button" class="btn il-btn il-btn-sq" id="rlost-pg-next" onclick="pgGo('rlost-pg',1)">` },
 } as const satisfies Record<string, PagerTags>;
 
-/** Below the available pieces of an item: those in check, which are neither available nor with anybody (#9). */
-export const inCheckLine = ({ t }: PageTexts, pieces: number): Html | string =>
-    (pieces === 0 ? '' : html`<div class="text-muted small fw-normal text-nowrap">${t('In check: {0}', pieces)}</div>`);
+/** By the Id of the item, the pieces that are neither available nor with anybody: those in check (#9) and those installed in machines (#11). */
+export interface Held {
+    readonly inCheck: ReadonlyMap<number, number>;
+    readonly installed: ReadonlyMap<number, number>;
+}
+/** The pieces of an item that are out, and the lines about those held, below its available ones. */
+export function outAndHeld({ t }: PageTexts, { id, checkedOut }: ReportItem, held: Held): { readonly out: number; readonly lines: Html } {
+    const inCheck = held.inCheck.get(id) ?? 0, installed = held.installed.get(id) ?? 0;
+    const line = (pieces: number, text: string): Html | string => (pieces === 0 ? '' : html`<div class="text-muted small fw-normal text-nowrap">${text}</div>`);
+    return { out: checkedOut - inCheck - installed, lines: html`${line(inCheck, t('In check: {0}', inCheck))}${line(installed, t('Installed: {0}', installed))}` };
+}
 
 /** The rows shown, the page sizes with 50 selected, and the buttons. */
 export function pager(ctx: PageContext, p: PagerTags): Html {

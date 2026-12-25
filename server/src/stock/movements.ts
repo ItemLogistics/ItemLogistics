@@ -2,6 +2,7 @@
 import { all, int, type Db, type Row } from '../db/sqlite.ts';
 import { idColumn, textColumn } from './checkouts.ts';
 import { int32, pagedRows } from './items.ts';
+import { namesPiece } from './units.ts';
 
 export interface StockMovement {
     readonly id: number;
@@ -13,7 +14,7 @@ export interface StockMovement {
     readonly notes: string | null;
     readonly jobNumber: string | null;
     readonly clientId: number | null;
-    /** Who used it, typed at the checkout */
+    /** Who used it, typed at the checkout, or the machine it went into (#11) */
     readonly usedBy: string | null;
     readonly kitCheckoutId: number | null;
 }
@@ -35,6 +36,9 @@ export async function jobMovements(db: Db): Promise<StockMovement[]> {
 
 export const clientMovements = (db: Db, client: number): StockMovement[] =>
     all(db, 'SELECT "i".* FROM "StockMovements" AS "i" WHERE "i"."ClientId" = ? ORDER BY "i"."Id"', int(client)).map(movement);
+
+/** Whether it was used up in a machine (#11, move-install.ts): usedBy is that one then. With a kit it is always who took the kit. */
+export const usedInMachine = (m: StockMovement): boolean => m.kitCheckoutId === null && m.usedBy !== null && namesPiece(m.usedBy);
 
 /** What a movement adds to the used pieces: a Consume its quantity, anything else (a Restock) takes it off again. */
 export const usedPieces = (m: StockMovement): number => (m.changeType === 'Consume' ? m.quantity : -m.quantity | 0);

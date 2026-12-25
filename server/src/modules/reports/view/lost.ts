@@ -5,6 +5,7 @@ import type { PageContext } from '../../../pages/context.ts';
 import { attrs, html, type Html } from '../../../pages/html.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { isBlank } from '../../../lib/dotnet-case.ts';
+import { lastInstalledText } from '../../../stock/where-text.ts';
 import type { Days } from '../query.ts';
 import { placeCell, serialLine } from './marks.ts';
 import { pager, PAGERS, periodText, zoneNote } from './pagers.ts';
@@ -48,19 +49,22 @@ function lostHead(ctx: PageContext, total: number): Html {
 </div>`;
 }
 
-const rowOf = (ctx: PageContext, row: LostRow, writtenOff: boolean): Html => html`
-                    <tr data-search="${row.itemName} ${row.lastCheckedOutBy} ${row.clientName ?? ''} ${ctx.place(row.itemLocation)} ${row.writtenOffBy ?? ''}${row.serial === null ? '' : ` ${row.serial}`}">
+function rowOf(ctx: PageContext, row: LostRow, writtenOff: boolean): Html {
+    const last = row.wasIn === null ? row.lastCheckedOutBy : lastInstalledText(ctx.texts.t, row.wasIn);
+    return html`
+                    <tr data-search="${row.itemName} ${last} ${row.clientName ?? ''} ${ctx.place(row.itemLocation)} ${row.writtenOffBy ?? ''}${row.serial === null ? '' : ` ${row.serial}`}">
                         <td class="fw-semibold">
                             ${row.itemName}${serialLine(row.serial)}${writtenOff && !isBlank(row.notes) ? html`
                             <div class="text-muted small fw-normal text-break" style="min-width:10rem">${row.notes}</div>` : ''}
                         </td>
                         <td class="text-muted small">${placeCell(ctx, row.itemLocation)}</td>
-                        <td>${row.lastCheckedOutBy}</td>
+                        <td>${last}</td>
                         <td class="text-muted small d-none d-md-table-cell">${row.clientName ?? '-'}</td>
                         <td class="text-end fw-bold il-paper-bad">${row.quantity}</td>
                         <td class="small">${utcTime(row.lostAt, 'date')}</td>${row.writtenOffAt === null ? '' : html`
                         <td class="small">${utcTime(row.writtenOffAt, 'date')}<div class="text-muted">${row.writtenOffBy ?? ''}</div></td>`}
                     </tr>`;
+}
 
 export function* lostTab(ctx: PageContext, view: Days & { readonly writtenOff: boolean }, report: LostReport): Generator<Html> {
     const { t } = ctx.texts;
