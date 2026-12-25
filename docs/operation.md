@@ -225,14 +225,17 @@ past the noted number again.
 A backup restored in the app can also give another check value or `null` without any tampering. The entry `BackupRestored` in the
 history, and the line `restore-history` in the log, say in `history` what became of the entries:
 
-- `current`: all entries of this server stayed, with their numbers and check values. A note counts as before.
+- `current`: all entries of this server stayed, with their numbers and check values. A note counts as before. Only old and new
+  values behind the last entry are left out, as with them no change could be saved any more. `fault` then says `missing`: entries
+  were cut off at the end before the restore.
 - `joined`: the history of the backup stayed, and the entries that only this server had came behind it with new numbers and check
   values. The number and the check value from before are in the column `TakenFrom` of the entry, as `500:<check value>`: look for the
   note there. Note the new `last` after such a restore.
-- `backup`: the history is that of the backup, which held all entries of this server. A note counts as before.
+- `backup`: the history is that of the backup, which held all entries of this server. A note counts as before, unless the backup
+  held them as entries taken over from other data: then look for the note in `TakenFrom`, as for `joined`.
 - `lost`: the history of this server could not be read, and what the backup did not have is gone. A later note finds nothing.
 
-`joined` and `backup` can also hide a fault that the history of this server had before the restore, as the check afterwards reads the
+`joined`, `backup` and `lost` can also hide a fault that the history of this server had before the restore, as the check afterwards reads the
 new chain. It is then named in the same entry and log line: `fault` and `faultAt` for the history of this server, `backupFault` and
 `backupFaultAt` for that of the backup. The database from before the restore is in `inventory.db.bak` until the next restore.
 
