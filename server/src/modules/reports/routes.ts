@@ -5,7 +5,7 @@
 //
 // One request reads in one read transaction, only what its tab or file shows; the transaction ends before anything is
 // rendered. The tables that grow with the stock and its use (items, tags, serial numbers, checkouts, movements,
-// activity) are read in pages of at most 1,000 rows, and the markup and the lines of a file are made in parts of at most
+// activity, the audit history) are read in pages of at most 1,000 rows, and the markup and the lines of a file are made in parts of at most
 // 1,000: between two of them the event loop is free, and a request given up stops there. Sorting and grouping in memory
 // leave the event loop free too, but go on to their end. Read in one go are the clients, one client's records, the kits' members, the
 // locations, the maintenance schedules and the kits to reconcile.
@@ -30,7 +30,8 @@ import { itemTags, reportItems, stopWith } from '../../stock/items.ts';
 import { pendingReconciliations } from '../../stock/kits.ts';
 import { placesAbove } from '../../stock/place-tree.ts';
 import { anyPiece, ownShelves, serialNumbers } from '../../stock/units.ts';
-import { language, roles } from '../../visitor.ts';
+import { language, roles, user } from '../../visitor.ts';
+import { historyReport } from '../audit/report.ts';
 import { kits } from '../kits/module.ts';
 import { read } from '../manifest.ts';
 import { enabledMap, isOn } from '../registry.ts';
@@ -46,6 +47,7 @@ import { expiryReport, incompleteKits, stockReport, takeInventory } from './data
 import { reportQuery, type ReportQuery } from './query.ts';
 import { HANDLERS, REPORT_READERS, type Gates, type Handler } from './tabs.ts';
 import { activityTab } from './view/activity.ts';
+import { auditTab } from './view/audit.ts';
 import { barcodesTab } from './view/barcodes.ts';
 import { checkoutsTab } from './view/checkouts.ts';
 import { expiryTab } from './view/expiry.ts';
@@ -65,13 +67,15 @@ interface Moment {
     /** The site's time zone and its day */
     readonly zone: string;
     readonly today: string;
+    /** The account that asks */
+    readonly viewer: number | null;
 }
 
 const lost = (db: Db, { lost: view }: ReportQuery, zone: string, texts: { readonly unknown: string; readonly holder: Holder }) =>
     (view.writtenOff ? writtenOffReport(db, view, zone, texts) : lostReport(db, texts));
 
 /** Reads what the tab shows; its markup is made when it is asked for, after the read. */
-async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone, today: day }: Moment, signal: AbortSignal): Promise<Iterable<Html>> {
+async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone, today: day, viewer }: Moment, signal: AbortSignal): Promise<Iterable<Html>> {
     const { lang, texts } = ctx;
     const unknown = texts.t('Unknown'), holder = holderIn(texts.t);
     switch (query.tab.name) {
@@ -97,6 +101,7 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
             return barcodesTab(ctx, { ...sheet, ...itemLabels(stockReport(await reportItems(db)), shared.sizes) });
         }
         case 'activity': return activityTab(ctx, query.activity, await activityReport(db, query.activity, { zone, signal }));
+        case 'audit': return auditTab(ctx, query.audit, await historyReport(db, query.audit, { texts, modules: ctx.modules, zone, ownZone: ctx.shell.tz === ctx.shell.zone, viewer, signal }));
         case 'valuation': return valuationTab(ctx);
         case 'forecast': return forecastTab(ctx);
         case 'maintenance': return maintenanceTab(ctx, await maintenanceReport(db, day));
@@ -112,7 +117,7 @@ async function page(c: Context, deps: PageDeps, access: DbAccess, now: number): 
     const ctx = pageContext(c, deps);
     const { signal } = c.req.raw;
     const zone = zoneOfPage(ctx.shell);
-    const moment = { now, zone, today: today(zone, now) };
+    const moment = { now, zone, today: today(zone, now), viewer: user(c)?.id ?? null };
     const { gates, query, tab } = await access.readPaged(async (db) => {
         stopWith(db, signal);
         const shown = gatesOf(db, c);

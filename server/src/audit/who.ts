@@ -4,7 +4,8 @@ import type { Context } from 'hono';
 import type { Db } from '../db/sqlite.ts';
 import { SITE_HEADER, user } from '../visitor.ts';
 
-export type Origin = 'page' | 'terminal' | 'api' | 'cli' | 'server';
+export const ORIGINS = ['page', 'terminal', 'api', 'cli', 'server'] as const;
+export type Origin = (typeof ORIGINS)[number];
 
 export interface Who {
     /** The account; null, like its name, for the server itself and for somebody who is not signed in */

@@ -1,0 +1,51 @@
+// Helpers of the tests of Reports > Audit history (reports-audit.test.ts, reports-audit-speed.test.ts): entries in a history, as the
+// recorder and a restore write them, and the report and its page of them.
+import { append, type Addition } from '../src/audit/chain.ts';
+import type { Who } from '../src/audit/who.ts';
+import { withImmediate, type Db } from '../src/db/sqlite.ts';
+import { FROM_THE_NEWEST, historyEntries, NO_FILTER, type HistoryFilter, type HistoryPage, type Start } from '../src/modules/audit/read.ts';
+import { historyReport, type HistoryQuery, type HistoryReport, type ReportOptions } from '../src/modules/audit/report.ts';
+import { reportQuery } from '../src/modules/reports/query.ts';
+import { auditTab } from '../src/modules/reports/view/audit.ts';
+import { allOn, context } from './pages-helpers.ts';
+import { textsOf, type Seed } from './report-helpers.ts';
+import { open } from './signin-helpers.ts';
+
+export const ALEX: Who = { id: 1, username: 'alex', origin: 'page' }, SAM: Who = { id: 2, username: 'sam', origin: 'terminal' };
+export const KEY: Who = { id: null, username: null, origin: 'api', key: { id: 3, name: 'shop' } }, CLI: Who = { id: null, username: null, origin: 'cli' };
+export const NOBODY: Who = { id: null, username: null, origin: 'page' };
+export const T0 = Date.UTC(2026, 5, 1, 12), MINUTE = 60_000;
+export const NO_QUERY: HistoryQuery = { from: null, to: null, by: null, kind: null, origin: null, item: null, find: null, batch: null, before: null, after: null };
+
+export const about = (entityType: string | null, entityId: number | null, action = 'Updated', data: object = { name: 'Drill', rows: [] }): Addition => ({ action, entityType, entityId, data });
+/** A changed row of a table, about the thing of this type. */
+export const changed = (entityType: string, id: number, table: string, old: object | undefined, now: object | undefined, more: object = {}, action = 'Updated'): Addition =>
+    about(entityType, id, action, { name: 'Drill', rows: [{ table, id, ...(old === undefined ? {} : { old }), ...(now === undefined ? {} : { new: now }), ...more }] });
+
+export function within<T>(seed: Seed, body: (db: Db) => T): T {
+    const db = open(seed.file);
+    try {
+        return body(db);
+    } finally {
+        db.close();
+    }
+}
+export const add = (seed: Seed, who: Who, at: number, ...entries: Addition[]): number =>
+    within(seed, (db) => withImmediate(db, () => append(db, who, new Date(at), entries)!.id));
+/** An entry as a restore takes one over: it keeps its time, its numbers are those of the other data. */
+export const take = (seed: Seed, at: string, row: { user?: number | null; username?: string | null; action?: string; type?: string | null; id?: number | null; data?: object }): number => within(seed, (db) => {
+    const id = Number(db.prepare(`INSERT INTO AuditEntries (At, Batch, UserId, Username, Origin, Action, EntityType, EntityId, ValuesHash, TakenFrom, Hash) VALUES (?, 1, ?, ?, 'page', ?, ?, ?, 'x', '4711', 'x')`)
+        .run(at, row.user === undefined || row.user === null ? null : BigInt(row.user), row.username ?? null, row.action ?? 'Updated', row.type ?? null, row.id === undefined || row.id === null ? null : BigInt(row.id)).lastInsertRowid);
+    db.prepare('INSERT INTO AuditValues (EntryId, Data) VALUES (?, ?)').run(BigInt(id), JSON.stringify(row.data ?? { name: 'Drill', rows: [] }));
+    return id;
+});
+
+export const read = (seed: Seed, filter: Partial<HistoryFilter> = {}, start: Start = FROM_THE_NEWEST): Promise<HistoryPage> =>
+    seed.read((db) => historyEntries(db, { ...NO_FILTER, ...filter }, start));
+export const ids = (page: HistoryPage): number[] => page.rows.map(({ entry }) => entry.id);
+export const report = (seed: Seed, query: Partial<HistoryQuery> = {}, { lang = 'en', ...options }: Partial<ReportOptions> & { lang?: string } = {}): Promise<HistoryReport> =>
+    seed.read((db) => historyReport(db, { ...NO_QUERY, ...query }, { texts: textsOf(lang), modules: allOn(), zone: 'Europe/Berlin', ownZone: true, hosted: false, viewer: null, ...options }));
+
+export const queryOf = (query: string): HistoryQuery => reportQuery(`http://node/Reports${query}`, { modules: allOn(), roles: ['Admin'], reconcile: true }, '2026-06-02').audit;
+export const page = (query: string, shown: HistoryReport, lang = 'en'): string =>
+    [...auditTab(context({ lang, roles: ['Admin'], path: '/Reports' }), queryOf(query), shown)].join('');

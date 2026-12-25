@@ -21,7 +21,7 @@ const headers = JSON.parse(readFileSync(new URL('../../tests/contract/expected/h
 const KEY = 'reports-test-'.padEnd(43, 'k');
 // 23:30 UTC: already the next day in Berlin
 const NOW = Date.UTC(2026, 11, 21, 23, 30);
-const GATED = ['cost', 'forecast', 'kits', 'maintenance', 'jobs'];
+const GATED = ['audit', 'cost', 'forecast', 'kits', 'maintenance', 'jobs'];
 const FILES = ['ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'];
 
 interface Ask { readonly lang?: string; readonly roles?: string | null; readonly shell?: ShellOptions | null; readonly method?: string; readonly signal?: AbortSignal }
@@ -48,19 +48,20 @@ const activeOf = (page: string): string[] => [...page.matchAll(/<a href="\/Repor
 
 const TITLES: Readonly<Record<string, string>> = {
     stock: 'Stock Levels Report', checkout: 'Checked Out Items', lost: 'Lost Items Report', inventory: 'Take Inventory', kits: 'Incomplete Kits',
-    reconcile: 'Kit Reconciliation', expiry: 'Expiry Report', barcodes: 'Barcode Sheet', activity: 'Activity Log', valuation: 'Inventory Valuation',
+    reconcile: 'Kit Reconciliation', expiry: 'Expiry Report', barcodes: 'Barcode Sheet', activity: 'Activity Log', audit: 'Audit history', valuation: 'Inventory Valuation',
     forecast: 'Consumption Forecast', maintenance: 'Maintenance Due Report', jobs: 'Jobs Report',
 };
 const MANAGED = ['valuation', 'forecast'];
+const has = (roles: string, name: string): boolean => (roles === 'Admin' || name !== 'audit') && (roles !== 'Viewer' || !MANAGED.includes(name));
 
-test('every tab for each role: its title, its place in the navigation, its script; the managed ones are not a viewer\'s', async (t) => {
+test('every tab for each role: its title, its place in the navigation, its script; the managed ones are not a viewer\'s, the audit history only an admin\'s', async (t) => {
     const seed = reportDb(t);
     allModules(seed);
     const get = serve(seed);
     assert.deepEqual(TABS.map((tab) => tab.name), Object.keys(TITLES));
     for (const roles of ['Admin', 'Manager', 'Viewer'])
         for (const [name, title] of Object.entries(TITLES)) {
-            const shown = roles === 'Viewer' && MANAGED.includes(name) ? 'stock' : name;
+            const shown = has(roles, name) ? name : 'stock';
             for (const asked of [name, name.toUpperCase()]) {
                 const res = await get(`?tab=${asked}`, { roles });
                 const page = await res.text();
@@ -68,6 +69,7 @@ test('every tab for each role: its title, its place in the navigation, its scrip
                 assert.deepEqual([titleOf(page), activeOf(page)], [shown === name ? title : TITLES['stock'], [shown]], `${roles} ${asked}`);
                 assert.match(page, new RegExp(`<option value="/Reports\\?tab=${shown}" selected="selected">`));
                 assert.equal(page.includes('?tab=valuation"'), roles !== 'Viewer', `${roles} ${asked}`);
+                assert.equal(page.includes('?tab=audit"'), roles === 'Admin', `${roles} ${asked}`);
                 const scripts = [...page.slice(page.lastIndexOf('</main>')).matchAll(/src="\/js\/(reports[a-z-]*\.js)\?v=/g)].map((m) => m[1]);
                 assert.deepEqual(scripts, [...(['reconcile', 'valuation', 'forecast'].includes(shown) ? [`reports-${shown}.js`] : []), 'reports.js']);
             }
@@ -77,7 +79,7 @@ test('every tab for each role: its title, its place in the navigation, its scrip
 test('a tab whose module is off, or that does not exist, is the stock report, in any spelling', async (t) => {
     const seed = reportDb(t);
     const get = serve(seed);
-    for (const tab of ['kits', 'KITS', 'reconcile', 'Reconcile', 'valuation', 'FORECAST', 'maintenance', 'Maintenance', 'jobs', 'JOBS', 'checkouts', '', '%20', 'nope']) {
+    for (const tab of ['audit', 'kits', 'KITS', 'reconcile', 'Reconcile', 'valuation', 'FORECAST', 'maintenance', 'Maintenance', 'jobs', 'JOBS', 'checkouts', '', '%20', 'nope']) {
         const page = await (await get(`?tab=${tab}`)).text();
         assert.deepEqual([titleOf(page), activeOf(page)], ['Stock Levels Report', ['stock']], tab);
         assert.ok(page.includes('id="stock-tbody"'), tab);

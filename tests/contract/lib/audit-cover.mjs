@@ -54,10 +54,13 @@ const query = (file, sql, ...values) => {
 };
 
 /**
- * A page of this run as the records have it, which are made with the history off: only its key in the values of the page
- * (window.modules) is turned, whatever else the module changes shows as a difference.
+ * A page of this run as the records have it, which are made with the history off: its key in the values of the page
+ * (window.modules) is turned, and the way to its report is taken out of the two lists of the reports, whatever else the module
+ * changes shows as a difference.
  */
-export const asRecorded = text => text.replace(/(<script\b[^>]* id="app-config"[^>]*>[^<]*"modules":\{[^{}<]*"audit":)true(?=[,}])/, '$1false');
+export const asRecorded = text => text.replace(/(<script\b[^>]* id="app-config"[^>]*>[^<]*"modules":\{[^{}<]*"audit":)true(?=[,}])/, '$1false')
+    .replace(/\n {4}<option value="\/Reports\?tab=audit">[^<]*<\/option>/, '')
+    .replace(/\n {4}<a href="\/Reports\?tab=audit" class="nav-link il-line"><i class="bi bi-shield-check" aria-hidden="true"><\/i><span>[^<]*<\/span><\/a>/, '');
 
 // historyEnd(file): the number of the last entry, 0 for an empty history. entriesSince(file, end): the entries after it, their values read.
 export const historyEnd = file => query(file, 'SELECT coalesce(max(Id), 0) AS id FROM AuditEntries')[0].id;

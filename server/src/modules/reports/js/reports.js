@@ -34,6 +34,16 @@ window.addEventListener('beforeprint', function () {
         : active.length ? shownOf(shown, rows.length) + ' - ' + active.join(', ') : '';
 });
 
+// What is folded away in a row is read on paper too, and folded again after it
+var _unfolded = [];
+window.addEventListener('beforeprint', function () {
+    _unfolded = Array.from(document.querySelectorAll('.page-content table details:not([open])'));
+    _unfolded.forEach(function (el) { el.open = true; });
+});
+window.addEventListener('afterprint', function () {
+    _unfolded.forEach(function (el) { el.open = false; });
+});
+
 (function () {
     function debounce(fn, ms) {
         var t;

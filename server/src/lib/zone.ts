@@ -121,6 +121,9 @@ export const daysBetween = (from: string, to: string): number => (dayMs(to) - da
 /** The calendar day yyyy-MM-dd in the zone. */
 export const today = (zone: string, now: number): string => dayText(localMs(zone, now));
 
+/** The time of day in the zone, HH:mm. */
+export const clockTime = (zone: string, now: number): string => new Date(localMs(zone, now)).toISOString().slice(11, 16);
+
 /** The instant a local day starts, in ms since 1970. */
 export function startOfDayUtc(zone: string, day: string): number {
     for (let wall = dayMs(day); ; wall += QUARTER_MS) {
