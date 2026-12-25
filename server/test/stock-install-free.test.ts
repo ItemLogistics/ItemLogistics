@@ -2,8 +2,8 @@
 // others of their item are out without a number: what certainly is another piece is no room for one that can only be out, and the
 // order of the rows makes no difference. The same look at a return, which asks instead.
 import assert from 'node:assert/strict';
-import { canBeThere, certainlyThere, freePieces, maybeInKit, maybeOut, unitById } from '../src/stock/units.ts';
-import { itemById } from '../src/stock/item-row.ts';
+import { canBeThere, freePieces, maybeInKit, maybeOut, unitById, whatIsThere } from '../src/stock/units.ts';
+import { availableOf, itemById } from '../src/stock/item-row.ts';
 import { hasPlace } from '../src/stock/machines.ts';
 import type { ScanRow } from '../src/stock/move.ts';
 import { list, row } from './scan-helpers.ts';
@@ -25,6 +25,8 @@ async function fans(s: Fixture, name: string, quantity: number, serials: readonl
 const wasOut = async (s: Fixture, { item, unit }: Piece): Promise<unknown> => s.back(await s.out(item, unit, { by: 'Kim' }));
 /** Who has what of an item: holder, piece and quantity of the open records, in any order of them. */
 const open = (s: Fixture, item: number): unknown[] => s.recordsOf(item).filter((r) => r['CheckedInAt'] === null).map((r) => [r['CheckedOutBy'], r['UnitId'], r['Quantity']].join(' ')).sort();
+
+const itemAvailable = (s: Fixture, item: number): number => s.read((db) => availableOf(itemById(db, item)!));
 
 installs('F1 is on the shelf, so F2 can only be the one Sam has: both in either order, and F2 alone', async (s) => {
     for (const [i, rows] of [[0, 1], [1, 0], [1]].entries()) {
@@ -101,6 +103,31 @@ installs('one of a kit is lost, and it is not known which: F1 may be it, so F2 i
     }
 });
 
+installs('of the pieces that may be the one of a kit only one is it: the others are on the shelf, so F3 can only be the one Sam has', async (s) => {
+    for (const lost of [true, false]) for (const more of [0, 1]) for (const [n, order] of [[2], [0, 2], [2, 0], [0, 1, 2], [2, 1, 0]].entries()) {
+        const name = `Fan ${lost}-${more}-${n}`, serials = ['F1', 'F2', 'F3', 'F4'].slice(0, 3 + more);
+        const { item, loans: [sam], pieces } = await fans(s, name, 3 + more, serials, [['Sam', 1]]), [f1, f2, f3, f4] = pieces;
+        for (const piece of [f1!, f2!, ...(more ? [f4!] : [])]) await wasOut(s, piece);
+        s.kitOut(`Case ${name}`, [item]);
+        const part = Number(s.recordsOf(item).at(-1)!['Id']);
+        sql(s.file, 'UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = ?', '2027-02-01 08:00:00', part);
+        if (lost) await s.lose(part);
+        assert.deepEqual(s.read((db) => [f1!, f2!, f3!].map(({ unit }) => canBeThere(db, itemById(db, item)!, unitById(db, unit)!))), [true, true, false]);
+        const into = s.into(s.laptop.ref, order.map((i) => s.piece(pieces[i]!)));
+        // F1 and F2 both, of a shelf with one: one of them is lost, or comes out of the kit
+        if (lost && order.length === 3 && !more) {
+            await assert.rejects(into, { message: /^S\/N Fan true-0-\d-F[12] cannot be handed out: nothing of Fan true-0-\d is available/ });
+            continue;
+        }
+        await into;
+        const record = s.recordsOf(item).find((r) => r['Id'] === sam)!;
+        assert.deepEqual([record['UnitId'], record['CheckedInAt'] !== null], [f3!.unit, true], `${name}: the loan of Sam has ended`);
+        const kit = lost || order.length === 3 && !more ? [] : ['Bea  1'];
+        assert.deepEqual(open(s, item), [...order.map((i) => `${L} ${pieces[i]!.unit} 1`), ...kit].sort(), name);
+        assert.equal(itemAvailable(s, item), 1 + more - (order.length - 1) + (order.length === 3 && !more ? 1 : 0), name);
+    }
+});
+
 installs('one in maintenance: it is not known which, so the shelf has room as long as there are more places than certain pieces', async (s) => {
     const inService = (item: number): void => sql(s.file, 'UPDATE InventoryItems SET OutForMaintenanceCount = 1 WHERE Id = ?', item);
     for (const swap of [false, true]) {
@@ -155,7 +182,7 @@ installs('which pieces are certainly there: the same rules as for a single one',
     await s.lose(await s.out(item, lost));
     sql(s.file, 'UPDATE ItemUnits SET CreatedAt = ? WHERE Id = ?', '2026-11-01 08:00:00', fresh);
     const look = (): number[] => s.read((db) => {
-        const there = certainlyThere(db, item);
+        const there = whatIsThere(db, item).certain;
         for (const { id } of freePieces(db, item)) {
             const piece = unitById(db, id)!;
             assert.equal(there.has(id), !maybeOut(db, piece) && !maybeInKit(db, piece), piece.serialNumber);
@@ -170,7 +197,7 @@ installs('which pieces are certainly there: the same rules as for a single one',
     // The piece of the kit is lost now: it can still be any of the same ones
     const part = Number(s.recordsOf(item).find((r) => r['CheckedOutBy'] === 'Bea')!['Id']);
     await s.lose(part);
-    assert.deepEqual(s.read((db) => [...certainlyThere(db, item)]), [back]);
+    assert.deepEqual(s.read((db) => [...whatIsThere(db, item).certain]), [back]);
 });
 
 installs('a return and a loan: the first asks as long as something is on the shelf, in any order; the second is as it was', async (s) => {
@@ -187,4 +214,148 @@ installs('a return and a loan: the first asks as long as something is on the she
     }
     await s.move(list([s.piece(f1!)], { to: 'Ada' }));
     await s.refuses(() => s.move(list([s.piece(f2!)], { to: 'Ada' })), 'S/N Fan-F2 cannot be handed out: nothing of Fan is available. Return the piece first.');
+});
+
+const SINCE = '2027-02-01 08:00:00', asks = (name: string, serial: string): string => `Some pieces of ${name} are out without a serial number. Choose where S/N ${name}-${serial} was.`;
+/** A kit takes this many of an item by count, after they got their numbers; the Id of the record. */
+function inKit(s: Fixture, item: number, name: string, quantity = 1): number {
+    s.kitOut(`Case ${name}`, [item], quantity);
+    const part = Number(s.recordsOf(item).at(-1)!['Id']);
+    sql(s.file, 'UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = ?', SINCE, part);
+    return part;
+}
+/** The number the record got, as its place in the pieces, and whether it has ended. */
+const ended = (s: Fixture, item: number, record: number | undefined, pieces: readonly Piece[]): unknown => {
+    const r = s.recordsOf(item).find((x) => x['Id'] === record)!;
+    return r['CheckedInAt'] === null ? 'open' : pieces.findIndex((p) => p.unit === r['UnitId']) + 1;
+};
+
+installs('not from the kit, but with one of two people: it asks, and books nothing', async (s) => {
+    for (const [i, order] of [[0, 2], [2, 0]].entries()) {
+        const { item, loans, pieces } = await fans(s, `Fan ${i}`, 4, ['F1', 'F2', 'F3'], [['Sam', 1], ['Tom', 1]]);
+        for (const piece of pieces.slice(0, 2)) await wasOut(s, piece);
+        const part = inKit(s, item, `${i}`);
+        await s.refuses(() => s.into(s.laptop.ref, order.map((n) => s.piece(pieces[n]!))), asks(`Fan ${i}`, 'F3'));
+        assert.deepEqual([...loans, part].map((id) => ended(s, item, id, pieces)), ['open', 'open', 'open']);
+    }
+    // Without a kit it asks also when a row names Sam for another one
+    const { item, loans, pieces } = await fans(s, 'Saw', 3, ['F1', 'F2', 'F3'], [['Sam', 1], ['Tom', 1]]);
+    await wasOut(s, pieces[0]!);
+    await s.refuses(() => s.into(s.laptop.ref, [s.piece(pieces[1]!, loans[0]!), s.piece(pieces[2]!)]), asks('Saw', 'F3'));
+});
+
+installs('two are out with a kit and nothing is on the shelf: F3 may be in the kit, so it asks', async (s) => {
+    const { item, loans: [sam], pieces } = await fans(s, 'Fan', 3, ['F1', 'F2', 'F3'], [['Sam', 1]]);
+    await wasOut(s, pieces[0]!);
+    const part = inKit(s, item, 'one', 2);
+    await s.refuses(() => s.into(s.laptop.ref, [s.piece(pieces[2]!)]), asks('Fan', 'F3'));
+    assert.deepEqual([ended(s, item, sam, pieces), ended(s, item, part, pieces)], ['open', 'open']);
+});
+
+installs('a row names the kit for F1: then that is used up, and F3 can only be the one Sam has', async (s) => {
+    for (const [i, others] of [[], [1]].entries()) for (const swap of [false, true]) {
+        const name = `Fan ${i}${swap}`, { item, loans: [sam], pieces } = await fans(s, name, 3, ['F1', 'F2', 'F3'], [['Sam', 1]]);
+        for (const piece of pieces.slice(0, 2)) await wasOut(s, piece);
+        const part = inKit(s, item, name), rows = [s.piece(pieces[0]!, part), ...others.map((n) => s.piece(pieces[n]!)), s.piece(pieces[2]!)];
+        await s.into(s.laptop.ref, swap ? rows.reverse() : rows);
+        assert.deepEqual([ended(s, item, sam, pieces), ended(s, item, part, pieces), itemAvailable(s, item)], [3, 1, 1 - i], name);
+    }
+    // The kit has two of them: F3 may be the other one
+    const { item, loans: [sam], pieces } = await fans(s, 'Saw', 4, ['F1', 'F2', 'F3'], [['Sam', 1]]);
+    await wasOut(s, pieces[0]!);
+    const part = inKit(s, item, 'Saw', 2);
+    await s.out(item, pieces[1]!.unit, { by: 'Kim' });
+    await s.refuses(() => s.into(s.laptop.ref, [s.piece(pieces[0]!, part), s.piece(pieces[2]!)]), asks('Saw', 'F3'));
+    assert.equal(ended(s, item, sam, pieces), 'open');
+});
+
+installs('two of a kit are lost: of F1, F2 and F4 one is there, so F3 is the one Sam has; with another place on the shelf it is from there', async (s) => {
+    for (const more of [0, 1]) {
+        const { item, loans: [sam], pieces } = await fans(s, `Fan ${more}`, 4 + more, ['F1', 'F2', 'F3', 'F4'], [['Sam', 1]]);
+        for (const n of [0, 1, 3]) await wasOut(s, pieces[n]!);
+        await s.lose(inKit(s, item, `${more}`, 2));
+        await s.into(s.laptop.ref, [s.piece(pieces[2]!)]);
+        assert.deepEqual([ended(s, item, sam, pieces), itemAvailable(s, item)], more ? ['open', 1] : [3, 1]);
+    }
+    // Only F1 and F2 came back, and both can be the lost ones: then F3 is on the shelf
+    const { item, loans: [sam], pieces } = await fans(s, 'Saw', 4, ['F1', 'F2', 'F3'], [['Sam', 1]]);
+    for (const n of [0, 1]) await wasOut(s, pieces[n]!);
+    await s.lose(inKit(s, item, 'Saw', 2));
+    await s.into(s.laptop.ref, [s.piece(pieces[2]!)]);
+    assert.deepEqual([ended(s, item, sam, pieces), itemAvailable(s, item)], ['open', 0]);
+});
+
+installs('one lost on a loan from before the numbers: F1 and F2 may be it, but only one of them is', async (s) => {
+    const { item, loans: [sam, tom], pieces } = await fans(s, 'Fan', 3, ['F1', 'F2', 'F3'], [['Sam', 1], ['Tom', 1]]);
+    // Sam had his before the others came back, Tom after that; all of it was before they got their numbers
+    sql(s.file, 'UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = ?', '2026-12-03 08:00:00', tom!);
+    for (const piece of pieces.slice(0, 2)) sql(s.file, `INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, UnitId)
+        VALUES (?, 'Kim', 1, ?, ?, 0, ?)`, item, EARLY, '2026-12-02 08:00:00', piece.unit);
+    await s.lose(tom!);
+    assert.deepEqual(s.read((db) => [...whatIsThere(db, item).either]), pieces.slice(0, 2).map((p) => p.unit));
+    await s.into(s.laptop.ref, [s.piece(pieces[2]!)]);
+    assert.deepEqual([ended(s, item, sam, pieces), itemAvailable(s, item)], [3, 1]);
+});
+
+/** One of an item is in the laptop since before its pieces got their numbers. */
+const oneInside = (s: Fixture, item: number): void => sql(s.file, 'UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = ?', EARLY, s.install(item, s.laptop.ref));
+
+installs('not from the kit, so it is the one that is in this machine already; the kit keeps its part', async (s) => {
+    const { item, pieces } = await fans(s, 'Fan', 3, ['F1', 'F2', 'F3'], []);
+    oneInside(s, item);
+    for (const piece of pieces.slice(0, 2)) await wasOut(s, piece);
+    const part = inKit(s, item, 'Fan');
+    await s.refuses(() => s.into(s.laptop.ref, [s.piece(pieces[2]!)]), `Fan (S/N Fan-F3) is already installed in ${L}.`);
+    assert.deepEqual([ended(s, item, part, pieces), itemAvailable(s, item)], ['open', 1]);
+});
+
+installs('not from the kit, but in this machine or with Sam, who took one later: it asks, and his loan stays', async (s) => {
+    const { item, pieces: [f1] } = await fans(s, 'Fan', 3, ['F1'], []);
+    oneInside(s, item);
+    const sam = await s.out(item);
+    sql(s.file, 'UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = ?', '2026-12-07 08:00:00', sam);
+    await wasOut(s, { item, unit: s.add(item, 'Fan-F2', { CreatedAt: LATER }) });
+    const part = inKit(s, item, 'Fan');
+    await s.refuses(() => s.into(s.laptop.ref, [s.piece(f1!)]), asks('Fan', 'F1'));
+    assert.deepEqual([ended(s, item, sam, []), ended(s, item, part, []), itemAvailable(s, item)], ['open', 'open', 0]);
+});
+
+installs('not from the kit, but with a client in another machine, where it stays: never taken from there unasked', async (s) => {
+    s.client(3, null, 'Ada', null);
+    const pc = s.clientMachine(3, 'PC', 'P1');
+    for (const here of [false, true]) {
+        const name = `Fan ${here}`, { item, pieces } = await fans(s, name, here ? 4 : 3, ['F1', 'F2', 'F3'], []);
+        const there = s.install(item, pc);
+        sql(s.file, 'UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = ?', EARLY, there);
+        if (here) oneInside(s, item);
+        for (const piece of pieces.slice(0, 2)) await wasOut(s, piece);
+        const part = inKit(s, item, name);
+        await s.refuses(() => s.into(s.laptop.ref, [s.piece(pieces[2]!)]), asks(name, 'F3'));
+        assert.deepEqual([ended(s, item, there, pieces), ended(s, item, part, pieces), itemAvailable(s, item)], ['open', 'open', 1]);
+    }
+});
+
+installs('several of a list may be the one of the kit: one comes from there, whatever the order, also with one in maintenance', async (s) => {
+    for (const service of [0, 1]) for (const swap of [false, true]) {
+        const name = `Fan ${service}${swap}`, { item, pieces } = await fans(s, name, 3, service ? ['F1', 'F2'] : ['F1', 'F2', 'F3'], []);
+        const part = inKit(s, item, name);
+        await wasOut(s, pieces[service ? 0 : 2]!);
+        // F3 is there since the kit went out, or F1 came back before it did
+        if (!service) sql(s.file, 'UPDATE CheckoutRecords SET CheckedInAt = ? WHERE UnitId = ?', '2027-03-01 08:00:00', pieces[2]!.unit);
+        sql(s.file, 'UPDATE InventoryItems SET OutForMaintenanceCount = ? WHERE Id = ?', service, item);
+        const rows = pieces.slice(0, 2).map((p) => s.piece(p));
+        await s.into(s.laptop.ref, swap ? rows.reverse() : rows);
+        assert.deepEqual([ended(s, item, part, pieces), itemAvailable(s, item)], [1, 1 - service], name);
+        sql(s.file, 'UPDATE InventoryItems SET OutForMaintenanceCount = 0');
+    }
+});
+
+installs('what the list takes from the shelf is no room for the next one: F3 was with Sam or in the older kit, so it asks', async (s) => {
+    const { item, loans: [sam], pieces } = await fans(s, 'Fan', 5, ['F1', 'F2', 'F3', 'F4'], [['Sam', 1]]), older = inKit(s, item, 'older');
+    sql(s.file, 'UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = ?', EARLY, older);
+    for (const n of [0, 1, 3]) await wasOut(s, pieces[n]!);
+    const part = inKit(s, item, 'later');
+    sql(s.file, 'UPDATE CheckoutRecords SET CheckedInAt = ? WHERE UnitId = ?', '2027-03-01 08:00:00', pieces[3]!.unit);
+    for (const order of orders([0, 2, 3])) await s.refuses(() => s.into(s.laptop.ref, order.map((n) => s.piece(pieces[n]!))), asks('Fan', 'F3'));
+    assert.deepEqual([sam, older, part].map((id) => ended(s, item, id, pieces)), ['open', 'open', 'open']);
 });

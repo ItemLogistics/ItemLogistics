@@ -32,8 +32,7 @@ export const ENTRIES = {
     nav: { lost: [], gained: [] },
     buttons: { lost: [], gained: [] },
     headings: { lost: [], gained: [] },
-    // The switch of the audit history in the list of the modules
-    forms: { lost: [], gained: [JSON.stringify({ method: 'post', action: '/Settings?handler=ToggleModule', fields: ['key', 'enabled', '__RequestVerificationToken'] })] },
+    forms: { lost: [], gained: [] },
     tabs: { lost: [], gained: [] },
     alerts: { lost: [], gained: [] },
 };
@@ -46,15 +45,14 @@ export const MEMBERS = {};
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    // The pictures of the user guide (#200), linked by its page, and one of them among the static files
-    assets: {
-        lost: [],
-        gained: ['overview', 'inventory', 'desk', 'several', 'client', 'labels', 'terminal', 'phone']
-            .flatMap(name => ['en-light', 'en-dark', 'de-light', 'de-dark'].map(look => `/img/guide/${name}-${look}.png`)),
-    },
-    records: { lost: [], gained: ['hosting.json: plain|static/guide-picture|'] },
+    // The machines in the window of a client (#11): one more script of the Clients page
+    assets: { lost: [], gained: ['/js/client-machines.js'] },
+    records: { lost: [], gained: [] },
     files: { lost: [], gained: [] },
-    anew: [], bodies: [], columns: {},
+    anew: [...['', '-alias', '-search', '-search-number', '-search-none', '-search-blank', '-open-text'].map(name => `fingerprints.json: clients${name}`),
+        'modules-off-all-fingerprints.json: fingerprints/clients', 'modules-off-numbers.json: fingerprints/clients',
+        ...['clients-rows', 'clients-rows-de', 'clients-no-maps', 'hostile-clients'].map(name => `writes-pages-data.json: ${name}`)].map(name => `${name}|`),
+    bodies: [], columns: {},
     // A page with a frame of its own from now on, by its link in the navigation
     apart: [],
 };
@@ -65,7 +63,11 @@ const listed = (list, name) => list.some(n => n === name || (n.endsWith('|') && 
 export const CHANGED = [];
 
 /** What changed in the body of a page: [the text of before, the text of now], as the fragments have it. */
-export const BODIES = [];
+export const BODIES = [
+    // The description of the module Labels names the serial numbers as well
+    ['codes for items and locations, as a list,', 'codes for items, serial numbers and locations, as a list,'],
+    ['Codes für Artikel und Lagerorte drucken', 'Codes für Artikel, Seriennummern und Lagerorte drucken'],
+];
 
 /** Keeps of a body everything but the windows with these ids, each cut from its <div> to the end of it, one tag a line. */
 export const withoutWindows = windows => text => {
@@ -78,7 +80,7 @@ export const withoutWindows = windows => text => {
 };
 /** The part of a body that has to stay, as withoutWindows(['addItemModal']) in a change that draws these windows anew; a body without
     them has to stay as a whole. Null in a change that touches no body, or only those of BODIES. */
-export const BODY_KEPT = withoutWindows(['addItemModal']);    // it keeps the product that was looked up (#200)
+export const BODY_KEPT = null;
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isDigest = v => isObject(v) && Array.isArray(v.nav) && Array.isArray(v.buttons) && Array.isArray(v.forms);

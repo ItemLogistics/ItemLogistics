@@ -181,30 +181,52 @@ export const maybeOut = (db: Db, piece: Unit): boolean => piece.locationId === n
 /** Whether a free piece may be in a kit that went out after it got its number: kits take pieces by count. */
 export const maybeInKit = (db: Db, piece: Unit): boolean => unsaid(db, piece, '"r"."KitCheckoutId" IS NOT NULL AND "r"."CheckedOutAt" > "p"."CreatedAt"');
 
+/** What is known about the free pieces of an item while others of it are out or lost without a number. */
+export interface There {
+    /** Certainly on the shelf or in maintenance */
+    readonly certain: ReadonlySet<number>;
+    /** Those that may be somewhere else only as one that is lost or that a kit took: as many of them as `gone` says, the others are there. */
+    readonly either: ReadonlySet<number>;
+    readonly gone: number;
+    /** The records of these */
+    readonly records: ReadonlySet<number>;
+}
+
 /**
- * The free pieces of an item that are not out or lost without a number either, by the rules of maybeOut and maybeInKit: they are
- * certainly on the shelf or in maintenance, so what is there is not room for another piece as far as it is them. What was written off
- * without a number does not count: that is only possible for a piece that had none.
+ * Where the free pieces of an item are, by the rules of maybeOut and maybeInKit. What is certainly there is not room for another
+ * piece as far as it is them. What was written off without a number does not count: that is only possible for a piece that had none.
  */
-export function certainlyThere(db: Db, itemId: number): Set<number> {
-    const loans = all(db, `SELECT "r"."CheckedOutAt", "r"."KitCheckoutId" FROM "CheckoutRecords" AS "r"
+export function whatIsThere(db: Db, itemId: number): There {
+    const loans = all(db, `SELECT "r"."Id", "r"."Quantity", "r"."CheckedOutAt", "r"."KitCheckoutId", "r"."IsLost" FROM "CheckoutRecords" AS "r"
         LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
         WHERE "r"."InventoryItemId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost") AND "u"."Id" IS NULL`, int(itemId))
-        .map((r) => ({ since: String(r['CheckedOutAt']), kit: r['KitCheckoutId'] !== null }));
+        .map((r) => ({ id: int32(r['Id'], 'Id'), quantity: int32(r['Quantity'], 'Quantity'), since: String(r['CheckedOutAt']), kit: r['KitCheckoutId'] !== null, lost: flag(r['IsLost']) }));
     const created = new Map(all(db, 'SELECT "Id", "CreatedAt" FROM "ItemUnits" WHERE "InventoryItemId" = ?', int(itemId)).map((r) => [int32(r['Id'], 'Id'), String(r['CreatedAt'])]));
-    const pieces = new Map(unitsOf(db, itemId).map((piece) => [piece.id, piece]));
-    return new Set(freePieces(db, itemId).filter(({ id, back }) => {
+    const pieces = new Map(unitsOf(db, itemId).map((piece) => [piece.id, piece])), certain = new Set<number>(), either = new Set<number>(), records = new Map<number, number>();
+    for (const { id, back } of freePieces(db, itemId)) {
         const piece = pieces.get(id)!, since = created.get(id)!, open = loans.filter((loan) => stillOutSince(back, loan.since));
-        return !open.some((loan) => loan.kit && loan.since > since)
-            && !(piece.locationId === null && open.some((loan) => loan.since < since) && !saidNotOut(db, piece));
-    }).map(({ id }) => id));
+        const before = piece.locationId === null && open.some((loan) => loan.since < since) && !saidNotOut(db, piece);
+        const mayBe = open.filter((loan) => (loan.kit && loan.since > since) || (before && loan.since < since));
+        if (mayBe.length === 0) certain.add(id);
+        else if (mayBe.every((loan) => loan.kit || loan.lost)) {
+            either.add(id);
+            for (const loan of mayBe) records.set(loan.id, loan.quantity);
+        }
+    }
+    return { certain, either, gone: [...records.values()].reduce((sum, n) => sum + n, 0), records: new Set(records.keys()) };
+}
+
+/** How many pieces are certainly there beside these. less: how many of those that are gone are known to be others. */
+export function thereBeside({ certain, either, gone }: There, these: readonly number[], less = 0): number {
+    const known = new Set(these), others = (of: ReadonlySet<number>): number => [...of].filter((id) => !known.has(id)).length;
+    return others(certain) + Math.max(0, others(either) - Math.max(0, gone - less));
 }
 
 /** Whether a free piece can be on the shelf or in maintenance: not when all that is there is certainly other pieces. */
 export function canBeThere(db: Db, item: StockItem, piece: Unit): boolean {
     const there = availableOf(item) + item.maintenance;
     if (there < 1 || !(maybeOut(db, piece) || maybeInKit(db, piece))) return there >= 1;
-    return certainlyThere(db, item.id).size < there;
+    return thereBeside(whatIsThere(db, item.id), [piece.id]) < there;
 }
 
 /** Whether a record is about a piece that has its number still. */

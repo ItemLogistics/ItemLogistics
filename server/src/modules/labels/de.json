@@ -7,7 +7,7 @@
   "Labels": "Etiketten",
   "Location labels": "Etiketten für Lagerorte",
   "No size set": "Keine Größe festgelegt",
-  "Print barcodes and QR codes for items and locations, as a list, as labels on A4 or on a label printer. The Barcode Sheet is a tab of the reports, so it is only there while the Reports module is on.": "Barcodes und QR-Codes für Artikel und Lagerorte drucken, als Liste, als Etiketten auf A4 oder mit einem Etikettendrucker. Der Barcode-Bogen ist ein Reiter der Berichte und deshalb nur da, solange das Modul „Berichte“ eingeschaltet ist.",
+  "Print barcodes and QR codes for items, serial numbers and locations, as a list, as labels on A4 or on a label printer. The Barcode Sheet is a tab of the reports, so it is only there while the Reports module is on.": "Barcodes und QR-Codes für Artikel, Seriennummern und Lagerorte drucken, als Liste, als Etiketten auf A4 oder mit einem Etikettendrucker. Der Barcode-Bogen ist ein Reiter der Berichte und deshalb nur da, solange das Modul „Berichte“ eingeschaltet ist.",
   "Printer resolution": "Auflösung des Druckers",
   "The label sizes were changed in the meantime. Reload the page and try again.": "Die Etikettengrößen wurden inzwischen geändert. Seite neu laden und erneut versuchen.",
   "The name '{0}' is used twice.": "Der Name „{0}“ kommt doppelt vor.",

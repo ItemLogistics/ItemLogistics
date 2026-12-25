@@ -198,6 +198,10 @@ takes it out onto that shelf; the edit window; nothing of it before something is
 stays with a client only when chosen, with the pieces on the shelf as a choice beside it; the number of a client's machine is no row,
 also when it is chosen among two. A booking into a machine that is kept on the device is sent again, discarded and scanned on; and a phone
 and a computer in German, in light and dark.
+`t-parts-client` covers the machines in the window of a client (#11): the client's own and the filled ones on loan with their parts, one
+changed, given to another client and deleted by a Manager, two forms at once, a machine that somebody else changed meanwhile, each
+refusal with its reason, also that of deleting the client, a late
+answer, a Viewer and Staff who only read, and the section in German on a phone and a computer, light and dark.
 `t-item-parts` opens a tool, a consumable and a kit in the item view (beside the list and as the window over another page) and the edit window with every module on, with every
 module off, and with each of kits, sds, cost, maintenance, jobs and audit alone (#49): only the scripts and the tabs of the
 modules that are on are there, no script fails, and nothing asks for a module that is off. Alone, each module does its

@@ -4,7 +4,7 @@
 // The offline page (#65 step 8f) has no frame and no site.js, so none of its scripts may change anything. The public
 // page (step 8g) has no frame either: site.js before public-view.js, after app-config.js (tests/scripts/scripts.test.mjs
 // kept that while it was a Razor page). The Reports page (step 9) links the script of its tab and then reports.js, all
-// after site.js, the Clients page (step 10f) clients.js, the Inventory page (step 10h) those of its list and its windows. The Terminal (step 10f) has no frame and its own order, which
+// after site.js, the Clients page (step 10f) client-machines.js and clients.js, the Inventory page (step 10h) those of its list and its windows. The Terminal (step 10f) has no frame and its own order, which
 // tests/scripts/scripts.test.mjs kept while it was a Razor page.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -186,7 +186,7 @@ test('the Reports page: the script of the tab and reports.js after site.js, none
     }
 });
 
-test('the Clients page: clients.js last, after its values and site.js; none waits and none is inline', () => {
+test('the Clients page: its two scripts last, after its values and site.js; none waits and none is inline', () => {
     for (const roles of [['Admin'], ['Viewer']]) {
         const view = { canManage: roles[0] === 'Admin', query: null, count: 0, open: null, mapLinks: true, templates: [], imported: null, problem: null };
         const page = clientsPage(context({ user: {}, roles }), view, html``).toString();
@@ -195,7 +195,7 @@ test('the Clients page: clients.js last, after its values and site.js; none wait
             assert.ok(inline === '' || /type="application\/json"/.test(attributes!), 'an inline script');
             return attributes!.match(/(?:src|id)="([^"?]+)/)?.[1];
         });
-        assert.deepEqual(scripts.slice(-2), ['clients-page', '/js/clients.js']);
+        assert.deepEqual(scripts.slice(-3), ['clients-page', '/js/client-machines.js', '/js/clients.js']);
         assert.ok(scripts.includes('/js/site.js'));
     }
 });

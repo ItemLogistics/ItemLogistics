@@ -1,5 +1,7 @@
 <script id="clients-page" type="application/json">
 "{\"mapLinks\":true,\"open\":1}"
 </script>
+<script src="/js/client-machines.js?v=<v>">
+</script>
 <script src="/js/clients.js?v=<v>">
 </script>

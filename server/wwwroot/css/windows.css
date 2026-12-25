@@ -46,11 +46,20 @@
 .il-cl-win .modal-title, .il-cl-win dd, .il-cl-question { overflow-wrap: anywhere; }
 .il-cl-win dl { align-items: baseline; }
 .il-cl-win dd:last-child { white-space: pre-line; }
-#client-history { margin-top: 20px; }
+#client-history, #client-machines { margin-top: 20px; }
+#client-machines > h4 { margin: 18px 0 0; font-size: 16px; }
+.il-cl-machine { padding: 10px 0; }
+.il-cl-machine + .il-cl-machine { border-top: 1px solid var(--il-line); }
+.il-cl-machine-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.il-cl-machine-head > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.il-cl-machine-head .bi-pc-display { margin-right: 8px; color: var(--il-accent); }
+.il-cl-machine-head .btn-link { padding: 0; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.il-cl-machine-form { margin-bottom: 10px; }
+.il-cl-machine-do { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .il-cl-states { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 #client-history .table { margin: 0; font-size: 14px; }
 @media (max-width: 899.98px), (pointer: coarse) {
-    .il-cl-win dd a { display: inline-flex; align-items: center; min-height: 44px; }
+    .il-cl-win dd a, .il-cl-machine-head .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
 /* The list: a table on paper and for screen readers. On a screen each row is an .il-line; from 1200px it also has the address
