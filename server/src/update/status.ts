@@ -7,7 +7,8 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isOtherSet, listBackups } from './backup.ts';
-import { certReport, type CertReport } from './cert-served.ts';
+import type { HostFacts } from '../tls/names.ts';
+import { certReport, type CertDetails, type CertReport } from './cert-served.ts';
 import { readFailed } from './failed.ts';
 import { lstatOrNull, readSmall, writeAtomic } from './files.ts';
 import type { Log } from './log.ts';
@@ -18,13 +19,16 @@ import { installedRelease, linkedVersion, listReleases } from './release.ts';
 import { activeState, RUNNING, type Systemctl } from './service.ts';
 import { LEFT_OPEN, readState, type RunRecord } from './state.ts';
 import type { Outcome } from './steps.ts';
+import { MAX_STATUS } from './web-files.ts';
 import { webLine } from './web-switch.ts';
 
-/** The certificate part of status.json: when it was looked at, the served certificate, the warnings. */
+/** The certificate part of status.json: when it was looked at, the served certificate and the warnings in words, and the details for the app. */
 export interface CertNote {
     readonly checked: string;
     readonly served: string;
     readonly warnings: readonly string[];
+    /** Missing in a file of an older updater; null when the certificates cannot be read. */
+    readonly details?: CertDetails | null;
 }
 
 export interface Status extends Outcome {
@@ -38,18 +42,18 @@ export interface Status extends Outcome {
 /** status.json as read: a run's status, or only the certificate part before the first run. */
 export type StatusFile = Partial<Status> & { readonly certificates?: CertNote };
 
-const note = (report: CertReport, now: Date): CertNote => ({ checked: now.toISOString(), served: report.served, warnings: report.warnings });
+const note = ({ served, warnings, details }: CertReport, now: Date): CertNote => ({ checked: now.toISOString(), served, warnings, details });
 
 /** Writes the run's status, all but the name of a refusal, with the certificate warnings of now (a failure to read them is a warning itself). */
-export async function writeStatus(l: Layout, { refusal, ...status }: Status, now = new Date()): Promise<void> {
-    const certificates = await certReport(l, now).then((r) => note(r, now),
-        (error: Error): CertNote => ({ checked: now.toISOString(), served: 'unknown', warnings: [`the certificates cannot be read: ${error.message}`] }));
+export async function writeStatus(l: Layout, { refusal, ...status }: Status, now = new Date(), host?: HostFacts): Promise<void> {
+    const certificates = await certReport(l, now, host).then((r) => note(r, now),
+        (error: Error): CertNote => ({ checked: now.toISOString(), served: 'unknown', warnings: [`the certificates cannot be read: ${error.message}`], details: null }));
     await writeAtomic(l.statusFile, `${JSON.stringify({ ...status, certificates }, null, 2)}\n`, 0o644);
 }
 
 /**
- * Puts the certificate warnings into status.json and keeps the last run there: the certificate tool's use, import,
- * renew-if-due and rollover, while they hold the update lock (unlocked, an apply's writeStatus could be lost).
+ * Puts the certificates into status.json and keeps the last run there: the certificate tool's commands that change
+ * something (cert-lock.ts), while they hold the update lock (unlocked, an apply's writeStatus could be lost).
  */
 export async function noteCertificates(l: Layout, report: CertReport, now: Date): Promise<void> {
     const old = await readStatus(l);
@@ -58,7 +62,7 @@ export async function noteCertificates(l: Layout, report: CertReport, now: Date)
 
 export async function readStatus(l: Layout): Promise<StatusFile | null> {
     try {
-        return JSON.parse((await readSmall(l.statusFile)) ?? 'null') as StatusFile | null;
+        return JSON.parse((await readSmall(l.statusFile, MAX_STATUS)) ?? 'null') as StatusFile | null;
     } catch {
         return null;
     }

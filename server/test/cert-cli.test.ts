@@ -245,6 +245,7 @@ test('wrong use exits 2 with the usage', async () => {
     const root = server();
     for (const args of [[], ['nonsense'], ['init', 'extra'], ['init', '--dns', 'x'], ['issue', '--site', 'x'], ['issue', '--days'],
         ['status', '--yes'], ['export-ca'], ['export-ca', 'a', 'b'], ['init', '--site', 'a', '--site', 'b'],
+        ['names', 'x'], ['names', '--remove'], ['names', '--remove', 'a', '--remove', 'b'], ['issue', '--remove', 'a'],
         ['init', '--domain='], ['init', '--domain', ','], ['issue', '--dns='], ['init', '--site=']]) {
         const r = await cert(root, args);
         assert.equal(r.code, 2, args.join(' '));
@@ -257,15 +258,18 @@ test('the warnings by their thresholds', () => {
     const at = (iso: string, leafEnd?: string, lastSeen?: string) => certWarnings({
         now: new Date(iso), ca, leaf: leafEnd ? { notBefore: ca.notBefore, notAfter: new Date(leafEnd) } : null,
         lastSeen: lastSeen ? new Date(lastSeen) : null,
-    });
+    }).map((w) => `${w.code}: ${w.text}`);
     assert.deepEqual(at('2030-01-01T00:00:00Z'), []);
-    assert.match(at('2034-01-02T00:00:00Z')[0]!, /in 729 days\): plan the CA change/);
+    assert.match(at('2034-01-02T00:00:00Z')[0]!, /^ca-soon: .*in 729 days\): plan the CA change/);
     assert.deepEqual(at('2034-01-01T00:00:00Z'), [], 'two years left: no warning yet');
-    assert.match(at('2035-10-04T00:00:00Z')[0]!, /in 89 days\): make the CA change now/);
-    assert.match(at('2036-01-02T00:00:00Z')[0]!, /the CA ended on 2036-01-01/);
-    assert.match(at('2030-01-01T00:00:00Z', '2030-01-30T00:00:00Z')[0]!, /in 29 days\): issue a new one/);
+    assert.match(at('2035-10-04T00:00:00Z')[0]!, /^ca-due: .*in 89 days\): make the CA change now/);
+    assert.match(at('2036-01-02T00:00:00Z')[0]!, /^ca-ended: the CA ended on 2036-01-01/);
+    assert.match(at('2030-01-01T00:00:00Z', '2030-01-30T00:00:00Z')[0]!, /^leaf-soon: .*in 29 days\): issue a new one/);
     assert.deepEqual(at('2030-01-01T00:00:00Z', '2030-01-31T00:00:00Z'), []);
-    assert.match(at('2025-12-31T00:00:00Z')[0]!, /before the CA's start/);
-    assert.match(at('2030-01-01T00:00:00Z', undefined, '2030-01-01T02:00:00Z')[0]!, /behind the last time the certificate tool ran/);
+    assert.match(at('2030-02-01T00:00:00Z', '2030-01-31T00:00:00Z')[0]!, /^leaf-ended: the last issued server certificate ended on/);
+    assert.match(at('2025-12-31T00:00:00Z')[0]!, /^clock: .*before the CA's start/);
+    assert.match(at('2030-01-01T00:00:00Z', undefined, '2030-01-01T02:00:00Z')[0]!, /^clock: .*behind the last time the certificate tool ran/);
+    const failed = certWarnings({ now: ca.notBefore, ca: null, leaf: null, lastSeen: null, renewFailed: { at: 'then', message: 'no room' } });
+    assert.deepEqual(failed, [{ code: 'renew-failed', text: 'the renewal failed on then: no room' }]);
     assert.deepEqual(at('2030-01-01T00:00:00Z', undefined, '2030-01-01T00:30:00Z'), [], 'an hour of slack');
 });

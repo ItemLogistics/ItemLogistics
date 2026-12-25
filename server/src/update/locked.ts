@@ -131,7 +131,7 @@ export async function locked(
         // The last real run stays what status shows (and the app, later): prune and a dry run do not replace it.
         if (keep && command !== 'prune' && !NOT_KEPT.includes(outcome.result)) {
             await writeStatus(l, { command, ...outcome, started: started.toISOString(), finished: new Date().toISOString(), log: log.name },
-                context.now);
+                context.now, context.host);
         }
         // A run that failed while its files were half put back stays open: the resume unit tries the way back again
         // before the app can start. So does every resume that did not end its work (refused or failed): the next

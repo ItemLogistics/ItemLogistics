@@ -9,14 +9,16 @@ import { pkcs12 } from '../tls/pkcs12.ts';
 import { Pkcs12Error, readPkcs12 } from '../tls/pkcs12-read.ts';
 import { caCertificate, extensions, fingerprint, issuerOf, newSerial, pem, serialOf, SITE, subjectAltNames, validity } from '../tls/x509.ts';
 import { day, hostFacts, type CertContext, type Options } from './cert-args.ts';
-import { daysOf, givenNames, issueCert, type Names } from './cert-issue.ts';
+import { daysOf, givenNames, issueCert } from './cert-issue.ts';
+import { locked, noteWhenFree } from './cert-lock.ts';
+import { approval, onlyApproved, type Names } from './cert-names.ts';
 import { servedCertificate } from './cert-served.ts';
 import {
     caFolder, CertRefused, generations, loadAllCas, loadCa, pemBody, readBytes, readCaState, refuseWhileUpdating, writeCaState,
     writeNew, type CaInfo, type CaPaths,
 } from './cert-store.ts';
 import { switchIn } from './cert-switch.ts';
-import { locked, portOf } from './cert-use.ts';
+import { portOf } from './cert-use.ts';
 import { newPassphrase, terminalPrompt } from './cert-tty.ts';
 import { errno, lstatOrNull, readSmall, syncDir } from './files.ts';
 import { RENEW_TIMER, type Layout } from './paths.ts';
@@ -119,6 +121,7 @@ export async function init(o: Options, context: CertContext, l: Layout): Promise
     context.io.out(`made the local CA: ${new X509Certificate(der).subject.replace(/^CN=/, '')}`);
     caLines(context, der, domains, critical, paths.dir);
     await enableRenewal(context, l);
+    await noteWhenFree(l, context);
     context.io.out('  next: sudo itemlogistics-cert issue, then sudo itemlogistics-cert use');
     return 0;
 }
@@ -158,6 +161,7 @@ async function initFrom(file: string, context: CertContext, l: Layout): Promise<
     context.io.out(`restored the local CA: ${subject}`);
     caLines(context, cert, issuer.dns, critical, paths.dir);
     await enableRenewal(context, l);
+    await noteWhenFree(l, context);
     context.io.out('  next: sudo itemlogistics-cert issue, then sudo itemlogistics-cert use (devices that trust this CA trust the new certificate)');
     return 0;
 }
@@ -211,14 +215,20 @@ async function activate(o: Options, port: string | null, context: CertContext, l
     const active = await loadCa(l);
     if (!active.state.next) throw new CertRefused('no new CA waits: sudo itemlogistics-cert rollover makes one');
     const next = await loadCa(l, { withKey: true, generation: active.state.next });
-    const names = givenNames(o) ?? await currentNames(l);
-    if (!names) throw new CertRefused('no certificate to take the names from: give --dns and --ip');
+    const given = givenNames(o), before = given ? null : await currentNames(l);
+    if (!given && !before) throw new CertRefused('no certificate to take the names from: give --dns and --ip');
+    // Only names given here are approved, never those read from the certificate the app serves
+    const names = given ?? await onlyApproved(before!, l, context);
+    const approve = await approval(l, given?.dns ?? [], now);
     const issued = await issueCert(next, names, daysOf(o), context);
     const switched = await switchIn({ pfx: issued.pfx, leaf: issued.der, caCert: next.cert, port }, context, l);
     const state = await readCaState(active.paths.dir, now.toISOString());
-    await writeCaState(active.paths, { ...state, active: next.generation, next: null, renewFailed: null, notUsed: null });
+    await writeCaState(active.paths, { ...state, active: next.generation, next: null, inUse: issued.serial, renewFailed: null, notUsed: null });
     context.io.out(`CA ${next.generation} issues from now on; the app serves its certificate on port ${switched.port}`);
     context.io.out(`  CA ${active.generation} stays in ${active.paths.own}; devices may drop it once nothing it issued is in use`);
+    // The CA change is done and stays done
+    await approve().catch((error: unknown) => context.io.err(`the names given were not approved: ${(error as Error).message}; `
+        + `once that is repaired: sudo itemlogistics-cert use ${issued.serial}`));
     return 0;
 }
 

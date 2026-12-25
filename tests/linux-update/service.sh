@@ -7,6 +7,8 @@
 #   process only.
 # - admin-reset: linux/system/reset-admin-password.sh as an admin runs it, without DATA_DIR and PORT.
 # - https_renewal, part of https: the renewal keeps to the app's settings and leaves no process beside the app.
+# - https_names, part of https: the approved names, and what status.json tells the app.
+# - https-question: a first install at a terminal, with HTTPS.
 # - https_devices, part of https: a device gets the certificate of the authority over port 80 (#103).
 # - only_root_counts, part of apply: only processes of root hold up install.sh and the updater.
 # shellcheck shell=sh
@@ -132,12 +134,45 @@ https_renewal() {
   check "a certificate for 30 days" itemlogistics-cert issue --days 30 --dns il-ctest.ctest.lan --dns il-ctest --ip "$LAN_IP"
   check "  ... put in" itemlogistics-cert use
   check "  ... and the failed renewal is forgotten" sh -c "! grep -q 'renewal failed' $UPD/status.json"
+  https_names
   old=$(served_cert) pid=$(main_pid)
   check "itemlogistics-cert-renew.service runs" systemctl start itemlogistics-cert-renew
   has "  ... and renews" "$(journalctl -u itemlogistics-cert-renew --no-pager -o cat)" 'the served certificate has [0-9]+ days left; renewing'
   check "HTTPS answers, checked with the local CA" wait_for 60 https_health
   check "  ... with another certificate" test "$(served_cert)" != "$old"
   check "  ... from a restarted app" test "$(main_pid)" != "$pid"
+}
+
+# The approved names, and what the app may know of the certificates: a name issued at the terminal can be chosen at once,
+# one that was taken out cannot. The last issued certificate is the served one.
+cert_details() { tr -d ' \n' <"$UPD/status.json" | sed 's/.*"details"://'; }
+https_names() {
+  last=$(sed -n 's/.*"lastIssued": "\([0-9a-f]*\)".*/\1/p' "$UPD/ca/state.json")
+  check "a certificate with another name" itemlogistics-cert issue --dns neu.ctest.lan
+  has "  ... which status.json names at once, with the server's address" "$(cert_details)" "\"names\":[{]\"dns\":[^]]*\"neu.ctest.lan\"[^]]*\],\"ips\":[^]]*\"$LAN_IP\""
+  has "  ... beside the served certificate" "$(cert_details)" "^[{]\"issuer\":\"local\",\"fingerprint\":\"$(served_cert | cut -d= -f2)\""
+  check "  ... and the app can read it" runuser -u itemlogistics -- cat "$UPD/status.json"
+  check "  ... but not the list itself" sh -c "! runuser -u itemlogistics -- cat $UPD/ca/names.json 2>/dev/null"
+  check "neu.ctest.lan taken out" itemlogistics-cert names --remove neu.ctest.lan
+  has "  ... of status.json too" "$(cert_details | grep -c neu.ctest.lan)" '^0$'
+  check "il-ctest.ctest.lan taken out" itemlogistics-cert names --remove il-ctest.ctest.lan
+  check "  ... of the list" sh -c "! itemlogistics-cert names | grep -q '^  il-ctest.ctest.lan'"
+  check "  ... and approved again with its certificate" itemlogistics-cert use "$last"
+  has "  ... in the list" "$(itemlogistics-cert names)" '^  il-ctest.ctest.lan'
+}
+
+# HTTPS as install.sh sets it up on a first install at a terminal, after a "y" to its question
+s_https_question() {
+  check "unpack v1" unpack_v1
+  out=$(echo y | script -qec "sh /root/v1/app/system/install.sh --lan '$LAN'" /dev/null 2>&1)
+  check "install.sh at a terminal" test $? = 0
+  has "  ... asks for HTTPS" "$out" 'Set up HTTPS with a local CA now'
+  has "  ... and sets it up" "$out" 'HTTPS runs: put the CA on each device first'
+  mkdir -p /root/export && itemlogistics-cert export-ca /root/export >/dev/null
+  expect "https://$LAN_IP/health with the local CA" "$(curl -s --max-time 5 --cacert /root/export/ca.pem "https://$LAN_IP/health")" Healthy
+  has "status.json has the served certificate" "$(cert_details)" '^[{]"issuer":"local"'
+  has "the names of the certificate are approved" "$(itemlogistics-cert names)" '^  il-ctest'
+  check "the nightly renewal is on" systemctl is-enabled itemlogistics-cert-renew.timer
 }
 
 # The certificate for the devices over port 80, while the local CA is in use, with a company's certificate, and with the

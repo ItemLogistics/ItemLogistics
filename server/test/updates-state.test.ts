@@ -244,6 +244,9 @@ test('status.json: the last run, also one at the terminal; only certificates, or
     const run = async (content: unknown) => (writeFileSync(s.l.statusFile, typeof content === 'string' ? content : JSON.stringify(content)), (await s.status()).run);
     assert.deepEqual(await run({ command: 'rollback', result: 'reverted', from: NEW, to: OLD, message: 'x', started: finished, finished, log: null, backup: null, certificates }),
         { command: 'rollback', result: 'reverted', from: NEW, to: OLD, finished });
+    // 200 long names approved for certificates take it over the 64 KB of other files
+    assert.deepEqual(await run({ command: 'apply', result: 'updated', from: OLD, to: NEW, finished, certificates: { ...certificates, details: 'x'.repeat(200_000) } }),
+        { command: 'apply', result: 'updated', from: OLD, to: NEW, finished });
     assert.deepEqual(await run({ command: 'apply', result: 5, from: 'x', finished: 'soon' }), { command: 'apply', result: null, from: null, to: null, finished: null });
     for (const content of [{ certificates }, 'null', '[]', '{', '"x"', { command: '<b>' }]) assert.equal(await run(content), null, JSON.stringify(content));
 });

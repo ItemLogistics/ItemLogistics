@@ -11,6 +11,8 @@ import { isVersion } from './rules.ts';
 
 export const MAX_REQUEST = 4096;
 export const MAX_MESSAGE = 1500;
+/** The largest status.json (status.ts) either end reads: with 200 long approved names it is over 64 KB. */
+export const MAX_STATUS = 256 * 1024;
 
 /** What an id is made of; no other text of a request ever becomes part of a path. */
 export const isId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);

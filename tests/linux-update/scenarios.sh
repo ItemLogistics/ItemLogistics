@@ -467,6 +467,7 @@ case ${1:-} in
   resume-fails) s_resume_fails ;;
   ca) s_ca ;;
   https) s_https ;;
+  https-question) s_https_question ;;
   shut-5050) shut_5050; exit ;;
   move-old) s_move_old ;;
   sessions-carry) s_sessions_carry ;;

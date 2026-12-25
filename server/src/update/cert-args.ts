@@ -36,9 +36,9 @@ export interface Options {
     readonly switches: Set<string>;
 }
 
-const VALUED = new Set(['--site', '--domain', '--dns', '--ip', '--days', '--port', '--from']);
+const VALUED = new Set(['--site', '--domain', '--dns', '--ip', '--days', '--port', '--from', '--remove']);
 /** Options whose value is one thing, not a comma-separated list. */
-const SINGLE = new Set(['--site', '--port', '--from', '--days']);
+const SINGLE = new Set(['--site', '--port', '--from', '--days', '--remove']);
 
 export function parse(args: readonly string[]): Options | null {
     const words: string[] = [];
@@ -63,7 +63,7 @@ export function parse(args: readonly string[]): Options | null {
     return { words, values, switches };
 }
 
-export async function hostFacts(context: CertContext): Promise<HostFacts> {
+export async function hostFacts(context: Pick<CertContext, 'root' | 'host'>): Promise<HostFacts> {
     if (context.host) return context.host;
     const hosts = await readFile(join(context.root, 'etc/hosts'), 'utf8').catch(() => null);
     return { hostname: hostname(), hosts, interfaces: networkInterfaces() };

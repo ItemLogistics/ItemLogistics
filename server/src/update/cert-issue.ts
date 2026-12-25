@@ -9,16 +9,12 @@ import { pkcs12 } from '../tls/pkcs12.ts';
 import { fingerprint, issuerOf, newSerial, pem, SERVER_DAYS, serverTbs, signCertificate, subjectAltNames } from '../tls/x509.ts';
 import { createSecureContext } from 'node:tls';
 import { day, hostFacts, type CertContext, type Options } from './cert-args.ts';
-import { checkFolder, loadCa, readCaState, refuseWhileUpdating, writeCaState, writeNew, type Ca } from './cert-store.ts';
+import { locked } from './cert-lock.ts';
+import { approval, type Names } from './cert-names.ts';
+import { checkFolder, loadCa, readCaState, writeCaState, writeNew, type Ca } from './cert-store.ts';
 import { syncDir } from './files.ts';
-import { takeLock } from './lock.ts';
 import type { Io } from './log.ts';
 import type { Layout } from './paths.ts';
-
-export interface Names {
-    readonly dns: readonly string[];
-    readonly ips: readonly Buffer[];
-}
 
 export interface Issued {
     readonly serial: string;
@@ -99,19 +95,18 @@ export async function issueCert(ca: Ca, names: Names, days: number, context: Cer
     return { serial: hex, dir, der, pfx, ca };
 }
 
-/** `issue`: under the update lock (without waiting), from the CA that issues. */
+/** `issue`: under the update lock (without waiting), from the CA that issues. All names of the new certificate are approved with it. */
 export async function issue(o: Options, context: CertContext, l: Layout): Promise<number> {
     const days = daysOf(o);
     // The update lock (init stays without it, for install.sh): an apply that started meanwhile would back up
     // half-written files of issued/, and a rollback would put them back.
-    const lock = await takeLock(l, 'cert issue', (line) => context.io.err(line));
-    try {
-        await refuseWhileUpdating(l);
+    return await locked(l, 'issue', context, async () => {
         const ca = await loadCa(l, { withKey: true });
-        await issueCert(ca, await namesFor(o, ca, context), days, context);
+        const names = await namesFor(o, ca, context);
+        const approve = await approval(l, names.dns, context.now ?? new Date());
+        await issueCert(ca, names, days, context);
+        await approve();
         context.io.out('  next: sudo itemlogistics-cert use   (switches it into the app; the app restarts)');
         return 0;
-    } finally {
-        await lock.release();
-    }
+    });
 }

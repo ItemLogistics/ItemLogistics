@@ -331,7 +331,7 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
 
 ### 7.2 Design
 - **Where:** `itemlogistics-cert` (root, same bundle and `updater` symlink). CA key and state in
-  `/var/lib/itemlogistics-update/ca/` (root 0700): beside the data folder, not in it, because the service user owns
+  `/var/lib/itemlogistics-update/ca/` (root 0700), with the names approved at the terminal in `names.json`: beside the data folder, not in it, because the service user owns
   the data folder and could swap a `ca/` folder for a symlink and redirect root's reads and writes (the same reason
   the inbox has a root-owned parent; D6). The data folder gets only `https.pfx` (service user, 0600) and `ca.crt`.
 - **CA, once** (`cert init`): ECDSA P-256, self-signed, 10 years, basicConstraints CA:TRUE pathlen 0 and keyUsage
@@ -436,7 +436,7 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
 - **P4 (S) Phase R** (section 6), beside P1-P3. Accept: air-gap smoke green; a lookup fails in < 1 s without DNS (7i).
 - **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2; lands before the site's first install.
   **PH1 built** (`server/src/tls/`, `server/src/update/cert*.ts`, `server/src/https-cli.ts`; `docs/https-local-ca.md`,
-  German twin): `itemlogistics-cert init [--from]|issue|use|import|renew-if-due|rollover [--activate]|status|export-ca|
+  German twin): `itemlogistics-cert init [--from]|issue|use|import|renew-if-due|rollover [--activate]|names|status|export-ca|
   export --with-key`, `server.mjs https use-local|restore|status` as the service user, the switch with TLS probe and way back
   (7.2), `itemlogistics-cert-renew.timer` (daily, enabled by `init`), `install.sh` prompt and `--https-local`, warnings
   in `itemlogistics-update status`/`status.json`, `https-smoke.sh`. Tested: 59 against 61 days (shifted clock), failed

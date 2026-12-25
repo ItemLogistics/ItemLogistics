@@ -13,16 +13,17 @@ import { Pkcs12Error, readPkcs12 } from '../tls/pkcs12-read.ts';
 import { fingerprint, SERVER_DAYS, serialOf, subjectAltNames, validity } from '../tls/x509.ts';
 import { DAY, daysLeft, type CertContext, type Options } from './cert-args.ts';
 import { issueCert } from './cert-issue.ts';
-import { certReport, cn, leafOf, servedCertificate } from './cert-served.ts';
+import { fillLocked, locked, noteLocked } from './cert-lock.ts';
+import { approval, onlyApproved } from './cert-names.ts';
+import { cn, leafOf, servedCertificate } from './cert-served.ts';
 import {
-    caFolder, CertRefused, issuerAmong, loadAllCas, loadCa, pemBody, readBytes, readCaState, refuseWhileUpdating, writeCaState, type Ca, type CaState,
+    caFolder, CertRefused, issuerAmong, loadAllCas, loadCa, pemBody, readBytes, readCaState, refuseWhileUpdating, WEB_MARK, writeCaState, type Ca, type CaState,
 } from './cert-store.ts';
 import { httpsStatus, switchIn, type Switched } from './cert-switch.ts';
 import { terminalPrompt } from './cert-tty.ts';
 import { lstatOrNull, readSmall } from './files.ts';
-import { takeLock, takeLockAfterWeb } from './lock.ts';
+import { takeLockAfterWeb } from './lock.ts';
 import type { Layout } from './paths.ts';
-import { noteCertificates } from './status.ts';
 import { UpdateRefused } from './verify.ts';
 
 /** Days before the end from which renew-if-due renews (docs/offline-updates.md, D11). */
@@ -40,30 +41,6 @@ export function portOf(o: Options): string | null {
     return String(n);
 }
 
-/**
- * Puts the certificate warnings of now into status.json. Only while the update lock is held: an apply's writeStatus
- * between its read and its write would be lost otherwise.
- */
-export async function noteLocked(l: Layout, context: CertContext): Promise<void> {
-    const now = context.now ?? new Date();
-    await certReport(l, now).then((report) => noteCertificates(l, report, now)).catch(() => {});
-}
-
-/** body under the update lock, refused while an update run is open; status.json notes the certificates after it. */
-export async function locked<T>(l: Layout, command: string, context: CertContext, body: () => Promise<T>): Promise<T> {
-    const lock = await takeLock(l, `cert ${command}`, (line) => context.io.err(line));
-    try {
-        await refuseWhileUpdating(l);
-        try {
-            return await body();
-        } finally {
-            await noteLocked(l, context);
-        }
-    } finally {
-        await lock.release();
-    }
-}
-
 const done = (context: CertContext, what: string, der: Buffer, switched: Switched): void => {
     const { port } = switched;
     const { notAfter } = validity(der);
@@ -72,20 +49,28 @@ const done = (context: CertContext, what: string, der: Buffer, switched: Switche
     context.io.out(`  SHA-256 fingerprint ${fingerprint(der)}${kept}`);
 };
 
-/** Forgets what a night noted, a failed renewal or a certificate not in use: over once another one is served or none is due. */
-async function forgetNight(l: Layout, now: Date): Promise<void> {
+/**
+ * Forgets what a night noted, a failed renewal or a certificate not in use: over once another one is served or none is due.
+ * inUse: the certificate of the local CA that is served from now on.
+ */
+async function forgetNight(l: Layout, now: Date, inUse?: string): Promise<void> {
     if ((await lstatOrNull(l.ca)) === null) return;
     const paths = await caFolder(l);
     const state = await readCaState(paths.dir, now.toISOString());
-    if (state.renewFailed || state.notUsed) await writeCaState(paths, { ...state, renewFailed: null, notUsed: null });
+    if (state.renewFailed || state.notUsed || (inUse !== undefined && state.inUse !== inUse)) {
+        await writeCaState(paths, { ...state, renewFailed: null, notUsed: null, ...(inUse === undefined ? {} : { inUse }) });
+    }
 }
 
 /** The same after a switch, which is done and stays done when the record cannot be written. */
-const forgetAfterSwitch = (context: CertContext, l: Layout): Promise<void> =>
-    forgetNight(l, context.now ?? new Date()).catch((error: unknown) =>
-        context.io.err(`the record of the last renewal was not cleared: ${(error as Error).message}`));
+const noteAfterSwitch = (context: CertContext, l: Layout, inUse?: string): Promise<void> =>
+    forgetNight(l, context.now ?? new Date(), inUse).catch((error: unknown) =>
+        context.io.err(`the switch was not recorded in state.json: ${(error as Error).message}`));
 
-/** `use [<serial>]`: an issued certificate (default: the last) into the app. */
+/**
+ * `use [<serial>]`: an issued certificate (default: the last) into the app. Naming the serial approves its names, also one
+ * that was taken out since, but not those of a certificate that was asked for in the browser.
+ */
 export async function use(o: Options, context: CertContext, l: Layout): Promise<number> {
     const port = portOf(o);
     return await locked(l, 'use', context, async () => {
@@ -104,9 +89,12 @@ export async function use(o: Options, context: CertContext, l: Layout): Promise<
         }
         if (validity(der).notAfter <= (context.now ?? new Date())) throw new CertRefused(`it ended on ${validity(der).notAfter.toISOString()}`);
         const pfx = await readBytes(join(dir, 'https.pfx'));
+        const approves = o.words[0] !== undefined && await lstatOrNull(join(dir, WEB_MARK)) === null;
+        const approve = approves ? await approval(l, subjectAltNames(der).dns, context.now ?? new Date()) : null;
         const switched = await switchIn({ pfx, leaf: der, caCert: issuer.cert, port }, context, l);
         done(context, `the local CA's certificate ${serial}`, der, switched);
-        await forgetAfterSwitch(context, l);
+        await approve?.().catch((error: unknown) => context.io.err(`its names were not approved: ${(error as Error).message}`));
+        await noteAfterSwitch(context, l, serial);
         return 0;
     });
 }
@@ -197,7 +185,7 @@ export async function importCert(o: Options, context: CertContext, l: Layout): P
         done(context, 'the imported certificate', leaf, switched);
         context.io.out(`  it is only watched here, never renewed: import a new one before ${notAfter.toISOString().slice(0, 10)}`
             + `${o.switches.has('--ca') ? `; ca.crt is now the company root ${cn(root!.subject)}` : ''}`);
-        await forgetAfterSwitch(context, l);
+        await noteAfterSwitch(context, l);
         return 0;
     });
 }
@@ -228,6 +216,7 @@ export async function renewIfDue(context: CertContext, l: Layout): Promise<numbe
             return 0;
         }
         try {
+            await fillLocked(l, context);
             return await renewLocked(context, l, now, cas);
         } finally {
             await noteLocked(l, context);
@@ -242,7 +231,7 @@ async function renewLocked(context: CertContext, l: Layout, now: Date, cas: read
     const { io } = context;
     const active = await loadCa(l, { withKey: true });
     const at = now.toISOString();
-    const note = async (night: Pick<CaState, 'renewFailed' | 'notUsed'>): Promise<void> =>
+    const note = async (night: Pick<CaState, 'renewFailed' | 'notUsed' | 'inUse'>): Promise<void> =>
         writeCaState(active.paths, { ...await readCaState(active.paths.dir, at), renewFailed: null, notUsed: null, ...night });
     const record = (message: string): Promise<void> => note({ renewFailed: { at, message: message.slice(0, 500) } });
     const served = await servedCertificate(l, cas);
@@ -279,9 +268,10 @@ async function renewLocked(context: CertContext, l: Layout, now: Date, cas: read
         }
         const san = subjectAltNames(served.der);
         io.out(`renew-if-due: the served certificate has ${left} days left; renewing`);
-        const issued = await issueCert(active, { dns: san.dns, ips: san.ips.map(ipAddress) }, SERVER_DAYS.default, context);
+        const names = await onlyApproved({ dns: san.dns, ips: san.ips.map(ipAddress) }, l, context);
+        const issued = await issueCert(active, names, SERVER_DAYS.default, context);
         const switched = await switchIn({ pfx: issued.pfx, leaf: issued.der, caCert: active.cert, port: null }, context, l);
-        await note({});
+        await note({ inUse: issued.serial });
         done(context, `the renewed certificate ${issued.serial}`, issued.der, switched);
         return 0;
     } catch (error) {
