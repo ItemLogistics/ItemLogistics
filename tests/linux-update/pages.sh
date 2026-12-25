@@ -11,9 +11,8 @@
 # - n1-pages-setup: N-1 without an account, updated; the first admin and the time zone through Node's setup page; that
 #   admin signs in and sees the zone under N, under N-1 after a rollback with --keep-data, and under N again.
 # - pages-airgap: v1 with the air-gap drop-in and no resolver: the setup page offers the zones of zones.json; mail
-#   ready, so the forgot-password page opens; no page of any role, and none of the user guide's page and style sheets,
-#   names an address on another host that a browser would load, and each of the 18 pages is read for at least one
-#   browser; the guide's 12 files answer; a barcode lookup answers the offline object within 1 s, [] once off.
+#   ready, so the forgot-password page opens; no page of any role names an address on another host that a browser
+#   would load, and each of the 17 pages is read for at least one browser; a barcode lookup answers the offline object within 1 s, [] once off.
 # - n1-reset-hosts: the reset page with each kind of host name, under N-1 and under N: the same answers.
 # The browsers are curl cookie jars (n1.sh): no page script runs. A token made here is never printed or logged.
 # shellcheck shell=sh
@@ -22,17 +21,8 @@ SNAPP=/root/pages
 NEW_PASS=ctest-pass-2026-reset
 # The jars of n1-pages and pages-airgap: Admin, Manager, Viewer, Staff, and a browser that is not signed in
 ROLE_JARS="admin alex kim sam anon"
-PAGES="/ /Index /Inventory /Clients /Reports /Settings /Terminal /UserGuide /UserGuide/Index /guide/index.html /Offline
+PAGES="/ /Index /Inventory /Clients /Reports /Settings /Terminal /UserGuide /UserGuide/Index /Offline
 /Public /Public/Index /Error /Auth/Login /Auth/Setup /Auth/ForgotPassword /Auth/ResetPassword"
-# The user guide: its page and style sheets (what a browser loads from), and the 12 files /guide/ serves
-GUIDE_SHEETS="theme.css site.css lib/fontawesome/css/all.min.css"
-GUIDE_FILES="index.html theme.css site.css favicon.svg fonts/Inter-latin.woff2 fonts/Inter-OFL.txt
-fonts/Manrope-latin.woff2 fonts/Manrope-OFL.txt lib/fontawesome/css/all.min.css lib/fontawesome/webfonts/fa-brands-400.woff2
-lib/fontawesome/webfonts/fa-regular-400.woff2 lib/fontawesome/webfonts/fa-solid-900.woff2"
-# Named by all.min.css, never shipped (a browser takes the woff2 first): 404 before and after #65 step 8f
-GUIDE_UNSHIPPED="lib/fontawesome/webfonts/fa-brands-400.ttf lib/fontawesome/webfonts/fa-regular-400.ttf
-lib/fontawesome/webfonts/fa-solid-900.ttf lib/fontawesome/webfonts/fa-v4compatibility.ttf
-lib/fontawesome/webfonts/fa-v4compatibility.woff2"
 ZONE=Pacific/Chatham
 # The zone list of the running release
 ZONES=$OPT/current/node/zones.json
@@ -57,29 +47,6 @@ for f in sys.argv[1:]:
         print(f'{f}: {m.group(0)[:120]}')
         found += 1
 sys.exit(1 if found else 0)
-EOF
-  # refs.py <folder> <listed> <unshipped>: every relative address the guide's page and style sheets in <folder> load
-  # (under /guide/, by their served paths) is one of the listed files or one of the unshipped names. Exit 1 if not.
-  cat >/root/py/refs.py <<'EOF'
-import posixpath, re, sys
-folder, listed, unshipped = sys.argv[1], set(sys.argv[2].split()), set(sys.argv[3].split())
-REF = re.compile(r'''<(?:link|script|img|iframe|source|video|audio|embed)\b[^>]*\b(?:src|href)=["']([^"']*)["']'''
-                 r'''|\burl\(\s*["']?([^"')]*)["']?\s*\)|@import\s+["']([^"']*)["']''', re.I)
-seen, odd = set(), []
-for served in ['index.html', 'theme.css', 'site.css', 'lib/fontawesome/css/all.min.css']:
-    text = open(posixpath.join(folder, served), encoding='utf-8', errors='replace').read()
-    for m in REF.finditer(text):
-        ref = next(g for g in m.groups() if g is not None)
-        if ref == '' or re.match(r'^(?:[a-z][a-z0-9+.-]*:|//|#)', ref, re.I):
-            continue
-        path = posixpath.normpath(posixpath.join(posixpath.dirname(served), ref.split('#')[0].split('?')[0]))
-        seen.add(path)
-        if path not in listed and path not in unshipped:
-            odd.append(f'{served}: {ref}')
-print(f'{len(seen)} addresses: {" ".join(sorted(seen))}')
-for o in odd:
-    print(f'not listed: {o}')
-sys.exit(1 if odd else 0)
 EOF
   # zones.py <page> <zones.json>: the setup page's time zone options are the device time zone (value '', its English
   # label), then zones.json in order
@@ -208,7 +175,7 @@ s_n1_pages() {
   roles_go_on N
   statuses n $ROLE_JARS
   same_statuses "N: every page answers each role as N-1 did" n1 n
-  for p in / /Inventory /Settings /UserGuide /guide/index.html /Offline; do
+  for p in / /Inventory /Settings /UserGuide /Offline; do
     expect "N: the admin gets $p" "$(status_of n admin "$p")" 200
   done
   expect "N: a visitor gets the sign-in page" "$(status_of n anon /Auth/Login)" 200
@@ -316,37 +283,24 @@ s_pages_airgap() {
   check "the first admin through the setup page, signed in" admin_in
   check "a Manager, a Viewer and a Staff account, each signed in" the_roles
   check "mail ready (a mail server nobody runs), so the forgot-password page opens" mail_ready
-  sheets=$(for s in $GUIDE_SHEETS; do printf '/guide/%s ' "$s"; done)
   n=0
   for j in $ROLE_JARS; do
-    for p in $PAGES '/Auth/ResetPassword?token=ctest-made-up' $sheets; do
+    for p in $PAGES '/Auth/ResetPassword?token=ctest-made-up'; do
       n=$((n + 1))
       code=$(curl -s -o "$saved/$j-$n" -w '%{http_code}' -b "$JARS/$j" -c "$JARS/$j" --max-time 30 "$URL$p")
-      # a page counts as read only when it came whole; a style sheet has no end tag
-      case $p in /guide/*.css) whole=yes ;; *) grep -qi '</html>' "$saved/$j-$n" 2>/dev/null && whole=yes || whole=no ;; esac
-      if [ "$code" = 200 ] && [ "$whole" = yes ]; then echo "$p" >>"$saved.read"; else rm -f "$saved/$j-$n"; fi
+      # a page counts as read only when it came whole
+      if [ "$code" = 200 ] && grep -qi '</html>' "$saved/$j-$n" 2>/dev/null; then echo "$p" >>"$saved.read"; else rm -f "$saved/$j-$n"; fi
     done
   done
   files=$(ls "$saved" | wc -l)
   unread=
   for p in $PAGES; do grep -qxF -- "$p" "$saved.read" || unread="$unread $p"; done
-  expect "each of the 18 pages is read whole for at least one browser" "$unread" ""
+  expect "each of the 17 pages is read whole for at least one browser" "$unread" ""
   printf '<p><img alt="" src="https://ctest.example/x.png"></p>\n' >/root/py/control.html
   check "the check finds a picture from another host (control)" sh -c '! python3 /root/py/loads.py /root/py/control.html'
   # shellcheck disable=SC2046 # the file names have no spaces
-  check "no page of any role, nor the guide's page and style sheets, loads from another host ($files answers)" \
+  check "no page of any role loads from another host ($files answers)" \
     python3 /root/py/loads.py $(ls -d "$saved"/*)
-  guide=/root/guide
-  rm -rf "$guide"
-  got=
-  for f in $GUIDE_FILES; do
-    mkdir -p "$guide/$(dirname "$f")"
-    got="$got$(curl -s -o "$guide/$f" -w '%{http_code}' -b "$JARS/admin" --max-time 30 "$URL/guide/$f") "
-  done
-  expect "the guide's 12 files answer" "$got" '200 200 200 200 200 200 200 200 200 200 200 200 '
-  check "every relative address its page and style sheets load is listed, or one of the 5 unshipped fonts" \
-    python3 /root/py/refs.py "$guide" "$(echo $GUIDE_FILES)" "$(echo $GUIDE_UNSHIPPED)"
-  note "$(python3 /root/py/refs.py "$guide" "$(echo $GUIDE_FILES)" "$(echo $GUIDE_UNSHIPPED)" | head -n 1)"
 
   check "the token of the admin's sign-in from a page" token_of admin
   r=$(look admin "/api/barcode-lookup?barcode=4711000000017")

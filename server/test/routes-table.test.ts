@@ -1,6 +1,6 @@
 // The route table (routes/table.ts, #65 step 8c): every entry has its route in the app, matched segment by segment, and every
-// route of the app is in the table, as the front lets nothing else through; the patterns are ones the front can match, with one
-// catch-all of the app, exactly /guide/{**path}; roles are only the app's four. That tests/contract/routes.json is its list:
+// route of the app is in the table, as the front lets nothing else through; the patterns are ones the front can match, no
+// catch-all among them; roles are only the app's four. That tests/contract/routes.json is its list:
 // test/routes-contract.test.ts.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,18 +17,15 @@ const PARAMETER = /\{([A-Za-z_][A-Za-z0-9_]*)(?::int)?\}/g;
 const WHOLE = /^\{[A-Za-z_][A-Za-z0-9_]*(?::int)?\}$/;
 const SUFFIXED = /^\{[A-Za-z_][A-Za-z0-9_]*(?::int)?\}[^{}]+$/;
 const PLAIN_PARAMETER = /^:[A-Za-z_][A-Za-z0-9_]*$/;
-// The one catch-all, served by Hono's /guide/* and by nothing else
-const GUIDE_PATTERN = '/guide/{**path}';
 
 /**
  * Whether the Hono route path serves the pattern, segment by segment: a literal by the same literal, a parameter (also
  * one with a literal suffix, which the handler checks, as /i18n/:file does for {code}.js) by a whole-segment Hono
  * parameter without a pattern, so every value the front lets through reaches the handler, which checks it. A Hono
  * parameter with a pattern (:id{[0-9]+}) could answer 404 to a value the front lets through, so it serves nothing; so does
- * any other table parameter (a prefix, two in one segment).
+ * any other table parameter (a prefix, a catch-all, two in one segment).
  */
 function covers(pattern: string, honoPath: string): boolean {
-    if (pattern === GUIDE_PATTERN || honoPath === '/guide/*') return pattern === GUIDE_PATTERN && honoPath === '/guide/*';
     const want = pattern.split('/'), have = honoPath.split('/');
     return want.length === have.length && want.every((segment, i) => {
         const route = have[i]!;
@@ -76,8 +73,7 @@ test('an upload names a handler of its own page and only roles the entry lets in
 test('each pattern is one the front can match and the roles are the app\'s', () => {
     for (const { method, pattern, roles } of ROUTES.filter((r) => r.extra !== true)) {
         assert.ok(pattern.startsWith('/') && !pattern.toLowerCase().startsWith('/internal'), pattern);
-        if (pattern !== GUIDE_PATTERN)
-            assert.equal([...pattern].filter((c) => c === '{' || c === '}').length, 2 * [...pattern.matchAll(PARAMETER)].length, pattern);
+        assert.equal([...pattern].filter((c) => c === '{' || c === '}').length, 2 * [...pattern.matchAll(PARAMETER)].length, pattern);
         assert.ok(['GET', 'POST', 'PUT', 'DELETE'].includes(method), `${method} ${pattern}`);
         if (roles !== null && roles !== '*')
             assert.deepEqual(roles.split(',').filter((r) => !ROLE_NAMES.includes(r)), [], `${method} ${pattern}: ${roles}`);
@@ -96,13 +92,10 @@ test('the segment rule: a parameter, also one with a literal suffix, is served b
         assert.ok(!covers(pattern!, path!), `${pattern} ${path}`);
 });
 
-test('the one catch-all: exactly /guide/{**path}, served by /guide/* only', () => {
-    assert.ok(covers(GUIDE_PATTERN, '/guide/*'));
-    for (const [pattern, path] of [['/guide/{**rest}', '/guide/*'], ['/guide/x/{**path}', '/guide/x/*'], ['/{**path}', '/*'],
-        ['/Guide/{**path}', '/Guide/*'], ['/a/{**rest}', '/a/*'], [GUIDE_PATTERN, '/guide/:path'], [GUIDE_PATTERN, '/*'],
-        ['/guide/{path}', '/guide/*'], ['/guide/index.html', '/guide/*']])
+test('no catch-all: the app has none, and the rules above refuse every one', () => {
+    assert.deepEqual(appRoutes.filter((r) => r.path.includes('*')), []);
+    for (const [pattern, path] of [['/a/{**path}', '/a/*'], ['/a/{**path}', '/a/:path'], ['/{**path}', '/*'], ['/a/{path}', '/a/*'], ['/a/x', '/a/*']])
         assert.ok(!covers(pattern!, path!), `${pattern} ${path}`);
-    // The rule above refuses every other catch-all
-    for (const pattern of ['/a/{*rest}', '/a/{**rest}', '/guide/{**rest}', '/guide/x/{**path}', '/{**path}', '/Guide/{**path}'])
+    for (const pattern of ['/a/{*rest}', '/a/{**rest}', '/{**path}'])
         assert.notEqual([...pattern].filter((c) => c === '{' || c === '}').length, 2 * [...pattern.matchAll(PARAMETER)].length, pattern);
 });

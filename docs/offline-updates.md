@@ -61,7 +61,7 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
 
 ### 3.1 Shape
 - `itemlogistics-<version>-linux-x64.tar.gz`: the product package of `package-linux.sh` (folder `app/`: `node/`
-  with pinned Node + `server.mjs` + `texts/` + `guide/`, `wwwroot/`, `COMMIT`, `VERSION`), later plus `app/system/` (units,
+  with pinned Node + `server.mjs` + `texts/`, `wwwroot/`, `COMMIT`, `VERSION`), later plus `app/system/` (units,
   `install.sh`, wrappers; P1) and `app/node/update.mjs` (updater and cert tool, 8.1). It has no `app/deploy/`: those
   files belong to the test instance only (P0, below). Packed reproducibly: `--format=pax --sort=name
   --mtime=@<commit time>`, owner 0, pax header names without the process id, `gzip -n`.
@@ -304,7 +304,7 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
   (`server/src/hosting/certificate.ts`). An issuer that is missing in the `.pfx` is named in a warning: put the chain in the
   file. Local-CA certificates carry no AIA/CRL/OCSP addresses.
 - Map links off (`server/src/modules/settings/internet-list.ts`); dead links in
-  `docs/user-guide.html` (map section).
+  the user guide (its part on map links).
 - Air-gap smoke (VM without NIC): fresh install and update, `/health?node=1`, first HTTPS handshake, every page via
   `tests/e2e/t-privacy.mjs` from a second VM, log after one hour without repeating connection errors.
 

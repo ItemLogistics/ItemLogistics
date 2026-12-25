@@ -45,20 +45,33 @@ export const MEMBERS = {};
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    assets: { lost: ['/js/guide-frame.js'], gained: ['/css/guide.css', '/js/guide.js'] },
-    records: { lost: [], gained: ['pages.json: user-guide-lang|', 'pages.json: user-guide-lang-unknown|'] },
+    assets: { lost: [], gained: [] },
+    // The files of the old user guide under /guide/ are gone (#200)
+    records: {
+        lost: [
+            ...['', '-file', '-missing', '-raw', '-css', '-upper', '-index-upper', '-case', '-encoded-slash', '-trailing-slash', '-dotfile', '-backslash', '-empty']
+                .map(name => `static.json: guide${name}|`),
+            ...['page', 'css', 'svg', 'font', 'text', 'missing', 'anonymous'].map(name => `headers.json: guide-${name}|`),
+            ...['other-case', 'file', 'prefix', 'dots', 'double', 'escaped-dots', 'internal'].map(name => `hosting.json: plain|paths/guide-${name}|`),
+            ...['plain|methods', 'setup|setup-methods'].flatMap(group => ['head', 'options', 'post', 'post-token', 'put', 'put-token', 'delete', 'delete-token']
+                .map(method => `hosting.json: ${group}/guide-${method}|`)),
+            'hosting.json: plain|sign-in/guide|', 'hosting.json: plain|sign-in/guide-file|', 'hosting.json: setup|setup/guide|',
+        ],
+        gained: [],
+    },
     files: { lost: [], gained: [] },
-    // The user guide is a page of the app from now on, no frame on /guide/index.html (#200)
-    anew: ['fingerprints.json: user-guide|'],
-    bodies: [], columns: {},
+    anew: [], bodies: [], columns: {},
     // A page with a frame of its own from now on, by its link in the navigation
     apart: [],
 };
 const listed = (list, name) => list.some(n => n === name || (n.endsWith('|') && name.startsWith(n)));
 
 /** The records ("file: record", the beginning) whose content changed: `order`, the same entries of a list in another order;
- *  `body`, another body of the page and nothing else of the record. */
-export const CHANGED = [];
+ *  `body`, another body of the page and nothing else of the record; `answer`, another answer, which is `is` as a whole. */
+export const CHANGED = [
+    // The page of the old guide is an unknown address now, for everybody
+    { record: 'hosting.json: plain|paths/guide|', by: 'answer', is: { status: 404, headers: { 'referrer-policy': 'same-origin' }, body: '' } },
+];
 
 /** What changed in the body of a page: [the text of before, the text of now], as the fragments have it. */
 export const BODIES = [];
@@ -192,8 +205,10 @@ export function compareFile(file, was, now, shells, entries = ENTRIES, names = N
     for (const key of Object.keys(after)) if (!(key in before) && listed(names.records.gained, `${file}: ${key}`)) {
         partsOf(after[key], 'body', named); partsOf(after[key], 'shell', shells.more ?? new Set());
     }
-    for (const { record, by } of changed) for (const key of both.filter(k => `${file}: ${k}`.startsWith(record)))
-        [before[key], after[key]] = without(by, before[key], after[key], named);
+    for (const { record, by, is } of changed) for (const key of both.filter(k => `${file}: ${k}`.startsWith(record))) {
+        if (by !== 'answer') [before[key], after[key]] = without(by, before[key], after[key], named);
+        else if (textOf(after[key]) === textOf(is)) before[key] = after[key];
+    }
     return [
         ...compareNames(Object.keys(before), Object.keys(after), names.records, `${file}: `).map(p => `${file}: ${p}`),
         ...both.flatMap(key => (file === 'first-run.json' && key.startsWith('setup-assets|') ? assets(before[key], after[key], `${file}: ${key}`)

@@ -282,16 +282,15 @@ sorted in by the same rule, so moving a text to another file does not change the
 The folder of `server/texts` is the first of:
 
 1. `ITEMLOGISTICS_NODE_TEXTS` (environment only): a folder, absolute or relative to the folder of the server file.
-2. `texts/` next to the server file: the package, where `server.mjs`, `texts/`, `guide/` and `api-docs/` are side by side.
-3. `../texts` from the server file: `server/texts` of the repository, for `src/main.ts` and `dist/server.mjs` alike. The guide
-   is found the same way, without a setting: `guide/`, else `../../docs`.
+2. `texts/` next to the server file: the package, where `server.mjs`, `texts/` and `api-docs/` are side by side.
+3. `../texts` from the server file: `server/texts` of the repository, for `src/main.ts` and `dist/server.mjs` alike.
 
 A missing `de.json`, a file that is not one JSON object of texts, an integer-like key (JavaScript would move it to
 the front and change the order), or the same text in two files stops the start with exit code 2. The log line
 `files loaded` names the folder of the translations (`texts`) and the one of the pages' scripts and style sheets
 (`webroot`; `src/pages/assets.ts`: `ITEMLOGISTICS_NODE_WEBROOT`, else `../wwwroot` from the server file; in the repository also the scripts of the modules,
-`src/pages/module-scripts.ts`), and how many static files, files of the API page and of the
-guide, and time zones it found. `test/texts-used.test.ts` compares the texts in the code with the translations
+`src/pages/module-scripts.ts`), and how many static files, files of the API page and
+time zones it found. `test/texts-used.test.ts` compares the texts in the code with the translations
 and names the file a text belongs in.
 
 `/i18n/<code>.js` is the catalog as `window.I18N = <JSON>;`. The pages link it as `/i18n/de.js?v=<version>` and let browsers keep

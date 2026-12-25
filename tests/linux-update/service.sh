@@ -79,7 +79,7 @@ own_libraries() {
 # page of 17 MB, so that the memory at the end would be the size of that page and not what the server keeps.
 soak() {
   while [ "$(date +%s)" -lt "$1" ]; do
-    for p in / /Inventory /Reports '/Reports?handler=ExportCsv' /Clients /Terminal /UserGuide /guide/index.html /js/site.js; do
+    for p in / /Inventory /Reports '/Reports?handler=ExportCsv' /Clients /Terminal /UserGuide /js/site.js; do
       curl -s -o /dev/null -w '%{http_code}\n' -b "$JARS/admin" --max-time 30 "$URL$p" >>"/tmp/soak-$2"
     done
     r=$(API_OUT=/tmp/soak-api-$2 book "ctest-soak-$2")

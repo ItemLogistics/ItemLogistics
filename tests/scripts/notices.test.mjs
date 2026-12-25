@@ -159,7 +159,7 @@ test('the licence texts the entries refer to are there, complete', () => {
         assert.ok(Object.keys(TEXTS).some((heading) => heading.toLowerCase().replaceAll(' ', '-') === target), `${target}: its text is not checked`);
     }
     // Paths in the package and the file they come from
-    const from = [['node/LICENSE', null], ['node/api-docs/', 'server/api-docs/'], ['node/guide/', 'docs/'], ['wwwroot/', 'server/wwwroot/']];
+    const from = [['node/LICENSE', null], ['node/api-docs/', 'server/api-docs/'], ['wwwroot/', 'server/wwwroot/']];
     for (const [, path] of NOTICES.matchAll(/`((?:node|wwwroot)\/[^`]*LICENSE)`/g)) {
         const source = from.find(([start]) => path.startsWith(start));
         assert.ok(source !== undefined, path);

@@ -16,7 +16,6 @@ import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { loadApiDocs, serveApiDocs } from '../src/front/api-docs.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
-import { guideFolder, loadGuide } from '../src/modules/guide/files.ts';
 import { MODULES, type ModuleMap } from '../src/modules/registry.ts';
 import { TABS as REPORT_TABS } from '../src/modules/reports/tabs.ts';
 import { GET_HANDLERS } from '../src/modules/settings/handlers.ts';
@@ -97,10 +96,9 @@ async function matrix(t: { after(fn: () => void): void }) {
     const lines: string[] = [];
     const log = (level: string, msg: string, fields = {}): void => void lines.push(JSON.stringify({ level, msg, ...fields }));
     const access = dbAccess(file);
-    const guide = await loadGuide(guideFolder(fileURLToPath(new URL('../src', import.meta.url))), () => assert.fail('a file of the guide is missing'));
     const sessions = createSessionStore(file, { now: () => NOW });
     const notify = { file, second: 1_000, outbound: 'loopback', now: () => NOW, log } as const;
-    const app = createApp(KEY, texts, log, { assets, db: access, guide, zones: ZONES, now: () => NOW, sessions, notify });
+    const app = createApp(KEY, texts, log, { assets, db: access, zones: ZONES, now: () => NOW, sessions, notify });
     const token = sessions.start({ userId: 1, username: 'alex', persistent: false, replaces: [] });
     assert.ok(token !== null);
     const cookie = `inv_session=${token}`, secrets = secretsOf(token);
@@ -166,8 +164,8 @@ test('every page, tab and GET route with all modules on, all off, each alone off
                 if (res.status !== wanted) problems.push(`${at}: ${res.status} instead of ${wanted}`);
                 if (gone && (body !== '' || res.headers.get('content-type') !== null)) problems.push(`${at}: a 404 that is not empty`);
                 if (special?.body !== undefined && !body.includes(special.body)) problems.push(`${at}: ${body.slice(0, 80)}`);
-                // The guide and the API page are documents of their own, without a link into the app
-                if (res.status !== 200 || !isPage(res) || entry.extra === true || entry.pattern.startsWith('/guide/')) continue;
+                // The API page is a document of its own, without a link into the app
+                if (res.status !== 200 || !isPage(res) || entry.extra === true) continue;
                 seen.pages++;
                 for (const address of addressesIn(body)) {
                     seen.addresses++;

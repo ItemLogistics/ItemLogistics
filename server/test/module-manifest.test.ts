@@ -267,7 +267,7 @@ test('no page, no GET route and no log line holds a secret, for an admin and for
         if (path === '/api/mail/settings' && as === admin) assert.equal((JSON.parse(text) as { smtp: { passwordSet: boolean } }).smtp.passwordSet, true);
         return answer.status;
     };
-    const values: Record<string, string> = { id: '1', itemId: '1', kitCheckoutId: '1', code: 'de', requestId: 'x', sku: 'x', path: 'index.html' };
+    const values: Record<string, string> = { id: '1', itemId: '1', kitCheckoutId: '1', code: 'de', requestId: 'x', sku: 'x' };
     const queries: Record<string, readonly string[]> = {
         '/Settings': [...SETTINGS_TABS.map((tab) => `?tab=${tab.key}`), ...MODULES.map((m) => `?tab=modules&section=${m.key}`)],
         '/Reports': REPORT_TABS.map((tab) => `?tab=${tab.name}`), '/api/inventory/status': ['?sku=x'], '/api/scan': ['?code=x'],
@@ -284,8 +284,8 @@ test('no page, no GET route and no log line holds a secret, for an admin and for
             assert.ok(await ask(path + query, {}) < 500, path + query);
         }
     }
-    // Else a route was not reached, and this test says nothing about it. The server has no user guide here
-    assert.deepEqual(other, ['302 /language/de', '404 /guide/index.html', '404 /guide/index.html', '302 /Auth/Login', '302 /Auth/ForgotPassword',
+    // Else a route was not reached, and this test says nothing about it
+    assert.deepEqual(other, ['302 /language/de', '302 /Auth/Login', '302 /Auth/ForgotPassword',
         '302 /Auth/Setup', '400 /api/inventory/status', '400 /api/scan', '302 /Inventory/Edit']);
     assert.ok(!JSON.stringify(lines).includes(marker));
 });

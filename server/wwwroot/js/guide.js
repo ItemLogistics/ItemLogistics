@@ -19,9 +19,10 @@
         if (now) mark(now);
     }
     function mark(section) {
-        // The other language opens at the part the address names while it is in view, at the top without any
-        var place = hashPlace(), hash = place && section.contains(place) ? place.id : section === sections[0] ? '' : section.id;
-        language.hash = hash;
+        // The other language opens at the part the address names while it is in view. At the top too, as its link is only there:
+        // whoever scrolls up to it wants the same part, and the top only when the address names none
+        var first = section === sections[0], place = hashPlace(), within = place && place.closest('#guide-text section');
+        language.hash = within && (first || within === section) ? place.id : first ? '' : section.id;
         if (section === marked) return;
         marked = section;
         select.value = section.id;

@@ -78,9 +78,8 @@ const PATHS = [
     }).map(([name, sku]) => get(name, `/api/v1/consumables/by-sku/${sku}`, { as: ['apikey'] })),
     // Which route wins: a literal part before a value, a value before a catch-all
     ...Object.entries({
-        'guide': '/guide/index.html', 'guide-other-case': '/GUIDE/INDEX.html', 'guide-file': '/guide/theme.css', 'guide-prefix': '/guide',
-        'guide-dots': '/guide/../Reports', 'guide-double': '/guide//theme.css',
-        'guide-escaped-dots': '/guide/%2e%2e/theme.css', 'guide-internal': '/guide/..%2finternal%2fhealth',
+        // The page of the old user guide, an unknown address like any other (#200)
+        'guide': '/guide/index.html',
         'vendors-search': '/api/vendors/search?q=a', 'docs': '/api/docs', 'docs-slash': '/api/docs/', 'docs-other-case': '/API/Docs',
         'docs-index': '/api/docs/index.html',
         'docs-index-other-case': '/api/docs/INDEX.html', 'docs-script': '/api/docs/swagger-ui-bundle.js', 'docs-style': '/api/docs/swagger-ui.css',
@@ -97,7 +96,7 @@ const TARGETS = [
     ['v1', '/api/v1/consumables', ['GET']], ['v1-write', '/api/v1/consumables/1/consume', ['POST']], ['local', '/api/local/status', ['GET']],
     ['health', '/health', ['GET']], ['error', '/Error', ['GET']], ['docs', '/api/docs/index.html', ['GET']], ['openapi', '/api/docs/v1/openapi.json', ['GET']],
     ['manifest', '/manifest.webmanifest', ['GET']],
-    ['guide', '/guide/theme.css', ['GET']], ['file', '/css/site.css', ['GET']], ['unknown', '/nope', []], ['unknown-api', '/api/nope', []],
+    ['file', '/css/site.css', ['GET']], ['unknown', '/nope', []], ['unknown-api', '/api/nope', []],
     ['internal', '/internal/health', []],
     ['bad-id', '/api/vendors/x', []],
 ];
@@ -172,8 +171,7 @@ const SIGN_IN = [
     get('page-alias', '/reports/index?a=1', { as: ['anonymous', 'staff'] }),
     get('page-open', '/Public', { as: BOTH }), get('api', '/api/vendors/search?q=x', { as: BOTH }), get('api-of-some-roles', '/api/forecast?a=1', { as: EVERY }),
     get('api-of-admins', '/api/apikeys', { as: EVERY }),
-    get('api-other-case', '/API/forecast', { as: ['anonymous', 'viewer'] }), get('guide', '/guide/index.html?a=1', { as: ['anonymous'] }),
-    get('guide-file', '/guide/theme.css', { as: ['anonymous'] }),
+    get('api-other-case', '/API/forecast', { as: ['anonymous', 'viewer'] }),
     get('v1-without-key', '/api/v1/consumables', { as: ['viewer'] }),
     ...['/Account?a=1', '/api/vendors/search', '/Offline'].flatMap((target, i) => {
         const where = ['page', 'api', 'open'][i];
@@ -289,7 +287,7 @@ const SETUP = [
         'setup-below': '/Auth/SetupX', 'api': '/api/vendors', 'v1': '/api/v1/consumables',
         'health': '/health', 'health-node': '/health?node=1', 'health-slash': '/health/', 'error': '/Error', 'offline': '/Offline', 'offline-slash': '/Offline/',
         'offline-other-case': '/offline', 'manifest': '/manifest.webmanifest', 'terminal-manifest': '/terminal.webmanifest',
-        'i18n': '/i18n/xx.js', 'language': '/language/de?returnUrl=/x', 'guide': '/guide/theme.css', 'docs': '/api/docs', 'docs-index': '/api/docs/index.html',
+        'i18n': '/i18n/xx.js', 'language': '/language/de?returnUrl=/x', 'docs': '/api/docs', 'docs-index': '/api/docs/index.html',
         'openapi': '/api/docs/v1/openapi.json', 'local': '/api/local/status',
         'unknown': '/nope', 'unknown-api': '/api/nope', 'unknown-css': '/css/nope.css', 'unknown-css-prefix': '/cssx', 'unknown-js': '/js/nope.js',
         'unknown-lib': '/library', 'unknown-ico': '/a/b.ico', 'unknown-ico-upper': '/a.ICO', 'internal': '/internal/health', 'acme': '/.well-known/acme-challenge/x',

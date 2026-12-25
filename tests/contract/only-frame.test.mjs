@@ -113,6 +113,14 @@ test('a record of the list changes only as the list says, and its bodies and tho
     assert.deepEqual(now({ 'page|admin': { ...print('old1', 'b2'), status: 404 } }), ['l.json: page|admin: status changed']);
 });
 
+test('a record with another answer is accepted only with the very answer the list has', () => {
+    const is = { status: 404, headers: {}, body: '' }, was = { 'x|a': { status: 200, headers: { type: 'text/html' }, body: 'page' }, 'y|a': { status: 200, headers: {}, body: '' } };
+    const now = change => compareFile('h.json', JSON.stringify(was), JSON.stringify({ ...was, ...change }), new Map(), ENTRIES, NAMES, new Set(), [{ record: 'h.json: x|', by: 'answer', is }]);
+    assert.deepEqual(now({ 'x|a': is }), []);
+    assert.notDeepEqual(now({ 'x|a': { ...is, body: 'more' } }), []);
+    assert.deepEqual(now({ 'y|a': is }), ['h.json: y|a: status changed']);
+});
+
 test('a new file of records comes by the list only; the shells it names may be new', () => {
     const shells = Object.assign(new Map([['old1', new Set(['old1'])]]), { more: new Set() }), names = { ...NAMES, files: { lost: [], gained: ['off.json'] } };
     assert.deepEqual(compareFile('off.json', null, JSON.stringify({ a: print('new9') }), shells, ENTRIES, names), []);

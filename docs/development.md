@@ -26,7 +26,7 @@ linux/system/        system/ of the package: installer, units, admin and backup 
 linux/start/         the start script InventoryStore.App of the package, for updaters and units of older releases
 tools/               the offline signing tool for releases
 .forgejo/            CI workflows, build scripts and the files of the test server
-docs/                these documents, the pictures of the README, and the user guide with its styles, fonts and icons
+docs/                these documents, the mark as a file, and the pictures of the README
 ```
 
 ## Build and run

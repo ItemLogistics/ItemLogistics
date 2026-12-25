@@ -161,7 +161,7 @@ test('the colours stand in site.css: accents.css has ours in the others to choos
     for (const [, name] of all.matchAll(/var\((--il-[\w-]+)/g)) assert.ok(set.has(name), name);
 });
 
-test('contrast of the offline page and of the user guide, which have their own colours', () => {
+test('contrast of the offline page, which has its own colours', () => {
     const page = offlinePage(texts).toString();
     const buttons = [...page.matchAll(/--button: (#[0-9a-f]{6})/g)].map((m) => m[1]!);
     assert.equal(buttons.length, 3);
@@ -175,9 +175,6 @@ test('contrast of the offline page and of the user guide, which have their own c
             .map(([name, of]) => [name, theme.get(`--il-${of}`)]));
     }
     assert.deepEqual([...page.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((m) => m[0]).filter((c) => c !== '#fff' && !sets.some((set) => [...set.values()].includes(c))), []);
-    const guide = block(source('docs/site.css'), ':root');
-    for (const name of ['--mk-primary', '--mk-primary-hover', '--mk-navy', '--mk-text']) atLeast(TEXT, name, guide.get(name), ['#ffffff', guide.get('--mk-tint')!, '#e9f0f1']);
-    atLeast(SHAPE, '--mk-primary-bright', guide.get('--mk-primary-bright'), ['#ffffff', guide.get('--mk-tint')!]);
 });
 
 test('the pages before the sign-in and those with one message: one sheet, one heading, one main button, the cat only where it is at home', () => {
@@ -216,7 +213,7 @@ const READ = new Set(['.ts', '.js', '.json', '.css', '.html', '.md', '.svg']);
 function files(folder: string): string[] {
     return readdirSync(join(ROOT, folder), { withFileTypes: true }).flatMap((e) => {
         const path = join(folder, e.name);
-        // Bootstrap, Font Awesome and the other libraries, and the parts of the API page we do not write
+        // Bootstrap and the other libraries, and the parts of the API page we do not write
         if (e.isDirectory()) return e.name === 'lib' || e.name === 'fonts' ? [] : files(path);
         return READ.has(extname(e.name)) && !e.name.startsWith('swagger-ui') ? [path] : [];
     });
@@ -226,13 +223,12 @@ const SOURCES = ['server/src', 'server/texts', 'server/wwwroot', 'server/api-doc
 
 test('the old blue is gone; where a colour is chosen for a category, a tag or a person, it is one of many', () => {
     const PALETTES = /#0d6efd'?,\s*'#(?:198754|6610f2)'/;
-    const left = SOURCES.filter(({ path }) => path !== 'docs/theme.css').flatMap(({ path, lines }) => lines
+    const left = SOURCES.flatMap(({ path, lines }) => lines
         .filter((line) => /#(?:2563eb|1d4ed8|0d6efd|0b5ed7|0a58ca|86b7fe)\b|\b13, ?110, ?253\b/i.test(line) && !PALETTES.test(line)).map((line) => `${path}: ${line.trim().slice(0, 120)}`));
-    // The state "Out" of an item in the user guide is light blue
-    assert.deepEqual(left, ['docs/user-guide.html: .badge-blue   { background: #dbeafe; color: #1d4ed8; }']);
+    assert.deepEqual(left, []);
 });
 
-test('nobody reads the old name of the app: it is left in technical names and in the credit to the original project', () => {
+test('nobody reads the old name of the app: it is left in technical names', () => {
     const TECHNICAL = [
         /InventoryStore\.App\b/g, // the start script of the package
         /InventoryStore\/1\.0\b/g, // the User-Agent
@@ -246,16 +242,12 @@ test('nobody reads the old name of the app: it is left in technical names and in
         /\binventorystore\b(?!\.(?!service\b|log\b|timer\b)\w)/g,
         /InventoryStore\.Infrastructure\/Data\/DatabaseInitializer\.cs/g, // where the first migration comes from
     ];
-    const CREDIT = [
-        'docs/user-guide.html: <li><a href="https://github.com/JTCozart/inventory-store">Inventory Store</a></li>',
-        'docs/user-guide.html: <span>&copy; <span id="year">2026</span> Inventory Store. Designed and built by <a href="https://cozartconsulting.com/">Cozart Consulting</a>, Knoxville, TN.</span>',
-    ];
     const old = (line: string): boolean => /inventory[ -]store|InventoryStore/i.test(TECHNICAL.reduce((text, name) => text.replace(name, ''), line));
     for (const line of ['<link rel="canonical" href="https://inventorystore.app/user-guide.html" />', 'https://www.inventorystore.app', 'help@inventorystore.app.']) assert.ok(old(line), line);
     const found = SOURCES.flatMap(({ path, lines }) => lines
         .filter(old)
         .map((line) => `${path}: ${line.trim()}`));
-    assert.deepEqual(found, CREDIT);
+    assert.deepEqual(found, []);
     // The name is one word everywhere, and a German compound has a hyphen
     for (const [key, value] of texts.catalog('de')!) {
         assert.doesNotMatch(`${key} ${value}`, /Item[ -]Logistics|Itemlogistics/);

@@ -70,7 +70,7 @@ test('an address without a page: the page in the frame, in the visitor\'s langua
 
 test('what counts as opened in the browser', async (t) => {
     const { open } = await server(t);
-    for (const path of ['/no/such/', '/nope.html', '/nope.HTM', '/apis', '/Reports/Nope', '/no?handler=Nope', '/no?x=/a.png', '/internal/not-found', '/internal/not-found/reports'])
+    for (const path of ['/no/such/', '/nope.html', '/nope.HTM', '/apis', '/Reports/Nope', '/no?handler=Nope', '/no?x=/a.png', '/guide/index.html', '/internal/not-found', '/internal/not-found/reports'])
         await isPage(await open(path), path);
     for (const headers of [{ Accept: 'TEXT/HTML' }, { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' },
         { 'Sec-Fetch-Mode': 'navigate', 'Service-Worker-Navigation-Preload': 'true' },
@@ -82,7 +82,7 @@ test('what counts as opened in the browser', async (t) => {
         { Purpose: 'prefetch' }, { 'X-Moz': 'prefetch' }] as Record<string, string>[])
         await plain(await open('/nope', headers), JSON.stringify(headers));
     for (const path of ['/api/nope', '/API/nope', '/%61pi/nope', '/api', '/nope.css', '/nope.js?v=1', '/css/nope.PNG', '/nope.csv', '/no?handler=ExportCsv',
-        '/no?a=1&HANDLER=downloadBackup', '/i18n/xx.js', '/guide/nope'])
+        '/no?a=1&HANDLER=downloadBackup', '/i18n/xx.js'])
         await plain(await open(path), path);
     // Another method keeps its answer: 404 without a page, and 405 where only a POST is known
     for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS']) assert.deepEqual(await open('/nope', {}, method).then(async (r) => [r.status, await r.text()]), [404, ''], method);

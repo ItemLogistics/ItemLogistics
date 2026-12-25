@@ -75,13 +75,12 @@ export function serverTests(entry: string, texts: string): void {
         await stop(server);
     });
 
-    test('finds its files without being told: the translations, the scripts of the pages, the guide, the zones', async (t) => {
+    test('finds its files without being told: the translations, the scripts of the pages, the zones', async (t) => {
         const { server, base } = await run(t);
         await server.ready;
         const loaded = server.lines().find((l) => l['msg'] === 'files loaded')!;
         assert.equal(loaded['texts'], texts);
         assert.match(String(loaded['webroot']), /wwwroot$/);
-        assert.equal(loaded['guide'], 12);
         for (const [what, least] of [['zones', 400], ['docs', 1], ['statics', 50]] as const) assert.ok(Number(loaded[what]) >= least, `${what}: ${String(loaded[what])}`);
         assert.match(await (await fetch(`${base}/i18n/de.js`)).text(), /^window\.I18N = \{"/);
         // No account yet: every page goes to the setup

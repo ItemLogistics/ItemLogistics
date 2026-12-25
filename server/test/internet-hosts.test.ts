@@ -1,7 +1,7 @@
 // Nothing goes online that the card "Connections to the internet" (Settings > General, modules/settings/internet-list.ts) does
 // not show (#65 steps 7f, 11f and 15e). It gets the rows of the modules from their manifests:
-// - every address of another server in the source, in the scripts, styles and pages of wwwroot and in the user guide is
-//   one of CONNECTIONS, those of the manifests and of the rows written in the card, or of ONLY_MENTIONED: a host needs a dot, digits and dots alone are local;
+// - every address of another server in the source, in the scripts, styles and pages of wwwroot is one
+//   of CONNECTIONS, those of the manifests and of the rows written in the card, or of ONLY_MENTIONED: a host needs a dot, digits and dots alone are local;
 // - every file of server/src that can open a connection is named in CALLS with its row of the card, or with why it
 //   needs none. Whoever adds one adds it there and, if it leaves this computer, to the card. A file is found by what it
 //   imports (Node's network modules, node:child_process, as a program can go online too, and the senders of SENDERS)
@@ -14,13 +14,14 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
 import { SERVICES } from '../src/lib/outbound/get.ts';
+import { userGuidePage } from '../src/modules/guide/page.ts';
 import { MODULES } from '../src/modules/registry.ts';
+import { context, texts } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 const SRC = join(ROOT, 'server/src');
 const WEBROOT = join(ROOT, 'server/wwwroot');
-const DOCS = join(ROOT, 'docs');
 const ADDRESS = /\b(?:https?|wss?):\/\/([a-zA-Z0-9.-]+[a-zA-Z0-9])/g;
 const isLocal = (host: string): boolean => /^[\d.]+$/.test(host);
 
@@ -183,11 +184,12 @@ test('no page of the server and no script, style or page of wwwroot or of a modu
     assert.deepEqual([...pages, ...ownWeb()].flatMap((file) => [...readFileSync(file, 'utf8').matchAll(LOADING)].map((m) => `${relative(ROOT, file)}: ${m[0]}`)), []);
 });
 
-// It is written for the website, and the app shows it, too. Only its pictures are left out there.
-test('neither does the user guide', () => {
-    for (const name of ['user-guide.html', 'theme.css', 'site.css']) {
-        const text = readFileSync(join(DOCS, name), 'utf8').replace(/<img\b[^>]*>/g, '');
-        assert.deepEqual([...text.matchAll(LOADING)].map((m) => m[0]), [], name);
+// As the browser gets it: an address its text puts together shows only there. The sample code for the public page is no load.
+test('neither does the user guide, in both languages', () => {
+    for (const lang of ['en', 'de']) {
+        const page = userGuidePage(context({ user: {}, lang }), { texts, version: '1.2.3' }).toString();
+        assert.ok(page.includes(`<article id="guide-text" class="page-content" lang="${lang}">`) && page.includes('id="public-view"'), lang);
+        assert.deepEqual([...page.matchAll(LOADING)].map((m) => m[0]), [], lang);
     }
 });
 

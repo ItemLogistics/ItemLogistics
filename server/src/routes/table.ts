@@ -3,9 +3,9 @@
 // tests/contract/routes.json, which is committed; test/routes-table.test.ts and the CI compare the two, and check that every
 // entry has a route in the app and that every route of the app is here. The static files are not in it.
 //
-// A pattern is written with literals, parameters {name} or {name:int}, and the catch-alls /guide/{**path} and
-// /api/docs/{**file}. Roles: null for everybody, '*' for any signed-in visitor, else role names separated by commas. The
-// routes check the role again (lib/guard.ts). `module` is the one place that says which module switches a route off: the app
+// A pattern is written with literals, parameters {name} or {name:int}, and one catch-all, /api/docs/{**file}, which the front
+// answers itself. Roles: null for everybody, '*' for any signed-in visitor, else role names separated by commas. The routes
+// check the role again (lib/guard.ts). `module` is the one place that says which module switches a route off: the app
 // asks it before the route runs (lib/module-guard.ts), and the page "not found" names that module (front/not-found.ts).
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -116,12 +116,9 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/inventory/locations/move', roles: 'Admin,Manager,Staff' },
     { method: 'POST', pattern: '/api/scan/move', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/scan/move/{requestId}', roles: SIGNED_IN },
-    // The user guide page, its files and the offline page (step 8f). /guide/{**path} is the one catch-all
-    // (front/match.ts): the app looks its value up in a fixed list (modules/guide)
+    // The user guide and the offline page (step 8f)
     { method: 'GET', pattern: '/UserGuide', roles: SIGNED_IN, page: true, aliases: ['/UserGuide/Index'] },
     { method: 'GET', pattern: '/Offline', roles: null, page: true },
-    { method: 'GET', pattern: '/guide/index.html', roles: SIGNED_IN },
-    { method: 'GET', pattern: '/guide/{**path}', roles: SIGNED_IN },
     // The dashboard and the public stock page, read only (step 8g)
     { method: 'GET', pattern: '/', roles: SIGNED_IN, page: true, aliases: ['/Index'] },
     { method: 'GET', pattern: '/Public', roles: null, page: true, aliases: ['/Public/Index'] },

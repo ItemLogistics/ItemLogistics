@@ -41,12 +41,11 @@ each as one whole page (`fingerprints.mjs`, `whole: true`).
 A change of a page changes its records. Such an answer gets an entry in `tests/contract/changes.mjs` and is recorded again in the
 same change; every other record stays equal.
 
-## One catch-all, and why no other
+## No catch-all
 
-The parameters of a pattern are `{name}` or `{name:int}`. The one catch-all of the app is `/guide/{**path}`: its value is looked
-up in the fixed list of the guide's 12 files (`src/modules/guide/files.ts`), read once at start, never as a path on the disk.
-`test/routes-table.test.ts` refuses any other: a catch-all takes paths nobody listed, so each one would need such a fixed list
-before it is safe. A page with a free part in its address takes a `{name}` parameter and checks the value itself.
+The parameters of a pattern are `{name}` or `{name:int}`. The app has no catch-all, and `test/routes-table.test.ts` refuses one: it
+takes paths nobody listed, so it would need a fixed list to look its value up in, as the front has for the files of the API page
+(`src/front/api-docs.ts`). A page with a free part in its address takes a `{name}` parameter and checks the value itself.
 
 ## What is measured and checked by hand
 

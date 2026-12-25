@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the node/ folder that ships beside the app (#65 step 3): the pinned Node program, its license, the bundle of
-# server/, the translations and the user guide. package-linux.sh (the Linux package) uses it.
+# server/ and the translations. package-linux.sh (the Linux package) uses it.
 #
 #   sh .forgejo/scripts/node-folder.sh <dir> linux-x64          run from the repository's top folder
 #
@@ -10,7 +10,6 @@
 #   server.mjs          the bundle of server/ (npm run build)
 #   update.mjs          the updater that runs as root (server/src/update, no third-party code; docs/offline-updates.md 8.1)
 #   texts/<code>.json   the translations of this same commit; those of single modules are in server.mjs
-#   guide/              the user guide's files under their docs/ names (server/src/modules/guide/copy.ts, #65 step 8f)
 #   api-docs/           the page of the Public API's document, server/api-docs/ as it is (#65 step 12c)
 #   zones.json          the time zones a site can choose, server/data/zones.json as it is (#65 step 12g)
 # TEST_UPDATE_KEYS="test-<name>:<base64 public key> ..." makes a test build whose updater also trusts these test keys
@@ -61,9 +60,6 @@ mkdir -p "$dir/texts"
 cp "$source" "$dir/$program"
 cp "$node_dir/LICENSE" "$tmp/server/dist/server.mjs" "$tmp/server/dist/update.mjs" "$dir/"
 cp server/texts/*.json "$dir/texts/"
-# Exactly the listed files, with the pinned Node (types stripped, no build step); it refuses a link, a dotfile or a
-# missing file, which stops the build
-"$node_dir/bin/node" "$tmp/server/src/modules/guide/copy.ts" docs "$dir/guide" >&2
 cp -R server/api-docs "$dir/api-docs"
 cp server/data/zones.json "$dir/zones.json"
 
@@ -72,11 +68,6 @@ cmp -s "$dir/$program" "$source" || fail "$dir/$program is not the pinned Node"
 # The bundle is one file of some hundred KB; a few bytes or many MB mean the build went wrong.
 bundle_size=$(wc -c <"$dir/server.mjs")
 [ "$bundle_size" -ge 10000 ] && [ "$bundle_size" -le 5000000 ] || fail "$dir/server.mjs has $bundle_size bytes"
-# The guide: its 12 files, about 0.6 MB
-guide_files=$(find "$dir/guide" -type f | wc -l)
-guide_size=$(find "$dir/guide" -type f -exec cat {} + | wc -c)
-[ "$guide_files" -eq 12 ] && [ "$guide_size" -ge 100000 ] && [ "$guide_size" -le 5000000 ] \
-  || fail "$dir/guide has $guide_files files of $guide_size bytes"
 # The updater runs as root and is bundled from Node's own modules and server/src/update only (esbuild marks every
 # bundled file with a comment line naming its path). It runs with an empty environment, as the wrappers start it.
 grep -q 'node_modules' "$dir/update.mjs" && fail "$dir/update.mjs carries third-party code"
@@ -85,4 +76,4 @@ if [ -n "$test_keys" ]; then
   printf '%s\n' "$keys" | grep -q '"slot":"test"' || fail "$dir/update.mjs lacks the test keys"
   echo "[node-folder] TEST BUILD: update.mjs trusts the test keys of TEST_UPDATE_KEYS; never release it" >&2
 fi
-echo "[node-folder] $dir: Node v$node_version ($target) as $program, server.mjs ($bundle_size bytes), update.mjs, texts, guide ($guide_size bytes), api-docs, zones.json" >&2
+echo "[node-folder] $dir: Node v$node_version ($target) as $program, server.mjs ($bundle_size bytes), update.mjs, texts, api-docs, zones.json" >&2

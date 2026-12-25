@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import type { DbAccess } from '../lib/db-access.ts';
-import { readListed } from '../modules/guide/files.ts';
+import { readListed } from '../lib/listed-file.ts';
 import { isOn } from '../modules/registry.ts';
 import type { Step } from './pipeline.ts';
 import { etagOf, namesEtag, pathParts } from './static.ts';
