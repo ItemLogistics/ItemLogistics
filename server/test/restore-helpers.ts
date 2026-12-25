@@ -68,7 +68,7 @@ export const BEFORE_MIGRATOR = `${NO_SEARCH} DROP TABLE SchemaMigrations; DROP T
     DROP TABLE Notifications; DROP TABLE LookupCache; DROP TABLE CheckRecords; DROP TABLE CheckPlaces; DROP INDEX IF EXISTS IX_ActivityLogs_Timestamp;
     DROP INDEX IX_CheckoutRecords_InstalledInUnitId; DROP INDEX IX_CheckoutRecords_InstalledInClientMachineId;
     ALTER TABLE CheckoutRecords DROP COLUMN InstalledInUnitId; ALTER TABLE CheckoutRecords DROP COLUMN InstalledInClientMachineId;
-    ALTER TABLE CheckoutRecords DROP COLUMN ComesBack; DROP TABLE ClientMachines;
+    ALTER TABLE CheckoutRecords DROP COLUMN ComesBack; ALTER TABLE CheckoutRecords DROP COLUMN InstalledForClientId; DROP TABLE ClientMachines;
     DROP INDEX IX_CheckoutRecords_UnitId; DROP INDEX IX_CheckoutRecords_UnitId_Open; ALTER TABLE CheckoutRecords DROP COLUMN UnitId; DROP TABLE ItemUnits;
     DROP TABLE AuditCuts; DROP TABLE AuditValues; DROP TABLE AuditEntries;
     ALTER TABLE Users DROP COLUMN AccentColor;

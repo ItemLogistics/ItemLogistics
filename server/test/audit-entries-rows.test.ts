@@ -46,7 +46,7 @@ test('the keys, the columns of the log and the Ids of other rows are those of th
             assert.deepEqual(keyOf(table), key.map((c) => String(c['name'])), table);
             // A new Id gets the name of its row, unless somebody says here that it is stored without: a client, its machine, an account, a checkout
             const ids = Object.keys(listed.columns).filter((column) => /Id$/.test(column) && typeof listed.columns[column] === 'object' && !(column in NAMED));
-            assert.deepEqual(ids.filter((column) => !['ClientId', 'CreatedByUserId', 'InstalledInClientMachineId', 'KitCheckoutId', 'UserId'].includes(column)), [], table);
+            assert.deepEqual(ids.filter((column) => !['ClientId', 'CreatedByUserId', 'InstalledForClientId', 'InstalledInClientMachineId', 'KitCheckoutId', 'UserId'].includes(column)), [], table);
         }
     });
 });

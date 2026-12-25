@@ -27,6 +27,8 @@ export interface RecordRow {
     readonly installedIn: MachineRef | null;
     /** Whether they come back from a machine that is with a client; null: nobody was asked. */
     readonly comesBack: boolean | null;
+    /** The client by Id for whom it was said that they come back; null: it was not, or nobody knows. */
+    readonly installedFor: number | null;
 }
 
 export interface RecordUnit {
@@ -43,7 +45,7 @@ export interface MachineRef {
 /** The columns recordRow reads, for a SELECT from "CheckoutRecords" AS "r". */
 export const RECORD_COLUMNS = '"r"."Id", "r"."InventoryItemId", "r"."CheckedOutBy", "r"."Quantity", "r"."CheckedOutAt", "r"."CheckedInAt", '
     + '"r"."IsLost", "r"."Notes", "r"."ClientId", "r"."JobNumber", "r"."WrittenOffAt", "r"."WrittenOffBy", "r"."KitCheckoutId", "r"."UnitId", '
-    + '"r"."InstalledInUnitId", "r"."InstalledInClientMachineId", "r"."ComesBack", '
+    + '"r"."InstalledInUnitId", "r"."InstalledInClientMachineId", "r"."ComesBack", "r"."InstalledForClientId", '
     + '(SELECT "u"."SerialNumber" FROM "ItemUnits" AS "u" WHERE "u"."Id" = "r"."UnitId") AS "SerialNumber"';
 
 /** A TEXT column that may be NULL. */
@@ -77,6 +79,7 @@ export function recordRow(r: Row): RecordRow {
         kitCheckoutId: intOrNull(r['KitCheckoutId'], 'KitCheckoutId'),
         unit: r['SerialNumber'] === null ? null : { id: int32(r['UnitId'], 'UnitId'), serialNumber: String(r['SerialNumber']) },
         installedIn: linkOf(r), comesBack: r['ComesBack'] === null ? null : flag(r['ComesBack']),
+        installedFor: intOrNull(r['InstalledForClientId'], 'InstalledForClientId'),
     };
 }
 

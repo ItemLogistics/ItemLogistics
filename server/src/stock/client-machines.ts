@@ -7,7 +7,8 @@ import { clientById, type ClientRow } from './borrower.ts';
 import { Refused, type StockChange } from './change.ts';
 import { codeForms } from './code-forms.ts';
 import { refuseFilled } from './install.ts';
-import { clientMachineById, machinesOfClient, type ClientMachine } from './machines.ts';
+import { answersIn, answersOf, clientMachineById, machinesOfClient, type ClientMachine } from './machines.ts';
+import { endAnswer } from './record-rows.ts';
 import { serialText } from './unit-edit.ts';
 import { serialKey } from './units.ts';
 
@@ -57,12 +58,22 @@ export function addClientMachine(change: StockChange, input: MachineInput): Clie
     return machine;
 }
 
-/** Another name, number or client. Its parts stay in it, so they are with that client from now on. */
+/**
+ * Another name, number or client. Its parts stay in it, so they are with that client from now on. Nobody books them, so what is said of
+ * them stays the same: an answer that counts goes along to the new client, at any depth. One that was over, as the machine came to another
+ * client than the one it was given for, ends for good, or it would count again once that one gets the machine.
+ */
 export function changeClientMachine(change: StockChange, id: number, input: MachineInput): ClientMachine {
     const before = machineOr(change, id), { client, name, number } = checked(change, input, id);
     if (before.name === name && before.number === number && before.client?.id === client.id) return before;
+    const answers = before.client?.id === client.id ? [] : answersIn(change.db, before.ref);
+    const along = new Set(answers.length === 0 ? [] : answersOf(change.db, before).map((record) => record.id));
     run(change.db, 'UPDATE "ClientMachines" SET "ClientId" = ?, "Name" = ?, "Number" = ?, "NumberKey" = ? WHERE "Id" = ?',
         int(client.id), name, number, serialKey(number), int(id));
+    for (const { id: record, installedFor } of answers) {
+        if (along.has(record)) run(change.db, 'UPDATE "CheckoutRecords" SET "InstalledForClientId" = ? WHERE "Id" = ?', int(client.id), int(record));
+        else if (installedFor !== null) endAnswer(change, record);
+    }
     const machine = machineOr(change, id);
     log(change, MACHINE_LOG.changed, id, `Changed machine '${before.text}' ${ofClient(before.client?.name)} to '${machine.text}' ${ofClient(client.displayName)}`);
     return machine;

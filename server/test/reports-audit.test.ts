@@ -417,6 +417,10 @@ test('a change of one piece says which one as the entry has it, and a quantity w
     assert.deepEqual(await said('ItemUnits', 3, { LocationId: { id: 2, name: 'Shelf B' } }, { LocationId: null }, 'en', { odd: 1 }), ['One piece, Location: Shelf B removed']);
     assert.deepEqual(await said('ItemUnits', 3, { LocationId: null }, { LocationId: { id: 2, name: 'Shelf B' } }, 'de'), ['Ein Stück, Lagerort: auf Shelf B gesetzt']);
     assert.deepEqual(await said('CheckoutRecords', 6, { Quantity: 3 }, { Quantity: 2 }), ['Quantity of the checkout: 3 → 2']);
+    // An answer that a part in a machine comes back names its client (#11)
+    seed.add('Clients', { Id: 4, FirstName: 'Nadia', LastName: 'Roth' });
+    assert.deepEqual(await said('CheckoutRecords', 6, undefined, { ComesBack: 1, InstalledForClientId: 4 }), ['Comes back: yes', 'Comes back from: Nadia Roth']);
+    assert.deepEqual(await said('CheckoutRecords', 6, { ComesBack: 1, InstalledForClientId: 4 }, { ComesBack: 0, InstalledForClientId: null }, 'de'), ['Kommt zurück: ja → nein', 'Kommt zurück von: Nadia Roth entfernt']);
     // The line itself has the number
     assert.deepEqual(await said('ItemUnits', 3, { SerialNumber: 'D-1' }, { SerialNumber: 'D-3' }), ['Serial number: D-1 → D-3']);
     assert.deepEqual(await said('MaintenanceVisits', 1, undefined, { Quantity: 2 }, 'de'), ['Menge in Wartung: 2']);

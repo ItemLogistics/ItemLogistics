@@ -404,7 +404,7 @@ const into = (itemId: number, installedIn: MachineRef, checkedOutBy: string, qua
     c.log('CheckOut', itemId, 'in');
     return insertRecord(c, {
         itemId, checkedOutBy, quantity, checkedOutAt: c.at, checkedInAt: null, isLost: false, notes: null, clientId: null, jobNumber: null,
-        writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit: null, installedIn, comesBack: installedIn.kind === 'client' ? true : null,
+        writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit: null, installedIn, comesBack: installedIn.kind === 'client' ? true : null, installedFor: installedIn.kind === 'client' ? 3 : null,
     });
 };
 const MACHINE = "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (5, 3, 'PC of Geheim', 'p-1', 'P-1', 'x')";
@@ -422,7 +422,7 @@ test("a part names its machine, a client's by its Id only, which is a thing of i
     const own = only(await f.booked(into(ram, { kind: 'own', id: 8 }, 'Laptop (S/N SN-8)'))), theirs = only(await f.booked((c) => part = into(ram, { kind: 'client', id: 5 }, 'PC of Geheim (S/N p-1)', 3)(c)));
     const [mine, his] = [own, theirs].map((entry) => rowsOf(entry, 'CheckoutRecords')[0]!.new!) as [Values, Values];
     assert.deepEqual([own.entityId, mine['InstalledInUnitId'], mine['CheckedOutBy']], [ram, { id: 8, name: 'SN-8' }, 'Laptop (S/N SN-8)']);
-    assert.deepEqual([theirs.entityId, his['InstalledInClientMachineId'], his['ComesBack'], his['CheckedOutBy']], [ram, 5, 1, undefined]);
+    assert.deepEqual([theirs.entityId, his['InstalledInClientMachineId'], his['ComesBack'], his['InstalledForClientId'], his['CheckedOutBy']], [ram, 5, 1, 3, undefined]);
     // The text is in a copy, too, and in what is deleted with the item
     const later = await f.booked((c) => splitOff(c, part, 1));
     for (const id of [1, 2, 3]) later.push(...await f.booked((c) => checkIn(c, id, null)));

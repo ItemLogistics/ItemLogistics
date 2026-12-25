@@ -17,6 +17,7 @@ import { m0014 } from './m0014-location-parent.ts';
 import { m0015 } from './m0015-search.ts';
 import { m0016 } from './m0016-installed-parts.ts';
 import { m0017 } from './m0017-audit-erased.ts';
+import { m0018 } from './m0018-installed-for.ts';
 import type { Migration } from './types.ts';
 
-export const MIGRATIONS: readonly Migration[] = [m0001, m0002, m0003, m0004, m0005, m0006, m0007, m0008, m0009, m0010, m0011, m0012, m0013, m0014, m0015, m0016, m0017];
+export const MIGRATIONS: readonly Migration[] = [m0001, m0002, m0003, m0004, m0005, m0006, m0007, m0008, m0009, m0010, m0011, m0012, m0013, m0014, m0015, m0016, m0017, m0018];

@@ -243,6 +243,7 @@
   "Close": "Schließen",
   "Color": "Farbe",
   "Comes back": "Kommt zurück",
+  "Comes back from": "Kommt zurück von",
   "Comes from {0}": "Kommt von {0}",
   "Compare the fingerprint on the device with the one here before trusting it.": "Den Fingerabdruck auf dem Gerät mit dem hier vergleichen, bevor dem Zertifikat vertraut wird.",
   "Compressed Gas": "Gas unter Druck",

@@ -5,7 +5,8 @@ import { get, int, run } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
 import { refuseFilled } from './install.ts';
 import { KIT } from './items.ts';
-import { checkedOutOf } from './machines.ts';
+import { checkedOutOf, overAtHome } from './machines.ts';
+import { endAnswer } from './record-rows.ts';
 import { itemOr, itemPayload } from './records.ts';
 import { unitsOf } from './units.ts';
 
@@ -48,11 +49,17 @@ export function deleteItem(change: StockChange, id: number): void {
     if (installed > 1) throw new Refused(change.t('This item cannot be deleted: {0} pieces are installed in machines. Take them out first.', installed));
     for (const piece of unitsOf(db, id)) refuseFilled(change, { kind: 'own', id: piece.id });
     run(db, `UPDATE "CheckoutRecords" SET "KitCheckoutId" = NULL WHERE "KitCheckoutId" IN (${ITS_CHECKOUTS})`, int(id));
+    // That another machine was at home in one of its pieces is forgotten with it: an answer that is over by that says so itself from now on
+    const over = get(db, `SELECT 1 FROM "CheckoutRecords" WHERE "InstalledInUnitId" IN (SELECT "Id" FROM "ItemUnits" WHERE "InventoryItemId" = ?)`, int(id)) === undefined ? new Set<number>() : overAtHome(db);
     // What was once installed in one of its pieces keeps the text of it
     run(db, `UPDATE "CheckoutRecords" SET "InstalledInUnitId" = NULL WHERE "InstalledInUnitId" IN (SELECT "Id" FROM "ItemUnits" WHERE "InventoryItemId" = ?)
         AND "InventoryItemId" <> ?`, int(id), int(id));
     for (const [table, rows] of Object.entries(ITEM_TABLES)) run(db, `DELETE FROM "${table}" WHERE ${rows}`, int(id));
     run(db, 'DELETE FROM "InventoryItems" WHERE "Id" = ?', int(id));
+    if (over.size > 0) {
+        const still = overAtHome(db);
+        for (const record of over) if (!still.has(record)) endAnswer(change, record);
+    }
     change.log('Deleted', id, `Deleted item '${item.name}'`);
     change.event('item.deleted', { item: itemPayload(item), actor: change.actor.username });
 }

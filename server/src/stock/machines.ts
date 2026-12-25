@@ -56,7 +56,7 @@ export interface Whereabouts {
     readonly client: MachineClient | null;
     /** Its shelf while it is free, the check place while it is in check */
     readonly location: string | null;
-    /** While it is out: since when, as stored: the loan. In another machine that is with a client: since when it is with that one without a break (withSince). Null for a client's machine itself. */
+    /** While it is out: since when, as stored: the loan. In another machine that is with a client: since when it was not at home (awaySince). Null for a client's machine itself. */
     readonly since: string | null;
 }
 
@@ -116,7 +116,7 @@ export const machineText = (db: Db, { installedIn, checkedOutBy }: Pick<RecordRo
     (installedIn === null ? null : machineOf(db, installedIn)?.text ?? checkedOutBy);
 
 /** Whether a machine is with a client, by its whereabouts: a client's machine always, also when that client is gone. */
-const withClient = ({ chain, client }: Whereabouts): boolean => client !== null || chain.at(-1)?.ref.kind === 'client';
+export const withClient = ({ chain, client }: Whereabouts): boolean => client !== null || chain.at(-1)?.ref.kind === 'client';
 
 type Standing = Omit<Whereabouts, 'chain'>;
 /** A numbered piece, where it is by its own record, and the machine it is in. */
@@ -165,50 +165,55 @@ const ownMachines = (db: Db, start: string, which: string, ...values: readonly b
             }];
         }));
 
-/** From when a piece was on one record, for whom, and in which machine. */
+/** A time on one record: from when, in which machine, and whether that was at home, in check. */
 interface Stay {
     readonly from: string;
-    readonly client: number | null;
     readonly next: MachineRef | null;
+    readonly home: boolean;
 }
 type ClientMachines = (id: number) => ClientMachine | null | undefined;
-type StayAt = (unitId: number, at: bigint) => Stay | undefined;
+type StayAt = (unitId: number, at: string | null) => Stay | null | undefined;
 
-/** The records of numbered pieces, each piece read once: the one it was on just before a moment. */
+/**
+ * The records of numbered pieces, each piece read once: the one it was on just before a moment, null: now. undefined: it was on none, null:
+ * the piece is gone. What is lost is where it was last, and so was what was written off, until then: its number can be entered again. That its
+ * machine or its client is gone by now says nothing.
+ */
 function staysBefore(db: Db): StayAt {
-    const known = new Map<number, readonly (Stay & { readonly start: bigint; readonly end: bigint | null })[]>();
+    const known = new Map<number, readonly (Stay & { readonly start: bigint; readonly end: bigint | null })[] | null>();
+    const read = (unitId: number) => (get(db, 'SELECT 1 FROM "ItemUnits" WHERE "Id" = ?', int(unitId)) === undefined ? null
+        : all(db, `SELECT "i".*, EXISTS (SELECT 1 FROM "CheckRecords" AS "m" WHERE "m"."CheckoutRecordId" = "i"."Id") AS "InCheck" FROM "CheckoutRecords" AS "i" WHERE "i"."UnitId" = ?`, int(unitId)).map((r) => ({
+            from: String(r['CheckedOutAt']), next: linkOf(r), home: flag(r['InCheck']), start: efTicks(r['CheckedOutAt']),
+            end: r['CheckedInAt'] === null || flag(r['IsLost']) ? null : efTicks(r['WrittenOffAt'] ?? r['CheckedInAt']),
+        })));
     return (unitId, at) => {
-        const stays = known.get(unitId) ?? all(db, `SELECT "r"."CheckedOutAt", "r"."CheckedInAt", "r"."ClientId", "r"."InstalledInUnitId", "r"."InstalledInClientMachineId"
-            FROM "CheckoutRecords" AS "r" WHERE "r"."UnitId" = ? AND "r"."IsLost" = 0`, int(unitId)).map((r) => ({
-            from: String(r['CheckedOutAt']), client: intOrNull(r['ClientId'], 'ClientId'), next: linkOf(r), start: efTicks(r['CheckedOutAt']), end: r['CheckedInAt'] === null ? null : efTicks(r['CheckedInAt']),
-        }));
-        known.set(unitId, stays);
-        return stays.find(({ start, end }) => start < at && (end === null || end >= at));
+        if (!known.has(unitId)) known.set(unitId, read(unitId));
+        const then = at === null ? null : efTicks(at), stays = known.get(unitId)!;
+        return stays && stays.find(({ start, end }) => (then === null ? end === null : start < then && (end === null || end >= then)));
     };
 }
 
 /**
- * Since when a machine is with the client who has the last one of its chain, without a break. Moved from one machine of theirs into
- * another, or from their loan into one, it was never away: the new record begins in the moment the old one ends. So what was said about
- * the parts in it still counts then, and not once it was at home or with somebody else. A client's machine counts as that of its client today.
+ * Since when a machine in another one was not at home, free or in check: goes back over its records. Moved from one machine into the next, or from a loan
+ * into one, it was never at home, as the new record begins in the moment the old one ends. With which client it was then does not matter
+ * here: an answer that ended in between says so itself (move-install.ts).
  */
-function withSince(own: ReadonlyMap<number, OwnMachine>, clients: ClientMachines, before: StayAt, chain: readonly Machine[], who: number | null): string | null {
-    const last = chain.at(-1)!.ref;
-    // at null: now. around: the pieces on the way to this one, as a circle can be there. undefined: it was not with them; null: always
-    const since = (ref: MachineRef, at: bigint | null, around: readonly number[]): string | null | undefined => {
-        if (ref.kind === 'client') return sameMachine(ref, last) || (who !== null && clients(ref.id)?.client?.id === who) ? null : undefined;
-        if (around.includes(ref.id)) return undefined;
-        const now = own.get(ref.id), stay = at !== null ? before(ref.id, at) : now?.standing.since == null ? undefined : { from: now.standing.since, client: now.standing.client?.id ?? null, next: now.next };
-        if (stay === undefined) return undefined;
-        const start = efTicks(stay.from);
-        if (who === null || stay.client !== who) {
-            const outer = stay.next === null ? undefined : since(stay.next, at, [...around, ref.id]);
-            if (outer === undefined) return undefined;
-            if (outer !== null && efTicks(outer) > start) return outer;
+function awaySince(before: StayAt, ref: MachineRef): string | null {
+    // Before at (null: now), down to until; around: the pieces on the way to this one, as a circle can be there. null: it was away all the time
+    const back = (unitId: number, at: string | null, until: string | null, around: readonly number[]): string | null => {
+        for (;;) {
+            const stay = before(unitId, at);
+            if (!stay || stay.home) return at;
+            const { next, from } = stay, enough = until !== null && efTicks(from) <= efTicks(until);
+            if (next?.kind === 'own' && !around.includes(next.id) && before(next.id, at) !== null) {
+                const home = back(next.id, at, enough ? until : from, [...around, unitId]);
+                if (home !== null) return home;
+            }
+            if (enough) return null;
+            at = from;
         }
-        return since(ref, start, []) ?? stay.from;
     };
-    return since(chain[0]!.ref, null, []) ?? null;
+    return ref.kind === 'client' ? null : back(ref.id, null, null, []);
 }
 
 /** Goes from a machine to the one it is in and so on, by the links, to the first one that is in none, lost or gone. */
@@ -231,7 +236,7 @@ function follow(own: ReadonlyMap<number, OwnMachine>, client: ClientMachines, be
         ({ standing, next } = at);
     }
     const at = { chain, ...standing };
-    return chain.length > 1 && withClient(at) ? { ...at, since: withSince(own, client, before, chain, at.client?.id ?? null) } : at;
+    return chain.length > 1 && withClient(at) ? { ...at, since: awaySince(before, ref) } : at;
 }
 
 /** "up": the Ids of a piece, the first parameter, and of every machine it is in, also over lost ones. UNION, not UNION ALL, ends on a circle. */
@@ -256,14 +261,16 @@ export function unsaidTop(db: Db, ref: MachineRef): Unit | null {
 }
 
 /**
- * Whether an installed part is expected back. The answer given when it was installed counts only while its machine is with a
- * client, and only since it is with that one: a part that was in there before the machine went to them belongs to the machine.
+ * Whether an installed part is expected back. The answer given when it was installed counts only while its machine is with the
+ * client it was given for, and only since that one was last at home: a part that was in there before belongs to the machine. When the
+ * client is not known, as an older release leaves it, or that of the machine is gone, only the time decides.
  */
-export const comesBack = (record: Pick<RecordRow, 'comesBack' | 'checkedOutAt'>, at: Whereabouts): boolean => record.comesBack === true && withClient(at)
+export const comesBack = (record: Pick<RecordRow, 'comesBack' | 'checkedOutAt' | 'installedFor'>, at: Whereabouts): boolean => record.comesBack === true && withClient(at)
+    && (at.client === null || record.installedFor === null || record.installedFor === at.client.id)
     && (at.since === null || efTicks(record.checkedOutAt) >= efTicks(at.since));
 
 /** Whether an installed part stays with the client who has its machine. at: where that machine is. */
-export const stays = (record: Pick<RecordRow, 'comesBack' | 'checkedOutAt'>, at: Whereabouts): boolean => withClient(at) && !comesBack(record, at);
+export const stays = (record: Pick<RecordRow, 'comesBack' | 'checkedOutAt' | 'installedFor'>, at: Whereabouts): boolean => withClient(at) && !comesBack(record, at);
 
 /** Whether the switch is on that asks, for parts that go into a machine with a client, whether they stay there or come back. */
 export const asksBack = (db: Db): boolean => isOn(db, 'machines') && read(db, machines.form.ask);
@@ -318,23 +325,56 @@ export function machinesNow(db: Db, items: readonly number[]): Where {
     };
 }
 
+/** "in": the numbered pieces in a machine, the first parameter, at any depth, also over lost ones. */
+const DOWN = (kind: MachineRef['kind']): string => `WITH RECURSIVE "in" ("Id") AS (
+            SELECT "r"."UnitId" FROM "CheckoutRecords" AS "r" WHERE "r"."${LINK[kind]}" = ?1 AND "r"."UnitId" IS NOT NULL AND ${INSIDE}
+            UNION SELECT "r"."UnitId" FROM "in" INNER JOIN "CheckoutRecords" AS "r" ON "r"."InstalledInUnitId" = "in"."Id" WHERE "r"."UnitId" IS NOT NULL AND ${INSIDE})`;
+const WITHIN = (kind: MachineRef['kind']): string => `("r"."${LINK[kind]}" = ?1 OR "r"."InstalledInUnitId" IN (SELECT "Id" FROM "in")) AND ${INSIDE}`;
+
+/** The records of the parts in a machine, at any depth, with the answer that they come back; the lost ones too, as they can be found. */
+export const answersIn = (db: Db, { kind, id }: MachineRef): RecordRow[] =>
+    all(db, `${DOWN(kind)} SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."ComesBack" = 1 AND ${WITHIN(kind)} ORDER BY "r"."Id"`, int(id)).map(recordRow);
+
+/** awaySince for a list of records: each machine is looked at once. */
+function awaySinces(db: Db): (record: RecordRow) => string | null {
+    const before = staysBefore(db), known = new Map<number, string | null>();
+    return ({ installedIn: ref }) => {
+        if (ref?.kind !== 'own') return null;
+        if (!known.has(ref.id)) known.set(ref.id, awaySince(before, ref));
+        return known.get(ref.id)!;
+    };
+}
+
+/** Those in a client's machine whose answer counts. A machine in it that is lost can be found again, so what it has inside counts as if it was. */
+export function answersOf(db: Db, { client, ...found }: ClientMachine): RecordRow[] {
+    const since = awaySinces(db);
+    return answersIn(db, found.ref).filter((record) => comesBack(record, { ...FREE, chain: [found], state: 'out', client, since: since(record) }));
+}
+
+/** The Ids of all records of parts whose answer is over as their machine was at home since: only the records of the machines say that. */
+export function overAtHome(db: Db): Set<number> {
+    const since = awaySinces(db), records = all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."ComesBack" = 1 AND "r"."InstalledInUnitId" IS NOT NULL AND ${INSIDE}`).map(recordRow);
+    return new Set(records.filter((record) => {
+        const from = since(record);
+        return from !== null && efTicks(record.checkedOutAt) < efTicks(from);
+    }).map(({ id }) => id));
+}
+
 /** Everything in a machine, at any depth, by name; what is lost is still listed. */
 export function partsIn(db: Db, ref: MachineRef): Part[] {
     const where = machinesLater(db);
-    const rows = all(db, `WITH RECURSIVE "in" ("Id") AS (
-            SELECT "r"."UnitId" FROM "CheckoutRecords" AS "r" WHERE "r"."${LINK[ref.kind]}" = ?1 AND "r"."UnitId" IS NOT NULL AND ${INSIDE}
-            UNION SELECT "r"."UnitId" FROM "in" INNER JOIN "CheckoutRecords" AS "r" ON "r"."InstalledInUnitId" = "in"."Id" WHERE "r"."UnitId" IS NOT NULL AND ${INSIDE})
-        SELECT "r"."${LINK[ref.kind]}" = ?1 AS "Direct", "r"."InstalledInUnitId", "r"."InstalledInClientMachineId", "r"."Quantity", "r"."IsLost", "r"."ComesBack", "r"."CheckedOutAt", "i"."Id", "i"."Name", "u"."Id" AS "UnitId", "u"."SerialNumber"
+    const rows = all(db, `${DOWN(ref.kind)}
+        SELECT "r"."${LINK[ref.kind]}" = ?1 AS "Direct", "r"."InstalledInUnitId", "r"."InstalledInClientMachineId", "r"."Quantity", "r"."IsLost", "r"."ComesBack", "r"."CheckedOutAt", "r"."InstalledForClientId", "i"."Id", "i"."Name", "u"."Id" AS "UnitId", "u"."SerialNumber"
         FROM "CheckoutRecords" AS "r" INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "r"."InventoryItemId"
         LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
-        WHERE ("r"."${LINK[ref.kind]}" = ?1 OR "r"."InstalledInUnitId" IN (SELECT "Id" FROM "in")) AND ${INSIDE} ORDER BY "r"."Id"`, int(ref.id));
+        WHERE ${WITHIN(ref.kind)} ORDER BY "r"."Id"`, int(ref.id));
     const seen = new Set(ref.kind === 'own' ? [ref.id] : []);
     const list = (inside: readonly Row[]): Part[] => {
         const parts: Part[] = [], without = new Map<string, number>();
         for (const r of inside) {
             const itemId = int32(r['Id'], 'Id'), name = String(r['Name']), quantity = int32(r['Quantity'], 'Quantity'), lost = flag(r['IsLost']);
             const unitId = intOrNull(r['UnitId'], 'UnitId');
-            const back = !lost && flag(r['ComesBack']) && comesBack({ comesBack: true, checkedOutAt: String(r['CheckedOutAt']) }, where(linkOf(r)!));
+            const back = !lost && flag(r['ComesBack']) && comesBack({ comesBack: true, checkedOutAt: String(r['CheckedOutAt']), installedFor: intOrNull(r['InstalledForClientId'], 'InstalledForClientId') }, where(linkOf(r)!));
             if (unitId === null) {
                 const key = `${itemId} ${lost} ${back}`, at = without.get(key);
                 if (at === undefined) without.set(key, parts.push({ itemId, name, unit: null, quantity, lost, comesBack: back, parts: [] }) - 1);

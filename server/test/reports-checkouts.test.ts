@@ -160,7 +160,7 @@ test('expected back: only what the client of the machine gives back, from the lo
     // Said of the tower in the house it says nothing
     seed.run('UPDATE CheckoutRecords SET ComesBack = 1 WHERE InstalledInUnitId = 12');
     assert.deepEqual([await parts(seed, { ...REPORT, show }), await offered()], [[], false]);
-    seed.run('UPDATE CheckoutRecords SET ComesBack = 1 WHERE InstalledInUnitId = 13 OR InstalledInClientMachineId = 1; UPDATE CheckoutRecords SET ComesBack = 0 WHERE InstalledInClientMachineId = 2');
+    seed.run('UPDATE CheckoutRecords SET ComesBack = 1, InstalledForClientId = 1 WHERE InstalledInUnitId = 13 OR InstalledInClientMachineId = 1; UPDATE CheckoutRecords SET ComesBack = 0 WHERE InstalledInClientMachineId = 2');
     const back = ['3 RAM Adapter (S/N A-1) Acme Installed', '4 RAM PC (S/N P-1) Acme Installed'];
     assert.deepEqual([await parts(seed, { ...REPORT, show }), await offered()], [back, true], 'not the lost one, nor the one that came out');
     assert.deepEqual([await parts(seed, { ...REPORT, show, clientId: ACME }), await parts(seed, { ...REPORT, show, clientId: OTHER }), await parts(seed, { ...REPORT, show, text: 'p-1' })], [back, [], [back[1]]]);

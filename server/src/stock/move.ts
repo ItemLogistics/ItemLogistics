@@ -18,7 +18,7 @@ import type { StockItem } from './item-row.ts';
 import { moveItem, placeOr, type Place } from './item-location.ts';
 import { int32, KIT, REUSABLE } from './items.ts';
 import { anyInstalled, machinesNow, type Where } from './machines.ts';
-import { install, machineTarget, type MachineTarget } from './move-install.ts';
+import { endAnswers, install, machineTarget, type MachineTarget } from './move-install.ts';
 import { beforeList, bookingOrder, onShelf, pieceOn, returnUnit, stillOpen, takeUnit, type Before } from './move-unit.ts';
 import { checkIn, checkOut, itemOr, release, takeOut } from './records.ts';
 import { savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
@@ -133,6 +133,7 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
     // A row that names the open record of a numbered piece is about that piece; for a person the record of a row without a number means nothing
     const meant = target.person !== null ? rows : rows.map((row) => ({ ...row, unitId: row.unitId ?? pieceOn(items.get(row.itemId)!, row.recordId) }));
     refuseTwice(change, meant);
+    const end = target.into === null ? null : endAnswers(meant.flatMap(({ unitId }) => (unitId === null ? [] : [unitId])), target.into);
     bookingOrder(meant, items).forEach((i) => {
         const row = meant[i]!;
         try {
@@ -141,6 +142,7 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
             throw error instanceof Refused ? new RowRefused(i, error.message) : error;
         }
     });
+    end?.(change);
     rows.forEach(({ itemId, unitId }, i) => {
         if (unitId !== null && items.get(itemId)?.wrong === unitId) throw new RowRefused(i, whereWas(change, itemOr(change, itemId), unitById(change.db, unitId)!).message);
     });
