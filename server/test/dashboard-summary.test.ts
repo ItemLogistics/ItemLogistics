@@ -12,6 +12,7 @@ import { dbAccess } from '../src/lib/db-access.ts';
 import { moment } from '../src/lib/ef-date.ts';
 import { dashboardSummary, displayName, LIMIT, type OutRow, type SummaryOptions } from '../src/modules/dashboard/summary.ts';
 import { Availability, codePointOrder, CONSUMABLE, int32, KIT, REUSABLE, type StockItem } from '../src/stock/items.ts';
+import { machines, SINCE } from './machine-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 import { rows, sql } from './notify-helpers.ts';
 
@@ -282,6 +283,38 @@ test('in check: by the calendar of the site\'s zone, never overdue, the place by
     assert.deepEqual(await seen('UTC'), [['Unbekannt', null, 'Returns', 1, 19], ['Drill', 1, 'Returns', 2, 2], ['Drill', 2, null, 1, 0]]);
     const s = await summary(file);
     assert.deepEqual([s.overdue, s.otherOut, s.checkedOutCount, s.inCheckCount, s.items.out], [NONE, NONE, 0, 4, 1]);
+});
+
+test('installed in a machine: a sum of its own, in no list however long ago; a lost part is with the lost ones and names its machine (#11)', async (t) => {
+    const s = machines(t), laptop = s.machine('Laptop', 'L1'), adapter = s.machine('Adapter', 'A1'), ssd = s.machine('SSD', 'S1'), ram = s.drill('RAM', 8);
+    s.client(4, 'K-4', 'Ada', 'Miller');
+    // 30 days after everything here was installed
+    const read = () => summary(s.file, false, { now: Date.parse(`${SINCE}Z`.replace(' ', 'T')) + 30 * DAY });
+    const before = await read();
+    assert.deepEqual([before.installedCount, before.checkedOutCount, before.items.out], [0, 0, 0]);
+    s.install(ssd.item, adapter.ref, { unit: ssd.unit });
+    s.install(adapter.item, laptop.ref, { unit: adapter.unit });
+    const [some, more] = [2, 1].map((quantity) => s.install(ram, laptop.ref, { quantity })), pc = s.clientMachine(4, 'Office PC', 'P1');
+    s.install(ram, pc, { quantity: 1 });
+    const all = await read();
+    assert.deepEqual([all.installedCount, all.checkedOutCount, all.inCheckCount, all.items.out], [6, 0, 0, 0]);
+    assert.deepEqual([all.overdue, all.inCheck, all.otherOut, all.lost], [NONE, NONE, NONE, NONE]);
+    // What a person has of the same item is out as ever, and so is the machine; its parts are not
+    await s.out(ram);
+    s.lend(laptop.item, laptop.unit, 'Sam');
+    const lent = await read(), listed = [...lent.overdue.rows, ...lent.otherOut.rows].map((r) => r.itemName).sort();
+    assert.deepEqual([lent.installedCount, lent.checkedOutCount, lent.items.out, listed], [6, 2, 2, ['Laptop', 'RAM']]);
+    await s.lose(some!);
+    await s.lose(Number(s.recordsOf(ssd.item)[0]!['Id']));
+    const lost = await read();
+    assert.deepEqual([lost.installedCount, lost.checkedOutCount, lost.items.lost], [3, 2, 2]);
+    const seen = async () => (await read()).lost.rows.map((r) => [r.itemName, r.quantity, r.wasIn?.machine, r.wasIn?.in]).sort();
+    assert.deepEqual(await seen(), [['RAM', 2, 'Laptop (S/N L1)', []], ['SSD', 1, 'Adapter (S/N A1)', ['Laptop (S/N L1)']]]);
+    // Its machine is gone: the text of the record is left; and one that was with a person has no machine
+    await s.raw('UPDATE CheckoutRecords SET InstalledInUnitId = 9999 WHERE Id = ?', some!);
+    await s.back(more!);
+    await s.lose(await s.out(ram));
+    assert.deepEqual(await seen(), [['RAM', 1, undefined, undefined], ['RAM', 2, 'the machine', []], ['SSD', 1, 'Adapter (S/N A1)', ['Laptop (S/N L1)']]]);
 });
 
 test('what has a date: expired and about to be, and due for maintenance, without what is away for it and while the module is on', async (t) => {

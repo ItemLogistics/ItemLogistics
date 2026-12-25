@@ -121,7 +121,7 @@ const reportItem = (v: string): ReportItem => ({
 });
 const checkoutRow = (v: string): CheckoutRow => ({
     id: 1, itemId: 1, itemName: v, itemLocation: v, sku: v, kitName: v, checkedOutBy: v, checkPlace: null, storedBy: v, clientId: 7, clientName: v, quantity: 1, checkedOutAt: TIME,
-    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v,
+    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v, installed: false,
 });
 const lostRow = (v: string): LostRow => ({
     itemId: 1, itemName: v, itemLocation: v, sku: v, lastCheckedOutBy: v, storedBy: v, clientName: v, quantity: 1, lostAt: TIME, jobNumber: v, notes: v,
@@ -210,7 +210,7 @@ test('the Inventory page (#65 step 10h): no text of an item, a category, a tag, 
     const page = (more: Partial<typeof VALUES>): string => {
         const v = { ...VALUES, ...more };
         const row = { item: { ...reportItem('x'), name: v.name, sku: v.sku, location: v.location, category: v.category }, available: 3, states: ['low', 'lost', 'check'] as const, tags: [v.tag], serials: [v.serial], pictograms: ['Flammable'] };
-        const list = { asked: [row], categories: [{ id: 1, name: v.choice, color: null, locationRequired: false, numberTemplateId: null }], rows: [row], total: 2, similar: true, ownNumbers: true, states: new Map([[null, 1]]), kinds: new Map(), hasKits: true };
+        const list = { asked: [row], categories: [{ id: 1, name: v.choice, color: null, locationRequired: false, numberTemplateId: null }], rows: [row], total: 2, similar: true, ownNumbers: true, states: new Map([[null, 1]]), kinds: new Map(), hasKits: true, hasInstalled: true };
         const query = { search: v.search, category: 1, state: 'low', type: 'kit', sort: '-qty', item: null, open: 1, row: null, message: `ok:${v.message}` } as const;
         return join([...inventoryBody(ctx, { query, list, canWrite: true }), rowAnswer(ctx, { query, list, canWrite: true })]).toString();
     };

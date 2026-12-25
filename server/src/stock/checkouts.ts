@@ -6,6 +6,7 @@ import { descending } from '../lib/collate.ts';
 import { sortInTurns } from '../lib/event-loop.ts';
 import { efBound, efTicks, type DayRange } from '../lib/zone.ts';
 import { MARK_COLUMNS, markJoin } from './check-places.ts';
+import { linkOf, type MachineRef } from './dto.ts';
 import { int32, pagedRows } from './items.ts';
 
 export interface CheckoutRecord {
@@ -25,6 +26,8 @@ export interface CheckoutRecord {
     readonly kitCheckoutId: number | null;
     /** In check, or it was: place is the name of the check place, null when that is gone. */
     readonly check: { readonly place: string | null } | null;
+    /** The machine its pieces are in (#11), or were when the record ended. */
+    readonly installedIn: MachineRef | null;
     /** The serial number of the piece it is about (#10), also of one that was removed since; null: none is known. */
     readonly serial: string | null;
     /** The shelf that piece has of its own, by name; null: it belongs where its item is. */
@@ -44,7 +47,7 @@ function record(r: Row): CheckoutRecord {
         lost: Boolean(r['IsLost']), notes: textColumn(r['Notes']), clientId: idColumn(r['ClientId'], 'ClientId'),
         jobNumber: textColumn(r['JobNumber']), writtenOffAt: textColumn(r['WrittenOffAt']), writtenOffBy: textColumn(r['WrittenOffBy']),
         kitCheckoutId: idColumn(r['KitCheckoutId'], 'KitCheckoutId'),
-        check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']) },
+        check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']) }, installedIn: linkOf(r),
         serial: textColumn(r['SerialNumber']), shelf: textColumn(r['OwnShelf']),
     };
 }

@@ -5,6 +5,7 @@ import { isInRole, type PageContext } from '../../../pages/context.ts';
 import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import { frameFlags } from '../../../pages/layout/flags.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
+import { lastInstalledText } from '../../../stock/where-text.ts';
 import type { DashboardSummary } from '../summary.ts';
 import { holder, line, more, opener, pieces, reports, serialPart } from './parts.ts';
 
@@ -66,7 +67,7 @@ function lost(ctx: PageContext, s: DashboardSummary): Html | string {
     <section>
         <div class="il-bar"><h2>${t('Lost Items')}</h2><span class="il-all">${reports(ctx) ? html`<a href="/Reports?tab=lost">${t('View report')}</a>` : ''}${all(texts, s.items.lost, html`state=lost`)}</span></div>
         <ul id="lost-rows">${join(list.rows.map((r) => html`
-            <li class="il-line">${opener(r.itemId, r.itemName, line(serialPart(r.serial), html`${t('Last With')}: <span>${r.lastCheckedOutBy}</span>`, ctx.place(r.itemLocation), THtml('Since {0}', utcTime(r.lostAt, 'date'))))}<b class="il-bad">${
+            <li class="il-line">${opener(r.itemId, r.itemName, line(serialPart(r.serial), r.wasIn === null ? html`${t('Last With')}: <span>${r.lastCheckedOutBy}</span>` : lastInstalledText(t, r.wasIn), ctx.place(r.itemLocation), THtml('Since {0}', utcTime(r.lostAt, 'date'))))}<b class="il-bad">${
         tn(r.quantity, '{0} piece', '{0} pieces')}</b></li>`))}
         </ul>
         <div class="il-turn" id="lost-pg-bar"><span id="lost-pg-range"></span>${list.rows.length <= 10 ? '' : html`

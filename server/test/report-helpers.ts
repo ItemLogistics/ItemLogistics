@@ -34,6 +34,7 @@ const DEFAULTS = {
     Vendors: { CreatedAt: MADE, UpdatedAt: MADE },
     Locations: {},
     ItemUnits: { CreatedAt: MADE, LeftStock: 0 },
+    ClientMachines: { CreatedAt: MADE },
     MaintenanceSchedules: { IntervalValue: 0, IntervalUnit: 1, UpdatedAt: MADE },
     MaintenanceVisits: { Quantity: 1, OutForMaintenanceAt: MADE },
     ActivityLogs: { Username: 'sam', Action: 'Created', Timestamp: MADE },

@@ -2,7 +2,7 @@
 // filter for both: what is out the longest first; in every other list what is still out first, then
 // from the last that ended to the first. withUsed adds the consumables used for the client, one row for each kit
 // checkout and item or single movement, less what came back unused. What is in check (#9) is listed with what is out, but nobody
-// has it, so it is never overdue; once it is released it is no checkout that ended: the return before it is in the list.
+// has it, so it is never overdue, nor is what is installed in a machine (#11); once it is released it is no checkout that ended: the return before it is in the list.
 import type { Db } from '../../../db/sqlite.ts';
 import { ascending, descending } from '../../../lib/collate.ts';
 import { containsIgnoreCase } from '../../../lib/dotnet-case.ts';
@@ -55,6 +55,8 @@ export interface CheckoutRow {
     readonly daysOut: number;
     /** The serial number of the piece it is about; null: none is known. */
     readonly serial: string | null;
+    /** It is or was in a machine */
+    readonly installed: boolean;
 }
 
 export interface ListOptions {
@@ -67,7 +69,7 @@ export interface ListOptions {
     readonly holder?: Holder;
 }
 
-export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && row.standing !== 'In check' && isOverdueAfter(row.daysOut);
+export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && row.standing !== 'In check' && !row.installed && isOverdueAfter(row.daysOut);
 
 const STANDINGS: Readonly<Record<Exclude<CheckoutState, 'All'>, Standing>> = {
     Out: 'Checked out', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used',
@@ -121,7 +123,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
         if (show === 'All' || state === standingOf(show) || (show === 'Out' && state === 'In check')) add({
             id: r.id, ...about(r, r.shelf), checkedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), checkPlace: state === 'In check' ? r.check?.place ?? null : null, storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
-            standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial,
+            standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial, installed: r.installedIn !== null,
         });
     });
     if (filter.withUsed && clientId !== null && (show === 'All' || show === 'Used'))
@@ -129,7 +131,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
             const names = about(first);
             add({
                 id: first.id, ...names, checkedOutBy: names.clientName ?? '', checkPlace: null, storedBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
-                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null,
+                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null, installed: false,
             });
         }
 
