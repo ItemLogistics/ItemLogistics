@@ -1,4 +1,117 @@
-// The user guide in German, chapter "Lending and using" (#200): not translated yet, so the English text is shown.
+// The user guide in German, chapter "Lending and using" (#200). What g has is in parts.ts.
+import { html } from '../../../../pages/html.ts';
 import type { ChapterText } from '../../parts.ts';
 
-export const booking: ChapterText<'booking'> | null = null;
+export const booking: ChapterText<'booking'> = {
+    title: 'Ausleihen und verbrauchen',
+    checkout: {
+        title: 'Ausleihen und zurückgeben',
+        body: (g) => html`
+<p>Mehrwegartikel werden an einen Kunden ausgeliehen und kommen später zurück. Administratoren, Manager und Mitarbeiter leihen aus und nehmen zurück. Betrachter sehen nur, wer was hat. Für Verbrauchsartikel siehe ${g.see('consumables')}, für Kits siehe ${g.see('kits')}.</p>
+
+${g.part(null, 'Einen Artikel ausleihen')}
+${g.steps([
+    'Den Artikel scannen oder in einer Liste anklicken. Er öffnet sich.',
+    html`In das Feld ${g.w('Client')} einen Namen oder eine Kundennummer eingeben und den Kunden aus der Liste wählen.`,
+    html`${g.w('Qty')} einstellen. Notizen sind freiwillig.`,
+    html`Auf ${g.w('Check Out')} klicken oder Enter drücken.`,
+])}
+<p>Steht der Kunde noch nicht in der Liste, unter dem Feld ${g.w('Create “{0}”', '…')} wählen. Mehrere Artikel nacheinander für einen Kunden: siehe ${g.see('pick-client')}.</p>
+<p>Die Stücke sind jetzt nicht mehr verfügbar. Unter ${g.w('Active Checkouts')} steht, wer sie hat und seit wie vielen Tagen.</p>
+<p>Haben die Stücke eines Artikels ${g.see('serial-numbers', 'eigene Seriennummern')}, zuerst das Stück wählen: seine Nummer scannen oder in der Liste ${g.w('Serial numbers')} neben dem Stück auf ${g.w('Check Out')} klicken. Danach wie oben den Kunden wählen und ausleihen. Die Menge ist dabei immer 1.</p>
+
+${g.part(null, 'Einen Artikel zurückgeben')}
+${g.steps([
+    'Den Artikel scannen oder in einer Liste anklicken.',
+    html`Unter ${g.w('Active Checkouts')} den Kunden suchen. ${g.w('Show all {0}', '…')} zeigt den Rest einer langen Liste.`,
+    html`Gibt es etwas zu vermerken, neben dem Eintrag in ${g.w('Notes')} schreiben.`,
+    html`Auf ${g.w('Check In')} klicken.`,
+])}
+<p>Was überfällig ist, lässt sich auch auf der Seite ${g.see('dashboard', g.w('Dashboard'))} zurückgeben, mit der Schaltfläche in der Zeile. Kommt nur ein Teil der Stücke zurück, hilft ${g.see('scan-several')}. Ein Artikel, der erst geprüft werden muss, kann an ${g.see('check-places', 'einem Prüfplatz')} warten. ${g.w('OK, back to stock')} gibt ihn wieder frei.</p>
+<p>Wurde ${g.w('Check In')} aus Versehen angeklickt, gleich in der Meldung auf ${g.w('Undo')} klicken. Die Meldung verschwindet nach wenigen Sekunden. Nach einer Rückgabe auf der Seite ${g.w('Dashboard')} bleibt die Schaltfläche in der Zeile, solange die Seite offen ist, höchstens zehn Minuten. Bei Teilen eines Kits gibt es kein ${g.w('Undo')}. Im Scan-Fenster und am ${g.w('Terminal')} gibt es das nur bei einem Stück mit Seriennummer.</p>
+
+${g.part(null, 'Wenn etwas verloren geht')}
+<p>Kommt ein Artikel nicht zurück, klickt ein Administrator oder Manager neben der Ausleihe auf ${g.w('Mark Lost')}. Die Stücke wechseln dann von ${g.w('Active Checkouts')} zu ${g.w('Lost Items')}. Danach gibt es zwei Möglichkeiten:</p>
+<ul>
+    <li>${g.w('Mark Found')}: Der Artikel ist wieder da. Er gilt wieder als an denselben Kunden ausgeliehen. Liegt er schon wieder im Regal, auch auf ${g.w('Check In')} klicken.</li>
+    <li>${g.w('Write off')}: Der Artikel bleibt verloren. Die Gesamtmenge sinkt um diese Stücke.</li>
+</ul>
+${g.warn('Das Abschreiben lässt sich nicht rückgängig machen. Taucht der Artikel doch noch auf, die Menge von Hand erhöhen.')}
+<p>${g.path('Reports', 'Lost Items')} zeigt, was verloren ist und was abgeschrieben wurde.</p>`,
+    },
+    consumables: {
+        title: 'Verbrauchen und auffüllen',
+        body: (g) => html`
+<p>Verbrauchsartikel kommen nicht zurück, zum Beispiel Kabelbinder oder Batterien. Administratoren, Manager und Mitarbeiter entnehmen sie dem Lager. Auffüllen können nur Administratoren und Manager.</p>
+
+${g.part(null, 'Einen Artikel verbrauchen')}
+${g.steps([
+    'Den Artikel scannen oder in einer Liste anklicken. Er öffnet sich.',
+    html`Unter ${g.w('Adjust Stock')} die ${g.w('Qty')} einstellen. Notizen sind freiwillig.`,
+    html`Auf ${g.w('Consume stock')} klicken oder Enter drücken.`,
+])}
+<p>Soll festgehalten werden, für wen die Stücke sind, vorher mit ${g.w('Pick a client first')} den Kunden wählen. Im Verlauf des Kunden sind sie dann aufgeführt.</p>
+
+${g.part(null, 'Den Bestand auffüllen')}
+${g.steps([
+    'Den Artikel öffnen.',
+    html`Bei ${g.w('Qty')} die Zahl der neuen Stücke einstellen.`,
+    html`Auf ${g.w('Refill')} klicken.`,
+])}
+<p>Die Zahl unter ${g.w('In Stock')} ändert sich sofort. Sinkt sie auf die Mindestmenge, erscheint der Artikel als ${g.w('Low Stock')}. Solche Artikel stehen auf der Seite ${g.see('dashboard', g.w('Dashboard'))}, mit der Schaltfläche ${g.w('Refill')} in der Zeile.</p>`,
+    },
+    clients: {
+        title: 'Kunden',
+        body: (g) => html`
+<p>Auf der Seite ${g.w('Clients')} stehen alle, die etwas ausleihen. Nachsehen können dort alle. Administratoren und Manager legen Kunden an, ändern, importieren und löschen sie.</p>
+
+${g.part(null, 'Einen Kunden finden')}
+<p>Nach Name, Telefon oder Kundennummer suchen. Ein Klick auf eine Zeile öffnet den Kunden mit allen Angaben. Zum Anrufen auf die Telefonnummer tippen.</p>
+
+${g.part(null, 'Was ein Kunde hatte')}
+<p>${g.w('Checkout History')} im Fenster des Kunden zeigt alle Ausleihen. Solange es keine gibt, fehlt dieser Teil. Die Schaltflächen über der Liste zeigen nur eine Art:</p>
+<ul>
+    <li>${g.w('Checked out')}: noch beim Kunden</li>
+    <li>${g.w('Returned')}: wieder zurück</li>
+    <li>${g.w('Lost')} und ${g.w('Written off')}: nicht zurückgekommen</li>
+    <li>${g.w('Used')}: Verbrauchsartikel, die für den Kunden gebucht wurden</li>
+</ul>
+<p>${g.w('Export CSV')} speichert, was die Liste zeigt.</p>
+
+${g.part('pick-client', 'Den Kunden zuerst wählen')}
+<p>Bekommt ein Kunde mehrere Artikel, den Kunden vor den Artikeln wählen. Das geht für Administratoren, Manager und Mitarbeiter, auch am ${g.see('terminal', g.w('Terminal'))}.</p>
+${g.steps([
+    html`Die Kundennummer scannen. Oder den Namen in das Feld ganz oben eingeben und den Kunden anklicken. Auf der Seite ${g.w('Inventory')} sucht das Feld zuerst nach Artikeln. Dort die Nummer scannen oder eine andere Seite öffnen. Im Scan-Fenster und am Terminal geht es mit ${g.w('Pick a client first')}. Die Leiste ${g.w('For: {0}', '…')} zeigt dann den Kunden.`,
+    'Einen Artikel scannen. Der Kunde ist schon eingetragen.',
+    html`Die Menge einstellen und auf ${g.w('Check Out')} klicken, bei einem Verbrauchsartikel auf ${g.w('Consume stock')}. Im Scan-Fenster ist ${g.w('Check out to {0}', '…')} die Schaltfläche dafür.`,
+    'Mit dem nächsten Artikel weitermachen. Am Ende in der Leiste auf das ✕ klicken.',
+])}
+<p>Eine andere Kundennummer wechselt den Kunden. Nach 10 Minuten ohne Scan und ohne Buchung ist der Kunde nicht mehr ausgewählt. Die Kundennummer lässt sich auch nach dem Artikel scannen. Gehört ein Code zu einem Artikel und zu einem Kunden, fragt die App, was gemeint ist.</p>
+
+${g.part(null, 'Einen Kunden anlegen oder ändern')}
+${g.steps([
+    html`Auf ${g.w('Add Client')} klicken. Zum Ändern die Zeile des Kunden und dann ${g.w('Edit')} anklicken.`,
+    'Den Vornamen eingeben. Alle anderen Felder sind freiwillig.',
+    html`Auf ${g.w('Save')} klicken.`,
+])}
+<p>Jede ${g.w('Customer number')} gibt es nur einmal. Groß- und Kleinschreibung spielt keine Rolle. Beim Ausleihen können auch Mitarbeiter einen Kunden mit seinem Namen anlegen.</p>
+
+${g.part(null, 'Kunden importieren')}
+${g.steps([
+    'Eine CSV-Datei vorbereiten. Die erste Zeile nennt die Spalten.',
+    html`Auf ${g.w('Import')} klicken und die Datei wählen.`,
+    html`Im Fenster auf ${g.w('Import')} klicken und die Meldung lesen.`,
+])}
+${g.code('FirstName,LastName,Number,Phone,Email,DateOfBirth,Address,Notes')}
+<p>Nur ein Name ist nötig. Auch eine einzige Spalte ${g.file('Name')} reicht. ${g.file('Number')} ist die Kundennummer. Deutsche Spaltennamen gehen auch: ${g.file('Vorname')}, ${g.file('Nachname')}, ${g.file('Kundennummer')} oder ${g.file('Nummer')}, ${g.file('Telefon')}, ${g.file('E-Mail')}, ${g.file('Geburtsdatum')}, ${g.file('Adresse')} und ${g.file('Notizen')}.</p>
+<ul>
+    <li>Ein Geburtsdatum kann so aussehen: <code>1990-04-02</code>, <code>4/2/1990</code> (Monat zuerst) oder <code>2.4.1990</code> (Tag zuerst).</li>
+    <li>Ein Kunde, dessen Name schon vorhanden ist, wird übersprungen.</li>
+    <li>Die Meldung nennt die Zeilen, die nicht importiert wurden, und die Spalten, die nicht verwendet wurden. Alle anderen Zeilen werden importiert.</li>
+    <li>Womit die Spalten getrennt sind und wie die Datei gespeichert wird, steht unter ${g.see('csv')}.</li>
+</ul>
+
+${g.part(null, 'Einen Kunden löschen')}
+<p>Auf die Zeile klicken, dann auf ${g.w('Delete')}, und bestätigen. Bei den Ausleihen bleibt der Name des Kunden stehen.</p>`,
+    },
+};

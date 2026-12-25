@@ -5,77 +5,128 @@ import type { ChapterText } from '../../parts.ts';
 export const overview: ChapterText<'overview'> = {
     title: 'Finding things',
     dashboard: {
-        title: 'Dashboard',
+        title: 'Overview',
         body: (g) => html`
-<p>The Dashboard is the first page you see after logging in. It shows what there is <strong>to do today</strong>, and beside it what can be checked out.</p>
+<p>The page ${g.w('Dashboard')} opens after signing in and shows what is to be done today. Everybody sees it. Viewers have no buttons for booking.</p>
 
 ${g.part(null, 'To do today')}
-<p>Each row is one thing to do, the oldest first. A group is shown only while it has rows, and lists the first 100; the link below it shows all of them in the inventory.</p>
-${g.table(['Group', 'Shows', 'Button'], [
-    [g.w('Overdue'), 'What has been out for more than 7 days, with the borrower and the job', html`${g.w('Check In')} books the return right away; ${g.w('Notes')} beside it adds a note first. A kit has ${g.w('Open kit')} instead, where all of it is checked in`],
-    [g.w('In check'), html`Pieces that wait at a ${g.see('check-places', 'check place')}`, g.w('OK, back to stock')],
-    [g.w('Expired or expiring soon'), 'Items with their expiry date', 'None'],
-    [g.w('Maintenance due'), 'Items whose maintenance is due, except those that are away for it already', html`${g.w('Send Out')} opens the maintenance of the item (Admin and Manager)`],
-    [g.w('Low Stock'), 'Items at or below their minimum quantity', html`${g.w('Refill')} opens the item, for consumables (Admin and Manager)`],
+<p>Each row is one thing to do, the most urgent first. A group without rows is not shown.</p>
+${g.table(['Group', 'What it shows', 'What to do'], [
+    [g.w('Overdue'), 'What has been out for more than 7 days, with the name of the person', html`${g.w('Check In')} books the return at once. ${g.w('Notes')} adds a note to it first. For a kit, click ${g.w('Open kit')}`],
+    [g.w('In check'), html`Pieces at a ${g.see('check-places', 'check place')}`, g.w('OK, back to stock')],
+    [g.w('Expired or expiring soon'), 'Consumables in stock that have expired or expire within 30 days', 'Use them first, or take them off the shelf'],
+    [g.w('Maintenance due'), 'Items with maintenance that is overdue or due within 14 days', html`${g.w('Send Out')} opens the maintenance of the item (Admins and Managers)`],
+    [g.w('Low Stock'), 'Items at or below their minimum quantity', html`${g.w('Refill')} opens a consumable to add stock (Admins and Managers)`],
 ])}
-<p>Click the name in a row to open the item over the page. With the keyboard, the arrow keys move from row to row and Enter opens the item. A Viewer sees the same rows without the buttons.</p>
+<p>Click a name to open the item. After a return, the row stays and shows ${g.w('Undo')}. A return can be undone for 10 minutes.</p>
+<p>A group lists at most 100 rows. The link below it opens the complete list in the inventory.</p>
 
-${g.part(null, 'Figures')}
-<p>At the top are the number of items, the pieces in stock, the items that are low, and the pieces that are checked out, with those in check below. ${g.w('Low Stock')} and ${g.w('Checked Out')} are links to these items in the inventory.</p>
+${g.part(null, 'The four figures')}
+<p>At the top are all items, all pieces, the items that are low, and the pieces that are checked out. ${g.w('In Stock')} also counts the pieces that are out at the moment. ${g.w('Low Stock')} and ${g.w('Checked Out')} open the list of these items.</p>
 
 ${g.part(null, 'Beside the list')}
-${g.table(['List', 'Shows'], [
-    [g.w('Available to Checkout'), html`All reusable items with units available. Type a name, a category or a location to filter it. ${g.w('Checkout')} opens the scan window with that item`],
+${g.table(['List', 'What it shows'], [
+    [g.w('Available to Checkout'), html`Reusable items that are on the shelf. Type a name, a category or a location to find one. ${g.w('Checkout')} opens the scan window with this item`],
     [g.w('Other checkouts'), 'What is out, but not overdue'],
-    [g.w('Lost Items'), 'What has been marked lost, with the last person who had it and the date'],
-    [g.w('Recent Activity'), 'The 10 most recent actions of all users: checkouts, check-ins, edits, imports, and more'],
+    [g.w('Lost Items'), 'What was marked lost, with the last person who had it'],
+    [g.w('Recent Activity'), 'The 10 newest entries of the activity log'],
 ])}
-<p>The links ${g.w('View report')} and ${g.w('Full log')} lead to the detailed report. They are shown only while ${g.see('reports')} is on, to those who may open it.</p>
+<p>${g.w('View report')} and ${g.w('Full log')} open the ${g.see('reports', 'report')} for a list. Only those who may open reports see these links.</p>
 
-${g.part(null, 'Quick scan')}
-<p>The field ${g.w('Search or scan')} at the top of every page takes a barcode, a SKU or a name; see ${g.see('barcode-scanning')}. Once an item is found you can check it out, check it in, consume, or restock it without leaving the Dashboard.</p>`,
+${g.part(null, 'Search from every page')}
+<p>The field ${g.w('Search or scan')} at the top is on every page. How it works is described under ${g.see('barcode-scanning')}. The keys are listed under ${g.see('inventory-page')}.</p>`,
     },
     'inventory-page': {
-        title: 'Inventory Page',
+        title: 'Inventory',
         body: (g) => html`
-<p>Click ${g.w('Inventory')} in the top navigation bar to see all items in a searchable, filterable table.</p>
+<p>The page ${g.w('Inventory')} lists all items, with their location and how many are available. Everybody can search and look. Everybody except Viewers can check out, check in and use up items. Admins and Managers also add, change and delete items.</p>
 
-${g.part(null, 'Searching and filtering')}
-<p>Use the search box to find items by name, SKU, location, or category. Select a category from the dropdown next to the search box to narrow the list to a single category. Both filters can be active at the same time. When any filter is active, a clear button (X) appears to reset in one click.</p>
+${g.part(null, 'Find an item')}
+<ul>
+    <li><strong>Search:</strong> type into the field at the top. The list shows what fits while you type. More about it under ${g.see('search')}.</li>
+    <li><strong>By state:</strong> the buttons above the list show only items in one state, for example ${g.w('Low Stock')} or ${g.w('Lost')}. The number says how many there are.</li>
+    <li><strong>By type:</strong> ${g.w('Reusable')}, ${g.w('Consumable')} or ${g.w('Kit')}.</li>
+    <li><strong>By category:</strong> choose one under ${g.w('All Categories')}.</li>
+    <li><strong>Order:</strong> choose it under ${g.w('Sort by')}, or click a column heading. ${g.w('Reverse order')} turns it around.</li>
+</ul>
+<p>Search, state, type and category can be combined. To remove a state or type, click its button again. ${g.w('Clear filters')} removes everything at once.</p>
+<p>Below the list, choose whether a page has 5, 10, 50 or 100 items.</p>
 
-${g.part(null, 'The item table')}
-<p>Each row shows the item's name, type, category, SKU, location, total quantity, available quantity, minimum quantity, expiry date, and status badge. On smaller screens some columns are hidden to fit the layout. Start typing in the search box and the list filters instantly - no need to press Enter or click a button.</p>
-<p>Click any row to open the <strong>item detail screen</strong>, which shows full details and lets you check out, check in, consume, or restock the item without navigating away from the list.</p>
+${g.part(null, 'Open an item')}
+<p>Click a row. The item opens beside the list, on a phone in place of the list. There you ${g.see('checkout', 'check it out and in')} or ${g.see('consumables', 'use it up')}.</p>
+<ul>
+    <li>${g.w('Show wide')} gives the item more room, ${g.w('Show beside the list')} brings the list back.</li>
+    <li>${g.w('Back to the list')} leads back from a wide item and on a phone.</li>
+    <li>If you typed something and did not book it, the app asks before it opens another item. ${g.w('Keep editing')} keeps it, ${g.w('Discard')} drops it.</li>
+</ul>
 
-${g.part(null, 'Adding and importing items')}
-<p>Admin and Manager users see an ${g.w('Add Item')} button and an ${g.w('Import')} button at the top right. Add Item opens a form to fill in. Import opens the CSV import screen.</p>
+${g.part(null, 'Add, change and delete')}
+<p>These buttons are only for Admins and Managers.</p>
+<ul>
+    <li>${g.w('Add Item')} at the top right opens the form for a ${g.see('adding-items', 'new item')}.</li>
+    <li>${g.w('Import')} beside it reads many items from a ${g.see('csv', 'CSV file')}.</li>
+    <li>${g.w('Edit')} and ${g.w('Delete')} are at the top of the opened item.</li>
+</ul>
+${g.warn('A deleted item is gone for good. Items with pieces out or in check cannot be deleted, and neither can a kit that is out.')}
 
-${g.part(null, 'Deleting items')}
-<p>Admins and Managers see a trash icon at the right of each row. Click it and confirm to permanently delete the item. An item with pieces on loan or in check cannot be deleted until they are back or released, and neither can a kit that is out.</p>`,
+${g.part(null, 'With the keyboard')}
+<p>The keys work on the overview and in the inventory. The bar at the bottom shows which ones work at the moment. You can also click them there.</p>
+${g.table(['Key', 'What it does'], [
+    [html`<kbd>↑</kbd> <kbd>↓</kbd>`, 'Go to the next or previous item'],
+    [html`<kbd>Enter</kbd>`, 'Open the item, then show it wide. In a form it books'],
+    [html`<kbd>F2</kbd>`, 'Go to the form for checking out or using up'],
+    [html`<kbd>F4</kbd>`, 'Go to the return, or for a consumable to adding stock (Admins and Managers)'],
+    [html`<kbd>F8</kbd>`, 'Add an item (Admins and Managers). What is typed in the field at the top is taken over'],
+    [html`<kbd>Esc</kbd>`, 'Go back to the list'],
+])}
+<p>F2 and F4 book nothing. They only put the cursor in the right place.</p>`,
     },
     search: {
         title: 'Full-text search',
         body: (g) => html`
-<p>The module ${g.w('Full-text search')} finds items by several words in any order, by parts of words and without umlauts and accents, the best match first. It is on by default.</p>
-<p>Name, SKU, location, description, category and tags are always searched.</p>
-<p>What else is searched is set under ${g.path('Settings', 'Modules', 'Full-text search', 'Configure')}: product data, hazardous materials, serial numbers, current checkouts, closed checkouts and the activity log.</p>
-<p>Closed checkouts and the activity log are off at first; each has a group of its own.</p>
-<p>When nothing is found, the search shows items with similar words, so an item is found in spite of a typing mistake.</p>`,
+<p>The full-text search finds an item even if you know only parts of its name. It is on by default. An admin can turn it off.</p>
+
+${g.part(null, 'How to search')}
+<ul>
+    <li><strong>Several words in any order:</strong> <em>tester cable</em> finds “Cable Tester”.</li>
+    <li><strong>Parts of words:</strong> <em>screw</em> finds “Cordless Screwdriver”.</li>
+    <li><strong>Without umlauts and accents:</strong> <em>cafe</em> finds “Café”.</li>
+    <li><strong>With a typing mistake:</strong> if nothing fits, items with similar words are shown.</li>
+</ul>
+<p>The best match comes first.</p>
+
+${g.part(null, 'What is searched')}
+<p>Name, SKU, location, description, category and tags are always searched. An admin sets the rest under ${g.path('Settings', 'Modules', 'Full-text search', 'Configure')}:</p>
+${g.table(['Switch', 'What it searches', 'At first'], [
+    [g.w('Product data'), html`Manufacturer, name and description from the ${g.see('product-lookup', 'product lookup')}`, 'on'],
+    [g.w('Hazardous materials'), html`Chemical name and CAS number of the ${g.see('safety-data-sheets', 'safety data')}`, 'on'],
+    [g.w('Serial numbers'), html`The ${g.see('serial-numbers', 'numbers of single pieces')}`, 'on'],
+    [g.w('Current checkouts'), 'Who has the item now, job number and note', 'on'],
+    [g.w('Closed checkouts'), 'The same for what was returned or written off', 'off'],
+    [g.w('Activity log'), 'Entries of the activity log, for those who may open reports', 'off'],
+    [g.w('Similar words when nothing is found'), 'Items with similar words, in case of a typing mistake', 'on'],
+])}
+<p>The switches ${g.w('Product data')} and ${g.w('Hazardous materials')} are there only while their module is on.</p>
+<p>Hits from closed checkouts and from the activity log are in groups of their own, below the items.</p>
+
+${g.part(null, 'Where it works')}
+<p>It works in the field at the top of every page, in the inventory and in the scan window. The ${g.see('terminal', g.w('Terminal'))} has a simpler search. There the item must contain the text as you type it, in the same order and with umlauts. If the module is off, this is so everywhere.</p>`,
     },
     'status-badges': {
-        title: 'Status Badges',
+        title: 'States',
         body: (g) => html`
-<p>These badges appear on item rows in the Inventory list. Each item shows one status: Low Stock, Lost, Out, In check or OK, the first that applies. The Stock Levels report shows only Low Stock and OK, as it has columns for the rest.</p>
-${g.table(['Badge', 'Meaning'], [
-    [g.w('OK'), 'Available quantity is above the minimum threshold'],
-    [g.w('Low Stock'), 'Available quantity is at or below the minimum quantity'],
-    [g.w('Out'), 'One or more units are currently checked out (Reusable)'],
-    [g.w('In check'), html`One or more units wait at a ${g.see('check-places', 'check place')}`],
-    [g.w('Lost'), 'One or more units have been marked lost'],
-    [g.w('Expired'), 'Expiry date has passed'],
-    [html`<strong>Exp MMM D</strong>`, 'Expiry date is within the next 30 days'],
-    [g.w('Reusable'), 'Item type indicator'],
-    [g.w('Consumable'), 'Item type indicator'],
-])}`,
+<p>In the inventory, an icon with a word shows what needs attention. An item without a state needs nothing.</p>
+${g.table(['State', 'Meaning'], [
+    [g.w('Expired'), 'The expiry date has passed'],
+    [g.w('Low Stock'), 'The available quantity is at or below the minimum'],
+    [g.w('Incomplete'), 'Parts are missing, so no complete kit is available'],
+    [g.w('Lost'), 'At least one piece was marked lost'],
+    [g.w('Expiring soon'), 'The item expires within 30 days'],
+    [g.w('In check'), html`At least one piece is at a ${g.see('check-places', 'check place')}`],
+    [g.w('Out for maintenance'), html`At least one piece is away for ${g.see('maintenance', 'maintenance')}`],
+    [g.w('Checked Out'), 'At least one piece is out'],
+])}
+<p>The table starts with the most urgent state. A row shows at most two states. For more, it shows a number such as <strong>+1</strong>. Point at it with the mouse to read all of them.</p>
+<p>To see the most urgent items first, choose ${g.w('Status')} under ${g.w('Sort by')}.</p>`,
     },
 };

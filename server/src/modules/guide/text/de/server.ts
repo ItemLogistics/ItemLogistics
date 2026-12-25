@@ -1,4 +1,142 @@
-// The user guide in German, chapter "Server" (#200): not translated yet, so the English text is shown.
+// The user guide in German, chapter "Server" (#200). What g has is in parts.ts.
+import { html } from '../../../../pages/html.ts';
 import type { ChapterText } from '../../parts.ts';
 
-export const server: ChapterText<'server'> | null = null;
+export const server: ChapterText<'server'> = {
+    title: 'Server',
+    installation: {
+        title: 'Installation',
+        body: (g) => html`
+<p>ItemLogistics wird einmal installiert, auf einem Linux-Server. Alle anderen öffnen es im Browser und installieren nichts. Dieses Kapitel ist für die Person, die den Server betreut.</p>
+
+${g.part(null, 'Was der Server braucht')}
+<ul>
+    <li>Debian 12, Debian 13 oder Ubuntu 24.04, 64 Bit (x86-64), mit systemd.</li>
+    <li>Internet nur für Schritt 1. Danach läuft alles in einem geschlossenen Netz.</li>
+    <li>Das Paket <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> und die zugehörige <code>.sha256</code>-Datei, zum Beispiel auf einem USB-Stick.</li>
+</ul>
+
+${g.part(null, 'Installieren')}
+${g.steps([
+    html`Vier Programme installieren, solange der Server noch Internet hat:
+${g.code('sudo apt install libatomic1 curl iproute2 python3')}`,
+    html`Beide Dateien in einen Ordner auf dem Server kopieren. Nicht nach <code>/tmp</code>, denn dort lassen sich Programme oft nicht starten. Dann in diesem Ordner das Paket prüfen. Für <code>&lt;version&gt;</code> immer die Version aus dem Dateinamen einsetzen:
+${g.code('sha256sum -c itemlogistics-<version>-linux-x64.tar.gz.sha256')}
+Nur weitermachen, wenn die Antwort mit OK endet.`,
+    html`Das Paket in einen neuen Ordner entpacken und das Installationsprogramm starten:
+${g.code(`mkdir itemlogistics-<version>
+tar -xzf itemlogistics-<version>-linux-x64.tar.gz -C itemlogistics-<version>
+sudo sh itemlogistics-<version>/app/system/install.sh`)}`,
+    html`Die Fragen des Installationsprogramms beantworten, siehe unten.`,
+    html`Sofort <code>http://&lt;Server&gt;:5050</code> im Browser öffnen und den ersten Administrator anlegen, siehe ${g.see('first-login')}. Bis dahin kann das jeder, der diese Seite öffnet.`,
+])}
+<p>Das Installationsprogramm fragt auf Englisch:</p>
+<ul>
+    <li><strong>Networks of the clients:</strong> die Netze der Computer und Telefone, die die App verwenden. Die Eingabetaste übernimmt die Netze des Servers. Andere Netze so eingeben, mit einem Leerzeichen dazwischen: <code>192.168.10.0/24 10.20.0.0/16</code>. Die App erreicht dann nichts anderes, auch nicht das Internet. Die Antwort <code>none</code> setzt keine Grenze. Wie sich das später ändern lässt, steht unter ${g.see('internet')}.</li>
+    <li><strong>Set up HTTPS with a local CA now?</strong> Mit <code>y</code> stellt sich der Server selbst ein Zertifikat aus. Telefone brauchen HTTPS für die Kamera, siehe ${g.see('custom-https')}. Das geht auch später.</li>
+</ul>
+<p>Fehlt etwas, nennt es das Installationsprogramm und ändert nichts.</p>
+
+${g.part(null, 'Die App betreuen')}
+<p>Die App läuft im Hintergrund und startet mit dem Server. Diese Befehle helfen:</p>
+${g.code(`systemctl status itemlogistics          # läuft sie?
+sudo journalctl -u itemlogistics -f     # das Protokoll verfolgen, Strg+C beendet es
+sudo systemctl restart itemlogistics    # neu starten`)}
+<p>Das Programm liegt in <code>/opt/itemlogistics</code>, die Daten liegen in <code>/var/lib/itemlogistics</code>. Die ${g.see('database', 'nächtliche Sicherung')} muss einmal eingeschaltet werden.</p>`,
+    },
+    updates: {
+        title: 'Updates',
+        body: (g) => html`
+<p>${g.path('Settings', 'App Info')} zeigt die installierte Version. ItemLogistics sucht nicht von selbst nach neuen Versionen, also ab und zu nach einem neuen Paket fragen.</p>
+
+${g.part(null, 'Eine neue Version installieren')}
+<p>Ein Update braucht zwei Dateien und kein Internet: das Paket <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> und seine Signatur mit der Endung <code>.sig.json</code>.</p>
+${g.steps([
+    'Beide Dateien auf einen USB-Stick kopieren und ihn am Server einstecken.',
+    html`Den Namen des Sticks herausfinden, zum Beispiel <code>sdb1</code>:
+${g.code('lsblk')}`,
+    html`Das Update installieren. Statt <code>sdX1</code> den Namen des Sticks einsetzen:
+${g.code(`sudo mkdir -p /media/usb
+sudo mount -o ro,nosuid,nodev,noexec /dev/sdX1 /media/usb
+sudo itemlogistics-update apply /media/usb/itemlogistics-<version>-linux-x64.tar.gz
+sudo umount /media/usb`)}`,
+    html`Das Ergebnis ansehen:
+${g.code('sudo itemlogistics-update status')}`,
+])}
+<p>Zuerst wird das Paket geprüft. Stimmt etwas damit nicht, läuft die App weiter und nichts ändert sich. Während des Updates ist die App etwa eine Minute weg, mit einer großen Datenbank bis zu 15 Minuten.</p>
+<p>Das Update sichert alle Daten, bevor es etwas ändert. Startet die neue Version nicht richtig, kommt die alte mit ihren Daten zurück. Was in der Zwischenzeit eingegeben wurde, geht verloren.</p>
+<p>Ist eine Version auf diesem Server fehlgeschlagen, lehnt <code>apply</code> sie beim nächsten Mal ab. Ist die Ursache behoben, im Befehl oben <code>apply --reinstall</code> statt <code>apply</code> schreiben.</p>
+
+${g.part(null, 'Zurück zur vorigen Version')}
+<p>Dieser Befehl sagt nur, was geschehen würde:</p>
+${g.code('sudo itemlogistics-update rollback')}
+<p>Zurück, mit den Daten von vor dem Update:</p>
+${g.code('sudo itemlogistics-update rollback --yes')}
+<p>Zurück, aber mit den Daten von jetzt:</p>
+${g.code('sudo itemlogistics-update rollback --keep-data --yes')}
+${g.warn(html`Mit <code>rollback --yes</code> ist alles aus der App verschwunden, was seit dem Update eingegeben wurde. Es liegt nur noch in einer Sicherung auf dem Server.`)}
+<p>Auf beiden Wegen gelten auch wieder die Netze, die die App vor dem Update erreichen durfte. Seitdem hinzugefügte Netze neu eintragen, siehe ${g.see('internet')}.</p>
+
+${g.part(null, 'Wenn während eines Updates der Strom ausfällt')}
+<p>Den Server wieder einschalten. Er bringt alles in Ordnung, bevor die App startet: Entweder ist das Update fertig, oder die alte Version ist mit ihren Daten zurück. <code>sudo itemlogistics-update status</code> sagt, was davon gilt.</p>
+
+${g.part(null, 'Ein Paket ohne Signatur')}
+<p>Ein selbst gebautes Paket hat keine <code>.sig.json</code>-Datei. Es wird so installiert:</p>
+${g.steps([
+    html`Die Daten sichern, mit ${g.path('Settings', 'Database', 'Download Backup')}.`,
+    html`Das Paket prüfen, in einen neuen Ordner entpacken und dessen <code>install.sh</code> starten, wie unter ${g.see('installation')}.`,
+])}
+<p>Startet die neue Version nicht richtig, kommt das alte Programm zurück, aber <strong>nicht die alten Daten</strong>. Dann die Sicherung wiederherstellen, bevor jemand weiterarbeitet, siehe ${g.see('database')}.</p>
+<p>Mehr über Updates, auch über den nötigen freien Speicherplatz, steht in <code>docs/updating.md</code> (auf Englisch). Diese Datei liegt auf der Projektseite, von der das Paket stammt, nicht auf dem Server.</p>`,
+    },
+    database: {
+        title: 'Datenbank sichern und wiederherstellen',
+        body: (g) => html`
+<p>Eine Sicherung enthält alle Daten: Artikel, Kunden, Benutzer, Buchungen und Einstellungen. Administratoren finden sie unter ${g.path('Settings', 'Database')}.</p>
+
+${g.part(null, 'Eine Sicherung herunterladen')}
+<p>Auf ${g.w('Download Backup')} klicken. Der Browser speichert eine <code>.db</code>-Datei mit Datum und Uhrzeit im Namen. Alle können währenddessen weiterarbeiten.</p>
+<ul>
+    <li>Vor jeder großen Änderung sichern, etwa vor einem Import.</li>
+    <li>Die Datei auf einem anderen Computer aufbewahren, wo nur Administratoren sie öffnen können. Darin kann das Passwort des E-Mail-Kontos stehen.</li>
+    <li>Ein hochgeladenes HTTPS-Zertifikat ist nicht enthalten.</li>
+</ul>
+
+${g.part(null, 'Jede Nacht sichern')}
+<p>Der Server kann alle Daten jede Nacht um 02:00 von selbst sichern. Das einmal auf dem Server einschalten:</p>
+${g.code('sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh')}
+<p>Die Sicherung ist eine <code>.tar.gz</code>-Datei im Ordner <code>~/backups/autobackups</code> des Benutzers, der den Befehl ausgeführt hat. Nur die neueste bleibt erhalten, also die Datei regelmäßig auf einen anderen Computer kopieren.</p>
+<p>Die Seite ${g.path('Settings', 'Database')} kann diese Datei nicht wiederherstellen. Die Befehle dafür stehen in <code>docs/operation.md</code> (auf Englisch), auf der Projektseite, von der das Paket stammt, nicht auf dem Server. Eine Kopie dieser Anleitung bei den Sicherungen aufbewahren.</p>
+
+${g.part(null, 'Eine Sicherung wiederherstellen')}
+${g.warn('Das Wiederherstellen ersetzt alle Daten. Alles, was seit der Sicherung eingegeben wurde, geht verloren.')}
+${g.steps([
+    html`${g.path('Settings', 'Database')} öffnen und auf ${g.w('Download Backup')} klicken, damit der jetzige Stand erhalten bleibt.`,
+    html`Unter ${g.w('Restore from Backup')} bei ${g.w('Backup File')} die <code>.db</code>-Datei auswählen.`,
+    html`Auf ${g.w('Restore Database')} klicken und bestätigen.`,
+])}
+<ul>
+    <li>Auch Benutzer und Passwörter kommen aus der Sicherung. Alle anderen müssen sich neu anmelden, mit dem Passwort von damals.</li>
+    <li>Die eigene Anmeldung bleibt bestehen, wenn das Konto in der Sicherung enthalten ist.</li>
+    <li>Die HTTPS-Einstellungen dieses Servers bleiben.</li>
+    <li>Eine Sicherung aus einer älteren Version wird von selbst auf den neuen Stand gebracht.</li>
+    <li>Eine beschädigte oder fremde Datei wird abgelehnt. Dann ändert sich nichts.</li>
+    <li>Die Datei darf bis zu 1024 MB groß sein.</li>
+</ul>
+<p>Der Server behält auch die Daten von vor der letzten Wiederherstellung, als <code>inventory.db.bak</code> in <code>/var/lib/itemlogistics</code>.</p>`,
+    },
+    'admin-reset': {
+        title: 'Passwort des Administrators zurücksetzen',
+        body: (g) => html`
+<p>Gibt es einen weiteren Administrator, kann dieser unter ${g.path('Settings', 'Users')} ein neues Passwort vergeben. Die Befehle unten sind dann nicht nötig. Ist E-Mail eingerichtet, hilft auch ${g.w('Forgot your password?')} auf der Anmeldeseite, siehe ${g.see('password-reset')}.</p>
+<p>Sonst auf dem Server ein neues Passwort setzen, während die App läuft:</p>
+${g.code('sudo sh /opt/itemlogistics/current/system/reset-admin-password.sh')}
+<ul>
+    <li>Der Befehl fragt zweimal nach dem neuen Passwort. Es braucht mindestens 8 Zeichen.</li>
+    <li>Er gilt für das Administratorkonto, das zuerst angelegt wurde. Am Ende nennt der Befehl dessen Namen.</li>
+    <li>Dieses Konto wird auf allen Geräten abgemeldet.</li>
+    <li>Verlangt die Anmeldeseite nach falschen Anmeldungen noch eine Wartezeit, endet diese innerhalb von 15 Minuten. Sofort endet sie mit <code>sudo systemctl restart itemlogistics</code>.</li>
+</ul>
+<p>Hat der Dienst einen anderen Namen als <code>itemlogistics</code>, diesen Namen am Ende des Befehls anfügen.</p>`,
+    },
+};

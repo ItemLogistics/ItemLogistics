@@ -7,64 +7,86 @@ export const numbers: ChapterText<'numbers'> = {
     'job-numbers': {
         title: 'Job Numbers',
         body: (g) => html`
-<p>The optional ${g.w('Job Numbers')} module lets you record which job stock went out on, so you can trace it later. An Admin turns it on under ${g.path('Settings', 'Modules', 'Job Numbers')}.</p>
+<p>With job numbers the app records which job an item went out for. An Admin turns the module on under ${g.path('Settings', 'Modules', 'Job Numbers')}.</p>
 
-${g.part(null, 'Recording a job number')}
-<p>With the module on, a ${g.w('Job number')} box appears when you check out a reusable item or a kit, and when you use (consume) a consumable. It is on the item panel, the scan screen and Terminal mode. It is optional, and you can type your reference in whatever format your team uses.</p>
+${g.part(null, 'Entering a job number')}
+<p>The field ${g.w('Job number')} is there when something is checked out or used up: in the item, in the scan window and on the ${g.see('terminal', g.w('Terminal'))}. It may stay empty. Any text of up to 50 characters will do.</p>
 
-${g.part(null, 'Looking up the jobs for an item')}
-<p>Open a consumable or reusable item and choose the ${g.w('Jobs')} tab. It lists every job number recorded against that item, with the date, who it was, what happened and how many. Click a job number, or type in the filter box, to narrow the list.</p>
-
-${g.part(null, 'The Jobs report')}
-<p>With the module on, ${g.path('Reports', 'Jobs')} totals everything by job number (Admins, Managers and Viewers). For each job it shows the consumables used, less any unused kit stock returned at reconciliation; each reusable item with how many times it was checked out and how long each checkout lasted; and anything marked lost or written off. An item still out is timed up to now. Filter by client, job number, item or SKU, and by what to show, for example only what is out now or lost. All totals then count only what is shown. A client is also found by a name that was only typed in. Used items are shown for the client who was picked when they were used. Used items without a client are shown for a client only if everything else on that job went to this client. ${g.w('Print')} and ${g.w('Export CSV')} contain what is shown. Use ${g.w('Print')} for a paper copy, or ${g.w('Export CSV')} for a spreadsheet, where durations are in minutes and times are in UTC. Deleting an item also removes its checkout records.</p>
-${g.note('Only activity recorded with a job number is listed. Earlier checkouts and usage have none.')}`,
+${g.part(null, 'Finding what a job needed')}
+<ul>
+    <li><strong>For one item:</strong> open it and choose the tab ${g.w('Jobs')}. It lists the date, the person, what was done and the quantity. Click a job number above the list, or type into the filter, to see only that job. Kits do not have this tab.</li>
+    <li><strong>For all items:</strong> open ${g.path('Reports', 'Jobs')}, see ${g.see('reports')}.</li>
+</ul>
+${g.note('Only what was booked with a job number is listed.')}`,
     },
     'number-templates': {
         title: 'Number Templates',
         body: (g) => html`
-<p>The optional ${g.w('Number Templates')} module gives new clients and items the next number of a template, such as <code>K-0100</code>. An Admin turns it on under ${g.path('Settings', 'Modules', 'Number Templates')}. With the module off, nothing of it is shown, and the numbers already given stay.</p>
+<p>With number templates the app gives new clients and items a number of your own, such as <code>K-0100</code>. An Admin turns the module on under ${g.path('Settings', 'Modules', 'Number Templates')}.</p>
 
-${g.part(null, 'Setting up templates')}
-<p>Admins and Managers add templates under ${g.path('Settings', 'Number Templates')}. Admins also get there with ${g.w('Configure')} on the module. A template is written as its next number, for example <code>ABC-12</code>. The number at the end counts up, and leading zeros stay: <code>K-0099</code> is followed by <code>K-0100</code>. Each template is for clients or for items, and there can be several of each. Two templates cannot start the same way, so a scanned number always belongs to one of them. Changing a template sets its next number. Deleting it keeps the numbers already given.</p>
-<p>Every category can have a template for its items, reusable items, consumables and kits alike. Choose it under ${g.path('Settings', 'Categories')} when you add or edit the category. One number stands for the item with all its pieces.</p>
+${g.part(null, 'Adding a template')}
+<p>Admins and Managers do this under ${g.path('Settings', 'Number Templates')}.</p>
+${g.steps([
+    html`Click ${g.w('Add Template')}.`,
+    html`Choose ${g.w('Clients')} or ${g.w('Items')} under ${g.w('For')}.`,
+    html`Enter the first number under ${g.w('Next number')}, for example <code>K-0001</code>. It must end with digits.`,
+    html`Click ${g.w('Add')}.`,
+])}
+<p>The number at the end counts up, and zeros in front stay: <code>K-0099</code> is followed by <code>K-0100</code>. There can be several templates, but no two may start the same way.</p>
+<p>A category can have a template for its items. Choose it under ${g.path('Settings', 'Categories')} in the field ${g.w('Number template')}, see ${g.see('manage-categories')}.</p>
+<p>Editing a template changes its next number. If a template is deleted, the numbers it has given stay.</p>
 
-${g.part(null, 'Using them')}
+${g.part(null, 'Giving a number')}
 <ul>
-    <li><strong>New client:</strong> the customer number field offers the next number. With several templates, choose one, or ${g.w('No number')}.</li>
-    <li><strong>New item, or an item without a SKU:</strong> click ${g.w('Own number')} under the SKU field. The template of the category is selected already, and choosing another category offers the number of its template.</li>
-    <li>A number typed or scanned into the field always comes first, so a barcode of the manufacturer stays the first choice. A SKU an item already has is never replaced.</li>
+    <li><strong>New client:</strong> the next number is chosen below the customer number. With several templates, choose one, or ${g.w('No number')}.</li>
+    <li><strong>Item without a SKU:</strong> click ${g.w('Own number')} below the field ${g.w('SKU / Barcode')} when adding or editing it. The template of the category is chosen already.</li>
+    <li><strong>Import from a file:</strong> tick ${g.w('Give a number to entries without one')}. Items get the number from the template of their category.</li>
 </ul>
-<p>The number is given when you save, and the message after saving shows it. Two people who save at the same time get two different numbers. Numbers already in use by a client or an item are skipped, whatever their upper and lower case, and a number is never given again after its client or item was deleted.</p>
-<p>The client and item imports have a tick box ${g.w('Give a number to entries without one')}, off at first. Items get the next number of the template of their category. When a client is created quickly on the Terminal or during checkout, it gets a number only if there is exactly one template for clients.</p>`,
+<p>The number is given when saving, and the message then shows it. A number that is typed or scanned always comes first. Numbers already in use are skipped.</p>
+<p>A client created on the ${g.see('terminal', g.w('Terminal'))} or while checking out gets a number only if there is exactly one template for clients.</p>
+${g.note(html`One number stands for the item with all its pieces. To tell the pieces apart, use ${g.see('serial-numbers', 'serial numbers')}.`)}`,
     },
     'cost-valuation': {
         title: 'Cost & Valuation',
         body: (g) => html`
-<p>The optional ${g.w('Cost & Valuation')} module lets you record what each item costs and see what your whole inventory is worth. Turn it on under ${g.path('Settings', 'Modules', 'Cost & Valuation')}.</p>
+<p>The app can store what an item cost and add up what the whole inventory is worth. An Admin turns the module on under ${g.path('Settings', 'Modules', 'Cost & Valuation')}.</p>
 
-${g.part(null, 'Adding a cost to an item')}
+${g.part(null, 'Entering a cost')}
+<p>Admins and Managers enter the cost of an item.</p>
 ${g.steps([
-    html`Open an item and click ${g.w('Edit')} (Admin or Manager)`,
-    html`On the ${g.w('Cost')} tab, enter the <strong>unit cost</strong>. Optionally add a <strong>purchase date</strong> and a <strong>useful life</strong> in months (used for depreciation on reusable items)`,
-    html`Click ${g.w('Save Cost')}`,
+    html`Open the item, click ${g.w('Edit')} and choose the tab ${g.w('Cost')}.`,
+    html`Enter the ${g.w('Unit Cost')}, the price of one piece.`,
+    html`For a reusable item that loses value over time, also enter ${g.w('Purchase Date')} and ${g.w('Useful Life')} in months.`,
+    html`Click ${g.w('Save Cost')}. The button ${g.w('Save')} of the window does not save the cost.`,
 ])}
-<p>The item's detail panel then shows its unit cost and the line value (unit cost times quantity).</p>
+<p>The item then has a tab ${g.w('Cost')} with the unit cost and the ${g.w('Line Value')}: the unit cost times the quantity.</p>
 
-${g.part(null, 'Seeing your inventory value')}
-<p>Click ${g.w('Configure')} on the module, or open ${g.path('Reports', 'Valuation')} (Admin and Manager), to see your <strong>total value</strong>, a <strong>book value</strong> after straight-line depreciation, and a table of the items that have a unit cost, with their category. Items without a unit cost are not in the table and not in the totals. You can set your preferred currency symbol on the Configure screen.</p>
-${g.note('Depreciation applies only to reusable items that have both a purchase date and a useful life. Consumables are always valued at full cost.')}`,
+${g.part(null, 'Seeing the value of the inventory')}
+<p>Admins and Managers open ${g.path('Reports', 'Valuation')}. Above the table of the items stand three figures:</p>
+<ul>
+    <li>${g.w('Total value')}: what all items cost.</li>
+    <li>${g.w('Book value')}: what they are still worth today. The value falls evenly over the useful life.</li>
+    <li>${g.w('Items costed')}: how many items have a cost. Items without one are not included.</li>
+</ul>
+<p>The value falls only for reusable items with a purchase date and a useful life. All others count with their full cost.</p>
+${g.note(html`The currency is set by an Admin: ${g.path('Settings', 'Modules', 'Cost & Valuation')}, ${g.w('Configure')}, field ${g.w('Currency symbol')}.`)}`,
     },
     forecasting: {
         title: 'Consumption Forecasting',
         body: (g) => html`
-<p>The optional ${g.w('Consumption Forecasting')} module predicts when your consumable items will run out, so you can reorder in time. Turn it on under ${g.path('Settings', 'Modules', 'Consumption Forecasting')}.</p>
-<p>The app keeps a usage history every time you consume or restock a consumable. It then works out an <strong>average daily usage</strong> over a recent window of days and projects a <strong>run-out date</strong> from your current stock.</p>
+<p>The forecast shows which consumables run out soon, so that they can be ordered in time. An Admin turns the module on under ${g.path('Settings', 'Modules', 'Consumption Forecasting')}.</p>
 
-${g.part(null, 'Viewing the forecast')}
-<p>Click ${g.w('Configure')} on the module, or open ${g.path('Reports', 'Forecast')} (Admin and Manager), to see each consumable with its average daily use, the days of stock remaining, and the projected run-out date, sorted soonest first. Items due to run out within two weeks are highlighted.</p>
+${g.part(null, 'Reading the forecast')}
+<p>Admins and Managers open ${g.path('Reports', 'Forecast')}. What runs out first stands at the top. Items that last no longer than two weeks are marked.</p>
+<ul>
+    <li>${g.w('Avg/Day')}: how much is used on an average day.</li>
+    <li>${g.w('Days Left')}: how long the stock lasts at that rate.</li>
+    <li>${g.w('Projected Run-out')}: the day on which it will be used up.</li>
+</ul>
+<p>The report lists only consumables that were used in the period it looks at.</p>
 
-${g.part(null, 'Setting the window')}
-<p>On the Configure screen you can change the <strong>usage window</strong> (30 days by default). A shorter window reacts faster to recent changes; a longer window smooths out day-to-day swings.</p>
-${g.note('The usage history is always recorded, even while the module is off, so a forecast is ready the moment you enable it.')}`,
+${g.part(null, 'Changing the period')}
+<p>The average is taken from the last 30 days. An Admin changes this on the module with ${g.w('Configure')}, in the field ${g.w('Usage window (days)')}. A short period follows changes quickly. A long one evens out single large withdrawals.</p>
+${g.note('What is used is recorded even while the module is off. So there is a forecast as soon as it is turned on.')}`,
     },
 };

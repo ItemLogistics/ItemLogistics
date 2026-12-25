@@ -7,93 +7,142 @@ export const places: ChapterText<'places'> = {
     categories: {
         title: 'Categories',
         body: (g) => html`
-<p>Categories let you group items (e.g. Tools, Electronics, Safety) and filter the inventory list with one click. Each category can have an optional color for quick visual identification. Requires Admin or Manager role.</p>
+<p>A category groups items that belong together, such as tools or cables. An item has one category or none. In the item it is shown in its color.</p>
 
-${g.part(null, 'Assigning a category')}
-<p>Select a category from the ${g.w('Category')} dropdown when creating or editing an item. Choose ${g.w('None')} to leave an item uncategorized.</p>
+${g.part(null, 'Showing one category')}
+<p>Open ${g.w('Inventory')} and choose the category in the list ${g.w('All Categories')} above the items. The number of items beside it then counts only what is shown. ${g.w('Clear filters')} shows everything again.</p>
 
-${g.part(null, 'Creating a category while adding an item')}
-<p>On the ${g.w('Add Item')} form, click the <strong>+</strong> button next to the Category dropdown. A small form appears right there where you can enter a name and pick a color. Click ${g.w('Create')} - the new category is added to the dropdown and selected automatically. No need to leave the page.</p>
-
-${g.part(null, 'Filtering by category')}
-<p>On the Inventory page, use the ${g.w('All Categories')} dropdown in the search bar to filter the list to a single category. When a filter is active the item count below the table changes to <em>Showing X of Y items</em> with a ${g.w('Clear filters')} link to reset in one click.</p>
-${g.note(html`Deleting a category sets all items in that category to ${g.w('None')} - it does not delete the items.`)}
-
-${g.part(null, 'Assigning items to a category from Settings')}
-<p>In ${g.path('Settings', 'Categories')}, each category row has a list icon button. Click it to open a panel showing all items currently in that category and a dropdown to add other items. Use ${g.w('Remove')} to take an item out of the category, or select from the dropdown and click ${g.w('Add')} to assign one. This lets you reorganize categories without opening each item individually.</p>`,
+${g.part(null, 'Giving an item a category')}
+<p>Admins and Managers choose it in the field ${g.w('Category')} when they ${g.see('adding-items', 'add')} or ${g.see('editing-items', 'edit')} an item.</p>
+<p>If the category is missing, create it right there:</p>
+${g.steps([
+    html`Click the plus button beside the field.`,
+    'Enter a name. A color can be chosen too.',
+    html`Click ${g.w('Create')}. The new category is chosen at once.`,
+])}
+<p>To give many items the same category, use the settings, see ${g.see('manage-categories')}.</p>`,
     },
     'manage-categories': {
         title: 'Managing Categories',
         body: (g) => html`
-<p>Go to ${g.path('Settings', 'Categories')} (Admin or Manager). Here you can create, rename, recolor, delete categories, and manage which items belong to each category.</p>
+<p>Admins and Managers look after all categories in one place: ${g.path('Settings', 'Categories')}.</p>
 
-${g.part(null, 'Creating a category')}
+${g.part(null, 'Adding a category')}
 ${g.steps([
-    html`Click ${g.w('Add Category')}`,
-    'Enter a name and choose a color from the swatch palette',
-    html`Tick ${g.w('Items need a location')} if its items must not be saved without one`,
-    html`Click ${g.w('Create')}`,
+    html`Click ${g.w('Add Category')}.`,
+    'Enter a name. Choose a color if wanted.',
+    html`Tick ${g.w('Items need a location')} if no item of the category may be saved without one, see ${g.see('locations')}.`,
+    html`Choose a ${g.w('Number template')} if new items are to get numbers of their own, see ${g.see('number-templates')}. The field is there while the module is on and has a template for items.`,
+    html`Click ${g.w('Create')}.`,
 ])}
 
-${g.part(null, 'Editing and deleting')}
-<p>Click the pencil icon on a category row to change its name, its color or the ${g.w('Items need a location')} box. After you tick that box, the app tells you how many items in the category have no location yet. Click the trash icon to delete it - items in that category become uncategorized but are not deleted.</p>
+${g.part(null, 'Changing and deleting')}
+<p>The buttons in the row of a category:</p>
+<ul>
+    <li>${g.w('Manage items')} (list) puts items into the category and takes them out.</li>
+    <li>${g.w('Edit')} (pencil) changes the name, the color and the other fields. If items now need a location, the app says how many have none yet.</li>
+    <li>${g.w('Delete')} (trash) removes the category. Its items stay and then have no category.</li>
+</ul>
 
-${g.part(null, 'Assigning items to a category')}
-<p>Click the list icon on any category row to open the item panel. It shows all items currently in that category with a ${g.w('Remove')} button on each, and a dropdown to add other items to the category. Changes take effect immediately.</p>`,
+${g.part(null, 'Many items at once')}
+${g.steps([
+    html`Click ${g.w('Manage items')} in the row of the category.`,
+    html`Choose an item under ${g.w('Add an item to this category')} and click ${g.w('Add')}.`,
+    html`To take an item out, click ${g.w('Remove')} beside it under ${g.w('Currently in this category')}.`,
+])}
+<p>Each change is saved at once. If the item was in another category, it moves.</p>`,
     },
     tags: {
         title: 'Tags',
         body: (g) => html`
-<p>Tags are short, free-form labels you can stick on an item, such as "fragile", "on loan", or "needs repair". Unlike a category (an item has one), an item can have as many tags as you want. Each tag is automatically given its own color, so the same tag looks the same everywhere it appears.</p>
+<p>Tags are short words on an item, such as "fragile" or "spare". An item has one category, but as many tags as needed. The search finds them. They are shown in the item and on the ${g.see('terminal', g.w('Terminal'))}.</p>
 
 ${g.part(null, 'Adding tags to an item')}
-<p>On the ${g.w('Add Item')} and ${g.w('Edit Item')} forms there is a ${g.w('Tags')} field. Start typing to pick from tags you already use, or type a new word and press <strong>Enter</strong> to create it on the spot. Click the small <strong>x</strong> on a tag to take it off the item. New tags are saved when you save the item.</p>
+<p>Admins and Managers find the field ${g.w('Tags')} for a new item under ${g.w('More details')}, for an existing one under ${g.w('Edit')} on the tab ${g.w('Details')}.</p>
+${g.steps([
+    'Type the word. Tags that exist are suggested.',
+    html`Click a suggestion or press <kbd>Enter</kbd>. A new word becomes a new tag.`,
+    'Save the item.',
+])}
+<p>The small cross on a tag takes it off the item. The app gives each tag its color.</p>
 
-${g.part(null, 'Where tags show up')}
-<p>Tags appear as small colored pills on an item's detail screen and on the Terminal screen. The Inventory search box also matches tags, so typing a tag name brings up every item that has it.</p>
-
-${g.part(null, 'Managing tags from Settings')}
-<p>Go to ${g.path('Settings', 'Tags')} to see every tag you have. From there you can add a tag, rename one, or delete one. You can also open a tag to see which items use it and add it to or remove it from items in one place. Requires Admin or Manager role.</p>
-${g.note('Deleting a tag removes it from every item - it does not delete the items.')}`,
+${g.part(null, 'Managing all tags')}
+<p>Admins and Managers see all tags under ${g.path('Settings', 'Tags')}. ${g.w('Add Tag')} creates one. In the row of a tag, ${g.w('Manage items')} (list) gives the tag to items and takes it off them. ${g.w('Rename')} (pencil) changes the word everywhere, and ${g.w('Delete')} (trash) takes the tag off all items. The items stay.</p>`,
     },
     locations: {
         title: 'Locations',
         body: (g) => html`
-<p>A location is a shelf, a container or a room (e.g. "Shelf A3", "Bin 12", "Office Closet"). When typing a location on the Add Item or Edit Item form, existing locations appear as suggestions. A new name creates the location. Upper and lower case do not matter: "shelf a3" becomes "Shelf A3" if that one exists.</p>
-<p>Manage all locations in one place from ${g.path('Settings', 'Locations')}. See ${g.see('manage-locations')} for adding, renaming, deleting and item assignment. Each location can have a ${g.see('location-labels', 'label to scan')}.</p>
+<p>A location is the place where an item belongs, for example a shelf, a box or a room. This usual place stays the same, even while pieces are out.</p>
+
+${g.part(null, 'Giving an item a location')}
+<p>Admins and Managers enter it in the field ${g.w('Location')} when they ${g.see('adding-items', 'add')} or ${g.see('editing-items', 'edit')} an item. Known locations are suggested while typing. A new name creates the location. Capital letters do not matter: "shelf a3" is the same as "Shelf A3".</p>
+<p>It is faster with a scanner: scan the item, then the ${g.see('location-labels', 'label of the shelf')}, and click ${g.w('Move to {0}', 'Shelf A3')}. Staff can do this too.</p>
+<p>All locations are looked after in the settings, see ${g.see('manage-locations')}.</p>
 
 ${g.part(null, 'Making the location required')}
-<p>Tick ${g.w('Location required')} below the Location field to require one for a single item, or tick ${g.w('Items need a location')} in a category under ${g.path('Settings', 'Categories')} to require one for all its items. A red star then marks the field. The item cannot be saved or moved into the category without a location, and its location cannot be removed. Kits never need a location.</p>
-<p>Items that already have no location can still be checked out and returned. You are asked for the location the next time you edit them. The CSV export does not include the ${g.w('Location required')} checkbox.</p>`,
+<ul>
+    <li><strong>For one item:</strong> tick ${g.w('Location required')} when adding or editing it.</li>
+    <li><strong>For all items of a category:</strong> tick ${g.w('Items need a location')} in the category under ${g.path('Settings', 'Categories')}.</li>
+</ul>
+<p>A star then marks the field, and the item cannot be saved without a location. This does not apply to kits.</p>
+<p>Items that have no location yet can still be checked out and returned. The app asks for the location the next time they are edited.</p>`,
     },
     'manage-locations': {
         title: 'Managing Locations',
         body: (g) => html`
-<p>Go to ${g.path('Settings', 'Locations')} (Admin or Manager). The table lists every location, also empty ones, with the number of items that have their place there.</p>
+<p>Admins and Managers look after all locations under ${g.path('Settings', 'Locations')}. The table shows how many items have their place in each one.</p>
 
 ${g.part(null, 'Adding a location')}
-<p>Click ${g.w('Add Location')}, enter a name, then click ${g.w('Add')}. The location can stay empty. A location also appears here when somebody types a new one on an item.</p>
+<p>Click ${g.w('Add Location')}, enter the name and click ${g.w('Add')}. The location may stay empty.</p>
 
-${g.part(null, 'Assigning items to a location')}
-<p>Click the list icon on any location row to open the item panel. It shows all items currently at that location with a ${g.w('Remove')} button on each, plus a dropdown to add other items. Changes take effect immediately without a page reload.</p>
+${g.part(null, 'Changing a location')}
+<p>The buttons in the row of a location:</p>
+<ul>
+    <li>${g.w('Manage items')} (list) shows the items here. Choose an item and click ${g.w('Add')} to put it here, or click ${g.w('Remove')} to take one out. Each change is saved at once.</li>
+    <li>${g.w('Print label')} (printer) prints the ${g.see('location-labels', 'label to scan')}. The button is there while the modules ${g.w('Reports')} and ${g.w('Labels')} are on.</li>
+    <li>${g.w('Rename')} (pencil) changes the name for all items. The printed label stays valid.</li>
+    <li>${g.w('Put into another location')} (arrow pointing down into a box) puts a box on a shelf, see ${g.see('nested-locations')}.</li>
+    <li>${g.w('Delete')} (trash) removes the location.</li>
+</ul>
 
-${g.part(null, 'Renaming a location')}
-<p>Click the pencil icon on a location row, enter the new name, and click ${g.w('Rename')}. Every item at that location is updated at once, and the printed label stays valid.</p>
-<p>If the new name already exists, the window says so and the button changes to ${g.w('Merge')}. The items of both are then together in the existing location. The other one is deleted, so replace its label.</p>
+${g.part(null, 'Turning two locations into one')}
+<p>Click ${g.w('Rename')} and enter the name of the other location. The button then says ${g.w('Merge')}. The items of both are together in the other location. The renamed one is gone, and its label no longer works.</p>
 
 ${g.part(null, 'Deleting a location')}
-<p>Click the trash icon. The app first says how many items will have no location. The items remain in inventory, and the printed label stops working. If one of them ${g.see('locations', 'needs a location')}, nothing is deleted and the message names the items. If ${g.see('nested-locations', 'other locations are in it')}, the app also says how many: they are then in no other location and keep their items.</p>
+<p>Before it deletes, the app says how many items will have no location. The items stay in the inventory. The label no longer works, and locations inside this one stay but are in no other one.</p>
+<p>A location cannot be deleted while an item in it ${g.see('locations', 'needs a location')}. The message names the items.</p>
 
 ${g.part('nested-locations', 'A location in another one')}
-<p>A location can be in another one, for example a box on a shelf. Click ${g.w('Put into another location')} in its row, choose the place under ${g.w('Is in')}, and click ${g.w('Save')}. Choose ${g.w('Not in another location')} to take it out again. Its items go along: the app then shows them at "Box 7, on Shelf A", and the printed labels stay valid. The searches and the filters of the lists find what is in the box by the name of the shelf too. With a scanner, scan the ${g.see('location-labels', 'label of the box and then the one of the shelf')}. The table shows below each name where a location is, and how many other locations are in it.</p>
-<p>A box can be in a box, but a location cannot be put into itself or into something that is already in it.</p>
+<p>A location can be inside another one, for example a box on a shelf. When the box moves, everything in it moves along.</p>
+${g.steps([
+    html`Click ${g.w('Put into another location')} in the row of the box.`,
+    html`Choose the shelf under ${g.w('Is in')}. ${g.w('Not in another location')} takes the box out again.`,
+    html`Click ${g.w('Save')}.`,
+])}
+<p>It also works with a scanner: scan the label of the box, then the ${g.see('location-labels', 'label of the shelf')}, and click ${g.w('Move to {0}', 'Shelf A')}. Staff can do this too.</p>
+<p>The items are then shown at "Box 7, on Shelf A". A search for the shelf also finds what is in the box. The labels stay valid.</p>
 
 ${g.part('check-places', 'Check places')}
-<p>A check place is a location where returned items wait until somebody has looked at them, for example "Workbench Returns". Until they are released they are not available, so nobody hands them out by mistake.</p>
-<p><strong>Switch it on:</strong> turn on ${g.w('Check place')} in the row of the location. A check place cannot be the usual place of an item. If items have theirs there, a window asks for a new place for them first. A check place can be in another location, for example a crate for returns in the workshop, but nothing can be put into a check place.</p>
-<p><strong>Put pieces in:</strong> in the scan window or on the ${g.see('terminal', g.w('Terminal'))}, scan the item, then the ${g.see('location-labels', 'label')} of the check place. The button offers what fits, for example ${g.w('Return from {0}, then into check', 'Anna Berger')}, or ${g.w('From the shelf into check')} for a piece that was not on loan. With more than one piece you enter how many. For a whole pile use ${g.see('scan-several')} with the label under ${g.w('Where to')}. The loan ends at that moment, and the message about the return says that the item is in check. Kits and consumables cannot go into check, but the reusable parts of a kit can.</p>
-<p><strong>Release them:</strong> in the window of the item, or after scanning it, click ${g.w('OK, back to stock')} and put the piece back at its usual place. You can also scan the item, then the label of a shelf, and tap the button that starts with <strong>Check finished</strong>. The usual place stays the same, and the button names it; only an item without one gets the scanned shelf. To make the scanned shelf the usual place of all pieces, use ${g.see('scan-several')} and tap ${g.w('Move all pieces to {0} instead', '…')}. The button ${g.w('Move to {0}', '…')} changes only the usual place and does not release anything. If a piece is broken or gone, an Admin or Manager clicks ${g.w('Mark Lost')}. A release sends no message.</p>
-<p><strong>How they count:</strong> pieces in check belong to the total quantity, but count neither as available nor as checked out. The item's window, the Dashboard and the reports Stock Levels and Take Inventory show their number as ${g.w('In check')}. The label of the check place shows what waits there.</p>
-<p>While something is in check there, or was marked lost from there, the location cannot be deleted and the switch cannot be turned off. It can only be merged into another check place, and the pieces move along.</p>`,
+<p>At a check place, returned pieces wait until somebody has looked at them. Until then they are not available, so nobody hands out something broken. Only reusable items can go into check, also as parts of a kit. Staff can put pieces into check and release them too.</p>
+<p><strong>Set it up:</strong> Admins and Managers turn on ${g.w('Check place')} in the row of the location. It cannot be the usual place of an item. If items have their place there, a window asks for a new one. A location with others inside it cannot become a check place.</p>
+<p><strong>Put a piece into check:</strong></p>
+${g.steps([
+    html`Scan the item, in the scan window or on the ${g.see('terminal', g.w('Terminal'))}.`,
+    html`Scan the ${g.see('location-labels', 'label')} of the check place.`,
+    'Enter the number of pieces if there is more than one.',
+    html`Click the button. It says what happens, for example ${g.w('Return from {0}, then into check', 'Anna Berger')} or ${g.w('From the shelf into check')}.`,
+])}
+<p>If several people have the item, click ${g.w('Choose in the list')} and choose whose piece it is. Then click ${g.w('Put {0} into check at {1}', '1', 'Workbench')}.</p>
+<p>The loan ends as soon as the piece is in check. For a whole pile use ${g.see('scan-several')} and scan the label of the check place under ${g.w('Where to')}.</p>
+<p><strong>Release a piece:</strong></p>
+${g.steps([
+    'Open the item or scan it.',
+    html`Click ${g.w('OK, back to stock')}.`,
+    'Put the piece back at its usual place.',
+])}
+<p>Or scan the item and then the label of a shelf. The button then says, for example, ${g.w('Check finished. Usual place stays {0}', 'Shelf A3')}. If the piece is broken or missing, an Admin or Manager clicks ${g.w('Mark Lost')}.</p>
+${g.note(html`${g.w('Move to {0}', 'Shelf A3')} only changes the usual place. It does not release anything.`)}
+<p><strong>How the pieces count:</strong> they belong to the total, but are neither available nor checked out. The item, the overview and the reports show them as ${g.w('In check')}. The label of the check place, when scanned, shows what waits there.</p>
+<p>While something is in check at a check place, or was marked as lost from there, it cannot be deleted or turned off. During that time it can only be merged with another check place.</p>`,
     },
 };

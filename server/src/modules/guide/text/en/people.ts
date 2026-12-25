@@ -10,89 +10,92 @@ export const people: ChapterText<'people'> = {
     users: {
         title: 'User Management',
         body: (g) => html`
-<p>Go to ${g.path('Settings', 'Users')} (Admin only).</p>
+<p>Everybody who works with the app gets an account of their own. The activity log then shows who did what. Only Admins manage the accounts, under ${g.path('Settings', 'Users')}.</p>
 
-${g.part(null, 'Creating users')}
-<p>Click ${g.w('Add User')} and fill in the username, optional name/email, password, and role.</p>
+${g.part(null, 'Adding a user')}
+${g.steps([
+    html`Click ${g.w('Add User')}.`,
+    'Enter a username and a password. The username has at least 3 characters, the password at least 8. The name and the email address can stay empty.',
+    html`Choose the ${g.see('roles', 'role')}. It decides what the user may do.`,
+    html`Click ${g.w('Create User')}.`,
+    html`Tell the user the username and the password. Admins, Managers and Viewers can change the password themselves under ${g.w('My Account')}, Staff cannot.`,
+])}
 
-${g.part(null, 'Editing users')}
-<p>Click the pencil icon on any user row. You can change their name, email, role, and password. Leave the password field blank to keep the existing password.</p>
+${g.part(null, 'Changing a user')}
+<p>${g.w('Edit')} (the pencil) opens the name, email address, role and password. An empty password field leaves the password as it is. The username cannot be changed.</p>
+<p>If somebody has forgotten the password, set a new one here. With the module ${g.w('Email Delivery')} users can also do it themselves, see ${g.see('password-reset')}.</p>
 
-${g.part(null, 'Suspending and deleting users')}
-<p>Click the pause icon to suspend a user - suspended users cannot log in but their history is preserved. Click the play icon to reactivate. Click the trash icon to permanently delete a user.</p>
-<p>Admins can suspend or delete <em>other</em> admins. You cannot suspend or delete your own account - the suspend and delete buttons are hidden on your own row as a safeguard against accidental lockout.</p>
-
-${g.part(null, 'Roles')}
-${g.table(['Role', 'Can do'], [
-    [g.w('Admin'), 'Everything - manage users, settings, categories, database backup/restore, and all inventory operations'],
-    [g.w('Manager'), 'All inventory operations (checkout, consume, restock, add/edit/delete items, manage categories); run all reports; cannot manage users, remote access, or database settings'],
-    [g.w('Staff'), html`Can check out, check in, consume stock, move items to another location and use check places, in the app and on the ${g.see('terminal', g.w('Terminal'))}, but cannot restock, add/edit/delete items, or open the reports or settings.`],
-    [g.w('Viewer'), 'View inventory and reports only. Can see item details and active checkouts but cannot check out, consume, edit, delete, or import items.'],
-])}`,
+${g.part(null, 'When somebody leaves')}
+<ul>
+    <li>${g.w('Suspend')} (the pause sign) locks the account. The user can no longer sign in, and ${g.w('Reactivate')} undoes it.</li>
+    <li>${g.w('Delete')} (the bin) removes the account for good. The activity log keeps the name.</li>
+</ul>
+${g.note('A new password, another role and a suspension end every sign-in of that user at once, on all devices.')}
+<p>You cannot suspend or delete your own account. So there is always an Admin who can sign in.</p>`,
     },
     roles: {
         title: 'Role Reference',
         body: (g) => html`
-${g.table(['Action', 'Admin', 'Manager', 'Staff', 'Viewer'], [
-    ['View inventory', g.yes, g.yes, g.yes, g.yes],
-    ['View reports', g.yes, g.yes, g.no, g.yes],
-    ['View the Valuation and Forecast reports', g.yes, g.yes, g.no, g.no],
-    ['Export CSV from Reports', g.yes, g.yes, g.no, g.yes],
-    ['Export the checkouts of a client (CSV)', g.yes, g.yes, g.yes, g.yes],
-    ['Check out / check in items', g.yes, g.yes, g.yes, g.no],
-    ['Consume stock', g.yes, g.yes, g.yes, g.no],
-    ['Move items, put them into check and release them by scanning', g.yes, g.yes, g.yes, g.no],
-    ['Restock items', g.yes, g.yes, g.no, g.no],
-    ['Add / edit / delete items', g.yes, g.yes, g.no, g.no],
-    ['Enter, change and remove serial numbers', g.yes, g.yes, g.no, g.no],
-    ['Import CSV', g.yes, g.yes, g.no, g.no],
-    ['Manage categories & locations', g.yes, g.yes, g.no, g.no],
+<p>The role of a user decides what the user sees and may do. An Admin sets it, see ${g.see('users')}.</p>
+<ul>
+    <li>${g.w('Viewer')}: looks things up and reads the reports, but books nothing.</li>
+    <li>${g.w('Staff')}: checks out, takes back and uses up. For the daily work in the warehouse.</li>
+    <li>${g.w('Manager')}: also looks after the items, clients and locations, and reads all reports.</li>
+    <li>${g.w('Admin')}: may do everything, also manage users and set up the app.</li>
+</ul>
+${g.table(['What', 'Admin', 'Manager', 'Staff', 'Viewer'], [
+    ['See items, stock and who has what', g.yes, g.yes, g.yes, g.yes],
+    ['See clients and save their checkouts as a file', g.yes, g.yes, g.yes, g.yes],
+    ['Check out, return and consume', g.yes, g.yes, g.yes, g.no],
+    ['Hand out kits and take them back', g.yes, g.yes, g.yes, g.no],
+    ['Send items out for service and take them back', g.yes, g.yes, g.yes, g.no],
+    ['Move items and boxes by scanning, use check places', g.yes, g.yes, g.yes, g.no],
+    ['Work on the Terminal', g.yes, g.yes, g.yes, g.no],
+    ['Add a client during a checkout', g.yes, g.yes, g.yes, g.no],
+    ['Restock', g.yes, g.yes, g.no, g.no],
+    ['Mark as lost or found, write off', g.yes, g.yes, g.no, g.no],
+    ['Add, change and delete items', g.yes, g.yes, g.no, g.no],
+    ['Enter and remove serial numbers', g.yes, g.yes, g.no, g.no],
+    ['Change and delete clients', g.yes, g.yes, g.no, g.no],
+    ['Import items and clients', g.yes, g.yes, g.no, g.no],
+    ['Categories, tags, locations, number templates, vendors', g.yes, g.yes, g.no, g.no],
+    ['Reports, with printing and export', g.yes, g.yes, g.no, g.yes],
+    ['The reports on value and forecast', g.yes, g.yes, g.no, g.no],
+    ['Change their own password', g.yes, g.yes, g.no, g.yes],
+    ['Choose their own emails and accent colour', g.yes, g.yes, g.yes, g.yes],
     ['Manage users', g.yes, g.no, g.no, g.no],
-    ['Configure HTTPS / TLS (automatic or uploaded certificate)', g.yes, g.no, g.no, g.no],
-    ['Configure push and email notifications', g.yes, g.no, g.no, g.no],
-    ['Enable / disable public view', g.yes, g.no, g.no, g.no],
-    ['Toggle item visibility in public view', g.yes, g.no, g.no, g.no],
-    ['Database backup & restore', g.yes, g.no, g.no, g.no],
-    ['Change own password', g.yes, g.yes, g.no, g.yes],
-    ['Turn own emails off and on', g.yes, g.yes, g.yes, g.yes],
-])}`,
+    ['Switch modules, set up webhooks and API keys', g.yes, g.no, g.no, g.no],
+    ['Set up the network, HTTPS and notifications', g.yes, g.no, g.no, g.no],
+    ['Set up the public view and choose its items', g.yes, g.no, g.no, g.no],
+    ['Back up and restore the database', g.yes, g.no, g.no, g.no],
+])}
+<p>The link to the ${g.see('terminal', g.w('Terminal'))} is shown to Admins and Managers only. Staff open it with the address <code>/Terminal</code> behind the address of the app.</p>`,
     },
     'public-view': {
         title: 'Public View',
         body: (g) => html`
-<p>Public View exposes a read-only, login-free page at <code>/public</code> that shows whichever inventory items you choose. Embed it in any website or intranet portal with a single <code>&lt;iframe&gt;</code> tag.</p>
+<p>The public view is a page that shows chosen items to people without an account, for example on the intranet. They can only read there. Only Admins set it up.</p>
 
-${g.part(null, 'Enabling public view')}
+${g.part(null, 'Switching it on')}
 ${g.steps([
-    html`Go to ${g.path('Settings', 'Public View')} (Admin only).`,
-    html`Check ${g.w('Enable public view')} and click ${g.w('Save')}.`,
-    'An embed code and direct link appear immediately.',
+    html`Open ${g.path('Settings', 'Public View')}.`,
+    html`Switch on ${g.w('Enable public view')} and click ${g.w('Save')}.`,
+    html`Under ${g.w('Visible Items')}, switch on every item that the page should show. Each switch works at once.`,
+    html`Open the address beside ${g.w('Direct link:')} and check the page.`,
 ])}
-
-${g.part(null, 'Selecting visible items')}
-<p>With public view enabled, a table lists every item in your inventory. Toggle the switch on any row to make that item visible on the public page. Changes take effect instantly - no save button needed.</p>
-${g.note(html`Items with no toggle enabled are not shown even if public view is on. Disabling public view hides <em>all</em> items regardless of individual toggles.`)}
-
-${g.part(null, 'The embed code')}
-<p>Copy the <code>&lt;iframe&gt;</code> snippet from the ${g.w('Embed Code')} card and paste it into any web page. The iframe shows item names, type (Reusable / Consumable), category, location, and live availability - it refreshes when the page is reloaded.</p>
-<p>For access from outside, use the public address of the server instead of the local one.</p>
-${g.code(`<iframe src="${HOST}/public" width="100%" height="600"
-        frameborder="0" style="border:none;border-radius:8px;"></iframe>`)}
+${g.warn('Everybody who can reach the server can open this page, without a password. Show only what everybody may know.')}
 
 ${g.part(null, 'What visitors see')}
-<ul>
-    <li>Items grouped by category, sorted alphabetically</li>
-    <li>A colored availability pill: ${g.w('{0} available', 'X')} / ${g.w('{0} available', 'X')} (low stock) / ${g.w('{0} available', 0)}</li>
-    <li>Item location (if set)</li>
-    <li>A small type indicator dot (petrol = Reusable, green = Consumable)</li>
-</ul>
-<p>Visitors cannot log in, check out items, or modify anything from the public page.</p>
+<p>The page shows the name, type, location and available number of each item, sorted by category. Items that are running low are marked. The numbers are those from the moment the page was opened. Reload the page for the current ones.</p>
+<p>Who has an item is not shown.</p>
 
-${g.part(null, 'Permissions')}
-${g.table(['Action', 'Admin', 'Manager', 'Viewer'], [
-    ['Enable / disable public view', g.yes, g.no, g.no],
-    ['Toggle individual item visibility', g.yes, g.yes, g.no],
+${g.part(null, 'Showing it inside another website')}
+${g.steps([
+    html`Under ${g.w('Embed Code')}, copy the code.`,
+    'Paste it into the other website, where the list should appear.',
+    'If people from outside should see it, replace the address in the code by the public address of the server.',
 ])}
-<p>The page ${g.path('Settings', 'Public View')} with the switches is shown to Admins only.</p>`,
+${g.code(`<iframe src="${HOST}/public" width="100%" height="600"
+        frameborder="0" style="border:none;border-radius:8px;"></iframe>`)}`,
     },
 };

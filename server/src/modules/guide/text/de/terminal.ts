@@ -1,4 +1,114 @@
-// The user guide in German, chapter "Terminal" (#200): not translated yet, so the English text is shown.
+// The user guide in German, chapter "Terminal" (#200). What g has is in parts.ts.
+import { html } from '../../../../pages/html.ts';
 import type { ChapterText } from '../../parts.ts';
 
-export const terminal: ChapterText<'terminal'> | null = null;
+export const terminal: ChapterText<'terminal'> = {
+    title: 'Terminal',
+    terminal: {
+        title: 'Terminal',
+        body: (g) => html`
+<p>Das Terminal ist eine Seite mit großen Schaltflächen zum Ausleihen und Zurückgeben, zum Beispiel auf einem Tablet an der Theke. Administratoren, Manager und Mitarbeiter können es benutzen.</p>
+
+${g.part(null, 'Öffnen')}
+<ul>
+    <li><strong>Administratoren und Manager</strong> tippen oben rechts auf das Tablet-Symbol. Auf dem Handy steht es unter ${g.path('Menu', 'Terminal')}.</li>
+    <li><strong>Alle Mitarbeiter</strong> öffnen die Adresse mit <code>/terminal</code> am Ende, zum Beispiel <code>http://&lt;IP-des-Servers&gt;:5050/terminal</code>. Auf einem festen Gerät die Seite ${g.see('phone-app', 'als App')} installieren oder als Lesezeichen speichern.</li>
+</ul>
+<p>Wer sich dort anmeldet, bleibt am Terminal. Die rote Schaltfläche mit dem Pfeil oben rechts heißt ${g.w('Log out')}. Danach kann sich die nächste Person anmelden. Die Schaltfläche mit dem Haus, ${g.w('Go to main app')}, führt zu den anderen Seiten.</p>
+
+${g.part(null, 'Etwas ausleihen')}
+${g.steps([
+    html`Den Artikel scannen. Oder Name oder SKU eintippen und den Artikel in der Liste wählen. Die Schaltfläche mit der Kamera, ${g.w('Scan with camera')}, benutzt die Kamera des Geräts.`,
+    html`Unter ${g.w('Borrower')} eintragen, wer ihn bekommt.`,
+    'Die Menge einstellen.',
+    html`Auf ${g.w('Check Out')} tippen.`,
+    html`Auf ${g.w('Next item')} tippen oder einfach den nächsten Artikel scannen.`,
+])}
+<p>Ist nichts mehr da, steht auf der Karte ${g.w('Out of stock')}, und die Schaltfläche ist gesperrt.</p>
+<p>Bekommt ein Kunde mehrere Artikel? Dann zuerst auf ${g.w('Pick a client first')} tippen. Jeder Artikel geht dann an diesen Kunden. Nach 10 Minuten ohne Scan wird der Kunde entfernt.</p>
+
+${g.part(null, 'Etwas zurückgeben')}
+<p>Den Artikel scannen. Unter ${g.w('Currently out')} bei der Person, die ihn zurückbringt, auf ${g.w('Check In')} tippen.</p>
+
+${g.part(null, 'Verbrauchen und auffüllen')}
+<p>Einen Verbrauchsartikel scannen und die Menge einstellen. Die rote Schaltfläche mit dem Minus heißt ${g.w('Consume (use stock)')}. Die Schaltfläche mit dem Plus heißt ${g.w('Restock (add stock)')}. Das Plus gibt es nur für Administratoren und Manager.</p>
+
+${g.part(null, 'Kits ausleihen')}
+<p>Das ${g.see('kits', 'Kit mit seinen Teilen')} öffnen und eintragen, wer es bekommt. Dann ${g.w('Number of kits')} einstellen und auf ${g.w('Check Out Kit')} tippen. Fehlen Teile, zählt das Terminal sie auf. Darf das Kit unvollständig hinausgehen, auf ${g.w("Use what's available")} tippen. Zurück kommen Kits unter ${g.w('Kits out')}.</p>
+
+${g.part(null, 'Stücke mit Seriennummer')}
+<p>Statt des Artikels ${g.see('serial-numbers', 'die Seriennummer')} scannen. Die Karte zeigt dann dieses eine Stück, seinen Platz und wer es hat. Jede Buchung gilt nur für dieses Stück.</p>
+
+${g.part(null, 'Artikel umlagern')}
+<ul>
+    <li><strong>Ein Artikel:</strong> Den Artikel scannen, dann das ${g.see('location-labels', 'Etikett des Regals')}. Auf ${g.w('Move to {0}', '…')} tippen.</li>
+    <li><strong>Eine Kiste mit allem darin:</strong> Das Etikett der Kiste scannen, dann das Etikett des Regals. Auf ${g.w('Move to {0}', '…')} tippen.</li>
+    <li><strong>Zum Prüfen:</strong> Den Artikel scannen, dann das Etikett für ${g.see('check-places', 'einen Prüfplatz')}. Auf ${g.w('From the shelf into check')} tippen. Ist der Artikel noch ausgeliehen, heißt die Schaltfläche ${g.w('Return from {0}, then into check', '…')}.</li>
+    <li><strong>Nach dem Prüfen:</strong> Den Artikel scannen. Unter ${g.w('Currently out')} auf ${g.w('OK, back to stock')} tippen.</li>
+    <li><strong>Nur nachsehen:</strong> Das Etikett eines Regals allein zeigt, was darin liegt.</li>
+</ul>
+
+${g.part(null, 'Was Mitarbeiter dürfen')}
+<p>${g.w('Staff')} ist die Rolle für alle, die nur ausgeben und zurücknehmen. Mitarbeiter können ausleihen, zurückgeben, verbrauchen, umlagern und Artikel in Prüfung geben. Auffüllen, Artikel ändern sowie Berichte und Einstellungen öffnen können sie nicht. Ein Administrator wählt die Rolle unter ${g.path('Settings', 'Users', 'Add User')}. Alle Rollen im Vergleich stehen unter ${g.see('roles')}.</p>`,
+    },
+    'scan-several': {
+        title: 'Mehrere Artikel scannen',
+        body: (g) => html`
+<p>Mit ${g.w('Scan several')} lassen sich viele Artikel auf einmal ausleihen, zurückgeben oder einräumen. Alles Gescannte kommt in eine Liste, und am Ende wird die Liste gebucht. Administratoren, Manager und Mitarbeiter können das.</p>
+
+${g.part(null, 'Kurz gesagt')}
+${g.steps([
+    html`Auf ${g.w('Scan several')} tippen. Die Schaltfläche gibt es am ${g.see('terminal', g.w('Terminal'))}, im Feld oben auf jeder Seite und im Scanfenster. Auf dem Handy oder einem kleinen Tablet zuerst unten auf ${g.w('Scan')} tippen.`,
+    'Die Artikel nacheinander scannen.',
+    html`Unter ${g.w('Where to')} angeben, wohin sie gehen: ein Regal scannen oder eintragen, wer sie bekommt. Bei einer Rückgabe leer lassen.`,
+    'Die große Schaltfläche lesen. Dort steht, was gebucht wird. Dann darauf tippen.',
+])}
+<p>${g.w('One at a time')} führt zurück zum Scannen einzelner Artikel. Die Liste bleibt, bis sie gebucht ist.</p>
+
+${g.part(null, 'Die Liste füllen')}
+<ul>
+    <li>Der neueste Artikel steht oben. Wird ein Artikel noch einmal gescannt, kommt ein Stück dazu.</li>
+    <li>Die Menge mit <strong>−</strong> und <strong>+</strong> ändern oder eintippen.</li>
+    <li>Das Kreuz in einer Zeile nimmt den Artikel heraus. ${g.w('Empty the list')} entfernt alle. ${g.w('Undo')} holt sie einige Sekunden lang zurück.</li>
+    <li>Ein kurzer Ton heißt: Der Artikel steht in der Liste. Zwei tiefe Töne heißen: Er steht nicht darin. Die Seite nennt dann den Code. Noch einmal scannen oder den Artikel über den Namen suchen.</li>
+    <li>Jedes Stück mit Seriennummer steht nur einmal in der Liste.</li>
+    <li>Eine Liste hat höchstens 200 Zeilen.</li>
+</ul>
+<p><strong>Mit der Kamera:</strong> Das Bild bleibt an, bis die Kamera gestoppt wird. Am Terminal auf die rote Schaltfläche in der Ecke des Bildes tippen (${g.w('Stop camera')}). Im Scanfenster auf ${g.w('Stop')} tippen. Ein Etikett zählt einmal, solange es im Bild ist. Für ein weiteres Stück das Etikett kurz aus dem Bild nehmen und wieder zeigen.</p>
+<p><strong>Mit einem Barcodescanner:</strong> Einfach scannen, egal wo der Cursor steht. Ist die Liste vollständig, bucht <kbd>Enter</kbd> im leeren Suchfeld.</p>
+
+${g.part(null, 'Angeben, wohin die Artikel gehen')}
+${g.table([g.w('Where to'), 'Was passiert'], [
+    ['Ein Name oder eine Kundennummer', 'Die Artikel werden an diese Person ausgeliehen. Verbrauchsartikel werden verbraucht'],
+    [html`Das ${g.see('location-labels', 'Etikett eines Regals')}`, 'Die Artikel werden dort eingeräumt. Ausgeliehenes wird dorthin zurückgegeben'],
+    [html`Das Etikett für ${g.see('check-places', 'einen Prüfplatz')}`, 'Die Artikel gehen in Prüfung'],
+    ['Nichts', 'Ausgeliehenes wird zurückgegeben. Artikel in Prüfung werden freigegeben'],
+])}
+<p>Eine ${g.see('job-numbers', 'Nummer für den Auftrag')} gilt für die ganze Liste. Das Kreuz neben einem Regal entfernt es.</p>
+<p>Die Kamera ersetzt nie ein Regal oder einen Kunden, der schon eingetragen ist. Zuerst entfernen, dann neu scannen.</p>
+<p>Nach 10 Minuten ohne Scan muss der Kunde neu gewählt werden. Bis dahin wird die Liste nicht gebucht.</p>
+
+${g.part(null, 'Die Schaltfläche lesen')}
+<p>Die Schaltfläche sagt, was mit allen Zeilen passiert, zum Beispiel ${g.w('Check out {0} to {1}', 6, 'Muster GmbH')}, ${g.w('Put {0} on {1}', 5, 'A3')} oder ${g.w('Return {0}', 3)}. Fehlt etwas, steht das dort, zum Beispiel ${g.w('Scan a shelf or enter who gets it')}.</p>
+
+${g.part(null, 'Artikel zurücknehmen')}
+<ul>
+    <li><strong>Nur ein Teil kommt zurück:</strong> Als Menge die Stücke einstellen, die da sind. Der Rest bleibt ausgeliehen.</li>
+    <li><strong>Mehrere Personen haben den Artikel:</strong> Die Zeile fragt ${g.w('Several people have it. Whose is it?')} Auf den Namen tippen.</li>
+    <li><strong>In ein anderes Regal:</strong> Der feste Platz bleibt, solange dort noch Stücke liegen. Um ihn zu ändern, auf ${g.w('Move all pieces to {0} instead', '…')} tippen.</li>
+</ul>
+
+${g.part(null, 'Kits und Kisten')}
+<p>Ein Kit kann nicht in der Liste stehen. In der Meldung auf ${g.w('Open kit')} tippen und das Kit einzeln buchen. Die Teile eines Kits können in der Liste nacheinander zurückkommen. Sind alle Teile zurück, meldet die App das. Zum Abschluss auf ${g.w('Open kit')} tippen und das Kit zurückgeben.</p>
+<p>In der Liste sagt das Etikett einer Kiste nur, wohin die Artikel gehen. Um die Kiste selbst umzulagern, zuerst auf ${g.w('One at a time')} tippen.</p>
+
+${g.part(null, 'Wenn etwas nicht klappt')}
+<ul>
+    <li><strong>Eine Zeile wird rot:</strong> Nichts ist gebucht, auch die anderen Zeilen nicht. Der Grund steht unter der Schaltfläche. Die Zeile berichtigen oder entfernen, dann noch einmal tippen.</li>
+    <li><strong>Die Verbindung bricht beim Buchen ab:</strong> Die Liste ist gesperrt, denn sie kann schon gebucht sein. Auf ${g.w('Send again')} tippen. Doppelt gebucht wird sie nie.</li>
+    <li><strong>Die Liste soll nicht mehr gebucht werden:</strong> Auf ${g.w('Discard')} tippen. Die App fragt zuerst den Server, ob die Liste schon gebucht ist.</li>
+</ul>
+<p>Eine gesperrte Liste bleibt 30 Tage auf diesem Gerät, auch nach dem Schließen der Seite. Von selbst wird sie nie gesendet. Senden kann sie nur das Konto, das sie angelegt hat.</p>
+${g.warn(html`Eine noch nicht gesendete Liste geht beim Schließen oder Neuladen der Seite verloren. ${g.w('Log out')} am Terminal entfernt auch die eigenen gesperrten Listen. Vorher fragt die App nach.`)}`,
+    },
+};
