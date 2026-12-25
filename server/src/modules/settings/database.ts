@@ -22,6 +22,7 @@ import { sheet } from '../../pages/sheet.ts';
 import type { Run as RunCommand } from '../../restore/children.ts';
 import { contentOf, makeBackup } from '../../restore/download.ts';
 import { restoreInto, type Limits, type Outcome } from '../../restore/run.ts';
+import { saveWho } from '../../restore/who-file.ts';
 import { receive, removeFolder, roomIn, transferFolder, type Room } from '../../restore/transfer.ts';
 import { deletion, oldCookieNames, parseCookies, sessionCookie } from '../../signin/cookies.ts';
 import { candidateTokens } from '../../signin/logout.ts';
@@ -173,6 +174,8 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
                 case 'received':
             }
             own = ownSignIn(r);
+            // For the entry of the restore in the audit history, which the command writes (restore/command.ts)
+            saveWho(folder, { who: whoOf(c), version: deps.app.version });
             const problem = await restoreInto(live, upload, { log, ...parts });
             if (problem !== null) {
                 log('error', 'the restore ended without new data', { event: 'restore-ended', result: problem.code });

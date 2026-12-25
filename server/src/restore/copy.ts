@@ -18,6 +18,10 @@ import { errorText, type Fields, type Level } from '../log.ts';
 
 export type Log = (level: Level, msg: string, fields?: Fields) => void;
 
+/** Whether an error says that the disk is full. */
+export const isFull = (error: unknown): boolean =>
+    ((error as { errcode?: number }).errcode ?? 0) === 13 || /ENOSPC|EDQUOT/.test((error as NodeJS.ErrnoException).code ?? '');
+
 /** Everything in one step; -1, which says the same in SQLite, is refused by node:sqlite. */
 const ALL_PAGES = 2_147_483_647;
 /** How often the safety copy is made when other programs write meanwhile. */

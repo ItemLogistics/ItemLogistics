@@ -60,6 +60,15 @@ test('a secret is only said to have changed', () => {
     const row = { table: 'Users', id: 2, old: {}, new: {} };
     assert.deepEqual(look(diff, entry([{ ...row, hidden: { PasswordHash: 'changed' } }])), []);
     assert.deepEqual(look(diff, entry([row])), ['Users [2] changed: PasswordHash is not told']);
+    // With the right word: whether it was empty before, and is now
+    const held = (pair, ...words) => look({ WebhookEndpoints: { changed: [{ Id: 2, Secret: pair }] } },
+        ...words.map(word => entry([{ table: 'WebhookEndpoints', id: 2, old: {}, new: {}, hidden: { Secret: word } }])));
+    const pairs = { set: [null, 'a'], changed: ['a', 'b'], removed: ['a', ''] };
+    for (const [right, pair] of Object.entries(pairs)) for (const word of ['set', 'changed', 'removed', 'gone'])
+        assert.deepEqual(held(pair, word), word === right ? [] : [`WebhookEndpoints [2] changed: Secret is said to be "${word}", but was ${right}`], `${right} ${word}`);
+    // In several entries: from the first to the last
+    assert.deepEqual([held(pairs.set, 'set', 'changed'), held(pairs.changed, 'removed', 'set'), held(pairs.removed, 'changed', 'removed')], [[], [], []]);
+    assert.deepEqual(held(pairs.changed, 'set', 'changed'), ['WebhookEndpoints [2] changed: Secret is said to be "set, changed", but was changed']);
     assert.deepEqual(look(diff, entry([{ ...row, new: { PasswordHash: 'b' } }])), ['Users [2] changed: PasswordHash is told, but must be held back']);
     assert.deepEqual(look(item({ Name: ['a', 'b'] }), entry([{ ...itemRow({}, {}), hidden: { Name: 'changed' } }])), ['InventoryItems [7] changed: Name is held back']);
 });
@@ -118,7 +127,7 @@ test('a note is held back only when it names the client of its row', () => {
     assert.deepEqual(added(movement({ ClientId: 9, UsedBy: 'Ann' }), open(9)), [`${at} ${HELD}`]);
     // Of a changed row the diff has only the note; the client is in the row itself
     const changed = { StockMovements: { changed: [{ Id: 6, Notes: ['x', 'Taken by Ann'] }] } }, tables = { StockMovements: [movement({ ClientId: 9, UsedBy: 'Ann' })] };
-    const entries = [entry([{ table: 'StockMovements', id: 6, old: {}, new: {}, ...held }])];
+    const entries = [entry([{ table: 'StockMovements', id: 6, old: {}, new: {}, hidden: { Notes: 'changed' } }])];
     assert.deepEqual(uncovered({ diff: changed, keys, entries, author: ADMIN, tables }), []);
     assert.deepEqual(look(changed, ...entries), ['StockMovements [6] changed: Notes is held back']);
 });
@@ -175,11 +184,11 @@ test('the list of routes: "none" adds nothing, "event" no changed row, "rows" an
         const { lastInsertRowid } = db.prepare("INSERT INTO AuditEntries (UserId, Username, Origin, Action) VALUES (1, 'c-admin', ?, ?)").run(Origin, Action);
         db.prepare('INSERT INTO AuditValues VALUES (?, ?)').run(lastInsertRowid, JSON.stringify({ rows }));
     };
-    const state = { tables: { Users: [{ Id: 1, Username: 'c-admin' }] }, keys: {} }, audit = new AuditCover();
-    const send = (method, path, work = () => {}) => {
+    const state = { tables: { Users: [{ Id: 1, Username: 'c-admin', SecurityStamp: 'old' }] }, keys: { Users: ['Id'] } }, audit = new AuditCover();
+    const send = (method, path, work = () => {}, after = state, identity = 'admin') => {
         const end = audit.end(file);
         work();
-        return audit.look({ name: 'x', identity: 'admin', method, path }, file, end, state, state);
+        return audit.look({ name: 'x', identity, method, path }, file, end, state, after);
     };
     const check = 'POST /api/updates/check: listed as "none", but added Exported';
     assert.deepEqual(send('POST', '/api/updates/check', () => add('Exported', [])), [check]);
@@ -195,6 +204,16 @@ test('the list of routes: "none" adds nothing, "event" no changed row, "rows" an
     assert.ok(all.includes(cache) && all.includes('POST /api/vendors: listed as "rows", but no case sends it') && !all.includes(clients));
     send('POST', '/api/clients', () => add('Created', [{ table: 'Clients', id: 1 }]));
     send('POST', '/api/lookup/cache/clear', () => add('LookupCacheCleared', []));
+    // A restore: one entry of whoever sent it when the data was replaced, which gives the accounts new stamps, and else none
+    const restore = 'POST /Settings?handler=RestoreBackup', done = { tables: { Users: [{ Id: 1, Username: 'c-admin', SecurityStamp: 'new' }] }, keys: state.keys };
+    const sent = (after, actions, ...who) => send('POST', '/Settings?handler=RestoreBackup', () => actions.forEach(action => add(action, [])), after, ...who);
+    const [none, one, two] = [[], ['BackupRestored'], ['BackupRestored', 'BackupRestored']];
+    assert.deepEqual([sent(state, none), sent(done, one)], [[], []]);
+    assert.deepEqual(sent(done, none), [`${restore}: restored a backup, but added 0 entries`]);
+    assert.deepEqual(sent(done, two), [`${restore}: restored a backup, but added 2 entries`]);
+    assert.deepEqual(sent(state, one), [`${restore}: restored nothing, but added 1 entries`]);
+    assert.deepEqual(sent(done, ['Updated']), [`${restore}: added Updated`]);
+    assert.match(sent(done, one, 'anonymous').join(), /entry \d+ has UserId 1, not null.*has Username c-admin, not null/);
     assert.deepEqual(audit.routesWrong(), []);
 });
 

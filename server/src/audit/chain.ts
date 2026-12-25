@@ -6,6 +6,7 @@
 // - An entry gets the number of the last one plus one, not the next of a counter: no number is left out, also after a rollback,
 //   and a hole is a fault.
 import { createHash, randomBytes } from 'node:crypto';
+import type { SQLInputValue } from 'node:sqlite';
 import { efDate, get, insert, int, keepStatements, type Db } from '../db/sqlite.ts';
 import type { Who } from './who.ts';
 
@@ -61,6 +62,22 @@ export function headOf(db: Db): Head | null {
     return row === undefined ? null : { id: Number(row['Id']), hash: String(row['Hash']) };
 }
 
+/** The values of an entry as they are stored, with their salt. */
+export const salted = (data: object): string => JSON.stringify({ ...data, salt: randomBytes(16).toString('hex') });
+
+/**
+ * Adds one entry behind head; the new end. columns: At to EntityId of HASHED; values: its values as they are stored. takenFrom: only
+ * of an entry of other data that a restore takes over (carry.ts), where it was there.
+ */
+export function link(db: Db, head: Head | null, columns: readonly unknown[], values: string, takenFrom: string | null = null): Head {
+    const id = (head?.id ?? 0) + 1;
+    if (!Number.isSafeInteger(id)) throw new Error('The audit history has no numbers left');
+    const line = [id, ...columns, valuesHash(values), takenFrom], hash = entryHash(head?.hash ?? NO_HASH, line);
+    insert(db, ADD, ...line.map((value) => (Number.isInteger(value) ? int(value as number) : value) as SQLInputValue), hash);
+    insert(db, 'INSERT INTO AuditValues (EntryId, Data) VALUES (?, ?)', int(id), values);
+    return { id, hash };
+}
+
 /**
  * Adds the entries of one transaction at the end of the history; the new end. It must run in the BEGIN IMMEDIATE of the change
  * itself (withImmediate): that puts two servers on one file in order, and nothing is added without its change.
@@ -72,15 +89,10 @@ export function append(db: Db, who: Who, at: Date, entries: readonly Addition[])
         let head = headOf(db);
         const batch = (head?.id ?? 0) + 1;
         for (const { action, entityType, entityId, data } of entries) {
-            const id: number = (head?.id ?? 0) + 1, values = JSON.stringify({ ...data, salt: randomBytes(16).toString('hex') });
-            const line = [
-                id, time, batch, who.id, wellFormed(who.username), who.origin, who.key?.id ?? null, wellFormed(who.key?.name),
-                wellFormed(action), wellFormed(entityType), entityId, valuesHash(values), null,
-            ];
-            const hash = entryHash(head?.hash ?? NO_HASH, line);
-            insert(db, ADD, ...line.map((value) => (typeof value === 'number' ? int(value) : value)), hash);
-            insert(db, 'INSERT INTO AuditValues (EntryId, Data) VALUES (?, ?)', int(id), values);
-            head = { id, hash };
+            head = link(db, head, [
+                time, batch, who.id, wellFormed(who.username), who.origin, who.key?.id ?? null, wellFormed(who.key?.name),
+                wellFormed(action), wellFormed(entityType), entityId,
+            ], salted(data));
         }
         return head;
     });

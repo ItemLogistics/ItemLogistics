@@ -404,7 +404,8 @@
     "node": [
       "audit/events.ts",
       "modules/reports/routes.ts",
-      "modules/reports/tabs.ts"
+      "modules/reports/tabs.ts",
+      "restore/keep.ts"
     ],
     "routes": [
       "GET /Reports",

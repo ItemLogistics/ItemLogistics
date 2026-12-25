@@ -4,7 +4,8 @@
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { all, int, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
+import { OWN_TABLE } from '../audit/things.ts';
+import { all, ident, int, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
 import { certificateFit, certPath, readCertificate } from '../hosting/cert-file.ts';
 import { httpsSettings } from '../hosting/settings.ts';
 import { equalsIgnoreCase } from '../lib/dotnet-case.ts';
@@ -20,24 +21,54 @@ export const SERVER_SETTINGS = ['https.enabled', 'https.mode', 'https.port', 'ht
     'https.letsencrypt.email', 'https.letsencrypt.tos'] as const;
 const KEYS = SERVER_SETTINGS.map((key) => `'${key}'`).join(', ');
 
+/** The switch of the audit history: an old backup must not switch it off without a word. */
+const HISTORY = 'module.audit.enabled';
+
 /**
- * The label of a location holds its id, so one printed after the backup was made must not open another location: new locations
- * go on after the highest id ever given, in the backup or in the data in use. newIds: the backup is older than the table and
- * has just been given new ids, so it takes those of the data in use by the names.
+ * No server gives out as many numbers. A counter beyond this comes from a file that was made or is broken: kept, it would stay through
+ * every later restore, and near 2^53 the numbers after it could not be read any more.
  */
-function keepLocations(copy: Db, newIds: boolean): void {
+const HIGHEST = 2 ** 40;
+/** The highest usable number of a SELECT of Ids; null for none. */
+const highest = (copy: Db, ids: string): number | null =>
+    (scalar(copy, `SELECT MAX(Id) FROM (${ids}) WHERE typeof(Id) = 'integer' AND Id <= ${HIGHEST}`) ?? null) as number | null;
+
+/**
+ * The highest number of a table ever given, in the backup or in the data in use, by their counters. Where one of them cannot be right,
+ * the rows and the audit history tell it: an entry about a thing holds its number.
+ */
+function lastGiven(copy: Db, thing: string, table: string): number | null {
+    const both = (ids: (side: string) => string): string => ['main', 'live'].map(ids).join(' UNION ALL ');
+    const counters = both((side) => `SELECT seq AS Id FROM ${side}.sqlite_sequence WHERE name = '${table}'`);
+    const wrong = scalar(copy, `SELECT EXISTS (SELECT 1 FROM (${counters}) WHERE typeof(Id) <> 'integer' OR Id > ${HIGHEST})`) === 1;
+    return highest(copy, [counters, `SELECT Id FROM main.${ident(table)}`, ...(wrong ? [`SELECT Id FROM live.${ident(table)}`,
+        both((side) => `SELECT EntityId FROM ${side}.AuditEntries WHERE EntityType = '${thing}' AND TakenFrom IS NULL`)] : [])].join(' UNION ALL '));
+}
+
+/**
+ * New rows of a table go on after the highest number ever given. The audit history knows a thing by its number (#236): an item made
+ * after the restore must not get that of one made after the backup, whose entries stay.
+ */
+function keepSequence(copy: Db, thing: string, table: string): void {
+    const last = lastGiven(copy, thing, table);
+    run(copy, 'DELETE FROM main.sqlite_sequence WHERE name = ?', table);
+    if (last !== null) run(copy, 'INSERT INTO main.sqlite_sequence (name, seq) VALUES (?, ?)', table, int(last));
+}
+
+/**
+ * The numbers of all things of the audit history. The label of a location holds its id, so one printed after the backup was made
+ * must not open another location either. newIds: the backup is older than the table of the locations, which have just been given new
+ * ids, so they take those of the data in use by the names.
+ */
+function keepIds(copy: Db, newIds: boolean): void {
     if (newIds) {
+        const last = lastGiven(copy, 'Location', 'Locations') ?? 0;
         run(copy, 'UPDATE main.Locations SET Id = -Id');
         run(copy, 'UPDATE main.Locations SET Id = (SELECT l.Id FROM live.Locations l WHERE l.Name = Locations.Name) '
             + 'WHERE Name IN (SELECT Name FROM live.Locations)');
-        run(copy, "UPDATE main.Locations SET Id = (SELECT COALESCE(MAX(seq), 0) FROM live.sqlite_sequence WHERE name = 'Locations') - Id WHERE Id < 0");
+        run(copy, 'UPDATE main.Locations SET Id = ? - Id WHERE Id < 0', int(last));
     }
-    const last = scalar(copy, `SELECT MAX(Id) FROM (
-        SELECT seq AS Id FROM main.sqlite_sequence WHERE name = 'Locations'
-        UNION ALL SELECT seq FROM live.sqlite_sequence WHERE name = 'Locations'
-        UNION ALL SELECT MAX(Id) FROM main.Locations)`);
-    run(copy, "DELETE FROM main.sqlite_sequence WHERE name = 'Locations'");
-    if (typeof last === 'number') run(copy, "INSERT INTO main.sqlite_sequence (name, seq) VALUES ('Locations', ?)", int(last));
+    for (const [thing, table] of OWN_TABLE) keepSequence(copy, thing, table);
 }
 
 interface Template {
@@ -60,15 +91,35 @@ function keepNumbers(copy: Db): void {
 }
 
 /**
+ * Writes a setting as the data in use has it. The audit history knows it by the Id of its row, so a row that is there keeps its Id,
+ * and a new one gets that of the data in use, if nothing in the backup ever had it.
+ */
+function takeSetting(copy: Db, key: string): void {
+    if (run(copy, 'UPDATE main.AppSettings SET (Value, UpdatedAt) = (SELECT Value, UpdatedAt FROM live.AppSettings WHERE Key = ?1) WHERE Key = ?1', key) > 0) return;
+    run(copy, `INSERT INTO main.AppSettings (Id, Key, Value, UpdatedAt) SELECT CASE WHEN Id <= ${HIGHEST} AND NOT EXISTS (SELECT 1 FROM main.AppSettings AS m WHERE m.Id = l.Id)
+        AND NOT EXISTS (SELECT 1 FROM main.AuditEntries WHERE EntityType = 'AppSetting' AND EntityId = l.Id AND TakenFrom IS NULL) THEN Id END, Key, Value, UpdatedAt
+        FROM live.AppSettings AS l WHERE Key = ?`, key);
+}
+
+/**
  * The rows of the data in use replace those of the backup, also a missing one; whether they did. A new server has none: then the
  * backup's stay.
  */
 function keepServerSettings(copy: Db): boolean {
-    const rows = all(copy, `SELECT Key, Value, UpdatedAt FROM live.AppSettings WHERE Key IN (${KEYS})`) as { Key: string; Value: string | null; UpdatedAt: string }[];
-    if (rows.length === 0) return false;
-    run(copy, `DELETE FROM main.AppSettings WHERE Key IN (${KEYS})`);
-    for (const { Key, Value, UpdatedAt } of rows) run(copy, 'INSERT INTO main.AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?)', Key, Value, UpdatedAt);
+    const keys = all(copy, `SELECT Key FROM live.AppSettings WHERE Key IN (${KEYS})`).map((row) => String(row['Key']));
+    if (keys.length === 0) return false;
+    run(copy, `DELETE FROM main.AppSettings WHERE Key IN (${KEYS}) AND Key NOT IN (SELECT Key FROM live.AppSettings)`);
+    for (const key of keys) takeSetting(copy, key);
     return true;
+}
+
+/**
+ * Whether the audit history is written stays as it is on this server. One that never chose takes a backup that has it on, and none
+ * that has it off.
+ */
+function keepHistorySwitch(copy: Db): void {
+    if (scalar(copy, 'SELECT EXISTS (SELECT 1 FROM live.AppSettings WHERE Key = ?)', HISTORY) === 1) takeSetting(copy, HISTORY);
+    else run(copy, "DELETE FROM main.AppSettings WHERE Key = ? AND Value IS NOT 'true'", HISTORY);
 }
 
 /**
@@ -99,9 +150,12 @@ export function keepFromLive(copy: Db, live: string, newLocations: boolean, log:
     step('anything', () => {
         run(copy, 'ATTACH DATABASE ? AS live', `${pathToFileURL(live).href}?mode=ro`);
         try {
-            step('the numbers of the locations', () => withImmediate(copy, () => keepLocations(copy, newLocations)));
+            step('the numbers already given', () => withImmediate(copy, () => keepIds(copy, newLocations)));
             step('the number templates', () => withImmediate(copy, () => keepNumbers(copy)));
-            step('the HTTPS settings', () => void (own = withImmediate(copy, () => keepServerSettings(copy))));
+            step('the settings of this server', () => void (own = withImmediate(copy, () => {
+                keepHistorySwitch(copy);
+                return keepServerSettings(copy);
+            })));
         } finally {
             run(copy, 'DETACH DATABASE live');
         }

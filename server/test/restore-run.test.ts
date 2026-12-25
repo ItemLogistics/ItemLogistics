@@ -168,7 +168,7 @@ test('another page size', async (t) => {
 
 test('damaged data in use is replaced, also with a damaged page of the accounts', async (t) => {
     // What the restore takes over (keep.ts) may be in the damaged part: one warning, and it goes on
-    const takenOver = { sqlite_sequence: 'the numbers of the locations', NumberTemplates: 'the number templates', AppSettings: 'the HTTPS settings' };
+    const takenOver = { sqlite_sequence: 'the numbers already given', NumberTemplates: 'the number templates', AppSettings: 'the settings of this server' };
     for (const table of ['ActivityLogs', 'Users', ...Object.keys(takenOver)]) {
         const s = site(t);
         change(s.live, "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500) INSERT INTO ActivityLogs (Action, Username, Details, Timestamp) SELECT 'Old', 'alex', printf('%.200c', 'x'), '2026-01-01 00:00:00' FROM n");

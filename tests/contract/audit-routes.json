@@ -34,7 +34,7 @@
 "POST /Settings?handler=EditUser": "rows",
 "POST /Settings?handler=PutLocation": "rows",
 "POST /Settings?handler=RenameLocation": "rows",
-"POST /Settings?handler=RestoreBackup": "none: a restore puts the data of the backup, with its history, in the place of all there was",
+"POST /Settings?handler=RestoreBackup": "event",
 "POST /Settings?handler=SaveGeneral": "rows",
 "POST /Settings?handler=SaveHttps": "rows",
 "POST /Settings?handler=SaveInternet": "rows",
