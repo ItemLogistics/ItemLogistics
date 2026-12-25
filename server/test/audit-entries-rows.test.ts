@@ -100,7 +100,23 @@ test('a long name is cut, a number that JSON has not and bytes are texts, and a 
             INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (2, 5, 'SN', 'SN', '')`);
         const moved = entryOf(db, 'UPDATE ItemUnits SET InventoryItemId = 6');
         assert.deepEqual([moved.entityId, moved.data.name, moved.data.rows], [6, 'Saw',
-            [{ table: 'ItemUnits', id: 2, old: { InventoryItemId: 5 }, new: { InventoryItemId: 6 } }]]);
+            [{ table: 'ItemUnits', id: 2, old: { InventoryItemId: 5 }, new: { InventoryItemId: 6 }, piece: 'SN' }]]);
+    });
+});
+
+test('a changed row about one piece has its serial number of that time, unless a column says it; a new or a deleted row has none', () => {
+    withDb((db) => {
+        db.exec(`INSERT INTO InventoryItems (Id, Name, Quantity, MinimumQuantity, ItemType, IsPublic, IsMetadataMatched, LocationRequired, CreatedByUserId, CreatedAt, UpdatedAt) VALUES (5, 'Radio', 2, 0, 1, 0, 0, 0, 1, '', '');
+            INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (2, 5, 'A', 'A', '');
+            INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (7, 5, 'Sam', 2, '', 0)`);
+        const said = (statements: string): unknown[] => entryOf(db, statements).data.rows.map(({ table, piece }) => [table, piece]);
+        assert.deepEqual(said('UPDATE CheckoutRecords SET Quantity = 1'), [['CheckoutRecords', undefined]], 'a loan without a number');
+        assert.deepEqual(said('UPDATE CheckoutRecords SET UnitId = 2, IsLost = 1'), [['CheckoutRecords', undefined]], 'the column says it');
+        assert.deepEqual(said("UPDATE CheckoutRecords SET IsLost = 0; UPDATE ItemUnits SET RetiredAt = 'x'"), [['CheckoutRecords', 'A'], ['ItemUnits', 'A']]);
+        assert.deepEqual(said("UPDATE ItemUnits SET SerialNumber = 'C', SerialKey = 'C'"), [['ItemUnits', undefined]]);
+        assert.deepEqual(said('UPDATE CheckoutRecords SET IsLost = 1'), [['CheckoutRecords', 'C']]);
+        assert.deepEqual(said("INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (3, 5, 'B', 'B', ''); DELETE FROM CheckoutRecords"),
+            [['ItemUnits', undefined], ['CheckoutRecords', undefined]]);
     });
 });
 

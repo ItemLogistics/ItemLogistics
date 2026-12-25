@@ -56,12 +56,15 @@ const query = (file, sql, ...values) => {
 
 /**
  * A page of this run as the records have it, which are made with the history off: its key in the values of the page
- * (window.modules) is turned, and the way to its report is taken out of the two lists of the reports, whatever else the module
- * changes shows as a difference.
+ * (window.modules) is turned, the way to its report is taken out of the two lists of the reports, and the tab "History" with its
+ * script out of the item window. Whatever else the module changes shows as a difference.
  */
 export const asRecorded = text => text.replace(/(<script\b[^>]* id="app-config"[^>]*>[^<]*"modules":\{[^{}<]*"audit":)true(?=[,}])/, '$1false')
     .replace(/\n {4}<option value="\/Reports\?tab=audit">[^<]*<\/option>/, '')
-    .replace(/\n {4}<a href="\/Reports\?tab=audit" class="nav-link il-line"><i class="bi bi-shield-check" aria-hidden="true"><\/i><span>[^<]*<\/span><\/a>/, '');
+    .replace(/\n {4}<a href="\/Reports\?tab=audit" class="nav-link il-line"><i class="bi bi-shield-check" aria-hidden="true"><\/i><span>[^<]*<\/span><\/a>/, '')
+    .replace(/\n {16}<li class="nav-item" role="presentation">\n {18}<button class="nav-link" id="view-tab-audit-btn"[^>]*>[^<]*<\/button>\n {16}<\/li>/, '')
+    .replace(/\n\n {16}<div class="tab-pane fade" id="view-pane-audit"[^>]*>[\s\S]*?\n {16}<\/div>/, '')
+    .replace(/<script src="\/js\/item-audit\.js(?:\?v=[\w-]+)?"><\/script>\n {4}/, '');
 
 // historyEnd(file): the number of the last entry, 0 for an empty history. entriesSince(file, end): the entries after it, their values read.
 export const historyEnd = file => query(file, 'SELECT coalesce(max(Id), 0) AS id FROM AuditEntries')[0].id;

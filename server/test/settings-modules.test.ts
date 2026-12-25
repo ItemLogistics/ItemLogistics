@@ -63,7 +63,8 @@ test('with its module off the list has no button to a section, and the section s
     // The digest holds no values, checked boxes or labels: the switches are compared on their own
     const WORDS = { en: { on: 'Enabled', off: 'Disabled', hint: 'Enable to configure' }, de: { on: 'Aktiviert', off: 'Deaktiviert', hint: 'Zum Einrichten aktivieren' } };
     for (const module of [...SECTIONS, 'reports', 'labels', 'audit']) {
-        const { file, ask } = settingsApp(t, { off: [module] });
+        // The records are made with the audit history off
+        const { file, ask } = settingsApp(t, { off: [module, 'audit'] });
         setting(file, 'module.kits.reconcile', 'true');
         for (const lang of LANGS) for (const name of (module === 'labels' || module === 'audit' ? [null] : [null, module === 'reports' ? 'maintenance' : module])) {
             const key = `settings/settings-modules${name === null ? '' : `-${name}`}|admin|${lang}|off:${module}`;
@@ -75,7 +76,7 @@ test('with its module off the list has no button to a section, and the section s
                 { forms: want.forms, headings: want.headings, tabs: want.tabs, buttons: want.buttons, nav: want.nav, alerts: want.alerts }, key);
             if (name === module) assert.deepEqual(ownScripts(page), [], key);
             if (name === null) assert.deepEqual(switchesOf(page), Object.fromEntries(MODULES.map((m) => {
-                const [on, configure] = [m.key !== module, SECTIONS.includes(m.key)];
+                const [on, configure] = [m.key !== module && m.key !== 'audit', SECTIONS.includes(m.key)];
                 return [m.key, { sends: on ? 'false' : 'true', checked: on, label: WORDS[lang][on ? 'on' : 'off'], button: on && configure,
                     hint: !on && configure ? WORDS[lang].hint : null }];
             })), key);

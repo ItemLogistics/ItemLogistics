@@ -24,7 +24,8 @@ export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'NumberT
 export type Only = 'without-client' | 'without-name' | 'own-booking' | 'typed' | 'address' | 'known-key';
 
 /**
- * label: stored, and called so where it is shown. key: names the row or its thing, which every entry holds anyway.
+ * label: stored, and called so where it is shown, beside the lines of the item itself: only its own stock is just "Quantity".
+ * key: names the row or its thing, which every entry holds anyway.
  * secret: neither the value nor anything made from it is ever stored, only that it changed. skip: not stored.
  */
 export type Column = { readonly label: string; readonly only?: Only } | 'key' | 'secret' | 'skip';
@@ -80,7 +81,7 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
     CheckoutRecords: {
         thing: 'InventoryItem', owner: 'InventoryItemId',
         columns: {
-            Id: 'key', InventoryItemId: 'key', CheckedOutBy: { label: N('Borrower'), only: 'own-booking' }, Quantity: { label: N('Quantity') },
+            Id: 'key', InventoryItemId: 'key', CheckedOutBy: { label: N('Borrower'), only: 'own-booking' }, Quantity: { label: N('Quantity of the checkout') },
             CheckedOutAt: { label: N('Date Out') }, CheckedInAt: { label: N('Returned on') }, IsLost: { label: N('Lost') },
             Notes: { label: N('Notes') }, ClientId: { label: N('Client') }, JobNumber: { label: N('Job number') },
             WrittenOffAt: { label: N('Written off on') }, WrittenOffBy: { label: N('Written off by') },
@@ -166,7 +167,7 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
     MaintenanceVisits: {
         thing: 'InventoryItem', owner: 'InventoryItemId',
         columns: {
-            Id: 'key', InventoryItemId: 'key', Quantity: { label: N('Quantity') }, VendorId: { label: N('Vendor') },
+            Id: 'key', InventoryItemId: 'key', Quantity: { label: N('Quantity in maintenance') }, VendorId: { label: N('Vendor') },
             OutForMaintenanceAt: { label: N('Out for maintenance since') }, ReturnedAt: { label: N('Returned on') },
             Notes: { label: N('Maintenance Notes') },
         },
@@ -211,7 +212,7 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
     StockMovements: {
         thing: 'InventoryItem', owner: 'InventoryItemId',
         columns: {
-            Id: 'key', InventoryItemId: 'key', ChangeType: { label: N('Action') }, Quantity: { label: N('Quantity') }, Timestamp: { label: N('Date') },
+            Id: 'key', InventoryItemId: 'key', ChangeType: { label: N('Action') }, Quantity: { label: N('Amount booked') }, Timestamp: { label: N('Date') },
             UserId: { label: N('User') }, Username: { label: N('Username') }, Notes: { label: N('Notes'), only: 'without-name' },
             JobNumber: { label: N('Job number') }, ClientId: { label: N('Client') }, UsedBy: { label: N('Used by'), only: 'without-client' }, KitCheckoutId: { label: N('Checkout of the kit') },
         },

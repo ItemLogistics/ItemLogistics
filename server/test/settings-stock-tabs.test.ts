@@ -61,7 +61,7 @@ test('locations: the list with its counts, the label only with the reports and t
         const off = app(t, { off: [module] });
         sql(off.file, "INSERT INTO Locations (Name) VALUES ('Shelf A')");
         const without = await off.text('?tab=locations');
-        assert.ok(without.includes('data-name="Shelf A"') && !without.includes('/Reports?tab=') && !without.includes('bi-printer'), module);
+        assert.ok(without.includes('data-name="Shelf A"') && !without.includes('/Reports?tab=barcodes') && !without.includes('bi-printer'), module);
     }
     // A viewer has no such tab
     assert.ok(!(await s.text('?tab=locations', { roles: 'Viewer' })).includes('locs-tbody'));

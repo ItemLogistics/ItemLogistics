@@ -234,8 +234,8 @@ the run prints that the compare was skipped. The CI job runs with `CHECK_WRITES=
 
 `AUDIT=1 tests/contract/run.sh` proves that no route writes past the audit history (#236). It switches the history on in the
 database, sends the allowed writes (phases B and L and the direct run, compared with the same records as always; the records are made
-with the history off, so its key in the values of a page, `window.modules`, is turned before, and its report taken out of the list
-of the reports) and
+with the history off, so its key in the values of a page, `window.modules`, is turned before, its report taken out of the list
+of the reports, and the tab "History" with its pane and its script `item-audit.js` out of the item window: `asRecorded`) and
 compares the rows each of them changed with the entries it added (`lib/audit-cover.mjs`, tested in `audit-cover.test.mjs`): every changed row of a
 table that `server/src/audit/tables.ts` records needs an entry with the table, the key, each changed column with its old and
 new value, and whoever sent the request. A value that must not be stored (a secret, an unknown setting, what follows the host

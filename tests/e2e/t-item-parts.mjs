@@ -1,9 +1,9 @@
 // t-item-parts.mjs <port>: the item window and the edit window with the parts of the modules (#65 step 15j, #49). With all
-// modules on, with all off, and with each of kits, sds, cost, maintenance and jobs alone, a tool, a consumable and a kit are
+// modules on, with all off, and with each of kits, sds, cost, maintenance, jobs and audit alone, a tool, a consumable and a kit are
 // opened in both, the item window as the panel beside the list of the inventory and as the window over another page: the page loads the scripts of the modules that are on and no other, each window shows their tabs and no
 // other, no script fails and nothing asks for a module that is off. What a part does is done once while its module is alone
 // (a sheet shown, a cost and a schedule saved, a tool away for maintenance and back, with a vendor that is only typed refused, a kit out and marked lost, the jobs of an
-// item filtered), and in every state an item and a kit are saved and a kit that is out comes back. A Viewer opens the three in
+// item filtered, the history of an item read when its tab is opened), and in every state an item and a kit are saved and a kit that is out comes back. A Viewer opens the three in
 // the item window with all modules on and with kits alone: shown, without a control. What is booked is read from the database.
 import { open, ok, summary, dbFile, settled, until, watchCalls, addUsers, PASS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -13,12 +13,12 @@ const db = (sql, ...args) => {
   const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
-const PARTS = ['kits', 'sds', 'cost', 'maintenance', 'jobs'];
-const OTHERS = ['forecast', 'webhooks', 'api', 'numbers', 'email', 'lookup', 'reports', 'labels', 'search', 'audit'];
+const PARTS = ['kits', 'sds', 'cost', 'maintenance', 'jobs', 'audit'];
+const OTHERS = ['forecast', 'webhooks', 'api', 'numbers', 'email', 'lookup', 'reports', 'labels', 'search'];
 const setModules = on => { for (const m of [...PARTS, ...OTHERS]) db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", `module.${m}.enabled`, String(on.includes(m))); };
 
 // The addresses only one of the modules answers; the count at the check-in of a kit answers in any case
-const OWN = /^\/api\/(?:(sds|cost|jobs|vendors)\b|inventory\/(maintenance|kit)\/(?!checkin|reconcile\/meta))/;
+const OWN = /^\/api\/(?:(sds|cost|jobs|vendors)\b|inventory\/(maintenance|kit)\/(?!checkin|reconcile\/meta)|inventory\/item\/\d+\/(audit)$)/;
 const OWNER = { vendors: 'maintenance', kit: 'kits' };
 let asked = [], errors = [];
 const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1300, height: 950 }, onContext: async context => {
@@ -102,6 +102,14 @@ const WORK = {
     await win.locator('#jobs-summary button', { hasText: 'J-15' }).click(); ok(await rows.count() === 1 && (await rows.first().innerText()).includes('Sam') && !(await rows.first().innerText()).includes('S/N'), `${at}: the jobs of the item, filtered`);
     await win.locator('#jobs-filter').fill('pc-<b>7'); ok(await until(async () => await rows.count() === 1) && /Alex\s+S\/N PC-<b>7/.test(await rows.first().innerText()), `${at}: the serial number of a piece is shown, and found`, await rows.allInnerTexts());
   },
+  async audit(at) {
+    const last = () => asked.filter(({ path }) => path.endsWith('/audit'));
+    const win = await view(tool); ok(last().length === 0, `${at}: the history is not read with the item`, last()); await tab(win, 'audit'); await settled(page);
+    const own = db("select count(*) n from AuditEntries where EntityType='InventoryItem' and EntityId=?", tool.id)[0].n;
+    ok(await until(async () => await win.locator('#audit-list .il-out').count() === Math.min(own, 50) || own === 0 && await win.locator('#audit-list', { hasText: 'Nothing recorded yet.' }).count() === 1) && last().length === 1, `${at}: but when its tab is opened`, [own, last()]);
+    ok(await win.locator('#audit-report').count() === 0, `${at}: no way to the report while the reports are off`);
+    const other = await view(kit); await tab(other, 'audit'); await settled(page); ok(last().at(-1).path === `/api/inventory/item/${kit.id}/audit`, `${at}: a kit has its own`, last());
+  },
   async kits(at) {
     const out = () => db('select Id id from KitCheckouts where KitItemId=? and CheckedInAt is null and IsLost=0 order by Id desc', kit.id).map(k => k.id), before = out();
     const win = await view(kit); await win.locator('#kit-co-by').fill('Sam'); await win.locator('#kit-co-form button[type=submit]').click();
@@ -120,7 +128,7 @@ for (const [name, on] of [['all on', [...PARTS, ...OTHERS]], ['all off', []], ..
     let win = await view(item);
     ok(await win.locator('#modal-item-name').innerText() === item.name && !await win.locator('#modal-alert').isVisible(), `${at}, ${type}: the item window shows it, no message`);
     let shown = await tabs(frame);
-    ok(shown === names(['general', 'details', has('sds') && 'safety', has('cost') && 'cost', has('maintenance') && type === 'tool' && 'maintenance', has('jobs') && type !== 'kit' && 'jobs']), `${at}, ${type}: its tabs are those of the modules that are on`, shown);
+    ok(shown === names(['general', 'details', has('sds') && 'safety', has('cost') && 'cost', has('maintenance') && type === 'tool' && 'maintenance', has('jobs') && type !== 'kit' && 'jobs', has('audit') && 'audit']), `${at}, ${type}: its tabs are those of the modules that are on`, shown);
     if (type === 'kit') ok(await win.locator('#kit-co-by').count() === +has('kits') && await win.locator('button[onclick^="handleKitLost("]').count() > 0 === has('kits') && await win.locator('#kit-co-job').count() === +(has('kits') && has('jobs')),
       `${at}, kit: can be checked out and marked lost only while kits is on`);
     if (type === 'tool') {
@@ -140,7 +148,7 @@ for (const [name, on] of [['all on', [...PARTS, ...OTHERS]], ['all off', []], ..
   ok(await until(() => kitOut(away).back !== null) && !kitOut(away).lost && await win.locator('#modal-alert.alert-success').waitFor({ timeout: 60000 }).then(() => true, () => false), `${at}: a kit that is out comes back`);
   await settled(page);
   if (on.length === 1) await WORK[on[0]](at);
-  const strange = asked.filter(({ path }) => { const m = path.match(OWN), key = m && (m[1] ?? m[2]); return key && !has(OWNER[key] ?? key); }), bad = asked.filter(r => r.status >= 400);
+  const strange = asked.filter(({ path }) => { const m = path.match(OWN), key = m && (m[1] ?? m[2] ?? m[3]); return key && !has(OWNER[key] ?? key); }), bad = asked.filter(r => r.status >= 400);
   ok(asked.length > 10 && strange.length === 0, `${at}: nothing asks for a module that is off`, strange.map(r => r.path).join());
   ok(bad.length === 0, `${at}: every address asked for answers`, bad.map(r => r.path + ' ' + r.status).join());
   ok(errors.length === 0, `${at}: no script error`, errors.join(' | '));

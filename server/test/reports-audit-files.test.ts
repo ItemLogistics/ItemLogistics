@@ -71,7 +71,7 @@ test('a line for each value, a sentence in the field alone, an entry without any
         HEADER,
         `5,2026-06-01 12:04:00,,,Page,,Deleted,Client,9,Client 9 (deleted),2 checkouts no longer point to it,,,${tail(5)}`,
         `4,2026-06-01 12:03:00,,,Command line,,NotificationsPaused,Server,,,,,,${tail(batch)}`,
-        ...['Quantity,,1', 'Date Out,,2026-06-01 09:05 (UTC)', 'Client,,Ada Example'].map((change) => `3,2026-06-01 12:02:00,,,Public API,shop,"CheckOut, LocationChanged",Item,5,Drill,${change},${tail(3)}`),
+        ...['Quantity of the checkout,,1', 'Date Out,,2026-06-01 09:05 (UTC)', 'Client,,Ada Example'].map((change) => `3,2026-06-01 12:02:00,,,Public API,shop,"CheckOut, LocationChanged",Item,5,Drill,${change},${tail(3)}`),
         `2,2026-06-01 12:01:00,sam,2,Terminal,,Updated,Account,2,Drill,Password changed (the value is not kept),,,${tail(2)}`,
         `2,2026-06-01 12:01:00,sam,2,Terminal,,Updated,Account,2,Drill,Active,,yes,${tail(2)}`,
         ...["Name,Drill,'=1+1", 'Quantity,5,8', 'Description,,"a ""b"""', 'Expiry Date,2026-04-05,'].map((change) => `1,2026-06-01 12:00:07,alex,1,Page,,Updated,Item,5,Drill,${change},${tail(made)}`),
@@ -230,7 +230,7 @@ test('a file has every value and every line in full, a print more of a long valu
     add(seed, ALEX, T0, changed('InventoryItem', 5, 'InventoryItems', { Description: long('old') }, { Description: long('new') }),
         about('InventoryItem', 6, 'Deleted', { name: long('name'), rows: visits }));
     const lines = cellsOf(await (await get('?handler=ExportAuditCsv')).text()).slice(1, -1);
-    assert.deepEqual(lines.map((cells) => cells.slice(9, 13)), [...visits.map((_, i) => [long('name'), 'Quantity', String(i + 1), '']), ['Drill', 'Description', long('old'), long('new')]]);
+    assert.deepEqual(lines.map((cells) => cells.slice(9, 13)), [...visits.map((_, i) => [long('name'), 'Quantity of the checkout', String(i + 1), '']), ['Drill', 'Description', long('old'), long('new')]]);
     const [shown, paper] = [await (await get('?tab=audit')).text(), await (await get('?tab=audit&print=true')).text()];
     for (const value of [long('old'), long('new'), long('name')]) assert.deepEqual([shown.includes(value), paper.includes(value)], [false, true]);
 });
@@ -306,7 +306,7 @@ test('the print has all the filter finds, up to 2,000 entries, and the end of th
     const shown = await (await get('?tab=audit&kind=items&user=1&before=500')).text();
     assert.match(shown, /<a id="print-report" href="\/Reports\?tab=audit&amp;user=1&amp;kind=items&amp;print=true"/);
     assert.ok(shown.includes('id="audit-part"') && shown.includes('id="audit-end"'));
-    assert.doesNotMatch(await (await get('?tab=audit&print=true', { role: 'Manager' })).text(), /audit-|data-print/);
+    assert.doesNotMatch(await (await get('?tab=audit&print=true', { role: 'Manager' })).text(), /audit-(?:table|end|part|refused|user|none)|data-print/);
 });
 
 test('every entry is read once, also at one time, and the end of a file is the last entry before the one of the file', async (t) => {

@@ -7,6 +7,7 @@ import { registerHealth } from './front/health.ts';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
+import { registerAuditRoutes } from './modules/audit/routes.ts';
 import { registerClientHistoryRoutes } from './modules/clients/history.ts';
 import { registerClientReadRoutes } from './modules/clients/read.ts';
 import { registerClientRoutes } from './modules/clients/routes.ts';
@@ -130,6 +131,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerItemRoutes(app, db, texts, now, log);
     registerItemImportRoute(app, db, texts, now, log);
     registerStockReadRoutes(app, db, texts);
+    registerAuditRoutes(app, db, texts);
     registerSearchRoutes(app, db, texts);
     registerKitRoutes(app, db, texts, now, log);
     registerMaintenanceRoutes(app, db, texts, now, log);

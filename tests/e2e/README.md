@@ -145,7 +145,8 @@ below 900 px, with every report as wide as a phone.
 `t-audit` checks the audit history of the reports (#236): not there while its module is off and never for a Manager; a booking, a sign-in
 with a wrong password and an export are in it; with 30,000 older entries each filter, the row for a change of many items, folded
 lines, older and newer pages, the print with all the filter finds and the CSV file, both with the check value of the last entry at
-their end, and nothing wider than the page or an A4 sheet, in English and German, in the light and the dark theme.
+their end, the tab "History" of an item with both values of a change and fifty entries at a time, which Staff and Viewer do not have,
+and nothing wider than the page or an A4 sheet, in English and German, in the light and the dark theme.
 `t-network` checks Settings > Network of an app as installed, without a reverse proxy in front: `t-network.sh` stops the
 app that `suite.sh` started and starts it again on the same data with `NOPROXY=1`, in a network namespace of its own (see
 below; where none can be made, as in the CI's container, on port 5051 of the machine, and it fails when something listens
@@ -194,7 +195,7 @@ its parts, also the part in a part; Staff take some out in the view, the scan wi
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf
 takes it out onto that shelf; the edit window; nothing of it before something is installed; a Viewer, German, and a phone in light and dark.
 `t-item-parts` opens a tool, a consumable and a kit in the item view (beside the list and as the window over another page) and the edit window with every module on, with every
-module off, and with each of kits, sds, cost, maintenance and jobs alone (#49): only the scripts and the tabs of the
+module off, and with each of kits, sds, cost, maintenance, jobs and audit alone (#49): only the scripts and the tabs of the
 modules that are on are there, no script fails, and nothing asks for a module that is off. Alone, each module does its
 work in the windows once (a vendor that is only typed is asked for, and nothing is booked before); in every state an item and a kit are saved, and a kit that is out comes back. A Viewer sees the
 three beside the list without a control.

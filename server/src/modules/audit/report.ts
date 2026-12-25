@@ -86,9 +86,10 @@ export interface ReportOptions {
 }
 
 /** The most characters of a value on the page, and on paper, where nobody can look further. */
-const LONGEST = 300, LONGEST_PRINT = 5_000;
+export const LONGEST = 300;
+const LONGEST_PRINT = 5_000;
 /** The most lines of an entry on the page. */
-const LINES = 200;
+export const LINES = 200;
 /** After so many characters of values the event loop is free once: some 1,000 rows. */
 const STEP = 200_000;
 /** The most items to choose from. */
@@ -150,6 +151,21 @@ function itemOf(db: Db, names: Names, { item, find }: HistoryQuery): Pick<Histor
 const filterOf = ({ from, to, by, kind, origin, batch }: HistoryQuery, zone: string, item: FoundItem | null): HistoryFilter =>
     ({ range: from === null && to === null ? null : dayRange(zone, from, to), by, kind, from: origin, item: item?.id ?? null, batch });
 
+/** The entries in words, with the event loop free in between. */
+export async function inWords(describer: Describer, rows: Iterable<HistoryRow>, signal?: AbortSignal): Promise<ShownEntry[]> {
+    const shown: ShownEntry[] = [];
+    let read = 0;
+    for (const row of rows) {
+        shown.push(describer.entry(row));
+        read += row.data?.length ?? 0;
+        if (read < STEP) continue;
+        await turn();
+        signal?.throwIfAborted();
+        read = 0;
+    }
+    return shown;
+}
+
 export async function historyReport(db: Db, query: HistoryQuery, { texts, modules, zone, ownZone, hosted = isHosted(), viewer, signal }: ReportOptions): Promise<HistoryReport> {
     const { origin, batch } = query, names = new Names(db, { texts, modules, hosted });
     const { item, found } = itemOf(db, names, query), filter = filterOf(query, zone, item);
@@ -158,16 +174,7 @@ export async function historyReport(db: Db, query: HistoryQuery, { texts, module
         : every === null ? await historyEntries(db, filter, query, signal)
         : { rows: every.values().map((entry) => ({ entry, entries: null, data: valuesOf(db, entry.id) })), older: null, newer: null };
     const describer = new Describer({ texts, names, zone, zoneName: ownZone ? null : zone, longest: every === null ? LONGEST : LONGEST_PRINT, most: LINES, seesProtected: mayManageProtected(db, viewer, hosted) });
-    const rows: ShownEntry[] = [], bounds = batch === null ? null : batchOf(db, batch);
-    let read = 0;
-    for (const row of page.rows) {
-        rows.push(describer.entry(row));
-        read += row.data?.length ?? 0;
-        if (read < STEP) continue;
-        await turn();
-        signal?.throwIfAborted();
-        read = 0;
-    }
+    const rows = await inWords(describer, page.rows, signal), bounds = batch === null ? null : batchOf(db, batch);
     return {
         ...people(db, names), rows, older: page.older, newer: page.newer, item, found, taken: origin === 'taken' || rows.some((row) => row.taken) || tookOver(db),
         inBatch: batch === null ? null : bounds === null ? 0 : bounds.last - bounds.first + 1,

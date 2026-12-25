@@ -11,6 +11,8 @@ export interface FrameFlags {
     /** The numbers module (NumberTemplateService.ModuleKey): own-number.js */
     readonly numbersOn: boolean;
     readonly reportsOn: boolean;
+    /** The history of an item (#236): its tab in the window, for Admin and Manager */
+    readonly itemHistory: boolean;
 }
 
 /** The roles that may check out, return, use and move one item: they may book a list (modules/stock/scan-routes.ts), and the front asks them for the token. */
@@ -24,6 +26,7 @@ export function frameFlags(ctx: PageContext): FrameFlags {
         lookupOn: ctx.modules['lookup'] === true,
         numbersOn: ctx.modules['numbers'] === true,
         reportsOn: ctx.modules['reports'] === true,
+        itemHistory: (isInRole(ctx, 'Admin') || isInRole(ctx, 'Manager')) && ctx.modules['audit'] === true,
     };
 }
 

@@ -18,6 +18,7 @@ import { aboutItself } from './itself.ts';
 import { KINDS, type Kind } from './kinds.ts';
 import type { Names } from './names.ts';
 import type { EntryHead, From, HistoryRow } from './read.ts';
+import { settingName, switchText } from './setting-names.ts';
 
 const N = (text: string): string => text;
 
@@ -116,7 +117,7 @@ const SECRETS: Readonly<Record<string, string | null>> = {
 const VALUES: Readonly<Record<string, string>> = {
     list: N('List'), rows: N('Rows'), show: N('Selection'), clientId: N('Client'), client: N('Client'), from: N('From'), to: N('To'), onlyOverdue: N('Overdue'),
     text: N('Search'), jobNumber: N('Job number'), item: N('Item'), file: N('File'), saved: N('Rows saved'), refused: N('Rows refused'), version: N('Version'),
-    before: N('Version before'), migrations: N('Database changes'), added: N('New database changes'), channel: N('Channel'), status: N('Status'), change: N('Change'),
+    before: N('Version before'), migrations: N('State of the database'), added: N('New database changes'), channel: N('Channel'), status: N('Status'), change: N('Change'),
     user: N('User'), apiKey: N('API key'), kind: N('Kind'), origin: N('From where'), batch: N('Change'), names: N('Names'), until: N('Valid until'), removed: N('Removed entries'), recipients: N('Recipients'),
 };
 
@@ -131,6 +132,8 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'InventoryItems.ItemType': ['Consumable', 'Reusable', 'Kit'], 'Users.Role': ROLES, 'MaintenanceSchedules.IntervalUnit': ['Days', 'Months', 'Years'],
     'NumberTemplates.Kind': [N('Clients'), N('Items')],
 };
+/** The rows that only tie two things together: without the row the other thing is "removed" from this one. */
+const LINKS = new Set(['InventoryItemTags.TagId', 'KitComponents.ComponentItemId', 'CheckPlaces.LocationId']);
 /** The Id of another row without a name beside it. */
 const NUMBERS = new Set(['KitCheckoutId']);
 /** The things behind the numbers of an event. */
@@ -216,6 +219,11 @@ export class Describer {
         const { names, texts: { t } } = this.#o;
         if (type === null || type === 'Server') return null;
         const kind = this.#kind(type), then = typeof values?.['name'] === 'string' ? values['name'] : null;
+        if (type === 'AppSetting') {
+            // Its key means the same in all data
+            const key = then ?? (id === null || taken ? null : names.today(type, id));
+            return key === null ? { kind, name: id === null ? null : `#${id}`, href: null } : { ...settingName(this.#o.texts, key), href: null };
+        }
         // Such a name is a text of ours: the "unknown name" of a failed sign-in
         if (id === null) return { kind, name: type === 'User' && then !== null ? t(then) : then, href: null };
         if (taken) return { kind, name: type === 'User' ? names.account(then) : then, href: null };
@@ -250,9 +258,10 @@ export class Describer {
         const rows = list(values['rows']).filter(isObject), unlinked = count('unlinked') ?? 0, erased = count('erased');
         const events = isObject(values['values']) ? values['values'] : {}, hidden = isObject(values['hidden']) ? values['hidden'] : {};
         const secret = this.#isProvider(entry, values, rows) || this.#isProtected(entry, values, rows);
+        const called = typeof values['name'] === 'string' ? values['name'] : null;
         // First what changed of the thing itself, then what belongs to it
-        for (const row of rows) if (row['table'] === own) yield* this.#row(entry, row, secret);
-        for (const row of rows) if (row['table'] !== own) yield* this.#row(entry, row, secret);
+        for (const row of rows) if (row['table'] === own) yield* this.#row(entry, row, called, secret);
+        for (const row of rows) if (row['table'] !== own) yield* this.#row(entry, row, called, secret);
         if (unlinked > 0) yield () => sentence(tn(unlinked, '{0} checkout no longer points to it', '{0} checkouts no longer point to it'));
         if (erased !== null) yield () => sentence(tn(erased, 'The values of {0} entry were erased', 'The values of {0} entries were erased'));
         for (const [name, value] of Object.entries(events)) {
@@ -311,11 +320,25 @@ export class Describer {
         return { field, old: null, now, told: `${field}: ${now}` };
     }
 
-    /** The lines of a changed row, in the order of its columns in the list. secret: of its values only that they changed; the key of a setting is its name. */
-    *#row(entry: EntryHead, row: Fields, secret: boolean): Generator<Line> {
-        const { t } = this.#o.texts, table = String(row['table']), listed = Object.hasOwn(TABLES, table) ? TABLES[table] : undefined;
+    /**
+     * Which piece of the item a changed row was about, before each of its lines, when none of them says it. Only as the entry has it:
+     * the piece can have another number today, and a loan another piece. Older entries do not say it, those about a piece only its Id, which could be read as a number.
+     */
+    #piece(row: Fields): string {
+        const serial = row['piece'];
+        return typeof serial === 'string' ? `S/N ${this.#short(serial)}, ` : row['table'] === 'ItemUnits' ? `${this.#o.texts.t('One piece')}, ` : '';
+    }
+
+    /**
+     * The lines of a changed row, in the order of its columns in the list. called: the name of the entry. secret: of its values only
+     * that they changed; the key of a setting is its name.
+     */
+    *#row(entry: EntryHead, row: Fields, called: string | null, secret: boolean): Generator<Line> {
+        const { texts } = this.#o, { t } = texts, table = String(row['table']), listed = Object.hasOwn(TABLES, table) ? TABLES[table] : undefined;
         const columns: Readonly<Record<string, Column>> = listed !== undefined && 'columns' in listed ? listed.columns : {};
         const old = side(row, 'old'), now = side(row, 'new'), hidden = side(row, 'hidden');
+        const isChange = 'old' in row && 'new' in row, isNamed = ['SerialNumber', 'UnitId'].some((name) => name in old || name in now);
+        const piece = (): string => (isChange && !isNamed ? this.#piece(row) : '');
         const names = new Set([...Object.keys(columns), ...Object.keys(old), ...Object.keys(now), ...Object.keys(hidden)]);
         for (const name of names) {
             const column = Object.hasOwn(columns, name) ? columns[name] : undefined;
@@ -327,11 +350,19 @@ export class Describer {
                     : t('{0} changed (the value is not kept)', t(label)));
                 continue;
             }
-            const from = old[name], to = now[name], shown = (value: unknown): string => (secret && name !== 'Key' ? '…' : this.#value(entry, table, name, value));
-            if (isEmpty(from) && isEmpty(to)) continue;
+            const from = old[name], to = now[name];
+            // The entry is named after it already
+            if (isEmpty(from) && isEmpty(to) || (table === 'AppSettings' && name === 'Key' && (from ?? to) === called && (to ?? from) === called)) continue;
+            // An emptied switch is as it is by default
+            const isSwitch = table === 'AppSettings' && name === 'Value' && switchText(texts, called, null) !== null;
+            const shown = (value: unknown): string | null => (isEmpty(value) && !(isSwitch && isChange) ? null : secret && name !== 'Key' ? '…'
+                : (isSwitch ? switchText(texts, called, value) : null) ?? this.#value(entry, table, name, value));
             yield () => {
-                const field = t(label), old = isEmpty(from) ? null : shown(from), next = isEmpty(to) ? null : shown(to);
-                return { field, old, now: next, told: old === null ? t('{0}: set to {1}', field, next!) : next === null ? t('{0}: {1} removed', field, old) : t('{0}: {1} → {2}', field, old, next) };
+                const field = piece() + t(label), old = shown(from), next = shown(to);
+                // A row that is new, or gone, says what it holds: "set to" and "removed" would read as a change of the item itself
+                const told = !isChange && old === null ? `${field}: ${next}` : !isChange && next === null && !LINKS.has(`${table}.${name}`) ? t('{0}: was {1}', field, old!)
+                    : old === null ? t('{0}: set to {1}', field, next!) : next === null ? t('{0}: {1} removed', field, old) : t('{0}: {1} → {2}', field, old, next);
+                return { field, old, now: next, told };
             };
         }
     }

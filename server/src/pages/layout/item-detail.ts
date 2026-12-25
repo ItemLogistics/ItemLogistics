@@ -3,7 +3,7 @@
 // "General" is in item-general.ts. inventory-detail.js and inventory-book.js fill the view, with the parts of the modules that are on
 // (item-*.js in their folders); item-panel.js knows where it is shown.
 import { html, type Html } from '../html.ts';
-import type { PageContext } from '../context.ts';
+import { isInRole, type PageContext } from '../context.ts';
 import type { FrameFlags } from './flags.ts';
 import { itemGeneral } from './item-general.ts';
 
@@ -61,6 +61,17 @@ const itemStock = ({ t }: Texts): Html => html`<div id="modal-level"></div>
 /** What the scripts read of the role: Admin and Manager may write, they and Staff may book. */
 const rights = (flags: FrameFlags): Html => html`data-can-write="${flags.canWrite ? '1' : '0'}" data-can-book="${flags.canBookList ? '1' : '0'}"`;
 
+/** What happened to the item (#236), filled by item-audit.js when it is opened. The report is for an admin only. */
+const historyPane = (ctx: PageContext, flags: FrameFlags): Html => html`
+
+                <div class="tab-pane fade" id="view-pane-audit" role="tabpanel">
+                  <div id="audit-list"></div>
+                  <div class="d-flex flex-wrap gap-2 mt-2">
+                    <button type="button" id="audit-show-more" class="btn il-btn d-none" onclick="showMoreAudit()">${ctx.texts.t('Show more')}</button>${flags.reportsOn && isInRole(ctx, 'Admin') ? html`
+                    <a id="audit-report" class="btn il-btn" href="/Reports?tab=audit"><i class="bi bi-shield-check" aria-hidden="true"></i>${ctx.texts.t('Show in the report')}</a>` : ''}
+                  </div>
+                </div>`;
+
 /** Below the head, the same in both frames. */
 function itemBody(ctx: PageContext, flags: FrameFlags): Html {
     const { t } = ctx.texts, canWrite = flags.canWrite ? '1' : '0';
@@ -106,7 +117,11 @@ function itemBody(ctx: PageContext, flags: FrameFlags): Html {
                 <li class="nav-item d-none" id="view-tab-jobs" role="presentation">
                   <button class="nav-link" id="view-tab-jobs-btn" data-bs-toggle="tab"
                           data-bs-target="#view-pane-jobs" type="button" role="tab">${t('Jobs')}</button>
-                </li>
+                </li>${flags.itemHistory ? html`
+                <li class="nav-item" role="presentation">
+                  <button class="nav-link" id="view-tab-audit-btn" data-bs-toggle="tab"
+                          data-bs-target="#view-pane-audit" type="button" role="tab">${t('History')}</button>
+                </li>` : ''}
               </ul>
 
               <div class="tab-content">
@@ -160,7 +175,7 @@ function itemBody(ctx: PageContext, flags: FrameFlags): Html {
                   </dl>
                   <!-- Out / return action panel built dynamically by item-maintenance.js. -->
                   <div id="modal-maintenance-actions"></div>
-                </div>
+                </div>${flags.itemHistory ? historyPane(ctx, flags) : ''}
               </div>
             </div>
           </div>`;

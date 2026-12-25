@@ -2,10 +2,11 @@
 // what is done in the app is in it: a booking, a changed place, a sign-in with a wrong password, an export. Then with 30,000 older entries: each filter alone
 // and together, an item by its name, the many entries of one change behind one row, more than five lines folded and open on paper,
 // older and newer pages, and the way back, an emptied item field. The print has all the filter finds and opens by itself, the file has every
-// entry, and both end with the check value of the last one. On a phone nothing is wider than the page, in the light and in the dark theme, in German too.
+// entry, and both end with the check value of the last one. In the item window the tab "History" has what was done to the item, fifty entries at
+// a time, for Admin and Manager; Staff and Viewer have no such tab. On a phone nothing is wider than the page, in the light and in the dark theme, in German too.
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { open, ok, summary, settled, watchCalls, addUsers, signIn, apiPost, dbFile, launch, out, WAIT_MS } from './lib.mjs';
+import { open, ok, summary, settled, until, watchCalls, addUsers, signIn, apiPost, dbFile, launch, out, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], base = `http://localhost:${port}`, O = out(port);
 const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const { browser, page } = await open(port, { locale: 'en-US', onContext: watchCalls, viewport: { width: 1300, height: 950 } });
@@ -19,7 +20,7 @@ await go();
 ok(await tabs(page) === 0 && await page.locator('#audit-table').count() === 0, 'the module is off: no such report');
 await page.goto('/Settings?tab=modules'); await settled(page);
 db("insert into AppSettings (Key,Value,UpdatedAt) values ('module.audit.enabled','true','2026-01-01') on conflict (Key) do update set Value='true'");
-await addUsers(page, [['auditmanager', 'Manager']]);
+await addUsers(page, [['auditmanager', 'Manager'], ['auditstaff', 'Staff'], ['auditviewer', 'Viewer']]);
 
 const item = db("select Id id, Name name, Quantity n from InventoryItems where ItemType=0 and Quantity>5 order by Id")[0];
 ok((await apiPost(page, '/api/inventory/consume', { itemId: item.id, quantity: 2, notes: 'For the audit' })).ok(), 'a booking');
@@ -113,6 +114,41 @@ await go(); ok((await rows())[0].text.includes('List: Audit history'), 'the expo
   const p = await context.newPage(); watch(p); await go('', p);
   ok(await tabs(p) === 0 && await p.locator('#audit-table').count() === 0 && await p.locator('.page-content').count() === 1, 'a Manager has no such report');
   ok((await p.request.get('/Reports?handler=ExportAuditCsv')).status() === 403, 'nor its file'); await context.close(); }
+
+// The tab in the item window: a changed item, both values are there; an item with thousands of entries, fifty at a time
+const inItem = async (p, id) => { await p.goto('/Inventory?open=' + id); await p.locator('#item-panel #modal-content').waitFor(); await settled(p); };
+const history = async (p, id) => { await inItem(p, id); await p.locator('#view-tab-audit-btn').click(); await p.locator('#view-pane-audit.active').waitFor(); await settled(p); return p.locator('#audit-list .il-out'); };
+const other = db('select Id id, Name name, MinimumQuantity least from InventoryItems where ItemType=0 and Id<>? order by Id', item.id)[0];
+await page.goto('/Inventory'); await page.evaluate(id => { openEditModal(id); }, other.id); await page.locator('#edit-form').waitFor(); await settled(page);
+await page.fill('#edit-min-quantity', String(other.least + 3)); await page.locator('#edit-save-btn').click();
+ok(await until(() => db('select MinimumQuantity least from InventoryItems where Id=?', other.id)[0].least === other.least + 3), 'an item is changed'); await settled(page);
+let told = await history(page, other.id); const changed = (await told.first().innerText()).replace(/\s+/g, ' ');
+ok(['testadmin', 'Page', 'Updated', `Minimum Quantity: ${other.least} → ${other.least + 3}`].every(text => changed.includes(text)), 'the change of an item is in its window, with both values', changed);
+await page.locator('#audit-report').click(); await page.waitForURL(new RegExp(`tab=audit&item=${other.id}$`), { timeout: WAIT_MS }); await settled(page);
+ok(await page.inputValue('#audit-item') === other.name && (await rows()).length === await db("select count(*) n from AuditEntries where EntityType='InventoryItem' and EntityId=?", other.id)[0].n, 'and an admin comes to the report of the item');
+told = await history(page, item.id); const of = () => told.evaluateAll(all => all.map(e => +e.dataset.entry)); ok((await of()).length === 50, 'fifty entries at a time', (await of()).length);
+await page.locator('#audit-show-more').press('Enter'); ok(await told.nth(99).waitFor({ timeout: WAIT_MS }).then(() => true, () => false), 'then fifty more'); await settled(page);
+ok(await page.evaluate(() => document.activeElement.id) === 'audit-show-more', 'and the button pressed with a key still has the cursor');
+{ const ids = await of(), wanted = db("select Id id from AuditEntries where EntityType='InventoryItem' and EntityId=? order by At desc, Id desc limit 100", item.id).map(e => e.id);
+  ok(ids.join() === wanted.join() && await page.locator('#audit-show-more').isEnabled(), 'none twice, none left out, the newest first', ids.length); }
+for (const [name, status] of [['auditmanager', 200], ['auditstaff', 403], ['auditviewer', 403]]) {
+  const context = await browser.newContext({ baseURL: base, locale: 'en-US' }); await watchCalls(context); await context.addCookies([{ name: 'inv_session', value: (await signIn(port, false, name)).cookie, url: base }]);
+  const p = await context.newPage(); watch(p); await inItem(p, other.id);
+  ok(await p.locator('#view-tab-audit-btn').count() === (status === 200 ? 1 : 0) && (await p.request.get(`/api/inventory/item/${other.id}/audit`)).status() === status, `${name}: ${status === 200 ? 'has' : 'has no'} history in the item window`);
+  if (status === 200) ok((await (await history(p, other.id)).first().innerText()).includes('testadmin') && await p.locator('#audit-report').count() === 0, 'with the names, and no way to the report');
+  await context.close();
+}
+for (const locale of ['en-US', 'de-DE']) for (const width of [1300, 390]) {
+  const o = await open(port, { locale, onContext: watchCalls, reducedMotion: 'reduce', viewport: { width, height: width < 500 ? 800 : 950 }, ...(width < 500 ? { hasTouch: true } : {}) }); watch(o.page); told = await history(o.page, item.id);
+  const lines = (await told.first().innerText()).replace(/\s+/g, ' ');
+  for (const theme of ['light', 'dark']) {
+    await o.page.evaluate(theme => document.documentElement.setAttribute('data-bs-theme', theme), theme);
+    const over = await o.page.evaluate(() => { const pane = document.getElementById('view-pane-audit'), edge = pane.getBoundingClientRect().right; return [document.documentElement.scrollWidth - innerWidth, Math.max(...[...pane.querySelectorAll('*')].map(e => e.getBoundingClientRect().right)) - edge]; });
+    ok(over[0] <= 0 && over[1] <= 1, `${locale}, ${width} px, ${theme}: the history is not wider than the window`, over); await o.page.screenshot({ path: `${O}audit-item-${locale}-${width}-${theme}.png` });
+  }
+  ok(await o.page.locator('#view-tab-audit-btn').innerText() === (locale === 'de-DE' ? 'Verlauf' : 'History') && lines.includes(locale === 'de-DE' ? 'Menge: ' : 'Quantity: '), `${locale}, ${width} px: in its language`, lines);
+  await o.page.locator('#audit-show-more').scrollIntoViewIfNeeded(); await o.page.screenshot({ path: `${O}audit-item-${locale}-${width}-end.png` }); await o.browser.close();
+}
 
 for (const locale of ['en-US', 'de-DE']) for (const width of [1300, 1000, 390, 360]) {
   const o = await open(port, { locale, onContext: watchCalls, reducedMotion: 'reduce', viewport: { width, height: width < 500 ? 800 : 950 }, ...(width < 500 ? { hasTouch: true } : {}) }); watch(o.page); await go('', o.page);
