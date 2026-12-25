@@ -185,15 +185,12 @@ window.selectMaintVendor = function (id, name) {
 
 window.quickCreateMaintVendor = function (name) {
     hideMaintVendorDd();
-    fetch('/api/vendors/quick-create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ name: name })
-    })
-    .then(r => r.json())
-    .then(v => selectMaintVendor(v.id, v.name))
-    .catch(() => {});
+    const no = _maintVendorNo, input = document.getElementById('maint-vendor-input');
+    const isLate = () => no !== _maintVendorNo || !input.isConnected;    // typed on since, or the item is closed
+    apiSend('/api/vendors/quick-create', { name: name })
+        .then(r => r.json())
+        .then(v => { if (!isLate()) selectMaintVendor(v.id, v.name); })
+        .catch(msg => { if (!isLate()) showAlert('modal-alert', typeof msg === 'string' ? msg : t('Failed to create vendor.'), 'danger'); });
 };
 
 // Edit modal: maintenance schedule form (reusable items only).

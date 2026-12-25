@@ -82,7 +82,7 @@ ${g.part(null, 'Nach dem Einschalten')}
 </ul>
 
 ${g.part(null, 'HTTPS ausschalten')}
-<p>${g.w('Enable automatic HTTPS')} oder ${g.w('Enable HTTPS')} ausschalten, im selben Formular auf ${g.w('Save')} klicken und den Dienst neu starten. ${g.w('Remove Certificate')} löscht auch die hochgeladene Datei.</p>
+<p>${g.w('Enable automatic HTTPS')} oder ${g.w('Enable HTTPS')} ausschalten, im selben Formular auf ${g.w('Save')} klicken und den Dienst neu starten. ${g.w('Remove Certificate')} löscht die hochgeladene Datei und schaltet ${g.w('Enable HTTPS')} aus. Das automatische Zertifikat bleibt in Gebrauch.</p>
 
 ${g.part(null, 'Hinter einem Reverse-Proxy')}
 <p>Ein Reverse-Proxy wie nginx oder Caddy hat das Zertifikat und reicht die Anfragen an die App weiter. Die App antwortet dann nur noch auf einem Port.</p>
@@ -117,7 +117,7 @@ ${g.table(['Funktion', 'Verbindung mit', 'Schalter unter'], [
     [g.w('Notifications'), html`dem ntfy-Server, siehe ${g.see('notifications')}`, g.path('Settings', 'Notifications')],
     [g.w("Automatic certificate (Let's Encrypt)"), html`Let's Encrypt, siehe ${g.see('custom-https')}`, g.path('Settings', 'Network')],
 ])}
-<p>Unter ${g.w('Connections to the internet')} lassen sich ${g.w('Map links')} und ${g.w('Update check')} direkt schalten, danach auf ${g.w('Save')} klicken. Die Liste darunter zeigt für die übrigen ${g.w('On')} oder ${g.w('Off')}. ${g.w('On, no mail server set')} bedeutet: Das Modul ist eingeschaltet, aber E-Mails können noch nicht hinausgehen. Ein Klick auf den Namen führt zu der Seite mit dem Schalter.</p>
+<p>Unter ${g.w('Connections to the internet')} lassen sich ${g.w('Map links')} und ${g.w('Update check')} direkt schalten, danach auf ${g.w('Save')} klicken. Die Liste darunter zeigt für die übrigen ${g.w('On')} oder ${g.w('Off')}. ${g.w('On, no mail server set')} bedeutet: Das Modul ist eingeschaltet, aber E-Mails können noch nicht hinausgehen. ${g.w('On, no address entered')} bedeutet dasselbe für die Webhooks. Ein Klick auf den Namen führt zu der Seite mit dem Schalter.</p>
 ${g.note(html`Auf einem Server ohne Internet ${g.w('Online Product Lookup')} ausschalten und ${g.w('Safety Data Sheets')} ausgeschaltet lassen. Sonst dauert jedes Nachschlagen bis zu 10 Sekunden, bevor es aufgibt.`)}
 
 ${g.part(null, 'Wenn die App nur bestimmte Netze erreichen darf')}

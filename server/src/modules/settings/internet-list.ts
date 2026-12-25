@@ -8,7 +8,7 @@ import { isBlank } from '../../lib/dotnet-case.ts';
 import { setting, switchOn } from '../../lib/settings.ts';
 import { UPDATES_KEY, updatesConfigured } from '../../lib/update-check.ts';
 import { mailReady } from '../../notify/adapters/mail/index.ts';
-import { mailSettings } from '../../notify/settings.ts';
+import { enabledEndpoints, mailSettings } from '../../notify/settings.ts';
 import { attrs, html, join, localUrl, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import { onOff, sheet, state } from '../../pages/sheet.ts';
@@ -44,11 +44,14 @@ function rows(v: View): Row[] {
     // Behind a proxy the certificate is the proxy's
     const https = httpsSettings(db);
     const letsEncrypt = !deps.app.proxy.enabled && https.enabled && https.mode === 'letsencrypt';
-    const noServer = mailReady(mailSettings(db)) ? undefined : t('On, no mail server set');
+    const lacks: Readonly<Record<string, string | undefined>> = {
+        email: mailReady(mailSettings(db)) ? undefined : t('On, no mail server set'),
+        webhooks: enabledEndpoints(db).length > 0 ? undefined : t('On, no address entered'),
+    };
     return [
         ...MODULES.flatMap((module) => (module.connections ?? []).map((connection) => ({
             name: t(connection.name), servers: t(connection.servers), on: connected(v, module, connection),
-            lacks: module.key === 'email' ? noServer : undefined,
+            lacks: lacks[module.key],
             link: modules[module.key] === true ? `/Settings?tab=modules&section=${module.key}` : '/Settings?tab=modules',
         }))),
         { name: t('Notifications'), servers: setting(db, 'ntfy.server') ?? NTFY_SERVER, link: '/Settings?tab=notifications', on: !isBlank(setting(db, 'ntfy.topic')) },

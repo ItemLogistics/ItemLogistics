@@ -297,6 +297,12 @@ test('removing the certificate switches HTTPS off and forgets the password', asy
     assert.deepEqual([saved(file), existsSync(path)], [{ ...MANUAL, 'https.enabled': 'false', 'https.cert.password': null }, false]);
 });
 
+test('removing a certificate that is left over keeps the automatic one', async (t) => {
+    const { post, file, path } = network(t, { values: { ...LETS, 'https.cert.password': PASSWORD }, cert: pfx(PASSWORD) });
+    assert.deepEqual(said(await post('ClearHttpsCert', {})), ['success', 'Certificate removed. The automatic certificate stays in use.']);
+    assert.deepEqual([saved(file), existsSync(path)], [{ ...LETS, 'https.cert.password': null }, false]);
+});
+
 test("Let's Encrypt: refused in the order domain, address, terms; saved trimmed, and switched off without them", async (t) => {
     const { post, file } = network(t);
     const whole = { leEnabled: 'true', leDomain: ' a.example ', leEmail: ' a@b.example ', leAcceptTos: 'true' };
