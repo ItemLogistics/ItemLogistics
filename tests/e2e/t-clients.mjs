@@ -4,7 +4,7 @@
 // a Viewer and Staff see. The list by keyboard (#199, U4c): a client opened, edited, asked for and closed, and the cursor back on
 // its row; a refused delete; a late answer for another client; a slow and a refused save; the number to call; the widths, light and dark, and paper. The Terminal makes a new client from a typed name. Customer numbers and the Terminal's bookings are in t-client.
 import { DatabaseSync } from 'node:sqlite';
-import { addUsers, launch, ok, open, out, PASS, summary, until, WAIT_MS } from './lib.mjs';
+import { addUsers, launch, ok, open, out, PASS, summary, until, WAIT_MS, holds } from './lib.mjs';
 const port = +process.argv[2], shots = out(port);
 const db = (sql, ...a) => {
   const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
@@ -12,7 +12,7 @@ const db = (sql, ...a) => {
 };
 const count = () => db('select count(*) n from Clients')[0].n;
 // Without the service worker: with it Playwright does not see every request, and the answers held back below would pass
-const { browser, page, base } = await open(port, { locale: 'en-US', serviceWorkers: 'block' });
+const { browser, page, base } = await open(port, { locale: 'en-US', serviceWorkers: 'block' }); await holds(page.context());
 const errs = []; let probing = false;
 const watch = p => {
   p.on('pageerror', e => errs.push(e.message));

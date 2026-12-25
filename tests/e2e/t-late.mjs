@@ -2,13 +2,13 @@
 // or come after the user went on: a late answer never books for or shows another client or item than the one the user
 // sees, the client is released after 10 minutes without a scan, what was scanned or typed for the next item stays.
 // Clients by number: A-100 Muster GmbH, B-200 Beispiel AG, 100 Praxis Dr. Probe, Z-900 Stadtwerke Demo.
-import { open, ok, summary } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2]; const F = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
 const run = (sql, ...a) => { const d = new DatabaseSync(F, { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 for (const [id, nr] of [[1, 'A-100'], [2, 'B-200'], [3, '100'], [4, 'Z-900']]) run('update Clients set Number=? where Id=?', nr, id);
 run('update InventoryItems set AllowPartial=1 where Id in (49,50)');
 run('update InventoryItems set CheckedOutCount=0,LostCount=0,Quantity=40 where ItemType=1'); run('update InventoryItems set Quantity=900 where ItemType=0');
-const { browser, context } = await open(port, { locale: 'de-DE' });
+const { browser, context } = await open(port, { locale: 'de-DE' }); await holds(context);
 const only = process.argv.slice(3);
 const itemId = sku => run('select Id from InventoryItems where SKU=?', sku)[0].Id;
 let page; const w = ms => page.waitForTimeout(ms);

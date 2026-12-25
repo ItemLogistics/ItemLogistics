@@ -5,12 +5,12 @@
 // sent, a double click sends once, and a file and a delete that work lead to the list with its message. If loading that list is
 // stopped, the window is free again and leads to the result; a sign-in that ends while the import runs does not hide it.
 // Last the edit window: an item that could not be loaded cannot be saved with the fields of the one edited before.
-import { open, ok, summary, PASS, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, PASS, WAIT_MS, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 db("insert into Users(Username,FirstName,LastName,Email,PasswordHash,Role,IsActive,CreatedAt) select 'vic','Vic','Test','vic@example.test',PasswordHash,2,1,CreatedAt from Users where Id=1");
-const { browser, page } = await open(port, { locale: 'en-US' });
+const { browser, page } = await open(port, { locale: 'en-US' }); await holds(page.context());
 const viewer = await (await browser.newContext({ baseURL: 'http://localhost:' + port, locale: 'en-US' })).newPage();
 await viewer.goto('/Auth/Login'); await viewer.locator('input[type=text],input:not([type])').first().fill('vic'); await viewer.locator('input[type=password]').first().fill(PASS);
 await Promise.all([viewer.waitForNavigation(), viewer.locator('input[type=password]').first().press('Enter')]);

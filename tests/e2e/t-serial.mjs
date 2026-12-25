@@ -4,7 +4,7 @@
 // in both ways; back with its history; which of them somebody has; saving over a number not entered yet and over a quantity somebody
 // else changed; closing over a number on its way; answers that come late. Then the whole way of numbers entered here: lent, returned, moved, checked, lost and found, at the desk, on the
 // Terminal and on a phone in German, as Staff and as a Viewer. Last a shelf with single pieces only is deleted in the settings.
-import { open, ok, summary, until, settled, watchCalls, addUsers, signIn, apiPost, out } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port);
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
@@ -24,12 +24,12 @@ const numbers = id => db('select SerialNumber s from ItemUnits where InventoryIt
 const held = id => db(`select r.CheckedOutBy w, r.Quantity q, r.IsLost l, u.SerialNumber s, p.Name n from CheckoutRecords r left join ItemUnits u on u.Id=r.UnitId left join CheckRecords m on m.CheckoutRecordId=r.Id
   left join Locations p on p.Id=m.LocationId where r.InventoryItemId=? and (r.CheckedInAt is null or r.IsLost=1)`, id).map(r => `${r.l ? 'lost ' : ''}${r.n ? '@' + r.n : r.w} ${r.q}${r.s ? ' ' + r.s : ''}`).sort().join(', ');
 
-const { browser, page } = await open(port, { locale: 'en-US', onContext: watchCalls });
+const { browser, page } = await open(port, { locale: 'en-US', onContext: watchCalls }); await holds(page.context());
 const errors = [], sent = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept());
   p.on('request', r => { if (r.method() === 'POST' && r.url().includes('/api/inventory/')) sent.push([r.url().split('/api/inventory/')[1], r.postDataJSON()]); }); return p; }; watch(page);
 await addUsers(page, [['serstaff', 'Staff'], ['serviewer', 'Viewer'], ['sermanager', 'Manager']]);
 const as = async (username, options = {}) => {
-  const context = await browser.newContext({ baseURL: `http://localhost:${port}`, locale: 'en-US', ...options }); await watchCalls(context);
+  const context = await browser.newContext({ baseURL: `http://localhost:${port}`, locale: 'en-US', ...options }); await watchCalls(context); await holds(context);
   await context.addCookies([{ name: 'inv_session', value: (await signIn(port, false, username)).cookie, url: `http://localhost:${port}` }]);
   return watch(await context.newPage());
 };

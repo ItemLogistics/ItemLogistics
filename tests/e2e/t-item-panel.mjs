@@ -5,7 +5,7 @@
 // no button for Staff, no form for a Viewer. A phone has the list or the item. An item that is gone. Scans with the cursor in the
 // quantity, the borrower and the notes; an item then a shelf label, a check place, a customer number, also while the item waits for
 // "Discard". The widths from 1440 to 360 px in German, with one scroll area on a phone, and paper from a wide window.
-import { open, ok, summary, until, settled, watchCalls, addUsers, dbFile, out, PASS } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, addUsers, dbFile, out, PASS, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port), base = `http://localhost:${port}`;
 const item1 = id => db('select Id id, Name name from InventoryItems where Id=?', id)[0];
 const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
@@ -21,7 +21,7 @@ const gone = ['Aa Gone 1', 'Aa Gone 2', 'Aa Gone 3', 'Aa Gone 4'].map(extra), to
 db("insert into Locations (Name) values ('Check Corner')"); const corner = db("select Id id from Locations where Name='Check Corner'")[0].id; db('insert into CheckPlaces (LocationId) values (?)', corner);
 const shelf = db("select Id id from Locations where Name='Shelf A1'")[0].id, label = id => 'LOC' + String(id).padStart(5, '0');
 
-const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1440, height: 900 }, onContext: watchCalls });
+const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1440, height: 900 }, onContext: watchCalls }); await holds(page.context());
 // Every message of the page, also one that has gone again
 await page.addInitScript(() => { window.__toasts = []; new MutationObserver(all => all.forEach(m => m.addedNodes.forEach(n => { if (n.matches?.('.toast')) __toasts.push(n.textContent.trim()); }))).observe(document, { childList: true, subtree: true }); });
 const toasts = () => page.evaluate(() => __toasts.join()), missing = () => until(async () => await toasts() === 'Item not found.');
@@ -204,7 +204,7 @@ await page.fill('#adjust-qty', '2'); await page.locator('#adjust-form button[typ
 await page.goto('/Clients?open=' + client.id); await settled(page); ok(await until(async () => (await page.locator('#clientViewModal.show').innerText()).includes('Wipes, large')), 'the history of the client shows it');
 
 // ── Staff and a Viewer; a phone ──
-const signed = async (name, more = {}) => { const context = await browser.newContext({ baseURL: base, locale: 'en-US', viewport: { width: 1440, height: 900 }, ...more }); await watchCalls(context); const p = watch(await context.newPage());
+const signed = async (name, more = {}) => { const context = await browser.newContext({ baseURL: base, locale: 'en-US', viewport: { width: 1440, height: 900 }, ...more }); await watchCalls(context); await holds(context); const p = watch(await context.newPage());
   await p.goto('/Auth/Login'); await p.locator('input[type=text],input:not([type])').first().fill(name); await p.locator('input[type=password]').first().fill(PASS); await Promise.all([p.waitForNavigation(), p.locator('input[type=password]').first().press('Enter')]); return p; };
 for (const name of ['sam', 'vic']) { const p = await signed(name), his = helpers(p); await his.list(); await his.pick(dock); await his.shown(dock);
   ok(await p.locator('#btn-delete-item, #btn-switch-edit').filter({ visible: true }).count() === 0 && await p.locator('#co-form').count() === (name === 'sam' ? 1 : 0) && await p.locator('#btn-item-wide').isVisible(), `${name === 'sam' ? 'Staff books, but has neither "Edit" nor "Delete"' : 'a Viewer sees the item and no form'}`);

@@ -2,7 +2,7 @@
 // list, out, back, into check and onto a shelf; a box with both labels counts once; a piece that may have been out before it got
 // its number asks where it was; a booking without an answer, reloaded and discarded, still knows its piece; the scan window, and German;
 // a number two items share, chosen on the Terminal; and on both pages a camera (its barcode detector is replaced) that reads two boxes.
-import { open, launch, ok, summary, until, settled, watchCalls, apiPost, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, launch, ok, summary, until, settled, watchCalls, apiPost, out, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port);
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
@@ -16,7 +16,7 @@ const add = (name, sku, quantity) => {
   return db('select Id from InventoryItems where SKU=?', sku)[0].Id;
 };
 const drill = add('Serial Drill', 'SER-1', 5), saw = add('Serial Saw', 'SER-2', 2), lamp = add('Serial Lamp', 'SER-3', 3), box = add('Serial Box', 'SER-4', 3), tray = add('Serial Tray', 'SER-5', 2);
-const { browser, page } = await open(port, { locale: 'en-US', onContext: watchCalls });
+const { browser, page } = await open(port, { locale: 'en-US', onContext: watchCalls }); await holds(page.context());
 const errors = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; }; watch(page);
 const number = async (item, serial) => { const r = await apiPost(page, '/api/inventory/units/add', { itemId: item, serialNumber: serial }); ok(r.ok(), `${serial} has a number`, r.ok() ? '' : await r.text()); return (await r.json()).id; };
 await page.goto('/Inventory');

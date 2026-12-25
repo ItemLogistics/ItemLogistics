@@ -4,11 +4,11 @@
 // conversion from the window work, their refusals are shown as text, and each save writes one row of the activity log.
 // Add, save, convert, delete and quick-add called twice in the same moment are sent once.
 // An item whose data could not be loaded cannot be saved.
-import { open, ok, summary, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, WAIT_MS, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
-const { browser, context, page } = await open(port, { locale: 'en-US' });
+const { browser, context, page } = await open(port, { locale: 'en-US' }); await holds(context);
 const other = await context.newPage(); await other.goto('/Inventory');
 const errors = []; for (const p of [other, page]) p.on('pageerror', e => errors.push(e.message));
 const send = (path, body) => other.evaluate(async ([path, body]) => { const r = await apiSend(path, body), text = await r.text(); return text ? JSON.parse(text) : null; }, [path, body]);
