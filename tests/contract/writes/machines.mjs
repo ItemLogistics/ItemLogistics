@@ -1,7 +1,7 @@
 // Phase B, parts in a machine (#11): lists of scanned items (writes/scan.mjs) whose target is a machine, and parts that come out
 // again, by the button on a card (writes/stock.mjs) and by a list. The rows are those of lib/machine-fixtures.mjs: an adapter is in
 // the laptop. Then the machines of clients, and the number a machine did not have. A refusal and a question (409) write nothing, so
-// they are sent in both languages.
+// they are sent in both languages. First what the reads say about the rows as they are seeded.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { M, setUpMachines, undoFrom } from '../lib/machine-fixtures.mjs';
 
@@ -16,11 +16,26 @@ const shelf = { locationId: 2 }, check = { locationId: place, check: true };
 
 const machine = (name, action, json, more = {}) => ({ name, path: `/api/machines/${action}`, json, identity: 'staff', ...more });
 const manager = { identity: 'manager' };
+const get = (name, path, route) => ({ name, method: 'GET', path, identity: 'viewer', ...(route === undefined ? {} : { route }) });
+const status = (name, id, more = '') => get(name, `/api/inventory/status/${id}${more}`, '/api/inventory/status/{id:int}');
 const EAN = '4042448563446';
 
 export const setUp = setUpMachines;
 
 export default [
+    // One with a person and one in a machine; in a client's machine; in a machine that is lent, one of them lost there
+    status('installed-status', item.several),
+    status('installed-status-client-machine', item.staysAll),
+    status('installed-status-lent', item.inLoaned),
+    // A piece that is in a machine, and one with others in it
+    status('installed-status-piece', item.adapter, `?unit=${unit.adapter}`),
+    status('installed-status-filled', item.tower, `?unit=${unit.tower}`),
+    get('installed-units', `/api/inventory/units/${item.adapter}`, '/api/inventory/units/{id:int}'),
+    get('installed-units-filled', `/api/inventory/units/${item.tower}`, '/api/inventory/units/{id:int}'),
+    get('installed-scan', '/api/scan?code=m-PC'),
+    get('client-machine', `/api/machines/client/${M.clientMachine}`, '/api/machines/client/{id:int}'),
+    get('client-machines', `/api/clients/${M.client}/machines`, '/api/clients/{id:int}/machines'),
+
     // From the shelf, by count and one piece, with a consumable that is used up
     install('install-list', [{ itemId: item.ram, quantity: 4 }, piece('disk'), { itemId: item.paste, quantity: 2 }], { ...laptop, jobNumber: 'J-901' }),
     install('install-client-machine', [{ itemId: item.ram }, { itemId: item.paste }], theirs),

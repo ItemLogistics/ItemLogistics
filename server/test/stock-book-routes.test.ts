@@ -52,11 +52,12 @@ test('all seven book as the visitor, each with its answer', async (t) => {
 });
 
 test('a part comes out of a machine with the button, for Staff: the answer names the machine, and there is no way back', async (t) => {
-    const f = fixture(t), unit = addUnit(f.file, f.reusable('Laptop', 1), 'L1'), staff = { roles: 'Staff' };
+    const f = fixture(t), laptop = f.reusable('Laptop', 1), unit = addUnit(f.file, laptop, 'L1'), staff = { roles: 'Staff' };
     const body = { requestId: 'in', rows: [{ itemId: f.drill, quantity: 2 }], intoUnitId: unit };
     assert.equal((await f.call('/api/scan/move', { method: 'POST', body, ...staff, headers: { [USER_HEADER]: encode(KIM) } })).status, 200);
     const back = JSON.parse((await f.post('checkin', { recordId: 1, notes: null }, staff))[2]) as Record<string, unknown>;
-    assert.deepEqual([Object.keys(back).at(-1), back['installed'], f.counters(f.drill)], ['installed', { machine: 'Laptop (S/N L1)' }, { quantity: 5, checkedOut: 0, lost: 0 }]);
+    assert.deepEqual([Object.keys(back).at(-1), back['installed'], f.counters(f.drill)],
+        ['installed', { unitId: unit, itemId: laptop, machine: 'Laptop (S/N L1)', in: [], state: 'free', stays: false }, { quantity: 5, checkedOut: 0, lost: 0 }]);
     const undo = { recordId: 1, checkedInAt: back['checkedInAt'], notes: null };
     for (const [culture, no] of [['en', 'This check-in can no longer be undone.'], ['de', 'Diese Rückgabe lässt sich nicht mehr rückgängig machen.']])
         assert.deepEqual(await f.post('checkin/undo', undo, { ...staff, culture }), [400, 'text/plain', no]);
@@ -65,6 +66,23 @@ test('a part comes out of a machine with the button, for Staff: the answer names
     await f.call('/api/scan/move', { method: 'POST', body: { requestId: 'in-2', rows: [{ itemId: disk, unitId: piece }], intoUnitId: unit }, ...staff, headers: { [USER_HEADER]: encode(KIM) } });
     assert.deepEqual(await f.post('checkout', { itemId: disk, checkedOutBy: 'Sam', quantity: 1, unitId: piece }, { ...staff, culture: 'de' }),
         [400, 'text/plain', 'S/N D1 ist in Laptop (S/N L1) eingebaut und muss zuerst ausgebaut werden.']);
+});
+
+test('the bookings of a part in a machine answer with the machine and all places around it: lost, found, written off, taken out', async (t) => {
+    const f = fixture(t), laptop = f.reusable('Laptop', 1), unit = addUnit(f.file, laptop, 'L1');
+    rows(f.file, "INSERT INTO Locations (Name) VALUES ('Shelf A') RETURNING Id");
+    rows(f.file, "INSERT INTO Locations (Name, ParentId) SELECT 'Box 7', Id FROM Locations WHERE Name = 'Shelf A' RETURNING Id");
+    rows(f.file, "UPDATE InventoryItems SET Location = 'Box 7' WHERE Id = ? RETURNING Id", laptop);
+    for (const requestId of ['in-1', 'in-2'])
+        assert.equal((await f.call('/api/scan/move', { method: 'POST', body: { requestId, rows: [{ itemId: f.drill, quantity: 1 }], intoUnitId: unit }, headers: { [USER_HEADER]: encode(KIM) } })).status, 200);
+    const [first, second] = f.records().map((r) => Number(r['Id'])) as [number, number];
+    const installed = { unitId: unit, itemId: laptop, machine: 'Laptop (S/N L1)', in: [], state: 'free', location: 'Box 7', locationIn: ['Shelf A'], stays: false };
+    for (const [action, recordId] of [['lost', first], ['found', first], ['lost', first], ['writeoff', first], ['checkin', second]] as const) {
+        const [status, , text] = await f.post(action, { recordId, notes: null });
+        assert.equal(status, 200, `${action}: ${text}`);
+        const answered = JSON.parse(text) as Record<string, unknown>;
+        assert.deepEqual([Object.keys(answered).at(-1), answered['installed']], ['installed', installed], action);
+    }
 });
 
 test('the roles: staff take, return and use; only managers and admins do the rest; the right ones pass', async (t) => {

@@ -1,0 +1,63 @@
+// What the reads and the answers of the bookings say about parts in machines (#11, read only): the machine of a record and where
+// it is (installed), what is in a machine (inside), and the machines of a client. There is nothing of it in an answer while
+// nothing is installed.
+import type { Db } from '../db/sqlite.ts';
+import type { Json } from '../lib/dotnet-json.ts';
+import type { RecordRow } from './dto.ts';
+import {
+    clientMachineById, filledWith, installedRecords, machinesOfClient, partCount, partsIn, stays, whereIs, type ClientMachine, type Part, type Where,
+} from './machines.ts';
+import { locationIn, placesAbove, type Above } from './place-tree.ts';
+import type { Installed } from './where-text.ts';
+
+/** installed beside a record or a piece in an answer; of a record that is about no machine, no member. */
+export function installedJson(record: RecordRow, where: Where, above: Above): { installed: Installed } | Record<string, never> {
+    const ref = record.installedIn;
+    if (ref === null) return {};
+    const at = where(ref), [machine, ...around] = at.chain;
+    return {
+        installed: {
+            ...(ref.kind === 'client' ? { clientMachineId: ref.id } : { unitId: ref.id }),
+            ...(machine === undefined || machine.itemId === null ? {} : { itemId: machine.itemId }),
+            // It is gone: only the record still names it
+            machine: machine?.text ?? record.checkedOutBy, in: around.map((m) => m.text), state: at.state,
+            ...(at.holder === null ? {} : { holder: at.holder }), ...(at.client === null ? {} : { client: { ...at.client } }),
+            ...(at.location === null ? {} : { location: at.location, ...locationIn(above, at.location) }), stays: stays(record, at),
+        },
+    };
+}
+
+/** The same for the one record a booking answers with. */
+export const bookedInstalled = (db: Db, record: RecordRow): ReturnType<typeof installedJson> =>
+    (record.installedIn === null ? {} : installedJson(record, (ref) => whereIs(db, ref), placesAbove(db)));
+
+/** installed of those of these numbered pieces that are in a machine, by their Id. */
+export function installedPieces(db: Db, units: readonly number[], where: Where, above: Above): Map<number, ReturnType<typeof installedJson>> {
+    return new Map(installedRecords(db, units).map((record) => [record.unit!.id, installedJson(record, where, above)]));
+}
+
+/** What is in a machine: a row can stand for several records, so it names none, and nothing is booked from it. */
+export const insideJson = (parts: readonly Part[]): Json[] => parts.map((part) => ({
+    itemId: part.itemId, name: part.name, ...(part.unit === null ? {} : { serialNumber: part.unit.serialNumber, unitId: part.unit.id }), quantity: part.quantity,
+    ...(part.lost ? { lost: true } : {}), ...(part.parts.length === 0 ? {} : { inside: insideJson(part.parts) }),
+}));
+
+export const machineJson = ({ ref, name, number, client }: ClientMachine): { readonly [name: string]: Json } =>
+    ({ id: ref.id, name, number, client: client === null ? null : { ...client } });
+
+/** The machines of clients a scanned number stands for, each with the number of its parts. */
+export const scannedMachines = (db: Db, machines: readonly ClientMachine[]): Json[] => machines.map((machine) => ({ ...machineJson(machine), parts: partCount(db, machine.ref) }));
+
+const withInside = (db: Db, machine: ClientMachine): Json => ({ ...machineJson(machine), inside: insideJson(partsIn(db, machine.ref)) });
+
+/** A client's machine with what is in it; null: it is gone. */
+export function clientMachineStatus(db: Db, id: number): Json {
+    const machine = clientMachineById(db, id);
+    return machine === null ? null : withInside(db, machine);
+}
+
+/** The machines of a client, and the numbered pieces of the inventory that are out to them now with parts inside. */
+export const clientMachinesStatus = (db: Db, clientId: number): Json => ({
+    client: machinesOfClient(db, clientId).map((machine) => withInside(db, machine)),
+    lent: filledWith(db, clientId).map(({ ref, itemId, name, number }) => ({ unitId: ref.id, itemId, name, serialNumber: number, inside: insideJson(partsIn(db, ref)) })),
+});

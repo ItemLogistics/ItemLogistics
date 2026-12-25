@@ -252,6 +252,7 @@ test('no page, no GET route and no log line holds a secret, for an admin and for
     // What the routes with a number ask for
     addConsumable(file, 'Drill', { sku: 'x' });
     sql(file, `INSERT INTO Clients (Id, FirstName, LastName, CreatedAt, UpdatedAt) VALUES (1, 'Ada', 'Mueller', ?, ?)`, STAMP, STAMP);
+    sql(file, "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (1, 1, 'Office PC', 'pc-1', 'PC-1', ?)", STAMP);
     sql(file, `INSERT INTO Vendors (Id, Name, CreatedAt, UpdatedAt) VALUES (1, 'Acme', ?, ?)`, STAMP, STAMP);
     writeFileSync(join(dirname(file), LOCAL_KEY_FILE), local);
     const sessions = createSessionStore(file, { now });

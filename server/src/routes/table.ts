@@ -115,6 +115,8 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/machines/client/change', roles: WRITERS },
     { method: 'POST', pattern: '/api/machines/client/delete', roles: WRITERS },
     { method: 'POST', pattern: '/api/machines/number', roles: 'Admin,Manager,Staff' },
+    { method: 'GET', pattern: '/api/machines/client/{id:int}', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/clients/{id:int}/machines', roles: SIGNED_IN },
     // Scan lists and moves (step 10c). Every role: Node first answers a page of another account (409), then the role (403)
     { method: 'POST', pattern: '/api/inventory/move', roles: 'Admin,Manager,Staff' },
     // A location with what is in it into another one (#23)

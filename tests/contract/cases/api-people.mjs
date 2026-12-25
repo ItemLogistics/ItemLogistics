@@ -6,6 +6,9 @@ export default [
     { name: 'clients-search-empty', path: '/api/clients/search' },
     { name: 'client', path: `/api/clients/${F.client}`, route: '/api/clients/{id:int}' },
     { name: 'client-missing', path: `/api/clients/${F.missing}`, route: '/api/clients/{id:int}' },
+    { name: 'client-machines', path: `/api/clients/${F.client}/machines`, route: '/api/clients/{id:int}/machines' },
+    { name: 'client-machines-missing', path: `/api/clients/${F.missing}/machines`, route: '/api/clients/{id:int}/machines' },
+    { name: 'client-machine-missing', path: `/api/machines/client/${F.missing}`, route: '/api/machines/client/{id:int}' },
     { name: 'client-history', path: `/api/clients/${F.client}/history`, route: '/api/clients/{id:int}/history' },
     { name: 'client-history-csv', path: `/api/clients/${F.client}/history.csv`, route: '/api/clients/{id:int}/history.csv' },
     {

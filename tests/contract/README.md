@@ -290,11 +290,13 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   reads: the status of an item and of a piece in each state, the pieces of an item, the search, and the scan of a serial
   number, a shelf and a check place. Its `setUp` adds the rows of `lib/unit-fixtures.mjs`, with ids far above the seed's, so
   no list of another area shows a serial number.
-- **Parts in a machine (#11).** `machines` installs parts by lists of scanned items: from the shelf, from a person, from
-  another machine, into a client's machine, and what is refused, above all a machine inside itself. It takes parts out by the
-  button and by a list: onto a shelf, into check, one that stays with a client only when it is named. It adds, changes and
-  deletes a client's machine, and gives a machine of the inventory the number it did not have, with the question where it is
-  (409). Its rows are those of `lib/machine-fixtures.mjs`, added in its `setUp` like those of `units`.
+- **Parts in a machine (#11).** `machines` first reads its rows as they are seeded: the status of installed items and
+  pieces, the scan of a client's machine, and the machines of a client. Then it installs parts by lists of scanned
+  items: from the shelf, from a person, from another machine, into a client's machine, and what is refused, above all
+  a machine inside itself. It takes parts out by the button and by a list: onto a shelf, into check, one that stays
+  with a client only when it is named. It adds, changes and deletes a client's machine, and gives a machine of the
+  inventory the number it did not have, with the question where it is (409). Its rows are those of
+  `lib/machine-fixtures.mjs`, added in its `setUp` like those of `units`.
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
   them at its end; it also keeps the users and the categories tab of Settings with the rows phase A has not (suspended
