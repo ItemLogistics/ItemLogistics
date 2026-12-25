@@ -1,4 +1,4 @@
-// seed-contract.mjs <data dir> [writes]: the fixed data of a contract run, written into a database that has only the first
+// seed-contract.mjs <data dir> [writes | history]: the fixed data of a contract run, written into a database that has only the first
 // admin (made by first-admin.mjs). The server must be stopped. Independent of tests/e2e/seed.py: no randomness and every
 // timestamp fixed, so that two runs give the same ids and the same answers.
 //   - users c-mgr, c-view, c-staff with the admin's password hash (as t-roles.mjs does), and c-wrong-en and c-wrong-de,
@@ -22,6 +22,7 @@
 // lib/seed-page-writes.mjs, of the notification writes, lib/notify-fixtures.mjs, and of #65 step 7c,
 // lib/api-fixtures.mjs), to a database that has the base
 // seed and nothing else: after phase A, with the server stopped too, so that phase A answers as if they did not exist.
+// With "history" it only switches the audit history on (#236), for AUDIT=1 of run.sh.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -31,12 +32,17 @@ import { W } from './lib/write-fixtures.mjs';
 import { seedBrakeUsers, seedPageWrites } from './lib/seed-page-writes.mjs';
 import { seedNotifyWrites } from './lib/notify-fixtures.mjs';
 import { seedApiWrites } from './lib/api-fixtures.mjs';
+import { putSettings } from './lib/modules.mjs';
 
 const [dir, mode] = process.argv.slice(2);
 const WRONG_USERS = ['c-wrong-en', 'c-wrong-de'];
-if (!dir || (mode && mode !== 'writes')) {
-    console.error('usage: node seed-contract.mjs <data dir> [writes]');
+if (!dir || (mode && !['writes', 'history'].includes(mode))) {
+    console.error('usage: node seed-contract.mjs <data dir> [writes | history]');
     process.exit(2);
+}
+if (mode === 'history') {
+    putSettings(dir, { 'module.audit.enabled': 'true' });
+    process.exit(0);
 }
 const db = new DatabaseSync(join(dir, 'inventory-dev.db'), { timeout: 5000 });
 const one = (sql, ...a) => db.prepare(sql).get(...a);
