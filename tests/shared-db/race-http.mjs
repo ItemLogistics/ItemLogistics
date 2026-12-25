@@ -14,6 +14,9 @@
 //   list is booked once or never, and the counter, the records and the messages count each list once.
 // pieces (#10): 10 people check out the same piece with a serial number at the same time, while others lie on the shelf. Wanted: one is
 //   answered 200, the others 400 with its name; one record, one push and one webhook. Then it comes back, sent twice: once 200.
+// parts (#11): 10 people install the same piece in one machine at the same time, 10 more another piece in one of two machines, each
+//   of them as it lay on the shelf, and two machines go into each other. Wanted: one is answered 200 each time, the others 400
+//   with the reason; one open record of each piece, and one of the two machines is in the other.
 // restore: a backup is downloaded, then checkouts go on, 10 at a time, while it is restored through the Settings page
 //   (the server holds its own writes back, server/src/restore/run.ts). Every checkout carries a note of its own. Wanted: each one answered 200 is in <db>.bak or in the live file, none answered otherwise is in either,
 //   those answered before the restore began are all in <db>.bak, and the counters of both files match their open records.
@@ -292,6 +295,48 @@ export async function pieceRound(file, baseUrl, admin, n, got) {
     if (sent('/hook') - repeated(got.slice(seen)) !== 2 || sent('/ntfy/race') !== 2) problems.push(`${sent('/hook')} webhooks and ${sent('/ntfy/race')} pushes, expected 2 each`);
     db.close();
     console.log(`round ${n}, one piece for ${AT_ONCE}: ${answers.filter(r => r.status === 200).length} got it (max ${slowest(answers)} ms), ${quantity} pieces in all`
+        + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
+    return problems.length === 0;
+}
+
+export async function partRound(file, baseUrl, admin, n) {
+    const problems = [], db = new DatabaseSync(file, { timeout: 5000 }), now = new Date().toISOString().replace('T', ' ').replace('Z', '');
+    // New ones in every round, so that nothing has to come out again
+    const machine = name => {
+        const itemId = Number(db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
+            CreatedAt, UpdatedAt, CreatedByUserId, ItemType, CheckedOutCount, LostCount, OutForMaintenanceCount)
+            SELECT ?, 1, 0, 0, 0, 0, ?, ?, CreatedByUserId, 1, 0, 0, 0 FROM InventoryItems WHERE Name = ?`).run(name, now, now, PIECE).lastInsertRowid);
+        const serial = `${name}-${n}`.toUpperCase();
+        const unitId = Number(db.prepare('INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (?, ?, ?, ?)').run(itemId, serial, serial, now).lastInsertRowid);
+        return { itemId, unitId, serial, text: `${name} (S/N ${serial})` };
+    };
+    const [a, b, disk, fan] = ['Race A', 'Race B', 'Race disk', 'Race fan'].map(machine), visitor = await browser(baseUrl, admin);
+    const install = (part, into, k, recordId = null) => visitor.post('/api/scan/move', {
+        json: { requestId: `part-${n}-${part.unitId}-${k}`, rows: [{ itemId: part.itemId, unitId: part.unitId, quantity: 1, recordId }], intoUnitId: into.unitId },
+    });
+    const where = part => {
+        const open = db.prepare('SELECT InstalledInUnitId AS unit FROM CheckoutRecords WHERE UnitId = ? AND CheckedInAt IS NULL').all(part.unitId);
+        const { out } = db.prepare('SELECT CheckedOutCount AS out FROM InventoryItems WHERE Id = ?').get(part.itemId);
+        if (out !== open.length) problems.push(`${part.text}: checked out ${out}, ${open.length} open records`);
+        return open.map(r => [a, b].find(m => m.unitId === r.unit));
+    };
+    // One of the answers is 200, and each other one is this refusal
+    const oneOf = (what, answers, refusals) => {
+        if (answers.filter(r => r.status === 200).length !== 1 || answers.some(r => r.status !== 200 && !(r.status === 400 && refusals.includes(JSON.parse(r.text).error))))
+            problems.push(`${what}, one 200 expected: ${answers.map(r => `${r.status} ${r.text}`).join(' | ').slice(0, 400)}`);
+        return answers;
+    };
+    const people = Array.from({ length: AT_ONCE }, (_, k) => k), answers = [];
+    answers.push(...oneOf('one machine', await Promise.all(people.map(k => install(disk, a, k))), [`${disk.text} is already installed in ${a.text}.`]));
+    if (where(disk).length !== 1) problems.push(`${where(disk).length} open records of ${disk.text}`);
+    const two = await Promise.all(people.map(k => install(fan, k % 2 ? a : b, k, 0))), [won, ...more] = where(fan);
+    if (won === undefined || more.length) problems.push(`${more.length + (won ? 1 : 0)} open records of ${fan.text}`);
+    else answers.push(...oneOf('two machines', two, [`${fan.text} is already installed in ${won.text}.`, `S/N ${fan.serial} is already checked out to ${won.text}.`]));
+    const inside = (x, y) => `${x.text} cannot be installed in ${y.text}, because ${y.text} is inside ${x.text}.`;
+    answers.push(...oneOf('into each other', await Promise.all([install(a, b, 0), install(b, a, 0)]), [inside(a, b), inside(b, a)]));
+    if (where(a).length + where(b).length !== 1) problems.push(`A is in ${where(a).length} machines and B in ${where(b).length}`);
+    db.close();
+    console.log(`round ${n}, installed: ${AT_ONCE} times one piece, ${AT_ONCE} times another in two machines, two machines in each other (max ${slowest(answers)} ms)`
         + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
     return problems.length === 0;
 }

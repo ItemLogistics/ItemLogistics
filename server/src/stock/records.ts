@@ -17,6 +17,7 @@ import { RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dt
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
 import { refuseFilled } from './install.ts';
+import { machineOf, PART_LOG } from './machines.ts';
 import { insertRecord } from './record-rows.ts';
 import { linkUnit, pieceOf, refuseUnlessTakeable, retire } from './unit-write.ts';
 import { hasPiece, itemText, pieceCounts } from './units.ts';
@@ -134,12 +135,22 @@ function closeRecord(change: StockChange, old: RecordRow, notes: string | null):
     return record;
 }
 
-/** Records in check are released: their pieces are available again. No message, as the return was reported when they went into check. */
-export function release(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): void {
+/** The pieces of these records of an item are available again; the answer names them for the log. */
+function closeRecords(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): string {
     const pieces = records.reduce((sum, record) => sum + closeRecord(change, record, notes).quantity, 0);
     setCheckedOut(change, item, item.checkedOut - pieces);
-    const what = records.length === 1 ? itemText(item, records[0]!) : item.name;
-    change.log(CHECK_LOG.done, item.id, `${pieces}x '${what}' checked and back in stock`);
+    return `${pieces}x '${records.length === 1 ? itemText(item, records[0]!) : item.name}'`;
+}
+
+/** Records in check are released: their pieces are available again. No message, as the return was reported when they went into check. */
+export function release(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): void {
+    change.log(CHECK_LOG.done, item.id, `${closeRecords(change, item, records, notes)} checked and back in stock`);
+}
+
+/** Parts come out of the one machine these records say they are in (#11): they are available again. */
+export function takeOut(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): void {
+    const { installedIn, checkedOutBy } = records[0]!, machine = installedIn === null ? null : machineOf(change.db, installedIn);
+    change.log(PART_LOG.out, item.id, `${closeRecords(change, item, records, notes)} taken out of '${machine?.text ?? checkedOutBy}'`);
 }
 
 export interface CheckIn {

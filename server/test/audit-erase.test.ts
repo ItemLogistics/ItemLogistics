@@ -15,6 +15,7 @@ import { handIn } from '../src/stock/check.ts';
 import type { StockChange } from '../src/stock/change.ts';
 import { deleteClient, type ClientInput } from '../src/stock/clients.ts';
 import { deleteItem } from '../src/stock/item-delete.ts';
+import { machinesNow } from '../src/stock/machines.ts';
 import { bookList } from '../src/stock/move.ts';
 import { checkIn, checkOut, itemOr } from '../src/stock/records.ts';
 import { list, row } from './scan-helpers.ts';
@@ -92,7 +93,7 @@ test('a deleted client: of its values only the number is left, in its last entry
 
     // A part of the open loan goes into check, the rest comes back; then the item, the kit and the consumable are deleted
     const open = () => rows(f.file, 'SELECT Id FROM CheckoutRecords WHERE InventoryItemId = ? AND CheckedInAt IS NULL', drill).map((r) => Number(r['Id']));
-    await f.booked((c) => handIn(c, itemOr(c, drill), { quantity: 2, recordId: open()[0]! }, { id: 9, name: 'Check' }));
+    await f.booked((c) => handIn(c, itemOr(c, drill), { quantity: 2, recordId: open()[0]! }, { id: 9, name: 'Check' }, machinesNow(c.db, [drill])));
     for (const record of open()) await f.booked((c) => checkIn(c, record, 'fine'));
     assert.match(JSON.stringify(f.records()), TRACES, 'the records keep it as text');
     await f.booked((c) => checkInKit(c, 1, null));

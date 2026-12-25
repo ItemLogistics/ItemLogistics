@@ -7,6 +7,7 @@ import { checkOut } from '../src/stock/records.ts';
 import { Refused } from '../src/stock/change.ts';
 import { list, row, scans } from './scan-helpers.ts';
 import { sql } from './stock-helpers.ts';
+import { addUnit } from './stock-read-helpers.ts';
 
 type Scans = ReturnType<typeof scans>;
 const take = (s: Scans, itemId: number, checkedOutBy: string, quantity: number, more: { clientId?: number; jobNumber?: string } = {}) =>
@@ -176,4 +177,21 @@ test('without a place only what is out can come back; a shelf or client that is 
     assert.deepEqual(await refused(s.move(list([row(drill)], { locationId: 999 }))), [null, 'This location no longer exists.']);
     assert.deepEqual(await refused(s.move(list([row(drill)], { clientId: 999, to: 'Anna' }))), [null, 'Client not found.']);
     assert.deepEqual([s.out(drill), s.saved()], [2, []]);
+});
+
+test('a list has one target: with a location and a client the location counts, with a client and a name the client; a machine is named alone', async (t) => {
+    const s = scans(t), drill = s.drill(), shelfB = s.shelf('Shelf B'), into = addUnit(s.file, s.drill('Laptop', 1), 'L1');
+    s.client(4, 'K-4', 'Ada', 'Miller');
+    await s.move(list([row(drill)], { locationId: shelfB, clientId: 4, to: 'Anna' }));
+    assert.deepEqual([s.place(drill), s.recordsOf(drill)], ['Shelf B', []]);
+    await s.move(list([row(drill)], { clientId: 4, to: 'Anna' }));
+    assert.deepEqual(s.recordsOf(drill).map((r) => [r['CheckedOutBy'], r['ClientId']]), [['Ada Miller', 4]]);
+    const before = s.everything();
+    // Each other target beside a machine of either kind, and both kinds
+    for (const machine of [{ intoUnitId: into }, { intoClientMachineId: 1 }]) for (const more of [{ locationId: shelfB }, { clientId: 4 }, { to: 'Anna' }, { intoUnitId: into, intoClientMachineId: 1 }])
+        assert.deepEqual(await refused(s.move(list([row(drill)], { ...machine, ...more }))), [null, 'A list can only have one target.'], JSON.stringify([machine, more]));
+    assert.deepEqual(await refused(s.move(list([row(drill)], { intoClientMachineId: 1, to: ' ' }))), [null, 'This machine no longer exists.']);
+    assert.equal(s.everything(), before);
+    await s.move(list([row(drill)], { intoUnitId: into, to: ' ' }));
+    assert.deepEqual([s.out(drill), s.differences()], [2, []]);
 });

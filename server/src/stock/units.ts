@@ -134,6 +134,12 @@ export function lastBack(db: Db, unitId: number): string | null {
     return last === null ? null : String(last);
 }
 
+/** The pieces of an item that are not out, in check or lost, as far as their records say, and when each last came back. */
+export const freePieces = (db: Db, itemId: number): { readonly id: number; readonly back: string | null }[] => all(db, `SELECT "u"."Id", max("r"."CheckedInAt") AS "Last"
+    FROM "ItemUnits" AS "u" LEFT JOIN "CheckoutRecords" AS "r" ON "r"."UnitId" = "u"."Id" WHERE "u"."InventoryItemId" = ? AND "u"."RetiredAt" IS NULL
+    GROUP BY "u"."Id" HAVING coalesce(max("r"."Id" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")), 0) = 0`, int(itemId))
+    .map((r) => ({ id: int32(r['Id'], 'Id'), back: r['Last'] === null ? null : String(r['Last']) }));
+
 /** Whether a piece that last came back then can be one of those a loan that began at this time still has out. */
 export const stillOutSince = (back: string | null, since: string): boolean => back === null || back < since;
 
