@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { chmod, mkdir, rm, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createNew, lstatOrNull, openForReading, readSmall, syncDir } from './files.ts';
+import { createNew, lstatOrNull, openForReading, readSmall, syncDir, writeAll } from './files.ts';
 import type { Layout } from './paths.ts';
 import { assetName, type Manifest } from './rules.ts';
 import { extractTarGz } from './tar.ts';
@@ -81,7 +81,7 @@ export async function stagePackage(l: Layout, source: string, manifest: Manifest
                 total += bytesRead;
                 if (total > manifest.file.size) break;
                 hash.update(buffer.subarray(0, bytesRead));
-                await out.write(buffer, 0, bytesRead, null);
+                await writeAll(out, buffer.subarray(0, bytesRead));
             }
             if (total !== manifest.file.size) throw new UpdateRefused(5, `${source} changed its size while it was copied`);
             if (hash.digest('hex') !== manifest.file.sha256) {

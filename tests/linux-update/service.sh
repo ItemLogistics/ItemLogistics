@@ -6,7 +6,70 @@
 #   instance (.forgejo/deploy/inventar.service), which starts the start script and takes the ready message from its main
 #   process only.
 # - admin-reset: linux/system/reset-admin-password.sh as an admin runs it, without DATA_DIR and PORT.
+# - only_root_counts, part of apply: only processes of root hold up install.sh and the updater.
 # shellcheck shell=sh
+
+# A program that only waits, started by the user $1, with the argument $2; its process id in $stand_in. It runs as the user
+# $3 (as $1 without it), then through the program $4, a copy that belongs to $3 and runs as its owner.
+stand_in() {
+  setpriv --reuid="$1" --clear-groups "${4:-tail}" -f /dev/null "$2" >/dev/null 2>&1 &
+  stand_in=$!
+  stand_in_arg=$2
+  stand_in_uids="$(id -u "$1") $(id -u "${3:-$1}")"
+  n=0
+  until stand_in_waits >/dev/null 2>&1 || [ $n -ge 50 ]; do sleep 0.1; n=$((n + 1)); done
+  check "a process started by $1 waits, running as ${3:-$1}" stand_in_waits
+}
+# It runs with its argument, started by and running as the users it should.
+stand_in_waits() {
+  uids="$(awk '/^Uid:/ { print $2 }' "/proc/$stand_in/status") $(stat -c %u "/proc/$stand_in")"
+  if [ "$(cat "/proc/$stand_in/comm")" = tail ] && [ "$uids" = "$stand_in_uids" ] \
+    && tr '\0' '\n' <"/proc/$stand_in/cmdline" | grep -Fqx -- "$stand_in_arg"; then return 0; fi
+  echo "process $stand_in has ended, or its users are '$uids', not '$stand_in_uids'"
+  return 1
+}
+# Ends it. It has to run until here: without it the checks before would show nothing.
+stand_in_ends() {
+  check "  ... all while that process ran" stand_in_waits
+  kill "$stand_in"
+}
+other_user_in_the_lock() {
+  echo "$stand_in apply" >"$UPD/state/apply.lock"
+  check "$1: install.sh runs" sh /root/v1/app/system/install.sh --lan "$LAN"
+  has "  ... and the updater removes the stale lock" "$(update prune 2>&1)" 'removed a stale lock'
+  stand_in_ends
+}
+
+# install.sh and the updater refuse each other while root runs one; a process with the same arguments that another user
+# started holds up neither, also when it runs as root.
+only_root_counts() {
+  as_owner=/usr/local/lib/il-ctest/tail
+  mkdir -p "${as_owner%/*}"
+  cp "$(command -v tail)" "$as_owner"
+  chmod 4755 "$as_owner"
+  stand_in root /root/v1/app/system/install.sh
+  out=$(update prune 2>&1)
+  check "root's install.sh runs: the updater refuses" test $? != 0
+  has "  ... naming its process" "$out" "install.sh runs \\(process $stand_in\\)"
+  stand_in_ends
+  stand_in nobody /root/v1/app/system/install.sh
+  check "another user's process with that argument: the updater runs" update prune
+  stand_in_ends
+  stand_in nobody /root/v1/app/system/install.sh root "$as_owner"
+  check "the same, running as root: the updater runs" update prune
+  stand_in_ends
+  stand_in root "$OPT/updater/node/update.mjs"
+  echo "$stand_in apply" >"$UPD/state/apply.lock"
+  out=$(sh /root/v1/app/system/install.sh --lan "$LAN" 2>&1)
+  check "root's updater holds the lock: install.sh refuses" test $? != 0
+  has "  ... naming its process" "$out" "itemlogistics-update runs \\(process $stand_in\\)"
+  check "  ... and so does another updater" sh -c "! itemlogistics-update prune >/dev/null 2>&1"
+  stand_in_ends
+  stand_in nobody "$OPT/updater/node/update.mjs"
+  other_user_in_the_lock "another user's process in the lock"
+  stand_in nobody "$OPT/updater/node/update.mjs" root "$as_owner"
+  other_user_in_the_lock "the same, running as root"
+}
 
 # HTTPS with a certificate of the local CA, for the scenarios https and front-switch
 HTTPS_URL=https://il-ctest.ctest.lan/health

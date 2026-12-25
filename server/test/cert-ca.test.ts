@@ -8,6 +8,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { restoreData, takeBackup } from '../src/update/backup.ts';
+import { refuseWhileUpdating } from '../src/update/cert-store.ts';
 import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
 import { pem } from '../src/tls/x509.ts';
 import { answers, certServer, DAY, NOW, settingsOf, type CertServer } from './cert-helpers.ts';
@@ -219,4 +220,14 @@ test('a backup set keeps the certificate files of ca/ and the data folder; a res
     assert.match(s.out.join('\n'), /^new CA 2: +.*\n(.*\n)* +waits: put it on every device/m);
     s.active = true;
     assert.equal(await s.cert(['rollover', '--activate', '--port', String(s.httpsPort)]), 0, s.err.join('\n'));
+});
+
+test('the CA waits for an updater of root only: a process of another user in the lock holds nothing up', async () => {
+    const s = await fresh();
+    mkdirSync(join(s.l.proc, '4242'));
+    writeFileSync(join(s.l.proc, '4242/cmdline'), 'node\0/opt/itemlogistics/updater/node/update.mjs\0apply\0');
+    writeFileSync(s.l.lockFile, '4242 apply\n');
+    await assert.rejects(refuseWhileUpdating(s.l), /itemlogistics-update apply runs \(process 4242\)/);
+    // A test cannot make the files of another user, so here another user than this one is the one that counts.
+    await refuseWhileUpdating({ ...s.l, rootUid: s.l.rootUid + 1 });
 });

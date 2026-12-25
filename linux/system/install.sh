@@ -100,12 +100,17 @@ if [ ! -d "$R/run/systemd/system" ] || ! command -v systemctl >/dev/null 2>&1; t
 fi
 
 # itemlogistics-update apply, rollback or prune changes the same folders: not while one runs (its lock names the
-# process; a lock whose process is gone or is no updater any more does not count).
+# process; a lock whose process is gone, is no updater any more or is not root's does not count).
 lock_pid=$(cut -d ' ' -f 1 "$UPDATE_DIR/state/apply.lock" 2>/dev/null || true)
 case $lock_pid in
   '' | *[!0-9]*) ;;
   *)
-    if tr '\0' '\n' <"$R/proc/$lock_pid/cmdline" 2>/dev/null | grep -q '/update\.mjs$'; then
+    # This script runs as root: a process of root's has the owner this one has, and the same user started it (the first
+    # number of the line Uid; without that line the owner alone decides).
+    root_uid=$(stat -Lc %u /proc/self)
+    lock_uid=$(sed -n 's/^Uid:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$R/proc/$lock_pid/status" 2>/dev/null || true)
+    if [ "$(stat -Lc %u "$R/proc/$lock_pid" 2>/dev/null)" = "$root_uid" ] && [ "${lock_uid:-$root_uid}" = "$root_uid" ] \
+      && tr '\0' '\n' <"$R/proc/$lock_pid/cmdline" 2>/dev/null | grep -q '/update\.mjs$'; then
       refuse "itemlogistics-update runs (process $lock_pid); wait until it is done (itemlogistics-update status)"
     fi
     ;;

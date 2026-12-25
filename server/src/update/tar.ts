@@ -9,7 +9,7 @@ import { chmod, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import type { Readable } from 'node:stream';
-import { createNew } from './files.ts';
+import { createNew, writeAll } from './files.ts';
 import { UpdateRefused } from './verify.ts';
 
 const BLOCK = 512;
@@ -265,7 +265,7 @@ export async function extractTar(source: AsyncIterable<Buffer>, dest: string, op
             let left = size;
             while (left > 0) {
                 const chunk = (await reader.some(Math.min(left, 1024 * 1024))) ?? refuse(`ends inside ${shown(name)} (truncated)`);
-                await out.write(chunk, 0, chunk.length, null);
+                await writeAll(out, chunk);
                 left -= chunk.length;
             }
             await out.chmod(mode & 0o111 ? 0o755 : 0o644);

@@ -267,6 +267,29 @@ both('a database in the new data folder is never overwritten by the move', (t) =
     assert.equal(readFileSync(t.at('var/lib/itemlogistics/inventory.db'), 'utf8'), 'new');
 });
 
+both('a lock whose process belongs to another user is stale, whatever its arguments say', (t) => {
+    const app = t.pkg(V1);
+    mkdirSync(t.at('var/lib/itemlogistics-update/state'), { recursive: true });
+    writeFileSync(t.at('var/lib/itemlogistics-update/state/apply.lock'), '4711 apply\n');
+    mkdirSync(t.at('proc/4711'));
+    writeFileSync(t.at('proc/4711/cmdline'), '/opt/itemlogistics/updater/node/node\0/opt/itemlogistics/updater/node/update.mjs\0apply\0');
+    const uid = process.getuid();
+    const startedBy = (user) =>
+        writeFileSync(t.at('proc/4711/status'), `Name:\tnode\nUid:\t${user}\t${uid}\t${uid}\t${uid}\nGid:\t0\t0\t0\t0\n`);
+    const held = () => refused(t.run(app, ['--lan', '192.168.10.0/24']), /itemlogistics-update runs \(process 4711\)/);
+    held();
+    startedBy(uid);
+    held();
+    // Started by another user, though it runs as the one that counts
+    startedBy(uid + 1);
+    ok(t.run(app, ['--lan', '192.168.10.0/24']));
+    startedBy(uid);
+    held();
+    // A test cannot make the files of another user: a stand-in for stat names one for this process alone.
+    writeFileSync(join(t.work, 'bin/stat'), '#!/bin/sh\ncase "$*" in *"/proc/4711") echo 65534 ;; *) exec /usr/bin/stat "$@" ;; esac\n', { mode: 0o755 });
+    ok(t.run(app, ['--lan', '192.168.10.0/24']));
+});
+
 both('refusals come before any change', (t) => {
     const app = t.pkg(V1);
     const base = snapshot(t.root);
