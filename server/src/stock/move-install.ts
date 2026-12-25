@@ -7,10 +7,11 @@
 // can be from; those already in the machine are no source, and those that stay with a client only when the row names them.
 import { jobNumber, jobSuffix } from './borrower.ts';
 import { Refused, type StockChange } from './change.ts';
-import { ask, groupWithout, namedGroup, openGroups, takeFrom, tooMany, type Group } from './check.ts';
+import { ask, namedGroup, tooMany } from './check.ts';
 import { marksOf } from './check-places.ts';
 import { consume } from './consume.ts';
 import type { MachineRef, RecordUnit } from './dto.ts';
+import { groupWithout, openGroups, takeFrom, type Group } from './groups.ts';
 import { hasPlace, refuseItself, refuseNoPlace } from './install.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { KIT, REUSABLE } from './items.ts';

@@ -3,7 +3,7 @@
 // what a list reads when an item is in many machines.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openGroups } from '../src/stock/check.ts';
+import { openGroups } from '../src/stock/groups.ts';
 import { hasPlace } from '../src/stock/install.ts';
 import { machinesNow, whereIs, type MachineRef } from '../src/stock/machines.ts';
 import { list, row } from './scan-helpers.ts';

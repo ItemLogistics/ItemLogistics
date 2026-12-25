@@ -192,11 +192,19 @@ function handleCheckOut() {
     }, { fields: { 'co-by': '', 'co-client-id': '', 'co-notes': '', 'co-job': '', 'co-qty': '1', 'co-unit': '', 'co-serial': '' } });
 }
 
+// The note beside a record was booked. Of several records in one check place or machine it can be another one that ended
+// (server/src/stock/groups.ts): then this one is still there, and the note is not for its next booking
+function noteBooked(id) {
+    const field = document.getElementById(id);
+    if (field) field.value = '';
+}
+
 // Books on one record with the note typed beside it (field: ci-notes- or found-notes-), then shows what is true now.
 function bookRecord(action, recordId, field, done, failed) {
     return forItem(`${action} ${recordId}`, async item => {
         const notes = (document.getElementById(field + recordId)?.value || '').trim();
         const res = await bookItem(action, { recordId, notes });
+        if (res.success) noteBooked(field + recordId);
         if (res.success) await item.done(done); else item.failed(res.error || failed);
     }, { lock: `record ${recordId}`, once: true });
 }
@@ -208,6 +216,7 @@ function handleCheckIn(recordId, check) {
     return forItem(`checkin ${recordId}`, async item => {
         const typed = (document.getElementById('ci-notes-' + recordId)?.value || '').trim(), { name, activeCheckouts } = _currentItemData;
         const before = activeCheckouts?.find(c => c.id === recordId)?.notes, res = await bookItem('checkin', { recordId, notes: typed });
+        if (res.success) noteBooked('ci-notes-' + recordId);
         if (res.success) await item.done(check ? t('Back in stock.') : t('Checked in successfully.'), undoOffer(res.answer, { name, check, typed, before }));
         else item.failed(res.error || t('Check in failed.'));
     }, { lock: `record ${recordId}`, once: true });
@@ -218,6 +227,7 @@ function takePart(record) {
         notes: (document.getElementById('ci-notes-' + record.id)?.value || '').trim(),
         book: (url, body) => forItem(`checkin ${record.id}`, async item => {
             try { await sendBooking(url, body); } catch (msg) { item.failed(msg || t('Action failed.')); return; }
+            noteBooked('ci-notes-' + record.id);
             await item.done(t('Taken out.'));
         }, { lock: `record ${record.id}`, once: true })
     });

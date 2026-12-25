@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { checkInKit, checkOutKit, markKitLost } from '../src/modules/kits/kit-book.ts';
 import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
 import type { Json } from '../src/lib/dotnet-json.ts';
-import { openGroups } from '../src/stock/check.ts';
+import { openGroups } from '../src/stock/groups.ts';
 import { itemById } from '../src/stock/item-row.ts';
 import { machinesNow } from '../src/stock/machines.ts';
 import { bookList } from '../src/stock/move.ts';

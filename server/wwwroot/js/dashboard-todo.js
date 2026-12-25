@@ -36,11 +36,13 @@
         pressed = { row: rowOf(button), at: performance.now() };
         const row = rowOf(button).cloneNode(true), before = row.querySelector('.il-open i')?.textContent;
         button.disabled = true;
-        let offer;
+        let offer, other = false;
         try {
             // Without a note none is sent, so that the record keeps the one it has
-            const answer = await apiSend('/api/inventory/checkin', notes ? { recordId: Number(id), notes } : { recordId: Number(id) });
-            offer = undoOffer(await answer.json().catch(() => null), { name: item, check: 'check' in button.dataset, typed: notes, before });
+            const sent = await apiSend('/api/inventory/checkin', notes ? { recordId: Number(id), notes } : { recordId: Number(id) });
+            const answer = await sent.json().catch(() => null);
+            other = Boolean(answer) && String(answer.id) !== id;
+            offer = undoOffer(answer, { name: item, check: 'check' in button.dataset, typed: notes, before });
         } catch (message) {
             booking.delete(id);
             failed.set(id, { name, message });
@@ -49,6 +51,13 @@
             return;
         }
         booking.delete(id);
+        // Nobody can tell the pieces in one check place apart: another record of it ended (server/src/stock/groups.ts), so this row stays
+        if (other) {
+            if (offer) offerUndo(offer, false);
+            await readAgain(true);
+            if (byKey && free()) names()[Math.min(at, names().length - 1)]?.focus();
+            return;
+        }
         if (offer) done.set(id, { offer, row });
         booked(id, name, notes, byKey);
         if (offer) offerUndo(offer, true);

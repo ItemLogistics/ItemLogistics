@@ -9,9 +9,10 @@ import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { clientById, findBorrower } from './borrower.ts';
 import { Refused, type StockChange } from './change.ts';
-import { chosenGroup, groupWithout, handIn, namedGroup, openGroups, takeFrom, tooMany, type Group } from './check.ts';
+import { chosenGroup, handIn, namedGroup, tooMany } from './check.ts';
 import { isCheckPlace } from './check-places.ts';
 import { consume } from './consume.ts';
+import { groupWithout, openGroups, takeFrom, type Group } from './groups.ts';
 import type { StockItem } from './item-row.ts';
 import { moveItem, placeOr, type Place } from './item-location.ts';
 import { int32, KIT, REUSABLE } from './items.ts';
@@ -20,6 +21,7 @@ import { install, machineTarget, type MachineTarget } from './move-install.ts';
 import { beforeList, bookingOrder, onShelf, pieceOn, returnUnit, stillOpen, takeUnit, type Before } from './move-unit.ts';
 import { checkIn, checkOut, itemOr, release, takeOut } from './records.ts';
 import { savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
+import { whereWas } from './unit-write.ts';
 import { pieceCounts, unitById } from './units.ts';
 
 export const MAX_ROWS = 200;
@@ -135,6 +137,9 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
         } catch (error) {
             throw error instanceof Refused ? new RowRefused(i, error.message) : error;
         }
+    });
+    rows.forEach(({ itemId, unitId }, i) => {
+        if (unitId !== null && items.get(itemId)?.wrong === unitId) throw new RowRefused(i, whereWas(change, itemOr(change, itemId), unitById(change.db, unitId)!).message);
     });
     const result = { rows: rows.length, kitsBack: kitsBack(change, kitCheckouts) };
     saveList(change, requestId, result);

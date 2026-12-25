@@ -62,7 +62,7 @@ test('others are out without a number: asked only if the piece may be one of the
     // The only place is taken, of several it asks
     const gone = records => meaning(row(piece(may(records.map(r => r.id), false), { availableQuantity: 0, activeCheckouts: records, serials: { active: 3, withoutNumber: 0, outWithout: 2 } })), null);
     assert.deepEqual([gone([out(1, 'Anna')]).text, gone([out(1, 'Anna')]).ask, gone([out(1, 'Anna'), out(2, 'Ben')]).question], ['Return from Anna', null, true]);
-    // Ben's is about a piece whose number was removed: like one without (openGroups in server/src/stock/check.ts)
+    // Ben's is about a piece whose number was removed: like one without (openGroups in server/src/stock/groups.ts)
     const old = [out(2, 'Ben', { unit: { id: 9, serialNumber: 'OLD', removed: true } })], drills = { activeCheckouts: old, serials: { active: 3, withoutNumber: 1, outWithout: 1 } };
     assert.deepEqual([says(drill(drills), shelfB), says(drill(drills), null)], ['Return from Ben. Usual place stays Shelf A', 'Return from Ben']);
     assert.deepEqual(plain(meaning(row(piece(may([2]), drills)), null).ask.map(g => g.id)), [2, 0]);

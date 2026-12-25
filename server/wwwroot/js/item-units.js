@@ -412,12 +412,13 @@
         gone(w, u) { remove(w, u, true); },
         only(w, u) { remove(w, u, false); },
         shelf(w, u) { w.offers.delete(u.id); draw(w); keepField(); },
-        // The piece is the one somebody has: that checkout has one less without a number, for the other new numbers too
+        // The piece is the one somebody has: that checkout (of a check place or machine, the one the server took) has one less for the other new numbers
         link(w, u, record) {
-            push(w, { path: 'link', id: u.id, name: serialText({ unit: u }), body: { id: u.id, recordId: record }, async done() {
+            push(w, { path: 'link', id: u.id, name: serialText({ unit: u }), body: { id: u.id, recordId: record }, async done(answer) {
+                const taken = w.offers.get(u.id)?.some(o => o.recordId === answer.recordId) ? answer.recordId : record;
                 w.offers.delete(u.id);
                 for (const [id, offers] of w.offers) {
-                    const left = offers.map(o => (o.recordId === record ? { ...o, quantity: o.quantity - 1 } : o)).filter(o => o.quantity > 0);
+                    const left = offers.map(o => (o.recordId === taken ? { ...o, quantity: o.quantity - 1 } : o)).filter(o => o.quantity > 0);
                     if (left.length) w.offers.set(id, left); else w.offers.delete(id);
                 }
                 await read(w);
@@ -427,8 +428,7 @@
     };
 
     function saveRename(w) {
-        const { id, text } = w.open, piece = w.pieces.find(u => u.id === id);
-        const name = serialText({ unit: piece });
+        const { id, text } = w.open, piece = w.pieces.find(u => u.id === id), name = serialText({ unit: piece });
         push(w, { path: 'rename', id, name, about: `${name} → ${text.trim()}`, body: { id, serialNumber: text }, done(answer) {
             piece.serialNumber = answer.serialNumber;
             w.said.delete(id);

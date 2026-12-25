@@ -19,10 +19,11 @@
     const toastOf = id => document.querySelector(`#toast-container [data-undone="${id}"]`);
     const keep = value => { try { if (value) sessionStorage.setItem(KEPT, JSON.stringify(value)); else sessionStorage.removeItem(KEPT); } catch { /* no storage */ } };
 
-    // answer: that of the return; typed: the note that was sent with it; before: the note the page showed until then. null: it
-    // cannot be undone, as a piece of a kit or a part taken out of a machine
+    // answer: that of the return; typed: the note that was sent with it; before: the note the page showed until then, unless the note
+    // went on another record of the check place: then the answer says it (notesBefore). null: it cannot be undone, as a piece of a kit
+    // or a part taken out of a machine
     window.undoOffer = (answer, { name, check, typed, before }) => (!answer?.checkedInAt || answer.kitCheckoutId || answer.installed ? null
-        : { recordId: answer.id, itemId: answer.inventoryItemId, checkedInAt: answer.checkedInAt, notes: typed ? before || null : answer.notes, name: answer.unit ? `${name} (S/N ${answer.unit.serialNumber})` : name, check: !!check });
+        : { recordId: answer.id, itemId: answer.inventoryItemId, checkedInAt: answer.checkedInAt, notes: typed ? ('notesBefore' in answer ? answer.notesBefore : before) || null : answer.notes, name: answer.unit ? `${name} (S/N ${answer.unit.serialNumber})` : name, check: !!check });
 
     // The return of a piece with a serial number, on the cards of the scan window and the Terminal, which have said it already.
     // isLinked: it was "This is the one from ..."

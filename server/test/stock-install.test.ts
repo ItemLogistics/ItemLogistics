@@ -164,7 +164,7 @@ installs('a free piece while others are out without a number: the only place it 
     assert.deepEqual(s.records(saw).find(([id]) => id === second), [second, 1, g.unit, 'back']);
     const one = s.drill('One', 1);
     await s.into(laptop.ref, [row(one)]);
-    const o1 = { item: one, unit: s.add(one, 'O1') };
+    const o1 = { item: one, unit: s.add(one, 'O1', LATER) };
     await s.refuses(() => s.into(laptop.ref, [s.piece(o1)]), `One (S/N O1) is already installed in ${L}.`);
 });
 

@@ -2,7 +2,7 @@
 // install and lend write the rows by SQL, so that a test can have any state; stock-install books real installations (into).
 import { test, type TestContext } from 'node:test';
 import { SERVER } from '../src/audit/who.ts';
-import { openGroups, type Group } from '../src/stock/check.ts';
+import { openGroups, type Group } from '../src/stock/groups.ts';
 import { machinesNow, type MachineRef } from '../src/stock/machines.ts';
 import type { ScanRow } from '../src/stock/move.ts';
 import { serialKey } from '../src/stock/units.ts';

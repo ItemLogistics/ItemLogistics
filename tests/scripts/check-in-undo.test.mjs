@@ -29,6 +29,8 @@ test('the message names a piece by its serial number (#10), and the note to put 
     const { page } = desk(), answer = { id: 7, inventoryItemId: 5, checkedInAt: OFFER.checkedInAt, notes: 'before' }, more = { name: 'Drill', check: false, typed: '', before: undefined };
     assert.deepEqual({ ...page.undoOffer(answer, more) }, OFFER);
     assert.deepEqual({ ...page.undoOffer({ ...answer, unit: { id: 3, serialNumber: 'FXC' }, notes: 'torn' }, { ...more, typed: 'torn', before: 'before' }) }, { ...OFFER, name: 'Drill (S/N FXC)' });
+    // The note went on another record of the check place: what that had is in the answer, also when it had none
+    for (const [notesBefore, notes] of [['its own', 'its own'], [null, null]]) assert.equal(page.undoOffer({ ...answer, notes: 'torn', notesBefore }, { ...more, typed: 'torn', before: 'before' }).notes, notes);
     assert.equal(page.undoOffer({ ...answer, kitCheckoutId: 1 }, more), null, 'a piece of a kit');
     assert.equal(page.undoOffer({ ...answer, installed: { machine: 'Laptop (S/N L1)' } }, more), null, 'a part taken out of a machine (#11)');
 });

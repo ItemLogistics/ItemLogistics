@@ -281,7 +281,7 @@ books('several of one group in check, all named by the same record: each is one 
     const saw = s.drill('Saw', 2);
     await l.intoCheck(saw, null, { quantity: 1 });
     await s.move(list([row(saw, 1, { recordId: 0 })], { locationId: s.returns }));
-    const x = s.add(saw, 'X');
+    const x = s.add(saw, 'X', LATER);
     const [old, fresh] = s.recordsOf(saw).map((r) => Number(r['Id'])) as [number, number];
     sql(s.file, 'UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = ?', AT, old);
     sql(s.file, 'UPDATE CheckoutRecords SET CheckedOutAt = ? WHERE Id = ?', '2026-12-10 08:00:00', fresh);

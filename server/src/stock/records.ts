@@ -11,25 +11,32 @@
 //
 // A record can be about one piece with a serial number (#10, units.ts). It is booked like any other; its messages and log
 // lines name the piece.
+//
+// Nobody can tell the records in one check place or machine apart. So a booking of one of them that names no piece ends as many pieces of
+// that place on the records no numbered piece needs (groups.ts), and the answer is what it ended: mostly one record, with its own
+// quantity and note.
 import { get, int, run } from '../db/sqlite.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { findBorrower, jobNumber, jobSuffix } from './borrower.ts';
 import { Refused, type StockChange } from './change.ts';
 import { CHECK_LOG, isMarked, marksOf } from './check-places.ts';
 import { RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
+import { meantBy } from './groups.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
 import { refuseFilled } from './install.ts';
 import { machineText, PART_LOG } from './machines.ts';
 import { insertRecord } from './record-rows.ts';
-import { FreePlaces, type Possible } from './unit-places.ts';
-import { linkUnit, pieceOf, refuseUnlessOnShelf, refuseUnlessTakeable, retire } from './unit-write.ts';
+import { allFit, FreePlaces, type Possible } from './unit-places.ts';
+import { linkNamed, pieceOf, refuseUnlessOnShelf, refuseUnlessTakeable, retire } from './unit-write.ts';
 import { hasPiece, itemText, pieceCounts } from './units.ts';
 
 /** A record as a booking left it, and its item with the counters from before. */
 export interface Booked {
     readonly record: RecordRow;
     readonly item: StockItem;
+    /** Only when a note was written on another record of the check place than the named one: what that had until then, for its way back (reopen.ts). */
+    readonly notesBefore?: string | null;
 }
 
 export interface CheckOut {
@@ -144,17 +151,22 @@ function closeRecord(change: StockChange, old: RecordRow, notes: string | null):
     return record;
 }
 
-/** The pieces of these records of an item, all in one place, are available again; the answer is them as one record. */
+/** Several records of one booking as one: the first with the quantity of all. */
+const asOne = (records: readonly RecordRow[]): RecordRow =>
+    (records.length === 1 ? records[0]! : { ...records[0]!, quantity: records.reduce((sum, { quantity }) => sum + quantity, 0), unit: null });
+
+/** The pieces of these records of an item, all in one place, are available again; the answer is them as one record. The first one gets the note. */
 function closeRecords(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): RecordRow {
-    const quantity = records.reduce((sum, record) => sum + closeRecord(change, record, notes).quantity, 0);
-    setCheckedOut(change, item, item.checkedOut - quantity);
-    return { ...records[0]!, quantity, unit: records.length === 1 ? records[0]!.unit : null };
+    const closed = asOne(records.map((record, i) => closeRecord(change, record, i === 0 ? notes : null)));
+    setCheckedOut(change, item, item.checkedOut - closed.quantity);
+    return closed;
 }
 
 /** Records in check are released: their pieces are available again. No message, as the return was reported when they went into check. */
-export function release(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): void {
+export function release(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): RecordRow {
     const closed = closeRecords(change, item, records, notes);
     change.log(CHECK_LOG.done, item.id, `${closed.quantity}x '${itemText(item, closed)}' checked and back in stock`);
+    return closed;
 }
 
 /** Parts are in a machine now, on this record (#11): told as a checkout, by whoever did it. */
@@ -165,7 +177,7 @@ export function tellInstalled(change: StockChange, item: StockItem, record: Reco
 }
 
 /** Parts come out of the one machine these records say they are in (#11): they are available again, unless they go into check next. */
-export function takeOut(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null, intoCheck?: string): void {
+export function takeOut(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null, intoCheck?: string): RecordRow {
     const machine = machineText(change.db, records[0]!)!, closed = closeRecords(change, item, records, notes);
     const what = itemText(item, closed), who = change.actor.username, { quantity } = closed;
     change.log(PART_LOG.out, item.id, `${quantity}x '${what}' taken out of '${machine}'`);
@@ -176,6 +188,7 @@ export function takeOut(change: StockChange, item: StockItem, records: readonly 
         const those = records.filter((r) => r.checkedOutBy === checkedOutBy).reduce((sum, r) => sum + r.quantity, 0);
         recordEvent(change, 'item.checkin', item, { ...closed, checkedOutBy, quantity: those }, item.quantity, intoCheck === undefined ? {} : { inCheck: intoCheck });
     }
+    return closed;
 }
 
 export interface CheckIn {
@@ -192,11 +205,11 @@ export function checkIn(change: StockChange, recordId: number, notes: string | n
     if (old.isLost) throw new Refused(change.t('This item was marked lost and cannot be checked in.'));
     if (old.checkedInAt !== null) throw new Refused(change.t('This item is already checked in.'));
     const item = reusableOf(change, old);
-    if (unitId !== null && old.unit?.id !== unitId) old = linkUnit(change, item, old, unitId);
-    const back = isMarked(change.db, old.id) ? release : old.installedIn !== null ? takeOut : null;
-    if (back !== null) {
-        back(change, item, [old], notes);
-        return { record: { ...old, checkedInAt: change.at, notes: notes ?? old.notes }, item };
+    if (unitId !== null && old.unit?.id !== unitId) old = linkNamed(change, item, old, unitId);
+    const isCheck = isMarked(change.db, old.id);
+    if (isCheck || old.installedIn !== null) {
+        const records = meantBy(change, item, old), [{ id, notes: notesBefore }] = records as [RecordRow];
+        return { record: (isCheck ? release : takeOut)(change, item, records, notes), item, ...(isCheck && notes !== null && id !== old.id ? { notesBefore } : {}) };
     }
     const record = closeRecord(change, old, notes), what = itemText(item, record);
     setCheckedOut(change, item, item.checkedOut - record.quantity);
@@ -208,12 +221,20 @@ export function checkIn(change: StockChange, recordId: number, notes: string | n
     return { record, item };
 }
 
+/** Books each record a button means (meantBy), the item as the one before has left it; the answer is them as one, and the item from before. */
+function bookEach(change: StockChange, item: StockItem, old: RecordRow, notes: string | null, book: (item: StockItem, record: RecordRow, notes: string | null) => RecordRow): Booked {
+    return { record: asOne(meantBy(change, item, old).map((record, i) => book(i === 0 ? item : itemOr(change, item.id), record, i === 0 ? notes : null))), item };
+}
+
 /** The pieces of a record are lost: they stay in the quantity until they are written off. */
 export function markLost(change: StockChange, recordId: number, notes: string | null): Booked {
     const old = openRecord(change, recordId);
     if (old.isLost) throw new Refused(change.t('This item is already marked lost.'));
     if (old.checkedInAt !== null) throw new Refused(change.t('Cannot mark a returned item as lost.'));
-    const item = reusableOf(change, old);
+    return bookEach(change, reusableOf(change, old), old, notes, (item, record, note) => loseOne(change, item, record, note));
+}
+
+function loseOne(change: StockChange, item: StockItem, old: RecordRow, notes: string | null): RecordRow {
     const record = { ...old, isLost: true, checkedInAt: change.at, notes: notes ?? old.notes };
     run(change.db, 'UPDATE "CheckoutRecords" SET "IsLost" = 1, "CheckedInAt" = ?, "Notes" = ? WHERE "Id" = ?', record.checkedInAt, record.notes, int(record.id));
     setCounters(change, item, item.checkedOut - record.quantity, item.lost + record.quantity);
@@ -221,23 +242,29 @@ export function markLost(change: StockChange, recordId: number, notes: string | 
     const place = marksOf(change.db, item.id).get(record.id)?.name ?? null, machine = machineText(change.db, record);
     change.notice('lost', { item: itemText(item, record), by: record.checkedOutBy, quantity: record.quantity, ...(place === null ? {} : { check: place }), ...(machine === null ? {} : { machine }) });
     recordEvent(change, 'item.lost', item, record);
-    return { record, item };
+    return record;
 }
 
 /** Lost pieces turned up: the same person has them again. */
 export function markFound(change: StockChange, recordId: number, notes: string | null): Booked {
     const old = openRecord(change, recordId);
     if (!old.isLost) throw new Refused(change.t('This item is not marked lost.'));
-    const item = reusableOf(change, old);
+    return bookEach(change, reusableOf(change, old), old, notes, (item, record, note) => findOne(change, item, record, note));
+}
+
+function findOne(change: StockChange, item: StockItem, old: RecordRow, notes: string | null): RecordRow {
     const record = { ...old, isLost: false, checkedInAt: null, notes: notes ?? old.notes };
     run(change.db, 'UPDATE "CheckoutRecords" SET "IsLost" = 0, "CheckedInAt" = NULL, "Notes" = ? WHERE "Id" = ?', record.notes, int(record.id));
     setCounters(change, item, item.checkedOut + record.quantity, item.lost - record.quantity);
     change.log('Found', item.id, `${record.quantity}x '${itemText(item, record)}' marked as found (was checked out by '${record.checkedOutBy}')`);
     recordEvent(change, 'item.found', item, record);
-    return { record, item };
+    return record;
 }
 
-/** Lost pieces are given up: they leave the quantity, and the record is closed for good. A numbered piece leaves with its number, but not while parts are installed in it (#11). */
+/**
+ * Lost pieces are given up: they leave the quantity, and the record is closed for good. A numbered piece leaves with its number, but not
+ * while parts are installed in it (#11). Without a number it is refused when a numbered piece can only be one of these.
+ */
 export function writeOff(change: StockChange, recordId: number, notes: string | null): Booked {
     const old = openRecord(change, recordId);
     if (!old.isLost) throw new Refused(change.t('This item is not marked lost.'));
@@ -246,8 +273,14 @@ export function writeOff(change: StockChange, recordId: number, notes: string | 
     const pieces = pieceCounts(change.db, item);
     const known = hasPiece(change.db, old.id);
     if (known) refuseFilled(change, { kind: 'own', id: old.unit!.id });
-    if (pieces !== null && item.quantity - old.quantity < pieces.active && !known)
-        throw new Refused(change.t('This cannot be written off without a serial number: more pieces would have one than are left. Say first which piece was lost.'));
+    const which = (): Refused => new Refused(change.t('This cannot be written off without a serial number: more pieces would have one than are left. Say first which piece was lost.'));
+    if (pieces !== null && item.quantity - old.quantity < pieces.active && !known) throw which();
+    const fitted = pieces !== null && !known && allFit(change.db, item), booked = bookEach(change, item, old, notes, (now, record, note) => writeOffOne(change, now, record, note, known));
+    if (fitted && !allFit(change.db, itemOr(change, item.id))) throw which();
+    return booked;
+}
+
+function writeOffOne(change: StockChange, item: StockItem, old: RecordRow, notes: string | null, known: boolean): RecordRow {
     const record = { ...old, isLost: false, writtenOffAt: change.at, writtenOffBy: change.actor.username, notes: notes ?? old.notes };
     run(change.db, 'UPDATE "CheckoutRecords" SET "IsLost" = 0, "WrittenOffAt" = ?, "WrittenOffBy" = ?, "Notes" = ? WHERE "Id" = ?',
         record.writtenOffAt, record.writtenOffBy, record.notes, int(record.id));
@@ -257,12 +290,12 @@ export function writeOff(change: StockChange, recordId: number, notes: string | 
         int(int32(Math.max(0, item.lost - record.quantity), 'LostCount')), int(quantity), change.at, int(item.id));
     change.log('WriteOff', item.id, `${record.quantity}x '${itemText(item, record)}' written off (lost by '${record.checkedOutBy}'), quantity is now ${quantity}`);
     recordEvent(change, 'item.writtenoff', item, record, quantity);
-    return { record, item };
+    return record;
 }
 
 /** Says which numbered piece an open or lost record is about; the answer is the record of that piece alone. */
 export function linkRecord(change: StockChange, recordId: number, unitId: number): RecordRow {
     const record = openRecord(change, recordId);
     if (!record.isLost && record.checkedInAt !== null) throw new Refused(change.t('This item is already checked in.'));
-    return linkUnit(change, reusableOf(change, record), record, unitId);
+    return linkNamed(change, reusableOf(change, record), record, unitId);
 }

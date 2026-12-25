@@ -10,6 +10,9 @@
 // A part taken out of a machine (#11) is not put back in this way, also when that machine was deleted since: installing it again is
 // the way back. Nor is a return opened again whose pieces went straight into a machine, deleted since or not.
 //
+// A release can have ended several records of its check place (meantBy in groups.ts). They come back together. And no return is opened
+// again when another numbered piece would be nowhere then: what came back is somewhere else by now, in a kit that took it by count.
+//
 // A return can also have said which numbered piece came back (#10, linkUnit in unit-write.ts). Its way back takes that away again
 // (unlink), or a click on the wrong person would leave the piece with somebody who never had it; the record then names again what
 // it named before, a piece whose number was removed or none. Of several pieces this one was split off for it, and it stays a checkout of its own: the same person has as many as before.
@@ -22,7 +25,8 @@ import { RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dt
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
 import { PART_LOG } from './machines.ts';
-import { itemPayload, setCheckedOut, type Booked } from './records.ts';
+import { itemPayload, itemOr, setCheckedOut, type Booked } from './records.ts';
+import { allFit } from './unit-places.ts';
 import { linkedText } from './unit-write.ts';
 import { freeAndAvailable, hasPiece, itemText, pieceCounts, UNIT_LOG, unitById, unitsOf } from './units.ts';
 
@@ -56,13 +60,13 @@ int(record.itemId), int(record.id), record.checkedInAt) !== undefined || wentIn(
 /** Whether the record was one of a part in a machine. */
 const wasInstalled = (change: StockChange, record: RecordRow): boolean => record.installedIn !== null || wentIn(change, record.itemId, record.checkedOutAt);
 
-/** Whether the pieces of the record are still on the shelf: the numbered one itself, else as many without a number. */
-function areThere(change: StockChange, item: StockItem, record: RecordRow): boolean {
+/** Whether the pieces of the record are still on the shelf: the numbered one itself, else as many. fitted: whether they leave a place for each numbered one is asked afterwards. */
+function areThere(change: StockChange, item: StockItem, record: RecordRow, fitted: boolean): boolean {
     if (hasPiece(change.db, record.id)) {
         const piece = unitById(change.db, record.unit!.id);
         return piece !== null && freeAndAvailable(change.db, item, piece);
     }
-    return Math.min(availableOf(item), pieceCounts(change.db, item)?.withoutNumber ?? Infinity) >= record.quantity;
+    return Math.min(availableOf(item), (fitted ? null : pieceCounts(change.db, item))?.withoutNumber ?? Infinity) >= record.quantity;
 }
 
 /**
@@ -79,6 +83,12 @@ function namedBefore(change: StockChange, item: StockItem & { readonly name: str
     return before && (before.retired ? { id: before.id, serialNumber: before.serialNumber } : null);
 }
 
+/** The other records without a number that this release ended, from the same check place at the same time. */
+const releasedWith = (change: StockChange, { id, itemId, checkedInAt }: RecordRow): RecordRow[] => all(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
+    INNER JOIN "CheckRecords" AS "m" ON "m"."CheckoutRecordId" = "r"."Id" LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "r"."UnitId" AND "n"."RetiredAt" IS NULL
+    WHERE "r"."InventoryItemId" = ?1 AND "r"."Id" <> ?2 AND "r"."CheckedInAt" = ?3 AND "r"."IsLost" = 0 AND "r"."WrittenOffAt" IS NULL AND "n"."Id" IS NULL
+        AND "m"."LocationId" = (SELECT "LocationId" FROM "CheckRecords" WHERE "CheckoutRecordId" = ?2) ORDER BY "r"."Id"`, int(itemId), int(id), checkedInAt).map(recordRow);
+
 /** The check place a released record goes back to, null for a record that was not in check, undefined when it is none any more. */
 function checkPlaceOf(change: StockChange, record: RecordRow): string | null | undefined {
     if (!isMarked(change.db, record.id)) return null;
@@ -91,11 +101,13 @@ export function reopen(change: StockChange, { recordId, checkedInAt, notes, unli
     const no = (): Refused => new Refused(change.t('This check-in can no longer be undone.'));
     const row = get(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."Id" = ?`, int(recordId));
     if (row === undefined) throw new Refused(change.t('Checkout record not found.'));
-    const old = recordRow(row);
+    let old = recordRow(row);
     if (old.checkedInAt === null || old.isLost || old.writtenOffAt !== null || old.kitCheckoutId !== null || wasInstalled(change, old)) throw no();
     if (apiDate(old.checkedInAt) !== checkedInAt || change.now.getTime() - moment(old.checkedInAt).ms > UNDO_MS) throw no();
-    const item = itemById(change.db, old.itemId);
-    if (item === null || item.type !== REUSABLE || wentOn(change, old) || !areThere(change, item, old)) throw no();
+    const item = itemById(change.db, old.itemId), others = hasPiece(change.db, old.id) ? [] : releasedWith(change, old);
+    old = { ...old, quantity: others.reduce((sum, { quantity }) => sum + quantity, old.quantity) };
+    const fitted = item !== null && allFit(change.db, item);
+    if (item === null || item.type !== REUSABLE || wentOn(change, old) || !areThere(change, item, old, fitted)) throw no();
     const place = checkPlaceOf(change, old);
     const unit = unlink === true ? namedBefore(change, item, old) : old.unit;
     if (place === undefined || unit === undefined) throw no();
@@ -104,7 +116,9 @@ export function reopen(change: StockChange, { recordId, checkedInAt, notes, unli
     const without = unit === old.unit ? '' : `, without S/N ${old.unit!.serialNumber}`;
     run(change.db, 'UPDATE "CheckoutRecords" SET "CheckedInAt" = NULL, "Notes" = ?, "CheckedOutBy" = ?, "UnitId" = ? WHERE "Id" = ?',
         notes, record.checkedOutBy, unit === null ? null : int(unit.id), int(record.id));
+    for (const { id } of others) run(change.db, 'UPDATE "CheckoutRecords" SET "CheckedInAt" = NULL, "CheckedOutBy" = ? WHERE "Id" = ?', record.checkedOutBy, int(id));
     setCheckedOut(change, item, item.checkedOut + record.quantity);
+    if (fitted && !allFit(change.db, itemOr(change, item.id))) throw no();
     if (place !== null) {
         change.log('CheckInUndone', item.id, `${record.quantity}x '${what}' in check again at '${place}'${without}`);
         return { record, item };
