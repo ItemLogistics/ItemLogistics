@@ -198,11 +198,17 @@ test('the list of routes: "none" adds nothing, "event" no changed row, "rows" an
     assert.deepEqual(audit.routesWrong(), []);
 });
 
-test('a page is compared with the records, which are made with the history off: only its key in the page values is turned', () => {
+test('a page is compared with the records, which are made with the history off: its key in the page values is turned, and its report is not in the lists', () => {
     const page = (on, more = '') => `<p>"audit":true</p><script type="application/json" id="app-config">{"tz":"","modules":{"api":true,"audit":${on}${more}},"currency":"\\u003C"}</script><b>"audit":true</b>`;
     assert.equal(asRecorded(page(true)), page(false));
     assert.equal(asRecorded(page(true, ',"later":true')), page(false, ',"later":true'));
     for (const text of [page(false), '{"modules":{"audit":true}}', '']) assert.equal(asRecorded(text), text);
+    const lists = (options, links) => `<select>${options}\n</select>\n<nav>${links}\n</nav>`;
+    const option = (tab, more = '') => `\n    <option value="/Reports?tab=${tab}"${more}>Name</option>`;
+    const link = (tab, more = '') => `\n    <a href="/Reports?tab=${tab}" class="nav-link il-line${more}"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Name</span></a>`;
+    assert.equal(asRecorded(lists(option('stock') + option('audit'), link('audit') + link('jobs'))), lists(option('stock'), link('jobs')));
+    // The report itself, or a link anywhere else, stays a difference
+    for (const text of [lists(option('audit', ' selected="selected"'), link('audit', ' active')), '<a href="/Reports?tab=audit">x</a>']) assert.equal(asRecorded(text), text);
 });
 
 test('every route with "rows" or "event" has a write case, or is proved elsewhere', async () => {

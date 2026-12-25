@@ -1,0 +1,152 @@
+// The report of the audit history (#236) as its page shows it: the rows of the page asked for, in the words of describe.ts, and
+// what its filters offer. All of it is read in the transaction of the request; nothing here is markup.
+import { isHosted } from '../../activity/recent.ts';
+import { mayManageProtected } from '../../accounts/protected.ts';
+import { all, get, int, type Db } from '../../db/sqlite.ts';
+import { turn } from '../../lib/event-loop.ts';
+import { dayRange } from '../../lib/zone.ts';
+import { textOrNull } from '../../stock/dto.ts';
+import type { ModuleMap } from '../registry.ts';
+import type { PageTexts } from '../../pages/texts.ts';
+import { Describer, type ShownEntry } from './describe.ts';
+import type { Kind } from './kinds.ts';
+import { nameIn, Names } from './names.ts';
+import { batchOf, historyEntries, tookOver, valuesOf, type By, type From, type More, type Start } from './read.ts';
+
+/** What the address of the page asks for (modules/reports/query.ts). */
+export interface HistoryQuery extends Start {
+    /** Days yyyy-MM-dd in the time zone of the site */
+    readonly from: string | null;
+    readonly to: string | null;
+    readonly by: By | null;
+    readonly kind: Kind | null;
+    readonly origin: From | null;
+    readonly item: number | null;
+    /** What was typed into the field of the item: its name or SKU */
+    readonly find: string | null;
+    readonly batch: number | null;
+}
+
+export interface Person {
+    readonly by: By;
+    readonly name: string;
+}
+export interface FoundItem {
+    readonly id: number;
+    readonly name: string;
+    readonly sku: string | null;
+}
+
+export interface HistoryReport {
+    readonly rows: readonly ShownEntry[];
+    readonly older: More | null;
+    readonly newer: More | null;
+    /** Whose entries can be asked for: the accounts, also deleted ones, then the keys of the API */
+    readonly accounts: readonly Person[];
+    readonly keys: readonly Person[];
+    /** The item whose entries are shown, also a deleted one */
+    readonly item: FoundItem | null;
+    /** What the text typed into its field found: nothing, or more than one, of which one has to be chosen; null: nothing to choose */
+    readonly found: readonly FoundItem[] | null;
+    /** There are entries from the data before a restore */
+    readonly taken: boolean;
+    /** How many entries the transaction asked for has; null: none was asked for */
+    readonly inBatch: number | null;
+}
+
+export interface ReportOptions {
+    readonly texts: PageTexts;
+    readonly modules: ModuleMap;
+    readonly zone: string;
+    /** The site has a time zone; else the page shows its times in the one of the device */
+    readonly ownZone: boolean;
+    readonly hosted?: boolean;
+    /** The account that reads it; a hosted site shows the protected settings to its provider only */
+    readonly viewer: number | null;
+    readonly signal?: AbortSignal;
+}
+
+/** The most characters of a value on the page. */
+const LONGEST = 300;
+/** The most lines of an entry on the page. */
+const LINES = 200;
+/** After so many characters of values the event loop is free once: some 1,000 rows. */
+const STEP = 200_000;
+/** The most items to choose from. */
+const MOST = 10;
+
+/** So many of the latest entries of a deleted account are looked at for its name: all the others may be from other data. */
+const LATEST = 1_000;
+
+/** Every number in this column of the history, each found by one step into its index; rest: the columns before it. */
+function numbers(db: Db, column: string, rest = ''): number[] {
+    const next = (behind: string): string => `(SELECT min("${column}") FROM "AuditEntries" WHERE ${rest}"${column}" > ${behind})`;
+    return all(db, `WITH RECURSIVE "n" ("Id") AS (SELECT ${next('-1')} UNION ALL SELECT ${next('"n"."Id"')} FROM "n" WHERE "n"."Id" IS NOT NULL)
+        SELECT "Id" FROM "n" WHERE "Id" IS NOT NULL`).map((row) => Number(row['Id']));
+}
+/** What the last entry about a deleted account or key calls it; null when all its entries are from other data. */
+function lastName(db: Db, type: 'User' | 'ApiKey', id: number): string | null {
+    const row = get(db, `SELECT "Id" FROM (SELECT "Id", "TakenFrom" FROM "AuditEntries" WHERE "EntityType" = ? AND "EntityId" = ? ORDER BY "At" DESC, "Id" DESC LIMIT ${LATEST}) WHERE "TakenFrom" IS NULL LIMIT 1`, type, int(id));
+    const data = row === undefined ? null : valuesOf(db, Number(row['Id']));
+    return data === null ? null : nameIn(data);
+}
+
+function people(db: Db, names: Names): Pick<HistoryReport, 'accounts' | 'keys'> {
+    const byName = (a: Person, b: Person): number => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+    const now = (table: 'Users' | 'ApiKeys', column: string): Map<number, string> => new Map(all(db, `SELECT "Id", "${column}" AS "Name" FROM "${table}"`).map((r) => [Number(r['Id']), String(r['Name'])]));
+    const accounts = now('Users', 'Username'), keys = now('ApiKeys', 'Name');
+    for (const id of numbers(db, 'UserId')) if (!accounts.has(id)) {
+        const name = get(db, `SELECT "Username" FROM (SELECT "Username", "TakenFrom" FROM "AuditEntries" WHERE "UserId" = ? ORDER BY "At" DESC, "Id" DESC LIMIT ${LATEST}) WHERE "TakenFrom" IS NULL LIMIT 1`, int(id))?.['Username'];
+        if (name !== undefined && name !== null) accounts.set(id, String(name));
+    }
+    for (const [type, known] of [['User', accounts], ['ApiKey', keys]] as const)
+        for (const id of numbers(db, 'EntityId', `"EntityType" = '${type}' AND `)) if (!known.has(id)) {
+            const name = lastName(db, type, id);
+            if (name !== null) known.set(id, name);
+        }
+    return {
+        accounts: [...accounts].map(([id, name]) => ({ by: { account: id }, name: names.account(name, id)! })).sort(byName),
+        keys: [...keys].map(([id, name]) => ({ by: { key: id }, name })).sort(byName),
+    };
+}
+
+/** The items with this name or SKU, else those that have the text in one of them; one more than can be chosen from. */
+function itemsWith(db: Db, text: string): FoundItem[] {
+    const pattern = `%${text.slice(0, 200).replace(/[%_\\]/g, '\\$&')}%`;
+    const find = (where: string, value: string): FoundItem[] => all(db, `SELECT "Id", "Name", "SKU" FROM "InventoryItems" WHERE ${where} ORDER BY "Name" COLLATE NOCASE, "Id" LIMIT ${MOST + 1}`, value, value)
+        .map((r) => ({ id: Number(r['Id']), name: String(r['Name']), sku: textOrNull(r['SKU']) }));
+    const exact = find('"SKU" = ? COLLATE NOCASE OR "Name" = ? COLLATE NOCASE', text);
+    return exact.length > 0 ? exact : find(`"SKU" LIKE ? ESCAPE '\\' OR "Name" LIKE ? ESCAPE '\\'`, pattern);
+}
+
+function itemOf(db: Db, names: Names, { item, find }: HistoryQuery): Pick<HistoryReport, 'item' | 'found'> {
+    const name = item === null ? null : names.everKnown('InventoryItem', item);
+    const chosen = item === null ? null : { id: item, name: name || `#${item}`, sku: null };
+    // The field still has the name of the item it was opened with
+    if (find === null || (chosen !== null && find === chosen.name)) return { item: chosen, found: null };
+    const found = itemsWith(db, find);
+    return found.length === 1 ? { item: found[0]!, found: null } : { item: null, found: found.slice(0, MOST) };
+}
+
+export async function historyReport(db: Db, query: HistoryQuery, { texts, modules, zone, ownZone, hosted = isHosted(), viewer, signal }: ReportOptions): Promise<HistoryReport> {
+    const { from, to, by, kind, origin, batch } = query, names = new Names(db, { texts, modules, hosted });
+    const { item, found } = itemOf(db, names, query);
+    const page = found !== null ? { rows: [], older: null, newer: null } : await historyEntries(db, {
+        range: from === null && to === null ? null : dayRange(zone, from, to), by, kind, from: origin, item: item?.id ?? null, batch,
+    }, query, signal);
+    const describer = new Describer({ texts, names, zone, zoneName: ownZone ? null : zone, longest: LONGEST, most: LINES, seesProtected: mayManageProtected(db, viewer, hosted) });
+    const rows: ShownEntry[] = [], bounds = batch === null ? null : batchOf(db, batch);
+    let read = 0;
+    for (const row of page.rows) {
+        rows.push(describer.entry(row));
+        read += row.data?.length ?? 0;
+        if (read < STEP) continue;
+        await turn();
+        signal?.throwIfAborted();
+        read = 0;
+    }
+    return {
+        ...people(db, names), rows, older: page.older, newer: page.newer, item, found, taken: origin === 'taken' || rows.some((row) => row.taken) || tookOver(db),
+        inBatch: batch === null ? null : bounds === null ? 0 : bounds.last - bounds.first + 1,
+    };
+}

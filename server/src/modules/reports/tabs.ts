@@ -3,7 +3,7 @@
 import type { ModuleMap } from '../registry.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 
-export type TabName = 'stock' | 'checkout' | 'lost' | 'inventory' | 'kits' | 'reconcile' | 'expiry' | 'barcodes' | 'activity'
+export type TabName = 'stock' | 'checkout' | 'lost' | 'inventory' | 'kits' | 'reconcile' | 'expiry' | 'barcodes' | 'activity' | 'audit'
     | 'valuation' | 'forecast' | 'maintenance' | 'jobs';
 
 /** The roles that may open the page. */
@@ -63,6 +63,11 @@ export const TABS: readonly Tab[] = [
     { name: 'expiry', title: ({ t }) => t('Expiry Report'), label: ({ t }) => t('Expiry'), icon: 'bi-calendar-x', shown: always, export: 'ExportCsv' },
     { name: 'barcodes', title: ({ t }) => t('Barcode Sheet'), label: ({ t }) => t('Barcode Sheet'), icon: 'bi-upc', shown: withModule('labels'), export: 'ExportCsv' },
     { name: 'activity', title: ({ t }) => t('Activity Log'), label: ({ t }) => t('Activity Log'), icon: 'bi-clock-history', shown: always, export: 'ExportCsv' },
+    {
+        // Who changed what is for an admin alone (#236)
+        name: 'audit', title: ({ t }) => t('Audit history'), label: ({ t }) => t('Audit history'), icon: 'bi-shield-check',
+        shown: (g) => g.modules['audit'] === true && g.roles.includes('Admin'), export: 'ExportCsv',
+    },
     { name: 'valuation', title: ({ t }) => t('Inventory Valuation'), label: ({ t }) => t('Valuation'), icon: 'bi-cash-coin', shown: managed('cost'), export: 'ExportCsv' },
     { name: 'forecast', title: ({ t }) => t('Consumption Forecast'), label: ({ t }) => t('Forecast'), icon: 'bi-graph-down-arrow', shown: managed('forecast'), export: 'ExportCsv' },
     {

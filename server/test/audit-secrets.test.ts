@@ -70,7 +70,13 @@ function setUp(t: TestContext) {
         assert.doesNotMatch(res.headers.get('location') ?? '', /[?&]error=/, path);
         return res;
     };
-    return { file, db, lines, send, json: async (path: string, body: Record<string, unknown> = {}) => await (await send(path, body, { json: true })).json() as Record<string, unknown> };
+    const read = async (path: string): Promise<string> => {
+        const state = shell({ path, returnUrl: '%2FReports' });
+        const res = await app.request(`http://node${path}`, { headers: { [KEY_HEADER]: KEY, [CULTURE_HEADER]: 'en', [ROLES_HEADER]: 'Admin', [SHELL_HEADER]: encodeShell(state) } });
+        assert.equal(res.status, 200, path);
+        return await res.text();
+    };
+    return { file, db, lines, send, read, json: async (path: string, body: Record<string, unknown> = {}) => await (await send(path, body, { json: true })).json() as Record<string, unknown> };
 }
 type App = ReturnType<typeof setUp>;
 
@@ -163,10 +169,20 @@ test('no secret, nothing made from it and no address with a token is in the hist
     }
     assert.deepEqual(rows(app.file, "SELECT Id FROM AppSettings WHERE Key = 'module.email.smtpPassword'"), []);
 
+    // The report of the history, as an admin reads it, every page of it
+    const report: string[] = [];
+    for (let path: string | undefined = '/Reports?tab=audit'; path !== undefined;) {
+        const res = await app.read(path);
+        report.push(res);
+        path = /id="audit-older"[^>]* href="([^"]+)"/.exec(res)?.[1]!.replaceAll('&amp;', '&');
+    }
+    const pages = report.join('\n');
+    assert.ok(pages.includes('Password changed (the value is not kept)') && pages.includes('Secret set (the value is not kept)'));
+
     const history = JSON.stringify([rows(app.file, 'SELECT * FROM AuditEntries'), rows(app.file, 'SELECT Data FROM AuditValues')]), log = app.lines.join('\n');
     assert.ok(history.includes('https://ntfy.example.test:8443') && history.includes('https://hooks.example.test') && history.includes('https://stock.example'));
     assert.ok(secrets.size > 25);
-    for (const [where, text] of [['the history', history], ['the log', log]] as const) {
+    for (const [where, text] of [['the history', history], ['its report', pages], ['the log', log]] as const) {
         assert.doesNotMatch(text, /mArK3r/i, where);
         assert.doesNotMatch(text, /h:|inv_[\w-]{5}/, where);
         for (const secret of secrets) for (const form of [secret, ...['hex', 'base64', 'base64url'].map((as) => createHash('sha256').update(secret).digest(as as 'hex')), Buffer.from(secret).toString('base64')])

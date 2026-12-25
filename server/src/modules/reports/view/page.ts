@@ -14,7 +14,7 @@ import { TABS, type Gates, type Tab } from '../tabs.ts';
 import { periodText } from './pagers.ts';
 
 /** QueryString.Create: each key with its value, a null one as "key=". */
-const queryString = (values: Readonly<Record<string, string | null>>): string =>
+export const queryString = (values: Readonly<Record<string, string | null>>): string =>
     Object.entries(values).map(([name, value]) => `${urlEncode(name)}=${urlEncode(value ?? '')}`).join('&');
 
 /** The query of the export link: the file shows the same rows as the tab. */
@@ -58,7 +58,7 @@ function head(ctx: PageContext, query: ReportQuery, tabs: readonly Tab[], now: n
 <div class="print-title">${titleOf(ctx, query)} - ${utcTime(efDate(new Date(now)), tab.name === 'inventory' || tab.name === 'kits' ? 'datetime' : 'date')}</div>${tab.name === 'activity' ? html`
 <p class="d-none d-print-block small mb-2">${periodText(ctx.texts, query.activity) ?? t('Latest {0} entries', ACTIVITY_LIMIT)}</p>` : ''}
 <p class="d-none d-print-block small mb-2" id="print-filter" data-unit="${
-    tab.name === 'activity' ? 'entries' : tab.name === 'barcodes' ? query.labels.show : 'items'}"></p>
+    tab.name === 'activity' || tab.name === 'audit' ? 'entries' : tab.name === 'barcodes' ? query.labels.show : 'items'}"></p>
 `;
 }
 

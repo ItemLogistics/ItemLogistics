@@ -170,6 +170,17 @@ test('a booking names who is signed in and the Terminal; a handler of the settin
     assert.deepEqual([rows(file, "SELECT Name FROM Tags WHERE Name = 'New'").length, rows(file, 'SELECT AccentColor FROM Users WHERE Id = 1')[0]!['AccentColor']], [1, 'blue']);
 });
 
+test('the accent colour leaves no entry, as anyone could add them without end; the next write does', async (t) => {
+    const { file, send } = setUp(t);
+    setting(file, 'module.audit.enabled', 'true');
+    addSession(file, { Id: sessionId(TOKEN), UserId: 1 });
+    const count = () => rows(file, 'SELECT Id FROM AuditEntries').length, before = count();
+    for (const accent of ['blue', 'berry']) assert.equal(await send('/Account?handler=Accent', { accent }, { user: true }), 302);
+    assert.deepEqual([rows(file, 'SELECT AccentColor FROM Users WHERE Id = 1')[0]!['AccentColor'], count() - before], ['berry', 0]);
+    assert.equal(await send('/Settings?handler=AddTag', { name: 'New' }, { user: true }), 302);
+    assert.equal(count() - before, 1);
+});
+
 test('a booking of the public API names the key, and the log keeps its name as before; the last use of the key is the server', async (t) => {
     const { file, named, send } = setUp(t);
     setting(file, 'module.api.enabled', 'true');

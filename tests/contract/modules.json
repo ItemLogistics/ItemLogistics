@@ -400,7 +400,8 @@
   {
     "module": "audit",
     "node": [
-      "audit/events.ts"
+      "audit/events.ts",
+      "modules/reports/tabs.ts"
     ],
     "routes": [],
     "pages": [

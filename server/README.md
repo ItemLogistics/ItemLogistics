@@ -44,7 +44,7 @@ properties), and imports name the `.ts` file.
 items), `stock` (the routes of the bookings and items), `clients`, `terminal`, `public-view`, `reports`,
 `labels` (the label sizes), `settings`, `kits`, `maintenance` (with the vendors), `numbers` (the number templates), `jobs`, `email` (the mail
 server and who gets mails), `webhooks` (their endpoints), `cost`, `forecast`, `lookup` (product data), `sds` (safety data sheets),
-`public-api`, `search` (the full-text search), `audit` (only the switch of the audit history) and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
+`public-api`, `search` (the full-text search), `audit` (the switch of the audit history, and what its report reads and says: `read.ts`, `describe.ts`; the page is in `reports`) and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
 of each names its settings, from which `settings/module-screen.ts` makes its screen under Settings > Modules; the part written by
 hand is its `panel.ts`, and a tab of its own on that page its `tab.ts`. The rules the APIs share, the online lookups and
 a benchmark: [docs/simple-apis.md](docs/simple-apis.md).

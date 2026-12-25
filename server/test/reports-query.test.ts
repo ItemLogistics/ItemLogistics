@@ -31,7 +31,10 @@ test('a tab the visitor does not have falls back to stock, whatever case it is w
     assert.equal(tab('?tab=reconcile', { ...ADMIN, reconcile: false }), 'stock');
     assert.equal(tab('?tab=kits', { ...ADMIN, reconcile: false }), 'kits');
     const viewer: Gates = { ...ADMIN, roles: ['Viewer'] };
-    assert.deepEqual(TABS.filter((x) => !x.shown(viewer)).map((x) => x.name), ['valuation', 'forecast']);
+    assert.deepEqual(TABS.filter((x) => !x.shown(viewer)).map((x) => x.name), ['audit', 'valuation', 'forecast']);
+    // The audit history is for an admin alone, and only with its module
+    for (const roles of [['Manager'], ['Viewer'], ['Staff'], []]) assert.equal(tab('?tab=Audit', { ...ADMIN, roles }), 'stock', roles.join());
+    assert.equal(tab('?tab=audit', without('audit')), 'stock');
     assert.equal(tab('?tab=Valuation', viewer), 'stock');
     assert.equal(tab('?tab=Valuation', { ...ADMIN, roles: ['Manager'] }), 'valuation');
     assert.deepEqual(TABS.filter((x) => x.shown({ roles: ['Viewer'], modules: {}, reconcile: true })).map((x) => x.name),
@@ -39,12 +42,12 @@ test('a tab the visitor does not have falls back to stock, whatever case it is w
 });
 
 test('the tabs are in the order of the navigation, with their titles and exports', () => {
-    assert.deepEqual(TABS.map((x) => x.name), ['stock', 'checkout', 'lost', 'inventory', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'valuation', 'forecast', 'maintenance', 'jobs']);
+    assert.deepEqual(TABS.map((x) => x.name), ['stock', 'checkout', 'lost', 'inventory', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'audit', 'valuation', 'forecast', 'maintenance', 'jobs']);
     assert.deepEqual(TABS.filter((x) => x.export !== 'ExportCsv').map((x) => [x.name, x.export]),
         [['checkout', 'ExportCheckoutsCsv'], ['lost', 'ExportLostCsv'], ['jobs', 'ExportJobsCsv']]);
     const titles = (lang: string, state: { onlyOut: boolean; writtenOff: boolean }): string[] => TABS.map((x) => x.title(textsOf(lang), state));
     assert.deepEqual(titles('en', { onlyOut: true, writtenOff: false }), ['Stock Levels Report', 'Checked Out Items', 'Lost Items Report', 'Take Inventory', 'Incomplete Kits',
-        'Kit Reconciliation', 'Expiry Report', 'Barcode Sheet', 'Activity Log', 'Inventory Valuation', 'Consumption Forecast', 'Maintenance Due Report', 'Jobs Report']);
+        'Kit Reconciliation', 'Expiry Report', 'Barcode Sheet', 'Activity Log', 'Audit history', 'Inventory Valuation', 'Consumption Forecast', 'Maintenance Due Report', 'Jobs Report']);
     assert.deepEqual(titles('en', { onlyOut: false, writtenOff: true }).slice(1, 3), ['Checkouts', 'Written-Off Items']);
     // Every text is translated
     for (const state of [{ onlyOut: true, writtenOff: false }, { onlyOut: false, writtenOff: true }])

@@ -140,6 +140,9 @@ words, the groups of closed checkouts and of the activity log, and that with the
 `t-printrep-gh` prints the reports: a title and no navigation, and on
 A4 upright no table wider than the sheet and no icon of the screen; and that the list of the reports gives way to a select
 below 900 px, with every report as wide as a phone.
+`t-audit` checks the audit history of the reports (#236): not there while its module is off and never for a Manager; a booking, a sign-in
+with a wrong password and an export are in it; with 30,000 older entries each filter, the row for a change of many items, folded
+lines, older and newer pages, and nothing wider than the page or an A4 sheet, in English and German, in the light and the dark theme.
 `t-network` checks Settings > Network of an app as installed, without a reverse proxy in front: `t-network.sh` stops the
 app that `suite.sh` started and starts it again on the same data with `NOPROXY=1`, in a network namespace of its own (see
 below; where none can be made, as in the CI's container, on port 5051 of the machine, and it fails when something listens

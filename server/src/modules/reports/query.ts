@@ -7,6 +7,9 @@ import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { reportChoice } from '../../lib/dotnet-enum.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { addDays } from '../../lib/zone.ts';
+import { KINDS } from '../audit/kinds.ts';
+import { FROMS, type By } from '../audit/read.ts';
+import type { HistoryQuery } from '../audit/report.ts';
 import type { CheckoutFilter } from './data/checkout-list.ts';
 import type { JobFilter } from './data/jobs.ts';
 import { tabOf, type Gates, type Tab } from './tabs.ts';
@@ -40,6 +43,8 @@ export interface ReportQuery {
     /** Barcode Sheet: what it has labels of, and the Id to tick: of a location, or of the item whose pieces are ticked (serials) */
     readonly labels: { readonly show: LabelKind; readonly pick: string };
     readonly activity: Days;
+    /** Audit history (#236) */
+    readonly audit: HistoryQuery;
 }
 
 /** StringValues.ToString: the values joined with commas, empty ones left out; '' without the key. */
@@ -65,6 +70,21 @@ function checkouts(url: string, today: string): CheckoutFilter {
     return { show, ...shared, from, to: day(url, 'to'), onlyOverdue: false, withUsed: false };
 }
 
+/** Whose entries: the Id of an account, key-<Id> of the public API, or server. */
+function by(name: string): By | null {
+    const key = /^key-(\d+)$/.exec(name)?.[1], id = tryParseInt(key ?? name);
+    return name === 'server' ? name : id === null ? null : key === undefined ? { account: id } : { key: id };
+}
+function audit(url: string): HistoryQuery {
+    const id = (name: string): number | null => tryParseInt(joined(url, name));
+    // The form sends the chosen item along with its field: an emptied field means no item, one that is not there the chosen one
+    const find = text(url, 'find'), emptied = find === null && queryValues(url, 'find').length > 0;
+    return {
+        ...days(url), by: by(joined(url, 'user')), kind: KINDS.find((kind) => exact(url, 'kind', kind)) ?? null, origin: FROMS.find((from) => exact(url, 'origin', from)) ?? null,
+        item: emptied ? null : id('item'), find, batch: id('batch'), before: id('before'), after: id('after'),
+    };
+}
+
 /** today: the day in the site's time zone. */
 export function reportQuery(url: string, gates: Gates, today: string): ReportQuery {
     const tab = queryValues(url, 'tab')[0];
@@ -79,5 +99,6 @@ export function reportQuery(url: string, gates: Gates, today: string): ReportQue
         lost: { writtenOff, ...(writtenOff ? days(url) : { from: null, to: null }) },
         labels: { show: LABEL_KINDS.find((kind) => exact(url, 'show', kind)) ?? 'items', pick: joined(url, 'pick') },
         activity: days(url),
+        audit: audit(url),
     };
 }
