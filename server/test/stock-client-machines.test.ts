@@ -143,3 +143,16 @@ entry('over HTTP: the roles, the answers, a refusal as text and the questions as
     for (const [serial, recordId] of [['B', 0], ['C', null]] as const) assert.equal((await number({ number: serial, recordId }))[0], 200);
     assert.deepEqual(await number({ number: 'D' }, { ...staff, ...german }), [400, 'Alle Stücke von Laptop haben schon eine Nummer. Eines davon auswählen.']);
 });
+
+entry('a client is deleted over HTTP: refused with the reason while a machine there has parts inside, in both languages', async (s) => {
+    const { call } = stepApp(s.file), remove = (culture: string) => call('/api/clients/4', { method: 'DELETE', roles: 'Manager', culture, headers: { [USER_HEADER]: KIM } }).then(answer);
+    const pc = await s.add(4, 'PC', 'P1'), ram = s.drill('RAM', 4), part = s.install(ram, pc.ref, { text: pc.text });
+    assert.deepEqual(await remove('en'), [400, JSON_TYPE, '{"error":"1 part is still installed in PC (S/N P1). Take it out first."}']);
+    assert.deepEqual(await remove('de'), [400, JSON_TYPE, '{"error":"In PC (S/N P1) ist noch 1 Teil eingebaut. Dieses zuerst ausbauen."}']);
+    await s.back(part);
+    const laptop = s.machine('Laptop', 'L1'), loan = s.lend(laptop.item, laptop.unit, 'Ada Miller', 4), inside = s.install(ram, laptop.ref);
+    assert.deepEqual(await remove('en'), [400, JSON_TYPE, '{"error":"This client cannot be deleted: Laptop (S/N L1) is on loan to the client and has parts inside. Check it in first."}']);
+    await s.back(loan);
+    assert.deepEqual(await remove('en'), [200, null, '']);
+    assert.deepEqual([s.stored(), s.recordsOf(ram).find((r) => r['Id'] === inside)!['CheckedInAt']], [[], null]);
+});

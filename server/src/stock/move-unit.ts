@@ -22,7 +22,7 @@ import { REUSABLE } from './items.ts';
 import { sameMachine, type Machine, type MachineRef, type Where } from './machines.ts';
 import { checkIn, checkOut } from './records.ts';
 import { linkUnit, notOnShelf, pieceOf, refuseUnlessFree, refuseUnlessTakeable } from './unit-write.ts';
-import { certainlyThere, itemText, lastBack, maybeOut, openRecordOf, pieceCounts, stillOutSince, unitById, type Unit } from './units.ts';
+import { itemText, lastBack, maybeOut, openRecordOf, pieceCounts, stillOutSince, thereBeside, unitById, whatIsThere, type Unit } from './units.ts';
 
 /** The part of a row that says which piece is meant and where it was. */
 export interface UnitRow {
@@ -49,6 +49,8 @@ interface FreePiece {
     readonly meant: readonly Group[];
     /** Whether a row that names no place takes it from the shelf when it goes into a machine (divide). */
     readonly shelf: boolean;
+    /** Else the only group it can be from, as far as divide found one; null: it is not of a kit, and which other group is not known. */
+    readonly only?: Group | null;
 }
 
 /** The rows of a list about the same item, as far as they say which pieces they mean. */
@@ -90,25 +92,51 @@ function onlyOther(without: readonly Group[], { back }: Pick<FreePiece, 'back'>,
  * machine and their rows do not say it. The shelf comes first, but only as far as it is not certainly other pieces that lie there. It
  * is given to those that are certainly there, then to those with no such place, then to the rest. So the order of the rows makes no
  * difference. named: the pieces whose rows say where they were.
+ *
+ * Of pieces that may only be lost or in a kit (either) all but as many as that are there. So another piece gets no place they need, and
+ * is not the one of the kit when they would then not all have a place, or when rows name the kit for all it has. Then it is that of
+ * another group only if there is a single one, counting this machine and those that stay with a client.
  */
 function divide(db: Db, item: StockItem, without: readonly Group[], into: MachineRef, named: readonly FreePiece[], unsaid: readonly FreePiece[]): FreePiece[] {
     if (unsaid.length === 0) return [];
-    const there = certainlyThere(db, item.id), said = named.filter((piece) => piece.shelf), certain = unsaid.filter((piece) => there.has(piece.id));
+    const look = whatIsThere(db, item.id), { certain: there, either, records } = look, ids = (of: readonly FreePiece[]): number[] => of.map((piece) => piece.id);
+    const said = named.filter((piece) => piece.shelf), certain = unsaid.filter((piece) => there.has(piece.id));
+    const inKit = (g: Group): boolean => g.records.every((r) => records.has(r.id)), known = named.filter((piece) => piece.meant.some(inKit)).length;
+    /** The places, on the shelf or in maintenance, that are left for these: without those of the named ones and what is certainly there beside them. */
+    const freeFor = (these: readonly number[], less = known): number => availableOf(item) + item.maintenance - said.length - thereBeside(look, [...ids(named), ...these], less);
+    const full = freeFor([], known + 1) < 0, usedUp = (g: Group): boolean => g.records.every((r) => r.kitCheckoutId !== null)
+        && named.filter((piece) => piece.meant.includes(g)).length >= g.quantity;
+    const noKit = new Set(without.filter((g) => (full && inKit(g)) || usedUp(g)));
+    const groupFor = (piece: FreePiece): Group | null | undefined => {
+        const can = without.filter((g) => g.records.some((r) => fits(piece.back, r))), [first, ...more] = can.filter((g) => !noKit.has(g));
+        if (either.has(piece.id) || !can.some((g) => noKit.has(g))) return onlyOther(without, piece, into) ?? undefined;
+        return first !== undefined && more.length === 0 && !first.stays ? first : null;
+    };
     // Those that came back last have the fewest records to be from, so they choose first
     const order = [...named, ...unsaid].filter((piece) => !there.has(piece.id)).sort((a, b) => laterBack(a.back, b.back) || a.id - b.id);
-    const left = new Map(without.flatMap((g) => g.records.map((r) => [r.id, r.quantity]))), only = new Map<number, Group>();
+    const left = new Map(without.flatMap((g) => g.records.map((r) => [r.id, r.quantity]))), only = new Map<number, Group>(), unclear = new Set<number>();
     for (const piece of order) {
-        const group = named.includes(piece) ? piece.meant[0] ?? null : onlyOther(without, piece, into);
+        const group = named.includes(piece) ? piece.meant[0] : groupFor(piece);
         const record = group?.records.find((r) => left.get(r.id)! > 0 && fits(piece.back, r));
-        if (record === undefined) continue;
+        if (record === undefined) {
+            if (group === null) unclear.add(piece.id);
+            continue;
+        }
         left.set(record.id, left.get(record.id)! - 1);
         only.set(piece.id, group!);
     }
     const others = order.filter((piece) => unsaid.includes(piece)), first = [...certain, ...others.filter(({ id }) => !only.has(id)), ...others.filter(({ id }) => only.has(id))];
-    const room = availableOf(item) - said.length, unknown = availableOf(item) + item.maintenance - there.size - said.filter(({ id }) => !there.has(id)).length;
-    return first.map((piece, i) => {
-        const shelf = i < Math.min(room, certain.length + Math.max(0, unknown)), group = only.get(piece.id);
-        return { ...piece, shelf, meant: shelf ? [] : group === undefined ? piece.meant : [group] };
+    // For any piece of the list, and for one that is not of `either`
+    let room = availableOf(item) - said.length, all = freeFor(ids(unsaid)), spare = freeFor(ids(certain));
+    return first.map((piece) => {
+        const isCertain = there.has(piece.id), shelf = room > 0 && (isCertain || (all > 0 && (either.has(piece.id) || spare > 0)));
+        const group = only.get(piece.id);
+        if (shelf) room--;
+        if (shelf || isCertain) all--;
+        if ((shelf && !either.has(piece.id)) || isCertain) spare--;
+        if (shelf) return { ...piece, shelf, meant: [] };
+        if (group === undefined) return unclear.has(piece.id) ? { ...piece, shelf, only: null } : { ...piece, shelf };
+        return { ...piece, shelf, meant: [group], only: group };
     });
 }
 
@@ -231,7 +259,7 @@ export function returnUnit(change: StockChange, item: StockItem, row: UnitRow, p
 function onlyGroup(change: StockChange, item: StockItem, piece: Unit, machine: Machine, before: Before): Group | null {
     const free = before.free.get(piece.id)!, found = before.groups.filter((g) => groupWithout(g) && g.records.some((r) => fits(free.back, r)));
     if (found.every((g) => sameMachine(g.machine, machine.ref))) return found[0] ?? null;
-    const only = onlyOther(found, free, machine.ref);
+    const only = free.only !== undefined ? free.only : onlyOther(found, free, machine.ref);
     if (only === null)
         throw new Refused(change.t('Some pieces of {0} are out without a serial number. Choose where S/N {1} was.', item.name, piece.serialNumber));
     return leftOf(change, item.id, only, before.at);

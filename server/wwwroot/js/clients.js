@@ -1,4 +1,4 @@
-// The Clients page: the list, the window of a client with its checkouts, the windows to add, change and delete one. The page writes
+// The Clients page: the list, the window of a client with its machines (client-machines.js) and its checkouts, the windows to add, change and delete one. The page writes
 // before this script <script type="application/json" id="clients-page">:
 //   mapLinks   whether an address links to a map site (Settings, "Connections to the internet")
 //   open       the Id of the client whose window opens with the page (?open=), or null
@@ -123,10 +123,13 @@ window.openClientView = function(id) {
     var editBtn = document.getElementById('view-edit-btn'), deleteBtn = document.getElementById('view-delete-btn');
     [editBtn, deleteBtn].forEach(function(button) { if (button) button.disabled = true; });
     getViewModal().show();
+    var machines = document.createElement('div');
+    machines.id = 'client-machines';
 
     Promise.all([
         apiFetch('/api/clients/' + id).then(throwIfFailed).then(r => r.json()),
-        fetch('/api/clients/' + id + '/history', { credentials: 'include' }).then(r => r.json()).catch(() => [])
+        fetch('/api/clients/' + id + '/history', { credentials: 'include' }).then(r => r.json()).catch(() => []),
+        clientMachines(machines, id, { mayChange: !!editBtn, open: function(itemId, unit) { getViewModal().hide(); openItemModal(itemId, { unit: unit }); } })
     ]).then(function(results) {
             if (turn !== _viewTurn) return;    // another client was opened since
             var c       = results[0];
@@ -149,6 +152,7 @@ window.openClientView = function(id) {
                     contactField(t('Notes'), escHtml(c.notes)) +
                 '</dl>' +
                 (history.length ? '<div id="client-history"></div>' : '');
+            if (machines.hasChildNodes()) box.querySelector('dl').after(machines);
             if (history.length) showClientHistory(id, history, 'All');
             if (editBtn) { editBtn.disabled = false; editBtn.onclick = function() { getViewModal().hide(); openClientEdit(id); }; }
             if (deleteBtn) { deleteBtn.disabled = false; deleteBtn.onclick = function() { getViewModal().hide(); confirmDeleteClient(id, name); }; }

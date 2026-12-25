@@ -236,6 +236,7 @@ ${list(ctx, view, rows)}
 ${windows(ctx, canManage)}`;
     const scripts = html`
 ${jsonData('clients-page', { mapLinks: view.mapLinks, open: view.open })}
+<script src="${ctx.assets.asset('/js/client-machines.js')}"></script>
 <script src="${ctx.assets.asset('/js/clients.js')}"></script>
 `;
     return layout(ctx, { title: t('Clients'), active: 'Clients', body, scripts });
