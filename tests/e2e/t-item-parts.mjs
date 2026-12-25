@@ -14,7 +14,7 @@ const db = (sql, ...args) => {
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
 const PARTS = ['kits', 'sds', 'cost', 'maintenance', 'jobs'];
-const OTHERS = ['forecast', 'webhooks', 'api', 'numbers', 'email', 'lookup', 'reports', 'labels', 'search'];
+const OTHERS = ['forecast', 'webhooks', 'api', 'numbers', 'email', 'lookup', 'reports', 'labels', 'search', 'audit'];
 const setModules = on => { for (const m of [...PARTS, ...OTHERS]) db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", `module.${m}.enabled`, String(on.includes(m))); };
 
 // The addresses only one of the modules answers; the count at the check-in of a kit answers in any case

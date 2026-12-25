@@ -17,7 +17,7 @@ export const STORED_TEXTS: readonly string[] = [
     // Events of the audit history (audit/events.ts), and what a failed sign-in is about (signin/failures.ts)
     N('SignedOut'), N('SignInFailed'), N('Exported'), N('BackupDownloaded'), N('BackupRestored'), N('ItemsImported'), N('ClientsImported'),
     N('CertificateChanged'), N('TestSent'), N('RestartRequested'), N('LookupCacheCleared'), N('NotificationsPaused'), N('NotificationsResumed'),
-    N('ServerUpdated'), N('ValuesErased'), N('unknown name'), N('{0} more failed sign-ins'),
+    N('ServerUpdated'), N('ValuesErased'), N('HistoryStarted'), N('unknown name'), N('{0} more failed sign-ins'),
     // Actions of the jobs of an item
     N('Used'), N('Returned unused'),
     // Signal words and pictogram names of safety data

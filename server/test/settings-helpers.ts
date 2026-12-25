@@ -42,6 +42,8 @@ export interface SettingsOptions {
     readonly zones?: TimeZones;
     /** Modules that are off */
     readonly off?: readonly string[];
+    /** Of the server, for the entry a history begins with */
+    readonly version?: string;
 }
 
 export function settingsApp(t: { after(fn: () => void): void }, o: SettingsOptions = {}) {
@@ -50,7 +52,7 @@ export function settingsApp(t: { after(fn: () => void): void }, o: SettingsOptio
     const lines: { level: string; msg: string; [field: string]: unknown }[] = [];
     const log = (level: string, msg: string, fields = {}): void => void lines.push({ level, msg, ...fields });
     const host = o.host ?? NO_HOST;
-    const db = longer(dbAccess(file));
+    const db = longer(dbAccess(file, o.version));
     const app = new Hono();
     registerSettings(app, {
         texts, assets, db, sessions: createSessionStore(file, { now: () => NOW }), signIn: signInParts(log, o.signIn), zones: o.zones ?? ZONES,

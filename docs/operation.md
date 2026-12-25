@@ -160,8 +160,10 @@ file would be missing.
 
 ### Check the audit history
 
-The database can hold an audit history: entries that say who changed what. Each entry has a check value made from its content
-and from the entry before it. This version writes no entries yet, so the check finds 0 of them.
+The database can hold an audit history: entries that say who changed what. It is written while the module "Audit History" is on
+(Settings > Modules, off at first), and begins with an entry of the admin who switched it on. Off and on again are entries too, and
+those already there stay. Each entry has a check value made from its content and from the entry before it. Without a history the
+check finds 0 entries.
 
 ```bash
 cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \

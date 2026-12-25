@@ -9,7 +9,7 @@
 //     A build from 7a on writes that row when it sets up the database (m0005); the seed takes it out first and writes
 //     it at its old place, so that every setting has the same id with every build
 //   - base fixtures for the cases: 2 categories, 2 locations, 2 consumables (one low on stock) and 1 reusable item
-//   - every module on (lookup is on by default), so that the module routes answer; the module-off part of the run
+//   - every module on (lookup is on by default) but the audit history, which has no route, so that the module routes answer; the module-off part of the run
 //     switches each one off for a while (lib/modules.mjs). The app's time zone is fixed, so that no answer depends on
 //     the zone of the machine.
 //   - for the GET cases (FIXTURES in lib/fixtures.mjs): a kit, a client with one returned and one open checkout, a kit

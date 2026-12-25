@@ -10,7 +10,6 @@
 import { all, get, int, run, type Db } from '../db/sqlite.ts';
 import { append, ERASED, type Addition } from './chain.ts';
 import type { Change } from './changeset.ts';
-import type { Entry } from './entries.ts';
 import { TABLES, type Recorded, type Thing } from './tables.ts';
 import { idOf, valueOf, type Subject } from './things.ts';
 import type { Who } from './who.ts';
@@ -58,7 +57,7 @@ const erasing = ({ type, id }: Subject, erased: number): Addition => ({ action: 
  * Adds the entries of a transaction and erases what the history knows about the rows in gone (see above). on: the module is on;
  * while it is off, only what is erased gets its two entries, and only if the history knows anything about it. events: come last.
  */
-export function addEntries(db: Db, who: Who, at: Date, entries: readonly Entry[], gone: ReadonlySet<Change>, on: boolean, events: readonly Addition[] = []): void {
+export function addEntries(db: Db, who: Who, at: Date, entries: readonly Addition[], gone: ReadonlySet<Change>, on: boolean, events: readonly Addition[] = []): void {
     const subjects = new Map([...gone].map(subjectOf).filter(({ id }) => id !== null).map((subject) => [keyOf(subject), subject]));
     const additions: Addition[] = [], erase: Subject[] = [];
     const forget = (subject: Subject, always: boolean): boolean => {
@@ -69,7 +68,7 @@ export function addEntries(db: Db, who: Who, at: Date, entries: readonly Entry[]
         return true;
     };
     for (const entry of entries) {
-        const subject = subjects.get(keyOf({ type: entry.entityType, id: entry.entityId }));
+        const subject = entry.entityType === null ? undefined : subjects.get(keyOf({ type: entry.entityType, id: entry.entityId }));
         if (subject === undefined) {
             if (on) additions.push(entry);
             continue;

@@ -394,5 +394,15 @@
       "settings/settings-modules",
       "settings/settings-modules-search"
     ]
+  },
+  {
+    "module": "audit",
+    "node": [
+      "audit/events.ts"
+    ],
+    "routes": [],
+    "pages": [
+      "settings/settings-modules"
+    ]
   }
 ]

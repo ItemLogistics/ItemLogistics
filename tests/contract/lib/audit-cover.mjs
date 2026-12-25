@@ -53,6 +53,12 @@ const query = (file, sql, ...values) => {
     }
 };
 
+/**
+ * A page of this run as the records have it, which are made with the history off: only its key in the values of the page
+ * (window.modules) is turned, whatever else the module changes shows as a difference.
+ */
+export const asRecorded = text => text.replace(/(<script\b[^>]* id="app-config"[^>]*>[^<]*"modules":\{[^{}<]*"audit":)true(?=[,}])/, '$1false');
+
 // historyEnd(file): the number of the last entry, 0 for an empty history. entriesSince(file, end): the entries after it, their values read.
 export const historyEnd = file => query(file, 'SELECT coalesce(max(Id), 0) AS id FROM AuditEntries')[0].id;
 export const entriesSince = (file, end) => query(file, `SELECT e.*, v.Data FROM AuditEntries AS e LEFT JOIN AuditValues AS v ON v.EntryId = e.Id

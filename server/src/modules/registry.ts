@@ -3,6 +3,7 @@
 // (window.modules) and shows a few fields only when one is.
 import type { Db } from '../db/sqlite.ts';
 import { setting } from '../lib/settings.ts';
+import { audit } from './audit/module.ts';
 import { cost } from './cost/module.ts';
 import { email } from './email/module.ts';
 import { forecast } from './forecast/module.ts';
@@ -19,7 +20,7 @@ import { sds } from './sds/module.ts';
 import { search } from './search/module.ts';
 import { webhooks } from './webhooks/module.ts';
 
-export const MODULES: readonly Module[] = [sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance, email, lookup, reports, labels, search];
+export const MODULES: readonly Module[] = [sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance, email, lookup, reports, labels, search, audit];
 
 /** A module that is off by default is on only with "true", one that is on by default is off only with "false". */
 function switched(db: Db, { key, enabledByDefault }: Module): boolean {

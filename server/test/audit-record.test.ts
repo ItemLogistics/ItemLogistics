@@ -74,8 +74,8 @@ test('switching the module on and off is recorded, and after it is off nothing m
     await turn(false);
     await s.book(out(s.drill));
     await turn(false);
-    assert.deepEqual(brief(s.file), [['alex', 'page', 'Created', 'AppSetting'], ['alex', 'page', 'Updated', 'AppSetting']]);
-    await sound(s.file, 2);
+    assert.deepEqual(brief(s.file), [['alex', 'page', 'HistoryStarted', 'Server'], ['alex', 'page', 'Created', 'AppSetting'], ['alex', 'page', 'Updated', 'AppSetting']]);
+    await sound(s.file, 3);
 });
 
 test('nothing is saved when a rule refuses, the body throws, the deadline passes or an entry cannot be added', async (t) => {
