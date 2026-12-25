@@ -1,6 +1,6 @@
 // The page /Account (#13, pages/account.ts) on a real createApp and database file: every role can open it, the account
 // is the one of the session and never one of the request, it lists only what is on for the site and only to who would
-// get it, a save changes only what was listed and is still on, and staff have no way to the password.
+// get it, a save changes only what was listed and is still on, and the form of the password is there (account-password.test.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
@@ -51,7 +51,7 @@ function setUp(t: Test) {
 const switches = (page: string) => Object.fromEntries([...page.matchAll(/<input class="form-check-input" type="checkbox" role="switch" id="mail-(\w+)" name="\1" value="true"( checked[^>]*)?>/g)]
     .map((m) => [m[1]!, m[2] !== undefined]));
 
-test('each of the four roles opens it, saves its own switches and sees them again; staff find no way to the password', async (t) => {
+test('each of the four roles opens it, saves its own switches and sees them again', async (t) => {
     const { call, cookieOf, off } = setUp(t);
     for (const [i, id] of USERS.entries()) {
         const cookie = cookieOf(id), role = ROLES[i]!;
@@ -61,8 +61,7 @@ test('each of the four roles opens it, saves its own switches and sees them agai
         assert.deepEqual(switches(first.page), { lost: true, login: true, summary: true }, role);
         assert.match(first.page, /<input type="hidden" name="shown" value="lost,login,summary">/);
         assert.match(first.page, /<input name="__RequestVerificationToken" type="hidden" value="[^"]+"/);
-        assert.equal(first.page.includes('href="/Settings?tab=account"'), role !== 'Staff', role);
-        assert.equal(first.page.includes('An admin can set a new password.'), role === 'Staff', role);
+        assert.ok(first.page.includes('action="/Account?handler=ChangePassword"') && !first.page.includes('/Settings?tab=account'), role);
         assert.ok(first.page.includes('href="/Account"'), 'the user menu leads here');
         assert.ok(!first.page.includes(`user${id}@example.test`));
         const saved = await call('POST', cookie, { role, form: { shown: 'lost,login,summary', login: 'true' } });
@@ -180,7 +179,7 @@ test('without mails for this person one sentence says why; the texts are escaped
     await says(NONE);
     change('email.summary.mode', 'daily');
     const german = (await call('GET', cookie, { role: 'Staff', lang: 'de', path: '/Account?success=saved' })).page;
-    for (const text of ['Mein Konto', 'Meine E-Mails', 'Zusammenfassung, täglich um 07:00', 'Ein Administrator kann ein neues Passwort setzen.', '<div class="alert alert-success" role="status">']) assert.ok(german.includes(text), text);
+    for (const text of ['Mein Konto', 'Meine E-Mails', 'Zusammenfassung, täglich um 07:00', 'Passwort ändern', '<div class="alert alert-success" role="status">']) assert.ok(german.includes(text), text);
     const other = (await call('GET', cookie, { role: 'Staff', path: '/Account?success=%3Cb%3Eme%3C%2Fb%3E' })).page;
     assert.ok(!other.includes('alert-success') && !other.includes('<b>me'));
 });

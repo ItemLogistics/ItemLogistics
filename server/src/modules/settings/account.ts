@@ -1,4 +1,6 @@
-// The tab "Change Password" of the Settings page (#65 step 11d), for everybody the page is for: the own password.
+// The own password: the tab "Change Password" of the Settings page (#65 step 11d), for everybody that page is for, and the same
+// form on "My Account" (pages/account.ts), for every role (#200). One form and one change for both, so they count their wrong
+// passwords together. The account is the one of the sign-in, never one of the form.
 //
 // The current password comes first, then the length of the new one, then that both are equal. Wrong current passwords are
 // braked for the account (signin/brake.ts, kind "password"): after 5 within 15 minutes every try waits 15 minutes, a right one
@@ -7,22 +9,25 @@
 //
 // The new password signs out every other device; this one goes on (keepSignIn), or signs in again when that fails.
 import { changeOwnPassword, MIN_PASSWORD, ownPassword } from '../../accounts/users.ts';
-import { html, type Html } from '../../pages/html.ts';
+import type { PageContext } from '../../pages/context.ts';
+import { html, localUrl, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import { sheet } from '../../pages/sheet.ts';
+import type { PageTexts } from '../../pages/texts.ts';
 import { isRefused } from '../../signin/brake.ts';
 import { candidateTokens } from '../../signin/logout.ts';
 import { waitText } from '../../signin/pages/login.ts';
 import { isBusy } from '../../signin/store.ts';
 import { Refused } from '../../stock/change.ts';
 import { done, failed, signInAgain, textOrNull } from './answer.ts';
-import type { Request, Run, TabContent, View } from './types.ts';
+import type { Request, Run, TabContent } from './types.ts';
 
 const TAB = 'account';
 
-function body({ ctx: { texts: { t } }, raw }: View): Html {
+/** The form; action: the page it stands on, with the handler that takes it. */
+export function passwordSheet({ texts: { t } }: PageContext, raw: Uint8Array | null, action: string): Html {
     return sheet(t('Change Password'), html`
-            <form method="post" action="/Settings?handler=ChangePassword">
+            <form method="post" action="${localUrl(action)}">
                 <div class="il-form">
                     <label for="own-password">${t('Current Password')}</label>
                     <input id="own-password" name="CurrentPassword" class="form-control" type="password" required />
@@ -36,7 +41,22 @@ function body({ ctx: { texts: { t } }, raw }: View): Html {
             </form>`);
 }
 
-export const accountTab: TabContent = { body };
+export const accountTab: TabContent = { body: ({ ctx, raw }) => passwordSheet(ctx, raw, '/Settings?handler=ChangePassword') };
+
+/** Why the password stays as it is; wait-12: the brake holds, for 12 more minutes. */
+type PasswordRefusal = 'wrong' | 'short' | 'different' | `wait-${number}`;
+/** 'sign-in': it is changed, but this device's sign-in could not go on. */
+type PasswordResult = 'changed' | 'sign-in' | PasswordRefusal;
+
+/** The sentence for a refusal; null for a word that is none, as it can come from an address. */
+export function refusalText({ t, tn }: Pick<PageTexts, 't' | 'tn'>, why: string): string | null {
+    if (why === 'wrong') return t('Current password is incorrect.');
+    if (why === 'short') return t('Password must be at least 8 characters.');
+    if (why === 'different') return t('Passwords do not match.');
+    const minutes = /^wait-(\d{1,2})$/.exec(why)?.[1];
+    return minutes === undefined ? null : waitText(tn, Number(minutes) * 60_000);
+}
+export const changedText = (t: PageTexts['t']): string => t('Password updated successfully.');
 
 /**
  * Moves this device's sign-in to the stamp the own account has now, so that it goes on. false: it ended meanwhile, or the
@@ -53,10 +73,10 @@ export function keepSignIn({ c, deps: { sessions } }: Request, stamp: string | n
     }
 }
 
-/** Whether this is the visitor's current password: "wait" the text while the brake holds; the account it was checked for. */
-async function checkCurrent({ db, visitor, tn, deps: { signIn } }: Request, current: string) {
+/** Whether this is the visitor's current password: the wait while the brake holds, else the account it was checked for. */
+async function checkCurrent({ db, visitor, deps: { signIn } }: Request, current: string) {
     const taken = signIn.brakes.map('password').take(String(visitor.id), `account ${visitor.id}`);
-    if (isRefused(taken)) return { wait: waitText(tn, taken.waitMs) };
+    if (isRefused(taken)) return { wait: `wait-${Math.ceil(taken.waitMs / 60_000)}` as const };
     let right: boolean | null = null;
     try {
         const was = ownPassword(db, visitor.id, visitor.username);
@@ -69,25 +89,34 @@ async function checkCurrent({ db, visitor, tn, deps: { signIn } }: Request, curr
     }
 }
 
-export const changePassword: Run = async (r) => {
+/** Changes the visitor's own password from the fields of passwordSheet. */
+export async function changeOwn(r: Request): Promise<PasswordResult> {
     const { t, form, visitor, deps: { signIn } } = r;
     const current = textOrNull(form, 'CurrentPassword');
     const checked = current === null ? { was: null } : await checkCurrent(r, current);
-    if (checked.wait !== undefined) return failed(TAB, checked.wait);
+    if (checked.wait !== undefined) return checked.wait;
     const { was } = checked;
-    if (was === null) return failed(TAB, t('Current password is incorrect.'));
+    if (was === null) return 'wrong';
 
     const password = textOrNull(form, 'NewPassword') ?? '';
-    if (password.length < MIN_PASSWORD) return failed(TAB, t('Password must be at least 8 characters.'));
-    if (password !== textOrNull(form, 'ConfirmPassword')) return failed(TAB, t('Passwords do not match.'));
+    if (password.length < MIN_PASSWORD) return 'short';
+    if (password !== textOrNull(form, 'ConfirmPassword')) return 'different';
     const hash = await signIn.turns.run(`user:${visitor.id}`, () => signIn.hash(password));
     let stamp: string;
     try {
         stamp = await r.write((db) => changeOwnPassword(db, was, hash, { id: visitor.id, t, now: new Date(r.deps.now()) }));
     } catch (error) {
-        if (error instanceof Refused) return failed(TAB, error.message);
+        // The account is not any more what it was when its password was checked
+        if (error instanceof Refused) return 'wrong';
         throw error;
     }
-    return keepSignIn(r, stamp) ? done(TAB, t('Password updated successfully.'))
-        : signInAgain(r.c, t('Password changed. Sign in again with the new password.'));
+    return keepSignIn(r, stamp) ? 'changed' : 'sign-in';
+}
+
+/** The answer when the sign-in of this device could not go on. */
+export const signInWithNew = ({ c, t }: Request): Response => signInAgain(c, t('Password changed. Sign in again with the new password.'));
+
+export const changePassword: Run = async (r) => {
+    const result = await changeOwn(r);
+    return result === 'changed' ? done(TAB, changedText(r.t)) : result === 'sign-in' ? signInWithNew(r) : failed(TAB, refusalText(r, result)!);
 };

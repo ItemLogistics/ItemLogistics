@@ -2,8 +2,8 @@
 // and My Account, with a mail server of its own (relay.mjs): the way from Settings > Notifications to the module, on or off,
 // the card before a mail server is saved above it and right after, a wrong address named, a role ticked and saved, the
 // summary once a minute, and the mails about two checkouts and a lost item once the collecting time is over (a minute, here
-// 6 s: app.sh): one mail to each who gets it, without what the person switched off. Staff open My Account and find no way
-// to the password. In German, dark and at phone width too. The push form on Notifications (save, Clear token) too; Send Test
+// 6 s: app.sh): one mail to each who gets it, without what the person switched off. Staff open My Account and find the
+// form of the own password. In German, dark and at phone width too. The push form on Notifications (save, Clear token) too; Send Test
 // is in t-notify.mjs.
 import { DatabaseSync } from 'node:sqlite';
 import { addUsers, apiPost, dbFile, ok, open, out, PASS, settled, summary, WAIT_MS, watchCalls } from './lib.mjs';
@@ -127,12 +127,12 @@ ok(await mona.isChecked('#mail-checkout') && await mona.isChecked('#mail-lost') 
 await mona.uncheck('#mail-lost');
 await Promise.all([mona.waitForNavigation(), mona.click('#account-mails button[type=submit]')]);
 ok(mona.url().endsWith('/Account?success=saved') && !await mona.isChecked('#mail-lost') && await mona.isChecked('#mail-checkout') && (await mona.innerText('.alert-success')).trim() === 'Changes saved.', 'one switched off and saved', mona.url());
-ok(await mona.locator('a[href="/Settings?tab=account"]').count() === 1, 'with the way to the password');
+ok(await mona.locator('form[action="/Account?handler=ChangePassword"]').isVisible() && await mona.locator('main a[href^="/Settings"]').count() === 0, 'with the form of the own password');
 const stan = await signedIn('stan', { locale: 'de-DE' });
 await stan.goto('/Account');
 const own = await stan.locator('main, .main-content, body').first().innerText();
-ok(own.includes('Dieses Konto erhält zurzeit keine E-Mails.') && own.includes('Ein Administrator kann ein neues Passwort setzen.') && await stan.locator('a[href="/Settings?tab=account"]').count() === 0,
-  'staff open the page too: no mails for the role, and no way to the password');
+ok(own.includes('Dieses Konto erhält zurzeit keine E-Mails.') && await stan.locator('form[action="/Account?handler=ChangePassword"]').isVisible() && await stan.locator('main a[href^="/Settings"]').count() === 0,
+  'staff open the page too: no mails for the role, and the form of the own password');
 
 // Two checkouts and one of them lost: once the collecting time is over one mail to each, without the lost one for mona.
 // The time starts with the first notification that is not planned yet, so those of the sign-ins above have to be planned

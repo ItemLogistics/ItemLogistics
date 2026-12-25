@@ -121,7 +121,9 @@ hand just before a scan, a sticker the detector reports in turns with the label,
 `t-role-buttons` presses, as Staff and as a Viewer, every button of the scan window, the Terminal, the view of an item, the clients,
 the overview and the field at the top, and looks at every link there: none may lead to a route that refuses the role
 (`tests/contract/routes.json`). What a button would book is held back. A button that is gone when it is its turn fails, and so does
-a place where the buttons the test names were not reached. The same walk as an admin has to find in each place what Staff may not do. Then what both roles read in these places, and the way of Staff to the Terminal, on a computer and on a phone.
+a place where the buttons the test names were not reached. The same walk as an admin has to find in each place what Staff may not do. Then what both roles read in these places, the form of the own password, and the way of Staff to the Terminal, on a computer and on a phone.
+`t-own-password` changes the password of a Staff account under "My Account" on a phone: the refusals, a form with no token or another
+account's, the other device that is signed out, and the sign-in with the new password.
 `t-look` checks what the look of the pages (#199) promises beyond the colours, in the light and in the dark theme: the ring
 around the entries of the user menu, the row of a suspended user, the stock number that shows a booking also while the stock
 is low, the stock bar, the states and the size of the buttons of the Terminal, the public page in a frame of another site, and no movement with `prefers-reduced-motion`. `t-frame` checks the frame (#199): for every role each link and entry on

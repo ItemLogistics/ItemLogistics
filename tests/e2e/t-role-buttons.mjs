@@ -4,7 +4,7 @@
 // routes (tests/contract/routes.json): the route must let the role in. Bookings are held back here, so nothing changes and every
 // button is still there for the next press. A button that was seen and is gone when it is pressed fails, and so does a place where the
 // walk did not reach the buttons named below. The same walk as an admin must find in each place what Staff may not do, or it proves
-// nothing. Then what each role does see: the texts, and the way to the Terminal, on a computer and on a phone.
+// nothing. Then what each role does see: the texts, the form of the own password, and the way to the Terminal, on a computer and on a phone.
 import { readFileSync } from 'node:fs'; import { DatabaseSync } from 'node:sqlite';
 import { open, ok, summary, watchCalls, addUsers, signIn, apiPost, out, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], base = `http://localhost:${port}`, shots = out(port);
@@ -190,6 +190,12 @@ for (const [size, viewport] of [['computer', { width: 1280, height: 900 }], ['ph
   ok(!text.includes('Refill') && text.includes('In Stock') && await seen('#btn-consume') === (role === 'Staff' ? 1 : 0), who + 'a consumable in the scan window', text); await shot('consumable');
   await inWindow(meter)(p); await p.click('#view-tab-maintenance-btn'); await p.locator('#modal-maintenance-actions p').waitFor();
   ok(await seen('#modal-maintenance-actions button') === 0, who + 'the maintenance is only read'); await shot('item');
+  // The own password: every role has the form on My Account, and its route lets the role in
+  await p.goto('/Account'); const own = p.locator('form[action="/Account?handler=ChangePassword"]');
+  ok(await own.isVisible() && await p.locator('main a[href^="/Settings"]').count() === 0, who + 'the form of the own password'); await shot('account');
+  for (const field of await own.locator('input[type=password]').all()) await field.fill('Held-Back-1');
+  const [held] = await Promise.all([p.waitForNavigation({ timeout: WAIT_MS }), own.locator('button[type=submit]').click()]), sent = held.request();
+  ok(sent.method() === 'POST' && sent.url() === base + '/Account?handler=ChangePassword' && !!routeOf('POST', '/Account') && mayUse(role, 'POST', '/Account'), who + 'and may press its button', `${sent.method()} ${sent.url()}`);
   await p.goto('/');
   if (size === 'phone') { await p.click('#phone-bar [data-bs-target="#menuModal"]'); await p.locator('#menuModal.show').waitFor(); await shot('menu'); }
   const link = p.locator(`${size === 'phone' ? '#menuModal' : '#topnav'} a[href="/Terminal"]`).filter({ visible: true });

@@ -4,7 +4,7 @@
 // database refuses the entry, so that each route also logs an error while it holds the marker. A new secret without a route
 // here fails. Then which settings are shown with their value (src/audit/setting-values.ts).
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -28,7 +28,7 @@ import { addSession, NOW, signinDb } from './signin-helpers.ts';
 import { justSent, longer, rows, setting, sql } from './step7-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 
-const KEY = 'secrets-test-'.padEnd(43, 'k'), LOCAL = '0123456789ABCDEF'.repeat(4), TOKEN = 't'.repeat(43);
+const KEY = 'secrets-test-'.padEnd(43, 'k'), LOCAL = '0123456789ABCDEF'.repeat(4);
 const manifestSettings = MODULES.flatMap(({ form = {}, own = {} }) => [...Object.values<Setting>(form), ...Object.values<Setting>(own)]);
 const secretColumns = Object.entries(TABLES).flatMap(([table, listed]) => ('columns' in listed
     ? Object.keys(listed.columns).filter((column) => listed.columns[column] === 'secret').map((column) => `${table}.${column}`) : []));
@@ -47,14 +47,15 @@ function setUp(t: TestContext) {
         signin: { hash: async (password) => `h:${password}`, verify: async (stored, password) => stored === `h:${password}`, dummy: async () => false },
     });
     const once = async (path: string, body: Record<string, unknown> | FormData, o: { json?: boolean; user?: boolean } = {}): Promise<Response> => {
-        addSession(file, { Id: sessionId(`${TOKEN}${lines.length}${Math.random()}`), UserId: 1 });
+        const token = randomBytes(32).toString('base64url');
+        addSession(file, { Id: sessionId(token), UserId: 1, Stamp: String(rows(file, 'SELECT SecurityStamp FROM Users WHERE Id = 1')[0]!['SecurityStamp']) });
         const type = body instanceof FormData ? {} : { 'Content-Type': o.json === true ? 'application/json' : 'application/x-www-form-urlencoded' };
         const alex = Buffer.from(JSON.stringify({ id: 1, username: 'alex', account: '1-1' })).toString('base64url');
         return await app.request(`http://node${path}`, {
             method: 'POST', body: body instanceof FormData ? body : o.json === true ? JSON.stringify(body) : new URLSearchParams(body as Record<string, string>).toString(),
             headers: {
                 [KEY_HEADER]: KEY, [CULTURE_HEADER]: 'en', [LOCAL_KEY_HEADER]: LOCAL, ...justSent(), ...type,
-                [SHELL_HEADER]: encodeShell({ ...shell({ path, returnUrl: '%2F' }), client: '127.0.0.1' }), ...(o.user === false ? {} : { [USER_HEADER]: alex, [ROLES_HEADER]: 'Admin' }),
+                [SHELL_HEADER]: encodeShell({ ...shell({ path, returnUrl: '%2F' }), client: '127.0.0.1' }), ...(o.user === false ? {} : { [USER_HEADER]: alex, [ROLES_HEADER]: 'Admin', Cookie: `inv_session=${token}` }),
             },
         });
     };
@@ -136,6 +137,7 @@ const ROUTES: Record<string, { write(app: App, marker: string): Promise<unknown>
             await send('/Auth/ResetPassword', { 'Input.Token': link, 'Input.NewPassword': `${marker}mail`, 'Input.ConfirmPassword': `${marker}mail` }, { user: false });
             await json('/api/local/reset-admin', { newPassword: `${marker}script` });
             await send('/Settings?handler=ChangePassword', { CurrentPassword: `${marker}script`, NewPassword: `${marker}own`, ConfirmPassword: `${marker}own` });
+            await send('/Account?handler=ChangePassword', { CurrentPassword: `${marker}own`, NewPassword: `${marker}page`, ConfirmPassword: `${marker}page` });
         },
         stored: (app) => column(app, 'Users.PasswordHash').filter((hash) => hash.startsWith('h:')),
         remove: async ({ file, send }) => { for (const { Id } of rows(file, "SELECT Id FROM Users WHERE Username LIKE 'new-%'")) await send('/Settings?handler=DeleteUser', { userId: String(Id) }); },

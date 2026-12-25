@@ -1,6 +1,8 @@
 // GET and POST /Account, "My Account" of the user menu (#13), for every role: which of the mails the admin has switched on
 // (Settings > Modules > Email Delivery) this person gets, the accent colour of the app (accent.ts, saved with
-// ?handler=Accent), and where the password is changed. Plain forms, no script file.
+// ?handler=Accent), and the own password (#200): the form and the change of the tab in the Settings (modules/settings/account.ts),
+// saved with ?handler=ChangePassword, as Staff may not open the Settings. Plain forms, no script file. The address says with a
+// word what came of a save, never with a sentence, so no link can put a text of its own here.
 //
 // The person is the account behind the session (signin/logout.ts sessionUser), never an id of the request, so nobody can
 // change what another one chose; without one: 403. The form of the mails lists the events and the summary that are on for
@@ -16,14 +18,17 @@ import { empty } from '../lib/answers.ts';
 import { queryValues } from '../lib/aspnet-query.ts';
 import { refused, SIGNED_IN } from '../lib/guard.ts';
 import { setValue } from '../lib/settings.ts';
+import { changedText, changeOwn, passwordSheet, refusalText, signInWithNew } from '../modules/settings/account.ts';
+import { answer } from '../modules/settings/index.ts';
+import type { Handler, SettingsDeps } from '../modules/settings/types.ts';
 import { extraAddresses, mailEvents, mailOff, mailOffKey, MAIL_TOPICS, summaryMode, type MailTopic, type SummaryMode } from '../notify/mail-options.ts';
 import { isMailAddress, mailRoles, mailUsers } from '../notify/mail-people.ts';
 import { canSend } from '../notify/mail-write.ts';
 import { requestRaw } from '../signin/csrf.ts';
 import { readForm, sessionUser } from '../signin/logout.ts';
-import type { SessionStore } from '../signin/store.ts';
+import { roles, user as visitor } from '../visitor.ts';
 import { accentCard } from './accent.ts';
-import { isInRole, pageContext, type PageContext, type PageDeps } from './context.ts';
+import { pageContext, type PageContext } from './context.ts';
 import { markPage } from './error-page.ts';
 import { pageHandler } from './handlers.ts';
 import { tokenHeaders } from './headers.ts';
@@ -34,6 +39,16 @@ import { settingsStyle, sheet } from './sheet.ts';
 import type { PageTexts } from './texts.ts';
 
 const ACCOUNT_PATH = '/Account';
+
+/** The own password. Every role may change it, with the present one. */
+const CHANGE_PASSWORD: Handler = {
+    roles: ['Admin', 'Manager', 'Staff', 'Viewer'],
+    run: async (r) => {
+        const result = await changeOwn(r);
+        if (result === 'sign-in') return signInWithNew(r);
+        return empty(r.c, 302, { Location: `${ACCOUNT_PATH}?${result === 'changed' ? 'success=password' : `error=${result}`}` });
+    },
+};
 
 export interface MyMails {
     /** What the person can turn off, in the order of MAIL_TOPICS; none: no mails come at all. */
@@ -112,14 +127,24 @@ function mails(ctx: PageContext, mine: MyMails, raw: Uint8Array | null): Html {
             </form>`;
 }
 
-export function accountPage(ctx: PageContext, mine: MyMails, raw: Uint8Array | null, saved: boolean): Html {
+/** What the address says about the save before: the word of `success` and of `error`. */
+export interface Said {
+    readonly success?: string | undefined;
+    readonly error?: string | undefined;
+}
+function message({ texts }: PageContext, { success, error }: Said): Html {
+    const good = success === 'saved' ? texts.t('Changes saved.') : success === 'password' ? changedText(texts.t) : null;
+    if (good !== null) return html`<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i>${good}</div>`;
+    const bad = error === undefined ? null : refusalText(texts, error);
+    return bad === null ? html`` : html`<div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>${bad}</div>`;
+}
+
+export function accountPage(ctx: PageContext, mine: MyMails, raw: Uint8Array | null, said: Said): Html {
     const { t } = ctx.texts;
     const body = html`${settingsStyle(ctx)}
 <div class="il-rep il-set il-set-own">
     <div class="il-inv-head"><h1 class="mb-0">${t('My Account')}</h1></div>
-    ${saved ? html`<div class="alert alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i>${t('Changes saved.')}</div>` : ''}${sheet(t('My emails'), mails(ctx, mine, raw))}${accentCard(ctx, raw)}${sheet(t('Password'), isInRole(ctx, 'Staff')
-        ? html`<p class="il-set-say mb-0">${t('An admin can set a new password.')}</p>`
-        : html`<a class="btn il-btn" href="/Settings?tab=account">${t('Change Password')}</a>`)}
+    ${message(ctx, said)}${sheet(t('My emails'), mails(ctx, mine, raw))}${accentCard(ctx, raw)}${passwordSheet(ctx, raw, `${ACCOUNT_PATH}?handler=ChangePassword`)}
 </div>
 `;
     return layout(ctx, { title: t('My Account'), active: null, body });
@@ -129,7 +154,8 @@ export function accountPage(ctx: PageContext, mine: MyMails, raw: Uint8Array | n
 const done = (c: Context, saved: boolean): Response =>
     (saved ? empty(c, 302, { Location: `${ACCOUNT_PATH}?success=saved` }) : empty(c, 403));
 
-export function registerAccountPage(app: Hono, deps: PageDeps, sessions: SessionStore | null, now: () => number): void {
+export function registerAccountPage(app: Hono, deps: SettingsDeps): void {
+    const { sessions, now } = deps;
     const userOf = (c: Context): number | null => (sessions === null ? null : sessionUser(c.req.header('Cookie'), sessions));
 
     app.get(ACCOUNT_PATH, (c) => {
@@ -140,7 +166,7 @@ export function registerAccountPage(app: Hono, deps: PageDeps, sessions: Session
         if (mine === null) return empty(c, 403);
         markPage(c, (failed) => pageContext(failed, deps));
         const ctx = pageContext(c, deps);
-        const page = accountPage(ctx, mine, requestRaw(c, ctx.shell), queryValues(c.req.url, 'success')[0] === 'saved');
+        const page = accountPage(ctx, mine, requestRaw(c, ctx.shell), { success: queryValues(c.req.url, 'success')[0], error: queryValues(c.req.url, 'error')[0] });
         tokenHeaders(c);
         return pageResponse(c, page);
     });
@@ -150,9 +176,15 @@ export function registerAccountPage(app: Hono, deps: PageDeps, sessions: Session
         if (no !== null) return no;
         const user = userOf(c);
         if (user === null) return empty(c, 403);
+        const handler = pageHandler(c, ['Accent', 'ChangePassword']);
+        if (handler === 'ChangePassword') {
+            const account = visitor(c);
+            if (account === null || account.id !== user) return empty(c, 403);
+            return answer(c, deps, deps.db!, { ...account, roles: roles(c) ?? [] }, handler, CHANGE_PASSWORD);
+        }
         const form = await readForm(c);
         if (form === null) return empty(c, 413);
-        if (pageHandler(c, ['Accent']) !== null) {
+        if (handler === 'Accent') {
             const accent = accentNamed(form('accent')[0]);
             if (accent === null) return empty(c, 400);
             return done(c, await deps.db!.write(whoOf(c), (d) => saveAccent(d, user, accent)));

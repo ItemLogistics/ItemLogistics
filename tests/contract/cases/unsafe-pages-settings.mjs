@@ -21,6 +21,10 @@ export default withoutCsrf([
     { name: 'account-save-nothing', method: 'POST', path: '/Account', form: { shown: '', lost: 'true' }, owner: '/Account' },
     // A colour that is not on the list (#199)
     { name: 'account-accent-unknown', method: 'POST', path: '/Account?handler=Accent', form: { accent: 'pink' }, owner: '/Account' },
+    // The own password on My Account (#200): without the present one, and as Staff, who have no tab for it, with a wrong one
+    { name: 'account-password-none', method: 'POST', path: '/Account?handler=ChangePassword', form: {}, owner: '/Account' },
+    { name: 'account-password-wrong', method: 'POST', path: '/Account?handler=ChangePassword', owner: '/Account', identities: ['staff'],
+        form: { CurrentPassword: 'Local-Test-Only-43!', NewPassword: 'Local-Test-Only-44!', ConfirmPassword: 'Local-Test-Only-44!' } },
     post('set-item-category-missing', 'SetItemCategory', { itemId: id, newCategoryId: String(F.category.tools) }),
     post('set-item-location-missing', 'SetItemLocation', { itemId: id, newLocation: F.location }),
     post('set-item-tag-missing', 'SetItemTag', { itemId: id, tagId: String(F.tag), assigned: 'true' }),

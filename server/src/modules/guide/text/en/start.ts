@@ -78,7 +78,7 @@ ${g.table(['Device', 'Supported from', 'Oldest devices'], [
 <ul>
     <li>${g.w('My emails')}: turn off the emails you do not want, then click ${g.w('Save')}. Only the kinds that an admin has turned on are listed. If your account has no email address, an admin can add it.</li>
     <li>${g.w('Accent colour')}: choose one of seven colours for buttons and links, then click ${g.w('Save')}. The colour applies on every device where you sign in.</li>
-    <li>${g.w('Password')}: ${g.w('Change Password')} leads to the form for a new password. Staff ask an admin for a new one.</li>
+    <li>${g.w('Change Password')}: enter the current password and the new one twice, then click ${g.w('Update Password')}. This device stays signed in, all others are signed out.</li>
 </ul>
 <p>An address that is listed under ${g.w('More addresses')} gets all emails. There are no switches for it.</p>
 <p>To change the language, click the person icon and then the name of the other language. On a phone it is under ${g.w('Menu')}, on the ${g.see('terminal', g.w('Terminal'))} below your name.</p>`,

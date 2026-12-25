@@ -148,7 +148,6 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     const pages = { texts, assets, db };
     const host = options.host ?? NO_HOST;
     registerUserGuidePage(app, { ...pages, version: host.app.version });
-    registerAccountPage(app, pages, sessions, now);
     registerDashboardPage(app, pages, now);
     registerPublicViewPage(app, pages, now);
     registerReportsRoutes(app, pages, now);
@@ -161,7 +160,9 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerForgotPage(app, pages, log, signin, notify, now);
     registerResetPage(app, pages, log, signin, now);
     registerSetupPage(app, pages, sessions, options.zones ?? NO_ZONES, log, signin, now);
-    registerSettings(app, { ...pages, sessions, signIn: signin, zones: options.zones ?? NO_ZONES, app: host.app, host, log, now });
+    const settings = { ...pages, sessions, signIn: signin, zones: options.zones ?? NO_ZONES, app: host.app, host, log, now };
+    registerSettings(app, settings);
+    registerAccountPage(app, settings);
     registerUpdateCheck(app, db, texts, host.app);
     registerLocalReset(app, db, signin, log, now);
     registerOfflinePage(app, texts);
