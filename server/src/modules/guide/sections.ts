@@ -94,6 +94,7 @@ const LIST = [
     { key: 'network', sections: [
         { id: 'remote-access', icon: 'bi-globe' },
         { id: 'custom-https', icon: 'bi-lock' },
+        { id: 'certificates', icon: 'bi-shield-lock' },
         { id: 'internet', icon: 'bi-globe' },
     ] },
     { key: 'server', sections: [

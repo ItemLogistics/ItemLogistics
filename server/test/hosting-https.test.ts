@@ -119,8 +119,8 @@ test('port 80 leads to the HTTPS port; the plain port, the challenges and the ce
             assert.equal(await ask('/Auth/Login', 'stock.example', from80, 'POST'), `https://stock.example${suffix}/Auth/Login`);
             assert.equal(await ask('/.well-known/acme-challengex'), `https://stock.example${suffix}/.well-known/acme-challengex`);
             for (const target of ['/.well-known/acme-challenge/x', '/.WELL-known/acme-challenge']) assert.match(await ask(target), /http stock\.example:80 127\.0\.0\.1/);
-            for (const target of ['/ca.crt', '/ca.pem', '/CA.CRT', '/ca%2Ecrt', '/ca.crt?a=1']) assert.match(await ask(target), /http stock\.example:80 127\.0\.0\.1/, target);
-            for (const target of ['/ca.crtx', '/ca.crt/x', '/ca.crt/', '/x/ca.crt', '/ca.key', '/ca-crt', '/ca']) assert.equal(await ask(target), `https://stock.example${suffix}${target}`);
+            for (const target of ['/ca.crt', '/ca.pem', '/CA.CRT', '/ca%2Ecrt', '/ca.crt?a=1', '/ca-new.crt']) assert.match(await ask(target), /http stock\.example:80 127\.0\.0\.1/, target);
+            for (const target of ['/ca.crtx', '/ca.crt/x', '/ca.crt/', '/x/ca.crt', '/ca.key', '/ca-crt', '/ca', '/ca-new.pem', '/ca-new', '/ca.crt-new.crt']) assert.equal(await ask(target), `https://stock.example${suffix}${target}`);
             assert.match(await ask('/x', 'stock.example', httpPort), /http stock\.example 127\.0\.0\.1/);
         } finally {
             const closed = listeners.close();

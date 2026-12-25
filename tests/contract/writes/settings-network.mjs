@@ -80,4 +80,6 @@ export default [
     { name: 'updates-package', path: `/api/updates/package/${UPLOAD}`, route: '/api/updates/package/{id}' },
     { name: 'updates-install', path: `/api/updates/${UPLOAD}/install`, route: '/api/updates/{id}/install' },
     { name: 'updates-discard-de', path: `/api/updates/${UPLOAD}/discard`, route: '/api/updates/{id}/discard', ...de },
+    { name: 'certificates-names', path: '/api/certificates/names' },
+    { name: 'certificates-names-de', path: '/api/certificates/names', ...de },
 ];

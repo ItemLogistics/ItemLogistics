@@ -29,12 +29,11 @@ import { fileURLToPath } from 'node:url';
 
 /** What a page digest may lose and gain in this change, and what may move, by part: the exact entries, a form as its JSON text. */
 export const ENTRIES = {
-    // The tab "Certificates" of the Settings page (#103), in the side menu and in the list of a phone
-    nav: { lost: [], gained: ['/Settings?tab=certificates'] },
+    nav: { lost: [], gained: [] },
     buttons: { lost: [], gained: [] },
     headings: { lost: [], gained: [] },
     forms: { lost: [], gained: [] },
-    tabs: { lost: [], gained: ['/Settings?tab=certificates', '/Settings?tab=certificates'] },
+    tabs: { lost: [], gained: [] },
     alerts: { lost: [], gained: [] },
 };
 
@@ -46,11 +45,11 @@ export const MEMBERS = {};
  * and went in this change, the records whose page has another body (bodies) or is drawn anew, and the new columns of a table, which are empty in every row of before.
  */
 export const NAMES = {
-    // The certificate for the devices and the tab that shows it (#103)
+    // A certificate with other names from the browser, and the certificate of the next authority for the devices (#103)
     assets: { lost: [], gained: [] },
     records: {
-        lost: [], gained: ['smoke.json: ca-crt|', 'smoke.json: ca-pem|', 'settings.json: settings-certificates|', 'fingerprints.json: settings-certificates|',
-            ...['crt', 'pem', 'slash'].map(name => `hosting.json: setup|setup/ca-${name}|`), 'writes-settings-network.json: certificates|', 'writes-settings-network.json: certificates-de|'],
+        lost: [], gained: ['smoke.json: ca-new-crt|', 'hosting.json: setup|setup/ca-new-crt|', 'unsafe-admin.json: certificates-names|',
+            'unsafe-admin.json: certificates-names-no-csrf|', 'writes-settings-network.json: certificates-names|', 'writes-settings-network.json: certificates-names-de|'],
     },
     files: { lost: [], gained: [] },
     anew: [], bodies: [], columns: {},
@@ -77,10 +76,7 @@ export const withoutWindows = windows => text => {
 };
 /** The part of a body that has to stay, as withoutWindows(['addItemModal']) in a change that draws these windows anew; a body without
     them has to stay as a whole. Null in a change that touches no body, or only those of BODIES. */
-export const BODY_KEPT = text => text
-    // The two links to the tab "Certificates" (#103)
-    .replace(/<option value="\/Settings\?tab=certificates">\n"[^"]*"\n<\/option>\n/, '')
-    .replace(/<a class="nav-link il-line" href="\/Settings\?tab=certificates">\n<i [^>]*bi-shield-lock">\n<\/i>\n<span>\n"[^"]*"\n<\/span>\n<\/a>\n/, '');
+export const BODY_KEPT = null;
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isDigest = v => isObject(v) && Array.isArray(v.nav) && Array.isArray(v.buttons) && Array.isArray(v.forms);

@@ -4,44 +4,39 @@
 //   POST /api/updates/package/{id}   the .tar.gz as the body: 200 {ready: true}
 //   POST /api/updates/{id}/install   202 {id}; the request to the updater is written last (update/web-files.ts)
 //   POST /api/updates/{id}/discard   204; the files go
-//   GET  /api/updates/status         200 {version, here, upload, waiting, until, last, run}; it only reads
-// The front has checked the sign-in, the role and the token before a byte of the body is read. Then the connection has to be
+//   GET  /api/updates/status         200 {version, here, upload, waiting, until, last, run}; it only reads. A request for a
+//                                    certificate (cert-route.ts) stands there as well, with the kind "cert"
+// The front has checked the sign-in, the role and the token before a byte of the body is read. Then (gate.ts) the connection has to be
 // secure enough, an update has to be possible here, and nothing else may be under way (409): only an upload on its way, a
 // requested update and a restore keep others out. An upload left lying may be replaced or discarded by every Admin.
 // An id from the address is only compared with the one that is known, and never becomes part of a path before that.
 //
 // A page of an older version may ask for the status while it waits for the new server: its fields only gain others.
 import type { Context, Hono } from 'hono';
-import { mayManageProtected } from '../../accounts/protected.ts';
-import { isHosted } from '../../activity/recent.ts';
 import { SERVER_REQUEST } from '../../audit/setting-values.ts';
 import { whoOf } from '../../audit/who.ts';
 import type { SpaceProbe } from '../../db/backup.ts';
-import { busyWith, take } from '../../hosting/busy.ts';
+import { take } from '../../hosting/busy.ts';
 import type { HostState } from '../../hosting/host-state.ts';
-import { secureEnough, type UpdaterState } from '../../hosting/updater.ts';
-import { empty, jsonError, ok } from '../../lib/answers.ts';
+import { secureEnough } from '../../hosting/updater.ts';
+import { jsonError, ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
-import { bookingTime, refused } from '../../lib/guard.ts';
+import { bookingTime } from '../../lib/guard.ts';
 import { bodyUpTo } from '../../lib/json-body.ts';
 import { setValue } from '../../lib/settings.ts';
-import { clockTime, zoneOfPage } from '../../lib/zone.ts';
 import { errorText } from '../../log.ts';
 import { requestShell } from '../../pages/context.ts';
-import { sessionUser } from '../../signin/logout.ts';
 import { isBusy, type Log, type SessionStore } from '../../signin/store.ts';
 import { builtInKeys, type TrustedKey } from '../../update/keys.ts';
 import type { Manifest } from '../../update/rules.ts';
 import { MAX_SIG_FILE } from '../../update/verify.ts';
-import { pausedUntil } from '../../update/web-state.ts';
 import { language, user } from '../../visitor.ts';
 import type { Texts, Translate } from '../texts/catalog.ts';
-import { atWork, isWaiting, TAKE_BACK_MS, type Last, type Phase, type Upload, type Uploads } from './state.ts';
+import { registerCertificateRoute } from './cert-route.ts';
+import { requestGate } from './gate.ts';
+import { isWaiting, TAKE_BACK_MS, type Phase, type Upload, type Uploads } from './state.ts';
 import { takePackage, takeSignature } from './upload.ts';
-
-const ADMIN = ['Admin'];
-const MINUTE = 60_000;
 
 export interface UpdateRouteOptions {
     readonly db: DbAccess | null;
@@ -55,21 +50,6 @@ export interface UpdateRouteOptions {
     readonly statfs?: SpaceProbe;
 }
 
-/** Why no update can be asked for here, as Settings > App Info says it. */
-function notHere(t: Translate, state: Exclude<UpdaterState, 'ready'>): string {
-    switch (state) {
-        case 'dev': case 'none': return t('Updates are not installed here but where this server is managed.');
-        case 'terminal': return `${t('Updates are installed at the server:')} sudo itemlogistics-update apply <file>`;
-        case 'restart': return t('After the next restart of the service, updates can be installed here.');
-    }
-}
-
-/** The end of root's pause after its last run, in ms since 1970; null when there is none now. */
-function pauseOf(last: Last, now: number): number | null {
-    const until = last === null || last === 'unreadable' ? null : pausedUntil({ until: last.next, failures: 0, blocked: [] }, new Date(now));
-    return until === null ? null : Date.parse(until);
-}
-
 const notesFor = (c: Context, { notes }: Manifest): string => (language(c) === 'de' ? notes.de || notes.en : notes.en || notes.de);
 const iso = (ms: number): string => new Date(ms).toISOString();
 
@@ -77,55 +57,23 @@ export function registerUpdateRoutes(app: Hono, o: UpdateRouteOptions): void {
     const { db, sessions, texts, host, log, now } = o;
     const version = host.app.version;
 
-    /** null to go on: an Admin, and on a hosted site the first one. */
-    const stopped = (c: Context): Response | null => {
-        c.header('Cache-Control', 'no-store');
-        const stop = refused(c, db, ADMIN);
-        if (stop !== null) return stop;
-        if (!isHosted()) return null;
-        const id = sessions === null ? null : sessionUser(c.req.header('Cookie'), sessions);
-        return db!.read((d) => mayManageProtected(d, id)) ? null : empty(c, 403);
-    };
-
-    /** What a POST works with, once it is allowed at all. */
-    const allowed = async (c: Context): Promise<Response | { readonly t: Translate; readonly uploads: Uploads }> => {
-        const stop = stopped(c);
-        if (stop !== null) return stop;
-        const t = texts.translator(language(c));
-        if (!secureEnough(requestShell(c), host.app))
-            return jsonError(c, 403, t('Updates can only be installed over HTTPS, or in a browser on the server itself.'));
-        const state = host.updates?.() ?? 'dev', { uploads } = host;
-        if (state !== 'ready' || uploads === undefined) return jsonError(c, 409, notHere(t, state === 'ready' ? 'dev' : state));
-        await uploads.settle();
-        return { t, uploads };
-    };
-
-    const underWay = (c: Context, t: Translate): Response => jsonError(c, 409, t('Another update or restore is under way. Try again when it is done.'));
+    const { stopped, allowed, underWay, kept } = requestGate(o);
     const gone = (c: Context, t: Translate): Response => jsonError(c, 409, t('This upload is no longer there. Choose the files again.'));
-
-    /** null to go on: nothing else is under way, and with pause, root takes requests again. */
-    const kept = (c: Context, t: Translate, { current }: Uploads, last: Last, pause: boolean): Response | null => {
-        if (current?.phase === 'uploading' || current?.phase === 'requested' || busyWith() !== null || atWork(last, now())) return underWay(c, t);
-        const until = pause ? pauseOf(last, now()) : null;
-        // The minute in which it is over: at the time that is named it has to work
-        return until === null ? null : jsonError(c, 409,
-            t('The server takes the next request from {0} on.', clockTime(zoneOfPage(requestShell(c)), Math.ceil(until / MINUTE) * MINUTE)));
-    };
 
     /** The upload of the address when it is in one of these phases. */
     const known = (c: Context, { current }: Uploads, ...phases: readonly Phase[]): Upload | null =>
         (current !== null && current.id === c.req.param('id') && phases.includes(current.phase) ? current : null);
 
     app.post('/api/updates/signature', async (c) => {
-        const go = await allowed(c);
+        const go = await allowed(c, 'update');
         if (go instanceof Response) return go;
         const { t, uploads } = go;
-        const early = kept(c, t, uploads, await uploads.last(), true);
+        const early = kept(c, go, await uploads.last(), true);
         if (early !== null) return early;
         const bytes = await bodyUpTo(c.req.raw, MAX_SIG_FILE);
         if (bytes === null) return jsonError(c, 413, t('This is not a signature file of an ItemLogistics release (.sig.json).'));
         // Once more, as the body may have taken its time; from here on nothing is awaited
-        const late = kept(c, t, uploads, await uploads.last(), true);
+        const late = kept(c, go, await uploads.last(), true);
         if (late !== null) return late;
         const taken = takeSignature(t, uploads, bytes, { version, keys: o.keys ?? builtInKeys(), by: user(c)?.username ?? null, statfs: o.statfs });
         if ('status' in taken) return jsonError(c, taken.status, taken.text);
@@ -135,10 +83,10 @@ export function registerUpdateRoutes(app: Hono, o: UpdateRouteOptions): void {
     });
 
     app.post('/api/updates/package/:id', async (c) => {
-        const go = await allowed(c);
+        const go = await allowed(c, 'update');
         if (go instanceof Response) return go;
         const { t, uploads } = go;
-        const stop = kept(c, t, uploads, await uploads.last(), false);
+        const stop = kept(c, go, await uploads.last(), false);
         if (stop !== null) return stop;
         const upload = known(c, uploads, 'accepted', 'checked');
         if (upload === null || upload.manifest === null) return gone(c, t);
@@ -150,10 +98,10 @@ export function registerUpdateRoutes(app: Hono, o: UpdateRouteOptions): void {
     });
 
     app.post('/api/updates/:id/install', async (c) => {
-        const go = await allowed(c);
+        const go = await allowed(c, 'update');
         if (go instanceof Response) return go;
         const { t, uploads } = go;
-        const stop = kept(c, t, uploads, await uploads.last(), true);
+        const stop = kept(c, go, await uploads.last(), true);
         if (stop !== null) return stop;
         const upload = known(c, uploads, 'checked');
         if (upload === null || upload.manifest === null || !uploads.isWhole(upload)) return gone(c, t);
@@ -176,7 +124,7 @@ export function registerUpdateRoutes(app: Hono, o: UpdateRouteOptions): void {
     });
 
     app.post('/api/updates/:id/discard', async (c) => {
-        const go = await allowed(c);
+        const go = await allowed(c, 'update');
         if (go instanceof Response) return go;
         const { t, uploads } = go;
         if (known(c, uploads, 'uploading', 'requested') !== null) return underWay(c, t);
@@ -206,4 +154,6 @@ export function registerUpdateRoutes(app: Hono, o: UpdateRouteOptions): void {
             last: last === 'unreadable' ? { state: last } : last === null ? null : { ...last }, run: run === null ? null : { ...run },
         });
     });
+
+    registerCertificateRoute(app, o);
 }

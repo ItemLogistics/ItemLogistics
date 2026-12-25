@@ -34,15 +34,9 @@ sudo itemlogistics-cert init
 # a certificate for this server
 sudo itemlogistics-cert issue
 # switches HTTPS on, the app restarts
-sudo itemlogistics-cert use
-# the USB stick: put its name from lsblk in place of sdX1
-sudo mkdir -p /media/usb
-sudo mount /dev/sdX1 /media/usb
-# writes ca.crt onto the stick
-sudo itemlogistics-cert export-ca /media/usb
-sudo umount /media/usb`)}
-<p>Then install the file <code>ca.crt</code> on every phone, tablet and computer, once. Until then, the browser warns. The server renews its certificate by itself, at night.</p>
-<p>How to install <code>ca.crt</code> on each kind of device is in <code>docs/https-local-ca.md</code>. This file is not on the server, but on the project page the package comes from. It also describes how to move to another server and how to use a certificate of your company.</p>
+sudo itemlogistics-cert use`)}
+<p>Then every phone, tablet and computer needs the certificate of the certificate authority, once. Until then, the browser warns. The QR code for it is under ${g.path('Settings', 'Certificates')}, see ${g.see('certificates')}. The server renews its certificate by itself, at night.</p>
+<p>How to move to another server and how to use a certificate of your company is in <code>docs/https-local-ca.md</code>. This file is not on the server, but on the project page the package comes from.</p>
 
 ${g.part(null, "Automatic certificate from Let's Encrypt")}
 <p>Let's Encrypt issues free certificates over the internet. It needs three things:</p>
@@ -102,6 +96,44 @@ ${g.code('sudo systemctl daemon-reload && sudo systemctl restart itemlogistics')
     <li><code>Proxy__RedirectToTls=true</code> sends <code>http://</code> addresses on to <code>https://</code>. Leave it at <code>false</code> if the proxy does that.</li>
 </ul>
 ${g.warn(html`Under <code>Proxy__TrustedProxies</code>, enter only the address of the proxy as this server sees it, for example <code>10.0.0.5</code>. Ranges and names do not count. While it is empty, everybody who reaches the port can pretend to have another address. The wait after failed sign-ins then protects less.`)}`,
+    },
+    certificates: {
+        title: 'Certificates for the Devices',
+        body: (g) => html`
+<p>For a server with its own certificate authority, see ${g.see('custom-https')}. ${g.path('Settings', 'Certificates')} shows Admins which certificate the app uses, for which names and until when. A sentence at the top says when something is wrong. What cannot wait is also on the dashboard.</p>
+
+${g.part(null, 'Set up a device')}
+<p>Every device needs the certificate of the certificate authority once. After that, it opens the app without a warning.</p>
+${g.steps([
+    html`Open ${g.path('Settings', 'Certificates', 'Certificate for the devices')} on a computer that is already set up or stands beside the server.`,
+    'Scan the QR code with the camera of the device, or type the address below it into its browser. No sign-in is needed.',
+    'Follow the steps for this kind of device. They are below the QR code.',
+    'Compare the fingerprint on the device with the one on the page. Only trust the certificate when both are the same.',
+    html`Open the app at an address that is among the ${g.w('Names and addresses')} of the certificate.`,
+])}
+<p>If the device cannot scan, ${g.w('Download as .crt')} or ${g.w('Download as .pem')} saves the file for a USB stick.</p>
+
+${g.part(null, 'Change the names')}
+<p>The app can only be opened without a warning at names and addresses that are in its certificate. When the server gets another address, or devices should use another name, it needs a new one. The devices need nothing new for that.</p>
+${g.steps([
+    html`Open ${g.path('Settings', 'Certificates', 'Names and addresses under which the app is opened')}. This only works over HTTPS, or in a browser on the server itself.`,
+    'Tick every name and every address people use for the app. The ones of the current certificate are ticked already.',
+    html`Click ${g.w('Issue certificate')} and confirm. The app restarts and is away for a moment.`,
+])}
+<p>When the address in the browser is no longer among them, the question warns about it. The page then has links to the new addresses, and the result is shown there. If the change does not work, the certificate from before stays in use.</p>
+<p>The list has the names of the server, its addresses, and names that were issued at the server before. Another name is issued there once. After that it is in the list:</p>
+${g.code('sudo itemlogistics-cert issue --dns <name>')}
+
+${g.part(null, 'Change the certificate authority')}
+<p>The certificate authority is valid for ten years. The page says so in good time when the end comes near. The change needs two commands on the server, and every device in between:</p>
+${g.steps([
+    html`Make the new certificate authority. The one from before stays in use:
+${g.code('sudo itemlogistics-cert rollover')}`,
+    html`${g.w('New certificate authority')} is now at the end of the tab ${g.w('Certificates')}, with a QR code of its own. Put this certificate on every device beside the old one.`,
+    html`When all devices have it, switch over. The app restarts:
+${g.code('sudo itemlogistics-cert rollover --activate')}`,
+])}
+${g.warn('A device without the new certificate warns from then on. Only switch over when none is missing.')}`,
     },
     internet: {
         title: 'Connections to the Internet',

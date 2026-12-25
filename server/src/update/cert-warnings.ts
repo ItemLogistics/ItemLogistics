@@ -29,7 +29,8 @@ const date = (d: Date): string => d.toISOString().slice(0, 10);
 const daysLeft = (now: Date, end: Date): number => Math.floor((end.getTime() - now.getTime()) / DAY);
 
 /** What a warning is about, for the app, which has its own texts. Kept for good: the app may be of another age than the updater. */
-export type CertCode = 'clock' | 'ca-ended' | 'ca-due' | 'ca-soon' | 'leaf-ended' | 'leaf-soon' | 'renew-failed';
+export const WARNING_CODES = ['clock', 'ca-ended', 'ca-due', 'ca-soon', 'leaf-ended', 'leaf-soon', 'renew-failed'] as const;
+export type CertCode = typeof WARNING_CODES[number];
 
 export interface CertWarning {
     readonly code: CertCode;

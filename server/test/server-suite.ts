@@ -18,7 +18,7 @@ import { addSession, DAY, sessions, signinDb } from './signin-helpers.ts';
 
 const recordedAssets = JSON.parse(readFileSync(new URL('../../tests/contract/expected/assets.json', import.meta.url), 'utf8')) as Record<string, string>;
 // No page of the recorded accounts links these (pages-assets.test.ts)
-const UNRECORDED: readonly string[] = [...MANIFEST_ICONS, ...ACCENT_ICONS, '/js/item-audit.js', '/js/settings-certificates.js', '/js/settings-update.js', '/js/update-notice.js'];
+const UNRECORDED: readonly string[] = [...MANIFEST_ICONS, ...ACCENT_ICONS, '/js/item-audit.js', '/js/settings-certificates.js', '/js/settings-update.js', '/js/update-notice.js', '/js/update-wait.js'];
 
 export function serverTests(entry: string, texts: string): void {
     // One after hook per test: its servers are stopped first, then its folders removed. In the order of t.after the

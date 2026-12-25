@@ -245,6 +245,8 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/updates/{id}/install', roles: ADMIN, shell: true },
     { method: 'POST', pattern: '/api/updates/{id}/discard', roles: ADMIN, shell: true },
     { method: 'GET', pattern: '/api/updates/status', roles: ADMIN, shell: true },
+    // A certificate with other names (#103); it takes the same way to the updater, and its state is that of the updates
+    { method: 'POST', pattern: '/api/certificates/names', roles: ADMIN, shell: true },
     // The reset of the admin password on the server itself: open, as the key file of the data folder decides (accounts/local-key.ts)
     { method: 'POST', pattern: '/api/local/reset-admin', roles: null, page: true },
     // The hosting itself (step 12). /Error is in the frame of a page but has no page: true, as it takes every method anyway
@@ -253,6 +255,7 @@ export const ROUTES: readonly RouteEntry[] = [
     // The certificate a device needs to trust this server (#103), for everybody and over plain HTTP, too
     { method: 'GET', pattern: '/ca.crt', roles: null },
     { method: 'GET', pattern: '/ca.pem', roles: null },
+    { method: 'GET', pattern: '/ca-new.crt', roles: null },
     // For programs on this computer: the key of accounts/local-key.ts instead of a sign-in
     { method: 'GET', pattern: '/api/local/status', roles: null, shell: true },
     { method: 'POST', pattern: '/api/admin/restart', roles: ADMIN },

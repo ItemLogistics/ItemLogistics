@@ -34,15 +34,9 @@ sudo itemlogistics-cert init
 # ein Zertifikat für diesen Server
 sudo itemlogistics-cert issue
 # schaltet HTTPS ein, die App startet neu
-sudo itemlogistics-cert use
-# der USB-Stick: statt sdX1 seinen Namen aus lsblk einsetzen
-sudo mkdir -p /media/usb
-sudo mount /dev/sdX1 /media/usb
-# schreibt ca.crt auf den Stick
-sudo itemlogistics-cert export-ca /media/usb
-sudo umount /media/usb`)}
-<p>Danach die Datei <code>ca.crt</code> einmal auf jedem Handy, Tablet und Computer installieren. Bis dahin warnt der Browser. Sein Zertifikat erneuert der Server nachts von selbst.</p>
-<p>Wie <code>ca.crt</code> auf die verschiedenen Geräte kommt, steht in <code>docs/https-local-ca.de.md</code>. Diese Datei liegt nicht auf dem Server, sondern auf der Projektseite, von der das Paket stammt. Darin stehen auch der Umzug auf einen anderen Server und der Weg mit einem Zertifikat der Firma.</p>
+sudo itemlogistics-cert use`)}
+<p>Danach braucht jedes Handy, jedes Tablet und jeder Computer einmal das Zertifikat der Zertifizierungsstelle. Bis dahin warnt der Browser. Der QR-Code dafür steht unter ${g.path('Settings', 'Certificates')}, siehe ${g.see('certificates')}. Sein Zertifikat erneuert der Server nachts von selbst.</p>
+<p>Der Umzug auf einen anderen Server und der Weg mit einem Zertifikat der Firma stehen in <code>docs/https-local-ca.de.md</code>. Diese Datei liegt nicht auf dem Server, sondern auf der Projektseite, von der das Paket stammt.</p>
 
 ${g.part(null, "Automatisches Zertifikat von Let's Encrypt")}
 <p>Let's Encrypt stellt kostenlose Zertifikate über das Internet aus. Dafür ist dreierlei nötig:</p>
@@ -102,6 +96,44 @@ ${g.code('sudo systemctl daemon-reload && sudo systemctl restart itemlogistics')
     <li><code>Proxy__RedirectToTls=true</code> leitet Adressen mit <code>http://</code> auf <code>https://</code> weiter. Erledigt das schon der Proxy, <code>false</code> stehen lassen.</li>
 </ul>
 ${g.warn(html`Unter <code>Proxy__TrustedProxies</code> nur die Adresse des Proxys eintragen, wie dieser Server sie sieht, zum Beispiel <code>10.0.0.5</code>. Bereiche und Namen gelten nicht. Bleibt der Eintrag leer, kann jeder, der den Port erreicht, eine andere Adresse vortäuschen. Die Wartezeit nach falschen Anmeldungen schützt dann weniger.`)}`,
+    },
+    certificates: {
+        title: 'Zertifikate für die Geräte',
+        body: (g) => html`
+<p>Für einen Server mit eigener Zertifizierungsstelle, siehe ${g.see('custom-https')}. ${g.path('Settings', 'Certificates')} zeigt Admins, welches Zertifikat die App verwendet, für welche Namen und wie lange noch. Stimmt etwas nicht, steht das dort ganz oben. Was nicht warten kann, steht auch auf der Übersicht.</p>
+
+${g.part(null, 'Ein Gerät einrichten')}
+<p>Jedes Gerät braucht einmal das Zertifikat der Zertifizierungsstelle. Danach öffnet es die App ohne Warnung.</p>
+${g.steps([
+    html`${g.path('Settings', 'Certificates', 'Certificate for the devices')} an einem Computer öffnen, der schon eingerichtet ist oder beim Server steht.`,
+    'Den QR-Code mit der Kamera des Geräts scannen oder die Adresse darunter in seinen Browser eingeben. Eine Anmeldung ist nicht nötig.',
+    'Den Schritten für diese Art von Gerät folgen, die unter dem QR-Code stehen.',
+    'Den Fingerabdruck auf dem Gerät mit dem auf der Seite vergleichen. Dem Zertifikat nur vertrauen, wenn beide gleich sind.',
+    html`Die App unter einer Adresse öffnen, die im Zertifikat unter ${g.w('Names and addresses')} steht.`,
+])}
+<p>Kann das Gerät nicht scannen, speichert ${g.w('Download as .crt')} oder ${g.w('Download as .pem')} die Datei für einen USB-Stick.</p>
+
+${g.part(null, 'Die Namen ändern')}
+<p>Ohne Warnung öffnet sich die App nur unter Namen und Adressen, die in ihrem Zertifikat stehen. Bekommt der Server eine andere Adresse oder sollen die Geräte einen anderen Namen verwenden, braucht er ein neues. An den Geräten ist dafür nichts zu tun.</p>
+${g.steps([
+    html`${g.path('Settings', 'Certificates', 'Names and addresses under which the app is opened')} öffnen. Das geht nur über HTTPS oder in einem Browser auf dem Server selbst.`,
+    'Jeden Namen und jede Adresse ankreuzen, unter denen die App geöffnet wird. Die des bisherigen Zertifikats sind schon angekreuzt.',
+    html`${g.w('Issue certificate')} anklicken und bestätigen. Die App startet neu und ist kurz nicht erreichbar.`,
+])}
+<p>Fehlt danach die Adresse, die gerade im Browser steht, warnt die Rückfrage davor. Auf der Seite stehen dann Links zu den neuen Adressen, und dort steht auch das Ergebnis. Klappt der Wechsel nicht, bleibt das bisherige Zertifikat in Gebrauch.</p>
+<p>In der Liste stehen die Namen des Servers, seine Adressen und Namen, die schon einmal am Server ausgestellt wurden. Ein weiterer Name wird dort einmal ausgestellt. Danach steht er in der Liste:</p>
+${g.code('sudo itemlogistics-cert issue --dns <name>')}
+
+${g.part(null, 'Die Zertifizierungsstelle wechseln')}
+<p>Die Zertifizierungsstelle gilt zehn Jahre. Rückt das Ende näher, steht das rechtzeitig auf der Seite. Der Wechsel braucht zwei Befehle auf dem Server und dazwischen jedes Gerät:</p>
+${g.steps([
+    html`Die neue Zertifizierungsstelle anlegen. Die bisherige bleibt in Gebrauch:
+${g.code('sudo itemlogistics-cert rollover')}`,
+    html`${g.w('New certificate authority')} steht jetzt am Ende des Reiters ${g.w('Certificates')}, mit einem eigenen QR-Code. Dieses Zertifikat zusätzlich zum alten auf jedes Gerät bringen.`,
+    html`Haben es alle Geräte, umschalten. Die App startet neu:
+${g.code('sudo itemlogistics-cert rollover --activate')}`,
+])}
+${g.warn('Ein Gerät ohne das neue Zertifikat warnt ab dann. Erst umschalten, wenn keines mehr fehlt.')}`,
     },
     internet: {
         title: 'Verbindungen ins Internet',

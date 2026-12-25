@@ -34,5 +34,7 @@
 "updates-signature|admin|en": {"answer":{"status":409,"type":"application/json","body":{"error":"Updates are not installed here but where this server is managed."}},"db":{}},
 "updates-package|admin|en": {"answer":{"status":409,"type":"application/json","body":{"error":"Updates are not installed here but where this server is managed."}},"db":{}},
 "updates-install|admin|en": {"answer":{"status":409,"type":"application/json","body":{"error":"Updates are not installed here but where this server is managed."}},"db":{}},
-"updates-discard-de|admin|de": {"answer":{"status":409,"type":"application/json","body":{"error":"Updates werden nicht hier eingespielt, sondern dort, wo dieser Server verwaltet wird."}},"db":{}}
+"updates-discard-de|admin|de": {"answer":{"status":409,"type":"application/json","body":{"error":"Updates werden nicht hier eingespielt, sondern dort, wo dieser Server verwaltet wird."}},"db":{}},
+"certificates-names|admin|en": {"answer":{"status":409,"type":"application/json","body":{"error":"This certificate cannot be changed here."}},"db":{}},
+"certificates-names-de|admin|de": {"answer":{"status":409,"type":"application/json","body":{"error":"Dieses Zertifikat lässt sich hier nicht wechseln."}},"db":{}}
 }

@@ -1,5 +1,6 @@
 // The update that is on its way in the browser (#103, docs/offline-updates.md, section 4.3): one at a time, known only in this
-// process, with its files in the inbox of the updater. Its phases:
+// process, with its files in the inbox of the updater. A request for a certificate with other names stands in its place: it has
+// no files, so it begins as requested. Its phases:
 //
 //   accepted   the signature file was right and is in the inbox
 //   uploading  the package is on its way: nobody can replace or discard it
@@ -26,7 +27,7 @@ import { errno, readSmall } from '../../update/files.ts';
 import { REQUEST } from '../../update/inbox.ts';
 import { layout, type Layout } from '../../update/paths.ts';
 import { isVersion, type Manifest } from '../../update/rules.ts';
-import { MAX_REQUEST, MAX_STATUS, parseRequest, readAnswer, requestText, type Answer } from '../../update/web-files.ts';
+import { MAX_REQUEST, MAX_STATUS, parseRequest, readAnswer, requestText, type Answer, type Asked } from '../../update/web-files.ts';
 
 const SECOND = 1_000, MINUTE = 60 * SECOND;
 /** So long an upload waits for its next step. */
@@ -46,7 +47,7 @@ export type Phase = 'accepted' | 'uploading' | 'checked' | 'requested' | 'withdr
 export interface Upload {
     readonly id: string;
     readonly kind: string | null;
-    /** Null for a request that was there before this process: only its id and its kind are known. */
+    /** Null for a certificate, and for a request that was there before this process: only its id and its kind are known. */
     readonly manifest: Manifest | null;
     /** The account that sent the signature file */
     readonly by: string | null;
@@ -126,6 +127,8 @@ export class Uploads {
     #upload: Upload | null = null;
     /** Gives back the lock of hosting/busy.ts, which is held while the upload is requested */
     #release: (() => void) | null = null;
+    /** What was there before the claim: it is there again when the request cannot be made */
+    #before: Upload | null = null;
     #watch: NodeJS.Timeout | undefined;
     /** The upload whose request was already gone when it was to be taken back */
     #missing: string | null = null;
@@ -204,6 +207,7 @@ export class Uploads {
         clearInterval(this.#watch);
         this.#release?.();
         this.#release = null;
+        this.#before = null;
         this.#missing = null;
     }
 
@@ -250,19 +254,28 @@ export class Uploads {
     /** From here on nobody else replaces, discards or asks for it. release: gives back the lock, which the caller has taken. */
     claim(upload: Upload, release: () => void): Upload {
         this.#release = release;
+        this.#before = this.#upload;
         return this.#upload = { ...upload, phase: 'requested', at: this.#now() };
+    }
+
+    /** The same for a certificate, in the place of the upload that is there. */
+    claimCertificate(by: string | null, release: () => void): Upload {
+        return this.claim({ id: randomBytes(16).toString('hex'), kind: 'cert', manifest: null, by, at: this.#now(), phase: 'requested' }, release);
     }
 
     /** The request could not be made: the upload is as before, and may be asked for again. */
     unclaim(): void {
+        this.#upload = this.#before && { ...this.#before, at: this.#now() };
         this.#free();
-        this.move('checked');
     }
 
-    /** Writes the request, last of all: from the rename on root may take it. An error is thrown only when there is no request. */
-    request(upload: Upload): void {
-        const file = this.#newRequest(upload);
-        this.#write(file, requestText(upload.id));
+    /**
+     * Writes the request, last of all: from the rename on root may take it. An error is thrown only when there is no request.
+     * asked: the names, for a certificate.
+     */
+    request(upload: Upload, asked?: Asked): void {
+        const file = this.#newRequest(upload), before = this.#before;
+        this.#write(file, requestText(upload.id, asked));
         try {
             // The names of the two files first: a power cut must not leave a request without them
             syncFolder(this.l.inbox);
@@ -276,6 +289,8 @@ export class Uploads {
         } catch (error) {
             this.#log('warn', 'the request of an update may be lost in a power cut', { event: 'update-request-sync', error: errorText(error) });
         }
+        // An upload whose place a certificate took
+        if (before !== null && before.id !== upload.id) this.#unlinkFiles(before);
         this.#follow();
     }
 
@@ -307,7 +322,7 @@ export class Uploads {
             this.#missing = upload.id;
             return;
         }
-        this.#log('warn', 'the updater did not answer, so the request of an update was taken back', { event: 'update-withdrawn', id: upload.id });
+        this.#log('warn', 'the updater did not answer, so the request was taken back', { event: 'update-withdrawn', kind: upload.kind, id: upload.id });
         this.#end(upload, true);
     }
 
@@ -325,7 +340,7 @@ export class Uploads {
 
     async #adopt(): Promise<void> {
         const text = await readSmall(this.path(REQUEST), MAX_REQUEST);
-        const request = text === null ? null : parseRequest(text, ['update']);
+        const request = text === null ? null : parseRequest(text, ['update', 'cert']);
         const written = lstatSync(this.path(REQUEST), { throwIfNoEntry: false })?.mtimeMs;
         if (request === null || written === undefined) return;
         this.#upload = { id: request.id, kind: request.kind, manifest: null, by: null, at: Math.min(written, this.#now()), phase: 'requested' };

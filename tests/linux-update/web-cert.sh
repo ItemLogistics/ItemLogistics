@@ -1,8 +1,10 @@
 # A request from the browser for a certificate with other names (#103; docs/https-local-ca.md, "Names from the browser"),
-# sourced by scenarios.sh after web.sh, whose helpers it uses. The service user writes what the app would write.
+# sourced by scenarios.sh after web.sh, whose helpers it uses. One request goes through the route of the app, as the page sends it;
+# for the others the service user writes what the app would write.
 #   web-cert    a wildcard, an outside and a foreign address, a name nobody approved: refused, the app runs on; the same name
-#               issued once at the terminal: served; fewer names; a name taken out; HTTPS off; a process that is left; the run
-#               killed inside the switch; the nightly renewal waits for a run and renews then
+#               issued once at the terminal: asked for in the app and served; fewer names; a name taken out; HTTPS off; a
+#               process that is left; the run killed inside the switch; the nightly renewal waits for a run and renews then; a CA
+#               that waits is given to the devices
 # shellcheck shell=sh
 
 FULL=il-ctest.ctest.lan
@@ -14,6 +16,13 @@ ask_cert() {
   new_id
   # shellcheck disable=SC2086 # words without spaces; nothing here is a pattern but the wildcard, which set -f keeps
   { set -f; printf '{"format":1,"kind":"cert","id":"%s","dns":[%s],"ips":[%s]%s}' "$id" "$(list $1)" "$(list $2)" "${3:-}"; set +f; } | app_file request
+}
+# send_names "<names>" "<addresses>" [token]: the POST of the page, with the sign-in of the admin; the status, the answer in /tmp/api.out
+send_names() {
+  # shellcheck disable=SC2086 # words without spaces
+  printf '{"dns":[%s],"ips":[%s]}' "$(list $1)" "$(list $2)" >/tmp/names.json
+  curl -s -o /tmp/api.out -w '%{http_code}' -b "$JARS/admin" --max-time 60 -H 'Content-Type: application/json' \
+    -H "RequestVerificationToken: ${3-$token}" --data-binary @/tmp/names.json "$URL/api/certificates/names"
 }
 served_names() {
   openssl s_client -connect "$LAN_IP:443" </dev/null 2>/dev/null | openssl x509 -noout -ext subjectAltName \
@@ -59,6 +68,7 @@ killed() {
 
 s_web_cert() {
   web_ready
+  check "the first admin" setup_admin
   ask_cert "$FULL" "$LAN_IP"
   check "without a CA: done" done_with "$id"
   expect "  ... refused" "$(result)" "done refused no-ca"
@@ -81,10 +91,28 @@ s_web_cert() {
   ask_cert "$FULL" "$LAN_IP"; not_changed "HTTPS off in the settings" settings
   https_choose enabled true
 
+  # The same in the app, over HTTPS
+  URL=https://$LAN_IP CURL_CA_BUNDLE=/root/export/ca.pem
+  export CURL_CA_BUNDLE
+  check "the admin signs in over HTTPS" login admin ctest-admin ''
+  expect "Settings > Certificates" "$(get admin '/Settings?tab=certificates')" 200
+  check "  ... has the form with the name of the server" grep -q "value=\"$FULL\" checked" /tmp/page.html
+  check "  ... not with the one nobody approved" sh -c '! grep -q neu.ctest.lan /tmp/page.html'
+  token=$(page_token)
+  expect "the app refuses that name" "$(send_names "$FULL neu.ctest.lan" "$LAN_IP")" 400
+  has "  ... and says why" "$(cat /tmp/api.out)" 'not approved at the server'
+  expect "  ... without the token of the page: 400" "$(send_names "$FULL" "$LAN_IP" '')" 400
+  check "  ... root was not asked" no_request
+
   check "issue --dns neu.ctest.lan at the terminal" itemlogistics-cert issue --dns neu.ctest.lan
   last=$(ls "$UPD/ca/issued" | wc -l)
-  ask_cert "$FULL neu.ctest.lan" "$LAN_IP"
-  changed_to "the same request again" "$FULL,neu.ctest.lan,$LAN_IP"
+  expect "the page has the name now" "$(get admin '/Settings?tab=certificates') $(grep -c 'value="neu.ctest.lan"' /tmp/page.html)" "200 1"
+  expect "the app takes the same request" "$(send_names "$FULL neu.ctest.lan" "$LAN_IP")" 202
+  id=$(sent_id)
+  changed_to "asked for in the app" "$FULL,neu.ctest.lan,$LAN_IP"
+  check "  ... the page reads it, still signed in" waits 20 status_is "$id" changed
+  expect "  ... and the tab has the new names" "$(get admin '/Settings?tab=certificates') $(grep -c 'value="neu.ctest.lan" checked' /tmp/page.html)" "200 1"
+  has "  ... who asked for what is in the data" "$(sql "SELECT Value FROM AppSettings WHERE Key = 'server.request';")" "\"kind\":\"cert\",\"dns\":\[\"$FULL\",\"neu.ctest.lan\"\],\"ips\":\[\"$LAN_IP\"\]"
   expect "  ... one more certificate, marked as one from the browser" "$(ls "$UPD/ca/issued" | wc -l) $(ls "$UPD/ca/issued/"*/web | wc -l)" "$((last + 1)) 1"
   has "  ... status.json has it" "$(cert_details)" "^[{]\"issuer\":\"local\",\"fingerprint\":\"$(served_cert | cut -d= -f2)\""
   expect "  ... the row" "$(marker row)" kept
@@ -128,4 +156,13 @@ s_web_cert() {
   has "  ... with the names of that run" "$(served_names)" "^$FULL,$LAN_IP\$"
   check "  ... healthy" wait_health 30
   check "no ordering cycle in the journal" no_cycle
+
+  # The CA change: the certificate of the one that waits, for a device over plain HTTP
+  expect "/ca-new.crt while no CA waits" "$(curl -s -o /dev/null -w '%{http_code}' "http://$LAN_IP/ca-new.crt")" 404
+  check "rollover" itemlogistics-cert rollover
+  expect "/ca-new.crt is the CA that waits" "$(curl -s "http://$LAN_IP/ca-new.crt" | openssl x509 -inform DER | fingerprint)" "$(fingerprint <"$UPD/ca/ca-2/ca.crt")"
+  expect "  ... and /ca.crt the one in use" "$(ca_print)" "$(fingerprint </root/export/ca.pem)"
+  check "rollover --activate" itemlogistics-cert rollover --activate
+  check "  ... healthy" wait_health 30
+  expect "  ... /ca.crt is the new one, and none waits" "$(ca_print) $(curl -s -o /dev/null -w '%{http_code}' "http://$LAN_IP/ca-new.crt")" "$(fingerprint <"$UPD/ca/ca-2/ca.crt") 404"
 }
