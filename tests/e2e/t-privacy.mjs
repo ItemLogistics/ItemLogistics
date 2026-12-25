@@ -49,7 +49,7 @@ for(const name of ['chromium','firefox']){
  const others=outside.filter(u=>!u.startsWith('https://pictures.example.invalid/')), pics=outside.length-others.length;
  ok(pics>0,name+': the stored product picture was asked from its server ('+pics+')'); ok(!others.length,name+': lookup pages: no request to another server but the stored picture\'s',[...new Set(others)].slice(0,6).join('\n'));
  {const d=new DatabaseSync(live,{timeout:9000}); d.prepare("delete from SafetyDataSheets where ChemicalName='Ctest Ethanol'").run(); d.close();} set({'module.lookup.enabled':'false'}); outside.length=0;
- await page.goto('/UserGuide'); const f=page.frameLocator('iframe'); ok(await f.locator('#internet h2').count()===1&&await f.locator('.site-header').isHidden(),name+': guide shown without website header'); await page.waitForTimeout(400); await page.screenshot({path:O+`guide-${name}.png`});
+ await page.goto('/UserGuide'); ok(await page.locator('#guide-text #internet h2').count()===1&&await page.locator('iframe').count()===0,name+': the guide is a page of the app'); await page.waitForTimeout(400); await page.screenshot({path:O+`guide-${name}.png`});
  if(name==='chromium'){
   const post=p=>page.evaluate(async p=>{const r=await fetch(p,{method:'POST'}); return r.status+' '+(await r.text()).slice(0,90);},p);
   const general=async o=>{await page.goto('/Settings?tab=general'); for(const[k,v]of Object.entries(o))await page.locator('#inet-'+k).setChecked(v); await Promise.all([page.waitForNavigation(),page.locator('form[action*=SaveInternet] button').click()]);};

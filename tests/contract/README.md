@@ -147,6 +147,10 @@ The reports count from the day of the run: `maskDays`, `relative` and `keepYear`
 `cases/heads.mjs` covers the HEAD rows of the pages that moved to Node, now `minimal` rows of `routes.json`; those of
 `/Inventory` are in `cases/inventory-page.mjs`.
 
+Of the user guide neither record keeps the text nor the contents (`withoutGuide` in `lib/digest.mjs`, #200): a changed sentence is no
+change of the app. Only the fingerprint holds the language of the text; the `?lang=` cases of `pages.json` show the page around it. The
+tests of the guide read the rest (`server/test/guide-page.test.ts`, `guide-text.test.ts`).
+
 ## The routes that moved first
 
 The contract compares parsed bodies and only the status of `/i18n/{code}.js`. The bytes and headers of the translation

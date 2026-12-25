@@ -89,7 +89,7 @@ export function guideParts({ t }: PageTexts, modules: ModuleMap, titles: Readonl
         no: html`<span class="visually-hidden">${t('no')}</span>`,
         note: (text) => note('il-note', 'bi-info-circle', text),
         warn: (text) => note('il-note il-note-alarm', 'bi-exclamation-triangle', text),
-        code: (text) => html`<div class="guide-code"><pre><code>${text}</code></pre><button type="button" class="btn il-btn guide-copy no-print">${t('Copy')}</button></div>`,
+        code: (text) => html`<div class="guide-code"><pre><code>${text}</code></pre><button type="button" class="btn il-btn guide-copy no-print" data-copied="${t('Copied')}">${t('Copy')}</button></div>`,
         moduleOff: (key) => {
             const module = MODULES.find((m) => m.key === key);
             if (module === undefined) throw new RangeError(`no module ${key}`);

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { maskJson, maskText } from './lib/mask.mjs';
-import { answerDigest, decodeEntities, htmlDigest } from './lib/digest.mjs';
+import { answerDigest, decodeEntities, htmlDigest, withoutGuide } from './lib/digest.mjs';
 import { Jar, afToken } from './lib/http.mjs';
 import { API_KEY } from './lib/fixtures.mjs';
 
@@ -199,4 +199,19 @@ test('http: the antiforgery token of a page', () => {
     assert.equal(afToken('<input name="__RequestVerificationToken" type="hidden" value="CfDJ8x">'), 'CfDJ8x');
     assert.equal(afToken('<p>none</p>'), null);
     assert.equal(afToken(`<input type="hidden" id="af-token" value="${MASKED}" />`), MASKED);
+});
+
+test('the user guide: its text and contents are left out, its language and all around it stay', () => {
+    const page = (text, contents, lang = 'de', after = '<button>Menu</button>') => `<html lang="de"><head><title>T</title></head><body><nav><a href="/">x</a></nav>
+<nav id="guide-contents" class="il-side" lang="${lang}">${contents}</nav><article id="guide-text" class="page-content" lang="${lang}">${text}</article>${after}</body></html>`;
+    const one = page('<h1>Handbuch</h1><section id="a" lang="en"><h2>A</h2><button>Copy</button></section>', '<a href="#a">A</a>');
+    assert.equal(withoutGuide(one), `<html lang="de"><head><title>T</title></head><body><nav><a href="/">x</a></nav>
+<nav id="guide-contents"></nav><article id="guide-text" lang="de"></article><button>Menu</button></body></html>`);
+    assert.deepEqual(htmlDigest(one), htmlDigest(page('<h2>B</h2>', '')));
+    assert.deepEqual([htmlDigest(one).headings, htmlDigest(one).nav, htmlDigest(one).buttons], [[], ['/'], ['Menu']]);
+    assert.notEqual(withoutGuide(one), withoutGuide(page('', '', 'en')));
+    assert.notDeepEqual(htmlDigest(one), htmlDigest(page('', '', 'de', '<button>Other</button>')));
+    // Another article or navigation is not the guide's
+    const other = '<article class="x" lang="de"><h2>A</h2></article><nav id="settings-nav"><a href="/a">a</a></nav>';
+    assert.equal(withoutGuide(other), other);
 });
