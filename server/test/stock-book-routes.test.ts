@@ -124,6 +124,25 @@ test('only the return of a piece of a kit names its kit, as it cannot be undone'
     assert.deepEqual(await f.post('checkin/undo', { recordId: part, checkedInAt, notes: null }), [400, 'text/plain', 'This check-in can no longer be undone.']);
 });
 
+test('a return that wrote its note on another record of the check place says what that had before, for undo', async (t) => {
+    const f = fixture(t), staff = { roles: 'Staff' };
+    const place = Number(rows(f.file, "INSERT INTO Locations (Name) VALUES ('Returns') RETURNING Id")[0]!['Id']);
+    rows(f.file, 'INSERT INTO CheckPlaces (LocationId) VALUES (?) RETURNING LocationId', place);
+    for (const requestId of ['one', 'two']) await f.call('/api/scan/move', { method: 'POST', body: { requestId, rows: [{ itemId: f.drill, quantity: 1, recordId: 0 }], locationId: place }, ...staff, headers: { [USER_HEADER]: encode(KIM) } });
+    rows(f.file, "UPDATE CheckoutRecords SET CheckedOutAt = '2026-12-0' || Id || ' 08:00:00', Notes = 'note ' || Id RETURNING Id");
+    // The shelf is full of pieces that came back since, so A is on the first record
+    addUnit(f.file, f.drill, 'A', { CreatedAt: '2026-12-01 12:00:00' });
+    for (const serial of ['B', 'C', 'D']) {
+        const id = addUnit(f.file, f.drill, serial, { CreatedAt: '2026-12-01 12:00:00' });
+        rows(f.file, `INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, UnitId)
+            VALUES (?, 'Kim', 1, '2026-12-03 08:00:00', '2026-12-04 08:00:00', 0, ?) RETURNING Id`, f.drill, id);
+    }
+    const back = JSON.parse((await f.post('checkin', { recordId: 1, notes: 'typed' }, staff))[2]) as Record<string, unknown>;
+    assert.deepEqual([back['id'], back['notes'], Object.entries(back).at(-1)], [2, 'typed', ['notesBefore', 'note 2']]);
+    const { id: recordId, checkedInAt, notesBefore: notes } = back;
+    assert.equal((JSON.parse((await f.post('checkin/undo', { recordId, checkedInAt, notes }, staff))[2]) as { notes: string }).notes, 'note 2');
+});
+
 test('one piece with a serial number: taken, moved, returned, and said later which one a record is about', async (t) => {
     const f = fixture(t);
     const a = addUnit(f.file, f.drill, 'FXC'), b = addUnit(f.file, f.drill, 'GYD');

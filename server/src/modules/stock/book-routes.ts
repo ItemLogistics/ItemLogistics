@@ -18,6 +18,9 @@
 // from a record that names no piece yet, and move gives only it another shelf. While others are out without a number a free piece
 // may be one of them: then checkout asks for recordId, 0: it was on the shelf, and move is refused (stock/unit-places.ts). checkin
 // of a part in a machine (#11) takes it out.
+// Nobody can tell the records of one item in one check place or machine apart, so recordId means any of them there for checkin, lost,
+// found, writeoff and units/link: the answer names the one that was booked (stock/groups.ts). When checkin wrote a note on another one in check, notesBefore is what
+// that had until then, for checkin/undo.
 // The answer is the record, or 200 without a body for consume, restock and both moves; booking.ts has what every booking checks. That
 // of units/link names the piece and its record, which is a new one if the record had several pieces.
 import type { Hono } from 'hono';
@@ -52,8 +55,9 @@ const recordOf = ({ db }: StockChange, { record, item }: Booked): Json => ({ ...
  * Only the return of a piece that belongs to a kit has kitCheckoutId. That one and the return of a part from a machine (installed)
  * cannot be undone, so the page does not offer it.
  */
-const returnOf = ({ db }: StockChange, { record, item }: Booked): Json => ({
+const returnOf = ({ db }: StockChange, { record, item, notesBefore }: Booked): Json => ({
     ...(recordJson(record, item.name) as object), ...(record.kitCheckoutId === null ? {} : { kitCheckoutId: record.kitCheckoutId }), ...bookedInstalled(db, record),
+    ...(notesBefore === undefined ? {} : { notesBefore }),
 });
 
 export function registerBookRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): void {

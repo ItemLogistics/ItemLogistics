@@ -5,11 +5,13 @@ import { get, int, run } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
 import { isMarked } from './check-places.ts';
 import { RECORD_COLUMNS, recordRow, type RecordRow } from './dto.ts';
+import { groupOf, recordFor } from './groups.ts';
 import { refuseCircle } from './install.ts';
+import type { StockItem as FullItem } from './item-row.ts';
 import type { StockItem } from './items.ts';
 import { machineText } from './machines.ts';
 import { splitOff } from './record-rows.ts';
-import type { Possible } from './unit-places.ts';
+import { cannotBe, FreePlaces, type Possible } from './unit-places.ts';
 import { cameBackSince, freeAndAvailable, hasPiece, itemText, openRecordOf, pieceCounts, UNIT_LOG, unitById, type Unit } from './units.ts';
 
 // A piece is where its item is
@@ -94,6 +96,28 @@ export function refuseUnlessTakeable(change: StockChange, item: StockItem & { re
 export const linkedText = (item: { readonly name: string }, record: RecordRow, before: Pick<Unit, 'serialNumber'> | null): string =>
     `'${itemText(item, record)}' is the piece ${record.isLost ? 'lost' : 'held'} by '${record.checkedOutBy}'${before === null ? '' : `, until then S/N ${before.serialNumber}`}`;
 
+/** The piece a record can be about; refused when the record has one, or when the piece is out itself. */
+function refuseUnlessLinkable(change: StockChange, item: StockItem, record: RecordRow, unitId: number): Unit {
+    if (hasPiece(change.db, record.id)) throw new Refused(change.t('This checkout already has a serial number.'));
+    const piece = pieceOf(change, item.id, unitId);
+    refuseUnlessFree(change, piece);
+    return piece;
+}
+
+/**
+ * As linkUnit, for a button on the record. In check or in a machine it stands for every record there (groups.ts), and the piece gets
+ * the one that no other numbered piece needs, as in a list. Nobody's loan is taken for another one: refused when a numbered piece
+ * would be nowhere then.
+ */
+export function linkNamed(change: StockChange, item: FullItem, record: RecordRow, unitId: number): RecordRow {
+    const piece = refuseUnlessLinkable(change, item, record, unitId), { records } = groupOf(change.db, record);
+    const said = { listed: new Set([unitId]), at: new Map([[unitId, records.map((r) => r.id)]]), taken: new Map<number, number>() }, places = new FreePlaces(change.db, item, said);
+    const isWrong = cannotBe(change.db, item, places, said), chosen = recordFor(places, unitId, places.of(unitId), records, record.id);
+    const linked = linkUnit(change, item, records.find((r) => r.id === chosen) ?? record, unitId);
+    if (isWrong) throw whereWas(change, item, piece);
+    return linked;
+}
+
 /**
  * Says which piece an open or lost record is about. Of several pieces this one gets a record of its own, which is the
  * answer. The kit it went out with and its check stay, and no counter changes. That nothing is available does not matter:
@@ -102,9 +126,7 @@ export const linkedText = (item: { readonly name: string }, record: RecordRow, b
  * A record of a part in a machine (#11) is not that of the machine itself, nor of a piece this machine is in.
  */
 export function linkUnit(change: StockChange, item: StockItem & { readonly name: string }, record: RecordRow, unitId: number): RecordRow {
-    if (hasPiece(change.db, record.id)) throw new Refused(change.t('This checkout already has a serial number.'));
-    const piece = pieceOf(change, item.id, unitId);
-    refuseUnlessFree(change, piece);
+    const piece = refuseUnlessLinkable(change, item, record, unitId);
     if (!record.isLost && cameBackSince(change.db, piece.id, record.checkedOutAt))
         throw new Refused(change.t('S/N {0} has come back since this checkout began, so it is not one of the pieces still out.', piece.serialNumber));
     if (record.installedIn !== null)

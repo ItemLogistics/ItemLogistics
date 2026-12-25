@@ -12,16 +12,17 @@
 // then (Before), not from the rows before it: neither what they brought back nor what they put into check counts, and parts stay
 // with a client or not as the machine they are in was with one then.
 import { Refused, type StockChange } from './change.ts';
-import { groupWithout, intoCheck, namedGroup, openGroups, tooMany, type Group } from './check.ts';
+import { intoCheck, namedGroup, tooMany } from './check.ts';
 import { marksOf } from './check-places.ts';
 import type { RecordRow } from './dto.ts';
+import { groupWithout, openGroups, recordFor, type Group } from './groups.ts';
 import { refuseCircle } from './install.ts';
 import { setUnitPlace, type Place } from './item-location.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
 import { sameMachine, type Machine, type Where } from './machines.ts';
 import { checkIn, checkOut } from './records.ts';
-import { FreePlaces, type Possible } from './unit-places.ts';
+import { cannotBe, FreePlaces, type Possible } from './unit-places.ts';
 import { linkUnit, notOnShelf, pieceOf, refuseUnlessFree, refuseUnlessOnShelf, refuseUnlessTakeable, whereWas } from './unit-write.ts';
 import { itemText, lastBack, openRecordOf, pieceCounts, stillOutSince, type Unit } from './units.ts';
 
@@ -40,6 +41,11 @@ export interface Before {
     readonly at: Where;
     /** The pieces of the list by their Id, as far as they are free. */
     readonly free: ReadonlyMap<number, FreePiece>;
+    /**
+     * The first piece whose row names a record, when these cannot all be those of the pieces: another numbered piece would be nowhere.
+     * It is asked for when every row is booked, so that a row that is refused anyway still says why.
+     */
+    readonly wrong: number | null;
 }
 
 interface FreePiece {
@@ -81,20 +87,21 @@ export function beforeList({ db }: StockChange, itemId: number, rows: readonly P
         else if (records !== undefined) named.set(unitId, records.map((r) => r.id));
     }
     const places = new FreePlaces(db, item, { listed, at: named, taken });
+    // When a name cannot be right, the list is refused in the end (move.ts). Until then no other piece is asked about because of it
+    const onRecords = new Map([...named].filter(([, ids]) => ids.length > 0)), isWrong = cannotBe(db, item, places, { listed, at: onRecords });
+    const others = isWrong ? new FreePlaces(db, item, { listed, at: new Map([...named].filter(([, ids]) => ids.length === 0)), taken }) : places;
     const found = [...listed].sort((a, b) => a - b).map((id) => {
-        const can = places.of(id);
+        const can = (onRecords.has(id) ? places : others).of(id);
         return { id, can, groups: [...new Set(can.records.map((record) => groupOf.get(record)!))] };
     });
-    // In the order of the pieces, so that it is the same whatever the order of the rows. The record its row names comes first. One about
-    // a piece whose number was removed is the last choice, as it is all that says where that piece is
-    const said = new Map(rows.map(({ unitId, recordId }) => [unitId, recordId]));
+    // In the order of the pieces, so that it is the same whatever the order of the rows
+    const names = new Map(rows.map(({ unitId, recordId }) => [unitId, recordId]));
     for (const { id, can, groups: of } of found) {
-        const group = of.length === 1 && !can.there && can.lost.length === 0 ? of[0]!.records : [], fit = new Set(can.records), named = said.get(id);
-        const records = group.filter((r) => fit.has(r.id)), parts = [records.filter((r) => r.unit === null), records.filter((r) => r.unit !== null)];
-        const [wanted, last] = parts.map((part) => [...part.filter((r) => r.id === named), ...part.filter((r) => r.id !== named)].map((r) => r.id)) as [number[], number[]];
-        free.set(id, { can, groups: of, record: places.settle(id, [...wanted, ...last], wanted, group.map((r) => r.id)) });
+        const group = of.length === 1 && !can.there && can.lost.length === 0 ? of[0]!.records : [];
+        free.set(id, { can, groups: of, record: recordFor(places, id, can, group, names.get(id) ?? null) });
     }
-    return { available: availableOf(item), groups, at, free };
+    const [first = null] = onRecords.keys();
+    return { available: availableOf(item), groups, at, free, wrong: isWrong ? first : null };
 }
 
 /**

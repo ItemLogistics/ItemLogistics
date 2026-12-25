@@ -14,7 +14,7 @@
 // were. So a piece can be on the new record when it could be on the one that ended then, however long ago the first of them began.
 //
 // An older release, or a hand, can leave a file that cannot be put together so. Then a piece can be on every record it did not come
-// back from since, and pieces for which there is no place are nowhere: that gives more places to choose from, never a certain one.
+// back from since, wherever the others are, so it is asked for. Only a piece that came back since the last of them began is there.
 import { all, int, type Db } from '../db/sqlite.ts';
 import { flag, intOrNull, textOrNull } from './dto.ts';
 import { availableOf, type StockItem } from './item-row.ts';
@@ -157,6 +157,8 @@ export class FreePlaces {
     private readonly parts: Int32Array;
     /** Every piece has a place. */
     private readonly isSound: boolean;
+    /** Every piece has one by the rules. Else nothing is certain. */
+    readonly isByRules: boolean;
     private readonly groups = new Map<number, Records>();
 
     /** strict: only by the rules (true), or only as a file is read that breaks them (false); else the first that fits. */
@@ -167,12 +169,14 @@ export class FreePlaces {
             const room = loan === null ? availableOf(item) + item.maintenance : loan.quantity, taken = Math.min(room, said.taken.get(loan?.id ?? 0) ?? 0);
             return [slot({ loan, others: false }, room - taken), ...(taken > 0 ? [slot({ loan, others: true }, taken)] : [])];
         });
-        let slots = places(), of = kindsOf(pieces, loans, slots, said, notOut, itself, strict !== false), missing = fill(new Set(of.values()));
+        let slots = places(), of = kindsOf(pieces, loans, slots, said, notOut, itself, strict !== false), missing = fill(new Set(of.values())), isStrict = strict !== false;
         if (missing > 0 && strict === undefined) {
+            isStrict = false;
             slots = places();
             of = kindsOf(pieces, loans, slots, said, notOut, itself, false);
             missing = fill(new Set(of.values()));
         }
+        this.isByRules = isStrict && missing === 0;
         this.isSound = missing === 0;
         const kinds = [...new Set(of.values())];
         if (missing > 0) {
@@ -195,12 +199,13 @@ export class FreePlaces {
 
     /** Where this piece can be. One that has no place counts as there: booked from the shelf it is refused, as nothing is left there. */
     of(piece: number): Possible {
-        return possible(this.slotsOf(piece)?.map(({ place }) => place.loan ?? null) ?? [null]);
+        const at = (this.isByRules ? this.slotsOf(piece) : this.kinds.get(piece)?.slots.filter(({ place }) => place.loan !== undefined)) ?? [];
+        return possible(at.length === 0 ? [null] : at.map(({ place }) => place.loan ?? null));
     }
 
     /** Where a piece without a number can be. */
     withoutNumber(): Possible {
-        const rest = this.parts[REST.no], places = this.slots.filter(({ no, used, room }) => used < room || (rest !== 0 && this.parts[no] === rest));
+        const rest = this.parts[REST.no], places = this.slots.filter(({ no, used, room }) => !this.isByRules || used < room || (rest !== 0 && this.parts[no] === rest));
         return possible(places.flatMap(({ place: { loan } }) => (loan === undefined ? [] : [loan])));
     }
 
@@ -257,3 +262,10 @@ export class FreePlaces {
         return parts;
     }
 }
+
+/** Whether every free piece of an item has a place by the rules. */
+export const allFit = (db: Db, item: StockItem): boolean => new FreePlaces(db, item, NOTHING, true).isByRules;
+
+/** Whether what was said about some pieces cannot be so: without it every numbered piece has a place, with it one has none. places: with all that was said. */
+export const cannotBe = (db: Db, item: StockItem, places: FreePlaces, said: Pick<Said, 'listed' | 'at'>): boolean =>
+    said.at.size > 0 && !places.isByRules && allFit(db, item) && !new FreePlaces(db, item, { ...said, taken: NOTHING.taken }, true).isByRules;

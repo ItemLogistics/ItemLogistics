@@ -2,73 +2,20 @@
 // are fine. Pieces in check are on a checkout record like those a person has, with a mark (CheckRecords, check-places.ts), so the
 // counters stay the sum of the open records.
 //
-// Every hand-in makes a record of its own, so that a button releases it, or marks it lost, alone. Nobody is asked to tell two of
-// them apart: all open records in check of one item at one place are one group, and every other open record is a group of its
-// own. A record named in a list stands for its whole group. scan-list-core.js has the same rules, to say what a row will do,
-// and scan-pieces.js those for one piece.
-//
-// A piece with a serial number (#10) can be told apart: its record is always a group of its own, also in check, and only a row
-// that is about this piece books it (move-unit.ts). handIn is for the pieces without a number.
-//
-// The parts of one item in one machine (#11, machines.ts) are one group too, so nobody is asked which of them is meant. Those that
-// stay with the client who has the machine are one, those that are expected back another. A group that stays is out for years, so
-// it is only taken when a row names it: an item of which nothing else is out is like one of which nothing is out, as long as
-// something is on the shelf.
-import { all, int, run, type Db } from '../db/sqlite.ts';
+// Every hand-in makes a record of its own. Which of them belong together is in groups.ts. handIn is for the pieces without a
+// number; a row about one with a number is in move-unit.ts.
+import { int, run } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
-import { CHECK_LOG, marksOf, storedHolder, type Mark } from './check-places.ts';
-import { flag, RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
+import { CHECK_LOG, storedHolder } from './check-places.ts';
+import type { RecordUnit } from './dto.ts';
+import { groupWithout, openGroups, takeFrom, type Group } from './groups.ts';
 import type { Place } from './item-location.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
-import { machineText, stays, type MachineRef, type Where } from './machines.ts';
-import { insertRecord, splitOff } from './record-rows.ts';
+import { machineText, type Where } from './machines.ts';
+import { insertRecord } from './record-rows.ts';
 import { checkIn, itemOr, refuseUnlessWithout, setCheckedOut, takeOut } from './records.ts';
-import { FreePlaces } from './unit-places.ts';
 import { itemText, pieceCounts } from './units.ts';
-
-export interface Group {
-    /** The oldest first */
-    readonly records: readonly RecordRow[];
-    /** Where they are in check; null for the record of a person, and in a machine. */
-    readonly mark: Mark | null;
-    /** The machine they are in; it can be gone. */
-    readonly machine: MachineRef | null;
-    /** They stay with the client who has the machine: a row means them only when it names them. */
-    readonly stays: boolean;
-    readonly quantity: number;
-    /** The numbered piece it is about; null: its pieces have no number, or it was removed since. */
-    readonly unit: RecordUnit | null;
-}
-
-/** The pieces of a group have no serial number. */
-export const groupWithout = (group: Group): boolean => group.unit === null;
-
-/** The records of an item that are out, as groups; marks whose location is gone count as one place. at: where the machines were before the booking (machinesNow). */
-export function openGroups(db: Db, itemId: number, at: Where): Group[] {
-    const marks = marksOf(db, itemId), held = new Map<string, RecordRow[]>();
-    const groups: Omit<Group, 'quantity'>[] = [];
-    for (const row of all(db, `SELECT ${RECORD_COLUMNS}, "n"."Id" IS NOT NULL AS "Numbered" FROM "CheckoutRecords" AS "r"
-        LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "r"."UnitId" AND "n"."RetiredAt" IS NULL
-        WHERE "r"."InventoryItemId" = ? AND "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0 ORDER BY "r"."CheckedOutAt", "r"."Id"`, int(itemId))) {
-        const record = recordRow(row), mark = marks.get(record.id) ?? null;
-        const machine = mark === null ? record.installedIn : null, there = { mark, machine, stays: machine !== null && stays(record, at(machine)) };
-        if (flag(row['Numbered'])) {
-            groups.push({ records: [record], ...there, unit: record.unit });
-            continue;
-        }
-        const place = mark !== null ? `check ${mark.id}` : machine !== null ? `${machine.kind} ${machine.id} ${there.stays}` : null;
-        const known = place === null ? undefined : held.get(place);
-        if (known !== undefined) {
-            known.push(record);
-            continue;
-        }
-        const records = [record];
-        groups.push({ records, ...there, unit: null });
-        if (place !== null) held.set(place, records);
-    }
-    return groups.map((group) => ({ ...group, quantity: group.records.reduce((sum, r) => sum + r.quantity, 0) }));
-}
 
 /** The group with this record; refused when none is open. */
 export function namedGroup(change: StockChange, item: StockItem, groups: readonly Group[], recordId: number): Group {
@@ -97,20 +44,6 @@ export function tooMany(change: StockChange, { records, mark, machine, quantity 
     if (mark !== null) return new Refused(change.t('Only {0} in check at {1}.', quantity, mark.name ?? '-'));
     return new Refused(machine !== null ? change.t('Only {0} installed in {1}.', quantity, machineText(change.db, records[0]!)!)
         : change.t('{0} has only {1} of them.', records[0]!.checkedOutBy, quantity));
-}
-
-/**
- * Records with this many pieces of a group, which are not more than it has: the named one first, then the oldest; one is split if it has
- * more. A record that a numbered piece may be on is left as long as another one can go (unit-places.ts).
- */
-export function takeFrom(change: StockChange, item: StockItem, group: Group, quantity: number, recordId: number | null): RecordRow[] {
-    const order = [...group.records].sort((a, b) => Number(b.id === recordId) - Number(a.id === recordId));
-    if (order.length === 1) return quantity < order[0]!.quantity ? [splitOff(change, order[0]!, quantity)] : order;
-    const parts = new FreePlaces(change.db, item).leaving(order.map((r) => r.id), quantity);
-    return order.flatMap((record) => {
-        const part = parts.get(record.id) ?? 0;
-        return part === 0 ? [] : [part < record.quantity ? splitOff(change, record, part) : record];
-    });
 }
 
 /** Where the pieces of a row without a serial number come from: a group, or the shelf (null). */

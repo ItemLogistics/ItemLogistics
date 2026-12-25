@@ -172,6 +172,14 @@ await Promise.all([page.waitForEvent('load'), e.win.locator('.modal-footer [data
 { const r = await apiPost(page, '/api/scan/move', { requestId: crypto.randomUUID(), locationId: returns, rows: [{ itemId: old, quantity: 1 }] }); ok(r.ok(), 'one into check without a number', r.ok() ? '' : await r.text()); }
 await e.open(old); await e.field.click(); await e.scan('OLD-4'); ok(await offers('OLD-4') === 'It was on the shelf|It was in check at Returns', 'one is in check: asked too', await offers('OLD-4'));
 await e.row('OLD-4').locator('[data-act=link]').click(); await settled(page); ok(held(old).includes('@Returns 1 OLD-4') && flat(await e.row('OLD-4').innerText()).includes('In check'), 'it is that one', held(old));
+// Three records in one check place, and CK-1 is from before the last two: the first button sends the oldest one, and another one is taken
+const kept = add('Enter Kept', 'ENT-6', 3);
+for (const n of [1, 2, 3]) ok((await apiPost(page, '/api/scan/move', { requestId: crypto.randomUUID(), locationId: returns, rows: [{ itemId: kept, quantity: 1 }] })).ok(), `${n} into check`);
+await e.open(kept); await e.field.click(); await e.scan('CK-1'); db("update ItemUnits set CreatedAt=(select CheckedOutAt from CheckoutRecords where InventoryItemId=? order by Id limit 1 offset 1) where SerialNumber='CK-1'", kept); await e.scan('CK-2', 'CK-3');
+const places = Array(3).fill('It was in check at Returns'); ok(await offers('CK-2') === places.join('|') && await offers('CK-3') === await offers('CK-2'), 'each may be any of the three', await offers('CK-3'));
+await e.row('CK-2').locator('[data-act=link]').first().click(); await settled(page); ok(await offers('CK-3') === places.slice(1).join('|'), 'two are left for the other one', await offers('CK-3'));
+await e.row('CK-3').locator('[data-act=link]').first().click(); await settled(page);
+ok(held(kept) === '@Returns 1, @Returns 1 CK-2, @Returns 1 CK-3' && db('select UnitId u from CheckoutRecords where InventoryItemId=? order by Id', kept)[0].u === null, 'the oldest one stays for CK-1', held(kept));
 // No longer an item with numbers in the window: a consumable and a kit have no field
 const other = db('select Id from InventoryItems where ItemType=0')[0].Id; await e.open(other); ok(!await e.block.isVisible(), 'a consumable has no serial numbers');
 

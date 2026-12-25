@@ -6,16 +6,16 @@
 import { insert, int, run } from '../db/sqlite.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Question, Refused, type Choice, type StockChange } from './change.ts';
-import { groupWithout, openGroups, type Group } from './check.ts';
 import { codeForms, inEitherForm, isProductCode } from './code-forms.ts';
 import { INT_MAX, setQuantity } from './consume.ts';
 import type { RecordRow } from './dto.ts';
+import { groupWithout, openGroups, type Group } from './groups.ts';
 import { refuseFilled } from './install.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
 import { machinesNow, machineText } from './machines.ts';
 import { itemOr, itemPayload } from './records.ts';
-import { FreePlaces } from './unit-places.ts';
+import { cannotBe, FreePlaces } from './unit-places.ts';
 import { linkUnit, pieceOf, retire } from './unit-write.ts';
 import { cameBackSince, NOT_OUT, openRecordOf, pieceCounts, serialKey, UNIT_LOG, unitsOf, withoutAnything, type Unit } from './units.ts';
 
@@ -112,11 +112,18 @@ export interface OutWithout {
     readonly check: boolean;
 }
 
-/** The open records linkUnit would take for this piece. */
-const outWithout = ({ db }: StockChange, itemId: number, unitId: number): OutWithout[] => openGroups(db, itemId, machinesNow(db, [itemId])).filter(groupWithout)
-    .flatMap(({ records, mark }) => records.filter((r) => !cameBackSince(db, unitId, r.checkedOutAt)).map((r) => ({
+/** The open records linkRecord would take for this piece: not one that another numbered piece needs (unit-places.ts). */
+function outWithout({ db }: StockChange, item: StockItem, unitId: number): OutWithout[] {
+    const open = openGroups(db, item.id, machinesNow(db, [item.id])).filter(groupWithout)
+        .flatMap(({ records, mark }) => records.filter((r) => !cameBackSince(db, unitId, r.checkedOutAt)).map((r) => ({ r, mark, group: records })));
+    if (open.length === 0) return [];
+    // All of them at once, as an item can have hundreds
+    const said = { listed: new Set([unitId]), at: new Map([[unitId, open.map(({ r }) => r.id)]]), taken: new Map<number, number>() }, places = new FreePlaces(db, item, said);
+    const can = new Set(cannotBe(db, item, places, said) ? [] : places.of(unitId).records);
+    return open.filter(({ group }) => group.some((r) => can.has(r.id))).map(({ r, mark }) => ({
         recordId: r.id, holder: mark === null ? r.checkedOutBy : mark.name ?? '-', quantity: r.quantity, check: mark !== null,
-    })));
+    }));
+}
 
 export interface AddSerial {
     readonly itemId: number;
@@ -149,7 +156,7 @@ export function addSerial(change: StockChange, { itemId, serialNumber, sameOnEve
     const quantity = quantityWith(change, item, active, removed?.leftStock === true, raise);
 
     const id = enter(change, item, serial, removed, changeQuantity(change, item, quantity));
-    return { id, serialNumber: serial, quantity, active: active + 1, restored: removed !== undefined, outWithout: outWithout(change, itemId, id) };
+    return { id, serialNumber: serial, quantity, active: active + 1, restored: removed !== undefined, outWithout: outWithout(change, itemOr(change, itemId), id) };
 }
 
 export interface NumberMachine {

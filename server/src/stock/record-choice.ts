@@ -1,4 +1,4 @@
-// Which record of a group ends when one of its pieces goes (#11). Nobody can tell the records of a group apart (check.ts), but each began
+// Which record of a group ends when one of its pieces goes (#11). Nobody can tell the records of a group apart (groups.ts), but each began
 // at its own time, and a numbered piece can only be on some of them (unit-places.ts). So the wrong one could leave a piece no record in
 // the group, though it is still there. A record can go when whatever set of numbered pieces can be there together with the one that
 // goes still can be there without that record. As many of the pieces as possible are put on the records, and kept so while records

@@ -140,6 +140,15 @@ test('a return offers to be undone, with the note from before it; one that was r
     answers(() => [400, 'no']); press('run'); await at(1000); assert.deepEqual([offers.length, said().startsWith('success')], [0, false]);
 });
 
+test('a note beside a record is used up by its booking, as another record of the place can have ended; a refused one stays', async () => {
+    for (const [call, field] of [['handleCheckIn(7, true)', 'ci-notes-7'], ['handleMarkLost(7)', 'ci-notes-7'], ['handleMarkFound(7)', 'found-notes-7'], ['handleWriteOff(7, 1)', 'found-notes-7']])
+        for (const [status, left] of [[200, ''], [400, 'cable replaced']]) {
+            const { page, el, at, type, press, sent, answers } = desk(80); Object.assign(page, { offerUndo() {}, run: () => vm.runInContext(call, page) });
+            answers(() => [status, status === 200 ? { id: 8 } : 'no']); type({ [field]: 'cable replaced' }); press('run'); await at(1000);
+            assert.deepEqual([sent[0][1].notes, el(field).value], ['cable replaced', left], `${call} ${status}`);
+        }
+});
+
 test('an Enter pressed twice on a booking without a message of its own says that it was booked once', async () => {
     for (const name of ['handleConsume', 'handleRestock']) for (const delay of [10, 80, 300, 3000]) {
         const { at, press, type, said, sent } = desk(delay); type({ 'adjust-qty': '5' });

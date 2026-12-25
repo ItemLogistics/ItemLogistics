@@ -213,6 +213,28 @@ ok(await row('Today Twin \\(S/N TW-B\\)').count() === 1 && await piece('Undo', '
 await pressIt(piece('Undo', 'TW-B'), () => !record(second).back); await settled(page);
 ok(await piece('Check In', 'TW-B').count() === 1 && (await told('Today Twin')).startsWith('S/N TW-B') && (await toasts(page)).join() === 'Today Twin (S/N TW-B): Check-in undone.', 'undone, the row is as it was', await said('Today Twin'));
 
+// ── Two records in one check place, and a piece with a number that can only be on the older one (#11): the other one ends ──
+const pair = item('Today Pair', 1, 2), [older, newer] = [[9, 'older note'], [5, 'newer note']].map(([days, notes]) => {
+  const record = lend(pair, days, { by: 'In check: Today Returns', notes }); db('insert into CheckRecords (CheckoutRecordId,LocationId) values (?,?)', record, returns); return record;
+});
+db('insert into ItemUnits (InventoryItemId,SerialNumber,SerialKey,CreatedAt) values (?,?,?,?)', pair, 'PAIR-A', 'PAIR-A', ago(7));
+await page.goto('/'); await settled(page); await toasts(page);
+const notesOf = () => row('Today Pair').locator('.il-open i').allInnerTexts();
+// Pressed once: the row stays, and its button works again after the booking
+const olderRow = row('Today Pair').filter({ hasText: 'older note' });
+await olderRow.getByRole('button', { name: 'OK, back to stock: Today Pair' }).click(); await until(() => record(newer).back); await settled(page);
+ok(!record(older).back && record(newer).back && (await notesOf()).join() === 'older note' && !await row('Today Pair').getByRole('button', { name: /^Undo/ }).count(), 'the pressed row stays, as PAIR-A is on it, and the other one is gone', (await notesOf()).join());
+ok((await toasts(page)).join().startsWith('Today Pair: Back in stock.'), 'the message says it');
+await pressIt(page.locator(`#toast-container [data-undone="${newer}"] [data-undo]`), () => !record(newer).back); await settled(page);
+ok(await until(async () => (await notesOf()).join() === 'older note,newer note') && record(newer).notes === 'newer note', 'undone, both are listed again with their notes', (await notesOf()).join());
+// In the item window with a note: it goes on the one that ends, is used up, and undone that one has its own note again
+const typedAt = page.locator(`#ci-notes-${older}`);    // a click just after the list was drawn anew does nothing, so it is repeated
+await until(async () => { await olderRow.locator('.il-open').click({ timeout: 2000 }).catch(() => {}); return typedAt.isVisible(); }); await settled(page); await toasts(page); await typedAt.fill('cable replaced');
+await page.locator(`[onclick="handleCheckIn(${older}, true)"]`).click(); await until(() => record(newer).back); await settled(page);
+ok(record(newer).notes === 'cable replaced' && !record(older).back && record(older).notes === 'older note' && await typedAt.inputValue() === '', 'the note is on the one that ended, and no longer beside the other', [record(newer), record(older), await typedAt.inputValue()]);
+await pressIt(page.locator(`#toast-container [data-undone="${newer}"] [data-undo]`), () => !record(newer).back); await settled(page);
+ok(!record(newer).back && record(newer).notes === 'newer note' && record(older).notes === 'older note', 'undone, each has its own note', [record(newer), record(older)]);
+
 // ── A phone ──
 await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/'); await settled(page);
 ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, '390 px: nothing is wider than the screen');
