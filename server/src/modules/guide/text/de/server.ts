@@ -32,8 +32,8 @@ sudo sh itemlogistics-<version>/app/system/install.sh`)}`,
 ])}
 <p>Das Installationsprogramm fragt auf Englisch:</p>
 <ul>
-    <li><strong>Networks of the clients:</strong> die Netze der Computer und Telefone, die die App verwenden. Die Eingabetaste übernimmt die Netze des Servers. Andere Netze so eingeben, mit einem Leerzeichen dazwischen: <code>192.168.10.0/24 10.20.0.0/16</code>. Die App erreicht dann nichts anderes, auch nicht das Internet. Die Antwort <code>none</code> setzt keine Grenze. Wie sich das später ändern lässt, steht unter ${g.see('internet')}.</li>
-    <li><strong>Set up HTTPS with a local CA now?</strong> Mit <code>y</code> stellt sich der Server selbst ein Zertifikat aus. Telefone brauchen HTTPS für die Kamera, siehe ${g.see('custom-https')}. Das geht auch später.</li>
+    <li><strong>Networks of the clients:</strong> die Netze der Computer und Handys, die die App verwenden. <kbd>Enter</kbd> übernimmt die Netze des Servers. Andere Netze so eingeben, mit einem Leerzeichen dazwischen: <code>192.168.10.0/24 10.20.0.0/16</code>. Die App erreicht dann nichts anderes, auch nicht das Internet. Die Antwort <code>none</code> setzt keine Grenze. Wie sich das später ändern lässt, steht unter ${g.see('internet')}.</li>
+    <li><strong>Set up HTTPS with a local CA now?</strong> Mit <code>y</code> stellt sich der Server selbst ein Zertifikat aus. Handys brauchen HTTPS für die Kamera, siehe ${g.see('custom-https')}. Das geht auch später.</li>
 </ul>
 <p>Fehlt etwas, nennt es das Installationsprogramm und ändert nichts.</p>
 

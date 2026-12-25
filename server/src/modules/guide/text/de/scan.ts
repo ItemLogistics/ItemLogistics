@@ -78,7 +78,7 @@ ${g.steps([
     'Das Etikett des neuen Platzes scannen.',
     html`Auf ${g.w('Move to {0}', '…')} klicken.`,
 ])}
-<p>Das ändert nur den üblichen Platz. Was ausgeliehen ist, bleibt ausgeliehen. Wurde die ${g.see('serial-numbers', 'Seriennummer eines Stücks')} gescannt, zieht nur dieses Stück um.</p>
+<p>Das ändert nur den festen Platz. Was ausgeliehen ist, bleibt ausgeliehen. Wurde die ${g.see('serial-numbers', 'Seriennummer eines Stücks')} gescannt, zieht nur dieses Stück um.</p>
 
 ${g.part(null, 'Eine Kiste mit ihrem Inhalt umlagern')}
 ${g.steps([

@@ -10,7 +10,7 @@ export const places: ChapterText<'places'> = {
 <p>Eine Kategorie fasst Artikel zusammen, die zusammengehören, etwa Werkzeug oder Kabel. Ein Artikel hat eine Kategorie oder keine. Im Artikel erscheint die Kategorie in ihrer Farbe.</p>
 
 ${g.part(null, 'Nur eine Kategorie anzeigen')}
-<p>Die Seite ${g.w('Inventory')} öffnen und über den Artikeln in der Liste ${g.w('All Categories')} die Kategorie wählen. Die Anzahl daneben zählt dann nur, was zu sehen ist. ${g.w('Clear filters')} zeigt wieder alles.</p>
+<p>Die Seite ${g.w('Inventory')} öffnen und über den Artikeln in der Liste ${g.w('All Categories')} die Kategorie wählen. Die Zahl daneben zählt dann nur, was zu sehen ist. ${g.w('Clear filters')} zeigt wieder alles.</p>
 
 ${g.part(null, 'Einem Artikel eine Kategorie geben')}
 <p>Administratoren und Manager wählen sie im Feld ${g.w('Category')}, wenn sie einen Artikel ${g.see('adding-items', 'anlegen')} oder ${g.see('editing-items', 'ändern')}.</p>
@@ -55,7 +55,7 @@ ${g.steps([
     tags: {
         title: 'Schlagwörter',
         body: (g) => html`
-<p>Schlagwörter sind kurze Wörter an einem Artikel, etwa „zerbrechlich“ oder „Ersatz“. Ein Artikel hat eine Kategorie, aber beliebig viele Schlagwörter. Die Suche findet sie. Zu sehen sind sie im Artikel und auf dem ${g.see('terminal', g.w('Terminal'))}.</p>
+<p>Schlagwörter sind kurze Wörter an einem Artikel, etwa „zerbrechlich“ oder „Ersatz“. Ein Artikel hat eine Kategorie, aber beliebig viele Schlagwörter. Die Suche findet sie. Zu sehen sind sie im Artikel und am ${g.see('terminal', g.w('Terminal'))}.</p>
 
 ${g.part(null, 'Einem Artikel Schlagwörter geben')}
 <p>Administratoren und Manager finden das Feld ${g.w('Tags')} bei einem neuen Artikel unter ${g.w('More details')}. Bei einem vorhandenen steht es unter ${g.w('Edit')} auf dem Reiter ${g.w('Details')}.</p>
@@ -123,17 +123,17 @@ ${g.steps([
 <p>Bei den Artikeln steht dann „Kiste 7, in Regal A“. Wer nach dem Regal sucht, findet auch, was in der Kiste ist. Die Etiketten bleiben gültig.</p>
 
 ${g.part('check-places', 'Prüfplätze')}
-<p>An einem Prüfplatz warten zurückgegebene Stücke, bis jemand sie angesehen hat. Bis dahin sind sie nicht verfügbar, damit niemand etwas Defektes ausgibt. In Prüfung kommen nur Mehrwegartikel, auch als Teile eines Kits. Auch Mitarbeiter können Stücke in Prüfung geben und freigeben.</p>
+<p>An einem Prüfplatz warten zurückgegebene Stücke, bis jemand sie angesehen hat. Bis dahin sind sie nicht verfügbar, damit niemand etwas Defektes ausleiht. In Prüfung kommen nur Mehrwegartikel, auch als Teile eines Kits. Auch Mitarbeiter können Stücke in Prüfung geben und freigeben.</p>
 <p><strong>Einrichten:</strong> Administratoren und Manager schalten in der Zeile des Lagerorts ${g.w('Check place')} ein. Er kann nicht der feste Platz eines Artikels sein. Haben Artikel dort ihren Platz, fragt ein Fenster nach einem neuen. Ein Lagerort, in dem andere liegen, kann kein Prüfplatz werden.</p>
 <p><strong>Ein Stück in Prüfung geben:</strong></p>
 ${g.steps([
-    html`Den Artikel scannen, im Scan-Fenster oder auf dem ${g.see('terminal', g.w('Terminal'))}.`,
+    html`Den Artikel scannen, im Scan-Fenster oder am ${g.see('terminal', g.w('Terminal'))}.`,
     html`Das ${g.see('location-labels', 'Etikett des Prüfplatzes')} scannen.`,
-    'Die Anzahl eingeben, wenn es mehr als ein Stück ist.',
+    'Die Menge einstellen, wenn es mehr als ein Stück ist.',
     html`Auf die Schaltfläche klicken. Darauf steht, was geschieht, zum Beispiel ${g.w('Return from {0}, then into check', 'Anna Berger')} oder ${g.w('From the shelf into check')}.`,
 ])}
 <p>Haben mehrere Personen den Artikel, auf ${g.w('Choose in the list')} klicken und wählen, wer das Stück hatte. Dann auf ${g.w('Put {0} into check at {1}', '1', 'Werkbank')} klicken.</p>
-<p>Die Ausleihe endet, sobald das Stück in Prüfung ist. Für einen ganzen Stapel ${g.see('scan-several')} verwenden und unter ${g.w('Where to')} das Etikett des Prüfplatzes scannen.</p>
+<p>Die Ausleihe endet, sobald das Stück in Prüfung ist. Für einen ganzen Stapel siehe ${g.see('scan-several')}. Dort unter ${g.w('Where to')} das Etikett des Prüfplatzes scannen.</p>
 <p><strong>Ein Stück freigeben:</strong></p>
 ${g.steps([
     'Den Artikel öffnen oder scannen.',

@@ -7,21 +7,21 @@ export const messages: ChapterText<'messages'> = {
     notifications: {
         title: 'Benachrichtigungen',
         body: (g) => html`
-<p>ItemLogistics kann eine Nachricht senden, wenn etwas geschieht, etwa bei einer Ausleihe oder bei knappem Bestand. Die Nachricht kommt als Push-Nachricht auf das Telefon oder ${g.see('email-notifications', 'per E-Mail')}. Beides richtet ein Administrator ein.</p>
+<p>ItemLogistics kann eine Nachricht senden, wenn etwas geschieht, etwa bei einer Ausleihe oder bei knappem Bestand. Die Nachricht kommt als Push-Nachricht auf das Handy oder ${g.see('email-notifications', 'per E-Mail')}. Beides richtet ein Administrator ein.</p>
 
-${g.part(null, 'Push-Nachrichten auf dem Telefon')}
-<p>Push-Nachrichten kommen über die kostenlose App <strong>ntfy</strong>. Eine Nachricht geht an ein Thema, und jedes Telefon mit einem Abonnement für dieses Thema zeigt sie an.</p>
+${g.part(null, 'Push-Nachrichten auf dem Handy')}
+<p>Push-Nachrichten kommen über die kostenlose App <strong>ntfy</strong>. Eine Nachricht geht an ein Thema, und jedes Handy mit einem Abonnement für dieses Thema zeigt sie an.</p>
 ${g.steps([
     html`Ein Thema ausdenken, das niemand erraten kann, zum Beispiel <code>lager-7f3k9q</code>.`,
-    html`Die App <strong>ntfy</strong> aus dem App Store oder von Google Play auf dem Telefon installieren. Dort das Thema abonnieren.`,
+    html`Die App <strong>ntfy</strong> aus dem App Store oder von Google Play auf dem Handy installieren. Dort das Thema abonnieren.`,
     html`In ItemLogistics ${g.path('Settings', 'Notifications')} öffnen und dasselbe Thema unter ${g.w('Topic')} eintragen.`,
     html`Unter ${g.w('Events')} einschalten, was eine Nachricht senden soll.`,
-    html`Auf ${g.w('Save')} klicken, danach auf ${g.w('Send Test')}. Die Testnachricht erscheint auf dem Telefon.`,
+    html`Auf ${g.w('Save')} klicken, danach auf ${g.w('Send Test')}. Die Testnachricht erscheint auf dem Handy.`,
 ])}
 ${g.note(html`Wer das Thema kennt, kann beim öffentlichen Dienst <code>ntfy.sh</code> alle Nachrichten mitlesen. Mit einem Konto dort oder auf einem eigenen ntfy-Server lässt sich ein Thema schützen. ItemLogistics braucht dann das ${g.w('Auth Token')}.`)}
 ${g.table(['Feld', 'Hinweise'], [
     [g.w('Server URL'), html`<code>https://ntfy.sh</code> oder die Adresse des eigenen ntfy-Servers.`],
-    [g.w('Topic'), 'Das Thema, das die Telefone abonniert haben. Solange es leer ist, wird keine Push-Nachricht gesendet.'],
+    [g.w('Topic'), 'Das Thema, das die Handys abonniert haben. Solange es leer ist, wird keine Push-Nachricht gesendet.'],
     [g.w('Auth Token'), html`Nur für ein geschütztes Thema. Ein gespeichertes Token zeigt die Seite nie an, und ein leeres Feld behält es. ${g.w('Clear token')} löscht es.`],
 ])}
 
@@ -66,7 +66,7 @@ ${g.table(['Feld', 'Hinweise'], [
     <li>Solange der Mailserver nicht erreichbar ist, warten die E-Mails bis zu 24 Stunden. Die letzte Zeile des Abschnitts nennt die Zeit der letzten E-Mail oder den Grund, warum sie nicht gesendet wurde.</li>
     <li>Jeder kann einzelne E-Mails für sich selbst ausschalten, siehe ${g.see('my-account')}. Für ${g.w('More addresses')} geht das nicht.</li>
 </ul>
-${g.note(html`Betreibt ein Dienstleister den Server, kann nur der erste Administrator ${g.w('More addresses')} ändern.`)}`,
+${g.note(html`Betreibt eine andere Firma den Server, kann nur der erste Administrator ${g.w('More addresses')} ändern.`)}`,
     },
     'password-reset': {
         title: 'E-Mail und vergessenes Passwort',
@@ -112,6 +112,6 @@ ${g.code(`sudo update-ca-certificates
 sudo systemctl restart itemlogistics`)}`,
 ])}
 <p>Gibt es im Netz kein DNS, die Adresse und den Namen des Mailservers in <code>/etc/hosts</code> eintragen.</p>
-${g.note(html`Betreibt ein Dienstleister den Server, kann nur der erste Administrator den Mailserver und die ${g.w('Public Base URL')} ändern.`)}`,
+${g.note(html`Betreibt eine andere Firma den Server, kann nur der erste Administrator den Mailserver und die ${g.w('Public Base URL')} ändern.`)}`,
     },
 };

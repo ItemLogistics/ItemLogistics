@@ -84,7 +84,7 @@ ${g.table([g.w('Where to'), 'What happens'], [
     [html`The label of a ${g.see('check-places', 'check place')}`, 'The items go into check'],
     ['Nothing', 'What was checked out is returned. What was in check is released'],
 ])}
-<p>A ${g.see('job-numbers', 'job number')} applies to the whole list. The cross beside a shelf removes it.</p>
+<p>A ${g.see('job-numbers', g.w('Job number'))} applies to the whole list. The cross beside a shelf removes it.</p>
 <p>The camera never replaces a shelf or client that is already set. Remove it first, then scan the new one.</p>
 <p>After 10 minutes without a scan the client has to be chosen again. Until then the list is not booked.</p>
 

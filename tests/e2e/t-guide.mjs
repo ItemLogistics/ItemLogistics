@@ -82,13 +82,14 @@ for (const [locale, app, other] of [['en-US', 'en', 'de'], ['de-DE', 'de', 'en']
 
   const paper = () => page.evaluate(() => { const seen = s => [...document.querySelectorAll(s)].filter(e => e.checkVisibility()); return {
     sections: seen('#guide-text section').map(e => e.id), h2: seen('h2').length, title: seen('.print-title').map(e => e.textContent).join(),
+    cut: [...document.querySelectorAll('.table-responsive')].filter(e => e.checkVisibility() && e.scrollWidth > e.clientWidth + 1).map(e => e.closest('section').id),
     other: seen('#topnav, #guide-contents, .guide-copy, .guide-print, #guide-language, #guide-print, footer').map(e => e.id || e.className), wide: document.documentElement.scrollWidth - innerWidth }; });
   const pages = async name => { const file = await page.pdf({ format: 'A4' }); writeFileSync(`${out}guide-${name}.pdf`, file); return (file.toString('latin1').match(/\/Type \/Page\b(?!s)/g) ?? []).length; };
   const all = await page.locator('#guide-text section').count(), chapters = await page.locator('.guide-chapter').count();
   await page.click('#guide-print'); await page.setViewportSize({ width: 718, height: 1000 }); await page.emulateMedia({ media: 'print' });
   const whole = await paper(), sheets = await pages('all');
-  ok(await page.evaluate(() => window.__printed) === 1 && whole.sections.length === all && whole.h2 === all && /^ItemLogistics - User Guide - v\S+$/.test(whole.title) && !whole.other.length && whole.wide <= 0 && sheets >= chapters && sheets < 90,
-    'the whole guide on paper: every section, name and version, no button', { ...whole, sections: whole.sections.length, all, sheets });
+  ok(await page.evaluate(() => window.__printed) === 1 && whole.sections.length === all && whole.h2 === all && /^ItemLogistics - User Guide - v\S+$/.test(whole.title) && !whole.other.length && !whole.cut.length && whole.wide <= 0 && sheets >= chapters && sheets < 90,
+    'the whole guide on paper: every section, name and version, no button, no table cut off', { ...whole, sections: whole.sections.length, all, sheets });
   // Every chapter but the first asks for a new sheet, and gets it: without that the same text needs fewer
   const breaks = await page.locator('.guide-chapter').evaluateAll(all => all.map(e => getComputedStyle(e).breakBefore));
   const unbroken = await page.addStyleTag({ content: '.guide-chapter.guide-chapter.guide-chapter { break-before: auto !important; }' }), run = await pages('unbroken');
@@ -120,8 +121,13 @@ for (const [name, options] of [['390', phone], ['820', { ...phone, viewport: { w
     // What is used with a finger, without the links in the text
     small: matchMedia('(pointer: coarse)').matches ? [...document.querySelectorAll('main :is(.btn, select)')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map(e => e.className) : [],
     tiny: [...document.querySelectorAll('main *')].filter(e => e.checkVisibility() && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12.5).map(e => e.outerHTML.slice(0, 60)),
+    // What is set as code is on one line in a table, a date with its hyphens too; a table wider than its box has the shade that says so, under cells that let it through
+    broken: [...document.querySelectorAll('.guide-body td code')].filter(e => e.getClientRects().length > 1).map(e => e.textContent),
+    scrolled: [...document.querySelectorAll('.guide-body .table-responsive')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.closest('section').id),
+    unsaid: [...document.querySelectorAll('.guide-body .table-responsive')].filter(e => !/local.*scroll/.test(getComputedStyle(e).backgroundAttachment) || getComputedStyle(e.querySelector('tbody td')).backgroundColor !== 'rgba(0, 0, 0, 0)').length,
     select: document.getElementById('guide-select').checkVisibility(), list: document.querySelector('.guide-list').checkVisibility() }));
   ok(!r.wide.length && !r.small.length && !r.tiny.length && r.theme === colorScheme && r.select === (name !== '1360') && r.list === (name === '1360'), `${name} px, ${colorScheme}: as wide as the screen, 44 px for a finger, no tiny letters`, r);
+  ok(!r.broken.length && !r.unsaid && (name !== '390' || ['roles', 'modules', 'csv'].every(id => r.scrolled.includes(id))), `${name} px, ${colorScheme}: no word of a table is broken, a wide one says that it scrolls`, { broken: r.broken, scrolled: r.scrolled, unsaid: r.unsaid });
   await page.screenshot({ path: `${out}guide-${name}-${colorScheme}.png` });
   await browser.close();
 }

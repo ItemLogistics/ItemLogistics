@@ -9,11 +9,11 @@ export const items: ChapterText<'items'> = {
         body: (g) => html`
 <p>Jeder Artikel hat eine Art. Danach richtet sich, ob er zurückkommt oder verbraucht wird.</p>
 ${g.table(['Art', 'Wofür', 'Schaltflächen'], [
-    [g.w('Reusable'), 'Dinge, die ausgegeben werden und zurückkommen, etwa Laptops, Werkzeuge und Schlüssel', html`${g.w('Check Out')}, ${g.w('Check In')}, ${g.w('Mark Lost')}`],
+    [g.w('Reusable'), 'Dinge, die ausgeliehen werden und zurückkommen, etwa Laptops, Werkzeuge und Schlüssel', html`${g.w('Check Out')}, ${g.w('Check In')}, ${g.w('Mark Lost')}`],
     [g.w('Consumable'), 'Material, das verbraucht wird, etwa Batterien, Kabelbinder und Putzmittel', html`${g.w('Consume stock')}, ${g.w('Refill')}`],
 ])}
-<p>Bei einem Mehrwegartikel steht unter ${g.w('Available')}, was gerade ausgegeben werden kann. Stücke, die ausgeliehen, ${g.see('check-places', 'in Prüfung')}, verloren oder ${g.see('maintenance', 'in Wartung')} sind, zählen nicht mit. Ein Verbrauchsartikel hat nur eine Zahl, ${g.w('In Stock')}.</p>
-<p>Die dritte Art ist das ${g.w('Kit')}. Es fasst mehrere Artikel zusammen, die dann in einem Schritt ausgegeben werden. Es steht zur Wahl, solange das Modul ${g.w('Kits & Bundles')} eingeschaltet ist, siehe ${g.see('kits')}.</p>
+<p>Bei einem Mehrwegartikel steht unter ${g.w('Available')}, was gerade ausgeliehen werden kann. Stücke, die ausgeliehen, ${g.see('check-places', 'in Prüfung')}, verloren oder ${g.see('maintenance', 'in Wartung')} sind, zählen nicht mit. Ein Verbrauchsartikel hat nur eine Zahl, ${g.w('In Stock')}.</p>
+<p>Die dritte Art ist das ${g.w('Kit')}. Es fasst mehrere Artikel zusammen, die dann in einem Schritt ausgeliehen werden. Es steht zur Wahl, solange das Modul ${g.w('Kits & Bundles')} eingeschaltet ist, siehe ${g.see('kits')}.</p>
 
 ${g.part('changing-type', 'Die Artikelart ändern')}
 <p>Administratoren und Manager können aus einem Mehrwegartikel einen Verbrauchsartikel machen und umgekehrt.</p>
@@ -126,7 +126,7 @@ ${g.part(null, 'Eine Nummer korrigieren oder entfernen')}
 <p>Wird dieselbe Nummer später wieder eingetragen, ist das Stück mit seinem Verlauf zurück.</p>
 
 ${g.part(null, 'Mit einem einzelnen Stück arbeiten')}
-<p>Statt der SKU die Seriennummer scannen. Das geht im Feld oben, im Scan-Fenster, auf dem ${g.see('terminal', g.w('Terminal'))} und unter ${g.see('scan-several')}. Die Karte des Stücks zeigt, wo es ist, wer es hat und seinen ${g.w('Checkout History')}. Dort lässt es sich ausleihen und zurückgeben. Nach der Seriennummer ein Etikett scannen und auf die Schaltfläche klicken: So bekommt das Stück einen ${g.see('location-labels', 'eigenen Lagerort')} oder kommt ${g.see('check-places', 'in Prüfung')}. Administratoren und Manager können es auch als verloren oder gefunden melden.</p>
+<p>Statt der SKU die Seriennummer scannen. Das geht im Feld oben, im Scan-Fenster, am ${g.see('terminal', g.w('Terminal'))} und unter ${g.see('scan-several')}. Die Karte des Stücks zeigt, wo es ist, wer es hat und seinen ${g.w('Checkout History')}. Dort lässt es sich ausleihen und zurückgeben. Nach der Seriennummer ein Etikett scannen und auf die Schaltfläche klicken: So bekommt das Stück einen ${g.see('location-labels', 'eigenen Lagerort')} oder kommt ${g.see('check-places', 'in Prüfung')}. Administratoren und Manager können es auch als verloren oder gefunden melden.</p>
 <p>Im geöffneten Artikel stehen alle Seriennummern mit ihrem Zustand. ${g.w('Check Out')} neben einem freien Stück übernimmt es in das Formular.</p>
 <p>Hat jedes Stück auf Lager eine Nummer, reicht die SKU zum Ausleihen nicht. Dann die Seriennummer scannen oder aus der Liste wählen.</p>
 <p>Wurde ein Stück ohne Nummer verloren, können Administratoren und Manager später angeben, welches es war. Den Artikel öffnen, das Stück unter ${g.w('Which piece is it?')} wählen und auf ${g.w('Save')} klicken.</p>`,

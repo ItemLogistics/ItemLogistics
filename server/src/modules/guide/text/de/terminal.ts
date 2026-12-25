@@ -12,7 +12,7 @@ export const terminal: ChapterText<'terminal'> = {
 ${g.part(null, 'Öffnen')}
 <ul>
     <li><strong>Administratoren und Manager</strong> tippen oben rechts auf das Tablet-Symbol. Auf dem Handy steht es unter ${g.path('Menu', 'Terminal')}.</li>
-    <li><strong>Alle Mitarbeiter</strong> öffnen die Adresse mit <code>/terminal</code> am Ende, zum Beispiel <code>http://&lt;IP-des-Servers&gt;:5050/terminal</code>. Auf einem festen Gerät die Seite ${g.see('phone-app', 'als App')} installieren oder als Lesezeichen speichern.</li>
+    <li><strong>Benutzer mit der Rolle Mitarbeiter</strong> öffnen die Adresse mit <code>/terminal</code> am Ende, zum Beispiel <code>http://&lt;IP-des-Servers&gt;:5050/terminal</code>. Auf einem festen Gerät die Seite ${g.see('phone-app', 'als App')} installieren oder als Lesezeichen speichern.</li>
 </ul>
 <p>Wer sich dort anmeldet, bleibt am Terminal. Die rote Schaltfläche mit dem Pfeil oben rechts heißt ${g.w('Log out')}. Danach kann sich die nächste Person anmelden. Die Schaltfläche mit dem Haus, ${g.w('Go to main app')}, führt zu den anderen Seiten.</p>
 
@@ -49,7 +49,7 @@ ${g.part(null, 'Artikel umlagern')}
 </ul>
 
 ${g.part(null, 'Was Mitarbeiter dürfen')}
-<p>${g.w('Staff')} ist die Rolle für alle, die nur ausgeben und zurücknehmen. Mitarbeiter können ausleihen, zurückgeben, verbrauchen, umlagern und Artikel in Prüfung geben. Auffüllen, Artikel ändern sowie Berichte und Einstellungen öffnen können sie nicht. Ein Administrator wählt die Rolle unter ${g.path('Settings', 'Users', 'Add User')}. Alle Rollen im Vergleich stehen unter ${g.see('roles')}.</p>`,
+<p>${g.w('Staff')} ist die Rolle für alle, die nur ausleihen und zurücknehmen. Mitarbeiter können ausleihen, zurückgeben, verbrauchen, umlagern und Artikel in Prüfung geben. Auffüllen, Artikel ändern sowie Berichte und Einstellungen öffnen können sie nicht. Ein Administrator wählt die Rolle unter ${g.path('Settings', 'Users', 'Add User')}. Alle Rollen im Vergleich stehen unter ${g.see('roles')}.</p>`,
     },
     'scan-several': {
         title: 'Mehrere Artikel scannen',
@@ -58,7 +58,7 @@ ${g.part(null, 'Was Mitarbeiter dürfen')}
 
 ${g.part(null, 'Kurz gesagt')}
 ${g.steps([
-    html`Auf ${g.w('Scan several')} tippen. Die Schaltfläche gibt es am ${g.see('terminal', g.w('Terminal'))}, im Feld oben auf jeder Seite und im Scanfenster. Auf dem Handy oder einem kleinen Tablet zuerst unten auf ${g.w('Scan')} tippen.`,
+    html`Auf ${g.w('Scan several')} tippen. Die Schaltfläche gibt es am ${g.see('terminal', g.w('Terminal'))}, im Feld oben auf jeder Seite und im Scan-Fenster. Auf dem Handy oder einem kleinen Tablet zuerst unten auf ${g.w('Scan')} tippen.`,
     'Die Artikel nacheinander scannen.',
     html`Unter ${g.w('Where to')} angeben, wohin sie gehen: ein Regal scannen oder eintragen, wer sie bekommt. Bei einer Rückgabe leer lassen.`,
     'Die große Schaltfläche lesen. Dort steht, was gebucht wird. Dann darauf tippen.',
@@ -74,7 +74,7 @@ ${g.part(null, 'Die Liste füllen')}
     <li>Jedes Stück mit Seriennummer steht nur einmal in der Liste.</li>
     <li>Eine Liste hat höchstens 200 Zeilen.</li>
 </ul>
-<p><strong>Mit der Kamera:</strong> Das Bild bleibt an, bis die Kamera gestoppt wird. Am Terminal auf die rote Schaltfläche in der Ecke des Bildes tippen (${g.w('Stop camera')}). Im Scanfenster auf ${g.w('Stop')} tippen. Ein Etikett zählt einmal, solange es im Bild ist. Für ein weiteres Stück das Etikett kurz aus dem Bild nehmen und wieder zeigen.</p>
+<p><strong>Mit der Kamera:</strong> Das Bild bleibt an, bis die Kamera gestoppt wird. Am Terminal auf die rote Schaltfläche in der Ecke des Bildes tippen (${g.w('Stop camera')}). Im Scan-Fenster auf ${g.w('Stop')} tippen. Ein Etikett zählt einmal, solange es im Bild ist. Für ein weiteres Stück das Etikett kurz aus dem Bild nehmen und wieder zeigen.</p>
 <p><strong>Mit einem Barcodescanner:</strong> Einfach scannen, egal wo der Cursor steht. Ist die Liste vollständig, bucht <kbd>Enter</kbd> im leeren Suchfeld.</p>
 
 ${g.part(null, 'Angeben, wohin die Artikel gehen')}
@@ -84,7 +84,7 @@ ${g.table([g.w('Where to'), 'Was passiert'], [
     [html`Das Etikett für ${g.see('check-places', 'einen Prüfplatz')}`, 'Die Artikel gehen in Prüfung'],
     ['Nichts', 'Ausgeliehenes wird zurückgegeben. Artikel in Prüfung werden freigegeben'],
 ])}
-<p>Eine ${g.see('job-numbers', 'Nummer für den Auftrag')} gilt für die ganze Liste. Das Kreuz neben einem Regal entfernt es.</p>
+<p>Eine ${g.see('job-numbers', g.w('Job number'))} gilt für die ganze Liste. Das Kreuz neben einem Regal entfernt es.</p>
 <p>Die Kamera ersetzt nie ein Regal oder einen Kunden, der schon eingetragen ist. Zuerst entfernen, dann neu scannen.</p>
 <p>Nach 10 Minuten ohne Scan muss der Kunde neu gewählt werden. Bis dahin wird die Liste nicht gebucht.</p>
 

@@ -106,7 +106,8 @@ search without a hit that offers a new item of that name, the columns that fit b
 phone, paper with every row and all ten columns, and a viewer without a button that changes something.
 `t-guide` checks the user guide (#200): `/UserGuide#phone-app` shows that section at the top in both languages, the other language keeps the
 section, also after the way up to its link, and leaves the app as it is, the contents mark what is in view, on a phone on its side too, the select of a phone, a scan while nothing has
-the cursor, the buttons to copy and to print, the guide and one section as PDF, and no sideways scrolling at 390, 820 and 1360 px. The PDFs
+the cursor, the buttons to copy and to print, the guide and one section as PDF, no sideways scrolling at 390, 820 and 1360 px, no word of a table broken
+and a sign on a wide table that it scrolls. The PDFs
 and a picture of each size are in `.data/out-<port>/`.
 `t-today` checks the overview (#199, #197): a return with and without a note, a double click that books once, a row somebody else has
 booked, a lost connection, the release from check, "Refill" and "Send Out" into the item's window, the arrow keys, a kit with two members

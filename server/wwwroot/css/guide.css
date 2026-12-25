@@ -31,7 +31,6 @@
 .guide-body li { margin-bottom: 5px; }
 .guide-body li::marker { color: var(--il-mute); }
 .guide-body ol > li::marker { font-weight: 650; }
-.guide-foreign { font-size: 13.5px; font-style: italic; color: var(--il-mute); }
 
 /* The name of a button, field or page as the app writes it; a word of a file; a key */
 .il-word { font-weight: 650; }
@@ -43,9 +42,19 @@
 .guide-body .il-note > .bi { line-height: 1.6; color: var(--il-accent); }
 .guide-body .il-note-alarm > .bi { color: var(--il-bad); }
 
-/* A wide table and long commands scroll in their own box. relative: with what only screen readers read (visually-hidden), or it widens the page */
-.guide-body .table-responsive { position: relative; margin-bottom: 14px; border: 1px solid var(--il-line); border-radius: 8px; }
-.guide-body .table { margin: 0; font-size: 14px; line-height: 1.5; }
+/* A wide table and long commands scroll in their own box. relative: with what only screen readers read (visually-hidden), or it widens the page.
+   A shade at the side of the box says that the table goes on there. It stays with the box; the two covers in front of it move with the
+   table and hide it at the end. The cells let it through */
+.guide-body .table-responsive {
+    position: relative; margin-bottom: 14px; border: 1px solid var(--il-line); border-radius: 8px;
+    background: linear-gradient(to right, var(--il-sheet) 50%, transparent) left / 40px 100% no-repeat local,
+        linear-gradient(to left, var(--il-sheet) 50%, transparent) right / 40px 100% no-repeat local,
+        linear-gradient(to right, var(--il-edge), transparent) left / 10px 100% no-repeat scroll,
+        linear-gradient(to left, var(--il-edge), transparent) right / 10px 100% no-repeat scroll;
+}
+.guide-body .table { --bs-table-bg: transparent; margin: 0; font-size: 14px; line-height: 1.5; }
+/* A word of a file or a command makes its column wide enough for it, instead of breaking in the middle or at a hyphen */
+.guide-body .table td code { white-space: nowrap; }
 .guide-body .table > * > tr > * { min-width: 9ch; padding: 8px 12px; }
 .guide-body .table thead > tr > * { background: var(--il-sunk); font-weight: 650; vertical-align: bottom; }
 .guide-body .table tbody > tr:last-child > * { border-bottom: 0; }
@@ -91,7 +100,7 @@
     .guide-chapter-title, #guide-text .il-grp, .guide-body h3 { break-after: avoid; }
     .guide-body tr, .guide-body .il-note, .guide-code { break-inside: avoid; }
     .guide-body .il-note, .guide-code { border: 1px solid var(--il-line); }
-    .guide-body .table-responsive { border: 0; }
+    .guide-body .table-responsive { border: 0; background: none; }
     .guide-body .table { font-size: 9pt; }
     .guide-body .table > * > tr > * { min-width: 0; padding: 4px 6px; }
     .guide-code pre { overflow: visible; font-size: 9pt; white-space: pre-wrap; }

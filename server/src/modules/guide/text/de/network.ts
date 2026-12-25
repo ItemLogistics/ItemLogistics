@@ -10,7 +10,7 @@ export const network: ChapterText<'network'> = {
 <p>Jedes Gerät im selben Netz öffnet die App im Browser unter <code>http://&lt;Server&gt;:5050</code>. Für <code>&lt;Server&gt;</code> den Namen oder die IP-Adresse des Servers einsetzen.</p>
 <p>Zwei Dinge brauchen eine Adresse, die mit <code>https://</code> beginnt:</p>
 <ul>
-    <li>Telefone und Tablets öffnen nur dort die Kamera und installieren nur dort die App.</li>
+    <li>Handys und Tablets öffnen nur dort die Kamera und installieren nur dort die App.</li>
     <li>Von außen, über das Internet, sollte die App nur so erreichbar sein. Port 5050 nie für das Internet öffnen: Passwörter würden unverschlüsselt übertragen.</li>
 </ul>
 <p>${g.see('custom-https')} beschreibt die Wege zu einer solchen Adresse. Danach die Adresse als ${g.w('Public Base URL')} unter ${g.path('Settings', 'General')} eintragen, damit die Links in E-Mails dorthin führen.</p>
@@ -41,7 +41,7 @@ sudo mount /dev/sdX1 /media/usb
 # schreibt ca.crt auf den Stick
 sudo itemlogistics-cert export-ca /media/usb
 sudo umount /media/usb`)}
-<p>Danach die Datei <code>ca.crt</code> einmal auf jedem Telefon, Tablet und Computer installieren. Bis dahin warnt der Browser. Sein Zertifikat erneuert der Server nachts von selbst.</p>
+<p>Danach die Datei <code>ca.crt</code> einmal auf jedem Handy, Tablet und Computer installieren. Bis dahin warnt der Browser. Sein Zertifikat erneuert der Server nachts von selbst.</p>
 <p>Wie <code>ca.crt</code> auf die verschiedenen Geräte kommt, steht in <code>docs/https-local-ca.de.md</code>. Diese Datei liegt nicht auf dem Server, sondern auf der Projektseite, von der das Paket stammt. Darin stehen auch der Umzug auf einen anderen Server und der Weg mit einem Zertifikat der Firma.</p>
 
 ${g.part(null, "Automatisches Zertifikat von Let's Encrypt")}
@@ -120,7 +120,7 @@ ${g.table(['Funktion', 'Verbindung mit', 'Schalter unter'], [
 ${g.note(html`Auf einem Server ohne Internet ${g.w('Online Product Lookup')} ausschalten und ${g.w('Safety Data Sheets')} ausgeschaltet lassen. Sonst dauert jedes Nachschlagen bis zu 10 Sekunden, bevor es aufgibt.`)}
 
 ${g.part(null, 'Wenn die App nur bestimmte Netze erreichen darf')}
-<p>Das Installationsprogramm fragt nach den Netzen der Computer und Telefone. Die App erreicht dann nur diesen Server und diese Netze und ist nur von dort erreichbar. Alles im Internet ist für sie gesperrt, auch <code>ntfy.sh</code>, das Nachschlagen und Let's Encrypt.</p>
+<p>Das Installationsprogramm fragt nach den Netzen der Computer und Handys. Die App erreicht dann nur diesen Server und diese Netze und ist nur von dort erreichbar. Alles im Internet ist für sie gesperrt, auch <code>ntfy.sh</code>, das Nachschlagen und Let's Encrypt.</p>
 <p>Sollen Geräte aus einem neuen Netz die App verwenden, diesen Befehl auf dem Server ausführen. Alle Netze nennen, auch die bisherigen:</p>
 ${g.code('sudo sh /opt/itemlogistics/current/system/install.sh --lan "192.168.10.0/24 10.20.0.0/16"')}
 <p>Braucht die App das Internet, die Einschränkung aufheben:</p>

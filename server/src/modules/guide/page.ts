@@ -11,7 +11,7 @@ import { APP_NAME } from '../../pages/brand.ts';
 import { pageContext, type PageContext, type PageDeps } from '../../pages/context.ts';
 import { markPage } from '../../pages/error-page.ts';
 import { tokenHeaders } from '../../pages/headers.ts';
-import { attrs, html, join, pageResponse, type Html } from '../../pages/html.ts';
+import { html, join, pageResponse, type Html } from '../../pages/html.ts';
 import { layout } from '../../pages/layout/index.ts';
 import { LANGUAGE_NAMES } from '../../pages/layout/nav.ts';
 import { pageTexts, type PageTexts } from '../../pages/texts.ts';
@@ -39,16 +39,13 @@ interface Section {
 interface Chapter {
     readonly key: string;
     readonly title: string;
-    /** Not in the language of the guide yet, so it is in English */
-    readonly foreign: boolean;
     readonly sections: readonly Section[];
 }
 
 function chaptersOf(lang: GuideLanguage): { readonly chapters: readonly Chapter[]; readonly titles: ReadonlyMap<string, string> } {
-    const written: { readonly [K in keyof GuideText]: GuideText[K] | null } = lang === 'en' ? en : de;
-    const text = Object.fromEntries(CHAPTERS.map(({ key }) => [key, written[key] ?? en[key]])) as unknown as GuideText;
+    const text: GuideText = { en, de }[lang];
     const chapters = CHAPTERS.map(({ key, sections }) => ({
-        key, title: text[key].title, foreign: written[key] === null,
+        key, title: text[key].title,
         sections: sections.map(({ id, icon, modules = [] }) => ({ id, icon, modules, text: (text[key] as unknown as Readonly<Record<string, SectionText>>)[id]! })),
     }));
     return { chapters, titles: titlesOf(text) };
@@ -57,8 +54,6 @@ const GUIDES = { en: chaptersOf('en'), de: chaptersOf('de') };
 
 /** The first module of a section that is off. */
 const offModule = (ctx: PageContext, { modules }: Section): string | undefined => modules.find((key) => ctx.modules[key] === false);
-/** The language of a part that is not in the one around it. */
-const inEnglish = (chapter: Chapter): Html => attrs({ lang: chapter.foreign ? 'en' : null });
 
 /** The contents: a list beside the text, up to 899px a select above it. guide.js marks the section in view. */
 function contents(ctx: PageContext, chapters: readonly Chapter[], { t, lang }: PageTexts): Html {
@@ -66,13 +61,13 @@ function contents(ctx: PageContext, chapters: readonly Chapter[], { t, lang }: P
     return html`
 <nav id="guide-contents" class="page-sidenav il-side no-print" aria-label="${t('Contents')}" lang="${lang}">
     <select id="guide-select" class="form-select page-sidenav-select" aria-label="${t('Go to a section')}">${join(chapters.map((chapter) => html`
-        <optgroup label="${chapter.title}"${inEnglish(chapter)}>${join(chapter.sections.map((section) => html`
+        <optgroup label="${chapter.title}">${join(chapter.sections.map((section) => html`
             <option value="${section.id}">${section.text.title}${off(section) ? ` (${t('Disabled')})` : ''}</option>`))}
         </optgroup>`))}
     </select>
     <div class="guide-list">${join(chapters.map((chapter) => html`
-        <div class="page-sidenav-section"${inEnglish(chapter)}>${chapter.title}</div>${join(chapter.sections.map((section) => html`
-        <a href="#${section.id}" class="nav-link il-line"><i class="bi ${section.icon}" aria-hidden="true"></i><span><span${inEnglish(chapter)}>${section.text.title}</span>${
+        <div class="page-sidenav-section">${chapter.title}</div>${join(chapter.sections.map((section) => html`
+        <a href="#${section.id}" class="nav-link il-line"><i class="bi ${section.icon}" aria-hidden="true"></i><span>${section.text.title}${
             off(section) ? html` <small>${t('Disabled')}</small>` : ''}</span></a>`))}`))}
     </div>
 </nav>`;
@@ -81,14 +76,13 @@ function contents(ctx: PageContext, chapters: readonly Chapter[], { t, lang }: P
 export function userGuideBody(ctx: PageContext, lang: GuideLanguage, texts: PageTexts, version: string): Html {
     const { t } = texts, { chapters, titles } = GUIDES[lang], other = OTHER[lang];
     const g = guideParts(texts, ctx.modules, titles);
-    const section = (chapter: Chapter, one: Section): Html => {
-        const off = offModule(ctx, one), own = attrs({ lang: chapter.foreign ? lang : null });
+    const section = (one: Section): Html => {
+        const off = offModule(ctx, one);
         return html`
-    <section id="${one.id}" class="il-sheet"${inEnglish(chapter)}>
+    <section id="${one.id}" class="il-sheet">
         <div class="il-grp"><i class="bi ${one.icon}" aria-hidden="true"></i><h2>${one.text.title}</h2>
-            <button type="button" class="btn il-btn il-btn-quiet il-btn-sq guide-print no-print" title="${t('Print this section')}" aria-label="${t('Print this section')}"${own}><i class="bi bi-printer" aria-hidden="true"></i></button></div>
-        <div class="guide-body">${off === undefined ? '' : html`<div${own}>${g.moduleOff(off)}</div>`}${
-            chapter.foreign ? html`<p class="guide-foreign"${own}>${t('This section is not translated yet.')}</p>` : ''}${one.text.body(g)}
+            <button type="button" class="btn il-btn il-btn-quiet il-btn-sq guide-print no-print" title="${t('Print this section')}" aria-label="${t('Print this section')}"><i class="bi bi-printer" aria-hidden="true"></i></button></div>
+        <div class="guide-body">${off === undefined ? '' : g.moduleOff(off)}${one.text.body(g)}
         </div>
     </section>`;
     };
@@ -105,7 +99,7 @@ export function userGuideBody(ctx: PageContext, lang: GuideLanguage, texts: Page
     </div>
     <p class="guide-lead">${LEAD[lang]}</p>${join(chapters.map((chapter) => html`
     <div class="guide-chapter" role="group" aria-labelledby="guide-chapter-${chapter.key}">
-    <p id="guide-chapter-${chapter.key}" class="guide-chapter-title"${inEnglish(chapter)}>${chapter.title}</p>${join(chapter.sections.map((one) => section(chapter, one)))}
+    <p id="guide-chapter-${chapter.key}" class="guide-chapter-title">${chapter.title}</p>${join(chapter.sections.map(section))}
     </div>`))}
 </article>
 </div>

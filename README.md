@@ -55,7 +55,7 @@ The pictures show made-up demo data.
 - Barcode scanning with the camera (UPC, EAN, Code 128, Code 39, QR, and Data Matrix where the browser reads it), a USB or Bluetooth scanner, or a typed SKU.
 - Scan several items in a row, then check them out, return or move them in one step.
 - Labels as barcodes or QR codes, on A4 sheets or a label printer (203 or 300 dpi), in the size you enter.
-- CSV import of items and clients (commas; items also semicolons), CSV export. A sample file: [samples/fallout-inventory.csv](samples/fallout-inventory.csv).
+- CSV import of items and clients (commas or semicolons), CSV export. A sample file: [samples/fallout-inventory.csv](samples/fallout-inventory.csv).
 - Reports: stock levels, checked out, lost items, take inventory, reconciliation, expiry, barcode sheet, activity log.
 
 **People and devices**
@@ -66,7 +66,7 @@ The pictures show made-up demo data.
 - Push notifications through an [ntfy](https://ntfy.sh) server, your own or ntfy.sh.
 - Emails about checkouts, returns, losses, low stock and sign-ins, and a daily or weekly summary, through your own mail
   server. An admin picks the roles that get them; everyone can turn off single ones under My Account.
-- English and German. A user guide is built in at `/UserGuide`.
+- English and German. A user guide in both languages is built in at `/UserGuide`.
 
 **Without internet.** Settings > General has a card "Connections to the internet". It shows everything that would
 leave the network and whether it is on, with switches for map links and the update check and a link to where each other
@@ -75,7 +75,8 @@ Sheets off. Their screens there also switch each lookup service alone.
 
 ### Modules
 
-Off until an admin turns them on under Settings > Modules, except Online Product Lookup, Reports and Labels.
+Off until an admin turns them on under Settings > Modules, except Online Product Lookup, Reports, Labels and
+Full-text search.
 
 | Module | What it adds | Needs internet |
 |---|---|---|
@@ -92,6 +93,7 @@ Off until an admin turns them on under Settings > Modules, except Online Product
 | Online Product Lookup | fills in product data after a scan (Open Library, UPC Item DB, Open Food Facts); **on by default** | yes |
 | Reports | the Reports page with printing and CSV files, and the list of kits waiting to be reconciled; **on by default** | |
 | Labels | the Barcode Sheet: labels for items and locations as barcodes or QR codes, on A4 or a label printer. It is a tab of the Reports page, so it needs Reports; **on by default** | |
+| Full-text search | finds items by several words in any order, by parts of words and without umlauts, and shows similar words when nothing is found; **on by default** | |
 
 ## Get started
 

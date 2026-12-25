@@ -48,7 +48,7 @@ ${g.table(['What', 'Admin', 'Manager', 'Staff', 'Viewer'], [
     ['See clients and save their checkouts as a file', g.yes, g.yes, g.yes, g.yes],
     ['Check out, return and consume', g.yes, g.yes, g.yes, g.no],
     ['Hand out kits and take them back', g.yes, g.yes, g.yes, g.no],
-    ['Send items out for service and take them back', g.yes, g.yes, g.yes, g.no],
+    ['Send items out for service and take them back', g.yes, g.yes, g.no, g.no],
     ['Move items and boxes by scanning, use check places', g.yes, g.yes, g.yes, g.no],
     ['Work on the Terminal', g.yes, g.yes, g.yes, g.no],
     ['Add a client during a checkout', g.yes, g.yes, g.yes, g.no],
@@ -69,7 +69,7 @@ ${g.table(['What', 'Admin', 'Manager', 'Staff', 'Viewer'], [
     ['Set up the public view and choose its items', g.yes, g.no, g.no, g.no],
     ['Back up and restore the database', g.yes, g.no, g.no, g.no],
 ])}
-<p>The link to the ${g.see('terminal', g.w('Terminal'))} is shown to Admins and Managers only. Staff open it with the address <code>/Terminal</code> behind the address of the app.</p>`,
+<p>The link to the ${g.see('terminal', g.w('Terminal'))} is shown to Admins and Managers only. Staff open it with the address <code>/terminal</code> behind the address of the app.</p>`,
     },
     'public-view': {
         title: 'Public View',

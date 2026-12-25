@@ -8,8 +8,8 @@ import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.
 import { dbAccess } from '../src/lib/db-access.ts';
 import { userGuidePage, withoutLang } from '../src/modules/guide/page.ts';
 import { CHAPTERS } from '../src/modules/guide/sections.ts';
-import { de, en, LEAD } from '../src/modules/guide/text/index.ts';
-import { sectionsOf, titlesOf } from '../src/modules/guide/parts.ts';
+import { en, LEAD } from '../src/modules/guide/text/index.ts';
+import { titlesOf } from '../src/modules/guide/parts.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import type { Assets } from '../src/pages/assets.ts';
@@ -25,7 +25,6 @@ const KEY = 'pages-test-'.padEnd(43, 'k');
 const ROLES = ['Admin', 'Manager', 'Staff', 'Viewer'];
 const SECTIONS = CHAPTERS.flatMap(({ key, sections }) => sections.map((section) => ({ ...section, key })));
 const PLACES = [...titlesOf(en).keys()];
-const untranslated = CHAPTERS.filter(({ key }) => de[key] === null).flatMap(({ sections }) => sections.map(({ id }) => id));
 
 const page = (options: ContextOptions = {}, asked?: string): string => userGuidePage(context({ user: {}, ...options }), { texts, version: '1.2.3' }, asked).toString();
 const articleOf = (whole: string): string => /<article id="guide-text"[\s\S]*?<\/article>/.exec(whole)![0];
@@ -77,22 +76,10 @@ test('it opens in the language of the app; ?lang= changes the guide only, and an
     assert.match(sectionOf(page({ lang: 'en' }, 'de'), 'checkout'), /<b class="il-word">Ausleihen<\/b>/);
 });
 
-test('a section without a German text is the English one, marked as English, with a note in German', () => {
-    const whole = page({ lang: 'de', modules: allOn() });
-    for (const { id } of SECTIONS) {
-        const section = sectionOf(whole, id), waiting = untranslated.includes(id);
-        assert.equal(/^<section [^>]*lang="en"/.test(section), waiting, id);
-        assert.equal(section.includes('<p class="guide-foreign" lang="de">Dieser Abschnitt ist noch nicht übersetzt.</p>'), waiting, id);
-    }
-    assert.doesNotMatch(page({ lang: 'en' }), /guide-foreign|<section [^>]*lang=/);
-    const titles = new Map(sectionsOf(en).map(({ id, text }) => [id, text.title]));
-    for (const id of untranslated) assert.ok(sectionOf(whole, id).includes(`<h2>${titles.get(id)!.replaceAll('&', '&amp;')}</h2>`), id);
-});
-
 test('a module that is off: its sections stay, with a note first and a mark in the contents, and no other one has it', () => {
     const marked = (whole: string): string[] => SECTIONS.map(({ id }) => id).filter((id) => new RegExp(`<a href="#${id}"(?:(?!</a>)[\\s\\S])*<small>Disabled</small>`).test(contentsOf(whole)));
     const chosen = (whole: string): string[] => [...contentsOf(whole).matchAll(/<option value="([^"]+)">[^<]*\(Disabled\)<\/option>/g)].map(([, id]) => id!);
-    const noted = (whole: string): string[] => SECTIONS.map(({ id }) => id).filter((id) => /<div class="guide-body"><div><div class="il-note">/.test(sectionOf(whole, id)));
+    const noted = (whole: string): string[] => SECTIONS.map(({ id }) => id).filter((id) => /<div class="guide-body"><div class="il-note">/.test(sectionOf(whole, id)));
     assert.deepEqual([marked(page()), chosen(page()), noted(page())], [[], [], []]);
     for (const { key, name } of MODULES) {
         const whole = page({ modules: allOn(key) }), want = SECTIONS.filter(({ modules = [] }) => (modules as readonly string[]).includes(key)).map(({ id }) => id);

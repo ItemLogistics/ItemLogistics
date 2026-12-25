@@ -26,7 +26,7 @@ ${g.part(null, 'Die vier Zahlen')}
 
 ${g.part(null, 'Neben der Liste')}
 ${g.table(['Liste', 'Was sie zeigt'], [
-    [g.w('Available to Checkout'), html`Mehrwegartikel, die im Regal liegen. Zum Suchen Name, Kategorie oder Lagerort eintippen. ${g.w('Checkout')} öffnet das Scanfenster mit diesem Artikel`],
+    [g.w('Available to Checkout'), html`Mehrwegartikel, die im Regal liegen. Zum Suchen Name, Kategorie oder Lagerort eintippen. ${g.w('Checkout')} öffnet das Scan-Fenster mit diesem Artikel`],
     [g.w('Other checkouts'), 'Was ausgeliehen, aber nicht überfällig ist'],
     [g.w('Lost Items'), 'Was als verloren gemeldet ist, mit der Person, die es zuletzt hatte'],
     [g.w('Recent Activity'), 'Die 10 neuesten Einträge im Protokoll'],
@@ -99,10 +99,10 @@ ${g.part(null, 'Was durchsucht wird')}
 <p>Name, SKU, Lagerort, Beschreibung, Kategorie und Schlagwörter werden immer durchsucht. Den Rest stellt ein Administrator unter ${g.path('Settings', 'Modules', 'Full-text search', 'Configure')} ein:</p>
 ${g.table(['Schalter', 'Was er durchsucht', 'Am Anfang'], [
     [g.w('Product data'), html`Hersteller, Name und Beschreibung aus den ${g.see('product-lookup', 'nachgeschlagenen Produktdaten')}`, 'an'],
-    [g.w('Hazardous materials'), html`Chemische Bezeichnung und CAS-Nummer aus den ${g.see('safety-data-sheets', 'Gefahrstoffangaben')}`, 'an'],
+    [g.w('Hazardous materials'), html`Chemische Bezeichnung und CAS-Nummer aus den ${g.see('safety-data-sheets', 'Sicherheitsdaten')}`, 'an'],
     [g.w('Serial numbers'), html`${g.see('serial-numbers', 'Nummern einzelner Stücke')}`, 'an'],
     [g.w('Current checkouts'), 'Wer den Artikel jetzt hat, Auftragsnummer und Notiz', 'an'],
-    [g.w('Closed checkouts'), 'Dasselbe für Zurückgegebenes und Ausgebuchtes', 'aus'],
+    [g.w('Closed checkouts'), 'Dasselbe für Zurückgegebenes und Abgeschriebenes', 'aus'],
     [g.w('Activity log'), 'Einträge im Protokoll, für alle, die Berichte öffnen dürfen', 'aus'],
     [g.w('Similar words when nothing is found'), 'Artikel mit ähnlichen Wörtern, falls etwas falsch getippt ist', 'an'],
 ])}
@@ -110,7 +110,7 @@ ${g.table(['Schalter', 'Was er durchsucht', 'Am Anfang'], [
 <p>Treffer aus abgeschlossenen Ausleihen und aus dem Protokoll stehen in eigenen Gruppen unter den Artikeln.</p>
 
 ${g.part(null, 'Wo sie gilt')}
-<p>Die Volltextsuche gilt im Feld ganz oben auf jeder Seite, im Inventar und im Scanfenster. Das ${g.see('terminal', g.w('Terminal'))} hat eine einfachere Suche. Dort muss der Text genau so im Artikel stehen, in derselben Reihenfolge und mit Umlauten. Ist das Modul ausgeschaltet, gilt das überall.</p>`,
+<p>Die Volltextsuche gilt im Feld ganz oben auf jeder Seite, im Inventar und im Scan-Fenster. Das ${g.see('terminal', g.w('Terminal'))} hat eine einfachere Suche. Dort muss der Text genau so im Artikel stehen, in derselben Reihenfolge und mit Umlauten. Ist das Modul ausgeschaltet, gilt das überall.</p>`,
     },
     'status-badges': {
         title: 'Status',

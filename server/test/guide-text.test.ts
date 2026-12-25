@@ -1,11 +1,11 @@
 // The text of the user guide (#200, modules/guide/text/): each section says the same in both languages, as far as a reader
 // would miss it (its headings, tables, steps, commands, notes, links and the names of buttons), names every button as the app
-// does, and every address people have still leads to its place. A chapter without a German text (null) is only read in English.
+// does, and every address people have still leads to its place.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { guideParts, sectionsOf, titlesOf, type GuideText, type SectionText } from '../src/modules/guide/parts.ts';
+import { guideParts, sectionsOf, titlesOf, type SectionText } from '../src/modules/guide/parts.ts';
 import { CHAPTERS } from '../src/modules/guide/sections.ts';
 import { de, en, LEAD } from '../src/modules/guide/text/index.ts';
 import { MODULES } from '../src/modules/registry.ts';
@@ -28,13 +28,9 @@ const { node, scripts, used } = usedTexts();
 const names = new Set([...used].filter(([, files]) => files.some((file) => !file.startsWith('server/src/modules/guide/') && file !== 'server/src/modules/texts/stored.ts')).map(([text]) => text));
 const german = new Set([...names].map((text) => repositoryTexts().translator('de')(text)));
 const places = new Set([...titlesOf(en).keys()]);
-const translated = CHAPTERS.filter(({ key }) => de[key] !== null);
-/** The German guide as a reader gets it: a chapter without a text is the English one. */
-const guideDe = Object.fromEntries(CHAPTERS.map(({ key }) => [key, de[key] ?? en[key]])) as unknown as GuideText;
-const germanIds = new Set(translated.flatMap(({ sections }) => sections.map(({ id }) => id)));
 const texts = [
     ...sectionsOf(en).map((section) => ({ ...section, lang: 'en' })),
-    ...sectionsOf(guideDe).filter(({ id }) => germanIds.has(id)).map((section) => ({ ...section, lang: 'de' })),
+    ...sectionsOf(de).map((section) => ({ ...section, lang: 'de' })),
 ];
 const each = (check: (section: { readonly id: string; readonly lang: string; readonly text: SectionText }) => readonly string[]): string[] =>
     texts.flatMap((section) => check(section).map((found) => `${section.lang} ${section.id}: ${found}`));
@@ -63,7 +59,7 @@ test('the list of sections: no id twice, its modules and icons exist, its parts 
 });
 
 test('both languages have the same headings, tables, steps, commands, notes, links and names of the app', () => {
-    const texts = new Map(sectionsOf(guideDe).map(({ id, text }) => [id, text]));
+    const texts = new Map(sectionsOf(de).map(({ id, text }) => [id, text]));
     assert.deepEqual(sectionsOf(en).flatMap(({ id, text }) => differences(record(text.body), record(texts.get(id)!.body)).map((found) => `${id}: ${found}`)), []);
 });
 
@@ -81,11 +77,11 @@ test('no text writes by hand what parts.ts writes, nor the name of a button', ()
 
 test('the German text is neutral and short', () => {
     assert.deepEqual(texts.filter(({ lang }) => lang === 'de').flatMap(({ id, text }) => wrongGerman(text.title, record(text.body).markup).map((found) => `${id}: ${found}`)), []);
-    assert.deepEqual([...translated.map(({ key }) => de[key]!.title), LEAD.de].flatMap((title) => wrongGerman(title, '')), []);
+    assert.deepEqual([...CHAPTERS.map(({ key }) => de[key].title), LEAD.de].flatMap((title) => wrongGerman(title, '')), []);
 });
 
 test('each section is whole HTML, with every module on and with all of them off', () => {
-    for (const [lang, guide] of [['en', en], ['de', guideDe]] as const) for (const modules of [allOn(), Object.fromEntries(MODULES.map(({ key }) => [key, false]))]) {
+    for (const [lang, guide] of [['en', en], ['de', de]] as const) for (const modules of [allOn(), Object.fromEntries(MODULES.map(({ key }) => [key, false]))]) {
         const g = guideParts(pageTexts(repositoryTexts(), lang), modules, titlesOf(guide));
         for (const { id, text } of sectionsOf(guide)) assert.equal(brokenHtml(text.body(g).toString()), null, `${lang} ${id}`);
     }
