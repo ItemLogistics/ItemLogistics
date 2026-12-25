@@ -34,6 +34,7 @@ ${g.part(null, 'Sign in')}
         title: 'Use it as an app on the phone or tablet',
         body: (g) => html`
 <p>ItemLogistics can be installed on phones and tablets, without an app store. It then has its own icon and opens without the address bar of the browser. All data stays on your server.</p>
+${g.picture('phone', 'The overview on a phone, with the bar for the pages at the bottom')}
 
 ${g.part(null, 'HTTPS is needed')}
 <p>Phones and tablets install apps and open the camera only from an address that starts with <code>https://</code>. With <code>http://</code> the pages work, but ${g.w('Install as app')} only says what is missing. An admin has two ways to set up HTTPS:</p>

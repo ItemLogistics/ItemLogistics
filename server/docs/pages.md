@@ -53,6 +53,8 @@ changes the guide too, in both languages.
   from the text catalog in the language of the guide, so the guide and the buttons cannot differ. Take the key from the page that shows
   it: "Restock" is an entry of the activity log, the button is "Refill". A word that stands in a file, such as a heading of a CSV
   file, is `g.file('Name')` and is never translated. A link to another section is `g.see('kits')`.
+- **A picture** is `g.picture('overview', '<what it shows>')`. `tests/e2e/guide-pictures.sh` makes all of them, in both languages and themes. Whoever
+  changes how a page in a picture looks runs it again.
 - **A new section** is one line in `sections.ts` (its address, icon and, if it needs them, modules) and its text in both files. Without
   one of the two it does not compile. An address stays as it is: mails and labels hold it.
 - **The German text** is neutral, without "Du" and "Sie", and has at most 25 words in a sentence. The same thing has the same word in every

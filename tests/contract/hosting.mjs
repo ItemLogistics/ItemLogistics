@@ -128,6 +128,7 @@ const staticCases = files => [
         { name: `kind-${kind}`, target: `/${file}`, file }, { name: `kind-${kind}-head`, target: `/${file}`, file, method: 'HEAD' },
     ]),
     { name: 'service-worker', target: '/sw.js', file: 'sw.js' },
+    { name: 'guide-picture', target: '/img/guide/overview-en-light.png?v=abc', file: 'img/guide/overview-en-light.png' },
     { ...CSS, name: 'signed-in', as: ['admin'] }, { ...CSS, name: 'version', target: '/css/site.css?v=abc' },
     ...Object.entries({
         'folder': '/css', 'folder-slash': '/css/', 'root-file-folder': '/lib/', 'unknown': '/css/nope.css', 'other-case-file': '/css/SITE.css',

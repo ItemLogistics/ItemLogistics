@@ -33,6 +33,7 @@ ${g.note(html`Das laufende Kamerabild braucht eine Adresse mit <code>https://</c
 
 ${g.part(null, 'Ohne Code')}
 <p>Mindestens zwei Zeichen in das Feld ${g.w('Search or scan')} ganz oben eingeben. Darunter erscheinen die ersten passenden Artikel und Kunden. Einen davon anklicken oder mit den Pfeiltasten und Enter öffnen. ${g.w('Show all hits')} führt zur ganzen Liste. Auf der Seite ${g.w('Inventory')} durchsucht das Feld die Liste selbst.</p>
+${g.picture('desk', 'Das Wort „kabel“ im Feld ganz oben, darunter die passenden Artikel')}
 <p>Auch das Scan-Fenster kann nach Namen suchen: Über dem Feld ${g.w('Name')} statt ${g.w('SKU / Barcode')} wählen.</p>
 
 ${g.part(null, 'Einen unbekannten Artikel anlegen')}
@@ -105,6 +106,7 @@ ${g.steps([
     html`Unter ${g.w('Print as')} wählen, worauf gedruckt wird, und unter ${g.w('Code')} die Art des Codes.`,
     html`Auf ${g.w('Print')} klicken. Mit 100 % Skalierung drucken, sonst stimmt die Größe nicht.`,
 ])}
+${g.picture('labels', 'Der Barcode-Bogen mit Etiketten von 60 × 30 mm, zwei davon ausgewählt')}
 <p>In der Liste stehen nur Artikel mit SKU. ${g.w('Serial numbers')} gibt es, sobald ein Stück ${g.see('serial-numbers', 'eine Seriennummer')} hat. Die Auswahl merkt sich die App auf diesem Gerät.</p>
 
 ${g.part(null, 'Papier oder Etikettendrucker')}

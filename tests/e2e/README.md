@@ -107,7 +107,7 @@ phone, paper with every row and all ten columns, and a viewer without a button t
 `t-guide` checks the user guide (#200): `/UserGuide#phone-app` shows that section at the top in both languages, the other language keeps the
 section, also after the way up to its link, and leaves the app as it is, the contents mark what is in view, on a phone on its side too, the select of a phone, a scan while nothing has
 the cursor, the buttons to copy and to print, the guide and one section as PDF, no sideways scrolling at 390, 820 and 1360 px, no word of a table broken
-and a sign on a wide table that it scrolls. The PDFs
+and a sign on a wide table that it scrolls, and the pictures: loaded, in the colours of the theme, light on paper. The PDFs
 and a picture of each size are in `.data/out-<port>/`.
 `t-today` checks the overview (#199, #197): a return with and without a note, a double click that books once, a row somebody else has
 booked, a lost connection, the release from check, "Refill" and "Send Out" into the item's window, the arrow keys, a kit with two members
@@ -238,6 +238,12 @@ what Staff and a Viewer get. The rules of the client one by one are in `tests/sc
   the page's token), `settled(page, { except, text })` (waits until every `fetch` of the page is answered and dealt with, and
   returns what the element `text` shows then; the pages are watched with `open(port, { onContext: watchCalls })`), `until(f)`
   (asks until `f()` is true, at most `WAIT_MS`, a minute).
+- `guide-pictures.sh <worktree> <port>` is no test: it makes the pictures of the user guide (`server/wwwroot/img/guide`: English and
+  German, light and dark) and of the README (`docs/images`), and writes the versions of the first into
+  `tests/contract/expected/assets.json`. It needs `pngquant` and `oxipng`. The pages and clicks are in `guide-pictures.mjs`, the German names of
+  the demo data in `guide-names.mjs`. The app and the browser have the same day in every run (`guide-clock.mjs`), so a page
+  that did not change gives the same file. A new picture: its steps there, its size in `PICTURE_SIZES` (`server/src/pages/assets.ts`) and
+  `g.picture()` in both languages of the guide.
 - `t-n7.mjs` runs the parts in `n7/` one after the other on one database.
 - `t-apikeys.mjs` makes a Public API key under Settings and uses it on `/api/v1` after each step: shown once, rotated
   with 1 hour of grace (both keys work, and the stored grace ends an hour after the rotation), disabled (403), enabled,

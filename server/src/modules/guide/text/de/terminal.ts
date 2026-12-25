@@ -8,6 +8,7 @@ export const terminal: ChapterText<'terminal'> = {
         title: 'Terminal',
         body: (g) => html`
 <p>Das Terminal ist eine Seite mit großen Schaltflächen zum Ausleihen und Zurückgeben, zum Beispiel auf einem Tablet an der Theke. Administratoren, Manager und Mitarbeiter können es benutzen.</p>
+${g.picture('terminal', 'Ein Artikel am Terminal: Bestand, Feld für den Namen, Menge und die große Schaltfläche zum Ausleihen')}
 
 ${g.part(null, 'Öffnen')}
 <ul>
@@ -63,6 +64,7 @@ ${g.steps([
     html`Unter ${g.w('Where to')} angeben, wohin sie gehen: ein Regal scannen oder eintragen, wer sie bekommt. Bei einer Rückgabe leer lassen.`,
     'Die große Schaltfläche lesen. Dort steht, was gebucht wird. Dann darauf tippen.',
 ])}
+${g.picture('several', 'Vier gescannte Artikel in einer Liste, darunter der Kunde, der sie bekommt, und die Schaltfläche, die alle bucht')}
 <p>${g.w('One at a time')} führt zurück zum Scannen einzelner Artikel. Die Liste bleibt, bis sie gebucht ist.</p>
 
 ${g.part(null, 'Die Liste füllen')}

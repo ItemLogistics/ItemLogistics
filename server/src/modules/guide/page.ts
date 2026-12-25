@@ -75,7 +75,7 @@ function contents(ctx: PageContext, chapters: readonly Chapter[], { t, lang }: P
 
 export function userGuideBody(ctx: PageContext, lang: GuideLanguage, texts: PageTexts, version: string): Html {
     const { t } = texts, { chapters, titles } = GUIDES[lang], other = OTHER[lang];
-    const g = guideParts(texts, ctx.modules, titles);
+    const g = guideParts(texts, ctx.modules, titles, ctx.assets);
     const section = (one: Section): Html => {
         const off = offModule(ctx, one);
         return html`

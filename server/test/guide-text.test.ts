@@ -2,17 +2,18 @@
 // would miss it (its headings, tables, steps, commands, notes, links and the names of buttons), names every button as the app
 // does, and every address people have still leads to its place.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { guideParts, sectionsOf, titlesOf, type SectionText } from '../src/modules/guide/parts.ts';
 import { CHAPTERS } from '../src/modules/guide/sections.ts';
 import { de, en, LEAD } from '../src/modules/guide/text/index.ts';
 import { MODULES } from '../src/modules/registry.ts';
+import { GUIDE_PICTURES, PICTURE_SIZES, type PictureName } from '../src/pages/assets.ts';
 import { html } from '../src/pages/html.ts';
 import { pageTexts } from '../src/pages/texts.ts';
 import { brokenHtml, differences, record, wrongGerman, wrongMarkup } from './guide-helpers.ts';
-import { allOn } from './pages-helpers.ts';
+import { allOn, assets, REPOSITORY_WEBROOT } from './pages-helpers.ts';
 import { REPOSITORY, repositoryTexts, usedTexts } from './texts-helpers.ts';
 
 /** The addresses of the guide of one file, and the parts with one. */
@@ -82,14 +83,33 @@ test('the German text is neutral and short', () => {
 
 test('each section is whole HTML, with every module on and with all of them off', () => {
     for (const [lang, guide] of [['en', en], ['de', de]] as const) for (const modules of [allOn(), Object.fromEntries(MODULES.map(({ key }) => [key, false]))]) {
-        const g = guideParts(pageTexts(repositoryTexts(), lang), modules, titlesOf(guide));
+        const g = guideParts(pageTexts(repositoryTexts(), lang), modules, titlesOf(guide), assets);
         for (const { id, text } of sectionsOf(guide)) assert.equal(brokenHtml(text.body(g).toString()), null, `${lang} ${id}`);
     }
 });
 
+test('each picture is in the guide once, its files are those of the list, and each has a text of its own in both languages', () => {
+    const used = (lang: string) => texts.filter((section) => section.lang === lang).map(({ text }) => record(text.body));
+    const names = used('en').flatMap(({ pictures }) => pictures), alts = ['en', 'de'].map((lang) => used(lang).flatMap(({ alts }) => alts));
+    assert.deepEqual(names.toSorted(), Object.keys(PICTURE_SIZES).toSorted());
+    assert.equal(new Set(alts.flat().filter((alt) => alt.trim() !== '')).size, 2 * names.length, 'a text for each, none twice');
+    const folder = join(REPOSITORY_WEBROOT, 'img/guide');
+    assert.deepEqual(readdirSync(folder).map((file) => `/img/guide/${file}`).toSorted(), [...GUIDE_PICTURES].toSorted());
+    // A picture has 256 colours (pngquant), so it stays small; the server keeps all of them in memory
+    let all = 0;
+    for (const file of readdirSync(folder)) {
+        const png = readFileSync(join(folder, file));
+        assert.equal(png.toString('latin1', 1, 4), 'PNG', file);
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], PICTURE_SIZES[file.split('-')[0] as PictureName], `${file}: the size of PICTURE_SIZES`);
+        assert.ok(png.length <= 100 * 1024, `${file} has ${png.length} bytes`);
+        all += png.length;
+    }
+    assert.ok(all <= 2.6 * 1024 * 1024, `all have ${all} bytes`);
+});
+
 test('what the parts write', () => {
     const titles = titlesOf(en);
-    const g = guideParts(pageTexts(repositoryTexts(), 'de'), allOn('email'), titles);
+    const g = guideParts(pageTexts(repositoryTexts(), 'de'), allOn('email'), titles, assets);
     const written = (text: unknown): string => String(text);
     assert.equal(written(g.w('Check out to {0}', 'A & B')), '<b class="il-word">Ausleihen an A &amp; B</b>');
     assert.equal(written(g.path('Settings', 'Modules')), '<b class="il-word">Einstellungen</b> → <b class="il-word">Module</b>');
@@ -102,6 +122,9 @@ test('what the parts write', () => {
     assert.match(written(g.code('a <b>\nc')), /<pre><code>a &lt;b&gt;\nc<\/code><\/pre><button type="button"[^>]*>Kopieren<\/button>/);
     assert.match(written(g.note('x')), /^<div class="il-note">/);
     assert.match(written(g.warn('x')), /^<div class="il-note il-note-alarm">/);
+    const picture = written(g.picture('phone', 'A "phone"'));
+    assert.match(picture, /^<div class="guide-picture guide-picture-tall"><img class="guide-light" src="\/img\/guide\/phone-de-light\.png\?v=[\w-]{43}" width="780" height="1688" alt="A &quot;phone&quot;"><img class="guide-dark" src="\/img\/guide\/phone-de-dark\.png\?v=[\w-]{43}" width="780" height="1688" alt="[^"]+" loading="lazy"><\/div>$/);
+    assert.match(written(g.picture('desk', 'x')), /^<div class="guide-picture"><img [^>]*desk-de-light/);
     assert.equal(written(g.moduleOff('kits')), '');
     assert.match(written(g.moduleOff('email')), /Das Modul „E-Mail-Versand“ ist deaktiviert\. Ein Administrator kann das Modul aktivieren\. <a href="#modules">/);
     assert.throws(() => g.moduleOff('nothing'), RangeError);
@@ -109,14 +132,14 @@ test('what the parts write', () => {
 
 test('the comparison finds what one language leaves out', () => {
     const whole: SectionText['body'] = (g) => html`${g.part('check-places', 'A')}${g.part(null, 'B')}<p>${g.w('Save')} ${g.path('Settings', 'Users')} ${g.see('kits')} ${g.file('Name')}</p>
-${g.steps(['a', 'b'])}${g.table(['a', 'b'], [['x', g.yes], ['y', g.no]])}${g.note('n')}${g.warn('w')}${g.code('ls  # list\ncd')}${g.moduleOff('email')}`;
+${g.steps(['a', 'b'])}${g.table(['a', 'b'], [['x', g.yes], ['y', g.no]])}${g.note('n')}${g.warn('w')}${g.code('ls  # list\ncd')}${g.picture('desk', 'A picture')}${g.moduleOff('email')}`;
     const other = (change: Partial<Parameters<typeof whole>[0]>): string[] => differences(record(whole), record((g) => whole({ ...g, ...change })));
     const none = html``;
     assert.deepEqual(other({}), []);
     assert.deepEqual(other({ code: () => none }), ['code: ls\ncd / none']);
     assert.deepEqual(differences(record((g) => g.code('ls  # list')), record((g) => g.code('ls  # zeigen'))), [], 'a comment is translated');
     assert.equal(differences(record((g) => g.code('ls')), record((g) => g.code('rm'))).length, 1);
-    for (const [name, list] of [['steps', 'steps'], ['table', 'tables'], ['note', 'notes'], ['warn', 'notes'], ['moduleOff', 'off'], ['part', 'parts'], ['see', 'see'], ['file', 'file'], ['w', 'words'], ['path', 'words']] as const)
+    for (const [name, list] of [['steps', 'steps'], ['table', 'tables'], ['note', 'notes'], ['warn', 'notes'], ['moduleOff', 'off'], ['picture', 'pictures'], ['part', 'parts'], ['see', 'see'], ['file', 'file'], ['w', 'words'], ['path', 'words']] as const)
         assert.ok(other({ [name]: () => none }).every((found) => found.startsWith(`${list}: `)) && other({ [name]: () => none }).length > 0, name);
     const table = (rows: (g: Parameters<typeof whole>[0]) => Parameters<Parameters<typeof whole>[0]['table']>[1]) => record((g) => g.table(['a', 'b'], rows(g)));
     assert.equal(differences(table((g) => [['x', g.yes]]), table((g) => [['x', g.no]])).length, 1, 'yes for no');
