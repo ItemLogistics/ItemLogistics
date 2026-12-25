@@ -7,16 +7,22 @@
 
     // The one text for where a part is, the same as whereText in server/src/stock/where-text.ts
     window.whereText = function (record) {
-        var at = record.installed, place = placeText(at);
-        var machine = [at.machine].concat(at.in).reduceRight(function (outer, inner) { return t('{0}, in {1}', inner, outer); });
-        if (record.isLost) return t('Last installed in {0}', machine);
+        var at = record.installed, machine = [at.machine].concat(at.in).reduceRight(function (outer, inner) { return t('{0}, in {1}', inner, outer); });
+        return record.isLost ? t('Last installed in {0}', machine) : expected(at, placeOf(at, machine));
+    };
+    // Behind the machine of a part that the client gives back (comesBack in server/src/stock/machines.ts)
+    function expected(at, text) { return at.comesBack ? text + ' · ' + t('Expected back') : text; }
+    // The machine in a list to choose from. Of one with a client what stays there and what comes back are told apart
+    window.machineChoice = function (at) { return expected(at, at.machine); };
+    function placeOf(at, machine) {
+        var place = placeText(at);
         if (at.state === 'lost') return t('Installed in {0} (lost)', machine);
         if (at.state === 'maintenance') return t('Installed in {0}, in maintenance', machine);
         if (at.state === 'check') return place ? t('Installed in {0}, in check at {1}', machine, place) : t('Installed in {0}, in check', machine);
         if (at.state === 'out' && at.client) return t('Installed in {0}, with client {1}', machine, at.client.name);
         if (at.state === 'out' && at.holder) return t('Installed in {0}, with {1}', machine, at.holder);
         return place ? t('Installed in {0}, {1}', machine, place) : t('Installed in {0}', machine);
-    };
+    }
     // Where a piece belongs. While it is in a machine that is not where it is
     window.usualPlace = function (unit) {
         return unit.state !== 'installed' ? placeText(unit) || t('no location yet') : unit.location ? t('Usual place: {0}', placeText(unit)) : '';
@@ -43,7 +49,8 @@
                 var at = all.push(part) - 1;
                 return '<li' + (at < FIRST ? '' : ' class="d-none"') + '><button type="button" class="' + on.row + '" data-part="' + at + '"><span class="fw-semibold">' + escHtml(part.name) + '</span>' +
                     (part.unitId ? '<span>' + escHtml(serialText({ unit: part })) + '</span>' : '') + (part.quantity > 1 ? '<span>×' + part.quantity + '</span>' : '') +
-                    (part.lost ? '<span class="il-st il-st-bad"><i class="bi bi-x-circle" aria-hidden="true"></i>' + t('Lost') + '</span>' : '') + '</button>' +
+                    (part.lost ? '<span class="il-st il-st-bad"><i class="bi bi-x-circle" aria-hidden="true"></i>' + t('Lost') + '</span>' : '') +
+                    (part.comesBack ? '<span class="il-st il-st-info"><i class="bi bi-arrow-return-left" aria-hidden="true"></i>' + t('Expected back') + '</span>' : '') + '</button>' +
                     (part.inside ? list(part.inside) : '') + '</li>';
             }).join('') + '</ul>';
         }
@@ -156,7 +163,7 @@
         box.innerHTML = '<div class="fw-semibold">' + escHtml(scanPieces.title(item)) + '</div>';
         groups.slice(0, GROUPS).forEach(function (group) {
             var record = group.record, ask = howMany(record, group.quantity, location), row = document.createElement('div');
-            var go = button(look.second, 'data-take', t('Take out of {0}', record.installed.machine) + (numbered(record) && !item.unit ? ' (' + serialText(record) + ')' : ''));
+            var go = button(look.second, 'data-take', t('Take out of {0}', machineChoice(record.installed)) + (numbered(record) && !item.unit ? ' (' + serialText(record) + ')' : ''));
             row.className = 'il-take mt-2';
             if (group.quantity > 1) row.append(ask.field);
             row.append(go);

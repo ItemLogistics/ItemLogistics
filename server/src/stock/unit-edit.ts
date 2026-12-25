@@ -13,7 +13,7 @@ import { groupWithout, openGroups, type Group } from './groups.ts';
 import { refuseFilled } from './install.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { REUSABLE } from './items.ts';
-import { machinesNow, machineText } from './machines.ts';
+import { comesBack, machinesNow, machineText, type Where } from './machines.ts';
 import { itemOr, itemPayload } from './records.ts';
 import { cannotBe, FreePlaces } from './unit-places.ts';
 import { linkUnit, pieceOf, retire } from './unit-write.ts';
@@ -110,18 +110,23 @@ export interface OutWithout {
     readonly holder: string;
     readonly quantity: number;
     readonly check: boolean;
+    readonly comesBack?: true;
 }
+
+/** Whether the parts of a group are expected back from the client who has their machine: apart from those that stay in the same one. */
+const isBack = ({ records, machine }: Group, at: Where): boolean => machine !== null && comesBack(records[0]!, at(machine));
 
 /** The open records linkRecord would take for this piece: not one that another numbered piece needs (unit-places.ts). */
 function outWithout({ db }: StockChange, item: StockItem, unitId: number): OutWithout[] {
-    const open = openGroups(db, item.id, machinesNow(db, [item.id])).filter(groupWithout)
-        .flatMap(({ records, mark }) => records.filter((r) => !cameBackSince(db, unitId, r.checkedOutAt)).map((r) => ({ r, mark, group: records })));
+    const at = machinesNow(db, [item.id]), open = openGroups(db, item.id, at).filter(groupWithout)
+        .flatMap((of) => of.records.filter((r) => !cameBackSince(db, unitId, r.checkedOutAt)).map((r) => ({ r, of })));
     if (open.length === 0) return [];
     // All of them at once, as an item can have hundreds
     const said = { listed: new Set([unitId]), at: new Map([[unitId, open.map(({ r }) => r.id)]]), taken: new Map<number, number>() }, places = new FreePlaces(db, item, said);
     const can = new Set(cannotBe(db, item, places, said) ? [] : places.of(unitId).records);
-    return open.filter(({ group }) => group.some((r) => can.has(r.id))).map(({ r, mark }) => ({
-        recordId: r.id, holder: mark === null ? r.checkedOutBy : mark.name ?? '-', quantity: r.quantity, check: mark !== null,
+    return open.filter(({ of }) => of.records.some((r) => can.has(r.id))).map(({ r, of }) => ({
+        recordId: r.id, holder: of.mark === null ? r.checkedOutBy : of.mark.name ?? '-', quantity: r.quantity, check: of.mark !== null,
+        ...(isBack(of, at) ? { comesBack: true as const } : {}),
     }));
 }
 
@@ -177,9 +182,10 @@ interface Place {
 }
 
 /** An open checkout as an answer; its machine has the name of today. */
-const placeOf = ({ db }: StockChange, { mark, records: group }: Group, records: readonly RecordRow[]): Place => ({ records, group, choice: {
-    recordId: records[0]!.id, holder: mark !== null ? mark.name ?? '-' : machineText(db, records[0]!) ?? records[0]!.checkedOutBy,
-    quantity: records.reduce((sum, r) => sum + r.quantity, 0), ...(mark === null ? {} : { check: true as const }),
+const placeOf = ({ db }: StockChange, of: Group, records: readonly RecordRow[], at: Where): Place => ({ records, group: of.records, choice: {
+    recordId: records[0]!.id, holder: of.mark !== null ? of.mark.name ?? '-' : machineText(db, records[0]!) ?? records[0]!.checkedOutBy,
+    quantity: records.reduce((sum, r) => sum + r.quantity, 0), ...(of.mark === null ? {} : { check: true as const }),
+    ...(isBack(of, at) ? { comesBack: true as const } : {}),
 } });
 
 /**
@@ -190,17 +196,17 @@ const placeOf = ({ db }: StockChange, { mark, records: group }: Group, records: 
  */
 function placesFor(change: StockChange, item: StockItem, pieces: readonly Unit[], removed: Unit | undefined): Place[] {
     const { db, t } = change, active = pieces.filter((piece) => !piece.retired).length;
-    const groups = openGroups(db, item.id, machinesNow(db, [item.id])).filter(groupWithout);
+    const at = machinesNow(db, [item.id]), groups = openGroups(db, item.id, at).filter(groupWithout);
     const own = removed === undefined ? null : openRecordOf(db, removed.id);
     if (own?.isLost === true) throw new Refused(t('S/N {0} is marked as lost. Mark it as found first.', removed!.serialNumber));
-    if (own !== null) return groups.filter((g) => g.records.some((r) => r.id === own.id)).map((g) => placeOf(change, g, [own]));
+    if (own !== null) return groups.filter((g) => g.records.some((r) => r.id === own.id)).map((g) => placeOf(change, g, [own], at));
 
     const can = new FreePlaces(db, item).withoutNumber();
     const held = groups.flatMap((group): Place[] => {
         // One that is about a piece whose number was removed is the last choice, as in a list (move-unit.ts linkIn)
         const records = group.records.filter((r) => can.records.includes(r.id) && (removed === undefined || !cameBackSince(db, removed.id, r.checkedOutAt)))
             .sort((a, b) => Number(a.unit !== null) - Number(b.unit !== null));
-        return records.length === 0 ? [] : [placeOf(change, group, records)];
+        return records.length === 0 ? [] : [placeOf(change, group, records, at)];
     });
     // Of what is there it counts as many as have no number for certain, else all that may have none
     const free = withoutAnything(db, item, active) || Math.min(availableOf(item) + item.maintenance, item.quantity - active);

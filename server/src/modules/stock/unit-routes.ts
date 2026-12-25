@@ -2,7 +2,7 @@
 //   POST /api/inventory/units/add      {itemId, serialNumber, sameOnEvery, raise}
 //        {id, serialNumber, quantity, active}, and restored: true for a removed number that is back. outWithout: the open records
 //        without a serial number that may be about this piece, each {recordId, holder, quantity}, in check with check: true and
-//        the name of the place as its holder; units/link (book-routes.ts) says that one is
+//        the name of the place as its holder, with comesBack: true a part that a client gives back; units/link (book-routes.ts) says that one is
 //   POST /api/inventory/units/rename   {id, serialNumber, sameOnEvery}   {id, serialNumber}
 //   POST /api/inventory/units/remove   {id, gone}                        {quantity, active}
 // booking.ts has what every booking checks. A question is 409 {"error": text, "ask": ..., "quantity": ...}, and nothing is

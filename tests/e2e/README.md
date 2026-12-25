@@ -220,6 +220,10 @@ piece and at a client; "Add machine" in the window of a client; and nothing of i
 changed, given to another client and deleted by a Manager, two forms at once, a machine that somebody else changed meanwhile, each
 refusal with its reason, also that of deleting the client, a late
 answer, a Viewer and Staff who only read, and the section in German on a phone and a computer, light and dark.
+`t-parts-back` covers "Stays there" or "Comes back" (#11): an admin switches the question on in the settings of the module; Staff in German on
+a phone, in the scan window and on the Terminal, are asked once for a whole list, only for a machine with a client, also when it was lent
+while the list was open; "Expected back" on the card of a part, in its machine, in the report and in the window of the client; two groups
+of one item in one machine told apart wherever a piece is chosen or gets its number; and the question switched off again.
 `t-item-parts` opens a tool, a consumable and a kit in the item view (beside the list and as the window over another page) and the edit window with every module on, with every
 module off, and with each of kits, sds, cost, maintenance, jobs and audit alone (#49): only the scripts and the tabs of the
 modules that are on are there, no script fails, and nothing asks for a module that is off. Alone, each module does its

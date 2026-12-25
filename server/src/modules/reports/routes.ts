@@ -39,7 +39,7 @@ import { read } from '../manifest.ts';
 import { enabledMap, isOn } from '../registry.ts';
 import { auditCsv, AuditRoom, checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv, type AuditFile, type Place } from './csv.ts';
 import { activityReport } from './data/activity.ts';
-import { checkoutList, inMachines, installedPieces } from './data/checkout-list.ts';
+import { checkoutList, inMachines, installedPieces, offersExpected } from './data/checkout-list.ts';
 import { jobReport } from './data/jobs.ts';
 import { itemLabels, locationLabels, serialLabels, sheetSizes } from './data/labels.ts';
 import { clientNames } from './data/lookups.ts';
@@ -87,7 +87,8 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
         case 'stock': return stockTab(ctx, stockReport(await reportItems(db)), day, heldPieces(db));
         case 'checkout': {
             const machines = inMachines(db), rows = await checkoutList(db, query.checkouts, { zone, now, unknown, holder, machines });
-            return checkoutsTab(ctx, { filter: query.checkouts, rows, clients: clientNames(db), installed: await installedPieces(db, query.checkouts.clientId, machines) });
+            const installed = await installedPieces(db, query.checkouts.clientId, machines);
+            return checkoutsTab(ctx, { filter: query.checkouts, rows, clients: clientNames(db), installed, expected: await offersExpected(db, installed.all, machines) });
         }
         case 'lost': return lostTab(ctx, query.lost, await lost(db, query, zone, { unknown, holder }));
         case 'inventory': {

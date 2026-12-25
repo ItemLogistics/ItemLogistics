@@ -26,7 +26,7 @@ const page = { console, Date, Intl, navigator: { languages: ['en'] }, document: 
     escHtml: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
 page.window = page;
 vm.createContext(page);
-for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-list-core.js'])
+for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
     vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
 
 const out = (id, checkedOutBy, more = {}) => ({ id, checkedOutBy, quantity: 1, checkedOutAt: `2026-12-${10 + id}T08:00:00Z`, checkedInAt: null, jobNumber: null, ...more });
@@ -101,6 +101,16 @@ test('others are out without a number: one tap links the piece and takes it back
     const back = card(piece({ history: [out(1, 'Eva', { checkedInAt: '2026-12-14T09:00:00Z' })] }, item), staff);
     back.box.press('link-back');
     assert.deepEqual([back.acts, back.did], [['link-back', 'link-back'], [['back', 5, true]]], 'it was on the shelf on the 14th');
+});
+
+test('one of two parts in the machine of a client: the buttons say which one is expected back, and why it cannot be handed out', () => {
+    const pc = { clientMachineId: 1, machine: 'Office PC (S/N PC-1)', in: [], state: 'out', holder: 'Ada Miller', client: { id: 4, name: 'Ada Miller' } };
+    const item = { activeCheckouts: [out(2, 'Office PC (S/N PC-1)', { installed: { ...pc, stays: false, comesBack: true } }), out(1, 'Office PC (S/N PC-1)', { installed: { ...pc, stays: true } })] };
+    const c = card(piece({ canBe: { there: false, records: [1, 2], lost: false } }, item), staff);
+    assert.deepEqual([...c.box.innerHTML.matchAll(/This is the one from [^<]+/g)].map(m => m[0].trim()), ['This is the one from Office PC (S/N PC-1)', 'This is the one from Office PC (S/N PC-1) · Expected back']);
+    assert.ok(c.says.includes('S/N FXC is installed in Office PC (S/N PC-1). Take it out first.') && !c.says.includes('Choose where'), c.says);
+    c.box.press('link-back', 1);
+    assert.deepEqual(c.did, [['back', 2, true]]);
 });
 
 test('lost without a number: Admin and Manager say it is this piece; not from a lost checkout that names its own', () => {

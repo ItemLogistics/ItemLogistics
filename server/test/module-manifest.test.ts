@@ -76,6 +76,7 @@ test('the settings: the keys, the kinds, the defaults and the limits; how a swit
         'forecast.windowDays number module.forecast.windowdays 30 1..3650',
         'kits.reconcileEnabled switch module.kits.reconcile false',
         'kits.mode choice module.kits.reconcile.mode "used" used|remain',
+        'machines.ask switch module.machines.ask false',
         'email.host text module.email.smtpHost "" ..253',
         'email.port number module.email.smtpPort 587 1..65535',
         'email.security choice module.email.smtpSecurity "starttls" starttls|tls|none',
@@ -111,7 +112,7 @@ test('the settings: the keys, the kinds, the defaults and the limits; how a swit
         if (s.type === 'number') assert.ok(s.min <= s.default && s.default <= s.max, at);
         if (s.type === 'text') assert.ok(s.default.length <= s.max, at);
         // Without "false", a switch that is on by default could never be stored as off
-        if (s.type === 'switch') assert.deepEqual([switchText(s, true), switchText(s, false)], ['true', at === 'kits.reconcileEnabled' ? null : 'false'], at);
+        if (s.type === 'switch') assert.deepEqual([switchText(s, true), switchText(s, false)], ['true', at === 'kits.reconcileEnabled' || at === 'machines.ask' ? null : 'false'], at);
     }
     assert.equal(email.own.roles.max, ROLES.join(',').length, 'all roles ticked');
     const language = SETTINGS.find(({ setting: s }) => s.key === 'email.language')!.setting;

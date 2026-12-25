@@ -121,7 +121,7 @@ const reportItem = (v: string): ReportItem => ({
 });
 const checkoutRow = (v: string): CheckoutRow => ({
     id: 1, itemId: 1, itemName: v, itemLocation: v, sku: v, kitName: v, checkedOutBy: v, checkPlace: null, storedBy: v, clientId: 7, clientName: v, quantity: 1, checkedOutAt: TIME,
-    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v, installed: null, machine: null,
+    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v, installed: null, expectedBack: false, machine: null,
 });
 const lostRow = (v: string): LostRow => ({
     itemId: 1, itemName: v, itemLocation: v, sku: v, lastCheckedOutBy: v, storedBy: v, clientName: v, quantity: 1, lostAt: TIME, jobNumber: v, notes: v,
@@ -144,13 +144,13 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
     }),
     checkout: (v) => checkoutsTab(ctx, {
         filter: { show: 'Out', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows: [checkoutRow(v), { ...checkoutRow(v), standing: 'In check', checkPlace: v }],
-        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 },
+        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 }, expected: true,
     }),
     'checkout&show=Installed': (v) => checkoutsTab(ctx, {
         filter: { show: 'Installed', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: true },
         rows: ([{ state: 'out', holder: v }, { state: 'out', client: { id: 7, name: v } }, { state: 'free', location: v, locationIn: [v] }, { state: 'check', location: v }] as const)
-            .map((at) => ({ ...checkoutRow(v), standing: 'Installed', installed: { machine: v, in: [v], ...at }, machine: v })),
-        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 },
+            .map((at) => ({ ...checkoutRow(v), standing: 'Installed', installed: { machine: v, in: [v], ...at }, expectedBack: true, machine: v })),
+        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 }, expected: false,
     }),
     jobs: (v) => jobsTab(ctx, { client: v, jobNumber: v, item: v, show: 'All' }, [{
         jobNumber: v, lastActivityAt: TIME, consumables: [{ itemName: v, quantityUsed: 1, client: v }],

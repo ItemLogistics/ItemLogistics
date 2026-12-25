@@ -1,6 +1,6 @@
 // "Scan several" (#65 step 10c), answered as the .NET app's ScanEndpoints did (recorded in tests/contract/expected):
 //   POST /api/scan/move              {requestId, rows: [{itemId, quantity, recordId, moveAll, unitId}], locationId, check, to, clientId,
-//                                    jobNumber, intoUnitId, intoClientMachineId}
+//                                    jobNumber, intoUnitId, intoClientMachineId, comesBack}
 //   GET  /api/scan/move/{requestId}  whether that list was booked; if not, it is discarded and its id books nothing any more
 // The front checks the sign-in and the token (front/token.ts), but lets every role through, because the order here is:
 //   1. the database, who books (visitor.ts): without a readable user 503, nothing is booked
@@ -10,7 +10,8 @@
 //   3. 403 for a role that may not check out, return, use and move one item
 //   4. the body: one that cannot be read answers 400 {"error": ...} (#80), one over MAX_BYTES 413 without being parsed
 //   5. the booking (src/stock/move.ts) in one transaction. Refused, nothing is saved: 400 {row, error}, with the number of the
-//      row or null for the whole list, and discarded: true for a list discarded before. A database busy or held back to
+//      row or null for the whole list, discarded: true for a list discarded before, and asks: true when only comesBack is
+//      missing: the machine is with a client (move-install.ts). A database busy or held back to
 //      the end, or a request sent on more than 12 s ago or without that time (guard.ts bookingTime): 503. This request
 //      booked and discarded nothing, but the list may be booked since an earlier one, and that
 //      cannot be read now, so the text says nothing about it.
@@ -25,6 +26,7 @@ import { BOOK_LIST_ROLES } from '../../pages/layout/flags.ts';
 import { isBusy, type Log } from '../../signin/store.ts';
 import { bookStock, Refused, type StockChange } from '../../stock/change.ts';
 import { bookList, checkList, discardUnlessBooked, ListDiscarded, RowRefused } from '../../stock/move.ts';
+import { AnswerMissing } from '../../stock/move-install.ts';
 import { language, user, type Visitor } from '../../visitor.ts';
 import type { Texts, Translate } from '../texts/catalog.ts';
 
@@ -36,7 +38,7 @@ export const MAX_BYTES = 64 * 1024;
 const ROW = { itemId: 'int', quantity: { type: 'long', default: 1 }, recordId: 'int?', moveAll: 'bool', unitId: 'int?' } as const;
 const LIST = {
     requestId: 'string?', rows: { type: 'list', of: ROW }, locationId: 'int?', check: 'bool?', to: 'string?', clientId: 'int?', jobNumber: 'string?',
-    intoUnitId: 'int?', intoClientMachineId: 'int?',
+    intoUnitId: 'int?', intoClientMachineId: 'int?', comesBack: 'bool?',
 } as const;
 
 export function registerScanRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): void {
@@ -92,5 +94,5 @@ export function registerScanRoutes(app: Hono, db: DbAccess | null, texts: Texts,
 }
 
 const refusal = (c: Context, error: Refused): Response => ok(c, {
-    row: error instanceof RowRefused ? error.row : null, error: error.message, ...(error instanceof ListDiscarded ? { discarded: true } : {}),
+    row: error instanceof RowRefused ? error.row : null, error: error.message, ...(error instanceof ListDiscarded ? { discarded: true } : {}), ...(error instanceof AnswerMissing ? { asks: true } : {}),
 }, 400);

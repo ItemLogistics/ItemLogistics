@@ -82,6 +82,24 @@ test('what is installed: the machine, who has it or where it stands, and since w
     assert.match(await get(`?handler=ExportCheckoutsCsv&show=Installed&client=${ANNA}`), /SerialNumber,Machine Anna,,RAM,,1,Installed,2026-10-01 10:00,,,,,,PC \(S\/N P1\) $/);
 });
 
+test('expected back: a choice while it is asked or something is, the same page with a mark on each part, and a state of its own in the file', async (t) => {
+    const { get, install, seed } = seeded(t), listed = async (query = ''): Promise<boolean> => choices(await get(`?tab=checkout${query}`)).includes('ExpectedBack');
+    install();
+    assert.deepEqual([await listed(), await listed('&show=ExpectedBack'), (await get('?tab=checkout&show=Installed')).includes('Expected back')], [false, true, false]);
+    assert.ok((await get('?tab=checkout&show=ExpectedBack')).includes('Nothing matches the filter.'));
+    seed.run('UPDATE CheckoutRecords SET ComesBack = 1 WHERE InstalledInClientMachineId = 1');
+    assert.deepEqual(choices(await get('?tab=checkout')), ['Out', 'People', 'Installed', 'ExpectedBack', 'InCheck', 'Returned', 'Lost', 'WrittenOff', 'All']);
+    const page = await get('?tab=checkout&show=ExpectedBack');
+    assert.match(page, /<title>Installed Parts - /);
+    assert.deepEqual(cells(page).map((row) => row.slice(0, 4)), [['RAM', 'PC (S/N P1)', 'Anna Expected back', '1']]);
+    for (const none of ['il-late', 'co-overdue', 'co-from', 'All clear']) assert.ok(!page.includes(none), none);
+    assert.deepEqual(cells(await get('?tab=checkout&show=Installed', 'de')).map((row) => row[2]), ['Shelf A', 'Anna Wird zurückerwartet']);
+    assert.ok((await get('?tab=checkout&show=ExpectedBack', 'de')).includes('>Filter: Wird zurückerwartet</p>'));
+    assert.match(await get('?handler=ExportCheckoutsCsv&show=ExpectedBack'), /SerialNumber,Machine Anna,,RAM,,1,Expected back,2026-10-01 10:00,,,,,,PC \(S\/N P1\) $/);
+    assert.match(await get('?handler=ExportCheckoutsCsv&show=Installed'), /,RAM,,2,Installed,.*,RAM,,1,Expected back,/);
+    assert.equal(link(await get('?tab=checkout&show=ExpectedBack')), null);
+});
+
 test('what is installed: a machine in another one, the job, "-" when nothing says where the machine is, and 50 rows at first', async (t) => {
     const { get, seed } = seeded(t), ADAPTER = 11, TOWER = 12;
     for (const [Id, name] of [[ADAPTER, 'Adapter'], [TOWER, 'Tower']] as const) {

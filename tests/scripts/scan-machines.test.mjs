@@ -159,6 +159,27 @@ test('where a free piece is: only as the server says it; not certain, the row as
     assert.equal(list('Sam shelf', { Sam: 1 }, person, 'sku')[0], WHERE, 'for a person a row without a number says nothing');
 });
 
+test('a free piece that is one of two groups in one machine, those that stay and those that come back: it is in there, whichever it is', () => {
+    const PC = { machine: { clientMachineId: 1, text: 'PC (S/N P1)', itemId: null, client: { id: 4, name: 'Ada Miller' } } }, { person, place, check } = TARGETS;
+    for (const shelf of [1, 0]) {
+        const item = status({ shelf, out: { PC: 1 }, piece: { at: 'shelf', can: 'PC', others: shelf } }), stay = item.activeCheckouts[0];
+        const back = { ...stay, id: stay.id + 1000, installed: { ...stay.installed, stays: false, comesBack: true } };
+        item.activeCheckouts.push(back);
+        item.unit.canBe.records.push(back.id);
+        const says = target => core.meaning(row(item), target);
+        assert.deepEqual([says(PC).kind, says(PC).problem, says(PC).ask], ['refused', 'RAM (S/N R1) is already installed in PC (S/N P1).', undefined]);
+        if (shelf) assert.equal(says(person).problem, 'S/N R1 is installed in PC (S/N P1). Take it out first.');
+        // Anywhere else it matters which one it was
+        for (const target of [T, place, check, null]) {
+            const m = says(target);
+            assert.deepEqual([m.question, plain(m.ask.map(choice => choice.label)).slice(0, 2)], [true, ['This is the one from PC (S/N P1)', 'This is the one from PC (S/N P1) · Expected back']]);
+        }
+        // Also possible on the shelf, or in another machine: it is asked
+        item.unit.canBe.there = true;
+        assert.equal(says(PC).question, true);
+    }
+});
+
 test('a row by SKU beside the pieces of its item: neither what stays with a client nor what is in the machine already counts', () => {
     const { lower } = page.scanPieces, both = (out, target, more = {}) => {
         const item = status({ shelf: 1, out, piece: { at: 'shelf' } }), { unit, ...sku } = item, rows = [row(sku, 1, more), row(item)];

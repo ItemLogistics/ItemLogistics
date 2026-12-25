@@ -85,6 +85,13 @@ test('what is in a machine: three levels, each row opens its part, a lost one sa
     assert.deepEqual(opened, [[9, { id: 91, serialNumber: 'A1' }], [8, { id: 81, serialNumber: 'S<1>' }], [10, undefined], [7, undefined], [7, undefined]]);
 });
 
+test('what a client gives back says so: in the list of a machine, on "Take out of", and in the question where a piece was', () => {
+    assert.equal(text(page.insideList([{ itemId: 7, name: 'RAM', quantity: 3 }, { itemId: 7, name: 'RAM', quantity: 2, comesBack: true }], { row: 'r' })), 'RAM ×3 RAM ×2 Expected back');
+    assert.match(page.insideList([{ itemId: 7, name: 'RAM', quantity: 2, comesBack: true }], { row: 'r' }).innerHTML, /il-st-info"><i class="bi bi-arrow-return-left"/, 'the state is a symbol and a word');
+    assert.deepEqual([page, german].map(p => p.machineChoice({ ...L1, comesBack: true })), ['Laptop <T14> (S/N L1) · Expected back', 'Laptop <T14> (S/N L1) · Wird zurückerwartet']);
+    assert.equal(page.machineChoice(L1), 'Laptop <T14> (S/N L1)');
+});
+
 test('20 rows at once, at any depth, and all of them after a tap', () => {
     const many = Array.from({ length: 15 }, (_, i) => ({ itemId: i, name: `Part ${i}`, quantity: 1, ...(i < 7 ? { inside: [ssd] } : {}) }));
     const list = page.insideList(many, { row: 'r', open() {} });

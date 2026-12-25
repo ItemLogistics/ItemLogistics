@@ -192,7 +192,7 @@ test('the inventory names a location inside another one (#23) alone', async (t) 
 test('a long file comes in parts that end at line ends', async () => {
     const row: CheckoutRow = {
         id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', checkPlace: null, storedBy: 'Sam', clientId: null, clientName: null, quantity: 1,
-        checkedOutAt: MONDAY, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 0, serial: null, installed: null, machine: null,
+        checkedOutAt: MONDAY, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 0, serial: null, installed: null, expectedBack: false, machine: null,
     };
     const parts = await checkoutsCsv(Array<CheckoutRow>(2_500).fill(row), 'en');
     assert.deepEqual(parts.map((p) => p.match(/\n/g)!.length), [1_000, 1_000, 501]);

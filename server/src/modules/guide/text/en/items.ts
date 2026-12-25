@@ -145,6 +145,7 @@ ${g.steps([
 ])}
 <p>Or tap ${g.w('Scan several')}, scan the parts first and then the machine into the field ${g.w('Where to')}. The number can also be typed there; press <kbd>Enter</kbd> after it.</p>
 <p>A consumable, such as thermal paste, is used up when it is installed.</p>
+<p>Parts that go into a machine with a client stay there. If the client gives some of them back, an Admin can switch on ${g.w('Ask whether parts stay or come back')} in the settings of the module. The app then asks once for the whole list, and ${g.path('Reports', 'Checked Out')} shows what is ${g.w('Expected back')}. Such a part is never overdue. When the machine is back, the part is simply installed in it.</p>
 
 ${g.part(null, 'A machine without a serial number')}
 <p>Scan the item and tap ${g.w('Install parts')}. Choose one of the pieces with a number, or scan or type the number of the machine under ${g.w('Another one')}. If the pieces without a number are at different places, the app asks where this one is, for example ${g.w('It was on the shelf')} or ${g.w('This is the one from {0}', 'Anna Berger')}. The number is saved, and the quantity stays as it is.</p>

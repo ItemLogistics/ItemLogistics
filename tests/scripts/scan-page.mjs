@@ -16,7 +16,7 @@ export function element(tag = 'div', type = '', attributes = {}) {
         replaceChildren(...children) { this.own = ''; this.children = []; children.forEach(child => this.appendChild(child instanceof Object ? child : Object.assign(element('#text'), { own: String(child) }))); },
         // Only for one that is in another element
         put(at, gone, ...more) { const { children } = this.parent; more.forEach(child => { child?.remove?.(); }); children.splice(children.indexOf(this) + at, gone, ...more); more.forEach(child => { child.parent = this.parent; }); },
-        after(other) { this.put(1, 0, other); }, replaceWith(other) { this.put(0, 1, other); this.parent = null; }, remove() { if (this.parent) this.put(0, 1); this.parent = null; },
+        after(other) { this.put(1, 0, other); }, before(other) { this.put(0, 0, other); }, replaceWith(other) { this.put(0, 1, other); this.parent = null; }, remove() { if (this.parent) this.put(0, 1); this.parent = null; },
         contains: () => false, closest: () => null, querySelectorAll: () => [],
         appendChild(child) { child?.remove?.(); this.children.push(child); if (child) child.parent = this; return child; },
         setAttribute(name, value) { this.attributes[name] = String(value); },

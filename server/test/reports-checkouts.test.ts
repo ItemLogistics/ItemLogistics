@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkoutsCsv } from '../src/modules/reports/csv.ts';
-import { checkoutList, installedPieces, isOverdue, standingOf, type CheckoutFilter, type CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
+import { checkoutList, inMachines, installedPieces, isOverdue, offersExpected, standingOf, type CheckoutFilter, type CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
 import { activeCheckouts } from '../src/stock/checkouts.ts';
 import { at, KIT, LANGUAGES, reportDb, reusable, textsOf, type Seed, type Values } from './report-helpers.ts';
 
@@ -152,6 +152,33 @@ test('installed parts: each with its machine and who has that now, by machine an
     // Two in one machine: by name, whichever went in first
     seed.add('CheckoutRecords', { InventoryItemId: DRILL, CheckedOutBy: 'as stored', CheckedOutAt: at(NOW), InstalledInUnitId: 12 });
     assert.deepEqual((await parts(seed, { ...REPORT, show })).filter((row) => row.includes('Tower')), ['1 Drill Tower (S/N T-1) - Installed', every[4]]);
+});
+
+test('expected back: only what the client of the machine gives back, from the loan it was said in; an installed part all the same (#11)', async (t) => {
+    const seed = filled(t), show = 'ExpectedBack', offered = (): Promise<boolean> => seed.read(async (db) => offersExpected(db, 11, inMachines(db)));
+    assert.deepEqual([await parts(seed, { ...REPORT, show }), await offered()], [[], false]);
+    // Said of the tower in the house it says nothing
+    seed.run('UPDATE CheckoutRecords SET ComesBack = 1 WHERE InstalledInUnitId = 12');
+    assert.deepEqual([await parts(seed, { ...REPORT, show }), await offered()], [[], false]);
+    seed.run('UPDATE CheckoutRecords SET ComesBack = 1 WHERE InstalledInUnitId = 13 OR InstalledInClientMachineId = 1; UPDATE CheckoutRecords SET ComesBack = 0 WHERE InstalledInClientMachineId = 2');
+    const back = ['3 RAM Adapter (S/N A-1) Acme Installed', '4 RAM PC (S/N P-1) Acme Installed'];
+    assert.deepEqual([await parts(seed, { ...REPORT, show }), await offered()], [back, true], 'not the lost one, nor the one that came out');
+    assert.deepEqual([await parts(seed, { ...REPORT, show, clientId: ACME }), await parts(seed, { ...REPORT, show, clientId: OTHER }), await parts(seed, { ...REPORT, show, text: 'p-1' })], [back, [], [back[1]]]);
+    for (const every of ['Installed', 'All'] as const) {
+        const rows = await list(seed, { ...REPORT, show: every });
+        assert.deepEqual([rows.filter((r) => r.standing === 'Installed').length, rows.filter((r) => r.expectedBack).map((r) => r.quantity).sort(), rows.filter((r) => r.expectedBack).some(isOverdue)], [5, [3, 4], false], every);
+    }
+    // The laptop with the adapter comes back and goes to another client: its parts belong to it
+    seed.run(`UPDATE CheckoutRecords SET CheckedInAt = '${at(NOW)}' WHERE UnitId = 11`);
+    assert.deepEqual(await parts(seed, { ...REPORT, show }), [back[1]]);
+    seed.add('CheckoutRecords', { InventoryItemId: 11, UnitId: 11, CheckedOutBy: 'Other', ClientId: OTHER, CheckedOutAt: at(NOW) });
+    assert.deepEqual(await parts(seed, { ...REPORT, show }), [back[1]]);
+    seed.run('UPDATE CheckoutRecords SET ComesBack = 0 WHERE InstalledInClientMachineId = 1');
+    assert.equal(await offered(), false);
+    // While the app asks the list is there, also when it is empty
+    seed.add('AppSettings', { Key: 'module.machines.enabled', Value: 'true' });
+    seed.add('AppSettings', { Key: 'module.machines.ask', Value: 'true' });
+    assert.deepEqual([await parts(seed, { ...REPORT, show }), await offered()], [[], true]);
 });
 
 test('installed parts are in no list of what is out; with a client the lists of what ended have what was lost in its machines, not what came out (#11)', async (t) => {

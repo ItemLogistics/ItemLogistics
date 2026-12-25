@@ -10,7 +10,7 @@ import { SENT_HEADER, USER_HEADER } from '../src/visitor.ts';
 import { newKey } from './helpers.ts';
 import { answer, JSON_TYPE, sentAgo, stepApp, type Call } from './step7-helpers.ts';
 import { scans } from './scan-helpers.ts';
-import { rows } from './stock-helpers.ts';
+import { rows, sql } from './stock-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
@@ -192,6 +192,21 @@ test('a list into a machine: booked for Staff, sent again it gets its answer, re
     assert.deepEqual(await f.post({ ...body, requestId: 'm-5', intoUnitId: 'L1' }), [400, JSON_TYPE, '{"error":"The request is not valid."}']);
     assert.deepEqual(await f.post(body, { roles: 'Viewer' }), [403, null, '']);
     assert.equal(f.out(ram), 2);
+});
+
+test('a list into a machine with a client: without the answer it is a question, booked with one, and anything but yes or no is no request', async (t) => {
+    const f = fixture(t), ram = f.reusable('RAM', 4);
+    sql(f.file, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.machines.ask', 'true', '2026-01-01 00:00:00')");
+    f.client(4, null, 'Ada', 'Miller');
+    sql(f.file, "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (1, 4, 'PC', 'P1', 'P1', '2026-01-01 00:00:00')");
+    const body = { requestId: 'q-1', rows: [{ itemId: ram, quantity: 2 }], intoClientMachineId: 1 };
+    assert.deepEqual(await f.post(body), [400, JSON_TYPE, '{"row":null,"error":"Do the parts stay there or come back?","asks":true}']);
+    assert.deepEqual(await f.post({ ...body, comesBack: null }, { culture: 'de' }), [400, JSON_TYPE, '{"row":null,"error":"Bleiben die Teile dort oder kommen sie zurück?","asks":true}']);
+    assert.deepEqual(await f.post({ ...body, comesBack: 'yes' }), [400, JSON_TYPE, '{"error":"The request is not valid."}']);
+    assert.equal(f.out(ram), 0);
+    // The same request with the answer: nothing was saved under it
+    assert.deepEqual(await f.post({ ...body, comesBack: true }), [200, JSON_TYPE, '{"rows":1,"kitsBack":[]}']);
+    assert.deepEqual(f.recordsOf(ram).map((r) => [r['Quantity'], r['ComesBack']]), [[2, 1]]);
 });
 
 test('one item is moved to a location: 200 without a body, a refusal as plain text', async (t) => {

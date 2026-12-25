@@ -56,6 +56,7 @@ export default [
     ...pair('save-module-cost', 'SaveModule', { key: 'cost', currency: ' € ' }, { key: 'cost', currency: '$' }),
     ...pair('save-module-forecast', 'SaveModule', { key: 'forecast', windowDays: '45' }, { key: 'forecast', windowDays: '30' }),
     ...pair('save-module-kits', 'SaveModule', { key: 'kits', reconcileEnabled: 'false', mode: 'remain' }, { key: 'kits', reconcileEnabled: 'true', mode: 'used' }),
+    ...pair('save-module-machines', 'SaveModule', { key: 'machines', ask: 'true' }, { key: 'machines' }),
     // The switches of the lookup services: one that is not sent is off; the German case switches all on, as they are without a row
     ...pair('save-module-lookup', 'SaveModule', { key: 'lookup', openlibrary: 'true' }, { key: 'lookup', openlibrary: 'true', upcitemdb: 'true', openfoodfacts: 'true' }),
     ...pair('save-module-sds', 'SaveModule', { key: 'sds' }, { key: 'sds', pubchem: 'true' }),

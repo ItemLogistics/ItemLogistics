@@ -291,7 +291,10 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   items: from the shelf, from a person, from another machine, into a client's machine, and what is refused, above all
   a machine inside itself. It takes parts out by the button and by a list: onto a shelf, into check, one that stays
   with a client only when it is named. It adds, changes and deletes a client's machine, and gives a machine of the
-  inventory the number it did not have, with the question where it is (409). Its rows are those of
+  inventory the number it did not have, with the question where it is (409). From `ask-on` to `ask-off` the switch
+  `module.machines.ask` is on, set through the settings page: a list into a client's machine is refused without
+  `comesBack`, then booked with either answer, and the reads say `asks` and `comesBack`. The row of the setting stays
+  behind, so `save-module-machines` in `writes-page-config` names it as `<ask-on:AppSettings:1>`. Its rows are those of
   `lib/machine-fixtures.mjs`, added in its `setUp` like those of `units`.
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes

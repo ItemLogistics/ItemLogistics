@@ -1,0 +1,214 @@
+<link href="/css/settings.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Einstellungen"
+</h1>
+</div>
+<div class="page-layout">
+<select aria-label="Einstellungen" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Passwort ändern"
+</option>
+<option value="/Settings?tab=general">
+"Allgemein"
+</option>
+<option value="/Settings?tab=users">
+"Benutzer"
+</option>
+<option value="/Settings?tab=network">
+"Netzwerk"
+</option>
+<option value="/Settings?tab=certificates">
+"Zertifikate"
+</option>
+<option value="/Settings?tab=publicview">
+"Öffentliche Ansicht"
+</option>
+<option value="/Settings?tab=database">
+"Datenbank"
+</option>
+<option value="/Settings?tab=notifications">
+"Benachrichtigungen"
+</option>
+<option selected="selected" value="/Settings?tab=modules">
+"Module"
+</option>
+<option value="/Settings?tab=categories">
+"Kategorien"
+</option>
+<option value="/Settings?tab=tags">
+"Schlagwörter"
+</option>
+<option value="/Settings?tab=locations">
+"Lagerorte"
+</option>
+<option value="/Settings?tab=numbers">
+"Nummernvorlagen"
+</option>
+<option value="/Settings?tab=vendors">
+"Dienstleister"
+</option>
+<option value="/Settings?tab=info">
+"App-Info"
+</option>
+</select>
+<nav aria-label="Einstellungen" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Settings?tab=account">
+<i aria-hidden="true" class="bi bi-person">
+</i>
+<span>
+"Passwort ändern"
+</span>
+</a>
+<div class="page-sidenav-section">
+"Administration"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=general">
+<i aria-hidden="true" class="bi bi-sliders">
+</i>
+<span>
+"Allgemein"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=users">
+<i aria-hidden="true" class="bi bi-people">
+</i>
+<span>
+"Benutzer"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=network">
+<i aria-hidden="true" class="bi bi-diagram-3">
+</i>
+<span>
+"Netzwerk"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=certificates">
+<i aria-hidden="true" class="bi bi-shield-lock">
+</i>
+<span>
+"Zertifikate"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=publicview">
+<i aria-hidden="true" class="bi bi-eye">
+</i>
+<span>
+"Öffentliche Ansicht"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=database">
+<i aria-hidden="true" class="bi bi-database">
+</i>
+<span>
+"Datenbank"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=notifications">
+<i aria-hidden="true" class="bi bi-bell">
+</i>
+<span>
+"Benachrichtigungen"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Settings?tab=modules">
+<i aria-hidden="true" class="bi bi-puzzle">
+</i>
+<span>
+"Module"
+</span>
+</a>
+<div class="page-sidenav-section">
+"Inventar"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=categories">
+<i aria-hidden="true" class="bi bi-tags">
+</i>
+<span>
+"Kategorien"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=tags">
+<i aria-hidden="true" class="bi bi-tag">
+</i>
+<span>
+"Schlagwörter"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=locations">
+<i aria-hidden="true" class="bi bi-geo-alt">
+</i>
+<span>
+"Lagerorte"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=numbers">
+<i aria-hidden="true" class="bi bi-123">
+</i>
+<span>
+"Nummernvorlagen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=vendors">
+<i aria-hidden="true" class="bi bi-truck">
+</i>
+<span>
+"Dienstleister"
+</span>
+</a>
+<div class="page-sidenav-section">
+"Über"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=info">
+<i aria-hidden="true" class="bi bi-info-circle">
+</i>
+<span>
+"App-Info"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep il-set">
+<a class="il-set-back" href="/Settings?tab=modules">
+<i aria-hidden="true" class="bi bi-arrow-left">
+</i>
+"Module"
+</a>
+<section class="il-sheet il-set-sheet">
+<div class="il-grp">
+<i aria-hidden="true" class="bi bi-pc-display">
+</i>
+<h2>
+"Eingebaute Teile"
+</h2>
+</div>
+<div class="il-set-body">
+<p class="il-set-say">
+"Teile per Scan in ein Gerät einbauen und sehen, was darin ist und wo es ist."
+</p>
+<form action="/Settings?handler=SaveModule" method="post">
+<input name="key" type="hidden" value="machines">
+<div class="il-form">
+<div class="form-check form-switch il-full">
+<input aria-describedby="machines-ask-hint" class="form-check-input" id="machines-ask" name="ask" role="switch" type="checkbox" value="true">
+<div>
+<label class="form-check-label" for="machines-ask">
+"Nachfragen, ob Teile bleiben oder zurückkommen"
+</label>
+<div class="form-text" id="machines-ask-hint">
+"Beim Einbau in ein Gerät, das bei einem Kunden ist. Ohne Nachfrage bleiben sie dort."
+</div>
+</div>
+</div>
+</div>
+<div class="il-set-go">
+<button class="btn il-btn il-btn-go" type="submit">
+"Speichern"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</section>
+</div>
+</div>

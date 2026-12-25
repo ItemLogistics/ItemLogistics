@@ -52,6 +52,8 @@ export interface Choice {
     readonly holder: string | null;
     readonly quantity: number;
     readonly check?: true;
+    /** Parts that are expected back from the client who has their machine; others in the same one stay there. */
+    readonly comesBack?: true;
 }
 
 /** A rule needs an answer first: nothing is written, and the same request comes again with it (unit-edit.ts). */

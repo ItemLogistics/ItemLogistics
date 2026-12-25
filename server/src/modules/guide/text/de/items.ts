@@ -145,6 +145,7 @@ ${g.steps([
 ])}
 <p>Oder auf ${g.w('Scan several')} tippen, zuerst die Teile scannen und danach das Gerät in das Feld ${g.w('Where to')}. Die Nummer lässt sich dort auch eintippen; danach <kbd>Enter</kbd> drücken.</p>
 <p>Ein Verbrauchsartikel, zum Beispiel Wärmeleitpaste, gilt beim Einbau als verbraucht.</p>
+<p>Teile, die in ein Gerät bei einem Kunden kommen, bleiben dort. Gibt der Kunde manche davon zurück, schaltet ein Administrator in den Einstellungen des Moduls ${g.w('Ask whether parts stay or come back')} ein. Die App fragt dann einmal für die ganze Liste, und ${g.path('Reports', 'Checked Out')} zeigt, was mit ${g.w('Expected back')} markiert ist. Ein solches Teil ist nie überfällig. Ist das Gerät wieder da, ist das Teil einfach darin eingebaut.</p>
 
 ${g.part(null, 'Ein Gerät ohne Seriennummer')}
 <p>Den Artikel scannen und auf ${g.w('Install parts')} tippen. Eines der Stücke mit Nummer wählen oder unter ${g.w('Another one')} die Nummer des Geräts scannen oder eintippen. Sind die Stücke ohne Nummer an verschiedenen Orten, fragt die App, wo dieses gerade ist, zum Beispiel ${g.w('It was on the shelf')} oder ${g.w('This is the one from {0}', 'Anna Berger')}. Die Nummer wird gespeichert, die Menge bleibt gleich.</p>

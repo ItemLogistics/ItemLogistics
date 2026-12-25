@@ -86,7 +86,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
             if (item.availableQuantity < 1) parts.push('<div class="mt-2" data-problem>' + escHtml(scanPieces.notThere(item)) + '</div>');
             else if (unit.canBe) parts.push('<div class="mt-2" data-problem>' + escHtml(scanPieces.away(item) || scanPieces.question(item)) + '</div>', unit.canBe.there ? THERE : '');
             mayBe(item).forEach(function (r) {
-                parts.push('<div data-one>' + row(escHtml(r.check ? t('It was in check at {0}', checkPlace(r) || '-') : t('This is the one from {0}', r.checkedOutBy)) +
+                parts.push('<div data-one>' + row(escHtml(r.check ? t('It was in check at {0}', checkPlace(r) || '-') : t('This is the one from {0}', r.installed ? machineChoice(r.installed) : r.checkedOutBy)) +
                     ' <span class="text-muted">' + withJob(r, [day(r.checkedOutAt)]) + '</span>', button('link-back', r, returnText(r), 'box-arrow-in-down')) + '</div>');
             });
             var lost = can.manage ? (item.lostCheckouts || []).filter(function (r) { return !r.unit; }) : [];
