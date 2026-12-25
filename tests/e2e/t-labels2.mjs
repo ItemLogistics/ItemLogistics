@@ -22,6 +22,12 @@ const item=q('select Id,SKU,Name from InventoryItems where SKU is not null order
 await page.locator('.barcode-card').nth(1).click(); ok(!await miss.isVisible(),'hint gone when others are ticked'); await page.click('#label-clear');
   ok(await miss.isVisible(),'and back'); await page.fill('#f-bc-q','zzz'); await page.waitForTimeout(400); ok(!await miss.isVisible(),'hint follows the search');
   await page.fill('#f-bc-q',''); await page.waitForTimeout(400);
+const paper=await page.inputValue('#label-paper'); await page.selectOption('#label-paper','a4');    // with the fields for the size beside it
+for(const width of [390,768,1024,1366]){ await page.setViewportSize({width,height:950});    // German has the longest names
+  const cut=await page.evaluate(()=>{ const e=document.getElementById('label-paper'), css=getComputedStyle(e), c=document.createElement('canvas').getContext('2d'); c.font=css.font; const room=e.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
+    return [...e.options].map(o=>[o.text,Math.round(c.measureText(o.text).width),room]).filter(([,w,r])=>w>r).map(x=>x.join(' ')); });
+  ok(!cut.length,`${width} px: every choice of "Print as" can be read`,cut.join()); }
+await page.selectOption('#label-paper',paper);
 await page.emulateMedia({media:'print'}); await page.setViewportSize({width:718,height:1000});
   const w=await page.evaluate(()=>[...new Set([...document.querySelectorAll('.barcode-card')].map(c=>Math.round(c.getBoundingClientRect().width)))]);
   ok(Math.max(...w)-Math.min(...w)<=1,'columns stay equal',w.join());

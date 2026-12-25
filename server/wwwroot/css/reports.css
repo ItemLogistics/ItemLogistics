@@ -16,6 +16,7 @@
 .il-rep-form :is(.form-control, .form-select) { min-height: 40px; font-size: 14px; }
 .il-rep-form .form-check { flex: 0 0 auto; align-self: center; margin: 20px 0 0; font-size: 14px; }
 .il-rep-form .il-rep-go, .il-rep-form .label-size, .il-rep-form > div:has(> #label-dpi) { flex: 0 1 auto; }
+.il-rep-form > div:has(> #label-paper) { flex-basis: 176px; }    /* its choices are not cut off, in German too */
 .il-rep-go { display: flex; gap: 8px; }
 .il-rep-form .il-btn { min-height: 40px; }
 .il-rep-form p { flex: 1 0 100%; margin: 0; font-size: 14px; color: var(--il-mute); }
