@@ -27,7 +27,7 @@ sudo itemlogistics-cert use                             # in die App: HTTPS auf 
 sudo itemlogistics-cert export-ca /media/usb            # ca.crt für die Geräte (Ende dieser Seite)
 ```
 
-Danach die CA auf jedes Gerät bringen und `https://<Servername>` öffnen. `use` startet die App neu (einige Sekunden
+Danach die CA auf jedes Gerät bringen, am einfachsten mit dem QR-Code unter Einstellungen > Zertifikate, und `https://<Servername>` öffnen. `use` startet die App neu (einige Sekunden
 nicht erreichbar).
 
 ## Befehle
@@ -180,15 +180,31 @@ Datenordner `/var/lib/itemlogistics`: `https.pfx` (was die App ausliefert), `htt
 Datenbank zurück, die App liefert dann das Zertifikat jenes Zeitpunkts aus. Danach angelegte Dateien bleiben. Ein
 verlorener CA-Schlüssel bedeutet eine neue CA auf jedem Gerät (eine Kopie mit `export --with-key` verhindert das).
 
+## Die CA in der App (#103)
+
+Solange die App ein Zertifikat dieser CA ausliefert (oder ein importiertes, dessen Wurzel-CA mit `--ca` kam), gibt sie die CA
+jedem ohne Anmeldung: `http://<Server>/ca.crt` (DER, der Typ, den ein Telefon installiert) und `/ca.pem`, auf Port 80, auf 5050
+und über HTTPS. Für ein neues Gerät ist Port 80 der richtige: Über HTTPS würde es warnen, und 5050 ist womöglich gesperrt.
+Alles andere auf Port 80 führt weiter zu HTTPS. Unter Einstellungen > Zertifikate sieht ein Admin das verwendete Zertifikat
+mit Namen und Ablauf, den Fingerabdruck der CA, den QR-Code dieser Adresse und die Schritte für jede Art von Gerät.
+
+Die Datei ist `ca.crt` im Datenordner. Die Antwort ist 404, wenn sie fehlt, eine Verknüpfung, größer als 64 KB oder kein
+CA-Zertifikat ist, wenn HTTPS aus ist, Let's Encrypt nutzt oder beim Proxy liegt, und wenn die CA das verwendete Zertifikat
+nicht ausgestellt hat. Nur das Zertifikat selbst verlässt die Datei, und die App ändert oder löscht sie nie.
+
+**Der erste Abruf ist unverschlüsselt:** Jemand im Netzwerk könnte dem Gerät eine andere CA geben. Deshalb den Fingerabdruck auf
+dem Gerät mit dem auf der Seite vergleichen, geöffnet auf einem Computer, der dem Server schon vertraut, oder mit
+`ca-fingerprint.txt`.
+
 ## Die CA auf die Geräte bringen
 
 **Noch nicht bestätigt:** Der Gerätetest (Abschnitt 7.3 des Plans: ein iPhone, ein Android-Telefon, Windows mit Edge
-und Firefox) steht aus; die Schritte stammen aus Wissen, und Hersteller ändern sie. Den Fingerabdruck aus
-`ca-fingerprint.txt` mit der Anzeige des Geräts vergleichen, oder mit `certutil -hashfile ca.crt SHA256` (Windows),
+und Firefox) steht aus; die Schritte stammen aus Wissen, und Hersteller ändern sie. Die CA kommt
+aus der App (oben) oder auf einem USB-Stick (`export-ca`). Den Fingerabdruck der Seite oder aus `ca-fingerprint.txt` mit der Anzeige des Geräts vergleichen, oder mit `certutil -hashfile ca.crt SHA256` (Windows),
 `shasum -a 256 ca.crt` (macOS) oder `sha256sum ca.crt` (Linux).
 
-- **iPhone, iPad:** `ca.crt` aufs Gerät bringen (Dateien vom USB-Stick, AirDrop oder Mail) und öffnen: „Profil
-  geladen“. Einstellungen > Allgemein > VPN und Geräteverwaltung > das Profil > Installieren. Dann Einstellungen >
+- **iPhone, iPad:** Den QR-Code mit der Kamera scannen und die Adresse in Safari öffnen, oder `ca.crt` aufs Gerät bringen
+  (Dateien vom USB-Stick, AirDrop oder Mail) und öffnen: „Profil geladen“. Einstellungen > Allgemein > VPN und Geräteverwaltung > das Profil > Installieren. Dann Einstellungen >
   Allgemein > Info > Zertifikatsvertrauenseinstellungen > volles Vertrauen für „ItemLogistics local CA ...“
   einschalten. Ohne diesen zweiten Schritt warnt Safari weiter.
 - **Android:** Einstellungen > Sicherheit > Weitere Sicherheitseinstellungen > Verschlüsselung und Anmeldedaten >

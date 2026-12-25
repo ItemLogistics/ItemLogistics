@@ -212,7 +212,7 @@ await note.locator('.btn-close').click(); await note.waitFor({ state: 'detached'
 // On a phone. #content-wrapper is what scrolls in this layout: the document keeps its width, however wide the page is
 await page.setViewportSize({ width: 390, height: 844 });
 db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.email.enabled', 'true', '2026-01-01 00:00:00')");
-const tabs = ['general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags', 'locations', 'numbers', 'vendors', 'info', 'account'];
+const tabs = ['general', 'users', 'network', 'certificates', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags', 'locations', 'numbers', 'vendors', 'info', 'account'];
 for (const where of [...tabs, ...['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'numbers', 'maintenance', 'email', 'lookup', 'audit'].map(section => `modules&section=${section}`)]) {
   await go(where); await page.waitForLoadState('networkidle');
   const got = await page.evaluate(() => {

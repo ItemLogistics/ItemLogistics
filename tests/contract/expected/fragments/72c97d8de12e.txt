@@ -1,0 +1,304 @@
+<link href="/css/settings.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Settings"
+</h1>
+</div>
+<div class="page-layout">
+<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Change Password"
+</option>
+<option value="/Settings?tab=general">
+"General"
+</option>
+<option value="/Settings?tab=users">
+"Users"
+</option>
+<option selected="selected" value="/Settings?tab=network">
+"Network"
+</option>
+<option value="/Settings?tab=certificates">
+"Certificates"
+</option>
+<option value="/Settings?tab=publicview">
+"Public View"
+</option>
+<option value="/Settings?tab=database">
+"Database"
+</option>
+<option value="/Settings?tab=notifications">
+"Notifications"
+</option>
+<option value="/Settings?tab=modules">
+"Modules"
+</option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option value="/Settings?tab=tags">
+"Tags"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
+<option value="/Settings?tab=info">
+"App Info"
+</option>
+</select>
+<nav aria-label="Settings" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Settings?tab=account">
+<i aria-hidden="true" class="bi bi-person">
+</i>
+<span>
+"Change Password"
+</span>
+</a>
+<div class="page-sidenav-section">
+"ADMIN"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=general">
+<i aria-hidden="true" class="bi bi-sliders">
+</i>
+<span>
+"General"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=users">
+<i aria-hidden="true" class="bi bi-people">
+</i>
+<span>
+"Users"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Settings?tab=network">
+<i aria-hidden="true" class="bi bi-diagram-3">
+</i>
+<span>
+"Network"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=certificates">
+<i aria-hidden="true" class="bi bi-shield-lock">
+</i>
+<span>
+"Certificates"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=publicview">
+<i aria-hidden="true" class="bi bi-eye">
+</i>
+<span>
+"Public View"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=database">
+<i aria-hidden="true" class="bi bi-database">
+</i>
+<span>
+"Database"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=notifications">
+<i aria-hidden="true" class="bi bi-bell">
+</i>
+<span>
+"Notifications"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=modules">
+<i aria-hidden="true" class="bi bi-puzzle">
+</i>
+<span>
+"Modules"
+</span>
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=categories">
+<i aria-hidden="true" class="bi bi-tags">
+</i>
+<span>
+"Categories"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=tags">
+<i aria-hidden="true" class="bi bi-tag">
+</i>
+<span>
+"Tags"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=locations">
+<i aria-hidden="true" class="bi bi-geo-alt">
+</i>
+<span>
+"Locations"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=numbers">
+<i aria-hidden="true" class="bi bi-123">
+</i>
+<span>
+"Number Templates"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=vendors">
+<i aria-hidden="true" class="bi bi-truck">
+</i>
+<span>
+"Vendors"
+</span>
+</a>
+<div class="page-sidenav-section">
+"About"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=info">
+<i aria-hidden="true" class="bi bi-info-circle">
+</i>
+<span>
+"App Info"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep il-set">
+<section class="il-sheet il-set-sheet">
+<div class="il-grp">
+<h2>
+"HTTPS / TLS (Port 443)"
+</h2>
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+"Cert uploaded, disabled"
+</span>
+</div>
+<div class="il-set-body">
+<div id="https-section">
+<h3>
+"Automatic certificate (Let's Encrypt)"
+</h3>
+<p class="il-set-say">
+"ItemLogistics can obtain and automatically renew a free certificate from Let's Encrypt. Your domain's DNS must point to this server, and ports"
+<strong>
+"80"
+</strong>
+"and"
+<strong>
+"443"
+</strong>
+"must be reachable from the internet. Changes take effect after restarting the service."
+</p>
+<form action="/Settings?handler=SaveLetsEncrypt" method="post">
+<div class="il-form">
+<div class="form-check form-switch il-full">
+<input class="form-check-input" id="le-enabled" name="leEnabled" type="checkbox" value="true">
+<label class="form-check-label" for="le-enabled">
+"Enable automatic HTTPS"
+</label>
+</div>
+<label for="le-domain">
+"Domain"
+</label>
+<input class="form-control" id="le-domain" name="leDomain" placeholder="e.g. inventory.mycompany.com" type="text">
+<label for="le-email">
+"Email"
+<small>
+"(renewal notices)"
+</small>
+</label>
+<input autocomplete="email" class="form-control" id="le-email" name="leEmail" placeholder="you@example.com" type="email">
+<div class="form-check il-full">
+<input class="form-check-input" id="le-tos" name="leAcceptTos" type="checkbox" value="true">
+<label class="form-check-label" for="le-tos">
+"I accept the"
+<a href="https://letsencrypt.org/repository/" rel="noopener" target="_blank">
+"Let's Encrypt Terms of Service"
+</a>
+</label>
+</div>
+</div>
+<div class="il-set-go">
+<button class="btn il-btn il-btn-go" type="submit">
+<i aria-hidden="true" class="bi bi-floppy">
+</i>
+"Save"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+<h3 class="il-set-next">
+"Or upload your own certificate"
+</h3>
+<p class="il-set-say">
+"Serve ItemLogistics over HTTPS on your own domain using a certificate you provide. Supply a"
+<strong>
+".pfx"
+</strong>
+"file (certificate + private key bundled together). Changes take effect after restarting the service."
+</p>
+<form action="/Settings?handler=SaveHttps" enctype="multipart/form-data" method="post">
+<div class="il-form">
+<div class="form-check form-switch il-full">
+<input class="form-check-input" id="https-enabled" name="httpsEnabled" type="checkbox" value="true">
+<label class="form-check-label" for="https-enabled">
+"Enable HTTPS"
+</label>
+</div>
+<label for="https-domain">
+"Domain"
+<small>
+"(for display only)"
+</small>
+</label>
+<input class="form-control" id="https-domain" name="httpsDomain" placeholder="e.g. inventory.mycompany.com" type="text">
+<label for="https-port">
+"Port"
+</label>
+<input class="form-control" id="https-port" max="65535" min="1" name="httpsPort" type="number" value="443">
+<label for="https-cert">
+"Certificate (.pfx)"
+</label>
+<div>
+<input accept=".pfx" class="form-control" id="https-cert" name="certFile" type="file">
+<div class="form-text">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Certificate uploaded"
+</span>
+<br>
+"Upload a new .pfx to replace the existing certificate."
+</div>
+</div>
+<label for="https-password">
+"Certificate Password"
+</label>
+<input autocomplete="new-password" class="form-control" id="https-password" name="httpsCertPassword" placeholder="Leave blank to keep current" type="password">
+</div>
+<div class="il-set-go">
+<button class="btn il-btn il-btn-go" type="submit">
+<i aria-hidden="true" class="bi bi-floppy">
+</i>
+"Save"
+</button>
+<button class="btn il-btn il-btn-risk" onclick="clearHttpsCert()" type="button">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+"Remove Certificate"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</section>
+</div>
+</div>

@@ -14,6 +14,7 @@ import { createApp } from '../app.ts';
 import { certificateIssued } from '../audit/events.ts';
 import { cleanUpTimes, ConfigError, lookupSecond, notifyLimit, notifySecond, outbound } from '../config.ts';
 import { openAcme } from '../hosting/acme/service.ts';
+import { caForDevices, type ServedHttps } from '../hosting/ca-file.ts';
 import { httpsAtStart, type Certificate } from '../hosting/certificate.ts';
 import type { HostState } from '../hosting/host-state.ts';
 import { openListeners } from '../hosting/listen.ts';
@@ -145,10 +146,12 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
         dataDir: config.dataDir, env, version: config.info.version, outbound: notify.outbound, log, issued: certificateIssued(parts.db),
     });
     const tls = acme?.tls ?? await httpsAtStart(https, config.dataDir, log);
+    const served: ServedHttps | null = tls === null ? null : { mode: acme === null ? 'manual' : 'letsencrypt', chain: acme?.chain ?? (() => tls.chain) };
     const key = randomBytes(32).toString('base64url');
     const app = createApp(key, files.texts, log, {
         sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets: files.assets,
-        zones: files.zones, signin: { failures: parts.failures }, host: { ...hostOf(config.info, tls), updates, uploads },
+        zones: files.zones, signin: { failures: parts.failures },
+        host: { ...hostOf(config.info, tls), https: served, ca: caForDevices(config.dataDir, served), updates, uploads },
     });
     const front = createFront({
         info: config.info, sessions: parts.sessions, db: parts.db, texts: files.texts, log, proxy: config.proxy, commit: config.commit,

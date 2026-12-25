@@ -35,6 +35,7 @@ function groups({ t }: PageTexts, visitor: Visitor, modules: ModuleMap): Group[]
             link('general', 'bi-sliders', t('General')),
             link('users', 'bi-people', t('Users')),
             link('network', 'bi-diagram-3', t('Network')),
+            link('certificates', 'bi-shield-lock', t('Certificates')),
             link('publicview', 'bi-eye', t('Public View')),
             link('database', 'bi-database', t('Database')),
             link('notifications', 'bi-bell', t('Notifications')),

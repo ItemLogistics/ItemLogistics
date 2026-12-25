@@ -2,6 +2,7 @@
 // certificate, the end of open connections, a port that is taken, and `start` with the settings of the database.
 import assert from 'node:assert/strict';
 import { execFile, spawnSync } from 'node:child_process';
+import { X509Certificate } from 'node:crypto';
 import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 import { once } from 'node:events';
 import { copyFileSync, writeFileSync } from 'node:fs';
@@ -101,7 +102,7 @@ test('the limits of the HTTPS server are those of the plain one', async (t) => {
     assert.deepEqual([server.headersTimeout, server.requestTimeout, server.keepAliveTimeout], [30_000, 14_400_000, 130_000]);
 });
 
-test('port 80 leads to the HTTPS port; the plain port and the challenges stay', async (t) => {
+test('port 80 leads to the HTTPS port; the plain port, the challenges and the certificate for the devices stay', async (t) => {
     const from80 = await freePort(), httpPort = await freePort();
     for (const [port, suffix] of [[443, ''], [8443, ':8443']] as const) {
         const front = pipeline(port, from80);
@@ -118,6 +119,8 @@ test('port 80 leads to the HTTPS port; the plain port and the challenges stay', 
             assert.equal(await ask('/Auth/Login', 'stock.example', from80, 'POST'), `https://stock.example${suffix}/Auth/Login`);
             assert.equal(await ask('/.well-known/acme-challengex'), `https://stock.example${suffix}/.well-known/acme-challengex`);
             for (const target of ['/.well-known/acme-challenge/x', '/.WELL-known/acme-challenge']) assert.match(await ask(target), /http stock\.example:80 127\.0\.0\.1/);
+            for (const target of ['/ca.crt', '/ca.pem', '/CA.CRT', '/ca%2Ecrt', '/ca.crt?a=1']) assert.match(await ask(target), /http stock\.example:80 127\.0\.0\.1/, target);
+            for (const target of ['/ca.crtx', '/ca.crt/x', '/ca.crt/', '/x/ca.crt', '/ca.key', '/ca-crt', '/ca']) assert.equal(await ask(target), `https://stock.example${suffix}${target}`);
             assert.match(await ask('/x', 'stock.example', httpPort), /http stock\.example 127\.0\.0\.1/);
         } finally {
             const closed = listeners.close();
@@ -217,21 +220,23 @@ test('a port that is taken closes the others again, and one port cannot be both'
 // one already and allows no other; there it runs as it is.
 const CHILD = fileURLToPath(new URL('./https-start-child.ts', import.meta.url));
 const NAMESPACE = ['-rn', 'sh', '-c', 'ip link set lo up && exec "$@"', 'sh'];
+const NO_NETWORK = 'needs user and network namespaces (unshare -rn) with ip, or a CI container';
+const START: readonly [string, string[]] | null = spawnSync('unshare', [...NAMESPACE, 'true'], { stdio: 'ignore' }).status === 0
+    ? ['unshare', [...NAMESPACE, process.execPath, CHILD]] : process.env['CI'] && process.getuid?.() === 0 ? [process.execPath, [CHILD]] : null;
+const setTo = (db: string, settings: Record<string, string>): void => {
+    for (const [key, value] of Object.entries(settings))
+        write(db, ['DELETE FROM AppSettings WHERE Key = ?', key], ['INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?)', key, value, '2026-01-01 00:00:00']);
+};
 
 test('start: HTTPS by the settings of the database; without a usable certificate, or behind a proxy, the plain port alone', async (t) => {
-    const own = spawnSync('unshare', [...NAMESPACE, 'true'], { stdio: 'ignore' }).status === 0;
-    if (!own && !(process.env['CI'] && process.getuid?.() === 0)) {
-        t.skip('needs user and network namespaces (unshare -rn) with ip, or a CI container');
-        return;
-    }
-    const [program, args] = own ? ['unshare', [...NAMESPACE, process.execPath, CHILD]] : [process.execPath, [CHILD]];
+    if (START === null) return t.skip(NO_NETWORK);
+    const [program, args] = START;
     // What the audit history says of the certificate, after each run
     let audited: string[][] = [];
     const run = async (settings: Record<string, string>, env: Record<string, string> = {}) => {
         const data = tempFolder(t), db = join(data, 'inventory.db');
         copyFileSync(signinDb(t), db);
-        for (const [key, value] of Object.entries({ 'https.enabled': 'true', ...settings }))
-            write(db, ['DELETE FROM AppSettings WHERE Key = ?', key], ['INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?)', key, value, '2026-01-01 00:00:00']);
+        setTo(db, { 'https.enabled': 'true', ...settings });
         writeFileSync(join(data, 'https.pfx'), OLD_FILES.rc2);
         const { stdout } = await promisify(execFile)(program, args, {
             env: { ...process.env, INVENTORYSTORE_DATA: data, COZART_LOG_DIR: tempFolder(t), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ...env }, timeout: START_MS,
@@ -257,4 +262,27 @@ test('start: HTTPS by the settings of the database; without a usable certificate
     assert.deepEqual(audited, [['saved', DOMAIN]]);
     assert.deepEqual(await run(ordered, { INVENTORYSTORE_PROXY_PORT: '5050' }), { ...off, said: [] });
     assert.deepEqual(await run(password, { INVENTORYSTORE_PROXY_PORT: '5050' }), { ...off, said: [] });
+});
+
+test('start: the certificate for the devices over the ports 80, 5050 and 443 with the own authority, not with Let\'s Encrypt, and again after the way back', async (t) => {
+    if (START === null) return t.skip(NO_NETWORK);
+    const [program, args] = START;
+    const data = tempFolder(t), db = join(data, 'inventory.db');
+    copyFileSync(signinDb(t), db);
+    writeFileSync(join(data, 'https.pfx'), pkcs12({ key: first.key, cert: first.cert, chain: [ca.cert] }));
+    writeFileSync(join(data, 'ca.crt'), ca.cert);
+    const run = async (settings: Record<string, string>, env: Record<string, string> = {}): Promise<string[]> => {
+        setTo(db, settings);
+        const { stdout } = await promisify(execFile)(program, args, {
+            env: { ...process.env, INVENTORYSTORE_DATA: data, COZART_LOG_DIR: tempFolder(t), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', CA_FILES: '1', ...env }, timeout: START_MS,
+        });
+        return (JSON.parse(stdout) as { files: string[] }).files;
+    };
+    const der = `200 application/x-x509-ca-cert ${ca.cert.toString('base64')}`;
+    const elsewhere = ['302 https://127.0.0.1/ca.crtx', '302 https://127.0.0.1/ca.crt/x'];
+    const text = `200 application/x-pem-file ${Buffer.from(new X509Certificate(ca.cert).toString()).toString('base64')}`;
+    const answers = [der, der, text, ...elsewhere, der, text];
+    assert.deepEqual(await run({ 'https.enabled': 'true', 'https.mode': 'manual' }), answers);
+    assert.deepEqual(await run({ 'https.mode': 'letsencrypt', 'https.domain': DOMAIN, 'https.letsencrypt.tos': 'true' }, { FAKE_ACME: 'http-01' }), ['404', '404', '404', ...elsewhere, '404', '404']);
+    assert.deepEqual(await run({ 'https.mode': 'manual' }), answers);
 });

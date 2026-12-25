@@ -3,12 +3,14 @@
 # manual HTTPS mode must load the .pfx that server/src/tls writes, without a password, and serve its certificate
 # (server/src/hosting/certificate.ts):
 #   1. the app starts once on a new data folder, plain HTTP on <port> (proxy mode), to make its database;
-#   2. https-smoke.mjs makes a throwaway CA and server certificate and writes <data>/https.pfx; the package's
+#   2. https-smoke.mjs makes a throwaway CA and server certificate and writes <data>/https.pfx and <data>/ca.crt; the package's
 #      server.mjs https use-local turns manual HTTPS on <port> on in the app's own database, as itemlogistics-cert use
 #      does (not as root: unshare maps the caller to nobody, as the tool refuses root);
 #   3. the app starts again inside a user and network namespace of its own (unshare -rn), where it may bind port 80 and
 #      <port> without root and without touching the host's ports; curl fetches /health over HTTPS trusting only that
-#      CA (and must fail without it), and a Node TLS probe compares the served certificate with the one of the .pfx.
+#      CA (and must fail without it), and a Node TLS probe compares the served certificate with the one of the .pfx;
+#   4. as a device does (#103): curl gets /ca.crt over the plain port 5050 and /ca.pem over port 80, both are that CA, and
+#      with what it got curl trusts the app.
 # Skipped, with a notice, where unshare -rn, ip or curl is not available (some CI containers). <app folder> is a packed
 # app/ (package-linux.sh) with node/node.
 set -eu
@@ -71,5 +73,9 @@ if curl -s --max-time 5 --resolve "$resolve" "$url" >/dev/null 2>&1; then
   exit 1
 fi
 "$app/node/node" "$here/https-smoke.mjs" probe "$tmp" "$port" >"$tmp/served"
+curl -sf --max-time 5 -o "$tmp/got.crt" http://127.0.0.1:5050/ca.crt
+curl -sf --max-time 5 -o "$tmp/got.pem" http://127.0.0.1/ca.pem
+"$app/node/node" "$here/https-smoke.mjs" same "$tmp/ca.pem" "$tmp/got.crt" "$tmp/got.pem"
+[ "$(curl -s --max-time 5 --cacert "$tmp/got.pem" --resolve "$resolve" "$url")" = Healthy ]
 EOF
-echo "[https-smoke] The app served the local CA's .pfx (no password) on port $port: curl --cacert got Healthy, fingerprint $(cat "$tmp/served")" >&2
+echo "[https-smoke] The app served the local CA's .pfx (no password) on port $port: curl --cacert got Healthy, fingerprint $(cat "$tmp/served"); /ca.crt and /ca.pem are that CA" >&2

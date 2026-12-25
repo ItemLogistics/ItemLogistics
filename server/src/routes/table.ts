@@ -250,6 +250,9 @@ export const ROUTES: readonly RouteEntry[] = [
     // The hosting itself (step 12). /Error is in the frame of a page but has no page: true, as it takes every method anyway
     { method: 'GET', pattern: '/health', roles: null },
     { method: 'GET', pattern: '/Error', roles: null },
+    // The certificate a device needs to trust this server (#103), for everybody and over plain HTTP, too
+    { method: 'GET', pattern: '/ca.crt', roles: null },
+    { method: 'GET', pattern: '/ca.pem', roles: null },
     // For programs on this computer: the key of accounts/local-key.ts instead of a sign-in
     { method: 'GET', pattern: '/api/local/status', roles: null, shell: true },
     { method: 'POST', pattern: '/api/admin/restart', roles: ADMIN },

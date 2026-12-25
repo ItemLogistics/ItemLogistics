@@ -2,6 +2,7 @@
 import type { ModuleMap } from '../registry.ts';
 import { accountTab } from './account.ts';
 import { categoriesTab } from './categories.ts';
+import { certificatesTab } from './certificates.ts';
 import { databaseTab } from './database.ts';
 import { generalTab } from './general.ts';
 import { infoTab } from './info.ts';
@@ -28,6 +29,7 @@ export const TABS: readonly Tab[] = [
     { key: 'general', shown: isAdmin, ...generalTab },
     { key: 'users', shown: isAdmin, ...usersTab },
     { key: 'network', shown: isAdmin, ...networkTab },
+    { key: 'certificates', shown: isAdmin, ...certificatesTab },
     { key: 'publicview', shown: isAdmin, ...publicViewTab },
     { key: 'database', shown: isAdmin, ...databaseTab },
     { key: 'notifications', shown: isAdmin, ...notificationsTab },

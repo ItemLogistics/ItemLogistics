@@ -27,7 +27,8 @@
 # entry remounts the container's own cgroup folder writable, which systemd needs; CAP_SYS_PTRACE is what root has on a
 # real server to read /proc/<pid>/exe of the app's process (the updater's health check) and to enter its namespaces.
 # One `docker exec --privileged` per container adds a dummy interface (10.77.0.1/24 as the LAN, 192.0.2.1 outside it)
-# for the air-gap checks; the container itself never gets NET_ADMIN.
+# for the air-gap checks, and for https a second one a second address with port 5050 shut; the container itself never gets
+# NET_ADMIN.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -177,6 +178,7 @@ scenario() {
   start "$c" "$PREFIX-$(image_of "$d" "$s")"
   rc=0
   case $s in
+    https) "$DOCKER" exec --privileged "$c" sh /root/ctest/scenarios.sh shut-5050 || return 1 ;;
     power-cut)
       # In a fresh container for each step
       for step in backup start healthy switch; do

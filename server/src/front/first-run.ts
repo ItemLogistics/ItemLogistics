@@ -1,6 +1,7 @@
 // The first run (#65 step 12): while there is no account, every request goes to the setup page, after the sign-in and
 // the token were checked. The setup itself, the files its page loads, the two app
-// manifests, the offline page (the service worker keeps it) and /health are left alone.
+// manifests, the offline page (the service worker keeps it), the certificate for the devices (hosting/ca-routes.ts) and
+// /health are left alone.
 import { scalar } from '../db/sqlite.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { equalsIgnoreCase } from '../lib/dotnet-case.ts';
@@ -8,7 +9,7 @@ import { closed, type Step } from './pipeline.ts';
 import { decodedPath, empty } from './visitor.ts';
 
 const STARTS = ['/Auth/Setup', '/css', '/js', '/lib', '/i18n/', '/fonts/'];
-const PATHS = ['/manifest.webmanifest', '/terminal.webmanifest', '/Offline', '/health'];
+const PATHS = ['/manifest.webmanifest', '/terminal.webmanifest', '/Offline', '/health', '/ca.crt', '/ca.pem'];
 
 const isOpen = (path: string): boolean => STARTS.some((start) => equalsIgnoreCase(path.slice(0, start.length), start))
     || PATHS.some((open) => equalsIgnoreCase(path, open)) || equalsIgnoreCase(path.slice(-4), '.ico');

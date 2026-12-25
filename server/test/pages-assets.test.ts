@@ -15,9 +15,9 @@ const recorded = JSON.parse(readFileSync(new URL('../../tests/contract/expected/
 test('every recorded version comes out the same, and every recorded path is known', () => {
     const files = Object.keys(recorded).filter((p) => !p.startsWith('/i18n/'));
     // The records are made on a server that cannot install updates, so without the two scripts of the update from files
-    // (#103; settings-update.test.ts). No page links the icons of the manifests, so the contract test records them with the
+    // (#103; settings-update.test.ts), and without HTTPS, so without the one of the certificate for the devices (settings-certificates.test.ts). No page links the icons of the manifests, so the contract test records them with the
     // manifests; its accounts chose no colour, so no page of theirs has the icon of one (accent.test.ts)
-    const elsewhere: readonly string[] = [...MANIFEST_ICONS, ...ACCENT_ICONS, '/js/settings-update.js', '/js/update-notice.js'];
+    const elsewhere: readonly string[] = [...MANIFEST_ICONS, ...ACCENT_ICONS, '/js/settings-certificates.js', '/js/settings-update.js', '/js/update-notice.js'];
     const linked = ASSETS.filter((p) => !elsewhere.includes(p));
     assert.deepEqual([...linked].sort(), files.sort());
     for (const path of linked) assert.equal(assets.asset(path), `${path}?v=${recorded[path]}`, path);

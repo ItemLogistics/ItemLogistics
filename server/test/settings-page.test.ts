@@ -3,6 +3,7 @@
 // visitor does not get the tab. Then the tab an address names, the two messages, what a tab is given, its scripts and
 // many rows, the answers without a role, a user or a database, and the page in createApp.
 import assert from 'node:assert/strict';
+import { X509Certificate } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Hono } from 'hono';
@@ -19,10 +20,11 @@ import { assets, fingerprintLib, texts } from './pages-helpers.ts';
 import { createApp, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { settingsApp, ZONES } from './settings-helpers.ts';
+import { makeCa } from './tls-helpers.ts';
 
 const READERS = { admin: 'Admin', manager: 'Manager', viewer: 'Viewer' } as const;
 const LANGS = ['en', 'de'];
-const ADMIN_TABS = ['general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules'];
+const ADMIN_TABS = ['general', 'users', 'network', 'certificates', 'publicview', 'database', 'notifications', 'modules'];
 const WRITER_TABS = ['categories', 'tags', 'locations', 'numbers', 'vendors'];
 const ALL = ['account', ...ADMIN_TABS, ...WRITER_TABS, 'info'];
 
@@ -190,8 +192,9 @@ test('createApp serves the page, with the host it was given', async (t) => {
 
 // From tests/scripts/scripts.test.mjs, which read the Razor views
 test('every script of a tab is a file with a version, none is inline, and every settings-*.js belongs to a tab', async (t) => {
-    // Where updates can be installed, "App Info" has one more
-    const { ask } = settingsApp(t, { host: { ...NO_HOST, updates: () => 'ready' } });
+    // Where updates can be installed, "App Info" has one more, and so has "Certificates" with a certificate for the devices
+    const ca = new X509Certificate(makeCa().cert);
+    const { ask } = settingsApp(t, { host: { ...NO_HOST, updates: () => 'ready', https: { mode: 'manual', chain: () => [ca] }, ca: () => ca } });
     const files = new Set<string>();
     for (const roles of Object.values(READERS)) for (const tab of ALL) for (const { key } of tab === 'modules' ? MODULES : [{ key: '' }]) {
         const query = `?tab=${tab}${key === '' ? '' : `&section=${key}`}`;

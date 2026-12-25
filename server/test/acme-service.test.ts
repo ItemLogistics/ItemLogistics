@@ -161,8 +161,13 @@ test('a stored certificate without its issuer is served, and a new one with the 
     });
     // The notice on the settings page is about the file that is uploaded there
     assert.equal(acme.tls.missingIssuer, null);
+    // What the tab "Certificates" shows is what a client gets, also after a change
+    const prints = (chain: readonly X509Certificate[]): string[] => chain.map((cert) => cert.fingerprint256);
     assert.equal((await served(port)).length, 1);
+    assert.deepEqual(prints(acme.chain()), prints(await served(port)));
     assert.equal(await check(), DAY);
+    assert.deepEqual(prints(acme.chain()), prints(await served(port)));
+    assert.equal(acme.chain(), acme.chain());
     assert.deepEqual([ca.orders.length, (await served(port)).length, said('warn')], [1, 2, []]);
     assert.equal(await check(), DAY);
     assert.equal(ca.orders.length, 1);
@@ -428,6 +433,7 @@ test('a certificate of its own is made anew twice a day, until there is a real o
     acme.stop();
     await ended;
     const all = [acme.tls.certificate, ...swapped].map(({ cert }) => new X509Certificate(cert as string));
+    assert.deepEqual(acme.chain().map((cert) => cert.fingerprint256), [all.at(-1)!.fingerprint256]);
     assert.deepEqual([all.length, new Set(all.map((c) => c.serialNumber)).size], [3, 3]);
     assert.ok(all.every((c) => c.checkHost(DOMAIN) !== undefined));
     t.mock.timers.tick(DAY);

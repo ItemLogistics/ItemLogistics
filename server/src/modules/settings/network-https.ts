@@ -8,6 +8,7 @@ import { certificateChanged, recordEvent, switchedOn } from '../../audit/events.
 import {
     CERT_MAX_BYTES, exchangeCertificate, hasCertificate, readCertificate, readFit, removeCertificate, type ReadFit,
 } from '../../hosting/cert-file.ts';
+import { fileOfLocalCa } from '../../hosting/ca-file.ts';
 import { issuerNotice } from '../../hosting/certificate.ts';
 import { HTTPS_PORT, httpsSettings, type HttpsSettings } from '../../hosting/settings.ts';
 import { empty } from '../../lib/answers.ts';
@@ -59,6 +60,21 @@ function letsEncryptForm(v: View): Html {
                 </form>`;
 }
 
+/**
+ * The file in place, which counts from the next start on, comes from the server's own authority: the script asks with this sentence
+ * before it is replaced or removed, or HTTPS with it is switched off.
+ */
+function localNote({ ctx: { texts: { t } }, deps }: View): Html | '' {
+    return !fileOfLocalCa(dataDir(deps)) ? '' : html`
+                    <div class="il-note mt-3 mb-0">
+                        <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                        <div>
+                            <span id="local-ca">${t("This certificate comes from the server's own certificate authority. Without it, devices that only trust this authority warn about the app.")}</span>
+                            <a href="/Settings?tab=certificates">${t('Certificates')}</a>
+                        </div>
+                    </div>`;
+}
+
 function certificateForm(v: View, uploaded: boolean): Html {
     const { t } = v.ctx.texts;
     const settings = httpsSettings(v.db), { enabled, domain } = settings;
@@ -84,7 +100,7 @@ function certificateForm(v: View, uploaded: boolean): Html {
                         <input type="password" id="https-password" name="httpsCertPassword" class="form-control"
                                placeholder="${t('Leave blank to keep current')}" autocomplete="new-password" />
                     </div>${uploaded && missing ? html`
-                    <div class="alert alert-warning mt-3 mb-0">${issuerNotice(t, missing)}</div>` : ''}
+                    <div class="alert alert-warning mt-3 mb-0">${issuerNotice(t, missing)}</div>` : ''}${uploaded ? localNote(v) : ''}
                     <div class="il-set-go">
                         <button type="submit" class="btn il-btn il-btn-go"><i class="bi bi-floppy" aria-hidden="true"></i>${t('Save')}</button>${uploaded ? html`
                         <button type="button" class="btn il-btn il-btn-risk" onclick="clearHttpsCert()">
