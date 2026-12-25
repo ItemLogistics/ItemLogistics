@@ -151,7 +151,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     const pages = { texts, assets, db };
     const host = options.host ?? NO_HOST;
     registerUserGuidePage(app, { ...pages, version: host.app.version });
-    registerDashboardPage(app, pages, now);
+    registerDashboardPage(app, { ...pages, host }, now);
     registerPublicViewPage(app, pages, now);
     registerReportsRoutes(app, pages, now);
     registerClientRoutes(app, pages, texts, now, log);

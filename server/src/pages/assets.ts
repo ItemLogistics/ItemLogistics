@@ -43,9 +43,9 @@ export const ASSETS = [
     '/js/scanner-add.js', '/js/scanner-book.js', '/js/scanner-item.js', '/js/scanner.js', '/js/search-text.js',
     '/js/settings-apikeys.js', '/js/settings-audit.js', '/js/settings-catalog.js', '/js/settings-cost.js', '/js/settings-database.js', '/js/settings-forecast.js',
     '/js/settings-info.js', '/js/settings-locations.js', '/js/settings-lookups.js', '/js/settings-network.js', '/js/settings-numbers.js', '/js/settings-public-view.js',
-    '/js/settings-sds.js', '/js/settings-users.js', '/js/settings-vendors.js', '/js/settings-webhooks.js',
+    '/js/settings-sds.js', '/js/settings-update.js', '/js/settings-users.js', '/js/settings-vendors.js', '/js/settings-webhooks.js',
     '/js/setup-zone.js', '/js/site.js', '/js/sku-scanner.js', '/js/tag-input.js',
-    '/js/terminal-item.js', '/js/terminal-kits.js', '/js/terminal.js', '/js/theme.js', '/js/unit-card.js', '/js/upc-lookup.js',
+    '/js/terminal-item.js', '/js/terminal-kits.js', '/js/terminal.js', '/js/theme.js', '/js/unit-card.js', '/js/upc-lookup.js', '/js/update-notice.js',
 ] as const;
 
 export type AssetPath = (typeof ASSETS)[number];

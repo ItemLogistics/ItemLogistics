@@ -190,7 +190,8 @@ test('createApp serves the page, with the host it was given', async (t) => {
 
 // From tests/scripts/scripts.test.mjs, which read the Razor views
 test('every script of a tab is a file with a version, none is inline, and every settings-*.js belongs to a tab', async (t) => {
-    const { ask } = settingsApp(t);
+    // Where updates can be installed, "App Info" has one more
+    const { ask } = settingsApp(t, { host: { ...NO_HOST, updates: () => 'ready' } });
     const files = new Set<string>();
     for (const roles of Object.values(READERS)) for (const tab of ALL) for (const { key } of tab === 'modules' ? MODULES : [{ key: '' }]) {
         const query = `?tab=${tab}${key === '' ? '' : `&section=${key}`}`;

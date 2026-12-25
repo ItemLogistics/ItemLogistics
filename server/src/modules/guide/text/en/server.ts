@@ -48,9 +48,20 @@ sudo systemctl restart itemlogistics    # start it again`)}
         title: 'Updates',
         body: (g) => html`
 <p>${g.path('Settings', 'App Info')} shows the installed version. ItemLogistics does not look for new versions by itself, so ask for a new package from time to time.</p>
+<p>An update needs two files and no internet: the package <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> and its signature file with the ending <code>.sig.json</code>. An Admin installs it in the browser, or it is installed at the server.</p>
 
-${g.part(null, 'Install a new version')}
-<p>An update needs two files and no internet: the package <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> and its signature with the ending <code>.sig.json</code>.</p>
+${g.part(null, 'Install in the browser')}
+<p>This works over HTTPS, or in a browser on the server itself. Everybody who works with the app is interrupted for about a minute, so choose a quiet moment.</p>
+${g.steps([
+    html`Copy both files to this computer and open ${g.path('Settings', 'App Info')}.`,
+    html`Under ${g.w('Install update from file')}, choose the signature file. The page then shows the new version and what is new in it.`,
+    'Choose the package. It is sent to the server and checked.',
+    html`Click ${g.w('Install update')} and confirm. The page can stay open: it says when the server is restarting and how the update ended.`,
+])}
+<p>If the page says that the server has not begun yet, run the command it shows at the server. After ten minutes without a start, the request is taken back and nothing was changed.</p>
+<p>${g.w('Last update')} keeps the result. If there is no form, the page says why, or shows the command for the server. The first update from an older version without this form is installed at the server. Restart the service once after it: ${g.path('Settings', 'Network')}, ${g.w('Restart Service')}.</p>
+
+${g.part(null, 'Install at the server')}
 ${g.steps([
     'Copy both files onto a USB stick and plug it into the server.',
     html`Find the name of the stick, for example <code>sdb1</code>:

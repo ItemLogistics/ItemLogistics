@@ -7,7 +7,7 @@
 # Scenarios (default: all of set A, the ones of ALL below): install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https
 # move-old sessions-carry n1-update n1-keep-data n1-notify-update n1-notify-keep-data notify-rollback notify-power-cut
 # notify-airgap n1-simple-apis lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap
-# n1-reset-hosts n1-stock admin-reset service web-inbox web-stopped web-off web-left web-broken web-kill web-cut.
+# n1-reset-hosts n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut.
 # With the packages of set B, where v1 is the release before (V1_IS_N1=1 of packages.sh), the default is SWITCH below: the
 # change from a release with .NET to one without it and the way back, front-switch back-by-hand rollback kill power-cut https,
 # and web-units, how a server of a published release gets the units of an update from the browser.
@@ -35,7 +35,7 @@ repo=$(cd "$here/../.." && pwd -P)
 ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https move-old sessions-carry
 n1-update n1-keep-data n1-notify-update n1-notify-keep-data notify-rollback notify-power-cut notify-airgap
 n1-simple-apis lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap n1-reset-hosts
-n1-stock admin-reset service web-inbox web-stopped web-off web-left web-broken web-kill web-cut"
+n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut"
 SWITCH="front-switch back-by-hand rollback kill power-cut https web-units"
 PREFIX=${PREFIX:-il-ctest}
 DOCKER=${DOCKER:-docker}

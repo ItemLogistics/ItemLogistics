@@ -1,6 +1,7 @@
 # Requests from the browser (#103; docs/offline-updates.md, sections 4.1 and 4.3; docs/linux-tests.md), sourced by
-# scenarios.sh. Nothing in the app writes a request yet: here the service user writes what the app will write.
+# scenarios.sh. In web-upload the app writes the request; in the others the service user writes what the app would write.
 #   web-inbox      every bad request is refused and gone, the watching goes on, the app runs on; a good one is installed
+#   web-upload     both files through the routes of the app over HTTPS, as the page sends them: rolled back, updated, put back by hand
 #   web-stopped    an app that is stopped is not started; the watching comes back with the app
 #   web-off        `web off` and a unit masked by hand last over a restart and an update
 #   web-left       a process of the service user that is left after the stop: the data folder is not touched
@@ -168,6 +169,77 @@ s_web_inbox() {
   has "status: requests are taken, after the pause" "$(update status 2>&1)" 'browser: +requests are taken, the next one from '
   has "status: the last run" "$(update status 2>&1)" "last run: +apply $V1 -> $V2: updated"
   check "no ordering cycle in the journal" no_cycle
+}
+
+# send <path> [<file>] [token]: a POST of the page to /api/updates, with the sign-in of the admin; the status, the answer in /tmp/api.out
+send() {
+  api=$1 body=${2:-/dev/null}
+  curl -s -o /tmp/api.out -w '%{http_code}' -b "$JARS/admin" --max-time 120 -H 'Content-Type: application/octet-stream' \
+    -H "RequestVerificationToken: ${3-$token}" --data-binary "@$body" "$URL/api/updates/$api"
+}
+sent_id() { sed -n 's/.*"id":"\([0-9a-f]\{32\}\)".*/\1/p' /tmp/api.out; }
+# upload <package>: both files; the id in $id
+upload() {
+  expect "the signature file is accepted" "$(send signature "$1.sig.json")" 200
+  id=$(sent_id)
+  expect "  ... the package is taken" "$(send "package/$id" "$1") $(cat /tmp/api.out)" '200 {"ready":true}'
+}
+# What the page asks for while it waits; the answer in /tmp/page.html
+status_is() { [ "$(get admin /api/updates/status)" = 200 ] && grep -q "\"last\":{[^}]*\"id\":\"$1\"[^}]*\"state\":\"done\"[^}]*\"result\":\"$2\"" /tmp/page.html; }
+
+s_web_upload() {
+  web_ready
+  check "the first admin" setup_admin
+  https_by_hand
+  check "HTTPS answers" wait_for 60 https_health
+  URL=https://$LAN_IP CURL_CA_BUNDLE=/root/export/ca.pem
+  export CURL_CA_BUNDLE
+  check "the admin signs in over HTTPS" login admin ctest-admin ''
+  expect "Settings > App Info" "$(get admin '/Settings?tab=info')" 200
+  check "  ... has the form" grep -q 'id="update-form"' /tmp/page.html
+  token=$(page_token)
+  before=$(ls -A "$INBOX")
+  expect "without the token of the page: 400" "$(send signature "$V2_PKG.sig.json" '')" 400
+  sed 's/linux-x64/linux-x65/' "$V2_PKG.sig.json" >/tmp/changed.sig.json
+  expect "a changed signature file: 400" "$(send signature /tmp/changed.sig.json)" 400
+  has "  ... and why" "$(cat /tmp/api.out)" 'The signature does not fit'
+  expect "  ... nothing of them is in the inbox" "$(ls -A "$INBOX")" "$before"
+
+  # A version that does not run
+  upload "$BROKEN_PKG"
+  expect "the update is asked for" "$(send "$id/install") $(sent_id)" "202 $id"
+  check "a version that does not run: done" done_with "$id"
+  expect "  ... rolled back" "$(result) $(current)" "done rolled-back start releases/$V1"
+  check "  ... HTTPS answers again" wait_for 60 https_health
+  check "  ... the page reads it, still signed in" waits 20 status_is "$id" rolled-back
+  expect "  ... the row" "$(marker row)" kept
+  check "web on forgets that version" update web on
+
+  upload "$V2_PKG"
+  expect "another id cannot be installed" "$(send "$(echo "$id" | tr 0-9a-f 1-9a-f0)/install")" 409
+  expect "the update is asked for" "$(send "$id/install") $(sent_id)" "202 $id"
+  expect "  ... a second time it is not" "$(send "$id/install")" 409
+  check "the good package of that version: done" done_with "$id"
+  expect "  ... updated" "$(result) $(answer stopped)" "done updated null true"
+  expect "  ... current and updater" "$(current) $(updater)" "releases/$V2 releases/$V2"
+  check "  ... HTTPS answers" wait_for 60 https_health
+  check "  ... the page reads it, still signed in" waits 20 status_is "$id" updated
+  has "  ... and the new version" "$(cat /tmp/page.html)" "\"version\":\"$V2\""
+  expect "  ... the row" "$(marker row)" kept
+  expect "  ... the inbox is empty and watched" "$(ls -A "$INBOX") $(active "$WEB_PATH")" " active"
+  has "who asked for what is in the data" "$(sql "SELECT Value FROM AppSettings WHERE Key = 'server.request';")" "\"from\":\"$V1\",\"to\":\"$V2\""
+  expect "the overview" "$(get admin /)" 200
+  check "  ... says how it ended" grep -q 'id="update-notice"' /tmp/page.html
+  check "  ... the journal has no error of the app since then" sh -c "! journalctl -u itemlogistics -p err --no-pager -o cat --since '$(systemctl show -p ActiveEnterTimestamp --value itemlogistics | cut -d' ' -f2,3)' | grep -q ."
+
+  # Back at the terminal: the page names that as the last update, and the overview no longer says that v2 is installed
+  check "rollback at the terminal" update rollback --yes
+  expect "  ... current" "$(current)" "releases/$V1"
+  check "  ... HTTPS answers" wait_for 60 https_health
+  expect "  ... the status, still signed in, with the last answer to the browser" "$(get admin /api/updates/status) $(grep -c "\"id\":\"$id\"" /tmp/page.html)" "200 1"
+  has "  ... and the last run" "$(cat /tmp/page.html)" "\"run\":\{\"command\":\"rollback\",\"result\":\"reverted\",\"from\":\"$V2\",\"to\":\"$V1\""
+  expect "  ... the overview says nothing of $V2" "$(get admin /) $(grep -c 'id="update-notice"' /tmp/page.html)" "200 0"
+  expect "  ... the row" "$(marker row)" kept
 }
 
 s_web_stopped() {
@@ -410,6 +482,7 @@ s_web_units() {
 web_scenario() {
   case $1 in
     web-inbox) s_web_inbox ;;
+    web-upload) s_web_upload ;;
     web-stopped) s_web_stopped ;;
     web-off) s_web_off ;;
     web-left) s_web_left ;;

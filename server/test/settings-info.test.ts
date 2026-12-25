@@ -60,14 +60,15 @@ test('where updates are installed: one line for admins, with the restart when on
     // The page of each request asks anew
     const told = settingsApp(t, { host });
     for (state of Object.keys(LINES) as UpdaterState[]) for (const roles of Object.values(READERS)) for (const [i, lang] of (['en', 'de'] as const).entries()) {
-        const page = await (await told.ask('?tab=info', { roles, lang })).text(), what = `${state} ${roles} ${lang}`;
+        const page = await (await told.ask('?tab=info', { roles, lang, shell: { https: true } })).text(), what = `${state} ${roles} ${lang}`;
         const line = roles === 'Admin' ? LINES[state] : null;
         for (const pair of Object.values(LINES)) if (pair !== null) assert.equal(page.includes(pair[i]!), pair === line, what);
         assert.equal(page.includes('<code>sudo itemlogistics-update apply &lt;file&gt;</code>'), line !== null && state === 'terminal', what);
         const restart = line !== null && state === 'restart';
         assert.deepEqual(['onclick="restartService()"', 'id="restart-status"', assets.asset('/js/settings-network.js')].map((part) => page.includes(part)), [restart, restart, restart], what);
         assert.ok(page.includes(assets.asset('/js/settings-info.js')), what);
-        if (line === null) assert.equal(tab(page).replace(told.file, ''), tab(await (await plain.ask('?tab=info', { roles, lang })).text()).replace(plain.file, ''), `${what}: as before`);
+        // Where they can be installed here, the form is below for an admin (settings-update.test.ts)
+        if (line === null && !(state === 'ready' && roles === 'Admin')) assert.equal(tab(page).replace(told.file, ''), tab(await (await plain.ask('?tab=info', { roles, lang })).text()).replace(plain.file, ''), `${what}: as before`);
     }
 });
 

@@ -200,7 +200,8 @@ for about a minute, a backup is taken first") -> Install.
   be raced; Node has no `openat`): id matches `^[0-9a-f]{32}$`, `open(O_NOFOLLOW|O_NONBLOCK)`, `fstat` regular, owner =
   service uid, link count 1, size <= cap; copies into `staging/` while hashing; deletes the inbox files whether they
   pass or not (no retrigger loop); then the CLI steps. Kinds: `update`, `cert` (PH2).
-- The result notice: Node shows `status.json` once to admins after the restart.
+- The result: the page that asked reads it from root's answer `web.json` and says it. For seven days the dashboard shows it to
+  Admins too, until it is closed; "closed" is kept in that browser.
 
 ### 4.4 The updater run (`update.mjs run`), steps recorded in `state.json`
 `state.json` is written atomically (temp, fsync, rename, fsync dir) and holds command, step, from/to versions and the

@@ -3,6 +3,7 @@
 // page; a failure after the context is read shows the error page in the frame (500).
 import type { Context, Hono } from 'hono';
 import { isHosted } from '../../activity/recent.ts';
+import type { HostState } from '../../hosting/host-state.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import { today, zoneOfPage } from '../../lib/zone.ts';
 import { pageContext, type PageDeps } from '../../pages/context.ts';
@@ -10,10 +11,12 @@ import { markPage } from '../../pages/error-page.ts';
 import { tokenHeaders } from '../../pages/headers.ts';
 import { pageResponse } from '../../pages/html.ts';
 import { holderIn } from '../../stock/check-places.ts';
+import { user } from '../../visitor.ts';
+import { updateNotice } from '../updates/notice.ts';
 import { dashboardSummary } from './summary.ts';
 import { dashboardPage } from './view/page.ts';
 
-export function registerDashboardPage(app: Hono, deps: PageDeps, now: () => number): void {
+export function registerDashboardPage(app: Hono, deps: PageDeps & { readonly host: HostState }, now: () => number): void {
     app.get('/', async (c: Context) => {
         const no = refused(c, deps.db, SIGNED_IN);
         if (no !== null) return no;
@@ -23,7 +26,8 @@ export function registerDashboardPage(app: Hono, deps: PageDeps, now: () => numb
         const summary = await dashboardSummary(deps.db!, {
             now: time, zone, hosted: isHosted(), maintenance: ctx.modules['maintenance'] === true, unknown: t('Unknown'), holder: holderIn(t),
         });
-        const page = dashboardPage(ctx, summary, today(zone, time));
+        const notice = await updateNotice({ host: deps.host, db: deps.db!, roles: ctx.roles, userId: user(c)?.id ?? null, now: time });
+        const page = dashboardPage(ctx, summary, today(zone, time), notice);
         tokenHeaders(c);
         return pageResponse(c, page);
     });

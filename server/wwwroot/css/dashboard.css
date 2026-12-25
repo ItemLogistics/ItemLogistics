@@ -5,6 +5,11 @@
 .il-day h1, .il-day p { margin: 0; }
 .il-day p { color: var(--il-mute); }
 
+/* How the last update from the browser ended, until it is closed */
+.il-upd-note { justify-content: space-between; margin-bottom: 16px; }
+.il-upd-note p { margin: 0; overflow-wrap: anywhere; }
+.il-upd-note :is(code, details) { display: block; margin-top: 4px; }
+
 /* The figures, side by side with a line between. The ones with a link are underlined */
 .il-sums { display: flex; }
 .il-sums > * { display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 8px; padding: 2px 18px; border-left: 1px solid var(--il-line); color: var(--il-mute); text-decoration: none; }

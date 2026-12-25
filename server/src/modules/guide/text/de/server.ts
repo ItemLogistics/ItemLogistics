@@ -48,9 +48,20 @@ sudo systemctl restart itemlogistics    # neu starten`)}
         title: 'Updates',
         body: (g) => html`
 <p>${g.path('Settings', 'App Info')} zeigt die installierte Version. ItemLogistics sucht nicht von selbst nach neuen Versionen, also ab und zu nach einem neuen Paket fragen.</p>
+<p>Ein Update braucht zwei Dateien und kein Internet: das Paket <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> und seine Signaturdatei mit der Endung <code>.sig.json</code>. Ein Administrator spielt es im Browser ein, oder es wird am Server installiert.</p>
 
-${g.part(null, 'Eine neue Version installieren')}
-<p>Ein Update braucht zwei Dateien und kein Internet: das Paket <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> und seine Signatur mit der Endung <code>.sig.json</code>.</p>
+${g.part(null, 'Im Browser einspielen')}
+<p>Das geht über HTTPS oder in einem Browser auf dem Server selbst. Alle, die gerade mit der App arbeiten, werden etwa eine Minute unterbrochen, also einen ruhigen Moment wählen.</p>
+${g.steps([
+    html`Beide Dateien auf diesen Computer kopieren und ${g.path('Settings', 'App Info')} öffnen.`,
+    html`Unter ${g.w('Install update from file')} die Signaturdatei auswählen. Die Seite zeigt dann die neue Version und ihre Neuerungen.`,
+    'Das Paket auswählen. Es wird zum Server übertragen und geprüft.',
+    html`Auf ${g.w('Install update')} klicken und bestätigen. Die Seite kann offen bleiben. Dort steht, wann der Server neu startet und wie das Update ausgegangen ist.`,
+])}
+<p>Sagt die Seite, dass der Server noch nicht begonnen hat, den angezeigten Befehl am Server ausführen. Beginnt er zehn Minuten lang nicht, wird die Anfrage zurückgenommen und nichts ist geändert.</p>
+<p>${g.w('Last update')} behält das Ergebnis. Fehlt das Formular, nennt die Seite den Grund oder den Befehl für den Server. Das erste Update von einer älteren Version ohne dieses Formular wird am Server installiert. Danach den Dienst einmal neu starten: ${g.path('Settings', 'Network')}, ${g.w('Restart Service')}.</p>
+
+${g.part(null, 'Am Server installieren')}
 ${g.steps([
     'Beide Dateien auf einen USB-Stick kopieren und ihn am Server einstecken.',
     html`Den Namen des Sticks herausfinden, zum Beispiel <code>sdb1</code>:

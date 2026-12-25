@@ -6,6 +6,7 @@ import type { PageContext } from '../../../pages/context.ts';
 import { mark } from '../../../pages/brand.ts';
 import { html, type Html } from '../../../pages/html.ts';
 import { layout } from '../../../pages/layout/index.ts';
+import type { UpdateNotice } from '../../updates/notice.ts';
 import type { DashboardSummary } from '../summary.ts';
 import { figures } from './figures.ts';
 import { activity, noItems, side } from './side.ts';
@@ -18,14 +19,22 @@ ${s.totalItems === 0 ? html`<div class="il-over">${noItems(ctx, mark(84))}${s.ac
 </div>`}
 `;
 
-export function dashboardPage(ctx: PageContext, s: DashboardSummary, today: string): Html {
+/** How the last update from the browser ended (modules/updates/notice.ts); its script writes it, unless it was closed on this device. */
+const updateLine = ({ texts: { t } }: PageContext, { last, version }: UpdateNotice): Html => html`
+<div class="il-note il-upd-note" id="update-notice" data-last="${JSON.stringify(last)}" data-version="${version}" hidden>
+    <div id="update-notice-text" role="status"></div>
+    <button type="button" class="btn-close" aria-label="${t('Close')}"></button>
+</div>`;
+
+export function dashboardPage(ctx: PageContext, s: DashboardSummary, today: string, notice: UpdateNotice | null = null): Html {
     const a = ctx.assets;
     return layout(ctx, {
         title: ctx.texts.t('Dashboard'), active: 'Dashboard',
-        body: html`<link rel="stylesheet" href="${a.asset('/css/dashboard.css')}" />${dashboardBody(ctx, s, today)}`,
+        body: html`<link rel="stylesheet" href="${a.asset('/css/dashboard.css')}" />${notice === null ? '' : updateLine(ctx, notice)}${dashboardBody(ctx, s, today)}`,
         scripts: html`
 <script src="${a.asset('/js/dashboard.js')}"></script>
-<script src="${a.asset('/js/dashboard-todo.js')}"></script>
+<script src="${a.asset('/js/dashboard-todo.js')}"></script>${notice === null ? '' : html`
+<script src="${a.asset('/js/update-notice.js')}"></script>`}
 `,
     });
 }
