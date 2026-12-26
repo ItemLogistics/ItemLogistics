@@ -1,8 +1,8 @@
 // Throwaway CAs and server certificates for the tests of server/src/tls. Every key is made here, in memory.
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
-import { child, children, read, seq } from '../src/tls/der.ts';
+import { child, children, oid, read, seq, set, utf8 } from '../src/tls/der.ts';
 import { ipAddress } from '../src/tls/names.ts';
-import { caCertificate, issuerOf, newSerial, serverTbs, signCertificate, type ServerPlan } from '../src/tls/x509.ts';
+import { caCertificate, issuerOf, keyIdentifier, newSerial, pem, serverTbs, SERVER_LABEL, signCertificate, type ServerPlan } from '../src/tls/x509.ts';
 
 export const newKey = (): { privateKey: KeyObject; publicKey: KeyObject } => generateKeyPairSync('ec', { namedCurve: 'P-256' });
 
@@ -36,4 +36,16 @@ export function issue(ca: TestCa, { dns = ['inventar', 'inventar.example.lan'], 
     const { privateKey, publicKey } = newKey();
     const plan = serverTbs({ issuer: issuerOf(ca.cert), publicKey, dns, ips: ips.map(ipAddress), days, now, serial: newSerial() });
     return { ...plan, cert: signCertificate(plan.tbs, ca.key), key: privateKey };
+}
+
+/** A self-signed certificate for one IP address (the local CA issues none for 127.0.0.0/8). */
+export function addressCertificate(address: string): { cert: string; key: string } {
+    const { privateKey, publicKey } = newKey();
+    const ip = ipAddress(address);
+    const subject = seq(set(seq(oid('2.5.4.3'), utf8(SERVER_LABEL))));
+    const now = new Date();
+    const plan = serverTbs({ publicKey, dns: [], ips: [ip], days: 30, now, serial: newSerial(), issuer: {
+        subject, keyId: keyIdentifier(publicKey.export({ type: 'spki', format: 'der' })), notBefore: now, notAfter: new Date(now.getTime() + 365 * 86_400_000),
+        dns: [], ranges: [{ address: ip, mask: Buffer.alloc(ip.length, 0xff) }] } });
+    return { cert: pem('CERTIFICATE', signCertificate(plan.tbs, privateKey)), key: privateKey.export({ type: 'pkcs8', format: 'pem' }) as string };
 }

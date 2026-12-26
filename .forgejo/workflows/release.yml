@@ -10,10 +10,10 @@
 #   itemlogistics-<version>-linux-x64.tar.gz                 the package (app/ with VERSION, COMMIT, system/; no deploy/)
 #   itemlogistics-<version>-linux-x64.tar.gz.sha256          its checksum
 #   itemlogistics-<version>-linux-x64.tar.gz.manifest.json   its unsigned manifest
-# The maintainer signs the manifest offline (tools/sign-update.mjs), attaches the .sig.json and publishes the draft
-# (section 3.4, docs/update-signing.md). A release is refused while server/src/update/trusted-keys.ts holds no real
-# key, and when the packed updater or the packed server trusts any other key (a test key). The test instance is not
-# involved: it keeps installing app-<sha>.tar.gz from ci.yml.
+# The maintainer builds the same commit again, compares both packages (tools/compare-packages.mjs), signs the manifest offline
+# (tools/sign-update.mjs) and publishes on Forgejo and GitHub, each with one command (docs/update-signing.md, section 4). A
+# release is refused while server/src/update/trusted-keys.ts holds no real key, and when the packed updater or the packed server
+# trusts any other key (a test key). The test instance is not involved: it keeps installing app-<sha>.tar.gz from ci.yml.
 
 name: Release
 
@@ -31,13 +31,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
-      # The pinned Node (.forgejo/scripts/fetch-node.sh) runs the server tests and the release script.
-      image: node:26.15.0-trixie
+      # The pinned Node (.forgejo/scripts/fetch-node.sh) runs the server tests and the release script. The image and the action
+      # below are fixed by their hashes: a tag can point to something else tomorrow. The maintainer's own build uses this image too.
+      image: node:26.15.0-trixie@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff
       # The small disk that a test of the restore fills up, as in ci.yml (server/test/restore-stop.test.ts)
       options: --tmpfs /small-disk:size=64m
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The whole history, to check that the tagged commit is on master.
           fetch-depth: 0

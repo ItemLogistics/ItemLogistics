@@ -11,7 +11,8 @@ import {
     addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, receiver, rows, SECOND, setting, sql, until, type Harness, type LogLine,
 } from './notify-helpers.ts';
 import { ALEX, KIM } from './signin-helpers.ts';
-import { addressCertificate, noteTimers, smtpOn, smtpServer, trust, type SmtpServer } from './smtp-helpers.ts';
+import { noteTimers, smtpOn, smtpServer, trust, type SmtpServer } from './smtp-helpers.ts';
+import { addressCertificate } from './tls-helpers.ts';
 
 const HOUR = 60 * MINUTE;
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));

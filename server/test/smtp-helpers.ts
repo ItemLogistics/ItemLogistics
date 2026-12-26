@@ -6,11 +6,9 @@ import { createSecureContext, getCACertificates, setDefaultCACertificates, TLSSo
 import type { LookupFunction } from 'node:net';
 import type { TestContext } from 'node:test';
 import type { MailSettings, SmtpSettings } from '../src/notify/settings.ts';
-import { oid, seq, set, utf8 } from '../src/tls/der.ts';
-import { ipAddress } from '../src/tls/names.ts';
-import { keyIdentifier, newSerial, pem, serverTbs, SERVER_LABEL, signCertificate } from '../src/tls/x509.ts';
+import { pem } from '../src/tls/x509.ts';
 import { setting } from './notify-helpers.ts';
-import { issue, makeCa, newKey, type TestCa } from './tls-helpers.ts';
+import { issue, makeCa, type TestCa } from './tls-helpers.ts';
 
 type T = { after(fn: () => Promise<void> | void): void };
 /** The steps an answer can be set for: BODY is the answer after the mail itself. */
@@ -188,18 +186,6 @@ export function certificate(names: string[], options: { ca?: TestCa; now?: Date;
     const ca = options.ca ?? makeCa({ domains: names, now: options.now });
     const leaf = issue(ca, { dns: names, ips: [], now: options.now, days: options.days });
     return { ca, key: leaf.key.export({ type: 'pkcs8', format: 'pem' }) as string, cert: pem('CERTIFICATE', leaf.cert) };
-}
-
-/** A self-signed certificate for one IP address (the local CA issues none for 127.0.0.0/8). */
-export function addressCertificate(address: string): { cert: string; key: string } {
-    const { privateKey, publicKey } = newKey();
-    const ip = ipAddress(address);
-    const subject = seq(set(seq(oid('2.5.4.3'), utf8(SERVER_LABEL))));
-    const now = new Date();
-    const plan = serverTbs({ publicKey, dns: [], ips: [ip], days: 30, now, serial: newSerial(), issuer: {
-        subject, keyId: keyIdentifier(publicKey.export({ type: 'spki', format: 'der' })), notBefore: now, notAfter: new Date(now.getTime() + 365 * 86_400_000),
-        dns: [], ranges: [{ address: ip, mask: Buffer.alloc(ip.length, 0xff) }] } });
-    return { cert: pem('CERTIFICATE', signCertificate(plan.tbs, privateKey)), key: privateKey.export({ type: 'pkcs8', format: 'pem' }) as string };
 }
 
 /** Trusts certificates until the test ends, as a CA in the system store is trusted after a restart. */

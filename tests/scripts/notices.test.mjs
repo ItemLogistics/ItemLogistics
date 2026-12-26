@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { NAME as SOURCE_ARCHIVE } from '../../tools/source-archive.mjs';
 
 const read = (name) => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
@@ -109,6 +110,10 @@ test('the barcode reader names its authors, its exact sources and the archive th
     const [, version] = /Version (\d+\.\d+\.\d+)/.exec(text);
     for (const part of [`\`zbar-wasm-${version}-source.tar.gz\``, `zbar-wasm ${version}, commit c04ab59682681e27a24b36b36084806437a5d224 of https://github.com/undecaf/zbar-wasm.`,
         'https://linuxtv.org/downloads/zbar/zbar-0.23.90.tar.gz']) assert.ok(text.includes(part), part);
+    // tools/source-archive.mjs makes this file, tools/publish-release.mjs reads its checksum here
+    assert.equal(SOURCE_ARCHIVE, `zbar-wasm-${version}-source.tar.gz`);
+    assert.match(text, new RegExp(`\`${escaped(SOURCE_ARCHIVE)}\` \\(SHA-256 \`[0-9a-f]{64}\`\\)`));
+    for (const part of ['Emscripten 3.1.44', '2010-2014 Emscripten authors', '2005-2020 Rich Felker, et al.', 'compiler-rt of LLVM']) assert.ok(text.includes(part), part);
 });
 
 /** The versions that the files of a library say in their first lines. */

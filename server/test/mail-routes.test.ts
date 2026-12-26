@@ -13,7 +13,8 @@ import { createSessionStore } from '../src/signin/store.ts';
 import { freePort, newKey } from './helpers.ts';
 import { deliveries, fact, notifyDb, NOW, rows, SECOND, setting, sql, type LogLine } from './notify-helpers.ts';
 import { ALEX } from './signin-helpers.ts';
-import { addressCertificate, readMail, smtpOn, smtpServer, smtpSettings, trust } from './smtp-helpers.ts';
+import { readMail, smtpOn, smtpServer, smtpSettings, trust } from './smtp-helpers.ts';
+import { addressCertificate } from './tls-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 const KEY = newKey();
