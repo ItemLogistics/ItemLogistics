@@ -39,6 +39,8 @@ until [ "$(curl -s --max-time 5 "http://127.0.0.1:$port/health" || true)" = Heal
   if [ "$tries" -le 0 ] || ! kill -0 "$pid" 2>/dev/null; then cat "$tmp/first.log" >&2; fail "the first start did not get healthy"; fi
   sleep 1
 done
+# Healthy may come from another program on this port; the database is only there when it was this app
+[ -f "$tmp/data/inventory.db" ] || { cat "$tmp/first.log" >&2; fail "something else answers on port $port, or the app made no database"; }
 kill "$pid"
 wait "$pid" 2>/dev/null || true
 pid=""
