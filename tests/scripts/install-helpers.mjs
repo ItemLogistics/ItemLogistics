@@ -53,8 +53,15 @@ esac`,
 
 // The updater as install.sh's HTTPS setup calls it (cert init, issue, use): it logs its arguments and environment,
 // makes ca.json on init and https.pfx on use, and fails a command whose name is in the state folder as fail-<command>.
+// `old-names` is the updater's own rule for the drop-ins (server/src/update/setting-names.ts).
 export const UPDATER = `import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 const root = process.env.IL_ROOT;
+if (process.argv[2] === 'old-names') {
+    const { siteRefusal } = await import(${JSON.stringify(new URL('../../server/src/update/setting-names.ts', import.meta.url).href)});
+    const renamed = siteRefusal(root, 'itemlogistics.service', process.argv[3]);
+    if (renamed) console.log(renamed);
+    process.exit(renamed ? 1 : 0);
+}
 const command = process.argv[3];
 // PWD and SHLVL come from the test's node/node, a shell script.
 const names = Object.keys(process.env).filter((name) => name !== 'PWD' && name !== 'SHLVL');

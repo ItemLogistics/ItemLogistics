@@ -148,7 +148,7 @@ case $1 in
       [ $n -lt 1200 ] || { echo 'the app did not start within a minute' >&2; exit 1; }; sleep 0.05; done ;;
   is-active) running ;;
   is-failed) exit 1 ;;
-  show) case $3 in Environment) echo INVENTORYSTORE_DATA=/var/lib/itemlogistics ;; TimeoutStartUSec) echo 15min ;;
+  show) case $3 in Environment) echo ITEMLOGISTICS_DATA=/var/lib/itemlogistics ;; TimeoutStartUSec) echo 15min ;;
     SubState) running && echo running || echo dead ;; ActiveState) running && echo active || echo inactive ;; esac ;;
   *) ;;
 esac

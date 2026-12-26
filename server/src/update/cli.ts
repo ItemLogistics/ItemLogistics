@@ -1,9 +1,9 @@
 // The commands of itemlogistics-update (docs/offline-updates.md, section 4.2). apply, rollback, resume and prune hold
 // the lock (lock.ts) and keep a run log; apply and rollback record each step in state.json (state.ts) and, like
-// resume, write status.json (with the certificate warnings): locked.ts. Two commands are for the update unit only and
-// not in the usage: `run` takes one request of the app from the inbox, `ended` tidies up after a run that was killed
-// (web-run.ts). `web off` and `web on` switch these requests off and on (web-switch.ts).
-// `cert ...` is itemlogistics-cert, the local CA (cert.ts).
+// resume, write status.json (with the certificate warnings): locked.ts. Three commands are not in the usage: `run` takes one
+// request of the app from the inbox and `ended` tidies up after a run that was killed, both for the update unit (web-run.ts),
+// and `old-names` tells install.sh whether a drop-in has a setting under its old name only (setting-names.ts).
+// `web off` and `web on` switch these requests off and on (web-switch.ts). `cert ...` is itemlogistics-cert, the local CA (cert.ts).
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { apply } from './apply.ts';
@@ -11,11 +11,12 @@ import { certCommand } from './cert.ts';
 import { keyLines } from './keys.ts';
 import { locked, refusal, resumeCommand, type Context } from './locked.ts';
 import { Log, printable } from './log.ts';
-import { layout } from './paths.ts';
+import { layout, SERVICE } from './paths.ts';
 import { prune } from './prune.ts';
 import { rollback } from './rollback.ts';
 import { selftest } from './selftest.ts';
 import { systemctl } from './service.ts';
+import { siteRefusal } from './setting-names.ts';
 import { printStatus } from './status.ts';
 import { checkPackage, checkSigned, checkVersions, readSignedFile, UpdateRefused } from './verify.ts';
 import { webEnded, webRun } from './web-run.ts';
@@ -107,6 +108,13 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
                 return args.length > 0 ? wrongUse(context) : await webRun(context);
             case 'ended':
                 return args.length > 0 ? wrongUse(context) : await webEnded(context);
+            case 'old-names': {
+                // The argument: a folder of drop-ins that install.sh is about to take over
+                if (args.length > 1) return wrongUse(context);
+                const renamed = siteRefusal(context.root, `${SERVICE}.service`, args[0]);
+                if (renamed) io.out(renamed);
+                return renamed ? 1 : 0;
+            }
             case 'prune':
                 if (args.length > 0) return wrongUse(context);
                 return await locked(context, 'prune', async (env) => {

@@ -38,7 +38,7 @@ esbuild, which `npm ci` brings.
 ```bash
 cd server
 npm ci
-INVENTORYSTORE_DATA="$HOME/.local/share/inventorystore-dev" ASPNETCORE_ENVIRONMENT=Development \
+ITEMLOGISTICS_DATA="$HOME/.local/share/itemlogistics-dev" ASPNETCORE_ENVIRONMENT=Development \
   node --disable-sigusr1 --use-system-ca --openssl-legacy-provider src/main.ts start
 ```
 
@@ -55,9 +55,12 @@ The bundle is the file that ships. This builds it and runs it in place of the so
 ```bash
 cd server
 npm run build            # dist/server.mjs and dist/update.mjs, the updater
-INVENTORYSTORE_DATA="$HOME/.local/share/inventorystore-dev" ASPNETCORE_ENVIRONMENT=Development \
+ITEMLOGISTICS_DATA="$HOME/.local/share/itemlogistics-dev" ASPNETCORE_ENVIRONMENT=Development \
   node --disable-sigusr1 --use-system-ca --openssl-legacy-provider dist/server.mjs start
 ```
+
+There is no default for the data folder: without `ITEMLOGISTICS_DATA` the server does not start. A data folder of earlier
+development runs moves with `mv ~/.local/share/inventorystore-dev ~/.local/share/itemlogistics-dev` while the server is stopped.
 
 `node src/main.ts` without a command prints the other commands: the database setup, the certificates and the queue of the
 notifications.

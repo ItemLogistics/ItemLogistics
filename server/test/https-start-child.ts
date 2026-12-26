@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { MAIN } from './db-helpers.ts';
 import { fakeAcme } from './fake-acme.ts';
 
-const { FAKE_ACME: confirms, CA_FILES: caFiles, INVENTORYSTORE_DATA: data } = process.env;
+const { FAKE_ACME: confirms, CA_FILES: caFiles, ITEMLOGISTICS_DATA: data } = process.env;
 const acme = confirms === undefined ? null : await fakeAcme(() => ({ http: 80, https: 443 }));
 const root = join(data!, 'root.pem');
 if (acme !== null) {

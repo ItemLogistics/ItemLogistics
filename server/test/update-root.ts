@@ -232,7 +232,7 @@ export function fakeService(l: Layout, port: number): FakeService {
                 }
                 case 'show': {
                     const property = args[2];
-                    if (property === 'Environment') return ok(`INVENTORYSTORE_DATA=/var/lib/itemlogistics INVENTORYSTORE_PROXY_PORT=${port}\n`);
+                    if (property === 'Environment') return ok(`ITEMLOGISTICS_DATA=/var/lib/itemlogistics ITEMLOGISTICS_PROXY_PORT=${port}\n`);
                     if (property === 'TimeoutStartUSec') return ok(`${fake.unhealthy.has(current) ? UNHEALTHY_MS : PATIENT_MS}ms\n`);
                     if (property === 'MainPID') return ok(fake.active ? '4242\n' : '0\n');
                     if (property === 'SubState') return ok(waiting ? 'auto-restart\n' : fake.active ? 'running\n' : 'dead\n');

@@ -36,10 +36,10 @@ TimeoutStartSec=15min
 StateDirectory=itemlogistics itemlogistics-update/inbox
 StateDirectoryMode=0750
 UMask=0027
-Environment=INVENTORYSTORE_DATA=/var/lib/itemlogistics
+Environment=ITEMLOGISTICS_DATA=/var/lib/itemlogistics
 Environment=ASPNETCORE_ENVIRONMENT=Production
 # /var/log is read-only under ProtectSystem=strict; the journal gets the same lines.
-Environment=COZART_LOG_DIR=/var/lib/itemlogistics/logs
+Environment=ITEMLOGISTICS_LOG_DIR=/var/lib/itemlogistics/logs
 # Threads for password hashes, files and name lookups; lookups take at most half of them. Read before Node starts.
 Environment=UV_THREADPOOL_SIZE=8
 # Every NODE_* variable the packed Node reads, wherever it was set: none may change how the app runs. systemd takes no

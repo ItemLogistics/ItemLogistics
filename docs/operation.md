@@ -34,23 +34,59 @@ sudo systemctl edit itemlogistics
 
 ```ini
 [Service]
-Environment=INVENTORYSTORE_PROXY_PORT=8080
+Environment=ITEMLOGISTICS_PROXY_PORT=8080
 ```
 
 Then `sudo systemctl restart itemlogistics`.
 
 | Setting | Meaning |
 |---|---|
-| `INVENTORYSTORE_DATA` | The data folder. **Required**: without it the app tries `/usr/share/InventoryStore`, which the service cannot write. The unit sets `/var/lib/itemlogistics`. |
+| `ITEMLOGISTICS_DATA` | The data folder. **Required**: without it the app does not start and says so. The unit sets `/var/lib/itemlogistics`. |
 | `ASPNETCORE_ENVIRONMENT` | `Production` on a server (the unit sets it). `Development` uses port 5051 and `inventory-dev.db`. |
-| `INVENTORYSTORE_PROXY_PORT` | Turns on proxy mode on this port. See below. Also `Proxy__Port`. |
-| `INVENTORYSTORE_PROXY_REDIRECT_TO_TLS` | `true`: redirect plain HTTP to HTTPS, judged by the proxy's `X-Forwarded-Proto`. Also `Proxy__RedirectToTls`. |
-| `INVENTORYSTORE_PROXY_ENABLED` | `true`: accept forwarded headers on the normal port 5050. Also `Proxy__Enabled`. |
-| `INVENTORYSTORE_PROXY_TRUSTED_PROXIES` | Comma-separated addresses that may send `X-Forwarded-*`. Empty means any. Also `Proxy__TrustedProxies`. |
+| `ITEMLOGISTICS_PROXY_PORT` | Turns on proxy mode on this port. See below. Also `Proxy__Port`. |
+| `ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS` | `true`: redirect plain HTTP to HTTPS, judged by the proxy's `X-Forwarded-Proto`. Also `Proxy__RedirectToTls`. |
+| `ITEMLOGISTICS_PROXY_ENABLED` | `true`: accept forwarded headers on the normal port 5050. Also `Proxy__Enabled`. |
+| `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES` | Comma-separated addresses that may send `X-Forwarded-*`. Empty means any. Also `Proxy__TrustedProxies`. |
 | `ITEMLOGISTICS_NODE_TEXTS`, `ITEMLOGISTICS_NODE_WEBROOT` | Other folders for the translation files and for the scripts and style sheets of the pages. A relative path is from the folder of `server.mjs`. Default: `node/texts` and `wwwroot` of the package. The texts of single modules are part of `server.mjs`; a translation file that holds one of them, too, stops the start. |
-| `COZART_LOG_DIR` | Root folder for the log file. Default `/var/log/cozart`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/itemlogistics/logs`. |
+| `ITEMLOGISTICS_LOG_DIR` | Root folder for the log file. Default `/var/log`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/itemlogistics/logs`. |
 | `Https__AcmeDirectory` | The address (https) of another certificate authority that works like Let's Encrypt. Default: Let's Encrypt. |
 | `http_proxy`, `https_proxy`, `no_proxy` | The proxy for what the app itself asks for: lookups, webhooks, ntfy, Let's Encrypt. |
+
+### Settings with a new name
+
+Six settings of the service have a new name in the releases after `v26.1223.2006-il`. The unit of the package brings the new
+names, but no update changes the drop-ins of the site in `/etc/systemd/system/itemlogistics.service.d/`. `Proxy__Port` and the
+other `Proxy__` names, which the sample `hosted.conf` uses, stay as they are.
+
+| Old name | New name |
+|---|---|
+| `INVENTORYSTORE_DATA` | `ITEMLOGISTICS_DATA` |
+| `INVENTORYSTORE_PROXY_PORT` | `ITEMLOGISTICS_PROXY_PORT` |
+| `INVENTORYSTORE_PROXY_ENABLED` | `ITEMLOGISTICS_PROXY_ENABLED` |
+| `INVENTORYSTORE_PROXY_TRUSTED_PROXIES` | `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES` |
+| `INVENTORYSTORE_PROXY_REDIRECT_TO_TLS` | `ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS` |
+| `COZART_LOG_DIR` | `ITEMLOGISTICS_LOG_DIR` |
+
+**Before the update**, look for old names: `sudo grep -rE 'INVENTORYSTORE_|COZART_' /etc/systemd/system/itemlogistics.service.d/`.
+Where a drop-in has one, write the new name with the same value beside it, and run `sudo systemctl daemon-reload`. No restart is needed:
+
+```ini
+[Service]
+Environment=INVENTORYSTORE_PROXY_PORT=8080
+Environment=ITEMLOGISTICS_PROXY_PORT=8080
+```
+
+Every version runs with both. The new version takes the new name, and its log names the old line. Keep that line as long as you may
+want to go back, and change both when you change the setting, because an older release reads the old name only: without it, or with
+another value in it, `rollback` to such a release refuses and says what to write.
+
+With the old name alone in a drop-in, the new version does not start and says which name to write in which file (the file only if the
+service may read it). This also holds for the data and the log folder, whose new names the unit of the package sets. The updater of
+`v26.1223.2006-il` and older ones cannot know that before: they stop the app, start the new version, and go back to the old one with
+its data. Write the new name beside the old one, not in its place, as these updaters find the port by the old name. Then install the
+update with `apply --reinstall`. Later updaters and `install.sh` refuse before they stop anything.
+
+The log file is now `logs/itemlogistics/itemlogistics.log` in the data folder; a program that collects logs needs the new path.
 
 ## HTTPS and reverse proxy
 
@@ -103,7 +139,7 @@ Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
 | `audit-head.json` | the last entry of the audit history, noted by the app ([Check the audit history](#check-the-audit-history)) |
 | `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
 | `inventory.db.bak`, `backups/` | the database as it was before the last Restore from Backup; copies of it from before a change of its tables (the newest three), and a file on its way in or out (`transfer/`); `backups/` is not in the nightly backup |
-| `logs/inventorystore/inventorystore.log` | the log file (the unit sets `COZART_LOG_DIR`) |
+| `logs/itemlogistics/itemlogistics.log` | the log file (the unit sets `ITEMLOGISTICS_LOG_DIR`). At 500 MB it becomes `.1`, and `.1` becomes `.2`. Older releases wrote to `logs/inventorystore/`; the first start 30 days after its last line removes these files |
 | `keys/`, `zones.json` | left by a release with .NET, if one was installed. This version does not read them, [going back](updating.md#back-to-a-release-with-net) to such a release needs them |
 
 The folder and its files are readable only by the service account (and root). The app also logs to the journal:

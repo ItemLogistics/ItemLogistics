@@ -114,7 +114,7 @@ test('the server removes them when it starts, and says that the public base URL 
     dbWith(join(f.data, 'inventory.db'), 'https://shop.loca.lt');
     const port = await freePort();
     const running = endsFirst(t, start(fileURLToPath(new URL('./front-start-child.ts', import.meta.url)), { env: {
-        INVENTORYSTORE_DATA: f.data, INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', COZART_LOG_DIR: tempFolder(t) } }));
+        ITEMLOGISTICS_DATA: f.data, ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ITEMLOGISTICS_LOG_DIR: tempFolder(t) } }));
     await running.ready;
     assert.deepEqual(running.lines().filter((l) => l['event'] === 'tunnel-files').map((l) => l['files']), ['serveo_ed25519, tools/cloudflared']);
     assert.deepEqual(running.lines().filter((l) => l['event'] === 'tunnel-address').map((l) => [l['level'], l['host']]), [['warn', 'shop.loca.lt']]);

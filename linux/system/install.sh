@@ -8,18 +8,16 @@
 #   --move-old        move the data of an earlier install in /opt/inventorystore (the README's old way) over
 #   --keep-old        leave such an install alone and start with an empty data folder
 #   --https-local     HTTPS with the local CA unless https.pfx exists (docs/https-local-ca.md); --domain <suffix>...
-#
 # Without these options it asks on a terminal; without a terminal it stops and names the option it needs (HTTPS is
 # asked on a first install only, and never set up without a terminal unless --https-local is given).
-# Every check runs before anything is changed: root, the package, x86-64, systemd, the libraries,
-# that the package's Node runs (no noexec mount), curl, ip, systemd-notify, the version order, an
-# earlier install (kept only disabled, moved only with drop-ins that fit), the free port and the ranges. Then it creates
-# the user itemlogistics, copies the package to /opt/itemlogistics/releases/<version>/ (root's), points current and
-# updater at it, installs the units (app, resume, certificate renewal and its timer), the air-gap drop-in and the
-# wrappers itemlogistics-update and itemlogistics-cert, starts the app, waits for /health?node=1 and then installs the
-# two units that take requests from the browser. A newer package goes in beside the running one; if it does not get
-# healthy, all of that goes back. Running it again with the same package changes nothing and restarts nothing.
-#
+# Every check runs before anything is changed: root, the package, x86-64, systemd, the libraries, that the package's
+# Node runs (no noexec mount), curl, ip, systemd-notify, the version order, an earlier install (kept only disabled,
+# moved only with drop-ins that fit), old names of settings, the free port and the ranges. Then it creates the user
+# itemlogistics, copies the package to /opt/itemlogistics/releases/<version>/ (root's), points current and updater at
+# it, installs the units (app, resume, certificate renewal and its timer), the air-gap drop-in and the wrappers
+# itemlogistics-update and itemlogistics-cert, starts the app, waits for /health?node=1 and then installs the two units
+# that take requests from the browser. A newer package goes in beside the running one; if it does not get healthy, all
+# of that goes back. Running it again with the same package changes nothing and restarts nothing.
 # IL_ROOT=<folder> puts every path below that folder, and IL_HEALTH_TRIES the seconds to wait for health: for the
 # tests in tests/scripts/install.test.mjs only, which also put stand-ins for systemctl and the like first in PATH.
 set -eu
@@ -143,8 +141,7 @@ for tool in curl ip systemd-notify; do
   command -v "$tool" >/dev/null 2>&1 || refuse "$tool is missing: sudo apt install curl iproute2 systemd"
 done
 
-# Version order: the same version again repairs, a newer one updates, an older one is refused.
-# Versions are YY.MMDD.HHMM-<suffix>; without the dots the numbers compare as numbers.
+# The same version again repairs, a newer one updates, an older one is refused (YY.MMDD.HHMM: numbers without the dots).
 number() { printf '%s\n' "${1%%-*}" | tr -d .; }
 installed=
 if [ -L "$OPT/current" ]; then
@@ -194,6 +191,11 @@ $hits
   Change these lines for /opt/$NAME and /var/lib/$NAME or delete them (or move the file away), then run it again."
   done
 fi
+
+# The app would not start with a drop-in that sets a setting under its old name only (#344): the updater looks.
+taken=; [ "$move_old" = no ] || taken=$UNITS/$OLD_NAME.service.d
+renamed=$(env -i ${R:+"IL_ROOT=$R"} "$pkg/node/node" "$pkg/node/update.mjs" old-names ${taken:+"$taken"}) \
+  || refuse "${renamed:-the drop-ins of $NAME.service could not be read}"
 
 # On a first install, port 5050 must be free, unless the earlier install that is moved over holds it.
 active=no
@@ -417,16 +419,14 @@ else
   started=kept
 fi
 
-# The port the app answers on: a proxy port of a drop-in, else 5050.
+# The port the app answers on: a proxy port of a drop-in (under its new name, see above), else 5050.
 setting() (
   set -f
   for word in $(systemctl show -p Environment --value "$NAME" 2>/dev/null); do
     case $word in "$1="*) printf '%s\n' "${word#*=}" ;; esac
   done | tail -n 1
 )
-port=$(setting INVENTORYSTORE_PROXY_PORT)
-port=${port:-$(setting Proxy__Port)}
-port=${port:-$PORT}
+port=$(setting ITEMLOGISTICS_PROXY_PORT); port=${port:-$(setting Proxy__Port)}; port=${port:-$PORT}
 healthy() {
   [ "$started" != no ] || return 1
   tries=${IL_HEALTH_TRIES:-120}

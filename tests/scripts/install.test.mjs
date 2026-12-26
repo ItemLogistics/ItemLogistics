@@ -168,9 +168,40 @@ both('an older package and another build of the same version are refused', (t) =
 });
 
 both('the health check uses the proxy port of a drop-in', (t) => {
-    writeFileSync(join(t.state, 'env'), 'INVENTORYSTORE_DATA=/var/lib/itemlogistics Proxy__Port=8080\n');
+    writeFileSync(join(t.state, 'env'), 'ITEMLOGISTICS_DATA=/var/lib/itemlogistics Proxy__Port=8080\n');
     ok(t.run(t.pkg(V1), ['--no-airgap']));
     assert.match(t.calls(), /^url http:\/\/127\.0\.0\.1:8080\/health\?node=1$/m);
+});
+
+both('a drop-in with a setting under its old name only is refused before any change, beside the new name it is fine', (t) => {
+    ok(t.run(t.pkg(V1), ['--no-airgap']));
+    const conf = t.at('etc/systemd/system/itemlogistics.service.d/hosted.conf');
+    writeFileSync(conf, '[Service]\nEnvironment=INVENTORYSTORE_PROXY_PORT=8080\n');
+    const before = snapshot(t.root);
+    t.clearCalls();
+    const result = t.run(t.pkg(V2));
+    refused(result, /the setting INVENTORYSTORE_PROXY_PORT has a new name: write ITEMLOGISTICS_PROXY_PORT with the same value beside it in .*\/itemlogistics\.service\.d\/hosted\.conf\./);
+    assert.equal(snapshot(t.root), before);
+    assert.doesNotMatch(t.calls(), /^systemctl (stop|restart|start|daemon-reload)/m);
+
+    writeFileSync(conf, '[Service]\nEnvironment=INVENTORYSTORE_PROXY_PORT=8080 ITEMLOGISTICS_PROXY_PORT=8080\n');
+    writeFileSync(join(t.state, 'env'), 'ITEMLOGISTICS_DATA=/var/lib/itemlogistics INVENTORYSTORE_PROXY_PORT=8080 ITEMLOGISTICS_PROXY_PORT=8080\n');
+    t.clearCalls();
+    ok(t.run(t.pkg(V2)));
+    assert.match(t.calls(), /^url http:\/\/127\.0\.0\.1:8080\/health\?node=1$/m);
+    assert.equal(readlinkSync(t.at('opt/itemlogistics/current')), `releases/${V2}`);
+});
+
+both('--move-old does not take over a drop-in with a setting under its old name only', (t) => {
+    const folder = t.at('etc/systemd/system/inventorystore.service.d');
+    mkdirSync(folder, { recursive: true });
+    mkdirSync(t.at('var/lib/inventorystore'), { recursive: true });
+    const app = t.pkg(V1);
+    writeFileSync(join(folder, 'hosted.conf'), '[Service]\nEnvironment="INVENTORYSTORE_PROXY_PORT=8080"\n');
+    refused(t.run(app, ['--no-airgap', '--move-old']), /write ITEMLOGISTICS_PROXY_PORT with the same value beside it in .*\/inventorystore\.service\.d\/hosted\.conf\./);
+    assert.equal(existsSync(t.at('etc/systemd/system/itemlogistics.service')), false);
+    // The earlier install is left alone: its drop-ins are not looked at
+    ok(t.run(app, ['--no-airgap', '--keep-old']));
 });
 
 both('--no-airgap empties the air-gap drop-in, --lan rewrites it, and the choice is kept', (t) => {

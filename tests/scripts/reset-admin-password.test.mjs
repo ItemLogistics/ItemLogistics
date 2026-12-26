@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -132,6 +132,37 @@ test('a refused key, a redirect and a service that does not run are each named',
         writeFileSync(join(service.dir, 'local-api.key'), KEY);
         const result = await run({ ...service, port: 1 }, 'long enough password\n');
         assert.match(result.stderr, /does not answer on 127\.0\.0\.1:1/);
+    });
+});
+
+test('it finds the data folder and the port of the running release under the names that release reads', async () => {
+    await withService(app, async ({ port, dir, seen }) => {
+        const bin = join(dir, 'bin');
+        mkdirSync(bin);
+        const stub = (name, body) => { writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`); chmodSync(join(bin, name), 0o755); };
+        stub('ss', 'echo "LISTEN 0 512 *:1 *:* users:((node,pid=4242,fd=20))"');
+        writeFileSync(join(dir, 'local-api.key'), KEY);
+        const { DATA_DIR, PORT, ...env } = process.env;
+        const reset = async (environment) => {
+            seen.length = 0;
+            stub('systemctl', `case "$*" in *LoadState*) echo loaded ;; *MainPID*) echo 4242 ;; is-active*) echo active ;; *Environment*) echo '${environment}' ;; esac`);
+            const child = spawn('bash', [script], { env: { ...env, PATH: `${bin}:${process.env.PATH}` }, stdio: ['pipe', 'ignore', 'pipe'] });
+            let stderr = '';
+            child.stderr.on('data', (d) => { stderr += d; });
+            child.stdin.on('error', (error) => { if (error.code !== 'EPIPE') throw error; });
+            child.stdin.end('long enough password\n');
+            const status = await new Promise((resolve) => child.on('close', resolve));
+            return [status, stderr, seen.length];
+        };
+        const done = [0, '', 2];
+        assert.deepEqual(await reset(`ITEMLOGISTICS_DATA=${dir} ITEMLOGISTICS_PROXY_PORT=${port}`), done);
+        assert.deepEqual(await reset(`INVENTORYSTORE_DATA=${dir} INVENTORYSTORE_PROXY_PORT=${port}`), done, 'a release from before #344');
+        assert.deepEqual(await reset(`INVENTORYSTORE_DATA=${dir} INVENTORYSTORE_PROXY_PORT=${port} ITEMLOGISTICS_PROXY_PORT=1`), done, 'which does not read the new name');
+        assert.deepEqual(await reset(`INVENTORYSTORE_DATA=/nowhere ITEMLOGISTICS_DATA=${dir} INVENTORYSTORE_PROXY_PORT=1 ITEMLOGISTICS_PROXY_PORT=${port}`), done, 'both names: the new ones count');
+        assert.deepEqual(await reset(`INVENTORYSTORE_DATA=${dir} Proxy__Port=${port}`), done);
+        const [status, stderr, asked] = await reset('Proxy__Port=1');
+        assert.deepEqual([status, asked], [1, 0]);
+        assert.match(stderr, /sets no ITEMLOGISTICS_DATA/);
     });
 });
 

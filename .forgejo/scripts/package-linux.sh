@@ -92,9 +92,9 @@ start() {
   mkdir -p "$data"
   listen=$1 how=${3:-unit}
   if [ "$how" = script ]; then set -- ./InventoryStore.App; else set -- env $unit_unset $unit_env $unit_start; fi
-  set -- env $(env | sed -n 's/^\(NODE_[A-Za-z0-9_]*\)=.*/-u \1/p') COZART_LOG_DIR="$tmp/logs" \
+  set -- env $(env | sed -n 's/^\(NODE_[A-Za-z0-9_]*\)=.*/-u \1/p') ITEMLOGISTICS_LOG_DIR="$tmp/logs" \
     NODE_OPTIONS=--require=/nonexistent/smoke.cjs NODE_DEBUG=net,http NODE_V8_COVERAGE="$tmp/coverage" "$@"
-  (cd "$rel" && exec env -u NOTIFY_SOCKET -u ITEMLOGISTICS_NODE_TEXTS -u ITEMLOGISTICS_NODE_WEBROOT INVENTORYSTORE_DATA="$data" INVENTORYSTORE_PROXY_PORT="$listen" "$@") \
+  (cd "$rel" && exec env -u NOTIFY_SOCKET -u ITEMLOGISTICS_NODE_TEXTS -u ITEMLOGISTICS_NODE_WEBROOT ITEMLOGISTICS_DATA="$data" ITEMLOGISTICS_PROXY_PORT="$listen" "$@") \
     >"$tmp/out.log" 2>&1 &
   pid=$!
 }

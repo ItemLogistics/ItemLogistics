@@ -8,12 +8,12 @@ import { ConfigError } from '../src/config.ts';
 import { cleanEnvironment, frontConfig, singleAddress } from '../src/front/config.ts';
 import { tempFolder } from './db-helpers.ts';
 
-const read = (env: Record<string, string>) => frontConfig(env, '/nowhere/node');
+const read = (env: Record<string, string>) => frontConfig({ ITEMLOGISTICS_DATA: '/data/x', ...env }, '/nowhere/node');
 
-test('without settings: the installed data folder, port 5050, no proxy, no update check', () => {
+test('with the data folder alone: port 5050, no proxy, no update check', () => {
     const c = read({});
-    assert.equal(c.dataDir, '/usr/share/InventoryStore');
-    assert.equal(c.database, '/usr/share/InventoryStore/inventory.db');
+    assert.equal(c.dataDir, '/data/x');
+    assert.equal(c.database, '/data/x/inventory.db');
     assert.equal(c.development, false);
     assert.deepEqual(c.proxy, { enabled: false, redirectToTls: false, trusted: [] });
     assert.equal(c.commit, '');
@@ -23,41 +23,60 @@ test('without settings: the installed data folder, port 5050, no proxy, no updat
 });
 
 test('the data folder and Development', () => {
-    assert.equal(read({ INVENTORYSTORE_DATA: '/data/x' }).database, '/data/x/inventory.db');
-    assert.equal(read({ INVENTORYSTORE_DATA: '  ' }).dataDir, '/usr/share/InventoryStore');
-    const dev = read({ INVENTORYSTORE_DATA: '/data/x', ASPNETCORE_ENVIRONMENT: 'Development' });
+    for (const env of [{}, { ITEMLOGISTICS_DATA: '' }, { ITEMLOGISTICS_DATA: '  ' }] as Record<string, string>[])
+        assert.throws(() => frontConfig(env, '/nowhere/node'), (error) => error instanceof ConfigError && /^ITEMLOGISTICS_DATA is not set/.test(error.message));
+    const dev = read({ ASPNETCORE_ENVIRONMENT: 'Development' });
     assert.deepEqual([dev.database, dev.info.httpPort, dev.development], ['/data/x/inventory-dev.db', 5051, true]);
 });
 
-test('the proxy: a port turns it on, INVENTORYSTORE_* comes first, a value that does not parse is passed over', () => {
+test('the proxy: a port turns it on, ITEMLOGISTICS_* comes first, a value that does not parse is passed over', () => {
     const port = (env: Record<string, string>) => { const { info } = read(env); return [info.httpPort, info.proxy.enabled]; };
-    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: '8080' }), [8080, true]);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: '8080' }), [8080, true]);
     assert.deepEqual(port({ Proxy__Port: '8081' }), [8081, true]);
     assert.deepEqual(port({ PROXY__PORT: '8082' }), [8082, true]);
-    assert.deepEqual(port({ inventorystore_proxy_port: '8083' }), [5050, false]);
-    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: '8080', Proxy__Port: '8081' }), [8080, true]);
-    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: '', Proxy__Port: '8081' }), [8081, true]);
-    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: 'x', Proxy__Port: ' 8081 ' }), [8081, true]);
+    assert.deepEqual(port({ itemlogistics_proxy_port: '8083' }), [5050, false]);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: '8080', Proxy__Port: '8081' }), [8080, true]);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: '', Proxy__Port: '8081' }), [8081, true]);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: 'x', Proxy__Port: ' 8081 ' }), [8081, true]);
     // 0 parses, so the next name has no turn, and it is no port
-    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: '0', Proxy__Port: '8081' }), [5050, false]);
-    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: '-5' }), [5050, false]);
-    assert.deepEqual(port({ INVENTORYSTORE_PROXY_ENABLED: 'True' }), [5050, true]);
-    assert.deepEqual(port({ INVENTORYSTORE_PROXY_ENABLED: '1' }), [5050, false]);
-    assert.deepEqual(port({ INVENTORYSTORE_PROXY_ENABLED: 'yes', Proxy__Enabled: 'true' }), [5050, true]);
-    assert.deepEqual(port({ INVENTORYSTORE_PROXY_ENABLED: 'false', Proxy__Enabled: 'true' }), [5050, false]);
-    assert.deepEqual(port({ INVENTORYSTORE_PROXY_ENABLED: 'false', INVENTORYSTORE_PROXY_PORT: '8080' }), [8080, true]);
-    assert.throws(() => read({ INVENTORYSTORE_PROXY_PORT: '65536' }), ConfigError);
-    assert.equal(read({ INVENTORYSTORE_PROXY_REDIRECT_TO_TLS: ' TRUE ' }).proxy.redirectToTls, true);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: '0', Proxy__Port: '8081' }), [5050, false]);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: '-5' }), [5050, false]);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: 'True' }), [5050, true]);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: '1' }), [5050, false]);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: 'yes', Proxy__Enabled: 'true' }), [5050, true]);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: 'false', Proxy__Enabled: 'true' }), [5050, false]);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: 'false', ITEMLOGISTICS_PROXY_PORT: '8080' }), [8080, true]);
+    assert.throws(() => read({ ITEMLOGISTICS_PROXY_PORT: '65536' }), ConfigError);
+    assert.equal(read({ ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS: ' TRUE ' }).proxy.redirectToTls, true);
     assert.equal(read({ proxy__redirecttotls: 'true' }).proxy.redirectToTls, true);
     assert.equal(read({ GitHub__Repository: ' owner/name ' }).info.repository, 'owner/name');
 });
 
+test('an old name alone is refused with the name to write instead; beside the new one it does not count', () => {
+    const refusal = (env: Record<string, string>) => {
+        try {
+            read(env);
+        } catch (error) {
+            assert.ok(error instanceof ConfigError);
+            return error.message;
+        }
+        return null;
+    };
+    assert.equal(refusal({ INVENTORYSTORE_PROXY_PORT: '8080' }), 'the setting INVENTORYSTORE_PROXY_PORT has a new name: write ITEMLOGISTICS_PROXY_PORT with the same value');
+    // Set to nothing is set: an empty list of proxies trusts every sender
+    assert.match(refusal({ INVENTORYSTORE_PROXY_TRUSTED_PROXIES: '', COZART_LOG_DIR: '/logs' })!,
+        /^the setting INVENTORYSTORE_PROXY_TRUSTED_PROXIES .*; the setting COZART_LOG_DIR has a new name: write ITEMLOGISTICS_LOG_DIR with the same value$/);
+    assert.throws(() => frontConfig({ INVENTORYSTORE_DATA: '/data/x' }, '/nowhere/node'), /write ITEMLOGISTICS_DATA with the same value/);
+    const both = read({ INVENTORYSTORE_DATA: '/data/old', INVENTORYSTORE_PROXY_PORT: '8080', ITEMLOGISTICS_PROXY_PORT: '8081' });
+    assert.deepEqual([both.dataDir, both.info.httpPort], ['/data/x', 8081]);
+});
+
 test('the trusted proxies: split at comma, semicolon and space, an entry that is no address left out', () => {
-    const trusted = (value: string) => read({ INVENTORYSTORE_PROXY_TRUSTED_PROXIES: value }).proxy.trusted;
+    const trusted = (value: string) => read({ ITEMLOGISTICS_PROXY_TRUSTED_PROXIES: value }).proxy.trusted;
     assert.deepEqual(trusted('10.0.0.1, 10.0.0.2;::1 fd00::1'), ['10.0.0.1', '10.0.0.2', '::1', 'fd00::1']);
     assert.deepEqual(trusted('proxy.example,10.0.0.0/8,,10.0.0.1'), ['10.0.0.1']);
     assert.deepEqual(read({ Proxy__TrustedProxies: '10.0.0.3' }).proxy.trusted, ['10.0.0.3']);
-    assert.deepEqual(read({ INVENTORYSTORE_PROXY_TRUSTED_PROXIES: '', Proxy__TrustedProxies: '10.0.0.3' }).proxy.trusted, []);
+    assert.deepEqual(read({ ITEMLOGISTICS_PROXY_TRUSTED_PROXIES: '', Proxy__TrustedProxies: '10.0.0.3' }).proxy.trusted, []);
 });
 
 // What IPAddress.TryParse of .NET 11 gave for each
@@ -77,7 +96,7 @@ test('version and commit come from the files of the package beside the server fo
     mkdirSync(join(app, 'node'));
     writeFileSync(join(app, 'VERSION'), '26.1222.0900-il\n');
     writeFileSync(join(app, 'COMMIT'), 'abc123\n');
-    const c = frontConfig({}, join(app, 'node'));
+    const c = frontConfig({ ITEMLOGISTICS_DATA: '/data/x' }, join(app, 'node'));
     assert.deepEqual([c.info.version, c.commit], ['26.1222.0900-il', 'abc123']);
 });
 
@@ -86,11 +105,11 @@ test('systemd starts the server again only when it started this process', (t) =>
     const supervised = (name: string | null): boolean => {
         const file = join(folder, name === null ? 'none' : 'comm');
         if (name !== null) writeFileSync(file, `${name}\n`);
-        return frontConfig({}, '/nowhere/node', file).info.supervised;
+        return frontConfig({ ITEMLOGISTICS_DATA: '/data/x' }, '/nowhere/node', file).info.supervised;
     };
     assert.deepEqual(['systemd', 'bash', 'systemd-run', '', null].map(supervised), [true, false, false, false, false]);
     // systemd names the process it started; a name a program inherited is another one's
-    const named = (pid: number): boolean => frontConfig({ SYSTEMD_EXEC_PID: String(pid) }, '/nowhere/node', '/nowhere').info.supervised;
+    const named = (pid: number): boolean => frontConfig({ ITEMLOGISTICS_DATA: '/data/x', SYSTEMD_EXEC_PID: String(pid) }, '/nowhere/node', '/nowhere').info.supervised;
     assert.deepEqual([named(process.pid), named(process.ppid)], [true, false]);
 });
 

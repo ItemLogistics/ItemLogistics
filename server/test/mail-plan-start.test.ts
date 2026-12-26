@@ -41,7 +41,7 @@ test('the server plans the mails', async (t) => {
     setting(file, 'email.roles', 'Manager');
     person(file, 4, 1, 'mona@example.test');
     sql(file, "INSERT INTO NodeState (Key, Value) VALUES (?, '1')", PAUSED); // the sender sends nothing
-    const server = start(MAIN, { env: { INVENTORYSTORE_DATA: dirname(file), INVENTORYSTORE_PROXY_PORT: String(await freePort()), COZART_LOG_DIR: dirname(file), ITEMLOGISTICS_NODE_NOTIFY_MS: '10', ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
+    const server = start(MAIN, { env: { ITEMLOGISTICS_DATA: dirname(file), ITEMLOGISTICS_PROXY_PORT: String(await freePort()), ITEMLOGISTICS_LOG_DIR: dirname(file), ITEMLOGISTICS_NODE_NOTIFY_MS: '10', ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
     t.after(server.kill);
     await server.ready;
     await until(() => fact(file, 'mail.planned-to') !== undefined);

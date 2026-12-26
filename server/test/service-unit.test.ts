@@ -41,11 +41,12 @@ test('the unit takes away every NODE_* variable the pinned Node reads', () => {
     assert.deepEqual(taken, read, 'UnsetEnvironment= of the unit; a new name that is no variable goes into CONSTANTS here');
 });
 
-test('it differs from the unit of the .NET app only in how the server is started and stopped', () => {
+test('it differs from the unit of the .NET app only in how the server is started and stopped and in the names of the settings', () => {
     const old = settings(repo('tests/fixtures/itemlogistics-dotnet.service'));
     const mine = settings(unit);
     assert.deepEqual(old.filter((line) => !mine.includes(line)), [
         '[Service] ExecStart=/opt/itemlogistics/current/InventoryStore.App', '[Service] StateDirectory=itemlogistics',
+        '[Service] Environment=INVENTORYSTORE_DATA=/var/lib/itemlogistics', '[Service] Environment=COZART_LOG_DIR=/var/lib/itemlogistics/logs',
     ]);
     assert.deepEqual(mine.filter((line) => !old.includes(line) && !line.includes('UnsetEnvironment=')), [
         '[Unit] Wants=itemlogistics-update.path',
@@ -54,6 +55,8 @@ test('it differs from the unit of the .NET app only in how the server is started
         '[Service] ExecStart=/opt/itemlogistics/current/node/node --disable-sigusr1 --use-system-ca --openssl-legacy-provider /opt/itemlogistics/current/node/server.mjs start',
         '[Service] SuccessExitStatus=SIGKILL',
         '[Service] StateDirectory=itemlogistics itemlogistics-update/inbox',
+        '[Service] Environment=ITEMLOGISTICS_DATA=/var/lib/itemlogistics',
+        '[Service] Environment=ITEMLOGISTICS_LOG_DIR=/var/lib/itemlogistics/logs',
         '[Service] Environment=UV_THREADPOOL_SIZE=8',
     ]);
 });

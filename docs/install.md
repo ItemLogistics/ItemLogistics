@@ -160,7 +160,8 @@ The README used to install into `/opt/inventorystore` with the service `inventor
 `--keep-old` leaves it alone and starts empty, once `sudo systemctl disable --now inventorystore` has stopped it for
 good). Moving stops and disables `inventorystore` and its nightly backup `inventorystore-backup.timer`, copies
 `/var/lib/inventorystore` to `/var/lib/itemlogistics` and takes over its drop-ins, such as `hosted.conf`; it refuses a
-drop-in that names the old paths or a `User=`/`Group=`. A data folder that already holds a database is never
+drop-in that names the old paths or a `User=`/`Group=`, or that sets a
+[setting under its old name](operation.md#settings-with-a-new-name) only. A data folder that already holds a database is never
 overwritten. If the move fails, `sudo systemctl disable --now itemlogistics` and `sudo systemctl enable --now
 inventorystore` bring the old install back. For nightly backups of the new install, run `setup-autobackup.sh` again as
 in [Nightly backup on the server](operation.md#nightly-backup-on-the-server). The old files stay; once the new install

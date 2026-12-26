@@ -195,9 +195,13 @@ test('refused before the app stops: a linked https.pfx, no database, proxy mode,
     assert.match(s.err.join('\n'), /ca\.crt is a symbolic link; it is not followed/);
     rmSync(dataFile(s, 'ca.crt'));
 
-    s.environment = 'INVENTORYSTORE_DATA=/var/lib/itemlogistics INVENTORYSTORE_PROXY_PORT=8080';
+    s.environment = 'ITEMLOGISTICS_DATA=/var/lib/itemlogistics ITEMLOGISTICS_PROXY_PORT=8080';
     assert.equal(await s.cert(['use']), 1);
-    assert.match(s.err.join('\n'), /runs behind a reverse proxy \(INVENTORYSTORE_PROXY_PORT=8080/);
+    assert.match(s.err.join('\n'), /runs behind a reverse proxy \(ITEMLOGISTICS_PROXY_PORT=8080/);
+    // A release from before #344 runs: its unit has the old names
+    s.environment = 'INVENTORYSTORE_DATA=/var/lib/itemlogistics INVENTORYSTORE_PROXY_ENABLED=True';
+    assert.equal(await s.cert(['use']), 1);
+    assert.match(s.err.join('\n'), /runs behind a reverse proxy \(INVENTORYSTORE_PROXY_ENABLED=True/);
     s.environment = '';
     rmSync(dataFile(s, 'inventory.db'));
     assert.equal(await s.cert(['use']), 1);

@@ -79,7 +79,7 @@ test('package-linux.sh takes everything but Node from the repository, and nothin
     // A file of a release with .NET that came along would be refused
     assert.match(pack, /find \. \\\( .*-name '\*\.dll' -o -name 'appsettings\*'/);
     // The smoke start takes away the NODE_* variables of the build machine, whatever they are called
-    const foreign = pack.match(/^ {2}set -- env \$\((env \| sed .*?)\) COZART_LOG_DIR=/m)?.[1];
+    const foreign = pack.match(/^ {2}set -- env \$\((env \| sed .*?)\) ITEMLOGISTICS_LOG_DIR=/m)?.[1];
     const taken = spawnSync('sh', ['-c', foreign], { encoding: 'utf8',
         env: { PATH: process.env.PATH, NODE_VERSION: '26.15.0', NODE_AUTH_TOKEN: 'a b', MY_NODE_X: '1', NODES: '1' } });
     assert.deepEqual(taken.stdout.trim().split('\n').sort(), ['-u NODE_AUTH_TOKEN', '-u NODE_VERSION']);

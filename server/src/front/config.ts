@@ -1,6 +1,7 @@
 // The settings of `server.mjs start` (#65 step 12, PR 12b-1): all of them come from the environment, with the names the
 // units, their drop-ins and the updater use (update/service.ts servicePort), read by the
-// rules of .NET's configuration. A wrong value ends the start with 2 (ConfigError).
+// rules of .NET's configuration. A wrong value, no data folder and a setting under its old name only (update/setting-names.ts)
+// end the start with 2 (ConfigError).
 import { readFileSync } from 'node:fs';
 import { isIPv4, isIPv6 } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -8,6 +9,7 @@ import { ConfigError } from '../config.ts';
 import type { AppInfo } from '../lib/app-info.ts';
 import { tryParseInt } from '../lib/dotnet-number.ts';
 import { webrootFolder } from '../pages/assets.ts';
+import { filesOf, ownOldNames, ownSettings, renameText, type OwnSettings } from '../update/setting-names.ts';
 import type { ProxySettings } from './addresses.ts';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -26,7 +28,6 @@ export interface FrontConfig {
     readonly info: AppInfo;
 }
 
-const DEFAULT_DATA = '/usr/share/InventoryStore';
 const PORT = 5050;
 const DEVELOPMENT_PORT = 5051;
 
@@ -90,21 +91,24 @@ function bySystemd(env: Env, parent: string): boolean {
 
 /**
  * serverFolder: the folder of the server file, src/ in development, app/node/ in the package. parent: the file with the
- * name of the parent process; the tests name another.
+ * name of the parent process, own: what sets the settings of this service; the tests name others.
  */
-export function frontConfig(env: Env, serverFolder: string, parent = `/proc/${process.ppid}/comm`): FrontConfig {
+export function frontConfig(env: Env, serverFolder: string, parent = `/proc/${process.ppid}/comm`, own: OwnSettings = ownSettings()): FrontConfig {
     const development = env['ASPNETCORE_ENVIRONMENT'] === 'Development';
-    const data = env['INVENTORYSTORE_DATA'];
-    const dataDir = data === undefined || data.trim() === '' ? DEFAULT_DATA : resolve(data);
+    const { alone } = ownOldNames(env, own);
+    if (alone.length > 0) throw new ConfigError(renameText(alone, filesOf(own)));
+    const data = env['ITEMLOGISTICS_DATA'];
+    if (data === undefined || data.trim() === '') throw new ConfigError('ITEMLOGISTICS_DATA is not set: it names the data folder, and there is no default for it');
+    const dataDir = resolve(data);
 
-    const set = firstInt(env['INVENTORYSTORE_PROXY_PORT'], section(env, 'Proxy__Port'));
+    const set = firstInt(env['ITEMLOGISTICS_PROXY_PORT'], section(env, 'Proxy__Port'));
     const port = set !== null && set > 0 ? set : null;
-    if (port !== null && port > 65_535) throw new ConfigError(`the port ${port} of INVENTORYSTORE_PROXY_PORT or Proxy__Port is above 65535`);
+    if (port !== null && port > 65_535) throw new ConfigError(`the port ${port} of ITEMLOGISTICS_PROXY_PORT or Proxy__Port is above 65535`);
     const proxy: ProxySettings = {
         // A port of its own means a proxy is in front; the switch alone keeps the usual port
-        enabled: port !== null || firstBool(env['INVENTORYSTORE_PROXY_ENABLED'], section(env, 'Proxy__Enabled')) === true,
-        redirectToTls: firstBool(env['INVENTORYSTORE_PROXY_REDIRECT_TO_TLS'], section(env, 'Proxy__RedirectToTls')) === true,
-        trusted: (env['INVENTORYSTORE_PROXY_TRUSTED_PROXIES'] ?? section(env, 'Proxy__TrustedProxies') ?? '').split(/[,; ]/)
+        enabled: port !== null || firstBool(env['ITEMLOGISTICS_PROXY_ENABLED'], section(env, 'Proxy__Enabled')) === true,
+        redirectToTls: firstBool(env['ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS'], section(env, 'Proxy__RedirectToTls')) === true,
+        trusted: (env['ITEMLOGISTICS_PROXY_TRUSTED_PROXIES'] ?? section(env, 'Proxy__TrustedProxies') ?? '').split(/[,; ]/)
             .map((entry) => singleAddress(entry.trim())).filter((entry) => entry !== null),
     };
     return {

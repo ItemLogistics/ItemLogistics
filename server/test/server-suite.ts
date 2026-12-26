@@ -49,7 +49,7 @@ export function serverTests(entry: string, texts: string): void {
         const data = options.file === undefined ? folder(t) : dirname(options.file);
         const port = await freePort();
         const server = start(entry, { env: {
-            INVENTORYSTORE_DATA: data, INVENTORYSTORE_PROXY_PORT: String(port), COZART_LOG_DIR: join(data, 'logs'), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ...options.env,
+            ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_LOG_DIR: join(data, 'logs'), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ...options.env,
         } });
         end(t).servers.push(server);
         return { server, base: `http://127.0.0.1:${port}` };

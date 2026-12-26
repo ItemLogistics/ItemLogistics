@@ -140,7 +140,7 @@ test('the files of an upload lie closed to others in the data folder, and the st
 test('the start of the server does both before it answers', async (t) => {
     const s = stopped(t, NEW_STAMPS);
     transferFolder(s.live);
-    const server = start(MAIN, { env: { INVENTORYSTORE_DATA: s.folder, INVENTORYSTORE_PROXY_PORT: String(await freePort()), COZART_LOG_DIR: join(s.folder, 'logs'), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
+    const server = start(MAIN, { env: { ITEMLOGISTICS_DATA: s.folder, ITEMLOGISTICS_PROXY_PORT: String(await freePort()), ITEMLOGISTICS_LOG_DIR: join(s.folder, 'logs'), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
     // Ended here, not in t.after: the folder is removed first there, and a server that still writes into it can make that fail
     try {
         await server.ready;

@@ -23,6 +23,7 @@ import { SERVICE_USER, type Layout } from './paths.ts';
 import {
     ASK_MS, crashed, runApart, runAsService, servicePort, startTimeout, startWatched, stopService, systemctl, waitHealthy, type Systemctl,
 } from './service.ts';
+import { settingIn } from './setting-names.ts';
 import { UpdateRefused } from './verify.ts';
 
 /** The settings `https use-local` reports (server/src/https-cli.ts; the updater bundle takes no code from outside). */
@@ -140,10 +141,11 @@ async function waitServed(sc: Systemctl, port: number, want: string, timeoutMs: 
 
 /** The proxy mode of a hosted.conf turns the app's own HTTPS off (front/config.ts): then a switch makes no sense. */
 export async function refuseProxyMode(sc: Systemctl): Promise<void> {
-    const words = (await sc('show', '-p', 'Environment', '--value', 'itemlogistics')).stdout.split(/\s+/);
-    const on = words.find((w) => /^(INVENTORYSTORE_PROXY_PORT|Proxy__Port)=\d+$/.test(w) || /^(INVENTORYSTORE_PROXY_ENABLED|Proxy__Enabled)=true$/i.test(w));
-    if (on) {
-        throw new CertRefused(`the app runs behind a reverse proxy (${on} in its unit or a drop-in such as hosted.conf), which owns TLS; `
+    const environment = (await sc('show', '-p', 'Environment', '--value', 'itemlogistics')).stdout;
+    const on = [['ITEMLOGISTICS_PROXY_PORT', /^\d+$/], ['Proxy__Port', /^\d+$/], ['ITEMLOGISTICS_PROXY_ENABLED', /^true$/i], ['Proxy__Enabled', /^true$/i]] as const;
+    const set = on.map(([name, value]) => ({ is: settingIn(environment, name), value })).find(({ is, value }) => is !== null && value.test(is.value))?.is;
+    if (set) {
+        throw new CertRefused(`the app runs behind a reverse proxy (${set.name}=${set.value} in its unit or a drop-in such as hosted.conf), which owns TLS; `
             + 'the app\'s own HTTPS is off in that mode');
     }
 }

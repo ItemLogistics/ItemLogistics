@@ -44,7 +44,7 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
    (root 0755), the symlinks `current` and `updater`, the app unit `itemlogistics.service` of 4.1 (P1 ships only
    this one; the update, path and resume units come with P3), the wrappers `itemlogistics-update` and
    `itemlogistics-cert` in `/usr/local/sbin` (from P2 `itemlogistics-update verify`; installing comes with P3), data in
-   `/var/lib/itemlogistics` (`INVENTORYSTORE_DATA`, `server/src/front/config.ts`), and
+   `/var/lib/itemlogistics` (`ITEMLOGISTICS_DATA`, `server/src/front/config.ts`), and
    asks for the client networks of the air-gap drop-in (section 6, or `--lan`/`--no-airgap`). Create the
    first admin **before** LAN clients can reach port 5050 (the setup page is open to whoever comes first). No
    trusted key exists yet: compare the tar.gz's sha256 with the maintainer's value from a second channel (phone, paper).
@@ -213,7 +213,7 @@ set's name only; every path is derived from validated values; anything else refu
    only regular files and directories under `app/`; no `..`, absolute paths, NUL, duplicates, links or devices; pax
    `x` only for `path`/`size`/`mtime`, `g` and GNU `L`/`K` refused; total <= `unpackedSize`; `O_EXCL|O_NOFOLLOW`,
    modes 0755/0644, owner root. Check 3.2 6 and the library check of section 2, then rename to `releases/<version>`.
-   (`package-linux.sh` already refuses links and special files in `app/`.)
+   (`package-linux.sh` already refuses links and special files in `app/`.) A drop-in with only the [old name of a setting](operation.md#settings-with-a-new-name) refuses the update.
 3. **Stop** `itemlogistics.service`.
 4. **Back up** into `backups/before-<to>-<UTC ts>/`: copy `inventory.db`, `-wal`, `-shm` while stopped (as
    `.forgejo/deploy/backup-db.sh`), checkpoint the copy, `PRAGMA integrity_check` (`node:sqlite`); tar the
@@ -225,7 +225,7 @@ set's name only; every path is derived from validated values; anything else refu
 5. **Switch**: refresh units from `releases/<to>/system/` if they differ (site drop-ins untouched), `daemon-reload`;
    `ln -sfn` + `mv -T` for `current` (as `switch_to` in `deployer.sh`), fsync.
 6. **Start** and **check health**: `systemctl start` returns after READY; `/health?node=1` on the effective port
-   (`systemctl show -p Environment`: `Proxy__Port` / `INVENTORYSTORE_PROXY_PORT`, else 5050); `/proc/<MainPID>/exe`
+   (`systemctl show -p Environment`: `ITEMLOGISTICS_PROXY_PORT`, for a release from before #344 its old name, or `Proxy__Port`, else 5050); `/proc/<MainPID>/exe`
    must lie in `releases/<to>/`. Fail fast when the unit is `failed` or in `auto-restart` (a version that crashes
    while starting never reaches `failed` under `Restart=always`, and `systemctl start` would wait the whole
    `TimeoutStartSec`; P3a watches for it while `systemctl start` waits and during the health wait).
@@ -468,8 +468,8 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
 - **D0 (answered, 2026-12-17, #65):** the owner decisions of section 1 (Linux server only, one air-gapped server).
 - **D1 Delivery:** the maintainer sends tar.gz + `.sig.json` per release (recommended) / Forgejo read access for the site.
 - **D2 Signing key:** offline on the maintainer's machine (recommended) / Forgejo secret / hardware key later.
-- **D3 Names:** `/opt/itemlogistics`, `itemlogistics.service`, user and `/var/lib/itemlogistics` now; binary and
-  `INVENTORYSTORE_*` until #65 step 14. **D4 Updater language:** TypeScript, dependency-free (8.1). Recommend both.
+- **D3 Names:** `/opt/itemlogistics`, `itemlogistics.service`, user and `/var/lib/itemlogistics`; the settings are
+  `ITEMLOGISTICS_*` since #344. **D4 Updater language:** TypeScript, dependency-free (8.1). Recommend both.
 - **D5 (decided, 2026-12-17):** web upload by an Admin for sure, after #65 step 5 (P5/P6); CLI (P3) first.
 - **D6 (decided, 2026-12-17):** HTTPS at the site uses a local, self-made certificate built into the app (section 7,
   PH1/PH2); company CA import stays. Open detail: the CA key sits in `/var/lib/itemlogistics-update/ca/` beside the

@@ -254,7 +254,7 @@ EOF
   rm -f "$DATA/il-ctest-left" "$DATA/il-ctest-rules"
 }
 
-LOG_FILE=$DATA/logs/inventorystore/inventorystore.log
+LOG_FILE=$DATA/logs/itemlogistics/itemlogistics.log
 # The JSON lines of the journal and those of the log file
 journal_lines() { journalctl --sync; journalctl -u itemlogistics --no-pager -o cat | grep '^{'; }
 file_lines() { sed -n 's/^[^{]* \[main\] server - {/{/p' "$LOG_FILE"; }
@@ -427,7 +427,7 @@ s_admin_reset() {
 
   # Another program on the port the unit names: the key must not go there
   check "a web server that is not the service, on port 7000" web_server
-  mkdir -p "$DROPINS" && printf '[Service]\nEnvironment=INVENTORYSTORE_PROXY_PORT=7000\n' >"$DROPINS/ctest-port.conf"
+  mkdir -p "$DROPINS" && printf '[Service]\nEnvironment=ITEMLOGISTICS_PROXY_PORT=7000\n' >"$DROPINS/ctest-port.conf"
   systemctl daemon-reload
   reset_admin ctest-pass-2026-other >"$RESET.out" 2>&1
   check "the port of the unit answered by another process: the script refuses" test $? != 0

@@ -12,18 +12,18 @@ import { tempFolder } from './db-helpers.ts';
 
 afterEach(() => writeLogWith());
 
-/** The log open below root (COZART_LOG_DIR) or data/logs, with what went to stdout and stderr. */
+/** The log open below root (ITEMLOGISTICS_LOG_DIR) or data/logs, with what went to stdout and stderr. */
 function opened(root: string | undefined, dataDir: string, maxBytes = MAX_BYTES) {
     const out: string[] = [];
     const err: string[] = [];
-    const file = openLogFile({ env: { COZART_LOG_DIR: root }, dataDir, maxBytes, out: (text) => void out.push(text), err: (text) => void err.push(text) });
+    const file = openLogFile({ env: { ITEMLOGISTICS_LOG_DIR: root }, dataDir, maxBytes, out: (text) => void out.push(text), err: (text) => void err.push(text) });
     return { file, out, err, lines: () => readFileSync(file, 'utf8').split('\n').slice(0, -1) };
 }
 
 test('a line in the file is the time in UTC, the level and the JSON line of stdout', (t) => {
     const folder = tempFolder(t);
     const { file, out, err, lines } = opened(` ${folder} `, '/nowhere');
-    assert.equal(file, join(folder, 'inventorystore/inventorystore.log'));
+    assert.equal(file, join(folder, 'itemlogistics/itemlogistics.log'));
     log('info', 'ready', { port: 5050 });
     log('warn', 'two\nlines');
     log('error', 'a "quote"', { ok: false });
@@ -71,7 +71,7 @@ test('a file that cannot be rolled goes on growing, and stderr says it once', (t
     for (let n = 1; n <= 5; n++) log('info', 'a line of the log', { n });
     assert.equal(lines().length, 5);
     assert.equal(err.length, 1);
-    assert.match(err[0]!, /^the log file .*inventorystore\.log is full and cannot be renamed \(.+\); it goes on growing\n$/);
+    assert.match(err[0]!, /^the log file .*itemlogistics\.log is full and cannot be renamed \(.+\); it goes on growing\n$/);
 });
 
 test('a folder that cannot be written: the log goes to the data folder, and stderr says so once', (t) => {
@@ -83,7 +83,7 @@ test('a folder that cannot be written: the log goes to the data folder, and stde
     for (const [i, root] of [blocked, '/proc/none', join(folder, 'taken')].entries()) {
         const data = join(folder, `data${i}`);
         const { file, err, lines } = opened(root, data);
-        assert.equal(file, join(data, 'logs/inventorystore/inventorystore.log'), root);
+        assert.equal(file, join(data, 'logs/itemlogistics/itemlogistics.log'), root);
         log('info', 'here');
         log('info', 'again');
         assert.equal(lines().length, 2);
@@ -132,7 +132,7 @@ test('a file or folder that was taken away is made again', (t) => {
     const folder = tempFolder(t);
     const { file, err, lines } = opened(folder, folder);
     log('info', 'one');
-    rmSync(join(folder, 'inventorystore'), { recursive: true });
+    rmSync(join(folder, 'itemlogistics'), { recursive: true });
     log('info', 'two');
     assert.equal(lines().length, 1);
     assert.ok(statSync(file).isFile());
@@ -162,11 +162,11 @@ process.kill(process.pid, 'SIGKILL');
     const fd = openSync(join(folder, 'journal'), 'w');
     t.after(() => closeSync(fd));
     const { dev, ino } = fstatSync(fd);
-    const child = spawn(process.execPath, [program], { env: { ...process.env, COZART_LOG_DIR: '/proc/none', JOURNAL_STREAM: `${dev}:${ino}` }, stdio: ['ignore', fd, fd] });
+    const child = spawn(process.execPath, [program], { env: { ...process.env, ITEMLOGISTICS_LOG_DIR: '/proc/none', JOURNAL_STREAM: `${dev}:${ino}` }, stdio: ['ignore', fd, fd] });
     await new Promise((resolve) => child.once('exit', resolve));
     const lines = readFileSync(join(folder, 'journal'), 'utf8').split('\n').slice(0, -1);
     assert.deepEqual(lines.map((line) => line.replace(/"time":"[^"]+",/, '').replace(/cannot.*/, '')), [
-        '<4>the log file /proc/none/inventorystore/inventorystore.log ', '<6>{"level":"info","msg":"info"}',
+        '<4>the log file /proc/none/itemlogistics/itemlogistics.log ', '<6>{"level":"info","msg":"info"}',
         '<4>{"level":"warn","msg":"warn"}', '<3>{"level":"error","msg":"error"}',
     ]);
     const written = readFileSync(logFileIn(join(folder, 'logs')), 'utf8').split('\n').slice(0, -1);
@@ -183,7 +183,7 @@ for (const broken of ['a full disk', 'a reader that is gone'])
 import { openLogFile } from ${src('hosting/log-file.ts')};
 import { log } from ${src('log.ts')};
 for await (const _ of process.stdin);
-openLogFile({ env: { COZART_LOG_DIR: '/proc/none' }, dataDir: '/proc/none' });
+openLogFile({ env: { ITEMLOGISTICS_LOG_DIR: '/proc/none' }, dataDir: '/proc/none' });
 for (const text of ['one', 'two', 'three']) {
     for (let i = 0; i < 5; i++) await turn();
     log('info', text);

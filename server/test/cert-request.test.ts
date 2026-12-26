@@ -171,7 +171,7 @@ test('no CA, a certificate of somebody else, HTTPS off, on Let\'s Encrypt or beh
     await setting('https.mode', 'letsencrypt');
     await refused(s, 'settings', [[SHOP], []]);
     await setting('https.mode', 'manual');
-    s.environment = 'INVENTORYSTORE_PROXY_PORT=5050';
+    s.environment = 'ITEMLOGISTICS_PROXY_PORT=5050';
     await refused(s, 'settings', [[SHOP], []]);
     s.environment = '';
     // A release that does not know the question

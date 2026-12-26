@@ -103,7 +103,7 @@ nothing; a failed switch says how its way back went. The wrapper `/usr/local/sbi
 ## The switch (`use`, `import`, renewal, `rollover --activate`)
 
 1. Checks first, nothing changed yet: the update lock is free and no update run is open; the app's database exists
-   (the app ran once); the app does not run behind a reverse proxy (`INVENTORYSTORE_PROXY_PORT` or `Proxy__Port` in
+   (the app ran once); the app does not run behind a reverse proxy (`ITEMLOGISTICS_PROXY_PORT` or `Proxy__Port` in
    its unit: there HTTPS is the proxy's job, and the app turns its own off); `https.pfx` and `ca.crt` in
    `/var/lib/itemlogistics` are no symbolic links (never followed: refused).
 2. The app stops. The current `https.pfx` is kept as `https.pfx.prev`; the new `https.pfx` (0600) and `ca.crt`

@@ -30,7 +30,7 @@ pid=""
 trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$tmp"' EXIT
 mkdir -m 0700 "$tmp/data"
 
-(cd "$app" && exec env INVENTORYSTORE_DATA="$tmp/data" INVENTORYSTORE_PROXY_PORT="$port" \
+(cd "$app" && exec env ITEMLOGISTICS_DATA="$tmp/data" ITEMLOGISTICS_PROXY_PORT="$port" \
   "$@") >"$tmp/first.log" 2>&1 &
 pid=$!
 tries=60
@@ -57,7 +57,7 @@ app=$1 tmp=$2 port=$3 here=$4
 shift 4
 ip link set lo up
 # Proxy mode would turn HTTPS off: none of its settings may come from the caller's environment.
-(cd "$app" && exec env -u INVENTORYSTORE_PROXY_PORT -u INVENTORYSTORE_PROXY_ENABLED INVENTORYSTORE_DATA="$tmp/data" \
+(cd "$app" && exec env -u ITEMLOGISTICS_PROXY_PORT -u ITEMLOGISTICS_PROXY_ENABLED ITEMLOGISTICS_DATA="$tmp/data" \
   "$@") >"$tmp/https.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT

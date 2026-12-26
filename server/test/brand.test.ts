@@ -234,12 +234,11 @@ test('nobody reads the old name of the app: it is left in technical names', () =
     const TECHNICAL = [
         /InventoryStore\.App\b/g, // the start script of the package
         /X-InventoryStore-(?:Event|Signature)\b/g, // what two headers of a webhook were called before (the guide)
-        /\/usr\/share\/InventoryStore\b/g, // the data folder when none is set
         /'inventory-store-' \+ VERSION/g, // the cache of the service worker
         /\binventory-store-plus\b/g, // the package of the releases
         /JTCozart\/inventory-store\b/g, // the original project
-        /\bINVENTORYSTORE_[A-Z_*]+/g, // the settings
-        // The log folder, and the unit, the user and the folders of an install by the old steps; not the web address inventorystore.app
+        /\bINVENTORYSTORE_[A-Z_*]*/g, // what the settings were called before
+        // What the log folder was called before, and the unit, the user and the folders of an install by the old steps; not the web address inventorystore.app
         /\binventorystore\b(?!\.(?!service\b|log\b|timer\b)\w)/g,
         /InventoryStore\.Infrastructure\/Data\/DatabaseInitializer\.cs/g, // where the first migration comes from
     ];

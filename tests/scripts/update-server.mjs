@@ -157,7 +157,7 @@ case $1 in
     mkdir -p "$R/proc/4242"; ln -sfn "$R/opt/itemlogistics/releases/$v/$p" "$R/proc/4242/exe" ;;
   show)
     case $3 in
-      Environment) echo "INVENTORYSTORE_DATA=/var/lib/itemlogistics INVENTORYSTORE_PROXY_PORT=$(cat "$S/port")" ;;
+      Environment) echo "ITEMLOGISTICS_DATA=/var/lib/itemlogistics ITEMLOGISTICS_PROXY_PORT=$(cat "$S/port")" ;;
       MainPID) if [ -e "$S/active" ]; then echo 4242; else echo 0; fi ;;
       TimeoutStartUSec) echo 15min ;;
       SubState) if [ -e "$S/looping" ]; then echo auto-restart; elif [ -e "$S/active" ]; then echo running; else echo dead; fi ;;
