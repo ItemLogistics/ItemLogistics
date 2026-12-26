@@ -62,8 +62,8 @@ function record(r: Row): CheckoutRecord {
 // Something of the item went into a machine when this record began, as reopen.ts asks the activity log too. Nothing in a machine can be deleted with it, so
 // only what ended is looked up
 const IN_MACHINE = `CASE WHEN "i"."InstalledInUnitId" IS NOT NULL OR "i"."InstalledInClientMachineId" IS NOT NULL THEN 1 WHEN "i"."CheckedInAt" IS NULL THEN 0
-    ELSE EXISTS (SELECT 1 FROM "ActivityLogs" AS "a" WHERE "a"."Timestamp" = "i"."CheckedOutAt" AND "a"."Action" = '${PART_LOG.in}'
-        AND "a"."EntityType" = 'InventoryItem' AND "a"."EntityId" = "i"."InventoryItemId") END`;
+    WHEN EXISTS (SELECT 1 FROM "ActivityLogs" AS "a" WHERE "a"."Timestamp" = "i"."CheckedOutAt" AND "a"."Action" = '${PART_LOG.in}'
+        AND "a"."EntityType" = 'InventoryItem' AND "a"."EntityId" = "i"."InventoryItemId") THEN 1 ELSE 0 END`;
 const SELECT = `SELECT "i".*, "u"."SerialNumber", "s"."Name" AS "OwnShelf", ${IN_MACHINE} AS "InMachine", ${MARK_COLUMNS} FROM "CheckoutRecords" AS "i"
     LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "i"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId" ${markJoin('i')}`;
 
@@ -79,16 +79,16 @@ export const allCheckouts = (db: Db): Promise<CheckoutRecord[]> => byId(db);
 export const jobCheckouts = (db: Db): Promise<CheckoutRecord[]> => byId(db, ' AND "i"."JobNumber" IS NOT NULL');
 /** What is out, the newest first (ORDER BY "CheckedOutAt" DESC, sorted here so that the read goes in pages). */
 export const activeCheckouts = async (db: Db): Promise<CheckoutRecord[]> =>
-    sortInTurns(await byId(db, ' AND "i"."CheckedInAt" IS NULL AND NOT ("i"."IsLost")'), (a, b) => descending(a.checkedOutAt, b.checkedOutAt));
+    sortInTurns(await byId(db, ' AND "i"."CheckedInAt" IS NULL AND "i"."IsLost" = 0'), (a, b) => descending(a.checkedOutAt, b.checkedOutAt));
 /** What is in a machine (#11) or was lost there, by Id. */
 export const installedCheckouts = (db: Db): Promise<CheckoutRecord[]> =>
-    byId(db, ' AND ("i"."InstalledInUnitId" IS NOT NULL OR "i"."InstalledInClientMachineId" IS NOT NULL) AND ("i"."CheckedInAt" IS NULL OR "i"."IsLost")');
+    byId(db, ' AND ("i"."InstalledInUnitId" IS NOT NULL OR "i"."InstalledInClientMachineId" IS NOT NULL) AND ("i"."CheckedInAt" IS NULL OR "i"."IsLost" <> 0)');
 /** A client's records, the newest first; a part in a machine is none of them, also while that machine is with the client. */
 export const clientCheckouts = (db: Db, client: number): CheckoutRecord[] =>
-    all(db, `${SELECT} WHERE "i"."ClientId" = ? ORDER BY "i"."CheckedOutAt" DESC`, int(client)).map(record);
+    all(db, `${SELECT} WHERE "i"."ClientId" = ? ORDER BY "i"."CheckedOutAt" DESC, "i"."Id"`, int(client)).map(record);
 /** What is lost, the newest by the time it was marked first; a piece written off is no longer lost. */
 export const lostCheckouts = async (db: Db): Promise<CheckoutRecord[]> =>
-    sortInTurns(await byId(db, ' AND "i"."IsLost"'), (a, b) => descending(a.checkedInAt ?? '', b.checkedInAt ?? ''));
+    sortInTurns(await byId(db, ' AND "i"."IsLost" <> 0'), (a, b) => descending(a.checkedInAt ?? '', b.checkedInAt ?? ''));
 /** What was written off in the time span, the newest first. */
 export const writtenOffCheckouts = async (db: Db, { start, end }: DayRange): Promise<CheckoutRecord[]> =>
     sortInTurns(await byId(db, ' AND "i"."WrittenOffAt" >= ? AND "i"."WrittenOffAt" <= ?', efBound(start), efBound(end)),

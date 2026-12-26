@@ -40,7 +40,7 @@ function lastMail(db: Db, t: Translate, locked: boolean, now: number): { readonl
     const server = readTargets(db)[MAIL_TARGET];
     if (server !== undefined && server.state !== 'up') return { at: null, error: statusText(t, server.reason, settings) };
     const row = get(db, `SELECT State, LastResult, DoneAt FROM NotificationDeliveries WHERE Channel = 'mail'
-        AND (State = 'sent' OR (State = 'failed' AND DoneAt >= ?)) ORDER BY DoneAt DESC, Id DESC LIMIT 1`, int(now - KEEP_SENT_MS));
+        AND (State = 'sent' OR (State = 'failed' AND DoneAt >= ?)) ORDER BY DoneAt DESC NULLS LAST, Id DESC LIMIT 1`, int(now - KEEP_SENT_MS));
     if (row === undefined) return null;
     if (row['State'] === 'failed') return { at: null, error: statusText(t, String(row['LastResult']), settings) };
     const at = new Date(Number(row['DoneAt']));
@@ -50,7 +50,7 @@ function lastMail(db: Db, t: Translate, locked: boolean, now: number): { readonl
 /** What the card shows; locked: the visitor may not change the extra addresses, nor see the mail server. */
 export function notifyCard(db: Db, t: Translate, locked: boolean, now: number) {
     const ticked = mailRoles(db);
-    const people = all(db, 'SELECT Role, Email FROM Users WHERE IsActive = 1');
+    const people = all(db, 'SELECT Role, Email FROM Users WHERE IsActive = 1 -- any order');
     const events = mailEvents(db);
     return {
         ready: mailReady(mailSettings(db)),
@@ -99,6 +99,6 @@ export function saveNotify(db: Db, form: NotifyForm, locked: boolean, lang: stri
     for (const event of MAIL_EVENTS) setValue(db, own[event].key, switchText(own[event], form[event]), at);
     setValue(db, own.summary.key, form.summary, at);
     setValue(db, own.language.key, lang, at);
-    run(db, "DELETE FROM AppSettings WHERE Key LIKE 'email.off.%' AND substr(Key, 11) NOT IN (SELECT CAST(Id AS TEXT) FROM Users)");
+    run(db, "DELETE FROM AppSettings WHERE substr(Key, 1, 10) = 'email.off.' AND substr(Key, 11) NOT IN (SELECT CAST(Id AS TEXT) FROM Users)");
     return null;
 }

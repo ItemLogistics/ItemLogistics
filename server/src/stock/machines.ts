@@ -18,6 +18,7 @@ import { read } from '../modules/manifest.ts';
 import { isOn } from '../modules/registry.ts';
 import { inCheckOf, MARK_COLUMNS, markJoin } from './check-places.ts';
 import { flag, intOrNull, linkOf, RECORD_COLUMNS, recordRow, textOrNull, type MachineRef, type RecordRow, type RecordUnit } from './dto.ts';
+import { idsIn } from './in-list.ts';
 import { byCulture, itemById } from './item-row.ts';
 import { Availability, int32, ITEM_COLUMNS, stockItem } from './items.ts';
 import { itemText, openRecordOf, PART_LOG, serialKey, unitById, type Unit } from './units.ts';
@@ -75,7 +76,7 @@ export interface Part {
 }
 
 const LINK = { own: 'InstalledInUnitId', client: 'InstalledInClientMachineId' } as const;
-const INSIDE = '("r"."CheckedInAt" IS NULL OR "r"."IsLost")';
+const INSIDE = '("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0)';
 const INSTALLED = '("r"."InstalledInUnitId" IS NOT NULL OR "r"."InstalledInClientMachineId" IS NOT NULL) AND "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0';
 
 export const sameMachine = (a: MachineRef | null, b: MachineRef | null): boolean => a !== null && b !== null && a.kind === b.kind && a.id === b.id;
@@ -152,11 +153,11 @@ const ownMachines = (db: Db, start: string, which: string, ...values: readonly b
             "c"."Id" AS "ClientId", "c"."FirstName", "c"."LastName",
             CASE WHEN "r"."Id" IS NULL AND "i"."OutForMaintenanceCount" > 0 THEN EXISTS (SELECT 1 FROM "CheckoutRecords" AS "x"
                 LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "x"."UnitId" AND "n"."RetiredAt" IS NULL
-                WHERE "x"."InventoryItemId" = "i"."Id" AND ("x"."CheckedInAt" IS NULL OR "x"."IsLost") AND "n"."Id" IS NULL) END AS "Unknown"
+                WHERE "x"."InventoryItemId" = "i"."Id" AND ("x"."CheckedInAt" IS NULL OR "x"."IsLost" <> 0) AND "n"."Id" IS NULL) END AS "Unknown"
         FROM "ItemUnits" AS "u" INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "u"."InventoryItemId"
         LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId" LEFT JOIN "CheckoutRecords" AS "r" ON "r"."UnitId" = "u"."Id" AND ${INSIDE}
         ${markJoin('r')} LEFT JOIN "Clients" AS "c" ON "c"."Id" = "r"."ClientId"
-        WHERE "u"."RetiredAt" IS NULL AND "u"."Id" IN (${which})`, ...values)
+        WHERE "u"."RetiredAt" IS NULL AND "u"."Id" IN (${which}) -- any order`, ...values)
         .map((r) => {
             const id = int32(r['UnitId'], 'UnitId'), lost = flag(r['IsLost']);
             return [id, {
@@ -182,7 +183,7 @@ type StayAt = (unitId: number, at: string | null) => Stay | null | undefined;
 function staysBefore(db: Db): StayAt {
     const known = new Map<number, readonly (Stay & { readonly start: bigint; readonly end: bigint | null })[] | null>();
     const read = (unitId: number) => (get(db, 'SELECT 1 FROM "ItemUnits" WHERE "Id" = ?', int(unitId)) === undefined ? null
-        : all(db, `SELECT "i".*, EXISTS (SELECT 1 FROM "CheckRecords" AS "m" WHERE "m"."CheckoutRecordId" = "i"."Id") AS "InCheck" FROM "CheckoutRecords" AS "i" WHERE "i"."UnitId" = ?`, int(unitId)).map((r) => ({
+        : all(db, `SELECT "i".*, EXISTS (SELECT 1 FROM "CheckRecords" AS "m" WHERE "m"."CheckoutRecordId" = "i"."Id") AS "InCheck" FROM "CheckoutRecords" AS "i" WHERE "i"."UnitId" = ? ORDER BY "i"."Id"`, int(unitId)).map((r) => ({
             from: String(r['CheckedOutAt']), next: linkOf(r), home: flag(r['InCheck']), start: efTicks(r['CheckedOutAt']),
             end: r['CheckedInAt'] === null || flag(r['IsLost']) ? null : efTicks(r['WrittenOffAt'] ?? r['CheckedInAt']),
         })));
@@ -240,7 +241,7 @@ function follow(own: ReadonlyMap<number, OwnMachine>, client: ClientMachines, be
 }
 
 /** "up": the Ids of a piece, the first parameter, and of every machine it is in, also over lost ones. UNION, not UNION ALL, ends on a circle. */
-const UP = `WITH RECURSIVE "up" ("Id") AS (SELECT ?1 UNION SELECT "r"."InstalledInUnitId" FROM "up"
+const UP = `WITH RECURSIVE "up" ("Id") AS (SELECT CAST(?1 AS BIGINT) UNION SELECT "r"."InstalledInUnitId" FROM "up"
     INNER JOIN "CheckoutRecords" AS "r" ON "r"."UnitId" = "up"."Id" WHERE "r"."InstalledInUnitId" IS NOT NULL AND ${INSIDE})`;
 
 /** Where a machine is; for a list of parts machineIndex. */
@@ -248,7 +249,7 @@ export const whereIs = (db: Db, ref: MachineRef): Whereabouts =>
     follow(ref.kind === 'own' ? ownMachines(db, UP, 'SELECT "Id" FROM "up"', int(ref.id)) : new Map(), (id) => clientMachineById(db, id), staysBefore(db), ref);
 
 /** The Ids of a numbered piece and of every machine it is in, at any depth, also over lost ones: none of them can go into it. */
-export const machinesAround = (db: Db, unitId: number): Set<number> => new Set(all(db, `${UP} SELECT "Id" FROM "up"`, int(unitId)).map((r) => int32(r['Id'], 'Id')));
+export const machinesAround = (db: Db, unitId: number): Set<number> => new Set(all(db, `${UP} SELECT "Id" FROM "up" -- any order`, int(unitId)).map((r) => int32(r['Id'], 'Id')));
 
 /**
  * The machine, or the outermost one it is in, also over lost ones, when no record says where that one is. Then it is on the
@@ -298,7 +299,7 @@ const ANY_LINK = `SELECT 1 WHERE EXISTS (SELECT 1 FROM "CheckoutRecords" WHERE "
 export function machineIndex(db: Db): Where {
     // Without machines this is all it costs
     if (get(db, ANY_LINK) === undefined) return (ref) => whereIs(db, ref);
-    const own = ownMachines(db, '', 'SELECT "InstalledInUnitId" FROM "CheckoutRecords" WHERE "InstalledInUnitId" IS NOT NULL');
+    const own = ownMachines(db, '', 'SELECT "InstalledInUnitId" FROM "CheckoutRecords" WHERE "InstalledInUnitId" IS NOT NULL /* any order */');
     const clients = new Map(clientMachines(db, '').map((found) => [found.ref.id, found])), before = staysBefore(db);
     return (ref) => (ref.kind === 'own' && !own.has(ref.id) ? whereIs(db, ref) : follow(own, (id) => clients.get(id), before, ref));
 }
@@ -353,7 +354,7 @@ export function answersOf(db: Db, { client, ...found }: ClientMachine): RecordRo
 
 /** The Ids of all records of parts whose answer is over as their machine was at home since: only the records of the machines say that. */
 export function overAtHome(db: Db): Set<number> {
-    const since = awaySinces(db), records = all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."ComesBack" = 1 AND "r"."InstalledInUnitId" IS NOT NULL AND ${INSIDE}`).map(recordRow);
+    const since = awaySinces(db), records = all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."ComesBack" = 1 AND "r"."InstalledInUnitId" IS NOT NULL AND ${INSIDE} -- any order`).map(recordRow);
     return new Set(records.filter((record) => {
         const from = since(record);
         return from !== null && efTicks(record.checkedOutAt) < efTicks(from);
@@ -395,8 +396,8 @@ export function partsIn(db: Db, ref: MachineRef): Part[] {
 
 /** The pieces directly in a machine: those installed, those lost in it, and the text its records have for it. */
 export function countsIn(db: Db, ref: MachineRef): { readonly installed: number; readonly lost: number; readonly text: string } {
-    const r = get(db, `SELECT coalesce(sum(CASE WHEN "r"."IsLost" THEN 0 ELSE "r"."Quantity" END), 0) AS "Installed",
-        coalesce(sum(CASE WHEN "r"."IsLost" THEN "r"."Quantity" ELSE 0 END), 0) AS "Lost", max("r"."CheckedOutBy") AS "Text"
+    const r = get(db, `SELECT coalesce(sum(CASE WHEN "r"."IsLost" <> 0 THEN 0 ELSE "r"."Quantity" END), 0) AS "Installed",
+        coalesce(sum(CASE WHEN "r"."IsLost" <> 0 THEN "r"."Quantity" ELSE 0 END), 0) AS "Lost", max("r"."CheckedOutBy") AS "Text"
         FROM "CheckoutRecords" AS "r" WHERE "r"."${LINK[ref.kind]}" = ? AND ${INSIDE}`, int(ref.id))!;
     return { installed: int32(r['Installed'], 'Installed'), lost: int32(r['Lost'], 'Lost'), text: String(r['Text'] ?? '') };
 }
@@ -410,12 +411,12 @@ export function partCount(db: Db, ref: MachineRef): number {
 /** partCount for the numbered pieces of an item, by their Id; one with nothing inside is not in it. */
 export const partCounts = (db: Db, item: number): Map<number, number> => new Map(all(db, `SELECT "r"."InstalledInUnitId", sum("r"."Quantity") AS "Parts"
     FROM "CheckoutRecords" AS "r" INNER JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."InstalledInUnitId"
-    WHERE "u"."InventoryItemId" = ? AND ${INSIDE} GROUP BY "r"."InstalledInUnitId"`, int(item))
+    WHERE "u"."InventoryItemId" = ? AND ${INSIDE} GROUP BY "r"."InstalledInUnitId" -- any order`, int(item))
     .map((r) => [int32(r['InstalledInUnitId'], 'InstalledInUnitId'), int32(r['Parts'], 'Quantity')]));
 
 /** The records by which numbered pieces are installed now, of those of these Ids that are. */
 export const installedRecords = (db: Db, units: readonly number[]): RecordRow[] => (units.length === 0 ? [] : all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
-    WHERE "r"."UnitId" IN (SELECT "value" FROM json_each(?)) AND ${INSTALLED} ORDER BY "r"."Id"`, JSON.stringify(units)).map(recordRow));
+    WHERE "r"."UnitId" IN ${idsIn()} AND ${INSTALLED} ORDER BY "r"."Id"`, JSON.stringify(units)).map(recordRow));
 
 /** The numbered pieces that are out to a client and have something inside, with their names. */
 export const filledWith = (db: Db, clientId: number): Machine[] =>
@@ -436,7 +437,7 @@ int(item), at) !== undefined;
 
 /** How many pieces are installed, by the Id of the item; an item without any is not in it. */
 export const installedByItem = (db: Db): Map<number, number> => new Map(all(db, `SELECT "r"."InventoryItemId", sum("r"."Quantity") AS "Pieces" FROM "CheckoutRecords" AS "r"
-    WHERE ${INSTALLED} GROUP BY "r"."InventoryItemId"`)
+    WHERE ${INSTALLED} GROUP BY "r"."InventoryItemId" -- any order`)
     .map((r) => [int32(r['InventoryItemId'], 'InventoryItemId'), int32(r['Pieces'], 'Quantity')]));
 
 /** The pieces an item counts as checked out, for a refusal: what people have, what is in check, and what is installed. */

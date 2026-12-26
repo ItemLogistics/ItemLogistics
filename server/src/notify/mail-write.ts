@@ -18,8 +18,8 @@ import { accountLink, summaryMail, type Footer, type MailTexts, type Rendered } 
 import { MAX_AGE_S, ms } from './rules.ts';
 import { mailSettings } from './settings.ts';
 
-const INSERT = `INSERT OR IGNORE INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Recipient, GroupKey, Body, State, Attempts,
-    NextAt, NotAfter, CreatedAt) VALUES (?, ?, 'mail', ?, ?, ?, ?, 'pending', 0, ?, ?, ?)`;
+const INSERT = `INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Recipient, GroupKey, Body, State, Attempts,
+    NextAt, NotAfter, CreatedAt) VALUES (?, ?, 'mail', ?, ?, ?, ?, 'pending', 0, ?, ?, ?) ON CONFLICT DO NOTHING`;
 
 /** Whether a mail can go out at all: the module on, the mail server set up. */
 export const canSend = (db: Db): boolean => isOn(db, 'email') && mailReady(mailSettings(db));

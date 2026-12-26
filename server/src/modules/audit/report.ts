@@ -102,21 +102,23 @@ const LATEST = 1_000;
 function numbers(db: Db, column: string, rest = ''): number[] {
     const next = (behind: string): string => `(SELECT min("${column}") FROM "AuditEntries" WHERE ${rest}"${column}" > ${behind})`;
     return all(db, `WITH RECURSIVE "n" ("Id") AS (SELECT ${next('-1')} UNION ALL SELECT ${next('"n"."Id"')} FROM "n" WHERE "n"."Id" IS NOT NULL)
-        SELECT "Id" FROM "n" WHERE "Id" IS NOT NULL`).map((row) => Number(row['Id']));
+        SELECT "Id" FROM "n" WHERE "Id" IS NOT NULL ORDER BY "Id"`).map((row) => Number(row['Id']));
 }
 /** What the last entry about a deleted account or key calls it; null when all its entries are from other data. */
 function lastName(db: Db, type: 'User' | 'ApiKey', id: number): string | null {
-    const row = get(db, `SELECT "Id" FROM (SELECT "Id", "TakenFrom" FROM "AuditEntries" WHERE "EntityType" = ? AND "EntityId" = ? ORDER BY "At" DESC, "Id" DESC LIMIT ${LATEST}) WHERE "TakenFrom" IS NULL LIMIT 1`, type, int(id));
+    const row = get(db, `SELECT "e"."Id" FROM (SELECT "Id", "At", "TakenFrom" FROM "AuditEntries" WHERE "EntityType" = ? AND "EntityId" = ? ORDER BY "At" DESC, "Id" DESC LIMIT ${LATEST}) AS "e"
+            WHERE "e"."TakenFrom" IS NULL ORDER BY "e"."At" DESC, "e"."Id" DESC LIMIT 1`, type, int(id));
     const data = row === undefined ? null : valuesOf(db, Number(row['Id']));
     return data === null ? null : nameIn(data);
 }
 
 function people(db: Db, names: Names): Pick<HistoryReport, 'accounts' | 'keys'> {
     const byName = (a: Person, b: Person): number => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
-    const now = (table: 'Users' | 'ApiKeys', column: string): Map<number, string> => new Map(all(db, `SELECT "Id", "${column}" AS "Name" FROM "${table}"`).map((r) => [Number(r['Id']), String(r['Name'])]));
+    const now = (table: 'Users' | 'ApiKeys', column: string): Map<number, string> => new Map(all(db, `SELECT "Id", "${column}" AS "Name" FROM "${table}" ORDER BY "Id"`).map((r) => [Number(r['Id']), String(r['Name'])]));
     const accounts = now('Users', 'Username'), keys = now('ApiKeys', 'Name');
     for (const id of numbers(db, 'UserId')) if (!accounts.has(id)) {
-        const name = get(db, `SELECT "Username" FROM (SELECT "Username", "TakenFrom" FROM "AuditEntries" WHERE "UserId" = ? ORDER BY "At" DESC, "Id" DESC LIMIT ${LATEST}) WHERE "TakenFrom" IS NULL LIMIT 1`, int(id))?.['Username'];
+        const name = get(db, `SELECT "e"."Username" FROM (SELECT "Id", "At", "Username", "TakenFrom" FROM "AuditEntries" WHERE "UserId" = ? ORDER BY "At" DESC, "Id" DESC LIMIT ${LATEST}) AS "e"
+            WHERE "e"."TakenFrom" IS NULL ORDER BY "e"."At" DESC, "e"."Id" DESC LIMIT 1`, int(id))?.['Username'];
         if (name !== undefined && name !== null) accounts.set(id, String(name));
     }
     for (const [type, known] of [['User', accounts], ['ApiKey', keys]] as const)
@@ -136,7 +138,7 @@ function itemsWith(db: Db, text: string): FoundItem[] {
     const find = (where: string, value: string): FoundItem[] => all(db, `SELECT "Id", "Name", "SKU" FROM "InventoryItems" WHERE ${where} ORDER BY "Name" COLLATE NOCASE, "Id" LIMIT ${MOST + 1}`, value, value)
         .map((r) => ({ id: Number(r['Id']), name: String(r['Name']), sku: textOrNull(r['SKU']) }));
     const exact = find('"SKU" = ? COLLATE NOCASE OR "Name" = ? COLLATE NOCASE', text);
-    return exact.length > 0 ? exact : find(`"SKU" LIKE ? ESCAPE '\\' OR "Name" LIKE ? ESCAPE '\\'`, pattern);
+    return exact.length > 0 ? exact : find(`lower("SKU") LIKE lower(?) ESCAPE '\\' OR lower("Name") LIKE lower(?) ESCAPE '\\'`, pattern);
 }
 
 function itemOf(db: Db, names: Names, { item, find }: HistoryQuery): Pick<HistoryReport, 'item' | 'found'> {

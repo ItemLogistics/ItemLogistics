@@ -26,7 +26,7 @@ export interface ClientNames {
 
 /** The clients by last and then first name, as the .NET app read them. */
 export const clientNames = (db: Db): Map<number, ClientNames> =>
-    new Map(all(db, 'SELECT "c"."Id", "c"."FirstName", "c"."LastName", "c"."Number" FROM "Clients" AS "c" ORDER BY "c"."LastName", "c"."FirstName"')
+    new Map(all(db, 'SELECT "c"."Id", "c"."FirstName", "c"."LastName", "c"."Number" FROM "Clients" AS "c" ORDER BY "c"."LastName" NULLS FIRST, "c"."FirstName", "c"."Id"')
         .map((r) => [int32(r['Id'], 'Id'), { name: displayName(String(r['FirstName']), textColumn(r['LastName'])), number: textColumn(r['Number']) }]));
 
 /**

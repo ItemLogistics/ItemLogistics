@@ -33,7 +33,7 @@ export function forecast(db: Db, nowMs: number): Json {
     const window = read(db, module.form.windowDays);
     const cutoff = efDate(new Date(clampMs(nowMs - window * DAY_MS)));
     const used = new Map<number, number>();
-    for (const m of all(db, `SELECT "InventoryItemId", "Quantity" FROM "StockMovements" AS "s" WHERE "s"."ChangeType" = 'Consume' AND "s"."Timestamp" >= ?`, cutoff)) {
+    for (const m of all(db, `SELECT "InventoryItemId", "Quantity" FROM "StockMovements" AS "s" WHERE "s"."ChangeType" = 'Consume' AND "s"."Timestamp" >= ? -- any order`, cutoff)) {
         const id = Number(m['InventoryItemId']);
         const sum = (used.get(id) ?? 0) + Number(m['Quantity']);
         if (sum > INT_MAX || sum < -INT_MAX - 1) throw new RangeError('Arithmetic operation resulted in an overflow.');

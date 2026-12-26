@@ -10,6 +10,7 @@ import { clientByNumber } from './borrower.ts';
 import { heldAt, isCheckPlace } from './check-places.ts';
 import { inBoth, inEitherForm } from './code-forms.ts';
 import { textOrNull, type RecordUnit } from './dto.ts';
+import { idsIn, textsIn } from './in-list.ts';
 import { byCulture } from './item-row.ts';
 import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, pagedRows, REUSABLE, stockItem, type StockItem } from './items.ts';
 import { labelledId, locationLabel } from './location-label.ts';
@@ -28,8 +29,7 @@ interface ListedItem extends StockItem {
 }
 
 const FROM = '"InventoryItems" AS "i" LEFT JOIN "Categories" AS "c" ON "i"."CategoryId" = "c"."Id"';
-/** The Ids of a list bound as one JSON text, so that any number of them fits. */
-const IN_IDS = 'IN (SELECT "value" FROM json_each(?))';
+const IN_IDS = `IN ${idsIn()}`;
 
 /** The items that match, each with what is available of it; a kit counts its members. */
 function listed(db: Db, where: string, ...params: (string | bigint)[]): ListedItem[] {
@@ -52,7 +52,7 @@ const NO_PLACES: Above = new Map();
 function itemRows(db: Db, items: readonly ListedItem[], above: Above): Json[] {
     const tags = new Map<number, string[]>();
     for (const r of items.length === 0 ? [] : all(db, `SELECT "it"."InventoryItemId", "t"."Name" FROM "InventoryItemTags" AS "it"
-        INNER JOIN "Tags" AS "t" ON "it"."TagId" = "t"."Id" WHERE "it"."InventoryItemId" ${IN_IDS} ORDER BY "t"."Id"`, JSON.stringify(items.map((i) => i.id)))) {
+        INNER JOIN "Tags" AS "t" ON "it"."TagId" = "t"."Id" WHERE "it"."InventoryItemId" ${IN_IDS} ORDER BY "t"."Id", "it"."InventoryItemId"`, JSON.stringify(items.map((i) => i.id)))) {
         const id = Number(r['InventoryItemId']), name = String(r['Name']), names = tags.get(id);
         if (names === undefined) tags.set(id, [name]);
         else names.push(name);
@@ -70,7 +70,7 @@ function itemRows(db: Db, items: readonly ListedItem[], above: Above): Json[] {
  */
 function matches(query: '?1' | '?2', inside?: '?2' | '?3'): string {
     const has = (column: string): string => `instr(lower(${column}), ${query}) > 0`;
-    const orInside = (column: string): string => (inside === undefined ? '' : ` OR ${column} IN (SELECT "value" FROM json_each(${inside}))`);
+    const orInside = (column: string): string => (inside === undefined ? '' : ` OR ${column} IN ${textsIn(inside)}`);
     return `(${has('"i"."Name"')} OR ("i"."SKU" IS NOT NULL AND ${has('"i"."SKU"')})
     OR ("i"."Location" IS NOT NULL AND (${has('"i"."Location"')}${orInside('"i"."Location"')})) OR ("i"."Description" IS NOT NULL AND ${has('"i"."Description"')})
     OR ("c"."Id" IS NOT NULL AND ${has('"c"."Name"')})
@@ -111,7 +111,7 @@ export function searchItems(db: Db, query: string): Json[] {
 /** The Ids of the first items the query finds as a whole, the best first (search-rank.ts), those with the code as it is before its other form. */
 function firstIds(db: Db, query: string, limit: number): number[] {
     const { where, params } = search(placesAbove(db), query);
-    const found = all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU" FROM ${FROM} WHERE ${where}`, ...params)
+    const found = all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU" FROM ${FROM} WHERE ${where} -- any order`, ...params)
         .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']), sku: textOrNull(r['SKU']) }));
     return ranked(found, lowered(query)).slice(0, limit).map(({ id }) => id);
 }
@@ -161,7 +161,7 @@ export function reusableItems(db: Db): Json[] {
 
 /** Every item with this SKU. Compared here, because SQLite ignores the case only for the letters A to Z. */
 function itemsBySku(db: Db, sku: string): ListedItem[] {
-    const ids = all(db, 'SELECT "i"."Id", "i"."SKU" FROM "InventoryItems" AS "i" WHERE "i"."SKU" IS NOT NULL')
+    const ids = all(db, 'SELECT "i"."Id", "i"."SKU" FROM "InventoryItems" AS "i" WHERE "i"."SKU" IS NOT NULL -- any order')
         .filter((r) => equalsIgnoreCase(String(r['SKU']), sku)).map((r) => int32(r['Id'], 'Id'));
     return ids.length === 0 ? [] : listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify(ids));
 }

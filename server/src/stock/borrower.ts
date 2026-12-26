@@ -52,7 +52,7 @@ const PATTERN = 1000;
 export function clientByNumber(db: Db, text: string): ClientRow | null {
     const number = trimNet(text);
     const candidates = NOT_ASCII.test(number)
-        ? all(db, `${NUMBERS} "c"."Number" LIKE ? ESCAPE '\\' ORDER BY "c"."Number" COLLATE NOCASE, "c"."Id"`, likePattern(number))
+        ? all(db, `${NUMBERS} lower("c"."Number") LIKE lower(?) ESCAPE '\\' ORDER BY "c"."Number" COLLATE NOCASE, "c"."Id"`, likePattern(number))
         : all(db, `${NUMBERS} "c"."Number" = ? COLLATE NOCASE ORDER BY "c"."Id"`, number);
     const found = candidates.find((r) => equalsIgnoreCase(String(r['Number']), number));
     return found === undefined ? null : clientById(db, int32(found['Id'], 'Id'));

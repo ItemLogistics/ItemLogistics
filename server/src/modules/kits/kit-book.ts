@@ -5,7 +5,7 @@
 // KitCheckoutId) and uses the consumable ones up (StockMovements), and notes in KitConsumableAllocations what went out,
 // so that the rest can come back. The records of the members can also be booked one by one (stock/records.ts); one that is
 // closed already is left alone here.
-import { all, get, int, run, type Row } from '../../db/sqlite.ts';
+import { all, get, insert, int, run, type Row } from '../../db/sqlite.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { findBorrower, jobNumber, jobSuffix, type Borrower } from '../../stock/borrower.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';
@@ -124,9 +124,9 @@ export function checkOutKit(change: StockChange, input: CheckOutKit): Json {
 
     const borrower = findBorrower(change.db, input.clientId, input.checkedOutBy), { clientId, name } = borrower;
     const job = jobNumber(input.jobNumber);
-    const kitCheckoutId = Number(change.db.prepare(`INSERT INTO "KitCheckouts" ("KitItemId", "CheckedOutBy", "Quantity", "CheckedOutAt", "CheckedInAt",
-        "IsLost", "Notes", "ClientId", "JobNumber", "NeedsReconciliation", "ReconciledAt") VALUES (?, ?, ?, ?, NULL, 0, ?, ?, ?, 0, NULL)`)
-        .run(int(kit.id), name, int(input.quantity), change.at, input.notes, clientId === null ? null : int(clientId), job).lastInsertRowid);
+    const kitCheckoutId = insert(change.db, `INSERT INTO "KitCheckouts" ("KitItemId", "CheckedOutBy", "Quantity", "CheckedOutAt", "CheckedInAt",
+        "IsLost", "Notes", "ClientId", "JobNumber", "NeedsReconciliation", "ReconciledAt") VALUES (?, ?, ?, ?, NULL, 0, ?, ?, ?, 0, NULL)`,
+        int(kit.id), name, int(input.quantity), change.at, input.notes, clientId === null ? null : int(clientId), job);
     const taking: Taking = { ...borrower, kit, kitCheckoutId, job, notes: input.notes };
     for (const member of kit.members) {
         const item = itemById(change.db, member.item.id)!;
@@ -144,7 +144,7 @@ export function checkOutKit(change: StockChange, input: CheckOutKit): Json {
 /** Closes the records of the kit's members that are still open, back into the stock or lost. */
 function closeRecords(change: StockChange, out: KitOut, lost: boolean): void {
     for (const row of all(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."KitCheckoutId" = ? AND "r"."CheckedInAt" IS NULL
-        AND NOT ("r"."IsLost") ORDER BY "r"."Id"`, int(out.id))) {
+        AND "r"."IsLost" = 0 ORDER BY "r"."Id"`, int(out.id))) {
         const record = recordRow(row);
         run(change.db, 'UPDATE "CheckoutRecords" SET "CheckedInAt" = ?, "IsLost" = ? WHERE "Id" = ?', change.at, int(lost ? 1 : 0), int(record.id));
         const item = itemById(change.db, record.itemId);

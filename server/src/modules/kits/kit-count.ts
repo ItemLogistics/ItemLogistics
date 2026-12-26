@@ -70,7 +70,7 @@ function putBack(change: StockChange, out: KitOut, itemId: number, quantity: num
     setQuantity(change, item, item.quantity + quantity);
     // Older versions did not store the client of what went out, then it is missing here as well
     const wentOut = get(change.db, `SELECT "ClientId", "UsedBy" FROM "StockMovements" WHERE "InventoryItemId" = ? AND "KitCheckoutId" = ?
-        ORDER BY "Timestamp" DESC LIMIT 1`, int(itemId), int(out.id));
+        ORDER BY "Timestamp" DESC, "Id" LIMIT 1`, int(itemId), int(out.id));
     addMovement(change, item, {
         type: 'Restock', quantity, notes: 'Kit reconcile: unused consumable returned', jobNumber: out.jobNumber,
         clientId: intOrNull(wentOut?.['ClientId'] ?? null, 'ClientId'), usedBy: textOrNull(wentOut?.['UsedBy'] ?? null), kitCheckoutId: wentOut === undefined ? null : out.id,

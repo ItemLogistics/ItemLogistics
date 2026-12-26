@@ -1,6 +1,6 @@
 // The rows of the clients (#65 step 10f), written only in a stock change, as a client belongs to checkouts and its number is
 // given away like an item's. What may be written is checked before (modules/clients/store.ts).
-import { get, int, run } from '../db/sqlite.ts';
+import { get, insert, int, run } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
 import { refuseFilled } from './install.ts';
 import { filledWith, machinesOfClient } from './machines.ts';
@@ -19,9 +19,9 @@ export interface ClientInput {
 
 /** Adds a client and returns its Id. */
 export function insertClient(change: StockChange, c: ClientInput): number {
-    return Number(change.db.prepare(`INSERT INTO "Clients" ("Address", "CreatedAt", "DateOfBirth", "Email", "FirstName", "LastName", "Notes", "Number",
-        "Phone", "UpdatedAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(c.address, change.at, c.dateOfBirth, c.email, c.firstName, c.lastName, c.notes, c.number, c.phone, change.at).lastInsertRowid);
+    return insert(change.db, `INSERT INTO "Clients" ("Address", "CreatedAt", "DateOfBirth", "Email", "FirstName", "LastName", "Notes", "Number",
+        "Phone", "UpdatedAt") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        c.address, change.at, c.dateOfBirth, c.email, c.firstName, c.lastName, c.notes, c.number, c.phone, change.at);
 }
 
 export function changeClient(change: StockChange, id: number, c: ClientInput): void {

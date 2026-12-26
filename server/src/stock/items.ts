@@ -132,7 +132,7 @@ export const isLowStock = (item: StockItem, available: number): boolean => item.
 
 /** The member lines of every kit (KitComponents), as EF loaded them for the kits' counts. */
 export function kitMembers(db: Db): KitMember[] {
-    return all(db, 'SELECT "k"."KitItemId", "k"."ComponentItemId", "k"."Quantity" FROM "KitComponents" AS "k"').map((r) => ({
+    return all(db, 'SELECT "k"."KitItemId", "k"."ComponentItemId", "k"."Quantity" FROM "KitComponents" AS "k" ORDER BY "k"."Id"').map((r) => ({
         kit: int32(r['KitItemId'], 'KitItemId'), item: int32(r['ComponentItemId'], 'ComponentItemId'), perKit: int32(r['Quantity'], 'Quantity'),
     }));
 }
@@ -153,7 +153,7 @@ async function betweenPages(db: Db): Promise<void> {
  * pages, inside the caller's read transaction (DbAccess.readPaged). params: the values between the Id and the limit.
  */
 export async function pagedRows(db: Db, query: string, take: (row: Row) => void, ...params: SQLInputValue[]): Promise<void> {
-    for (let last: number = -Infinity; ;) {
+    for (let last = Number.MIN_SAFE_INTEGER; ;) {
         const rows = all(db, query, last, ...params, int(PAGE));
         rows.forEach(take);
         if (rows.length < PAGE) return;
@@ -238,7 +238,7 @@ export async function reportItems(db: Db): Promise<ReportItems> {
  */
 export async function itemTags(db: Db): Promise<Map<number, string[]>> {
     const tags = new Map<number, string[]>();
-    for (let last: SQLInputValue[] = [-Infinity, -Infinity]; ;) {
+    for (let last: SQLInputValue[] = [Number.MIN_SAFE_INTEGER, Number.MIN_SAFE_INTEGER]; ;) {
         const rows = all(db, `SELECT "i"."InventoryItemId", "i"."TagId", "t"."Name" FROM "InventoryItemTags" AS "i"
             CROSS JOIN "Tags" AS "t" ON "i"."TagId" = "t"."Id" WHERE ("i"."InventoryItemId", "i"."TagId") > (?, ?)
             ORDER BY "i"."InventoryItemId", "i"."TagId" LIMIT ?`, ...last, int(PAGE));

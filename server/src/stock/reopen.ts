@@ -75,7 +75,7 @@ function areThere(change: StockChange, item: StockItem, record: RecordRow, fitte
  */
 function namedBefore(change: StockChange, item: StockItem & { readonly name: string }, record: RecordRow): RecordUnit | null | undefined {
     if (record.unit === null) return undefined;
-    const lines = new Set(all(change.db, `SELECT "Details" FROM "ActivityLogs" WHERE "Action" = ? AND "EntityType" = 'InventoryItem' AND "EntityId" = ? AND "Timestamp" = ?`,
+    const lines = new Set(all(change.db, `SELECT "Details" FROM "ActivityLogs" WHERE "Action" = ? AND "EntityType" = 'InventoryItem' AND "EntityId" = ? AND "Timestamp" = ? -- any order`,
         UNIT_LOG.linked, int(record.itemId), record.checkedInAt).map((r) => r['Details']));
     if (lines.has(linkedText(item, record, null))) return null;
     const before = unitsOf(change.db, item.id).find((u) => lines.has(linkedText(item, record, u)));

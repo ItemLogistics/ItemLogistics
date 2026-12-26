@@ -48,7 +48,7 @@ export function openGroups(db: Db, itemId: number, at: Where, lost = false): Gro
     const groups: Omit<Group, 'quantity'>[] = [];
     for (const row of all(db, `SELECT ${RECORD_COLUMNS}, "n"."Id" IS NOT NULL AS "Numbered" FROM "CheckoutRecords" AS "r"
         LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "r"."UnitId" AND "n"."RetiredAt" IS NULL
-        WHERE "r"."InventoryItemId" = ? AND ${lost ? '"r"."IsLost"' : '"r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0'} ORDER BY "r"."CheckedOutAt", "r"."Id"`, int(itemId))) {
+        WHERE "r"."InventoryItemId" = ? AND ${lost ? '"r"."IsLost" <> 0' : '"r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0'} ORDER BY "r"."CheckedOutAt", "r"."Id"`, int(itemId))) {
         const record = recordRow(row), mark = marks.get(record.id) ?? null;
         const machine = mark === null ? record.installedIn : null, there = { mark, machine, stays: machine !== null && stays(record, at(machine)) };
         if (flag(row['Numbered'])) {

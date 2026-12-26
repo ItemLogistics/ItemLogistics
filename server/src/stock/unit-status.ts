@@ -35,7 +35,7 @@ const stateOf = (piece: Unit, record: RecordRow | null, marks: ReadonlyMap<numbe
     : record === null ? 'free' : record.isLost ? 'lost' : marks.has(record.id) ? 'check' : record.installedIn !== null ? 'installed' : 'out');
 
 const locationNames = (db: Db, itemId: number): Map<number, string> => new Map(all(db, `SELECT "l"."Id", "l"."Name" FROM "Locations" AS "l"
-    WHERE "l"."Id" IN (SELECT "u"."LocationId" FROM "ItemUnits" AS "u" WHERE "u"."InventoryItemId" = ?)`, int(itemId))
+    WHERE "l"."Id" IN (SELECT "u"."LocationId" FROM "ItemUnits" AS "u" WHERE "u"."InventoryItemId" = ?) -- any order`, int(itemId))
     .map((r) => [int32(r['Id'], 'Id'), String(r['Name'])]));
 
 /** The shelf a piece belongs on, also while it is out: its own, or that of its item. A removed one has none. */
@@ -56,7 +56,7 @@ export function unitJson(db: Db, item: StockItem, unitId: number, above: Above =
     const piece = unitById(db, unitId);
     if (piece === null || piece.itemId !== item.id || item.type !== REUSABLE) return null;
     const marks = marksOf(db, item.id), record = openRecordOf(db, piece.id);
-    const history = all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."UnitId" = ? AND "r"."CheckedInAt" IS NOT NULL AND NOT ("r"."IsLost")
+    const history = all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."UnitId" = ? AND "r"."CheckedInAt" IS NOT NULL AND "r"."IsLost" = 0
         ORDER BY "r"."CheckedOutAt" DESC, "r"."Id" DESC LIMIT ?`, int(piece.id), int(HISTORY)).map(recordRow);
     const can = record === null && !piece.retired ? canBe(new FreePlaces(db, item), piece) : undefined;
     const location = shelfOf(piece, item, locationNames(db, item.id)), inside = partsIn(db, { kind: 'own', id: piece.id });
@@ -82,7 +82,7 @@ export function itemUnits(db: Db, itemId: number): Json {
     const marks = marksOf(db, item.id), names = locationNames(db, item.id), above = placesAbove(db);
     const where = machinesLater(db), filled = partCounts(db, item.id), places = new FreePlaces(db, item), asks = pieceAsksJson(db, where);
     const records = new Map(all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
-        WHERE "r"."InventoryItemId" = ? AND "r"."UnitId" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")`, int(item.id))
+        WHERE "r"."InventoryItemId" = ? AND "r"."UnitId" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) -- any order`, int(item.id))
         .map(recordRow).filter((r) => r.unit !== null).map((r) => [r.unit!.id, r]));
     const pieces = unitsOf(db, item.id).filter((piece) => !piece.retired).map((piece) => {
         const record = records.get(piece.id) ?? null, location = shelfOf(piece, item, names), parts = filled.get(piece.id), can = record === null ? canBe(places, piece) : undefined;
@@ -100,7 +100,7 @@ function piecesByItem(db: Db, from: string, location: number): Map<number, Recor
     const found = new Map<number, RecordUnit[]>();
     for (const r of all(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber" FROM "ItemUnits" AS "u"
         INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
-        ${from} AND "u"."RetiredAt" IS NULL ORDER BY "u"."SerialKey"`, int(location))) {
+        ${from} AND "u"."RetiredAt" IS NULL ORDER BY "u"."SerialKey", "u"."Id"`, int(location))) {
         const item = int32(r['InventoryItemId'], 'InventoryItemId'), piece = { id: int32(r['Id'], 'Id'), serialNumber: String(r['SerialNumber']) };
         const known = found.get(item);
         if (known === undefined) found.set(item, [piece]);

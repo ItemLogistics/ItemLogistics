@@ -124,7 +124,7 @@ test('a page reads the machines and what is in them once, also for a client', as
     for (const show of ['Out', 'Installed', 'All']) {
         prepare.mock.resetCalls();
         await get(`?tab=checkout&show=${show}&client=${ANNA}`);
-        assert.deepEqual([reads('(SELECT "InstalledInUnitId" FROM "CheckoutRecords" WHERE "InstalledInUnitId" IS NOT NULL)'), reads('AND ("i"."CheckedInAt" IS NULL OR "i"."IsLost")')], [1, 1], show);
+        assert.deepEqual([reads('(SELECT "InstalledInUnitId" FROM "CheckoutRecords" WHERE "InstalledInUnitId" IS NOT NULL /* any order */)'), reads('AND ("i"."CheckedInAt" IS NULL OR "i"."IsLost" <> 0)')], [1, 1], show);
     }
 });
 

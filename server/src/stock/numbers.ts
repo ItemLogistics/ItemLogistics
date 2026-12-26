@@ -48,16 +48,16 @@ function numbersInUse(db: Db, numbers: readonly string[]): Set<string> {
     const asked = numbers.every((n) => ASCII.test(n)) ? numbers : [];
     const only = (column: string): string => (asked.length === 0 ? `${column} IS NOT NULL` : `${column} COLLATE NOCASE IN (${asked.map(() => '?').join(', ')})`);
     const used = [
-        ...all(db, `SELECT "c"."Number" AS "Text" FROM "Clients" AS "c" WHERE ${only('"c"."Number"')}`, ...asked),
-        ...all(db, `SELECT "i"."SKU" AS "Text" FROM "InventoryItems" AS "i" WHERE ${only('"i"."SKU"')}`, ...asked),
-        ...all(db, `SELECT "u"."SerialKey" AS "Text" FROM "ItemUnits" AS "u" WHERE "u"."SerialKey" IN (${numbers.map(() => '?').join(', ')})`, ...numbers.map(upperOrdinal)),
+        ...all(db, `SELECT "c"."Number" AS "Text" FROM "Clients" AS "c" WHERE ${only('"c"."Number"')} -- any order`, ...asked),
+        ...all(db, `SELECT "i"."SKU" AS "Text" FROM "InventoryItems" AS "i" WHERE ${only('"i"."SKU"')} -- any order`, ...asked),
+        ...all(db, `SELECT "u"."SerialKey" AS "Text" FROM "ItemUnits" AS "u" WHERE "u"."SerialKey" IN (${numbers.map(() => '?').join(', ')}) -- any order`, ...numbers.map(upperOrdinal)),
     ];
     return new Set(used.map((r) => upperOrdinal(String(r['Text']))));
 }
 
 /** Every number a client, an item or a piece has, in upper case (upperOrdinal). */
 export const allNumbersInUse = (db: Db): Set<string> => new Set(all(db, `SELECT "c"."Number" AS "Text" FROM "Clients" AS "c" WHERE "c"."Number" IS NOT NULL
-    UNION ALL SELECT "i"."SKU" FROM "InventoryItems" AS "i" WHERE "i"."SKU" IS NOT NULL UNION ALL SELECT "u"."SerialKey" FROM "ItemUnits" AS "u"`).map((r) => upperOrdinal(String(r['Text']))));
+    UNION ALL SELECT "i"."SKU" FROM "InventoryItems" AS "i" WHERE "i"."SKU" IS NOT NULL UNION ALL SELECT "u"."SerialKey" FROM "ItemUnits" AS "u" -- any order`).map((r) => upperOrdinal(String(r['Text']))));
 
 /**
  * The next numbers of a template that nobody has yet. It asks only about the numbers it would give. alsoInUse: numbers that

@@ -16,7 +16,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { whoOf } from '../../audit/who.ts';
-import { all, efDate, get, int, run, type Db, type Row } from '../../db/sqlite.ts';
+import { all, efDate, get, insert, int, run, type Db, type Row } from '../../db/sqlite.ts';
 import { apiDate, empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { trimNet } from '../../lib/dotnet-case.ts';
@@ -59,8 +59,8 @@ const listKeys = (db: Db): Row[] => all(db, `SELECT "a"."Id", "a"."CreatedAt", "
 
 /** Adds a key as EF did: every column, the ones not set NULL. Its id. */
 function insertKey(db: Db, name: string, hash: string, prefix: string, now: Date): number {
-    return Number(db.prepare(`INSERT INTO "ApiKeys" ("CreatedAt", "Enabled", "KeyHash", "LastUsedAt", "Name", "Prefix", "PreviousKeyExpiresAt",
-        "PreviousKeyHash", "RotatedAt") VALUES (?, 1, ?, NULL, ?, ?, NULL, NULL, NULL)`).run(efDate(now), hash, name, prefix).lastInsertRowid);
+    return insert(db, `INSERT INTO "ApiKeys" ("CreatedAt", "Enabled", "KeyHash", "LastUsedAt", "Name", "Prefix", "PreviousKeyExpiresAt",
+        "PreviousKeyHash", "RotatedAt") VALUES (?, 1, ?, NULL, ?, ?, NULL, NULL, NULL)`, efDate(now), hash, name, prefix);
 }
 
 /**

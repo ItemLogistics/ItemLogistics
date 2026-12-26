@@ -17,7 +17,7 @@ import type { DbAccess } from '../../lib/db-access.ts';
 import { WRITE_DEADLINE_MS } from '../../lib/db-access.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import type { Lookups } from '../../lib/outbound/get.ts';
-import { all, efDate, type Db, type Row } from '../../db/sqlite.ts';
+import { all, efDate, insert, type Db, type Row } from '../../db/sqlite.ts';
 import { CacheLog, MISS_DAYS, readCache, writeCache, type CacheEntry } from './cache.ts';
 import { ask, asks, BARCODE_SERVICES, connectionFailed, type Asked, type BarcodeService, type Product } from './sources.ts';
 import { serviceOn } from './switches.ts';
@@ -32,14 +32,14 @@ export const barcodeJson = (r: Row): Json => ({
 });
 
 export const storedRows = (db: Db, barcode: string): Row[] =>
-    all(db, `SELECT ${COLUMNS} FROM ProductMetadata WHERE Barcode = ? ORDER BY Source`, barcode);
+    all(db, `SELECT ${COLUMNS} FROM ProductMetadata WHERE Barcode = ? ORDER BY Source, Id`, barcode);
 
 /** Saves a product of a barcode; its row. */
 function insertProduct(db: Db, barcode: string, p: Product, at: Date): Row {
     const fetchedAt = efDate(at);
-    const id = Number(db.prepare('INSERT INTO ProductMetadata (Barcode, Source, Name, Description, ImageUrl, Brand, Category, Size, Weight, FetchedAt) '
-        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(barcode, p.source, p.name, p.description, p.imageUrl, p.brand, p.category, p.size, p.weight,
-        fetchedAt).lastInsertRowid);
+    const id = insert(db, 'INSERT INTO ProductMetadata (Barcode, Source, Name, Description, ImageUrl, Brand, Category, Size, Weight, FetchedAt) '
+        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', barcode, p.source, p.name, p.description, p.imageUrl, p.brand, p.category, p.size, p.weight,
+        fetchedAt);
     return { Id: id, Barcode: barcode, Source: p.source, Name: p.name, Description: p.description, ImageUrl: p.imageUrl, Brand: p.brand,
         Category: p.category, Size: p.size, Weight: p.weight, FetchedAt: fetchedAt };
 }

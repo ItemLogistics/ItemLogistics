@@ -45,7 +45,7 @@ export async function maintenanceReport(db: Db, today: string): Promise<Maintena
         const id = int32(r['InventoryItemId'], 'InventoryItemId');
         if (!visits.has(id)) visits.set(id, idColumn(r['VendorId'], 'VendorId'));
     }
-    const vendors = new Map(all(db, 'SELECT "v"."Id", "v"."Name" FROM "Vendors" AS "v"').map((r) => [int32(r['Id'], 'Id'), String(r['Name'])]));
+    const vendors = new Map(all(db, 'SELECT "v"."Id", "v"."Name" FROM "Vendors" AS "v" -- any order').map((r) => [int32(r['Id'], 'Id'), String(r['Name'])]));
     const items = await itemNames(db);
     const soon = addDays(today, MAINTENANCE_DAYS);
 

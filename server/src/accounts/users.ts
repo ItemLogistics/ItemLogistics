@@ -12,7 +12,7 @@
 // A rule that says no throws Refused (stock/change.ts) with the text in the visitor's language; nothing is written then.
 // Foreign keys are off (db/sqlite.ts), so deleteUser removes by hand what belongs to the account.
 import { firstAdmin, isHosted } from '../activity/recent.ts';
-import { all, efDate, get, int, run, scalar, type Db } from '../db/sqlite.ts';
+import { all, efDate, get, insert, int, run, scalar, type Db } from '../db/sqlite.ts';
 import { deleteSetting } from '../lib/settings.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { mailOffKey } from '../notify/mail-options.ts';
@@ -66,7 +66,7 @@ interface Account extends Details {
     readonly active: boolean;
 }
 
-const COLUMNS = 'Id AS id, Username AS username, FirstName AS firstName, LastName AS lastName, Email AS email, Role AS role, IsActive AS active';
+const COLUMNS = 'Id AS id, Username AS username, FirstName AS "firstName", LastName AS "lastName", Email AS email, Role AS role, IsActive AS active';
 const accountOf = (row: Record<string, unknown>): Account => ({ ...(row as unknown as Account), active: row['active'] === 1 });
 
 /** The protected account, which nobody may change here; null when there is none. */
@@ -75,7 +75,7 @@ export const protectedAccount = (db: Db): number | null => (isHosted() ? firstAd
 /** Every account, by name as SQLite compares it. */
 export function listUsers(db: Db): ListedUser[] {
     const locked = protectedAccount(db);
-    return all(db, `SELECT ${COLUMNS}, LastLoginAt AS lastLogin FROM Users ORDER BY Username`)
+    return all(db, `SELECT ${COLUMNS}, LastLoginAt AS "lastLogin" FROM Users ORDER BY Username`)
         .map((row) => ({ ...accountOf(row), lastLogin: row['lastLogin'] as string | null, locked: row['id'] === locked }));
 }
 
@@ -121,9 +121,8 @@ function checkNameFree(db: Db, username: string, t: Translate): void {
 /** The Id of the new account. It gets a stamp: a sign-in of an account a restore removed must never count for it. */
 export function addUser(db: Db, user: NewUser, hash: string, by: By): number {
     checkNameFree(db, user.username, by.t);
-    run(db, `INSERT INTO Users (Username, FirstName, LastName, Email, PasswordHash, Role, IsActive, CreatedAt, LastLoginAt, SecurityStamp)
+    const id = insert(db, `INSERT INTO Users (Username, FirstName, LastName, Email, PasswordHash, Role, IsActive, CreatedAt, LastLoginAt, SecurityStamp)
         VALUES (?, ?, ?, ?, ?, ?, 1, ?, NULL, ?)`, user.username, user.firstName, user.lastName, user.email, hash, int(user.role), efDate(by.now), newStamp());
-    const id = Number(scalar(db, 'SELECT last_insert_rowid()'));
     log(db, { id, username: user.username }, 'Created', `User '${user.username}' created`, by.now);
     return id;
 }

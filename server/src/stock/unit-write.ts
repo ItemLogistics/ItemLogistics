@@ -71,7 +71,7 @@ export function refuseUnlessOnShelf(change: StockChange, item: { readonly id: nu
     if (recordId === null && can.there) throw whereWas(change, item, piece);
     const why = new Set(ids.map((id) => {
         const row = get(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."Id" = ? AND "r"."InventoryItemId" = ?
-            AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")`, int(id), int(item.id));
+            AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0)`, int(id), int(item.id));
         return row === undefined ? change.t('This checkout of {0} is no longer open.', item.name) : heldBy(change, piece, recordRow(row));
     }));
     throw why.size === 1 ? new Refused([...why][0]!) : whereWas(change, item, piece);

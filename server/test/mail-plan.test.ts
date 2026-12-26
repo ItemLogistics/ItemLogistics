@@ -146,7 +146,7 @@ test('a crash before the commit leaves neither mails nor the mark; the next tick
     h.notice('lost', LOST);
     let inserted = false;
     await failing((sql) => {
-        inserted ||= sql.startsWith('INSERT OR IGNORE INTO NotificationDeliveries');
+        inserted ||= sql.startsWith('INSERT INTO NotificationDeliveries');
         return inserted && sql === 'COMMIT' ? 'database or disk is full' : null;
     }, h.later);
     assert.deepEqual([inserted, h.mails().length, fact(h.file, 'mail.planned-to')], [true, 0, '0']);
@@ -160,7 +160,7 @@ test('the same error is logged once a minute, whatever else fails; a busy databa
     setting(h.file, 'email.summary.mode', 'daily');
     h.notice('lost', LOST);
     h.clock.add(2 * MINUTE);
-    const both = (sql: string): string | null => (sql.includes('INSERT OR IGNORE INTO NotificationDeliveries') ? 'events' : sql.includes('INSERT INTO NodeState') ? 'summary' : null);
+    const both = (sql: string): string | null => (sql.includes('INSERT INTO NotificationDeliveries') ? 'events' : sql.includes('INSERT INTO NodeState') ? 'summary' : null);
     for (let i = 0; i < 5; i++) {
         await failing(both, h.plan.tick);
         h.clock.add(5_000);

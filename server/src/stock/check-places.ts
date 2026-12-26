@@ -21,7 +21,7 @@ export const isCheckPlace = (db: Db, location: number): boolean =>
 
 /** The Ids of all of them. */
 export const checkPlaces = (db: Db): Set<number> =>
-    new Set(all(db, 'SELECT "LocationId" FROM "CheckPlaces"').map((r) => int32(r['LocationId'], 'LocationId')));
+    new Set(all(db, 'SELECT "LocationId" FROM "CheckPlaces" -- any order').map((r) => int32(r['LocationId'], 'LocationId')));
 
 export const isMarked = (db: Db, record: number): boolean =>
     get(db, 'SELECT 1 FROM "CheckRecords" WHERE "CheckoutRecordId" = ?', int(record)) !== undefined;
@@ -29,13 +29,13 @@ export const isMarked = (db: Db, record: number): boolean =>
 /** The marks of an item's records, by the Id of the record. */
 export const marksOf = (db: Db, item: number): Map<number, Mark> => new Map(all(db, `SELECT "m"."CheckoutRecordId", "l"."Id", "l"."Name"
     FROM "CheckRecords" AS "m" INNER JOIN "CheckoutRecords" AS "r" ON "m"."CheckoutRecordId" = "r"."Id" LEFT JOIN "Locations" AS "l" ON "m"."LocationId" = "l"."Id"
-    WHERE "r"."InventoryItemId" = ?`, int(item))
+    WHERE "r"."InventoryItemId" = ? -- any order`, int(item))
     .map((r) => [int32(r['CheckoutRecordId'], 'CheckoutRecordId'), { id: intOrNull(r['Id'], 'Id'), name: textOrNull(r['Name']) }]));
 
 /** How many pieces of each item are in check at a location, by the Id of the item. */
 export const heldAt = (db: Db, location: number): Map<number, number> => new Map(all(db, `SELECT "r"."InventoryItemId", sum("r"."Quantity") AS "Pieces"
     FROM "CheckRecords" AS "m" INNER JOIN "CheckoutRecords" AS "r" ON "m"."CheckoutRecordId" = "r"."Id"
-    WHERE "m"."LocationId" = ? AND "r"."CheckedInAt" IS NULL GROUP BY "r"."InventoryItemId"`, int(location))
+    WHERE "m"."LocationId" = ? AND "r"."CheckedInAt" IS NULL GROUP BY "r"."InventoryItemId" -- any order`, int(location))
     .map((r) => [int32(r['InventoryItemId'], 'InventoryItemId'), int32(r['Pieces'], 'Quantity')]));
 
 /** How many pieces of an item are in check, at all places. */
@@ -46,7 +46,7 @@ export const inCheckOf = (db: Db, item: number): number => int32(get(db, `SELECT
 /** How many pieces are in check at all places, by the Id of the item; an item without any is not in it. */
 export const inCheckByItem = (db: Db): Map<number, number> => new Map(all(db, `SELECT "r"."InventoryItemId", sum("r"."Quantity") AS "Pieces"
     FROM "CheckRecords" AS "m" INNER JOIN "CheckoutRecords" AS "r" ON "m"."CheckoutRecordId" = "r"."Id"
-    WHERE "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0 GROUP BY "r"."InventoryItemId"`)
+    WHERE "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0 GROUP BY "r"."InventoryItemId" -- any order`)
     .map((r) => [int32(r['InventoryItemId'], 'InventoryItemId'), int32(r['Pieces'], 'Quantity')]));
 
 /** Joins a checkout record ("i" is its alias) to its mark: "Marked" is not NULL when it is in check, "CheckName" the location. */

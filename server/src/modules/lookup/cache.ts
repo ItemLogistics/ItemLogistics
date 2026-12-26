@@ -155,11 +155,11 @@ export function clearCache(db: Db): number {
 export function pruneCache(db: Db, now: Date, limits = { rows: MAX_ROWS, bytes: MAX_TOTAL_BYTES }): number {
     let deleted = run(db, 'DELETE FROM LookupCache WHERE ExpiresAt <= ? OR Version <> ?', efDate(now), int(CACHE_VERSION));
     // Newest first, with the running count and size: every row past a limit goes
-    const over = all(db, 'SELECT rid FROM (SELECT rowid AS rid, '
-        + 'ROW_NUMBER() OVER (ORDER BY FetchedAt DESC, rowid DESC) AS n, '
-        + 'SUM(length(CAST(Query AS BLOB)) + COALESCE(length(CAST(Result AS BLOB)), 0)) OVER (ORDER BY FetchedAt DESC, rowid DESC ROWS UNBOUNDED PRECEDING) AS total '
-        + 'FROM LookupCache) WHERE n > ? OR total > ?', int(limits.rows), int(limits.bytes));
-    for (const row of over) deleted += run(db, 'DELETE FROM LookupCache WHERE rowid = ?', row['rid'] as number | bigint);
+    const over = all(db, `SELECT "e"."Service", "e"."Query" FROM (SELECT "Service", "Query",
+            row_number() OVER (ORDER BY "FetchedAt" DESC, "Service", "Query") AS "Number",
+            sum(octet_length("Query") + coalesce(octet_length("Result"), 0)) OVER (ORDER BY "FetchedAt" DESC, "Service", "Query" ROWS UNBOUNDED PRECEDING) AS "Bytes"
+        FROM "LookupCache") AS "e" WHERE "e"."Number" > ? OR "e"."Bytes" > ? -- any order`, int(limits.rows), int(limits.bytes));
+    for (const row of over) deleted += run(db, 'DELETE FROM LookupCache WHERE Service = ? AND Query = ?', String(row['Service']), String(row['Query']));
     return deleted;
 }
 

@@ -122,13 +122,13 @@ export const piecesAt = (db: Db, locationId: number): PieceThere[] => all(db, `S
 /** How many pieces have their own shelf at each location, by its Id; a location without any is not in it. */
 export const piecesByLocation = (db: Db): Map<number, number> => new Map(all(db, `SELECT "u"."LocationId", count(*) AS "Pieces" FROM "ItemUnits" AS "u"
     INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id"
-    WHERE "u"."LocationId" IS NOT NULL AND "u"."RetiredAt" IS NULL GROUP BY "u"."LocationId"`)
+    WHERE "u"."LocationId" IS NOT NULL AND "u"."RetiredAt" IS NULL GROUP BY "u"."LocationId" -- any order`)
     .map((r) => [int32(r['LocationId'], 'LocationId'), int32(r['Pieces'], 'Pieces')]));
 
 /** The one record of a piece that is open or lost; null: it is free, or removed. */
 export function openRecordOf(db: Db, unitId: number): RecordRow | null {
     const row = get(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
-        WHERE "r"."UnitId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")`, int(unitId));
+        WHERE "r"."UnitId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) -- any order`, int(unitId));
     return row === undefined ? null : recordRow(row);
 }
 
@@ -141,7 +141,7 @@ export function lastBack(db: Db, unitId: number): string | null {
 /** The pieces of an item that are not out, in check or lost, as far as their records say, and when each last came back. */
 export const freePieces = (db: Db, itemId: number): { readonly id: number; readonly back: string | null }[] => all(db, `SELECT "u"."Id", max("r"."CheckedInAt") AS "Last"
     FROM "ItemUnits" AS "u" LEFT JOIN "CheckoutRecords" AS "r" ON "r"."UnitId" = "u"."Id" WHERE "u"."InventoryItemId" = ? AND "u"."RetiredAt" IS NULL
-    GROUP BY "u"."Id" HAVING coalesce(max("r"."Id" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")), 0) = 0`, int(itemId))
+    GROUP BY "u"."Id" HAVING max(CASE WHEN "r"."Id" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) THEN 1 ELSE 0 END) = 0 ORDER BY "u"."Id"`, int(itemId))
     .map((r) => ({ id: int32(r['Id'], 'Id'), back: r['Last'] === null ? null : String(r['Last']) }));
 
 /** Whether a piece that last came back then can be one of those a loan that began at this time still has out. */
@@ -157,10 +157,10 @@ export const NOT_OUT = ', which was not checked out';
 export const hasPiece = (db: Db, recordId: number): boolean => get(db, `SELECT 1 FROM "CheckoutRecords" AS "r"
     INNER JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL WHERE "r"."Id" = ?`, int(recordId)) !== undefined;
 
-const RECORDS_WITHOUT = `SELECT coalesce(sum(CASE WHEN "r"."CheckedInAt" IS NULL AND NOT "r"."IsLost" THEN "r"."Quantity" ELSE 0 END), 0) AS "Out",
-        coalesce(sum(CASE WHEN "r"."IsLost" THEN "r"."Quantity" ELSE 0 END), 0) AS "Lost"
+const RECORDS_WITHOUT = `SELECT coalesce(sum(CASE WHEN "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0 THEN "r"."Quantity" ELSE 0 END), 0) AS "Out",
+        coalesce(sum(CASE WHEN "r"."IsLost" <> 0 THEN "r"."Quantity" ELSE 0 END), 0) AS "Lost"
     FROM "CheckoutRecords" AS "r" LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
-    WHERE "r"."InventoryItemId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost") AND "u"."Id" IS NULL`;
+    WHERE "r"."InventoryItemId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) AND "u"."Id" IS NULL`;
 
 const availableOf = (item: StockItem): number => new Availability(new Map(), []).of(item);
 
