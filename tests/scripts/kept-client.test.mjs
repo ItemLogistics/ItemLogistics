@@ -1,4 +1,4 @@
-// The client who is kept (server/wwwroot/js/kept-client.js on client-pick.js): over the pages of a tab, for one account, for 10
+// The client who is kept (server/browser/kept-client.ts on client-pick.js): over the pages of a tab, for one account, for 10
 // minutes, and in the forms of the item. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

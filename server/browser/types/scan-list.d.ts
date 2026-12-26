@@ -14,8 +14,8 @@ interface ScanListHandlers {
     kit(item: ItemStatus): void;
     /** False stops the booking. */
     canSend?(): boolean;
-    /** A scanner typed a code into one of the fields. */
-    scan?(code: string, early: string, decided: ScanDecided, into: boolean): void;
+    /** A scanner typed a code into one of the fields. decided: only with early keys */
+    scan?(code: string, early: string, decided: ScanDecided | undefined, into: boolean): void;
     into?(find: Promise<Found | FoundNothing | null>, text: string): void;
     /** The person in "Where to" was changed by hand. */
     person?(client: ClientChosen | null): void;
@@ -33,3 +33,5 @@ interface ScanListOptions {
     account?: string;
     name?: string;
 }
+/** A booking on its way or without an answer: what is kept of it on the page. */
+type ScanListBooking = Omit<ScanKept, 'rows'>;

@@ -5,31 +5,31 @@ window.machineForm = (function () {
     var FIRST = 20;    // pieces to choose from that are shown at once
     var h = scanListCore.h, icon = scanListCore.icon, forms = 0;
 
-    function button(look, text, name, more) {
+    function button(look: string | undefined, text: string, name?: string | null, more?: ElementAttributes) {
         return h('button', Object.assign({ type: 'button', class: look }, more), name && icon(name + ' me-1'), text);
     }
     function alertBox() { return h('div', { class: 'alert alert-danger py-2 px-3 mb-3 d-none', role: 'alert' }); }
-    function say(box, message) {
+    function say(box: Element, message: unknown) {
         box.classList.remove('d-none');
         fillAlert(box, typeof message === 'string' ? message : t('Action failed.'));
     }
-    function disable(all, is) { all.forEach(function (el) { el.disabled = is; }); }
+    function disable(all: HTMLButtonElement[], is: boolean) { all.forEach(function (el) { el.disabled = is; }); }
 
     // The form for a client's machine. set: { look: { btn, chosen, input }, number: what is filled in, note: a line above it, client:
     // { id, name } or null, isFixed: that client and no other, saved(machine), left(): without saving, isGone(): optional, another place was
     // scanned while it was sent, so that a refusal is said in the corner, byHand(): optional, the client was changed by hand }. No Enter sends it: a scanner ends the number with one. A scan
     // into the number or the client stays there, one into the name is a scan like any other
-    function clientForm(set) {
-        var look = set.look, id = 'new-machine-' + (++forms), sending = null, alert = alertBox();
-        function field(key, own) {
-            return h('input', Object.assign({ type: 'text', class: look.input, id: id + '-' + key, autocomplete: 'off' }, own && { 'data-own-scans': true }));
+    function clientForm(set: MachineFormSet): MachineFormOpen {
+        var look = set.look, id = 'new-machine-' + (++forms), sending: number | null = null, alert = alertBox();
+        function field(key: string, own?: boolean) {
+            return h('input', Object.assign({ type: 'text', class: look.input, id: id + '-' + key, autocomplete: 'off' }, own && { 'data-own-scans': true }) as ElementAttributes);
         }
-        function label(key, text) { return h('label', { for: id + '-' + key }, text); }
+        function label(key: string, text: string) { return h('label', { for: id + '-' + key }, text); }
         var name = field('name'), number = field('number', true), who = field('client', true), whoId = h('input', { type: 'hidden' }), list = h('div', { class: 'client-list d-none' });
         var no = button(look.btn, t('Cancel'), null, { 'data-no': true }), go = button(look.chosen, t('Add machine'), 'bi-plus-lg', { 'data-go': true });
         number.setAttribute('maxlength', '100');
         number.value = set.number || '';
-        function setClient(client) { who.value = client ? client.name || '' : ''; whoId.value = client ? client.id : ''; }
+        function setClient(client: MachineFormSet['client']) { who.value = client ? client.name || '' : ''; whoId.value = client ? client.id as /* a field writes it as text */ never : ''; }
         setClient(set.client);
         var el = h('div', { class: 'il-cl-machine-form', role: 'group', 'aria-label': t('Add machine') }, set.note && h('p', { class: 'fw-semibold mb-2' }, set.note), alert,
             h('div', { class: 'il-form' }, label('name', t('Name')), name, label('number', t('Number')), number,
@@ -40,7 +40,7 @@ window.machineForm = (function () {
         number.addEventListener('focus', function () { number.select(); });
         number.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); number.select(); } });
         var whoField = set.isFixed ? null : clientField(who, whoId, list, { chosen: set.byHand, failed: function (message) { say(alert, message); } });
-        if (!set.isFixed) who.addEventListener('input', set.byHand);
+        if (!set.isFixed) who.addEventListener('input', set.byHand!);
         no.addEventListener('click', set.left);
         go.addEventListener('click', function () {
             if (sending) return;
@@ -48,7 +48,7 @@ window.machineForm = (function () {
             sending = +whoId.value;
             disable([no, go], true);
             alert.classList.add('d-none');
-            apiSend('/api/machines/client/add', { clientId: +whoId.value, name: name.value, number: number.value }).then(function (r) { return r.json(); }).then(set.saved, function (message) {
+            apiSend('/api/machines/client/add', { clientId: +whoId.value, name: name.value, number: number.value }).then(function (r) { return r.json() as Promise<ClientMachine>; }).then(set.saved, function (message) {
                 if (set.isGone && set.isGone()) { showToast(typeof message === 'string' ? message : t('Action failed.'), 'danger'); return; }
                 sending = null;
                 disable([no, go], false);
@@ -62,15 +62,15 @@ window.machineForm = (function () {
             // The id of the client the machine is being saved for, else null
             sendsFor: function () { return sending; },
             // Another client was scanned: a reason that named the one before goes
-            setClient: function (client) { whoField.close(); setClient(client); alert.classList.add('d-none'); }
+            setClient: function (client) { whoField!.close(); setClient(client); alert.classList.add('d-none'); }
         };
     }
 
     // "Client's machine" beside "Where to", and its form in the place of that field (scan-list.js). An unknown number scanned or typed
     // there opens it too. While it is open the list cannot be booked: nobody has said yet where it goes. list: { who, whoId, label, person,
     // look, into, byHand(), failed, busy(), target(), set(machine), search(), draw(), rows(), send, changed() }
-    function whereTo(list) {
-        var back = partsInto.question(list), form = null, shown = null, open = button(list.look.btn + ' px-3', t("Client's machine"), 'bi-pc-display', { 'data-new-machine': true });
+    function whereTo(list: MachineFormList) {
+        var back = partsInto.question(list), form: MachineFormOpen | null = null, shown: ScanTarget | null = null, open = button(list.look.btn + ' px-3', t("Client's machine"), 'bi-pc-display', { 'data-new-machine': true });
         var head = h('div', { class: 'd-flex align-items-center justify-content-between gap-2 mt-2 mb-1' });
         list.label.replaceWith(head);
         list.label.className = 'form-label fs-6 fw-semibold mb-0';
@@ -92,21 +92,21 @@ window.machineForm = (function () {
         });
 
         function close() {
-            form.el.remove();
+            form!.el.remove();
             form = null;
             list.person.hidden = false;
         }
-        function clientOf(target) { return target && target.clientId ? { id: target.clientId, name: target.person } : null; }
-        function isSet(target) { return !!target && !!(target.place || target.machine); }
+        function clientOf(target: ScanTarget | null) { return target && target.clientId ? { id: target.clientId, name: target.person } : null; }
+        function isSet(target: ScanTarget | null) { return !!target && !!(target.place || target.machine); }
         // asked: by hand or by a scan: the number is unknown, else the button was pressed
-        function show(number, asked) {
+        function show(number: string, asked?: 'typed' | 'scanned') {
             shown = list.target();
-            var mine = form = clientForm({ look: list.look, number: number, note: asked ? t("This number is not in the inventory. Is it a client's machine?") : '',
+            var mine: MachineFormOpen = form = clientForm({ look: list.look, number: number, note: asked ? t("This number is not in the inventory. Is it a client's machine?") : '',
                 client: clientOf(shown), byHand: list.byHand, isGone: function () { return form !== mine; },
                 saved: function (machine) {
                     // Another place was scanned meanwhile, or a booking waits: that stays
                     if (form !== mine) { showToast(t('Saved.')); return; }
-                    list.set(partsInto.target({ machine: machine }));
+                    list.set(partsInto.target({ machine: machine })!);
                 },
                 left: function () {
                     close();
@@ -122,7 +122,7 @@ window.machineForm = (function () {
         return {
             isOpen: function () { return !!form || back.isOpen(); },
             // An unknown number (scan-several.js). False if there is another one in the form, or if it is known by now where the list goes
-            ask: function (number, isTyped) {
+            ask: function (number: string, isTyped: boolean) {
                 if (form || isSet(list.target())) return false;
                 show(number, isTyped ? 'typed' : 'scanned');
                 return true;
@@ -141,15 +141,15 @@ window.machineForm = (function () {
     }
 
     // What looks like a number and not like a name: one word with a digit in it
-    function isNumber(text) { return /^\S*\d\S*$/.test(text); }
+    function isNumber(text: string) { return /^\S*\d\S*$/.test(text); }
     // A number typed into "Where to" that nobody and nothing has, or null. A client may still have it in the name or the phone number
-    function unknown(found, code) {
+    function unknown(found: ScanAnswer, code: string) {
         if (found.client || found.location || found.locationGone || found.items.length || (found.machines || []).length || !isNumber(code)) return null;
-        return apiGet('/api/clients/search?q=' + encodeURIComponent(code)).then(function (clients) { return clients.length ? null : { unknown: code }; });
+        return apiGet<ClientRow[]>('/api/clients/search?q=' + encodeURIComponent(code)).then(function (clients) { return clients.length ? null : { unknown: code }; });
     }
 
     // "Add machine" in the window of a client (client-machines.js): name and number, the client is known. saved(): draws the section again
-    function add(clientId, saved) {
+    function add(clientId: number, saved: () => Promise<unknown>) {
         var el = h('div', { class: 'il-cl-machine', 'data-add': true }), open = button('btn il-btn', t('Add machine'), 'bi-plus-lg');
         function close() { el.replaceChildren(open); }
         open.addEventListener('click', function () {
@@ -158,7 +158,7 @@ window.machineForm = (function () {
                 saved: function () {
                     showToast(t('Saved.'));
                     close();
-                    if (el.isConnected) saved().then(function () { if (el.isConnected && !document.activeElement.closest('.il-cl-machine-form')) open.focus(); });    // else another client is shown
+                    if (el.isConnected) saved().then(function () { if (el.isConnected && !document.activeElement!.closest('.il-cl-machine-form')) open.focus(); });    // else another client is shown
                 } });
             el.replaceChildren(form.el);
             form.focus();
@@ -169,12 +169,12 @@ window.machineForm = (function () {
 
     // "Install parts" on the card of a reusable item without a piece: which of its pieces is the machine, or the number of one that has
     // none yet. before: the part of the card it goes before. look: { btn, chosen, input }. saved(): a number was saved
-    function card(item, before, look, saved) {
-        var old = before.parentNode.querySelector('[data-which]'), el = h('div', { class: 'mt-3', 'data-which': true });
+    function card(item: ItemStatus, before: Element, look: MachineLook, saved: () => void) {
+        var old = before.parentNode!.querySelector('[data-which]'), el = h('div', { class: 'mt-3', 'data-which': true });
         if (old) old.remove();
         var open = !item.unit && item.itemType === 1 && item.quantity > 0 && partsInto.button(look.btn + ' w-100', function () {
-            open.disabled = true;
-            pieces().then(function (all) { open.disabled = false; which(all); }, function (message) { open.disabled = false; showToast(message, 'danger'); });
+            (open as HTMLButtonElement).disabled = true;
+            pieces().then(function (all) { (open as HTMLButtonElement).disabled = false; which(all); }, function (message) { (open as HTMLButtonElement).disabled = false; showToast(message, 'danger'); });
         });
         if (!open) return;
         el.appendChild(open);
@@ -183,22 +183,22 @@ window.machineForm = (function () {
         asked = null;
 
         function pieces() {
-            return apiGet('/api/inventory/units/' + item.id).then(function (units) {
+            return apiGet<UnitList | null>('/api/inventory/units/' + item.id).then(function (units) {
                 return (units ? units.pieces : []).filter(function (unit) { return unit.state !== 'removed' && unit.state !== 'lost'; });
             });
         }
         // Not when another item or the list is shown by now
         function isShown() { return el.isConnected && el.getClientRects().length > 0; }
 
-        function which(all) {
-            var alert = alertBox(), rows = h('div', { class: 'd-grid gap-2' }), id = 'which-machine', sending = false, answers = {}, asked = null;
+        function which(all: UnitRow[]) {
+            var alert = alertBox(), rows = h('div', { class: 'd-grid gap-2' }), id = 'which-machine', sending = false, answers: { recordId?: number; sameOnEvery?: boolean } = {}, asked: string | null = null;
             var number = h('input', { type: 'text', class: look.input, id: id, maxlength: '100', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'data-own-scans': true });
             var question = h('div', { role: 'status' }), no = button(look.btn, t('Cancel'), null, { 'data-no': true }), go = button(look.chosen, partsInto.text(), 'bi-pc-display', { 'data-go': true });
             var another = h('div', { class: 'fw-semibold mt-3 mb-1' }, t('Another one'));
             el.replaceChildren(h('div', { class: 'border rounded p-3', role: 'group', 'aria-label': t('Which machine is it?') }, h('div', { class: 'fw-semibold mb-2' }, t('Which machine is it?')), alert, rows, another,
                 h('label', { class: 'form-label mb-1', for: id }, t('Serial or asset number')), number, question, h('div', { class: 'il-cl-machine-do' }, no, go)));
             draw(all, FIRST);
-            no.addEventListener('click', function () { el.replaceChildren(open); open.focus(); });
+            no.addEventListener('click', function () { el.replaceChildren(open as HTMLButtonElement); (open as HTMLButtonElement).focus(); });
             go.addEventListener('click', send);
             // Typed anew: another question
             number.addEventListener('input', function () { withdraw(); alert.classList.add('d-none'); });
@@ -214,7 +214,7 @@ window.machineForm = (function () {
             ['pointerdown', 'blur'].forEach(function (left) { number.addEventListener(left, function () { number.removeAttribute('inputmode'); }); });
             number.focus();
 
-            function draw(some, first) {
+            function draw(some: UnitRow[], first: number) {
                 all = some;
                 another.classList.toggle('d-none', !all.length);
                 rows.replaceChildren.apply(rows, all.slice(0, first).map(function (unit) {
@@ -225,7 +225,7 @@ window.machineForm = (function () {
                 }));
                 if (all.length <= first) return;
                 var more = button('btn btn-link px-0 text-start', t('Show all {0}', all.length));
-                more.addEventListener('click', function () { draw(all, Infinity); rows.children[first].focus(); });
+                more.addEventListener('click', function () { draw(all, Infinity); (rows.children[first] as HTMLElement).focus(); });
                 rows.appendChild(more);
             }
             function withdraw() {
@@ -234,13 +234,13 @@ window.machineForm = (function () {
                 question.replaceChildren();
                 go.disabled = false;
             }
-            function wait(is) {
+            function wait(is: boolean) {
                 sending = is;
                 number.readOnly = is;
                 disable(Array.from(el.querySelectorAll('button')), is);
             }
             // Somebody else may have numbered or taken one meanwhile
-            function failed(message) {
+            function failed(message: unknown) {
                 withdraw();
                 wait(false);
                 say(alert, message);
@@ -248,7 +248,7 @@ window.machineForm = (function () {
             }
 
             // The machine is the target, with who has it now
-            function take(id) {
+            function take(id: number) {
                 wait(true);
                 alert.classList.add('d-none');
                 return itemStatus(item.id, { id: id }).then(function (found) {
@@ -263,12 +263,12 @@ window.machineForm = (function () {
                 wait(true);
                 alert.classList.add('d-none');
                 apiFetch('/api/machines/number', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ itemId: item.id, number: text }, answers)) }).then(function (r) {
-                    if (r.status !== 409) return Promise.resolve(throwIfFailed(r)).then(function (r) { return r.json(); }).then(function (unit) {
+                    if (r.status !== 409) return Promise.resolve(throwIfFailed(r)).then(function (r) { return r.json() as Promise<UnitName>; }).then(function (unit) {
                         saved();
                         if (!isShown()) showToast(t('Saved.'));
                         return take(unit.id);
                     });
-                    return r.json().then(function (q) {
+                    return (r.json() as Promise<UnitQuestion>).then(function (q) {
                         if (!q.ask) throw q.error;
                         wait(false);
                         ask(q);
@@ -276,8 +276,8 @@ window.machineForm = (function () {
                 }).catch(failed);
             }
             // The same number again with every answer so far
-            function ask(q) {
-                function answer(text, more) {
+            function ask(q: UnitQuestion) {
+                function answer(text: string, more: typeof answers) {
                     var el = button(look.btn, text);
                     el.addEventListener('click', function () { if (sending) return; Object.assign(answers, more); question.replaceChildren(); send(); });
                     return el;
@@ -286,7 +286,7 @@ window.machineForm = (function () {
                 not.addEventListener('click', function () { withdraw(); number.focus(); number.select(); });
                 asked = number.value;
                 go.disabled = true;
-                var choices = q.ask === 'product' ? [answer(t('Add anyway'), { sameOnEvery: true }), not] : q.choices.map(function (c) {
+                var choices = q.ask === 'product' ? [answer(t('Add anyway'), { sameOnEvery: true }), not] : q.choices!.map(function (c) {
                     var text = !c.recordId ? t('It was on the shelf') + (c.holder ? ' · ' + c.holder : '') : c.check ? t('It was in check at {0}', c.holder) : t('This is the one from {0}', machineChoice({ machine: c.holder, comesBack: c.comesBack }));
                     return answer(text + (c.quantity > 1 ? ' (x' + c.quantity + ')' : ''), { recordId: c.recordId });
                 });
@@ -299,19 +299,19 @@ window.machineForm = (function () {
 
     // The same button in the view of an item (inventory-detail.js), while some of its pieces have no number: those that have one have a
     // button of their own there (rows in install.js). The question comes in the scan window, which has the camera and the list
-    var asked = null;    // the item whose card asks at once
-    function view(item) {
-        var section = document.getElementById('serials-section'), old = section.parentNode.querySelector('[data-into]:not([data-piece] *)');
+    var asked: number | null = null;    // the item whose card asks at once
+    function view(item: ItemDetails) {
+        var section = document.getElementById('serials-section')!, old = section.parentNode!.querySelector('[data-into]:not([data-piece] *)');
         if (old) old.remove();
         if (item.itemType !== 'Reusable' || item.quantity <= (item.serials ? item.serials.active : 0)) return;
         var el = partsInto.button('btn il-btn mt-3', function () {
-            scanWindowThen(function () {
-                if (scans.on()) scans.toggle();
+            scanWindowThen!(function () {
+                if (scans!.on()) scans!.toggle();
                 asked = item.id;
-                lookupById(item.id);
+                lookupById!(item.id);
                 // The window gives its own field the cursor once it is open, which can be after the question came
-                document.getElementById('scannerModal').addEventListener('shown.bs.modal', function () {
-                    var number = document.querySelector('#scannerModal [data-which] input');
+                document.getElementById('scannerModal')!.addEventListener('shown.bs.modal', function () {
+                    var number = document.querySelector<HTMLInputElement>('#scannerModal [data-which] input');
                     if (number) number.focus();
                 }, { once: true });
             });

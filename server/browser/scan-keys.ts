@@ -26,25 +26,25 @@
     // that a row drawn again meanwhile keeps that and not the half code (scanListCore.settle, scanKeys.before). Each key
     // typed into a field also leaves when it came and what the field had before its keys (data-key-at, data-key-before):
     // a row drawn again less than GAP after a key may be in the middle of the first keys of a code.
-    function reader() {
-        var burst = null;
-        function mark(on, at) {
+    function reader(): ScanKeyReader {
+        var burst: ScanBurst | null = null;
+        function mark(on: boolean, at?: number) {
             var place = burst && burst.place;
-            if (!place || !place.setAttribute || burst.before === null) return;
-            if (on) place.setAttribute('data-scan-before', burst.before); else place.removeAttribute('data-scan-before');
+            if (!place || !place.setAttribute || burst!.before === null) return;
+            if (on) place.setAttribute('data-scan-before', burst!.before); else place.removeAttribute('data-scan-before');
             if (at === undefined) { place.removeAttribute('data-key-at'); place.removeAttribute('data-key-before'); return; }
             place.setAttribute('data-key-at', String(at));
-            place.setAttribute('data-key-before', burst.before);
+            place.setAttribute('data-key-before', burst!.before);
         }
         return {
             key: function (key, at, place, before) {
                 var fast = !!burst && at - burst.at < GAP;
                 var ended = fast ? null : burst;
-                if (!fast) { mark(false); burst = { code: '', place: place, before: before }; }
-                burst.code += key;
-                burst.at = at;
+                if (!fast) { mark(false); burst = { code: '', place: place, before: before } as /* at follows */ ScanBurst; }
+                burst!.code += key;
+                burst!.at = at;
                 // not two digits of a quantity typed fast by a person
-                mark(fast && burst.code.length >= LEAST, place === burst.place ? at : undefined);
+                mark(fast && burst!.code.length >= LEAST, place === burst!.place ? at : undefined);
                 return { fast: fast, ended: ended };
             },
             enter: function (at) {
@@ -60,7 +60,7 @@
     }
 
     // own: takes scans itself; field: has a value to keep; none: the keys go nowhere (the page, a button, a switch)
-    function kind(el) {
+    function kind(el: HTMLElement | null) {
         if (!el || !el.matches) return 'none';
         if (el.isContentEditable || el.matches('select')) return 'skip';
         if (!el.matches('input:not([type=radio]):not([type=checkbox]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]), textarea')) return 'none';
@@ -71,13 +71,13 @@
         var keys = reader(), last = -Infinity, lastChar = -Infinity, searched = -Infinity;
         // Before the handlers of the page, so that the Enter of a scan presses no button and reaches no field
         window.addEventListener('keydown', function (e) {
-            var place = e.target, what = kind(place), before = last;
+            var place = e.target as HTMLInputElement | null, what = kind(place), before = last;
             last = e.timeStamp;
             if (!isActive() || what === 'skip' || e.ctrlKey || e.altKey || e.metaKey) { keys.reset(); return; }
             if (what === 'own') {
                 keys.reset();
                 if (e.key !== 'Enter') return;
-                if (place.value.trim() || place !== on.field) { searched = e.timeStamp; return; }
+                if (place!.value.trim() || place !== on.field) { searched = e.timeStamp; return; }
                 if (e.timeStamp - before >= CALM && e.timeStamp - searched >= AGAIN && on.enter && on.enter()) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
@@ -94,7 +94,7 @@
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 searched = e.timeStamp;
-                if (scan.place.value !== scan.before) scan.place.value = scan.before;
+                if (scan.place!.value !== scan.before) scan.place!.value = scan.before;
                 // The field is left as by Tab, it keeps what it had. Not if a redraw took the cursor already.
                 if (kind(scan.place) === 'field' && document.activeElement === scan.place) on.typed(false);
                 on.code(scan.code);
@@ -103,21 +103,21 @@
             if (!e.key || e.key.length !== 1) return;
             var previous = lastChar;
             lastChar = e.timeStamp;
-            if (what === 'field') { keys.key(e.key, e.timeStamp, place, place.value); return; }
+            if (what === 'field') { keys.key(e.key, e.timeStamp, place, place!.value); return; }
             // A scan into a field whose row was redrawn in the middle of it (the answer to the scan before): the rest of it
             // is held back, the field gets back what it had
             var typed = keys.key(e.key, e.timeStamp, place, null);
-            if (typed.fast && keys.open().before !== null) { keys.open().held = true; e.preventDefault(); return; }
+            if (typed.fast && keys.open()!.before !== null) { keys.open()!.held = true; e.preventDefault(); return; }
             keys.reset();
             // A space alone presses the button that has the cursor
             if (e.key !== ' ') on.typed(e.timeStamp - previous < SAME);
         }, true);
-    };
+    } as /* its other functions are put on it below */ ScanKeys;
     // What a field had before the keys being typed into it may be a scan: three fast keys, or a key less than GAP ago
     // (the first keys of a code). null: what it has is typed.
     window.scanKeys.before = function (field, now) {
         if (field.hasAttribute('data-scan-before')) return field.getAttribute('data-scan-before');
-        var at = field.hasAttribute('data-key-at') ? +field.getAttribute('data-key-at') : -Infinity;
+        var at = field.hasAttribute('data-key-at') ? +field.getAttribute('data-key-at')! : -Infinity;
         return now - at < GAP ? field.getAttribute('data-key-before') : null;
     };
 
@@ -132,24 +132,24 @@
     window.scanKeys.field = function (field, on) {
         // keys: the last ones, { key, at, first (GAP or more after the key before), state, after: the text with it, undo },
         // those before the last first one no older than SAME before it. begun: when the first key was typed that no pause of SAME came after.
-        var keys = [], begun = 0, deciding = 0;
-        function start() { var i = keys.length - 1; while (i > 0 && !keys[i].first) i--; return i; }
-        function text(some) { return some.map(function (k) { return k.key; }).join(''); }
-        function undo(some) { some.slice().reverse().forEach(function (k) { k.undo.splice(0).reverse().forEach(function (u) { u(); }); }); }
+        var keys: ScanKeysTyped<ReturnType<typeof on.state>>[] = [], begun = 0, deciding = 0;
+        function start() { var i = keys.length - 1; while (i > 0 && !keys[i]!.first) i--; return i; }
+        function text(some: typeof keys) { return some.map(function (k) { return k.key; }).join(''); }
+        function undo(some: typeof keys) { some.slice().reverse().forEach(function (k) { k.undo.splice(0).reverse().forEach(function (u) { u(); }); }); }
         // Typed at the end of what the field had, also over a selection that went to its end (Tab selects the whole text)
-        function atEnd(k) { return !!k.after && k.after === k.state.value.slice(0, k.after.length - 1) + k.key; }
+        function atEnd(k: typeof keys[number]) { return !!k.after && k.after === k.state.value.slice(0, k.after.length - 1) + k.key; }
         // The keys just before the scan, each typed at the end, with nothing else changed between them
-        function before(from) {
+        function before(from: number) {
             var i = from;
-            while (i > 0 && atEnd(keys[i - 1]) && keys[i].state.value === keys[i - 1].after) i--;
+            while (i > 0 && atEnd(keys[i - 1]!) && keys[i]!.state.value === keys[i - 1]!.after) i--;
             return keys.slice(i, from);
         }
         // All keys typed since the last pause may still be those of a scan whose Enter comes
-        function open(now) {
+        function open(now: number) {
             if (!keys.length) return false;
-            var from = start(), quiet = now - keys[keys.length - 1].at;
+            var from = start(), quiet = now - keys[keys.length - 1]!.at;
             var coming = quiet < (keys.length - from >= LEAST ? SAME : GAP);
-            return begun > (coming ? keys[from].at : now) - SAME;
+            return begun > (coming ? keys[from]!.at : now) - SAME;
         }
         field.addEventListener('input', function () {
             var back = on.typed && on.typed(), last = keys[keys.length - 1];
@@ -166,19 +166,19 @@
                 if (!early) return;
                 e.preventDefault();
                 e.stopImmediatePropagation();
-                on.back(scan[0].state);
+                on.back(scan[0]!.state);
                 undo(scan);
                 deciding += early.length ? 1 : 0;
                 field.blur();
-                if (!early.length) { on.scan(text(scan), ''); return; }
+                if (!early.length) { on.scan!(text(scan), ''); return; }
                 var said = false;
-                on.scan(text(scan), text(early), function (n) {
+                on.scan!(text(scan), text(early), function (n) {
                     if (said) return false;
                     said = true;
                     deciding--;
-                    var own = n ? early.slice(-n) : [];
+                    var own = n ? early!.slice(-n) : [];
                     // Not over what came into the field meanwhile
-                    if (n && field.value === scan[0].state.value) on.back(own[0].state);
+                    if (n && field.value === scan[0]!.state.value) on.back(own[0]!.state);
                     undo(own);
                     return !undecided() && !!on.left && on.left();
                 });
@@ -194,9 +194,9 @@
         // The Enter of a scan has come, but not yet the answer which of the early keys belong to it
         function undecided() { return deciding > 0; }
         // A promise for when the keys typed last are those of a scan that was taken, or typed by hand for certain
-        function ended() {
+        function ended(): Promise<void> {
             return !undecided() && !open(performance.now()) ? Promise.resolve()
-                : new Promise(function (resolve) { setTimeout(resolve, 20); }).then(ended);
+                : new Promise<void>(function (resolve) { setTimeout(resolve, 20); }).then(ended);
         }
         return { undecided: undecided, ended: ended };
     };
@@ -206,10 +206,10 @@
     window.scanKeys.maker = function (code, format) {
         if (format && format !== 'itf') return ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'databar', 'databar_exp'].indexOf(format) >= 0;
         if (!(format ? /^\d{14}$/ : /^(\d{8}|\d{12,14})$/).test(code)) return false;
-        var d = code.split('').map(Number), m = d.slice(1, 7), f = m[5];
-        function valid(digits) {
+        var d = code.split('').map(Number), m = d.slice(1, 7), f = m[5]!;
+        function valid(digits: (number | undefined)[]) {
             var sum = 0;
-            for (var i = digits.length - 2, weight = 3; i >= 0; i--, weight = 4 - weight) sum += digits[i] * weight;
+            for (var i = digits.length - 2, weight = 3; i >= 0; i--, weight = 4 - weight) sum += digits[i]! * weight;
             return (10 - sum % 10) % 10 === digits[digits.length - 1];
         }
         return valid(d) || d.length === 8 && valid([d[0]].concat(f < 3 ? [m[0], m[1], f, 0, 0, 0, 0, m[2], m[3], m[4]]

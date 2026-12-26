@@ -131,7 +131,7 @@ interface ScanKeeping {
     save(key: string, kept: ScanKept): boolean;
     has(key: string, requestId: string): boolean;
     size(key: string): number;
-    forget(key: string, requestId: string, news?: ScanNews['news'], reason?: string | null): void;
+    forget(key: string, requestId: string, news?: ScanNews['news'] | null, reason?: string | null): void;
     /** The news about a booking in a new value of the key, or null. */
     heard(value: string | null, requestId: string): ScanNews | null;
     forgetAll(key: string): void;
@@ -243,7 +243,7 @@ interface ScanKeys {
     /** What the field had before the scan that is being typed into it; null: no scan is. */
     before(field: HTMLInputElement, now: number): string | null;
     /** A field that takes scans itself. State is what the page wants back after a scan (its state()). */
-    field<State>(field: HTMLInputElement, on: {
+    field<State extends { value: string }>(field: HTMLInputElement, on: {
         scan?(code: string, early: string, decided?: ScanDecided): void;
         state(): State;
         back(state: State): void;
@@ -261,7 +261,7 @@ interface ScanKeys {
 }
 interface ScanKeyReader {
     /** before: what the field had, null when no field has the cursor. fast: it came as fast as a scanner types; ended: the keys before it, when it did not */
-    key(key: string, at: number, place: Element | null, before: string | null): { fast: boolean; ended: ScanBurst | null };
+    key(key: string, at: number, place: HTMLInputElement | null, before: string | null): { fast: boolean; ended: ScanBurst | null };
     /** The scan that an Enter ended, or null. */
     enter(at: number): ScanBurst | null;
     reset(): void;
@@ -274,7 +274,7 @@ interface ScanBurst {
     /** When the last of them came */
     at: number;
     /** Where the first was typed, and what that field had; null: no field had the cursor */
-    place: Element | null;
+    place: HTMLInputElement | null;
     before: string | null;
     /** Some of them were held back from the page. */
     held?: boolean;

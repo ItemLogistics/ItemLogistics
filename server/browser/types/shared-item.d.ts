@@ -86,7 +86,7 @@ interface PartsInto {
     /** The list goes into this machine now. */
     start(machine: ScanMachine | null): void;
     /** The question whether the parts come back, in the list. */
-    question(list: unknown): { isOpen(): boolean; draw(): void };
+    question(list: MachineFormList): { isOpen(): boolean; draw(): void };
     /** The button "Install parts" in the view of an item without a serial number. */
     rows(section: Element, item: ItemFigures, pieces: UnitRow[]): void;
 }
@@ -111,13 +111,14 @@ interface MachineForm {
 interface MachineFormList {
     who: HTMLInputElement;
     whoId: HTMLInputElement;
-    label: Element;
-    person: Element;
+    label: HTMLElement;
+    person: HTMLElement;
     look: ScanLook;
     into(find: Promise<Found | FoundNothing | null>, text: string): void;
     byHand(): void;
     failed(message: string): void;
-    busy(): unknown;
+    /** Why the list cannot be changed now, '' if it can */
+    busy(): string;
     target(): ScanTarget | null;
     set(machine: ScanMachine): void;
     search(): void;

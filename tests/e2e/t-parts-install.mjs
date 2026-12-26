@@ -1,4 +1,4 @@
-// t-parts-install.mjs <port>: "Install parts" (#11, modules/machines/js/install.js), as Staff in German on a phone, in the scan window (light)
+// t-parts-install.mjs <port>: "Install parts" (#11, modules/machines/js/install.ts), as Staff in German on a phone, in the scan window (light)
 // and on the Terminal (dark): a machine becomes the target from its card, from its row in the list, from the list of pieces in the view of
 // its item, and by its number typed or scanned into "Where to"; three parts go in with one confirmation and both sides say so; a client's
 // machine; one number for two machines; a machine in a machine and the circle that is refused; the machine is lent and the part is with the
