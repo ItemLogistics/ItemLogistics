@@ -5,7 +5,7 @@
 import { APP_NAME, mark } from '../../pages/brand.ts';
 import type { PageContext } from '../../pages/context.ts';
 import { html, join, jsonData, type Html } from '../../pages/html.ts';
-import { languageScripts } from '../../pages/layout/head.ts';
+import { headStart, languageScripts } from '../../pages/layout/head.ts';
 import { languageLinks } from '../../pages/layout/nav.ts';
 import { CONSUMABLE, KIT, REUSABLE, type ItemType } from '../../stock/items.ts';
 
@@ -193,9 +193,7 @@ export function publicPage(ctx: PageContext, list: readonly PublicItem[] | null,
             : items(ctx, list);
     return html`<!DOCTYPE html>
 <html lang="${ctx.lang}">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+${headStart('width=device-width, initial-scale=1.0')}
   <title>${t('Inventory – Public View')}</title>
   ${languageScripts(ctx)}
   <link rel="stylesheet" href="/lib/bootstrap/css/bootstrap.min.css" />

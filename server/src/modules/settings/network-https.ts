@@ -19,6 +19,7 @@ import { readUpload, type Upload } from '../../lib/upload.ts';
 import type { Db } from '../../db/sqlite.ts';
 import { attrs, html, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
+import { tick } from '../../pages/parts.ts';
 import { sheet, state } from '../../pages/sheet.ts';
 import { readForm, type Form } from '../../signin/logout.ts';
 import type { Translate } from '../texts/catalog.ts';
@@ -37,11 +38,7 @@ function letsEncryptForm(v: View): Html {
     return html`
                 <form method="post" action="/Settings?handler=SaveLetsEncrypt">
                     <div class="il-form">
-                        <div class="form-check form-switch il-full">
-                            <input class="form-check-input" type="checkbox" id="le-enabled"
-                                   name="leEnabled" value="true"${attrs({ checked: automatic(settings) })} />
-                            <label class="form-check-label" for="le-enabled">${t('Enable automatic HTTPS')}</label>
-                        </div>
+                        ${tick('le-enabled', t('Enable automatic HTTPS'), { asSwitch: true, look: 'il-full', more: { name: 'leEnabled', value: 'true', checked: automatic(settings) } })}
                         <label for="le-domain">${t('Domain')}</label>
                         <input type="text" id="le-domain" name="leDomain" class="form-control"${attrs({ value: domain })} placeholder="${t('e.g. inventory.mycompany.com')}" />
                         <label for="le-email">${t('Email')} <small>${t('(renewal notices)')}</small></label>
@@ -140,8 +137,7 @@ export function httpsCard(v: View): Html {
                     <i class="bi bi-info-circle" aria-hidden="true"></i>
                     <div>
                         <strong>${t('How to create a .pfx:')}</strong>
-                        ${t("If you have a PEM cert from Let's Encrypt or another CA, combine it with:")}
-                        <code>openssl pkcs12 -export -out https.pfx -inkey privkey.pem -in fullchain.pem</code>
+                        ${t("If you have a PEM cert from Let's Encrypt or another CA, combine it with:")} <code>openssl pkcs12 -export -out https.pfx -inkey privkey.pem -in fullchain.pem</code>
                     </div>
                 </div>`}
             </div>`, enabled ? { side: state('ok', 'bi-check-circle', t('Active')) }

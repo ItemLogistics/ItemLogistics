@@ -7,6 +7,7 @@
 import type { PageContext } from '../../pages/context.ts';
 import { shortDate } from '../../pages/dates.ts';
 import { attrs, html, join, jsonData, type Html } from '../../pages/html.ts';
+import { input, needed, notice } from '../../pages/parts.ts';
 import { layout } from '../../pages/layout/index.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import { decodeRaw } from '../../signin/csrf.ts';
@@ -64,9 +65,7 @@ function importWindow(ctx: PageContext, { templates }: ClientsView): Html {
     <div class="modal-dialog">
         <div class="modal-content">${windowHead(ctx, 'client-import-title', t('Import clients from CSV'))}
             <form method="post" enctype="multipart/form-data" action="/Clients?handler=ImportCsv">
-                <div class="modal-body">
-                    <p class="text-muted small mb-3">
-                        ${t('CSV columns (header row required):')}<br />
+                <div class="modal-body"><p class="text-muted small mb-3">${t('CSV columns (header row required):')}<br />
                         <code>FirstName, LastName, Number, Phone, Email, DateOfBirth, Address, Notes</code><br />
                         ${t('A comma or a semicolon separates the columns.')} ${t('German column names work too, and the message after the import names the columns that were not used.')}<br />
                         ${THtml('Only a name is needed, and a single <code>Name</code> column also works.')}
@@ -74,8 +73,8 @@ function importWindow(ctx: PageContext, { templates }: ClientsView): Html {
                         ${THtml('<code>Number</code> is the customer number. Each one belongs to one client only.')}
                     </p>
                     <div class="il-form">
-                        <label for="client-csv">${t('CSV File')} <span class="text-danger">*</span></label>
-                        <input type="file" id="client-csv" name="csvFile" class="form-control" accept=".csv,text/csv" required />
+                        <label for="client-csv">${needed(t('CSV File'))}</label>
+                        ${input('client-csv', 'file', { name: 'csvFile', accept: '.csv,text/csv', required: true })}
                         ${templates.length === 0 ? '' : html`<div class="il-full">${numberFields(ctx, templates)}</div>`}
                     </div>
                 </div>
@@ -224,11 +223,7 @@ export function clientsPage(ctx: PageContext, view: ClientsView, rows: Html): Ht
         <button type="button" class="btn il-btn il-btn-go" onclick="openClientEdit(null)"><i class="bi bi-person-plus" aria-hidden="true"></i>${t('Add Client')}</button>
     </div>` : ''}
 </div>
-${imported === null ? '' : html`
-    <div class="alert alert-success alert-dismissible fade show">
-        ${imported}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="${t('Close')}"></button>
-    </div>`}
+${imported === null ? '' : notice('success', imported, t('Close'))}
 ${problem === null ? '' : html`
     <div class="alert alert-warning">${problem}</div>`}
 ${canManage ? importWindow(ctx, view) : ''}

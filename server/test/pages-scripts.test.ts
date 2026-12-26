@@ -99,8 +99,8 @@ test('the frame links the part of a module in the item window right after the wi
 test('the tab "History" is all the audit history adds to the frame, for Admin and Manager alone, the way to the report for an admin while the reports are on', () => {
     /** A page without the module's key in window.modules, the tab with its pane, and the script of it */
     const without = (text: string): string => text.replace(/(<script\b[^>]* id="app-config"[^>]*>[^<]*"modules":\{[^{}<]*"audit":)true(?=[,}])/, '$1false')
-        .replace(/\n {16}<li class="nav-item" role="presentation">\n {18}<button class="nav-link" id="view-tab-audit-btn"[^>]*>[^<]*<\/button>\n {16}<\/li>/, '')
-        .replace(/\n\n {16}<div class="tab-pane fade" id="view-pane-audit"[^>]*>[\s\S]*?\n {16}<\/div>/, '')
+        .replace(/\s*<li class="nav-item" role="presentation">\s*<button class="nav-link" id="view-tab-audit-btn"[^>]*>[^<]*<\/button>\s*<\/li>/, '')
+        .replace(/\n {4}<div class="tab-pane fade" id="view-pane-audit"[^>]*>[\s\S]*?\n {4}<\/div>/, '')
         .replace(/<script src="\/js\/item-audit\.js(?:\?v=[\w-]+)?"><\/script>\n {4}/, '');
     for (const beside of [false, true]) for (const lang of ['en', 'de']) for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) for (const reports of [true, false]) {
         const page = (audit: boolean): string => {

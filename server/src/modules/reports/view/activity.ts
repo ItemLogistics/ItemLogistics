@@ -1,9 +1,10 @@
-// Reports > Activity Log (#65 step 9), a 1:1 port of its part of Index.cshtml: a form for the period, the filters
+// Reports > Activity Log (#65 step 9): a form for the period, the filters
 // reports.js applies, and a row for each entry.
 import type { LogEntry } from '../../../activity/log.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { shortDate } from '../../../pages/dates.ts';
 import { html, join, type Html } from '../../../pages/html.ts';
+import { tableSheet } from '../../../pages/table.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { cultureCompare, sortBy } from '../../../lib/collate.ts';
 import type { Days } from '../query.ts';
@@ -42,9 +43,8 @@ export function* activityTab(ctx: PageContext, days: Days, entries: readonly Log
             <a href="/Reports?tab=activity" class="btn il-btn">${t('Clear')}</a>` : ''}
         </div>${chosen ? html`
         <p>${resultText(ctx, days, entries.length)}</p>` : ''}
-    </form>
-
-    <div class="il-sheet">
+    </form>`;
+    const bar = html`
         <div class="il-rep-bar no-print">
             <input type="search" id="f-act-q" aria-label="${t('Search')}" class="form-control" placeholder="${t('Search user or details...')}">${actions.length === 0 ? '' : html`
             <select id="f-act-action" aria-label="${t('Action')}" class="form-select">
@@ -52,14 +52,8 @@ export function* activityTab(ctx: PageContext, days: Days, entries: readonly Log
                 <option value="${action}">${text}</option>`))}
             </select>`}
             <span id="f-act-count"></span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-sm mb-0" id="activity-table">
-                <thead class="table-light">
-                    <tr><th>${t('Time')}</th><th>${t('User')}</th><th>${t('Action')}</th><th>${t('Details')}</th></tr>
-                </thead>
-                <tbody id="ract-tbody">`;
-    yield* entries.values().map((e) => html`
+        </div>`;
+    const rows = entries.values().map((e) => html`
                     <tr data-action="${e.action}"
                         data-search="${e.username} ${e.details ?? ''}">
                         <td class="text-muted small text-nowrap">${utcTime(e.timestamp, 'date')}</td>
@@ -67,9 +61,5 @@ export function* activityTab(ctx: PageContext, days: Days, entries: readonly Log
                         <td><span class="il-boxed">${actionText.get(e.action)!}</span></td>
                         <td class="small">${e.details ?? ''}</td>
                     </tr>`);
-    yield html`
-                </tbody>
-            </table>
-        </div>${pager(ctx, PAGERS.activity)}
-    </div>`;
+    yield* tableSheet([[t('Time')], [t('User')], [t('Action')], [t('Details')]], rows, { id: 'activity-table', rows: 'ract-tbody', bar, foot: pager(ctx, PAGERS.activity) });
 }

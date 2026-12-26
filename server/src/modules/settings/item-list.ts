@@ -6,6 +6,7 @@ import { cultureCompare } from '../../lib/collate.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { sortInTurns } from '../../lib/event-loop.ts';
 import { attrs, html, join, type Html } from '../../pages/html.ts';
+import { waiting } from '../../pages/parts.ts';
 import { windowHead } from '../../pages/sheet.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import { intOrNull, textOrNull } from '../../stock/dto.ts';
@@ -35,9 +36,7 @@ export const itemWindow = (texts: PageTexts, w: ItemWindow): Html => html`
         <div class="modal-dialog modal-dialog-scrollable">
             <div class="modal-content">${windowHead(texts, `${w.id}-title`, w.title)}
                 <div class="modal-body">
-                    <div id="${w.prefix}-loading" class="text-center py-4">
-                        <div class="spinner-border text-primary" role="status"></div>
-                    </div>
+                    ${waiting(`${w.prefix}-loading`)}
                     <div id="${w.prefix}-content" class="d-none">
                         <h3>${w.others}</h3>
                         <div class="il-set-add">

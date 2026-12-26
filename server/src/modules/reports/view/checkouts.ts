@@ -1,10 +1,11 @@
-// Reports > Checked Out (#65 step 9), a 1:1 port of _Checkouts.cshtml: the form of the filter, which the address, the
+// Reports > Checked Out (#65 step 9): the form of the filter, which the address, the
 // print and the file share, the total, and a row for each checkout: what is out with its place and days, any other
 // list with when it ended and how. What is installed in machines (#11) has a table of its own, with the machine and who has it.
 import type { ClientNames } from '../data/lookups.ts';
 import { isOverdue, standingOf, type CheckoutFilter, type CheckoutRow } from '../data/checkout-list.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { attrs, html, join, type Html } from '../../../pages/html.ts';
+import { FROM_LG, FROM_MD, FROM_SM, NUMBER, tableSheet, type Column } from '../../../pages/table.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../../../lib/collate.ts';
 import { holderIn } from '../../../stock/check-places.ts';
@@ -155,24 +156,14 @@ function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boole
                     </tr>`;
 }
 
-/** The rows of what is installed: the machine with those it is in, and who has it or where it stands. */
-function* installedTable(ctx: PageContext, rows: readonly CheckoutRow[]): Generator<Html> {
+/** Both lists have the same ids and the same pager. */
+const list = (ctx: PageContext, columns: readonly Column[], lines: Iterable<Html>): Generator<Html> =>
+    tableSheet(columns, lines, { id: 'checkout-table', rows: 'rco-tbody', foot: pager(ctx, PAGERS.checkouts) });
+
+/** What is installed: the machine with those it is in, and who has it or where it stands. */
+function installedTable(ctx: PageContext, rows: readonly CheckoutRow[]): Generator<Html> {
     const { t } = ctx.texts;
-    yield html`
-    <div class="il-sheet">
-        <div class="table-responsive">
-            <table class="table table-sm mb-0" id="checkout-table">
-                <thead class="table-light">
-                    <tr>
-                        <th>${t('Item')}</th>
-                        <th>${t('Machine')}</th>
-                        <th>${t('With')}</th>
-                        <th class="text-end d-none d-sm-table-cell">${t('Qty')}</th>
-                        <th class="d-none d-md-table-cell">${t('Installed since')}</th>
-                    </tr>
-                </thead>
-                <tbody id="rco-tbody">`;
-    yield* rows.values().map((row, index) => html`
+    return list(ctx, [[t('Item')], [t('Machine')], [t('With')], [t('Qty'), `${NUMBER} ${FROM_SM}`], [t('Installed since'), FROM_MD]], rows.values().map((row, index) => html`
                     <tr${attrs({ style: index < FIRST_ROWS ? null : 'display:none!important' })}>
                         <td class="fw-semibold">
                             ${row.itemName}${serialLine(row.serial)}${row.jobNumber === null ? '' : html`
@@ -182,12 +173,16 @@ function* installedTable(ctx: PageContext, rows: readonly CheckoutRow[]): Genera
                         <td>${withText(t, row.installed!) || '-'}${row.expectedBack ? expectedBack(ctx) : ''}</td>
                         <td class="text-end d-none d-sm-table-cell">${row.quantity}</td>
                         <td class="small d-none d-md-table-cell">${utcTime(row.checkedOutAt, 'date')}</td>
-                    </tr>`);
-    yield html`
-                </tbody>
-            </table>
-        </div>${pager(ctx, PAGERS.checkouts)}
-    </div>`;
+                    </tr>`));
+}
+
+/** What is out has its place and its days, any other list when a checkout ended and how. */
+function checkoutTable(ctx: PageContext, rows: readonly CheckoutRow[], onlyOut: boolean): Generator<Html> {
+    const { t } = ctx.texts;
+    const place: Column[] = onlyOut ? [[t('Location'), FROM_MD]] : [];
+    const end: Column[] = onlyOut ? [[t('Days Out'), NUMBER]] : [[t('Ended')], [t('Status')]];
+    return list(ctx, [[t('Item')], ...place, [t('SKU'), FROM_LG], [t('Checked Out By')], [t('Client'), FROM_MD], [t('Qty'), `${NUMBER} ${FROM_SM}`], [t('Date Out'), FROM_MD], ...end],
+        rows.values().map((row, index) => rowOf(ctx, row, index, onlyOut)));
 }
 
 export function* checkoutsTab(ctx: PageContext, data: CheckoutsData): Generator<Html> {
@@ -203,30 +198,5 @@ export function* checkoutsTab(ctx: PageContext, data: CheckoutsData): Generator<
     yield total(ctx, filter.show, rows, isOut && (plain || rows.length > 0));
     yield html`${installedLink(ctx, data)}`;
     if (rows.length === 0) return;
-    if (isInstalled(filter.show)) return yield* installedTable(ctx, rows);
-    yield html`
-    <div class="il-sheet">
-        <div class="table-responsive">
-            <table class="table table-sm mb-0" id="checkout-table">
-                <thead class="table-light">
-                    <tr>
-                        <th>${t('Item')}</th>${onlyOut ? html`
-                        <th class="d-none d-md-table-cell">${t('Location')}</th>` : ''}
-                        <th class="d-none d-lg-table-cell">${t('SKU')}</th>
-                        <th>${t('Checked Out By')}</th>
-                        <th class="d-none d-md-table-cell">${t('Client')}</th>
-                        <th class="text-end d-none d-sm-table-cell">${t('Qty')}</th>
-                        <th class="d-none d-md-table-cell">${t('Date Out')}</th>${onlyOut ? html`
-                        <th class="text-end">${t('Days Out')}</th>` : html`
-                        <th>${t('Ended')}</th>
-                        <th>${t('Status')}</th>`}
-                    </tr>
-                </thead>
-                <tbody id="rco-tbody">`;
-    yield* rows.values().map((row, index) => rowOf(ctx, row, index, onlyOut));
-    yield html`
-                </tbody>
-            </table>
-        </div>${pager(ctx, PAGERS.checkouts)}
-    </div>`;
+    yield* isInstalled(filter.show) ? installedTable(ctx, rows) : checkoutTable(ctx, rows, onlyOut);
 }

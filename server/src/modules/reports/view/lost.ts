@@ -1,8 +1,9 @@
-// Reports > Lost Items (#65 step 9), a 1:1 port of _LostItems.cshtml: what is lost, or, on its second page, what was
+// Reports > Lost Items (#65 step 9): what is lost, or, on its second page, what was
 // written off in a period, with who wrote it off and the note.
 import type { LostReport, LostRow } from '../data/lost.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { attrs, html, type Html } from '../../../pages/html.ts';
+import { FROM_MD, NUMBER, tableSheet } from '../../../pages/table.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { isBlank } from '../../../lib/dotnet-case.ts';
 import { lastInstalledText } from '../../../stock/where-text.ts';
@@ -76,22 +77,11 @@ export function* lostTab(ctx: PageContext, view: Days & { readonly writtenOff: b
 </div>`;
     yield writtenOff ? writtenOffHead(ctx, view, report.total) : lostHead(ctx, report.total);
     if (report.rows.length === 0) return;
-    yield html`
-    <div class="il-sheet">
+    const bar = html`
         <div class="il-rep-bar no-print">
             <input type="search" id="f-lost-q" aria-label="${t('Search')}" class="form-control" placeholder="${t('Search item or person...')}">
             <span id="f-lost-count"></span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-sm mb-0" id="lost-table">
-                <thead class="table-light">
-                    <tr><th>${t('Item')}</th><th>${t('Location')}</th><th>${t('Last With')}</th><th class="d-none d-md-table-cell">${t('Client')}</th><th class="text-end">${t('Qty')}</th><th>${t('Date Lost')}</th>${writtenOff ? html`<th>${t('Written off')}</th>` : ''}</tr>
-                </thead>
-                <tbody id="rlost-tbody">`;
-    yield* report.rows.values().map((row) => rowOf(ctx, row, writtenOff));
-    yield html`
-                </tbody>
-            </table>
-        </div>${pager(ctx, PAGERS.lost)}
-    </div>`;
+        </div>`;
+    yield* tableSheet([[t('Item')], [t('Location')], [t('Last With')], [t('Client'), FROM_MD], [t('Qty'), NUMBER], [t('Date Lost')], ...(writtenOff ? [[t('Written off')]] as const : [])],
+        report.rows.values().map((row) => rowOf(ctx, row, writtenOff)), { id: 'lost-table', rows: 'rlost-tbody', bar, foot: pager(ctx, PAGERS.lost) });
 }

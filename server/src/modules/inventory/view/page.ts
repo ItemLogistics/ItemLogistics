@@ -6,6 +6,7 @@ import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import { frameFlags } from '../../../pages/layout/flags.ts';
 import { layout } from '../../../pages/layout/index.ts';
 import { itemPanel } from '../../../pages/layout/item-detail.ts';
+import { notice } from '../../../pages/parts.ts';
 import type { InventoryList, InventoryQuery } from '../data.ts';
 import { addWindow } from './add-window.ts';
 import { chips, order } from './filters.ts';
@@ -34,14 +35,8 @@ function top({ texts: { t }, modules }: PageContext, canWrite: boolean): Html {
 }
 
 /** The message in the address: what stands before the first colon is its colour, what follows its text. */
-function message(text: string): Html {
-    const colour = text.startsWith('ok:') ? 'alert-success' : text.startsWith('warn:') ? 'alert-warning' : 'alert-danger';
-    return html`
-<div class="alert ${colour} alert-dismissible fade show">
-    ${text.slice(text.indexOf(':') + 1)}
-    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-</div>`;
-}
+const told = (text: string): Html =>
+    notice(text.startsWith('ok:') ? 'success' : text.startsWith('warn:') ? 'warning' : 'danger', text.slice(text.indexOf(':') + 1));
 
 /** Above items that only have words similar to those of the search (#237). */
 const similarNote = ({ texts: { t } }: PageContext, { search }: InventoryQuery): Html => html`
@@ -73,7 +68,7 @@ export function* inventoryBody(ctx: PageContext, view: InventoryView): Generator
     const { query, list, canWrite } = view;
     yield html`<link rel="stylesheet" href="${ctx.assets.asset('/css/inventory.css')}" />`;
     yield top(ctx, canWrite);
-    if (query.message !== null) yield message(query.message);
+    if (query.message !== null) yield told(query.message);
     if (isEmpty(view)) yield emptyInventory(ctx.texts, canWrite);
     else {
         yield chips(ctx, query, list);

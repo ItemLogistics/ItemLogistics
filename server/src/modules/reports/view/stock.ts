@@ -1,8 +1,10 @@
-// Reports > Stock Levels (#65 step 9), a 1:1 port of its part of Index.cshtml: the three counts, the filters reports.js
+// Reports > Stock Levels (#65 step 9): the three counts, the filters reports.js
 // applies, and a row for each item, one that is low on stock marked.
 import { dayMonth, shortDate } from '../../../pages/dates.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { html, type Html } from '../../../pages/html.ts';
+import { tick } from '../../../pages/parts.ts';
+import { FROM_LG, FROM_MD, NUMBER, tableSheet } from '../../../pages/table.ts';
 import { daysBetween } from '../../../lib/zone.ts';
 import { typeName, type StockReport, type StockRow } from '../data/stock.ts';
 import { figures, kind, mark, placeCell } from './marks.ts';
@@ -44,8 +46,7 @@ function row(ctx: PageContext, { item, available, low }: StockRow, today: string
 export function* stockTab(ctx: PageContext, report: StockReport, today: string, held: Held): Generator<Html> {
     const { t } = ctx.texts;
     yield figures([report.totalItems, t('Total Items')], [report.totalQuantity, t('Total Quantity')], [report.lowStockCount, t('Low Stock')]);
-    yield html`
-    <div class="il-sheet">
+    const bar = html`
         <div class="il-rep-bar no-print">
             <input type="search" id="f-stock-q" aria-label="${t('Search')}" class="form-control" placeholder="${t('Search name, SKU, location...')}">
             <select id="f-stock-type" aria-label="${t('Type')}" class="form-select">
@@ -53,33 +54,11 @@ export function* stockTab(ctx: PageContext, report: StockReport, today: string, 
                 <option value="Reusable">${t('Reusable')}</option>
                 <option value="Consumable">${t('Consumable')}</option>${kitOption(ctx, report.rows.values().map((r) => r.item))}
             </select>
-            <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="f-stock-low">
-                <label class="form-check-label" for="f-stock-low">${t('Low Stock Only')}</label>
-            </div>
+            ${tick('f-stock-low', t('Low Stock Only'))}
             <span id="f-stock-count"></span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-sm mb-0" id="stock-table">
-                <thead class="table-light">
-                    <tr>
-                        <th>${t('Name')}</th>
-                        <th class="d-none d-md-table-cell">${t('Type')}</th>
-                        <th class="d-none d-lg-table-cell">${t('SKU')}</th>
-                        <th class="d-none d-md-table-cell">${t('Location')}</th>
-                        <th class="text-end d-none d-lg-table-cell">${t('Qty')}</th>
-                        <th class="text-end">${t('Available')}</th>
-                        <th class="text-end d-none d-lg-table-cell">${t('Checked Out')}</th>
-                        <th class="text-end d-none d-lg-table-cell">${t('Lost')}</th>
-                        <th class="d-none d-md-table-cell">${t('Expiry')}</th>
-                        <th>${t('Status')}</th>
-                    </tr>
-                </thead>
-                <tbody id="stock-tbody">`;
-    yield* report.rows.values().map((r) => row(ctx, r, today, held));
-    yield html`
-                </tbody>
-            </table>
-        </div>${pager(ctx, PAGERS.stock)}
-    </div>`;
+        </div>`;
+    yield* tableSheet([
+        [t('Name')], [t('Type'), FROM_MD], [t('SKU'), FROM_LG], [t('Location'), FROM_MD], [t('Qty'), `${NUMBER} ${FROM_LG}`], [t('Available'), NUMBER],
+        [t('Checked Out'), `${NUMBER} ${FROM_LG}`], [t('Lost'), `${NUMBER} ${FROM_LG}`], [t('Expiry'), FROM_MD], [t('Status')],
+    ], report.rows.values().map((r) => row(ctx, r, today, held)), { id: 'stock-table', rows: 'stock-tbody', bar, foot: pager(ctx, PAGERS.stock) });
 }

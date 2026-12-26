@@ -1,6 +1,7 @@
 // The hand-written part of the module's screen in the settings: a new endpoint with its events, and the table of the endpoints,
 // which js/settings-webhooks.js fills from /api/webhooks.
 import { html, join, type Html } from '../../pages/html.ts';
+import { input } from '../../pages/parts.ts';
 import { listSheet, sheet } from '../../pages/sheet.ts';
 import type { ModuleMap } from '../registry.ts';
 import type { View } from '../settings/types.ts';
@@ -17,7 +18,7 @@ export function webhooksPanel(v: View): Html {
     return html`${sheet(t('Add endpoint'), html`
             <div class="il-form">
                 <label for="wh-url">${t('Payload URL')}</label>
-                <input type="url" id="wh-url" class="form-control" placeholder="https://example.com/hook" />
+                ${input('wh-url', 'url', { placeholder: 'https://example.com/hook' })}
                 <label for="wh-secret">${t('Shared secret')} <small>${t('(optional, for HMAC signature)')}</small></label>
                 <input type="text" id="wh-secret" class="form-control" placeholder="${t('Leave blank for unsigned')}" />
                 <span class="il-set-label" id="wh-events-label">${t('Events')}</span>
