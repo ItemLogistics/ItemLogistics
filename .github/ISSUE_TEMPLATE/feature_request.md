@@ -1,20 +1,17 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
-title: ''
-labels: enhancement, Triage
-assignees: JTCozart
-
+about: Something ItemLogistics should be able to do
+labels: [enhancement, Triage]
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+**What you want to get done**
+<!-- The work behind it: who does it, how often, and with how many items. -->
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+**How you do it today**
+<!-- In ItemLogistics, on paper or in a spreadsheet, and where that takes too long or goes wrong. -->
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+
+**What would help**
+<!-- As far as you have an idea already: the page it belongs to, what it shows, what it asks for. -->
+

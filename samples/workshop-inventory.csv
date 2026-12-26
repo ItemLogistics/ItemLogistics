@@ -1,0 +1,37 @@
+Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags,SerialNumbers
+Reusable,Cordless Drill 18 V,4,2,WS-1001,Tool Wall,Power Tools,,"Drill driver with two gears, comes with a charger",,cordless;loan,CD18-0411;CD18-0412;CD18-0413;CD18-0414
+Reusable,Impact Driver 18 V,2,1,WS-1002,Tool Wall,Power Tools,,Takes the batteries of the cordless drill,,cordless;loan,ID18-0207;ID18-0208
+Reusable,Battery 18 V 4 Ah,8,4,WS-1003,Charging Shelf,Power Tools,,Fits every cordless tool on the wall,Do not charge a battery with a damaged case,cordless,
+Reusable,Angle Grinder 125 mm,2,1,WS-1004,Tool Wall,Power Tools,,With a side handle and a guard,Wear eye and ear protection,loan,AG125-31;AG125-32
+Reusable,Jigsaw,1,0,WS-1005,Cabinet 2,Power Tools,,"Case with three sets of blades: wood, metal, plastic",,loan,
+Reusable,Heat Gun,2,1,WS-1006,Cabinet 2,Power Tools,,Two stages up to 600 degrees Celsius,Let it cool down before you put it away,,
+Reusable,Table Saw,1,0,WS-1007,Machine Room,Machines,,"Saw blade 250 mm, cuts up to 80 mm deep",Only after instruction by the workshop lead,instruction,TS250-7718
+Reusable,Bench Drill,1,0,WS-1008,Machine Room,Machines,,Chuck for drills from 1 to 16 mm,Only after instruction by the workshop lead,instruction,BD16-2290
+Reusable,Workshop Vacuum,2,1,WS-1009,Machine Room,Machines,,Switches on with the tool that is plugged into it,,loan,
+Reusable,Digital Caliper 150 mm,5,2,WS-2001,Drawer A1,Measuring,,Reads to a hundredth of a millimetre,,calibrated,CAL-151;CAL-152;CAL-153;CAL-154;CAL-155
+Reusable,Torque Wrench 1/2 inch,2,1,WS-2002,Drawer A1,Measuring,,"Square drive of 1/2"", from 20 to 200 Nm",Set it back to 20 Nm after use,calibrated;loan,TW-0912;TW-0913
+Reusable,Spirit Level 60 cm,3,1,WS-2003,Tool Wall,Measuring,,Aluminium with two vials,,,
+Reusable,Tape Measure 5 m,10,4,WS-2004,Drawer A2,Measuring,,,,loan,
+Reusable,Multimeter,3,1,WS-2005,Drawer A3,Measuring,,Test leads are in the case,Check the test leads before you measure mains voltage,calibrated;electric,MM-501;MM-502;MM-503
+Reusable,Combination Spanner Set 8-22 mm,3,1,WS-3001,Tool Wall,Hand Tools,,Twelve spanners on a holder,,loan,
+Reusable,Screwdriver Set,6,2,WS-3002,Tool Wall,Hand Tools,,Slotted and cross head in six sizes,,loan,
+Reusable,Claw Hammer 500 g,4,2,WS-3003,Tool Wall,Hand Tools,,,,,
+Reusable,Bar Clamp 600 mm,12,6,WS-3004,Clamp Rack,Hand Tools,,,,wood,
+Reusable,Crimping Tool,2,1,WS-3005,Drawer A3,Hand Tools,,For insulated terminals and wires from 0.5 to 6 sq mm,,electric,
+Reusable,Stepladder 5 Steps,2,1,WS-4001,Entrance,Safety,,Carries up to 150 kg,Look at the feet and the hinges before you climb,loan;yearly check,SL5-01;SL5-02
+Reusable,Ear Defenders,8,4,WS-4002,Entrance,Safety,,,,,
+Consumable,Safety Glasses,30,10,WS-4003,Entrance,Safety,,"Clear, may be worn over glasses",,,
+Consumable,Nitrile Gloves Size L,400,100,WS-4004,Entrance,Safety,2029-05-31,Four boxes of 100,,,
+Consumable,Dust Mask FFP2,60,20,WS-4005,Entrance,Safety,2028-11-30,Each one is packed by itself,,,
+Consumable,Plasters,120,40,WS-4006,First Aid Box,Safety,2030-03-31,Three widths in one box,Write what you take into the first aid book,,
+Consumable,Wood Screw 4 x 40 mm,1500,500,WS-5001,Bin B1,Fasteners,,Countersunk head with a star drive,,wood,
+Consumable,Hex Bolt M8 x 30,400,150,WS-5002,Bin B2,Fasteners,,Zinc-plated steel,,metal,
+Consumable,Hex Nut M8,600,200,WS-5003,Bin B2,Fasteners,,,,metal,
+Consumable,Wall Plug 8 mm,800,250,WS-5004,Bin B3,Fasteners,,For brick and concrete,,,
+Consumable,Cable Tie 200 mm,900,300,WS-5005,Bin B4,Electrical,,"Black, for indoors and outdoors",,electric,
+Consumable,Lever Connector 3-Way,250,80,WS-5006,Bin B4,Electrical,,,,electric,
+Consumable,Cutting Disc 125 mm,45,20,WS-6001,Drawer C1,Abrasives,2029-02-28,For steel up to 4 mm,Never use a disc after its date,metal,
+Consumable,"Sanding Sheet, Grit 120",140,50,WS-6002,Drawer C1,Abrasives,,For the orbital sander,,wood,
+Consumable,Wood Glue 750 g,9,4,WS-7001,Flammables Cabinet,Chemicals,2028-06-30,Dries clear and holds in damp rooms,,wood,
+Consumable,Brake Cleaner 500 ml,14,6,WS-7002,Flammables Cabinet,Chemicals,2031-01-31,"Label it ""workshop only"": it is not sold on",Highly flammable. Open a window first,metal,
+Consumable,Machine Oil 1 l,5,2,WS-7003,Flammables Cabinet,Chemicals,2030-09-30,For the guides of the bench drill,Oily rags go into the metal bin,metal,

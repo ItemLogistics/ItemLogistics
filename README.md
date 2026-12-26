@@ -50,7 +50,7 @@ The pictures show made-up demo data.
 - Barcode scanning with the camera (UPC, EAN, Code 128, Code 39, QR, and Data Matrix where the browser reads it), a USB or Bluetooth scanner, or a typed SKU.
 - Scan several items in a row, then check them out, return or move them in one step.
 - Labels as barcodes or QR codes, on A4 sheets or a label printer (203 or 300 dpi), in the size you enter.
-- CSV import of items and clients (commas or semicolons), CSV export. A sample file: [samples/fallout-inventory.csv](samples/fallout-inventory.csv).
+- CSV import of items and clients (commas or semicolons), CSV export. A sample file: [samples/workshop-inventory.csv](samples/workshop-inventory.csv).
 - Reports: stock levels, checked out, lost items, take inventory, reconciliation, expiry, barcode sheet, activity log.
 
 **People and devices**

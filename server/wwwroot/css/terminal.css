@@ -2,25 +2,27 @@
    other pages (site.css, ui.css), its stock bar is that of the item window (item.css). What the scripts of the Terminal
    write has Bootstrap's classes: how that looks here is at the end. ─── */
 
-/* Touch-first sizing: everything here is built for a finger on a tablet. */
-html, body { height: 100%; }
-body { overflow-x: hidden; }
-#term-app { max-width: 720px; margin: 0 auto; padding: 1rem; }
-.term-input { font-size: 1.4rem; padding: .75rem 1rem; height: auto; }
-.term-btn { min-height: 64px; font-size: 1.2rem; font-weight: 600; border-radius: 14px; padding: .5rem 1rem;
-            display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+/* ── Sizes: large enough for a finger on a tablet that hangs on a wall or lies on a desk ─── */
+body { overflow: hidden auto; }
+#term-app { max-width: 720px; margin-inline: auto; padding: 1rem; }
+.term-card { border-radius: 18px; }
+.term-btn, .term-stat { border-radius: 14px; }
+.term-stat { padding: .75rem .5rem; }
+.term-input { height: auto; padding: .75rem 1rem; font-size: 1.4rem; }
+.term-btn {
+    display: inline-flex; justify-content: center; align-items: center; gap: .4rem; min-height: 64px; padding: .5rem 1rem;
+    font-size: 1.2rem; font-weight: 600;
+}
+.term-btn-lg, .term-step-btn { min-height: 84px; }
+.term-btn-lg { font-size: 1.5rem; }
+.term-step-btn { min-width: 84px; font-size: 2rem; }
 /* Picker rows opt out of centering so their item text stays left-aligned. A long name, the stock and the place go on in the next line,
    or the page would be wider than a phone. */
 .term-btn.text-start { justify-content: flex-start; flex-wrap: wrap; column-gap: .75rem; overflow-wrap: anywhere; min-width: 0; }
 .term-btn.text-start > .badge { padding-inline: 0; }
-.term-btn-lg { min-height: 84px; font-size: 1.5rem; }
-.term-stat { border-radius: 14px; padding: .75rem .5rem; }
 .term-stat-value { font: 750 2rem/1 var(--il-font-head); font-feature-settings: "tnum"; }
 .term-stat-label { font-size: 13px; }
 .term-step-input { font: 750 2rem/1.5 var(--il-font-head); text-align: center; height: 84px; }
-.term-step-btn { min-width: 84px; min-height: 84px; font-size: 2rem; }
-.term-card { border-radius: 18px; }
-#term-scan-video { width: 100%; max-height: 320px; background: #000; border-radius: 14px; object-fit: cover; }
 /* Scanning several, the camera stays on: the newest row of the list and its status line stay in sight below it, also
    on a phone (360x640). The parts above it are closer together, the heading of the list is one line, a message takes
    the place of the hint, and on a low phone screen the picture is lower and shows the whole frame. The stop button is a small one in the corner of

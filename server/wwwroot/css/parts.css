@@ -1,21 +1,10 @@
-/* ── Barcode scanner viewport ────────────────────────────────────────────────
-   Shared by the scan modal, the inline SKU scanners (Inventory add / Edit), and
-   the Terminal. Matches the Terminal's look: the video flows naturally (no
-   JS-forced height), capped and rounded, letterboxed on black. */
-.scanner-viewport {
-    width: 100%;
-    background: #000;
-    border-radius: 14px;
-    overflow: hidden;
-}
-
-.scanner-viewport video {
-    display: block;
-    width: 100%;
-    max-height: 320px;
-    object-fit: cover;
-    background: #000;
-}
+/* ── The picture of the camera: in the scan window, at the field for a SKU and on the Terminal ───
+   As high as the camera gives it, up to 320px: then its upper and lower edge are cut off. */
+.scanner-viewport, .scanner-viewport video, #term-scan-video { width: 100%; background: #000; }
+.scanner-viewport, #term-scan-video { border-radius: 14px; }
+.scanner-viewport video, #term-scan-video { max-height: 320px; object-fit: cover; }
+.scanner-viewport { overflow: hidden; }
+.scanner-viewport video { display: block; }
 
 /* Scanning several, the camera stays on: the newest rows of the list stay in sight below it, also with a message above
    them on a low phone screen. There the picture is lower and shows the whole frame, so that what is read is seen; a low
@@ -31,25 +20,15 @@
 
 /* The stock number stands for a moment on red (it went down) or green (it went up). Not by "color" alone: a low stock has its
    own with !important, which no animation overrides */
-.stat-flash-up, .stat-flash-down { border-radius: 6px; }
-.stat-flash-up   { animation: stat-flash-up   .9s ease-out; }
-.stat-flash-down { animation: stat-flash-down .9s ease-out; }
-
-@keyframes stat-flash-up {
-    0%, 50% { background-color: var(--il-ok); -webkit-text-fill-color: var(--il-sheet); }
+.stat-flash-up, .stat-flash-down { --flash: var(--il-ok); border-radius: 6px; animation: stat-flash .9s ease-out; }
+.stat-flash-down { --flash: var(--il-bad); }
+@keyframes stat-flash {
+    0%, 50% { background-color: var(--flash); -webkit-text-fill-color: var(--il-sheet); }
 }
 
-@keyframes stat-flash-down {
-    0%, 50% { background-color: var(--il-bad); -webkit-text-fill-color: var(--il-sheet); }
-}
+/* The icon of a button turns while its data is fetched */
+.spin { display: inline-block; animation: turn .7s infinite linear; }
+@keyframes turn { to { transform: rotate(1turn); } }
 
-/* Spinning refresh icon (metadata explorer) */
-.spin { animation: icon-spin .7s linear infinite; display: inline-block; }
-@keyframes icon-spin { to { transform: rotate(360deg); } }
-
-/* ── Cards ───────────────────────────────────── */
-
-/* A sheet lies flat on the page: shadows are for open windows and lists */
+/* A card lies flat on the page: shadows are for open windows and lists */
 .card, .card.shadow-sm { box-shadow: none !important; }
-
-.min-vh-100 { min-height: 100vh; }

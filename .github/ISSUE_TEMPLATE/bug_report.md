@@ -1,38 +1,28 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-title: ''
-labels: bug, Triage
-assignees: JTCozart
-
+about: Something in ItemLogistics does not work as it should
+labels: [bug, Triage]
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**What happens**
+<!-- The message in its own words, if there is one. A picture helps; please cover names of clients on it. -->
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**How to get there**
+<!-- From the page you start on, one step per line: what you click, scan or type. -->
+1. 
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+**What should happen instead**
 
-**Desktop (please complete the following information):**
- - OS: [e.g. iOS]
- - Browser [e.g. chrome, safari]
- - Version [e.g. 22]
 
-**Smartphone (please complete the following information):**
- - Device: [e.g. iPhone6]
- - OS: [e.g. iOS8.1]
- - Browser [e.g. stock browser, safari]
- - Version [e.g. 22]
+**Where**
+- ItemLogistics (Settings > App Info shows the version):
+- Server (Debian or Ubuntu, and which release):
+- Browser and device (such as Firefox on a PC, Safari on an iPad):
 
-**Additional context**
-Add any other context about the problem here.
+<!-- Does the server refuse to start, or does an update fail? Then the last lines of the log are the most useful part.
+Take out passwords and keys before you paste them. On the server:
+sudo journalctl -u itemlogistics -n 50
+For an update that was started in the browser:
+sudo journalctl -u itemlogistics-update -n 50
+-->

@@ -1,41 +1,26 @@
-/* ── Reports / Print ────────────────────────���────────────────────────────── */
+/* ── The reports on paper, and the cards of the barcodes ─── */
 
 .print-title { font-size: 1.1rem; font-weight: 700; margin-bottom: .5rem; display: none; }
 
-/* Take inventory fill-in boxes */
-.print-input-box {
-    border-bottom: 1px solid var(--il-edge);
-    min-height: 20px;
-    width: 80px;
-}
+/* "Take inventory": the two lines to write on, one for the number counted and one for a note */
+.print-input-box { width: 80px; min-height: 20px; border-bottom: 1px solid var(--il-edge); }
 .print-input-box.wide { width: 100%; min-width: 100px; }
 
-/* Barcode grid */
-.barcode-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-}
-
+/* The barcodes: how many cards stand beside each other. A long code without gaps would make its column wider and the bars in
+   the others too thin */
+.barcode-grid { --cards: 3; display: grid; grid-template-columns: repeat(var(--cards), 1fr); gap: 12px; }
 @media (max-width: 768px) {
-    .barcode-grid { grid-template-columns: repeat(2, 1fr); }
+    .barcode-grid { --cards: 2; }
 }
-
 .barcode-card {
-    border: 1px solid var(--il-line);
-    border-radius: 6px;
-    padding: 10px;
-    text-align: center;
-    background: var(--il-sheet);
+    position: relative; padding: 10px; border: 1px solid var(--il-line); border-radius: var(--bs-border-radius);
+    background: var(--il-sheet); text-align: center; overflow-wrap: anywhere; cursor: pointer;
 }
-
 /* Room for the box to tick in the corner */
 .barcode-name     { font-weight: 700; font-size: 13px; margin-bottom: 2px; padding: 0 18px; }
 .barcode-location { font-size: 12.5px; color: var(--il-mute); margin-bottom: 4px; }
-.barcode-svg      { max-width: 100%; height: auto; display: block; margin: 4px auto; }
+.barcode-svg      { display: block; height: auto; max-width: 100%; margin: 4px auto; }
 .barcode-sku      { font-size: 12.5px; color: var(--il-mute); font-family: monospace; margin-top: 2px; }
-/* A long code without gaps would make its column wider and the bars in the others too thin */
-.barcode-card     { position: relative; cursor: pointer; overflow-wrap: anywhere; }
 .barcode-card.ticked { border-color: var(--il-accent); box-shadow: 0 0 0 1px var(--il-accent); }
 .barcode-tick     { position: absolute; top: 6px; left: 8px; margin: 0; }
 .barcode-picture svg { background: #fff; }
@@ -48,7 +33,7 @@
 .print-label {
     box-sizing: border-box; overflow: hidden; background: #fff; color: #000; line-height: 1.2; text-align: center;
     font-family: var(--bs-font-sans-serif); /* that of the computer, as the texts are cut to the label with it */
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    display: flex; flex-flow: column; justify-content: center; align-items: center;
 }
 .print-label > *  { flex: none; max-width: 100%; }
 .print-label svg  { display: block; max-width: none; }
@@ -74,7 +59,7 @@
     :root, [data-bs-theme] { --il-ground: #fff; --il-sunk: #fff; --il-pick: #fff; }
     .no-print, #topnav, #phone-bar, #content-wrapper > footer, #toast-container,
     .modal, .modal-backdrop { display: none !important; }
-    .print-title        { display: block !important; }
+    .print-title        { display: block; }
     /* Fixed height, scrolling and flex boxes would cut the report off after one page */
     html, body, #app-wrapper, #content-wrapper, .page-layout {
         display: block !important;
@@ -114,7 +99,7 @@
     th[class*="-table-cell"], td[class*="-table-cell"] { display: table-cell !important; }
     tr, .barcode-card   { break-inside: avoid; }
     .card-header, h5, h6, .h5, .job-card .card-body > .d-flex { break-after: avoid; }
-    .barcode-grid       { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .barcode-grid       { --cards: 4; gap: 8px; }
     .barcode-grid.has-ticked .barcode-card { display: none !important; }
     .barcode-grid.has-ticked .barcode-card.ticked { display: block !important; border-color: var(--il-line); box-shadow: none; }
     body.print-labels > *:not(#label-print) { display: none !important; }
