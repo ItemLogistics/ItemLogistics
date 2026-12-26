@@ -1,8 +1,6 @@
 // POST /Auth/Logout (#65 step 5). The front has checked the request's CSRF token (front/token.ts).
 //
-// It ends every sign-in the browser's cookies map to: inv_session, and the session derived from an old
-// .AspNetCore.Cookies sign-in (possibly in chunks), so a sign-out also ends a sign-in a release with .NET made from it. It
-// always deletes inv_session, the old cookie and every chunk of it the request carried, and redirects to the login
+// It ends the sign-in of the browser's cookie inv_session, always deletes that cookie, and redirects to the login
 // page exactly as the Razor page did: RedirectToPage("/Auth/Login", new { returnUrl }) for a local returnUrl
 // (Url.IsLocalUrl), else RedirectToPage("/Auth/Login"), with the no-cache headers the cookie handler's sign-out added.
 // Without a database, or when the database stayed locked for the 2 s a write waits, it answers 503 and touches no
@@ -15,9 +13,9 @@ import { decodeQueryPart, queryValues } from '../lib/aspnet-query.ts';
 import { empty } from '../lib/answers.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { urlEncode } from '../lib/url-encode.ts';
-import { deletion, OLD_COOKIE, oldCookieNames, oldCookieValue, parseCookies, SESSION_COOKIE, sessionValue } from './cookies.ts';
+import { deletion, parseCookies, SESSION_COOKIE, sessionValue } from './cookies.ts';
 import { isLocalUrl } from './local-url.ts';
-import { bridgeToken, isToken } from './rules.ts';
+import { isToken } from './rules.ts';
 import { isBusy, type Ended, type Log, type SessionStore } from './store.ts';
 
 export const LOGOUT_PATH = '/Auth/Logout';
@@ -125,19 +123,14 @@ async function returnUrlOf(c: Context): Promise<string | undefined> {
     return fromForm.length > 0 ? fromForm[0] : queryValues(c.req.url, 'returnUrl')[0];
 }
 
-/** The tokens the cookies of a request map to: a well-formed inv_session and the derived one of an old cookie. */
+/** The token of the sign-in a request carries: its inv_session, or none when that is missing or no token. */
 export function candidateTokens(cookieHeader: string | undefined): string[] {
-    const cookies = parseCookies(cookieHeader);
-    const tokens = new Set<string>();
-    const session = sessionValue(cookies);
-    if (isToken(session)) tokens.add(session);
-    const old = oldCookieValue(cookies);
-    if (old !== undefined && old !== '') tokens.add(bridgeToken(old));
-    return [...tokens];
+    const session = sessionValue(parseCookies(cookieHeader));
+    return isToken(session) ? [session] : [];
 }
 
 /**
- * The account behind a request, from its cookies: the first of candidateTokens the session service knows, else null. The
+ * The account behind a request, from its cookie inv_session if the session service knows it, else null. The
  * check refuses an ended sign-in, a suspended account and one made anew under an old id. For the routes that depend on
  * who asks, not only on the role (the mail settings of a provider-hosted site, #12).
  */
@@ -155,10 +148,9 @@ const ENTRY_MS = 2_000;
 export function registerLogout(app: Hono, store: SessionStore | null, db: DbAccess | null, log: Log): void {
     app.post(LOGOUT_PATH, async (c) => {
         if (store === null) return empty(c, 503);
-        const cookieHeader = c.req.header('Cookie');
         let ended: readonly Ended[];
         try {
-            ended = store.end(candidateTokens(cookieHeader));
+            ended = store.end(candidateTokens(c.req.header('Cookie')));
         } catch (error) {
             if (!isBusy(error)) throw error;
             log('warn', 'the database is busy: the sign-out answers 503', { event: 'sessions-busy', path: c.req.path });
@@ -172,11 +164,10 @@ export function registerLogout(app: Hono, store: SessionStore | null, db: DbAcce
             'Cache-Control': 'no-cache,no-store',
             Pragma: 'no-cache',
             Expires: 'Thu, 01 Jan 1970 00:00:00 GMT',
+            'Set-Cookie': deletion(SESSION_COOKIE),
             Location: isLocalUrl(returnUrl) ? `${LOGIN_PATH}?returnUrl=${urlEncode(returnUrl)}` : LOGIN_PATH,
             'Content-Length': '0',
         });
-        const names = new Set([SESSION_COOKIE, OLD_COOKIE, ...oldCookieNames(parseCookies(cookieHeader))]);
-        for (const name of names) headers.append('Set-Cookie', deletion(name));
         return new Response(null, { status: 302, headers });
     });
 }

@@ -163,9 +163,8 @@ test('POST success: one transaction with the session, LastLoginAt, the activity 
     assert.deepEqual([res.status, res.headers.get('content-type'), await res.text()], [200, 'application/json; charset=utf-8', '{"redirect":"~/Reports"}']);
     const cookies = res.headers.getSetCookie();
     assert.match(cookies[0]!, /^inv_session=[A-Za-z0-9_-]{43}; expires=[^;]+; path=\/; secure; samesite=lax; httponly$/);
-    assert.deepEqual(cookies.slice(1, 3), ['.AspNetCore.Cookies=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/',
-        '.AspNetCore.CookiesC1=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/']);
-    assert.match(cookies[3]!, /^inv_known=\d+\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}; max-age=15552000; path=\/Auth; secure; samesite=lax; httponly$/);
+    assert.equal(cookies.length, 2, 'a .NET cookie is ignored');
+    assert.match(cookies[1]!, /^inv_known=\d+\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}; max-age=15552000; path=\/Auth; secure; samesite=lax; httponly$/);
     assert.equal(sessions(file).length, 1);
     assert.equal(sessions(file)[0]!.Persistent, 1);
     assert.deepEqual(rows(file, "SELECT LastLoginAt FROM Users WHERE Username = 'alex'"), [{ LastLoginAt: '2026-12-15 12:00:00' }]);

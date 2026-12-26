@@ -1,11 +1,11 @@
 // The rules of a sign-in kept in the database (src/signin/rules.ts) on the cases of tests/fixtures/signin-rules.json:
-// the rules of an old cookie restated for rows of Sessions, the windows of the browser test rv-regression-age, the canonical
+// the rules for rows of Sessions, the windows of the browser test rv-regression-age, the canonical
 // form of Users.CreatedAt, and fixed vectors of the derived values.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-    bridgeToken, canonDate, counts, csrfToken, isToken, lifeMs, newToken, renewDue, RENEW_SESSION_MS, RENEW_STAY_MS, SESSION_MS,
+    canonDate, counts, csrfToken, isToken, lifeMs, newToken, renewDue, RENEW_SESSION_MS, RENEW_STAY_MS, SESSION_MS,
     sessionId, STAY_COOKIE_MS, STAY_MS, type SessionRow, type UserRow,
 } from '../src/signin/rules.ts';
 
@@ -26,7 +26,6 @@ interface Fixture {
     canonDate: { text: string; canon: string; case: string }[];
     derive: {
         tokens: { token: string; sessionId: string; csrf: string }[];
-        bridge: { oldCookie: string; token: string }[];
         notTokens: unknown[];
     };
 }
@@ -84,14 +83,6 @@ test('the row id and the CSRF token are derived from the token (fixed vectors)',
         assert.equal(csrfToken(v.token), v.csrf);
         assert.match(csrfToken(v.token), /^[A-Za-z0-9_-]{43}$/);
     }
-});
-
-test('the token of an old cookie is derived from its whole value (fixed vectors)', () => {
-    for (const v of fixture.derive.bridge) {
-        assert.equal(bridgeToken(v.oldCookie), v.token);
-        assert.equal(isToken(v.token), true);
-    }
-    assert.notEqual(bridgeToken('a'), bridgeToken('a '));
 });
 
 test('only 43 base64url characters are a token', () => {

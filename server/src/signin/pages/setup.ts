@@ -28,7 +28,7 @@ import { pageContext, requestShell, type PageContext, type PageDeps } from '../.
 import { markPage } from '../../pages/error-page.ts';
 import { tokenHeaders } from '../../pages/headers.ts';
 import { pageResponse } from '../../pages/html.ts';
-import { deletion, oldCookieNames, parseCookies, sessionCookie } from '../cookies.ts';
+import { sessionCookie } from '../cookies.ts';
 import { mask, requestRaw } from '../csrf.ts';
 import { bindInput } from '../form.ts';
 import { NoTurn } from '../hash-turns.ts';
@@ -36,7 +36,7 @@ import { candidateTokens, readForm } from '../logout.ts';
 import { newStamp } from '../reset-tokens.ts';
 import { isBlank, ROLES, trimNet } from '../rules.ts';
 import { isBusy, startIn, type Log, type SessionStore } from '../store.ts';
-import { OLD_COOKIES, type SignInParts } from './login.ts';
+import type { SignInParts } from './login.ts';
 import { setupPage, type FieldView, type SetupView } from './views.ts';
 
 export const SETUP_PATH = '/Auth/Setup';
@@ -170,10 +170,7 @@ export function registerSetupPage(app: Hono, deps: PageDeps, sessions: SessionSt
             return notNow();
         }
         if (token === null) return home(c);
-        for (const line of [
-            sessionCookie(token, false, shell.https, sessions.now()),
-            ...oldCookieNames(parseCookies(cookieHeader)).slice(0, OLD_COOKIES).map(deletion),
-        ]) c.header('Set-Cookie', line, { append: true });
+        c.header('Set-Cookie', sessionCookie(token, false, shell.https, sessions.now()), { append: true });
         return empty(c, 302, { Location: '/' });
     });
 }

@@ -44,17 +44,6 @@ export function sessions(file: string, where = '1 = 1'): SessionRow[] {
     }
 }
 
-/** The NodeState facts of the sign-ins: without the marks of the notifications (notify.*, m0004, also in current.sql; mail.*). */
-export function nodeState(file: string): Record<string, string> {
-    const db = open(file);
-    try {
-        const rows = db.prepare("SELECT Key, Value FROM NodeState WHERE Key NOT LIKE 'notify.%' AND Key NOT LIKE 'mail.%'").all() as { Key: string; Value: string }[];
-        return Object.fromEntries(rows.map((r) => [r.Key, r.Value]));
-    } finally {
-        db.close();
-    }
-}
-
 /** A database file of this release with the three accounts; WAL as the server keeps it. */
 export function signinDb(t: { after(fn: () => void): void }, options: { wal?: boolean; sessions?: boolean } = {}): string {
     const file = join(tempFolder(t), 'inventory.db');
