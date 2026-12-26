@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import { X509Certificate } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
+import { openDb } from './any-db.ts';
 import { certServer, DAY, settingsOf, type CertServer } from './cert-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 import { workFolder } from './update-helpers.ts';
@@ -35,7 +35,7 @@ async function dueSoon(): Promise<{ s: CertServer; due: Date; issued: () => stri
 }
 /** Sets a setting of the app, as its Settings page does. */
 function choose(s: CertServer, key: string, value: string): void {
-    const db = new DatabaseSync(dataFile(s, 'inventory.db'));
+    const db = openDb(dataFile(s, 'inventory.db'));
     db.prepare("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-12-18 00:00:00') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value").run(key, value);
     db.close();
 }

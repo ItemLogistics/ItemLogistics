@@ -1,15 +1,15 @@
 // Helpers of the report tests (reports-*.test.ts, activity-log.test.ts, #65 step 9): a database file of this release
 // (current.sql, the file the migrator's tests compare with) and rows in it as EF writes them.
 import { dbAccess } from '../src/lib/db-access.ts';
-import type { Db } from '../src/db/db.ts';
-import { asSqlite, efDate, insert, int } from '../src/db/sqlite.ts';
+import { efDate, insert, int, type Db } from '../src/db/db.ts';
 import { pageTexts, type PageTexts } from '../src/pages/texts.ts';
+import { execute, type At } from './any-db.ts';
 import { open, signinDb } from './signin-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 export type Values = Readonly<Record<string, string | number | null>>;
 export interface Seed {
-    readonly file: string;
+    readonly file: At;
     /** Adds a row with the table's defaults; its Id. */
     add(table: keyof typeof DEFAULTS, row: Values): number;
     /** Many rows in one transaction. */
@@ -68,11 +68,11 @@ export function reportDb(t: { after(fn: () => void): void }): Seed {
         file,
         add: (table, row) => within((db) => add(db, table, row)),
         addAll: (table, rows) => within((db) => {
-            asSqlite(db).exec('BEGIN');
+            execute(db, 'BEGIN');
             for (const row of rows) add(db, table, row);
-            asSqlite(db).exec('COMMIT');
+            execute(db, 'COMMIT');
         }),
-        run: (sql) => within((db) => asSqlite(db).exec(sql)),
+        run: (sql) => within((db) => execute(db, sql)),
         read: (body) => dbAccess(file).readPaged(async (db) => body(db)),
     };
 }

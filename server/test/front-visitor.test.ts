@@ -9,6 +9,7 @@ import {
 } from '../src/front/visitor.ts';
 import { decodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { ROLES } from '../src/signin/rules.ts';
+import { execute } from './any-db.ts';
 import { call, cookieOf, NOBODY, OTHER_METHOD, parts, route, seen, signedInAs, signIn, TABLES, UNKNOWN, type CallOptions } from './front-call-helpers.ts';
 import { texts } from './pages-helpers.ts';
 import { ALEX, holdLock, KIM, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
@@ -161,7 +162,7 @@ test('a locked database: 503 where a sign-in is needed, the sign-in and its cook
     const before = sessions(file);
     const p = parts(file);
     const holder = open(file);
-    holder.exec('BEGIN EXCLUSIVE');
+    execute(holder, 'BEGIN EXCLUSIVE');
     try {
         const asker = call({ match: route('GET /Account'), headers: cookieOf(token), language: 'de' });
         const answer = (await checkVisitor(asker, p))!;
@@ -172,7 +173,7 @@ test('a locked database: 503 where a sign-in is needed, the sign-in and its cook
         assert.deepEqual(p.lines.map((l) => [l.level, l.fields['event']]), [['warn', 'sign-in-not-checked']]);
         assert.ok(!JSON.stringify(p.lines).includes(token));
     } finally {
-        holder.exec('ROLLBACK');
+        execute(holder, 'ROLLBACK');
         holder.close();
     }
     assert.deepEqual(sessions(file), before);

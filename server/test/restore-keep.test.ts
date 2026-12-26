@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { OWN_TABLE } from '../src/audit/things.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { setValue } from '../src/lib/settings.ts';
+import { fileOf } from './any-db.ts';
 import { lines, OTHER_SERVER, recording } from './audit-restore-helpers.ts';
 import { change, damageTable, site, value } from './restore-helpers.ts';
 import { ALEX, rows, sql } from './stock-helpers.ts';
@@ -13,10 +14,10 @@ test('a new item, client, account, tag and location after a restore get new numb
     const s = await recording(t);
     const upload = s.backup();
     const add = async (n: number): Promise<number[]> => [s.consumable(`I${n}`, 1), await s.client(`C${n}`), await s.account(`a${n}`),
-        ...['Tags', 'Locations'].map((table) => { sql(s.live, `INSERT INTO ${table} (Name) VALUES (?)`, `N${n}`); return Number(value(s.live, `SELECT max(Id) FROM ${table}`)); })];
+        ...['Tags', 'Locations'].map((table) => { sql(s.live, `INSERT INTO ${table} (Name) VALUES (?)`, `N${n}`); return Number(value(fileOf(s.live), `SELECT max(Id) FROM ${table}`)); })];
     const given = await add(1);
     assert.equal(await s.restore(upload), null);
-    assert.equal(value(s.live, 'SELECT count(*) FROM Clients'), 0);
+    assert.equal(value(fileOf(s.live), 'SELECT count(*) FROM Clients'), 0);
     assert.deepEqual(await add(2), given.map((id) => id + 1));
 });
 
@@ -25,7 +26,7 @@ test('every counter of a thing goes on, and one that cannot be right does not st
     const counters = (): Record<string, unknown> => Object.fromEntries(rows(s.live, 'SELECT name, seq FROM sqlite_sequence').map((r) => [String(r['name']), r['seq']]));
     const set = (file: string, seq: (i: number) => number): void => change(file, tables.map((table, i) =>
         `DELETE FROM sqlite_sequence WHERE name = '${table}'; INSERT INTO sqlite_sequence (name, seq) VALUES ('${table}', ${seq(i)})`).join(';'));
-    set(s.live, (i) => 1000 + i);
+    set(fileOf(s.live), (i) => 1000 + i);
     assert.equal(await s.restore(s.again(upload)), null);
     const kept = counters();
     assert.deepEqual(tables.map((table) => kept[table]), tables.map((_, i) => 1000 + i));
@@ -45,17 +46,17 @@ test('the settings of this server stay the same things of its history, also one 
     const set = (key: string, to: string): Promise<void> => dbAccess(s.live, '1.0').write(ALEX, (db) => setValue(db, key, to));
     const about = (): unknown[] => lines(s.live).filter(({ type }) => type === 'AppSetting').slice(1).map(({ about: id, action }) => [id, action]);
     await set('https.port', '8443');
-    const id = Number(value(s.live, "SELECT Id FROM AppSettings WHERE Key = 'https.port'"));
+    const id = Number(value(fileOf(s.live), "SELECT Id FROM AppSettings WHERE Key = 'https.port'"));
     for (const file of [s.backup(), upload]) {
         assert.equal(await s.restore(file), null);
-        assert.equal(value(s.live, "SELECT Id FROM AppSettings WHERE Key = 'https.port' AND Value = '8443'"), id);
+        assert.equal(value(fileOf(s.live), "SELECT Id FROM AppSettings WHERE Key = 'https.port' AND Value = '8443'"), id);
     }
     await set('https.port', '9443');
     assert.deepEqual(about(), [[id, 'Created'], [id, 'Updated']]);
     // In other data the number is that of another setting
     const foreign = s.backup(`${OTHER_SERVER}; DELETE FROM AppSettings WHERE Key LIKE 'https.%'; INSERT INTO AppSettings (Id, Key, Value, UpdatedAt) VALUES (${id}, 'general.timezone', 'UTC', 'x')`);
     assert.equal(await s.restore(foreign), null);
-    assert.equal(value(s.live, `SELECT group_concat(Key || ' ' || Value || ' ' || (Id = ${id}), ', ' ORDER BY Key) FROM AppSettings WHERE Key LIKE 'https.%' OR Id = ${id}`), 'general.timezone UTC 1, https.port 9443 0');
+    assert.equal(value(fileOf(s.live), `SELECT group_concat(Key || ' ' || Value || ' ' || (Id = ${id}), ', ' ORDER BY Key) FROM AppSettings WHERE Key LIKE 'https.%' OR Id = ${id}`), 'general.timezone UTC 1, https.port 9443 0');
 });
 
 test('the keep time of a backup never counts, also when that of this server cannot be read or written', async (t) => {
@@ -65,24 +66,24 @@ test('the keep time of a backup never counts, also when that of this server cann
     // The settings in use are in the damaged part of the file
     for (const [here, left, lost] of [['', null, []], [put(KEEP, '5'), 'forever', ['how long the audit history is kept']]] as const) {
         const damaged = site(t);
-        change(damaged.live, here + put('https.port', '8443'));
+        change(fileOf(damaged.live), here + put('https.port', '8443'));
         const upload = damaged.backup(`DELETE FROM AppSettings WHERE Key = '${KEEP}'; ${put(KEEP, '1')}`);
-        damageTable(damaged.live, 'AppSettings');
+        damageTable(fileOf(damaged.live), 'AppSettings');
         assert.equal(await damaged.restore(upload), null);
-        assert.equal(value(damaged.live, TIME), left);
+        assert.equal(value(fileOf(damaged.live), TIME), left);
         assert.deepEqual(warned(damaged), [...lost, 'the settings of this server']);
     }
     // A file that was made so that no new setting finds an Id: what fails for the others does not bring its time back
     const s = site(t), last = '9223372036854775807';
-    change(s.live, put('https.port', '8443', '50'));
+    change(fileOf(s.live), put('https.port', '8443', '50'));
     const made = put('x.last', 'x', last) + put('x.taken', 'x', '50');
     assert.equal(await s.restore(s.backup(`DELETE FROM AppSettings WHERE Key = 'https.port'; ${put(KEEP, '1')} ${made}`)), null);
-    assert.equal(value(s.live, TIME), null);
+    assert.equal(value(fileOf(s.live), TIME), null);
     assert.deepEqual(warned(s), ['the settings of this server']);
     // Also when it is the time of this server that finds none: all entries stay
     const own = site(t);
-    change(own.live, put(KEEP, '5', '50'));
+    change(fileOf(own.live), put(KEEP, '5', '50'));
     assert.equal(await own.restore(own.backup(`DELETE FROM AppSettings WHERE Key = '${KEEP}'; ${made}`)), null);
-    assert.equal(value(own.live, TIME), null);
+    assert.equal(value(fileOf(own.live), TIME), null);
     assert.deepEqual(warned(own), ['how long the audit history is kept']);
 });

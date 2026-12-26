@@ -5,8 +5,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
+import { withImmediate } from '../src/db/db.ts';
 import { cleanUpBatch, fanOut, markOf, type Plan } from '../src/db/notify-queue.ts';
-import { openDb, withImmediate } from '../src/db/sqlite.ts';
+import { fileOf, openDb, type At } from './any-db.ts';
 import { notifyDb, NOW, rows } from './notify-helpers.ts';
 
 const TOTAL = 10_000;
@@ -15,9 +16,9 @@ const plan = (): Plan => ({ deliveries: [{ channel: 'webhook', target: '1', body
 // A writer: `count` notifications in transactions of 1 to 40 rows, each in BEGIN IMMEDIATE, as .NET's and the session
 // store's writes are.
 const WRITER = `
-    import { DatabaseSync } from 'node:sqlite';
-    const [file, count] = process.argv.slice(1);
-    const db = new DatabaseSync(file, { timeout: 30000 });
+    import { openDb } from ${JSON.stringify(new URL('./any-db.ts', import.meta.url).href)};
+    const [place, count] = process.argv.slice(1);
+    const db = openDb(JSON.parse(place), { timeoutMs: 30_000 });
     const insert = db.prepare("INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES ('event', 'x', '{}', 0)");
     for (let left = Number(count); left > 0;) {
         const n = Math.min(left, 1 + Math.floor(Math.random() * 40));
@@ -28,8 +29,8 @@ const WRITER = `
     }
     db.close();`;
 
-function writer(file: string, count: number): Promise<number | null> {
-    const child = spawn(process.execPath, ['--input-type=module', '-e', WRITER, file, String(count)], { stdio: 'inherit' });
+function writer(file: At, count: number): Promise<number | null> {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', WRITER, JSON.stringify(file), String(count)], { stdio: 'inherit' });
     return new Promise((resolve) => child.on('exit', (code) => resolve(code)));
 }
 

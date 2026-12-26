@@ -1,11 +1,11 @@
 // Reports > Checked Out with parts in machines (#11): the choice "Installed" while something is, the line with the way to it, the
 // page of what is installed with its print and file, and the other lists of what is open. The rows themselves are in reports-checkouts.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
+import { onPrepare } from './any-db.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { reportDb, reusable, type Seed } from './report-helpers.ts';
 
@@ -119,10 +119,11 @@ test('what is installed: a machine in another one, the job, "-" when nothing say
 test('a page reads the machines and what is in them once, also for a client', async (t) => {
     const { get, install } = seeded(t);
     install();
-    const prepare = t.mock.method(DatabaseSync.prototype, 'prepare');
-    const reads = (part: string): number => prepare.mock.calls.filter((call) => call.arguments[0].includes(part)).length;
+    const prepared: string[] = [];
+    t.after(onPrepare((sql) => void prepared.push(sql)));
+    const reads = (part: string): number => prepared.filter((sql) => sql.includes(part)).length;
     for (const show of ['Out', 'Installed', 'All']) {
-        prepare.mock.resetCalls();
+        prepared.length = 0;
         await get(`?tab=checkout&show=${show}&client=${ANNA}`);
         assert.deepEqual([reads('(SELECT "InstalledInUnitId" FROM "CheckoutRecords" WHERE "InstalledInUnitId" IS NOT NULL /* any order */)'), reads('AND ("i"."CheckedInAt" IS NULL OR "i"."IsLost" <> 0)')], [1, 1], show);
     }

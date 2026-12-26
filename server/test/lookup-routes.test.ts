@@ -3,8 +3,8 @@
 // delete, and the clear of the saved lookups, in English and German, as the .NET handlers answered them (the records of
 // tests/contract/expected hold the answers .NET gave) with the changes of brief 9.2 and 9.5.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { openDb, type At } from './any-db.ts';
 import { addItem, answer, JSON_TYPE, rows, setting, sql, stepApp } from './step7-helpers.ts';
 import { clockedApp, ended, FOOD, lookupApp, SECOND, UPC, writeDeadlines, type Reply } from './lookup-helpers.ts';
 import { LIMIT, reached } from './outbound-clock.ts';
@@ -17,7 +17,7 @@ const ROUTES: [string, 'GET' | 'POST', string[]][] = [
     ['/api/metadata/1/delete', 'POST', ['Admin', 'Manager']],
     ['/api/lookup/cache/clear', 'POST', ['Admin']],
 ];
-const old = (file: string, barcode: string, source = 'upcitemdb') =>
+const old = (file: At, barcode: string, source = 'upcitemdb') =>
     sql(file, "INSERT INTO ProductMetadata (Barcode, Source, Name, FetchedAt) VALUES (?, ?, 'Old', '2026-01-02 03:04:05.1234567')", barcode, source);
 
 test('every route needs the key and one of its roles; without a database or the lookups 503', async (t) => {
@@ -142,7 +142,7 @@ test('the writes get what is left of 12 s: a source that answers late and a held
     const app = await clockedApp(t, { upcitemdb: async (): Promise<Reply> => (await released, [200, UPC()]) }, deadlines.wrap);
     old(app.file, '4000000000031');
     // Another connection holds the write lock the whole time
-    const lock = new DatabaseSync(app.file);
+    const lock = openDb(app.file);
     lock.prepare('BEGIN IMMEDIATE').run();
     t.after(() => {
         if (lock.isTransaction) lock.prepare('ROLLBACK').run();

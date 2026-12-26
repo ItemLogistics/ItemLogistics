@@ -15,6 +15,7 @@ import { MODULES } from '../src/modules/registry.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { contractRows, readSources } from '../src/routes/contract-list.ts';
 import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
+import type { At } from './any-db.ts';
 import { HANDLER_MODULES } from './module-matrix-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { setting, sql } from './notify-helpers.ts';
@@ -50,7 +51,7 @@ const ALWAYS: Readonly<Record<string, string>> = {
 /** A path for a pattern; none of the numbers is an id of the database. */
 const pathOf = (pattern: string, value = '999'): string => pattern.replace(/\{\w+:int\}/g, value);
 
-function server(t: { after(fn: () => void): void }, file: string | null = signinDb(t)) {
+function server(t: { after(fn: () => void): void }, file: At | null = signinDb(t)) {
     const app = createApp(KEY, texts, () => {}, { assets, db: file === null ? null : dbAccess(file) });
     // Each sends a body its route refuses, so that nothing is written; `read` tells whether anybody read it
     const ask = async (route: RouteEntry, query: string, role: string | null, method: string = route.method) => {

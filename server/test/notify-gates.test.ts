@@ -7,6 +7,7 @@ import { TARGETS } from '../src/db/notify-queue.ts';
 import {
     CLEANUP_BATCH, CLEANUP_BATCHES, DROP_BATCH, EXPIRE_BATCH, FAN_OUT_BATCH, MAX_PAYLOAD_CHARS, OPEN_CAP, RESULTS_KEPT,
 } from '../src/notify/rules.ts';
+import type { At } from './any-db.ts';
 import { freePort } from './helpers.ts';
 import {
     addEndpoint, deliveries, fact, harness, type Harness, MINUTE, notify, notifyDb, NOW, ntfyOn, receiver, rows, setting, sql,
@@ -14,13 +15,13 @@ import {
 
 const HOUR = 60 * MINUTE;
 const MARK = 'notify.expanded-to';
-const event = (file: string, name = 'item.checkout'): number => notify(file, 'event', name, { item: { id: 1 } });
-const channels = (file: string): unknown[] => deliveries(file).map((d) => [d['Channel'], d['Target']]);
+const event = (file: At, name = 'item.checkout'): number => notify(file, 'event', name, { item: { id: 1 } });
+const channels = (file: At): unknown[] => deliveries(file).map((d) => [d['Channel'], d['Target']]);
 const dropped = (h: Harness): [unknown, unknown][] =>
     h.lines.filter((l) => l.msg === 'notify-dropped').map((l): [unknown, unknown] => [l['reason'], l['count']]).sort();
 
 // A delivery written directly, the mark past every notification, so the sender only claims.
-function delivery(file: string, row: Record<string, string | number | null>): void {
+function delivery(file: At, row: Record<string, string | number | null>): void {
     const full = { NotificationId: 1, Key: 'k'.repeat(32), Channel: 'webhook', Target: '1', Body: '{"event":"x"}', State: 'pending', Attempts: 0,
         NextAt: NOW, NotAfter: NOW + 24 * HOUR, CreatedAt: NOW, ...row };
     const names = Object.keys(full);

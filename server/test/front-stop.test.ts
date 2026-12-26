@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { crash, stopServer, type Running as Stopping } from '../src/front/stop.ts';
 import type { Log } from '../src/signin/store.ts';
+import { fileOf } from './any-db.ts';
 import { endsFirst, tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-helpers.ts';
 import { exitWithin, freePort, PATIENT_MS, start, START_MS, type Exit } from './helpers.ts';
@@ -21,7 +22,7 @@ const STOP = new URL('../src/front/stop.ts', import.meta.url).href;
 function dataFolder(t: { after(fn: () => void): void }): { data: string; db: string } {
     const data = tempFolder(t);
     const db = join(data, 'inventory.db');
-    copyFileSync(signinDb(t), db);
+    copyFileSync(fileOf(signinDb(t)), db);
     return { data, db };
 }
 

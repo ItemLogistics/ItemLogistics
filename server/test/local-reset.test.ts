@@ -4,7 +4,7 @@
 // route in tests/scripts/reset-admin-password.test.mjs.
 import assert from 'node:assert/strict';
 import { rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { Hono } from 'hono';
 import { LOCAL_KEY_FILE, LOCAL_KEY_HEADER } from '../src/accounts/local-key.ts';
@@ -14,6 +14,7 @@ import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { HashTurns } from '../src/signin/hash-turns.ts';
 import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { folderOf } from './any-db.ts';
 import { rows, sql } from './notify-helpers.ts';
 import { shell } from './pages-helpers.ts';
 import { addSession, ALEX, holdLock, NOW, signinDb } from './signin-helpers.ts';
@@ -24,7 +25,7 @@ const PASSWORD = 'New-Admin-Password-1';
 
 function setUp(t: TestContext, turns = new HashTurns()) {
     const file = signinDb(t);
-    const keyFile = join(dirname(file), LOCAL_KEY_FILE);
+    const keyFile = join(folderOf(file), LOCAL_KEY_FILE);
     writeFileSync(keyFile, KEY);
     const lines: unknown[] = [];
     let hashed = 0;

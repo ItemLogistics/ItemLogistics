@@ -9,6 +9,7 @@ import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { USER_HEADER } from '../src/visitor.ts';
+import type { At } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
@@ -22,7 +23,7 @@ const USER = Buffer.from(JSON.stringify({ id: 7, username: 'kim', account: '7:20
 
 interface Ask { readonly lang?: string; readonly roles?: string | null; readonly method?: string; readonly body?: FormData | string; readonly headers?: Record<string, string> }
 
-function serve(file: string | null, wrap: (db: DbAccess) => DbAccess = (db) => db) {
+function serve(file: At | null, wrap: (db: DbAccess) => DbAccess = (db) => db) {
     const lines: string[] = [];
     const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: file === null ? null : wrap(dbAccess(file)), now: () => NOW });
     const send = async (path: string, { lang = 'en', roles = 'Admin', method = 'GET', body, headers = {} }: Ask = {}): Promise<Response> => {
@@ -35,7 +36,7 @@ function serve(file: string | null, wrap: (db: DbAccess) => DbAccess = (db) => d
     };
     return { send, lines, page: async (path: string, ask: Ask = {}) => (await send(path, ask)).text() };
 }
-function database(t: TestContext): string {
+function database(t: TestContext): At {
     const file = signinDb(t);
     addClient(file, 1, 'Ada', 'Example', { Number: 'C-1', Phone: '555-1', DateOfBirth: '1990-02-03', Address: 'Main St 1' });
     addClient(file, 2, 'Özgür', null);

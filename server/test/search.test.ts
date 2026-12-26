@@ -3,12 +3,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SERVER } from '../src/audit/who.ts';
+import { all } from '../src/db/db.ts';
 import { fileOf } from '../src/db/place.ts';
-import { all, asSqlite } from '../src/db/sqlite.ts';
 import { dbAccess, holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { findItems, nearest } from '../src/modules/search/find.ts';
 import { fold, isLong, wordsOf } from '../src/modules/search/fold.ts';
 import { searchItems } from '../src/stock/list.ts';
+import { execute } from './any-db.ts';
 import { indexState } from './db-helpers.ts';
 import { fill, LATER, mass, PLACES, ready, searchDb } from './search-helpers.ts';
 import { addItem, CONSUMABLE } from './stock-read-helpers.ts';
@@ -298,7 +299,7 @@ test('a new switch or a new module: made in the background, with the search of b
     await db.write(SERVER, () => undefined);
     assert.ok(indexState(file).queue > 0);
     assert.deepEqual([await ids('Teil%20100'), await ids('Mass%20100')], [0, 1], 'the search of before');
-    await db.write(SERVER, (d) => void asSqlite(d).exec("UPDATE InventoryItems SET Name = 'Changed meanwhile' WHERE Id = 899"));
+    await db.write(SERVER, (d) => void execute(d, "UPDATE InventoryItems SET Name = 'Changed meanwhile' WHERE Id = 899"));
     await ready(file);
     assert.deepEqual([await ids('Teil%20100'), await ids('meanwhile%20chang'), await ids('teil%20899')], [1, 1, 0]);
     assert.equal(indexState(file).items, 815);

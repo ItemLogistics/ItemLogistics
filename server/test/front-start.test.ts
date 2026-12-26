@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { runMigrate } from '../src/front/migrate.ts';
 import { CSRF_COOKIE, FIELD_NAME, mask } from '../src/signin/csrf.ts';
 import type { Log } from '../src/signin/store.ts';
+import { fileOf } from './any-db.ts';
 import { endsFirst, MAIN, tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-helpers.ts';
 import { exitWithin, freePort, start, START_MS, type Running } from './helpers.ts';
@@ -75,7 +76,7 @@ test('from an empty folder: sets up the database, opens the port on IPv4 and IPv
 
 test('the server counts the sign-ins its brake refuses, and writes their number into the audit history as it stops', async (t) => {
     const data = tempFolder(t), db = join(data, 'inventory.db'), port = await freePort();
-    copyFileSync(signinDb(t), db);
+    copyFileSync(fileOf(signinDb(t)), db);
     setting(db, 'module.audit.enabled', 'true');
     const running = run(t, { ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_PROXY_PORT: String(port) }, MAIN);
     await running.ready;

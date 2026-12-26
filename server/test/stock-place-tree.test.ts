@@ -2,12 +2,13 @@
 // hand, and how many items a location holds with everything in it.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { all, openDb, type Db } from '../src/db/sqlite.ts';
+import { all, type Db } from '../src/db/db.ts';
 import type { Json } from '../src/lib/dotnet-json.ts';
 import { scanned } from '../src/stock/list.ts';
 import { locationLabel } from '../src/stock/location-label.ts';
 import { locationRows, setCheckPlace } from '../src/stock/locations.ts';
 import { boxCounts, boxesIn, itemsWithin, locationIn, namesInside, placesAbove, placeText, within } from '../src/stock/place-tree.ts';
+import { fileOf, openDb } from './any-db.ts';
 import { change as unlinked } from './restore-helpers.ts';
 import { list, row, scans } from './scan-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -76,7 +77,7 @@ test('the text of a place: every level, the outermost last, a name as it is', ()
 
 test('a place that is gone counts as none, for the location and for what is in it', (t) => {
     const s = tree(t), box = s.shelf('Box 7'), small = s.shelf('Box 3');
-    unlinked(s.file, `UPDATE Locations SET ParentId = 999 WHERE Id = ${box}`);
+    unlinked(fileOf(s.file), `UPDATE Locations SET ParentId = 999 WHERE Id = ${box}`);
     s.put(small, box);
     assert.deepEqual(s.above(), { 'Box 3': ['Box 7'] });
     assert.deepEqual([s.inside(box), s.inside(small)], [[box, small], [small]]);

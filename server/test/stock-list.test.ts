@@ -2,13 +2,14 @@
 // what a scanned code stands for (the scan cases of LocationTests, ClientNumberTests and ScanMoveTests of the .NET app).
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { toJson, type Json } from '../src/lib/dotnet-json.ts';
 import { firstItems, idBySku, matchingIds, reusableItems, scanned, searchItems } from '../src/stock/list.ts';
+import { openDb, type At } from './any-db.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { add, addClient, addItem, addPart, addRecord, addTag, addUnit, AT, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
 
-function database(t: TestContext): { file: string; db: Db } {
+function database(t: TestContext): { file: At; db: Db } {
     const file = signinDb(t);
     const db = openDb(file, { readOnly: true });
     t.after(() => db.close());
@@ -147,7 +148,7 @@ test('a code of an item and a client gives both', (t) => {
 });
 
 /** Shelf A (1), Box 7 (2) on it, Box 3 (3) in that one, and Shelf B (4) with nothing around it. */
-function nested(file: string): void {
+function nested(file: At): void {
     for (const [Id, Name] of [[1, 'Shelf A'], [2, 'Box 7'], [3, 'Box 3'], [4, 'Shelf B']] as const) add(file, 'Locations', { Id, Name });
     write(file, ['UPDATE Locations SET ParentId = Id - 1 WHERE Id IN (2, 3)']);
 }

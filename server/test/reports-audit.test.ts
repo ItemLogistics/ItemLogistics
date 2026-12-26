@@ -3,7 +3,6 @@
 // page takes is in reports-audit-speed.test.ts. Who may open it is in pages-reports.test.ts, that it shows no secret in audit-secrets.test.ts.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { asSqlite } from '../src/db/sqlite.ts';
 import type { Addition } from '../src/audit/chain.ts';
 import { SERVER_REQUEST } from '../src/audit/setting-values.ts';
 import { SERVER } from '../src/audit/who.ts';
@@ -16,13 +15,14 @@ import { kits } from '../src/modules/kits/module.ts';
 import { CHECKOUT_STATES, JOB_LINES, REPORT_VIEWS } from '../src/modules/reports/query.ts';
 import { STORED_TEXTS } from '../src/modules/texts/stored.ts';
 import { dayRange } from '../src/lib/zone.ts';
+import { execute } from './any-db.ts';
 import { about, add, ALEX, changed, CLI, ids, KEY, MINUTE, NO_QUERY, NOBODY, page, queryOf, read, report, SAM, T0, take, within } from './audit-report-helpers.ts';
 import { reportDb, reusable, type Seed } from './report-helpers.ts';
 
 /** What the triggers of the history refuse: the values of an entry erased or changed. */
 const withoutTriggers = (seed: Seed, statement: string): void => within(seed, (db) => {
-    for (const { name } of db.prepare("SELECT name FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = 'AuditValues'").all()) db.exec(`DROP TRIGGER "${String(name)}"`);
-    db.exec(statement);
+    for (const { name } of db.prepare("SELECT name FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = 'AuditValues'").all()) execute(db, `DROP TRIGGER "${String(name)}"`);
+    execute(db, statement);
 });
 
 /** Every page from the newest on, and its way back. */
@@ -355,7 +355,7 @@ test('what the recorder writes is what the report reads: a change through the re
     const seed = reportDb(t);
     seed.run("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.enabled', 'true', '2026-01-01')");
     const id = seed.add('InventoryItems', reusable('Drill', { Quantity: 5 }));
-    await dbAccess(seed.file).write(ALEX, (db) => asSqlite(db).exec(`UPDATE InventoryItems SET Quantity = 8 WHERE Id = ${id}`));
+    await dbAccess(seed.file).write(ALEX, (db) => execute(db, `UPDATE InventoryItems SET Quantity = 8 WHERE Id = ${id}`));
     const { rows: [row] } = await report(seed) as { rows: readonly ShownEntry[] };
     assert.deepEqual([row!.user, row!.origin, row!.action, row!.thing, row!.changes], ['alex', 'Page', 'Updated', { kind: 'Item', name: 'Drill', href: `/Inventory?open=${id}` }, ['Quantity: 5 → 8']]);
 });

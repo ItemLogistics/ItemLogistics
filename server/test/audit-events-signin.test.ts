@@ -12,6 +12,7 @@ import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { SignInFailures } from '../src/signin/failures.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { openParts } from '../src/start-parts.ts';
+import type { At } from './any-db.ts';
 import { beginHistory } from './db-helpers.ts';
 import { until } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -24,13 +25,13 @@ const SWITCH = 'module.audit.enabled';
 const silent = (): void => {};
 
 /** The entries after the first, which says that the history began: [action, user, thing, its Id, its name, the values]. */
-const entries = (file: string): unknown[][] => rows(file, `SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id
+const entries = (file: At): unknown[][] => rows(file, `SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id
     WHERE e.Action <> 'HistoryStarted' ORDER BY e.Id`).map((row) => {
     const { name, values } = JSON.parse(String(row['Data'])) as { name: string | null; values: unknown };
     return [row['Action'], row['Username'], row['EntityType'], row['EntityId'], name, values];
 });
-const fault = async (file: string) => (await dbAccess(file).readPaged((db) => checkHistory(db, null))).fault;
-const values = (file: string): unknown[] => entries(file).map((entry) => entry[5]);
+const fault = async (file: At) => (await dbAccess(file).readPaged((db) => checkHistory(db, null))).fault;
+const values = (file: At): unknown[] => entries(file).map((entry) => entry[5]);
 
 function setUp(t: TestContext, on = true, wrap: (db: DbAccess) => DbAccess = (db) => db) {
     const file = signinDb(t), lines: string[] = [];

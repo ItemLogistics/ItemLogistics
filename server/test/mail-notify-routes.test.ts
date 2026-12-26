@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { MAIL_TARGET, writeTargets } from '../src/db/notify-queue.ts';
-import { openDb } from '../src/db/sqlite.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { statusText } from '../src/modules/email/mail-errors.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
 import { cleaned, cleanUpRun } from '../src/notify/retention.ts';
 import { mailSettings } from '../src/notify/settings.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { openDb, type At } from './any-db.ts';
 import { newKey } from './helpers.ts';
 import { item, person } from './mail-helpers.ts';
 import { deliveries, notifyDb, NOW, rows, SECOND, setting, sql, type LogLine } from './notify-helpers.ts';
@@ -61,7 +61,7 @@ function setUp(t: Test, options: { db?: boolean; ready?: boolean } = {}) {
 }
 
 /** A delivery of notification 900 that is done. */
-const finished = (file: string, state: string, result: string, at: number, channel = 'mail'): void => sql(file, `INSERT INTO NotificationDeliveries (NotificationId, Key,
+const finished = (file: At, state: string, result: string, at: number, channel = 'mail'): void => sql(file, `INSERT INTO NotificationDeliveries (NotificationId, Key,
     Channel, Target, State, Attempts, NextAt, NotAfter, CreatedAt, DoneAt, LastResult) VALUES (900, ?, ?, ?, ?, 1, 0, 0, ?, ?, ?)`, `k${at}`, channel, `${channel}:${at}`, state, NOW, at, result);
 
 test('only an admin, with the key; 503 without a database; never cached; 404 and nothing done while the module is off', async (t) => {

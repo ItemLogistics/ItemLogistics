@@ -1,15 +1,14 @@
 // The settings of HTTPS (hosting/settings.ts) on a database of this release.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { openDb, run, runScript, type Db } from '../src/db/sqlite.ts';
+import { run, type Db } from '../src/db/db.ts';
 import { HTTPS_OFF, httpsSettings, loadHttpsSettings } from '../src/hosting/settings.ts';
-import { CURRENT_SQL, tempFolder } from './db-helpers.ts';
+import { folderOf, openDb, testPlace } from './any-db.ts';
 
-function current(t: TestContext, file = ':memory:'): Db {
-    const db = openDb(file);
-    runScript(db, readFileSync(CURRENT_SQL, 'utf8'));
+function current(t: TestContext, place = testPlace(t)): Db {
+    const db = openDb(place);
     t.after(() => db.close());
     return db;
 }
@@ -47,10 +46,9 @@ test('HTTPS: only "true" is on; a port that is none is 443', (t) => {
 
 
 test('the start reads the file; one that cannot be read turns HTTPS off with one warning', (t) => {
-    const dir = tempFolder(t);
+    const file = testPlace(t), dir = folderOf(file);
     const lines: string[] = [];
     const log = (level: string, msg: string): void => void lines.push(`${level} ${msg}`);
-    const file = join(dir, 'inventory.db');
     set(current(t, file), { 'https.enabled': 'true', 'https.port': '444' });
     assert.deepEqual(loadHttpsSettings(file, log), { ...HTTPS_OFF, enabled: true, port: 444 });
     assert.deepEqual(lines, []);

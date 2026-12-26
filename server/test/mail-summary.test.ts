@@ -2,9 +2,9 @@
 // a maintenance schedule, and what it reports.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openDb } from '../src/db/sqlite.ts';
 import { addDays, currentSlot, localTime, summaryData, summaryStep, type SummaryData } from '../src/notify/mail-summary.ts';
 import { nextDueDate } from '../src/stock/maintenance-due.ts';
+import { openDb, type At } from './any-db.ts';
 import { item } from './mail-helpers.ts';
 import { notifyDb, sql } from './notify-helpers.ts';
 
@@ -57,7 +57,7 @@ test('the next maintenance: a shorter month ends at its last day', () => {
     assert.equal(addDays('2026-03-01', -1), '2026-02-28');
 });
 
-async function collect(file: string, today: string, maintenance = true): Promise<SummaryData> {
+async function collect(file: At, today: string, maintenance = true): Promise<SummaryData> {
     const db = openDb(file, { readOnly: true });
     try {
         return await summaryData(db, today, maintenance);

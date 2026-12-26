@@ -11,6 +11,7 @@ import { problemText } from '../src/modules/settings/database.ts';
 import type { Line, Ran } from '../src/restore/children.ts';
 import { restoreInto, type Outcome } from '../src/restore/run.ts';
 import { roomNow } from '../src/restore/transfer.ts';
+import { fileOf } from './any-db.ts';
 import { fileHash } from './db-helpers.ts';
 import { texts } from './pages-helpers.ts';
 import { intact, NO_INDEX, PLENTY, site } from './restore-helpers.ts';
@@ -49,7 +50,7 @@ for (const [step, statement, error] of [
     await s.consume();
     const upload = s.backup(NO_INDEX), old = s.oldBak();
     const disk = fullAt(t, statement, error);
-    const problem = await restoreInto(s.live, s.again(upload), { log: s.log, run: prepare, statfs: free(3) });
+    const problem = await restoreInto(fileOf(s.live), s.again(upload), { log: s.log, run: prepare, statfs: free(3) });
     disk.restore();
     assert.ok(disk.times() > 0, 'the step was reached');
     assert.equal(problem?.code, 'room');
@@ -57,7 +58,7 @@ for (const [step, statement, error] of [
     assert.match(said(problem, 'de'), new RegExp(`^Im Datenordner ${s.folder} ist zu wenig Platz: 3 MB sind frei, 1[789] MB werden gebraucht\\. Speicherplatz freigeben und erneut wiederherstellen\\.`));
     assert.equal(s.quantity(), PLENTY - 1);
     assert.deepEqual([s.copies(), fileHash(s.bak)], [['inventory.db.bak'], old]);
-    intact(s.live);
+    intact(fileOf(s.live));
     assert.equal(await s.restore(s.again(upload)), null, 'with room it goes in');
 });
 
@@ -65,7 +66,7 @@ test('the prepared file cannot be read for lack of room: the same answer', async
     const s = site(t);
     const disk = fullAt(t, /^SELECT Id, SecurityStamp FROM Users$/, { errcode: 4874 });
     const run = (): Promise<Ran> => Promise.resolve({ code: 0, timedOut: false, lines: [{ event: 'restore-ready' }] });
-    const problem = await restoreInto(s.live, s.backup(), { log: s.log, run, statfs: free(3) });
+    const problem = await restoreInto(fileOf(s.live), s.backup(), { log: s.log, run, statfs: free(3) });
     disk.restore();
     assert.equal(problem?.code, 'room');
 });
@@ -73,10 +74,10 @@ test('the prepared file cannot be read for lack of room: the same answer', async
 test('a damaged file stays a damaged file, and other errors do not become a full disk', async (t) => {
     const s = site(t);
     const disk = fullAt(t, /integrity_check/, { errcode: 11 });
-    assert.deepEqual(await restoreInto(s.live, s.backup(), { log: s.log, run: prepare }), { code: 'not-intact' });
+    assert.deepEqual(await restoreInto(fileOf(s.live), s.backup(), { log: s.log, run: prepare }), { code: 'not-intact' });
     disk.restore();
     const other = fullAt(t, /^VACUUM$/, { errcode: 778 });
-    assert.deepEqual(await restoreInto(s.live, s.backup(), { log: s.log, run: prepare }), { code: 'wipe-failed' });
+    assert.deepEqual(await restoreInto(fileOf(s.live), s.backup(), { log: s.log, run: prepare }), { code: 'wipe-failed' });
     other.restore();
     const of = (more: object): Error => Object.assign(new Error('x'), more);
     for (const full of [of({ code: 'ENOSPC' }), of({ code: 'EDQUOT' }), of({ errcode: 13 }), of({ errcode: 4874 }), new Error('database or disk is full')]) assert.ok(isFull(full));
@@ -87,7 +88,7 @@ test('the folder for temporary files is told from the data folder, and numbers t
     const s = site(t);
     const says = (line: Line) => (): Promise<Ran> => Promise.resolve({ code: 1, timedOut: false, lines: [{ event: 'refused', ...line }] });
     const ask = async (line: Line): Promise<string[]> => {
-        const problem = await restoreInto(s.live, s.backup(), { log: s.log, run: says(line), statfs: free(5000) });
+        const problem = await restoreInto(fileOf(s.live), s.backup(), { log: s.log, run: says(line), statfs: free(5000) });
         return ['en', 'de'].map((lang) => said(problem, lang));
     };
     const end = { en: 'Free some space and restore again. The data in use was not changed.', de: 'Speicherplatz freigeben und erneut wiederherstellen. Die Daten in Verwendung wurden nicht geändert.' };

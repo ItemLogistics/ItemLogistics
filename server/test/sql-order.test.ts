@@ -2,21 +2,22 @@
 // order. PRAGMA reverse_unordered_selects lets SQLite read backwards wherever a statement leaves the order open.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { listClients } from '../src/modules/clients/store.ts';
 import { jobHistory } from '../src/modules/jobs/job-history.ts';
 import { listVendors, searchVendors, vendorByName } from '../src/modules/maintenance/vendors/store.ts';
 import { clientCheckouts } from '../src/stock/checkouts.ts';
 import { toJson } from '../src/lib/dotnet-json.ts';
 import { itemStatus } from '../src/stock/status.ts';
+import { execute, openDb, type At } from './any-db.ts';
 import { signinDb } from './signin-helpers.ts';
 import { add, addClient, addItem, addRecord, AT, REUSABLE } from './stock-read-helpers.ts';
 
 /** A connection that reads backwards wherever it may. */
-function backwards(t: TestContext, file: string): Db {
+function backwards(t: TestContext, file: At): Db {
     const db = openDb(file, { readOnly: true });
     t.after(() => db.close());
-    db.exec('PRAGMA reverse_unordered_selects = ON');
+    execute(db, 'PRAGMA reverse_unordered_selects = ON');
     return db;
 }
 const ids = (rows: readonly unknown[]): unknown[] => rows.map((row) => { const { Id, id = Id } = row as { Id?: number; id?: number }; return id; });

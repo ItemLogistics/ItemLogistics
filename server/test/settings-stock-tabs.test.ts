@@ -2,9 +2,9 @@
 // #65 step 11): what each shows, that a text of the database is only text there, and the answers of their handlers in both
 // languages. The pages as the .NET app wrote them: tests/contract. The rules: stock-locations, stock-number-templates.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
+import { execute, openDb } from './any-db.ts';
 import { setting } from './notify-helpers.ts';
 import { shell } from './pages-helpers.ts';
 import { rows, sql } from './stock-helpers.ts';
@@ -302,13 +302,13 @@ test('public view: an item shown or not, without a row in the log; one that is g
 
 test('while another program writes: 503, and nothing is changed', async (t) => {
     const s = app(t);
-    const busy = new DatabaseSync(s.file);
-    busy.exec('BEGIN IMMEDIATE');
+    const busy = openDb(s.file);
+    execute(busy, 'BEGIN IMMEDIATE');
     try {
         for (const [handler, form] of [['CreateLocation', { name: 'Shelf A' }], ['AddNumberTemplate', { next: 'K-1' }], ['TogglePublicItem', { itemId: '1' }]] as const)
             assert.equal((await s.ask(`?handler=${handler}`, { form: { ...form }, headers: sentAgo(8_000) })).status, 503, handler);
     } finally {
-        busy.exec('ROLLBACK');
+        execute(busy, 'ROLLBACK');
         busy.close();
     }
     assert.equal(s.all('Locations').length + s.all('NumberTemplates').length, 0);

@@ -8,11 +8,11 @@ import { createServer as createTlsServer, type Server as TlsServer } from 'node:
 import { chmodSync, chownSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { run, type Context } from '../src/update/cli.ts';
 import { layout, type Layout } from '../src/update/paths.ts';
 import type { Result, Systemctl } from '../src/update/service.ts';
+import { openDb } from './any-db.ts';
 import { PATIENT_MS } from './helpers.ts';
 import { portsToTry } from './ports.ts';
 
@@ -35,7 +35,7 @@ export const APP_SETTINGS_DDL = [
 ];
 
 export function makeDatabase(path: string, settings: Record<string, string | null> = {}): void {
-    const db = new DatabaseSync(path);
+    const db = openDb(path);
     db.prepare('PRAGMA journal_mode = WAL').get();
     for (const sql of APP_SETTINGS_DDL) db.prepare(sql).run();
     for (const [key, value] of Object.entries({ 'module.audit.enabled': 'false', ...settings })) {
@@ -45,7 +45,7 @@ export function makeDatabase(path: string, settings: Record<string, string | nul
 }
 
 export function settingsOf(path: string): Record<string, string | null> {
-    const db = new DatabaseSync(path);
+    const db = openDb(path);
     const rows = db.prepare("SELECT Key, Value FROM AppSettings WHERE Key LIKE 'https.%' ORDER BY Key").all() as { Key: string; Value: string | null }[];
     db.close();
     return Object.fromEntries(rows.map((r) => [r.Key, r.Value]));

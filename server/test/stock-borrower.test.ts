@@ -2,9 +2,10 @@
 // to Z, a number typed as the name of a checkout, and the job number (JobNumberFormatTests of the .NET app).
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { all, openDb, type Db } from '../src/db/sqlite.ts';
+import { all, type Db } from '../src/db/db.ts';
 import { equalsIgnoreCase, trimNet, upperOrdinal } from '../src/lib/dotnet-case.ts';
 import { clientById, clientByNumber, findBorrower, JOB_NUMBER_LENGTH, jobNumber, jobSuffix } from '../src/stock/borrower.ts';
+import { openDb } from './any-db.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { watched } from './stock-helpers.ts';
 

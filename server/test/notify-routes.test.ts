@@ -1,12 +1,12 @@
 // The notification routes of Node (src/notify/routes.ts): the two Test buttons, answered as the .NET handlers answered
 // them (the shapes recorded in tests/contract/expected). The mail routes: mail-routes.test.ts.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createApp } from '../src/app.ts';
 import { routeInt } from '../src/lib/answers.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
+import { openDb, type At } from './any-db.ts';
 import { freePort, newKey } from './helpers.ts';
 import { addEndpoint, fact, notifyDb, NOW, receiver, rows, SECOND, setting, sql, type LogLine } from './notify-helpers.ts';
 import { contractRecords, repositoryTexts } from './texts-helpers.ts';
@@ -14,7 +14,7 @@ import { contractRecords, repositoryTexts } from './texts-helpers.ts';
 const KEY = newKey();
 const JSON_TYPE = 'application/json; charset=utf-8';
 
-function app(t: { after(fn: () => void): void }, file: string | null) {
+function app(t: { after(fn: () => void): void }, file: At | null) {
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     const ctx: NotifyContext | null = file === null ? null : { place: file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
@@ -102,7 +102,7 @@ test('webhook test: module off 404 without a body; unknown id in the visitor\'s 
     // A database another program holds: the status is tried for 2 s, as a sign-in's write waits, with the event loop
     // free between the tries, and is then left out
     sql(file, 'UPDATE WebhookEndpoints SET Url = ?', `${r.base}/hook`);
-    const lock = new DatabaseSync(file);
+    const lock = openDb(file);
     t.after(() => lock.close());
     lock.prepare('BEGIN IMMEDIATE').run();
     // A blocked loop would show a gap of the whole 2 s wait each time; a machine that stands still spoils one round

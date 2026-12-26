@@ -6,8 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DatabaseSync } from 'node:sqlite';
 import { httpsCommand } from '../src/https-cli.ts';
+import { execute, openDb } from './any-db.ts';
 import { makeDatabase, settingsOf } from './cert-helpers.ts';
 import { workFolder } from './update-helpers.ts';
 
@@ -40,7 +40,7 @@ test('use-local sets manual HTTPS without a password, reports the settings befor
     });
     assert.deepEqual(settingsOf(join(folder, 'inventory.db')),
         { 'https.domain': 'x', 'https.enabled': 'true', 'https.mode': 'manual', 'https.port': '8443' });
-    const db = new DatabaseSync(join(folder, 'inventory.db'));
+    const db = openDb(join(folder, 'inventory.db'));
     const row = db.prepare("SELECT UpdatedAt FROM AppSettings WHERE Key = 'https.enabled'").get() as { UpdatedAt: string };
     db.close();
     assert.match(row.UpdatedAt, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,7})?$/, 'written as EF Core writes a DateTime');
@@ -71,7 +71,7 @@ test('use-local refuses root, a missing or linked database, a database without A
     assert.match(call(['use-local', '--data', linked]).err[0]!, /is not a regular file/);
     const bare = join(dir, 'bare');
     mkdirSync(bare);
-    new DatabaseSync(join(bare, 'inventory.db')).close();
+    openDb(join(bare, 'inventory.db')).close();
     assert.match(call(['use-local', '--data', bare]).err[0]!, /has no AppSettings table/);
     for (const port of ['80', '5050', '0', '70000', 'x']) assert.equal(call(['use-local', '--data', folder, '--port', port]).code, 1, port);
     assert.match(call(['use-local', '--data', 'relative']).err[0]!, /not an absolute path/);
@@ -108,9 +108,9 @@ test('status opens the database read-only: what an app that was cut off left bes
     const folder = data({ 'https.enabled': 'false' });
     const left = join(dir, 'status-left');
     mkdirSync(left);
-    const app = new DatabaseSync(join(folder, 'inventory.db'));
+    const app = openDb(join(folder, 'inventory.db'));
     try {
-        app.exec("UPDATE AppSettings SET Value = 'true'");
+        execute(app, "UPDATE AppSettings SET Value = 'true'");
         for (const name of ['inventory.db', 'inventory.db-wal']) copyFileSync(join(folder, name), join(left, name));
     } finally {
         app.close();
@@ -124,11 +124,11 @@ test('status opens the database read-only: what an app that was cut off left bes
 
 test('status works beside a writer; it refuses root, a missing table or database, and --port', () => {
     const folder = data({ 'https.enabled': 'true' });
-    const app = new DatabaseSync(join(folder, 'inventory.db'));
+    const app = openDb(join(folder, 'inventory.db'));
     try {
-        app.exec("BEGIN IMMEDIATE; UPDATE AppSettings SET Value = 'false'");
+        execute(app, "BEGIN IMMEDIATE; UPDATE AppSettings SET Value = 'false'");
         assert.equal(JSON.parse(call(['status', '--data', folder]).out[0]!).enabled, true, 'what is saved, without waiting for the writer');
-        app.exec('COMMIT');
+        execute(app, 'COMMIT');
         assert.equal(JSON.parse(call(['status', '--data', folder]).out[0]!).enabled, false);
     } finally {
         app.close();
@@ -141,7 +141,7 @@ test('status works beside a writer; it refuses root, a missing table or database
     const missing = call(['status', '--data', none]);
     assert.deepEqual([missing.code, missing.out], [1, []]);
     assert.match(missing.err[0]!, /https status: refused: .*inventory\.db is missing/);
-    new DatabaseSync(join(none, 'inventory.db')).close();
+    openDb(join(none, 'inventory.db')).close();
     assert.match(call(['status', '--data', none]).err[0]!, /has no AppSettings table/);
     assert.equal(call(['status', '--data', folder, '--port', '443']).code, 2);
     assert.equal(call(['status']).code, 2);

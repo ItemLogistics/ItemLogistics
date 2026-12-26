@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { pem } from '../src/tls/x509.ts';
 import { CERT_CODES, CODES, MAX_REQUEST, parseRequest } from '../src/update/web-files.ts';
+import { openDb } from './any-db.ts';
 import { certServer, DAY, HOST, NOW, settingsOf } from './cert-helpers.ts';
 import { issue as foreignCert, makeCa } from './tls-helpers.ts';
 import { answer, makeInbox, newId, webState } from './update-web.ts';
@@ -160,8 +161,7 @@ test('no CA, a certificate of somebody else, HTTPS off, on Let\'s Encrypt or beh
 
     const s = await ready('real');
     const setting = async (key: string, value: string) => {
-        const { DatabaseSync } = await import('node:sqlite');
-        const db = new DatabaseSync(inData(s, 'inventory.db'));
+        const db = openDb(inData(s, 'inventory.db'));
         db.prepare('UPDATE AppSettings SET Value = ? WHERE Key = ?').run(value, key);
         db.close();
     };

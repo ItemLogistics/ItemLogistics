@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import type { At } from './any-db.ts';
 import { addItem, NOW, rows, setting, sql, stepApp, stepDb } from './step7-helpers.ts';
 
 const records = JSON.parse(readFileSync(new URL('../../tests/contract/expected/writes-reads.json', import.meta.url), 'utf8'));
@@ -20,7 +21,7 @@ const lexemes = (text: string): string[] =>
 const monthStart = (n: number): string => new Date(Date.UTC(new Date(NOW).getUTCFullYear(), new Date(NOW).getUTCMonth() - n, 1)).toISOString().slice(0, 10);
 
 /** A database with the record's items and costs, by the fixture rows; the base items (no fixture row) as they answer. */
-function seed(file: string, record: { answer: { body: { items: Item[]; byCategory: unknown[] } }; numbers: string[] }): void {
+function seed(file: At, record: { answer: { body: { items: Item[]; byCategory: unknown[] } }; numbers: string[] }): void {
     // [name key, unit cost, months ago, life, quantity, category] by item id; the type says which items depreciate
     const rowsById = new Map<number, { key: string; months: number | null; noCategory: boolean }>(
         (fixtures.COSTS({}, 0, 0) as [string, string, number | null, number | null, number, unknown][]).map(([key, , months, , , category]) =>

@@ -3,11 +3,12 @@
 // where .NET threw (#65 decision 32); the roles and the module switch.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { efDate } from '../src/db/sqlite.ts';
+import { efDate } from '../src/db/db.ts';
 import { MAX_MS, MIN_MS } from '../src/modules/forecast/routes.ts';
+import type { At } from './any-db.ts';
 import { addItem, answer, DAY, JSON_TYPE, NOW, setting, sql, stepApp, stepDb } from './step7-helpers.ts';
 
-const consume = (file: string, item: number, quantity: number, at: number, type = 'Consume') =>
+const consume = (file: At, item: number, quantity: number, at: number, type = 'Consume') =>
     sql(file, 'INSERT INTO StockMovements (InventoryItemId, ChangeType, Quantity, Timestamp) VALUES (?, ?, ?, ?)', item, type, quantity, efDate(new Date(at)));
 
 interface Row { id: number; name: string; quantity: number; avgDailyUse: number; daysRemaining: number; runOutDate: string }

@@ -3,13 +3,13 @@
 // no write leaves it out is checked by the types; that each names the visitor, and which few do not, by reading the calls.
 import assert from 'node:assert/strict';
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { Hono } from 'hono';
 import { LOCAL_KEY_FILE, LOCAL_KEY_HEADER } from '../src/accounts/local-key.ts';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { CLI, SERVER, whoIs, whoKey, whoOf, type Who } from '../src/audit/who.ts';
-import type { Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { sessionId } from '../src/signin/rules.ts';
@@ -17,6 +17,7 @@ import { createSessionStore } from '../src/signin/store.ts';
 import { issueToken } from '../src/signin/reset-tokens.ts';
 import { bookStock } from '../src/stock/change.ts';
 import { SITE_HEADER, USER_HEADER } from '../src/visitor.ts';
+import { folderOf } from './any-db.ts';
 import { beginHistory } from './db-helpers.ts';
 import { openSteps, plainMatcher, serveFront } from './front-helpers.ts';
 import { assets, isBrowserScript, shell, texts } from './pages-helpers.ts';
@@ -144,7 +145,7 @@ test('a reset by mail names nobody: the link does not prove who has it. The scri
     assert.equal(await send('/Auth/ResetPassword', { 'Input.Token': token, 'Input.NewPassword': PASSWORD, 'Input.ConfirmPassword': PASSWORD }), 302);
     assert.deepEqual(named, [NOBODY]);
     const key = '0123456789ABCDEF'.repeat(4);
-    writeFileSync(join(dirname(file), LOCAL_KEY_FILE), key);
+    writeFileSync(join(folderOf(file), LOCAL_KEY_FILE), key);
     assert.equal(await send('/api/local/reset-admin', { newPassword: PASSWORD }, { json: true, headers: { [LOCAL_KEY_HEADER]: key } }), 200);
     assert.deepEqual(named, [CLI]);
 });

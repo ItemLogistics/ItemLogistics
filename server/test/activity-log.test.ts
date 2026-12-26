@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { activityLog, PAGE, pageSql, SPAN, spanSql, type LogEntry, type LogRead } from '../src/activity/log.ts';
-import { all } from '../src/db/sqlite.ts';
+import { all } from '../src/db/db.ts';
 import { dayRange } from '../src/lib/zone.ts';
 import { at, reportDb, type Seed } from './report-helpers.ts';
 

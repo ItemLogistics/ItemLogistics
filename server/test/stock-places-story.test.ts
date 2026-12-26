@@ -7,13 +7,13 @@
 // rows of its lists in the other order and another record of the same place named: it must come out the same. RANDOM_RUNS and RANDOM_SEED make it long.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { efDate } from '../src/db/db.ts';
 import { itemById } from '../src/stock/item-row.ts';
 import { checkIn, checkOut, linkRecord, markFound, markLost, writeOff, type Booked } from '../src/stock/records.ts';
 import { reopen, UNDO_MS } from '../src/stock/reopen.ts';
 import { allFit } from '../src/stock/unit-places.ts';
 import { addSerial, numberMachine } from '../src/stock/unit-edit.ts';
 import type { ScanList, ScanRow } from '../src/stock/move.ts';
-import { efDate } from '../src/db/sqlite.ts';
 import { apiDate } from '../src/lib/answers.ts';
 import { checkOutKit } from '../src/modules/kits/kit-book.ts';
 import { KIT } from '../src/stock/items.ts';

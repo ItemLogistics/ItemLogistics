@@ -2,9 +2,10 @@
 // the API writes them, and the row read from a database file of this release.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { efDate, get, openDb } from '../src/db/sqlite.ts';
+import { efDate, get } from '../src/db/db.ts';
 import { toJson } from '../src/lib/dotnet-json.ts';
 import { dateOnly, flag, RECORD_COLUMNS, recordJson, recordRow, type RecordRow } from '../src/stock/dto.ts';
+import { openDb } from './any-db.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';
 

@@ -3,13 +3,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { all, ident, int, run, type Db } from '../src/db/db.ts';
 import { isDerived } from '../src/db/search-names.ts';
 import { readChangeset } from '../src/audit/changeset.ts';
 import { entriesOf, LONGEST, type Entry } from '../src/audit/entries.ts';
 import { TABLES } from '../src/audit/tables.ts';
 import { keyOf, keyValues, LOG_COLUMNS, NAMED, NAMES, OWN_TABLE } from '../src/audit/things.ts';
 import { columnsOf } from '../src/db/schema.ts';
-import { all, ident, int, openDb, run, type Db } from '../src/db/sqlite.ts';
+import { asSqlite } from '../src/db/sqlite.ts';
+import { execute, openDb } from './any-db.ts';
 import { CURRENT_SQL } from './db-helpers.ts';
 
 const SCHEMA = readFileSync(CURRENT_SQL, 'utf8');
@@ -17,7 +19,7 @@ const SCHEMA = readFileSync(CURRENT_SQL, 'utf8');
 function withDb(work: (db: Db) => void): void {
     const db = openDb(':memory:');
     try {
-        db.exec(SCHEMA);
+        execute(db, SCHEMA);
         work(db);
     } finally {
         db.close();
@@ -26,9 +28,9 @@ function withDb(work: (db: Db) => void): void {
 
 /** The only entry of these statements. */
 function entryOf(db: Db, statements: string): Entry {
-    const session = db.createSession();
+    const session = asSqlite(db).createSession();
     try {
-        db.exec(statements);
+        execute(db, statements);
         const entries = entriesOf(db, readChangeset(session.changeset()));
         assert.equal(entries.length, 1);
         return entries[0]!;
@@ -39,7 +41,7 @@ function entryOf(db: Db, statements: string): Entry {
 
 test('the keys, the columns of the log and the Ids of other rows are those of the database', () => {
     withDb((db) => {
-        assert.deepEqual(LOG_COLUMNS, columnsOf(db, 'ActivityLogs'));
+        assert.deepEqual(LOG_COLUMNS, columnsOf(asSqlite(db), 'ActivityLogs'));
         for (const [table, listed] of Object.entries(TABLES)) {
             if (!('columns' in listed)) continue;
             const key = all(db, `PRAGMA table_xinfo(${ident(table)})`).filter((c) => Number(c['pk']) > 0).sort((a, b) => Number(a['pk']) - Number(b['pk']));
@@ -65,19 +67,19 @@ test('an Id is named by the row it leads to, and everything that has a name in a
             }
         }
         assert.deepEqual([...seen].sort(), Object.keys(NAMED).sort());
-        for (const table of [...Object.values(NAMED), ...OWN_TABLE.values()]) assert.ok(columnsOf(db, table).includes(NAMES[table]!), table);
+        for (const table of [...Object.values(NAMED), ...OWN_TABLE.values()]) assert.ok(columnsOf(asSqlite(db), table).includes(NAMES[table]!), table);
     });
 });
 
 test('a location that moves names the one it is in, before and after, also when that one is deleted (#23)', () => {
     withDb((db) => {
-        db.exec("INSERT INTO Locations (Id, Name) VALUES (1, 'Shelf A'), (2, 'Shelf B'), (3, 'Box 7')");
+        execute(db, "INSERT INTO Locations (Id, Name) VALUES (1, 'Shelf A'), (2, 'Shelf B'), (3, 'Box 7')");
         const parent = (entry: Entry): unknown[] => entry.data['rows'].filter((row) => row.id === 3).map((row) => [row.old?.['ParentId'], row.new?.['ParentId']]);
         const [a, b] = [{ id: 1, name: 'Shelf A' }, { id: 2, name: 'Shelf B' }];
         assert.deepEqual(parent(entryOf(db, 'UPDATE Locations SET ParentId = 1 WHERE Id = 3')), [[null, a]]);
         assert.deepEqual(parent(entryOf(db, 'UPDATE Locations SET ParentId = 2 WHERE Id = 3')), [[a, b]]);
-        const deleted = db.createSession();
-        db.exec('UPDATE Locations SET ParentId = NULL WHERE ParentId = 2; DELETE FROM Locations WHERE Id = 2');
+        const deleted = asSqlite(db).createSession();
+        execute(db, 'UPDATE Locations SET ParentId = NULL WHERE ParentId = 2; DELETE FROM Locations WHERE Id = 2');
         const entries = entriesOf(db, readChangeset(deleted.changeset()));
         deleted.close();
         assert.deepEqual(entries.flatMap(parent), [[b, null]]);
@@ -96,7 +98,7 @@ test('a long name is cut, a number that JSON has not and bytes are texts, and a 
         assert.deepEqual([(Name as { cut: string }).cut, (Name as { length: number }).length], [short, LONGEST + 5]);
         assert.deepEqual([Quantity, MinimumQuantity, Description], ['Infinity', '-Infinity', "x'0102ff'"]);
 
-        db.exec(`INSERT INTO InventoryItems (Id, Name, Quantity, MinimumQuantity, ItemType, IsPublic, IsMetadataMatched, LocationRequired, CreatedByUserId, CreatedAt, UpdatedAt) VALUES (6, 'Saw', 1, 0, 1, 0, 0, 0, 1, '', '');
+        execute(db, `INSERT INTO InventoryItems (Id, Name, Quantity, MinimumQuantity, ItemType, IsPublic, IsMetadataMatched, LocationRequired, CreatedByUserId, CreatedAt, UpdatedAt) VALUES (6, 'Saw', 1, 0, 1, 0, 0, 0, 1, '', '');
             INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (2, 5, 'SN', 'SN', '')`);
         const moved = entryOf(db, 'UPDATE ItemUnits SET InventoryItemId = 6');
         assert.deepEqual([moved.entityId, moved.data.name, moved.data.rows], [6, 'Saw',
@@ -106,7 +108,7 @@ test('a long name is cut, a number that JSON has not and bytes are texts, and a 
 
 test('a changed row about one piece has its serial number of that time, unless a column says it; a new or a deleted row has none', () => {
     withDb((db) => {
-        db.exec(`INSERT INTO InventoryItems (Id, Name, Quantity, MinimumQuantity, ItemType, IsPublic, IsMetadataMatched, LocationRequired, CreatedByUserId, CreatedAt, UpdatedAt) VALUES (5, 'Radio', 2, 0, 1, 0, 0, 0, 1, '', '');
+        execute(db, `INSERT INTO InventoryItems (Id, Name, Quantity, MinimumQuantity, ItemType, IsPublic, IsMetadataMatched, LocationRequired, CreatedByUserId, CreatedAt, UpdatedAt) VALUES (5, 'Radio', 2, 0, 1, 0, 0, 0, 1, '', '');
             INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (2, 5, 'A', 'A', '');
             INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (7, 5, 'Sam', 2, '', 0)`);
         const said = (statements: string): unknown[] => entryOf(db, statements).data.rows.map(({ table, piece }) => [table, piece]);
@@ -137,7 +139,7 @@ test('random rows through every table: no error, every recorded row is in one en
         const db = openDb(':memory:');
         const columns = new Map<string, { name: string; key: boolean; required: boolean }[]>();
         try {
-            db.exec(SCHEMA);
+            execute(db, SCHEMA);
             const value = (secret: boolean, required: boolean): string | number | bigint | null | Uint8Array => {
                 if (secret) return `T0KEN${next(1000)}`;
                 const pick = next(required ? 9 : 11);
@@ -154,12 +156,12 @@ test('random rows through every table: no error, every recorded row is in one en
                     const where = known.filter((c) => c.key).map((c) => `${ident(c.name)} = ${next(6)}`).join(' AND ');
                     const kind = next(3);
                     if (kind === 0) run(db, `DELETE FROM ${ident(table)} WHERE ${where}`);
-                    else if (kind === 1 && set.length > 0) run(db, `UPDATE OR IGNORE ${ident(table)} SET ${set.map(([c]) => `${ident(c.name)} = ?`).join(', ')} WHERE ${where}`, ...set.map(([, v]) => v));
-                    else run(db, `INSERT OR IGNORE INTO ${ident(table)} VALUES (${values.map(() => '?').join(', ')})`, ...values);
+                    else if (kind === 1 && set.length > 0) asSqlite(db).prepare(`UPDATE OR IGNORE ${ident(table)} SET ${set.map(([c]) => `${ident(c.name)} = ?`).join(', ')} WHERE ${where}`).run(...set.map(([, v]) => v));
+                    else asSqlite(db).prepare(`INSERT OR IGNORE INTO ${ident(table)} VALUES (${values.map(() => '?').join(', ')})`).run(...values);
                 }
             };
             change(250);
-            const session = db.createSession();
+            const session = asSqlite(db).createSession();
             change(250);
             const changes = readChangeset(session.changeset()), entries = entriesOf(db, changes);
             assert.ok(entries.length > 5);

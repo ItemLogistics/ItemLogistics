@@ -5,15 +5,14 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { dueRows, PAUSED, TARGETS } from '../src/db/notify-queue.ts';
-import { openDb } from '../src/db/sqlite.ts';
 import { ntfyPost } from '../src/notify/adapters/ntfy.ts';
 import { TEST_PUSH } from '../src/notify/render.ts';
 import { createSender, LOCK_TRY_MS } from '../src/notify/sender.ts';
 import { ntfySettings } from '../src/notify/settings.ts';
 import { pem } from '../src/tls/x509.ts';
+import { openDb, type At } from './any-db.ts';
 import { freePort, PATIENT_MS } from './helpers.ts';
 import {
     addEndpoint, deliveries, fact, harness, MINUTE, type Harness, type LogLine, notify, notifyDb, NOW, ntfyOn, receiver, rows, SECOND, setting, sql,
@@ -23,12 +22,12 @@ import { smtpOn, smtpServer } from './smtp-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 
 const HOUR = 60 * MINUTE;
-const event = (file: string, createdAt = NOW): number => notify(file, 'event', 'item.checkout', { item: { id: 1 } }, createdAt);
+const event = (file: At, createdAt = NOW): number => notify(file, 'event', 'item.checkout', { item: { id: 1 } }, createdAt);
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const lines = (h: Harness, msg: string): LogLine[] => h.lines.filter((l) => l.msg === msg);
 
 // A delivery written directly; the mark is moved past every notification, so the sender only claims.
-function delivery(file: string, row: Record<string, string | number | null>): void {
+function delivery(file: At, row: Record<string, string | number | null>): void {
     const full = { NotificationId: 1, Key: 'k'.repeat(32), Channel: 'webhook', Target: '1', Body: '{"event":"x"}', State: 'pending', Attempts: 0,
         NextAt: NOW, NotAfter: NOW + 24 * HOUR, CreatedAt: NOW, ...row };
     const names = Object.keys(full);
@@ -161,7 +160,7 @@ test('busy, lost and stop: notify-busy after 60 s without the lock; a result who
     for (let i = 0; i < 3; i++) addEndpoint(file, `${r.base}/hook${i}`);
     event(file);
     const h = harness(t, file);
-    const lock = new DatabaseSync(file);
+    const lock = openDb(file);
     t.after(() => lock.close());
     h.sender.tick();
     lock.prepare('BEGIN IMMEDIATE').run();
@@ -200,7 +199,7 @@ async function busyTick(t: TestContext): Promise<{ began: number[]; blocked: num
     const r = await receiver(t);
     addEndpoint(file, `${r.base}/hook`);
     event(file, Date.now()); // on the real clock: the timer's sender has no test clock
-    const lock = new DatabaseSync(file);
+    const lock = openDb(file);
     t.after(() => lock.close());
     lock.prepare('BEGIN IMMEDIATE').run();
     const began: number[] = [];
@@ -328,7 +327,7 @@ test('a tick with nothing to do takes no write lock: no rows, rows waiting for t
     const down = addEndpoint(file, `http://127.0.0.1:${await freePort()}/hook`);
     const waiting = addEndpoint(file, `http://127.0.0.1:${await freePort()}/hook`);
     const h = harness(t, file);
-    const lock = new DatabaseSync(file);
+    const lock = openDb(file);
     t.after(() => lock.close());
     // Another program holds the write lock while the sender ticks for 3 minutes: a tick that tried to write would
     // say notify-busy after one

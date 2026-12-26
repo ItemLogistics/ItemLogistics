@@ -8,6 +8,7 @@ import { databaseHandlers } from '../src/modules/settings/database.ts';
 import { RestoreAnswers } from '../src/modules/settings/restore-answers.ts';
 import { TABS } from '../src/modules/settings/tabs.ts';
 import { runner } from '../src/restore/children.ts';
+import { fileOf } from './any-db.ts';
 import { until } from './notify-helpers.ts';
 import { backupOf } from './restore-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
@@ -26,7 +27,7 @@ test('the answer to the first request does not count for the second, which is at
     const s = settingsApp(t, { tables: {
         tabs: TABS, get: { RestoreAnswer: { roles: ['Admin'], run: restoreAnswer } }, post: { RestoreBackup: { roles: ['Admin'], run: restoreBackup, body: 'raw' } },
     } });
-    const upload = readFileSync(backupOf(s.file));
+    const upload = readFileSync(backupOf(fileOf(s.file)));
     const send = async (length: number): Promise<string | null> => {
         const plain = s.request(`?handler=RestoreBackup&sending=${SENDING}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(length) } });
         return (await s.app.request(new Request(plain, { body: upload, duplex: 'half' } as RequestInit))).headers.get('location');

@@ -2,9 +2,10 @@
 // only one of them finds only that item.
 import assert from 'node:assert/strict';
 import { SERVER } from '../src/audit/who.ts';
+import { int, run } from '../src/db/db.ts';
+import type { At } from './any-db.ts';
 import { indexState } from './db-helpers.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
-import { int, run } from '../src/db/sqlite.ts';
 import { findItems } from '../src/modules/search/find.ts';
 import { firstItems } from '../src/stock/list.ts';
 import { serialKey } from '../src/stock/units.ts';
@@ -18,7 +19,7 @@ export const PLACES = {
 } as const;
 
 /** Every row; `Zebra` with an ending of its own is in one place only. */
-export function fill(file: string): void {
+export function fill(file: At): void {
     const all: [string, ...Value[]][] = [];    // in one transaction
     const put = (table: string, row: Cells): void => void all.push([`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`, ...Object.values(row)]);
     const item = (Id: number, ItemType: number, row: Cells = {}): void => put('InventoryItems', { Id, ItemType, Name: `item ${Id}`, SKU: `S-${Id}`, Quantity: 1, LocationRequired: 0, MinimumQuantity: 0,
@@ -60,7 +61,7 @@ export function fill(file: string): void {
 }
 
 /** More items named "Mass <id> Teil", with these Ids. */
-export const mass = (file: string, from: number, to: number): void => void sql(file, `INSERT INTO InventoryItems (Id, Name, SKU, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType)
+export const mass = (file: At, from: number, to: number): void => void sql(file, `INSERT INTO InventoryItems (Id, Name, SKU, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType)
     WITH RECURSIVE n(i) AS (SELECT ${from} UNION ALL SELECT i + 1 FROM n WHERE i < ${to}) SELECT i, 'Mass ' || i || ' Teil', 'M-' || i, 1, 0, 0, 0, 0, '${AT}', '${AT}', 1, 0 FROM n`);
 
 /** The database, filled and with a complete index. */
@@ -89,7 +90,7 @@ export const set = (db: DbAccess, key: string, value: boolean): Promise<unknown>
     "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value", key, String(value)));
 
 /** Waits until the parts are there and nothing is left for the background. Far more time than it takes: then it names what is left. */
-export async function ready(file: string, parts: readonly string[] = []): Promise<void> {
+export async function ready(file: At, parts: readonly string[] = []): Promise<void> {
     const until = Date.now() + 60_000;
     for (let state = indexState(file); state.queue > 0 || !parts.every((part) => state.parts.includes(part)); state = indexState(file)) {
         if (Date.now() > until) assert.fail(`the index is not complete after a minute: ${JSON.stringify(state)}`);

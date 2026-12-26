@@ -7,16 +7,15 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
-import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createApp } from '../src/app.ts';
 import { finish, TARGETS } from '../src/db/notify-queue.ts';
-import { openDb } from '../src/db/sqlite.ts';
 import { apiDate } from '../src/lib/answers.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { isJsonType } from '../src/lib/json-body.ts';
 import { maxLeaseMs } from '../src/notify/rules.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
+import { openDb, type At } from './any-db.ts';
 import { newKey } from './helpers.ts';
 import {
     addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, rows, SECOND, setting, sql, type LogLine, until,
@@ -36,7 +35,7 @@ interface Call {
     readonly headers?: Record<string, string>;
 }
 
-function app(file: string | null) {
+function app(file: At | null) {
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     const ctx: NotifyContext | null = file === null ? null : { place: file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
@@ -57,7 +56,7 @@ function app(file: string | null) {
 
 /** Status, content type and body text, as the contract compares them. */
 const answer = async (res: Response): Promise<[number, string | null, string]> => [res.status, res.headers.get('content-type'), await res.text()];
-const endpoints = (file: string) => rows(file, 'SELECT * FROM WebhookEndpoints ORDER BY Id');
+const endpoints = (file: At) => rows(file, 'SELECT * FROM WebhookEndpoints ORDER BY Id');
 
 test('the three routes need the key and the Admin role; without a database 503; a non-integer id matches nothing', async (t) => {
     const file = notifyDb(t);
@@ -301,7 +300,7 @@ test('a database another program holds: the create waits with the event loop fre
     const file = notifyDb(t);
     setting(file, 'module.webhooks.enabled', 'true');
     const { create } = app(file);
-    const lock = new DatabaseSync(file);
+    const lock = openDb(file);
     t.after(() => lock.close());
     lock.prepare('BEGIN IMMEDIATE').run();
     // The lock is held for 2.5 s of the create's 12 s and until 20 beats have come: a create that blocks the loop, or most of

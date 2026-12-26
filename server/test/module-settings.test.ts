@@ -13,6 +13,7 @@ import { mailRoles } from '../src/notify/mail-people.ts';
 import { mailSettings } from '../src/notify/settings.ts';
 import { frameSettings } from '../src/pages/context.ts';
 import { countRequest, countsKits } from '../src/modules/kits/kit-count.ts';
+import type { At } from './any-db.ts';
 import { NOW, setting, sql } from './notify-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 import { addItem, answer, DAY, stepApp, stepDb } from './step7-helpers.ts';
@@ -22,7 +23,7 @@ type Stored = string | null | undefined;
 type Answers = readonly (readonly [stored: Stored, value: unknown])[];
 
 /** Stores each form in turn and compares the answer. */
-async function check(t: { after(fn: () => void): void }, key: string, ask: (db: Db, file: string) => unknown, answers: Answers, file = stepDb(t, 'kits')): Promise<void> {
+async function check(t: { after(fn: () => void): void }, key: string, ask: (db: Db, file: At) => unknown, answers: Answers, file = stepDb(t, 'kits')): Promise<void> {
     const access = dbAccess(file);
     for (const [stored, value] of answers) {
         if (stored === undefined) sql(file, 'DELETE FROM AppSettings WHERE Key = ?', key); else setting(file, key, stored);

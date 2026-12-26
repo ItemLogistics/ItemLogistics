@@ -7,8 +7,8 @@ import { resetAdmin } from '../src/accounts/local-reset.ts';
 import { readChangeset } from '../src/audit/changeset.ts';
 import { entriesOf, LONGEST, type Entry, type EntryRow, type Stored, type Values } from '../src/audit/entries.ts';
 import { SERVER } from '../src/audit/who.ts';
-import type { Db } from '../src/db/db.ts';
-import { asSqlite, run } from '../src/db/sqlite.ts';
+import { run, type Db } from '../src/db/db.ts';
+import { asSqlite } from '../src/db/sqlite.ts';
 import type { DbAccess } from '../src/lib/db-access.ts';
 import { bookImport, readImport } from '../src/modules/inventory/import.ts';
 import { createClient } from '../src/modules/clients/store.ts';
@@ -36,6 +36,7 @@ import { bookList } from '../src/stock/move.ts';
 import { insertRecord, splitOff } from '../src/stock/record-rows.ts';
 import { checkIn, checkOut, itemOr, setCheckedOut } from '../src/stock/records.ts';
 import { deleteTag } from '../src/stock/tags.ts';
+import { execute, type At } from './any-db.ts';
 import { list, row } from './scan-helpers.ts';
 import { ALEX, english, NOW_TEXT, rows, sql, stock } from './stock-helpers.ts';
 import { NOW, setting } from './step7-helpers.ts';
@@ -189,7 +190,7 @@ test('a location: the lines of the log without a thing are its own, and each of 
 /** Puts pieces of an item into check at a check place with this Id. */
 const intoCheck = (itemId: number, quantity: number, recordId: number | null, place: number) => (c: StockChange) =>
     handIn(c, itemOr(c, itemId), { quantity, recordId }, { id: place, name: 'Check' }, machinesNow(c.db, [itemId]));
-function checkPlace(file: string): number {
+function checkPlace(file: At): number {
     sql(file, "INSERT INTO Locations (Id, Name) VALUES (9, 'Check')");
     sql(file, 'INSERT INTO CheckPlaces (LocationId) VALUES (9)');
     return 9;
@@ -225,7 +226,7 @@ test('a row whose parent was gone before goes to the first thing, else it is one
     const f = fixture(t);
     const drill = f.reusable('Drill', 5);
     const orphans = "INSERT INTO CheckRecords VALUES (88, NULL); INSERT INTO KitConsumableAllocations VALUES (5, 77, 1, 2, 2, NULL);";
-    assert.deepEqual(await f.entries((db) => asSqlite(db).exec(orphans)), [
+    assert.deepEqual(await f.entries((db) => execute(db, orphans)), [
         { action: 'Created', entityType: 'CheckRecords', entityId: null, data: { name: null, rows: [{ table: 'CheckRecords', id: 88, new: {} }] } },
         { action: 'Created', entityType: 'KitConsumableAllocations', entityId: null, data: { name: null, rows: [
             { table: 'KitConsumableAllocations', id: 5, new: { ConsumableItemId: { id: 1, name: 'Drill' }, AllocatedQuantity: 2, UsedQuantity: 2 } }] } },
@@ -394,7 +395,7 @@ test('a visit names its vendor and a loan its piece, also when they are deleted'
     }));
     const piece = { id: 8, name: 'SN-8' };
     assert.deepEqual(rowsOf(lent, 'CheckoutRecords')[0]!.new!['UnitId'], piece);
-    const gone = only(await f.entries((db) => asSqlite(db).exec('UPDATE CheckoutRecords SET UnitId = NULL; DELETE FROM ItemUnits WHERE Id = 8')));
+    const gone = only(await f.entries((db) => execute(db, 'UPDATE CheckoutRecords SET UnitId = NULL; DELETE FROM ItemUnits WHERE Id = 8')));
     assert.deepEqual(rowsOf(gone, 'CheckoutRecords')[0], { table: 'CheckoutRecords', id: 1, old: { UnitId: piece }, new: { UnitId: null } });
 });
 
@@ -415,7 +416,7 @@ test("a part names its machine, a client's by its Id only, which is a thing of i
     sql(f.file, `INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (8, ${laptop}, 'SN-8', 'SN-8', '2026-01-01 00:00:00')`);
     sql(f.file, 'INSERT INTO NumberTemplates VALUES (99, ?, ?, 1, 1)', CLIENT_NUMBER, 'p-');
     // The template that gave the number is no entry
-    const added = only(await f.entries((db) => asSqlite(db).exec(`${MACHINE}; UPDATE NumberTemplates SET NextNumber = 2 WHERE Id = 99`)));
+    const added = only(await f.entries((db) => execute(db, `${MACHINE}; UPDATE NumberTemplates SET NextNumber = 2 WHERE Id = 99`)));
     assert.deepEqual([...brief([added]), added.data.rows], [['Created', 'ClientMachine', 5, 'p-1'],
         [{ table: 'ClientMachines', id: 5, new: { ClientId: 3, Name: 'PC of Geheim', Number: 'p-1', CreatedAt: 'x' } }]]);
     let part!: RecordRow;
@@ -442,18 +443,17 @@ test('a deleted client with a machine: both entries count what no longer points 
     assert.deepEqual(gone.map((e) => [e.action, e.entityType, e.entityId, e.data.unlinked]).sort(), [['Deleted', 'Client', 3, 1], ['Deleted', 'ClientMachine', 5, 3]]);
     // A machine alone. A link that is emptied while its machine stays is an entry
     const empty = 'UPDATE CheckoutRecords SET InstalledInClientMachineId = NULL WHERE InstalledInClientMachineId = 6';
-    assert.deepEqual(only(await f.entries((db) => asSqlite(db).exec(empty))).data.rows[0]!.old, { InstalledInClientMachineId: 6 });
+    assert.deepEqual(only(await f.entries((db) => execute(db, empty))).data.rows[0]!.old, { InstalledInClientMachineId: 6 });
     sql(f.file, 'UPDATE CheckoutRecords SET InstalledInClientMachineId = 6 WHERE Id = 4');
-    assert.equal(only(await f.entries((db) => asSqlite(db).exec(`${empty}; DELETE FROM ClientMachines WHERE Id = 6`))).data.unlinked, 1);
+    assert.equal(only(await f.entries((db) => execute(db, `${empty}; DELETE FROM ClientMachines WHERE Id = 6`))).data.unlinked, 1);
 });
 
 test('an address without what is behind the host, a key only by its start, a value that is long in parts', async (t) => {
     const f = fixture(t);
-    const add = (url: string, secret: string | null) => (db: Db): void =>
-        void run(db, "INSERT INTO WebhookEndpoints (Url, Events, Secret, Enabled, CreatedAt) VALUES (?, 'all', ?, 1, '2026-12-15 12:00:00')", url, secret);
+    const add = (url: string, secret: string | null) => (db: Db): void => void run(db, "INSERT INTO WebhookEndpoints (Url, Events, Secret, Enabled, CreatedAt) VALUES (?, 'all', ?, 1, '2026-12-15 12:00:00')", url, secret);
     const hook = only(await f.entries(add('https://user:pw@hooks.example.test:8443/T0KEN?a=T0KEN', 'T0KEN')));
     assert.deepEqual([hook.data.name, hook.data.rows[0]!.new!['Url'], hook.data.rows[0]!.hidden], ['https://hooks.example.test:8443', 'https://hooks.example.test:8443', { Secret: 'set' }]);
-    const change = (statement: string) => f.entries((db) => asSqlite(db).exec(statement));
+    const change = (statement: string) => f.entries((db) => execute(db, statement));
     const path = only(await change("UPDATE WebhookEndpoints SET Url = 'https://hooks.example.test:8443/T0KEN2', Secret = NULL"));
     assert.deepEqual(path.data.rows[0], { table: 'WebhookEndpoints', id: 1, old: {}, new: {}, hidden: { Url: 'changed', Secret: 'removed' } });
     const host = only(await change("UPDATE WebhookEndpoints SET Url = 'http://other.test/T0KEN2'"));
@@ -478,7 +478,7 @@ test('product data and safety data sheets: fetched again with the same content i
     const glue = f.consumable('Glue', 5);
     const sheet = (id: number, word: string, at: string): string => 'DELETE FROM SafetyDataSheets; INSERT INTO SafetyDataSheets (Id, InventoryItemId, Source, ChemicalName, SignalWord, FetchedAt) '
         + `VALUES (${id}, ${glue}, 'pubchem', 'Acetone', '${word}', '${at}')`;
-    const change = (statement: string) => f.entries((db) => asSqlite(db).exec(statement));
+    const change = (statement: string) => f.entries((db) => execute(db, statement));
     assert.deepEqual(brief(await change(sheet(1, 'Danger', '2026-12-15 12:00:00'))), [['Updated', 'InventoryItem', glue, 'Glue']]);
     assert.deepEqual(await change(sheet(2, 'Danger', '2026-12-16 12:00:00')), []);
     assert.deepEqual(await change("UPDATE SafetyDataSheets SET FetchedAt = '2026-12-17 12:00:00'"), []);
@@ -495,6 +495,6 @@ test('product data and safety data sheets: fetched again with the same content i
 
 test('a table or a column the list does not know is an error, so that no value is read by a wrong name', async (t) => {
     const f = fixture(t);
-    await assert.rejects(f.entries((db) => asSqlite(db).exec('CREATE TABLE "New" ("Id" INTEGER PRIMARY KEY); INSERT INTO "New" VALUES (1)')), /does not know the table New/);
-    await assert.rejects(f.entries((db) => asSqlite(db).exec("ALTER TABLE Tags ADD COLUMN New TEXT; INSERT INTO Tags VALUES (1, 'a', 'b')")), /does not know the columns of Tags/);
+    await assert.rejects(f.entries((db) => execute(db, 'CREATE TABLE "New" ("Id" INTEGER PRIMARY KEY); INSERT INTO "New" VALUES (1)')), /does not know the table New/);
+    await assert.rejects(f.entries((db) => execute(db, "ALTER TABLE Tags ADD COLUMN New TEXT; INSERT INTO Tags VALUES (1, 'a', 'b')")), /does not know the columns of Tags/);
 });

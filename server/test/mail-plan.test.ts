@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createMailPlan, PLAN_CHARS } from '../src/notify/mail-plan.ts';
+import { execute, openDb } from './any-db.ts';
 import { timed } from './helpers.ts';
 import { failing, mailReady, person, planHarness, SENT, statements } from './mail-helpers.ts';
 import { deliveries, fact, MINUTE, notify, NOW, ntfyOn, receiver, setting, sql } from './notify-helpers.ts';
@@ -170,11 +171,10 @@ test('the same error is logged once a minute, whatever else fails; a busy databa
     await failing(both, h.plan.tick);
     assert.equal(h.lines.length, 4);
     // Another program holds the write lock: left to the next tick within the time the sender waits
-    const { DatabaseSync } = await import('node:sqlite');
-    const other = new DatabaseSync(h.file);
-    other.exec('BEGIN IMMEDIATE');
+    const other = openDb(h.file);
+    execute(other, 'BEGIN IMMEDIATE');
     const took = await timed(1_000, h.plan.tick);
-    other.exec('ROLLBACK');
+    execute(other, 'ROLLBACK');
     other.close();
     assert.deepEqual([h.lines.length, h.mails().length], [4, 0]);
     assert.ok(took.at(-1)! < 1_000, `gave up after ${took.join(', ')} ms`);

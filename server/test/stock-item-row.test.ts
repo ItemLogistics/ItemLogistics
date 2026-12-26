@@ -3,31 +3,32 @@
 // order, and what is available of each item type.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { availableOf, byCulture, itemById, type StockItem } from '../src/stock/item-row.ts';
 import { CONSUMABLE, KIT, REUSABLE } from '../src/stock/items.ts';
+import { openDb, type At } from './any-db.ts';
 import { signinDb, write } from './signin-helpers.ts';
 
 type Value = string | number | null;
 
-function database(t: TestContext): { file: string; db: Db } {
+function database(t: TestContext): { file: At; db: Db } {
     const file = signinDb(t);
     const db = openDb(file, { readOnly: true });
     t.after(() => db.close());
     return { file, db };
 }
 
-function add(file: string, table: string, row: Record<string, Value>): void {
+function add(file: At, table: string, row: Record<string, Value>): void {
     const names = Object.keys(row);
     write(file, [`INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`, ...Object.values(row)]);
 }
 
-const addItem = (file: string, id: number, type: number, row: Record<string, Value> = {}): void => add(file, 'InventoryItems', {
+const addItem = (file: At, id: number, type: number, row: Record<string, Value> = {}): void => add(file, 'InventoryItems', {
     Id: id, Name: `item ${id}`, Quantity: 1, LocationRequired: 0, MinimumQuantity: 0, IsPublic: 0, IsMetadataMatched: 0,
     CreatedAt: '2026-01-01 00:00:00', UpdatedAt: '2026-01-01 00:00:00', CreatedByUserId: 1, ItemType: type, ...row,
 });
 
-const addPart = (file: string, kit: number, item: number, perKit: number): void =>
+const addPart = (file: At, kit: number, item: number, perKit: number): void =>
     add(file, 'KitComponents', { KitItemId: kit, ComponentItemId: item, Quantity: perKit });
 
 const item = (db: Db, id: number): StockItem => {

@@ -2,6 +2,7 @@
 // app's client tests), the JSON with every member, the file of each state, its name, the roles and the database gone.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { At } from './any-db.ts';
 import { CONSUMABLE, KIT, REUSABLE, add, addClient, addItem, addRecord, addUnit } from './stock-read-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 import { answer, JSON_TYPE, setting, stepApp } from './step7-helpers.ts';
@@ -12,7 +13,7 @@ const [MUELLER, ACME] = [1, 2], [SCREWS, CASE, DRILL] = [1, 2, 3];
 interface Row { id: number; quantity: number; itemName: string; standing: string; kitName: string | null }
 type Moves = readonly (readonly [type: 'Consume' | 'Restock', quantity: number, client: number | null, kit?: number])[];
 
-function seeded(t: { after(fn: () => void): void }, moves: Moves = []): string {
+function seeded(t: { after(fn: () => void): void }, moves: Moves = []): At {
     const file = signinDb(t);
     addClient(file, MUELLER, 'Müller', 'GmbH', { Number: 'K-100' });
     addClient(file, ACME, 'Acme', null);
@@ -24,12 +25,12 @@ function seeded(t: { after(fn: () => void): void }, moves: Moves = []): string {
         { InventoryItemId: SCREWS, ChangeType, Quantity, Timestamp: `2026-03-01 08:00:0${i}`, ClientId, KitCheckoutId }));
     return file;
 }
-const windowOf = async (file: string, client: number, roles = 'Viewer'): Promise<string[]> =>
+const windowOf = async (file: At, client: number, roles = 'Viewer'): Promise<string[]> =>
     (await (await stepApp(file, LATE).call(`/api/clients/${client}/history`, { roles })).json() as Row[])
         .map((r) => `${r.quantity} ${r.itemName} ${r.standing} ${r.kitName ?? ''}`.trim());
 
 /** One checkout in each state, the last that ended first in the list but the one still out. */
-function states(file: string): void {
+function states(file: At): void {
     const shared = { ClientId: MUELLER, CheckedOutAt: '2026-02-20 10:00:00' };
     addRecord(file, 1, DRILL, { ...shared, CheckedInAt: '2026-02-21 10:00:00' });
     addRecord(file, 2, DRILL, { ...shared, IsLost: 1, CheckedInAt: '2026-02-22 10:00:00' });

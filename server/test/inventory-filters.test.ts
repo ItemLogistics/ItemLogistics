@@ -2,7 +2,6 @@
 // chips, which are the rows behind them, and that the mail, the list and the reports have one rule for what is due.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb } from '../src/db/sqlite.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { inventoryList, inventoryQuery, KINDS, listQuery, rowText, STATES, type InventoryList, type InventoryQuery, type Kind, type State } from '../src/modules/inventory/data.ts';
 import { ROW_STATES, SORT_KEYS, sortOf, sortText } from '../src/modules/inventory/sort.ts';
@@ -10,6 +9,7 @@ import { inventoryBody } from '../src/modules/inventory/view/page.ts';
 import { summaryData } from '../src/notify/mail-summary.ts';
 import { join } from '../src/pages/html.ts';
 import { expiryDue, maintenanceDue, overdueItems } from '../src/stock/due.ts';
+import { openDb, type At } from './any-db.ts';
 import { allOn, context } from './pages-helpers.ts';
 import { ready, set, touch } from './search-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
@@ -20,7 +20,7 @@ const TODAY = '2026-12-15', NOW = Date.parse('2026-12-15T12:00:00Z');
 const LATE = '2026-12-07 12:00:00', IN_TIME = '2026-12-07 12:00:01';
 
 /** One item for each rule and for each edge of it, named after what it is. */
-function database(t: TestContext): string {
+function database(t: TestContext): At {
     const file = signinDb(t);
     add(file, 'Categories', { Id: 1, Name: 'Tools', LocationRequired: 0 });
     add(file, 'Categories', { Id: 2, Name: 'Cables', LocationRequired: 0 });
@@ -80,7 +80,7 @@ function database(t: TestContext): string {
 }
 
 const MODULES = allOn();
-const read = (file: string, address: string, modules = MODULES): Promise<{ query: InventoryQuery; list: InventoryList }> => {
+const read = (file: At, address: string, modules = MODULES): Promise<{ query: InventoryQuery; list: InventoryList }> => {
     const query = inventoryQuery(`http://node/Inventory${address}`, modules);
     return dbAccess(file).readPaged(async (db) => ({ query, list: await inventoryList(db, query, { modules, canWrite: true, today: TODAY, now: NOW, texts: context().texts, place: context().place }) }));
 };

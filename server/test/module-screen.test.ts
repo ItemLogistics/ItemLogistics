@@ -7,14 +7,15 @@ import { urlEncode } from '../src/lib/url-encode.ts';
 import { hasScreen, type FormSetting } from '../src/modules/manifest.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { PANELS } from '../src/modules/settings/panels.ts';
+import type { At } from './any-db.ts';
 import { recorded } from './contract-records.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 
 type Form = Record<string, string>;
 const FORMS = MODULES.filter((m) => m.form !== undefined);
-const stored = (file: string, key: string): unknown => rows(file, 'SELECT Value FROM AppSettings WHERE Key = ?', key)[0]?.['Value'];
-const everything = (file: string): unknown => rows(file, 'SELECT * FROM AppSettings ORDER BY Key');
+const stored = (file: At, key: string): unknown => rows(file, 'SELECT Value FROM AppSettings WHERE Key = ?', key)[0]?.['Value'];
+const everything = (file: At): unknown => rows(file, 'SELECT * FROM AppSettings ORDER BY Key');
 
 function savesIn(t: { after(fn: () => void): void }, off: readonly string[] = []) {
     const { file, ask } = settingsApp(t, { off });

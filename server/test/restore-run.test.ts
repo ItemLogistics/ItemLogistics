@@ -9,6 +9,7 @@ import type { SpaceProbe } from '../src/db/backup.ts';
 import { migrate } from '../src/db/migrator.ts';
 import type { Line, Ran } from '../src/restore/children.ts';
 import { restoreInto, type Outcome } from '../src/restore/run.ts';
+import { fileOf } from './any-db.ts';
 import { rows, sql } from './step7-helpers.ts';
 import { texts } from './pages-helpers.ts';
 import { BEFORE_1_0, change, damageTable, intact, NO_INDEX, PLENTY, site, value } from './restore-helpers.ts';
@@ -23,22 +24,22 @@ test('a good file: the data is replaced, the .bak is the data before, every sign
     await s.consume();
     s.consumable('Added later', 1);
     addSession(s.live, { Id: 'a'.repeat(64), UserId: ALEX.id });
-    chmodSync(s.live, 0o640);
+    chmodSync(fileOf(s.live), 0o640);
 
     assert.equal(await s.restore(upload), null);
 
     assert.equal(s.quantity(), PLENTY);
-    assert.equal(value(s.live, 'SELECT COUNT(*) FROM InventoryItems'), 1);
+    assert.equal(value(fileOf(s.live), 'SELECT COUNT(*) FROM InventoryItems'), 1);
     assert.equal(s.quantity(s.bak), PLENTY - 1);
     assert.equal(value(s.bak, 'SELECT COUNT(*) FROM InventoryItems'), 2);
     assert.equal(value(s.bak, 'SELECT SecurityStamp FROM Users WHERE Id = 1'), ALEX.stamp);
     assert.equal(statSync(s.bak).mode & 0o777, 0o640, 'the .bak is as open as the data in use');
-    assert.equal(value(s.live, 'SELECT COUNT(*) FROM Sessions WHERE EndedAt IS NULL'), 0);
+    assert.equal(value(fileOf(s.live), 'SELECT COUNT(*) FROM Sessions WHERE EndedAt IS NULL'), 0);
     const stamps = rows(s.live, 'SELECT SecurityStamp FROM Users').map((r) => String(r['SecurityStamp']));
     assert.equal(new Set(stamps).size, 3);
     assert.ok(stamps.every((stamp) => stamp.length > 10));
-    for (const file of [s.live, s.bak]) intact(file);
-    assert.equal(value(s.live, 'PRAGMA journal_mode'), 'wal');
+    for (const file of [s.live, s.bak]) intact(fileOf(file));
+    assert.equal(value(fileOf(s.live), 'PRAGMA journal_mode'), 'wal');
     assert.equal(s.walBytes(), 0);
     assert.deepEqual(s.copies(), ['inventory.db.bak']);
     // The writes go on, and the next restore replaces the .bak
@@ -92,15 +93,15 @@ test('a backup of a version before 1.0 is refused with its reason, and nothing c
 test('a backup that lacks something of this release is brought up to date', async (t) => {
     const s = site(t), upload = s.backup(NO_INDEX);
     assert.equal(await s.restore(upload), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
-    assert.equal(value(s.live, "SELECT count(*) FROM sqlite_master WHERE name = 'IX_ActivityLogs_Timestamp'"), 1);
+    assert.equal(value(fileOf(s.live), "SELECT count(*) FROM sqlite_master WHERE name = 'IX_ActivityLogs_Timestamp'"), 1);
     assert.equal(s.quantity(), PLENTY);
-    intact(s.live);
+    intact(fileOf(s.live));
 });
 
 test('the scanned lists come back with the backup, and none booked after it', async (t) => {
     const s = site(t);
     const booked = (id: string): void => sql(s.live, "INSERT INTO ScanRequests (UserId, RequestId, CreatedAt, Result, Discarded) VALUES (1, ?, '2026-12-01 08:00:00', '', 0)", id);
-    const lists = (): unknown => value(s.live, 'SELECT group_concat(RequestId) FROM ScanRequests');
+    const lists = (): unknown => value(fileOf(s.live), 'SELECT group_concat(RequestId) FROM ScanRequests');
     booked('before');
     await s.consume();
     const upload = s.backup();
@@ -118,12 +119,12 @@ const locations = (file: string): string => rows(file, 'SELECT Id, Name FROM Loc
 
 test('the label of a location printed after the backup does not open a new one', async (t) => {
     const s = site(t);
-    addLocation(s.live, 'A');
+    addLocation(fileOf(s.live), 'A');
     const upload = s.backup();
-    addLocation(s.live, 'X');
+    addLocation(fileOf(s.live), 'X');
     assert.equal(await s.restore(upload), null);
-    addLocation(s.live, 'Y');
-    assert.equal(locations(s.live), '1 A, 3 Y');
+    addLocation(fileOf(s.live), 'Y');
+    assert.equal(locations(fileOf(s.live)), '1 A, 3 Y');
 });
 
 test('a number given after the backup is not given again: by the id or by the prefix, whatever its case', async (t) => {
@@ -135,7 +136,7 @@ test('a number given after the backup is not given again: by the id or by the pr
     template(3, 'ahead-', 50);
     template(4, 'gone-', 5);
     const upload = s.backup();
-    change(s.live, "UPDATE NumberTemplates SET NextNumber = 9 WHERE Id = 1; UPDATE NumberTemplates SET Id = 12, Prefix = 'ä-', NextNumber = 8 WHERE Id = 2;"
+    change(fileOf(s.live), "UPDATE NumberTemplates SET NextNumber = 9 WHERE Id = 1; UPDATE NumberTemplates SET Id = 12, Prefix = 'ä-', NextNumber = 8 WHERE Id = 2;"
         + 'UPDATE NumberTemplates SET NextNumber = 40 WHERE Id = 3; DELETE FROM NumberTemplates WHERE Id = 4');
     assert.equal(await s.restore(upload), null);
     assert.deepEqual(rows(s.live, 'SELECT Id, NextNumber FROM NumberTemplates ORDER BY Id').map((r) => [r['Id'], r['NextNumber']]), [[1, 9], [2, 8], [3, 50], [4, 5]]);
@@ -148,8 +149,8 @@ test('another page size', async (t) => {
     await s.consume();
     assert.equal(await s.restore(upload), null);
     assert.equal(s.quantity(), PLENTY);
-    assert.equal(value(s.live, 'PRAGMA page_size'), 4096);
-    intact(s.live);
+    assert.equal(value(fileOf(s.live), 'PRAGMA page_size'), 4096);
+    intact(fileOf(s.live));
 });
 
 test('damaged data in use is replaced, also with a damaged page of the accounts', async (t) => {
@@ -157,14 +158,14 @@ test('damaged data in use is replaced, also with a damaged page of the accounts'
     const takenOver = { sqlite_sequence: 'the numbers already given', NumberTemplates: 'the number templates', AppSettings: 'the settings of this server' };
     for (const table of ['ActivityLogs', 'Users', ...Object.keys(takenOver)]) {
         const s = site(t);
-        change(s.live, "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500) INSERT INTO ActivityLogs (Action, Username, Details, Timestamp) SELECT 'Old', 'alex', printf('%.200c', 'x'), '2026-01-01 00:00:00' FROM n");
-        change(s.live, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('https.port', '8443', '2026-01-01 00:00:00')");
+        change(fileOf(s.live), "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500) INSERT INTO ActivityLogs (Action, Username, Details, Timestamp) SELECT 'Old', 'alex', printf('%.200c', 'x'), '2026-01-01 00:00:00' FROM n");
+        change(fileOf(s.live), "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('https.port', '8443', '2026-01-01 00:00:00')");
         const upload = s.backup();
-        damageTable(s.live, table);
-        assert.notEqual(value(s.live, 'PRAGMA integrity_check'), 'ok');
+        damageTable(fileOf(s.live), table);
+        assert.notEqual(value(fileOf(s.live), 'PRAGMA integrity_check'), 'ok');
         assert.equal(await s.restore(upload), null, table);
-        intact(s.live);
-        assert.equal(value(s.live, 'SELECT COUNT(*) FROM ActivityLogs'), 500);
+        intact(fileOf(s.live));
+        assert.equal(value(fileOf(s.live), 'SELECT COUNT(*) FROM ActivityLogs'), 500);
         assert.deepEqual(s.copies(), ['inventory.db.bak']);
         const what = (takenOver as Record<string, string>)[table];
         assert.deepEqual(s.lines.filter((l) => l['event'] === 'restore-keep').map((l) => [l.level, l.msg]),
@@ -187,9 +188,9 @@ test('a safety copy that cannot be kept: nothing changes and nothing is left ove
 
 test('a restore ends the reminder of a wipe that is still owed', async (t) => {
     const s = site(t);
-    writeFileSync(`${s.live}.wipe-pending`, 'the rebuild was stopped before it ended\n');
+    writeFileSync(`${fileOf(s.live)}.wipe-pending`, 'the rebuild was stopped before it ended\n');
     assert.equal(await s.restore(s.backup()), null);
-    assert.ok(!existsSync(`${s.live}.wipe-pending`));
+    assert.ok(!existsSync(`${fileOf(s.live)}.wipe-pending`));
 });
 
 test('each reason why the file cannot be prepared has its own answer, and nothing is copied', async (t) => {
@@ -209,7 +210,7 @@ test('each reason why the file cannot be prepared has its own answer, and nothin
     };
     for (const [file, statfs, code] of [[older, full, 'room'], [upToDate, full, 'wipe-room'], [upToDate, broken, 'wipe-failed']] as const) {
         const upload = s.again(file);
-        const problem = await restoreInto(s.live, upload, { log: s.log, run: prepare(statfs) });
+        const problem = await restoreInto(fileOf(s.live), upload, { log: s.log, run: prepare(statfs) });
         assert.equal(problem?.code, code);
         if ('room' in problem!) {
             assert.deepEqual([problem.room.folder, problem.room.free], [s.folder, 0], `${code}: the data folder, not that of the upload, which is gone afterwards`);

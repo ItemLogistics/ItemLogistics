@@ -6,13 +6,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import type { Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import { inventoryList, inventoryQuery } from '../src/modules/inventory/data.ts';
 import { addNames, pictogramNames, pictureOf } from '../src/modules/inventory/pictograms.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { USER_HEADER } from '../src/visitor.ts';
+import type { At } from './any-db.ts';
 import { allOn, assets, shell, texts, webText } from './pages-helpers.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { add, addItem, addPart, addRecord, addTag, addUnit, AT, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
@@ -27,7 +28,7 @@ const NO_MATCH = /<section class="il-sheet il-inv"(?:(?!<template|<\/section>)[\
 
 interface Ask { readonly lang?: string; readonly roles?: string | null; readonly method?: string; readonly zone?: string; readonly now?: number; readonly signal?: AbortSignal }
 
-function serve(file: string | null, wrap: (db: DbAccess) => DbAccess = (db) => db) {
+function serve(file: At | null, wrap: (db: DbAccess) => DbAccess = (db) => db) {
     const lines: string[] = [];
     let time = NOW;
     const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: file === null ? null : wrap(dbAccess(file)), now: () => time });
@@ -44,7 +45,7 @@ function serve(file: string | null, wrap: (db: DbAccess) => DbAccess = (db) => d
 }
 
 /** Five items of two categories; the page lists them by name. */
-function database(t: TestContext): string {
+function database(t: TestContext): At {
     const file = signinDb(t);
     add(file, 'Categories', { Id: 1, Name: 'Tools', Color: '#112233', LocationRequired: 0 });
     add(file, 'Categories', { Id: 2, Name: 'Cables', LocationRequired: 1 });
@@ -341,7 +342,7 @@ test('503 without the database, the error page with the frame when it fails, HEA
 });
 
 /** 5,000 items, more than one page of rows and more than one part of the markup. */
-function longList(t: TestContext): string {
+function longList(t: TestContext): At {
     const file = signinDb(t);
     write(file, [`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000)
         INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType)

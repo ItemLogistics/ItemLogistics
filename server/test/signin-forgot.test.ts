@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
 import { SERVER } from '../src/audit/who.ts';
-import { efDate } from '../src/db/sqlite.ts';
+import { efDate } from '../src/db/db.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
@@ -15,6 +15,7 @@ import { Brakes } from '../src/signin/brake.ts';
 import { dotted } from '../src/signin/form.ts';
 import { ensureSecret, knownCookie } from '../src/signin/known.ts';
 import type { SignInParts } from '../src/signin/pages/login.ts';
+import type { At } from './any-db.ts';
 import { reachedBefore } from './helpers.ts';
 import { rows, SECOND, setting, sql, type LogLine } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -59,8 +60,8 @@ function post(input: string | Record<string, string>, s: Send = {}): Request {
 const get = (): Request => new Request('http://node/Auth/ForgotPassword', { headers: { [KEY_HEADER]: KEY, [CULTURE_HEADER]: 'en',
     [SHELL_HEADER]: encodeShell(shell({ path: '/Auth/ForgotPassword', returnUrl: '%2FAuth%2FForgotPassword' })) } });
 
-const tokens = (file: string) => rows(file, 'SELECT UserId, TokenHash, ExpiresAt, CreatedAt, UsedAt FROM PasswordResetTokens ORDER BY Id');
-const activity = (file: string) => rows(file, "SELECT UserId, Username, Action, Details, Timestamp FROM ActivityLogs WHERE Action LIKE 'PasswordReset%' ORDER BY Id");
+const tokens = (file: At) => rows(file, 'SELECT UserId, TokenHash, ExpiresAt, CreatedAt, UsedAt FROM PasswordResetTokens ORDER BY Id');
+const activity = (file: At) => rows(file, "SELECT UserId, Username, Action, Details, Timestamp FROM ActivityLogs WHERE Action LIKE 'PasswordReset%' ORDER BY Id");
 const codeOf = (text: string): string => text.match(/\/Auth\/ResetPassword\?token=([A-Za-z0-9_-]{43})(?:\s|$)/)![1]!;
 const upperSha = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex').toUpperCase();
 

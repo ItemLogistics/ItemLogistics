@@ -139,6 +139,11 @@ npm run build && npm run smoke    # the bundle
 ../tests/postgres/run.sh npm run test:postgres    # on PostgreSQL, which run.sh starts: the one of this computer, or the image postgres:17-alpine
 ```
 
+A test with a database does not say which one it is: `testPlace` of `server/test/any-db.ts`, or `signinDb` with three accounts,
+makes it, `openDb` opens it, and `execute` runs several statements. `sqlite-only.json` has the tests about SQLite itself, each
+with the reason, and `not-yet.json` those that do not run on PostgreSQL yet (#50). `node tests/scripts/any-db.mjs` changes a test
+that opens SQLite by itself, writes `not-yet.json` and names what is left; `--check` changes nothing.
+
 In the repository's top folder. The tests of the browser scripts, the package and the contract harness need no packages from
 npm:
 

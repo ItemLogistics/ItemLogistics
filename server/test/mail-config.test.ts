@@ -2,10 +2,11 @@
 // and deletes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openDb, withImmediate } from '../src/db/sqlite.ts';
+import { withImmediate } from '../src/db/db.ts';
 import { mailCard, saveMail, type MailForm } from '../src/modules/email/mail-config.ts';
 import { mailReady } from '../src/notify/adapters/mail/index.ts';
 import { mailSettings } from '../src/notify/settings.ts';
+import { openDb } from './any-db.ts';
 import { notifyDb, NOW, rows, setting } from './notify-helpers.ts';
 
 const FORM: MailForm = { host: 'mail.example.test', port: 587, security: 'starttls', user: 'store', password: ' pa55 ', fromAddress: 'store@example.test', fromName: 'Lager' };

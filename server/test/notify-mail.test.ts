@@ -4,8 +4,9 @@
 // recipient does not hold up the others, and a mail of somebody who no longer gets any is dropped alone.
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { withImmediate } from '../src/db/db.ts';
 import { mailUp, queueStatus, TARGETS, targetKey } from '../src/db/notify-queue.ts';
-import { openDb, withImmediate } from '../src/db/sqlite.ts';
+import { fileOf, openDb, type At } from './any-db.ts';
 import { freePort } from './helpers.ts';
 import {
     addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, receiver, rows, SECOND, setting, sql, until, type Harness, type LogLine,
@@ -17,10 +18,10 @@ import { addressCertificate } from './tls-helpers.ts';
 const HOUR = 60 * MINUTE;
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const lines = (h: Harness, msg: string): LogLine[] => h.lines.filter((l) => l.msg === msg);
-const target = (file: string) => JSON.parse(fact(file, TARGETS) ?? '{}')['mail:server'] as { state: string; reason: string; retryAt: number } | undefined;
-const states = (file: string) => deliveries(file).map((d) => [d['State'], d['Attempts'], d['LastResult']]);
+const target = (file: At) => JSON.parse(fact(file, TARGETS) ?? '{}')['mail:server'] as { state: string; reason: string; retryAt: number } | undefined;
+const states = (file: At) => deliveries(file).map((d) => [d['State'], d['Attempts'], d['LastResult']]);
 
-function mail(file: string, n: number, to: string, more: { recipient?: number; nextAt?: number; attempts?: number } = {}): void {
+function mail(file: At, n: number, to: string, more: { recipient?: number; nextAt?: number; attempts?: number } = {}): void {
     sql(file, `INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Recipient, Body, State, Attempts, NextAt, NotAfter, CreatedAt)
         VALUES (?, ?, 'mail', ?, ?, ?, 'pending', ?, ?, ?, ?)`, n, String(n).padEnd(32, 'm'), to, more.recipient ?? null,
     JSON.stringify({ to, subject: 'S', html: '<p>H</p>', text: 'H' }), more.attempts ?? 0, more.nextAt ?? NOW, NOW + 24 * HOUR, NOW);
@@ -31,7 +32,7 @@ async function setUp(t: TestContext, on: SmtpServer['on'] = {}): Promise<{ file:
     const file = notifyDb(t);
     const server = await smtpServer(t, { on });
     smtpOn(file, { port: String(server.port) });
-    return { file, server, h: harness(t, file) };
+    return { file: fileOf(file), server, h: harness(t, file) };
 }
 
 /** What saving the settings does to the queue (mail-config.ts saveMail). */

@@ -3,11 +3,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chownSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { PAUSED, TARGETS } from '../src/db/notify-queue.ts';
 import { notifyCommand, type CliIo } from '../src/notify/cli.ts';
+import { fileOf, folderOf } from './any-db.ts';
 import { fact, notify, notifyDb, NOW, rows, sql } from './notify-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 
@@ -22,12 +23,12 @@ function io(uid = 1000): CliIo & { readonly out_: string[]; readonly err_: strin
 test('pause and resume set and clear the brake; twice is no change', (t) => {
     const file = notifyDb(t);
     const a = io();
-    assert.equal(notifyCommand(['pause', '--db', file], a), 0);
+    assert.equal(notifyCommand(['pause', '--db', fileOf(file)], a), 0);
     assert.equal(fact(file, PAUSED), '1');
-    assert.equal(notifyCommand(['pause', '--db', file], a), 0);
-    assert.equal(notifyCommand(['resume', '--db', file], a), 0);
+    assert.equal(notifyCommand(['pause', '--db', fileOf(file)], a), 0);
+    assert.equal(notifyCommand(['resume', '--db', fileOf(file)], a), 0);
     assert.equal(fact(file, PAUSED), undefined);
-    assert.equal(notifyCommand(['resume', '--db', file], a), 0);
+    assert.equal(notifyCommand(['resume', '--db', fileOf(file)], a), 0);
     assert.deepEqual(a.out_.map((s) => JSON.parse(s)), [{ paused: true, changed: true }, { paused: true, changed: false },
         { paused: false, changed: true }, { paused: false, changed: false }]);
 });
@@ -47,7 +48,7 @@ test('status: the brake, the mark, the waiting notifications, each target and th
     sql(file, 'INSERT INTO NodeState (Key, Value) VALUES (?, ?)', TARGETS,
         JSON.stringify({ 'ntfy:ntfy': { state: 'paused', reason: 'auth', since: NOW - 60_000, retryAt: 0, step: 0, fingerprint: 'f' } }));
     const a = io();
-    assert.equal(notifyCommand(['status', '--db', file], a), 0);
+    assert.equal(notifyCommand(['status', '--db', fileOf(file)], a), 0);
     assert.deepEqual(JSON.parse(a.out_.join('')), {
         paused: false, mark: 1, waiting: 2,
         targets: {
@@ -62,28 +63,28 @@ test('status: the brake, the mark, the waiting notifications, each target and th
 
 test('wrong use is 2; no file or no queue is 1; root on a folder it does not own is 2', (t) => {
     const file = notifyDb(t);
-    for (const args of [[], ['status'], ['stop', '--db', file], ['status', '--db', 'relative.db'], ['status', '--db'], ['status', '--db', file, 'x'], ['status', '-db', file]]) {
+    for (const args of [[], ['status'], ['stop', '--db', fileOf(file)], ['status', '--db', 'relative.db'], ['status', '--db'], ['status', '--db', fileOf(file), 'x'], ['status', '-db', fileOf(file)]]) {
         const a = io();
         assert.equal(notifyCommand(args, a), 2, args.join(' '));
         assert.match(a.err_.join(''), /^usage: node server\.mjs notify status\|pause\|resume --db <absolute database file>/);
     }
-    assert.equal(notifyCommand(['status', '--db', join(file, '..', 'missing.db')], io()), 1);
+    assert.equal(notifyCommand(['status', '--db', join(fileOf(file), '..', 'missing.db')], io()), 1);
     const old = signinDb(t);
     sql(old, 'DROP TABLE NotificationDeliveries');
     const a = io();
-    assert.equal(notifyCommand(['pause', '--db', old], a), 1);
+    assert.equal(notifyCommand(['pause', '--db', fileOf(old)], a), 1);
     assert.match(a.err_.join(''), /no notification tables/);
     // The folder belongs to whoever runs the tests; when that is root (CI in a container), it is given to nobody first
-    if (process.getuid?.() === 0) chownSync(dirname(file), 65534, 65534);
+    if (process.getuid?.() === 0) chownSync(folderOf(file), 65534, 65534);
     const root = io(0);
-    assert.equal(notifyCommand(['pause', '--db', file], root), 2);
+    assert.equal(notifyCommand(['pause', '--db', fileOf(file)], root), 2);
     assert.match(root.err_.join(''), /never as root/);
     assert.equal(rows(file, 'SELECT count(*) AS n FROM NodeState WHERE Key = ?', PAUSED)[0]!['n'], 0);
 });
 
 test('through the entry: `notify pause` exits 0 and the brake is set', (t) => {
     const file = notifyDb(t);
-    const run = spawnSync(process.execPath, [MAIN, 'notify', 'pause', '--db', file], { encoding: 'utf8', env: { PATH: process.env['PATH'] ?? '' } });
+    const run = spawnSync(process.execPath, [MAIN, 'notify', 'pause', '--db', fileOf(file)], { encoding: 'utf8', env: { PATH: process.env['PATH'] ?? '' } });
     assert.equal(run.status, 0, run.stderr);
     assert.deepEqual(JSON.parse(run.stdout), { paused: true, changed: true });
     assert.equal(fact(file, PAUSED), '1');

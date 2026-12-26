@@ -2,13 +2,14 @@
 // piece, lists that name one, and what the rows say then. books is a test that ends with sound data.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { counterDifferences } from '../src/stock/counter-check.ts';
 import { setUnitPlace } from '../src/stock/item-location.ts';
 import { itemById } from '../src/stock/item-row.ts';
 import { checkIn, checkOut, linkRecord, markFound, markLost, writeOff } from '../src/stock/records.ts';
 import { FreePlaces, type Possible } from '../src/stock/unit-places.ts';
 import { pieceCounts, unitById } from '../src/stock/units.ts';
+import { openDb } from './any-db.ts';
 import { list, row, scans } from './scan-helpers.ts';
 import { refusal, rows, sql } from './stock-helpers.ts';
 import { addUnit, type Cells } from './stock-read-helpers.ts';

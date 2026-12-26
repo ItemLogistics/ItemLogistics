@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { openDb, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { toJson, type Json } from '../src/lib/dotnet-json.ts';
 import { dashboardSummary } from '../src/modules/dashboard/summary.ts';
 import { checkoutsCsv, lostCsv } from '../src/modules/reports/csv.ts';
@@ -24,6 +24,7 @@ import { locationLabel } from '../src/stock/location-label.ts';
 import { Names } from '../src/stock/names.ts';
 import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
 import { itemStatus } from '../src/stock/status.ts';
+import { openDb } from './any-db.ts';
 import { itemEdit, newItem } from './item-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';

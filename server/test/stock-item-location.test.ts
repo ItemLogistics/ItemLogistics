@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { moveItem, setItemLocation } from '../src/stock/item-location.ts';
 import { checkIn, checkOut } from '../src/stock/records.ts';
+import type { At } from './any-db.ts';
 import { scans } from './scan-helpers.ts';
 import { NOW_TEXT, refusal, rows, sql } from './stock-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';
 
-const names = (file: string): unknown[] => rows(file, 'SELECT Name FROM Locations ORDER BY Id').map((r) => r['Name']);
+const names = (file: At): unknown[] => rows(file, 'SELECT Name FROM Locations ORDER BY Id').map((r) => r['Name']);
 
 test('a move changes only the place: what is out stays out, and the log says from where to where', async (t) => {
     const s = scans(t);

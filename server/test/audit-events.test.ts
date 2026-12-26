@@ -3,13 +3,12 @@
 // version are in test/audit-events-signin.test.ts, a certificate from Let's Encrypt in test/acme-service.test.ts.
 import assert from 'node:assert/strict';
 import { lstatSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { checkHistory } from '../src/audit/check.ts';
 import { event, recordEvent } from '../src/audit/events.ts';
 import { SERVER } from '../src/audit/who.ts';
-import { openDb } from '../src/db/sqlite.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { MODULES } from '../src/modules/registry.ts';
@@ -20,6 +19,7 @@ import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, isBusy } from '../src/signin/store.ts';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { USER_HEADER } from '../src/visitor.ts';
+import { fileOf, folderOf, openDb, type At } from './any-db.ts';
 import { beginHistory, tempFolder } from './db-helpers.ts';
 import { addEndpoint, ntfyOn, receiver, SECOND } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -33,7 +33,7 @@ const ALEX = Buffer.from(JSON.stringify({ id: 1, username: 'alex', account: '1-1
 type Data = { name: string | null; values?: Record<string, unknown>; hidden?: Record<string, string>; rows: unknown[] };
 
 /** The entries of events after the first, which says that the history began: [action, user, origin, thing, its Id, its name, the values, what is hidden]. */
-const events = (file: string): unknown[][] => rows(file, 'SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Action <> \'HistoryStarted\' ORDER BY e.Id')
+const events = (file: At): unknown[][] => rows(file, 'SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Action <> \'HistoryStarted\' ORDER BY e.Id')
     .map((row) => ({ row, data: JSON.parse(String(row['Data'])) as Data })).filter(({ data }) => data.values !== undefined)
     .map(({ row, data }) => [row['Action'], row['Username'], row['Origin'], row['EntityType'], row['EntityId'], data.name, data.values, ...(data.hidden === undefined ? [] : [data.hidden])]);
 
@@ -77,7 +77,7 @@ const upload = (name: string, content: string | Uint8Array<ArrayBuffer>, more: R
     form.set(field, new File([content], name));
     return form;
 };
-const check = (file: string) => dbAccess(file).readPaged((db) => checkHistory(db, null));
+const check = (file: At) => dbAccess(file).readPaged((db) => checkHistory(db, null));
 
 const ca = makeCa(), leaf = issue(ca);
 const pfx = Uint8Array.from(pkcs12({ key: leaf.key, cert: leaf.cert, chain: [ca.cert], password: 'x' }));
@@ -141,7 +141,7 @@ async function all(t: TestContext, on: boolean) {
     await step('signed out before', '/Auth/Logout', 302, { form: {} });
     for (const command of ['pause', 'pause', 'resume']) {
         const before = events(file).length;
-        assert.equal(notifyCommand([command, '--db', file], { out: () => {}, err: (text) => assert.fail(text), now: () => NOW, uid: () => 1000 }), 0);
+        assert.equal(notifyCommand([command, '--db', fileOf(file)], { out: () => {}, err: (text) => assert.fail(text), now: () => NOW, uid: () => 1000 }), 0);
         said[`${command}${said[command] === undefined ? '' : ' again'}`] = events(file).slice(before);
     }
     return { ...s, said, id };
@@ -268,10 +268,10 @@ test('a test message that got through is answered while the database is locked, 
 
 test('a certificate file that cannot be read is removed all the same, with an entry only while the module is on', async (t) => {
     for (const on of [true, false]) {
-        const { file, told } = setUp(t, on), path = join(dirname(file), 'https.pfx');
+        const { file, told } = setUp(t, on), path = join(folderOf(file), 'https.pfx');
         setting(file, 'https.enabled', 'true');
         // Nobody can read a folder as a file, root in a container neither; removing it is refused, so a link to it stands there
-        mkdirSync(join(dirname(file), 'folder'));
+        mkdirSync(join(folderOf(file), 'folder'));
         symlinkSync('folder', path);
         assert.deepEqual(await told('/Settings?handler=ClearHttpsCert', 302, { form: {} }),
             on ? [['CertificateChanged', 'alex', 'page', 'Server', null, null, { change: 'removed', names: [], until: null }]] : []);

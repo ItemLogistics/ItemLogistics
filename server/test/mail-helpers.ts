@@ -1,8 +1,8 @@
 // Helpers of the tests of the mails about events and the summary (mail-*.test.ts, #13): a database file with mail set
 // up, people and items, a plan on the clock of the sender's harness, and what it wrote.
-import { DatabaseSync } from 'node:sqlite';
 import type { Message } from '../src/notify/adapters/mail/index.ts';
 import { createMailPlan, type MailPlan } from '../src/notify/mail-plan.ts';
+import { fileOf, onPrepare, type At } from './any-db.ts';
 import { deliveries, harness, MINUTE, notify, notifyDb, setting, sql, type Harness } from './notify-helpers.ts';
 import { smtpOn, smtpServer } from './smtp-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -10,7 +10,7 @@ import { repositoryTexts } from './texts-helpers.ts';
 type Test = { after(fn: () => Promise<void> | void): void };
 
 /** The email module and the sender's address; the server itself is set up by mailServer. */
-export const mailReady = (file: string, on = true): void => {
+export const mailReady = (file: At, on = true): void => {
     setting(file, 'module.email.enabled', String(on));
     setting(file, 'module.email.fromAddress', 'store@example.test');
 };
@@ -24,7 +24,7 @@ export interface MailServer {
 }
 /** LastResult of a mail that was taken. */
 export const SENT = '250';
-export async function mailServer(t: Test, file: string): Promise<MailServer> {
+export async function mailServer(t: Test, file: At): Promise<MailServer> {
     const smtp = await smtpServer(t);
     smtpOn(file, { port: String(smtp.port) });
     return {
@@ -36,13 +36,13 @@ export async function mailServer(t: Test, file: string): Promise<MailServer> {
     };
 }
 
-export function person(file: string, id: number, role: number, address: string | null, options: { off?: string; active?: boolean } = {}): void {
+export function person(file: At, id: number, role: number, address: string | null, options: { off?: string; active?: boolean } = {}): void {
     sql(file, `INSERT INTO Users (Id, Username, Email, PasswordHash, Role, IsActive, CreatedAt) VALUES (?, ?, ?, 'x', ?, ?, '2026-01-05 00:00:00')`,
         id, `user${id}`, address, role, options.active === false ? 0 : 1);
     if (options.off !== undefined) setting(file, `email.off.${id}`, options.off);
 }
 
-export function item(file: string, id: number, name: string, options: { quantity?: number; minimum?: number; type?: number; expiry?: string } = {}): void {
+export function item(file: At, id: number, name: string, options: { quantity?: number; minimum?: number; type?: number; expiry?: string } = {}): void {
     sql(file, `INSERT INTO InventoryItems (Id, Name, Quantity, MinimumQuantity, ItemType, ExpiryDate, LocationRequired, IsPublic, IsMetadataMatched,
         CreatedAt, UpdatedAt, CreatedByUserId) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, '2026-01-05 00:00:00', '2026-01-05 00:00:00', 1)`,
     id, name, options.quantity ?? 10, options.minimum ?? 0, options.type ?? 0, options.expiry ?? null);
@@ -79,7 +79,7 @@ export async function planHarness(t: Test, options: { roles?: string | null; fir
     t.after(() => plan.stop());
     if (options.first !== false) await plan.tick();
     return {
-        ...h, file, plan, server,
+        ...h, file: fileOf(file), plan, server,
         notice: (name, payload, kind = 'notice') => notify(file, kind, name, payload, h.clock.now()),
         later: async () => {
             h.clock.add(MINUTE + 1_000);
@@ -95,30 +95,24 @@ export async function planHarness(t: Test, options: { roles?: string | null; fir
 /** The statements prepared while fn runs, with the time each took to come. */
 export async function statements(fn: () => Promise<void>): Promise<{ sql: string; at: number }[]> {
     const seen: { sql: string; at: number }[] = [];
-    const real = DatabaseSync.prototype.prepare;
-    DatabaseSync.prototype.prepare = function (this: DatabaseSync, text: string, ...rest) {
-        seen.push({ sql: text, at: performance.now() });
-        return real.call(this, text, ...rest);
-    };
+    const end = onPrepare((sql) => void seen.push({ sql, at: performance.now() }));
     try {
         await fn();
     } finally {
-        DatabaseSync.prototype.prepare = real;
+        end();
     }
     return seen;
 }
 
 /** Makes statements fail while fn runs: `fails` gives the error's message, or null to let one through. */
 export async function failing(fails: (sql: string) => string | null, fn: () => Promise<void>): Promise<void> {
-    const real = DatabaseSync.prototype.prepare;
-    DatabaseSync.prototype.prepare = function (this: DatabaseSync, text: string, ...rest) {
-        const message = fails(text);
+    const end = onPrepare((sql) => {
+        const message = fails(sql);
         if (message !== null) throw new Error(message);
-        return real.call(this, text, ...rest);
-    };
+    });
     try {
         await fn();
     } finally {
-        DatabaseSync.prototype.prepare = real;
+        end();
     }
 }

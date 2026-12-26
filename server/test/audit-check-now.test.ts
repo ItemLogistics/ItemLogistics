@@ -2,7 +2,7 @@
 // missing end, in the answer, on the screen of the module and in the report; who may ask, and that only one runs at a time.
 import assert from 'node:assert/strict';
 import { unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { cutHistory } from '../src/audit/cut.ts';
 import { HeadKeeper } from '../src/audit/head-note.ts';
@@ -11,6 +11,7 @@ import { HEAD_NOTE } from '../src/db/audit-head-file.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { checkNow } from '../src/modules/audit/check-now.ts';
 import { USER_HEADER } from '../src/visitor.ts';
+import { fileOf, folderOf } from './any-db.ts';
 import { lines, on, recording, tamper } from './audit-restore-helpers.ts';
 import { change, damageTable, value } from './restore-helpers.ts';
 import { holdLock } from './signin-helpers.ts';
@@ -26,7 +27,7 @@ const NOT_COMPARED = 'The end of the history could not be compared, as the serve
 /** A site whose history has six entries: the beginning, the switch, and four names of an item. The last one is noted, as each minute. */
 async function site(t: TestContext) {
     const s = await recording(t);
-    change(s.live, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('general.timezone', 'Europe/Berlin', 'x')");
+    change(fileOf(s.live), "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('general.timezone', 'Europe/Berlin', 'x')");
     for (const name of ['A', 'B', 'C', 'D']) await s.rename(s.screws, name);
     const log: Record<string, unknown>[] = [];
     const { call } = stepApp(s.live, undefined, undefined, { log: (level, text, fields) => void log.push({ level, text, ...fields }) }), keeper = new HeadKeeper(dbAccess(s.live), '1.0', () => {});
@@ -101,7 +102,7 @@ test('a row that was changed, values that were changed or are gone, and a row th
 
 test('old entries that were deleted at the end of the keep time are always told, and the noted one may be among them; without their entry it is a fault', async (t) => {
     const s = await site(t);
-    change(s.live, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.keep', '1', 'x')");
+    change(fileOf(s.live), "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.keep', '1', 'x')");
     await cutHistory(dbAccess(s.live), () => {}, () => Date.now() + 800 * 86_400_000);
     const { sound, lines: said } = await s.checked();
     assert.equal(sound, true);
@@ -160,7 +161,7 @@ test('without a note that can be used it says that the end was not compared, and
     ] as [string, (path: string, folder: string) => void][]) {
         const s = await site(t);
         tamper(s.live, 'DELETE FROM AuditValues WHERE EntryId > 4; DELETE FROM AuditEntries WHERE Id > 4');
-        spoil(join(dirname(s.live), HEAD_NOTE), dirname(s.live));
+        spoil(join(folderOf(s.live), HEAD_NOTE), folderOf(s.live));
         const { sound, lines: said } = await s.checked();
         assert.deepEqual([sound, said], [true, ['4 entries checked. None of them was changed.', NOT_COMPARED]], note);
         assert.deepEqual(s.told(), { entries: 4, note });
@@ -193,7 +194,7 @@ test('times and numbers the app never writes: the fault is told, and the screen 
 test('a history that cannot be read is a fault with a warning in the log, never an error of the page', async (t) => {
     const s = await site(t), says = 'The history could not be read to its end. The database file is damaged.';
     assert.equal((await s.checked()).sound, true);
-    damageTable(s.live, 'AuditValues');
+    damageTable(fileOf(s.live), 'AuditValues');
     const { sound, lines: said } = await s.checked();
     assert.deepEqual([sound, said], [false, [says]]);
     const [found, notAdded] = s.warned();
@@ -201,7 +202,7 @@ test('a history that cannot be read is a fault with a warning in the log, never 
     assert.match(String(found!['error']), /malformed/);
     const screen = await s.screen();
     assert.deepEqual([screen.lines, screen.alarm], [[says], true], 'the good result of the check before is not shown');
-    damageTable(s.live, 'AuditEntries');
+    damageTable(fileOf(s.live), 'AuditEntries');
     const { facts, ...worse } = await s.checked('de');
     assert.deepEqual([worse.lines, facts], [['Der Nachweis ließ sich nicht bis zum Ende lesen. Die Datenbankdatei ist beschädigt.'], { entries: '—', size: '—', first: null, last: null }]);
     assert.equal((await s.screen()).alarm, true);
@@ -211,10 +212,10 @@ test('damage only where the next entry goes: the older good result can still be 
     const s = await site(t), says = 'The history could not be read to its end. The database file is damaged.';
     assert.equal((await s.checked()).sound, true);
     for (let i = 0; i < 100; i++) await s.rename(s.screws, `Screws of the ${i}. box, ${'with a long name '.repeat(8)}`);
-    damageTable(s.live, 'AuditValues', 'last page');
+    damageTable(fileOf(s.live), 'AuditValues', 'last page');
     assert.deepEqual((await s.checked()).lines, [says]);
     assert.deepEqual(s.warned().map(({ event }) => event), ['audit-check', 'audit-event']);
-    assert.match(String(value(s.live, "SELECT v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Action = 'HistoryChecked'")), /"entries":6/, 'the good one is still there');
+    assert.match(String(value(fileOf(s.live), "SELECT v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Action = 'HistoryChecked'")), /"entries":6/, 'the good one is still there');
     const screen = await s.screen();
     assert.deepEqual([screen.lines, screen.alarm], [[says], true]);
     assert.doesNotMatch(screen.page, /<dd id="audit-checked">(?:Never|—)/);
@@ -224,10 +225,10 @@ test('a check whose entry could not be added is shown until the next one, or unt
     const s = await site(t), good = ['6 entries checked. None was changed or removed.'], changed = 'Entry 4 was changed. Entries after this one could not be judged.';
     const full = "CREATE TRIGGER Full BEFORE INSERT ON AuditValues BEGIN SELECT RAISE(ABORT, 'the disk is full'); END", upload = s.backup();
     const fails = async () => {
-        change(s.live, full);
+        change(fileOf(s.live), full);
         assert.equal((await s.checked()).lines.at(-1), changed);
         assert.equal((await s.screen()).lines.at(-1), changed);
-        change(s.live, 'DROP TRIGGER Full');
+        change(fileOf(s.live), 'DROP TRIGGER Full');
     };
     assert.deepEqual((await s.checked()).lines, good);
     tamper(s.live, "UPDATE AuditEntries SET Username = 'eve' WHERE Id = 4");
@@ -246,7 +247,7 @@ test('a restore that found a fault or lost entries is counted, one that did not 
     assert.equal(await s.restore(upload), null);
     assert.deepEqual((await s.checked()).lines, ['7 entries checked. None was changed or removed.']);
     await s.rename(s.screws, 'E');
-    damageTable(s.live, 'AuditValues');
+    damageTable(fileOf(s.live), 'AuditValues');
     assert.equal(await s.restore(upload), null);
     assert.equal((await s.checked()).lines[1], 'Entries that tell of a gap or a fault: 1');
 });
@@ -260,7 +261,7 @@ test('the values of a deleted client are told by their number, and are no fault'
 
 test('a history nothing can be added to still gives the answer, with a warning in the log', async (t) => {
     const s = await site(t);
-    change(s.live, "CREATE TRIGGER Full BEFORE INSERT ON AuditValues BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+    change(fileOf(s.live), "CREATE TRIGGER Full BEFORE INSERT ON AuditValues BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
     const res = await s.ask();
     assert.deepEqual([res.status, ((await res.json()) as Answer).lines], [200, ['6 entries checked. None was changed or removed.']]);
     assert.equal(lines(s.live).length, 6);
@@ -284,7 +285,7 @@ test('for an Admin alone, with the key; not there while the module is off; witho
     assert.equal(lines(s.live).length, 6, 'nothing was checked');
     assert.equal((await stepApp(null).call(PATH, { method: 'POST', body: {} })).status, 503);
     for (const off of ["'false'", 'NULL']) {
-        change(s.live, `UPDATE AppSettings SET Value = ${off} WHERE Key = '${SWITCH}'`);
+        change(fileOf(s.live), `UPDATE AppSettings SET Value = ${off} WHERE Key = '${SWITCH}'`);
         assert.deepEqual(await answer(await post()), [404, null, '']);
     }
 });

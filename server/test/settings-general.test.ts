@@ -9,6 +9,7 @@ import { test, type TestContext } from 'node:test';
 import type { HostState } from '../src/hosting/host-state.ts';
 import { NO_ZONES } from '../src/lib/time-zones.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
+import type { At } from './any-db.ts';
 import { contract, recorded, recordedPage } from './contract-records.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { fingerprintLib } from './pages-helpers.ts';
@@ -29,9 +30,9 @@ const contentOf = (page: string, dropOptions?: string): { hash: string; text: st
     return { hash: record.body, scripts: record.scripts, text: parts.find((part) => part.hash === record.body)!.lines.join('\n') };
 };
 /** The value of an AppSettings row: undefined without the row, null for NULL */
-const stored = (file: string, key: string): unknown => rows(file, 'SELECT Value FROM AppSettings WHERE Key = ?', key)[0]?.['Value'];
+const stored = (file: At, key: string): unknown => rows(file, 'SELECT Value FROM AppSettings WHERE Key = ?', key)[0]?.['Value'];
 /** The rows below a prefix, by key */
-const settingsOf = (file: string, prefix: string): Record<string, unknown> =>
+const settingsOf = (file: At, prefix: string): Record<string, unknown> =>
     Object.fromEntries(rows(file, "SELECT Key, Value FROM AppSettings WHERE Key LIKE ? || '%' ORDER BY Key", prefix).map((r) => [String(r['Key']), r['Value']]));
 /** The address of the answer without its escaping */
 const said = (res: Response): string => decodeURIComponent(res.headers.get('location') ?? `status ${res.status}`);

@@ -13,6 +13,7 @@ import { httpsSettings, loadHttpsSettings } from '../src/hosting/settings.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { child, children, explicit, int, nul, octets, oid, read, seq, type Node } from '../src/tls/der.ts';
 import { OID, pkcs12, pkcs12Kdf } from '../src/tls/pkcs12.ts';
+import { fileOf } from './any-db.ts';
 import { rows, setting } from './step7-helpers.ts';
 import { change, site, type Site } from './restore-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
@@ -32,7 +33,7 @@ test('the settings of this server stay, and a start serves its certificate', asy
     const s = site(t);
     certificate(s, PASSWORDS.a, { port: '8443', domain: 'old.example.lan' });
     const upload = s.backup();
-    change(s.live, "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
+    change(fileOf(s.live), "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
     certificate(s, PASSWORDS.b, { port: '9443' });
     const pfx = file(b, PASSWORDS.b);
     writeFileSync(join(s.folder, 'https.pfx'), pfx);
@@ -59,17 +60,17 @@ test('a new server takes the settings of the backup; when they do not open its c
     certificate(s, PASSWORDS.a, { port: '8443' });
     const upload = s.backup();
     const kept = https(s);
-    change(s.live, "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
+    change(fileOf(s.live), "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
     // Without a certificate file there is nothing that could not be opened
     assert.equal(await s.restore(s.again(upload)), null);
     assert.deepEqual(https(s), kept);
     // Its own certificate
-    change(s.live, "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
+    change(fileOf(s.live), "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
     writeFileSync(join(s.folder, 'https.pfx'), file(a, PASSWORDS.a));
     assert.equal(await s.restore(s.again(upload)), null);
     assert.deepEqual(https(s), kept);
     // Another one
-    change(s.live, "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
+    change(fileOf(s.live), "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
     writeFileSync(join(s.folder, 'https.pfx'), file(b, PASSWORDS.b));
     assert.equal(await s.restore(s.again(upload)), null);
     assert.deepEqual(https(s), { ...kept, 'https.enabled': 'false' });
@@ -106,12 +107,12 @@ test('a certificate file without a password, as .NET writes it: HTTPS stays on, 
     assert.deepEqual([certificateFit(pfx, null), certificateFit(pfx, 'typed'), certificateFit(withoutPassword(b, false), null)], ['fits', 'wrong password', 'no certificate']);
     // The page stores no password when none is given
     certificate(s, '');
-    change(s.live, "DELETE FROM AppSettings WHERE Key = 'https.cert.password'");
+    change(fileOf(s.live), "DELETE FROM AppSettings WHERE Key = 'https.cert.password'");
     writeFileSync(join(s.folder, 'https.pfx'), pfx);
     const upload = s.backup(), before = https(s);
     assert.equal(await s.restore(s.again(upload)), null);
     assert.deepEqual(https(s), before);
-    change(s.live, "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
+    change(fileOf(s.live), "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
     assert.equal(await s.restore(upload), null);
     assert.deepEqual(https(s), before);
     assert.equal(s.event('restore-https-off'), undefined);
@@ -129,7 +130,7 @@ test('HTTPS stays on for a certificate the server uses already, also in a form t
     assert.deepEqual(https(s), before);
     assert.equal(s.event('restore-https-off'), undefined);
     // The settings of the backup with a file nobody has tried them on: off, so that the service starts
-    change(s.live, "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
+    change(fileOf(s.live), "DELETE FROM AppSettings WHERE Key LIKE 'https.%'");
     assert.equal(await s.restore(s.again(upload)), null);
     assert.equal(settings(s).enabled, false);
     assert.equal(s.event('restore-https-off')!['reason'], 'no certificate');

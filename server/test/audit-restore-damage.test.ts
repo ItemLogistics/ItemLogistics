@@ -10,6 +10,7 @@ import { carryHistory } from '../src/audit/carry.ts';
 import { append, SHORTENED } from '../src/audit/chain.ts';
 import { migrate } from '../src/db/migrator.ts';
 import { openDb, withImmediate } from '../src/db/sqlite.ts';
+import { fileOf } from './any-db.ts';
 import { check, lines, NO_HISTORY, on, OPEN, OTHER_SERVER, recording, said, sound, SWITCH, type Line as Entry } from './audit-restore-helpers.ts';
 import { change, damageTable, intact, value, type Line } from './restore-helpers.ts';
 import { ALEX } from './stock-helpers.ts';
@@ -119,7 +120,7 @@ before(async (t) => {
     const older = s.backup(), empty = s.backup(NO_HISTORY), wentOn = s.again(older);
     await on(wentOn).rename(s.screws, 'There');
     const bea = await s.client('Bea');
-    fill(s.live);
+    fill(fileOf(s.live));
     await s.forget(bea);
     await s.rename(s.screws, 'B');
     const newer = s.backup();
@@ -262,9 +263,9 @@ test('a broken page behind an early fault: the server is restored from its own b
     const s = await recording(t);
     await s.rename(s.screws, 'A');
     const upload = s.backup();
-    fill(s.live);
-    change(s.live, EARLY);
-    damageLeaf(s.live, 'AuditEntries', 'nonsense');
+    fill(fileOf(s.live));
+    change(fileOf(s.live), EARLY);
+    damageLeaf(fileOf(s.live), 'AuditEntries', 'nonsense');
     assert.equal(await s.restore(upload), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
     const { history, fault, faultAt } = said(s.live)!;
     assert.deepEqual([history, fault, faultAt], ['lost', 'values-changed', 3]);
@@ -277,7 +278,7 @@ test('the last entry deleted by hand, but not its values, so that no change can 
     await s.rename(s.screws, 'A');
     const upload = s.backup();
     for (const name of ['B', 'C']) await s.rename(s.screws, name);
-    change(s.live, 'DROP TRIGGER TR_AuditEntries_Delete; DELETE FROM AuditEntries WHERE Id = 5');
+    change(fileOf(s.live), 'DROP TRIGGER TR_AuditEntries_Delete; DELETE FROM AuditEntries WHERE Id = 5');
     await assert.rejects(s.rename(s.screws, 'D'), /only added to/);
     const fault = (await check(s.live)).fault!;
     assert.equal(await s.restore(upload), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));

@@ -1,11 +1,11 @@
 // The timer of the mails' plan (notify/mail-plan.ts startMailPlan, #13) and that the server starts it (start-parts.ts).
 import assert from 'node:assert/strict';
-import { dirname } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { PAUSED } from '../src/db/notify-queue.ts';
 import { startMailPlan } from '../src/notify/mail-plan.ts';
+import { folderOf } from './any-db.ts';
 import { exitWithin, freePort, start } from './helpers.ts';
 import { mailReady, mailServer, person } from './mail-helpers.ts';
 import { deliveries, fact, harness, notify, notifyDb, setting, sql, until } from './notify-helpers.ts';
@@ -41,7 +41,7 @@ test('the server plans the mails', async (t) => {
     setting(file, 'email.roles', 'Manager');
     person(file, 4, 1, 'mona@example.test');
     sql(file, "INSERT INTO NodeState (Key, Value) VALUES (?, '1')", PAUSED); // the sender sends nothing
-    const server = start(MAIN, { env: { ITEMLOGISTICS_DATA: dirname(file), ITEMLOGISTICS_PROXY_PORT: String(await freePort()), ITEMLOGISTICS_LOG_DIR: dirname(file), ITEMLOGISTICS_NODE_NOTIFY_MS: '10', ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
+    const server = start(MAIN, { env: { ITEMLOGISTICS_DATA: folderOf(file), ITEMLOGISTICS_PROXY_PORT: String(await freePort()), ITEMLOGISTICS_LOG_DIR: folderOf(file), ITEMLOGISTICS_NODE_NOTIFY_MS: '10', ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
     t.after(server.kill);
     await server.ready;
     await until(() => fact(file, 'mail.planned-to') !== undefined);

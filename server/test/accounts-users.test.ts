@@ -3,10 +3,10 @@
 // the activity log, and what goes with a deleted account. What the forms make of it is in settings-users.test.ts.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import type { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { addUser, changeOwnPassword, checkAdmin, checkEdit, checkNewUser, deleteUser, editUser, listUsers, ownPassword, protectedAccount, setActive, setPassword,
     type By, type Edit } from '../src/accounts/users.ts';
+import type { Db } from '../src/db/db.ts';
 import { Refused } from '../src/stock/change.ts';
 import { CURRENT_SQL } from './db-helpers.ts';
 import { texts } from './pages-helpers.ts';
@@ -33,7 +33,7 @@ function accounts(t: TestContext) {
 type Accounts = ReturnType<typeof accounts>;
 
 /** The change is refused with the text, and nothing is written. */
-function refused(a: Accounts, change: (db: DatabaseSync) => unknown, text: string, label = text): void {
+function refused(a: Accounts, change: (db: Db) => unknown, text: string, label = text): void {
     const before = a.state();
     assert.throws(() => change(a.db), (error) => error instanceof Refused && error.message === text, label);
     assert.equal(a.state(), before, label);
