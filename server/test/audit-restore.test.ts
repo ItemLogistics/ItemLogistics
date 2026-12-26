@@ -11,6 +11,7 @@ import { databaseBytes } from '../src/db/backup.ts';
 import { asSqlite, openDb, withImmediate, type Db } from '../src/db/sqlite.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { saveWho } from '../src/restore/who-file.ts';
+import { fileOf } from './any-db.ts';
 import { actions, check, hashes, lines, NO_HISTORY, on, OTHER_SERVER, recording, said, sound, SWITCH } from './audit-restore-helpers.ts';
 import { fileHash } from './db-helpers.ts';
 import { change, damageTable, site, value } from './restore-helpers.ts';
@@ -47,7 +48,7 @@ test('the usual case: the history of the data in use stays, line for line, with 
     const before = lines(s.live);
     saveWho(dirname(upload), { who: ALEX, version: '1.0' });
     assert.equal(await s.restore(upload), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
-    assert.equal(value(s.live, `SELECT Name FROM InventoryItems WHERE Id = ${s.screws}`), 'Before');
+    assert.equal(value(fileOf(s.live), `SELECT Name FROM InventoryItems WHERE Id = ${s.screws}`), 'Before');
     assert.deepEqual(lines(s.live).slice(0, -1), before);
     assert.deepEqual(said(s.live), { backupUntil: until, history: 'current', takenOver: 2 });
     const { user, userId, origin } = lines(s.live).at(-1)!;
@@ -57,7 +58,7 @@ test('the usual case: the history of the data in use stays, line for line, with 
     const upload2 = s.backup(), id = await s.account('later');
     saveWho(dirname(upload2), { who: { ...ALEX, id, username: 'later' }, version: '1.0' });
     assert.equal(await s.restore(upload2), null);
-    assert.deepEqual([lines(s.live).at(-1)!.user, lines(s.live).at(-1)!.userId, value(s.live, 'SELECT max(Id) FROM Users') === id], ['later', id, false]);
+    assert.deepEqual([lines(s.live).at(-1)!.user, lines(s.live).at(-1)!.userId, value(fileOf(s.live), 'SELECT max(Id) FROM Users') === id], ['later', id, false]);
     await sound(s.live, 8);
     // It goes on, and an entry about the same item is one of the same item
     await s.rename(s.screws, 'Again');
@@ -81,10 +82,10 @@ test('a kept time: the last entry of the backup is gone from the data in use, or
     const upload = s.backup();
     for (const name of ['A', 'B', 'C']) await s.rename(s.screws, name);
     const other = s.backup();
-    shorten(s.live, 3);
+    shorten(fileOf(s.live), 3);
     const both = s.backup();
     await s.rename(s.screws, 'D');
-    shorten(s.live, 6);
+    shorten(fileOf(s.live), 6);
     const before = lines(s.live);
     assert.deepEqual(before.map(({ id }) => id), [7, 8]);
     for (const file of [upload, both]) {
@@ -94,7 +95,7 @@ test('a kept time: the last entry of the backup is gone from the data in use, or
     }
     const found = await check(s.live);
     assert.deepEqual([found.fault, found.shortened?.entries, found.entries], [null, 6, 4]);
-    assert.equal(value(s.live, 'SELECT count(*) FROM AuditCuts'), 2);
+    assert.equal(value(fileOf(s.live), 'SELECT count(*) FROM AuditCuts'), 2);
     // Its oldest entries were deleted there on its own: both went on, and the cut that counts is the one of the backup
     shorten(other, 4);
     const own = lines(s.live).length;
@@ -114,7 +115,7 @@ test('a backup without a history: of this server it gets all of it, of another o
         assert.equal(await s.restore(upload), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
         assert.deepEqual(lines(s.live).slice(0, -1), before);
         assert.deepEqual(said(s.live), { backupUntil: null, history: 'current', takenOver: 3 });
-        assert.equal(value(s.live, `SELECT Value FROM AppSettings WHERE Key = '${SWITCH}'`), 'true', 'it is not switched off unseen');
+        assert.equal(value(fileOf(s.live), `SELECT Value FROM AppSettings WHERE Key = '${SWITCH}'`), 'true', 'it is not switched off unseen');
         await sound(s.live, 4);
 
         saveWho(dirname(foreign), { who: ALEX, version: '1.0' });
@@ -284,7 +285,7 @@ test('a fault of the history before is named, as its entries get new hashes; one
     await s.rename(s.screws, 'Before');
     const foreign = s.backup(`${OTHER_SERVER}; UPDATE AppSettings SET Value = NULL WHERE Key = '${SWITCH}'; DROP TRIGGER TR_AuditValues_Delete; DROP TRIGGER TR_AuditEntries_Delete; DELETE FROM AuditValues; DELETE FROM AuditEntries`);
     const same = s.backup();
-    change(s.live, "DROP TRIGGER TR_AuditEntries_Update; UPDATE AuditEntries SET Username = 'sam' WHERE Id = 2");
+    change(fileOf(s.live), "DROP TRIGGER TR_AuditEntries_Update; UPDATE AuditEntries SET Username = 'sam' WHERE Id = 2");
     assert.equal(await s.restore(same), null);
     assert.equal(said(s.live)!['history'], 'current');
     assert.deepEqual((await check(s.live)).fault, { id: 2, kind: 'changed' });
@@ -314,7 +315,7 @@ test('a damaged history of the data in use: the restore goes on, and its entry s
     const upload = s.backup();
     await s.rename(s.screws, 'After');
     const its = lines(upload);
-    damageTable(s.live, 'AuditEntries');
+    damageTable(fileOf(s.live), 'AuditEntries');
     saveWho(dirname(upload), { who: ALEX, version: '1.0' });
     assert.equal(await s.restore(upload), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
     assert.deepEqual(lines(s.live).slice(0, -1), its);
@@ -327,26 +328,26 @@ test('a damaged history of the data in use: the restore goes on, and its entry s
 test('the switch stays that of this server; switched off and without a history a restore begins none', async (t) => {
     const setTo = (file: string): unknown => value(file, `SELECT group_concat(coalesce(Value, 'null')) FROM AppSettings WHERE Key = '${SWITCH}'`);
     const off = site(t);
-    change(off.live, `INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('${SWITCH}', 'false', 'x')`);
+    change(fileOf(off.live), `INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('${SWITCH}', 'false', 'x')`);
     assert.equal(await off.restore(off.backup(`DELETE FROM AppSettings WHERE Key = '${SWITCH}'`)), null);
-    assert.deepEqual([lines(off.live), off.event('restore-history'), setTo(off.live)], [[], undefined, 'false']);
+    assert.deepEqual([lines(off.live), off.event('restore-history'), setTo(fileOf(off.live))], [[], undefined, 'false']);
     // Never chosen: on, so the restore is the first thing of a history that had not begun
     const never = site(t);
     assert.equal(await never.restore(never.backup()), null);
-    assert.deepEqual([actions(lines(never.live)), setTo(never.live)], [['HistoryStarted', 'BackupRestored'], null]);
+    assert.deepEqual([actions(lines(never.live)), setTo(fileOf(never.live))], [['HistoryStarted', 'BackupRestored'], null]);
     // One that never chose, such as a new server, goes on with that of the backup, but only with one that is on
     assert.equal(await never.restore(never.backup(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('${SWITCH}', 'false', 'x')`)), null);
-    assert.deepEqual([setTo(never.live), actions(lines(never.live))], [null, ['HistoryStarted', 'BackupRestored', 'BackupRestored']]);
+    assert.deepEqual([setTo(fileOf(never.live)), actions(lines(never.live))], [null, ['HistoryStarted', 'BackupRestored', 'BackupRestored']]);
     const its = never.backup();
     await on(its).module();
     assert.equal(await never.restore(its), null);
-    assert.deepEqual([setTo(never.live), actions(lines(never.live))], ['true', ['HistoryStarted', 'BackupRestored', 'BackupRestored', 'Created', 'BackupRestored']]);
+    assert.deepEqual([setTo(fileOf(never.live)), actions(lines(never.live))], ['true', ['HistoryStarted', 'BackupRestored', 'BackupRestored', 'Created', 'BackupRestored']]);
 
     // Switched off here: it stays off, and the history that is there says what happened to it
     const s = await recording(t), upload = s.backup();
     await s.module(null);
     assert.equal(await s.restore(upload), null);
-    assert.deepEqual([setTo(s.live), actions(lines(s.live))], ['null', ['HistoryStarted', 'Created', 'Updated', 'BackupRestored']]);
+    assert.deepEqual([setTo(fileOf(s.live)), actions(lines(s.live))], ['null', ['HistoryStarted', 'Created', 'Updated', 'BackupRestored']]);
     await s.rename(s.screws, 'Off');
     await sound(s.live, 4);
 });
@@ -359,11 +360,11 @@ function fill(file: string, entries: number): void {
 
 test('no room for the history, seen before and in the middle, and a restore that is killed there: nothing has changed', async (t) => {
     const s = await recording(t), upload = s.backup();
-    fill(s.live, 20_000);
+    fill(fileOf(s.live), 20_000);
     const old = s.oldBak(), before = hashes(s.live);
-    assert.ok(historyBytes(s.live) > 6 * 1024 * 1024);
+    assert.ok(historyBytes(fileOf(s.live)) > 6 * 1024 * 1024);
     // Room for the rule without the history
-    const enough = databaseBytes(s.live) + 2 * databaseBytes(upload) + 17 * 1024 * 1024;
+    const enough = databaseBytes(fileOf(s.live)) + 2 * databaseBytes(upload) + 17 * 1024 * 1024;
     const small = await s.restore(s.again(upload), { statfs: () => ({ bavail: enough / 4096, bsize: 4096 }) });
     assert.equal(small?.code, 'room');
     const { need, free } = (small as { room: { need: number; free: number } }).room;
@@ -385,9 +386,9 @@ test('no room for the history, seen before and in the middle, and a restore that
 
 test('100,000 entries, line for line and taken over; the estimate of their size is right', async (t) => {
     const s = await recording(t), upload = s.backup();
-    fill(s.live, 100_000);
-    value(s.live, 'PRAGMA wal_checkpoint(TRUNCATE)');
-    const [estimate, bytes] = [historyBytes(s.live), databaseBytes(s.live)];
+    fill(fileOf(s.live), 100_000);
+    value(fileOf(s.live), 'PRAGMA wal_checkpoint(TRUNCATE)');
+    const [estimate, bytes] = [historyBytes(fileOf(s.live)), databaseBytes(fileOf(s.live))];
     assert.ok(estimate > bytes * 0.8 && estimate <= bytes, `${estimate} of ${bytes}`);
     assert.equal(await s.restore(upload), null);
     await sound(s.live, 100_003);

@@ -1,14 +1,12 @@
-// The AppSettings helpers (src/lib/settings.ts) on a database of this release (current.sql, in memory).
+// The AppSettings helpers (src/lib/settings.ts) on a database of this release.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { all, openDb, run, runScript, type Db } from '../src/db/sqlite.ts';
+import { all, run, type Db } from '../src/db/db.ts';
 import { deleteSetting, setSwitch, setting, setValue, switchOn } from '../src/lib/settings.ts';
-import { CURRENT_SQL } from './db-helpers.ts';
+import { openDb, testPlace } from './any-db.ts';
 
 function current(t: { after(fn: () => void): void }): Db {
-    const db = openDb(':memory:');
-    runScript(db, readFileSync(CURRENT_SQL, 'utf8'));
+    const db = openDb(testPlace(t));
     t.after(() => db.close());
     return db;
 }

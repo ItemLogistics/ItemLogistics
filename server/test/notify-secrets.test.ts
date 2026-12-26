@@ -7,6 +7,7 @@ import test from 'node:test';
 import { createApp } from '../src/app.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { notifyCommand } from '../src/notify/cli.ts';
+import { fileOf } from './any-db.ts';
 import { freePort, newKey } from './helpers.ts';
 import {
     addEndpoint, harness, MINUTE, notify, notifyDb, NOW, receiver, rows, SECOND, setting, sql, type LogLine,
@@ -99,7 +100,7 @@ test('every log line, LastResult, target state and status line is free of secret
     for (const text of told) assert.ok(!text.includes(login.password) && !text.includes(base64(login.password)), 'no answer holds the password');
 
     const status: string[] = [];
-    assert.equal(notifyCommand(['status', '--db', file], { out: (s) => status.push(s), err: (s) => status.push(s), now: h.clock.now, uid: () => 1000 }), 0);
+    assert.equal(notifyCommand(['status', '--db', fileOf(file)], { out: (s) => status.push(s), err: (s) => status.push(s), now: h.clock.now, uid: () => 1000 }), 0);
 
     const results = rows(file, 'SELECT DISTINCT LastResult FROM NotificationDeliveries').map((r) => r['LastResult']);
     const state = rows(file, "SELECT Key, Value FROM NodeState WHERE Key LIKE 'notify.%'");

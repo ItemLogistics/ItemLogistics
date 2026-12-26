@@ -6,22 +6,24 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { TABLES, type Column, type LeftOut, type Recorded } from '../src/audit/tables.ts';
+import { all, ident, type Db } from '../src/db/db.ts';
 import { columnsOf, readSchema } from '../src/db/schema.ts';
-import { all, ident, openDb, runScript, type Db } from '../src/db/sqlite.ts';
+import { asSqlite } from '../src/db/sqlite.ts';
 import { DEFAULT_LANGUAGE, LANGUAGES } from '../src/modules/texts/catalog.ts';
+import { execute, openDb } from './any-db.ts';
 import { CURRENT_SQL } from './db-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 function withDb<R>(work: (db: Db) => R): R {
     const db = openDb(':memory:');
     try {
-        runScript(db, readFileSync(CURRENT_SQL, 'utf8'));
+        execute(db, readFileSync(CURRENT_SQL, 'utf8'));
         return work(db);
     } finally {
         db.close();
     }
 }
-const tablesOf = (db: Db): string[] => readSchema(db).filter((o) => o.type === 'table').map((o) => o.name);
+const tablesOf = (db: Db): string[] => readSchema(asSqlite(db)).filter((o) => o.type === 'table').map((o) => o.name);
 const isRecorded = (table: Recorded | LeftOut): table is Recorded => 'columns' in table;
 const recorded = Object.entries(TABLES).filter((e): e is [string, Recorded] => isRecorded(e[1]));
 const columns = recorded.flatMap(([table, { columns }]) => Object.entries(columns).map(([name, column]) => [`${table}.${name}`, column] as const));
@@ -31,7 +33,7 @@ const keyOf = (db: Db, table: string): string[] => all(db, `PRAGMA table_xinfo($
 /** The recorded tables with their columns, and the names of the others, as the database has them and as the list has them. */
 const inDatabase = (db: Db): unknown => tablesOf(db).map((name) => {
     const listed = TABLES[name];
-    return listed !== undefined && !isRecorded(listed) ? name : [name, ...columnsOf(db, name)];
+    return listed !== undefined && !isRecorded(listed) ? name : [name, ...columnsOf(asSqlite(db), name)];
 });
 const inList = Object.keys(TABLES).sort((a, b) => (a < b ? -1 : 1)).map((name) => {
     const listed = TABLES[name]!;
@@ -45,7 +47,7 @@ test('the list names every table and every column of the database, in its order,
 test('a new table and a new column are found', () => {
     for (const sql of ['CREATE TABLE "New" ("Id" INTEGER PRIMARY KEY)', 'ALTER TABLE "Clients" ADD COLUMN "New" TEXT', 'DROP TABLE "Tags"'])
         withDb((db) => {
-            db.exec(sql);
+            execute(db, sql);
             assert.notDeepEqual(inList, inDatabase(db), sql);
         });
 });
@@ -56,10 +58,10 @@ test('every recorded table has a primary key, as SQLite notes no change of one w
 
 test('SQLite notes a new row of every recorded table', () => {
     withDb((db) => {
-        const session = db.createSession();
+        const session = asSqlite(db).createSession();
         for (const [name] of recorded) {
             const info = all(db, `PRAGMA table_xinfo(${ident(name)})`);
-            db.exec(`INSERT INTO ${ident(name)} VALUES (${info.map((c) => (c['type'] === 'INTEGER' ? '77' : `'x'`)).join(', ')})`);
+            execute(db, `INSERT INTO ${ident(name)} VALUES (${info.map((c) => (c['type'] === 'INTEGER' ? '77' : `'x'`)).join(', ')})`);
         }
         const bytes = Buffer.from(session.changeset());
         assert.deepEqual(recorded.map(([name]) => name).filter((name) => !bytes.includes(`${name}\0`)), []);

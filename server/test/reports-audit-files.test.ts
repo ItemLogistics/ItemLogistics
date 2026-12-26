@@ -14,6 +14,7 @@ import { FILE_MOST, historyExport, PRINT_MOST } from '../src/modules/audit/repor
 import { AUDIT_MOST, auditCsv, type AuditFile } from '../src/modules/reports/csv.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { USER_HEADER } from '../src/visitor.ts';
+import { execute } from './any-db.ts';
 import { about, add, ALEX, changed, CLI, KEY, MINUTE, NO_QUERY, NOBODY, page, read, report, SAM, T0, take, within } from './audit-report-helpers.ts';
 import { allOn, assets, shell, texts } from './pages-helpers.ts';
 import { reportDb, reusable, textsOf, type Seed } from './report-helpers.ts';
@@ -25,7 +26,7 @@ const textOf = ({ parts }: AuditFile): string => Buffer.concat(parts).toString()
 const end = (seed: Seed) => within(seed, (db) => headOf(db)!);
 /** Entries as fast as SQLite adds them, all about item 1; the chain does not fit. */
 const many = (seed: Seed, count: number, at = "strftime('%Y-%m-%d %H:%M:%S', 1735689600 + i, 'unixepoch')", batch = 'i'): void => within(seed, (db) => {
-    db.exec(`WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${count})
+    execute(db, `WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${count})
         INSERT INTO AuditEntries (Id, At, Batch, UserId, Username, Origin, Action, EntityType, EntityId, ValuesHash, Hash) SELECT i, ${at}, ${batch}, 1, 'alex', 'page', 'Updated', 'InventoryItem', 1, 'x', 'h' || i FROM n`);
     db.prepare('INSERT INTO AuditValues (EntryId, Data) SELECT Id, ? FROM AuditEntries').run(JSON.stringify({ name: 'Drill', rows: [{ table: 'InventoryItems', id: 1, old: { Quantity: 5 }, new: { Quantity: 8 } }] }));
 });
@@ -91,7 +92,7 @@ test('in German the cells are apart by a semicolon and say the same; an erased e
     assert.deepEqual([textOf(none), none.rows, none.size], [`${HEADER}\n`, 0, HEADER.length + 1]);
     add(seed, { id: 77, username: 'old', origin: 'page' }, T0, changed('User', 77, 'Users', { Role: 1 }, { Role: 2 }));
     add(seed, ALEX, T0 + MINUTE, about('Client', 9));
-    within(seed, (db) => { db.exec('DROP TRIGGER TR_AuditValues_Delete; DELETE FROM AuditValues WHERE EntryId = 2'); });
+    within(seed, (db) => { execute(db, 'DROP TRIGGER TR_AuditValues_Delete; DELETE FROM AuditValues WHERE EntryId = 2'); });
     const made = await file('de'), german = textOf(made);
     assert.deepEqual([made.rows, made.size], [2, Buffer.byteLength(german)]);
     assert.deepEqual(cellsOf(german, ';'), [
@@ -170,7 +171,7 @@ test('no file, and the page says why: more than 100,000 entries, a file too larg
     assert.match(page('?tab=audit&refused=size', await report(seed, { refused: 'size' })), /The file would be too large\. Choose a shorter period\./);
     assert.doesNotMatch(await (await get('?tab=audit&refused=other')).text(), /audit-refused/);
     // Exactly as many are all in it
-    within(seed, (db) => { db.exec('DROP TRIGGER TR_AuditEntries_Delete; DROP TRIGGER TR_AuditValues_Delete; DELETE FROM AuditValues WHERE EntryId = 1; DELETE FROM AuditEntries WHERE Id = 1'); });
+    within(seed, (db) => { execute(db, 'DROP TRIGGER TR_AuditEntries_Delete; DROP TRIGGER TR_AuditValues_Delete; DELETE FROM AuditValues WHERE EntryId = 1; DELETE FROM AuditEntries WHERE Id = 1'); });
     const lines = cellsOf(await (await get('?handler=ExportAuditCsv')).text()), top = String(FILE_MOST + 1);
     assert.deepEqual([lines.length, lines[1]![0], lines.at(-2)![0], lines.at(-1)![0], lines.at(-1)![15]], [FILE_MOST + 2, top, '2', top, `h${top}`]);
     assert.deepEqual(last(), ['Exported', 'alex', { list: 'audit', rows: FILE_MOST }]);
@@ -289,7 +290,7 @@ test('the print has all the filter finds, up to 2,000 entries, and the end of th
     assert.deepEqual([rows(refused).length, refused.includes('data-print='), refused.includes('id="audit-part"')], [100, false, true], 'the page as always, not printed');
     assert.match(await text('', 'de'), /Mehr als 2\.000 Einträge\. Einen kürzeren Zeitraum wählen\./);
     // One less, then a change of its own
-    within(seed, (db) => { db.exec('DROP TRIGGER TR_AuditEntries_Delete; DROP TRIGGER TR_AuditValues_Delete; DELETE FROM AuditValues WHERE EntryId = 1; DELETE FROM AuditEntries WHERE Id = 1'); });
+    within(seed, (db) => { execute(db, 'DROP TRIGGER TR_AuditEntries_Delete; DROP TRIGGER TR_AuditValues_Delete; DELETE FROM AuditValues WHERE EntryId = 1; DELETE FROM AuditEntries WHERE Id = 1'); });
     const whole = await text('');
     assert.deepEqual([rows(whole).length, new Set(rows(whole)).size, rows(whole)[0], rows(whole).at(-1), count()], [2_000, 2_000, 2_001, 2, 2_000], 'and a print is no entry');
     assert.deepEqual(['data-print="true"', 'audit-part', 'audit-older', 'audit-refused'].map((part) => whole.includes(part)), [true, false, false, false]);

@@ -7,10 +7,12 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Worker } from 'node:worker_threads';
+import { placeAt } from '../src/db/place.ts';
+import { THREAD_OPEN, type At } from './any-db.ts';
 import { write } from './signin-helpers.ts';
 import { addItem, answer, DAY, JSON_TYPE, NOW, rows, sql, stepApp, stepDb } from './step7-helpers.ts';
 
-const vendors = (file: string) => rows(file, 'SELECT * FROM Vendors ORDER BY Id');
+const vendors = (file: At) => rows(file, 'SELECT * FROM Vendors ORDER BY Id');
 const AT = new Date(NOW).toISOString();
 const INVALID = JSON.stringify({ error: 'The request is not valid.' });
 const NAME_REQUIRED = JSON.stringify({ error: 'Name is required.' });
@@ -155,13 +157,14 @@ test('quick create reads and inserts under one lock: a vendor another connection
     const { call } = stepApp(file);
     const holder = new Worker(`
         const { parentPort, workerData } = require('node:worker_threads');
-        const { DatabaseSync } = require('node:sqlite');
-        const db = new DatabaseSync(workerData.file);
-        db.prepare('BEGIN IMMEDIATE').run();
-        db.prepare("INSERT INTO Vendors (Name, CreatedAt, UpdatedAt) VALUES ('Same', '2026-01-01 00:00:00', '2026-01-01 00:00:00')").run();
-        parentPort.postMessage('held');
-        parentPort.once('message', () => { db.prepare('COMMIT').run(); db.close(); parentPort.postMessage('done'); });`,
-    { eval: true, workerData: { file } });
+        ${THREAD_OPEN}
+        open(workerData.place).then((db) => {
+            db.prepare('BEGIN IMMEDIATE').run();
+            db.prepare("INSERT INTO Vendors (Name, CreatedAt, UpdatedAt) VALUES ('Same', '2026-01-01 00:00:00', '2026-01-01 00:00:00')").run();
+            parentPort.postMessage('held');
+            parentPort.once('message', () => { db.prepare('COMMIT').run(); db.close(); parentPort.postMessage('done'); });
+        });`,
+    { eval: true, workerData: { place: placeAt(file) } });
     t.after(() => holder.terminate());
     assert.equal(await once(holder, 'message').then(([m]) => m), 'held');
     let answered = false;

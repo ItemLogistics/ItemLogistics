@@ -2,7 +2,7 @@
 // lost, in a kit or in maintenance; what an older release can leave behind; and the reads of one piece, an item and a shelf.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { itemById } from '../src/stock/item-row.ts';
 import { CONSUMABLE } from '../src/stock/items.ts';
@@ -10,6 +10,7 @@ import { checkIn, checkOut, markLost, writeOff } from '../src/stock/records.ts';
 import { checkOutKit } from '../src/modules/kits/kit-book.ts';
 import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
 import { freeAndAvailable, hasPiece, openRecordOf, ownShelves, pieceCounts, piecesAt, piecesByLocation, serialKey, unitById, unitsBySerial, unitsOf } from '../src/stock/units.ts';
+import { openDb } from './any-db.ts';
 import { items } from './item-helpers.ts';
 import { sql } from './stock-helpers.ts';
 import { addUnit, type Cells } from './stock-read-helpers.ts';

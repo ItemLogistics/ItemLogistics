@@ -2,7 +2,7 @@
 // each leaves in the counters, the records, the ledger, the log and the messages; what a refusal leaves behind: nothing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { all } from '../src/db/sqlite.ts';
+import { all } from '../src/db/db.ts';
 import { RECORD_COLUMNS, recordRow } from '../src/stock/dto.ts';
 import { checkInKit, checkOutKit, linkMember, markKitLost, setMemberQuantity, unlinkMember, type CheckOutKit } from '../src/modules/kits/kit-book.ts';
 import { splitOff } from '../src/stock/record-rows.ts';

@@ -10,6 +10,7 @@ import { Brakes } from '../src/signin/brake.ts';
 import { HashTurns } from '../src/signin/hash-turns.ts';
 import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import type { At } from './any-db.ts';
 import { recorded } from './contract-records.ts';
 import { rows, sql } from './notify-helpers.ts';
 import { fingerprintLib, texts } from './pages-helpers.ts';
@@ -136,7 +137,7 @@ test('a right password clears the count, also when the new one is refused; tries
 
 test('an account that changes while the passwords are hashed keeps what it has', async (t) => {
     for (const statement of ["PasswordHash = 'set by an admin', SecurityStamp = 'S9'", "SecurityStamp = 'S9'", 'IsActive = 0']) {
-        let file = '';
+        let file: At = '';
         const app = setUp(t, { hash: async (p) => { sql(file, `UPDATE Users SET ${statement} WHERE Id = 2`); return `h:${p}`; } });
         file = app.file;
         assert.equal(await app.change(OLD), WRONG, statement);

@@ -13,6 +13,7 @@ import { frontSteps } from '../src/front/steps.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { createSessionStore, type SignedIn } from '../src/signin/store.ts';
+import type { At } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { cookieOf, pageToken, signIn } from './front-call-helpers.ts';
 import { echo, KEY, openSteps, plainMatcher, raw, serveFront, type Seen } from './front-helpers.ts';
@@ -185,7 +186,7 @@ test('the target and the head of a request are read before the first step', asyn
 
 test('/health: the database decides, on every method but GET 405', async (t) => {
     const file = signinDb(t);
-    const appOf = (db: string | null) => {
+    const appOf = (db: At | null) => {
         const app = createApp(KEY, texts, () => {}, { assets, db: db === null ? null : dbAccess(db) });
         return (request: Request) => app.fetch(request);
     };

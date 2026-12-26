@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import type { HostState } from '../src/hosting/host-state.ts';
 import { CERT_MAX_BYTES } from '../src/hosting/cert-file.ts';
@@ -12,6 +11,7 @@ import type { AppInfo } from '../src/lib/app-info.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { LOGIN_PATH } from '../src/signin/pages/login.ts';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
+import { folderOf, openDb, type At } from './any-db.ts';
 import { recorded } from './contract-records.ts';
 import { rows, setting } from './notify-helpers.ts';
 import { fingerprintLib } from './pages-helpers.ts';
@@ -27,7 +27,7 @@ const PROXY = host({ proxy: { enabled: true, redirectToTls: false } });
 const fragment = (id: string): string[] => readFileSync(new URL(`../../tests/contract/expected/fragments/${id}.txt`, import.meta.url), 'utf8').trimEnd().split('\n');
 /** The content of a page as the records have it, one line for each tag and text */
 const linesOf = (page: string): string[] => fingerprintLib.fingerprint(page).parts.find(({ dir }) => dir === 'fragments')!.lines;
-const saved = (file: string): Values => Object.fromEntries(rows(file, "SELECT Key, Value FROM AppSettings WHERE Key GLOB 'https.*' ORDER BY Id")
+const saved = (file: At): Values => Object.fromEntries(rows(file, "SELECT Key, Value FROM AppSettings WHERE Key GLOB 'https.*' ORDER BY Id")
     .map((row) => [String(row['Key']), row['Value'] as string | null]));
 const said = (res: Response): [string, string] => {
     assert.equal(res.status, 302);
@@ -52,7 +52,7 @@ const selfSigned = pkcs12({ key: leaf.key, cert: signedBy(leaf, leaf).cert, chai
 function network(t: { after(fn: () => void): void }, { values = {}, cert = null, host: state }: { values?: Values; cert?: Buffer | null; host?: HostState } = {}) {
     const app = settingsApp(t, state === undefined ? {} : { host: state });
     for (const [key, value] of Object.entries(values)) setting(app.file, key, value);
-    const path = join(dirname(app.file), 'https.pfx');
+    const path = join(folderOf(app.file), 'https.pfx');
     if (cert !== null) writeFileSync(path, cert);
     const page = async (ask: Ask = {}): Promise<string> => {
         const res = await app.ask(TAB, { shell: { returnUrl: '%2FSettings%3Ftab%3Dnetwork' }, ...ask });
@@ -220,7 +220,7 @@ test('the size of the form: a file of 1 MiB is read, one byte more is 413; a for
 test('a database somebody else holds: 503, the file and the settings stay; the same for removing', async (t) => {
     const old = pfx(PASSWORD);
     const { send, post, file, path } = network(t, { values: MANUAL, cert: old });
-    const lock = new DatabaseSync(file);
+    const lock = openDb(file);
     t.after(() => lock.close());
     lock.prepare('BEGIN IMMEDIATE').run();
     const late = (): Ask => ({ headers: sentAgo(11_500) }); // half a second of its 12 is left
@@ -239,7 +239,7 @@ test('the settings and the file change together: a commit that fails, or a file 
     const folder = (): string[] => readdirSync(dirname(path)).filter((name) => name.startsWith('https.pfx')).sort();
     const save = (ask: Ask = {}): Promise<Response> => send(fresh, { httpsEnabled: 'true', httpsPort: '8443', httpsCertPassword: 'new' }, ask);
     // Without WAL a reader keeps a write from its COMMIT, not from its BEGIN: the file is exchanged, and has to come back
-    const reader = new DatabaseSync(file);
+    const reader = openDb(file);
     t.after(() => reader.close());
     reader.prepare('PRAGMA journal_mode = DELETE').get();
     reader.prepare('BEGIN').run();
@@ -273,7 +273,7 @@ test('a commit that fails, then a next try that refuses: the file from before is
     const old = pfx(PASSWORD);
     const { send, file, path } = network(t, { values: MANUAL, cert: old });
     // As above; the new file fits the saved password, which somebody else changes between two tries
-    const other = new DatabaseSync(file);
+    const other = openDb(file);
     t.after(() => other.close());
     other.prepare('PRAGMA journal_mode = DELETE').get();
     other.prepare('BEGIN').run();

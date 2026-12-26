@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { displayName, MAX_LIVE_PER_USER, newToken, sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, isBusy, openSessionStore, scheduleCleanUp } from '../src/signin/store.ts';
+import type { At } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { timed } from './helpers.ts';
 import { until } from './notify-helpers.ts';
@@ -19,7 +20,7 @@ function setUp(t: { after(fn: () => void): void }) {
     return { file, time, store: createSessionStore(file, { now: time.now }) };
 }
 
-const row = (file: string, token: string) => sessions(file, `Id = '${sessionId(token)}'`)[0];
+const row = (file: At, token: string) => sessions(file, `Id = '${sessionId(token)}'`)[0];
 
 test('a new sign-in is a row of hashes and counts at once, with the account as it is now', (t) => {
     const { file, store } = setUp(t);
@@ -196,8 +197,9 @@ test('deleting an account deletes its sign-ins (foreign keys on)', (t) => {
     const { file, store } = setUp(t);
     store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] });
     const sam = store.start({ userId: 2, username: 'sam', persistent: false, replaces: [] })!;
-    const db = open(file, true);
+    const db = open(file);
     try {
+        db.prepare('PRAGMA foreign_keys = ON').run();
         db.prepare('DELETE FROM Users WHERE Id = 1').run();
     } finally {
         db.close();

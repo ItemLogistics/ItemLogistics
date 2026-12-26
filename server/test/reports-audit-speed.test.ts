@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { historyEntries, FROM_THE_NEWEST, NO_FILTER, WALK, walkSql } from '../src/modules/audit/read.ts';
 import type { Db } from '../src/db/db.ts';
 import type { HistoryQuery, HistoryReport } from '../src/modules/audit/report.ts';
+import { execute } from './any-db.ts';
 import { about, add, ALEX, MINUTE, page, read, report, T0, within } from './audit-report-helpers.ts';
 import { reportDb, reusable, rounds, type Seed } from './report-helpers.ts';
 
@@ -77,15 +78,15 @@ test('300,000 entries: a page costs a few reads of 20,000 with each filter, also
     for (let i = 1; i <= 50; i++) seed.add('InventoryItems', reusable(`Item ${i}`));
     // One each minute, by three accounts, a key and the server; once a day an import of 60 items
     within(seed, (db) => {
-        db.exec('BEGIN');
-        db.exec(`WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${COUNT})
+        execute(db, 'BEGIN');
+        execute(db, `WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${COUNT})
             INSERT INTO AuditEntries (Id, At, Batch, UserId, Username, Origin, ApiKeyId, ApiKeyName, Action, EntityType, EntityId, ValuesHash, Hash)
             SELECT i, CASE WHEN i % 1440 < 60 THEN strftime('%Y-%m-%d %H:%M:%S', 1735689600 + (i - i % 1440) * 60, 'unixepoch') ELSE strftime('%Y-%m-%d %H:%M:%S', 1735689600 + i * 60, 'unixepoch') END,
                 CASE WHEN i % 1440 < 60 THEN max(1, i - i % 1440) ELSE i END, CASE WHEN i % 5 < 3 THEN i % 5 + 1 END, CASE WHEN i % 5 < 3 THEN 'user' || (i % 5) END,
                 CASE i % 5 WHEN 3 THEN 'api' WHEN 4 THEN 'server' ELSE 'page' END, CASE WHEN i % 5 = 3 THEN 3 END, CASE WHEN i % 5 = 3 THEN 'shop' END,
                 CASE WHEN i % 7 = 0 THEN 'Consume' ELSE 'Updated' END, CASE WHEN i % 1000 = 0 THEN 'Client' ELSE 'InventoryItem' END, i % 50 + 1, 'x', 'x' FROM n`);
         db.prepare('INSERT INTO AuditValues (EntryId, Data) SELECT Id, ? FROM AuditEntries').run(JSON.stringify({ name: 'Item', rows: [{ table: 'InventoryItems', id: 1, old: { Quantity: 5, LocationId: { id: 1, name: 'A' } }, new: { Quantity: 8, LocationId: { id: 2, name: 'B' } } }] }));
-        db.exec('COMMIT; ANALYZE');
+        execute(db, 'COMMIT; ANALYZE');
     });
     const month = { from: '2025-02-01', to: '2025-02-28' };
     const cases: Partial<HistoryQuery>[] = [

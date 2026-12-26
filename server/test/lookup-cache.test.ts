@@ -3,14 +3,14 @@
 // cache that fails no request; the Clear button; and the rows the explorer's refresh and delete change.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { CacheLog, MAX_RESULT_BYTES, pruneCache, schedulePrune, writeCache } from '../src/modules/lookup/cache.ts';
+import { openDb, type At } from './any-db.ts';
 import { FOOD, lookupApp, UPC } from './lookup-helpers.ts';
 import { DAY, NOW, rows, setting, sql, stepDb } from './step7-helpers.ts';
 
-const cache = (file: string) => rows(file, 'SELECT Service, Query, Version, Outcome, Result, FetchedAt, ExpiresAt FROM LookupCache ORDER BY Service, Query');
+const cache = (file: At) => rows(file, 'SELECT Service, Query, Version, Outcome, Result, FetchedAt, ExpiresAt FROM LookupCache ORDER BY Service, Query');
 const AT = '2026-12-15 12:00:00';
 const NEXT_DAY = '2026-12-16 12:00:00';
 const miss = (Service: string, Query: string) => ({ Service, Query, Version: 1, Outcome: 'miss', Result: null, FetchedAt: AT, ExpiresAt: NEXT_DAY });
@@ -88,7 +88,7 @@ test('a saved row of another Version, an expired one or one of a switched-off se
 
 test('the prune: expired rows and other Versions, then the oldest until 5,000 rows and 16 MiB hold', (t) => {
     const file = stepDb(t, 'lookup');
-    const db = new DatabaseSync(file);
+    const db = openDb(file);
     t.after(() => db.close());
     const add = (query: string, fetched: string, expires: string, version = 1, result: string | null = null) =>
         db.prepare('INSERT INTO LookupCache VALUES (?, ?, ?, ?, ?, ?, ?)').run('pubchem', query, version, 'found', result, fetched, expires);
@@ -140,7 +140,7 @@ test('the prune runs on its timer: first after firstMs, then every everyMs; a li
 
 test('a result over 16 KiB is not saved; the rest of the write goes on', (t) => {
     const file = stepDb(t, 'lookup');
-    const db = new DatabaseSync(file);
+    const db = openDb(file);
     t.after(() => db.close());
     const log = new CacheLog(() => {});
     db.prepare('BEGIN IMMEDIATE').run();

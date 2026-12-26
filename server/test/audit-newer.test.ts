@@ -6,8 +6,7 @@ import { test, type TestContext } from 'node:test';
 import { deleteUser } from '../src/accounts/users.ts';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
 import { checkHistory } from '../src/audit/check.ts';
-import type { Db } from '../src/db/db.ts';
-import { asSqlite, run } from '../src/db/sqlite.ts';
+import { run, type Db } from '../src/db/db.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { writeLogWith } from '../src/log.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
@@ -15,6 +14,7 @@ import { createSessionStore } from '../src/signin/store.ts';
 import { deleteClient } from '../src/stock/clients.ts';
 import { deleteItem } from '../src/stock/item-delete.ts';
 import { checkIn, checkOut } from '../src/stock/records.ts';
+import { execute, type At } from './any-db.ts';
 import { beginHistory, nextId } from './db-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { ALEX, english, rows, sql, stock } from './stock-helpers.ts';
@@ -32,9 +32,9 @@ function logged(t: TestContext): () => [string, string][] {
     return () => lines.filter((line) => line.event === 'audit-later-tables').map((line) => [line.migrations!, line.columns!]);
 }
 /** The entries after the first: action, thing and the rows with what is stored of them. */
-const entries = (file: string): [unknown, unknown, Kept[]][] => rows(file, `SELECT e.Action, e.EntityType, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id
+const entries = (file: At): [unknown, unknown, Kept[]][] => rows(file, `SELECT e.Action, e.EntityType, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id
     WHERE e.Action <> 'HistoryStarted' ORDER BY e.Id`).map((row) => [row['Action'], row['EntityType'], (JSON.parse(String(row['Data'])) as { rows?: Kept[] }).rows ?? []]);
-const fault = async (file: string): Promise<unknown> => (await dbAccess(file).readPaged((db) => checkHistory(db, null))).fault;
+const fault = async (file: At): Promise<unknown> => (await dbAccess(file).readPaged((db) => checkHistory(db, null))).fault;
 
 /** A database as a later release could leave it: columns more, one of them not at the end, a table more, each with a trigger that fills it. */
 function later(t: TestContext, known: boolean) {
@@ -119,7 +119,7 @@ test('a table made again with as many columns, but in another order or with anot
 test('without a migration it does not know, or without a column it knows, the change is refused as ever', async (t) => {
     const lines = logged(t), s = later(t, false), before = s.everything();
     const book = (): Promise<unknown> => s.book((c) => checkOut(c, { itemId: s.drill, checkedOutBy: 'Sam', quantity: 1, notes: null }));
-    const say = (body: string) => (db: Db): void => asSqlite(db).exec(body);
+    const say = (body: string) => (db: Db): void => execute(db, body);
     await assert.rejects(book(), /does not know the (table Later|columns of (InventoryItems|CheckoutRecords))$/);
     await assert.rejects(s.access.write(ALEX, say("INSERT INTO Later (Text) VALUES ('x')")), /does not know the table Later/);
     await assert.rejects(s.access.write(ALEX, say("INSERT INTO Tags (Name) VALUES ('red')")), /does not know the columns of Tags/);

@@ -13,6 +13,7 @@ import { HashTurns } from '../src/signin/hash-turns.ts';
 import { signInParts, type SignInParts } from '../src/signin/pages/login.ts';
 import { dummyVerify, verifyPassword } from '../src/signin/password.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import type { At } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -200,7 +201,7 @@ test('POST: a fault before the commit leaves nothing and gives the slot back; so
 });
 
 test('POST: a new stamp between the user read and the write counts as a wrong password and makes no session', async (t) => {
-    let file = '';
+    let file: At = '';
     const s = setUp(t, { verify: async (stored, pw) => {
         sql(file, "UPDATE Users SET SecurityStamp = 'S2' WHERE Username = 'alex'");
         return verifyPassword(stored, pw);

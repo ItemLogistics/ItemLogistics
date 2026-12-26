@@ -2,9 +2,9 @@
 // and that a deleted one leaves no category behind that names it. The numbers they give: stock-numbers.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb } from '../src/db/sqlite.ts';
 import { addTemplate, deleteTemplate, editTemplate, parseTemplate } from '../src/modules/numbers/number-templates.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
+import { openDb } from './any-db.ts';
 import { english, refusal, rows, sql, stock } from './stock-helpers.ts';
 
 const AT_THE_END = 'A template ends with its next number, for example K-0001.';

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { numberKind } from '../src/modules/stock/read-routes.ts';
+import type { At } from './any-db.ts';
 import { write } from './signin-helpers.ts';
 import { add, addClient, addItem, addPart, addRecord, addUnit, KIT, REUSABLE } from './stock-read-helpers.ts';
 import { answer, JSON_TYPE, setting, stepApp, stepDb } from './step7-helpers.ts';
@@ -13,7 +14,7 @@ const ROUTES: [string, boolean][] = [
     ['/api/number-templates', true], ['/api/clients/search?q=a', false], ['/api/clients/1', false], ['/api/inventory/units/1', false],
 ];
 const EMPTY = (status: number) => [status, null, ''];
-const everyModule = (t: Parameters<typeof stepDb>[0]): string => {
+const everyModule = (t: Parameters<typeof stepDb>[0]): At => {
     const file = stepDb(t, 'kits');
     for (const m of ['jobs', 'numbers']) setting(file, `module.${m}.enabled`, 'true');
     return file;

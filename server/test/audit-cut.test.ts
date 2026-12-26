@@ -9,9 +9,10 @@ import { HeadKeeper } from '../src/audit/head-note.ts';
 import { lookForUpdate } from '../src/audit/updated.ts';
 import { SERVER } from '../src/audit/who.ts';
 import { readNote } from '../src/db/audit-head-file.ts';
-import { efDate, openDb } from '../src/db/sqlite.ts';
+import { efDate } from '../src/db/db.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { openParts } from '../src/start-parts.ts';
+import { execute, fileOf, openDb, type At } from './any-db.ts';
 import { actions, check, inOne, lines, recording, said, sound, SWITCH, tamper } from './audit-restore-helpers.ts';
 import { until } from './notify-helpers.ts';
 import { change, site, value, type Line } from './restore-helpers.ts';
@@ -23,7 +24,7 @@ const NOW = Date.parse('2026-12-15T12:00:00Z'), KEEP = 'module.audit.keep';
 /** Older than a year, and younger */
 const OLD = '2025-06-01T00:00:00Z', YOUNG = '2026-06-01T00:00:00Z';
 const item = (id: number): Addition => ({ action: 'Updated', entityType: 'InventoryItem', entityId: id, data: { name: 'Drill', rows: [] } });
-const set = (file: string, key: string, to: string): void => change(file, `INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('${key}', '${to}', 'x')
+const set = (file: At, key: string, to: string): void => change(fileOf(file), `INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('${key}', '${to}', 'x')
     ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value`);
 
 /** A site whose history has an entry at each of these times, kept for a year. */
@@ -58,7 +59,7 @@ test('12,001 old entries go in three steps, each with its entry; the check finds
     ]);
     assert.deepEqual(s.cuts().map(({ EntryId, StartHash, LastId, Entries, At }) => [EntryId, StartHash, LastId, Entries, At]),
         [[12_004, 5_000, 5_000], [12_005, 10_000, 5_000], [12_006, 12_001, 2_001]].map(([by, to, count]) => [by, first!.hash, to, count, '2026-12-15 12:00:00']));
-    assert.equal(value(s.live, 'SELECT count(*) FROM AuditValues'), 5);
+    assert.equal(value(fileOf(s.live), 'SELECT count(*) FROM AuditValues'), 5);
     await sound(s.live, 5);
     assert.deepEqual((await check(s.live)).shortened, { entries: 12_001, at: '2026-12-15 12:00:00' });
     assert.deepEqual(events(s.log), [['info', 'audit-cut', 12_001, 12_001]]);
@@ -100,10 +101,10 @@ test('after each step comes a pause as long as the step, in which bookings go on
 
 test('a step is made whole or not at all', async (t) => {
     const s = aged(t, [OLD, OLD, YOUNG]), before = lines(s.live);
-    change(s.live, "CREATE TRIGGER Stop BEFORE DELETE ON AuditEntries WHEN OLD.Id = 2 BEGIN SELECT RAISE(ABORT, 'stop'); END");
+    change(fileOf(s.live), "CREATE TRIGGER Stop BEFORE DELETE ON AuditEntries WHEN OLD.Id = 2 BEGIN SELECT RAISE(ABORT, 'stop'); END");
     await s.cut();
     assert.deepEqual([lines(s.live), s.cuts(), events(s.log)], [before, [], [['warn', 'audit-cut', undefined, undefined]]]);
-    change(s.live, 'DROP TRIGGER Stop');
+    change(fileOf(s.live), 'DROP TRIGGER Stop');
     await s.cut();
     assert.deepEqual(s.ids(), [3, 4]);
 });
@@ -115,11 +116,11 @@ test('nothing goes without a time, with one that is no option, and while the mod
         await s.cut();
         assert.equal(inOne(s.live, (db) => cutOldest(db, new Date(NOW))), null, keep);
     }
-    change(s.live, `UPDATE AppSettings SET Value = NULL WHERE Key = '${KEEP}'`);
+    change(fileOf(s.live), `UPDATE AppSettings SET Value = NULL WHERE Key = '${KEEP}'`);
     await s.cut();
     set(s.live, KEEP, '1');
     for (const state of ['false', null]) {
-        if (state === null) change(s.live, `UPDATE AppSettings SET Value = NULL WHERE Key = '${SWITCH}'`);
+        if (state === null) change(fileOf(s.live), `UPDATE AppSettings SET Value = NULL WHERE Key = '${SWITCH}'`);
         else set(s.live, SWITCH, state);
         await s.cut();
         assert.equal(inOne(s.live, (db) => cutOldest(db, new Date(NOW))), null);
@@ -234,14 +235,14 @@ test('a backup from before the cut is restored: the history of this server stays
     await s.cut();
     const before = lines(s.live);
     for (const [here, there] of [['2', '1'], [null, '1'], ['3', null]] as const) {
-        change(s.live, `DELETE FROM AppSettings WHERE Key = '${KEEP}'`);
+        change(fileOf(s.live), `DELETE FROM AppSettings WHERE Key = '${KEEP}'`);
         if (here !== null) set(s.live, KEEP, here);
         const file = s.again(early);
         change(file, there === null ? `DELETE FROM AppSettings WHERE Key = '${KEEP}'` : `UPDATE AppSettings SET Value = '${there}' WHERE Key = '${KEEP}'`);
         assert.equal(await s.restore(file), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
         assert.equal(said(s.live)!['history'], 'current');
         assert.deepEqual(lines(s.live).slice(0, before.length), before);
-        assert.equal(value(s.live, `SELECT Value FROM AppSettings WHERE Key = '${KEEP}'`), here);
+        assert.equal(value(fileOf(s.live), `SELECT Value FROM AppSettings WHERE Key = '${KEEP}'`), here);
     }
     assert.deepEqual([(await check(s.live)).shortened?.entries, s.cuts().length], [2, 1]);
     await sound(s.live, before.length + 3);
@@ -250,7 +251,7 @@ test('a backup from before the cut is restored: the history of this server stays
 test('the start compares the note of the last entry first, then deletes; a noted entry that goes is no gap', async (t) => {
     const s = aged(t, many(3, '2010-01-01T00:00:00Z')), log: unknown[] = [];
     await new HeadKeeper(s.access, '1.0', () => {}).keep();
-    assert.equal(readNote(s.live)?.id, 3);
+    assert.equal(readNote(fileOf(s.live))?.id, 3);
     tamper(s.live, 'DELETE FROM AuditValues WHERE EntryId = 3; DELETE FROM AuditEntries WHERE Id = 3');
     const parts = openParts({ db: s.live, version: '1.0', env: {}, texts: repositoryTexts(), log: (_, __, { event } = {}) => void log.push(event),
         cleanUp: { firstMs: 1, everyMs: 3_600_000 }, notify: { second: 3_600_000, outbound: 'loopback' } });
@@ -265,7 +266,7 @@ test('the start compares the note of the last entry first, then deletes; a noted
     await keeper.keep();
     await quiet.cut();
     await keeper.keep();
-    assert.deepEqual([actions(lines(quiet.live)), readNote(quiet.live)?.id], [[SHORTENED], 4]);
+    assert.deepEqual([actions(lines(quiet.live)), readNote(fileOf(quiet.live))?.id], [[SHORTENED], 4]);
 });
 
 test('once a day it goes on, until the server stops', async (t) => {
@@ -299,7 +300,7 @@ test('two servers at the same time, and a database that is busy', async (t) => {
     assert.deepEqual([s.ids()[0], s.cuts().map((cut) => cut['Entries'])], [STEP + 6, [STEP, 5]]);
     await sound(s.live, 3);
     const busy = aged(t, [OLD]), db = openDb(busy.live);
-    db.exec('BEGIN IMMEDIATE');
+    execute(db, 'BEGIN IMMEDIATE');
     t.after(() => db.close());
     const impatient = { ...busy.access, write: ((who, body) => busy.access.write(who, body, { deadlineMs: 50 })) as typeof busy.access.write };
     await cutHistory(impatient, (level, msg, fields = {}) => void busy.log.push({ level, msg, ...fields }), () => NOW);

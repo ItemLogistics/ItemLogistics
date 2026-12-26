@@ -5,6 +5,7 @@ import test from 'node:test';
 import { deleteItem, ITEM_TABLES } from '../src/stock/item-delete.ts';
 import { KIT } from '../src/stock/items.ts';
 import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
+import type { At } from './any-db.ts';
 import { add, CONSUMABLE, items, rows } from './item-helpers.ts';
 import { refusal, sql } from './stock-helpers.ts';
 import { AT, addItem, addPart, addRecord, addTag, type Cells } from './stock-read-helpers.ts';
@@ -35,7 +36,7 @@ const RECIPES: Record<string, (s: Items, item: number) => void> = {
 };
 
 /** Every table that hangs on an item: a column that names one, or a reference to a table that hangs on one, to the end. */
-function hangingTables(file: string): string[] {
+function hangingTables(file: At): string[] {
     const tables = rows(file, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r['name']));
     const found = new Set(['InventoryItems', ...tables.filter((name) => rows(file, `PRAGMA table_info("${name}")`).some((c) => /ItemId$/.test(String(c['name']))))]);
     for (let before = 0; before < found.size;) {

@@ -4,22 +4,22 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { asSqlite } from '../src/db/sqlite.ts';
 import { SERVER } from '../src/audit/who.ts';
 import { reportCounters } from '../src/stock/counter-check.ts';
 import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
 import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
+import { execute, type At } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-call-helpers.ts';
 import { sql, stock } from './stock-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';
 
-function report(file: string): LogLine[] {
+function report(file: At): LogLine[] {
     const lines: LogLine[] = [];
     reportCounters(file, (level, msg, fields = {}) => void lines.push({ level, msg, fields }));
     return lines;
 }
-const sentences = (file: string): string[] => report(file).map(({ level, msg }) => {
+const sentences = (file: At): string[] => report(file).map(({ level, msg }) => {
     assert.equal(level, 'warn');
     assert.ok(msg.startsWith('Stock counter does not match the records. '), msg);
     return msg.slice('Stock counter does not match the records. '.length);
@@ -112,9 +112,9 @@ test('a checkout that names two machines, and one that is open in a machine that
     s.client(4, null, 'Ada', null);
     sql(s.file, "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (7, 4, 'PC', 'P1', 'P1', 'x')");
     const record = (id: number, item: number, own: number | null, client: number | null, more = 'NULL, 0'): Promise<void> => s.access.write(SERVER, (db) => {
-        asSqlite(db).exec(`INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, InstalledInUnitId, InstalledInClientMachineId)
+        execute(db, `INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, InstalledInUnitId, InstalledInClientMachineId)
             VALUES (${id}, ${item}, 'x', 1, 'x', ${more}, ${own}, ${client})`);
-        asSqlite(db).exec(`UPDATE InventoryItems SET CheckedOutCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.CheckedInAt IS NULL),
+        execute(db, `UPDATE InventoryItems SET CheckedOutCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.CheckedInAt IS NULL),
             LostCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.IsLost)`);
     });
     await record(1, ram, unit, null);

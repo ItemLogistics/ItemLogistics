@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
 import { MODULES } from '../src/modules/registry.ts';
 import { eventsOf } from '../src/modules/webhooks/panel.ts';
+import type { At } from './any-db.ts';
 import { contract, recorded, recordedPage } from './contract-records.ts';
 import { beginHistory } from './db-helpers.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
@@ -35,7 +36,7 @@ const switchesOf = (page: string): Record<string, unknown> => Object.fromEntries
         hint: /<small class="il-mod-hint">([^<]*)<\/small>/.exec(card)?.[1] ?? null },
 ]));
 /** The value of an AppSettings row: undefined without the row, null for NULL */
-const stored = (file: string, key: string): unknown => rows(file, 'SELECT Value FROM AppSettings WHERE Key = ?', key)[0]?.['Value'];
+const stored = (file: At, key: string): unknown => rows(file, 'SELECT Value FROM AppSettings WHERE Key = ?', key)[0]?.['Value'];
 
 /** PROFESSIONAL_SERVICES_HOSTED for one test */
 function hosted(t: TestContext, value: string): void {

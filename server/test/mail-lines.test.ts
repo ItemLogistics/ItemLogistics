@@ -1,11 +1,12 @@
 // The lines and texts of the mails about events (notify/mail-lines.ts, mail-text.ts, mail-options.ts, #13): pure cases.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openDb, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { noticeLines, readReported, reportedText, settle, walk, type MailRow, type MailStates } from '../src/notify/mail-lines.ts';
 import { extraAddresses, MAIL_EVENTS, mailEvents, mailLanguage, mailOff, mailRecipients, summaryMode, type MailEvent } from '../src/notify/mail-options.ts';
 import { accountLink, eventsMail, summaryMail } from '../src/notify/mail-text.ts';
 import { BadRow } from '../src/notify/render.ts';
+import { openDb, type At } from './any-db.ts';
 import { person } from './mail-helpers.ts';
 import { notifyDb, setting } from './notify-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -163,7 +164,7 @@ test('the summary: only the parts with rows, 100 rows each, dates in the languag
     assert.ok(all.text.includes('\n... and 3 more\n\nMy Account'));
 });
 
-function onDb<T>(file: string, fn: (db: Db) => T): T {
+function onDb<T>(file: At, fn: (db: Db) => T): T {
     const db = openDb(file, { readOnly: true });
     try {
         return fn(db);

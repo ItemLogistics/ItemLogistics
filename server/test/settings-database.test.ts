@@ -7,7 +7,6 @@ import { syncBuiltinESMExports } from 'node:module';
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { setFlagsFromString } from 'node:v8';
@@ -23,6 +22,7 @@ import { runner, type Run } from '../src/restore/children.ts';
 import { backupCommand } from '../src/restore/command.ts';
 import { sessionCookie } from '../src/signin/cookies.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { execute, fileOf, folderOf, openDb } from './any-db.ts';
 import { indexState } from './db-helpers.ts';
 import { recorded } from './contract-records.ts';
 import { rows, setting, until } from './notify-helpers.ts';
@@ -44,7 +44,7 @@ function database(t: Teardown, parts: DatabaseParts = {}) {
         tabs: TABS, get: { DownloadBackup: { roles: ['Admin'], run: downloadBackup }, RestoreAnswer: { roles: ['Admin'], run: restoreAnswer } }, post: { RestoreBackup: { roles: ['Admin'], run: restoreBackup, body: 'raw' } },
     } });
     const sessions = createSessionStore(s.file, { now: () => NOW });
-    const transfers = join(dirname(s.file), 'backups', 'transfer');
+    const transfers = join(folderOf(s.file), 'backups', 'transfer');
     return {
         ...s, sessions,
         /** The cookie of a new sign-in */
@@ -83,8 +83,8 @@ test('a database of more than three quarters of what can be restored here: a war
     let max = 0;
     const tabs = TABS.map((tab) => (tab.key === 'database' ? { ...tab, body: (v: View) => databaseTabFor(max).body(v) } : tab));
     const s = settingsApp(t, { tables: { tabs, get: {}, post: {} } });
-    change(s.file, 'CREATE TABLE Filler (x); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 9) INSERT INTO Filler SELECT zeroblob(1048576) FROM n');
-    const size = (pages: string): number => Number(value(s.file, `SELECT (${pages}) * page_size FROM pragma_page_count, pragma_freelist_count, pragma_page_size`));
+    change(fileOf(s.file), 'CREATE TABLE Filler (x); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 9) INSERT INTO Filler SELECT zeroblob(1048576) FROM n');
+    const size = (pages: string): number => Number(value(fileOf(s.file), `SELECT (${pages}) * page_size FROM pragma_page_count, pragma_freelist_count, pragma_page_size`));
     const bytes = size('page_count - freelist_count'), file = size('page_count');
     const page = async (lang = 'en', roles = 'Admin'): Promise<string> => (await s.ask('?tab=database', { lang, roles })).text();
     max = Math.ceil(bytes / 3 * 4);
@@ -96,7 +96,7 @@ test('a database of more than three quarters of what can be restored here: a war
     assert.ok((await page('de')).includes(`Die Datenbank hat ${mb} MB. Eine Sicherung lässt sich hier bis ${most} MB einspielen.`));
     assert.ok(!(await page('en', 'Manager')).includes('data-size-warning'));
     // The file keeps its size when rows go, a backup does not
-    change(s.file, 'DELETE FROM Filler');
+    change(fileOf(s.file), 'DELETE FROM Filler');
     assert.ok(size('page_count') === file && size('freelist_count') > 9 * 1048576);
     assert.ok(!(await page()).includes('data-size-warning'));
 });
@@ -124,14 +124,14 @@ test('the download: a complete copy with its name and length, and nothing is lef
 test('the download has what is still only in the -wal file', async (t) => {
     const s = database(t);
     // Open during the download, so nothing moves the row into the file itself
-    const writer = new DatabaseSync(s.file);
+    const writer = openDb(s.file);
     try {
-        writer.exec("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; INSERT INTO Categories (Name, LocationRequired) VALUES ('Only in the wal', 0)");
-        assert.ok(!readFileSync(s.file).includes('Only in the wal'), 'the row is not in the file yet');
+        execute(writer, "PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; INSERT INTO Categories (Name, LocationRequired) VALUES ('Only in the wal', 0)");
+        assert.ok(!readFileSync(fileOf(s.file)).includes('Only in the wal'), 'the row is not in the file yet');
         const bytes = Buffer.from(await (await s.ask('?handler=DownloadBackup')).arrayBuffer());
-        const copy = join(dirname(s.file), 'downloaded.db');
+        const copy = join(folderOf(s.file), 'downloaded.db');
         writeFileSync(copy, bytes);
-        const db = new DatabaseSync(copy, { readOnly: true });
+        const db = openDb(copy, { readOnly: true });
         assert.equal(db.prepare("SELECT count(*) AS n FROM Categories WHERE Name = 'Only in the wal'").get()!['n'], 1);
         db.close();
     } finally {
@@ -143,7 +143,7 @@ test('a download nobody reads to its end: the file is closed; one never read at 
     const s = database(t);
     const open = (): number => readdirSync('/proc/self/fd').filter((fd) => {
         try {
-            return readlinkSync(`/proc/self/fd/${fd}`).startsWith(dirname(s.file)) && readlinkSync(`/proc/self/fd/${fd}`).includes('backup.db');
+            return readlinkSync(`/proc/self/fd/${fd}`).startsWith(folderOf(s.file)) && readlinkSync(`/proc/self/fd/${fd}`).includes('backup.db');
         } catch {
             return false; // closed since the folder was listed
         }
@@ -165,7 +165,7 @@ test('a download nobody reads to its end: the file is closed; one never read at 
 
 test('no download: no room, a command that fails, a visitor who has left', async (t) => {
     const full = database(t, { statfs: () => ({ bavail: 1, bsize: 1024 * 1024 }) });
-    const folder = dirname(full.file);
+    const folder = folderOf(full.file);
     assert.equal(where(await full.ask('?handler=DownloadBackup')), said(`Backup failed: ${folder} has 1 MB free, 17 MB are needed`));
     const failing: Run = () => Promise.resolve({ code: 1, timedOut: false, lines: [{ event: 'refused', code: 'restore-failed', reason: 'a secret path' }] });
     const s = database(t, { run: failing });
@@ -173,8 +173,8 @@ test('no download: no room, a command that fails, a visitor who has left', async
     assert.equal(where(await s.ask('?handler=DownloadBackup', { lang: 'de' })), said('Sicherung fehlgeschlagen: der Grund steht im Log des Servers'));
     assert.deepEqual(s.left(), []);
     // Its file is made new and closed to others; one that is there is never written to
-    assert.equal(backupCommand(['--live', s.file]), 2);
-    assert.equal(backupCommand(['--live', s.file, '--to', 'relative.db']), 2);
+    assert.equal(backupCommand(['--live', fileOf(s.file)]), 2);
+    assert.equal(backupCommand(['--live', fileOf(s.file), '--to', 'relative.db']), 2);
     const gone = new AbortController();
     gone.abort();
     // While the audit history is on, its entry comes first, and there is no time left for it
@@ -185,11 +185,11 @@ test('no download: no room, a command that fails, a visitor who has left', async
 
 test('a data folder that cannot be written to: the message on the tab, not an error page', async (t) => {
     const s = database(t);
-    writeFileSync(join(dirname(s.file), 'backups'), 'not a folder');
+    writeFileSync(join(folderOf(s.file), 'backups'), 'not a folder');
     assert.equal(where(await s.ask('?handler=DownloadBackup')), said("Backup failed: the server's log names the reason"));
     assert.match(String(s.lines.findLast((l) => l['event'] === 'backup-failed')!['error']), /ENOTDIR|EEXIST/);
     const nothing = said("The restore did not work. Nothing was changed; the server's log names the reason.");
-    const upload = readFileSync(backupOf(s.file));
+    const upload = readFileSync(backupOf(fileOf(s.file)));
     const json = await s.send(upload, { json: true });
     assert.deepEqual([json.status, await json.json()], [200, { location: nothing }]);
     assert.match(String(s.lines.findLast((l) => l['event'] === 'restore-ended')!['error']), /ENOTDIR|EEXIST/);
@@ -203,11 +203,11 @@ test('a data folder that cannot be written to: the message on the tab, not an er
 
 test('a restore: the data, the new sign-in of this device, the redirect or the address for the script', async (t) => {
     const s = database(t);
-    const upload = readFileSync(backupOf(s.file, "UPDATE Users SET FirstName = 'Restored' WHERE Id = 1"));
+    const upload = readFileSync(backupOf(fileOf(s.file), "UPDATE Users SET FirstName = 'Restored' WHERE Id = 1"));
     const mine = s.cookie(), other = s.cookie(SAM);
     const res = await s.send(upload, { headers: { Cookie: `${mine}; .AspNetCore.Cookies=old` } });
     assert.deepEqual([res.status, where(res)], [302, RESTORED]);
-    assert.equal(value(s.file, 'SELECT FirstName FROM Users WHERE Id = 1'), 'Restored');
+    assert.equal(value(fileOf(s.file), 'SELECT FirstName FROM Users WHERE Id = 1'), 'Restored');
     const cookies = res.headers.getSetCookie();
     assert.match(cookies[0]!, /^inv_session=[^;]+; path=\/; samesite=lax; httponly$/);
     assert.equal(cookies.length, 1, 'a .NET cookie is ignored');
@@ -216,7 +216,7 @@ test('a restore: the data, the new sign-in of this device, the redirect or the a
     assert.equal(s.sessions.check(token(mine)), null);
     assert.equal(s.sessions.check(token(other)), null, 'every other sign-in has ended');
     assert.deepEqual(s.left(), []);
-    intact(s.file);
+    intact(fileOf(s.file));
 
     // A sign-in that stays keeps staying, and the script gets the address with the cookies
     const json = await s.send(upload, { json: true, lang: 'de', headers: { Cookie: s.cookie(undefined, true) } });
@@ -225,11 +225,11 @@ test('a restore: the data, the new sign-in of this device, the redirect or the a
     assert.match(json.headers.getSetCookie()[0]!, /^inv_session=[^;]+; expires=/);
     // Neither a stamp nor a token in the log
     const log = JSON.stringify(s.lines);
-    for (const secret of [token(cookies[0]!), token(mine), 'S1', String(value(s.file, 'SELECT SecurityStamp FROM Users WHERE Id = 1'))]) assert.ok(!log.includes(`"${secret}"`));
+    for (const secret of [token(cookies[0]!), token(mine), 'S1', String(value(fileOf(s.file), 'SELECT SecurityStamp FROM Users WHERE Id = 1'))]) assert.ok(!log.includes(`"${secret}"`));
 });
 
 test('a restore is in the audit history, by whoever sent it; one that is refused is not', async (t) => {
-    const s = database(t), upload = readFileSync(backupOf(s.file));
+    const s = database(t), upload = readFileSync(backupOf(fileOf(s.file)));
     const entries = () => rows(s.file, 'SELECT e.*, v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id ORDER BY e.Id');
     setting(s.file, 'module.audit.enabled', 'true');
     assert.notEqual(where(await s.send(Buffer.from('no database'))), RESTORED);
@@ -239,20 +239,20 @@ test('a restore is in the audit history, by whoever sent it; one that is refused
     const { values } = JSON.parse(String(entries()[0]!['Data'])) as { values: Record<string, unknown> };
     assert.equal(values['version'], 'dev');
     // The note beside the database goes on with the restored history (audit/head-note.ts)
-    await until(() => readNote(s.file)?.hash === entries()[1]!['Hash']);
+    await until(() => readNote(fileOf(s.file))?.hash === entries()[1]!['Hash']);
     assert.deepEqual(s.left(), []);
 });
 
 test('a restore begins the index of the search anew by itself', async (t) => {
     const s = database(t);
-    assert.equal(where(await s.send(readFileSync(backupOf(s.file, "UPDATE Users SET FirstName = 'Restored' WHERE Id = 1")), { headers: { Cookie: s.cookie() } })), RESTORED);
+    assert.equal(where(await s.send(readFileSync(backupOf(fileOf(s.file), "UPDATE Users SET FirstName = 'Restored' WHERE Id = 1")), { headers: { Cookie: s.cookie() } })), RESTORED);
     await until(() => indexState(s.file).parts.join() === 'items');
 });
 
 test('the files of an upload that cannot be deleted: the restore is done all the same, with a warning', async (t) => {
     const s = database(t);
-    const upload = readFileSync(backupOf(s.file, "UPDATE Users SET FirstName = 'Restored' WHERE Id = 1"));
-    const real = fs.rmSync, transfers = join(dirname(s.file), 'backups', 'transfer');
+    const upload = readFileSync(backupOf(fileOf(s.file), "UPDATE Users SET FirstName = 'Restored' WHERE Id = 1"));
+    const real = fs.rmSync, transfers = join(folderOf(s.file), 'backups', 'transfer');
     const back = (): void => {
         fs.rmSync = real;
         syncBuiltinESMExports();
@@ -269,7 +269,7 @@ test('the files of an upload that cannot be deleted: the restore is done all the
     back();
     assert.deepEqual([res.status, where(res)], [302, RESTORED]);
     assert.match(res.headers.getSetCookie()[0]!, /^inv_session=[^;]/);
-    assert.equal(value(s.file, 'SELECT FirstName FROM Users WHERE Id = 1'), 'Restored');
+    assert.equal(value(fileOf(s.file), 'SELECT FirstName FROM Users WHERE Id = 1'), 'Restored');
     assert.equal(copy.status, 200);
     assert.deepEqual(s.lines.filter((l) => l['event'] === 'transfer-left').map((l) => l.level), ['warn', 'warn']);
     assert.equal(s.left().length, 2);
@@ -277,7 +277,7 @@ test('the files of an upload that cannot be deleted: the restore is done all the
 
 test('an account that is not in the restored data signs in again', async (t) => {
     const s = database(t);
-    const upload = readFileSync(backupOf(s.file, "UPDATE Users SET Username = 'other', CreatedAt = '2020-01-01 00:00:00' WHERE Id = 1"));
+    const upload = readFileSync(backupOf(fileOf(s.file), "UPDATE Users SET Username = 'other', CreatedAt = '2020-01-01 00:00:00' WHERE Id = 1"));
     const res = await s.send(upload, { headers: { Cookie: s.cookie() } });
     assert.equal(where(res), `/Auth/Login?success=${encodeURIComponent('The data was restored. Sign in with the password of the restored data.')}`);
     assert.ok(!res.headers.getSetCookie().some((line) => /^inv_session=[^;]+;/.test(line)));
@@ -306,7 +306,7 @@ test('refused before anything is read: the role, another form of the body, no fi
     assert.equal(children, 0);
     // Four times the file and 16 MB
     const full = database(t, { run, statfs: () => ({ bavail: 17, bsize: 1024 * 1024 }) });
-    assert.equal(where(await full.send(Buffer.alloc(1024 * 1024))), said(`There is too little room in the data folder ${dirname(full.file)}: 17 MB are free, 20 MB are needed. Free some space and restore again. The data in use was not changed.`));
+    assert.equal(where(await full.send(Buffer.alloc(1024 * 1024))), said(`There is too little room in the data folder ${folderOf(full.file)}: 17 MB are free, 20 MB are needed. Free some space and restore again. The data in use was not changed.`));
     assert.equal(children, 0);
     assert.deepEqual([...s.left(), ...full.left()], []);
 });
@@ -317,9 +317,9 @@ test('the records of the files that are refused', async (t) => {
     const noDatabase = Buffer.from('This is a text and no database. '.repeat(40));
     assert.equal(where(await s.send(noDatabase)), location('restore-no-database|p-restorer|en'));
     assert.equal(where(await s.send(noDatabase, { lang: 'de' })), location('restore-no-database-de|p-restorer|de'));
-    assert.equal(where(await s.send(readFileSync(backupOf(s.file, 'DELETE FROM Users')))), location('restore-no-users|p-restorer|en'));
+    assert.equal(where(await s.send(readFileSync(backupOf(fileOf(s.file), 'DELETE FROM Users')))), location('restore-no-users|p-restorer|en'));
     assert.equal(location('restore-backup|p-restorer|en'), RESTORED);
-    assert.equal(value(s.file, 'SELECT COUNT(*) FROM Users'), 3);
+    assert.equal(value(fileOf(s.file), 'SELECT COUNT(*) FROM Users'), 3);
 });
 
 test('an upload that is cut off, and one that fills the disk: nothing was changed, the file is gone', async (t) => {
@@ -332,22 +332,22 @@ test('an upload that is cut off, and one that fills the disk: nothing was change
     assert.equal(where(await s.send(half(new Error('aborted')))), cut);
     assert.equal(where(await s.send(half(new Error('aborted')), { lang: 'de' })), said('Die Datei wurde nicht vollständig übertragen. Es wurde nichts geändert.'));
     assert.equal(where(await s.send(half(null), { length: 5000 })), cut);
-    const folder = dirname(s.file), full = (code: string) => half(Object.assign(new Error('full'), { code }));
+    const folder = folderOf(s.file), full = (code: string) => half(Object.assign(new Error('full'), { code }));
     // The disk has room by now: no numbers that explain nothing
     for (const code of ['ENOSPC', 'EDQUOT']) assert.equal(where(await s.send(full(code), { length: 5000 })), said(`There is too little room in the data folder ${folder}. ${AGAIN}`), code);
     assert.deepEqual(s.left(), []);
-    assert.ok(!existsSync(`${s.file}.bak`));
+    assert.ok(!existsSync(`${fileOf(s.file)}.bak`));
     // It has not: what is free now, and what the file needs, when its size is known
     let asked = 0;
     const small = database(t, { statfs: () => ({ bavail: asked++ % 2 === 0 ? 1000 : 3, bsize: 1024 * 1024 }) });
-    assert.equal(where(await small.send(full('ENOSPC'), { length: 5000, lang: 'de' })), said(`Im Datenordner ${dirname(small.file)} ist zu wenig Platz: 3 MB sind frei, 17 MB werden gebraucht. ${NOCHMAL}`));
-    assert.equal(where(await small.send(full('ENOSPC'))), said(`There is too little room in the data folder ${dirname(small.file)}. ${AGAIN}`));
-    assert.match(where(await s.send(readFileSync(backupOf(s.file))))!, /The%20data%20was%20restored/, 'the next try works');
+    assert.equal(where(await small.send(full('ENOSPC'), { length: 5000, lang: 'de' })), said(`Im Datenordner ${folderOf(small.file)} ist zu wenig Platz: 3 MB sind frei, 17 MB werden gebraucht. ${NOCHMAL}`));
+    assert.equal(where(await small.send(full('ENOSPC'))), said(`There is too little room in the data folder ${folderOf(small.file)}. ${AGAIN}`));
+    assert.match(where(await s.send(readFileSync(backupOf(fileOf(s.file)))))!, /The%20data%20was%20restored/, 'the next try works');
 });
 
 test('no room for the folder of an upload or for the note who restores: said so, nothing is left, the next try works', async (t) => {
-    const s = database(t), upload = readFileSync(backupOf(s.file));
-    const text = said(`There is too little room in the data folder ${dirname(s.file)}. ${AGAIN}`);
+    const s = database(t), upload = readFileSync(backupOf(fileOf(s.file)));
+    const text = said(`There is too little room in the data folder ${folderOf(s.file)}. ${AGAIN}`);
     for (const [name, at] of [['mkdirSync', /transfer\/[^/]+$/], ['writeFileSync', /who\.json$/]] as const) {
         const real = fs[name] as (path: string, ...more: unknown[]) => unknown;
         const mock = t.mock.method(fs, name, (path: string, ...more: unknown[]) => {
@@ -361,7 +361,7 @@ test('no room for the folder of an upload or for the note who restores: said so,
         assert.equal(where(res), text, name);
         assert.equal(s.lines.findLast((l) => l['event'] === 'restore-ended')!['result'], 'room');
         assert.deepEqual(s.left(), []);
-        assert.ok(!existsSync(`${s.file}.bak`));
+        assert.ok(!existsSync(`${fileOf(s.file)}.bak`));
     }
     assert.match(where(await s.send(upload))!, /The%20data%20was%20restored/);
 });
@@ -386,7 +386,7 @@ test('the answer to a file that was refused on its way can be asked for, by the 
     assert.deepEqual([await ask('abcdef0123456789'), await ask('next00000')], [{ location: null }, { location: refused }]);
     // A restore that is done is no answer to a file on its way
     const done = database(t);
-    assert.match(where(await done.send(readFileSync(backupOf(done.file)), { sending: 'abcdef0123456789' }))!, /The%20data%20was%20restored/);
+    assert.match(where(await done.send(readFileSync(backupOf(fileOf(done.file))), { sending: 'abcdef0123456789' }))!, /The%20data%20was%20restored/);
     assert.deepEqual(await (await done.ask('?handler=RestoreAnswer&sending=abcdef0123456789')).json(), { location: null });
 });
 
@@ -399,10 +399,10 @@ test('two at once: the second is refused at once, and the next one after it is n
         await waiting;
         return real(...a);
     } });
-    const upload = readFileSync(backupOf(s.file));
+    const upload = readFileSync(backupOf(fileOf(s.file)));
     const first = s.send(upload);
     await until(() => s.left().length === 1);
-    const folder = join(dirname(s.file), 'backups', 'transfer', s.left()[0]!);
+    const folder = join(folderOf(s.file), 'backups', 'transfer', s.left()[0]!);
     await until(() => existsSync(join(folder, 'upload.db')));
     assert.deepEqual([statSync(folder).mode & 0o777, statSync(join(folder, 'upload.db')).mode & 0o777], [0o700, 0o600]);
     assert.equal(where(await s.send(upload)), said('Another backup is being restored right now. Try again when it is done.'));
@@ -413,7 +413,7 @@ test('two at once: the second is refused at once, and the next one after it is n
 });
 
 test('during an update from the browser no restore begins, and nothing of it is read', async (t) => {
-    const s = database(t), upload = readFileSync(backupOf(s.file)), release = take('update')!;
+    const s = database(t), upload = readFileSync(backupOf(fileOf(s.file))), release = take('update')!;
     try {
         assert.equal(where(await s.send(upload)), said('Another update or restore is under way. Try again when it is done.'));
         assert.equal(where(await s.send(upload, { lang: 'de' })), said('Es läuft bereits ein anderes Update oder eine Wiederherstellung. Danach erneut versuchen.'));
@@ -431,10 +431,10 @@ test('a visitor who leaves after the upload: the restore goes on, no sign-in is 
         gone.abort();
         return real(...a);
     } });
-    const upload = readFileSync(backupOf(s.file, "UPDATE Users SET FirstName = 'Restored' WHERE Id = 1"));
+    const upload = readFileSync(backupOf(fileOf(s.file), "UPDATE Users SET FirstName = 'Restored' WHERE Id = 1"));
     await s.send(upload, { signal: gone.signal, headers: { Cookie: s.cookie() } });
-    assert.equal(value(s.file, 'SELECT FirstName FROM Users WHERE Id = 1'), 'Restored');
-    assert.equal(value(s.file, 'SELECT COUNT(*) FROM Sessions WHERE EndedAt IS NULL'), 0);
+    assert.equal(value(fileOf(s.file), 'SELECT FirstName FROM Users WHERE Id = 1'), 'Restored');
+    assert.equal(value(fileOf(s.file), 'SELECT COUNT(*) FROM Sessions WHERE EndedAt IS NULL'), 0);
     assert.equal(s.lines.findLast((l) => l['event'] === 'restore-ended')!['result'], 'restored');
 });
 
@@ -473,14 +473,14 @@ test('a body that takes longer than the limit for a request is cut, one below it
     assert.ok(cut.ms > 2_500 && cut.ms < 120_000, `${cut.ms} ms`); // Node's own limit is 300 s
     await until(() => s.left().length === 0);
     assert.deepEqual(s.left(), []);
-    assert.ok(!existsSync(`${s.file}.bak`));
+    assert.ok(!existsSync(`${fileOf(s.file)}.bak`));
 });
 
 test('the file on its way is only as long as the data in use needs it: a change meanwhile is in the .bak', async (t) => {
     const s = database(t);
-    const upload = readFileSync(backupOf(s.file));
-    change(s.file, "UPDATE Users SET FirstName = 'After the backup' WHERE Id = 1");
+    const upload = readFileSync(backupOf(fileOf(s.file)));
+    change(fileOf(s.file), "UPDATE Users SET FirstName = 'After the backup' WHERE Id = 1");
     await s.send(upload);
-    assert.equal(value(`${s.file}.bak`, 'SELECT FirstName FROM Users WHERE Id = 1'), 'After the backup');
-    assert.equal(value(s.file, 'SELECT FirstName FROM Users WHERE Id = 1'), 'Alex');
+    assert.equal(value(`${fileOf(s.file)}.bak`, 'SELECT FirstName FROM Users WHERE Id = 1'), 'After the backup');
+    assert.equal(value(fileOf(s.file), 'SELECT FirstName FROM Users WHERE Id = 1'), 'Alex');
 });

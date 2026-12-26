@@ -3,14 +3,14 @@
 // back during a restore (#65 step 10a, restore/run.ts).
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../src/app.ts';
 import { SERVER, type Who } from '../src/audit/who.ts';
-import type { Db } from '../src/db/db.ts';
-import { run, scalar } from '../src/db/sqlite.ts';
+import { run, scalar, type Db } from '../src/db/db.ts';
 import { dbAccess, holdWrites, releaseWrites, stepDbAccess } from '../src/lib/db-access.ts';
 import { isBusy, openSessionStore } from '../src/signin/store.ts';
+import { folderOf, type At } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { newKey, timed } from './helpers.ts';
 import { signinDb } from './signin-helpers.ts';
@@ -18,11 +18,11 @@ import { rows, setting } from './step7-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 const quiet = (): void => {};
-const access = (file: string | undefined) => stepDbAccess(file, openSessionStore(file, quiet));
+const access = (file: At | undefined) => stepDbAccess(file, openSessionStore(file, quiet));
 const addSetting = (d: Db): number => run(d, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('a', 'b', '2026-01-01')");
 
 /** The step-7 routes on the database access `start` builds for this file, called as Admin. */
-async function statuses(file: string): Promise<number[]> {
+async function statuses(file: At): Promise<number[]> {
     const key = newKey();
     const app = createApp(key, repositoryTexts(), quiet, { db: access(file) });
     const headers = { 'X-Internal-Key': key, 'X-Internal-Roles': 'Admin', 'X-Internal-Culture': 'en' };
@@ -46,7 +46,7 @@ test('a database with the tables: reads, paged reads and writes work', async (t)
     for (const module of ['maintenance', 'forecast', 'cost']) setting(file, `module.${module}.enabled`, 'true');
     const db = access(file);
     assert.notEqual(db, null);
-    assert.deepEqual([db!.place, db!.dataDir], [{ kind: 'sqlite', file }, dirname(file)]);
+    assert.deepEqual([db!.place, db!.dataDir], [file, folderOf(file)]);
     assert.equal(await db!.write(SERVER, addSetting), 1);
     assert.equal(db!.read((d) => scalar(d, "SELECT Value FROM AppSettings WHERE Key = 'a'")), 'b');
     assert.equal(await db!.readPaged(async (d) => scalar(d, "SELECT Value FROM AppSettings WHERE Key = 'a'")), 'b');

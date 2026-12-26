@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dropOpen } from '../src/db/notify-data.ts';
-import { openDb } from '../src/db/sqlite.ts';
+import { openDb } from './any-db.ts';
 import { failing, item, mailReady, planHarness, statements, type PlanHarness } from './mail-helpers.ts';
 import { fact, notify, rows, setting, sql } from './notify-helpers.ts';
 

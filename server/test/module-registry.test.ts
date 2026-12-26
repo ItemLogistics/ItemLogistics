@@ -1,9 +1,9 @@
 // The modules (modules/registry.ts): the keys in their order, the defaults and the Configure buttons; what a stored switch means.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { hasScreen } from '../src/modules/manifest.ts';
 import { enabledMap, isOn, MODULES } from '../src/modules/registry.ts';
+import { openDb } from './any-db.ts';
 
 test('sixteen modules, each key once in lower case, with a name, a description and an icon; five are on by default', () => {
     assert.deepEqual(MODULES.map((m) => m.key),
@@ -17,7 +17,7 @@ test('sixteen modules, each key once in lower case, with a name, a description a
 });
 
 test('enabledMap and isOn read module.<key>.enabled: only "true" and "false" count', () => {
-    const db = new DatabaseSync(':memory:');
+    const db = openDb(':memory:');
     db.prepare('CREATE TABLE "AppSettings" ("Key" TEXT NOT NULL PRIMARY KEY, "Value" TEXT NULL)').run();
     const set = db.prepare('INSERT OR REPLACE INTO "AppSettings" ("Key", "Value") VALUES (?, ?)');
     const all = enabledMap(db);

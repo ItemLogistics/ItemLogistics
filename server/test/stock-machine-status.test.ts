@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
-import type { Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { toJson, type Json } from '../src/lib/dotnet-json.ts';
 import { sendOut } from '../src/modules/maintenance/maintenance.ts';
 import { scanned } from '../src/stock/list.ts';

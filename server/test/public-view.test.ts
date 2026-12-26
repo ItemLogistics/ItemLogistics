@@ -12,6 +12,7 @@ import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { groupByCategory, publicPage, stamp, type PublicItem } from '../src/modules/public-view/view.ts';
 import { CONSUMABLE, KIT, REUSABLE, type ItemType } from '../src/stock/items.ts';
+import type { At } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { assets, context, fingerprintLib, shell, texts } from './pages-helpers.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
@@ -129,7 +130,7 @@ function request(values: { lang?: string; roles?: string | null; shell?: string 
     return new Request('http://node/Public', { headers: h, method: values.method ?? 'GET' });
 }
 
-function addItem(file: string, name: string, v: { type?: number; quantity?: number; minimum?: number; isPublic?: boolean; category?: number | null } = {}) {
+function addItem(file: At, name: string, v: { type?: number; quantity?: number; minimum?: number; isPublic?: boolean; category?: number | null } = {}) {
     sql(file, `INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt,
         CreatedByUserId, ItemType, CategoryId, CheckedOutCount, LostCount, OutForMaintenanceCount) VALUES (?, ?, 0, ?, ?, 0, '2026-01-01', '2026-01-01', 1, ?, ?, ?, 0, 0)`,
     name, v.quantity ?? 5, v.minimum ?? 0, v.isPublic === false ? 0 : 1, v.type ?? CONSUMABLE, v.category ?? null, v.type === REUSABLE ? 2 : null);

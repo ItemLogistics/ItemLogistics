@@ -2,13 +2,14 @@
 // accounts they stand for.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openDb, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { isMailAddress, mailRoles, mailUsers } from '../src/notify/mail-people.ts';
 import { isAddress } from '../src/notify/send-one.ts';
+import { openDb, type At } from './any-db.ts';
 import { notifyDb, setting, sql } from './notify-helpers.ts';
 import { ALEX, KIM, SAM } from './signin-helpers.ts';
 
-function setUp(t: { after(fn: () => void): void }): { file: string; read: <T>(fn: (db: Db) => T) => T } {
+function setUp(t: { after(fn: () => void): void }): { file: At; read: <T>(fn: (db: Db) => T) => T } {
     const file = notifyDb(t);
     return {
         file,
@@ -23,9 +24,9 @@ function setUp(t: { after(fn: () => void): void }): { file: string; read: <T>(fn
     };
 }
 
-const email = (file: string, id: number, address: string | null): void => sql(file, 'UPDATE Users SET Email = ? WHERE Id = ?', address, id);
+const email = (file: At, id: number, address: string | null): void => sql(file, 'UPDATE Users SET Email = ? WHERE Id = ?', address, id);
 
-function addUser(file: string, id: number, role: number, address: string | null, active = 1): void {
+function addUser(file: At, id: number, role: number, address: string | null, active = 1): void {
     sql(file, `INSERT INTO Users (Id, Username, Email, PasswordHash, Role, IsActive, CreatedAt)
         VALUES (?, ?, ?, 'x', ?, ?, '2026-01-05 00:00:00')`, id, `user${id}`, address, role, active);
 }

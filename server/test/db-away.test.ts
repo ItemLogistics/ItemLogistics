@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApp, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { openDb } from '../src/db/open.ts';
 import { ConnectError, Lost, NotKnown, PostgresError } from '../src/db/postgres/errors.ts';
 import { fanOut } from '../src/db/notify-queue.ts';
 import { withImmediate } from '../src/db/db.ts';
@@ -12,6 +11,7 @@ import { setValue } from '../src/lib/settings.ts';
 import type { Handler, Request } from '../src/modules/settings/types.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { markPage } from '../src/pages/error-page.ts';
+import { openDb } from './any-db.ts';
 import { notify } from './notify-helpers.ts';
 import { assets, context, shell, texts } from './pages-helpers.ts';
 import { addConsumable, addKey, stepApp, stepDb } from './public-api-helpers.ts';

@@ -2,17 +2,18 @@
 // cases of JobHistoryTests of the .NET app): every member in its order, the records and kits that are out in theirs.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { toJson } from '../src/lib/dotnet-json.ts';
 import { jobHistory } from '../src/modules/jobs/job-history.ts';
 import { itemForm } from '../src/stock/item-form.ts';
 import { itemStatus, type TypeAs } from '../src/stock/status.ts';
+import { openDb, type At } from './any-db.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { add, addItem, addPart, addRecord, addTag, addUnit, AT, CONSUMABLE, KIT, REUSABLE, type Cells } from './stock-read-helpers.ts';
 
 const LATER = '2026-02-05 08:00:00.1234567';
 
-function database(t: TestContext): { file: string; db: Db } {
+function database(t: TestContext): { file: At; db: Db } {
     const file = signinDb(t);
     const db = openDb(file, { readOnly: true });
     t.after(() => db.close());
@@ -117,7 +118,7 @@ test('a kit: its lines by name with the type of each member, and its open checko
 });
 
 const jobs = (db: Db, id: number) => jobHistory(db, id) as unknown as { jobNumber: string; at: string; who: string; action: string; quantity: number }[];
-const move = (file: string, item: number, row: Cells): void =>
+const move = (file: At, item: number, row: Cells): void =>
     add(file, 'StockMovements', { InventoryItemId: item, ChangeType: 'Consume', Quantity: 1, Timestamp: AT, ...row });
 
 test('jobs: checkouts and stock use, newest first; what has no job number is left out', (t) => {

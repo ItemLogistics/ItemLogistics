@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { backupBeforeMigrate } from '../src/db/backup.ts';
 import { isBusy } from '../src/signin/store.ts';
 import { checkOut } from '../src/stock/records.ts';
+import { fileOf } from './any-db.ts';
 import { rows, stock } from './stock-helpers.ts';
 
 const count = (file: string, sql: string): number => Number((rows(file, sql)[0] as { n: number }).n);
@@ -19,7 +20,7 @@ const count = (file: string, sql: string): number => Number((rows(file, sql)[0] 
 test('a stock change holds the write lock before its work reads anything; readers go on', async (t) => {
     const s = stock(t);
     const drill = s.reusable('Drill', 5);
-    const other = new DatabaseSync(s.file, { timeout: 0 });
+    const other = new DatabaseSync(fileOf(s.file), { timeout: 0 });
     t.after(() => other.close());
     let runs = 0;
     await s.book((c) => {
@@ -38,18 +39,18 @@ test('a stock change holds the write lock before its work reads anything; reader
 // A copy of the file alone misses what is still in the -wal file. The backup goes through SQLite and has it all.
 test('the backup before a migration has what is still in the -wal file', (t) => {
     const s = stock(t);
-    const holder = new DatabaseSync(s.file); // while a connection is open, nothing is moved out of the -wal file at close
+    const holder = new DatabaseSync(fileOf(s.file)); // while a connection is open, nothing is moved out of the -wal file at close
     t.after(() => holder.close());
     assert.equal(holder.prepare('PRAGMA journal_mode = WAL').get()?.['journal_mode'], 'wal');
     holder.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     const id = s.reusable('Only in the WAL', 3);
-    assert.ok(statSync(`${s.file}-wal`).size > 0);
+    assert.ok(statSync(`${fileOf(s.file)}-wal`).size > 0);
 
-    const copy = join(s.file, '..', 'copy.db');
-    copyFileSync(s.file, copy);
+    const copy = join(fileOf(s.file), '..', 'copy.db');
+    copyFileSync(fileOf(s.file), copy);
     assert.equal(count(copy, `SELECT count(*) AS n FROM InventoryItems WHERE Id = ${id}`), 0);
 
-    const backup = backupBeforeMigrate(holder, s.file, 'v0000', new Date(0));
+    const backup = backupBeforeMigrate(holder, fileOf(s.file), 'v0000', new Date(0));
     assert.equal(count(backup, `SELECT count(*) AS n FROM InventoryItems WHERE Id = ${id}`), 1);
-    assert.equal(count(backup, 'SELECT count(*) AS n FROM InventoryItems'), count(s.file, 'SELECT count(*) AS n FROM InventoryItems'));
+    assert.equal(count(backup, 'SELECT count(*) AS n FROM InventoryItems'), count(fileOf(s.file), 'SELECT count(*) AS n FROM InventoryItems'));
 });

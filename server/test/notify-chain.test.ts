@@ -8,6 +8,7 @@ import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import { TARGETS } from '../src/db/notify-queue.ts';
 import { createSender } from '../src/notify/sender.ts';
+import type { At } from './any-db.ts';
 import {
     addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, ntfyOn, receiver, rows, SECOND, sql, until,
 } from './notify-helpers.ts';
@@ -61,7 +62,7 @@ async function tracker(t: { after(fn: () => Promise<void>): void }, options: { d
 }
 
 // Deliveries written directly, oldest first; the mark is moved past every notification, so the sender only claims.
-function deliveriesFor(file: string, target: number, n: number): void {
+function deliveriesFor(file: At, target: number, n: number): void {
     for (let i = 0; i < n; i++) {
         sql(file, `INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Body, State, Attempts, NextAt, NotAfter, CreatedAt)
             VALUES (?, ?, 'webhook', ?, '{"event":"x"}', 'pending', 0, ?, ?, ?)`, target * 100 + i, `${target}-${i}`.padEnd(32, 'k'), String(target), NOW, NOW + HOUR, NOW);

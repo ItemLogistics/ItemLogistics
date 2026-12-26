@@ -3,13 +3,13 @@
 // file as Excel saves it. That the exported numbers come back is in item-import.test.ts too.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb } from '../src/db/sqlite.ts';
 import { fileText } from '../src/lib/csv-read.ts';
 import { itemCsvForm, itemCsvRecords } from '../src/lib/item-csv.ts';
 import { bookImport, MAX_SERIALS, readImport, resultText } from '../src/modules/inventory/import.ts';
 import { inventoryCsv } from '../src/modules/reports/csv.ts';
 import { itemTags, reportItems } from '../src/stock/items.ts';
 import { serialNumbers } from '../src/stock/units.ts';
+import { openDb } from './any-db.ts';
 import { items, rows } from './item-helpers.ts';
 import { english, refusal } from './stock-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';

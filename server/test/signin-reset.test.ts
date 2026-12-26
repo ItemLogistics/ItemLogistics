@@ -5,11 +5,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
 import { SERVER } from '../src/audit/who.ts';
-import { efDate } from '../src/db/sqlite.ts';
+import { efDate } from '../src/db/db.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { Brakes, isRefused } from '../src/signin/brake.ts';
 import { HashTurns, NoTurn } from '../src/signin/hash-turns.ts';
@@ -17,6 +16,7 @@ import type { SignInParts } from '../src/signin/pages/login.ts';
 import { hashPassword, verifyPassword } from '../src/signin/password.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { issueToken, TOKEN_LIFETIME_MS } from '../src/signin/reset-tokens.ts';
+import { openDb, type At } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { rows, sql, type LogLine } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -27,7 +27,7 @@ const NEW = 'new password 42';
 const headers = JSON.parse(readFileSync(new URL('../../tests/contract/expected/headers.json', import.meta.url), 'utf8')) as
     Record<string, { names: string[]; cacheControl: string | null }>;
 
-function setUp(t: { after(fn: () => void): void }, signin: Partial<SignInParts> = {}, options: { db?: boolean; file?: string } = {}) {
+function setUp(t: { after(fn: () => void): void }, signin: Partial<SignInParts> = {}, options: { db?: boolean; file?: At } = {}) {
     const file = options.file ?? signinDb(t);
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
@@ -53,8 +53,8 @@ const get = (query: string): Request => new Request(`http://node/Auth/ResetPassw
 
 const INVALID = 'This link is invalid or has expired.';
 const SUCCESS = '/Auth/Login?success=Password%20reset.%20You%20can%20now%20sign%20in.';
-const user = (file: string) => rows(file, 'SELECT PasswordHash, SecurityStamp FROM Users WHERE Id = 1')[0] as { PasswordHash: string; SecurityStamp: string };
-const completed = (file: string) => rows(file, "SELECT UserId, Username, Details, Timestamp FROM ActivityLogs WHERE Action = 'PasswordResetCompleted'");
+const user = (file: At) => rows(file, 'SELECT PasswordHash, SecurityStamp FROM Users WHERE Id = 1')[0] as { PasswordHash: string; SecurityStamp: string };
+const completed = (file: At) => rows(file, "SELECT UserId, Username, Details, Timestamp FROM ActivityLogs WHERE Action = 'PasswordResetCompleted'");
 const sha = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 
 test('GET: without a code the invalid state, as recorded; with one the form, the code in its field; 503 without the database', async (t) => {
@@ -144,11 +144,11 @@ test('two connections with one code at once: exactly one sets the password', asy
 });
 
 test('the hash runs in the turns of the sign-in page with no lock held; no turn or a lock held too long: 503, the link still open', async (t) => {
-    let file = '';
+    let file: At = '';
     const free: boolean[] = [];
     const turns = new HashTurns();
     const s = setUp(t, { turns, hash: async (pw) => {
-        const db = new DatabaseSync(file, { timeout: 0 });
+        const db = openDb(file, { timeoutMs: 0 });
         try {
             db.prepare('BEGIN IMMEDIATE').run();
             db.prepare('ROLLBACK').run();

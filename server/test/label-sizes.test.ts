@@ -9,6 +9,7 @@ import {
     KEY, MAX_MM, MIN_MM, NONE, parseSizes, readSizes, saveSizes, sizeOf, type LabelSizes,
 } from '../src/modules/labels/sizes.ts';
 import { MAX_BODY } from '../src/modules/labels/routes.ts';
+import type { At } from './any-db.ts';
 import { answer, JSON_TYPE, NOW, rows, setting, sql, stepApp, stepDb, type Call } from './step7-helpers.ts';
 import { webText } from './web-files.ts';
 
@@ -22,8 +23,8 @@ const parsed = (value: unknown): LabelSizes => {
 };
 const named = (name: unknown) => parseSizes(given([{ ...SMALL, name }]));
 const INVALID = { text: 'invalid' };
-const stored = (file: string) => rows(file, 'SELECT Id, Value, UpdatedAt FROM AppSettings WHERE Key = ?', KEY);
-const read = (file: string) => dbAccess(file).read(readSizes);
+const stored = (file: At) => rows(file, 'SELECT Id, Value, UpdatedAt FROM AppSettings WHERE Key = ?', KEY);
+const read = (file: At) => dbAccess(file).read(readSizes);
 
 test('sizes, names and references in their canonical form; other fields are ignored', () => {
     assert.deepEqual(parsed(given([])), NONE);

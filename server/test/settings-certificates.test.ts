@@ -9,6 +9,7 @@ import { temporaryCertificate } from '../src/hosting/acme/csr.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
+import { folderOf, type At } from './any-db.ts';
 import { settingsApp, type Ask } from './settings-helpers.ts';
 import { NOW } from './signin-helpers.ts';
 import { issue, makeCa, signedBy } from './tls-helpers.ts';
@@ -22,7 +23,7 @@ const CA = x509(root.cert), LEAF = x509(leaf.cert);
 const company = Object.defineProperty(x509(leaf.cert), 'issuer', { value: 'C=DE\nO=Lab\nCN=Lab\\, \\<b\\>Issuing\\</b\\> CA' });
 
 const local = (more: Partial<HostState> = {}): HostState => ({ ...NO_HOST, https: { mode: 'manual', chain: () => [LEAF, CA] }, ca: () => CA, ...more });
-const page = async (t: Test, host: HostState, ask: Ask = {}, tab = 'certificates', before: (file: string) => void = () => {}): Promise<string> => {
+const page = async (t: Test, host: HostState, ask: Ask = {}, tab = 'certificates', before: (file: At) => void = () => {}): Promise<string> => {
     const app = settingsApp(t, { host });
     before(app.file);
     const answer = await app.ask(`?tab=${tab}`, ask);
@@ -52,7 +53,7 @@ test('the certificate of the own authority: what is served, the one for the devi
 });
 
 test('no key and no path of the server is on the page', async (t) => {
-    const html = await page(t, local(), {}, 'certificates', (file) => writeFileSync(join(dirname(file), 'https.pfx'), pkcs12({ key: leaf.key, cert: leaf.cert, chain: [root.cert] })));
+    const html = await page(t, local(), {}, 'certificates', (file) => writeFileSync(join(folderOf(file), 'https.pfx'), pkcs12({ key: leaf.key, cert: leaf.cert, chain: [root.cert] })));
     assert.ok(!/PRIVATE|https\.pfx|inventory\.db/.test(html));
 });
 
@@ -85,7 +86,7 @@ test('Let\'s Encrypt, the certificate that is served at this moment', async (t) 
 
 test('without HTTPS: how the server becomes its own authority, only where the tool is and none was in use', async (t) => {
     for (const [updates, there, shown] of [['ready', false, true], ['terminal', false, true], ['restart', false, true], ['none', false, false], ['dev', false, false], ['ready', true, false]] as const) {
-        const html = await page(t, { ...NO_HOST, updates: () => updates }, {}, 'certificates', (file) => { if (there) writeFileSync(join(dirname(file), 'ca.crt'), root.cert); });
+        const html = await page(t, { ...NO_HOST, updates: () => updates }, {}, 'certificates', (file) => { if (there) writeFileSync(join(folderOf(file), 'ca.crt'), root.cert); });
         assert.ok(html.includes('HTTPS is off.') && !html.includes('ca-code'), updates);
         assert.deepEqual([...html.matchAll(/<code class="il-upd-cmd">([^<]*)<\/code>/g)].map((m) => m[1]), shown ? [INIT, 'sudo itemlogistics-cert issue', 'sudo itemlogistics-cert use'] : [], updates);
         // Whether there is one that was never used is not known to the app
@@ -108,7 +109,7 @@ test('only an admin gets the tab', async (t) => {
 
 test('the tab "Network" says when the file in place is one of the own authority, whatever is served since the start', async (t) => {
     const NOTE = 'id="local-ca">This certificate comes from the server&#39;s own certificate authority.';
-    const file = (cert: Buffer) => (path: string): void => writeFileSync(join(dirname(path), 'https.pfx'), pkcs12({ key: leaf.key, cert, chain: [root.cert] }));
+    const file = (cert: Buffer) => (path: At): void => writeFileSync(join(folderOf(path), 'https.pfx'), pkcs12({ key: leaf.key, cert, chain: [root.cert] }));
     const own = signedBy({ key: leaf.key, cert: leaf.cert }, { key: leaf.key, cert: leaf.cert }).cert;
     // Served as well, HTTPS off, Let's Encrypt or another certificate served: the file is the way back
     for (const https of [local().https, null, { mode: 'letsencrypt', chain: () => [company] }, { mode: 'manual', chain: () => [company] }] as const) {

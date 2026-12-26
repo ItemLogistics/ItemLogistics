@@ -3,23 +3,25 @@
 // fails because of it. What is found with it is in search.test.ts.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { SERVER } from '../src/audit/who.ts';
+import { all, run } from '../src/db/db.ts';
 import { emptyIndex, resetSearch } from '../src/db/search-index.ts';
-import { asSqlite, all, openDb, run } from '../src/db/sqlite.ts';
+import { asSqlite } from '../src/db/sqlite.ts';
 import { dbAccess, holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { AT_ONCE, isReady, VERSION } from '../src/modules/search/keep.ts';
 import { findItems } from '../src/modules/search/find.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import { digest, indexState } from './db-helpers.ts';
+import { execute, fileOf, folderOf, openDb, type At } from './any-db.ts';
+import { digest, indexState, openUnguarded } from './db-helpers.ts';
 import { site } from './restore-helpers.ts';
 import { fill, mass, ready, searchDb, set, touch } from './search-helpers.ts';
 import { rows, sql, stepApp, stepDb } from './step7-helpers.ts';
 
 /** Everything the three indexes hold. */
-const holds = (file: string): unknown => {
+const holds = (file: At): unknown => {
     const db = openDb(file, { readOnly: true, timeoutMs: 10_000 });
     try {
         return ['SearchItems', 'SearchCheckouts', 'SearchLog'].map((index) => all(db, `SELECT rowid AS Id, * FROM ${index} ORDER BY rowid`));
@@ -28,7 +30,7 @@ const holds = (file: string): unknown => {
     }
 };
 /** The index is complete, and it is what a new one is. */
-async function right(file: string, what: string): Promise<void> {
+async function right(file: At, what: string): Promise<void> {
     const db = dbAccess(file);
     assert.equal(indexState(file).queue, 0, what);
     const kept = holds(file);
@@ -63,7 +65,7 @@ test('after every kind of change the index is what a new one would be, in the sa
     ];
     for (const step of steps) {
         const before = holds(file);
-        await db.write(SERVER, (d) => asSqlite(d).exec(step));
+        await db.write(SERVER, (d) => execute(d, step));
         assert.equal(indexState(file).queue, 0, step);
         const kept = holds(file);
         assert.notDeepEqual(kept, before, `${step}: it is in the index`);
@@ -218,7 +220,7 @@ else for (let i = 0; i < 40; i++) await db.write(SERVER, (d) => run(d, "UPDATE I
 `;
 test('two servers on one database: what one writes the other finds, also while both make the index', async (t) => {
     const { file, db, found } = await searchDb(t);
-    const other = (work: string) => second(process.execPath, ['--input-type=module', '-e', OTHER, file, work], { env: { PATH: process.env['PATH'] } });
+    const other = (work: string) => second(process.execPath, ['--input-type=module', '-e', OTHER, fileOf(file), work], { env: { PATH: process.env['PATH'] } });
     await other('once');
     assert.deepEqual(found('server other'), [1], 'at once: it was committed with the change');
     mass(file, 100, 1599);
@@ -241,9 +243,8 @@ for (const [what, damage] of Object.entries({
     const { file, db, set } = await searchDb(t), { call } = stepApp(file);
     await set('jobs.enabled', true);
     // SQLite refuses such a write to every connection of the app
-    const { DatabaseSync } = await import('node:sqlite');
-    const raw = new DatabaseSync(file, { defensive: false });
-    raw.exec(damage);
+    const raw = openUnguarded(file);
+    execute(raw, damage);
     raw.close();
     const search = await call('/api/inventory/search?q=Zebraname&limit=9');
     assert.equal(search.status, 200);
@@ -257,10 +258,10 @@ for (const [what, damage] of Object.entries({
 });
 
 test('a write without the tables of the search is made as ever', async (t) => {
-    const file = join(dirname(stepDb(t, 'kits')), 'other.db');
+    const file = join(folderOf(stepDb(t, 'kits')), 'other.db');
     const db = openDb(file);
     // What the recorder asks before every write
-    db.exec('CREATE TABLE T (A TEXT); CREATE TABLE AppSettings (Key TEXT, Value TEXT); CREATE TABLE AuditValues (EntryId INTEGER, Data TEXT)');
+    execute(db, 'CREATE TABLE T (A TEXT); CREATE TABLE AppSettings (Key TEXT, Value TEXT); CREATE TABLE AuditValues (EntryId INTEGER, Data TEXT)');
     db.close();
     await dbAccess(file).write(SERVER, (d) => run(d, "INSERT INTO T VALUES ('x')"));
     assert.equal(rows(file, 'SELECT * FROM T').length, 1);
@@ -287,7 +288,7 @@ test('a restore: the backup brings no index, everything else is the same, and th
 test('an index that is emptied and made again is the same table, and the digest of the data does not know it', async (t) => {
     const { file } = await searchDb(t), db = openDb(file);
     t.after(() => db.close());
-    const was = digest(db);
+    const was = digest(asSqlite(db));
     emptyIndex(db, 'SearchItems');
-    assert.deepEqual(digest(db), was);
+    assert.deepEqual(digest(asSqlite(db)), was);
 });

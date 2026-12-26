@@ -2,10 +2,10 @@
 // deleted, what goes with the items, the rows of the log, and that a refused change writes nothing.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb } from '../src/db/sqlite.ts';
 import { createLocation, deleteLocation, locationRows, putInside, renameLocation } from '../src/stock/locations.ts';
 import { KIT } from '../src/stock/items.ts';
 import { checkOut } from '../src/stock/records.ts';
+import { fileOf, openDb } from './any-db.ts';
 import { change as unlinked } from './restore-helpers.ts';
 import { NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';
@@ -279,7 +279,7 @@ test('no circle, over one, two and three levels; no place that is gone', async (
     for (const [id, parent] of [[999, a], [999, null], [a, 999]] as const) assert.equal(await refusal(s.put(id, parent)), 'This location no longer exists.');
     assert.equal(s.all(), before);
     // One that is in a place that is gone is in none, and can be put anywhere
-    unlinked(s.file, `UPDATE Locations SET ParentId = 999 WHERE Id = ${b}`);
+    unlinked(fileOf(s.file), `UPDATE Locations SET ParentId = 999 WHERE Id = ${b}`);
     const gone = s.all();
     await s.put(b, null);
     assert.equal(s.all(), gone);

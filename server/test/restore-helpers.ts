@@ -8,9 +8,11 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import type { SpaceProbe } from '../src/db/backup.ts';
+import { asSqlite } from '../src/db/sqlite.ts';
 import { runner, spawnServer, type Spawn } from '../src/restore/children.ts';
 import { restoreInto, type Limits, type Outcome } from '../src/restore/run.ts';
 import { consume } from '../src/stock/consume.ts';
+import { fileOf } from './any-db.ts';
 import { fileHash } from './db-helpers.ts';
 import { open } from './signin-helpers.ts';
 import { stock } from './stock-helpers.ts';
@@ -56,7 +58,7 @@ export function value(file: string, sql: string): unknown {
 }
 /** Statements on a file, foreign keys off. */
 export function change(file: string, sql: string): void {
-    const db = open(file);
+    const db = asSqlite(open(file));
     try {
         db.exec(sql);
     } finally {
@@ -104,15 +106,15 @@ export function backupOf(live: string, sql?: string): string {
 
 export function site(t: { after(fn: () => void): void }) {
     const s = stock(t);
-    const live = s.file, folder = dirname(live), work = join(folder, 'work');
+    const live = s.file, folder = dirname(fileOf(live)), work = join(folder, 'work');
     const screws = s.consumable('Screws', PLENTY);
     const lines: Line[] = [];
     const log = (level: string, msg: string, fields = {}): void => void lines.push({ level, msg, ...fields });
     mkdirSync(work);
     const self = {
         ...s, live, folder, screws, lines, log,
-        bak: `${live}.bak`,
-        backup: (sql?: string): string => backupOf(live, sql),
+        bak: `${fileOf(live)}.bak`,
+        backup: (sql?: string): string => backupOf(fileOf(live), sql),
         /** The same file once more, as a restore changes it */
         again(file: string): string {
             const own = join(work, randomUUID());
@@ -120,11 +122,11 @@ export function site(t: { after(fn: () => void): void }) {
             copyFileSync(file, join(own, 'upload.db'));
             return join(own, 'upload.db');
         },
-        restore: (upload: string, { limits, statfs, ...children }: RestoreOptions = {}): Promise<Outcome> => restoreInto(live, upload, {
+        restore: (upload: string, { limits, statfs, ...children }: RestoreOptions = {}): Promise<Outcome> => restoreInto(fileOf(live), upload, {
             log, run: runner(log, testSpawn(children)), ...(limits === undefined ? {} : { limits }), ...(statfs === undefined ? {} : { statfs }),
         }),
         consume: (access = s.access) => s.book((c) => void consume(c, { itemId: screws, quantity: 1, notes: null, jobNumber: null, clientId: null, usedBy: null }), { access }),
-        quantity: (file = live): number => Number(value(file, `SELECT Quantity FROM InventoryItems WHERE Id = ${screws}`)),
+        quantity: (file = fileOf(live)): number => Number(value(fileOf(file), `SELECT Quantity FROM InventoryItems WHERE Id = ${screws}`)),
         /** The files of the safety copy that are there */
         copies: (): string[] => readdirSync(folder).filter((n) => n.includes('.bak')).sort(),
         /** An earlier .bak that must stay as it is */
@@ -133,7 +135,7 @@ export function site(t: { after(fn: () => void): void }) {
             copyFileSync(self.backup("UPDATE InventoryItems SET Name = 'the good data'"), self.bak);
             return fileHash(self.bak);
         },
-        walBytes: (): number => (existsSync(`${live}-wal`) ? readFileSync(`${live}-wal`).length : 0),
+        walBytes: (): number => (existsSync(`${fileOf(live)}-wal`) ? readFileSync(`${fileOf(live)}-wal`).length : 0),
         event: (name: string): Line | undefined => lines.findLast((l) => l['event'] === name),
     };
     return self;

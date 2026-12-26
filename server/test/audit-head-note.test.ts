@@ -14,13 +14,14 @@ import { REPAIRED_KEY } from '../src/db/audit-guard.ts';
 import { migrate } from '../src/db/migrator.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { openParts } from '../src/start-parts.ts';
+import { execute, fileOf, type At } from './any-db.ts';
 import { actions, inOne, lines, NO_HISTORY, OTHER_SERVER, recording, said, sound, tamper } from './audit-restore-helpers.ts';
 import { until } from './notify-helpers.ts';
 import { change, damageTable, value, type Line } from './restore-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
-const head = (file: string) => inOne(file, headOf)!;
-const cutOff = (file: string, after: number): void =>
+const head = (file: At) => inOne(file, headOf)!;
+const cutOff = (file: At, after: number): void =>
     tamper(file, `DELETE FROM AuditValues WHERE EntryId > ${after}; DELETE FROM AuditEntries WHERE Id > ${after}`);
 
 /** A site with six entries, whose last one is noted. */
@@ -29,17 +30,17 @@ async function noted(t: TestContext) {
     for (const name of ['A', 'B', 'C', 'D']) await s.rename(s.screws, name);
     const keeper = (): HeadKeeper => new HeadKeeper(dbAccess(s.live), '1.0', (level, msg, fields = {}) => void log.push({ level, msg, ...fields }));
     await keeper().keep();
-    assert.deepEqual([head(s.live).id, readNote(s.live)?.id, log], [6, 6, []]);
+    assert.deepEqual([head(s.live).id, readNote(fileOf(s.live))?.id, log], [6, 6, []]);
     const note = join(s.folder, HEAD_NOTE);
     return { ...s, note, log, keeper, warnings: () => log.filter((l) => l.level !== 'info').map((l) => l['event']) };
 }
-const isNoted = (file: string): void => assert.deepEqual([readNote(file)?.id, readNote(file)?.hash], [head(file).id, head(file).hash]);
-const gaps = (file: string) => lines(file).filter((line) => line.action === 'HistoryGap');
+const isNoted = (file: At): void => assert.deepEqual([readNote(fileOf(file))?.id, readNote(fileOf(file))?.hash], [head(file).id, head(file).hash]);
+const gaps = (file: At) => lines(file).filter((line) => line.action === 'HistoryGap');
 
 test('the note says which history, which entry and when, and only a new entry changes it', async (t) => {
     const s = await noted(t);
     const last = lines(s.live).at(-1)!, before = statSync(s.note);
-    assert.deepEqual(JSON.parse(readFileSync(s.note, 'utf8')), { file: basename(s.live), startHash: lines(s.live)[0]!.hash, id: 6, hash: last.hash, at: last.at });
+    assert.deepEqual(JSON.parse(readFileSync(s.note, 'utf8')), { file: basename(fileOf(s.live)), startHash: lines(s.live)[0]!.hash, id: 6, hash: last.hash, at: last.at });
     assert.equal(before.mode & 0o777, 0o600);
     await s.keeper().atStart();
     await s.keeper().keep();
@@ -55,13 +56,13 @@ test('the note says which history, which entry and when, and only a new entry ch
 
 test('an end that was cut off is an entry and a warning, once', async (t) => {
     const s = await noted(t);
-    const before = readNote(s.live)!;
+    const before = readNote(fileOf(s.live))!;
     cutOff(s.live, 4);
     // The check of the chain finds nothing
     await sound(s.live, 4);
     // It does not go away while the server stops, and not behind new entries with the same numbers
     s.keeper().keepNow();
-    assert.deepEqual(readNote(s.live), before);
+    assert.deepEqual(readNote(fileOf(s.live)), before);
     await s.rename(s.screws, 'E');
     const last = head(s.live);
     await s.keeper().atStart();
@@ -122,7 +123,7 @@ test('a note that cannot be written is one warning, and what is missing is recor
     cutOff(s.live, 4);
     mkdirSync(join(s.folder, HEAD_NOTE_TEMP));
     for (let i = 0; i < 3; i++) await keeper.keep();
-    assert.deepEqual([gaps(s.live).length, s.warnings(), readNote(s.live)?.id], [1, ['audit-gap', 'audit-note'], 6]);
+    assert.deepEqual([gaps(s.live).length, s.warnings(), readNote(fileOf(s.live))?.id], [1, ['audit-gap', 'audit-note'], 6]);
     // One that cannot be read either is one line more, not two in each minute
     writeFileSync(s.note, 'x');
     for (let i = 0; i < 4; i++) await keeper.keep();
@@ -152,10 +153,10 @@ test('a gap that is recorded, but whose next note was not written, is known also
 });
 
 test('the name of a backup set goes when the noted entry is there after all', async (t) => {
-    const s = await noted(t), before = readNote(s.live)!;
+    const s = await noted(t), before = readNote(fileOf(s.live))!;
     writeFileSync(s.note, noteText({ ...before, backupSet: 'a set' }));
     await s.keeper().keep();
-    assert.deepEqual([readNote(s.live), gaps(s.live)], [before, []]);
+    assert.deepEqual([readNote(fileOf(s.live)), gaps(s.live)], [before, []]);
 });
 
 test('a note about another database file of the folder stays, and nothing is said of this one but a warning', async (t) => {
@@ -170,12 +171,12 @@ test('a note about another database file of the folder stays, and nothing is sai
     }
     other.keepNow();
     assert.deepEqual([lines(copy).length, gaps(s.live), s.log, readFileSync(s.note, 'utf8')], [3, [], [], before]);
-    assert.deepEqual(log.map(({ level, event, note, file }) => [level, event, note, file]), [['warn', 'audit-note', 'other-file', basename(s.live)]]);
+    assert.deepEqual(log.map(({ level, event, note, file }) => [level, event, note, file]), [['warn', 'audit-note', 'other-file', basename(fileOf(s.live))]]);
     // A file that was renamed is still the one the note is about
-    writeFileSync(s.note, before.replace(basename(s.live), 'old.db'));
+    writeFileSync(s.note, before.replace(basename(fileOf(s.live)), 'old.db'));
     await s.keeper().keep();
     assert.deepEqual([s.log, readFileSync(s.note, 'utf8')], [[], before]);
-    writeFileSync(s.note, before.replace(basename(s.live), 'old.db'));
+    writeFileSync(s.note, before.replace(basename(fileOf(s.live)), 'old.db'));
     cutOff(s.live, 5);
     await s.keeper().keep();
     assert.equal(gaps(s.live).length, 1);
@@ -188,13 +189,13 @@ test('every minute a new entry is noted, once a day it is in the log, until the 
     const end = keeper.schedule({ everyMs: 20, dayMs: 30 });
     t.after(end);
     await s.rename(s.screws, 'E');
-    await until(() => readNote(s.live)?.id === 7 && logged() >= 2);
+    await until(() => readNote(fileOf(s.live))?.id === 7 && logged() >= 2);
     end();
     await keeper.keep();
     const before = logged();
     await s.rename(s.screws, 'F');
     await pause(200);
-    assert.deepEqual([readNote(s.live)?.id, logged()], [7, before]);
+    assert.deepEqual([readNote(fileOf(s.live))?.id, logged()], [7, before]);
     // Calls at the same time share one comparison
     assert.equal(keeper.keep(), keeper.keep());
     await keeper.keep();
@@ -205,10 +206,10 @@ test('while the module is off nothing is recorded or logged, and a gap waits unt
     await s.module('false');
     await s.keeper().keep();
     isNoted(s.live);
-    const before = readNote(s.live);
+    const before = readNote(fileOf(s.live));
     cutOff(s.live, 3);
     for (const work of [() => s.keeper().atStart(), () => s.keeper().keep(), async () => s.keeper().keepNow(), async () => s.keeper().logHead()]) await work();
-    assert.deepEqual([lines(s.live).length, s.log, readNote(s.live)], [3, [], before]);
+    assert.deepEqual([lines(s.live).length, s.log, readNote(fileOf(s.live))], [3, [], before]);
     await s.module();
     await s.keeper().keep();
     assert.deepEqual([gaps(s.live)[0]?.data.values!['expected'], s.warnings()], [7, ['audit-gap']]);
@@ -248,12 +249,12 @@ test('a new installation without an entry logs nothing about a missing note', as
 });
 
 /** Deletes the entries up to this number, as the end of the keep time does; said: how many the entry of it names. */
-const shorten = (file: string, last: number, said = last): void => inOne(file, (db) => {
+const shorten = (file: At, last: number, said = last): void => inOne(file, (db) => {
     const one = (sql: string): string => String(Object.values(db.prepare(sql).get()!)[0]);
     const cut = { startHash: one('SELECT Hash FROM AuditEntries WHERE Id = 1'), lastId: last, lastHash: one(`SELECT Hash FROM AuditEntries WHERE Id = ${last}`), entries: said };
     const { id } = append(db, SERVER, new Date(), [{ action: SHORTENED, entityType: null, entityId: null, data: { cut } }])!;
     db.prepare("INSERT INTO AuditCuts (EntryId, StartHash, LastId, LastHash, Entries, At) VALUES (?, ?, ?, ?, ?, 'x')").run(id, cut.startHash, last, cut.lastHash, last);
-    db.exec(`DELETE FROM AuditValues WHERE EntryId <= ${last}; DELETE FROM AuditEntries WHERE Id <= ${last}`);
+    execute(db, `DELETE FROM AuditValues WHERE EntryId <= ${last}; DELETE FROM AuditEntries WHERE Id <= ${last}`);
 });
 
 test('a noted entry that went at the end of the keep time is no gap, one that a made-up cut covers is', async (t) => {
@@ -269,7 +270,7 @@ test('a noted entry that went at the end of the keep time is no gap, one that a 
     for (const wrong of [{ startHash: '0'.repeat(64) }, { hash: '0'.repeat(64) }]) {
         const s = await noted(t);
         shorten(s.live, 6);
-        writeFileSync(s.note, noteText({ ...readNote(s.live)!, ...wrong }));
+        writeFileSync(s.note, noteText({ ...readNote(fileOf(s.live))!, ...wrong }));
         await s.keeper().keep();
         assert.equal(gaps(s.live).length, 1);
     }
@@ -281,7 +282,7 @@ test('after a restore the note goes on: the noted entry stayed or was taken over
         ['current', 0, (s) => s.backup(NO_HISTORY)],
         ['joined', 0, (s) => s.backup(`${NO_HISTORY} ${OTHER_SERVER}`)],
         ['lost', 1, (s, early) => {
-            damageTable(s.live, 'AuditEntries');
+            damageTable(fileOf(s.live), 'AuditEntries');
             return early;
         }],
     ];
@@ -290,7 +291,7 @@ test('after a restore the note goes on: the noted entry stayed or was taken over
         for (const name of ['A', 'B']) await s.rename(s.screws, name);
         const keeper = new HeadKeeper(dbAccess(s.live), '1.0', () => {});
         await keeper.keep();
-        assert.equal(readNote(s.live)?.id, 4);
+        assert.equal(readNote(fileOf(s.live))?.id, 4);
         const file = make(s as never, early);
         assert.equal(await s.restore(file), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
         assert.equal(said(s.live)!['history'], way);
@@ -323,25 +324,25 @@ test('an older database put back by hand, or by a rollback, whose backup set the
         const s = await recording(t), older = s.backup();
         await s.rename(s.screws, 'A');
         await new HeadKeeper(dbAccess(s.live), '1.0', () => {}).keep();
-        change(s.live, 'PRAGMA wal_checkpoint(TRUNCATE)');
-        for (const end of ['-wal', '-shm']) if (existsSync(`${s.live}${end}`)) unlinkSync(`${s.live}${end}`);
-        copyFileSync(older, s.live);
-        if (backupSet !== undefined) writeFileSync(join(s.folder, HEAD_NOTE), noteText({ ...readNote(s.live)!, backupSet }));
+        change(fileOf(s.live), 'PRAGMA wal_checkpoint(TRUNCATE)');
+        for (const end of ['-wal', '-shm']) if (existsSync(`${fileOf(s.live)}${end}`)) unlinkSync(`${fileOf(s.live)}${end}`);
+        copyFileSync(older, fileOf(s.live));
+        if (backupSet !== undefined) writeFileSync(join(s.folder, HEAD_NOTE), noteText({ ...readNote(fileOf(s.live))!, backupSet }));
         const parts = openParts({ db: s.live, version: '1.0', env: {}, texts: repositoryTexts(), log: () => {}, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' } });
         t.after(parts.stop);
         parts.begin();
-        await until(() => gaps(s.live).length === 1 && readNote(s.live)?.id === head(s.live).id);
+        await until(() => gaps(s.live).length === 1 && readNote(fileOf(s.live))?.id === head(s.live).id);
         const { expected, last, backupSet: named } = gaps(s.live)[0]!.data.values!;
-        assert.deepEqual([expected, last, named, readNote(s.live)!.backupSet], [3, 2, backupSet, undefined]);
+        assert.deepEqual([expected, last, named, readNote(fileOf(s.live))!.backupSet], [3, 2, backupSet, undefined]);
         parts.stop();
     }
 });
 
 test('a trigger that was missing is made again at the start, and the history says so', async (t) => {
     const s = await noted(t);
-    const start = (mode: 'start' | 'restore' = 'start'): void => assert.equal(migrate(s.live, { mode, log: () => {} }), 0);
-    const waiting = (): unknown => value(s.live, `SELECT count(*) FROM NodeState WHERE Key = '${REPAIRED_KEY}'`);
-    const drop = (): void => change(s.live, 'DROP TRIGGER TR_AuditValues_Delete; DROP TRIGGER TR_AuditEntries_Update');
+    const start = (mode: 'start' | 'restore' = 'start'): void => assert.equal(migrate(fileOf(s.live), { mode, log: () => {} }), 0);
+    const waiting = (): unknown => value(fileOf(s.live), `SELECT count(*) FROM NodeState WHERE Key = '${REPAIRED_KEY}'`);
+    const drop = (): void => change(fileOf(s.live), 'DROP TRIGGER TR_AuditValues_Delete; DROP TRIGGER TR_AuditEntries_Update');
     const told = () => lines(s.live).filter((line) => line.action === 'HistoryUnprotected').map((line) => line.data.values!['triggers']);
     start();
     await s.keeper().atStart();
@@ -365,11 +366,11 @@ test('a trigger that was missing is made again at the start, and the history say
     await s.keeper().keep();
     assert.deepEqual(lines(s.live).slice(-2).map((line) => [line.action, line.data.values!['last']]), [['HistoryGap', 5], ['HistoryUnprotected', undefined]]);
     // Any text there is only that
-    change(s.live, `INSERT INTO NodeState (Key, Value) VALUES ('${REPAIRED_KEY}', '{"at":1}')`);
+    change(fileOf(s.live), `INSERT INTO NodeState (Key, Value) VALUES ('${REPAIRED_KEY}', '{"at":1}')`);
     await s.keeper().keep();
     assert.deepEqual(told().at(-1), []);
     // What an uploaded file says of its triggers is not about the data in use
-    change(s.live, `INSERT INTO NodeState (Key, Value) VALUES ('${REPAIRED_KEY}', 'x')`);
+    change(fileOf(s.live), `INSERT INTO NodeState (Key, Value) VALUES ('${REPAIRED_KEY}', 'x')`);
     start('restore');
     assert.equal(waiting(), 0);
 });
@@ -378,8 +379,8 @@ test('a repair that waits while the module is off stays over a restore, as the h
     const s = await noted(t), backup = s.backup();
     await s.rename(s.screws, 'E');
     await s.module('false');
-    change(s.live, 'DROP TRIGGER TR_AuditValues_Delete');
-    assert.equal(migrate(s.live, { mode: 'start', log: () => {} }), 0);
+    change(fileOf(s.live), 'DROP TRIGGER TR_AuditValues_Delete');
+    assert.equal(migrate(fileOf(s.live), { mode: 'start', log: () => {} }), 0);
     assert.equal(await s.restore(backup), null);
     assert.equal(said(s.live)!['history'], 'current');
     await s.module();
@@ -389,12 +390,12 @@ test('a repair that waits while the module is off stays over a restore, as the h
 
 test('audit check compares the history with the note beside the file', async (t) => {
     const s = await noted(t);
-    const run = async (file = s.live): Promise<[number, unknown, string]> => {
+    const run = async (file: At = s.live): Promise<[number, unknown, string]> => {
         const out: string[] = [], err: string[] = [];
-        const code = await auditCommand(['check', '--db', file], { out: (text) => void out.push(text), err: (text) => void err.push(text), uid: () => 1_000 });
+        const code = await auditCommand(['check', '--db', fileOf(file)], { out: (text) => void out.push(text), err: (text) => void err.push(text), uid: () => 1_000 });
         return [code, (JSON.parse(out.join('')) as { note?: unknown }).note, err.join('')];
     };
-    const { id, hash, at } = readNote(s.live)!;
+    const { id, hash, at } = readNote(fileOf(s.live))!;
     await s.rename(s.screws, 'E');
     assert.deepEqual(await run(), [0, { id, hash, at, found: true }, '']);
     // Another file in the same folder, such as the copy a restore leaves
@@ -408,7 +409,7 @@ test('audit check compares the history with the note beside the file', async (t)
     assert.deepEqual([code, note], [0, undefined]);
     assert.match(said, /^audit: the note of the last entry cannot be read: /);
     // The server has recorded the gap, but not yet noted the next entry
-    writeFileSync(s.note, noteText({ file: basename(s.live), startHash: null, id, hash, at }));
+    writeFileSync(s.note, noteText({ file: basename(fileOf(s.live)), startHash: null, id, hash, at }));
     await s.keeper().atStart();
     assert.deepEqual(await run(), [0, { id, hash, at, found: true }, '']);
 });

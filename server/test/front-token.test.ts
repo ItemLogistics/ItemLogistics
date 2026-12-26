@@ -12,6 +12,7 @@ import { checkToken, readBody } from '../src/front/token.ts';
 import { checkVisitor } from '../src/front/visitor.ts';
 import { CSRF_COOKIE, decodeRaw, FIELD_NAME, mask } from '../src/signin/csrf.ts';
 import { ROLES } from '../src/signin/rules.ts';
+import { execute, type At } from './any-db.ts';
 import {
     call, cookieOf, OTHER_METHOD, pageToken, parts, route, seen, signedInAs, signIn, TABLES, UNKNOWN, type CallOptions,
 } from './front-call-helpers.ts';
@@ -27,7 +28,7 @@ const LOGOUT: CallOptions = { match: route('POST /Auth/Logout') };
 const raw = randomBytes(32);
 const COOKIE = { Cookie: `${CSRF_COOKIE}=${raw.toString('base64url')}` };
 
-const ask = async (options: CallOptions, file: string | null = null): Promise<unknown> => seen(await checkToken(call(options), parts(file)));
+const ask = async (options: CallOptions, file: At | null = null): Promise<unknown> => seen(await checkToken(call(options), parts(file)));
 const passes = async (options: CallOptions, name?: string): Promise<void> => assert.equal(await ask(options), null, name ?? JSON.stringify(options.headers));
 const refuses = async (options: CallOptions, name?: string): Promise<void> => assert.deepEqual(await ask(options), REFUSED, name ?? JSON.stringify(options.headers));
 
@@ -428,7 +429,7 @@ test('with the sign-in the store gives: its own token passes, that of another si
     // An ended sign-in is nobody: its token is worth nothing, not even for a sign-out
     const token = await ofSession(mine);
     const db = open(file);
-    db.exec('UPDATE Sessions SET EndedAt = 1');
+    execute(db, 'UPDATE Sessions SET EndedAt = 1');
     db.close();
     const late = call({ ...LOGOUT, headers: { ...cookieOf(mine), [HEADER]: token } });
     assert.equal(await checkVisitor(late, parts(file)), null);

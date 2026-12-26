@@ -8,6 +8,7 @@ import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
 import { mask } from '../src/signin/csrf.ts';
 import { csrfToken } from '../src/signin/rules.ts';
 import { createSessionStore, type SignedIn } from '../src/signin/store.ts';
+import type { At } from './any-db.ts';
 import { texts } from './pages-helpers.ts';
 import { ALEX, NOW } from './signin-helpers.ts';
 
@@ -54,7 +55,7 @@ export function call(options: CallOptions = {}): FrontCall {
 export interface LogLine { readonly level: string; readonly msg: string; readonly fields: Readonly<Record<string, unknown>> }
 
 /** What the steps work with, on a database file (signin-helpers.ts signinDb) or without one; its log lines. */
-export function parts(file: string | null, given: Partial<FrontParts> = {}): FrontParts & { readonly lines: LogLine[] } {
+export function parts(file: At | null, given: Partial<FrontParts> = {}): FrontParts & { readonly lines: LogLine[] } {
     const lines: LogLine[] = [];
     return {
         info: { version: '1.0.0', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false },
@@ -65,7 +66,7 @@ export function parts(file: string | null, given: Partial<FrontParts> = {}): Fro
 }
 
 /** A sign-in's token on the file: its cookie signs the account in. */
-export function signIn(file: string, account: { readonly id: number; readonly username: string } = ALEX): string {
+export function signIn(file: At, account: { readonly id: number; readonly username: string } = ALEX): string {
     const token = createSessionStore(file, { now: () => NOW }).start({ userId: account.id, username: account.username, persistent: false, replaces: [] });
     if (token === null) throw new Error('the account cannot sign in');
     return token;

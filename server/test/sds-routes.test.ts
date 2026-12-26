@@ -4,8 +4,8 @@
 // between the delete and the insert loses nothing), the preview, and the item's sheets, the list and the delete, in
 // English and German, as the .NET handlers answered them (tests/contract/expected) with the changes of brief 10.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { openDb } from './any-db.ts';
 import { answer, DAY, JSON_TYPE, rows, stepApp } from './step7-helpers.ts';
 import { writeDeadlines } from './lookup-helpers.ts';
 import { LIMIT, testClock } from './outbound-clock.ts';
@@ -193,7 +193,10 @@ test('a preview writes only the saved answer; a negative itemId is kept in the a
 test('one transaction: a fault between the delete and the insert keeps the old sheet; an item gone meanwhile writes nothing', async (t) => {
     let gone = false;
     const app = await sdsApp(t, (path) => {
-        if (gone && path.includes('/cids/')) app.sql('DELETE FROM InventoryItems WHERE Id = ?', app.item);
+        if (gone && path.includes('/cids/')) {
+            app.sql('DELETE FROM SafetyDataSheets WHERE InventoryItemId = ?', app.item);
+            app.sql('DELETE FROM InventoryItems WHERE Id = ?', app.item);
+        }
         return undefined;
     });
     oldSheet(app, app.item);
@@ -202,7 +205,7 @@ test('one transaction: a fault between the delete and the insert keeps the old s
     assert.deepEqual(app.sheets().map((r) => r['ChemicalName']), ['Old Acetone'], 'the delete was rolled back');
     assert.deepEqual(app.cache(), [], 'the saved sheet with it');
     app.sql('DROP TRIGGER fault');
-    // The item is deleted while PubChem answers (with its sheet, by the cascade of this connection): checked again in the
+    // The item is deleted while PubChem answers (with its sheet): checked again in the
     // write, 404, nothing written. The item is made again before each language, so both reach the second check.
     gone = true;
     for (const culture of ['en', 'de'] as const) {
@@ -223,7 +226,7 @@ test('the item\'s sheets by Source, the list of all with the item\'s name, the d
     app.sql("INSERT INTO SafetyDataSheets (InventoryItemId, Source, ChemicalName, FetchedAt) VALUES (?, 'Manual', 'a', '2026-01-02 00:00:00')", app.item);
     oldSheet(app, other, 'c', '2026-01-04 00:00:00');
     // A sheet of an item deleted without the cascade (Node's connections keep foreign keys off)
-    const loose = new DatabaseSync(app.file, { enableForeignKeyConstraints: false });
+    const loose = openDb(app.file);
     loose.prepare("INSERT INTO SafetyDataSheets (InventoryItemId, Source, ChemicalName, FetchedAt) VALUES (999, 'pubchem', 'd', '2026-01-01 00:00:00')").run();
     loose.close();
     const item = await (await app.call(`/api/sds/item/${app.item}`, { roles: 'Staff' })).json() as Record<string, unknown>[];
@@ -276,7 +279,7 @@ test('a saved answer that cannot be read or written fails no lookup; a write tha
         + 'FetchedAt TEXT NOT NULL, ExpiresAt TEXT NOT NULL, PRIMARY KEY (Service, Query))');
     // Another connection holds the write lock past the write's deadline (what is left of the lookup's, not the
     // 12 s of a plain write): the preview answers all the same, an attach fails and the item keeps its sheet
-    const lock = new DatabaseSync(app.file);
+    const lock = openDb(app.file);
     lock.prepare('BEGIN IMMEDIATE').run();
     t.after(() => {
         if (lock.isTransaction) lock.prepare('ROLLBACK').run();

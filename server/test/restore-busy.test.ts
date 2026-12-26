@@ -8,6 +8,7 @@ import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { asSqlite, scalar } from '../src/db/sqlite.ts';
 import { consume } from '../src/stock/consume.ts';
+import { fileOf } from './any-db.ts';
 import { until } from './notify-helpers.ts';
 import { patient, rows } from './step7-helpers.ts';
 import { intact, PLENTY, site, value } from './restore-helpers.ts';
@@ -26,9 +27,9 @@ setInterval(() => { add.run(); n++; }, 3);
 test('a row every few milliseconds, readers and bookings: the restore ends, and no answered booking is lost', async (t) => {
     const s = site(t);
     const upload = s.backup(`${FILL} UPDATE InventoryItems SET Name = 'From the backup'`);
-    const program = spawn(process.execPath, ['--input-type=module', '-e', WRITER, s.live], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const program = spawn(process.execPath, ['--input-type=module', '-e', WRITER, fileOf(s.live)], { stdio: ['pipe', 'pipe', 'inherit'] });
     const wrote = once(program.stdout, 'data');
-    const others = (): number => Number(value(s.live, "SELECT COUNT(*) FROM ActivityLogs WHERE Action = 'Other'"));
+    const others = (): number => Number(value(fileOf(s.live), "SELECT COUNT(*) FROM ActivityLogs WHERE Action = 'Other'"));
     await until(() => others() > 0);
 
     let working = true, reads = 0;
@@ -65,7 +66,7 @@ test('a row every few milliseconds, readers and bookings: the restore ends, and 
     for (let round = 0; round < 3; round++) {
         assert.equal(await s.restore(s.again(upload)), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
         for (const { Notes } of rows(s.bak, 'SELECT Notes FROM StockMovements')) kept.add(String(Notes));
-        for (const file of [s.live, s.bak]) intact(file);
+        for (const file of [s.live, s.bak]) intact(fileOf(file));
         await goesOn();
     }
     working = false;
@@ -78,5 +79,5 @@ test('a row every few milliseconds, readers and bookings: the restore ends, and 
     assert.deepEqual(answered.filter((note) => !kept.has(note)), [], 'every answered booking is in the data or in a .bak');
     assert.ok(answered.length > 20 && reads > 50 && Number(String(count)) > 50, `${answered.length} bookings, ${reads} reads, ${String(count)} rows`);
     assert.deepEqual([...seen].sort(), ['From the backup', 'Screws']);
-    assert.equal(s.quantity() + Number(value(s.live, 'SELECT COUNT(*) FROM StockMovements')), PLENTY);
+    assert.equal(s.quantity() + Number(value(fileOf(s.live), 'SELECT COUNT(*) FROM StockMovements')), PLENTY);
 });

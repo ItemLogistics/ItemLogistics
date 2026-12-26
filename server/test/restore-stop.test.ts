@@ -9,9 +9,11 @@ import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { asSqlite } from '../src/db/sqlite.ts';
 import { problemText } from '../src/modules/settings/database.ts';
 import type { Outcome } from '../src/restore/run.ts';
 import { settleSafetyCopy } from '../src/restore/settle.ts';
+import { fileOf } from './any-db.ts';
 import { fileHash, tempFolder } from './db-helpers.ts';
 import { until } from './notify-helpers.ts';
 import { texts } from './pages-helpers.ts';
@@ -47,7 +49,7 @@ for (const [point, copied] of [['kept', false], ['adjusted', false], ['third', f
             },
         });
         assert.equal(reached, 1, 'the point was reached');
-        intact(s.live);
+        intact(fileOf(s.live));
         assert.deepEqual(s.copies(), ['inventory.db.bak']);
         if (copied) {
             assert.equal(problem, null, 'the copy was complete, so the restore is done');
@@ -56,7 +58,7 @@ for (const [point, copied] of [['kept', false], ['adjusted', false], ['third', f
         } else {
             assert.equal(problemText(say, problem!), "The restore did not work. Nothing was changed; the server's log names the reason.");
             assert.equal(s.quantity(), PLENTY - 1);
-            assert.equal(value(s.live, 'SELECT COUNT(*) FROM ActivityLogs'), 1);
+            assert.equal(value(fileOf(s.live), 'SELECT COUNT(*) FROM ActivityLogs'), 1);
             assert.equal(fileHash(s.bak), old, 'the earlier .bak, byte for byte');
         }
         assert.equal(s.walBytes(), 0);
@@ -68,7 +70,7 @@ test('another program holds the lock longer than the limit: stopped, nothing cha
     const upload = s.backup();
     await s.consume();
     const old = s.oldBak();
-    const other = open(s.live);
+    const other = asSqlite(open(s.live));
     try {
         other.exec('BEGIN IMMEDIATE');
         // On a slow computer the child has not come as far as the copy when the shortest limit ends
@@ -87,7 +89,7 @@ test('another program holds the lock longer than the limit: stopped, nothing cha
     assert.equal(s.quantity(), PLENTY - 1);
     assert.equal(fileHash(s.bak), old);
     assert.deepEqual(s.copies(), ['inventory.db.bak']);
-    intact(s.live);
+    intact(fileOf(s.live));
     await goesOn(s);
 });
 
@@ -104,7 +106,7 @@ test('a number given out between the safety copy and the copy is not given again
         },
     }), null);
     assert.equal(value(s.bak, 'SELECT NextNumber FROM NumberTemplates'), 5);
-    assert.equal(value(s.live, 'SELECT NextNumber FROM NumberTemplates'), 21);
+    assert.equal(value(fileOf(s.live), 'SELECT NextNumber FROM NumberTemplates'), 21);
 });
 
 test('no room, seen before anything is held, and a disk that gets full at the safety copy or the copy', async (t) => {
@@ -125,7 +127,7 @@ test('no room, seen before anything is held, and a disk that gets full at the sa
         assert.deepEqual(s.copies(), ['inventory.db.bak']);
         assert.equal(s.walBytes(), 0, 'the -wal file, which had grown by the copy, is empty');
         assert.equal(s.quantity(), PLENTY - 1);
-        intact(s.live);
+        intact(fileOf(s.live));
     }
     await goesOn(s);
 });
@@ -147,8 +149,8 @@ test('a disk that is really full, for the safety copy and for the copy', { skip:
         const home = mount ? tempFolder(t) : mkdtempSync(join(small!, 'il-full-'));
         t.after(() => rmSync(home, { recursive: true, force: true }));
         const live = join(home, 'inventory.db');
-        value(s.live, 'PRAGMA wal_checkpoint(TRUNCATE)');
-        copyFileSync(s.live, live);
+        value(fileOf(s.live), 'PRAGMA wal_checkpoint(TRUNCATE)');
+        copyFileSync(fileOf(s.live), live);
         const size = String(Math.ceil((statSync(live).size * times) / 1024));
         copyFileSync(s.bak, `${live}.bak`);
         const run = spawnSync(mount ? 'unshare' : process.execPath, [...(mount ? ['-rm', process.execPath] : []), PARENT, live, upload, size, mount ? 'mount' : 'fill'], { encoding: 'utf8' });
@@ -162,7 +164,7 @@ test('a disk that is really full, for the safety copy and for the copy', { skip:
 
 /** Starts a server that restores, and kills it when the copying child says or does what is asked; the child's pid. */
 async function killedServer(s: Site, upload: string, when: (line: Record<string, unknown>) => boolean, env: Record<string, string> = {}): Promise<number> {
-    const server = spawn(process.execPath, [PARENT, s.live, upload], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
+    const server = spawn(process.execPath, [PARENT, fileOf(s.live), upload], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
     let pid = 0;
     const killed = new Promise<void>((resolve) => server.once('close', () => resolve()));
     createInterface({ input: server.stdout }).on('line', (text) => {
@@ -187,7 +189,7 @@ test('the server is killed while the copy waits for a lock: no child is left, an
     const upload = s.backup();
     await s.consume();
     const old = s.oldBak();
-    const other = open(s.live);
+    const other = asSqlite(open(s.live));
     let pid = 0;
     try {
         other.exec('BEGIN IMMEDIATE');
@@ -201,10 +203,10 @@ test('the server is killed while the copy waits for a lock: no child is left, an
     }
     assert.equal(s.quantity(), PLENTY - 1);
     assert.deepEqual(s.copies(), ['inventory.db.bak', 'inventory.db.bak.new']);
-    settleSafetyCopy(s.live, s.log);
+    settleSafetyCopy(fileOf(s.live), s.log);
     assert.deepEqual(s.copies(), ['inventory.db.bak']);
     assert.equal(fileHash(s.bak), old);
-    intact(s.live);
+    intact(fileOf(s.live));
 });
 
 test('the server is killed just before the copy: it is not begun any more', async (t) => {
@@ -219,7 +221,7 @@ test('the server is killed just before the copy: it is not begun any more', asyn
     assert.ok(!alive(pid));
     assert.equal(readFileSync(seen, 'utf8'), 'kept\nhistory\nadjusted\n', 'the copy was not begun');
     assert.equal(s.quantity(), PLENTY - 1);
-    settleSafetyCopy(s.live, s.log);
+    settleSafetyCopy(fileOf(s.live), s.log);
     assert.deepEqual(s.copies(), ['inventory.db.bak']);
     assert.equal(fileHash(s.bak), old);
 });
@@ -239,17 +241,17 @@ test('the server is gone in the middle of the copy of a large file: the copy is 
     assert.equal(signal, 'SIGKILL');
     assert.ok(s.event('restore-kept'));
     assert.equal(s.quantity(), PLENTY - 1);
-    assert.equal(value(s.live, 'SELECT COUNT(*) FROM ActivityLogs'), 1);
+    assert.equal(value(fileOf(s.live), 'SELECT COUNT(*) FROM ActivityLogs'), 1);
     assert.equal(fileHash(s.bak), old);
     assert.equal(s.walBytes(), 0);
-    intact(s.live);
+    intact(fileOf(s.live));
 });
 
 test('a safety copy left over from before is put in its place first, so the next restore does not write over it', async (t) => {
     const s = site(t);
     const upload = s.backup();
     s.oldBak();
-    const left = `${s.live}.bak.new`;
+    const left = `${fileOf(s.live)}.bak.new`;
     copyFileSync(s.backup("UPDATE Users SET SecurityStamp = 'before' || Id"), left);
     const good = fileHash(left);
     assert.deepEqual(await s.restore(s.again(upload), { env: { RESTORE_STOP: 'kept' }, at: (child) => void child.kill('SIGKILL') }), { code: 'failed' });
@@ -298,13 +300,13 @@ test('data in use with a damaged page of the accounts: a copy that was killed le
     const s = site(t);
     const upload = s.backup();
     const old = s.oldBak();
-    damageTable(s.live, 'Users');
+    damageTable(fileOf(s.live), 'Users');
     const problem = await s.restore(s.again(upload), { env: { RESTORE_STOP: 'kept' }, at: (child) => void child.kill('SIGKILL') });
     assert.match(problemText(say, problem!), /Nothing was changed/);
     assert.equal(fileHash(s.bak), old);
     assert.deepEqual(s.copies(), ['inventory.db.bak']);
 
-    const other = open(s.live);
+    const other = asSqlite(open(s.live));
     try {
         other.exec('BEGIN IMMEDIATE');
         const pid = await killedServer(s, s.again(upload), (line) => line['event'] === 'restore-kept');
@@ -313,13 +315,13 @@ test('data in use with a damaged page of the accounts: a copy that was killed le
     } finally {
         other.close();
     }
-    assert.ok(existsSync(`${s.live}.bak.new`));
-    settleSafetyCopy(s.live, s.log);
+    assert.ok(existsSync(`${fileOf(s.live)}.bak.new`));
+    settleSafetyCopy(fileOf(s.live), s.log);
     assert.equal(fileHash(s.bak), old);
     assert.deepEqual(s.copies(), ['inventory.db.bak']);
     // Without a kill it ends well
     assert.equal(await s.restore(upload), null);
-    intact(s.live);
+    intact(fileOf(s.live));
 });
 
 test('data in use that nobody can read afterwards: the answer is open, and the safety copy stays until a start can tell', async (t) => {
@@ -328,17 +330,17 @@ test('data in use that nobody can read afterwards: the answer is open, and the s
         env: { RESTORE_STOP: 'adjusted' }, limits: { lookMs: 300 },
         at: (child) => {
             child.kill('SIGKILL');
-            renameSync(s.live, `${s.live}.away`);
-            mkdirSync(s.live);
+            renameSync(fileOf(s.live), `${fileOf(s.live)}.away`);
+            mkdirSync(fileOf(s.live));
         },
     });
     assert.deepEqual(problem, { code: 'open' });
     assert.equal(problemText(say, problem), "Restore failed: the server's log names the reason");
     assert.deepEqual(s.copies(), ['inventory.db.bak.new']);
     assert.equal(s.event('restore-open')!.level, 'warn');
-    rmdirSync(s.live);
-    renameSync(`${s.live}.away`, s.live);
-    settleSafetyCopy(s.live, s.log);
+    rmdirSync(fileOf(s.live));
+    renameSync(`${fileOf(s.live)}.away`, fileOf(s.live));
+    settleSafetyCopy(fileOf(s.live), s.log);
     assert.deepEqual(s.copies(), []);
     assert.equal(s.quantity(), PLENTY);
 });

@@ -7,10 +7,11 @@ import type { Db } from '../src/db/db.ts';
 import type { DbAccess } from '../src/lib/db-access.ts';
 import { costOf, Valuation, type Cost, type Item } from '../src/modules/cost/valuation.ts';
 import { parseDecimal } from '../src/lib/decimal.ts';
+import type { At } from './any-db.ts';
 import { write } from './signin-helpers.ts';
 import { addItem, answer, DAY, JSON_TYPE, NOW, rows, setting, sql, stepApp, stepDb } from './step7-helpers.ts';
 
-const costs = (file: string) => rows(file, 'SELECT InventoryItemId, UnitCost, PurchaseDate, UsefulLifeMonths, UpdatedAt FROM ItemCosts ORDER BY Id');
+const costs = (file: At) => rows(file, 'SELECT InventoryItemId, UnitCost, PurchaseDate, UsefulLifeMonths, UpdatedAt FROM ItemCosts ORDER BY Id');
 const INVALID = JSON.stringify({ error: 'The request is not valid.' });
 const REUSABLE = 1;
 

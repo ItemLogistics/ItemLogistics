@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Db } from '../src/db/db.ts';
-import { openDb } from '../src/db/sqlite.ts';
 import { labelledId, locationLabel } from '../src/stock/location-label.ts';
 import { allNumbersInUse, CLIENT_NUMBER, freeNumbers, isOn, ITEM_NUMBER, numberTemplates, takeMany, type NumberTemplate } from '../src/stock/numbers.ts';
+import { openDb } from './any-db.ts';
 import { signinDb } from './signin-helpers.ts';
 import { setting } from './step7-helpers.ts';
 import { refusal, rows, stock } from './stock-helpers.ts';

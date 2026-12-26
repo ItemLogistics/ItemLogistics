@@ -9,17 +9,19 @@ import { DatabaseSync } from 'node:sqlite';
 import { recordUpdate } from '../src/audit/updated.ts';
 import type { Migration } from '../src/db/migration.ts';
 import { MIGRATIONS } from '../src/db/migrations.ts';
+import { openDb } from '../src/db/open.ts';
+import { fileOf, placeAt, type At } from '../src/db/place.ts';
 import { readSchema } from '../src/db/schema.ts';
 import { isDerived } from '../src/db/search-names.ts';
-import { ident, int, openDb, runScript, withImmediate } from '../src/db/sqlite.ts';
+import { ident, int, runScript, withImmediate } from '../src/db/sqlite.ts';
 import type { Running } from './helpers.ts';
 
 export const MAIN = new URL('../src/main.ts', import.meta.url).pathname;
 export const CURRENT_SQL = new URL('../../schema/sqlite/current.sql', import.meta.url).pathname;
 
 /** Begins the audit history of a file, whose module is on, as the first start of a server does (#236). */
-export function beginHistory(file: string, version = '1.0'): void {
-    const db = openDb(file);
+export function beginHistory(at: At, version = '1.0'): void {
+    const db = openDb(at);
     try {
         withImmediate(db, () => recordUpdate(db, version));
     } finally {
@@ -163,9 +165,12 @@ export const later = (migration: Partial<Migration> = {}): readonly Migration[] 
     ...migration,
 }];
 
+/** A connection to a SQLite file that may write what the app's are refused: the stored CREATE texts and the tables behind an index. */
+export const openUnguarded = (at: At): DatabaseSync => new DatabaseSync(fileOf(placeAt(at)), { defensive: false });
+
 /** Changes a stored CREATE text, as only a damaged or hand-edited file has it. */
 export function editSchema(file: string, name: string, from: string, to: string): void {
-    const db = new DatabaseSync(file, { defensive: false });
+    const db = openUnguarded(file);
     db.exec('PRAGMA writable_schema = ON');
     const { changes } = db.prepare('UPDATE sqlite_master SET sql = replace(sql, ?1, ?2) WHERE name = ?3 AND instr(sql, ?1) > 0').run(from, to, name);
     db.exec('PRAGMA writable_schema = OFF');
@@ -238,8 +243,8 @@ export const events = (run: Run): string[] => run.lines.map((l) => String(l.even
 export const fileHash = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex');
 
 /** What a database keeps of the full-text search: its parts, what is still to do, and the rows of the three indexes. */
-export function indexState(file: string): { parts: string[]; queue: number; items: number; checkouts: number; log: number } {
-    const db = new DatabaseSync(file, { readOnly: true, timeout: 10_000 });
+export function indexState(at: At): { parts: string[]; queue: number; items: number; checkouts: number; log: number } {
+    const db = openDb(at, { readOnly: true, timeoutMs: 10_000 });
     try {
         const count = (table: string): number => Number(db.prepare(`SELECT count(*) AS n FROM ${table}`).get()!['n']);
         return {

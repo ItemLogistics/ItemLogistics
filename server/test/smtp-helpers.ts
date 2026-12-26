@@ -7,6 +7,7 @@ import type { LookupFunction } from 'node:net';
 import type { TestContext } from 'node:test';
 import type { MailSettings, SmtpSettings } from '../src/notify/settings.ts';
 import { pem } from '../src/tls/x509.ts';
+import type { At } from './any-db.ts';
 import { setting } from './notify-helpers.ts';
 import { issue, makeCa, type TestCa } from './tls-helpers.ts';
 
@@ -224,7 +225,7 @@ export const smtpSettings = (smtp: Partial<SmtpSettings>, more: Partial<MailSett
 });
 
 /** Stores the settings of a mail server on 127.0.0.1, with the email module on. */
-export function smtpOn(file: string, smtp: Partial<Record<'host' | 'port' | 'security' | 'user' | 'password', string>>): void {
+export function smtpOn(file: At, smtp: Partial<Record<'host' | 'port' | 'security' | 'user' | 'password', string>>): void {
     for (const [key, value] of [['enabled', 'true'], ['fromAddress', 'store@example.test'], ['smtpHost', smtp.host ?? '127.0.0.1'],
         ['smtpPort', smtp.port ?? '25'], ['smtpSecurity', smtp.security ?? 'none'], ['smtpUser', smtp.user ?? null], ['smtpPassword', smtp.password ?? null]] as const)
         setting(file, `module.email.${key}`, value);

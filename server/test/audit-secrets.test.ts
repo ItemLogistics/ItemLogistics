@@ -6,9 +6,8 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { asSqlite } from '../src/db/sqlite.ts';
 import { LOCAL_KEY_FILE, LOCAL_KEY_HEADER } from '../src/accounts/local-key.ts';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { checkHistory } from '../src/audit/check.ts';
@@ -24,6 +23,7 @@ import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { USER_HEADER } from '../src/visitor.ts';
+import { execute, folderOf } from './any-db.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { addSession, NOW, signinDb } from './signin-helpers.ts';
 import { justSent, longer, rows, setting, sql } from './step7-helpers.ts';
@@ -40,7 +40,7 @@ const OWN = ['https.cert.password', 'ntfy.token', 'ntfy.topic'];
 function setUp(t: TestContext) {
     const file = signinDb(t), db = longer(dbAccess(file)), lines: string[] = [];
     for (const key of ['audit', ...MODULES.map((module) => module.key)]) setting(file, `module.${key}.enabled`, 'true');
-    writeFileSync(join(dirname(file), LOCAL_KEY_FILE), LOCAL);
+    writeFileSync(join(folderOf(file), LOCAL_KEY_FILE), LOCAL);
     const log = (level: string, msg: string, fields = {}): void => void lines.push(JSON.stringify([level, msg, fields]));
     const sessions = createSessionStore(file, { now: () => NOW });
     const app = createApp(KEY, texts, log, {
@@ -207,7 +207,7 @@ test('a setting is shown with its value only when it is known to be harmless; ev
     for (const key of [...OWN, 'new.apiToken', 'module.new.key', 'module.x.enabled.key', 'Https.Port', 'email.off.x', 'constructor', '', null, 7]) assert.equal(shownAs(key), 'hidden', String(key));
     // In an entry: a new secret nobody has thought of
     const row = async (sql: string): Promise<unknown> => {
-        await db.write(SERVER, (d) => asSqlite(d).exec(sql));
+        await db.write(SERVER, (d) => execute(d, sql));
         const { rows: [found] } = JSON.parse(String(rows(file, 'SELECT Data FROM AuditValues ORDER BY EntryId DESC LIMIT 1')[0]!['Data'])) as { rows: { old?: unknown; new?: unknown; hidden?: unknown }[] };
         return [found!.old, found!.new, found!.hidden];
     };

@@ -19,6 +19,7 @@ import { openListeners, type Listeners } from '../src/hosting/listen.ts';
 import { redirectToHttps } from '../src/hosting/redirects.ts';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { pem, serialOf } from '../src/tls/x509.ts';
+import { fileOf } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { KEY, openSteps, raw } from './front-helpers.ts';
 import { freePort, START_MS } from './helpers.ts';
@@ -235,7 +236,7 @@ test('start: HTTPS by the settings of the database; without a usable certificate
     let audited: string[][] = [];
     const run = async (settings: Record<string, string>, env: Record<string, string> = {}) => {
         const data = tempFolder(t), db = join(data, 'inventory.db');
-        copyFileSync(signinDb(t), db);
+        copyFileSync(fileOf(signinDb(t)), db);
         setTo(db, { 'https.enabled': 'true', ...settings });
         writeFileSync(join(data, 'https.pfx'), OLD_FILES.rc2);
         const { stdout } = await promisify(execFile)(program, args, {
@@ -268,7 +269,7 @@ test('start: the certificate for the devices over the ports 80, 5050 and 443 wit
     if (START === null) return t.skip(NO_NETWORK);
     const [program, args] = START;
     const data = tempFolder(t), db = join(data, 'inventory.db');
-    copyFileSync(signinDb(t), db);
+    copyFileSync(fileOf(signinDb(t)), db);
     writeFileSync(join(data, 'https.pfx'), pkcs12({ key: first.key, cert: first.cert, chain: [ca.cert] }));
     writeFileSync(join(data, 'ca.crt'), ca.cert);
     const run = async (settings: Record<string, string>, env: Record<string, string> = {}): Promise<string[]> => {

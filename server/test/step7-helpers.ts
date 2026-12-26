@@ -5,6 +5,7 @@ import { SENT_HEADER } from '../src/visitor.ts';
 import { dbAccess, WRITE_DEADLINE_MS, type DbAccess } from '../src/lib/db-access.ts';
 import type { Lookups } from '../src/lib/outbound/get.ts';
 import type { Log } from '../src/signin/store.ts';
+import type { At } from './any-db.ts';
 import { newKey } from './helpers.ts';
 import { clock, NOW, signinDb } from './signin-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -43,7 +44,7 @@ export const longer = (db: DbAccess): DbAccess => ({
 export const justSent = (): Record<string, string> => sentAgo(-LONG_WRITE_MS);
 
 /** A database with the schema and three users, the module's switch on unless `on` is false. */
-export function stepDb(t: { after(fn: () => void): void }, module: string, on = true): string {
+export function stepDb(t: { after(fn: () => void): void }, module: string, on = true): At {
     const file = signinDb(t);
     if (on) setting(file, `module.${module}.enabled`, 'true');
     return file;
@@ -53,7 +54,7 @@ export function stepDb(t: { after(fn: () => void): void }, module: string, on = 
  * wrap: changes the database access the app is given (a test that steps in between its reads); outbound and log: the
  * online lookups of the routes of 7f and where the app logs.
  */
-export function stepApp(file: string | null, start = NOW, wrap: (db: DbAccess) => DbAccess = (db) => db,
+export function stepApp(file: At | null, start = NOW, wrap: (db: DbAccess) => DbAccess = (db) => db,
     more: { outbound?: Lookups; log?: Log } = {}) {
     const key = newKey();
     const time = clock(start);
@@ -77,7 +78,7 @@ export const answer = async (res: Response): Promise<[number, string | null, str
     [res.status, res.headers.get('content-type'), await res.text()];
 
 /** Adds an item and returns its id. */
-export function addItem(file: string, name: string, options: { quantity?: number; type?: number; category?: number | null } = {}): number {
+export function addItem(file: At, name: string, options: { quantity?: number; type?: number; category?: number | null } = {}): number {
     sql(file, `INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt,
         CreatedByUserId, ItemType, CategoryId) VALUES (?, ?, 0, 0, 0, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1, ?, ?)`,
     name, options.quantity ?? 1, options.type ?? 0, options.category ?? null);

@@ -3,7 +3,7 @@
 // cases about making the key file are those of the .NET tests LocalApiSecretTests.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { mock, test, type TestContext } from 'node:test';
 import { Hono } from 'hono';
 import { LOCAL_KEY_FILE, readLocalKey } from '../src/accounts/local-key.ts';
@@ -16,6 +16,7 @@ import { makeLocalKey, networkAddress, registerLocalStatus } from '../src/hostin
 import { registerRestart } from '../src/hosting/restart.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import type { AppInfo } from '../src/lib/app-info.ts';
+import { folderOf } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { call, cookieOf, parts, signIn, type LogLine } from './front-call-helpers.ts';
 import { newKey } from './helpers.ts';
@@ -29,7 +30,7 @@ const HOST: HostState = { app: info() };
 /** A database, its key file, and the app of `start` behind the front's match, sign-in check and headers. */
 function served(t: TestContext, host: HostState = HOST) {
     const file = signinDb(t);
-    makeLocalKey(dirname(file), () => {});
+    makeLocalKey(folderOf(file), () => {});
     const p = parts(file);
     const key = newKey();
     const app = createApp(key, texts, () => {}, { sessions: p.sessions, db: p.db, host });
@@ -42,7 +43,7 @@ function served(t: TestContext, host: HostState = HOST) {
         assert.ok(answer !== null, `${method} ${path} is no route`);
         return [answer.status, answer.headers.get('Content-Type'), await answer.text()];
     };
-    return { file, folder: dirname(file), ask, secret: readLocalKey(dirname(file))! };
+    return { file, folder: folderOf(file), ask, secret: readLocalKey(folderOf(file))! };
 }
 
 test('GET /api/local/status answers this computer with the key, and nobody else', async (t) => {

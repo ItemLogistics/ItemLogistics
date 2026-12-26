@@ -2,13 +2,11 @@
 // entries are saved together or not at all, only while the module is on, with whoever the request names, also with two servers on
 // one file. What an entry says is in test/audit-entries.test.ts, the chain in test/audit-chain.test.ts.
 import assert from 'node:assert/strict';
-import { dirname } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { Worker } from 'node:worker_threads';
 import { checkHistory } from '../src/audit/check.ts';
 import { SERVER, type Who } from '../src/audit/who.ts';
-import type { Db } from '../src/db/db.ts';
-import { run, scalar, type Row } from '../src/db/sqlite.ts';
+import { run, scalar, type Db, type Row } from '../src/db/db.ts';
 import { httpsCommand } from '../src/https-cli.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { setSwitch } from '../src/lib/settings.ts';
@@ -16,6 +14,7 @@ import { isBusy } from '../src/signin/store.ts';
 import { Refused, type StockChange } from '../src/stock/change.ts';
 import { checkOut } from '../src/stock/records.ts';
 import { SITE_HEADER, USER_HEADER } from '../src/visitor.ts';
+import { folderOf, type At } from './any-db.ts';
 import { beginHistory, indexState } from './db-helpers.ts';
 import { PATIENT_MS } from './helpers.ts';
 import { addConsumable, addKey } from './public-api-helpers.ts';
@@ -27,12 +26,12 @@ const SWITCH = 'module.audit.enabled';
 const SITE = 'stock.example';
 
 /** The entries after the first, which says that the history began, without what their hashes hold. */
-const entries = (file: string): Row[] => rows(file, `SELECT Id, Batch, UserId, Username, Origin, ApiKeyId, ApiKeyName, Action, EntityType, EntityId FROM AuditEntries
+const entries = (file: At): Row[] => rows(file, `SELECT Id, Batch, UserId, Username, Origin, ApiKeyId, ApiKeyName, Action, EntityType, EntityId FROM AuditEntries
     WHERE Action <> 'HistoryStarted' ORDER BY Id`);
-const brief = (file: string): unknown[] => entries(file).map((e) => [e['Username'], e['Origin'], e['Action'], e['EntityType']]);
-const check = (file: string) => dbAccess(file).readPaged((db) => checkHistory(db, null));
+const brief = (file: At): unknown[] => entries(file).map((e) => [e['Username'], e['Origin'], e['Action'], e['EntityType']]);
+const check = (file: At) => dbAccess(file).readPaged((db) => checkHistory(db, null));
 /** The history has no fault, one beginning and this many entries after it. */
-async function sound(file: string, count: number): Promise<void> {
+async function sound(file: At, count: number): Promise<void> {
     const { entries: found, fault } = await check(file);
     assert.deepEqual([rows(file, 'SELECT Action FROM AuditEntries WHERE Id = 1')[0]?.['Action'], entries(file).length, found, fault], ['HistoryStarted', count, count + 1, null]);
 }
@@ -147,7 +146,7 @@ test('the index of the search is in no entry, also when it is made in the backgr
 });
 
 test('the HTTPS settings of the command line are in the history, the password without its value', (t) => {
-    const s = fixture(t), folder = dirname(s.file);
+    const s = fixture(t), folder = folderOf(s.file);
     setting(s.file, 'https.cert.password', 'geheim');
     const said: string[] = [], file = s.file;
     const io = { out: (line: string) => void said.push(line), err: (line: string) => void said.push(line), stdin: () => JSON.stringify((JSON.parse(said[0]!) as { before: unknown }).before), uid: 1000 };
@@ -179,15 +178,15 @@ test('two servers on one file add to one chain', async (t) => {
     const s = fixture(t), EACH = 60;
     const code = `const { workerData, parentPort } = require('node:worker_threads');
         (async () => {
-            const { dbAccess } = await import(workerData.access), { run } = await import(workerData.sqlite);
+            const { dbAccess } = await import(workerData.access), { run } = await import(workerData.db);
             const db = dbAccess(workerData.file), who = { id: 1, username: workerData.name, origin: 'page' };
             for (let i = 0; i < workerData.each; i++)
                 await db.write(who, (d) => run(d, 'UPDATE InventoryItems SET Quantity = Quantity + 1 WHERE Id = ?', workerData.item), { deadlineMs: ${PATIENT_MS} });
             parentPort.postMessage('done');
         })().catch((error) => { throw error; });`;
-    const [access, sqlite] = ['lib/db-access.ts', 'db/sqlite.ts'].map((path) => new URL(`../src/${path}`, import.meta.url).href);
+    const [access, db] = ['lib/db-access.ts', 'db/db.ts'].map((path) => new URL(`../src/${path}`, import.meta.url).href);
     await Promise.all(['one', 'two'].map((name) => new Promise((resolve, reject) => {
-        const worker = new Worker(code, { eval: true, workerData: { access, sqlite, file: s.file, name, each: EACH, item: BigInt(s.drill) } });
+        const worker = new Worker(code, { eval: true, workerData: { access, db, file: s.file, name, each: EACH, item: BigInt(s.drill) } });
         worker.once('error', reject).once('exit', resolve);
     })));
     assert.equal(Number(s.item(s.drill)['Quantity']), 5 + 2 * EACH);

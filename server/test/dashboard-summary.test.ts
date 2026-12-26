@@ -5,13 +5,13 @@
 // newest 10 activity rows without the first admin's on a provider-hosted site, and dates and ints EF did not write, read
 // as EF reads them. Sums beyond the int range are in sums.test.ts.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { isHosted } from '../src/activity/recent.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { moment } from '../src/lib/ef-date.ts';
 import { dashboardSummary, displayName, LIMIT, type OutRow, type SummaryOptions } from '../src/modules/dashboard/summary.ts';
 import { Availability, codePointOrder, CONSUMABLE, int32, KIT, REUSABLE, type StockItem } from '../src/stock/items.ts';
+import { execute, openDb, type At } from './any-db.ts';
 import { machines, SINCE } from './machine-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 import { rows, sql } from './notify-helpers.ts';
@@ -29,7 +29,7 @@ interface ItemValues {
     readonly maintenance?: number | null;
 }
 
-function addItem(file: string, name: string, v: ItemValues = {}): number {
+function addItem(file: At, name: string, v: ItemValues = {}): number {
     sql(file, `INSERT INTO InventoryItems (Name, Quantity, Location, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt,
         UpdatedAt, CreatedByUserId, ItemType, CheckedOutCount, LostCount, OutForMaintenanceCount)
         VALUES (?, ?, ?, 0, ?, 0, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1, ?, ?, ?, ?)`,
@@ -37,17 +37,17 @@ function addItem(file: string, name: string, v: ItemValues = {}): number {
     return Number(rows(file, 'SELECT max(Id) AS Id FROM InventoryItems')[0]!['Id']);
 }
 
-const member = (file: string, kit: number, item: number, perKit: number) =>
+const member = (file: At, kit: number, item: number, perKit: number) =>
     sql(file, 'INSERT INTO KitComponents (KitItemId, ComponentItemId, Quantity) VALUES (?, ?, ?)', kit, item, perKit);
 
-function checkout(file: string, item: number, at: string, v: { quantity?: number; in?: string | null; lost?: boolean; client?: number | null; by?: string } = {}) {
+function checkout(file: At, item: number, at: string, v: { quantity?: number; in?: string | null; lost?: boolean; client?: number | null; by?: string } = {}) {
     sql(file, 'INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, ClientId) VALUES (?, ?, ?, ?, ?, ?, ?)',
         item, v.by ?? 'alex', v.quantity ?? 1, at, v.in ?? null, v.lost === true ? 1 : 0, v.client ?? null);
 }
 
 const NONE = { count: 0, rows: [] };
 const efText = (ms: number) => new Date(ms).toISOString().replace('T', ' ').replace('Z', '');
-const summary = (file: string, hosted = false, more: Partial<SummaryOptions> = {}) => dashboardSummary(dbAccess(file), { now: NOW, zone: 'Europe/Berlin', hosted, maintenance: true, unknown: 'Unbekannt', ...more });
+const summary = (file: At, hosted = false, more: Partial<SummaryOptions> = {}) => dashboardSummary(dbAccess(file), { now: NOW, zone: 'Europe/Berlin', hosted, maintenance: true, unknown: 'Unbekannt', ...more });
 
 const stock = (id: number, type: number, quantity: number, more: Partial<StockItem> = {}): StockItem => ({
     id, name: `i${id}`, type: type as StockItem['type'], quantity, minimum: 0, location: null, checkedOut: 0, lost: 0, maintenance: 0, ...more,
@@ -194,14 +194,14 @@ test('every item is read, also past the first page of 1,000', async (t) => {
 });
 
 /** A row gone as the app's own connections leave it: without the foreign keys what names it stays. */
-function without(file: string, statement: string): void {
-    const db = new DatabaseSync(file, { enableForeignKeyConstraints: false });
-    db.exec(statement);
+function without(file: At, statement: string): void {
+    const db = openDb(file);
+    execute(db, statement);
     db.close();
 }
 
 /** A kit that is out since at, with a record for each of its reusable members. */
-function kitOut(file: string, kit: number, at: string, members: readonly (readonly [item: number, quantity: number])[]): number {
+function kitOut(file: At, kit: number, at: string, members: readonly (readonly [item: number, quantity: number])[]): number {
     sql(file, 'INSERT INTO KitCheckouts (KitItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, Notes, ClientId, JobNumber, NeedsReconciliation) VALUES (?, \'Ada\', 1, ?, 0, \'for the fair\', 1, \'J-7\', 0)', kit, at);
     const id = Number(rows(file, 'SELECT max(Id) AS Id FROM KitCheckouts')[0]!['Id']);
     for (const [item, quantity] of members)

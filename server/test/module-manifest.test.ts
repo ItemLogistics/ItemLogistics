@@ -8,7 +8,7 @@ import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
 import { LOCAL_KEY_FILE, LOCAL_KEY_HEADER } from '../src/accounts/local-key.ts';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { all, openDb, run, runScript } from '../src/db/sqlite.ts';
+import { hasTable, run } from '../src/db/db.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { SERVICES } from '../src/lib/outbound/get.ts';
 import { email } from '../src/modules/email/module.ts';
@@ -22,7 +22,7 @@ import { ROUTES } from '../src/routes/table.ts';
 import { ROLES } from '../src/signin/rules.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import { CURRENT_SQL } from './db-helpers.ts';
+import { folderOf, openDb, testPlace } from './any-db.ts';
 import { newKey } from './helpers.ts';
 import { SECOND, setting, sql } from './notify-helpers.ts';
 import { assets, isBrowserScript, shell, texts, webText } from './pages-helpers.ts';
@@ -57,9 +57,8 @@ function forms(s: Setting): [stored: string | null | undefined, value: unknown][
 }
 
 test('read: every stored form of every setting; a value outside the limits is read as it is', (t) => {
-    const db = openDb(':memory:');
+    const db = openDb(testPlace(t));
     t.after(() => db.close());
-    runScript(db, readFileSync(CURRENT_SQL, 'utf8'));
     for (const { module, name, setting: s } of SETTINGS) for (const [stored, value] of forms(s)) {
         run(db, 'DELETE FROM AppSettings');
         if (stored !== undefined) run(db, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00')", s.key, stored);
@@ -162,12 +161,10 @@ test('a manifest imports only its types, N and its translations, and the registr
 });
 
 test('the tables are in the database, each with one module', (t) => {
-    const db = openDb(':memory:');
+    const db = openDb(testPlace(t));
     t.after(() => db.close());
-    runScript(db, readFileSync(CURRENT_SQL, 'utf8'));
-    const known = all(db, "SELECT name FROM sqlite_schema WHERE type = 'table'").map((row) => String(row['name']));
     const tables = MODULES.flatMap((m) => m.tables ?? []);
-    assert.deepEqual(tables.filter((table) => !known.includes(table)), []);
+    assert.deepEqual(tables.filter((table) => !hasTable(db, table)), []);
     assert.equal(new Set(tables).size, tables.length);
 });
 
@@ -256,7 +253,7 @@ test('no page, no GET route and no log line holds a secret, for an admin and for
     sql(file, `INSERT INTO Clients (Id, FirstName, LastName, CreatedAt, UpdatedAt) VALUES (1, 'Ada', 'Mueller', ?, ?)`, STAMP, STAMP);
     sql(file, "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (1, 1, 'Office PC', 'pc-1', 'PC-1', ?)", STAMP);
     sql(file, `INSERT INTO Vendors (Id, Name, CreatedAt, UpdatedAt) VALUES (1, 'Acme', ?, ?)`, STAMP, STAMP);
-    writeFileSync(join(dirname(file), LOCAL_KEY_FILE), local);
+    writeFileSync(join(folderOf(file), LOCAL_KEY_FILE), local);
     const sessions = createSessionStore(file, { now });
     const cookie = `inv_session=${sessions.start({ userId: ALEX.id, username: ALEX.username, persistent: false, replaces: [] })}`;
     const app = createApp(key, texts, log, { assets, db: dbAccess(file), sessions, now, zones: ZONES, notify: { place: file, second: SECOND, outbound: 'loopback', now, log } });

@@ -2,12 +2,11 @@
 // may use which and what the others get, how ?handler= is read, the form, the answers against the recorded addresses, the
 // fields of a form, the connection of a handler, the 503 when no lock or no turn comes in time, and the 500 after a save.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { SERVER } from '../src/audit/who.ts';
-import type { Db } from '../src/db/db.ts';
-import { asSqlite, get } from '../src/db/sqlite.ts';
+import { get, type Db } from '../src/db/db.ts';
+import { asSqlite } from '../src/db/sqlite.ts';
 import { setValue, setting as stored } from '../src/lib/settings.ts';
 import { done, failed, flag, jsonAnswer, number, SETTINGS_PATH, signInAgain, textOrNull } from '../src/modules/settings/answer.ts';
 import { MAX_BACKUP_BYTES } from '../src/modules/settings/database.ts';
@@ -16,6 +15,7 @@ import type { Handler, Request, Run } from '../src/modules/settings/types.ts';
 import { ROUTES } from '../src/routes/table.ts';
 import { HashTurns } from '../src/signin/hash-turns.ts';
 import type { Form } from '../src/signin/logout.ts';
+import { execute, openDb } from './any-db.ts';
 import { recorded } from './contract-records.ts';
 import { timed } from './helpers.ts';
 import { texts } from './pages-helpers.ts';
@@ -184,7 +184,7 @@ test('a busy database after something was saved is no 503: the visitor is not to
     // The real one: the store of the sign-ins waits for a lock another program took after the save
     const { ask, file, lines } = settingsApp(t, one(async (r) => {
         await r.write((db) => setValue(db, 'k', 'v', new Date(r.deps.now())));
-        const lock = new DatabaseSync(file);
+        const lock = openDb(file);
         try {
             lock.prepare('BEGIN IMMEDIATE').run();
             r.deps.sessions!.keep('token', 'stamp');
@@ -215,7 +215,7 @@ test('a database another program holds: 503 in time, nothing written; a request 
         await r.write((db) => setValue(db, 'k', 'v', new Date(r.deps.now())));
         return done('users', 'saved');
     }));
-    const lock = new DatabaseSync(file);
+    const lock = openDb(file);
     t.after(() => lock.close());
     lock.prepare('BEGIN IMMEDIATE').run();
     // Sent 11 s ago, so one of its 12 s is left
@@ -237,9 +237,9 @@ test('a database that cannot be read when the module of a handler is checked: th
     const names = Object.entries(POST_HANDLERS).filter(([, handler]) => handler.module !== undefined).map(([name]) => name);
     assert.equal(names.length, 3);
     // In WAL a writer does not stop a reader, a lock of the whole file does
-    const lock = new DatabaseSync(file);
+    const lock = openDb(file);
     try {
-        lock.exec('PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE');
+        execute(lock, 'PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE');
         for (const name of [names[0]!, 'SaveModule']) {
             const res = await ask(`?handler=${name}`, { form: { key: 'cost', currency: 'X' } });
             assert.deepEqual([res.status, res.headers.get('content-type'), await res.text()], [503, 'text/plain; charset=utf-8', BUSY], name);

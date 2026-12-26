@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
 import { SERVER } from '../src/audit/who.ts';
-import { efDate } from '../src/db/sqlite.ts';
+import { efDate } from '../src/db/db.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { NO_ZONES, timeZones, type TimeZones } from '../src/lib/time-zones.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
@@ -19,6 +19,7 @@ import type { SignInParts } from '../src/signin/pages/login.ts';
 import { createFirst } from '../src/signin/pages/setup.ts';
 import { hashPassword, verifyPassword } from '../src/signin/password.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { execute, fileOf, type At } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { endsFirst } from './db-helpers.ts';
 import { rows, type LogLine } from './notify-helpers.ts';
@@ -33,13 +34,13 @@ const EXPECTED = new URL('../../tests/contract/expected/', import.meta.url);
 const firstRun = JSON.parse(readFileSync(new URL('first-run.json', EXPECTED), 'utf8')) as Record<string, { fingerprint: FingerprintRecord; names: string[] }>;
 
 /** A database file of this release without accounts, as a fresh install has it. */
-function freshDb(t: { after(fn: () => void): void }): string {
+function freshDb(t: { after(fn: () => void): void }): At {
     const file = signinDb(t);
     write(file, ['DELETE FROM Users']);
     return file;
 }
 
-function setUp(t: { after(fn: () => void): void }, signin: Partial<SignInParts> = {}, options: { db?: boolean; file?: string; zones?: TimeZones } = {}) {
+function setUp(t: { after(fn: () => void): void }, signin: Partial<SignInParts> = {}, options: { db?: boolean; file?: At; zones?: TimeZones } = {}) {
     const file = options.file ?? freshDb(t);
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
@@ -62,8 +63,8 @@ const post = (form: [string, string][] | Record<string, string>, query = '', coo
 });
 const account = (extra: Record<string, string> = {}): Record<string, string> =>
     ({ 'Input.Username': 'admin', 'Input.Password': PASSWORD, 'Input.ConfirmPassword': PASSWORD, ...extra });
-const users = (file: string) => rows(file, 'SELECT * FROM Users');
-const counts = (file: string) => rows(file, `SELECT (SELECT count(*) FROM Users) AS users, (SELECT count(*) FROM ActivityLogs) AS logs,
+const users = (file: At) => rows(file, 'SELECT * FROM Users');
+const counts = (file: At) => rows(file, `SELECT (SELECT count(*) FROM Users) AS users, (SELECT count(*) FROM ActivityLogs) AS logs,
     (SELECT count(*) FROM Sessions) AS sessions, (SELECT count(*) FROM AppSettings WHERE Key = 'general.timezone') AS zones`)[0];
 const selected = (page: string): string[] => [...page.matchAll(/<option value="([^"]*)" selected="selected">/g)].map((m) => m[1]!);
 
@@ -207,9 +208,9 @@ test('the write adds no account once Users holds one, whatever the page read bef
     const before = counts(file);
     const db = open(file);
     try {
-        db.exec('BEGIN IMMEDIATE');
+        execute(db, 'BEGIN IMMEDIATE');
         const token = createFirst(db, { username: 'late', firstName: null, lastName: null, email: null, passwordHash: 'x', zone: 'Europe/Berlin' }, [], NOW, NOW);
-        db.exec('COMMIT');
+        execute(db, 'COMMIT');
         assert.equal(token, null);
     } finally {
         db.close();
@@ -237,7 +238,7 @@ test('two processes send the form at the same moment, 50 times on one file each:
     const [one, two] = [start('first-one'), start('first-two')];
     for (let round = 0; round < 50; round++) {
         const file = freshDb(t);
-        assert.deepEqual(await Promise.all([one.say(`open ${file}`), two.say(`open ${file}`)]), ['ready', 'ready']);
+        assert.deepEqual(await Promise.all([one.say(`open ${fileOf(file)}`), two.say(`open ${fileOf(file)}`)]), ['ready', 'ready']);
         const answers = (await Promise.all([one.say('go'), two.say('go')])).map((a) => JSON.parse(a) as {
             status: number; location: string | null; cookies: string[]; body: string; });
         assert.deepEqual(answers.map((a) => [a.status, a.location, a.body]), [[302, '/', ''], [302, '/', '']], `round ${round}`);

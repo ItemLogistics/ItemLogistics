@@ -3,12 +3,12 @@
 // without an active piece is answered as ever.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb } from '../src/db/sqlite.ts';
 import { toJson, type Json } from '../src/lib/dotnet-json.ts';
 import { itemForm } from '../src/stock/item-form.ts';
 import { idBySku, matchingIds, scanned, searchItems } from '../src/stock/list.ts';
 import { itemStatus } from '../src/stock/status.ts';
 import { itemUnits } from '../src/stock/unit-status.ts';
+import { openDb } from './any-db.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { add, addClient, addItem, addPart, addRecord, addUnit, AT, CONSUMABLE, KIT, REUSABLE, type Cells } from './stock-read-helpers.ts';
 

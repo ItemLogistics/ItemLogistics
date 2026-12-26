@@ -3,13 +3,14 @@
 // and a list that was booked while the module was on still gets its answer.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { At } from './any-db.ts';
 import { groupsOf, installs, L, told } from './machine-helpers.ts';
 import { list, row } from './scan-helpers.ts';
 import { rows, sql } from './stock-helpers.ts';
 import { answer, stepApp } from './step7-helpers.ts';
 
 const OFF = 'Installing parts is switched off.';
-const turn = (file: string, value: string | null): void => (value === null ? sql(file, "DELETE FROM AppSettings WHERE Key = 'module.machines.enabled'")
+const turn = (file: At, value: string | null): void => (value === null ? sql(file, "DELETE FROM AppSettings WHERE Key = 'module.machines.enabled'")
     : sql(file, "INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.machines.enabled', ?, '2026-01-01 00:00:00')", value));
 
 installs('off, or never switched on: no list goes into a machine, and nothing is saved of it', async (s) => {

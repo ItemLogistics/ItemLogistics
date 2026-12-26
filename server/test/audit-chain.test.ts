@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chownSync, copyFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
 import { append, headOf, type Addition, type Head } from '../src/audit/chain.ts';
 import { checkHistory, type FaultKind, type HistoryCheck } from '../src/audit/check.ts';
 import { auditCommand, type CliIo } from '../src/audit/cli.ts';
 import type { Who } from '../src/audit/who.ts';
-import { openDb, withImmediate, type Db } from '../src/db/sqlite.ts';
+import { withImmediate, type Db } from '../src/db/db.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
+import { execute, fileOf, folderOf, openDb, type At } from './any-db.ts';
 import { fileHash, MAIN } from './db-helpers.ts';
 import { open, signinDb } from './signin-helpers.ts';
 import { rows, sql } from './step7-helpers.ts';
@@ -27,7 +28,7 @@ const about = (entityType: string | null, entityId: number | null, action = 'Upd
 const item = (id = 5): Addition => about('InventoryItem', id);
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 
-function withDb<R>(file: string, work: (db: Db) => R): R {
+function withDb<R>(file: At, work: (db: Db) => R): R {
     const db = openDb(file);
     try {
         return work(db);
@@ -36,24 +37,24 @@ function withDb<R>(file: string, work: (db: Db) => R): R {
     }
 }
 /** Each entry in a transaction of its own. */
-const add = (file: string, ...entries: Addition[]): Head | null =>
+const add = (file: At, ...entries: Addition[]): Head | null =>
     withDb(file, (db) => entries.map((entry) => withImmediate(db, () => append(db, ALEX, AT, [entry]))).at(-1) ?? null);
-const check = (file: string, signal: AbortSignal | null = null): Promise<HistoryCheck> => dbAccess(file).readPaged((db) => checkHistory(db, signal));
-const faultOf = async (file: string): Promise<HistoryCheck['fault']> => (await check(file)).fault;
-const entry = (file: string, id: number) => rows(file, 'SELECT * FROM AuditEntries WHERE Id = ?', id)[0]!;
+const check = (file: At, signal: AbortSignal | null = null): Promise<HistoryCheck> => dbAccess(file).readPaged((db) => checkHistory(db, signal));
+const faultOf = async (file: At): Promise<HistoryCheck['fault']> => (await check(file)).fault;
+const entry = (file: At, id: number) => rows(file, 'SELECT * FROM AuditEntries WHERE Id = ?', id)[0]!;
 
 /** A history of these entries, by default six about items. */
-function history(t: T, ...entries: Addition[]): string {
+function history(t: T, ...entries: Addition[]): At {
     const file = signinDb(t);
     add(file, ...(entries.length > 0 ? entries : [1, 2, 3, 4, 5, 6].map(item)));
     return file;
 }
 /** Changes the file past the app: without the triggers. */
-function tamper(file: string, ...statements: string[]): void {
+function tamper(file: At, ...statements: string[]): void {
     const db = open(file);
     try {
-        for (const { name } of db.prepare("SELECT name FROM sqlite_schema WHERE type = 'trigger'").all()) db.exec(`DROP TRIGGER "${String(name)}"`);
-        for (const statement of statements) db.exec(statement);
+        for (const { name } of db.prepare("SELECT name FROM sqlite_schema WHERE type = 'trigger'").all()) execute(db, `DROP TRIGGER "${String(name)}"`);
+        for (const statement of statements) execute(db, statement);
     } finally {
         db.close();
     }
@@ -116,7 +117,7 @@ test('no number is left out: after a rollback, after a refused entry, and with t
     }
     // The second waits for the first
     withDb(file, (db) => {
-        db.exec('PRAGMA busy_timeout = 5');
+        execute(db, 'PRAGMA busy_timeout = 5');
         withImmediate(a, () => assert.throws(() => withImmediate(db, () => append(db, ALEX, AT, [item()]), 0), /locked/));
     });
     const result = await check(file);
@@ -185,20 +186,20 @@ test('the values of a client, of its machine and of an account may go behind a l
     const erased = (type: string, id: number): Addition => about(type, id, 'ValuesErased', { entries: 2 });
     const file = history(t, about('Client', 7), about('User', 7), about('Client', 7), erased('Client', 7), about('Client', 7, 'Deleted'), erased('User', 7), item());
     // As the app does it: the triggers allow it
-    withDb(file, (db) => db.exec('DELETE FROM AuditValues WHERE EntryId IN (1, 2, 3)'));
+    withDb(file, (db) => execute(db, 'DELETE FROM AuditValues WHERE EntryId IN (1, 2, 3)'));
     const result = await check(file);
     assert.deepEqual([result.entries, result.erased, result.fault], [7, 3, null]);
     tamper(file, 'DELETE FROM AuditValues WHERE EntryId = 5');
     assert.deepEqual(await faultOf(file), { id: 5, kind: 'values-missing' });
     const machine = history(t, about('ClientMachine', 7), erased('ClientMachine', 7), about('ClientMachine', 7, 'Deleted'));
-    withDb(machine, (db) => db.exec(ERASED));
+    withDb(machine, (db) => execute(db, ERASED));
     assert.deepEqual([(await check(machine)).erased, await faultOf(machine)], [1, null]);
 });
 
 test('the last ValuesErased about a client counts, not the first', async (t) => {
     const erased = about('Client', 7, 'ValuesErased');
     const file = history(t, about('Client', 7), erased, about('Client', 7), erased);
-    withDb(file, (db) => db.exec('DELETE FROM AuditValues WHERE EntryId IN (1, 3)'));
+    withDb(file, (db) => execute(db, 'DELETE FROM AuditValues WHERE EntryId IN (1, 3)'));
     const result = await check(file);
     assert.deepEqual([result.entries, result.erased, result.fault], [4, 2, null]);
 });
@@ -218,7 +219,7 @@ for (const [name, entries, statements] of [
     });
 
 /** Gives an entry another TakenFrom and makes the chain fit again from there on, as a restore writes it. */
-function takenOver(file: string, id: number): void {
+function takenOver(file: At, id: number): void {
     tamper(file, SET(`TakenFrom = '{"id":1}'`, id));
     const names = 'Id, At, Batch, UserId, Username, Origin, ApiKeyId, ApiKeyName, Action, EntityType, EntityId, ValuesHash, TakenFrom'.split(', ');
     let before = '';
@@ -238,7 +239,7 @@ test('entries taken over from other data: neither are their values erased by one
 });
 
 /** Deletes the entries up to `last` as the app does: the entry, the row in AuditCuts, the deletion. */
-function shorten(file: string, last: number, { entry: said = {}, row = {}, action = 'HistoryShortened', at = AT }: {
+function shorten(file: At, last: number, { entry: said = {}, row = {}, action = 'HistoryShortened', at = AT }: {
     entry?: object; row?: Partial<Record<'EntryId' | 'StartHash' | 'LastId' | 'LastHash' | 'Entries', string | number>>; action?: string; at?: Date;
 } = {}): void {
     const [older] = rows(file, 'SELECT StartHash FROM AuditCuts ORDER BY Id LIMIT 1');
@@ -347,35 +348,35 @@ function io(uid = 1000): CliIo & { readonly said: string[]; readonly errors: str
 test('audit check: 0 without a fault, 1 with one, 2 for wrong use, and why a file cannot be checked', async (t) => {
     const file = history(t), good = io();
     shorten(file, 4);
-    assert.equal(await auditCommand(['check', '--db', file], good), 0);
+    assert.equal(await auditCommand(['check', '--db', fileOf(file)], good), 0);
     assert.deepEqual(JSON.parse(good.said.join('')), await check(file));
     assert.deepEqual(good.errors, []);
-    for (const args of [[], ['check'], ['check', '--db'], ['check', '--db', 'x.db'], ['check', '--db', file, 'x'], ['repair', '--db', file], ['check', '-db', file],
-        ...['', '0', '-1', '1.5', '1e3', 'x', '9007199254740993'].map((number) => ['check', '--db', file, '--entry', number]),
-        ['check', '--db', file, '--entry'], ['check', '--db', file, '-entry', '5'], ['check', '--db', file, '--entry', '5', 'x']]) {
+    for (const args of [[], ['check'], ['check', '--db'], ['check', '--db', 'x.db'], ['check', '--db', fileOf(file), 'x'], ['repair', '--db', fileOf(file)], ['check', '-db', fileOf(file)],
+        ...['', '0', '-1', '1.5', '1e3', 'x', '9007199254740993'].map((number) => ['check', '--db', fileOf(file), '--entry', number]),
+        ['check', '--db', fileOf(file), '--entry'], ['check', '--db', fileOf(file), '-entry', '5'], ['check', '--db', fileOf(file), '--entry', '5', 'x']]) {
         const wrong = io();
         assert.equal(await auditCommand(args, wrong), 2, args.join(' '));
         assert.match(wrong.errors.join(''), /^usage: node server\.mjs audit check --db <absolute database file> \[--entry <number>\]/);
     }
-    const noDatabase = join(dirname(file), 'text.db'), older = signinDb(t);
+    const noDatabase = join(folderOf(file), 'text.db'), older = signinDb(t);
     writeFileSync(noDatabase, 'not a database, but long enough to be read as one'.repeat(50));
     sql(older, 'DROP TABLE AuditCuts');
-    for (const [path, why] of [[join(dirname(file), 'none.db'), /is not a database file/], [dirname(file), /is not a database file/],
+    for (const [path, why] of [[join(folderOf(file), 'none.db'), /is not a database file/], [folderOf(file), /is not a database file/],
         [noDatabase, /not a database/], [older, /no audit history, it is from an older version/]] as const) {
         const failed = io();
-        assert.equal(await auditCommand(['check', '--db', path], failed), 1);
+        assert.equal(await auditCommand(['check', '--db', fileOf(path)], failed), 1);
         assert.match(failed.errors.join(''), why);
         assert.deepEqual(failed.said, []);
     }
     // The folder belongs to whoever runs the tests; when that is root (CI in a container), it is given to nobody first
-    if (process.getuid?.() === 0) chownSync(dirname(file), 65534, 65534);
+    if (process.getuid?.() === 0) chownSync(folderOf(file), 65534, 65534);
     const root = io(0);
-    assert.equal(await auditCommand(['check', '--db', file], root), 2);
+    assert.equal(await auditCommand(['check', '--db', fileOf(file)], root), 2);
     assert.match(root.errors.join(''), /never as root/);
 });
 
 test('audit check as a program, on a backup: the file stays as it is', (t) => {
-    const file = history(t), copy = join(dirname(file), 'backup.db');
+    const file = history(t), copy = join(folderOf(file), 'backup.db');
     withDb(file, (db) => db.prepare('VACUUM INTO ?').run(copy));
     const command = (): { status: number | null; fault: unknown } => {
         const { status, stdout, stderr } = spawnSync(process.execPath, [MAIN, 'audit', 'check', '--db', copy], { encoding: 'utf8', timeout: 60_000 });
@@ -394,7 +395,7 @@ test('audit check --entry gives the hash of an earlier entry, to compare it with
     const noted = (await check(file)).last!;
     const entryIn = async (number: number): Promise<unknown> => {
         const said = io();
-        await auditCommand(['check', '--db', file, '--entry', String(number)], said);
+        await auditCommand(['check', '--db', fileOf(file), '--entry', String(number)], said);
         const { entry: found, ...rest } = JSON.parse(said.said.join('')) as HistoryCheck & { entry: unknown };
         assert.deepEqual(rest, await check(file));
         return found;
@@ -417,11 +418,11 @@ test('audit check --entry gives the hash of an earlier entry, to compare it with
 });
 
 test('audit check opens the file read-only: also changes that are still in the -wal file stay there', async (t) => {
-    const file = history(t), copy = join(dirname(file), 'copy.db'), both = [copy, `${copy}-wal`];
+    const file = history(t), copy = join(folderOf(file), 'copy.db'), both = [copy, `${copy}-wal`];
     withDb(file, (db) => {
         withImmediate(db, () => append(db, ALEX, AT, [item()]));
         // As after a power cut. A connection that can write would move the -wal file into the database when it closes
-        for (const end of ['', '-wal']) copyFileSync(`${file}${end}`, `${copy}${end}`);
+        for (const end of ['', '-wal']) copyFileSync(`${fileOf(file)}${end}`, `${copy}${end}`);
     });
     const before = both.map(fileHash), said = io();
     assert.equal(await auditCommand(['check', '--db', copy], said), 0);
@@ -433,7 +434,7 @@ test('audit check sees one state of the file, while the app deletes the oldest e
     const file = signinDb(t), said = io();
     withDb(file, (db) => withImmediate(db, () => append(db, ALEX, AT, Array.from({ length: 2_500 }, () => item()))));
     // It gives way after the first 1,000 entries
-    const running = auditCommand(['check', '--db', file], said);
+    const running = auditCommand(['check', '--db', fileOf(file)], said);
     shorten(file, 1_500);
     assert.deepEqual(said.said, []);
     assert.equal(await running, 0);

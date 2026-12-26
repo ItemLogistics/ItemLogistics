@@ -2,9 +2,9 @@
 // notifications written directly, local receivers that answer as a test asks, and a sender on a clock the test moves.
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { DatabaseSync } from 'node:sqlite';
-import { int } from '../src/db/sqlite.ts';
+import { int, type Db } from '../src/db/db.ts';
 import { createSender, type NotifyContext, type Sender } from '../src/notify/sender.ts';
+import { openDb, type At } from './any-db.ts';
 import { PATIENT_MS } from './helpers.ts';
 import { clock, NOW, signinDb } from './signin-helpers.ts';
 
@@ -16,10 +16,10 @@ type Value = string | number | bigint | null;
 const bind = (values: Value[]): (string | bigint | null)[] => values.map((v) => (typeof v === 'number' ? int(v) : v));
 
 /** A database file of this release (current.sql, WAL unless told otherwise, the accounts of the sign-in tests). */
-export const notifyDb = (t: { after(fn: () => void): void }, options: { wal?: boolean } = {}): string => signinDb(t, options);
+export const notifyDb = (t: { after(fn: () => void): void }, options: { wal?: boolean } = {}): At => signinDb(t, options);
 
 // The tests' own connections wait for a lock as the app's do: a server under test writes every few milliseconds.
-const open = (file: string): DatabaseSync => new DatabaseSync(file, { timeout: 5_000 });
+const open = (file: At): Db => openDb(file, { timeoutMs: 5_000 });
 
 /** Waits until done() holds, which has to come (a fixed pause is too short on a busy machine); an error when it did not within ms. */
 export async function until(done: () => boolean, ms = PATIENT_MS): Promise<void> {
@@ -27,7 +27,7 @@ export async function until(done: () => boolean, ms = PATIENT_MS): Promise<void>
         if (performance.now() >= end) throw new Error(`not within ${ms} ms: ${String(done)}`);
 }
 
-export function sql(file: string, statement: string, ...values: Value[]): void {
+export function sql(file: At, statement: string, ...values: Value[]): void {
     const db = open(file);
     try {
         db.prepare(statement).run(...bind(values));
@@ -36,7 +36,7 @@ export function sql(file: string, statement: string, ...values: Value[]): void {
     }
 }
 
-export function rows(file: string, statement: string, ...values: Value[]): Record<string, unknown>[] {
+export function rows(file: At, statement: string, ...values: Value[]): Record<string, unknown>[] {
     const db = open(file);
     try {
         return db.prepare(statement).all(...bind(values)).map((r) => ({ ...r }));
@@ -45,13 +45,13 @@ export function rows(file: string, statement: string, ...values: Value[]): Recor
     }
 }
 
-export function setting(file: string, key: string, value: string | null): void {
+export function setting(file: At, key: string, value: string | null): void {
     sql(file, `INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00')
         ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value`, key, value);
 }
 
 /** ntfy on, with a topic on the server given, every switch on (or those listed). */
-export function ntfyOn(file: string, server: string, options: { token?: string | null; topic?: string; on?: string[] } = {}): void {
+export function ntfyOn(file: At, server: string, options: { token?: string | null; topic?: string; on?: string[] } = {}): void {
     setting(file, 'ntfy.server', server);
     setting(file, 'ntfy.topic', options.topic ?? 'secret-topic-4711');
     setting(file, 'ntfy.token', options.token === undefined ? 'tk_secret_token' : options.token);
@@ -60,7 +60,7 @@ export function ntfyOn(file: string, server: string, options: { token?: string |
 }
 
 /** The webhooks module on, and an endpoint; its id. */
-export function addEndpoint(file: string, url: string, options: { events?: string; secret?: string | null; enabled?: boolean } = {}): number {
+export function addEndpoint(file: At, url: string, options: { events?: string; secret?: string | null; enabled?: boolean } = {}): number {
     setting(file, 'module.webhooks.enabled', 'true');
     sql(file, `INSERT INTO WebhookEndpoints (Url, Events, Secret, Enabled, CreatedAt) VALUES (?, ?, ?, ?, '2026-01-01 00:00:00')`,
         url, options.events ?? 'all', options.secret === undefined ? 'hook-secret-0815' : options.secret, options.enabled === false ? 0 : 1);
@@ -68,14 +68,14 @@ export function addEndpoint(file: string, url: string, options: { events?: strin
 }
 
 /** A row of Notifications written directly; its id. */
-export function notify(file: string, kind: string, name: string, payload: unknown, createdAt = NOW): number {
+export function notify(file: At, kind: string, name: string, payload: unknown, createdAt = NOW): number {
     sql(file, "INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES (?, ?, ?, ?)", kind, name,
         typeof payload === 'string' ? payload : JSON.stringify(payload), createdAt);
     return Number(rows(file, 'SELECT max(Id) AS id FROM Notifications')[0]!['id']);
 }
 
-export const deliveries = (file: string): Record<string, unknown>[] => rows(file, 'SELECT * FROM NotificationDeliveries ORDER BY Id');
-export const fact = (file: string, key: string): string | undefined =>
+export const deliveries = (file: At): Record<string, unknown>[] => rows(file, 'SELECT * FROM NotificationDeliveries ORDER BY Id');
+export const fact = (file: At, key: string): string | undefined =>
     rows(file, 'SELECT Value FROM NodeState WHERE Key = ?', key)[0]?.['Value'] as string | undefined;
 
 export interface Received {
@@ -149,7 +149,7 @@ export interface Harness {
 }
 
 /** A sender on the file with a clock the test moves; no timers: the test ticks. */
-export function harness(t: { after(fn: () => void): void }, file: string, options: { second?: number } = {}): Harness {
+export function harness(t: { after(fn: () => void): void }, file: At, options: { second?: number } = {}): Harness {
     const time = clock();
     const lines: LogLine[] = [];
     const ctx: NotifyContext = {

@@ -2,21 +2,21 @@
 // this release, with receivers on 127.0.0.1 and a clock the test moves: claims, leases, results, the back-off of rows
 // and targets, the pause by a rejected token, the maximum ages, the clock rule, the cap, retention, a busy database.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { int, withImmediate } from '../src/db/db.ts';
 import { claim, cleanUpBatch, crashed, dueRows, fanOut, finish, TARGETS } from '../src/db/notify-queue.ts';
-import { int, openDb, withImmediate } from '../src/db/sqlite.ts';
+import { openDb, type At } from './any-db.ts';
 import { freePort, timed } from './helpers.ts';
 import {
     addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, ntfyOn, receiver, rows, SECOND, setting, sql, until,
 } from './notify-helpers.ts';
 
 const HOUR = 60 * MINUTE;
-const event = (file: string, createdAt = NOW): number => notify(file, 'event', 'item.checkout', { item: { id: 1 } }, createdAt);
+const event = (file: At, createdAt = NOW): number => notify(file, 'event', 'item.checkout', { item: { id: 1 } }, createdAt);
 const window = (now: number) => ({ now, nextMaxMs: HOUR, leaseMaxMs: 75 * SECOND });
 
 // A delivery written directly, for states the sender reaches only over time.
-function delivery(file: string, row: Record<string, string | number | null>): void {
+function delivery(file: At, row: Record<string, string | number | null>): void {
     const full = { NotificationId: 1, Key: 'k'.repeat(32), Channel: 'webhook', Target: '1', Body: '{"event":"x"}', State: 'pending', Attempts: 0,
         NextAt: NOW, NotAfter: NOW + 24 * HOUR, CreatedAt: NOW, ...row };
     const names = Object.keys(full);
@@ -225,7 +225,7 @@ test('the clock rule: a NextAt or retryAt further ahead than it can be counts as
 test('fan-out: the cap writes rows above it as dropped (overflow); a second fan-out of the same rows adds nothing', (t) => {
     const file = notifyDb(t);
     for (let i = 0; i < 4; i++) event(file);
-    const db = new DatabaseSync(file);
+    const db = openDb(file);
     t.after(() => db.close());
     const plan = () => ({ deliveries: [{ channel: 'webhook', target: '1', body: 'b', notAfter: NOW + HOUR }] });
     const done = withImmediate(db, () => fanOut(db, NOW, plan, 10, 2));
@@ -241,7 +241,7 @@ test('fan-out: the cap writes rows above it as dropped (overflow); a second fan-
 test('retention: sent after 7 days, failed and dropped after 30, notifications after 7 days once fanned out; in batches', (t) => {
     const file = notifyDb(t);
     const DAY = 24 * HOUR;
-    const db = new DatabaseSync(file);
+    const db = openDb(file);
     t.after(() => db.close());
     const insert = db.prepare(`INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, State, NextAt, NotAfter, CreatedAt, DoneAt)
         VALUES (?, ?, 'webhook', '1', ?, 0, 0, 0, ?)`);
@@ -290,7 +290,7 @@ test('a busy database: a tick gives up within about 50 ms, the result waits in m
     event(file);
     const h = harness(t, file);
     h.sender.tick();
-    const lock = new DatabaseSync(file);
+    const lock = openDb(file);
     t.after(() => lock.close());
     lock.prepare('BEGIN IMMEDIATE').run();
     await h.sender.idle();

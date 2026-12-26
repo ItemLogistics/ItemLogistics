@@ -3,13 +3,13 @@
 // else, no piece is in two places, and no machine is inside itself. A refused booking changes nothing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openDb } from '../src/db/sqlite.ts';
 import { apiDate } from '../src/lib/answers.ts';
 import { counterDifferences } from '../src/stock/counter-check.ts';
 import { Refused, type StockChange } from '../src/stock/change.ts';
 import { bookList, type ScanList } from '../src/stock/move.ts';
 import { checkIn, linkRecord, markFound, markLost, writeOff } from '../src/stock/records.ts';
 import { reopen } from '../src/stock/reopen.ts';
+import { openDb } from './any-db.ts';
 import { machines } from './machine-helpers.ts';
 import { list, row } from './scan-helpers.ts';
 import { NOW } from './signin-helpers.ts';

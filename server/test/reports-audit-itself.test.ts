@@ -10,6 +10,7 @@ import { dbAccess } from '../src/lib/db-access.ts';
 import { checkLines, checkNow } from '../src/modules/audit/check-now.ts';
 import { historyReport, type ReportOptions } from '../src/modules/audit/report.ts';
 import { aboutItself } from '../src/modules/audit/itself.ts';
+import { fileOf, type At } from './any-db.ts';
 import { NO_QUERY } from './audit-report-helpers.ts';
 import { lines, on, OTHER_SERVER, recording, tamper } from './audit-restore-helpers.ts';
 import { allOn } from './pages-helpers.ts';
@@ -17,7 +18,7 @@ import { textsOf } from './report-helpers.ts';
 import { change, damageTable } from './restore-helpers.ts';
 
 /** The newest entries of the report, each with its action and its lines. Times are those of today, so they are only a mark here. */
-async function told(file: string, count = 1, lang = 'en'): Promise<(readonly [string, readonly string[]])[]> {
+async function told(file: At, count = 1, lang = 'en'): Promise<(readonly [string, readonly string[]])[]> {
     const options: ReportOptions = { texts: textsOf(lang), modules: allOn(), zone: 'Europe/Berlin', ownZone: true, hosted: false, viewer: null };
     const { rows } = await dbAccess(file).readPaged((db) => historyReport(db, NO_QUERY, options));
     return rows.slice(0, count).map(({ action, changes }) => [action, changes.map((line) => line.replace(/(: )[^:]*\d{4} \d\d:\d\d$/, '$1<time>').replace(/(: )[0-9a-f]{12}$/, '$1<sum>'))]);
@@ -25,7 +26,7 @@ async function told(file: string, count = 1, lang = 'en'): Promise<(readonly [st
 async function restored(t: TestContext, prepare: (s: Awaited<ReturnType<typeof recording>>) => Promise<string>): Promise<string> {
     const s = await recording(t), upload = await prepare(s);
     assert.equal(await s.restore(upload), null);
-    return s.live;
+    return fileOf(s.live);
 }
 
 test('a restore says whose history is there, how many entries came along and which fault there was', async (t) => {
@@ -54,7 +55,7 @@ test('a restore says whose history is there, how many entries came along and whi
     const lost = await restored(t, async (s) => {
         const upload = s.backup();
         await s.rename(s.screws, 'A');
-        damageTable(s.live, 'AuditValues');
+        damageTable(fileOf(s.live), 'AuditValues');
         return upload;
     });
     assert.deepEqual(await told(lost), [['BackupRestored', ['Last entry of the backup: <time>', 'Audit history from: The backup', 'The history since the backup could not be taken over.']]]);
@@ -75,7 +76,7 @@ test('a missing end and a protection that was put back', async (t) => {
 test('old entries that were deleted: how many, and from when until when', async (t) => {
     const s = await recording(t);
     await s.rename(s.screws, 'A');
-    change(s.live, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.keep', '1', 'x')");
+    change(fileOf(s.live), "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.keep', '1', 'x')");
     const before = lines(s.live).length;
     await cutHistory(dbAccess(s.live), () => {}, () => Date.now() + 800 * 86_400_000);
     assert.deepEqual(await told(s.live), [['HistoryShortened', [`Number of deleted entries: ${before}`, 'Oldest deleted entry: <time>', 'Newest deleted entry: <time>']]]);

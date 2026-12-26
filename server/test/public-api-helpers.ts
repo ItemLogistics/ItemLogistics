@@ -1,6 +1,7 @@
 // The Public API in Node (#65 step 7h) on a test database: keys added as the .NET app stored them, consumables, and the
 // app of step7-helpers.ts with the api module on.
 import { createHash } from 'node:crypto';
+import type { At } from './any-db.ts';
 import { addItem, rows, sql, stepApp, stepDb } from './step7-helpers.ts';
 
 export { addItem, rows, sql, stepApp, stepDb };
@@ -18,7 +19,7 @@ export const OFF_TEXT = JSON.stringify(OFF);
 const sha = (key: string): string => createHash('sha256').update(key, 'utf8').digest('hex');
 
 /** A key row as EF wrote it; the key is `inv_` and the name, padded. */
-export function addKey(file: string, name: string, more: { enabled?: boolean; previous?: string; expires?: string; lastUsedAt?: string } = {}) {
+export function addKey(file: At, name: string, more: { enabled?: boolean; previous?: string; expires?: string; lastUsedAt?: string } = {}) {
     const key = `inv_${name.padEnd(43, 'x')}`;
     sql(file, `INSERT INTO ApiKeys (Name, KeyHash, Prefix, Enabled, CreatedAt, LastUsedAt, RotatedAt, PreviousKeyHash, PreviousKeyExpiresAt)
         VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`, name, sha(key), key.slice(0, 8), more.enabled === false ? 0 : 1, STAMP, more.lastUsedAt ?? null,
@@ -27,10 +28,10 @@ export function addKey(file: string, name: string, more: { enabled?: boolean; pr
     return { id, key, hash: sha(key) };
 }
 
-export const keyRow = (file: string, id: number) => rows(file, 'SELECT * FROM ApiKeys WHERE Id = ?', id)[0];
+export const keyRow = (file: At, id: number) => rows(file, 'SELECT * FROM ApiKeys WHERE Id = ?', id)[0];
 
 /** A consumable with the fields of the API. */
-export function addConsumable(file: string, name: string, more: { sku?: string | null; location?: string | null; quantity?: number; minimum?: number;
+export function addConsumable(file: At, name: string, more: { sku?: string | null; location?: string | null; quantity?: number; minimum?: number;
     type?: number; category?: number | null; expiry?: string | null } = {}): number {
     const id = addItem(file, name, { quantity: more.quantity ?? 5, type: more.type ?? 0, category: more.category ?? null });
     sql(file, 'UPDATE InventoryItems SET SKU = ?, Location = ?, MinimumQuantity = ?, ExpiryDate = ? WHERE Id = ?', more.sku ?? null,

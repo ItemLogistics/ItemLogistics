@@ -2,9 +2,9 @@
 // .NET app wrote it (the records of tests/contract, on the rows of its seed), that a text of the database is only text there,
 // the lists of the windows and the answers of the handlers in both languages. The rules: stock-catalog.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { tagColor } from '../src/modules/settings/tags.ts';
+import { execute, openDb } from './any-db.ts';
 import { recorded } from './contract-records.ts';
 import { fingerprintLib } from './pages-helpers.ts';
 import { settingsApp, type Ask, type SettingsOptions } from './settings-helpers.ts';
@@ -197,14 +197,14 @@ test('while another program writes: 503, and nothing is changed', async (t) => {
     contractRows(s);
     addItem(s.file, 1, 0);
     const state = () => JSON.stringify(['Categories', 'Tags', 'InventoryItems', 'ActivityLogs'].map(s.all));
-    const before = state(), busy = new DatabaseSync(s.file);
-    busy.exec('BEGIN IMMEDIATE');
+    const before = state(), busy = openDb(s.file);
+    execute(busy, 'BEGIN IMMEDIATE');
     try {
         for (const [handler, form] of [['AddCategory', { name: 'New' }], ['DeleteTag', { tagId: '1' }], ['SetItemCategory', { itemId: '1', newCategoryId: '1' }],
             ['SetItemTag', { itemId: '1', tagId: '1', assigned: 'true' }]] as const)
             assert.equal((await s.ask(`?handler=${handler}`, { form: { ...form }, headers: sentAgo(11_500) })).status, 503, handler);
     } finally {
-        busy.exec('ROLLBACK');
+        execute(busy, 'ROLLBACK');
         busy.close();
     }
     assert.equal(state(), before);
