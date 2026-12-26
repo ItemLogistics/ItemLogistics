@@ -3,6 +3,7 @@
 // inventory comes back as it was. The route: item-import-route.test.ts; the quotation marks one by one: item-csv.test.ts. The
 // serial numbers: item-import-serials.test.ts.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
 import { fileText } from '../src/lib/csv-read.ts';
 import { openDb } from '../src/db/sqlite.ts';
@@ -319,6 +320,18 @@ test('an item in a box on a shelf (#23): imported with the name of the box, it s
     const before = places();
     await f.load(HEADER + line('Drill', { place: 'Box 7' }));
     assert.deepEqual([f.all('Name, Location'), places()], [[['Drill', 'Box 7']], before]);
+});
+
+test('the sample file of the README: every row is imported without a message, and every column has something in it', async (t) => {
+    const f = fixture(t), csv = readFileSync(new URL('../../samples/workshop-inventory.csv', import.meta.url));
+    assert.ok(csv.every((byte) => byte < 128), 'plain ASCII: a spreadsheet reads it right without a byte order mark');
+    const saved = csv.toString().trimEnd().split('\n').length - 1;
+    assert.equal(await f.load(csv), `ok:${saved} items imported successfully.`);
+    const filled = f.all('COUNT(DISTINCT ItemType), COUNT(SKU), COUNT(Location), COUNT(CategoryId), COUNT(ExpiryDate), COUNT(Description), COUNT(ScanWarning), MIN(ExpiryDate)')[0]!;
+    assert.deepEqual(filled.slice(0, 4), [2, saved, saved, saved]);
+    assert.ok(filled.slice(4, 7).every((count) => Number(count) > 3) && String(filled[7]) >= '2028', String(filled));
+    assert.ok(f.names('Tags').length > 3 && rows(f.file, 'SELECT Id FROM ItemUnits').length > 10);
+    f.sound();
 });
 
 test('the German texts', () => {

@@ -124,16 +124,11 @@
     --bs-focus-ring-color:   var(--il-ring);
 }
 
-html, body {
-    height: 100%;
-    margin: 0;
-    font-size: 14px;
+/* Every text has 15px of its own; a rem, which the sizes of the older parts are in, is 14px on a phone */
+:is(html, body) { height: 100%; margin: 0; font-size: 15px; }
+@media (max-width: 767.98px) {
+    html { font-size: 14px; }
 }
-/* The sizes in rem of the older parts hang on that of html */
-@media (min-width: 768px) {
-    html { font-size: 15px; }
-}
-body { font-size: 15px; }
 
 h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6, .modal-title {
     font-family: var(--il-font-head);

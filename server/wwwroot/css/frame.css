@@ -1,13 +1,8 @@
 /* ── The shell of a signed-in visitor (server/src/pages/layout): the desk, the page, and up to 899px the phone bar.
    Only the page scrolls. phone-bar.js knows the same width, phone.css keeps the bars out of the areas a phone covers. ─── */
 
-#app-wrapper {
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
-}
+/* As high as the window, without the address bar of a phone where the browser knows dvh */
+#app-wrapper { display: flex; flex-flow: column; height: 100vh; height: 100dvh; overflow: hidden; }
 
 /* The first stop of the Tab key; it is seen only while it has the focus */
 .skip-link {
@@ -56,7 +51,6 @@
     text-decoration: none;
     white-space: nowrap;
 }
-.topnav-brand:hover { color: #fff; text-decoration: none; }
 
 .desk-tools { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .topnav-btn {
@@ -165,75 +159,33 @@
     #app-wrapper:has(> .il-keys) ~ #toast-container { bottom: 40px !important; }
 }
 
-/* ── Content wrapper ─────────────────────────── */
+/* ── The page between the bars: it takes the height that is left and scrolls, its footer stays at the lower edge ─── */
 
-#content-wrapper {
-    flex-grow: 1;
-    overflow-y: auto;
-    background: var(--il-ground);
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-}
+#content-wrapper { display: flex; flex: auto; flex-flow: column; min-width: 0; overflow: auto; background: var(--il-ground); }
 
-/* ── Page sidenav (Settings, Reports) ───────── */
+/* ── Settings, reports and the guide: the list of what there is beside the page, up to 899px a select above it ─── */
 
-.page-layout {
-    display: flex;
-    gap: 1.5rem;
-    align-items: flex-start;
-}
-
-.page-sidenav {
-    width: 175px;
-    flex-shrink: 0;
-    position: sticky;
-    top: 0;
-}
-
+.page-layout { display: flex; align-items: flex-start; gap: 1.5rem; }
+/* A table that is too wide scrolls in its own box and does not widen the page */
+.page-content { flex: auto; min-width: 0; }
+.page-sidenav { flex-shrink: 0; }
+.page-sidenav-section { margin-top: .25rem; padding: .6rem .7rem .2rem; color: var(--il-mute); font-size: 12.5px; font-weight: 600; }
 .page-sidenav .nav-link {
-    color: var(--bs-body-color);
-    border-radius: 6px;
-    padding: 0.42rem 0.7rem;
-    font-size: 13px;
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-bottom: 1px;
-    transition: background 0.12s, color 0.12s;
+    display: flex; align-items: center; gap: .4rem; margin-bottom: 1px; padding: .42rem .7rem; border-radius: var(--bs-border-radius);
+    color: var(--il-ink); font-size: 13px; transition: background .12s, color .12s;
 }
-.page-sidenav .nav-link:hover  { background: var(--bs-secondary-bg); text-decoration: none; color: var(--bs-body-color); }
+.page-sidenav .nav-link:hover { background: var(--il-sunk); }
 .page-sidenav .nav-link.active { background: var(--il-pick); color: var(--il-ink); font-weight: 600; }
 
-.page-sidenav-section {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--il-mute);
-    padding: 0.6rem 0.7rem 0.2rem;
-    margin-top: 0.25rem;
-}
-
-.page-content { flex-grow: 1; min-width: 0; }
-
-@media (max-width: 899.98px) {
-    .page-layout { flex-direction: column; gap: 0; }
-    /* Keeps wide tables scrolling in their own box instead of widening the page */
-    .page-content { width: 100%; }
-    .page-sidenav {
-        width: 100%;
-        position: static;
-        display: none;
-    }
-    .page-sidenav-select {
-        display: block;
-        width: 100%;
-        min-height: 44px;
-        margin-bottom: 1rem;
-    }
-}
-
 @media (min-width: 900px) {
+    .page-sidenav { position: sticky; top: 0; width: 175px; }
     .page-sidenav-select { display: none; }
+}
+@media (max-width: 899.98px) {
+    .page-layout { flex-flow: column; gap: 0; }
+    .page-content { width: 100%; }
+    .page-sidenav { display: none; }
+    .page-sidenav-select { display: block; width: 100%; min-height: 44px; margin-bottom: 1rem; }
 }
 
 /* A phone on its side: the desk is one line and scrolls away with the page. Last in the file: it changes rules from all of it */

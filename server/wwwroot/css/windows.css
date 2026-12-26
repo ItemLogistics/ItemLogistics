@@ -1,44 +1,9 @@
-/* ── Barcode scanner ─────────────────────────── */
-/* Scan-window video styling lives with .scanner-viewport above so the modal,
-   the Edit-page SKU scanner, and the Terminal all render the same way. */
-
-#scanner-overlay {
-    position: relative;
-}
-
-#scanner-overlay::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 10%;
-    right: 10%;
-    height: 2px;
-    background: var(--il-desk-ring);
-    transform: translateY(-50%);
-    pointer-events: none;
-}
-
-#barcode-result {
-    font-family: monospace;
-    font-size: 1.1rem;
-    letter-spacing: 0.05em;
-}
-
 /* ── Clients ─────────────────────────────────── */
 
 /* The initials of a client, in the list and in the head of its window. They say nothing the name does not, so no colour */
 .client-list-avatar {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    background: var(--il-sunk);
-    color: var(--il-ink);
-    font-size: 12.5px;
-    font-weight: 700;
+    display: flex; flex: none; justify-content: center; align-items: center; width: 32px; height: 32px; border-radius: 50%;
+    background: var(--il-sunk); color: var(--il-ink); font-size: 12.5px; font-weight: 700;
 }
 .modal-header .client-list-avatar { margin-right: 12px; }
 .il-win.il-cl-win { --bs-modal-width: 600px; }
@@ -90,59 +55,28 @@
     .il-cl td.il-cl-phone { margin-top: -4px; padding: 0 0 4px 44px; }
 }
 
-/* ── Skeleton loader ─────────────────────────── */
+/* ── The item window ─── */
 
-@keyframes skeleton-shimmer {
-    0%   { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
-}
-
+/* While an item is read, bars in the place of its texts; a light runs over them from left to right */
 .skeleton-block {
-    background: linear-gradient(90deg,
-        var(--il-sunk) 25%,
-        var(--il-sheet) 50%,
-        var(--il-sunk) 75%);
-    background-size: 200% 100%;
-    animation: skeleton-shimmer 1.4s ease-in-out infinite;
     border-radius: 4px;
+    background: linear-gradient(90deg, var(--il-sunk) 25%, var(--il-sheet) 50%, var(--il-sunk) 75%) 0 0 / 200% 100%;
+    animation: shimmer 1.4s infinite ease-in-out;
+}
+@keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
 }
 
-/* GHS hazard pictograms (SDS module) shown beside item names and in safety sections */
-.ghs-pictogram {
-    flex-shrink: 0;
-    vertical-align: middle;
-    border-radius: 3px;
-}
-/* The pictograms are red/white/black diamonds; on dark backgrounds give them a light chip so
-   the white interior and black symbol stay legible. */
-[data-bs-theme="dark"] .ghs-pictogram {
-    background: #fff;
-    padding: 1px;
-    box-shadow: 0 0 0 1px var(--il-edge);
-}
+/* The hazard pictograms of a data sheet, also beside the name in a list. They are drawn for white paper: in the dark they get a
+   white ground, or their black symbols could not be seen */
+.ghs-pictogram { flex: none; border-radius: 3px; vertical-align: middle; }
+[data-bs-theme="dark"] .ghs-pictogram { padding: 1px; background: #fff; box-shadow: 0 0 0 1px var(--il-edge); }
 
-/* UPC product lookup modal */
-.upc-result-img {
-    width: 80px;
-    height: 80px;
-    object-fit: contain;
-    flex-shrink: 0;
-    border-radius: 4px;
-    border: 1px solid var(--bs-border-color);
-    padding: 4px;
-    background: #fff;
-}
-.upc-result-img-placeholder {
-    width: 80px;
-    height: 80px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    border: 1px solid var(--bs-border-color);
-    background: var(--bs-tertiary-bg);
-}
+/* The products a lookup found: the picture of each, or an icon in its place */
+.upc-result-img, .upc-result-img-placeholder { flex: none; width: 80px; height: 80px; border: 1px solid var(--il-line); border-radius: 4px; }
+.upc-result-img { padding: 4px; background: #fff; object-fit: contain; }
+.upc-result-img-placeholder { display: flex; justify-content: center; align-items: center; background: var(--il-sunk); }
 
 /* ── Finding a client while typing ─────────────────────────────────────── */
 .client-list {
