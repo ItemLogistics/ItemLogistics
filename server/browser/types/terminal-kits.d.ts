@@ -6,8 +6,3 @@ declare function termKitCheckout(): void;
 declare function termKitCheckin(kitCheckoutId: number): void;
 /** One more or one less in that count */
 declare function termReconStep(button: HTMLElement, by: number): void;
-
-// top level: goes when the script is TypeScript
-/** Whether the module is on. */
-declare function kitsOn(): boolean;
-declare function renderKitTerminal(item: ItemStatus): void;
