@@ -31,6 +31,11 @@ declare var bootstrap: {
     readonly Dropdown: BootstrapPartKind<object>;
 };
 
+// ── The sound of an older Safari ─────────────────────────────────────────────
+
+/** The same as AudioContext under its first name; undefined in any other browser */
+declare var webkitAudioContext: typeof AudioContext | undefined;
+
 // ── The drawing of codes ─────────────────────────────────────────────────────
 
 interface QrCodeSquares {
