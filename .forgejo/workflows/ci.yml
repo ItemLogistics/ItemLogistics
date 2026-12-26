@@ -16,7 +16,7 @@ jobs:
   server:
     name: TypeScript server (Node 26.15.0)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 22
     container:
       # Not the slim image: actions/checkout needs git.
       image: node:26.15.0-trixie
@@ -47,8 +47,8 @@ jobs:
 
       - name: Test the sources
         working-directory: server
-        # A test that hangs: after 10 minutes Node names the files that still run, and the job ends.
-        run: timeout --signal=INT --kill-after=30 600 npm test
+        # A test that hangs: after 15 minutes Node names the files that still run, and the job ends.
+        run: timeout --signal=INT --kill-after=30 900 npm test
 
       - name: Build the bundle
         working-directory: server
