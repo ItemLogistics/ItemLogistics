@@ -19,7 +19,6 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assetName, manifestText } from '../../server/src/update/rules.ts';
-import { dotnetProgram, unitOf } from './install-helpers.mjs';
 
 const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 export const V1 = '1.9.0';
@@ -72,37 +71,22 @@ if (bundled) {
 const nodeArgs = bundled ? [] : ['--import', pathToFileURL(preload).href];
 const nodeWrapper = `#!/bin/sh\nexec '${process.execPath}'${nodeArgs.map((a) => ` '${a}'`).join('')} "$@"\n`;
 
-// The packages of the installed version and of every other one: a release that still had the .NET app, or today's
-let fronts = ['dotnet', 'node'];
-const frontOf = (version) => fronts[version === V1 ? 0 : 1];
-/** A test that runs with each pair of packages there is: fn gets the package of V2. */
-export const each = (name, fn) => {
-    for (const pair of [['dotnet', 'node'], ['node', 'node']]) {
-        test(`${name} (${pair.join(' to ')})`, () => {
-            fronts = pair;
-            return fn(pack(V2));
-        });
-    }
-};
+/** A test of an update from V1: fn gets the package of V2. */
+export const update = (name, fn) => test(name, () => fn(pack(V2)));
 
 /** The unpacked package of a version: a pretend app, the Node wrapper, the updater and the real system/ folder. */
 export function tree(version) {
-    const front = frontOf(version);
-    const app = join(work, `tree-${version}-${front}`, 'app');
+    const app = join(work, `tree-${version}`, 'app');
     if (existsSync(app)) return app;
     mkdirSync(join(app, 'node'), { recursive: true });
-    if (front === 'dotnet') {
-        writeFileSync(join(app, dotnetProgram()), `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
-        writeFileSync(join(app, 'appsettings.json'), '{}\n');
-    }
     writeFileSync(join(app, 'node/node'), nodeWrapper, { mode: 0o755 });
     writeFileSync(join(app, 'node/server.mjs'), '');
     cpSync(updater, join(app, 'node/update.mjs'));
     writeFileSync(join(app, 'VERSION'), `${version}\n`);
     writeFileSync(join(app, 'COMMIT'), `${createHash('sha1').update(version).digest('hex')}\n`);
     cpSync(repo('linux/system'), join(app, 'system'), { recursive: true });
-    for (const [unit, file] of [['itemlogistics.service', unitOf(front)], ['itemlogistics-update-resume.service', repo('linux/system/itemlogistics-update-resume.service')]]) {
-        writeFileSync(join(app, 'system', unit), `${readFileSync(file, 'utf8')}# ${version}\n`);
+    for (const unit of ['itemlogistics.service', 'itemlogistics-update-resume.service']) {
+        writeFileSync(join(app, 'system', unit), `${readFileSync(repo(`linux/system/${unit}`), 'utf8')}# ${version}\n`);
     }
     for (const f of ['install.sh', 'itemlogistics-update', 'itemlogistics-cert']) chmodSync(join(app, 'system', f), 0o755);
     return app;
@@ -111,7 +95,7 @@ export function tree(version) {
 /** Packs a version as package-linux.sh does and signs its manifest with the test key: { path, sig }. */
 export function pack(version, { minFrom = '1.0.0', name } = {}) {
     const app = tree(version);
-    const out = join(work, `pkg-${version}-${frontOf(version)}-${minFrom}`);
+    const out = join(work, `pkg-${version}-${minFrom}`);
     mkdirSync(out, { recursive: true });
     const path = join(out, name ?? assetName(version));
     if (existsSync(`${path}.sig.json`)) return { path, sig: `${path}.sig.json` };

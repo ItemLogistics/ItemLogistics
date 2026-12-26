@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { writeLogWith } from '../../server/src/log.ts';
 import { migrateCommand } from '../../server/src/migrate-cli.ts';
-import { both, MIGRATES, ok, refused, repo, SH, snapshot, V1, withSetup } from './install-helpers.mjs';
+import { MIGRATES, ok, onServer, refused, repo, SH, snapshot, V1, withSetup } from './install-helpers.mjs';
 
 /** A database this release made, with a row of its own, at path. */
 function database(path, sql = '') {
@@ -22,7 +22,7 @@ function database(path, sql = '') {
 }
 const CHANGING = /^(useradd|chown|systemctl (stop|start|restart|enable|disable|daemon-reload))/m;
 
-both('what a version from before 1.0 left in the folder of the updater is refused with nothing changed', (t) => {
+onServer('what a version from before 1.0 left in the folder of the updater is refused with nothing changed', (t) => {
     const updater = 'var/lib/itemlogistics-update';
     const app = t.pkg(V1);
     for (const [path, text] of [
@@ -62,7 +62,7 @@ both('what a version from before 1.0 left in the folder of the updater is refuse
     ok(t.run(app));
 });
 
-both('a database without an installed release is checked in a copy: one that cannot be used is refused with nothing changed', (t) => {
+onServer('a database without an installed release is checked in a copy: one that cannot be used is refused with nothing changed', (t) => {
     const app = t.pkg(V1);
     writeFileSync(join(app, 'node/server.mjs'), `import { appendFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';

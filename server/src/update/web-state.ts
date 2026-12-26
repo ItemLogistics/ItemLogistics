@@ -9,7 +9,7 @@
 // is a file of its own because an older updater refuses a state.json or failed-versions.json with anything new in it.
 import { readSmall, writeAtomic } from './files.ts';
 import type { Layout } from './paths.ts';
-import { isOtherVersion, isVersion } from './rules.ts';
+import { isVersion } from './rules.ts';
 import { UpdateRefused } from './verify.ts';
 
 export const MAX_BLOCKED = 20;
@@ -38,7 +38,7 @@ export async function readWebState(l: Layout): Promise<WebState> {
     }
     const { until, failures, blocked } = o ?? {};
     if (o?.format !== 1 || Object.keys(o).length !== 4 || (until !== null && !isTime(until)) || !Number.isSafeInteger(failures)
-        || (failures as number) < 0 || !Array.isArray(blocked) || !blocked.every((v) => isVersion(v) || isOtherVersion(v))) {
+        || (failures as number) < 0 || !Array.isArray(blocked) || !blocked.every(isVersion)) {
         throw new UpdateRefused(0, `${l.webStateFile} is not valid; requests from the browser are refused until this is run: `
             + 'sudo itemlogistics-update web on (it forgets the pause and the blocked versions)', { code: 'other' });
     }

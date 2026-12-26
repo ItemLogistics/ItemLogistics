@@ -1,9 +1,8 @@
 // The two units of a request from the browser (docs/offline-updates.md, section 4.1): itemlogistics-update.path watches
 // the inbox and starts itemlogistics-update.service, `update.mjs run`. They follow the updater link, not current, because
 // they run its program: a switch of that link puts them in place or takes them away (finish in steps.ts), and every start
-// of the app repairs them (resumeCommand in locked.ts), which is also how a server updated by an older updater gets them.
-// They are not among the units of a release (putUnits), of a backup set or of what a package must have: older updaters
-// know none of the two.
+// of the app repairs them (resumeCommand in locked.ts). They are not among the units of a release (putUnits), of a backup
+// set or of what a package must have: a release may have none of the two.
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { lstatOrNull, syncDir } from './files.ts';

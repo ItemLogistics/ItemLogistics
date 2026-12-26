@@ -14,15 +14,11 @@ const read = (path: string): string => readFileSync(join(ROOT, path), 'latin1');
  * Where a name of the original project may still stand (#344): why, what of it, and the files. A file that no longer has it
  * goes from the list, or the test fails.
  */
-const SETTINGS = /\b(?:INVENTORYSTORE|COZART)\b|\b(?:INVENTORYSTORE|COZART)_[A-Z_*]*/g;
 const KEPT: readonly [reason: string, names: RegExp, files: readonly string[]][] = [
     ['the licence notice and the credit', /Jake Cozart\b|\bJTCozart\/inventory-store\b/g, ['LICENSE', 'NOTICES.md', 'README.md']],
     ['the guide names two headers as an older receiver of webhooks knows them', /\bX-InventoryStore-(?:Event|Signature)\b/g,
         ['de', 'en'].map((language) => `server/src/modules/guide/text/${language}/connect.ts`)],
-    ['the settings in the unit of the releases with .NET', SETTINGS, ['server/test/service-unit.test.ts', 'tests/fixtures/itemlogistics-dotnet.service']],
     ['the folder of a development run, to be moved', /\binventorystore-dev\b/g, ['docs/development.md']],
-    ['the program of the releases with .NET, which a server updates from and goes back to', /\bInventoryStore\.App\b/g, ['server/test/service-unit.test.ts',
-        'tests/fixtures/itemlogistics-dotnet.service']],
     ['this list and its examples', /inventory[ _-]?store|cozart/gi, ['server/test/old-names.test.ts']],
     ['a browser that comes from an older release has a cache of that name, which has to go', /'inventory-store-1\.0-older'/g, ['tests/scripts/pwa.test.mjs']],
 ];

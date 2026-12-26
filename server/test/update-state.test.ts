@@ -112,23 +112,24 @@ test('a version that was rolled back is refused until --reinstall; status shows 
     assert.deepEqual(JSON.parse(readFileSync(t.l.failedFile, 'utf8')).failed, []);
     assert.equal(existsSync(t.l.stateFile), false);
 
-    // A version from before 1.0 is skipped, not refused; an entry of today's versions still counts.
+    // An entry counts for its own version only.
     const at = '2027-01-20T00:00:00.000Z';
     writeFileSync(t.l.failedFile, JSON.stringify({ format: 1, failed: [
-        { version: '26.1222.0735-il', result: 'failed', at }, { version: NEWER, result: 'rolled-back', at }] }));
+        { version: OLD, result: 'failed', at }, { version: NEWER, result: 'rolled-back', at }] }));
     const newer = writeSignedPackage(join(dir, 'newer'), NEWER, key).path;
     t.err.length = 0;
     t.out.length = 0;
     assert.equal(await t.run('apply', newer), 1);
     assert.match(t.err.join('\n'), /check 4 of 6\): 1\.11\.0 was installed here before and was rolled back/);
     await t.run('status');
-    assert.match(t.out.join('\n'), /^failed: {4}1\.11\.0 \(rolled-back, .*\)/m);
-    assert.doesNotMatch(t.out.join('\n'), /26\.1222\.0735/);
+    assert.match(t.out.join('\n'), /^failed: {4}1\.9\.0 \(failed, .*\), 1\.11\.0 \(rolled-back, .*\)/m);
 
-    writeFileSync(t.l.failedFile, '{"format":1,"failed":[{"version":"x"}]}');
-    t.err.length = 0;
-    assert.equal(await t.run('apply', newer), 1);
-    assert.match(t.err.join('\n'), /failed-versions\.json is not valid; check it, or remove it/);
+    for (const failed of [[{ version: 'x' }], [{ version: '26.1223.2006-il', result: 'failed', at }, { version: NEWER, result: 'rolled-back', at }]]) {
+        writeFileSync(t.l.failedFile, JSON.stringify({ format: 1, failed }));
+        t.err.length = 0;
+        assert.equal(await t.run('apply', newer), 1);
+        assert.match(t.err.join('\n'), /failed-versions\.json is not valid; check it, or remove it/);
+    }
 });
 
 test('--reinstall of the installed version puts the package\'s copy in place; the old copy is gone afterwards', async () => {
@@ -149,7 +150,8 @@ test('the backup set holds the rest of the data and ca/, skips links, and a rest
     symlinkSync(outside, join(l.data, 'evil'));
     symlinkSync('/etc', join(l.data, 'keys', 'etc'));
     const set = await takeBackup(l, OLD, NEW);
-    assert.deepEqual(set.info.data.map((e) => `${e.type} ${e.path}`), ['file https.pfx', 'dir keys', 'file keys/key-1.xml', 'file local-api.key']);
+    assert.deepEqual(set.info.data.map((e) => `${e.type} ${e.path}`), ['file https.pfx', 'dir keys', 'file keys/key-1.xml', 'file local-api.key',
+        'dir tools', 'file tools/helper']);
     assert.deepEqual(set.info.ca.map((e) => e.path), ['ca.key']);
     assert.deepEqual(set.info.skipped, ['data/evil (a symbolic link, not followed)', 'data/keys/etc (a symbolic link, not followed)']);
     for (const path of Object.keys(NOT_SAVED)) assert.equal(existsSync(join(set.dir, 'data', path)), false, path);

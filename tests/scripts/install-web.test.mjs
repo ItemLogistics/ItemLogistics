@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { both, ok, refused, snapshot, V1, V2 } from './install-helpers.mjs';
+import { ok, onServer, refused, snapshot, V1, V2 } from './install-helpers.mjs';
 
 const WATCH = 'itemlogistics-update.path';
 const WEB = [WATCH, 'itemlogistics-update.service'];
@@ -22,7 +22,7 @@ function installed(t) {
 }
 const about = (t) => t.calls().split('\n').filter((c) => /restart itemlogistics$|(stop|start).*update\.path|daemon-reload|^url/.test(c));
 
-both('an update stops the watching before the switch, and brings the new units once it is healthy', (t) => {
+onServer('an update stops the watching before the switch, and brings the new units once it is healthy', (t) => {
     const app = installed(t);
     ok(t.run(app));
     for (const name of WEB) assert.equal(readFileSync(unit(t, name), 'utf8'), `# ${name} of V2\n`);
@@ -36,7 +36,7 @@ both('an update stops the watching before the switch, and brings the new units o
     assert.deepEqual(about(t).filter((c) => /reload|restart|stop/.test(c)), []);
 });
 
-both('an update that goes back leaves the units of the old release and starts the watching again, if it ran', (t) => {
+onServer('an update that goes back leaves the units of the old release and starts the watching again, if it ran', (t) => {
     const app = installed(t);
     writeFileSync(join(t.state, `broken-${V2}`), '');
     assert.notEqual(t.run(app).status, 0);
@@ -49,7 +49,7 @@ both('an update that goes back leaves the units of the old release and starts th
     assert.deepEqual(about(t).filter((c) => c.includes(WATCH)), []);
 });
 
-both('a unit masked by hand stays masked, through an update, a way back and a second run', (t) => {
+onServer('a unit masked by hand stays masked, through an update, a way back and a second run', (t) => {
     const app = installed(t);
     rmSync(unit(t, WATCH));
     symlinkSync('/dev/null', unit(t, WATCH));
@@ -64,7 +64,7 @@ both('a unit masked by hand stays masked, through an update, a way back and a se
     assert.deepEqual(about(t).filter((c) => c.includes(WATCH)), []);
 });
 
-both('a package without the units or the list of requests is not whole', (t) => {
+onServer('a package without the units or the list of requests is not whole', (t) => {
     for (const name of [...WEB, 'web-requests']) {
         const app = t.pkg(V1);
         rmSync(join(app, 'system', name));

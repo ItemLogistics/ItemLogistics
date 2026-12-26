@@ -11,9 +11,6 @@ export const PLATFORM = 'linux-x64';
 export const VERSION_PATTERN = /^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/;
 
 export const isVersion = (value: unknown): value is string => typeof value === 'string' && VERSION_PATTERN.test(value);
-/** The version of a release from before 1.0, a date such as `26.1223.2006-il`: the updater skips such sets and entries. */
-export const isOtherVersion = (value: unknown): boolean =>
-    typeof value === 'string' && /^\d{2}\.\d{4}\.\d{4}-[a-z]+$/.test(value);
 
 /** Release order by the three numbers, never as text (1.9.0 is before 1.10.0): below 0 when a is older than b, 0 when equal. */
 export function compareVersions(a: string, b: string): number {

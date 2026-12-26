@@ -26,7 +26,7 @@ while [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; --max-time | --max-redi
 case $url in
   *"commits?limit=1"*) echo ${SHA} ;;
   */status) echo success ;;
-  */health*) [ ! -f "$FILES/unhealthy" ] || [ "$(readlink "$BASE/current")" != releases/${SHA} ] || exit 22 ;;
+  */health*) echo "$url" >>"$FILES/health"; [ ! -f "$FILES/unhealthy" ] || [ "$(readlink "$BASE/current")" != releases/${SHA} ] || exit 22 ;;
   *) path=\${url#*/generic/}
     echo "$path" >>"$FILES/downloads"
     [ ! -f "$FILES/code" ] && [ -f "$FILES/$path" ] || { echo "error $(cat "$FILES/code" 2>/dev/null || echo 404)" >&2; exit 22; }
@@ -80,6 +80,7 @@ function deploy(files, { published = PACKAGE, code, without = [], running, healt
             current: existsSync(at('base', 'current')) ? readlinkSync(at('base', 'current')) : null,
             restarted: restarts > 0, restarts,
             downloads: readFileSync(at('state', 'downloads'), 'utf8').trim().split('\n'),
+            health: existsSync(at('state', 'health')) ? [...new Set(readFileSync(at('state', 'health'), 'utf8').trim().split('\n'))] : [],
         };
     } finally {
         rmSync(work, { recursive: true, force: true });
@@ -135,6 +136,8 @@ test('a release that does not start goes back to the previous one on the disk, w
     const run = deploy(NODE_ONLY, { running: PREVIOUS, healthy: false });
     assert.equal(run.status, 1, run.output);
     assert.match(run.output, /back on b{40}/);
+    // Both are asked the same
+    assert.deepEqual(run.health, ['http://127.0.0.1:5050/health?node=1'], run.output);
     // Restarted into the new release and into the previous one; everything downloaded is the new one
     assert.deepEqual([run.current, run.restarts, run.downloads], [`releases/${PREVIOUS}`, 2, DOWNLOADS], run.output);
 });

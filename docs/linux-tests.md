@@ -248,6 +248,10 @@ connection" instead of its own warning); then the CA change: with `/ca-new.crt` 
 failed its p95 of the checkouts in flight once (106 ms against 76 ms) beside other machines, and passed alone (37 ms against
 37 ms, 32 checks).
 
+2026-12-26, #392, the updater without the versions and backup sets from before 1.0, on top of commit 32b2096 (v1 `1.0.0`, v2 `1.0.1`),
+in virtual machines without ICU. On all three distributions: `apply` 42 checks, `rollback` 17, `kill` 64, `power-cut` 44, `resume-fails`
+12 and `web-units` 26; on Debian 13 also `broken` 28, `web-kill` 53 and `sessions-carry` 19; all pass.
+
 | Distribution | systemd | OpenSSL |
 |---|---|---|
 | Debian 13 | 257.13 | 3.5.10 |

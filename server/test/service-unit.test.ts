@@ -1,6 +1,6 @@
 // The unit of the package (linux/system/itemlogistics.service, #65 step 13) against the
 // program it starts, which is the Node that runs these tests (the pin of .forgejo/scripts/fetch-node.sh): it takes away
-// every NODE_* variable that this Node reads, and is otherwise the unit of the last release with the .NET app.
+// every NODE_* variable that this Node reads, and holds nothing but the settings written here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -51,24 +51,34 @@ test('the unit of the test instance starts the same command, and takes away the 
         'PROXY_TRUSTED_PROXIES=127.0.0.1'].map((set) => `[Service] Environment=${set.startsWith('HOME') ? '' : 'ITEMLOGISTICS_'}${set}`));
 });
 
-test('it differs from the unit of the .NET app only in how the server is started and stopped and in the names of the settings', () => {
-    const old = settings(repo('tests/fixtures/itemlogistics-dotnet.service'));
-    const mine = settings(unit);
-    assert.deepEqual(old.filter((line) => !mine.includes(line)), [
-        '[Service] ExecStart=/opt/itemlogistics/current/InventoryStore.App', '[Service] StateDirectory=itemlogistics',
-        '[Service] Environment=INVENTORYSTORE_DATA=/var/lib/itemlogistics', '[Service] Environment=ASPNETCORE_ENVIRONMENT=Production',
-        '[Service] Environment=COZART_LOG_DIR=/var/lib/itemlogistics/logs',
-    ]);
-    assert.deepEqual(mine.filter((line) => !old.includes(line) && !line.includes('UnsetEnvironment=')), [
+test('the unit holds these settings and no others, in this order', () => {
+    assert.deepEqual(settings(unit).filter((line) => !line.includes('UnsetEnvironment=')), [
+        '[Unit] Description=ItemLogistics',
+        '[Unit] Requires=itemlogistics-update-resume.service',
+        '[Unit] After=network.target itemlogistics-update-resume.service',
         '[Unit] Wants=itemlogistics-update.path',
         '[Unit] StartLimitIntervalSec=0',
+        '[Service] Type=notify',
         '[Service] NotifyAccess=all',
+        '[Service] User=itemlogistics',
+        '[Service] Group=itemlogistics',
+        '[Service] WorkingDirectory=/opt/itemlogistics/current',
         '[Service] ExecStart=/opt/itemlogistics/current/node/node --disable-sigusr1 --use-system-ca --openssl-legacy-provider /opt/itemlogistics/current/node/server.mjs start',
+        '[Service] Restart=always',
+        '[Service] RestartSec=5',
         '[Service] SuccessExitStatus=SIGKILL',
+        '[Service] TimeoutStartSec=15min',
         '[Service] StateDirectory=itemlogistics itemlogistics-update/inbox',
+        '[Service] StateDirectoryMode=0750',
+        '[Service] UMask=0027',
         '[Service] Environment=ITEMLOGISTICS_DATA=/var/lib/itemlogistics',
         '[Service] Environment=ITEMLOGISTICS_LOG_DIR=/var/lib/itemlogistics/logs',
         '[Service] Environment=UV_THREADPOOL_SIZE=8',
+        '[Service] AmbientCapabilities=CAP_NET_BIND_SERVICE',
+        '[Service] CapabilityBoundingSet=CAP_NET_BIND_SERVICE',
+        // Their list is that of the updater, in the next test
+        ...APP_RULES.map((rule) => `[Service] ${rule}`),
+        '[Install] WantedBy=multi-user.target',
     ]);
 });
 

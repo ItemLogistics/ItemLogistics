@@ -131,9 +131,10 @@ export const migrated = (version: string): Buffer => sqliteFiles(`migrated by ${
 /** The rest of the data folder: sign-in keys, the HTTPS certificate, the local API key; and what is never saved. */
 export const DATA_FILES: Record<string, string> = {
     'keys/key-1.xml': '<key id="1"/>', 'https.pfx': 'pfx bytes', 'local-api.key': 'api key',
+    'tools/helper': 'a program somebody put there',
 };
 export const NOT_SAVED: Record<string, string> = {
-    'logs/app.log': 'a log line', 'backups/nightly.tar.gz': 'an archive', 'tools/cloudflared': 'a program of an older release',
+    'logs/app.log': 'a log line', 'backups/nightly.tar.gz': 'an archive',
 };
 
 /** A root with one installed release, its units and air-gap drop-in, a database with a -wal file, more data, ca/. */

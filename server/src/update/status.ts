@@ -6,7 +6,7 @@
 // the CLI and, later, the app; the status commands only print, they never write it.
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isOtherSet, listBackups } from './backup.ts';
+import { listBackups } from './backup.ts';
 import type { HostFacts } from '../tls/names.ts';
 import { certReport, type CertDetails, type CertReport } from './cert-served.ts';
 import { readFailed } from './failed.ts';
@@ -159,7 +159,7 @@ export async function printStatus(
         const what = set
             ? `${set.info.files.length} database file(s), ${size(await folderBytes(join(l.backups, name)))}, made ${set.info.created}`
                 + `${set.info.skipped.length ? `; skipped: ${printable(set.info.skipped.join(', '))}` : ''}`
-            : isOtherSet(name) ? 'of a version from before 1.0, not used and kept' : 'incomplete';
+            : 'incomplete';
         log.info(`  ${name}: ${what}`);
     }
     return true;

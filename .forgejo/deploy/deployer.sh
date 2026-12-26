@@ -8,10 +8,7 @@
 #      (which backs up the database first),
 #   4. waits for /health?node=1; if that never answers, current goes back to the previous release.
 #
-# /health?node=1 also needs the Node server (node/ in the release, #65 step 3) to answer; since step 3g the app has no
-# other answer for the routes Node took over. A release is one folder, node/ included, so going back to the previous
-# release also brings back its Node. A release from before step 3d has no node/, so it is checked with plain /health:
-# going back to one still counts as up, as its .NET part answers every route then.
+# A release is one folder, node/ included, so going back to the previous release also brings back its Node.
 #
 # The release carries the next version of this file in deploy/; after a successful run it replaces $SELF.
 # POSIX sh only.
@@ -64,16 +61,10 @@ switch_to() {
   ln -sfn "releases/$1" "$BASE/.current.new" && mv -T "$BASE/.current.new" "$CURRENT"
 }
 
-# The health address for release $1: without node/ it cannot answer the Node part, so the query is left out.
-health_url() {
-  if [ -e "$RELEASES/$1/node" ]; then printf '%s' "$HEALTH_URL"; else printf '%s' "${HEALTH_URL%%\?*}"; fi
-}
-
 healthy() {
-  url=$(health_url "$1")
   tries=$((HEALTH_TIMEOUT / 2))
   while [ "$tries" -gt 0 ]; do
-    curl -fsS --max-time 5 -o /dev/null "$url" 2>/dev/null && return 0
+    curl -fsS --max-time 5 -o /dev/null "$HEALTH_URL" 2>/dev/null && return 0
     tries=$((tries - 1))
     sleep 2
   done
@@ -85,7 +76,7 @@ start_release() {
   switch_to "$1" || { log "could not point current at $1"; return 1; }
   # shellcheck disable=SC2086 # SYSTEMCTL is a command with arguments
   $SYSTEMCTL restart "$SERVICE" || { log "restart of ${SERVICE} failed, see journalctl -u ${SERVICE}"; return 1; }
-  healthy "$1" || { log "no answer from $(health_url "$1") after ${HEALTH_TIMEOUT} s"; return 1; }
+  healthy || { log "no answer from ${HEALTH_URL} after ${HEALTH_TIMEOUT} s"; return 1; }
 }
 
 fetch() {

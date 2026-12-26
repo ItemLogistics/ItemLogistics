@@ -2,34 +2,31 @@
 // (IL_ROOT), and stand-ins for systemctl, useradd, chown, ldconfig, ldd, ip, ss, curl, id and uname come first in
 // PATH; they log their calls and answer from files in a state folder. What only a real systemd shows (the service
 // user, the unit's sandbox, ports 80/443) is left to the container test of docs/offline-updates.md, section 8.2.
-// Every test runs with both packages: that of a release that still had the .NET app and today's. What it finds without an
-// installed release: install-anew.test.mjs.
-import test from 'node:test';
+// What it finds without an installed release: install-anew.test.mjs.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startedFiles } from '../../server/src/update/prune.ts';
 import {
-    both, LIBS, mode, ok, refused, repo, SH, snapshot, unitOf, UPDATER, V1, V2, withSetup,
+    LIBS, mode, ok, onServer, refused, repo, SH, snapshot, UNIT, UPDATER, V1, V2,
 } from './install-helpers.mjs';
 
 /** The units for requests from the browser (#103). */
 const WEB = ['itemlogistics-update.path', 'itemlogistics-update.service'];
 
-both('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and data folders', (t) => {
+onServer('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and data folders', (t) => {
     const app = t.pkg(V1);
     ok(t.run(app, ['--lan', '192.168.10.0/24']));
 
     assert.equal(readlinkSync(t.at('opt/itemlogistics/current')), `releases/${V1}`);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/updater')), `releases/${V1}`);
     const release = t.at(`opt/itemlogistics/releases/${V1}`);
-    for (const file of startedFiles(readFileSync(unitOf(t.front), 'utf8')).filter((path) => !path.endsWith('.mjs'))) assert.equal(mode(join(release, file)), '755', file);
+    for (const file of startedFiles(readFileSync(UNIT, 'utf8')).filter((path) => !path.endsWith('.mjs'))) assert.equal(mode(join(release, file)), '755', file);
     assert.equal(mode(join(release, 'VERSION')), '644');
     assert.equal(mode(join(release, 'system/install.sh')), '755');
     assert.deepEqual(readdirSync(t.at('opt/itemlogistics/releases')), [V1], 'no .incoming folder is left');
-    assert.equal(readFileSync(t.at('etc/systemd/system/itemlogistics.service'), 'utf8'),
-        readFileSync(unitOf(t.front), 'utf8'));
+    assert.equal(readFileSync(t.at('etc/systemd/system/itemlogistics.service'), 'utf8'), readFileSync(UNIT, 'utf8'));
     // The resume unit runs the updater before the app starts; the app's unit requires it.
     assert.equal(readFileSync(t.at('etc/systemd/system/itemlogistics-update-resume.service'), 'utf8'),
         readFileSync(repo('linux/system/itemlogistics-update-resume.service'), 'utf8'));
@@ -73,7 +70,7 @@ both('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and d
     }
 });
 
-both('what it writes is readable for systemd and the app under a strict umask', (t) => {
+onServer('what it writes is readable for systemd and the app under a strict umask', (t) => {
     ok(t.run(t.pkg(V1), ['--lan', '192.168.10.0/24'], { umask: '077' }));
     for (const path of ['etc/systemd/system/itemlogistics.service.d', 'usr/local/sbin', 'opt/itemlogistics/releases']) {
         assert.equal(mode(t.at(path)), '755', path);
@@ -81,7 +78,7 @@ both('what it writes is readable for systemd and the app under a strict umask', 
     assert.equal(mode(t.at('etc/systemd/system/itemlogistics.service.d/airgap.conf')), '644');
 });
 
-both('running it again with the same package changes nothing and restarts nothing', (t) => {
+onServer('running it again with the same package changes nothing and restarts nothing', (t) => {
     const app = t.pkg(V1);
     ok(t.run(app, ['--lan', '192.168.10.0/24']));
     const before = snapshot(t.root);
@@ -100,7 +97,7 @@ both('running it again with the same package changes nothing and restarts nothin
     assert.equal(snapshot(t.root), before);
 });
 
-both('a newer package goes in beside the old one and both symlinks move after health', (t) => {
+onServer('a newer package goes in beside the old one and both symlinks move after health', (t) => {
     ok(t.run(t.pkg(V1), ['--no-airgap']));
     t.clearCalls();
     const result = t.run(t.pkg(V2));
@@ -113,7 +110,7 @@ both('a newer package goes in beside the old one and both symlinks move after he
     assert.doesNotMatch(t.calls(), /useradd/);
 });
 
-both('a server with a version from before 1.0 is refused with nothing changed', (t) => {
+onServer('a server with a version from before 1.0 is refused with nothing changed', (t) => {
     ok(t.run(t.pkg(V1), ['--no-airgap']));
     for (const [old, pattern] of [
         ['26.1223.2006-il', /26\.1223\.2006-il is installed, a version from before 1\.0; no release updates it\.\n {2}Install 1\.10\.0 anew: docs\/install\.md has the steps/],
@@ -131,7 +128,7 @@ both('a server with a version from before 1.0 is refused with nothing changed', 
     }
 });
 
-both('a package that is no release is refused with nothing changed', (t) => {
+onServer('a package that is no release is refused with nothing changed', (t) => {
     const before = snapshot(t.root);
     for (const version of ['1.0.1-dev.12.g0be5171e', '26.1223.2006-il', '26.1208.1127', '1.0', '01.0.0', '1.0.1000', 'v1.0.0']) {
         refused(t.run(t.pkg(version), ['--no-airgap']), /app\/VERSION is not the version of a release: '/);
@@ -139,7 +136,7 @@ both('a package that is no release is refused with nothing changed', (t) => {
     assert.equal(snapshot(t.root), before);
 });
 
-both('versions are ordered by their numbers, not as text', (t) => {
+onServer('versions are ordered by their numbers, not as text', (t) => {
     for (const [version, before] of [['1.0.9', null], ['1.0.10', '1.0.9'], ['1.9.0', '1.0.10'], ['1.10.0', '1.9.0'], ['9.0.0', '1.10.0'], ['10.0.0', '9.0.0']]) {
         const app = t.pkg(version), result = t.run(app, ['--no-airgap']);
         ok(result);
@@ -149,7 +146,7 @@ both('versions are ordered by their numbers, not as text', (t) => {
     }
 });
 
-both('a newer package that does not get healthy is switched back', (t) => {
+onServer('a newer package that does not get healthy is switched back', (t) => {
     ok(t.run(t.pkg(V1), ['--no-airgap']));
     writeFileSync(join(t.state, `broken-${V2}`), '');
     const result = t.run(t.pkg(V2));
@@ -159,7 +156,7 @@ both('a newer package that does not get healthy is switched back', (t) => {
     assert.equal(readlinkSync(t.at('opt/itemlogistics/updater')), `releases/${V1}`);
 });
 
-both('a switch back also puts back the units, the updater and the air-gap drop-in of the old release', (t) => {
+onServer('a switch back also puts back the units, the updater and the air-gap drop-in of the old release', (t) => {
     const unit = t.at('etc/systemd/system/itemlogistics.service');
     const resume = t.at('etc/systemd/system/itemlogistics-update-resume.service');
     const dropin = t.at('etc/systemd/system/itemlogistics.service.d/airgap.conf');
@@ -187,7 +184,7 @@ both('a switch back also puts back the units, the updater and the air-gap drop-i
     assert.deepEqual(readdirSync(join(t.work, 'tmp')), [], 'the saved copies are removed');
 });
 
-both('an older package and another build of the same version are refused', (t) => {
+onServer('an older package and another build of the same version are refused', (t) => {
     ok(t.run(t.pkg(V2), ['--no-airgap']));
     const before = snapshot(t.root);
     refused(t.run(t.pkg(V1)), /ItemLogistics 1\.10\.0 is installed; this package \(1\.9\.0\) is older/);
@@ -195,13 +192,13 @@ both('an older package and another build of the same version are refused', (t) =
     assert.equal(snapshot(t.root), before);
 });
 
-both('the health check uses the proxy port of a drop-in', (t) => {
+onServer('the health check uses the proxy port of a drop-in', (t) => {
     writeFileSync(join(t.state, 'env'), 'ITEMLOGISTICS_DATA=/var/lib/itemlogistics ITEMLOGISTICS_PROXY_PORT=8080\n');
     ok(t.run(t.pkg(V1), ['--no-airgap']));
     assert.match(t.calls(), /^url http:\/\/127\.0\.0\.1:8080\/health\?node=1$/m);
 });
 
-both('--no-airgap empties the air-gap drop-in, --lan rewrites it, and the choice is kept', (t) => {
+onServer('--no-airgap empties the air-gap drop-in, --lan rewrites it, and the choice is kept', (t) => {
     const app = t.pkg(V1);
     ok(t.run(app, ['--lan', '192.168.10.0/24']));
     const dropin = t.at('etc/systemd/system/itemlogistics.service.d/airgap.conf');
@@ -217,7 +214,7 @@ both('--no-airgap empties the air-gap drop-in, --lan rewrites it, and the choice
     assert.equal(snapshot(t.root), before, 'a run without options keeps the choice');
 });
 
-both('a lock whose process belongs to another user is stale, whatever its arguments say', (t) => {
+onServer('a lock whose process belongs to another user is stale, whatever its arguments say', (t) => {
     const app = t.pkg(V1);
     mkdirSync(t.at('var/lib/itemlogistics-update/state'), { recursive: true });
     writeFileSync(t.at('var/lib/itemlogistics-update/state/apply.lock'), '4711 apply\n');
@@ -240,7 +237,7 @@ both('a lock whose process belongs to another user is stale, whatever its argume
     ok(t.run(app, ['--lan', '192.168.10.0/24']));
 });
 
-both('refusals come before any change', (t) => {
+onServer('refusals come before any change', (t) => {
     const app = t.pkg(V1);
     const base = snapshot(t.root);
     const state = (name, text) => writeFileSync(join(t.state, name), text);
@@ -294,7 +291,7 @@ function pathWithout(t, tool) {
     return `${join(t.work, 'bin')}:${tools}`;
 }
 
-test('without systemd-notify it refuses, as the app could not report that it runs', () => withSetup((t) => {
+onServer('without systemd-notify it refuses, as the app could not report that it runs', (t) => {
     const app = t.pkg(V1);
     const base = snapshot(t.root);
     refused(t.run(app, ['--no-airgap'], { env: { PATH: pathWithout(t, 'systemd-notify') } }),
@@ -302,27 +299,30 @@ test('without systemd-notify it refuses, as the app could not report that it run
     assert.equal(snapshot(t.root), base);
     writeFileSync(join(t.work, 'bin/systemd-notify'), '#!/bin/sh\n', { mode: 0o755 });
     ok(t.run(app, ['--no-airgap']));
-}, 'node'));
+});
 
-test('the change from the package with the .NET app and the switch back to it bring the unit along', () => withSetup((t) => {
+onServer('the change to a package with another unit and the switch back bring the unit along', (t) => {
     const unit = () => readFileSync(t.at('etc/systemd/system/itemlogistics.service'), 'utf8');
-    const [dotnet, node] = ['dotnet', 'node'].map((front) => readFileSync(unitOf(front), 'utf8'));
-    ok(t.run(t.pkg(V1), ['--no-airgap']));
-    assert.equal(unit(), dotnet);
-    const app = t.pkg(V2, undefined, 'node');
+    const newer = readFileSync(UNIT, 'utf8'), older = newer.replace('StartLimitIntervalSec=0', 'StartLimitIntervalSec=10');
+    assert.notEqual(older, newer);
+    const first = t.pkg(V1);
+    writeFileSync(join(first, 'system/itemlogistics.service'), older);
+    ok(t.run(first, ['--no-airgap']));
+    assert.equal(unit(), older);
+    const app = t.pkg(V2);
     writeFileSync(join(t.state, `broken-${V2}`), '');
     const failed = t.run(app);
     assert.notEqual(failed.status, 0);
     assert.match(failed.stderr, /1\.9\.0 runs again with its units/);
-    assert.equal(unit(), dotnet);
+    assert.equal(unit(), older);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/current')), `releases/${V1}`);
     rmSync(join(t.state, `broken-${V2}`));
     ok(t.run(app));
-    assert.equal(unit(), node);
+    assert.equal(unit(), newer);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/current')), `releases/${V2}`);
-}, 'dotnet'));
+});
 
-both('the air-gap ranges are checked against the server\'s own addresses first', (t) => {
+onServer('the air-gap ranges are checked against the server\'s own addresses first', (t) => {
     const app = t.pkg(V1);
     const base = snapshot(t.root);
     refused(t.run(app), /decide on the air-gap drop-in: run it again with --lan .*this server's networks: 192\.168\.10\.0\/24/s);
@@ -347,7 +347,7 @@ both('the air-gap ranges are checked against the server\'s own addresses first',
     assert.equal(snapshot(t.root), base);
 });
 
-both('on a terminal it asks, and Enter takes the server\'s own networks', (t) => {
+onServer('on a terminal it asks, and Enter takes the server\'s own networks', (t) => {
     const script = spawnSync('script', ['--version'], { encoding: 'utf8' });
     if (script.error || script.status !== 0) return; // no util-linux script here: nothing gives the run a terminal
     const app = t.pkg(V1);

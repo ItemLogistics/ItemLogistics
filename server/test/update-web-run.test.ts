@@ -350,13 +350,22 @@ test('the pause: 1, 2, 4 ... 60 minutes after failures, 1 after a success, none 
     assert.equal(minutes(now.getTime(), await recordRun(l, run, now)), 1);
 
     // The newest 20 stay blocked, each once; one that was installed is free.
-    const version = (i: number) => `27.02${String(i + 1).padStart(2, '0')}.0800-il`;
+    const version = (i: number) => `1.11.${i}`;
     for (let i = 0; i < 22; i++) await recordRun(l, { to: version(i), updated: false, stopped: true }, now);
     await recordRun(l, { to: version(5), updated: false, stopped: true }, now);
     const { blocked } = await readWebState(l);
     assert.deepEqual([blocked.length, blocked[0], blocked.at(-1)], [20, version(2), version(5)]);
     await unblock(l, version(5));
     assert.equal((await readWebState(l)).blocked.includes(version(5)), false);
+
+    // A version is three numbers: with a date among them the whole file is not valid.
+    const withBlocked = (...versions: unknown[]) => writeFileSync(l.webStateFile, JSON.stringify({ format: 1, until: null, failures: 1, blocked: versions }));
+    withBlocked(NEW, NEWER);
+    assert.deepEqual((await readWebState(l)).blocked, [NEW, NEWER]);
+    for (const wrong of ['26.1223.2006-il', 'x', 1]) {
+        withBlocked(NEW, wrong);
+        await assert.rejects(readWebState(l), /web-state\.json is not valid; requests from the browser are refused/, String(wrong));
+    }
 });
 
 test('within the pause no lock is taken; after it the request goes through', async () => {
