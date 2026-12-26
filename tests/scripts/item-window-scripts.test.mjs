@@ -1,9 +1,9 @@
 // Tests for the scripts of the item windows (add, edit, import, delete), run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import vm from 'node:vm';
-import { ITEM_WINDOW, load, webPath } from './script-page.mjs';
+import { ITEM_WINDOW, load, webPath, webText } from './script-page.mjs';
 
 // The edit window. fetch answers with what ask(id) gives for the item: [status, body], a promise of it, or an error it throws.
 function editWindow(ask) {
@@ -143,7 +143,7 @@ for (const [name, script, save, button, to] of [
         page.showFlashToast = () => {};
         page.bootstrap = { Modal: class { show() {} hide() { left.push('hide'); } } };
         if (!ITEM_WINDOW.includes(script))
-            vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${script}`, import.meta.url), 'utf8'), page);
+            vm.runInContext(webText(`js/${script}`), page);
         vm.runInContext(`${save === 'saveAddItem' ? '_addItemModal' : '_editModal'} = new bootstrap.Modal(); _editReady = true`, page);
         let status = 400;
         page.fetch = async url => { sent.push(url); return new Response(status === 200 ? '{"id":7}' : 'No.', { status }); };
@@ -208,7 +208,7 @@ test('a quantity is a whole number or left empty; anything else is refused befor
 
 // The parts of the modules in the item window: modules/<key>/js/item-<key>.js, loaded only while the module is on
 const PARTS = ['kits', 'sds', 'cost', 'maintenance', 'jobs', 'audit'];
-const source = name => readFileSync(webPath(`js/${name}.js`), 'utf8');
+const source = name => webText(`js/${name}.js`);
 
 test('each part adds itself to the item window under the key of its module', () => {
     const modules = page => [...vm.runInContext('itemParts.map(part => part.module)', page)];
@@ -216,7 +216,7 @@ test('each part adds itself to the item window under the key of its module', () 
     for (const key of PARTS) {
         const page = load(['site.js', ...ITEM_WINDOW, `item-${key}.js`]);
         assert.deepEqual([modules(page), vm.runInContext('typeof itemParts[0].view', page)], [[key], 'function']);
-        assert.ok(webPath(`js/item-${key}.js`).endsWith(`/modules/${key}/js/item-${key}.js`), 'in the folder of its module');
+        assert.ok(dirname(webPath(`js/item-${key}.js`)).endsWith(`/modules/${key}/js`), 'in the folder of its module');
     }
     assert.deepEqual(modules(load(['site.js', ...ITEM_WINDOW, ...PARTS.map(key => `item-${key}.js`)])), PARTS);
 });

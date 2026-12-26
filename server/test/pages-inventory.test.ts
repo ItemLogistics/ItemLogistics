@@ -13,7 +13,7 @@ import { addNames, pictogramNames, pictureOf } from '../src/modules/inventory/pi
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import { allOn, assets, shell, texts } from './pages-helpers.ts';
+import { allOn, assets, shell, texts, webText } from './pages-helpers.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { add, addItem, addPart, addRecord, addTag, addUnit, AT, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
 import { NOW, setting } from './step7-helpers.ts';
@@ -172,10 +172,10 @@ test('a hazard name gives its picture, the special words before the general ones
     addNames(known, ['TOXIC', 'Harmful']);
     assert.deepEqual(known, ['Toxic', 'Harmful']);
     // The item window draws them with ghsPictogramImg of site.js: the same words in the same order
-    const words = (file: string) => [...readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').matchAll(/\['([a-z ]+)', '(GHS\d\d)'\]/g)].map((m) => [m[1], m[2]]);
-    const ours = words('server/src/modules/inventory/pictograms.ts');
+    const words = (text: string) => [...text.matchAll(/\['([a-z ]+)', '(GHS\d\d)'\]/g)].map((m) => [m[1], m[2]]);
+    const ours = words(readFileSync(new URL('../src/modules/inventory/pictograms.ts', import.meta.url), 'utf8'));
     assert.equal(ours.length, 12);
-    assert.deepEqual(words('server/wwwroot/js/site.js'), ours);
+    assert.deepEqual(words(webText('/js/site.js')), ours);
 });
 
 test('?item= and ?open= name the item beside the list or wide, ?importResult= shows a message as text', async (t) => {

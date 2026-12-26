@@ -1,9 +1,11 @@
 // The route list of tests/contract/routes.json, made from the route table (table.ts): of each entry one row a pattern and
 // alias, and a HEAD row for each of a GET page. An entry with extra is no row: it is in tests/contract/routes-extra.json.
 //
-// Used by dump.ts, which must run without node_modules (the package job of the CI): Node's own modules and the table only.
+// Used by dump.ts, which must run without node_modules (the package job of the CI): Node's own modules, the
+// table and what tells a script of the pages only.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { isBrowserScript } from '../pages/module-scripts.ts';
 import { ROUTES, type RouteEntry } from './table.ts';
 
 /** A row of routes.json; the fields in the order of the file. */
@@ -31,13 +33,13 @@ const TABLE_FILE = 'routes/table.ts';
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The files that can register a route: all of the folder but routes/. */
+/** The files that can register a route: all of the folder but routes/ and the scripts of the pages. */
 export function readSources(folder: string): Source[] {
     return readdirSync(folder, { recursive: true, withFileTypes: true })
         .filter((e) => e.isFile() && e.name.endsWith('.ts'))
         .map((e) => join(e.parentPath, e.name))
         .map((path) => ({ file: relative(folder, path), text: readFileSync(path, 'utf8') }))
-        .filter((s) => !s.file.startsWith('routes/'))
+        .filter((s) => !s.file.startsWith('routes/') && !isBrowserScript(s.file))
         .sort((a, b) => ordinal(a.file, b.file));
 }
 

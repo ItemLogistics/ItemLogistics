@@ -1,9 +1,8 @@
 // Tests for the browser scripts, run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { ITEM_WINDOW, load } from './script-page.mjs';
+import { ITEM_WINDOW, load, webText } from './script-page.mjs';
 
 for (const [unit, name] of [[0, 'days'], [1, 'months'], [2, 'years']]) {
     test(`a maintenance interval in ${name} is saved in ${name}`, async () => {
@@ -197,7 +196,7 @@ function configured(text) {
     const page = { document: { getElementById: id => id === 'app-config' && text !== null ? { textContent: text } : null } };
     page.window = page;
     vm.createContext(page);
-    vm.runInContext(readFileSync(new URL('../../server/wwwroot/js/app-config.js', import.meta.url), 'utf8'), page);
+    vm.runInContext(webText('js/app-config.js'), page);
     return page;
 }
 
@@ -219,7 +218,7 @@ function setupZone(offered) {
     const list = { value: '', options: ['', ...offered].map(value => ({ value })) };
     const page = { document: { getElementById: id => id === 'setup-timezone' ? list : null } };
     vm.createContext(page);
-    vm.runInContext(readFileSync(new URL('../../server/wwwroot/js/setup-zone.js', import.meta.url), 'utf8'), page);
+    vm.runInContext(webText('js/setup-zone.js'), page);
     return list.value;
 }
 

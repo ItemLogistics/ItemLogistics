@@ -16,7 +16,7 @@ import test from 'node:test';
 import { SERVICES } from '../src/lib/outbound/get.ts';
 import { userGuidePage } from '../src/modules/guide/page.ts';
 import { MODULES } from '../src/modules/registry.ts';
-import { context, texts } from './pages-helpers.ts';
+import { browserScripts, context, isBrowserScript, texts, webPath } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
@@ -103,13 +103,14 @@ const LOADING = new RegExp([
     /\.src\s*=\s*["'`](?:https?:)?\/\/[^"'`]*/,
 ].map((r) => r.source).join('|'), 'gi');
 
-/** The files below a folder with one of the endings; skip: folders of that name */
+/** The files below a folder with one of the endings, without the scripts of the pages; skip: folders of that name */
 function files(dir: string, endings: readonly string[] = ['.ts'], skip: readonly string[] = []): string[] {
     return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        e.isDirectory() ? (skip.includes(e.name) ? [] : files(join(dir, e.name), endings, skip)) : endings.some((x) => e.name.endsWith(x)) ? [join(dir, e.name)] : []);
+        e.isDirectory() ? (skip.includes(e.name) ? [] : files(join(dir, e.name), endings, skip)) : endings.some((x) => e.name.endsWith(x)) ? [join(dir, e.name)] : [])
+        .filter((path) => !isBrowserScript(path));
 }
-// lib/ of wwwroot holds the libraries as they came; the scripts of one module are in its folder
-const ownWeb = (): string[] => [...files(WEBROOT, ['.js', '.css', '.html'], ['lib']), ...files(SRC, ['.js'])];
+// lib/ of wwwroot holds the libraries as they came
+const ownWeb = (): string[] => [...files(WEBROOT, ['.css', '.html'], ['lib']), ...browserScripts().values()];
 
 /** The addresses in the files that neither list knows, "file: host" */
 function unknownHosts(all: readonly string[]): string[] {
@@ -127,7 +128,7 @@ test('every host the Node code names is a connection of the card or only mention
 
 test('so is every host the scripts, styles and pages of wwwroot and of the modules name', () => {
     const all = ownWeb();
-    assert.ok(all.some((f) => f.endsWith('/js/site.js')) && all.some((f) => f.endsWith('/reports/js/reports.js')) && !all.some((f) => f.includes('/lib/')), 'the own files are read, not the libraries');
+    assert.ok(['js/site.js', 'js/reports.js', 'sw.js'].every((name) => all.includes(webPath(name))) && all.some((f) => f.endsWith('/site.css')) && !all.some((f) => f.includes('/lib/')), 'the own files are read, not the libraries');
     assert.deepEqual(unknownHosts(all), []);
 });
 

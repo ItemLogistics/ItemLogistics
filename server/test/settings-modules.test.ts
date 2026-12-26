@@ -10,7 +10,7 @@ import { eventsOf } from '../src/modules/webhooks/panel.ts';
 import { contract, recorded, recordedPage } from './contract-records.ts';
 import { beginHistory } from './db-helpers.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
-import { fingerprintLib } from './pages-helpers.ts';
+import { fingerprintLib, isBrowserScript } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 import { ALEX } from './signin-helpers.ts';
 
@@ -157,7 +157,7 @@ test('the forms carry the token; the events of a new endpoint are all chosen', a
         assert.deepEqual(await chosen(), [...ofItems, ...more], `kits ${kits}, maintenance ${maintenance}`);
     }
     const src = new URL('../src/', import.meta.url), sent = new Set<string>();
-    for (const name of readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')))
+    for (const name of readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !isBrowserScript(f)))
         for (const [, event] of readFileSync(new URL(name, src), 'utf8').matchAll(/(?:change\.event\(|recordEvent\(change, )'([a-z.]+)'/g)) sent.add(event!);
     assert.deepEqual([...sent].sort(), [...all].sort(), 'the events of the bookings are those that can be chosen');
 });

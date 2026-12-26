@@ -2,7 +2,6 @@
 // booked (move.ts, move-unit.ts). Here both answer for the same item with numbered pieces (#10) in many states: what the page
 // lets through is booked with the effect it named, and what it holds back would be refused.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import { sendOut } from '../src/modules/maintenance/maintenance.ts';
@@ -11,6 +10,7 @@ import { bookList, type ScanList } from '../src/stock/move.ts';
 import { itemStatus } from '../src/stock/status.ts';
 import { rows, sql } from './stock-helpers.ts';
 import { pieces } from './unit-helpers.ts';
+import { webText } from './web-files.ts';
 
 interface Shown { id: number; checkedOutBy?: string; label?: string }
 interface Meaning { kind: string; text?: string; problem?: string | null; question?: boolean; record?: Shown | null; ask?: Shown[] | null }
@@ -21,7 +21,7 @@ const page: Record<string, unknown> = { navigator: { languages: ['en'] }, docume
 page['window'] = page;
 vm.createContext(page);
 for (const name of ['i18n.js', 'location-card.js', 'scan-pieces.js', 'scan-list-core.js'])
-    vm.runInContext(readFileSync(new URL(`../wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+    vm.runInContext(webText(`js/${name}`), page);
 const core = page['scanListCore'] as Core;
 
 class Undo extends Error {}

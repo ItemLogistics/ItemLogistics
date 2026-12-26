@@ -24,5 +24,8 @@ export function moduleScripts(webroot: string): ReadonlyMap<string, string> {
     return scripts;
 }
 
+/** Whether a file is a script of the pages, by its path: such a one lies among the files of the server, but is none of them. */
+export const isBrowserScript = (path: string): boolean => /(?:^|\/)modules\/[^/]+\/js\/|(?:^|\/)server\/browser\//.test(path);
+
 /** The path of a file by its name under the web root, wherever it lies. */
 export const webFile = (webroot: string, scripts: ReadonlyMap<string, string>, name: string): string => scripts.get(name) ?? join(webroot, name);

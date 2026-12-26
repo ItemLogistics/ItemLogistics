@@ -12,10 +12,12 @@ import { errorBody } from '../src/pages/error-page.ts';
 import { notFoundPage } from '../src/pages/not-found.ts';
 import { offlinePage } from '../src/pages/offline.ts';
 import { forgotBody, loginBody, resetBody, setupBody } from '../src/signin/pages/views.ts';
-import { context, texts } from './pages-helpers.ts';
+import { browserScripts, context, texts } from './pages-helpers.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const source = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
+/** The scripts of the pages, wherever they lie */
+const SCRIPTS = [...browserScripts().values()].map((path) => relative(ROOT, path));
 
 test('the mark: inline, skipped by a screen reader, its colours from variables, every size on its grid', () => {
     for (const size of [28, 42, 56, 84, 112] as const) {
@@ -134,7 +136,7 @@ test('contrast: text 4.5, icons and borders 3, in the light and in the dark them
 });
 
 test('every coloured row or head of a table that a page uses has a ground of ours, or it stays light in the dark theme', () => {
-    const used = new Set(['server/src', 'server/wwwroot/js'].flatMap(files).filter((path) => /\.[tj]s$/.test(path))
+    const used = new Set([...files('server/src'), ...SCRIPTS].filter((path) => /\.[tj]s$/.test(path))
         .flatMap((path) => [...source(path).matchAll(/\btable-(primary|secondary|success|info|warning|danger|light|dark|active)\b/g)].map((m) => m[1]!)));
     assert.ok(used.has('light'));
     for (const name of used) {
@@ -218,7 +220,7 @@ function files(folder: string): string[] {
         return READ.has(extname(e.name)) && !e.name.startsWith('swagger-ui') ? [path] : [];
     });
 }
-const SOURCES = ['server/src', 'server/texts', 'server/wwwroot', 'server/api-docs', 'docs'].flatMap(files).concat('README.md', 'server/README.md')
+const SOURCES = [...new Set(['server/src', 'server/texts', 'server/wwwroot', 'server/api-docs', 'docs'].flatMap(files).concat(SCRIPTS, 'README.md', 'server/README.md'))]
     .map((path) => ({ path: relative('.', path), lines: source(path).split('\n') }));
 
 test('the old blue is gone; where a colour is chosen for a category, a tag or a person, it is one of many', () => {

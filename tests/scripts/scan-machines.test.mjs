@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { plain, scanned, several, whole } from './scan-page.mjs';
+import { webText } from './script-page.mjs';
 
 // Each entry: the item (type: 1 reusable; shelf: how many are there; out: who has how many without a serial number, Bea hers with a kit; numbers:
 // the row is not about one piece, but this many pieces with a serial number are there; piece: the row is about one piece
@@ -14,7 +15,7 @@ const page = { console, navigator: { languages: ['en'] }, document: { documentEl
 page.window = page;
 vm.createContext(page);
 for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
-    vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+    vm.runInContext(webText(`js/${name}`), page);
 const core = page.scanListCore, table = JSON.parse(readFileSync(new URL('../fixtures/scan-machines.json', import.meta.url), 'utf8'));
 
 // The holders of the table. Tower and Laptop are in the house, PC and NAS are machines of the client Ada Miller: what is in these stays

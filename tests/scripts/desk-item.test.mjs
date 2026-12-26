@@ -2,10 +2,9 @@
 // stand-in page of desk-page.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { desk, item, place } from './desk-page.mjs';
-import { load, webPath } from './script-page.mjs';
+import { load, webText } from './script-page.mjs';
 
 // A field of its forms with a value, and with the hidden client of a borrower
 const inView = (page, id, value, more = {}) => {
@@ -205,7 +204,7 @@ test('an item that waits goes with the window: closed, the next label or custome
     page.document.addEventListener = (type, f) => ready.push(f);
     page.document.getElementById = id => ({ 'item-typed': line, 'co-notes': field })[id] ?? button;
     Object.assign(page, { _currentItemId: 1, isBooking: () => false });
-    vm.runInContext(readFileSync(webPath('js/item-panel.js'), 'utf8'), page);
+    vm.runInContext(webText('js/item-panel.js'), page);
     const view = vm.runInContext('itemView', page), last = () => { const seen = view.last(); return seen && [seen.id, !!seen.waits]; };
     ready.forEach(f => f());
     heard.forEach(f => f({ target: { id: 'co-notes' } }));

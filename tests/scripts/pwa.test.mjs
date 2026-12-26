@@ -1,10 +1,9 @@
 // Tests for the service worker and pwa.js, run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { webText } from './script-page.mjs';
 
-const source = name => readFileSync(new URL(`../../server/wwwroot/${name}`, import.meta.url), 'utf8');
 
 // The service worker in an empty worker scope. `stored` holds the caches by name, `network` answers fetch.
 function worker(version, { stored = {}, network = () => Promise.resolve({ from: 'network' }) } = {}) {
@@ -33,7 +32,7 @@ function worker(version, { stored = {}, network = () => Promise.resolve({ from: 
     };
     scope.self = scope;
     vm.createContext(scope);
-    vm.runInContext(source('sw.js'), scope);
+    vm.runInContext(webText('sw.js'), scope);
     const run = async (type, event = {}) => {
         let waited = null, answer;
         listeners[type](Object.assign(event, { waitUntil: p => { waited = p; }, respondWith: p => { answer = p; } }));
@@ -157,7 +156,7 @@ function page({ online = true, standalone = false, health = true } = {}) {
     };
     window.window = window;
     vm.createContext(window);
-    vm.runInContext(source('js/pwa.js'), window);
+    vm.runInContext(webText('js/pwa.js'), window);
 
     // The browser: capture on window, the page's own handlers, then the bubbling ones on window. Without
     // preventDefault the form is sent.
@@ -265,7 +264,7 @@ function siteScript({ online = true, network = () => Promise.reject(new TypeErro
         document: { addEventListener() {}, getElementById: () => null, querySelector: () => null } };
     window.window = window;
     vm.createContext(window);
-    vm.runInContext(source('js/site.js'), window);
+    vm.runInContext(webText('js/site.js'), window);
     return { window, calls };
 }
 

@@ -2,22 +2,22 @@
 // over a real connection, every file under the web root with a known type, and what the records do not have: a changed
 // file in Development, links and hidden files, more forms of a range and of the conditions.
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadStaticFiles, namesEtag, serveStatic, STATIC_TYPES } from '../src/front/static.ts';
 import { ask, hostingAnswers, serveSteps } from './front-files.ts';
-import { MODULE_SCRIPTS, webPath } from './pages-helpers.ts';
+import { browserScripts, webBytes } from './pages-helpers.ts';
 
 const WEBROOT = fileURLToPath(new URL('../wwwroot', import.meta.url));
 const none = (): void => assert.fail('no warning expected');
 const files = loadStaticFiles(WEBROOT, none);
 const API_PAGE = '/api/docs';
 
-const onDisk = readdirSync(WEBROOT, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
-    .map((f) => relative(WEBROOT, join(f.parentPath, f.name))).concat([...MODULE_SCRIPTS.keys()]).sort();
+const onDisk = [...new Set(readdirSync(WEBROOT, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
+    .map((f) => relative(WEBROOT, join(f.parentPath, f.name))).concat([...browserScripts().keys()]))].sort();
 
 test('every file under the web root and every script of a module has a known type and is served; only a licence is not', () => {
     const unknown = onDisk.filter((name) => STATIC_TYPES[extname(name)] === undefined);
@@ -25,7 +25,7 @@ test('every file under the web root and every script of a module has a known typ
     assert.deepEqual(files.names, onDisk.filter((name) => !unknown.includes(name)));
     assert.ok(files.names.includes('sw.js') && files.bytes > 1_000_000);
     assert.deepEqual(Object.keys(STATIC_TYPES).filter((type) => !files.names.some((name) => name.endsWith(type))), [], 'a type no file has');
-    for (const name of files.names) assert.deepEqual(Buffer.from(files.get(name)!.bytes), readFileSync(webPath(name)), name);
+    for (const name of files.names) assert.deepEqual(Buffer.from(files.get(name)!.bytes), webBytes(name), name);
 });
 
 test('the recorded cases of the static files', async (t) => {

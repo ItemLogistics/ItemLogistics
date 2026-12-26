@@ -2,7 +2,6 @@
 // of AppSettings as it is read and saved; and POST /api/label-sizes with its roles, its answers in both languages, and
 // the refusal of a save made from an older page.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SERVER } from '../src/audit/who.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
@@ -11,6 +10,7 @@ import {
 } from '../src/modules/labels/sizes.ts';
 import { MAX_BODY } from '../src/modules/labels/routes.ts';
 import { answer, JSON_TYPE, NOW, rows, setting, sql, stepApp, stepDb, type Call } from './step7-helpers.ts';
+import { webText } from './web-files.ts';
 
 const SMALL = { name: 'Small', width: 62, height: 29 }, BOX = { name: 'Box', width: 100, height: 60 };
 const given = (sizes: unknown = [SMALL, BOX], more: Record<string, unknown> = {}) =>
@@ -220,8 +220,8 @@ test('a broken stored value is replaced by a save that names its revision', asyn
 });
 
 test('the smallest and largest side are those of the Barcode Sheet', () => {
-    const script = readFileSync(new URL('../src/modules/labels/js/labels.js', import.meta.url), 'utf8');
+    const script = webText('/js/labels.js');
     assert.ok(script.includes(`const LABEL_MIN = ${MIN_MM}, LABEL_MAX = ${MAX_MM};`));
-    const edit = readFileSync(new URL('../src/modules/labels/js/label-sizes.js', import.meta.url), 'utf8');
+    const edit = webText('/js/label-sizes.js');
     assert.ok(edit.includes(`min: '${MIN_MM}', max: '${MAX_MM}'`));
 });

@@ -11,7 +11,7 @@ import { ASSETS } from '../src/pages/assets.ts';
 import { joinedIn, REPOSITORY, repositoryTexts, usedIn, usedTexts } from './texts-helpers.ts';
 
 const ROOT = REPOSITORY;
-const { node: NODE, scripts: SCRIPTS, used } = usedTexts();
+const { node: NODE, scripts: SCRIPTS, sources, used } = usedTexts();
 
 /** The folder of a module, server/src/modules/<key>, when only files in it use the text; else server/texts. */
 function home(users: readonly string[]): string {
@@ -25,8 +25,10 @@ const translations = LANGUAGES.filter((code) => code !== DEFAULT_LANGUAGE)
 
 test('the texts are read from Node, from the pages\' scripts and from every folder of both', () => {
     assert.ok(NODE.some((f) => f.startsWith('server/src/lib/')) && NODE.some((f) => f.startsWith('server/src/pages/')), 'every folder of server/src');
-    assert.ok(SCRIPTS.some((f) => f.endsWith('/site.js')) && SCRIPTS.some((f) => f.startsWith('server/src/modules/')), 'the shared scripts and those of the modules');
-    assert.deepEqual(SCRIPTS.map((f) => `/js/${basename(f)}`).sort(), ASSETS.filter((a) => a.startsWith('/js/') && a !== '/js/i18n.js').sort(), 'every script but i18n.js');
+    // By the name alone: a source may have another ending than what is served
+    const plain = (file: string): string => basename(file).replace(/\.[jt]s$/, '');
+    assert.ok(SCRIPTS.some((f) => /\/site\.[jt]s$/.test(f)) && SCRIPTS.some((f) => f.startsWith('server/src/modules/')), 'the shared scripts and those of the modules');
+    assert.deepEqual(SCRIPTS.map((f) => plain(f)).sort(), ASSETS.filter((a) => a.startsWith('/js/') && a !== '/js/i18n.js').map(plain).sort(), 'every script but i18n.js');
     const node = [...used.values()].filter(([f]) => f!.startsWith('server/src/')).length;
     assert.ok(node > 500, `${node} texts in Node`);
     assert.ok(translations.length > 0 && translations.every(([, catalog]) => catalog.size > 1000));
@@ -57,7 +59,7 @@ for (const [code, catalog] of translations) {
 }
 
 test('every text is one whole literal: none is joined with + or built from a template', () => {
-    assert.deepEqual([...NODE, ...SCRIPTS].flatMap((file) => joinedIn(readFileSync(join(ROOT, file), 'utf8')).map((found) => `${file}: ${found}`)), []);
+    assert.deepEqual([...sources].flatMap(([file, source]) => joinedIn(source).map((found) => `${file}: ${found}`)), []);
 });
 
 test('where a text belongs', () => {

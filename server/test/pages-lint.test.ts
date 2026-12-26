@@ -16,13 +16,14 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
+import { isBrowserScript } from './web-files.ts';
 
 const SRC = new URL('../src/', import.meta.url).pathname;
 const PAGES = join(SRC, 'pages');
 
 function files(dir: string): string[] {
     return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []);
+        e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []).filter((path) => !isBrowserScript(path));
 }
 const read = (dir: string) => files(dir).map((file) => ({ file: relative(SRC, file), text: readFileSync(file, 'utf8') }));
 const MODULES = join(SRC, 'modules');

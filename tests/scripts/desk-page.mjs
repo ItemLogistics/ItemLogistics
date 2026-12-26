@@ -1,8 +1,8 @@
 // The stand-in page of desk-scan.test.mjs and desk-item.test.mjs, on a clock of the test: the field, the scan window that opens and
 // closes within 300 ms as Bootstrap does it (it does not open while it closes), the view of an item, and a server that answers each
 // code after its own time.
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { webText } from './script-page.mjs';
 
 export const FADE = 300;
 
@@ -124,7 +124,7 @@ export function desk(answers = {}, { mayBook = true, view } = {}) {
     };
     page.window = page;
     vm.createContext(page);
-    vm.runInContext(readFileSync(new URL('../../server/wwwroot/js/desk-scan.js', import.meta.url), 'utf8'), page);
+    vm.runInContext(webText('js/desk-scan.js'), page);
     return page;
 }
 // The label of a location opens the scan window, an item the view of it

@@ -2,7 +2,6 @@
 // updates/notice.ts), and what the page says about how it ended: every code of root in both languages, and none that root does not
 // know. The way through all steps is a browser test, tests/e2e/t-update.sh.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
 import vm from 'node:vm';
 import type { HostState } from '../src/hosting/host-state.ts';
@@ -14,7 +13,7 @@ import type { DashboardSummary } from '../src/modules/dashboard/summary.ts';
 import type { LastRun, Uploads } from '../src/modules/updates/state.ts';
 import { updateNotice } from '../src/modules/updates/notice.ts';
 import { CODES, RESULTS, type Answer } from '../src/update/web-files.ts';
-import { assets, context, texts, webPath } from './pages-helpers.ts';
+import { assets, context, texts, webText } from './pages-helpers.ts';
 import { settingsApp, type Ask } from './settings-helpers.ts';
 import { ALEX, NOW, signinDb } from './signin-helpers.ts';
 import { sql } from './step7-helpers.ts';
@@ -94,7 +93,7 @@ const LAST = { id: 'a'.repeat(32), kind: 'update', state: 'done', result: 'refus
 function words(lang: string): (last: Record<string, unknown>) => Said {
     const page = vm.createContext({ t: texts.translator(lang), fmtUtc: (at: Date | string, format: string) => `${format} ${new Date(at).toISOString()}`, document: { getElementById: () => null } }) as { window?: unknown; updateResult?: (last: unknown, version: string) => Said };
     page.window = page;
-    vm.runInContext(readFileSync(webPath('/js/update-notice.js'), 'utf8'), page as vm.Context);
+    vm.runInContext(webText('/js/update-notice.js'), page as vm.Context);
     return (last) => JSON.parse(JSON.stringify(page.updateResult!({ ...LAST, ...last }, OLD))) as Said;
 }
 
@@ -112,7 +111,7 @@ test('every reason of root has its words in both languages, and there are none f
         seen.set(code, reason);
     }
     assert.equal(new Set(seen.values()).size, CODES.length - AT_SERVER.length + 1, 'a sentence of its own for all but those that say "at the server"');
-    const source = readFileSync(webPath('/js/update-notice.js'), 'utf8');
+    const source = webText('/js/update-notice.js');
     const reasons = source.slice(source.indexOf('function updateReason'), source.indexOf('window.updateResult'));
     assert.deepEqual([...reasons.matchAll(/case '([a-z-]+)'/g)].map((m) => m[1]).sort(), [...CODES].sort());
 });

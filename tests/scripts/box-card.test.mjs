@@ -2,9 +2,9 @@
 // be put into the second, and the locations in one on its card (location-card.js). Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { later, plain } from './scan-page.mjs';
+import { webText } from './script-page.mjs';
 
 // An element with as much of a page as the cards use: markup is a text, and what is put into it are its children
 function element(tag = 'div') {
@@ -27,7 +27,7 @@ function pageWith(...more) {
     page.window = page;
     vm.createContext(page);
     // Without the scripts of "Scan several", as a Viewer has it
-    for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'box-card.js', ...more]) vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+    for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'box-card.js', ...more]) vm.runInContext(webText(`js/${name}`), page);
     return page;
 }
 const page = pageWith(), LOOK = { title: 't', move: 'go', second: 'outline', row: 'row' };

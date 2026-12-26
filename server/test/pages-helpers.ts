@@ -1,20 +1,15 @@
 // Shared by the page kit's tests (#65 step 8): the texts and the scripts of the repository, a context for a role,
 // language and module state, and the contract test's fingerprint (tests/contract/lib/fingerprint.mjs), which the
 // recorded shells of the .NET app's frame were made with.
-import { fileURLToPath } from 'node:url';
 import { DEFAULT_ACCENT } from '../src/accounts/accent.ts';
 import { MODULES, type ModuleMap } from '../src/modules/registry.ts';
 import { loadAssets } from '../src/pages/assets.ts';
-import { moduleScripts, webFile } from '../src/pages/module-scripts.ts';
 import { makeContext, type PageContext, type ShellContext, type ShellUser } from '../src/pages/context.ts';
 import type { Above } from '../src/stock/place-tree.ts';
 import { repositoryTexts } from './texts-helpers.ts';
+import { REPOSITORY_WEBROOT } from './web-files.ts';
 
-export const REPOSITORY_WEBROOT = fileURLToPath(new URL('../wwwroot', import.meta.url));
-/** The scripts in the folders of the modules: js/x.js and the path. */
-export const MODULE_SCRIPTS = moduleScripts(REPOSITORY_WEBROOT);
-/** The path of a file by its address, such as /js/reports.js. */
-export const webPath = (address: string): string => webFile(REPOSITORY_WEBROOT, MODULE_SCRIPTS, address.replace(/^\//, ''));
+export { browserScripts, isBrowserScript, REPOSITORY_WEBROOT, webBytes, webPath, webText } from './web-files.ts';
 export const texts = repositoryTexts();
 export const assets = loadAssets(REPOSITORY_WEBROOT, (msg, fields) => {
     throw new Error(`${msg} ${JSON.stringify(fields)}`);

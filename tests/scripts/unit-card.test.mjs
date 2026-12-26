@@ -2,9 +2,9 @@
 // pieces on it (location-card.js). Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { plain, later } from './scan-page.mjs';
+import { webText } from './script-page.mjs';
 
 const text = markup => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 // An element with as much of the page as the cards use: what is in it is its markup, and a press finds the button by its attributes
@@ -27,7 +27,7 @@ const page = { console, Date, Intl, navigator: { languages: ['en'] }, document: 
 page.window = page;
 vm.createContext(page);
 for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
-    vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+    vm.runInContext(webText(`js/${name}`), page);
 
 const out = (id, checkedOutBy, more = {}) => ({ id, checkedOutBy, quantity: 1, checkedOutAt: `2026-12-${10 + id}T08:00:00Z`, checkedInAt: null, jobNumber: null, ...more });
 const drill = (more = {}) => ({ id: 7, name: 'Drill', itemType: 1, quantity: 5, availableQuantity: 3, location: 'Shelf A', activeCheckouts: [], lostCheckouts: [], serials: { active: 3, withoutNumber: 0, outWithout: 0 }, ...more });

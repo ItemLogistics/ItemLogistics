@@ -2,9 +2,8 @@
 // every card and in every list, escaped, and one that is in none as before. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { ITEM_WINDOW, load, webPath } from './script-page.mjs';
+import { ITEM_WINDOW, load, webText } from './script-page.mjs';
 import { plain, whole } from './scan-page.mjs';
 
 const NAME = 'Box <7>', ONE = ['Shelf A'], THREE = ['Crate', 'Shelf A', 'Room & 1'];
@@ -20,7 +19,7 @@ function cards(...scripts) {
     page.document.createElement = () => first('new');
     Object.assign(page, { t: filled, tn: (n, one, many, ...more) => filled(n === 1 ? one : many, n, ...more), fmtUtc: date => date.slice(0, 10), $: page.document.getElementById, esc: page.escHtml });
     // One function of a script that needs the whole page to load
-    const only = (file, name) => vm.runInContext(readFileSync(webPath(`js/${file}`), 'utf8').match(new RegExp(`^    function ${name}\\([\\s\\S]*?^    }$|^function ${name}\\([\\s\\S]*?^}$`, 'm'))[0], page);
+    const only = (file, name) => vm.runInContext(webText(`js/${file}`).match(new RegExp(`^    function ${name}\\([\\s\\S]*?^    }$|^function ${name}\\([\\s\\S]*?^}$`, 'm'))[0], page);
     const nothing = (...names) => names.forEach(name => { page[name] = () => {}; });
     return { page, only, nothing, el: page.document.getElementById };
 }

@@ -8,7 +8,7 @@ import type { Hono } from 'hono';
 import { createApp, KEY_HEADER } from '../src/app.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { loadTexts, type Texts } from '../src/modules/texts/catalog.ts';
-import { moduleScripts } from '../src/pages/module-scripts.ts';
+import { browserScripts, isBrowserScript, webText } from './web-files.ts';
 
 /** The folder of the repository, with a slash at the end. */
 export const REPOSITORY = fileURLToPath(new URL('../..', import.meta.url));
@@ -59,6 +59,8 @@ export interface UsedTexts {
     readonly node: readonly string[];
     /** The scripts of the pages, those in the folders of the modules too */
     readonly scripts: readonly string[];
+    /** The text of each of them, of a script as it is served */
+    readonly sources: ReadonlyMap<string, string>;
     /** Each text with the files that use it */
     readonly used: ReadonlyMap<string, readonly string[]>;
 }
@@ -69,11 +71,12 @@ export function usedTexts(): UsedTexts {
     if (read !== undefined) return read;
     const files = (dir: string, ending: string): string[] => readdirSync(join(REPOSITORY, dir), { recursive: true, withFileTypes: true })
         .filter((e) => e.isFile() && e.name.endsWith(ending)).map((e) => relative(REPOSITORY, join(e.parentPath, e.name)));
-    const node = files('server/src', '.ts').sort();
-    const modules = [...moduleScripts(join(REPOSITORY, 'server/wwwroot')).values()].map((path) => relative(REPOSITORY, path));
-    const scripts = [...files('server/wwwroot/js', '.js').filter((f) => !/\/(?:bin|obj|lib)\/|\/i18n\.js$/.test(f)), ...modules].sort();
-    const used = new Map<string, string[]>();
-    for (const file of [...node, ...scripts])
-        for (const text of usedIn(readFileSync(join(REPOSITORY, file), 'utf8'))) used.set(text, [...used.get(text) ?? [], file]);
-    return read = { node, scripts, used };
+    const node = files('server/src', '.ts').filter((file) => !isBrowserScript(file)).sort().map((file) => [file, readFileSync(join(REPOSITORY, file), 'utf8')] as const);
+    // Those a page loads: the service worker has no texts. i18n.js is the one that gives t() itself
+    const scripts = [...browserScripts()].filter(([name]) => name.startsWith('js/') && name !== 'js/i18n.js')
+        .map(([name, path]) => [relative(REPOSITORY, path), webText(name)] as const).sort(([a], [b]) => (a < b ? -1 : 1));
+    const sources = new Map([...node, ...scripts]), used = new Map<string, string[]>();
+    for (const [file, source] of sources)
+        for (const text of usedIn(source)) used.set(text, [...used.get(text) ?? [], file]);
+    return read = { node: node.map(([file]) => file), scripts: scripts.map(([file]) => file), sources, used };
 }

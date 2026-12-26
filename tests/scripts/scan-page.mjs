@@ -1,8 +1,7 @@
 // The page of "Scan several" for the script tests: elements, keys, a barcode scanner and a list stand-in (#8). Not a
 // test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs, scan-where-to.test.mjs, scan-install.test.mjs and scan-machine-form.test.mjs.
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { webPath } from './script-page.mjs';
+import { webText } from './script-page.mjs';
 // An element as far as these scripts use it
 export function element(tag = 'div', type = '', attributes = {}) {
     const el = {
@@ -58,7 +57,7 @@ export function load(names, more = {}) {
     page.keydown = keydown;
     vm.createContext(page);
     for (const name of names)
-        vm.runInContext(readFileSync(webPath(`js/${name}`), 'utf8'), page);
+        vm.runInContext(webText(`js/${name}`), page);
     return page;
 }
 

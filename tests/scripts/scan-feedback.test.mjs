@@ -1,8 +1,8 @@
 // The sounds and vibrations of "Scan several" (#8, scan-feedback.js), run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { webText } from './script-page.mjs';
 
 // scan-feedback.js in an empty page
 function load(more = {}) {
@@ -10,7 +10,7 @@ function load(more = {}) {
     page.window = page;
     page.document = { addEventListener() {} };
     vm.createContext(page);
-    vm.runInContext(readFileSync(new URL('../../server/wwwroot/js/scan-feedback.js', import.meta.url), 'utf8'), page);
+    vm.runInContext(webText('js/scan-feedback.js'), page);
     return page;
 }
 // Arrays of the page, comparable with those of the test

@@ -6,12 +6,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { ASSETS } from '../../server/src/pages/assets.ts';
-import { webPath } from './script-page.mjs';
+import { browserScripts, isBrowserScript, webPath, webText } from './script-page.mjs';
 import { blankTsComments } from './stock-writes.mjs';
 
 const SRC = new URL('../../server/src/', import.meta.url);
-const exists = address => existsSync(webPath(address.slice(1)));
-const sources = readdirSync(SRC, { recursive: true }).filter(f => f.endsWith('.ts')).sort()
+const exists = address => existsSync(webPath(address));
+const sources = readdirSync(SRC, { recursive: true }).filter(f => f.endsWith('.ts') && !isBrowserScript(f)).sort()
     .map(file => ({ file, text: blankTsComments(readFileSync(new URL(file, SRC), 'utf8')) }));
 
 const OFFLINE = 'pages/offline.ts';
@@ -54,15 +54,15 @@ test('a script a Settings tab or a module names is a file with its version or a 
 });
 
 test('ASSETS lists every script of wwwroot/js and of the modules, and a page loads each of them', () => {
-    const shared = readdirSync(new URL('../../server/wwwroot/js/', import.meta.url)), ofModules = readdirSync(new URL('modules/', SRC), { recursive: true }).filter(f => /^[^/]+\/js\//.test(f));
-    assert.ok(ofModules.includes('reports/js/reports.js'));
-    const own = [...shared, ...ofModules].filter(f => f.endsWith('.js')).map(f => `/js/${f.split('/').at(-1)}`).sort();
+    const all = browserScripts(), own = [...all.keys()].filter(name => name !== 'sw.js').map(name => `/${name}`).sort();
+    assert.ok(all.has('js/site.js') && isBrowserScript(all.get('js/reports.js')), 'the shared scripts and those of the modules');
     assert.deepEqual([...linked].sort(), own);
     const named = new Set(sources.filter(s => s.file !== 'pages/assets.ts').flatMap(s => [...s.text.matchAll(/'(\/js\/[a-z0-9-]+\.js)'/g)].map(m => m[1])));
     assert.deepEqual(own.filter(path => !named.has(path)), [], 'scripts no page loads');
 });
 
-const lines = path => readFileSync(webPath(path.slice(1)), 'utf8').split('\n').length - 1;
+// Of the source and of what is served
+const lines = path => Math.max(...[readFileSync(webPath(path), 'utf8'), webText(path)].map(text => text.split('\n').length - 1));
 
 test('no script of the pages has more than 500 lines (#49)', () => {
     assert.deepEqual(linked.filter(path => lines(path) > 500).map(path => `${path}: ${lines(path)}`), []);
@@ -73,7 +73,7 @@ test('no script of the pages has more than 500 lines (#49)', () => {
 test('no other script of the same page declares a name of the item window, the scan window or the Terminal', () => {
     const declared = path => {
         const names = [];
-        for (const [, fn, list, own] of readFileSync(webPath(path.slice(1)), 'utf8').matchAll(/^(?:(?:async )?function ([\w$]+)|(?:let|const|var) (.*))|\bwindow\.([\w$]+)\s*=(?!=)/gm))
+        for (const [, fn, list, own] of webText(path).matchAll(/^(?:(?:async )?function ([\w$]+)|(?:let|const|var) (.*))|\bwindow\.([\w$]+)\s*=(?!=)/gm))
             names.push(...(list === undefined ? [fn ?? own] : [...list.matchAll(/(?:^|, )([\w$]+)\s*(?==|;|,)/g)].map(m => m[1])));
         return new Set(names);
     };

@@ -4,11 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { CULTURE_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { terminalAllowed } from '../src/modules/app-manifest/manifest.ts';
 import type { AssetPath } from '../src/pages/assets.ts';
-import { assets, webPath } from './pages-helpers.ts';
+import { assets, webBytes } from './pages-helpers.ts';
 import { contractRecords, forwarded } from './texts-helpers.ts';
 
 // What the front hands on for each identity of the contract test: only a cookie sign-in has roles; the API key and the
@@ -63,7 +62,7 @@ test('an empty roles header is a sign-in without roles; an unknown language is E
 test('id, start address and scope never change; the address of an icon carries its version, so an installed app takes a new icon; every shortcut has an icon and stays in the app', async () => {
     const get = forwarded({ assets });
     const versioned = (path: AssetPath): string => {
-        const version = createHash('sha256').update(readFileSync(webPath(path))).digest('base64url');
+        const version = createHash('sha256').update(webBytes(path)).digest('base64url');
         return `${path}?v=${version}`;
     };
     const icons = [`${versioned('/img/icon-192.png')} 192x192 any`, `${versioned('/img/icon-512.png')} 512x512 any`,
