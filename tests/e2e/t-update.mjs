@@ -62,7 +62,10 @@ async function as(username, options = {}) {
   return p;
 }
 const INFO = '/Settings?tab=info', say = p => p.locator('#update-say'), text = async el => (await el.innerText()).replace(/\s+/g, ' ').trim();
-const says = async (p, want, what) => { await say(p).filter({ hasText: want }).waitFor({ timeout: WAIT_MS }).catch(() => {}); const is = await text(say(p)); return ok(is.includes(want), what, is); };
+// What a tab shows that has no place for a message: another page, or one that is still being loaded
+const instead = p => Promise.race([p.evaluate(() => `${document.readyState}, ${document.body?.innerText.slice(0, 300)}`).catch(e => e.message),
+  new Promise(done => setTimeout(done, 5000, 'the tab does not answer'))]).then(is => `no #update-say at ${p.url()}: ${is}`);
+const says = async (p, want, what) => { await say(p).filter({ hasText: want }).waitFor({ timeout: WAIT_MS }).catch(() => {}); const is = await text(say(p)).catch(() => instead(p)); return ok(is.includes(want), what, is); };
 const shown = p => p.evaluate(() => ['form', 'blocked', 'about', 'sending', 'go'].filter(id => document.getElementById(`update-${id}`)?.checkVisibility()).join());
 const shows = async (p, want, what) => ok(await until(async () => await shown(p) === want), what, await shown(p));
 const choose = (p, { sig, pkg }) => p.setInputFiles('#update-signature', sig).then(async () => {
