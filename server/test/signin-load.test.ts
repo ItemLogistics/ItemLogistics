@@ -26,7 +26,7 @@ function setUp(t: { after(fn: () => void): void }, brakes?: Brakes) {
     const file = signinDb(t);
     const store = createSessionStore(file);
     // the notify context the forgot page sends with; no input of the load test names a user, so nothing is sent
-    const notify = { file, second: 1_000, outbound: 'loopback' as const, now: Date.now, log: () => {} };
+    const notify = { place: file, second: 1_000, outbound: 'loopback' as const, now: Date.now, log: () => {} };
     const app = createApp(KEY, texts, () => {}, {
         assets, db: dbAccess(file), sessions: store, notify,
         signin: {

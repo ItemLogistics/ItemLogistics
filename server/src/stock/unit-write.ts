@@ -1,7 +1,7 @@
 // What is written about the numbered pieces of the items (#10): their own shelves, the record a piece belongs to, and its
 // end; and what a booking of one piece is refused for. Entering and removing the numbers is in unit-edit.ts. Foreign keys are
 // off on Node's connections (db/sqlite.ts), so what the database would do with a location that goes is done here.
-import { get, int, run } from '../db/sqlite.ts';
+import { get, int, run } from '../db/db.ts';
 import { Refused, type StockChange } from './change.ts';
 import { isMarked } from './check-places.ts';
 import { RECORD_COLUMNS, recordRow, type RecordRow } from './dto.ts';

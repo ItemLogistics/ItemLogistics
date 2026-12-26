@@ -15,7 +15,7 @@
 //
 // An older release, or a hand, can leave a file that cannot be put together so. Then a piece can be on every record it did not come
 // back from since, wherever the others are, so it is asked for. Only a piece that came back since the last of them began is there.
-import { all, int, type Db } from '../db/sqlite.ts';
+import { all, int, type Db } from '../db/db.ts';
 import { flag, intOrNull, textOrNull } from './dto.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { int32 } from './items.ts';

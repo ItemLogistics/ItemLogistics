@@ -5,7 +5,7 @@
 //
 // On a provider-hosted site the read leaves out the entries of the first admin, so the newest n are n; entries without a
 // user stay. However many of them come one after the other, a page looks at no more than SPAN entries.
-import { int, type Db, type Row } from '../db/sqlite.ts';
+import { int, type Db, type Row } from '../db/db.ts';
 import { efBound, type DayRange } from '../lib/zone.ts';
 import { int32 } from '../stock/items.ts';
 import { turn } from '../lib/event-loop.ts';

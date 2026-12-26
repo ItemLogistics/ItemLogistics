@@ -2,7 +2,7 @@
 // written off and keeps its number, or its parts would be in nothing; and no machine gets into itself. Installing is in
 // move-install.ts.
 import { Refused, type StockChange } from './change.ts';
-import type { Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 import type { MachineRef, RecordRow } from './dto.ts';
 import { itemById, type StockItem } from './item-row.ts';
 import { countsIn, machineOf, machinesAround, unsaidTop } from './machines.ts';

@@ -1,7 +1,7 @@
 // The modules of the app (#65 step 8) in the order of the Settings page, each from its manifest (modules/<key>/module.ts, the
 // public API's in public-api/), and whether a module is on. The frame of every page tells its scripts which are on
 // (window.modules) and shows a few fields only when one is.
-import type { Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 import { setting } from '../lib/settings.ts';
 import { audit } from './audit/module.ts';
 import { cost } from './cost/module.ts';

@@ -13,7 +13,7 @@
 import type { Context, Hono } from 'hono';
 import { accentNamed, saveAccent } from '../accounts/accent.ts';
 import { whoOf } from '../audit/who.ts';
-import { get, int, run, type Db } from '../db/sqlite.ts';
+import { get, int, run, type Db } from '../db/db.ts';
 import { empty } from '../lib/answers.ts';
 import { queryValues } from '../lib/aspnet-query.ts';
 import { refused, SIGNED_IN } from '../lib/guard.ts';

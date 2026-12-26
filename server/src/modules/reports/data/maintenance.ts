@@ -1,6 +1,6 @@
 // Reports > Maintenance Due (#65 step 9) as ReportService built it: every item with a schedule or out for maintenance;
 // overdue ones first, then those that are out, then by the next day.
-import { all, type Db } from '../../../db/sqlite.ts';
+import { all, type Db } from '../../../db/db.ts';
 import { ascending, descending, sortBy } from '../../../lib/collate.ts';
 import { addDays } from '../../../lib/zone.ts';
 import { idColumn } from '../../../stock/checkouts.ts';

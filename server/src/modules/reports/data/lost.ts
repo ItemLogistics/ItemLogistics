@@ -1,7 +1,7 @@
 // Reports > Lost Items (#65 step 9) as ReportService built it: what is lost, the last one first by the time it was
 // marked (else checked out); or what was written off in a period of whole days in the site's time zone, the last one
 // first. A part that was in a machine (#11) names it, and while it is lost the client who has that now.
-import type { Db } from '../../../db/sqlite.ts';
+import type { Db } from '../../../db/db.ts';
 import { descending } from '../../../lib/collate.ts';
 import { inTurns, sortInTurns } from '../../../lib/event-loop.ts';
 import { dayRange, efTicks } from '../../../lib/zone.ts';

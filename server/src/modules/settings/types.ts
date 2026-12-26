@@ -1,7 +1,7 @@
 // What the parts of the Settings page (#65 step 11) are made of: a tab gives the markup of its place on the page, a handler
 // answers one ?handler= of it. index.ts reads the request and calls them, tabs.ts and handlers.ts list them.
 import type { Context } from 'hono';
-import type { Db } from '../../db/sqlite.ts';
+import type { Db } from '../../db/db.ts';
 import type { HostState } from '../../hosting/host-state.ts';
 import type { AppInfo } from '../../lib/app-info.ts';
 import type { TimeZones } from '../../lib/time-zones.ts';

@@ -14,7 +14,7 @@
 // has none of these headers, and its failure is an empty 500. Before its first byte it is in the audit history (sendFile).
 import type { Context, Hono } from 'hono';
 import { exported, type AuditEvent } from '../../audit/events.ts';
-import type { Db } from '../../db/sqlite.ts';
+import type { Db } from '../../db/db.ts';
 import { empty } from '../../lib/answers.ts';
 import { csvDownload } from '../../lib/csv.ts';
 import type { DbAccess } from '../../lib/db-access.ts';

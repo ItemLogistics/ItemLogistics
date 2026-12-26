@@ -1,7 +1,7 @@
 // Who made a change, and from where, as an entry of the audit history says it (#236). Every write of the app names it
 // (lib/db-access.ts write), so a new route that does not say who changes the data does not compile.
 import type { Context } from 'hono';
-import type { Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 import { SITE_HEADER, user } from '../visitor.ts';
 
 export const ORIGINS = ['page', 'terminal', 'api', 'cli', 'server'] as const;

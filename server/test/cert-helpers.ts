@@ -26,11 +26,12 @@ export const HOST = {
 };
 const mainTs = fileURLToPath(new URL('../src/main.ts', import.meta.url));
 
-/** The table as EF Core created it for AppSetting. There is no other one, so makeDatabase switches the audit history off. */
+/** The table as EF Core created it for AppSetting. There is no other one but the values of the audit history, so makeDatabase switches that off. */
 export const APP_SETTINGS_DDL = [
     'CREATE TABLE "AppSettings" ("Id" INTEGER NOT NULL CONSTRAINT "PK_AppSettings" PRIMARY KEY AUTOINCREMENT, '
         + '"Key" TEXT NOT NULL, "Value" TEXT NULL, "UpdatedAt" TEXT NOT NULL)',
     'CREATE UNIQUE INDEX "IX_AppSettings_Key" ON "AppSettings" ("Key")',
+    'CREATE TABLE "AuditValues" ("EntryId" INTEGER NOT NULL PRIMARY KEY, "Data" TEXT NOT NULL)',
 ];
 
 export function makeDatabase(path: string, settings: Record<string, string | null> = {}): void {

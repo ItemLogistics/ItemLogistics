@@ -13,7 +13,7 @@
 import type { Hono } from 'hono';
 import { isHosted } from '../../activity/recent.ts';
 import { whoOf } from '../../audit/who.ts';
-import { get, int, type Db } from '../../db/sqlite.ts';
+import { get, int, type Db } from '../../db/db.ts';
 import { apiDate, empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
@@ -79,7 +79,7 @@ export function registerAuditRoutes(app: Hono, db: DbAccess | null, texts: Texts
         checking = true;
         try {
             const values = await checkNow(db!, whoOf(c), log, c.req.raw.signal);
-            return ok(c, db!.read((d) => ({ sound: isSound(values), lines: checkLines(d, said, values), checkedAt: new Date().toISOString(), facts: { ...factsOf(d, db!.file, said.lang) } })));
+            return ok(c, db!.read((d) => ({ sound: isSound(values), lines: checkLines(d, said, values), checkedAt: new Date().toISOString(), facts: { ...factsOf(d, db!.place, said.lang) } })));
         } finally {
             checking = false;
         }

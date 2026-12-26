@@ -2,7 +2,7 @@
 // what it sends, and the save. What the settings mean is in notify/mail-options.ts, their keys are in
 // modules/email/module.ts. No answer names the address of a user:
 // the card only learns how many people of a role have one.
-import { all, get, int, run, type Db } from '../../db/sqlite.ts';
+import { all, get, int, run, type Db } from '../../db/db.ts';
 import { MAIL_TARGET, readTargets } from '../../db/notify-queue.ts';
 import { setValue } from '../../lib/settings.ts';
 import { email } from './module.ts';

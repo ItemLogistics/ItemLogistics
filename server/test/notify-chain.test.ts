@@ -95,7 +95,7 @@ test('at the installed pace (a tick each second) 20 rows to one webhook are all 
     for (let i = 0; i < 20; i++) notify(file, 'event', 'item.checkout', { item: { id: i } }, Date.now());
     const begun = performance.now();
     const at: number[] = [];
-    const sender = createSender({ file, second: SECOND, outbound: 'loopback', now: Date.now, log: () => {} }, { tick: true });
+    const sender = createSender({ place: file, second: SECOND, outbound: 'loopback', now: Date.now, log: () => {} }, { tick: true });
     t.after(() => sender.stop());
     for (let seen = 0; seen < 20 && performance.now() - begun < 10_000; await pause(2)) for (; seen < r.got.length; seen++) at.push(performance.now() - begun);
     await sender.idle();

@@ -38,7 +38,7 @@ function setUp(t: Test, options: { db?: boolean; ready?: boolean } = {}) {
     person(file, 7, 2, 'broken.secret');
     const lines: LogLine[] = [], answers: string[] = [], time = clock(NOW);
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
-    const notify: NotifyContext = { file, second: SECOND, outbound: 'loopback', now: time.now, log };
+    const notify: NotifyContext = { place: file, second: SECOND, outbound: 'loopback', now: time.now, log };
     const sessions = createSessionStore(file, { now: time.now });
     const app = createApp(KEY, repositoryTexts(), log, options.db === false ? {} : { notify, sessions, db: dbAccess(file), now: time.now });
     const call = async (method: string, path: string, o: { body?: unknown; roles?: string; lang?: string; cookie?: string | undefined; key?: string } = {}) => {

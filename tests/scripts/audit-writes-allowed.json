@@ -7,9 +7,17 @@
         "part": "copy",
         "reason": "Checks the backup it has just made before a migration: a file of its own, which nothing uses yet."
     },
+    "server/src/db/db.ts": {
+        "part": "opener",
+        "reason": "The function itself that begins a write in either database; whoever calls it is looked at."
+    },
     "server/src/db/migrator.ts": {
         "part": "migration",
         "reason": "Brings the shape of the database up to date before the server serves, or a backup before it is restored; nobody changes anything there, and the tables of the history may not be there yet."
+    },
+    "server/src/db/open.ts": {
+        "part": "opener",
+        "reason": "The function itself that opens the database, whichever it is; whoever calls it is looked at."
     },
     "server/src/db/search-index.ts": {
         "part": "restore",
@@ -22,7 +30,7 @@
     },
     "server/src/db/sqlite.ts": {
         "part": "opener",
-        "reason": "The functions themselves that open the file and begin a write; whoever calls them is looked at."
+        "reason": "The function itself that opens a SQLite file; whoever calls it is looked at."
     },
     "server/src/https-cli.ts": {
         "part": "recorded",

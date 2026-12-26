@@ -23,7 +23,7 @@ import { createHash } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { recordEvent } from '../../audit/events.ts';
 import { whoOf } from '../../audit/who.ts';
-import { efDate, get, int, run, type Db } from '../../db/sqlite.ts';
+import { efDate, get, int, run, type Db } from '../../db/db.ts';
 import { empty } from '../../lib/answers.ts';
 import { setting } from '../../lib/settings.ts';
 import { isOn } from '../../modules/registry.ts';
@@ -60,10 +60,10 @@ interface Account {
     readonly IsActive: number;
 }
 
-// UserRepository.GetByUsernameAsync, else GetByEmailAsync: exact (SQLite compares text bytewise), the first row
+// UserRepository.GetByUsernameAsync, else GetByEmailAsync: exact (text is compared bytewise), the first account
 const account = (d: Db, text: string): Account | undefined =>
     (get(d, 'SELECT Id, Username, Email, IsActive FROM Users WHERE Username = ? LIMIT 1', text)
-        ?? get(d, 'SELECT Id, Username, Email, IsActive FROM Users WHERE Email = ? LIMIT 1', text)) as Account | undefined;
+        ?? get(d, 'SELECT Id, Username, Email, IsActive FROM Users WHERE Email = ? ORDER BY Id LIMIT 1', text)) as Account | undefined;
 
 const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 

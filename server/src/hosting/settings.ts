@@ -1,6 +1,8 @@
 // The settings of HTTPS in AppSettings (#65 step 12). The front reads HTTPS
 // once at the start, and never behind a proxy, which has the certificate itself.
-import { openDb, type Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
+import { openDb } from '../db/open.ts';
+import type { At } from '../db/place.ts';
 import { tryParseInt } from '../lib/dotnet-number.ts';
 import { setting } from '../lib/settings.ts';
 import { errorText } from '../log.ts';
@@ -38,10 +40,10 @@ export function httpsSettings(db: Db): HttpsSettings {
     };
 }
 
-/** The HTTPS settings of the database file for the start; when they cannot be read, one warning and HTTPS is off. */
-export function loadHttpsSettings(file: string, log: Log): HttpsSettings {
+/** The HTTPS settings of the database for the start; when they cannot be read, one warning and HTTPS is off. */
+export function loadHttpsSettings(at: At, log: Log): HttpsSettings {
     try {
-        const db = openDb(file, { readOnly: true, timeoutMs: 2_000 });
+        const db = openDb(at, { readOnly: true, timeoutMs: 2_000 });
         try {
             return httpsSettings(db);
         } finally {

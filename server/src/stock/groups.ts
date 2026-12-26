@@ -13,7 +13,7 @@
 // something is on the shelf.
 //
 // What was lost from one check place or out of one machine is one group in the same way, apart from what is still there.
-import { all, int, type Db } from '../db/sqlite.ts';
+import { all, int, type Db } from '../db/db.ts';
 import type { StockChange } from './change.ts';
 import { marksOf, type Mark } from './check-places.ts';
 import { flag, RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';

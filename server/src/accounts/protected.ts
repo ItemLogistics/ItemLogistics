@@ -1,6 +1,6 @@
 // Whether an admin may change the protected settings, and which these are; one rule for every place that asks.
 import { firstAdmin, isHosted } from '../activity/recent.ts';
-import type { Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 import { email } from '../modules/email/module.ts';
 import { PUBLIC_BASE_URL_KEY } from '../signin/reset-mail.ts';
 

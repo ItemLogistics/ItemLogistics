@@ -2,7 +2,7 @@
 // scan window and the Terminal, and every piece of an item for its window. Where a piece is and who has it comes from its
 // record alone (units.ts), and for a piece in a machine (#11) from where that machine is (machine-status.ts). Only a reusable
 // item has pieces here; those an older release left on another item are left out.
-import { all, int, type Db } from '../db/sqlite.ts';
+import { all, int, type Db } from '../db/db.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { marksOf, type Mark } from './check-places.ts';
 import { RECORD_COLUMNS, recordJson, recordRow, type RecordRow, type RecordUnit } from './dto.ts';

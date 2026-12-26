@@ -9,7 +9,8 @@
 // Exit codes: 0 no fault, 1 a fault, the noted entry is missing, or the file could not be checked (then only stderr says something), 2 wrong use.
 import { existsSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute } from 'node:path';
-import { int, openDb, run, scalar, type Db } from '../db/sqlite.ts';
+import { hasTable, int, readTogether, scalar, type Db } from '../db/db.ts';
+import { openDb } from '../db/open.ts';
 import { errorText } from '../log.ts';
 import type { Head } from './chain.ts';
 import { checkHistory, type HistoryCheck } from './check.ts';
@@ -69,8 +70,8 @@ export async function auditCommand(args: readonly string[], io: CliIo = processI
         const beside = noteBeside(file, io);
         db = openDb(file, { readOnly: true, untrusted: true });
         // One transaction, so that all reads see one state of the file; the server goes on writing meanwhile
-        run(db, 'BEGIN');
-        if (scalar(db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name IN ('AuditEntries', 'AuditValues', 'AuditCuts')") !== 3) {
+        readTogether(db);
+        if (!['AuditEntries', 'AuditValues', 'AuditCuts'].every((table) => hasTable(db!, table))) {
             io.err('audit: the database has no audit history, it is from an older version\n');
             return 1;
         }

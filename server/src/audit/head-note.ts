@@ -14,7 +14,8 @@
 // Whoever can write to the folder can also change the note, and everybody who controls the server can. For that the log has
 // the last entry too, at the start and once a day (audit-head): the journal can be sent to another computer.
 import { basename } from 'node:path';
-import { get, int, run, scalar, type Db } from '../db/sqlite.ts';
+import { get, int, readTogether, run, scalar, type Db } from '../db/db.ts';
+import { fileOf } from '../db/place.ts';
 import { readRepaired, REPAIRED_KEY } from '../db/audit-guard.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { errorText } from '../log.ts';
@@ -32,7 +33,7 @@ export const GAP = N('Entries up to {0} were expected, the last one here is {1}.
 
 /** The hash of the first entry the history ever had; null when that entry is gone and no cut names it. */
 const startOf = (db: Db): string | null => (scalar(db, `SELECT coalesce(
-    (SELECT StartHash FROM AuditCuts ORDER BY LastId DESC LIMIT 1), (SELECT Hash FROM AuditEntries WHERE Id = 1))`) ?? null) as string | null;
+    (SELECT StartHash FROM AuditCuts ORDER BY LastId DESC, Id DESC LIMIT 1), (SELECT Hash FROM AuditEntries WHERE Id = 1))`) ?? null) as string | null;
 
 /** Whether the noted entry is in the history, also as one that a restore took over: TakenFrom has the numbers and hashes it had before. */
 const hasNoted = (db: Db, { id, hash }: Head): boolean =>
@@ -153,12 +154,12 @@ export class HeadKeeper {
         this.on = this.access.read(switchedOn);
         let note: HeadNote | null;
         try {
-            note = readNote(this.access.file);
+            note = readNote(fileOf(this.access.place));
         } catch (error) {
             this.failed(error);
             return { note: null, state: 'broken', leave: !this.on };
         }
-        if (note === null || !isOfAnother(this.access.file, note)) return { note, state: note === null ? 'missing' : 'fits', leave: false };
+        if (note === null || !isOfAnother(fileOf(this.access.place), note)) return { note, state: note === null ? 'missing' : 'fits', leave: false };
         this.warnOnce('the note of the last entry of the audit history is about another database file in this folder, so the end of this one is not watched',
             { note: 'other-file', file: note.file });
         return { note: null, state: 'other', leave: true };
@@ -211,13 +212,13 @@ export class HeadKeeper {
     /** there: the note that this one replaces */
     private save(there: HeadNote | null): void {
         const now = this.access.read((db) => {
-            run(db, 'BEGIN');
+            readTogether(db);
             const row = get(db, 'SELECT Id, Hash, At FROM AuditEntries ORDER BY Id DESC LIMIT 1');
             return row === undefined ? null : { startHash: startOf(db), id: Number(row['Id']), hash: String(row['Hash']), at: String(row['At']) };
         });
         // An empty history leaves the note: it is the only trace of the one that was there
         if (now === null) return;
-        if (there === null || there.file !== basename(this.access.file) || there.id !== now.id || there.hash !== now.hash || there.backupSet !== undefined) saveNote(this.access.file, now);
+        if (there === null || there.file !== basename(fileOf(this.access.place)) || there.id !== now.id || there.hash !== now.hash || there.backupSet !== undefined) saveNote(fileOf(this.access.place), now);
         this.said.clear();
     }
 }

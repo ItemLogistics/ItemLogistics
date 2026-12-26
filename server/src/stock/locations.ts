@@ -7,7 +7,7 @@
 // A location can be a check place (#9): no item has its usual place there, and it stays while something is in check at it.
 // A location can be inside another one (#23), as a box on a shelf, but never in a circle and never in a check place. Moving it
 // writes its row and one line of the log, no item; what a deleted location held is in none then (place-tree.ts reads it).
-import { all, get, int, run, type Db } from '../db/sqlite.ts';
+import { all, get, int, run, type Db } from '../db/db.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../lib/collate.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';

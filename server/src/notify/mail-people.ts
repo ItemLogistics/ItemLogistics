@@ -1,7 +1,7 @@
 // Who gets the mails about events and the summary (#13): the active accounts whose role is ticked in email.roles and
 // that have one usable address. Read each time on the caller's connection, as settings.ts reads its rows: when mails
 // are planned, and again before one is sent, so a suspended account or a role no longer ticked counts at once.
-import { all, int, type Db } from '../db/sqlite.ts';
+import { all, int, type Db } from '../db/db.ts';
 import { email } from '../modules/email/module.ts';
 import { read } from '../modules/manifest.ts';
 import { ROLES } from '../signin/rules.ts';

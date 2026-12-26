@@ -3,6 +3,7 @@
 // page takes is in reports-audit-speed.test.ts. Who may open it is in pages-reports.test.ts, that it shows no secret in audit-secrets.test.ts.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { asSqlite } from '../src/db/sqlite.ts';
 import type { Addition } from '../src/audit/chain.ts';
 import { SERVER_REQUEST } from '../src/audit/setting-values.ts';
 import { SERVER } from '../src/audit/who.ts';
@@ -354,7 +355,7 @@ test('what the recorder writes is what the report reads: a change through the re
     const seed = reportDb(t);
     seed.run("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.enabled', 'true', '2026-01-01')");
     const id = seed.add('InventoryItems', reusable('Drill', { Quantity: 5 }));
-    await dbAccess(seed.file).write(ALEX, (db) => db.exec(`UPDATE InventoryItems SET Quantity = 8 WHERE Id = ${id}`));
+    await dbAccess(seed.file).write(ALEX, (db) => asSqlite(db).exec(`UPDATE InventoryItems SET Quantity = 8 WHERE Id = ${id}`));
     const { rows: [row] } = await report(seed) as { rows: readonly ShownEntry[] };
     assert.deepEqual([row!.user, row!.origin, row!.action, row!.thing, row!.changes], ['alex', 'Page', 'Updated', { kind: 'Item', name: 'Drill', href: `/Inventory?open=${id}` }, ['Quantity: 5 → 8']]);
 });

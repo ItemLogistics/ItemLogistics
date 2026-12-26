@@ -10,7 +10,7 @@
 // it, and the log warns each day, or the deletion would take away the trace of the change. After a step comes a pause as long as the
 // step, in which bookings go on: the first cut of a long history has hundreds of steps.
 import { setTimeout as sleep } from 'node:timers/promises';
-import { efDate, get, insert, int, run, type Db } from '../db/sqlite.ts';
+import { efDate, get, insert, int, run, type Db } from '../db/db.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { errorText } from '../log.ts';
 import { audit } from '../modules/audit/module.ts';

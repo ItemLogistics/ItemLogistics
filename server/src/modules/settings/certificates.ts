@@ -5,7 +5,7 @@
 // fingerprint is that of the file the server gives out (hosting/ca-file.ts).
 import type { X509Certificate } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { CA_FILE, caAddress, certNames, fromLocalCa } from '../../hosting/ca-file.ts';
 import { commonName } from '../../hosting/certificate.ts';
 import { shortDate } from '../../pages/dates.ts';
@@ -123,7 +123,7 @@ function devicesSheet(v: View, ca: X509Certificate, served: X509Certificate): Ht
  */
 function makeOne(v: View): Html | '' {
     const { t } = v.ctx.texts;
-    if (!hasUpdater(updatesFor(v)) || existsSync(join(dirname(v.deps.db!.file), CA_FILE))) return '';
+    if (!hasUpdater(updatesFor(v)) || existsSync(join(v.deps.db!.dataDir, CA_FILE))) return '';
     return html`
             <p class="il-set-say mt-3 mb-1">${t('The server can issue its certificate itself, with a certificate authority of its own. At the server:')}</p>${joined(['init', 'issue', 'use'].map((command) => html`
             <code class="il-upd-cmd">sudo itemlogistics-cert ${command}</code>`))}

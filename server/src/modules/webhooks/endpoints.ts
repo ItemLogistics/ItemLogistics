@@ -16,7 +16,7 @@
 import type { Context, Hono } from 'hono';
 import { whoOf } from '../../audit/who.ts';
 import { dropTarget, targetUp } from '../../db/notify-queue.ts';
-import { all, efDate, insert, int, type Db } from '../../db/sqlite.ts';
+import { all, efDate, insert, int, type Db } from '../../db/db.ts';
 import { apiDate, empty, ok, routeInt } from '../../lib/answers.ts';
 import { dbAccess } from '../../lib/db-access.ts';
 import { bindBody } from '../../lib/json-body.ts';
@@ -33,8 +33,8 @@ const WEBHOOK_INPUT = { url: 'string?', events: 'string?', secret: 'string?' } a
 
 export function registerEndpointRoutes(app: Hono, ctx: NotifyContext | null, texts: Texts, log: Log): void {
     // A create or delete waits up to 12 s for the write lock (lib/db-access.ts), then it answers 503
-    const read = <T>(body: (db: Db) => T): T => dbAccess(ctx!.file).read(body);
-    const write = <T>(c: Context, body: (db: Db) => T): Promise<T> => dbAccess(ctx!.file).write(whoOf(c), body);
+    const read = <T>(body: (db: Db) => T): T => dbAccess(ctx!.place).read(body);
+    const write = <T>(c: Context, body: (db: Db) => T): Promise<T> => dbAccess(ctx!.place).write(whoOf(c), body);
     const refused = (c: Context): Response | null =>
         ctx === null ? empty(c, 503) : (roles(c)?.includes('Admin') ?? false) ? null : empty(c, 403);
 

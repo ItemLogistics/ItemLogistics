@@ -7,7 +7,9 @@
 // Also reported: an item with more numbered pieces (#10) than its quantity, as a release that works by count can leave it;
 // and a checkout that names two machines (#11), or is open in one that is gone, as a release before the machines can leave it.
 // Only reusable items have these counters. A NULL, as in a row that was converted from a consumable, counts as 0.
-import { all, openDb, type Db } from '../db/sqlite.ts';
+import { all, type Db } from '../db/db.ts';
+import { openDb } from '../db/open.ts';
+import type { At } from '../db/place.ts';
 import { errorText } from '../log.ts';
 import type { Log } from '../signin/store.ts';
 import { REUSABLE } from './items.ts';
@@ -53,9 +55,9 @@ export const counterDifferences = (db: Db): string[] => [...all(db, SUMS).flatMa
 }), ...wrongLinks(db)];
 
 /** Writes one warning per difference. An error in it is a warning too, as a report must not keep the server from starting. */
-export function reportCounters(file: string, log: Log): void {
+export function reportCounters(at: At, log: Log): void {
     try {
-        const db = openDb(file, { readOnly: true });
+        const db = openDb(at, { readOnly: true });
         try {
             for (const difference of counterDifferences(db)) log('warn', `Stock counter does not match the records. ${difference}`, { event: 'stock-counter' });
         } finally {

@@ -1,6 +1,6 @@
 // The cards of Reports > Barcode Sheet (#65 step 9): one for each item with an SKU, for each location, or for each piece
 // with a serial number (#10).
-import { all, type Db } from '../../../db/sqlite.ts';
+import { all, type Db } from '../../../db/db.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../../../lib/collate.ts';
 import { isBlank } from '../../../lib/dotnet-case.ts';
 import { sortInTurns } from '../../../lib/event-loop.ts';

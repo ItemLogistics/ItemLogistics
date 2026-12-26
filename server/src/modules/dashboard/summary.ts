@@ -9,7 +9,7 @@
 // has a date by it, low stock by Name; then by Id. All members of a kit that is out are one row with the name of the kit: it
 // comes back as a whole, also when all of them were consumables or are back already. Of each list at most LIMIT rows are read out, and its count says how many there are.
 // An item whose row is gone has the name "Unknown"; a client is named with FirstName, and LastName unless it is blank.
-import { all, type Db, type Row } from '../../db/sqlite.ts';
+import { all, type Db, type Row } from '../../db/db.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import { moment } from '../../lib/ef-date.ts';

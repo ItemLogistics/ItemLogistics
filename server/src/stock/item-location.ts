@@ -1,6 +1,6 @@
 // The usual place of an item (#65 steps 10c and 10i), with the rules of the .NET app's InventoryService and LocationService:
 // an item or its category may need one, a name typed in another case means the location that is there, a new name makes one.
-import { all, get, int, run } from '../db/sqlite.ts';
+import { all, get, int, run } from '../db/db.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
 import { isCheckPlace } from './check-places.ts';

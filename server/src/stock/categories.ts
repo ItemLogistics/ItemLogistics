@@ -1,6 +1,6 @@
 // The categories themselves (#65 step 11, Settings > Categories), with the rules of the .NET app's CategoryService and
 // NumberTemplateService.SetCategoryTemplateAsync. A change is saved whole or not at all, the number template included.
-import { all, get, int, run } from '../db/sqlite.ts';
+import { all, get, int, run } from '../db/db.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
 import { flag, intOrNull, textOrNull } from './dto.ts';

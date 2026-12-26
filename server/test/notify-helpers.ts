@@ -153,7 +153,7 @@ export function harness(t: { after(fn: () => void): void }, file: string, option
     const time = clock();
     const lines: LogLine[] = [];
     const ctx: NotifyContext = {
-        file, second: options.second ?? SECOND, outbound: 'loopback', now: time.now,
+        place: file, second: options.second ?? SECOND, outbound: 'loopback', now: time.now,
         log: (level, msg, fields = {}) => void lines.push({ level, msg, ...fields }),
     };
     const sender = createSender(ctx, { tick: false });

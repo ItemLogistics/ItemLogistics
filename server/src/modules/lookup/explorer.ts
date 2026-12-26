@@ -8,7 +8,7 @@
 // The items' link columns are the only stock-table columns Node writes here (tests/scripts/stock-writes-node-allowed.json).
 import type { Json } from '../../lib/dotnet-json.ts';
 import { apiDate } from '../../lib/answers.ts';
-import { all, efDate, get, int, run, type Db, type Row } from '../../db/sqlite.ts';
+import { all, efDate, get, int, run, type Db, type Row } from '../../db/db.ts';
 import { CacheLog, deleteCache, MISS_DAYS, writeCache } from './cache.ts';
 import type { Product } from './sources.ts';
 

@@ -8,7 +8,7 @@
 // While the module maintenance is off they answer 404 without a body, before the body is read (lib/module-guard.ts).
 // modules/stock/booking.ts has the rest.
 import type { Hono } from 'hono';
-import { run } from '../../db/sqlite.ts';
+import { readTogether, run } from '../../db/db.ts';
 import { empty, ok, routeInt } from '../../lib/answers.ts';
 import { parseDateInput } from '../../lib/date-input.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -37,7 +37,7 @@ export function registerMaintenanceRoutes(app: Hono, db: DbAccess | null, texts:
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
         return ok(c, db!.read((d) => {
-            run(d, 'BEGIN');
+            readTogether(d);
             try {
                 return maintenanceStatus(d, id, now());
             } finally {

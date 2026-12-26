@@ -8,7 +8,7 @@
 //   or an account, it does not count.
 // - The entries of one transaction have numbers one after the other, all from Batch on. Of more than FOLD of them (an import, a
 //   category that was deleted) the page shows one row, and the walk goes on behind them.
-import { get, int, type Db, type Row } from '../../db/sqlite.ts';
+import { get, int, type Db, type Row } from '../../db/db.ts';
 import { turn } from '../../lib/event-loop.ts';
 import { efBound, type DayRange } from '../../lib/zone.ts';
 import { ORIGINS, type Origin } from '../../audit/who.ts';

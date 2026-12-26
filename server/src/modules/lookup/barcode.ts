@@ -17,7 +17,7 @@ import type { DbAccess } from '../../lib/db-access.ts';
 import { WRITE_DEADLINE_MS } from '../../lib/db-access.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import type { Lookups } from '../../lib/outbound/get.ts';
-import { all, efDate, insert, type Db, type Row } from '../../db/sqlite.ts';
+import { all, efDate, insert, type Db, type Row } from '../../db/db.ts';
 import { CacheLog, MISS_DAYS, readCache, writeCache, type CacheEntry } from './cache.ts';
 import { ask, asks, BARCODE_SERVICES, connectionFailed, type Asked, type BarcodeService, type Product } from './sources.ts';
 import { serviceOn } from './switches.ts';

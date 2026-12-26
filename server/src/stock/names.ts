@@ -1,7 +1,7 @@
 // The names an item is saved with (#65 step 10i): its tags and its category, with the rules of the .NET app's TagRepository
 // and CategoryService. A name typed in another case means the one that is there; both sides are compared here, as SQLite
 // ignores the case only for A to Z.
-import { all, insert, int, run, type Db } from '../db/sqlite.ts';
+import { all, insert, int, run, type Db } from '../db/db.ts';
 import { isColor } from '../lib/color.ts';
 import { isBlank, toLowerNet, trimNet, upperOrdinal } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';

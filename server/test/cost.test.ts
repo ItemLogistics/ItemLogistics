@@ -3,7 +3,7 @@
 // that is not there (#65 decision 31), and the valuation with System.Decimal's digits; the roles the front hands on.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import type { DbAccess } from '../src/lib/db-access.ts';
 import { costOf, Valuation, type Cost, type Item } from '../src/modules/cost/valuation.ts';
 import { parseDecimal } from '../src/lib/decimal.ts';

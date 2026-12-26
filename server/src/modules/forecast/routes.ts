@@ -11,7 +11,7 @@
 // it, and the run-out date at 9999-12-31T23:59:59.999Z (and at 0001-01-01 for a negative quantity far enough down).
 // Kit-return restocks are still not subtracted (as before).
 import type { Hono } from 'hono';
-import { all, efDate, type Db } from '../../db/sqlite.ts';
+import { all, efDate, type Db } from '../../db/db.ts';
 import { ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { dotnetDouble } from '../../lib/dotnet-number.ts';

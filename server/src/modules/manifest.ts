@@ -6,7 +6,7 @@
 // Not in here: the routes of a module (routes/table.ts has the module of each), and rows of tables of its own (webhook
 // endpoints, API keys, number templates, vendors). Neither this file nor a manifest imports Hono or code of a page, as the
 // contract test loads the registry without node_modules.
-import type { Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 import { tryParseInt } from '../lib/dotnet-number.ts';
 import { setting as stored } from '../lib/settings.ts';
 import type { AssetPath } from '../pages/assets.ts';

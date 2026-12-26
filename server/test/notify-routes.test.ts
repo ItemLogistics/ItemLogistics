@@ -17,7 +17,7 @@ const JSON_TYPE = 'application/json; charset=utf-8';
 function app(t: { after(fn: () => void): void }, file: string | null) {
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
-    const ctx: NotifyContext | null = file === null ? null : { file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
+    const ctx: NotifyContext | null = file === null ? null : { place: file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
     const hono = createApp(KEY, repositoryTexts(), log, { notify: ctx, db: file === null ? null : dbAccess(file) });
     const call = (path: string, options: { roles?: string; culture?: string; body?: string; key?: string | null } = {}) => {
         const headers: Record<string, string> = { 'X-Internal-Roles': options.roles ?? 'Admin', 'X-Internal-Culture': options.culture ?? 'en' };

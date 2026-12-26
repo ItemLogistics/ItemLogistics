@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { SERVER, type Who } from '../src/audit/who.ts';
 import type { Json } from '../src/lib/dotnet-json.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
-import type { Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { bookStock, type StockChange } from '../src/stock/change.ts';
 import { CONSUMABLE, KIT, REUSABLE } from '../src/stock/items.ts';
 import { addItem, NOW, rows, sql } from './step7-helpers.ts';
@@ -76,7 +76,7 @@ export function stock(t: { after(fn: () => void): void }) {
 }
 
 /** The connection, and the text of every statement prepared on it from here on. */
-export function watched(db: Db): { db: Db; statements: string[] } {
+export function watched<D extends Db>(db: D): { db: D; statements: string[] } {
     const statements: string[] = [];
     const proxy = new Proxy(db, {
         get(target, name) {

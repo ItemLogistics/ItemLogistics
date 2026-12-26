@@ -1,6 +1,6 @@
 // The rows of AppSettings, read and written as the .NET app's SettingsService and ModuleSwitch did (#65 steps 6 and 7):
 // on the caller's connection, each time, so a change of the Settings page counts at once and Node caches nothing.
-import { efDate, get, run, type Db } from '../db/sqlite.ts';
+import { efDate, get, run, type Db } from '../db/db.ts';
 
 /** AppSettings.Value of a key: undefined without the row, null for a row whose value is NULL. */
 export function setting(db: Db, key: string): string | null | undefined {

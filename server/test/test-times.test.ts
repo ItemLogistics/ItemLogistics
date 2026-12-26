@@ -79,7 +79,7 @@ test('the sender claims for the limit and a minute of its pace, and a slow answe
     addEndpoint(file, `${base}/hook`);
     notify(file, 'event', 'item.checkout', { item: { id: 1 } });
     // One second is 1 ms: without the limit the send would end after 10 ms
-    const sender = createSender({ file, second: 1, limitMs: 60_000, outbound: 'loopback', now: () => NOW, log: () => {} }, { tick: false });
+    const sender = createSender({ place: file, second: 1, limitMs: 60_000, outbound: 'loopback', now: () => NOW, log: () => {} }, { tick: false });
     t.after(() => sender.stop());
     sender.tick();
     await until(() => got() === 1, 60_000);

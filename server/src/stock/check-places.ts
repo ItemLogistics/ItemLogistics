@@ -1,7 +1,7 @@
 // The check places (#9, read only): locations where returned items wait until they are released. A row in CheckPlaces makes a
 // location one. A checkout record with a row in CheckRecords is in check: a check place holds the pieces instead of a person, so
 // they count as out and are not available. The rules of the bookings are in check.ts, and which records belong together in groups.ts.
-import { all, get, int, type Db } from '../db/sqlite.ts';
+import { all, get, int, type Db } from '../db/db.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { intOrNull, textOrNull } from './dto.ts';
 import { int32 } from './items.ts';

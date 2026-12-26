@@ -1,6 +1,6 @@
 // The rows of the clients (#65 step 10f), written only in a stock change, as a client belongs to checkouts and its number is
 // given away like an item's. What may be written is checked before (modules/clients/store.ts).
-import { get, insert, int, run } from '../db/sqlite.ts';
+import { get, insert, int, run } from '../db/db.ts';
 import { Refused, type StockChange } from './change.ts';
 import { refuseFilled } from './install.ts';
 import { filledWith, machinesOfClient } from './machines.ts';

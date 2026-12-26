@@ -20,7 +20,7 @@
 import { recordEvent } from '../../audit/events.ts';
 import { SERVER } from '../../audit/who.ts';
 import { errorText } from '../../log.ts';
-import { all, efDate, get, int, run, type Db } from '../../db/sqlite.ts';
+import { all, efDate, get, int, run, type Db } from '../../db/db.ts';
 import { CLEANUP_TIMES, type CleanUpTimes, type Log } from '../../signin/store.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import type { Service } from '../../lib/outbound/get.ts';

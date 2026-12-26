@@ -11,7 +11,7 @@
 // next tick. The heads of targets that are full, down or paused are not read at all, so the cost of such a claim does
 // not grow with the targets that wait for a later retry, nor with the mails that wait for the mail server (one target).
 import { dueRow, targetKey, type Delivery, type Window } from '../db/notify-queue.ts';
-import type { Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 
 /** Ended targets kept at most; the oldest are let go first, which keeps their order before the others. */
 const TURNS_KEPT = 10_000;

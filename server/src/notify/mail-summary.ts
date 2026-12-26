@@ -5,7 +5,7 @@
 // a clock change never moves or doubles it. NodeState mail.summary-day holds the mode and the date of the last slot
 // handled ("daily 2026-12-22"), or "off": a slot is due when its date is later than that one, so a server that was down
 // at 07:00 sends it later, and one that was down for a week sends one.
-import type { Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 import { expiryDue, maintenanceDue, type DatedItem } from '../stock/due.ts';
 import { allItems, Availability, byNameThenId, isLowStock, kitMembers } from '../stock/items.ts';
 import type { SummaryMode } from './mail-options.ts';

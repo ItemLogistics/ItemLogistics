@@ -26,7 +26,7 @@ function setUp(t: { after(fn: () => void): void }, options: { db?: boolean; seco
     setting(file, 'module.email.enabled', 'true');
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
-    const notify: NotifyContext = { file, second: options.second ?? SECOND, outbound: 'loopback', now: () => NOW, log };
+    const notify: NotifyContext = { place: file, second: options.second ?? SECOND, outbound: 'loopback', now: () => NOW, log };
     const sessions = createSessionStore(file, { now: () => NOW });
     const app = createApp(KEY, repositoryTexts(), log, options.db === false ? {} : { notify, sessions, db: dbAccess(file), now: () => NOW });
     const call = (method: string, path: string, o: { body?: unknown; roles?: string; lang?: string; cookie?: string; key?: string } = {}) => {

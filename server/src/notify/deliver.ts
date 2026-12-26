@@ -7,7 +7,7 @@
 //     then the send itself and what its answer means (rules.ts).
 // Secrets are read here, at each send, and kept only for that send.
 import type { Delivery, NotificationRow, Plan } from '../db/notify-queue.ts';
-import type { Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 import { mailFingerprint, mailOutcome, mailReady, sendMail, type Message } from './adapters/mail/index.ts';
 import { NTFY_TARGET, ntfyFingerprint, ntfyName, ntfyPost } from './adapters/ntfy.ts';
 import { webhookName, webhookPost } from './adapters/webhook.ts';

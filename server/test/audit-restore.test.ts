@@ -8,7 +8,7 @@ import { append, SHORTENED } from '../src/audit/chain.ts';
 import { historyBytes } from '../src/audit/size.ts';
 import { SERVER, type Who } from '../src/audit/who.ts';
 import { databaseBytes } from '../src/db/backup.ts';
-import { openDb, withImmediate, type Db } from '../src/db/sqlite.ts';
+import { asSqlite, openDb, withImmediate, type Db } from '../src/db/sqlite.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { saveWho } from '../src/restore/who-file.ts';
 import { actions, check, hashes, lines, NO_HISTORY, on, OTHER_SERVER, recording, said, sound, SWITCH } from './audit-restore-helpers.ts';
@@ -144,7 +144,7 @@ test('both went on since the backup: what only the data in use has comes behind,
     const s = await recording(t);
     const upload = s.backup();
     await on(upload).rename(s.screws, 'There');
-    await dbAccess(s.live).write(ALEX, (db) => void db.exec("UPDATE InventoryItems SET Name = 'Here'; INSERT INTO Tags (Name) VALUES ('red')"));
+    await dbAccess(s.live).write(ALEX, (db) => void asSqlite(db).exec("UPDATE InventoryItems SET Name = 'Here'; INSERT INTO Tags (Name) VALUES ('red')"));
     await s.rename(s.screws, 'And here');
     const [its, own] = [lines(upload), lines(s.live)];
     assert.equal(await s.restore(upload), null);

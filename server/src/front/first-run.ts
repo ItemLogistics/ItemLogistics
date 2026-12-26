@@ -2,7 +2,7 @@
 // the token were checked. The setup itself, the files its page loads, the two app
 // manifests, the offline page (the service worker keeps it), the certificate for the devices (hosting/ca-routes.ts) and
 // /health are left alone.
-import { scalar } from '../db/sqlite.ts';
+import { scalar } from '../db/db.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { equalsIgnoreCase } from '../lib/dotnet-case.ts';
 import { closed, type Step } from './pipeline.ts';

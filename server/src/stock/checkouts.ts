@@ -1,7 +1,7 @@
 // The checkout records for the reports (#65 step 9, read only), in the orders CheckoutRepository read them in, and what
 // a record stands for: out, in check (#9, check-places.ts), installed in a machine (#11, machines.ts), returned, lost or written off. Records of the same time keep the order of their Ids; no
 // tie-break is added. Every read but a single client's goes in pages by Id, with the event loop free between them.
-import { all, int, type Db, type Row } from '../db/sqlite.ts';
+import { all, int, type Db, type Row } from '../db/db.ts';
 import { descending } from '../lib/collate.ts';
 import { sortInTurns } from '../lib/event-loop.ts';
 import { efBound, efTicks, type DayRange } from '../lib/zone.ts';

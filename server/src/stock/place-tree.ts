@@ -1,7 +1,7 @@
 // Where the locations are (#23, read only): a location can be inside another one, as a box on a shelf (Locations.ParentId).
 // What may be put where is in locations.ts. The file can have been changed by hand or by an older release, so a location that is
 // gone counts as none, and a circle ends at the first location seen twice.
-import { all, get, int, type Db } from '../db/sqlite.ts';
+import { all, get, int, type Db } from '../db/db.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import type { Place } from './item-location.ts';
 import { byCulture } from './item-row.ts';

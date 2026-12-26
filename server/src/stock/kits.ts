@@ -1,6 +1,6 @@
 // The kits for the reports (#65 step 9, read only): the members a kit lacks for one more kit, the kits that came back
 // with their consumables not counted yet, and the checkouts of kits a report names.
-import { all, type Db } from '../db/sqlite.ts';
+import { all, type Db } from '../db/db.ts';
 import { cultureCompare, descending, sortBy } from '../lib/collate.ts';
 import { idColumn, textColumn } from './checkouts.ts';
 import { int32, pagedRows, type KitMember, type ReportItem, type ReportItems } from './items.ts';

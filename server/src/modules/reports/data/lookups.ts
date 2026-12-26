@@ -1,5 +1,5 @@
 // The names the report lists look up by Id (#65 step 9): the items and the clients; and the client of a checkout.
-import { all, type Db } from '../../../db/sqlite.ts';
+import { all, type Db } from '../../../db/db.ts';
 import { isInside, standing, textColumn, type CheckoutRecord } from '../../../stock/checkouts.ts';
 import { int32, pagedRows } from '../../../stock/items.ts';
 import type { Where } from '../../../stock/machines.ts';

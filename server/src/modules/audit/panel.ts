@@ -9,7 +9,7 @@ import { checkLines, factsOf, isSound, lastCheck } from './check-now.ts';
 export function auditPanel(v: View): Html {
     const { t } = v.ctx.texts, access = v.deps.db!;
     // On a connection of its own: a read that finds the history damaged would end that of the page with an error
-    const { facts: { first, last, entries, size }, checked } = access.read((db) => ({ facts: factsOf(db, access.file, v.ctx.lang), checked: lastCheck(db, access.file) }));
+    const { facts: { first, last, entries, size }, checked } = access.read((db) => ({ facts: factsOf(db, access.place, v.ctx.lang), checked: lastCheck(db, access.place) }));
     const sound = checked !== null && isSound(checked.values);
     return sheet(t('Check the history'), html`
             <dl class="il-kv">

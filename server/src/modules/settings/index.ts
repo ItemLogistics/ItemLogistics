@@ -15,7 +15,8 @@
 // The page reads in one read transaction, only what its tab shows, and is rendered after it (pages/html.ts renderParts).
 import type { Context, Hono } from 'hono';
 import { whoOf } from '../../audit/who.ts';
-import { openDb, type Db } from '../../db/sqlite.ts';
+import type { Db } from '../../db/db.ts';
+import { openDb } from '../../db/open.ts';
 import type { HostState } from '../../hosting/host-state.ts';
 import { empty } from '../../lib/answers.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
@@ -144,7 +145,7 @@ export async function answer(c: Context, deps: SettingsDeps, access: DbAccess, v
     const request: Request = {
         c, visitor, form, t, tn: deps.texts.plural(lang), deps: { ...deps, db: tracked },
         get db() {
-            return db ??= openDb(access.file, { readOnly: true, timeoutMs: READ_TIMEOUT_MS });
+            return db ??= openDb(access.place, { readOnly: true, timeoutMs: READ_TIMEOUT_MS });
         },
         write: (body) => tracked.write(whoOf(c), body, bookingTime(c)),
         saved: () => void (saved = true),

@@ -2,6 +2,7 @@
 // time, what a Manager never gets to see, and the entries of the people who are gone.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { asSqlite } from '../src/db/sqlite.ts';
 import type { Addition } from '../src/audit/chain.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { itemHistory } from '../src/modules/audit/routes.ts';
@@ -111,7 +112,7 @@ test('the entry to go on behind is gone, or its number is now that of something 
 
 test('a loan that gets its piece later, and a piece with another number since, change nothing in what an older entry says', async (t) => {
     const { seed, read } = site(t), db = dbAccess(seed.file);
-    const change = (sql: string): Promise<void> => db.write(ALEX, (d) => d.exec(sql));
+    const change = (sql: string): Promise<void> => db.write(ALEX, (d) => asSqlite(d).exec(sql));
     for (const [Id, SerialNumber] of [[1, 'X-1'], [2, 'Y-2']] as const) seed.add('ItemUnits', { Id, InventoryItemId: 1, SerialNumber, SerialKey: SerialNumber, CreatedAt: '2026-01-01 00:00:00' });
     seed.add('CheckoutRecords', { Id: 5, InventoryItemId: 1, CheckedOutBy: 'Sam', Quantity: 2, CheckedOutAt: '2026-01-02 10:00:00', IsLost: 0 });
     await change('UPDATE CheckoutRecords SET Quantity = 1 WHERE Id = 5');

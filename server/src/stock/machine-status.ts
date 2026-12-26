@@ -1,7 +1,7 @@
 // What the reads and the answers of the bookings say about parts in machines (#11, read only): the machine of a record and where
 // it is (installed), what is in a machine (inside), and the machines of a client. There is nothing of it in an answer while
 // nothing is installed. A machine has asks when parts that go into it now need the answer whether they stay or come back.
-import type { Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import type { RecordRow } from './dto.ts';
 import {

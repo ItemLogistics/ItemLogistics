@@ -5,7 +5,7 @@
 // KitCheckoutId) and uses the consumable ones up (StockMovements), and notes in KitConsumableAllocations what went out,
 // so that the rest can come back. The records of the members can also be booked one by one (stock/records.ts); one that is
 // closed already is left alone here.
-import { all, get, insert, int, run, type Row } from '../../db/sqlite.ts';
+import { all, get, insert, int, run, type Row } from '../../db/db.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { findBorrower, jobNumber, jobSuffix, type Borrower } from '../../stock/borrower.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';

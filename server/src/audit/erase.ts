@@ -7,7 +7,7 @@
 //    values of an entry go only when there is such a later one, and the check (check.ts) reads it the same way.
 // 2. its entry Deleted, which entries.ts has made without any other value of the row
 // 3. the values of all entries before this transaction go. Those of Deleted stay for good, as nothing about it comes after.
-import { all, get, int, run, type Db } from '../db/sqlite.ts';
+import { all, get, int, run, type Db } from '../db/db.ts';
 import { append, ERASED, type Addition } from './chain.ts';
 import type { Change } from './changeset.ts';
 import { TABLES, type Recorded, type Thing } from './tables.ts';

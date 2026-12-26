@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { historyEntries, FROM_THE_NEWEST, NO_FILTER, WALK, walkSql } from '../src/modules/audit/read.ts';
-import type { Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import type { HistoryQuery, HistoryReport } from '../src/modules/audit/report.ts';
 import { about, add, ALEX, MINUTE, page, read, report, T0, within } from './audit-report-helpers.ts';
 import { reportDb, reusable, rounds, type Seed } from './report-helpers.ts';

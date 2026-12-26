@@ -12,7 +12,7 @@
 // A rule that says no throws Refused (stock/change.ts) with the text in the visitor's language; nothing is written then.
 // Foreign keys are off (db/sqlite.ts), so deleteUser removes by hand what belongs to the account.
 import { firstAdmin, isHosted } from '../activity/recent.ts';
-import { all, efDate, get, insert, int, run, scalar, type Db } from '../db/sqlite.ts';
+import { all, efDate, get, insert, int, run, scalar, type Db } from '../db/db.ts';
 import { deleteSetting } from '../lib/settings.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { mailOffKey } from '../notify/mail-options.ts';

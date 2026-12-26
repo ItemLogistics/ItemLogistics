@@ -6,7 +6,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { SERVER } from '../src/audit/who.ts';
-import { get, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
+import { asSqlite, get } from '../src/db/sqlite.ts';
 import { setValue, setting as stored } from '../src/lib/settings.ts';
 import { done, failed, flag, jsonAnswer, number, SETTINGS_PATH, signInAgain, textOrNull } from '../src/modules/settings/answer.ts';
 import { MAX_BACKUP_BYTES } from '../src/modules/settings/database.ts';
@@ -159,7 +160,7 @@ test('the connection of a handler only reads, and is closed after its answer, al
     }));
     assert.equal((await ask('?handler=Try', { form: {} })).status, 302);
     assert.equal((await ask('?handler=Try', { form: { fail: '1' } })).status, 500);
-    assert.deepEqual(seenDbs.map((db) => db.isOpen), [false, false]);
+    assert.deepEqual(seenDbs.map((db) => asSqlite(db).isOpen), [false, false]);
     assert.equal(rows(file, 'SELECT Id FROM Users').length, 3);
 });
 

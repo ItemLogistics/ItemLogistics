@@ -10,7 +10,7 @@
 // machine ends that way, as nobody knows where it is. The file can have been changed by hand or by an older release: a machine
 // that is gone, or has no number any more, counts as none, its parts then have only the text in CheckedOutBy, and a circle ends
 // at the first machine seen twice.
-import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
+import { all, get, int, type Db, type Row } from '../db/db.ts';
 import { efTicks } from '../lib/zone.ts';
 import { displayName } from '../modules/dashboard/summary.ts';
 import { machines } from '../modules/machines/module.ts';

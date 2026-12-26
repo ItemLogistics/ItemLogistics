@@ -18,7 +18,7 @@
 // Those of a module are not there while it is off: 404 without a body, whatever was asked (lib/module-guard.ts). All but the
 // last are for any signed-in visitor. Each answer is read in one transaction, so its parts fit together.
 import type { Context, Hono } from 'hono';
-import { run, type Db } from '../../db/sqlite.ts';
+import { readTogether, run, type Db } from '../../db/db.ts';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import { queryValue } from '../../lib/aspnet-query.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -61,7 +61,7 @@ export function numberKind(text: string): number | null {
 export function registerStockReadRoutes(app: Hono, db: DbAccess | null, texts: Texts): void {
     // One read transaction: a booking between two reads would give a status whose counts and records do not match
     const read = <T>(body: (d: Db) => T): T => db!.read((d) => {
-        run(d, 'BEGIN');
+        readTogether(d);
         try {
             return body(d);
         } finally {

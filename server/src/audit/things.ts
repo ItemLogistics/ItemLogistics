@@ -3,7 +3,7 @@
 // looked up, first among the rows the transaction added or deleted, then in the database. It must be asked inside the
 // transaction: the names it reads may be gone later.
 import { isBehindIndex } from '../db/search-names.ts';
-import { get, ident, int, type Db } from '../db/sqlite.ts';
+import { get, ident, int, type Db } from '../db/db.ts';
 import type { Change, Value } from './changeset.ts';
 import { TABLES, type Recorded, type Thing } from './tables.ts';
 
@@ -36,13 +36,16 @@ const names = (table: string): readonly string[] => {
 };
 const POSITIONS = new Map(Object.keys(TABLES).map((table) => [table, new Map(names(table).map((name, i) => [name, i]))]));
 
+/** The columns this release knows of a table, in their order; none of one that is left out, undefined for one that is not in the list. */
+export const columnsKnown = (table: string): readonly string[] | undefined => (Object.hasOwn(TABLES, table) ? names(table) : undefined);
+
 /** The table of each thing itself, not of what belongs to it. */
 export const OWN_TABLE = new Map(Object.entries(TABLES).flatMap(([table, listed]) =>
     ('columns' in listed && listed.owner === 'Id' ? [[listed.thing as string, table] as const] : [])));
 
 /**
  * What the list says of the table of a change; null when it is left out. A table that is not in the list, or has other columns,
- * throws: its values would be read by the wrong names, and a secret could be stored.
+ * throws: its values would be read by the wrong names, and a secret could be stored. Those of a later release are put right before (newer.ts).
  */
 export function recordedAs({ table, old, new: added }: Change): Recorded | null {
     if (isBehindIndex(table)) return null;
@@ -88,13 +91,14 @@ export class Rows {
 
     /** A column of the row with this key; undefined when there is no such row, neither deleted now nor in the database. */
     #column(table: string, key: Value, column: string): Value {
-        if (key === undefined || key === null) return undefined;
+        // No key of ours is made of bytes
+        if (key === undefined || key === null || key instanceof Uint8Array) return undefined;
         const whole = this.#whole.get(`${table} ${String(key)}`);
         if (whole !== undefined) return standing(whole, column);
         const asked = `${table} ${column} ${String(key)}`;
         if (!this.#read.has(asked)) {
             // As text: node:sqlite throws for a number beyond 2^53
-            const row = get(this.#db, `SELECT CAST(${ident(column)} AS TEXT) AS "Value" FROM ${ident(table)} WHERE ${ident(keyOf(table)[0]!)} = ?`,
+            const row = get(this.#db, `SELECT CAST(${ident(column)} AS TEXT) AS "Value" FROM ${ident(table)} WHERE ${ident(keyOf(table)[0]!)} = ? -- any order`,
                 typeof key === 'number' && Number.isSafeInteger(key) ? int(key) : key);
             this.#read.set(asked, row === undefined ? undefined : row['Value'] as string | null);
         }

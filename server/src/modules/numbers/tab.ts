@@ -1,7 +1,7 @@
 // The tab "Number Templates" of the Settings page (#65 step 11; _NumberTemplates.cshtml before), while the module "numbers" is
 // on: the list, the windows that add and edit a template, and their handlers. The rules are in number-templates.ts,
 // the script is js/settings-numbers.ts.
-import { all, type Db } from '../../db/sqlite.ts';
+import { all, type Db } from '../../db/db.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import { tryParseEnum } from '../../lib/dotnet-enum.ts';
 import type { PageContext } from '../../pages/context.ts';

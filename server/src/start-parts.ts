@@ -2,11 +2,11 @@
 // sign-ins, the database access, the online lookups, the notification sender and the plan of the mails. openParts opens
 // them and starts the clean-ups, first of all that of a restore that was stopped (restore/settle.ts); begin starts what
 // sends by itself, and stop ends that first when the server stops.
-import { existsSync } from 'node:fs';
 import { scheduleCut } from './audit/cut.ts';
 import { HeadKeeper } from './audit/head-note.ts';
 import { lookForUpdate } from './audit/updated.ts';
 import { SERVER } from './audit/who.ts';
+import { isThere, placeAt, type At } from './db/place.ts';
 import { stepDbAccess, type DbAccess } from './lib/db-access.ts';
 import { createLookups, type Lookups } from './lib/outbound/get.ts';
 import type { Outbound } from './lib/outbound/http.ts';
@@ -22,8 +22,10 @@ import { SignInFailures } from './signin/failures.ts';
 import { CLEANUP_TIMES, openSessionStore, scheduleCleanUp, type CleanUpTimes, type Log, type SessionStore } from './signin/store.ts';
 
 export interface PartsOptions {
-    /** The database file; without it, or without its tables, the parts are null and their routes answer 503 */
-    readonly db: string | undefined;
+    /** The database; without it, or without its tables, the parts are null and their routes answer 503 */
+    readonly db: At | undefined;
+    /** The data folder; left out: that of the SQLite file */
+    readonly dataDir?: string;
     /** The version of the server, for the audit history */
     readonly version: string;
     readonly env: Record<string, string | undefined>;
@@ -50,19 +52,21 @@ export interface Parts {
     ended(): void;
 }
 
-export function openParts({ db: file, version, env, texts, log, cleanUp, notify: times, lookups }: PartsOptions): Parts {
-    if (file !== undefined && existsSync(file)) {
-        settleSafetyCopy(file, log);
-        clearTransfers(file, log);
+export function openParts({ db: at, dataDir, version, env, texts, log, cleanUp, notify: times, lookups }: PartsOptions): Parts {
+    const place = at === undefined ? undefined : placeAt(at);
+    // What a restore in the app left behind: there is none with PostgreSQL
+    if (place?.kind === 'sqlite' && isThere(place)) {
+        settleSafetyCopy(place.file, log);
+        clearTransfers(place.file, log);
     }
-    const sessions = openSessionStore(file, log);
+    const sessions = openSessionStore(place, log);
     if (sessions !== null) scheduleCleanUp(sessions, log, cleanUp);
     // The proxy variables as HttpClient read them (lib/outbound/proxy.ts), for every hop of the notifications (lib/outbound/http.ts)
     useProxy(env, log);
-    const notify = sessions === null ? null : openNotify(file, log, times);
+    const notify = sessions === null ? null : openNotify(place, log, times);
     // The database and the online lookups of the routes of #65 step 7: no database (the routes answer 503) without the
     // session store, that is without a file or without its tables.
-    const db = stepDbAccess(file, sessions, version);
+    const db = stepDbAccess(place, sessions, version, dataDir);
     const outbound = createLookups({ log, outbound: times.outbound, second: lookups?.second });
     // The saved lookups (modules/lookup/cache.ts): expired rows and the limits, every hour, beside the session clean-up
     if (db !== null) schedulePrune(db, log, cleanUp ?? CLEANUP_TIMES);

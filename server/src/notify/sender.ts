@@ -18,12 +18,13 @@
 // with nothing to do (no rows, or rows that wait for their time or for a target that is down or paused) only reads and
 // takes no write lock. Retention runs on the clean-up timer of the sign-ins (first after a minute, then hourly), in
 // runs of at most 20 batches. Log lines: server/README.md, "Notifications".
-import { existsSync } from 'node:fs';
 import {
     claim, crashed, dropDue, dropRow, dueRow, dueRows, fanOut, finish, glance, hasQueue, liveTargets, newKey, openCount, readTargets,
     targetKey, webhookStatus, writeTargets, type Delivery, type TargetState, type Window,
 } from '../db/notify-queue.ts';
-import { efDate, openDb, walNormal, withImmediate, type Db } from '../db/sqlite.ts';
+import { efDate, walNormal, withImmediate, type Db } from '../db/db.ts';
+import { openDb } from '../db/open.ts';
+import { isThere, placeAt, type At } from '../db/place.ts';
 import { errorText } from '../log.ts';
 import { CLEANUP_TIMES, isBusy, type CleanUpTimes, type Log } from '../signin/store.ts';
 import { planner, resolve, send, type Resolved } from './deliver.ts';
@@ -36,9 +37,9 @@ import {
     since, TARGET_RETRY_S, targetRetryMs, type Channel,
 } from './rules.ts';
 
-/** What the sender, the test routes and the mail routes share: the database file, the clock and the outbound rule. */
+/** What the sender, the test routes and the mail routes share: the database, the clock and the outbound rule. */
 export interface NotifyContext {
-    readonly file: string;
+    readonly place: At;
     readonly second: number;
     /** How long one send may take (config.ts notifyLimit, tests only); without it the seconds of rules.ts */
     readonly limitMs?: number | undefined;
@@ -47,15 +48,13 @@ export interface NotifyContext {
     readonly log: Log;
 }
 
-/**
- * The context of the database file, or null without a file or without the queue: then the
- * sender does not run and the routes answer 503. The reason is logged by the session store already, or here once.
- */
-export function openNotify(file: string | undefined, log: Log, options: { second: number; limitMs?: number | undefined; outbound: Outbound; now?: () => number }): NotifyContext | null {
-    if (file === undefined || !existsSync(file)) return null;
+/** The context of the database, or null without a file or without the queue: then the sender does not run and the routes
+ * answer 503. The reason is logged by the session store already, or here once. */
+export function openNotify(at: At | undefined, log: Log, options: { second: number; limitMs?: number | undefined; outbound: Outbound; now?: () => number }): NotifyContext | null {
+    if (at === undefined || !isThere(placeAt(at))) return null;
     let db: Db | undefined;
     try {
-        db = openDb(file, { timeoutMs: 2_000 });
+        db = openDb(at, { timeoutMs: 2_000 });
         if (!hasQueue(db)) {
             log('error', 'the database has no notification tables: nothing is sent', { event: 'notify-unavailable' });
             return null;
@@ -66,7 +65,7 @@ export function openNotify(file: string | undefined, log: Log, options: { second
     } finally {
         db?.close();
     }
-    return { file, log, second: options.second, limitMs: options.limitMs, outbound: options.outbound, now: options.now ?? Date.now };
+    return { place: at, log, second: options.second, limitMs: options.limitMs, outbound: options.outbound, now: options.now ?? Date.now };
 }
 
 /** One try for the write lock (the busy timeout of the sender's connections); the tries of one tick, at most LOCK_WAIT_MS. */
@@ -96,7 +95,7 @@ export interface Sender {
 }
 
 export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp?: CleanUpTimes } = { tick: true }): Sender {
-    const { file, log, second } = ctx;
+    const { place, log, second } = ctx;
     // The targets (keys as targetKey) with a send in flight, one each; and those whose send timed out a moment ago.
     // Both count against IN_FLIGHT.
     const inFlight = new Map<string, Promise<void>>();
@@ -126,7 +125,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
     // with what followed it, and sent again with the same Key. The tick (it fans out, the Keys) and stop() keep FULL.
     let wal: boolean | undefined;
     const using = <T>(body: (db: Db) => T, timeoutMs = LOCK_TRY_MS, flush = true): T => {
-        const db = openDb(file, { timeoutMs });
+        const db = openDb(place, { timeoutMs });
         try {
             if (!flush) wal = walNormal(db, wal);
             return body(db);
@@ -439,7 +438,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
         tick: () => void attempt(true),
         cleanUp: () => {
             try {
-                return cleanUpRun(file, ctx.now(), log, totals);
+                return cleanUpRun(place, ctx.now(), log, totals);
             } catch (error) {
                 totals.more = false;
                 throw error;

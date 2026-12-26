@@ -8,10 +8,9 @@
 // a line of the activity log. When every admin is suspended, it is the oldest one, which is reactivated first, or the password would
 // not help. The answer is {"username": ...}, then with "reactivated": true. No turn or no lock in time: 503, nothing written.
 // The texts are English: the script shows them.
-import { dirname } from 'node:path';
 import type { Hono } from 'hono';
 import { CLI } from '../audit/who.ts';
-import { get, int, type Db } from '../db/sqlite.ts';
+import { get, int, type Db } from '../db/db.ts';
 import { empty, ok } from '../lib/answers.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { bookingTime } from '../lib/guard.ts';
@@ -46,7 +45,7 @@ export function resetAdmin(db: Db, hash: string, now: Date): ResetAdmin | null {
 export function registerLocalReset(app: Hono, db: DbAccess | null, { turns, hash }: Pick<SignInParts, 'turns' | 'hash'>, log: Log, now: () => number): void {
     app.post(RESET_ADMIN_PATH, async (c) => {
         if (db === null) return empty(c, 503);
-        if (!localKeyFits(requestShell(c).client, c.req.header(LOCAL_KEY_HEADER), dirname(db.file))) return empty(c, 403);
+        if (!localKeyFits(requestShell(c).client, c.req.header(LOCAL_KEY_HEADER), db.dataDir)) return empty(c, 403);
         const body = await readBody(c, { newPassword: 'string' }, FORM_LIMIT);
         if (body === 413 || body === 415) return empty(c, body);
         const password = body === 400 ? null : body.newPassword;

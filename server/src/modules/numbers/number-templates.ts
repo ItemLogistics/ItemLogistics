@@ -1,7 +1,7 @@
 // The number templates themselves (#65 step 11, Settings > Number Templates), with the rules of the .NET app's
 // NumberTemplateService and NumberTemplateText. A template is written as its next number: the digits at the end count,
 // leading zeros stay, so K-0099 is followed by K-0100. The numbers it gives are in stock/numbers.ts.
-import { get, insert, int, run } from '../../db/sqlite.ts';
+import { get, insert, int, run } from '../../db/db.ts';
 import { equalsIgnoreCase, trimNet } from '../../lib/dotnet-case.ts';
 import type { Translate } from '../texts/catalog.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';

@@ -5,7 +5,7 @@
 // beginning, its length and its check value. Page and paper end a long value in "…" and count the lines of an entry they do not show. All of it is read in the transaction of the request; nothing here is markup.
 import { isHosted } from '../../activity/recent.ts';
 import { mayManageProtected } from '../../accounts/protected.ts';
-import { all, get, int, type Db } from '../../db/sqlite.ts';
+import { all, get, int, type Db } from '../../db/db.ts';
 import { turn } from '../../lib/event-loop.ts';
 import { dayRange } from '../../lib/zone.ts';
 import { headOf, type Head } from '../../audit/chain.ts';

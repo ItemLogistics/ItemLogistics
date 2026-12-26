@@ -2,7 +2,8 @@
 // stock/location-label.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openDb, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
+import { openDb } from '../src/db/sqlite.ts';
 import { labelledId, locationLabel } from '../src/stock/location-label.ts';
 import { allNumbersInUse, CLIENT_NUMBER, freeNumbers, isOn, ITEM_NUMBER, numberTemplates, takeMany, type NumberTemplate } from '../src/stock/numbers.ts';
 import { signinDb } from './signin-helpers.ts';

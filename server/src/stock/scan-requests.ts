@@ -2,7 +2,7 @@
 // gave the list. A row is written in the change of its bookings, so the same list sent again gets its answer and
 // books nothing; a discarded list has a row without bookings, so that one arriving late books nothing. A question about
 // a list takes the same write lock as its booking, so it comes either after the booking or before it, never between.
-import { efDate, get, int, run } from '../db/sqlite.ts';
+import { efDate, get, int, run } from '../db/db.ts';
 import { toJson } from '../lib/dotnet-json.ts';
 import type { StockChange } from './change.ts';
 

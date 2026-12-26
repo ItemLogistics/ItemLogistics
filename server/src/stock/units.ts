@@ -7,7 +7,7 @@
 //
 // An older release books by count and knows nothing of all this. So there may be more numbered pieces than the quantity,
 // pieces on a consumable or of an item that is gone, and a shelf that is gone: these are clamped or left out here.
-import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
+import { all, get, int, type Db, type Row } from '../db/db.ts';
 import { upperOrdinal } from '../lib/dotnet-case.ts';
 import { flag, intOrNull, RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
 import { Availability, int32, pagedRows, REUSABLE, type StockItem } from './items.ts';

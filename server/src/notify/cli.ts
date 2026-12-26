@@ -11,7 +11,8 @@ import { recordEvent } from '../audit/events.ts';
 import { audited } from '../audit/record.ts';
 import { CLI } from '../audit/who.ts';
 import { hasQueue, queueStatus, setPaused } from '../db/notify-queue.ts';
-import { openDb, withImmediate, type Db } from '../db/sqlite.ts';
+import { withImmediate, type Db } from '../db/db.ts';
+import { openDb } from '../db/open.ts';
 import { errorText } from '../log.ts';
 
 const USAGE = 'usage: node server.mjs notify status|pause|resume --db <absolute database file>';

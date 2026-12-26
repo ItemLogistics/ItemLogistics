@@ -6,7 +6,7 @@ import { kindText, originText, type ShownEntry } from '../../audit/describe.ts';
 import { KINDS } from '../../audit/kinds.ts';
 import { FROMS } from '../../audit/read.ts';
 import { FILE_MOST, PRINT_MOST, type HistoryQuery, type HistoryReport, type Person, type Refusal } from '../../audit/report.ts';
-import { efDate } from '../../../db/sqlite.ts';
+import { efDate } from '../../../db/db.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { attrs, html, join, localUrl, type Html } from '../../../pages/html.ts';
 import { utcTime } from '../../../pages/utc-time.ts';

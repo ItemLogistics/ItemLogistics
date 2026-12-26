@@ -41,7 +41,7 @@ test('no page holds an id twice', async (t) => {
     const sessions = createSessionStore(file, { now: () => NOW });
     const token = sessions.start({ userId: 1, username: 'alex', persistent: false, replaces: [] });
     const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), zones: ZONES, now: () => NOW, sessions,
-        notify: { file, second: 1_000, outbound: 'loopback', now: () => NOW, log: () => {} } });
+        notify: { place: file, second: 1_000, outbound: 'loopback', now: () => NOW, log: () => {} } });
     const twice = new Map<string, string>(), pages = new Set<string>();
     const look = async (pattern: string, target: string, role: string | null, state: string): Promise<void> => {
         const res = await app.request(new Request(`http://node${target}`, { headers: {

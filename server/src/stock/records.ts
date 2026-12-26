@@ -15,7 +15,7 @@
 // Nobody can tell the records in one check place or machine apart. So a booking of one of them that names no piece ends as many pieces of
 // that place on the records no numbered piece needs (groups.ts), and the answer is what it ended: mostly one record, with its own
 // quantity and note.
-import { get, int, run } from '../db/sqlite.ts';
+import { get, int, run } from '../db/db.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { findBorrower, jobNumber, jobSuffix } from './borrower.ts';
 import { Refused, type StockChange } from './change.ts';

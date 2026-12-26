@@ -4,7 +4,7 @@
 // Foreign keys are off on Node's connections (db/sqlite.ts), so a category or product data that is gone is refused here.
 // An edit writes only what the form holds: never a counter, and the quantity only when the user changed it, so nothing that
 // was booked while the form was open is undone.
-import { get, insert, int, run } from '../db/sqlite.ts';
+import { get, insert, int, run } from '../db/db.ts';
 import { parseDateInput } from '../lib/date-input.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';

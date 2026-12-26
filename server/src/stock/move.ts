@@ -4,7 +4,7 @@
 // pieces into check (check.ts, #9). A row about a piece with a serial number goes on in move-unit.ts (#10), and a row without
 // one never books a piece that has one. With a machine as the target the rows are installed in it (move-install.ts, #11); parts
 // in a machine come out of it where a loan would end.
-import { get, int } from '../db/sqlite.ts';
+import { get, int } from '../db/db.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { isOn } from '../modules/registry.ts';
 import type { Translate } from '../modules/texts/catalog.ts';

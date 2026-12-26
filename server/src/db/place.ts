@@ -4,8 +4,10 @@
 //   ITEMLOGISTICS_DATABASE_PASSWORD  the password, never in the address: that stands in log lines
 // Behind the ? are only: tls (off, require: encrypted, whoever answers; verify: with a certificate for this name), and for a socket, whose
 // address has no place for them, host (its folder), port and user. Without tls it is off on this computer, else verify.
+import { existsSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { userInfo } from 'node:os';
+import { dirname } from 'node:path';
 
 export const DATABASE = 'ITEMLOGISTICS_DATABASE';
 export const PASSWORD = 'ITEMLOGISTICS_DATABASE_PASSWORD';
@@ -21,6 +23,9 @@ export interface PostgresPlace {
     readonly tls: (typeof TLS)[number];
 }
 export type Place = { readonly kind: 'sqlite'; readonly file: string } | PostgresPlace;
+/** A place; the path of a SQLite file is one too. */
+export type At = Place | string;
+export const placeAt = (at: At): Place => (typeof at === 'string' ? { kind: 'sqlite', file: at } : at);
 
 /** An address that cannot be used. The text names the setting and never what is in it, as a password could be. */
 export class PlaceError extends Error {}
@@ -76,3 +81,15 @@ export function takePassword(env: Record<string, string | undefined>): string | 
 /** The place as a person reads it, for the log and the pages. There is no password in a Place. */
 export const placeText = (place: Place): string =>
     (place.kind === 'sqlite' ? place.file : `PostgreSQL ${place.database} on ${isIP(place.host) === 6 ? `[${place.host}]` : place.host}:${place.port}`);
+
+/** Whether there is a database to open: a SQLite file can be missing, and PostgreSQL answers for itself. */
+export const isThere = (place: Place): boolean => place.kind === 'postgres' || existsSync(place.file);
+
+/** The path of a SQLite file, for what only that has: a backup, a restore, the note of the end of the history beside it. */
+export function fileOf(place: Place): string {
+    if (place.kind === 'sqlite') return place.file;
+    throw new Error(`Only a SQLite database is a file, not ${placeText(place)}`);
+}
+
+/** The data folder: the one that is given, else that of the SQLite file. */
+export const folderOf = (place: Place, dataDir?: string): string => dataDir ?? dirname(fileOf(place));

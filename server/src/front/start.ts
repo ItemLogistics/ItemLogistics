@@ -136,7 +136,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     const uploads = new Uploads({ root, here: updates, log });
     await uploads.begin();
 
-    const parts = openParts({ db: config.database, version: config.info.version, env, texts: files.texts, log, cleanUp, notify, lookups });
+    const parts = openParts({ db: config.database, dataDir: config.dataDir, version: config.info.version, env, texts: files.texts, log, cleanUp, notify, lookups });
     const closeDatabase = holdOpen(config.database, log);
     // Behind a proxy, which has the certificate, the settings are not even read
     const https = config.proxy.enabled ? HTTPS_OFF : loadHttpsSettings(config.database, log);
