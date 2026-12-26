@@ -20,7 +20,8 @@ jobs:
   e2e:
     name: Browser tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 10 minutes on the fast runner. The slowest one was cut off at 30 with 76 of 88 tests done and none failed
+    timeout-minutes: 50
     container:
       # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the server in the steps below
       image: node:26.15.0-trixie
