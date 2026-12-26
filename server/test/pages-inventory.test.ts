@@ -272,15 +272,6 @@ test('the parts of the modules: kits, lookup and the numbers of the import', asy
     assert.equal(await has('name="giveNumbers"'), false);
 });
 
-test('the old edit address leads to the list with the item opened, for Admin and Manager', async (t) => {
-    const { send } = serve(database(t));
-    for (const [query, open] of [['?id=3', '3'], ['?id=99', '99'], ['?id=', '0'], ['', '0'], ['?id=abc', '0'], ['?id=1&id=2', '1']] as const) {
-        const res = await send(`/Inventory/Edit${query}`);
-        assert.deepEqual([res.status, res.headers.get('location'), await res.text()], [302, `/Inventory?open=${open}`, ''], query);
-    }
-    for (const roles of ['Staff', 'Viewer', null]) assert.equal((await send('/Inventory/Edit?id=3', { roles })).status, 403, String(roles));
-});
-
 test('form-data: categories, places and tags for every role, with an item also the item', async (t) => {
     const file = database(t);
     for (const [id, name] of [[1, 'zoo'], [2, 'Äcker'], [3, 'Zelt']] as const) add(file, 'Locations', { Id: id, Name: name });
@@ -335,7 +326,7 @@ test('form-data: every field of the item, as the edit window sends it back on sa
 
 test('503 without the database, the error page with the frame when it fails, HEAD, and the recorded headers', async (t) => {
     const { send } = serve(database(t));
-    for (const path of ['/Inventory', '/Inventory/Edit?id=1', '/api/inventory/form-data']) assert.equal((await serve(null).send(path)).status, 503, path);
+    for (const path of ['/Inventory', '/api/inventory/form-data']) assert.equal((await serve(null).send(path)).status, 503, path);
     assert.equal((await send('/Inventory', { roles: null })).status, 403);
     const res = await send('/Inventory'), was = recorded['inventory|admin|en']!;
     assert.deepEqual([res.status, res.headers.get('cache-control'), res.headers.get('x-frame-options')], [200, was.cacheControl, 'SAMEORIGIN']);

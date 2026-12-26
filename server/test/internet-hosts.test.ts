@@ -30,7 +30,6 @@ const CONNECTIONS = [
     ...MODULES.flatMap((module) => (module.connections ?? []).flatMap(({ hosts }) => hosts)),
     'ntfy.sh', // Notifications
     'maps.google.com', // Map links
-    'api.github.com', // Update check
     'acme-v02.api.letsencrypt.org', // Automatic certificate (Let's Encrypt)
 ];
 /** Names, examples and links to read more. Nothing is loaded from there. */
@@ -137,12 +136,12 @@ test('every file that can open a connection belongs to a row of the card, or CAL
     const found = files(SRC).map((file) => relative(SRC, file)).filter((file) => opens(readFileSync(join(SRC, file), 'utf8'), file));
     assert.deepEqual(found.filter((file) => !Object.hasOwn(CALLS, file)), [], 'add it to CALLS, and to the manifest of its module or modules/settings/internet-list.ts');
     assert.deepEqual(Object.keys(CALLS).filter((file) => existsSync(join(SRC, file)) && !found.includes(file)), [], 'opens none any more');
-    // The rows; the switches: map links in the browser, the update check
+    // The rows, and the switch of the map links, which only the browser opens
     const page = await (await settingsApp(t).ask('?tab=general')).text();
     const rows = Object.values(CALLS).flatMap((row) => (typeof row === 'string' ? [] : row));
     for (const row of [...rows, 'Product pictures'])
         assert.ok(page.includes(`>${row.replaceAll('&', '&amp;').replaceAll("'", '&#39;')}</a>`), row);
-    for (const name of ['maps', 'updates']) assert.ok(page.includes(`id="inet-${name}"`), name);
+    assert.ok(page.includes('id="inet-maps"'));
 });
 
 test('a call is found however it is written, a check of an address is none', () => {

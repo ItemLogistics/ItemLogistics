@@ -9,6 +9,21 @@
 <option value="/Settings?tab=account">
 "Change Password"
 </option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option value="/Settings?tab=tags">
+"Tags"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
 <option selected="selected" value="/Settings?tab=info">
 "App Info"
 </option>
@@ -19,6 +34,44 @@
 </i>
 <span>
 "Change Password"
+</span>
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=categories">
+<i aria-hidden="true" class="bi bi-tags">
+</i>
+<span>
+"Categories"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=tags">
+<i aria-hidden="true" class="bi bi-tag">
+</i>
+<span>
+"Tags"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=locations">
+<i aria-hidden="true" class="bi bi-geo-alt">
+</i>
+<span>
+"Locations"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=numbers">
+<i aria-hidden="true" class="bi bi-123">
+</i>
+<span>
+"Number Templates"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=vendors">
+<i aria-hidden="true" class="bi bi-truck">
+</i>
+<span>
+"Vendors"
 </span>
 </a>
 <div class="page-sidenav-section">
@@ -64,15 +117,6 @@
 </a>
 </dd>
 </dl>
-<div class="il-set-go">
-<button class="btn il-btn" id="btn-check-updates" onclick="checkForUpdates()" type="button">
-<i aria-hidden="true" class="bi bi-arrow-repeat">
-</i>
-"Check for Updates"
-</button>
-<span class="small" id="update-check-result" role="status">
-</span>
-</div>
 </div>
 </section>
 </div>

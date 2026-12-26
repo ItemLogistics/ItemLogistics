@@ -12,7 +12,7 @@ import { tempFolder } from './db-helpers.ts';
 
 const read = (env: Record<string, string>) => frontConfig({ ITEMLOGISTICS_DATA: '/data/x', ...env }, '/nowhere/node');
 
-test('with the data folder alone: port 5050, no proxy, no update check', () => {
+test('with the data folder alone: port 5050, no proxy', () => {
     const c = read({});
     assert.equal(c.dataDir, '/data/x');
     assert.equal(c.database, '/data/x/inventory.db');
@@ -20,7 +20,7 @@ test('with the data folder alone: port 5050, no proxy, no update check', () => {
     assert.deepEqual(c.proxy, { enabled: false, redirectToTls: false, trusted: [] });
     assert.equal(c.commit, '');
     assert.deepEqual({ ...c.info, supervised: false }, {
-        version: 'dev', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false,
+        version: 'dev', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false,
     });
 });
 
@@ -41,7 +41,6 @@ test('the proxy: a port turns it on, a value that does not parse is passed over,
     assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: 'false', ITEMLOGISTICS_PROXY_PORT: '8080' }), [8080, true]);
     assert.throws(() => read({ ITEMLOGISTICS_PROXY_PORT: '65536' }), (error) => error instanceof ConfigError && error.message === 'the port 65536 of ITEMLOGISTICS_PROXY_PORT is above 65535');
     assert.equal(read({ ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS: ' TRUE ' }).proxy.redirectToTls, true);
-    assert.equal(read({ GitHub__Repository: ' owner/name ' }).info.repository, 'owner/name');
     // The names of releases from before 1.0
     const before = read({ Proxy__Port: '8081', Proxy__Enabled: 'true', Proxy__RedirectToTls: 'true', Proxy__TrustedProxies: 'proxy',
         itemlogistics_proxy_port: '8083', ASPNETCORE_ENVIRONMENT: 'Development' });

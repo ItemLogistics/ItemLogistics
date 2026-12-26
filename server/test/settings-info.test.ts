@@ -1,6 +1,5 @@
 // The tab "App Info" of the Settings page (modules/settings/info.ts, #65 step 11) against the recorded page of every role that
-// opens it; the button of the update check with and without a repository, its switch on and off; what the server knows about
-// itself; the address of this computer.
+// opens it; where updates are installed; what the server knows about itself; the address of this computer.
 import assert from 'node:assert/strict';
 import { createSocket } from 'node:dgram';
 import { once } from 'node:events';
@@ -11,17 +10,14 @@ import type { HostState } from '../src/hosting/host-state.ts';
 import type { UpdaterState } from '../src/hosting/updater.ts';
 import type { AppInfo } from '../src/lib/app-info.ts';
 import { localAddress, serverUrl } from '../src/lib/local-address.ts';
-import { UPDATES_KEY } from '../src/lib/update-check.ts';
 import { recorded } from './contract-records.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
-import { setting } from './notify-helpers.ts';
 import { assets, fingerprintLib } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 
-const APP: AppInfo = { version: 'dev', repository: 'someone/app', proxy: { enabled: true, redirectToTls: false }, httpPort: 7190, supervised: false };
+const APP: AppInfo = { version: 'dev', proxy: { enabled: true, redirectToTls: false }, httpPort: 7190, supervised: false };
 const hostOf = (app: AppInfo): HostState => ({ ...NO_HOST, app });
 const READERS = { admin: 'Admin', manager: 'Manager', viewer: 'Viewer' } as const;
-const BUTTON = 'id="btn-check-updates"';
 
 test('the page of every role is the recorded one, with the database file that is open', async (t) => {
     const { file, ask } = settingsApp(t, { host: hostOf(APP) });
@@ -32,18 +28,7 @@ test('the page of every role is the recorded one, with the database file that is
         const want = recorded('fingerprints', `settings-info|${identity}|${lang}`).fingerprint as unknown as { body: string; scripts: string };
         assert.deepEqual([record.body, record.scripts], [want.body, want.scripts], `${identity} ${lang}`);
         assert.equal(page.includes(file), identity === 'admin', 'the path is for admins');
-        assert.ok(page.includes(assets.asset('/js/settings-info.js')));
     }
-});
-
-test('the button is there with a repository and the switch on; a package has no repository', async (t) => {
-    const button = async (repository: string, stored: string | null): Promise<boolean> => {
-        const { file, ask } = settingsApp(t, { host: hostOf({ ...APP, repository }) });
-        if (stored !== null) setting(file, UPDATES_KEY, stored);
-        return (await (await ask('?tab=info')).text()).includes(BUTTON);
-    };
-    assert.deepEqual([await button('someone/app', null), await button('someone/app', 'true'), await button('someone/app', 'false')], [true, true, false]);
-    assert.deepEqual([await button('', null), await button('', 'true'), await button('', 'false')], [false, false, false]);
 });
 
 test('where updates are installed: one line for admins, with the restart when only that is missing', async (t) => {
@@ -66,7 +51,6 @@ test('where updates are installed: one line for admins, with the restart when on
         assert.equal(page.includes('<code>sudo itemlogistics-update apply &lt;file&gt;</code>'), line !== null && state === 'terminal', what);
         const restart = line !== null && state === 'restart';
         assert.deepEqual(['onclick="restartService()"', 'id="restart-status"', assets.asset('/js/settings-network.js')].map((part) => page.includes(part)), [restart, restart, restart], what);
-        assert.ok(page.includes(assets.asset('/js/settings-info.js')), what);
         // Where they can be installed here, the form is below for an admin (settings-update.test.ts)
         if (line === null && !(state === 'ready' && roles === 'Admin')) assert.equal(tab(page).replace(told.file, ''), tab(await (await plain.ask('?tab=info', { roles, lang })).text()).replace(plain.file, ''), `${what}: as before`);
     }

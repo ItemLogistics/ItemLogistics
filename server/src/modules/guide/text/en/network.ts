@@ -141,7 +141,6 @@ ${g.warn('A device without the new certificate warns from then on. Only switch o
 <p>The app works without internet. A few functions contact other servers. ${g.path('Settings', 'General', 'Connections to the internet')} shows Admins all of them.</p>
 ${g.table(['Function', 'Contacts', 'Switched under'], [
     [g.w('Map links'), 'Google Maps, when somebody clicks the address of a client. When off, the address is plain text.', g.path('Settings', 'General')],
-    [g.w('Update check'), 'nobody, when the app was installed from the package. It then never looks for new versions by itself.', g.path('Settings', 'General')],
     [g.w('Online Product Lookup'), html`Open Library, UPC Item DB, Open Food Facts, and the servers with the product pictures, see ${g.see('product-lookup')}`, g.path('Settings', 'Modules')],
     [g.w('Safety Data Sheets'), html`PubChem, see ${g.see('safety-data-sheets')}`, g.path('Settings', 'Modules')],
     [g.w('Webhooks & Integrations'), html`the addresses entered there, see ${g.see('webhooks')}`, g.path('Settings', 'Modules')],
@@ -149,7 +148,7 @@ ${g.table(['Function', 'Contacts', 'Switched under'], [
     [g.w('Notifications'), html`the ntfy server, see ${g.see('notifications')}`, g.path('Settings', 'Notifications')],
     [g.w("Automatic certificate (Let's Encrypt)"), html`Let's Encrypt, see ${g.see('custom-https')}`, g.path('Settings', 'Network')],
 ])}
-<p>Under ${g.w('Connections to the internet')}, switch ${g.w('Map links')} and ${g.w('Update check')} directly and click ${g.w('Save')}. The list below them shows ${g.w('On')} or ${g.w('Off')} for the others. ${g.w('On, no mail server set')} means that the module is on, but no email can go out yet, ${g.w('On, no address entered')} the same for the webhooks. Click a name to get to the page where it is switched.</p>
+<p>Under ${g.w('Connections to the internet')}, switch ${g.w('Map links')} directly and click ${g.w('Save')}. The list below shows ${g.w('On')} or ${g.w('Off')} for the others. ${g.w('On, no mail server set')} means that the module is on, but no email can go out yet, ${g.w('On, no address entered')} the same for the webhooks. Click a name to get to the page where it is switched.</p>
 ${g.note(html`On a server without internet, switch off ${g.w('Online Product Lookup')} and leave ${g.w('Safety Data Sheets')} off. Otherwise each lookup can take up to 10 seconds before it gives up.`)}
 
 ${g.part(null, 'When the app may reach only certain networks')}

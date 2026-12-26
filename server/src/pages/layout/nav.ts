@@ -48,10 +48,9 @@ export function pageLinks(ctx: PageContext, active: Active | null, cssClass: str
 const mayUseTerminal = (ctx: PageContext): boolean => ['Admin', 'Manager', 'Staff'].some((role) => isInRole(ctx, role));
 
 /** What the desk shows as icons, with its words for the menu of a phone. */
-export function toolLinks(ctx: PageContext, active: Active | null, cssClass: string): { readonly update: Html; readonly guide: Html; readonly terminal: Html } {
-    const { t } = ctx.texts, { update } = ctx.shell;
+export function toolLinks(ctx: PageContext, active: Active | null, cssClass: string): { readonly guide: Html; readonly terminal: Html } {
+    const { t } = ctx.texts;
     return {
-        update: update === null ? html`` : html`<a href="${update.url}" target="_blank" class="${cssClass}"><i class="bi bi-arrow-up-circle-fill"></i> ${t('v{0} available', update.version)}</a>`,
         guide: html`<a href="/UserGuide" ${link(cssClass, active === 'UserGuide')}><i class="bi bi-book"></i> ${t('User Guide')}</a>`,
         terminal: mayUseTerminal(ctx) ? html`<a href="/Terminal" class="${cssClass}"><i class="bi bi-tablet-landscape"></i> ${t('Terminal')}</a>` : html``,
     };
@@ -76,7 +75,6 @@ function userMenu(ctx: PageContext, raw: Uint8Array | null): Html {
 /** From <div id="app-wrapper"> to the opening <main> of a signed-in visitor's frame. */
 export function nav(ctx: PageContext, { active, search = null }: Page, raw: Uint8Array | null): Html {
     const { t } = ctx.texts;
-    const update = ctx.shell.update;
     const pages = pageLinks(ctx, active, 'topnav-link');
     return html`
     <div id="app-wrapper">
@@ -89,10 +87,6 @@ export function nav(ctx: PageContext, { active, search = null }: Page, raw: Uint
                 </a>
                 ${deskField(ctx, search)}
                 <div class="desk-tools">
-                    ${update === null ? '' : html`
-                    <a href="${update.url}" target="_blank" class="topnav-btn topnav-update" title="${t('v{0} available', update.version)}">
-                        <i class="bi bi-arrow-up-circle-fill"></i> <span>v${update.version}</span>
-                    </a>`}
                     <a href="/UserGuide" ${link('topnav-btn', active === 'UserGuide')} title="${t('User Guide')}"><i class="bi bi-book"></i></a>
                     ${mayUseTerminal(ctx) ? html`
                     <a href="/Terminal" class="topnav-btn" title="${t('Terminal (touch checkout)')}"><i class="bi bi-tablet-landscape"></i></a>` : ''}

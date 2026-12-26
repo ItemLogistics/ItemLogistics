@@ -1,12 +1,11 @@
 // The card "Connections to the internet" on the tab "General" of the Settings page (#65 step 11): everything that contacts
-// another server, each with whether it is on. Two of them are switched here (general.ts saveInternet), the rows below them link
+// another server, each with whether it is on. The map links are switched here (general.ts saveInternet), the rows below them link
 // to where theirs is. Those of the modules come from the manifests (connections) and link to the module's screen, or while the
 // module is off to the list of the modules; the others are written here. Whoever adds a connection adds it to one of the two;
 // test/internet-hosts.test.ts looks for the ones that are missing.
 import { httpsSettings } from '../../hosting/settings.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import { setting, switchOn } from '../../lib/settings.ts';
-import { UPDATES_KEY, updatesConfigured } from '../../lib/update-check.ts';
 import { mailReady } from '../../notify/adapters/mail/index.ts';
 import { enabledEndpoints, mailSettings } from '../../notify/settings.ts';
 import { attrs, html, join, localUrl, type Html } from '../../pages/html.ts';
@@ -16,7 +15,7 @@ import { read, type Connection, type Module } from '../manifest.ts';
 import { MODULES } from '../registry.ts';
 import type { View } from './types.ts';
 
-/** InternetSwitches.Maps, on until it is switched off; the update check's key is in lib/update-check.ts */
+/** The switch of the map links, on until it is switched off */
 export const MAPS_KEY = 'privacy.maps';
 /** ntfy.server without a row */
 export const NTFY_SERVER = 'https://ntfy.sh';
@@ -65,33 +64,28 @@ interface Switch {
     readonly on: boolean;
     readonly label: string;
     readonly hint: string;
-    readonly more?: string;
 }
 
-const switchRow = ({ name, on, label, hint, more }: Switch): Html => html`
+const switchRow = ({ name, on, label, hint }: Switch): Html => html`
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" id="inet-${name}" name="${name}" value="true"${attrs({ checked: on ? 'checked' : null })} aria-describedby="inet-${name}-hint" />
                     <div>
                         <label class="form-check-label" for="inet-${name}">${label}</label>
-                        <div class="form-text" id="inet-${name}-hint">${hint}${more === undefined ? '' : ` ${more}`}</div>
+                        <div class="form-text" id="inet-${name}-hint">${hint}</div>
                     </div>
                 </div>`;
 
 export function internetList(v: View): Html {
-    const { ctx, db, raw, deps } = v;
+    const { ctx, db, raw } = v;
     const { t } = ctx.texts;
     return sheet(t('Connections to the internet'), html`
             <p class="il-set-say">
                 ${t('The app works without internet. Only these functions contact other servers.')}
-                ${t('Map links and the update check are switched here, the others where their name leads.')}
+                ${t('Map links are switched here, the others where their name leads.')}
             </p>
             <form method="post" action="/Settings?handler=SaveInternet">${switchRow({
                 name: 'maps', on: switchOn(db, MAPS_KEY), label: t('Map links'),
                 hint: t("Opens a client's address in Google Maps. When off, the address is plain text."),
-            })}${switchRow({
-                name: 'updates', on: switchOn(db, UPDATES_KEY), label: t('Update check'),
-                hint: t('Asks GitHub once a day for a newer version.'),
-                ...(updatesConfigured(deps.app) ? {} : { more: t('Not used in this version.') }),
             })}
                 <div class="il-set-go"><button type="submit" class="btn il-btn il-btn-go">${t('Save')}</button></div>
             ${tokenField(raw)}</form>

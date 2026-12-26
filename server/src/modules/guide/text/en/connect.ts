@@ -38,7 +38,6 @@ ${g.part(null, 'What a message holds')}
     <li><code>X-ItemLogistics-Event</code> is the name of the event.</li>
     <li><code>X-ItemLogistics-Signature</code> is there with a shared secret: <code>sha256=</code> and the HMAC-SHA256 of the body.</li>
 </ul>
-<p>An older receiver has to be changed, because these two headers were called <code>X-InventoryStore-Event</code> and <code>X-InventoryStore-Signature</code> before; only the names are new, the signature is computed as before.</p>
 
 ${g.part(null, 'If the receiver does not answer')}
 <ul>

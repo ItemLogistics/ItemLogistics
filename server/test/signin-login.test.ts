@@ -21,7 +21,7 @@ import { holdLock, notedAccess, NOW, sessions, signinDb, spellings } from './sig
 const KEY = 'login-test-'.padEnd(43, 'k');
 const headers = JSON.parse(readFileSync(new URL('../../tests/contract/expected/headers.json', import.meta.url), 'utf8')) as
     Record<string, { names: string[]; cacheControl: string | null }>;
-const [{ password: PASSWORD, hash: HASH }] = JSON.parse(readFileSync(new URL('../../tests/fixtures/password-hashes.json', import.meta.url), 'utf8')) as
+const [{ password: PASSWORD, hash: HASH }] = JSON.parse(readFileSync(new URL('../../tests/fixtures/node-password-hashes.json', import.meta.url), 'utf8')) as
     [{ password: string; hash: string }];
 
 interface Options { verify?: SignInParts['verify']; db?: boolean; turns?: HashTurns; writeMs?: number; budgetMs?: number }

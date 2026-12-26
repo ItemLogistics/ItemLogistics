@@ -6,7 +6,6 @@
 // of the module that is off, which comes first. Those are statusOnly. Since #65 step 7f the
 // Clear of the saved lookups, on the row the write fixtures add, then through the route of the safety data sheets, which finds
 // nothing left. The switches of the services are saved with the forms of their modules (writes/page-config.mjs).
-// Since #65 step 11 also the update check with its switch off, which is refused.
 import { W } from '../lib/write-fixtures.mjs';
 import { A } from '../lib/api-fixtures.mjs';
 
@@ -31,7 +30,4 @@ export default [
     binding('sds-lookup-text-item-off', '/api/sds/lookup?itemId=abc&name=Acetone', 'sds'),
     { name: 'lookup-cache-clear', path: '/api/lookup/cache/clear' },
     { name: 'sds-cache-clear', path: '/api/sds/cache/clear', after: 'lookup-cache-clear' },
-    ...['en', 'de'].map(lang => ({
-        name: `updates-check-off-${lang}`, path: '/api/updates/check', identity: 'staff', lang, setting: { 'privacy.updates': 'false' },
-    })),
 ];

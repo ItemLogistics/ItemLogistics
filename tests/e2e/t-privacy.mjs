@@ -1,5 +1,5 @@
 // t-privacy.mjs <port>: no request leaves the machine, also on the lookup pages (#65 step 7i; the product modal
-// says there is no connection, step 8e); the switches for update checks and map links. Needs the app
+// says there is no connection, step 8e); the switch for map links. Needs the app
 // outside proxy mode: NOPROXY=1 ./suite.sh ../.. 5051 t-privacy (see suite.sh).
 import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const H=new URL('.',import.meta.url).pathname, port=+process.argv[2], O=out(port), dir=`${H}.data/${port}/`, live=dir+'inventory-dev.db';
@@ -51,15 +51,10 @@ for(const name of ['chromium','firefox']){
  {const d=new DatabaseSync(live,{timeout:9000}); d.prepare("delete from SafetyDataSheets where ChemicalName='Ctest Ethanol'").run(); d.close();} set({'module.lookup.enabled':'false'}); outside.length=0;
  await page.goto('/UserGuide'); ok(await page.locator('#guide-text #internet h2').count()===1&&await page.locator('iframe').count()===0,name+': the guide is a page of the app'); await page.waitForTimeout(400); await page.screenshot({path:O+`guide-${name}.png`});
  if(name==='chromium'){
-  const post=p=>page.evaluate(async p=>{const r=await fetch(p,{method:'POST'}); return r.status+' '+(await r.text()).slice(0,90);},p);
   const general=async o=>{await page.goto('/Settings?tab=general'); for(const[k,v]of Object.entries(o))await page.locator('#inet-'+k).setChecked(v); await Promise.all([page.waitForNavigation(),page.locator('form[action*=SaveInternet] button').click()]);};
-  await page.goto('/Settings?tab=general'); ok(await page.locator('#inet-maps').isChecked()&&await page.locator('#inet-updates').isChecked()&&await page.locator('#inet-tunnels').count()===0,'both switches on at first'); await page.screenshot({path:O+'card.png',fullPage:true});
+  await page.goto('/Settings?tab=general'); ok(await page.locator('#inet-maps').isChecked()&&await page.locator('[id^=inet-][type=checkbox]').count()===1,'the switch is on at first'); await page.screenshot({path:O+'card.png',fullPage:true});
   await page.goto('/Settings?tab=network');
     ok(await page.locator('#https-section').count()===1&&await page.locator('#tunnel-badge,#qr-container,#autostart-section').count()===0,'the network tab is about HTTPS alone');
-  console.log('     check:',await post('/api/updates/check')); await page.goto('/Settings?tab=info');
-    ok(await page.locator('#btn-check-updates').count()===1,'update button there'); await general({updates:false});
-    ok((await post('/api/updates/check')).startsWith('403'),'update check refused'); await page.goto('/Settings?tab=info');
-    ok(await page.locator('#btn-check-updates').count()===0,'update button gone');
   const d=new DatabaseSync(live,{timeout:9000}); const cid=d.prepare("select Id from Clients limit 1").get().Id; d.prepare("update Clients set Address='Hauptstr. 1 <b>' where Id=?").run(cid); d.close();
   const addr=async()=>{await page.goto('/Clients'); await page.evaluate(i=>openClientView(i),cid); await page.waitForTimeout(700);
     return page.evaluate(()=>({link:!!document.querySelector('#view-modal-body a[href*="maps.google"]'),text:document.getElementById('view-modal-body').innerText.includes('Hauptstr. 1 <b>')}));

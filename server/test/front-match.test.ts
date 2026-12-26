@@ -37,13 +37,14 @@ test('paths as the .NET server read them', () => {
         assert.equal(ask(target), reports, target);
     for (const target of ['/Reports//', '//Reports', '/Reports%2F', '/%2FReports', '/x/.../Reports', '/Reports\\', '/x\\..\\Reports', '/Reports%5C', '/Reports%', '/Reports%ZZ',
         '/Reports%C3%28', '/Reports%0A', '/%2552eports', '/%C3%A4', '/Reports%20', '/Reports+', '/Reports;x=1', '/Reports/Nope', '/nope', '/api/nope', '/api/v1/nope', '/api//vendors',
-        '/internal/health', '/INTERNAL/Health', '/%69nternal/health', '/guide/../internal/health', '//internal/health', '/internal/session/check', '/Report%C5%BF'])
+        '/internal/health', '/INTERNAL/Health', '/%69nternal/health', '/guide/../internal/health', '//internal/health', '/internal/session/check', '/Report%C5%BF',
+        // Addresses of releases from before 1.0
+        '/Index', '/Inventory/Edit?id=1', '/api/updates/check'])
         assert.equal(ask(target), '404', target);
     for (const target of ['\\Reports', '/Reports%00', '/Reports\xe4', '/Reports x', '/Reports?a=\xe4', '/Reports#x', '/Reports?a#x', '', 'ftp://inventar.example.test/Reports',
         'http://other.example.test/Reports', 'http:///Reports', 'http://a@inventar.example.test/Reports'])
         assert.equal(ask(target), '400', target);
     assert.equal(ask('/'), '/ > /');
-    assert.equal(ask('/index'), '/ > /');
     assert.equal(ask('http://inventar.example.test'), '/ > /');
     assert.equal(ask('/API/Vendors/'), '/api/vendors > /api/vendors');
 });

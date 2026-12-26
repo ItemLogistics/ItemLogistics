@@ -69,14 +69,6 @@ interface UpdateAccepted {
     notes: string;
 }
 
-/** POST /api/updates/check */
-interface ReleaseCheck {
-    hasUpdate: boolean;
-    latestVersion: string | null;
-    releaseUrl: string | null;
-    currentVersion: string;
-}
-
 // ── Database ────────────────────────────────────────────────────────────────
 
 /** The answers of the handlers RestoreBackup and RestoreAnswer of /Settings: the page to go to */

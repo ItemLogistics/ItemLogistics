@@ -6,7 +6,7 @@ const [port, out, mode] = [+process.argv[2], process.argv[3] || outDir(process.a
 mkdirSync(out, { recursive: true });
 let failures = 0;
 const check = (ok, what, extra = '') => { console.log(`${ok ? '  ok' : 'FAIL'} ${what}${extra ? ' — ' + extra : ''}`); if (!ok) { failures++; process.exitCode = 1; } };
-const pages = ['/', '/Inventory', '/Clients', '/Terminal', '/Public', '/UserGuide', '/Inventory/Edit?id=1', '/Inventory/Edit',
+const pages = ['/', '/Inventory', '/Clients', '/Terminal', '/Public', '/UserGuide', '/Inventory?open=1',
   ...['stock', 'checkout', 'activity', 'inventory', 'expiry', 'lost', 'kits', 'reconcile', 'maintenance', 'jobs', 'valuation', 'forecast', 'barcodes'].map(t => '/Reports?tab=' + t),
   ...['account', 'general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags', 'locations', 'vendors'].map(t => '/Settings?tab=' + t),
   '/Offline'];

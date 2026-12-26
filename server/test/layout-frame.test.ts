@@ -76,14 +76,6 @@ test('the first stop of the Tab key leads to the content, and the scripts of the
     assert.ok(scripts.indexOf('/js/phone-bar.js') > scripts.indexOf('/lib/bootstrap/js/bootstrap.bundle.min.js'));
 });
 
-test('a new version: in the desk, in the menu and on its button; without one there is nothing', () => {
-    const { desk, bar, menu } = frame({ update: { version: '27.1', url: 'https://example.test/release' } });
-    for (const part of [desk, menu]) assert.match(part, /<a href="https:\/\/example\.test\/release" target="_blank" class="[^"]+"/);
-    assert.match(menu, /v27\.1 available/);
-    assert.match(bar, /class="phone-bar-dot"><span class="visually-hidden">v27\.1 available</);
-    assert.doesNotMatch(frame({}).page, /phone-bar-dot|target="_blank" class="(?:topnav|menu)/);
-});
-
 test('a visitor who is not signed in has no desk, no phone bar and no menu', () => {
     const page = layout(context({ user: null }), { title: 'x', active: null, body: html`` }).toString();
     assert.doesNotMatch(page, /topnav|phone-bar|menuModal|skip-link/);

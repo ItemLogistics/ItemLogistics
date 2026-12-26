@@ -12,7 +12,7 @@ test('t translates and fills the values', () => {
     assert.equal(en.lang, 'en');
     assert.equal(en.t('Error'), 'Error');
     assert.equal(de.t('Error'), 'Fehler');
-    assert.equal(de.t('v{0} available', '1.2'), texts.translator('de')('v{0} available', '1.2'));
+    assert.equal(de.t('{0} available', '12'), texts.translator('de')('{0} available', '12'));
     assert.equal(de.t('A text no catalog has'), 'A text no catalog has');
 });
 

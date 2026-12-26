@@ -21,7 +21,7 @@ test('routes.json is the list of the table (npm run routes writes it)', () => {
 test('a row has all nine fields; a page has a HEAD row, an alias a row of its own, an extra entry none', () => {
     for (const row of rows) assert.deepEqual(Object.keys(row), FIELDS, row.path);
     const of = (path: string): string[] => rows.filter((r) => r.path === path).map((r) => r.method);
-    assert.deepEqual([of('/'), of('/Index'), of('/Auth/Login'), of('/Error')], [['GET', 'HEAD'], ['GET', 'HEAD'], ['GET', 'HEAD', 'POST'], ['GET']]);
+    assert.deepEqual([of('/'), of('/Inventory/Index'), of('/Auth/Login'), of('/Error')], [['GET', 'HEAD'], ['GET', 'HEAD'], ['GET', 'HEAD', 'POST'], ['GET']]);
     for (const entry of ROUTES.filter((r) => r.extra === true)) assert.deepEqual(of(entry.pattern), [], entry.pattern);
     const sorted = [...rows].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.method < b.method ? -1 : 1));
     assert.deepEqual(rows, sorted);

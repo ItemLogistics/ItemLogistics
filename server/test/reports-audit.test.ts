@@ -275,9 +275,7 @@ test('what an entry says: old and new values in words, first those of the thing 
         next(value(old, now));
         assert.deepEqual(await lines(seed), says);
     }
-    // The accent colour is not recorded any more, but older entries have it; safety data is kept in English
-    next(changed('User', 2, 'Users', { AccentColor: null }, { AccentColor: 'teal' }));
-    assert.deepEqual([await lines(seed), await lines(seed, { lang: 'de' })], [['Accent colour: set to teal'], ['Akzentfarbe: auf teal gesetzt']]);
+    // Safety data is kept in English
     next(changed('InventoryItem', 1, 'SafetyDataSheets', undefined, { SignalWord: 'Danger', Pictograms: 'Flammable; Corrosive' }));
     assert.deepEqual(await lines(seed), ['Signal: Danger', 'Hazard pictograms: Flammable; Corrosive']);
     assert.deepEqual(await lines(seed, { lang: 'de' }), ['Signalwort: Gefahr', 'Gefahrenpiktogramme: Entzündbar; Ätzend']);

@@ -86,7 +86,7 @@ test('another setting still has no value in the history that is not to be shown'
 
 test('only an admin; a table of the front that says the same', async (t) => {
     const s = updateServer(t), wanted = ['GET /api/updates/status', 'POST /api/updates/package/{id}', 'POST /api/updates/signature', 'POST /api/updates/{id}/discard', 'POST /api/updates/{id}/install'];
-    const mine = ROUTES.filter((r) => r.pattern.startsWith('/api/updates/') && r.pattern !== '/api/updates/check');
+    const mine = ROUTES.filter((r) => r.pattern.startsWith('/api/updates/'));
     assert.deepEqual(mine.map((r) => `${r.method} ${r.pattern}`).sort(), wanted);
     for (const r of mine) assert.deepEqual([r.roles, r.shell], ['Admin', true], r.pattern);
     for (const role of [null, 'Staff', 'Viewer', 'Manager', 'Viewer,Manager', 'admin']) {

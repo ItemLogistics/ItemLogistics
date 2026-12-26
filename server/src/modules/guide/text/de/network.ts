@@ -141,7 +141,6 @@ ${g.warn('Ein Gerät ohne das neue Zertifikat warnt ab dann. Erst umschalten, we
 <p>Die App läuft ohne Internet. Einige Funktionen verbinden sich mit anderen Servern. ${g.path('Settings', 'General', 'Connections to the internet')} zeigt Administratoren alle.</p>
 ${g.table(['Funktion', 'Verbindung mit', 'Schalter unter'], [
     [g.w('Map links'), 'Google Maps, beim Klick auf die Adresse eines Kunden. Ausgeschaltet steht die Adresse nur als Text da.', g.path('Settings', 'General')],
-    [g.w('Update check'), 'niemandem, wenn die App aus dem Paket installiert ist. Nach neuen Versionen sucht sie dann nie von selbst.', g.path('Settings', 'General')],
     [g.w('Online Product Lookup'), html`Open Library, UPC Item DB, Open Food Facts und den Servern mit den Produktbildern, siehe ${g.see('product-lookup')}`, g.path('Settings', 'Modules')],
     [g.w('Safety Data Sheets'), html`PubChem, siehe ${g.see('safety-data-sheets')}`, g.path('Settings', 'Modules')],
     [g.w('Webhooks & Integrations'), html`den dort eingetragenen Adressen, siehe ${g.see('webhooks')}`, g.path('Settings', 'Modules')],
@@ -149,7 +148,7 @@ ${g.table(['Funktion', 'Verbindung mit', 'Schalter unter'], [
     [g.w('Notifications'), html`dem ntfy-Server, siehe ${g.see('notifications')}`, g.path('Settings', 'Notifications')],
     [g.w("Automatic certificate (Let's Encrypt)"), html`Let's Encrypt, siehe ${g.see('custom-https')}`, g.path('Settings', 'Network')],
 ])}
-<p>Unter ${g.w('Connections to the internet')} lassen sich ${g.w('Map links')} und ${g.w('Update check')} direkt schalten, danach auf ${g.w('Save')} klicken. Die Liste darunter zeigt für die übrigen ${g.w('On')} oder ${g.w('Off')}. ${g.w('On, no mail server set')} bedeutet: Das Modul ist eingeschaltet, aber E-Mails können noch nicht hinausgehen. ${g.w('On, no address entered')} bedeutet dasselbe für die Webhooks. Ein Klick auf den Namen führt zu der Seite mit dem Schalter.</p>
+<p>Unter ${g.w('Connections to the internet')} lassen sich ${g.w('Map links')} direkt schalten, danach auf ${g.w('Save')} klicken. Die Liste darunter zeigt für die übrigen ${g.w('On')} oder ${g.w('Off')}. ${g.w('On, no mail server set')} bedeutet: Das Modul ist eingeschaltet, aber E-Mails können noch nicht hinausgehen. ${g.w('On, no address entered')} bedeutet dasselbe für die Webhooks. Ein Klick auf den Namen führt zu der Seite mit dem Schalter.</p>
 ${g.note(html`Auf einem Server ohne Internet ${g.w('Online Product Lookup')} ausschalten und ${g.w('Safety Data Sheets')} ausgeschaltet lassen. Sonst dauert jedes Nachschlagen bis zu 10 Sekunden, bevor es aufgibt.`)}
 
 ${g.part(null, 'Wenn die App nur bestimmte Netze erreichen darf')}

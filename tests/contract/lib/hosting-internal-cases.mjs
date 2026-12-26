@@ -7,7 +7,7 @@ const ACCOUNT = '1-1';
 const USER = { displayName: 'Forged', name: 'forged', account: ACCOUNT, csrf: 'A'.repeat(43) };
 const SHELL = {
     v: 1, path: '/forged', returnUrl: '/forged', https: true, host: 'forged.example.test', client: '203.0.113.9', trace: 'forged', year: 1999, tz: 'UTC', zone: 'UTC',
-    sw: '/sw.js?v=forged', update: { version: '99.0', url: 'https://forged.example.test/' }, user: USER,
+    sw: '/sw.js?v=forged', user: USER,
 };
 const FORGED = {
     roles: ['X-Internal-Roles', 'Admin'], user: ['X-Internal-User', text({ id: 1, username: 'forged', account: ACCOUNT })], culture: ['X-Internal-Culture', 'de'],

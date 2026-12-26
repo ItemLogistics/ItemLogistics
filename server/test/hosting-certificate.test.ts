@@ -62,7 +62,7 @@ test('a file with the certificate of the server alone: served, with one warning 
     assert.equal(https.missingIssuer, caName);
     assert.deepEqual(lines, [{ level: 'warn', msg: 'the certificate file lacks the certificate of its issuer: some devices will refuse the connection', file, issuer: caName }]);
     // What the pages get of it
-    const app: AppInfo = { version: 'dev', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false };
+    const app: AppInfo = { version: 'dev', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false };
     assert.deepEqual(hostOf(app, https), { app, missingIssuer: caName });
     assert.equal(hostOf(app, null).missingIssuer, null);
     assert.match(issuerNotice(texts.translator('de'), caName), new RegExp(`Zertifikat des Ausstellers ${caName} nicht`));

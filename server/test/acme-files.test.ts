@@ -1,14 +1,13 @@
-// The files of Let's Encrypt in the data folder (hosting/acme/files.ts): those of the .NET releases are read, own ones have
-// the same places and forms, and which certificate is served.
+// The files of Let's Encrypt in the data folder (hosting/acme/files.ts): where they are and what form they have, what is read of
+// them, and which certificate is served.
 import assert from 'node:assert/strict';
 import { X509Certificate } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { acmeFiles, chainOf, pickCurrent, thumbprintOf, type AcmeCertificate, type AcmeFiles } from '../src/hosting/acme/files.ts';
-import { keyAuthorization, thumbprint } from '../src/hosting/acme/jws.ts';
+import { thumbprint } from '../src/hosting/acme/jws.ts';
 import { loadPfx } from '../src/hosting/certificate.ts';
-import { DOTNET_ACCOUNT, DOTNET_CERTIFICATES, DOTNET_DIRECTORY, DOTNET_PASSWORD, DOTNET_THUMBPRINT } from './acme-dotnet-files.ts';
 import { tempFolder } from './db-helpers.ts';
 import { issue, makeCa, newKey, signedBy, type TestCa } from './tls-helpers.ts';
 
@@ -32,39 +31,30 @@ function reader(files: AcmeFiles) {
 
 const names = (all: readonly AcmeCertificate[]): string[] => all.map(({ cert }) => thumbprintOf(cert)).sort();
 
-test('certificates of the .NET releases: with and without a password, with and without the issuer', (t) => {
-    for (const [{ name, content }, password, issuers] of [
-        [DOTNET_CERTIFICATES.locked, DOTNET_PASSWORD, ['CN=Test Intermediate']], [DOTNET_CERTIFICATES.open, null, ['CN=Test Intermediate']],
-        [DOTNET_CERTIFICATES.open, '', ['CN=Test Intermediate']], [DOTNET_CERTIFICATES.leafOnly, null, []],
-    ] as const) {
-        const folder = tempFolder(t);
-        mkdirSync(join(folder, 'certs'));
-        writeFileSync(join(folder, 'certs', name), content);
-        const { all, skipped } = reader(acmeFiles(folder, password));
-        const [found, ...more] = all();
-        assert.deepEqual([more, skipped], [[], []]);
-        assert.equal(`${thumbprintOf(found!.cert)}.pfx`, name);
-        assert.ok(found!.cert.checkPrivateKey(found!.key));
-        assert.deepEqual(found!.issuers.map((i) => i.subject), issuers);
-        assert.equal(pickCurrent([found!], DOMAIN, Date.now()), found);
+test('certificates are read with and without a password, with and without the issuer', (t) => {
+    for (const [password, issuers] of [[PASSWORD, [ca]], [PASSWORD, []], [null, [ca]], [null, []]] as const) {
+        const folder = tempFolder(t), saved = certificate({ issuers });
+        acmeFiles(folder, password).saveCertificate(saved);
+        // No password and an empty one are the same
+        for (const given of password === null ? [null, ''] : [password]) {
+            const { all, skipped } = reader(acmeFiles(folder, given));
+            const [found, ...more] = all();
+            assert.deepEqual([more, skipped], [[], []]);
+            assert.ok(found!.cert.raw.equals(saved.cert.raw) && found!.cert.checkPrivateKey(found!.key));
+            assert.deepEqual(found!.issuers.map((i) => i.raw), issuers.map((i) => i.cert));
+            assert.equal(pickCurrent([found!], DOMAIN, Date.now()), found);
+        }
     }
 });
 
-test('an account of the .NET releases is read, for its own authority only', (t) => {
-    const folder = tempFolder(t), at = join(folder, 'accounts', 'ca.example.test:14000', 'dir');
-    mkdirSync(at, { recursive: true });
-    writeFileSync(join(at, '987654321.json'), DOTNET_ACCOUNT);
-    const files = acmeFiles(folder, null), { account } = reader(files);
-    const found = account(DOTNET_DIRECTORY)!;
-    assert.deepEqual([found.id, found.emails, thumbprint(found.key)], [987654321, ['admin@example.test'], DOTNET_THUMBPRINT]);
-    assert.equal(keyAuthorization('token-1', found.key), `token-1.${DOTNET_THUMBPRINT}`);
-    assert.equal(account('https://ca.example.test/dir'), null);
-    // Written again it has the same form
-    const file = files.saveAccount(new URL(DOTNET_DIRECTORY), found);
-    assert.equal(file, join(at, '987654321.json'));
-    const [before, after] = [DOTNET_ACCOUNT, readFileSync(file, 'utf8')].map((text) => JSON.parse(text) as Record<string, unknown>);
-    assert.deepEqual(Object.keys(after!), Object.keys(before!));
-    assert.equal(thumbprint(account(DOTNET_DIRECTORY)!.key), DOTNET_THUMBPRINT);
+test('an account is read for its own authority only, with its key', (t) => {
+    const folder = tempFolder(t), files = acmeFiles(folder, null), { account, skipped } = reader(files), key = newKey().privateKey;
+    const directory = 'https://ca.example.test:14000/dir';
+    assert.equal(files.saveAccount(new URL(directory), { id: 987654321, emails: ['admin@example.test'], key }), join(folder, 'accounts', 'ca.example.test:14000', 'dir', '987654321.json'));
+    const found = account(directory)!;
+    assert.deepEqual([found.id, found.emails, thumbprint(found.key)], [987654321, ['admin@example.test'], thumbprint(key)]);
+    for (const other of ['https://ca.example.test/dir', 'https://ca.example.test:14000/other']) assert.equal(account(other), null, other);
+    assert.deepEqual(skipped, []);
 });
 
 test('a saved certificate has the name of its thumbprint, the chain and the password, for the service user only', async (t) => {

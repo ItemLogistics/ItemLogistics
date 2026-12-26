@@ -13,7 +13,5 @@
 "sds-lookup-text-item|manager|en": {"answer":{"status":400,"type":""},"db":{}},
 "sds-lookup-text-item-off|manager|en": {"answer":{"status":404,"type":""},"db":{}},
 "lookup-cache-clear|admin|en": {"answer":{"status":200,"type":"application/json","body":{"success":true,"removed":1}},"db":{"LookupCache":{"removed":[{"Service":"upcitemdb","Query":"4000000000109","Version":1,"Outcome":"miss","Result":null,"FetchedAt":"2026-01-01 00:00:00","ExpiresAt":"2099-01-01 00:00:00"}]}}},
-"sds-cache-clear|admin|en": {"answer":{"status":200,"type":"application/json","body":{"success":true,"removed":0}},"db":{}},
-"updates-check-off-en|staff|en": {"answer":{"status":403,"type":"application/json","body":{"error":"The update check is turned off."}},"db":{}},
-"updates-check-off-de|staff|de": {"answer":{"status":403,"type":"application/json","body":{"error":"Die Suche nach Updates ist ausgeschaltet."}},"db":{}}
+"sds-cache-clear|admin|en": {"answer":{"status":200,"type":"application/json","body":{"success":true,"removed":0}},"db":{}}
 }

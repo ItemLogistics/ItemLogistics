@@ -58,8 +58,6 @@ export interface ShellContext {
     readonly zone: string;
     /** The service worker's address (AppManifestEndpoints.ServiceWorkerUrl) */
     readonly sw: string;
-    /** UpdateInfo when it has an update, else null */
-    readonly update: { readonly version: string; readonly url: string } | null;
     /** null for a visitor who is not signed in */
     readonly user: ShellUser | null;
 }
@@ -70,7 +68,6 @@ export class ShellError extends Error {}
 type Shape = Readonly<Record<string, 'string' | 'boolean' | 'number'>>;
 const SHELL: Shape = { path: 'string', returnUrl: 'string', https: 'boolean', host: 'string', client: 'string', trace: 'string', year: 'number', tz: 'string', zone: 'string',
     sw: 'string' };
-const UPDATE: Shape = { version: 'string', url: 'string' };
 const USER: Shape = { displayName: 'string', name: 'string', account: 'string', csrf: 'string', accent: 'string' };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -88,14 +85,12 @@ export function parseShell(value: unknown): ShellContext {
     if (value['v'] !== SHELL_VERSION) throw new ShellError(`shell context of version ${String(value['v'])}, this server reads ${SHELL_VERSION}`);
     const shell = check(value, SHELL, 'shell');
     if (!Number.isSafeInteger(shell['year'])) throw new ShellError('shell.year is not a whole number');
-    const update = value['update'] === null ? null : check(value['update'], UPDATE, 'shell.update');
     const user = value['user'] === null ? null : check(value['user'], USER, 'shell.user');
     return {
         v: SHELL_VERSION, path: shell['path'] as string, returnUrl: shell['returnUrl'] as string, https: shell['https'] as boolean,
         host: shell['host'] as string, client: shell['client'] as string, trace: shell['trace'] as string,
         year: shell['year'] as number, tz: shell['tz'] as string, zone: shell['zone'] as string,
         sw: shell['sw'] as string,
-        update: update === null ? null : { version: update['version'] as string, url: update['url'] as string },
         user: user === null ? null : {
             displayName: user['displayName'] as string, name: user['name'] as string, account: user['account'] as string,
             csrf: user['csrf'] as string, accent: accentOf(user['accent']),

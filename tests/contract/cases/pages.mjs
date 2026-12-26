@@ -9,8 +9,6 @@ export default [
     { name: 'inventory-search', path: '/Inventory?q=cable' },
     { name: 'inventory-category', path: `/Inventory?category=${F.category.tools}` },
     { name: 'inventory-open', path: `/Inventory?open=${F.item.tester}` },
-    // The old edit page only redirects to the list with the item opened.
-    { name: 'inventory-edit', path: `/Inventory/Edit?id=${F.item.tester}` },
     { name: 'clients', path: '/Clients' },
     { name: 'clients-search', path: '/Clients?q=ada' },
     { name: 'terminal', path: '/Terminal' },

@@ -20,9 +20,9 @@ const ROLES = { admin: 'Admin', manager: 'Manager', viewer: 'Viewer' } as const;
 const GENERAL = '?tab=general';
 const NOTIFICATIONS = '?tab=notifications';
 
-/** The app of the contract run named a repository (appsettings.json) and has a proxy in front */
+/** The app of the contract run has a proxy in front */
 function host(app: Partial<HostState['app']> = {}): HostState {
-    return { ...NO_HOST, app: { ...NO_HOST.app, repository: 'owner/name', proxy: { enabled: true, redirectToTls: false }, ...app } };
+    return { ...NO_HOST, app: { ...NO_HOST.app, proxy: { enabled: true, redirectToTls: false }, ...app } };
 }
 const contentOf = (page: string, dropOptions?: string): { hash: string; text: string; scripts: string } => {
     const { record, parts } = fingerprintLib.fingerprint(page, dropOptions === undefined ? {} : { dropOptions });
@@ -111,7 +111,7 @@ test('the saved values are shown as text, the token never, only that there is on
     }
 });
 
-/** The rows of the card, [name, servers, link, state], and its two switches */
+/** The rows of the card, [name, servers, link, state], and the names of its switches that are on */
 async function card(ask: (query: string) => Promise<Response>) {
     const page = await (await ask(GENERAL)).text();
     return {
@@ -160,11 +160,9 @@ test('the card of the connections: each row is on exactly while its connection c
         setting(file, 'https.mode', mode);
         assert.equal(await isOn("Automatic certificate (Let's Encrypt)"), on, `${enabled} ${mode}`);
     }
-    for (const [key, name] of [['privacy.maps', 'maps'], ['privacy.updates', 'updates']] as const) {
-        assert.ok((await card(ask)).switches.includes(name), `${name}: on until it is switched off`);
-        setting(file, key, 'false');
-        assert.ok(!(await card(ask)).switches.includes(name), name);
-    }
+    assert.deepEqual((await card(ask)).switches, ['maps'], 'on until it is switched off');
+    setting(file, 'privacy.maps', 'false');
+    assert.deepEqual((await card(ask)).switches, []);
 });
 
 test('the email module on, but nothing to send through: its row says so, until the mail server is entered', async (t) => {
@@ -201,15 +199,12 @@ test('the webhooks module on, but no address that is used: its row says so', asy
     assert.equal(await state(), 'il-st: Off');
 });
 
-test('behind a proxy the certificate is not from Let\'s Encrypt; without a repository the update check says it is not used', async (t) => {
-    const hint = 'Not used in this version.';
-    for (const [proxy, repository] of [[true, ''], [false, 'owner/name']] as const) {
-        const { file, ask } = settingsApp(t, { host: host({ proxy: { enabled: proxy, redirectToTls: false }, repository }) });
+test('behind a proxy the certificate is not from Let\'s Encrypt', async (t) => {
+    for (const proxy of [true, false]) {
+        const { file, ask } = settingsApp(t, { host: host({ proxy: { enabled: proxy, redirectToTls: false } }) });
         setting(file, 'https.enabled', 'true');
         setting(file, 'https.mode', 'letsencrypt');
-        const { page, on } = await card(ask);
-        assert.deepEqual([on["Automatic certificate (Let's Encrypt)"]![0], page.includes(hint)], [!proxy, repository === '']);
-        assert.ok(repository !== '' || page.includes(`Asks GitHub once a day for a newer version. ${hint}`));
+        assert.equal((await card(ask)).on["Automatic certificate (Let's Encrypt)"]![0], !proxy);
     }
 });
 
@@ -324,19 +319,13 @@ test('the public address is a protected setting: who may not change it sees that
     assert.equal(stored(file, 'app.publicBaseUrl'), 'https://b.example.test');
 });
 
-test('SaveInternet: both switches are saved, what is not sent as off', async (t) => {
+test('SaveInternet: the switch of the map links is saved, not sent is off, and nothing else is kept', async (t) => {
     const { file, ask } = settingsApp(t, { host: host() });
     const post = poster(ask);
-    const saves = async (form: Record<string, string>): Promise<unknown[]> => {
+    for (const [form, maps] of [[{ maps: 'x' }, 'false'], [{ maps: 'True' }, 'true'], [{}, 'false'], [{ maps: 'true', updates: 'true' }, 'true']] as const) {
         assert.equal(said(await post('SaveInternet', form)), '/Settings?tab=general&success=Connections saved.');
-        return ['maps', 'updates'].map((name) => stored(file, `privacy.${name}`));
-    };
-    assert.deepEqual(await saves({ updates: 'x' }), ['false', 'false']);
-    assert.deepEqual(await saves({ maps: 'True', updates: 'true' }), ['true', 'true']);
-    // Each switch alone
-    for (const on of ['maps', 'updates']) assert.deepEqual(await saves({ [on]: 'true' }), ['maps', 'updates'].map((name) => String(name === on)), on);
-    // A page from before the update still sends the switch of the tunnels: nothing keeps it
-    assert.deepEqual([await saves({ maps: 'true', tunnels: 'true' }), Object.keys(settingsOf(file, 'privacy.')).sort()], [['true', 'false'], ['privacy.maps', 'privacy.updates']]);
+        assert.deepEqual(settingsOf(file, 'privacy.'), { 'privacy.maps': maps }, JSON.stringify(form));
+    }
 });
 
 test('SaveNotifications: a typed token replaces the stored one, an empty field keeps it, and only ClearNtfyToken deletes it', async (t) => {
@@ -360,7 +349,7 @@ test('SaveNotifications: a typed token replaces the stored one, an empty field k
 test('a save is all or nothing', async (t) => {
     const { file, ask } = settingsApp(t);
     const post = poster(ask);
-    sql(file, "CREATE TRIGGER no_login BEFORE INSERT ON AppSettings WHEN NEW.Key IN ('ntfy.notify.login', 'privacy.updates') BEGIN SELECT RAISE(ABORT, 'full'); END");
+    sql(file, "CREATE TRIGGER no_login BEFORE INSERT ON AppSettings WHEN NEW.Key IN ('ntfy.notify.login', 'privacy.maps') BEGIN SELECT RAISE(ABORT, 'full'); END");
     assert.deepEqual([(await post('SaveNotifications', { ntfyTopic: 'a', ntfyToken: 'tk' })).status, settingsOf(file, 'ntfy.')], [500, {}]);
     assert.deepEqual([(await post('SaveInternet')).status, settingsOf(file, 'privacy.')], [500, {}]);
 });

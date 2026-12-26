@@ -115,7 +115,6 @@
 "POST /api/sds/cache/clear": "event",
 "POST /api/sds/lookup": "rows",
 "POST /api/sds/{id:int}/delete": "rows",
-"POST /api/updates/check": "none: it asks for a newer version, changes nothing and hands out nothing",
 "POST /api/updates/package/{id}": "none: a file on its way to the updater; the wish to install it has the entry",
 "POST /api/updates/signature": "none: a file on its way to the updater; the wish to install it has the entry",
 "POST /api/updates/{id}/discard": "none: only the files of an upload that nobody asked to install go",

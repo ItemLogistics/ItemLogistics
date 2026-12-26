@@ -1,8 +1,7 @@
 // t-settings-lists.mjs <port>: what the Settings page says and sends beyond t-settings (#336): the window with the items of a
 // category, a tag and a location (its two lists, what a change sends, each way it can fail, a late answer), the pages of the lists,
 // the colours, the window that renames a location, categories and tags added, renamed and deleted, the switches and the code of the
-// public view, the push test and its token, the restart without an answer, the check for a newer version, and the window that edits
-// a user.
+// public view, the push test and its token, the restart without an answer, and the window that edits a user.
 import { DatabaseSync } from 'node:sqlite';
 import { dbFile, holds, ok, open, settled, summary, until, watchCalls, WAIT_MS } from './lib.mjs';
 
@@ -203,18 +202,6 @@ await restart.click(); await settled(page); ok(await state() === 'Service stoppi
 const gone = await until(async () => { await page.clock.runFor(1000); await settled(page); return (await state()).startsWith('The service did not'); });
 ok(gone && await state() === 'The service did not start again. Start it by hand.|small text-danger|false' && asks > 30, 'after a minute without an answer it says so', `${await state()} ${asks}`);
 await page.unroute('**/health');
-
-// ── The check for a newer version ──
-await go('info'); const CHECK = '**/api/updates/check', found = '#update-check-result', button = '#btn-check-updates';
-let answer; const asking = new Promise(r => { answer = r; });
-await page.route(CHECK, async r => { await asking; await r.fulfill(json({ hasUpdate: true, latestVersion: '9.<b>9', releaseUrl: 'https://example.test/"r"', currentVersion: '1' })); }, { times: 1 });
-await page.click(button); ok(await text(button) === 'Checking…' && await page.isDisabled(button) && await page.locator(`${button} .spinner-border`).count() === 1, 'the check for a newer version: under way', await text(button)); answer(); await settled(page);
-const link = page.locator(`${found} a`); ok(await text(found) === 'v9.<b>9 available' && await link.getAttribute('href') === 'https://example.test/"r"' && await link.getAttribute('target') === '_blank' && await text(button) === 'Check for Updates' && await page.isEnabled(button), 'there is one, with its link', await text(found));
-for (const [reply, said, look] of [[json({ hasUpdate: false, currentVersion: '1.2' }), 'v1.2 is up to date.', 'small text-muted'], [{ status: 502, body: '' }, 'Check failed — ensure internet access is available.', 'small text-danger'], [null, 'Check failed — ensure internet access is available.', 'small text-danger']]) {
-  await once(CHECK, reply); await page.click(button); await settled(page);
-  ok(await text(found) === said && await page.getAttribute(found, 'class') === look && await text(button) === 'Check for Updates' && await page.isEnabled(button), said, await text(found));
-}
-await once(CHECK, { status: 403, body: '' }); await Promise.all([page.waitForEvent('load'), page.click(button)]); ok(await text(found) === '', 'switched off meanwhile: the page is loaded again');
 
 // ── The window that edits a user ──
 db("insert into Users(Username,FirstName,LastName,Email,PasswordHash,Role,IsActive,CreatedAt) values('e2e <b>','Eva','O''Neil','eva@example.test','x',1,0,'2026-01-01 00:00:00')");

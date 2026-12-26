@@ -14,7 +14,7 @@ each as one whole page (`fingerprints.mjs`, `whole: true`).
 | The page kit | `src/pages/html.ts`, `texts.ts`, `assets.ts`, `headers.ts`, `utc-time.ts`, `error-page.ts` | Tagged templates of `hono/html` that escape every value, and the few helpers that write what a template must not build by hand (`attrs`, `jsonData`, `num`, `localUrl`, `tHtml`); the texts of the visitor's language (`t`, `tn`); the `?v=` of each file in `wwwroot`; the cache and token headers; dates; the error page in the frame |
 | The context | `src/pages/context.ts` | What the front knows of a request (names, account and token of the sign-in, the service worker's address, the time zone, the client's address, scheme and host, the request id, the typed path, the footer's year), sent as `X-Internal-Shell` with every request to a page route. A page without it answers 500, never with an empty one |
 | The frame | `src/pages/layout/` | `layout(ctx, { title, active, body, scripts })` |
-| The route table | `src/routes/table.ts` | Every route with its roles; `page: true` sends the context and answers HEAD; `aliases` such as `/Index`; `handlers` names the values of `?handler=`; `upload` lets one handler take a large body, for the roles it names; `module` switches the route off with its module |
+| The route table | `src/routes/table.ts` | Every route with its roles; `page: true` sends the context and answers HEAD; `aliases` such as `/Inventory/Index`; `handlers` names the values of `?handler=`; `upload` lets one handler take a large body, for the roles it names; `module` switches the route off with its module |
 
 ## A new page
 
