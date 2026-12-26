@@ -1018,7 +1018,6 @@
   "Serve ItemLogistics over HTTPS on your own domain using a certificate you provide.": "ItemLogistics mit einem eigenen Zertifikat über HTTPS auf der eigenen Domain bereitstellen.",
   "Served certificate": "Verwendetes Zertifikat",
   "Server": "Server",
-  "Server error ({0})": "Serverfehler ({0})",
   "Server error {0}": "Serverfehler {0}",
   "Server URL": "Server-URL",
   "ServerUpdated": "Server aktualisiert",

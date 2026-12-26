@@ -7,7 +7,7 @@ declare function holderText(record: CheckoutRecord): string;
 /** The words of the button that brings them back. */
 declare function returnText(record: CheckoutRecord): string;
 /** How many are with people. */
-declare function outCount(item: StockNumbers): number;
+declare function outCount(item: Pick<StockNumbers, 'checkedOutCount' | 'inCheck' | 'installed'>): number;
 /** HTML with the lines about pieces in check and in machines; '' without any */
 declare function checkLine(item: StockNumbers): string;
 /** Draws what was found for the label of a location, with what can be done there with the item scanned before. */

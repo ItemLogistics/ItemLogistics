@@ -1,4 +1,4 @@
-// Booking in the item window (server/wwwroot/js/inventory-book.js, client-pick.js): the Enter of a scanner, the same booking sent
+// Booking in the item window (server/browser/inventory-book.ts, client-pick.js): the Enter of a scanner, the same booking sent
 // twice, two bookings one after the other, the count of a kit. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

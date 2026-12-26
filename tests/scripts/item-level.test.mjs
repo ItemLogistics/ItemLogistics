@@ -1,4 +1,4 @@
-// The stock bar of the item window (server/wwwroot/js/item-level.js)
+// The stock bar of the item window (server/browser/item-level.ts)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './script-page.mjs';

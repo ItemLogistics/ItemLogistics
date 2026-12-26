@@ -10,14 +10,14 @@
 (function () {
     const STAYS = 8000, KEPT = 'it-undo';
     const BRAKE = 700;    // ms after the message came in which a click still belongs to the one that booked
-    const booking = new Map();    // the records on their way, with their answer: whoever presses meanwhile gets the same
-    let last = null;    // the message shown last
+    const booking = new Map<number, Promise<void>>();    // the records on their way, with their answer: whoever presses meanwhile gets the same
+    let last: HTMLElement | null = null;    // the message shown last
 
     // The view of an item (item-panel.js, after this file); the Terminal has none, and reads the item of its card again (terminal.js)
     const view = () => (typeof itemView === 'undefined' ? null : itemView);
-    const undone = offer => (offer.check ? t('In check again.') : t('Check-in undone.'));
-    const toastOf = id => document.querySelector(`#toast-container [data-undone="${id}"]`);
-    const keep = value => { try { if (value) sessionStorage.setItem(KEPT, JSON.stringify(value)); else sessionStorage.removeItem(KEPT); } catch { /* no storage */ } };
+    const undone = (offer: UndoOffer) => (offer.check ? t('In check again.') : t('Check-in undone.'));
+    const toastOf = (id: number) => document.querySelector(`#toast-container [data-undone="${id}"]`);
+    const keep = (value: { offer: UndoOffer; page: string; until: number } | null) => { try { if (value) sessionStorage.setItem(KEPT, JSON.stringify(value)); else sessionStorage.removeItem(KEPT); } catch { /* no storage */ } };
 
     // answer: that of the return; typed: the note that was sent with it; before: the note the page showed until then, unless the note
     // went on another record of the check place: then the answer says it (notesBefore). null: it cannot be undone, as a piece of a kit
@@ -39,40 +39,40 @@
         const el = document.createElement('div');
         el.className = 'toast align-items-center text-bg-success border-0';
         if (!isSaid) el.setAttribute('role', 'alert');
-        el.dataset.undone = offer.recordId;
+        el.dataset.undone = offer.recordId as unknown as string;    // it is written as text
         el.innerHTML = `<div class="d-flex align-items-center"><div class="toast-body">${escHtml(text)}</div>
             <button type="button" class="btn il-btn ms-auto" data-undo aria-label="${escHtml(t('Undo'))}: ${escHtml(offer.name)}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>${escHtml(t('Undo'))}</button>
             <button type="button" class="btn-close btn-close-white mx-2" data-bs-dismiss="toast" aria-label="${escHtml(t('Close'))}"></button></div>`;
         // An open window holds the cursor; in this message it may be
         el.addEventListener('focusin', e => e.stopPropagation());
-        el.querySelector('[data-undo]').addEventListener('click', async e => {
+        el.querySelector('[data-undo]')!.addEventListener('click', async e => {
             if (performance.now() - from < BRAKE) return;
-            const button = e.currentTarget;
+            const button = e.currentTarget as HTMLButtonElement;
             button.disabled = true;
             try { await undoCheckIn(offer); } catch (message) { button.disabled = false; showToast(`${offer.name}: ${message}`, 'danger'); }
         });
         el.addEventListener('hidden.bs.toast', () => { el.remove(); if (last === el) keep(null); });
         toastOf(offer.recordId)?.remove();
-        document.getElementById('toast-container').append(el);
+        document.getElementById('toast-container')!.append(el);
         new bootstrap.Toast(el, { delay: stays }).show();
         last = el;
         keep({ offer, page: location.href, until: Date.now() + stays });
     };
 
     // The item as it is by now; null: nothing can be read
-    async function itemNow(id) {
-        try { const answer = await apiFetch(`/api/inventory/item/${id}`, { cache: 'no-store' }); return answer.ok ? await answer.json() : null; } catch { return null; }
+    async function itemNow(id: number) {
+        try { const answer = await apiFetch(`/api/inventory/item/${id}`, { cache: 'no-store' }); return answer.ok ? await answer.json() as ItemDetails : null; } catch { return null; }
     }
 
     // Takes the return back, once however often it is pressed; throws the message of a refusal, to everybody who pressed
     window.undoCheckIn = function (offer) {
         const id = offer.recordId;
         if (!booking.has(id)) booking.set(id, takeBack(offer).finally(() => booking.delete(id)));
-        return booking.get(id);
+        return booking.get(id)!;
     };
 
-    async function takeBack(offer) {
-        const { recordId, checkedInAt, notes } = offer, sent = { recordId, checkedInAt, notes };
+    async function takeBack(offer: UndoOffer) {
+        const { recordId, checkedInAt, notes } = offer, sent: { recordId: number; checkedInAt: string; notes: string | null; unlink?: true } = { recordId, checkedInAt, notes };
         if (offer.unlink) sent.unlink = true;
         try { await apiSend('/api/inventory/checkin/undo', sent); } catch (message) {
             // The answer got lost, or somebody else was faster: when the record is open again, it is undone. Else what the page shows
@@ -81,8 +81,8 @@
             if (!item?.activeCheckouts?.some(record => record.id === recordId)) {
                 if (item) {
                     document.dispatchEvent(new CustomEvent('checkin-not-undone'));
-                    if (view()?.inPanel) view().changed(offer.itemId);
-                    if (view() && _currentItemId === offer.itemId) refreshModal();
+                    if (view()?.inPanel) view()!.changed(offer.itemId);
+                    if (view() && _currentItemId === offer.itemId) refreshModal!();
                 }
                 throw message;
             }
@@ -93,19 +93,19 @@
         showToast(said);
         let isShown = !document.dispatchEvent(new CustomEvent('checkin-undone', { detail: offer, cancelable: true }));
         // The list beside the item reads its row; the window of an item (inventory-detail.js) loads the page behind it again when it closes
-        if (view() && (view().inPanel || _currentItemId !== null)) {
+        if (view() && (view()!.inPanel || _currentItemId !== null)) {
             isShown = true;
-            view().changed(offer.itemId);
-            if (_currentItemId === offer.itemId) refreshModal();
+            view()!.changed(offer.itemId);
+            if (_currentItemId === offer.itemId) refreshModal!();
         }
-        if (!isShown) reloadPage(said);
+        if (!isShown) reloadPage!(said);
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        let kept = null;
-        try { kept = JSON.parse(sessionStorage.getItem(KEPT)); } catch { /* no storage */ }
+        let kept = null as { offer: UndoOffer; page: string; until: number } | null;
+        try { kept = JSON.parse(sessionStorage.getItem(KEPT)!) as typeof kept; } catch { /* no storage */ }
         keep(null);
         const left = kept?.page === location.href ? kept.until - Date.now() : 0;
-        if (left > 1000) offerUndo(kept.offer, false, Math.min(left, STAYS));
+        if (left > 1000) offerUndo(kept!.offer, false, Math.min(left, STAYS));
     });
 }());
