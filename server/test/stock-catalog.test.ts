@@ -58,6 +58,9 @@ for (const [table, remove] of [['Categories', deleteCategory], ['Tags', deleteTa
     });
 }
 
+/** It would stand in the style of a page: anything but #rrggbb is refused. */
+const NO_COLORS = ['red', '#fff', '#12345g', '#1122334', '112233', '#112233;position:fixed;inset:0', 'url(//example.org/x)', '#112233\n;'];
+
 test('a new category: its name and colour trimmed, a blank colour none, and what is refused writes nothing', async (t) => {
     const s = items(t);
     assert.equal(await s.book((c) => addCategory(c, input({ name: ' Tools ', color: ' #112233 ', locationRequired: true }))), 1);
@@ -70,6 +73,10 @@ test('a new category: its name and colour trimmed, a blank colour none, and what
     for (const [name, message] of [[null, 'Category name is required.'], [' \u00a0', 'Category name is required.'], ['TOOLS', "A category named 'TOOLS' already exists."],
         [' öl ', "A category named 'öl' already exists."]] as const)
         assert.equal(await refusal(s.book((c) => addCategory(c, input({ name })))), message);
+    for (const color of NO_COLORS) {
+        assert.equal(await refusal(s.book((c) => addCategory(c, input({ name: 'New', color })))), 'Choose a color from the list.', color);
+        assert.equal(await refusal(s.book((c) => editCategory(c, 1, input({ name: 'Tools', color })))), 'Choose a color from the list.', color);
+    }
     assert.equal(s.whole(), before);
 });
 

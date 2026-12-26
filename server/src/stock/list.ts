@@ -3,6 +3,7 @@
 // names, then by Id, as EF read them. An item whose place is inside another one (#23) has locationIn, the names of the places
 // above, the nearest first; the rows of a location's contents have not, as the card they are on says it.
 import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
+import { colorOrNone } from '../lib/color.ts';
 import { equalsIgnoreCase, toLowerNet, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { findItems } from '../modules/search/find.ts';
@@ -42,7 +43,7 @@ function listed(db: Db, where: string, ...params: (string | bigint)[]): ListedIt
     const available = new Availability(new Map([...lines.map((l) => l.part), ...rows.map((r) => r.item)].map((i) => [i.id, i])),
         lines.map((l) => ({ kit: l.kit, item: l.part.id, perKit: l.perKit })));
     return rows.map(({ r, item }) => ({
-        ...item, sku: textOrNull(r['SKU']), categoryName: textOrNull(r['cName']), categoryColor: textOrNull(r['cColor']), available: available.of(item),
+        ...item, sku: textOrNull(r['SKU']), categoryName: textOrNull(r['cName']), categoryColor: colorOrNone(textOrNull(r['cColor'])), available: available.of(item),
     }));
 }
 

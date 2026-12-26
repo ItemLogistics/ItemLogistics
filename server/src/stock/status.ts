@@ -10,6 +10,7 @@
 // place of a piece (unit) and that of a record in check have it in the same way.
 import { all, get, int, type Db } from '../db/sqlite.ts';
 import { apiDate } from '../lib/answers.ts';
+import { colorOrNone } from '../lib/color.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { marksOf, type Mark } from './check-places.ts';
 import { dateOnly, flag, intOrNull, RECORD_COLUMNS, recordRow, textOrNull, type RecordRow } from './dto.ts';
@@ -83,7 +84,7 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: nu
         description: item.description,
         activeCheckouts: active.map(statusJson),
         lostCheckouts: lost.map(statusJson),
-        expiryDate: item.expiryDate, categoryName: item.category?.name ?? null, categoryColor: item.category?.color ?? null,
+        expiryDate: item.expiryDate, categoryName: item.category?.name ?? null, categoryColor: colorOrNone(item.category?.color),
         tags: item.tags.map((t) => ({ id: t.id, name: t.name })),
         metadataImageUrl: item.product?.imageUrl ?? null, metadataBrand: item.product?.brand ?? null,
         metadataCategory: item.product?.category ?? null, metadataDescription: item.product?.description ?? null,

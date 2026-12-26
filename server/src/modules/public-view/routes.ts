@@ -6,6 +6,7 @@
 import type { Context, Hono } from 'hono';
 import type { Row } from '../../db/sqlite.ts';
 import { empty } from '../../lib/answers.ts';
+import { colorOrNone } from '../../lib/color.ts';
 import { setting } from '../../lib/settings.ts';
 import { pageContext, type PageDeps } from '../../pages/context.ts';
 import { markPage } from '../../pages/error-page.ts';
@@ -49,7 +50,7 @@ export function registerPublicViewPage(app: Hono, deps: PageDeps, now: () => num
                 return {
                     name: item.name, type: item.type, location: item.location, available, low: isLowStock(item, available),
                     categoryName: r['CategoryName'] === null ? null : String(r['CategoryName']),
-                    categoryColor: r['CategoryColor'] === null ? null : String(r['CategoryColor']),
+                    categoryColor: colorOrNone(r['CategoryColor'] === null ? null : String(r['CategoryColor'])),
                 };
             });
         });

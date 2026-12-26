@@ -42,8 +42,6 @@
 <main>
 <div class="section-card">
 <h2 class="category-label">
-<span class="cat-swatch" style="background:red;background-image:url(https://example.invalid/x)">
-</span>
 "<script>alert(1)</script>"
 </h2>
 <div class="item-row">

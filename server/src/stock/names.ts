@@ -2,6 +2,7 @@
 // and CategoryService. A name typed in another case means the one that is there; both sides are compared here, as SQLite
 // ignores the case only for A to Z.
 import { all, insert, int, run, type Db } from '../db/sqlite.ts';
+import { isColor } from '../lib/color.ts';
 import { isBlank, toLowerNet, trimNet, upperOrdinal } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
 import { checkPlaces } from './check-places.ts';
@@ -167,11 +168,19 @@ export function insertCategory(change: StockChange, name: string, color: string 
     return id;
 }
 
-/** Makes a category, refused without a name and when there is one with it. */
+/** The colour to store: none when blank, refused when it is not one of #rrggbb. */
+export function colorToStore(change: StockChange, color: string | null): string | null {
+    if (isBlank(color)) return null;
+    const trimmed = trimNet(color!);
+    if (!isColor(trimmed)) throw new Refused(change.t('Choose a color from the list.'));
+    return trimmed;
+}
+
+/** Makes a category, refused without a name, when there is one with it, and with a colour that is none. */
 export function createCategory(change: StockChange, name: string | null, color: string | null): { id: number; name: string; color: string | null } {
     if (isBlank(name)) throw new Refused(change.t('Category name is required.'));
     const trimmed = trimNet(name!);
     if (nameTaken(change.db, 'Categories', trimmed)) throw new Refused(change.t("A category named '{0}' already exists.", trimmed));
-    const stored = isBlank(color) ? null : trimNet(color!);
+    const stored = colorToStore(change, color);
     return { id: insertCategory(change, trimmed, stored), name: trimmed, color: stored };
 }
