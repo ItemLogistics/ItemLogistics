@@ -180,9 +180,7 @@ const productWindow = (ctx: PageContext): Html => {
     const fact = (name: string, id: string): Html => html`<dt>${name}</dt><dd id="metadata-info-${id}"></dd>`;
     return popup({ id: 'metadataInfoModal', name: 'metadata-info-title', stands: 'centered' }, html`${windowHead(ctx.texts, 'metadata-info-title', t('Product Details'))}${popupBody(html`
             <div class="il-pic"><i id="metadata-info-placeholder" class="bi bi-image"></i>
-                <img id="metadata-info-image" src="" alt="${t('Product image')}" style="display:none"
-                    onload="this.style.display='block';var p=document.getElementById('metadata-info-placeholder');if(p)p.style.display='none';"
-                    onerror="this.style.display='none';var p=document.getElementById('metadata-info-placeholder');if(p)p.style.display='block';"></div>
+                <img id="metadata-info-image" alt="${t('Product image')}" hidden></div>
             <dl class="il-kv">${fact(t('Brand'), 'brand')}${fact(t('Category'), 'category')}${fact(t('Description'), 'description')}</dl>`)}${popupFoot(leave(t('Close')))}`);
 };
 
