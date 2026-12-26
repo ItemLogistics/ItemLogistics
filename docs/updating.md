@@ -369,6 +369,28 @@ key for Serveo and the switch "Tunnels" (log line `tunnels-removed`, with counts
 The updater never follows a symbolic link in the data folder: a link (or a pipe or device) is skipped and named in the
 run's output, in `backup.json` and in `status` ("skipped: ..."). Find out who put it there.
 
+## With PostgreSQL
+
+When `/etc/itemlogistics/database.env` names a PostgreSQL, the updater never touches the database. It only reads the
+address there, one `NAME=value` a line; a line it cannot read refuses the update before anything stops, and so does an
+address in an `Environment=` line of the unit. Then:
+
+- A backup set has the rest of the data folder, `ca/` and the units, but no database. An old `inventory.db` in the
+  data folder is neither copied nor changed.
+- **A way back does not bring back the data.** After a failed update, and with `rollback --yes`, the program, the units
+  and the files come back; the database stays as the newer version left it, and the release before works on its tables.
+  Nothing entered is lost. The message names the copy the app made in `/var/lib/itemlogistics/backups` before it changed
+  the tables, if it made one.
+- `rollback --yes` also puts back the certificate file of that time, while its password is a setting in the database and
+  stays. When the file was changed since, HTTPS may not start: the updater says so before the stop and at the end. Use
+  `rollback --keep-data --yes`, which leaves the files as they are, or upload the certificate again in Settings > Network.
+- After a power cut or a killed run, `resume` puts back the same: never the database, and whatever was entered since stays.
+  By hand, do not delete or copy any `inventory.db` ([When resume fails](#when-resume-fails), step 3).
+- A backup set from the time before the data moved to the other database is refused. `--keep-data` goes back to the
+  release and keeps the data of now.
+- The app waits for a database it cannot reach at its start, and the update waits with it, up to the 15 minutes. If the
+  database goes away while the new version starts, the update counts as failed and goes back.
+
 ## Status, failed versions and --reinstall
 
 `sudo itemlogistics-update status` shows the installed, previous and updater release, an open run (see below), the
@@ -457,7 +479,7 @@ requires it), so after a power cut or a killed run, the server is put in order b
 |---|---|
 | a step before the app stopped | removes the half-unpacked release and the staged copy; nothing else had changed |
 | stop, backup or switch | points `current` back at the old release and puts its units back; the data was not touched |
-| the start of the new version, a rollback's restore, or the way back | as a failed update: old release, units and all data of the backup set back |
+| the start of the new version, a rollback's restore, or the way back | as a failed update: old release, units and all data of the backup set back ([with PostgreSQL](#with-postgresql) the files, not the database) |
 | healthy | keeps the new version and finishes the run (updater, prune); never goes back |
 
 resume never retries the update and never starts the app itself: at boot systemd starts it right after, otherwise run
@@ -468,6 +490,10 @@ restarts it) fails, and succeeds again once the run starts the app itself. To se
 `sudo itemlogistics-update resume` yourself.
 
 ### When the run was killed but the new version kept running
+
+With PostgreSQL nothing entered since is lost, and resume does not refuse for its sake: it goes back however long the
+new version has run. The database stays as it is; only the files of the data folder are those of the backup set. To keep
+the new version, remove `state.json` as below before the next start. The rest of this part is for SQLite.
 
 If the updater itself is killed (not the power) while it waits for the new version to get healthy, the new version keeps
 serving and `state.json` stays open. `status` then warns: `WARNING: itemlogistics runs while the apply ... is open`.
@@ -487,7 +513,10 @@ or put the server in order by hand:
 
 1. `sudo systemctl stop itemlogistics`, and read the newest run log in `/var/lib/itemlogistics-update/state/`.
 2. Point `current` at the release that ran before: `sudo ln -sfn releases/<old version> /opt/itemlogistics/current`.
-3. If the new version had started (or a restore had begun), put the run's backup set back. First delete
+3. **With PostgreSQL** leave the database and every `inventory.db*` file in `/var/lib/itemlogistics` alone: the set has no
+   database, and an old `inventory.db` there may be the only one with the data from before the move. If the new version had
+   started (or a restore had begun), only copy the files of the set's `data/` and `ca/` folders back, as at the end of this
+   step, and go on with step 5. **With SQLite,** if the new version had started (or a restore had begun), put the run's backup set back. First delete
    `inventory.db`, `inventory.db-wal`, `inventory.db-shm` and `inventory.db-journal` in `/var/lib/itemlogistics`: a
    `-wal` file of the newer version left beside the restored database would be replayed onto it. Delete there too
    `.sessions-carry.json`, `.sessions-carry.json.new` and `.sessions-carry.json.applying`, the sign-ins carried for
@@ -500,7 +529,7 @@ or put the server in order by hand:
    step 5), end the sign-ins the set brought back (below).
 5. Remove `state.json`, then `sudo systemctl start itemlogistics`.
 
-**A database put back by hand** (a backup set as above, or an archive of the nightly backup,
+**A database put back by hand** (SQLite; a backup set as above, or an archive of the nightly backup,
 [operation.md](operation.md#restore-an-archive)) brings back the sign-ins as they were then: one ended since (a sign-out, a suspended account, a new
 password) counts again, as do the old passwords. While the app is stopped, end them all before it starts; every
 account gets a new stamp, so old cookies count no more either, and everybody signs in again:

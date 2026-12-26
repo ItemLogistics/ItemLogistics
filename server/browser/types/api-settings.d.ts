@@ -32,6 +32,8 @@ interface UpdaterRun {
     from: string | null;
     to: string | null;
     finished: string | null;
+    /** Only when an update went back and the data did not */
+    code?: string;
 }
 
 /** An update that is on its way in the browser, or a request for a certificate. */

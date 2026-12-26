@@ -251,6 +251,9 @@ test('status.json: the last run, also one at the terminal; only certificates, or
     // 200 long names approved for certificates take it over the 64 KB of other files
     assert.deepEqual(await run({ command: 'apply', result: 'updated', from: OLD, to: NEW, finished, certificates: { ...certificates, details: 'x'.repeat(200_000) } }),
         { command: 'apply', result: 'updated', from: OLD, to: NEW, finished });
+    // The data stayed in PostgreSQL (#50); SQLite has no such field
+    const back = { command: 'apply', result: 'rolled-back', from: OLD, to: NEW, finished };
+    assert.deepEqual([await run({ ...back, databaseStays: true }), await run({ ...back, databaseStays: 'x' })], [{ ...back, code: 'kept' }, back]);
     assert.deepEqual(await run({ command: 'apply', result: 5, from: 'x', finished: 'soon' }), { command: 'apply', result: null, from: null, to: null, finished: null });
     for (const content of [{ certificates }, 'null', '[]', '{', '"x"', { command: '<b>' }]) assert.equal(await run(content), null, JSON.stringify(content));
 });

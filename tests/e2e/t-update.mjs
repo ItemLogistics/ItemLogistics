@@ -199,6 +199,8 @@ const goBack = { result: 'rolled-back', code: 'start', from: V2, to: V3, message
 root(await asked(), goBack);
 await says(phone, `Version ${V3} ist nicht gestartet. Version ${V2} läuft wieder, mit den Daten von vor dem Update.`, 'the way back');
 await say(phone).locator('summary').click(); ok((await say(phone).locator('details').innerText()).includes(goBack.message) && await say(phone).locator('b').count() === 0, 'the sentence of root is text, in the details'); await fits('the result'); await phone.screenshot({ path: `${shots}rolled-back.png`, fullPage: true });
+await phone.goto(INFO); await choose(phone, next); await says(phone, 'Das Paket ist vollständig und echt.', 'both files again'); await install(phone); root(await asked(), { ...goBack, code: 'kept' });
+await says(phone, `Version ${V3} ist nicht gestartet. Version ${V2} läuft wieder.`, 'the way back with PostgreSQL'); await says(phone, 'Die Daten in der PostgreSQL-Datenbank bleiben, wie sie sind.', 'and the data stays');
 
 // 9. Refused by root, and an answer nobody can read
 await fresh(again, next); await install(again); root(await asked(), { result: 'refused', code: 'space', needMb: 900, freeMb: 100, from: V2, to: V3 });

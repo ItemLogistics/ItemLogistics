@@ -251,6 +251,8 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 
 ## 5. Data safety
 
+- With PostgreSQL (#50) the points on the database below do not hold: no set has it and no way back changes it
+  (`docs/updating.md`, "With PostgreSQL").
 - Migrations run forward only: `server.mjs migrate` (`server/src/db`, server/README.md), run by the server at its
   start before it serves, records each step in `SchemaMigrations`, copies the DB to `<data>/backups` first (needs three
   times its size free), no down step; an older release's tables come back as they were. So the automatic rollback

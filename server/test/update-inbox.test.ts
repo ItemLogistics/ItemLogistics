@@ -271,7 +271,7 @@ test('format 1 of the answer: missing fields are null, unknown ones ignored, ano
         writeFileSync(l.webFile, text);
         assert.equal(await readAnswer(l.webFile), 'unreadable', text);
     }
-    assert.equal(new Set(CODES).size, 17);
+    assert.equal(new Set(CODES).size, 18);
 });
 
 test('a refused request leaves every other file as it is', async () => {

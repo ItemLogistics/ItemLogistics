@@ -9,11 +9,13 @@
 // as they were) and checks the database bytes again: every file of the set then has the bytes it had at the backup,
 // and a database file that was not there is removed; other files the newer version added stay. A database file that is
 // a link refuses the run before anything stops. The sign-ins of the data a restore replaces are carried into it by
-// sessions-carry.ts around restoreData.
+// sessions-carry.ts around restoreData. With PostgreSQL (database.ts) a set has no database: backup.json says so, and an
+// inventory.db that still lies in the folder is neither copied nor touched by a restore.
 import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { HEAD_NOTE, HEAD_NOTE_TEMP } from '../db/audit-head-file.ts';
 import { CARRY_APPLYING, CARRY_FILE, CARRY_TEMP } from '../db/sessions-carry-file.ts';
+import type { Kind } from './database.ts';
 import { checkDatabaseCopy } from './dbcheck.ts';
 import { copyHashed, hashFile, lstatOrNull, readSmall, stamp, syncDir, writeAtomic } from './files.ts';
 import { RENEW_TIMER, RENEW_UNIT, RESUME_UNIT, type Layout } from './paths.ts';
@@ -52,6 +54,8 @@ export interface BackupInfo {
      * without a time source it may step back, and an older set must never count as the newest.
      */
     readonly sequence: number;
+    /** Where the data was. postgres: files is empty, as the data is in no backup set. */
+    readonly database: Kind;
     /** The database files of the data folder; one that was not there is not listed (and is removed on restore). */
     readonly files: readonly SavedFile[];
     /** The unit and the air-gap drop-in as they were (in units/); one that was not there is not listed. */
@@ -75,12 +79,12 @@ const unitPath = (l: Layout, name: string): string =>
     ({ 'airgap.conf': l.airgapDropIn, [RESUME_UNIT]: l.resumeUnitFile, [RENEW_UNIT]: l.renewUnitFile, [RENEW_TIMER]: l.renewTimerFile }[name]
         ?? l.unitFile);
 
-/** The data folder must be a folder, not a link; each database file a regular file or absent. Returns their bytes. */
-export async function databaseSize(l: Layout): Promise<number> {
+/** The data folder must be a folder, not a link; each database file a regular file or absent. Returns their bytes; with PostgreSQL 0. */
+export async function databaseSize(l: Layout, database: Kind = 'sqlite'): Promise<number> {
     const data = await lstatOrNull(l.data);
     if (!data?.isDirectory()) throw new UpdateRefused(0, `${l.data} is not a folder (or is a link): the data folder is missing`);
     let total = 0;
-    for (const name of DB_FILES) {
+    for (const name of database === 'sqlite' ? DB_FILES : []) {
         const s = await lstatOrNull(join(l.data, name));
         if (s === null) continue;
         if (!s.isFile()) {
@@ -93,8 +97,8 @@ export async function databaseSize(l: Layout): Promise<number> {
 }
 
 /** What a backup set needs on its file system: the database twice (the set and the checked copy), the rest, ca/. */
-export async function backupBytes(l: Layout): Promise<number> {
-    return 2 * await databaseSize(l) + await treeBytes(l.data, notData) + await treeBytes(l.ca);
+export async function backupBytes(l: Layout, database: Kind = 'sqlite'): Promise<number> {
+    return 2 * await databaseSize(l, database) + await treeBytes(l.data, notData) + await treeBytes(l.ca);
 }
 
 /** Copies the files of names in folder `from` (those that exist) into `to`, root 0600, with what was copied. */
@@ -112,8 +116,8 @@ async function saveFiles(names: readonly string[], pathOf: (name: string) => str
 }
 
 /** Step 4: the backup set of this run, complete and synced. The app must be stopped. */
-export async function takeBackup(l: Layout, from: string, to: string, now = new Date()): Promise<BackupSet> {
-    await databaseSize(l);
+export async function takeBackup(l: Layout, from: string, to: string, now = new Date(), database: Kind = 'sqlite'): Promise<BackupSet> {
+    await databaseSize(l, database);
     const sequence = 1 + Math.max(0, ...(await listBackups(l)).map(({ set }) => set?.info.sequence ?? 0));
     // A set of the same two versions from the same second (a run again right after a resume) gets the next free
     // second in its name: the name is a label, sets are ordered by their sequence.
@@ -129,17 +133,17 @@ export async function takeBackup(l: Layout, from: string, to: string, now = new 
     }
     const dir = join(l.backups, name);
     await mkdir(join(dir, 'units'), { mode: 0o700 });
-    const files = await saveFiles(DB_FILES, (n) => join(l.data, n), dir);
+    const files = await saveFiles(database === 'sqlite' ? DB_FILES : [], (n) => join(l.data, n), dir);
     const units = await saveFiles(UNIT_FILES, (n) => unitPath(l, n), join(dir, 'units'));
     const data = await copyTree(l.data, join(dir, 'data'), notData);
     const ca = await copyTree(l.ca, join(dir, 'ca'));
     const skipped = [...data.skipped.map((s) => `data/${s}`), ...ca.skipped.map((s) => `ca/${s}`)];
     const info: BackupInfo = {
-        format: 2, from, to, created: now.toISOString(), sequence, files, units, data: data.entries, ca: ca.entries, skipped,
+        format: 2, from, to, created: now.toISOString(), sequence, database, files, units, data: data.entries, ca: ca.entries, skipped,
     };
     await syncDir(join(dir, 'units'));
     await syncDir(dir);
-    const integrity = await checkDatabaseCopy(dir, files.map((f) => f.name));
+    const integrity = database === 'sqlite' ? await checkDatabaseCopy(dir, files.map((f) => f.name)) : null;
     await writeAtomic(join(dir, 'backup.json'), `${JSON.stringify(info, null, 2)}\n`, 0o600);
     await writeAtomic(join(dir, 'complete'), '', 0o600);
     await syncDir(l.backups);
@@ -167,7 +171,8 @@ export async function readBackup(l: Layout, name: string): Promise<BackupSet | n
     if (info?.format !== 2 || info.from !== m[1] || info.to !== m[2] || !isVersion(info.from) || !isVersion(info.to)) return null;
     if (typeof info.created !== 'string' || Number.isNaN(Date.parse(info.created))) return null;
     if (!Number.isSafeInteger(info.sequence) || info.sequence < 1) return null;
-    if (!Array.isArray(info.files) || !info.files.every((f) => isSaved(f, DB_FILES))) return null;
+    if (info.database !== 'sqlite' && info.database !== 'postgres') return null;
+    if (!Array.isArray(info.files) || info.database === 'postgres' && info.files.length > 0 || !info.files.every((f) => isSaved(f, DB_FILES))) return null;
     if (!Array.isArray(info.units) || !info.units.every((f) => isSaved(f, UNIT_FILES))) return null;
     if (![info.data, info.ca].every((t) => Array.isArray(t) && t.every(isTreeEntry))) return null;
     if (!Array.isArray(info.skipped) || !info.skipped.every((s) => typeof s === 'string')) return null;
@@ -219,7 +224,7 @@ async function putBack(folder: string, saved: readonly SavedFile[], names: reado
 }
 
 /**
- * Step 8: the database files, the rest of the data folder and ca/ of the set back, byte for byte. The app must be
+ * Step 8: the database files (with SQLite), the rest of the data folder and ca/ of the set back, byte for byte. The app must be
  * stopped. Idempotent: after a power cut in the middle it runs again and ends the same.
  */
 export async function restoreData(l: Layout, set: BackupSet): Promise<void> {
@@ -228,7 +233,7 @@ export async function restoreData(l: Layout, set: BackupSet): Promise<void> {
     if (!data?.isDirectory()) throw new Error(`${l.data} is not a folder (or is a link); nothing was restored`);
     await restoreTree(join(set.dir, 'data'), l.data, set.info.data);
     await restoreTree(join(set.dir, 'ca'), l.ca, set.info.ca);
-    await putBack(set.dir, set.info.files, DB_FILES, (n) => join(l.data, n));
+    if (set.info.database === 'sqlite') await putBack(set.dir, set.info.files, DB_FILES, (n) => join(l.data, n));
     await syncDir(l.data);
     for (const f of set.info.files) {
         const now = await hashFile(join(l.data, f.name));

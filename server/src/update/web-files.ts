@@ -38,11 +38,12 @@ export const isId = (value: unknown): value is string => typeof value === 'strin
  *   unknown        a format or a kind this updater does not know
  *   inbox          the request could not be removed
  *   start          the new version had been started and did not get healthy
+ *   kept           the same, and the data was not put back, as it is in PostgreSQL
  *   other          everything else
  */
 export const CODES = [
     'signature', 'older', 'package', 'failed-before', 'space', 'database', 'busy', 'open', 'wait', 'off', 'stopped',
-    'process', 'request', 'unknown', 'inbox', 'start', 'other',
+    'process', 'request', 'unknown', 'inbox', 'start', 'kept', 'other',
 ] as const;
 
 /**

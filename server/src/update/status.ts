@@ -6,7 +6,8 @@
 // the CLI and, later, the app; the status commands only print, they never write it.
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { listBackups } from './backup.ts';
+import { listBackups, readBackup } from './backup.ts';
+import { databaseForWords } from './database.ts';
 import type { HostFacts } from '../tls/names.ts';
 import { certReport, type CertDetails, type CertReport } from './cert-served.ts';
 import { readFailed } from './failed.ts';
@@ -85,10 +86,11 @@ const size = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.ceil(byte
  * someone started the app). The next start of the app runs resume, which goes back to the data of the set and discards
  * what was entered meanwhile (unless the new release served long enough that resume refuses instead: resume.ts).
  */
-const runningWhileOpen = (l: Layout, open: RunRecord): string =>
+const runningWhileOpen = (l: Layout, open: RunRecord, stays: boolean): string =>
     `WARNING:  itemlogistics runs while the ${open.command} ${open.from} -> ${open.to} is open (step ${open.step}). `
-    + `The next start of the app runs resume: it goes back to ${open.from}${open.set ? ` with the data of ${open.set}` : ''} `
-    + 'and discards what was entered since. Decide now: sudo itemlogistics-update resume goes back at once'
+    + `The next start of the app runs resume: it goes back to ${open.from}${stays ? ` with the files of the data folder of ${open.set}; the database stays as it is. `
+        : `${open.set ? ` with the data of ${open.set}` : ''} and discards what was entered since. `}`
+    + 'Decide now: sudo itemlogistics-update resume goes back at once'
     + `${open.step === 'start' ? `; to keep ${open.to}: sudo rm ${l.stateFile}` : ''} (docs/updating.md, "After a power cut").`;
 
 export async function printStatus(
@@ -110,6 +112,8 @@ export async function printStatus(
         ? 'previous:  none (no backup set of an update to this release)'
         : `previous:  ${previous.version} (rollback with backup set ${previous.set.name}`
             + `${previous.problem ? `; not possible: ${previous.problem}` : ''})`);
+    const database = await databaseForWords(l);
+    if (database.kind === 'postgres') log.info(`database:  ${database.place}; it is in no backup set, and no way back changes it`);
     log.info(`releases:  ${(await listReleases(l)).join(', ') || 'none'}`);
     try {
         const open = await readState(l);
@@ -117,7 +121,8 @@ export async function printStatus(
             log.info(`open run:  ${open.command} ${open.from} -> ${open.to}, stopped after the step ${open.step}; `
                 + 'the resume unit finishes it before the app starts (or: sudo itemlogistics-update resume)');
             if (LEFT_OPEN.includes(open.step) && sc && !(await liveHolder(l)) && RUNNING.includes(await activeState(sc))) {
-                log.error(runningWhileOpen(l, open));
+                const set = open.set ? await readBackup(l, open.set) : null;
+                log.error(runningWhileOpen(l, open, set?.info.database === 'postgres'));
             }
         }
     } catch (error) {
@@ -157,7 +162,7 @@ export async function printStatus(
     log.info(`backup sets in ${l.backups}:${sets.length === 0 ? ' none' : ''}`);
     for (const { name, set } of sets) {
         const what = set
-            ? `${set.info.files.length} database file(s), ${size(await folderBytes(join(l.backups, name)))}, made ${set.info.created}`
+            ? `${set.info.database === 'postgres' ? 'without the database (PostgreSQL)' : `${set.info.files.length} database file(s)`}, ${size(await folderBytes(join(l.backups, name)))}, made ${set.info.created}`
                 + `${set.info.skipped.length ? `; skipped: ${printable(set.info.skipped.join(', '))}` : ''}`
             : 'incomplete';
         log.info(`  ${name}: ${what}`);

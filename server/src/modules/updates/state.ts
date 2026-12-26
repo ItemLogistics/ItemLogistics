@@ -84,6 +84,8 @@ export interface LastRun {
     readonly from: string | null;
     readonly to: string | null;
     readonly finished: string | null;
+    /** Only when the data stayed as it was, as it is in PostgreSQL: the reason the answer in web.json has for it */
+    readonly code?: 'kept';
 }
 
 const word = (value: unknown): string | null => (typeof value === 'string' && /^[a-z-]{1,20}$/.test(value) ? value : null);
@@ -94,6 +96,7 @@ function parseRun(text: string | null): LastRun | null {
     return command === null ? null : {
         command, result: word(result), from: isVersion(from) ? from : null, to: isVersion(to) ? to : null,
         finished: typeof finished === 'string' && !Number.isNaN(Date.parse(finished)) ? new Date(finished).toISOString() : null,
+        ...(o?.['databaseStays'] === true ? { code: 'kept' } : {}),
     };
 }
 

@@ -14,6 +14,7 @@
 //   healthy                 the new release ran healthy; resume finishes step 7 and never goes back
 //   finish, back-done, restored   nothing is left to put back
 import { rm } from 'node:fs/promises';
+import { copiesFolder, databaseForWords, SQLITE, type Database } from './database.ts';
 import { errno, readSmall, syncDir, writeAtomic } from './files.ts';
 import type { Layout } from './paths.ts';
 import { isVersion } from './rules.ts';
@@ -53,23 +54,30 @@ const STAMP = /^\d{8}T\d{6}Z$/;
 
 /** A state.json that cannot be trusted: the resume refuses it, so the app does not start on a half-changed server. */
 export class StateInvalid extends UpdateRefused {
-    constructor(l: Layout, why: string) {
+    readonly why: string;
+    constructor(l: Layout, why: string, database = SQLITE) {
         super(0, `${l.stateFile} is not valid (${why}). An update or rollback did not end and its record cannot be `
             + 'trusted, so nothing was changed and the app does not start. By hand: read the newest run log in '
             + `${l.state}; point ${l.current} at the release that ran before it; if the new release had started, put `
-            + `the run's backup set in ${l.backups} back: ${restoreByHand(l, '<set>')}; then remove ${l.stateFile} and `
+            + `the run's backup set in ${l.backups} back: ${restoreByHand(l, '<set>', database)}; then remove ${l.stateFile} and `
             + 'start the app (docs/updating.md, "After a power cut").', { code: 'open' });
+        this.why = why;
     }
 }
 
 /**
  * How to put a backup set's data back by hand. The live -wal, -shm and -journal files go first: a -wal of the newer
- * version left beside the restored database would be replayed onto it.
+ * version left beside the restored database would be replayed onto it. With PostgreSQL the set has no database, and an inventory.db
+ * in the data folder is not the data.
  */
-export const restoreByHand = (l: Layout, setDir: string): string =>
-    `delete inventory.db, inventory.db-wal, inventory.db-shm and inventory.db-journal in ${l.data}, then copy the `
+export const restoreByHand = (l: Layout, setDir: string, database: Database): string => (database.kind === 'postgres'
+    ? `copy the files of the data/ folder of ${setDir} into ${l.data} (owner itemlogistics) and of its ca/ folder into ${l.ca} `
+    + '(owner root); backup.json names each file\'s owner and mode; '
+    + `the database (${database.place}) was not changed by the updater and stays as it is, and a copy from before a change of its tables, if `
+    + `the app made one, is in ${copiesFolder(l)}`
+    : `delete inventory.db, inventory.db-wal, inventory.db-shm and inventory.db-journal in ${l.data}, then copy the `
     + `inventory.db* files of ${setDir} in (owner itemlogistics); copy the files of its data/ folder into ${l.data} `
-    + `(owner itemlogistics) and of its ca/ folder into ${l.ca} (owner root); backup.json names each file's owner and mode`;
+    + `(owner itemlogistics) and of its ca/ folder into ${l.ca} (owner root); backup.json names each file's owner and mode`);
 
 /** The record as written: fixed key order, one object per line. */
 export const stateText = (r: RunRecord): string =>
@@ -106,13 +114,19 @@ export function parseState(l: Layout, text: string): RunRecord {
 
 /** The open run, or null when there is none. Read without following a link; anything odd is a StateInvalid. */
 export async function readState(l: Layout): Promise<RunRecord | null> {
+    // Which set the run made is not known then, so what to do by hand is told for the database of now
+    const invalid = async (why: string) => new StateInvalid(l, why, await databaseForWords(l));
     let text: string | null;
     try {
         text = await readSmall(l.stateFile, 4096);
     } catch (error) {
-        throw new StateInvalid(l, errno(error) === 'ELOOP' ? 'a symbolic link' : (error as Error).message);
+        throw await invalid(errno(error) === 'ELOOP' ? 'a symbolic link' : (error as Error).message);
     }
-    return text === null ? null : parseState(l, text);
+    try {
+        return text === null ? null : parseState(l, text);
+    } catch (error) {
+        throw error instanceof StateInvalid ? await invalid(error.why) : error;
+    }
 }
 
 /** Refuses a new apply or rollback while a run is open: resume first, the run is never retried by itself. */

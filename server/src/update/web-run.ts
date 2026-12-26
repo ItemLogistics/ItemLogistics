@@ -369,7 +369,7 @@ class WebRun {
             if (this.answer.stopped) await clearRequest(t);
             const result = isWebResult(outcome.result) ? outcome.result : 'failed';
             await closeAnswer(t.l, this.answer, {
-                result, message: outcome.message, ...(outcome.refusal ?? { code: this.launched ? 'start' : 'other' }),
+                result, message: outcome.message, ...(outcome.refusal ?? { code: outcome.databaseStays ? 'kept' : this.launched ? 'start' : 'other' }),
             }, t.clock);
         },
     };

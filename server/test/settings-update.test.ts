@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import vm from 'node:vm';
+import { DATABASE } from '../src/db/place.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
 import type { UpdaterState } from '../src/hosting/updater.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
@@ -62,6 +63,22 @@ test('App Info: every step is there and hidden until the script shows the one th
     assert.match(page, /<input type="file" id="update-package"[^>]* disabled \/>/);
     assert.doesNotMatch(page, /<input type="file" id="update-signature"[^>]* disabled/);
     assert.match(page, /id="update-say" role="status"/, 'what happens is read out');
+});
+
+test('App Info: with PostgreSQL the page says before the update that the data is not in the backup and does not go back', async (t) => {
+    const before = process.env[DATABASE];
+    t.after(() => { if (before === undefined) delete process.env[DATABASE]; else process.env[DATABASE] = before; });
+    const { ask } = settingsApp(t, { host: hostOf('ready') });
+    const about = async (address: string, lang: string): Promise<string> => {
+        process.env[DATABASE] = address;
+        const page = await (await ask('?tab=info', { shell: { https: true }, lang })).text();
+        assert.ok(!page.includes('geheim'), 'nothing of the address');
+        return page.slice(page.indexOf('id="update-about"'), page.indexOf('id="update-sending"'));
+    };
+    const address = 'postgres://geheim@db.example/inventar';
+    assert.match(await about(address, 'en'), /A backup is taken first, but the data in the PostgreSQL database is not in it\..* but the data does not go back: .*under backups\./);
+    assert.match(await about(address, 'de'), /aber ohne die Daten der PostgreSQL-Datenbank\..*die Daten aber nicht: .*unter backups\./);
+    for (const none of ['', ' ']) assert.match(await about(none, 'en'), /A backup is taken first\. If the new version does not start, the old one comes back by itself\.</);
 });
 
 test('App Info: over plain HTTP from another computer the way at the server instead of the form', async (t) => {
@@ -131,6 +148,11 @@ test('every result of root has its words, and so has what was put back at the te
     // The version that did not start says it all; another reason stands below
     assert.deepEqual(en({ result: 'rolled-back', code: 'start' }).parts, [`Version ${NEW} did not start. Version ${OLD} runs again with the data from before the update.`]);
     assert.equal(en({ result: 'rolled-back', code: 'database' }).parts.length, 2);
+    // Data in PostgreSQL did not go back, and nothing says that it did (#50)
+    assert.deepEqual(en({ result: 'rolled-back', code: 'kept' }).parts, [`Version ${NEW} did not start. Version ${OLD} runs again.`,
+        'The data in the PostgreSQL database stays as it is. What was entered is still there.']);
+    assert.deepEqual(de({ result: 'rolled-back', code: 'kept' }).parts, [`Version ${NEW} ist nicht gestartet. Version ${OLD} läuft wieder.`,
+        'Die Daten in der PostgreSQL-Datenbank bleiben, wie sie sind. Alle Eingaben sind noch da.']);
     // Nothing that can be read, or of a newer updater
     for (const result of [undefined, null, 'something-new']) assert.deepEqual(en({ result }).parts, ['The result could not be read. At the server:', { command: STATUS }]);
     assert.deepEqual(en({ code: 'something-new' }).parts.slice(1), en({ code: 'other' }).parts.slice(1));

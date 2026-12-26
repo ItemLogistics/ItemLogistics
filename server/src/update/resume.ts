@@ -6,6 +6,7 @@
 //   stop, backup, switch    current back to <from>, the units of the backup set back (no step recorded: run again
 //                           after a cut it does the same, and the run never counts as a failed version)
 //   restore, start, back    as step 8: current, units and the data of the set back (idempotent: temporary names)
+//                           With PostgreSQL (database.ts) the files of the data folder, never the database
 //   healthy                 step 7 finished (self test, updater, prune); never goes back
 //   finish, back-done, restored   nothing left to put back
 // One exception at `start`: when the database changed long after that step was recorded (more than twice the app's
@@ -18,6 +19,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DB_FILES, readBackup } from './backup.ts';
+import { certificateWords, databaseForWords, databaseOfSet, otherCertificate, staysWords } from './database.ts';
 import { lstatOrNull } from './files.ts';
 import { linkedVersion } from './release.ts';
 import { activeState, RUNNING, startTimeout, stopService, subState } from './service.ts';
@@ -74,12 +76,18 @@ export async function resume(env: Env, s: RunRecord): Promise<Outcome> {
     if (SETTLED.includes(s.step)) {
         const result = s.step === 'finish' ? forward : 'rolled-back';
         // A run from the browser that was refused after the stop removes its set at `restored` (web-run.ts).
-        const backup = s.set !== null && await readBackup(l, s.set) ? s.set : undefined;
-        return { result, ...pair, backup, message: `${cut}; nothing was left to put back` };
+        const set = s.set === null ? null : await readBackup(l, s.set), what = `${cut}; nothing was left to put back`;
+        const database = set ? await databaseOfSet(l, set.info.database) : await databaseForWords(l);
+        if (result !== 'rolled-back' || database.kind === 'sqlite') return { result, ...pair, backup: set?.name, message: what };
+        // Whether the other version had been started is not known any more; that the data was not put back is true in any case.
+        const data = set ? await staysWords(l, database, s.from, set.info.created) : `The database (${database.place}) stays as it is.`;
+        return { result, ...pair, backup: set?.name, databaseStays: true, message: `${what}. ${data}` };
     }
 
     // stop, backup, switch, restore, start, back: back to <from>.
-    const served = s.step === 'start' ? await servedSince(env) : null;
+    const set = s.set ? await readBackup(l, s.set) : null;
+    // Going back discards nothing that is in PostgreSQL, and an old inventory.db says nothing about it.
+    const served = s.step === 'start' && set?.info.database !== 'postgres' ? await servedSince(env) : null;
     if (served) {
         throw new UpdateRefused(0, `${cut}, but ${s.to} has run since: the database changed at ${served.toISOString()}. `
             + `Going back now would discard everything entered since the update, so nothing was changed and the app does `
@@ -96,20 +104,23 @@ export async function resume(env: Env, s: RunRecord): Promise<Outcome> {
         log.info(`itemlogistics is ${state}; stopping it before anything is put back`);
         await stopService(sc);
     }
-    const set = s.set ? await readBackup(l, s.set) : null;
     if (s.set && !set) throw new Error(`the backup set ${s.set} is missing or incomplete`);
     // The data goes back once it may have changed; an app found running may have changed it too. Only then is `back`
     // recorded (a later resume restores the data again) and `back-done`: without the data, putting back current and
     // the units is done the same by a resume after a cut, and the record keeps the step the run was ended at.
     const restoreData = set !== null && (TOUCHED.includes(s.step) || running);
+    // After a cut rollback the set is of minutes ago: its file is the one the password in the database belongs to.
+    const certificate = s.command === 'apply' && restoreData && set.info.database === 'postgres' && await otherCertificate(l, set);
     if (restoreData) await done(env, 'back', { current: s.from });
     await putBack(env, { version: s.from, set, restoreData });
     await leftovers(env, s.to);
     if (restoreData) await done(env, 'back-done', { current: s.from });
-    const data = restoreData ? ` and the data of the backup set ${s.set}` : '';
+    const database = await databaseOfSet(l, set?.info.database ?? 'sqlite'), stays = restoreData && database.kind === 'postgres';
+    const data = !restoreData ? '' : stays ? ` and the files of the data folder of the backup set ${s.set}. ${await staysWords(l, database, s.from, set.info.created)}${certificate ? ` ${certificateWords(set.info.created)}` : ''}`
+        : ` and the data of the backup set ${s.set}`;
     return {
-        result: restoreData ? 'rolled-back' : 'interrupted', ...pair,
-        message: `${cut}; ${s.from} is back in place with its units${data}. It starts next (at boot by itself; `
+        result: restoreData ? 'rolled-back' : 'interrupted', ...pair, ...(stays ? { databaseStays: true } : {}),
+        message: `${cut}; ${s.from} is back in place with its units${data}${stays ? '' : '.'} It starts next (at boot by itself; `
             + 'else: sudo systemctl start itemlogistics)',
     };
 }

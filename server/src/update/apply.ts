@@ -6,11 +6,13 @@
 // refuses here, before the switch), release moved into place with its units, current switched, start, health. Any
 // failure after the stop goes back to the old release, its units and, once the new version may have run, the data of
 // the backup set. Success moves the updater link (after the new updater's self test), puts the new wrappers in place
-// and prunes. applyPackage does all of it for whoever holds the lock and has the signature file and the package;
-// apply is the way from the terminal, with two paths. Only what applyPackage finds with the lock held counts.
+// and prunes. With PostgreSQL the data is in no backup set and does not go back (database.ts). applyPackage does all of
+// it for whoever holds the lock and has the signature file and the package; apply is the way from the terminal, with
+// two paths. Only what applyPackage finds with the lock held counts.
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { backupBytes, takeBackup, type BackupSet } from './backup.ts';
+import { beforeWords, databaseOf, staysWords } from './database.ts';
 import { failedEntry, noteOutcome } from './failed.ts';
 import { installedRelease, moveIntoPlace, pointAt, putUnits } from './release.ts';
 import { daemonReload, stopService } from './service.ts';
@@ -71,6 +73,7 @@ async function checkAndSwitch(env: Env, { sigFile, tarball }: UpdateFiles, optio
         throw new UpdateRefused(4, `${to} was installed here before and ${failed.result === 'failed' ? 'failed' : 'was rolled back'} `
             + `(${failed.at}); to try it again: itemlogistics-update apply --reinstall`, { code: 'failed-before' });
     }
+    const database = await databaseOf(l, sc);
     log.info(`verified: ${manifest.product} ${to} (commit ${manifest.commit}), signed with ${key.keyId} (${key.slot} key); `
         + `installed ${from}, the update needs at least ${manifest.minFromVersion}${options.reinstall ? ' (--reinstall)' : ''}`);
     await done(env, 'verify', { from, to });
@@ -79,7 +82,7 @@ async function checkAndSwitch(env: Env, { sigFile, tarball }: UpdateFiles, optio
         await checkSpace([
             { path: l.staging, bytes: manifest.file.size, what: 'the package copy' },
             { path: l.releases, bytes: manifest.file.unpackedSize, what: 'the release' },
-            { path: l.backups, bytes: await backupBytes(l), what: 'the backup set' },
+            { path: l.backups, bytes: await backupBytes(l, database.kind), what: 'the backup set' },
         ], env.fs);
         const staged = await stagePackage(l, tarball, manifest);
         log.info(`copied the package to ${staged}: size and sha256 match the manifest`);
@@ -87,6 +90,7 @@ async function checkAndSwitch(env: Env, { sigFile, tarball }: UpdateFiles, optio
         const incoming = await unpackRelease(l, staged, manifest);
         log.info(`unpacked and checked ${incoming}`);
         await done(env, 'unpack');
+        if (database.kind === 'postgres') log.info(beforeWords(l, database, from, to));
         await env.beforeStop?.();
     } catch (error) {
         await rm(l.incoming(to), { recursive: true, force: true });
@@ -105,8 +109,9 @@ async function checkAndSwitch(env: Env, { sigFile, tarball }: UpdateFiles, optio
         await stopService(sc);
         await done(env, 'stop');
         await env.afterStop?.();
-        set = await takeBackup(l, from, to);
-        log.info(`backup set ${set.dir}: ${set.info.files.map((f) => `${f.name} (${f.size} bytes)`).join(', ') || 'no database yet'}; `
+        set = await takeBackup(l, from, to, new Date(), database.kind);
+        const none = database.kind === 'sqlite' ? 'no database yet' : `without the database (${database.place})`;
+        log.info(`backup set ${set.dir}: ${set.info.files.map((f) => `${f.name} (${f.size} bytes)`).join(', ') || none}; `
             + `${set.info.data.length} more files and folders of the data folder, ${set.info.ca.length} of ca/`);
         for (const skipped of set.info.skipped) log.error(`not in the backup set: ${skipped}`);
         await done(env, 'backup', { set: set.name });
@@ -136,12 +141,18 @@ async function checkAndSwitch(env: Env, { sigFile, tarball }: UpdateFiles, optio
         await rm(l.incoming(to), { recursive: true, force: true }).catch(() => {});
         if (back) {
             log.error(back);
-            return { result: 'failed', from, to, backup: set?.name, message: `update to ${to} failed (${reason}); ${back}. ${manualSteps(l, from, set)}` };
+            return { result: 'failed', from, to, backup: set?.name, message: `update to ${to} failed (${reason}); ${back}. ${manualSteps(l, from, set, database)}` };
         }
         if (error instanceof UpdateRefused) {
             return {
                 result: 'refused', from, to, backup: set?.name, refusal: refusalOf(error),
                 message: `refused: ${reason}; nothing was switched, ${from} runs again`,
+            };
+        }
+        if (started && set && database.kind === 'postgres') {
+            return {
+                result: 'rolled-back', from, to, backup: set.name, databaseStays: true,
+                message: `update to ${to} failed (${reason}); ${from} runs again. ${await staysWords(l, database, from, set.info.created)}`,
             };
         }
         const lost = started ? ` Changes made between ${startedAt} and ${new Date().toISOString()} are lost.` : '';
