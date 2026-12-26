@@ -123,6 +123,9 @@ that is one row and comes back as a whole, 101 overdue rows of which 100 are lis
 maintenance that is not listed, the figures, a phone, and a Viewer without a button. A return and a release are undone by the row, by the
 message and by the keyboard: once for a double click, with the note from before, also when the answer gets lost, and not after ten
 minutes, which the row says; refused without an answer, both buttons work again.
+`t-scan-card` checks the scan window for one item at a time (#336): the numbers, warnings, signs and picture on the card, the choice
+from several, a new item for an unknown code, what each booking sends and what a refusal says, the camera, the photo over HTTP, and
+the reload after the window is closed. A search without an answer is told, and closing the window by Esc turns the camera off.
 `t-scan-window` checks "Scan several" in the scan window with a barcode scanner and a replaced barcode detector (#68): scans
 typed into "Where to" while a customer number is still being looked up, scans whose first keys come slowly, names typed by
 hand just before a scan, a sticker the detector reports in turns with the label, a carton's code, and the colours of the message.

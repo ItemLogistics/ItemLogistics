@@ -69,7 +69,7 @@ test('the item in the view, in the scan window, on the Terminal and in the desk 
 });
 
 test('the lists of matches in the scan window and on the Terminal, and what can be checked out on the overview', () => {
-    const { page, only, nothing, el } = cards(), items = above => [{ id: 1, name: 'Drill', availableQuantity: 1, itemType: 1, ...at(above) }, { id: 2, name: 'Saw', availableQuantity: 1, itemType: 1, location: null }];
+    const { page, only, nothing, el } = cards('scanner-item.js'), items = above => [{ id: 1, name: 'Drill', availableQuantity: 1, itemType: 1, ...at(above) }, { id: 2, name: 'Saw', availableQuantity: 1, itemType: 1, location: null }];
     nothing('clearCard', 'hideAllCards');
     Object.assign(page, { isLocationLabel: () => false, listOn: () => false });
     only('scanner.js', 'showPickDialog');

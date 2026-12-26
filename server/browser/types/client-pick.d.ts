@@ -27,3 +27,9 @@ interface ClientField {
     /** Looks for what is in the field. */
     search(): void;
 }
+/** Keys that came as fast as those of a scanner. early: what came right before them; at: the time of the last one */
+interface ClientFieldScan {
+    code: string;
+    early: string;
+    at: number;
+}
