@@ -7,3 +7,9 @@ declare function saveClient(): void;
 declare function confirmDeleteClient(id: number, name: string): void;
 /** Deletes the one that was asked about. */
 declare function deleteClient(): void;
+
+/** What the page writes for the script (described at its top). */
+interface ClientsPage {
+    mapLinks: boolean;
+    open: number | null;
+}

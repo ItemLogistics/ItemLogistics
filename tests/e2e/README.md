@@ -267,6 +267,11 @@ a booking and an edit the row in the list shows the new numbers without a reload
 small form for a new category (colours, Cancel, Enter sends it once), the conversion that asks first, also while the answer for
 another item is on its way, and says what stands in its way; in the view the tabs, the numbers of each kind, who has the item, the date
 until which it is good, the messages, and the job number, which goes with its booking and never to the next item.
+`t-client-windows` checks the windows of the Clients page one after the other on the same page (#336): a client with everything, its
+details, links and checkouts by state, then one with nothing but a name, where nothing of the first may stay; the form filled and empty,
+what it sends and what it says for every way the server can refuse; a refused delete and the question for the next client.
+`t-available` does it for the list "Available to Checkout" of the overview: its pages, the filter, an item that is gone, an answer that
+does not come or comes too late, the list read again, and with it the pages of the two other lists and `/?scan=1`.
 `t-item-panel` checks the item beside the list of the inventory (#199, U6): a click and the arrow keys show it, a late answer of an item
 passed on the way changes nothing, the address (also of an item on another page of the list) and the back button, "Show wide", an item
 that is gone, the row after a booking and an edit without a reload (also when the edit window was closed before the answer), the list
