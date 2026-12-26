@@ -8,3 +8,13 @@ declare function onKitSearchInput(): void;
 declare function addKitMember(componentItemId: number): Promise<void>;
 declare function removeKitMember(componentItemId: number): Promise<void>;
 declare function changeKitMemberQty(componentItemId: number, value: string): Promise<void>;
+
+/** What the form of a kit sends to hand it out. */
+interface KitOut {
+    quantity: number;
+    checkedOutBy: string;
+    clientId: number | null;
+    jobNumber: string;
+    /** It may go out with what is there. */
+    allowPartialFallback?: true;
+}

@@ -241,6 +241,8 @@ module off, and with each of kits, sds, cost, maintenance, jobs and audit alone 
 modules that are on are there, no script fails, and nothing asks for a module that is off. Alone, each module does its
 work in the windows once (a vendor that is only typed is asked for, and nothing is booked before); in every state an item and a kit are saved, and a kit that is out comes back. A Viewer sees the
 three beside the list without a control.
+`t-item-modules` does in them what `t-item-parts` and `t-kits` leave out: a kit with a part that is short, the count of what came back of it, a safety sheet found under a
+name that PubChem suggests (the test plays PubChem), a vendor out of the list, and the next service while the schedule is typed.
 `t-item-windows` checks the windows of an item: a file dropped into the import, the categories the add window offers, and that after
 a booking and an edit the row in the list shows the new numbers without a reload.
 `t-item-panel` checks the item beside the list of the inventory (#199, U6): a click and the arrow keys show it, a late answer of an item
