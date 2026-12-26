@@ -21,7 +21,7 @@ StateDirectory=inventar
 StateDirectoryMode=0750
 UMask=0027
 Environment=ASPNETCORE_ENVIRONMENT=Production
-Environment=INVENTORYSTORE_DATA=/var/lib/inventar
+Environment=ITEMLOGISTICS_DATA=/var/lib/inventar
 # The data folder is also the home folder of the service.
 Environment=HOME=/var/lib/inventar
 # Proxy mode: plain HTTP on this port only, client address and scheme taken from the nginx on this host.

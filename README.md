@@ -231,5 +231,5 @@ MIT, see [LICENSE](LICENSE). Third-party software, including the bundled Node.js
 
 The idea came from [JTCozart/inventory-store](https://github.com/JTCozart/inventory-store) by Jake Cozart, and ItemLogistics
 began as a fork of it. Since then the server has been written anew in TypeScript, the pages have a new design, and many
-features were added. Small parts of the original are still in the code, so its license notice stays in LICENSE. A few
-technical names come from it too: the start script `InventoryStore.App` and the `INVENTORYSTORE_*` settings.
+features were added. Small parts of the original are still in the code, so its license notice stays in LICENSE. One
+technical name comes from it too: the start script `InventoryStore.App`.

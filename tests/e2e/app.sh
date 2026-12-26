@@ -63,9 +63,9 @@ start)
   certs+=("UV_THREADPOOL_SIZE=8" "GitHub__Repository=JTCozart/inventory-store")
   run=("$exe" --disable-sigusr1 --use-system-ca --openssl-legacy-provider "$server" start)
   supervised=(); [ -z "${SUPERVISED:-}" ] || supervised=(sh -c 'SYSTEMD_EXEC_PID=$$ exec "$@"' sh)
-  # The log file goes into the run's folder, as for a user who cannot write /var/log/cozart: as root (CI) it would go
+  # The log file goes into the run's folder, as for a user who cannot write /var/log: as root (CI) it would go
   # there, outside the run, where t-lookup's log check does not look.
-  INVENTORYSTORE_DATA="$D/$port" COZART_LOG_DIR="$D/$port/logs" INVENTORYSTORE_PROXY_PORT=$pp \
+  ITEMLOGISTICS_DATA="$D/$port" ITEMLOGISTICS_LOG_DIR="$D/$port/logs" ITEMLOGISTICS_PROXY_PORT=$pp \
     ASPNETCORE_ENVIRONMENT=Development ITEMLOGISTICS_NODE_OUTBOUND=loopback \
     ITEMLOGISTICS_NODE_NOTIFY_MS=${ITEMLOGISTICS_NODE_NOTIFY_MS:-100} \
     ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS=${ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS:-30000} \

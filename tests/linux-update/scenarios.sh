@@ -3,9 +3,8 @@
 # run.sh starts the container and runs one, for power-cut with a restart between the parts (power-cut-a, power-cut-b).
 set -u
 . /root/ctest/lib.sh
-# The scenarios with the release before (n1-update, n1-keep-data), in their own file.
+# In their own files: the scenarios with the release before (n1-update, n1-keep-data) and the notification queue.
 . /root/ctest/n1.sh
-# The scenarios of the notification queue (n1-notify-*, notify-*), in their own files.
 . /root/ctest/notify.sh
 . /root/ctest/notify-airgap.sh
 # The simple APIs of #65 step 7 over updates and rollbacks, and their lookups without internet, in their own files.
@@ -13,14 +12,14 @@ set -u
 . /root/ctest/lookups-airgap.sh
 # The pages of #65 step 8 over updates and rollbacks, without internet, and the reset page with each kind of host name.
 . /root/ctest/pages.sh
-# Items made and changed by Node (#65 step 10i) over updates and rollbacks.
-. /root/ctest/stock.sh
+. /root/ctest/stock.sh # items made and changed by Node (#65 step 10i) over updates and rollbacks
 # The server as a service of systemd, whose processes hold up an update, and the change from the last release with .NET (#65 step 13b).
 . /root/ctest/service.sh
 . /root/ctest/front-switch.sh
-# Requests from the browser (#103): the two units, the inbox, `web off` (web-*), certificates (web-cert).
+# Requests from the browser (#103): the two units, the inbox, `web off` (web-*), certificates (web-cert); names.sh: #344.
 . /root/ctest/web.sh
 . /root/ctest/web-cert.sh
+. /root/ctest/names.sh
 
 # 1. Fresh install with the air-gap drop-in; health; what the service user may write; the sandbox; the air gap.
 s_install() {
@@ -388,11 +387,11 @@ s_move_old() {
   unpack_v1
   useradd --system --user-group --home-dir /var/lib/inventorystore --no-create-home --shell /usr/sbin/nologin inventorystore
   mkdir -p /opt/inventorystore && cp -a /root/v1/app/. /opt/inventorystore/
-  cp /root/ctest/inventorystore.service /etc/systemd/system/
+  # With the names of settings that today's program reads
+  sed 's/INVENTORYSTORE_DATA=/ITEMLOGISTICS_DATA=/; s/COZART_LOG_DIR=/ITEMLOGISTICS_LOG_DIR=/' /root/ctest/inventorystore.service >/etc/systemd/system/inventorystore.service
   mkdir -p /etc/systemd/system/inventorystore.service.d
   printf '[Service]\nEnvironment=CTEST_OLD_DROPIN=1\n' >/etc/systemd/system/inventorystore.service.d/ctest.conf
-  systemctl daemon-reload
-  check "the old install starts" systemctl enable --now inventorystore
+  check "the old install starts" sh -c 'systemctl daemon-reload && systemctl enable --now inventorystore'
   check "the old install is healthy" wait_health 60
   check "a row in the old database" runuser -u inventorystore -- sqlite3 -cmd '.timeout 15000' /var/lib/inventorystore/inventory.db \
     "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('ctest.old', 'moved', '2026-12-18T00:00:00Z');"
@@ -493,6 +492,7 @@ case ${1:-} in
   front-switch-cut-a) s_front_switch_cut_a "$2" ;;
   front-switch-cut-b) s_front_switch_cut_b "$2" ;;
   web-cert) s_web_cert ;;
+  names-*) "s_names_${1#names-}" ;;
   web-*) web_scenario "$@" ;;
   *) echo "usage: scenarios.sh <scenario>" >&2; exit 2 ;;
 esac

@@ -199,7 +199,7 @@ test('the bundle lists its signing keys and trusts no others; only a test build 
         copyFileSync(signinDb(t), db);
         const token = createSessionStore(db).start({ userId: ALEX.id, username: ALEX.username, persistent: false, replaces: [] })!;
         const running = endsFirst(t, start(s.entry, { env: {
-            INVENTORYSTORE_DATA: data, INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', COZART_LOG_DIR: tempFolder(t), IL_ROOT: s.root,
+            ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ITEMLOGISTICS_LOG_DIR: tempFolder(t), IL_ROOT: s.root,
         } }));
         await running.ready;
         return {

@@ -31,9 +31,9 @@ There are two sets of packages (#65 step 13b):
   an update may start from). The whole default list runs with it.
 - **Set B**: v1 is `n1/` too, a release with .NET that keeps its sign-ins in the database (`N1_COMMIT`, the commit of the last
   release with .NET or of master before the first one without), v2 is without .NET. `run.sh` sees that from `versions.env` and
-  runs `front-switch`, `back-by-hand`, `rollback`, `kill`, `power-cut`, `https` and `web-units` by default: the change itself
+  runs `front-switch`, `back-by-hand`, `rollback`, `kill`, `power-cut`, `https`, `web-units` and `names-update` by default: the change itself
   and the way back. For `web-units` alone any published release from before the update from the browser (#103) serves as
-  `N1_COMMIT`, also one without .NET. v2 must be at least a minute younger than N-1; while `N1_COMMIT` is `HEAD`, make an
+  `N1_COMMIT`, also one without .NET; `names-update` needs one from before #344 (`v26.1223.2006-il`). v2 must be at least a minute younger than N-1; while `N1_COMMIT` is `HEAD`, make an
   empty commit in a clone and give it as `V2_COMMIT`.
 
 The default scenario list includes `n1-update`, `n1-keep-data`, `n1-notify-update` and `n1-notify-keep-data`, so a
@@ -130,6 +130,8 @@ only a new or empty folder or one it made before (with `versions.env`).
 | `web-cut` | the power cut after `unpack`, `backup`, `switch` and `start`: at boot v1 runs, the answer is ended, the inbox is watched, no ordering cycle in the journal |
 | `web-cert` | requests of the service user for a certificate: a wildcard, a field more, an outside and a foreign address, a name nobody approved, one outside the CA, the same names, HTTPS off: refused by name, the app is not restarted, its file and the CA stay; the app refuses such a name, too, over its route with the sign-in and the token of an Admin; the name issued once at the terminal: asked for in the app it is served, and the page has it; fewer names; a name taken out; `status.json` not true any more: right again after a refusal; a process of the service user that is left: no file touched; the run killed while the app is stopped and while it starts: the app is up without a call of the test, `status.json` has its certificate; the renewal waits for a run and renews then; a CA that waits: `/ca-new.crt` over plain HTTP is its certificate until it is activated |
 | `web-units` | set B, v1 = a published release without the units: `apply` at the terminal, one restart of the app brings them, a request is answered, the start takes less than 100 ms more, `rollback` takes them away, `install.sh` brings them at once |
+| `names-update` | set B, v1 = `v26.1223.2006-il`, on port 8080 by a drop-in: with only the old name of the port `apply` goes back by itself, v2 having said which name to write in which file, with v1's unit and its data unchanged; the same with only the old name of the data folder, although v2's unit has the new one; with both names `apply --reinstall` installs v2, which answers on the port and names the old line once in its log; with only the old name the updater of v2 refuses before it stops the app, and so it does for `rollback` with only the new name; `rollback` with and without `--keep-data` brings v1's unit back and v1 answers on the port; the password reset finds both releases |
+| `names-install` | the same rule in `install.sh`, on a first install and on the installed release again, and in the app started by hand, also for a data folder in a drop-in that only root can read; the new name alone gives no warning |
 | `back-by-hand` | set B: the steps of "Back to a release with .NET" in [updating.md](updating.md), with N-1's release folder gone: N-1 runs on the data of the kept set, the sign-ins of before have ended, the admin signs in, `itemlogistics-update` knows the release and updates it again |
 
 The notification scenarios send only to `receiver.py`, a Python HTTP server on 127.0.0.1:7901 inside the container
@@ -258,6 +260,11 @@ only the CA of the server, four sign-ins at once (a computer and a phone, light 
 page had the result after 2 to 4 seconds, nobody had to sign in again; then without the name of the page: it had the link to the
 other address at once, and the old name was refused there (a browser that has opened the app before shows the stored page "No
 connection" instead of its own warning); then the CA change: with `/ca-new.crt` installed before `rollover --activate`, no warning.
+
+2026-12-25, #344, the settings with a new name, on top of commit 929704b (v1 `26.1225.2116-il`, v2 `26.1225.2216-il`; for
+`names-update` and once more `rollback`: v1 `26.1223.2006-il`), in virtual machines on all three distributions: `names-update`
+49 checks, `names-install` 14, `install` 40, `rollback` 17 and `service` 60; with the build before the last changes (v2
+`26.1225.2116-il`) `move-old` 15, `admin-reset` 23, `https` 69 and `rollback` 17; all pass.
 
 | Distribution | systemd | OpenSSL | ICU |
 |---|---|---|---|

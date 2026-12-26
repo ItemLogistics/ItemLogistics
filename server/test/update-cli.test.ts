@@ -71,6 +71,37 @@ test('wrong use exits 2; the unit\'s commands take no argument and find nothing 
     assert.deepEqual(keys.output.map((l) => JSON.parse(l).keyId), ['il-2027-1']);
 });
 
+/** A root whose drop-in (in folder) has the old name of the proxy port, with the new one beside it or not. */
+function site(name: string, folder: string, line: string): string {
+    const root = join(dir, name);
+    mkdirSync(join(root, folder), { recursive: true });
+    writeFileSync(join(root, folder, 'hosted.conf'), `[Service]\nEnvironment=${line}\n`);
+    return root;
+}
+const DROP_INS = 'etc/systemd/system/itemlogistics.service.d';
+const OLD_NAME = 'INVENTORYSTORE_PROXY_PORT=8080';
+
+test('old-names, which install.sh asks: 0 and no word, or 1 and what to write; the argument is a folder to take over', async () => {
+    const asked = async (root: string, ...args: string[]) => {
+        const c = context(root);
+        return { code: await run(['old-names', ...args], c), out: c.output.join('\n'), err: c.errors.join('\n') };
+    };
+    const said = /^the setting INVENTORYSTORE_PROXY_PORT has a new name: write ITEMLOGISTICS_PROXY_PORT with the same value beside it in \/.*\/hosted\.conf\./;
+    assert.deepEqual(await asked(installed(null)), { code: 0, out: '', err: '' });
+    assert.deepEqual(await asked(site('names-both', DROP_INS, `${OLD_NAME} ITEMLOGISTICS_PROXY_PORT=8080`)), { code: 0, out: '', err: '' });
+    const alone = await asked(site('names-alone', DROP_INS, OLD_NAME));
+    assert.deepEqual([alone.code, alone.err], [1, '']);
+    assert.match(alone.out, said);
+    const earlier = site('names-earlier', 'earlier.d', OLD_NAME);
+    assert.equal((await asked(earlier)).code, 0);
+    const taken = await asked(earlier, join(earlier, 'earlier.d'));
+    assert.equal(taken.code, 1);
+    assert.match(taken.out, said);
+    const wrong = await asked(earlier, 'a', 'b');
+    assert.equal(wrong.code, 2);
+    assert.match(wrong.err, /^usage: itemlogistics-update verify/);
+});
+
 test('notes and messages cannot steer the terminal or start a line of their own', async () => {
     assert.equal(printable('ok\u001b[2Jx\u0007\u202e'), 'ok\\u001b[2Jx\\u0007\\u202e');
     assert.equal(printable('line one\nline two'), 'line one\\u000aline two');
@@ -159,6 +190,12 @@ test('the bundle runs with an empty environment; a test build trusts its test ke
     const foreign = runBundle(testBuild, ['verify', tarball], { IL_ROOT: installed(INSTALLED) });
     assert.equal(foreign.status, 1);
     assert.match(foreign.stderr, /il-2027-1, which this updater does not trust \(it trusts (\S+, )*test-p2\)/);
+    // As install.sh calls it
+    const names = runBundle(testBuild, ['old-names'], { IL_ROOT: site('names-bundle', DROP_INS, OLD_NAME) });
+    assert.equal(names.status, 1);
+    assert.match(names.stdout, /^the setting INVENTORYSTORE_PROXY_PORT has a new name: /);
+    const fine = runBundle(testBuild, ['old-names'], { IL_ROOT: installed(null) });
+    assert.deepEqual([fine.status, fine.stdout], [0, '']);
     writeFileSync(path, 'test-signed packagE');
     const tampered = runBundle(testBuild, ['verify', path], { IL_ROOT: installed(INSTALLED) });
     assert.equal(tampered.status, 1);

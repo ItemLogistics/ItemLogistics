@@ -1,7 +1,7 @@
 // The log of `server.mjs start` (#65 step 12, PR 12g): every line of log() from info up goes to the log file and to stdout.
 //
-//   <COZART_LOG_DIR or /var/log/cozart>/inventorystore/inventorystore.log
-//   <data folder>/logs/inventorystore/inventorystore.log        when the first cannot be written; stderr says so once
+//   <ITEMLOGISTICS_LOG_DIR or /var/log>/itemlogistics/itemlogistics.log
+//   <data folder>/logs/itemlogistics/itemlogistics.log        when the first cannot be written; stderr says so once
 //
 // A line is `<UTC time> <level, five wide> [main] server - <the JSON line>`, the layout the .NET app's log file had, which
 // programs that collect the logs of a server read. At 500 MB the file becomes .1, .1 becomes .2, and .2 goes.
@@ -16,8 +16,8 @@ import { errorText, writeLogWith, type Level } from '../log.ts';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-const NAME = 'inventorystore';
-const DEFAULT_ROOT = '/var/log/cozart';
+const NAME = 'itemlogistics';
+const DEFAULT_ROOT = '/var/log';
 export const MAX_BYTES = 500 * 1024 * 1024;
 
 /** The log file below a root folder. */
@@ -68,7 +68,7 @@ function prepare(file: string): void {
 
 /** The file to write to: below the first of the two roots where it can be written, else below the second one all the same. */
 function chosenFile(env: Env, dataDir: string, complain: (text: string) => void): string {
-    const root = env['COZART_LOG_DIR']?.trim() || DEFAULT_ROOT;
+    const root = env['ITEMLOGISTICS_LOG_DIR']?.trim() || DEFAULT_ROOT;
     try {
         prepare(logFileIn(root));
         return logFileIn(root);

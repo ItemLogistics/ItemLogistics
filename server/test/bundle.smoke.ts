@@ -31,7 +31,7 @@ serverTests(join(node, 'server.mjs'), join(node, 'texts'));
 test('start: the bundle sets up an empty data folder with its own migrate, opens its port and stops', async (t) => {
     const port = await freePort();
     const running = start(join(node, 'server.mjs'), { env: {
-        INVENTORYSTORE_DATA: join(folder, 'data'), INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback',
+        ITEMLOGISTICS_DATA: join(folder, 'data'), ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback',
     } });
     // Before the folder is removed at the end of the file
     t.after(async () => {

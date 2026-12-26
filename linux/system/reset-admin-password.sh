@@ -13,8 +13,9 @@
 # can read. The service sets the password, ends every sign-in of the admin account and notes the reset in the
 # activity log.
 #
-# The data folder and the port come from the Environment= settings of the unit (INVENTORYSTORE_DATA, and
-# INVENTORYSTORE_PROXY_PORT or Proxy__Port, else 5050). DATA_DIR=... and PORT=... set them by hand instead. Only
+# The data folder and the port come from the Environment= settings of the unit (ITEMLOGISTICS_DATA, and
+# ITEMLOGISTICS_PROXY_PORT or Proxy__Port, else 5050); a release from before #344 has them under INVENTORYSTORE_DATA and
+# INVENTORYSTORE_PROXY_PORT. DATA_DIR=... and PORT=... set them by hand instead. Only
 # Environment= lines are read: settings from an EnvironmentFile= need DATA_DIR and PORT, and so does
 # a data folder whose path has spaces. Without PORT the script sends the key only after it checked that the process
 # listening on the port is the service itself, so no other local account can catch it while the service is down.
@@ -51,9 +52,12 @@ if [ -z "${DATA_DIR:-}" ] || [ -z "${PORT:-}" ]; then
   UNIT_ENV=$(systemctl show -p Environment --value "$UNIT")
 fi
 
-data=${DATA_DIR:-$(unit_env INVENTORYSTORE_DATA)}
-[ -n "$data" ] || fail "the service '$UNIT' sets no INVENTORYSTORE_DATA; give the data folder as DATA_DIR=..."
-port=${PORT:-$(unit_env INVENTORYSTORE_PROXY_PORT)}
+# The names the running release reads, by the one its unit gives the data folder (server/src/update/setting-names.ts)
+names=ITEMLOGISTICS
+if [ -z "$(unit_env ITEMLOGISTICS_DATA)" ] && [ -n "$(unit_env INVENTORYSTORE_DATA)" ]; then names=INVENTORYSTORE; fi
+data=${DATA_DIR:-$(unit_env "${names}_DATA")}
+[ -n "$data" ] || fail "the service '$UNIT' sets no ITEMLOGISTICS_DATA; give the data folder as DATA_DIR=..."
+port=${PORT:-$(unit_env "${names}_PROXY_PORT")}
 port=${port:-$(unit_env Proxy__Port)}
 if [ -z "$port" ]; then
   if [ "$(unit_env ASPNETCORE_ENVIRONMENT)" = Development ]; then port=5051; else port=5050; fi

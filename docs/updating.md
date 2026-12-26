@@ -77,6 +77,11 @@ is taken, and after each attempt the next one may have to wait (`status`: until 
   Settings > App Info tells an Admin when that restart is still missing, or that updates are installed at the terminal here. From
   then on there is the form.
 
+## Settings with a new name
+
+**Before the update from `v26.1223.2006-il` or an older release**, a site with settings of its own in a drop-in adds their new
+names: [operation.md](operation.md#settings-with-a-new-name).
+
 ## The nightly backup after the update from v26.1218.0849-il
 
 If the nightly backup is set up, set it up once more after the update, as the same user as before:

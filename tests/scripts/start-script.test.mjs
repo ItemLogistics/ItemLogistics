@@ -66,10 +66,10 @@ const nodeNames = (call) => Object.keys(call.env).filter((name) => name.startsWi
 
 test('the script is executable and starts the server of its own release with the three flags', async () => {
     assert.equal(statSync(SCRIPT).mode & 0o111, 0o111);
-    const { calls, pid, release } = await start({ INVENTORYSTORE_DATA: '/x y', UV_THREADPOOL_SIZE: '2' });
+    const { calls, pid, release } = await start({ ITEMLOGISTICS_DATA: '/x y', UV_THREADPOOL_SIZE: '2' });
     assert.equal(calls.length, 1);
     isServer(calls[0], pid, release);
-    assert.equal(calls[0].env.INVENTORYSTORE_DATA, '/x y', 'the settings stay');
+    assert.equal(calls[0].env.ITEMLOGISTICS_DATA, '/x y', 'the settings stay');
 });
 
 test('no NODE_* name reaches the server, whatever its value', async () => {

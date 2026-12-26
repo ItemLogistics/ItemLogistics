@@ -239,7 +239,7 @@ test('start: HTTPS by the settings of the database; without a usable certificate
         setTo(db, { 'https.enabled': 'true', ...settings });
         writeFileSync(join(data, 'https.pfx'), OLD_FILES.rc2);
         const { stdout } = await promisify(execFile)(program, args, {
-            env: { ...process.env, INVENTORYSTORE_DATA: data, COZART_LOG_DIR: tempFolder(t), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ...env }, timeout: START_MS,
+            env: { ...process.env, ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_LOG_DIR: tempFolder(t), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ...env }, timeout: START_MS,
         });
         assert.ok(!stdout.includes(OLD_PASSWORD) && !stdout.includes('Another-Test-Only'), stdout);
         audited = rows(db, "SELECT Data FROM AuditValues WHERE EntryId IN (SELECT Id FROM AuditEntries WHERE Action = 'CertificateChanged')")
@@ -260,8 +260,8 @@ test('start: HTTPS by the settings of the database; without a usable certificate
     assert.deepEqual(await run({ ...ordered, 'module.audit.enabled': 'true' }, { FAKE_ACME: 'http-01' }),
         { plain: '200 Healthy', from80: '302 https://127.0.0.1/health', tls: '200 Healthy', certificates: 2, said, code: 0, challenge: '404', tried: ['tls-alpn-01', 'http-01'] });
     assert.deepEqual(audited, [['saved', DOMAIN]]);
-    assert.deepEqual(await run(ordered, { INVENTORYSTORE_PROXY_PORT: '5050' }), { ...off, said: [] });
-    assert.deepEqual(await run(password, { INVENTORYSTORE_PROXY_PORT: '5050' }), { ...off, said: [] });
+    assert.deepEqual(await run(ordered, { ITEMLOGISTICS_PROXY_PORT: '5050' }), { ...off, said: [] });
+    assert.deepEqual(await run(password, { ITEMLOGISTICS_PROXY_PORT: '5050' }), { ...off, said: [] });
 });
 
 test('start: the certificate for the devices over the ports 80, 5050 and 443 with the own authority, not with Let\'s Encrypt, and again after the way back', async (t) => {
@@ -274,7 +274,7 @@ test('start: the certificate for the devices over the ports 80, 5050 and 443 wit
     const run = async (settings: Record<string, string>, env: Record<string, string> = {}): Promise<string[]> => {
         setTo(db, settings);
         const { stdout } = await promisify(execFile)(program, args, {
-            env: { ...process.env, INVENTORYSTORE_DATA: data, COZART_LOG_DIR: tempFolder(t), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', CA_FILES: '1', ...env }, timeout: START_MS,
+            env: { ...process.env, ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_LOG_DIR: tempFolder(t), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', CA_FILES: '1', ...env }, timeout: START_MS,
         });
         return (JSON.parse(stdout) as { files: string[] }).files;
     };

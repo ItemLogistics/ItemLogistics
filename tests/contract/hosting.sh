@@ -27,7 +27,7 @@ fi
 
 port=5051 data="$E/.data/5051" work="$E/.data/5051-work" failed=0
 export DATA_DIR=$data BASE_URL="http://127.0.0.1:$port" LOG_FILE="$E/.data/log-$port" LC_ALL=C.UTF-8 TZ=UTC HOSTING_MODE=$mode
-unset INVENTORYSTORE_PROXY_PORT INVENTORYSTORE_PROXY_ENABLED INVENTORYSTORE_PROXY_REDIRECT_TO_TLS INVENTORYSTORE_PROXY_TRUSTED_PROXIES
+unset ITEMLOGISTICS_PROXY_PORT ITEMLOGISTICS_PROXY_ENABLED ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS ITEMLOGISTICS_PROXY_TRUSTED_PROXIES
 trap '"$E/app.sh" stop "$port"; rm -rf "$data" "$work"' EXIT
 trap 'exit 130' INT TERM
 
@@ -45,10 +45,10 @@ stop setup
 node "$H/seed-contract.mjs" "$data"
 node "$H/hosting-seed.mjs" "$data"
 if wanted plain; then NOPROXY=1 run plain 0; stop plain; fi
-if wanted proxy-listed; then INVENTORYSTORE_PROXY_TRUSTED_PROXIES='192.0.2.1, 127.0.0.1;192.0.2.2' run proxy-listed 0; stop proxy-listed; fi
-if wanted proxy-not-listed; then INVENTORYSTORE_PROXY_TRUSTED_PROXIES='192.0.2.1 192.0.2.2' run proxy-not-listed 0; stop proxy-not-listed; fi
-if wanted proxy-list-of-rubbish; then INVENTORYSTORE_PROXY_TRUSTED_PROXIES='proxy, 300.1.1.1;192.0.2.0/24' run proxy-list-of-rubbish 0; stop proxy-list-of-rubbish; fi
-if wanted proxy-no-list-redirect; then INVENTORYSTORE_PROXY_REDIRECT_TO_TLS=true run proxy-no-list-redirect 0; stop proxy-no-list-redirect; fi
+if wanted proxy-listed; then ITEMLOGISTICS_PROXY_TRUSTED_PROXIES='192.0.2.1, 127.0.0.1;192.0.2.2' run proxy-listed 0; stop proxy-listed; fi
+if wanted proxy-not-listed; then ITEMLOGISTICS_PROXY_TRUSTED_PROXIES='192.0.2.1 192.0.2.2' run proxy-not-listed 0; stop proxy-not-listed; fi
+if wanted proxy-list-of-rubbish; then ITEMLOGISTICS_PROXY_TRUSTED_PROXIES='proxy, 300.1.1.1;192.0.2.0/24' run proxy-list-of-rubbish 0; stop proxy-list-of-rubbish; fi
+if wanted proxy-no-list-redirect; then ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS=true run proxy-no-list-redirect 0; stop proxy-no-list-redirect; fi
 mkdir -p "$work"
 for tls in 443 8443; do
   wanted "https-$tls" || continue

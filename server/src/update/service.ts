@@ -8,6 +8,7 @@ import { request } from 'node:http';
 import { readlink, realpath } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 import { SERVICE, SERVICE_USER, type Layout } from './paths.ts';
+import { settingIn } from './setting-names.ts';
 
 export interface Result {
     readonly code: number;
@@ -153,12 +154,10 @@ export const subState = (sc: Systemctl): Promise<string> => show(sc, 'SubState')
 
 export const RUNNING: readonly string[] = ['active', 'activating', 'deactivating', 'reloading', 'refreshing'];
 
-/** The port the app answers on: a proxy port set in its environment (a drop-in), else 5050, as install.sh finds it. */
+/** The port the app answers on: a proxy port set in its environment (a drop-in), under the name its release reads, else 5050. */
 export async function servicePort(sc: Systemctl): Promise<number> {
-    const words = (await show(sc, 'Environment')).split(/\s+/);
-    const value = (name: string) => words.filter((w) => w.startsWith(`${name}=`)).map((w) => w.slice(name.length + 1)).at(-1);
-    const text = value('INVENTORYSTORE_PROXY_PORT') ?? value('Proxy__Port') ?? '5050';
-    const port = Number(text);
+    const environment = await show(sc, 'Environment');
+    const port = Number((settingIn(environment, 'ITEMLOGISTICS_PROXY_PORT') ?? settingIn(environment, 'Proxy__Port'))?.value ?? '5050');
     return Number.isInteger(port) && port > 0 && port < 65536 ? port : 5050;
 }
 
