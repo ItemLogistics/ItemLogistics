@@ -98,8 +98,43 @@ encode-utf8 by Linus Unnebäck, [MIT](#mit-licence), https://github.com/LinusU/e
 @undecaf/zbar-wasm, the ZBar barcode reader as WebAssembly. Version 0.11.0, unchanged, in `wwwroot/lib/zbar-wasm`. It reads
 barcodes with the camera in browsers without the BarcodeDetector API. Both files can be replaced by another build.
 
+**Copyright** (C) 2007-2011 Jeff Brown (ZBar); (C) 1999-2009 Timothy B. Terriberry (the QR code reader in it);
+(C) 1994-2008 The Xiph.Org Foundation (parts of the bit stream reader); (C) 1991-1995 Henry Minsky (the Reed-Solomon decoder);
+F. Kasper (zbar-wasm)  
 **License:** LGPL-2.1 or later, text in `wwwroot/lib/zbar-wasm/LICENSE`  
-Source code: https://github.com/undecaf/zbar-wasm/tree/0.11.0 and https://github.com/mchehab/zbar
+https://github.com/undecaf/zbar-wasm
+
+The file `COPYING` of ZBar 0.23.90 says, here without the mail addresses:
+
+> The ZBar Bar Code Reader is Copyright (C) 2007-2011 Jeff Brown
+>
+> The QR Code reader is Copyright (C) 1999-2009 Timothy B. Terriberry
+>
+> You can redistribute this library and/or modify it under the terms of the GNU Lesser General Public License as published by
+> the Free Software Foundation; either version 2.1 of the License, or (at your option) any later version.
+>
+> This library is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+> of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+>
+> See the GNU Lesser General Public License for more details.
+>
+> You should have received a copy of the GNU Lesser General Public License along with this library; if not, write to the Free
+> Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+>
+> ISAAC is based on the public domain implementation by Robert J. Jenkins Jr., and is itself public domain.
+>
+> Portions of the bit stream reader are copyright (C) The Xiph.Org Foundation 1994-2008, and are licensed under a BSD-style
+> license.
+>
+> The Reed-Solomon decoder is derived from an implementation (C) 1991-1995 Henry Minsky, and is licensed under the LGPL with
+> permission.
+
+The source code is in `zbar-wasm-0.11.0-source.tar.gz`, which lies beside the package on the page of each release. It holds the two
+sources that `zbar.wasm` and `index.js` were built from:
+
+- zbar-wasm 0.11.0, commit c04ab59682681e27a24b36b36084806437a5d224 of https://github.com/undecaf/zbar-wasm.
+- ZBar 0.23.90, `zbar-0.23.90.tar.gz` from https://linuxtv.org/downloads/zbar/zbar-0.23.90.tar.gz, which the `Makefile` of
+  zbar-wasm fetches.
 
 ---
 
