@@ -23,7 +23,7 @@ import { REPOSITORY_TEXTS } from './texts-helpers.ts';
 import { newKey } from './update-helpers.ts';
 import { copyWebroot } from './web-files.ts';
 
-const OLD = '27.0101.1200-il', NEW = '27.0115.0930-il';
+const OLD = '1.9.0', NEW = '1.10.0';
 const asRoot = process.getuid?.() === 0;
 
 /** A server where everything is there: the app runs NEW, whose updater is in use. */

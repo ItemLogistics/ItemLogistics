@@ -100,11 +100,11 @@ test('a version that was rolled back is refused until --reinstall; status shows 
     t.err.length = 0;
     t.fake.calls.length = 0;
     assert.equal(await t.run('apply', good.path), 1);
-    assert.match(t.err.join('\n'), /refused \(check 4 of 6\): 27\.0115\.0930-il was installed here before and was rolled back \(.*\); to try it again: itemlogistics-update apply --reinstall/);
+    assert.match(t.err.join('\n'), /refused \(check 4 of 6\): 1\.10\.0 was installed here before and was rolled back \(.*\); to try it again: itemlogistics-update apply --reinstall/);
     assert.deepEqual(t.fake.calls.filter((c) => /^(stop|start)/.test(c)), [], 'nothing was stopped');
     t.out.length = 0;
     await t.run('status');
-    assert.match(t.out.join('\n'), /^failed: {4}27\.0115\.0930-il \(rolled-back, .*\); apply refuses these until --reinstall$/m);
+    assert.match(t.out.join('\n'), /^failed: {4}1\.10\.0 \(rolled-back, .*\); apply refuses these until --reinstall$/m);
 
     t.fake.unhealthy.clear();
     assert.equal(await t.run('apply', '--reinstall', good.path), 0, t.err.join('\n'));
@@ -112,18 +112,18 @@ test('a version that was rolled back is refused until --reinstall; status shows 
     assert.deepEqual(JSON.parse(readFileSync(t.l.failedFile, 'utf8')).failed, []);
     assert.equal(existsSync(t.l.stateFile), false);
 
-    // An entry of the earlier -plus suffix (D8) is skipped, not refused; an -il entry still counts.
+    // A version from before 1.0 is skipped, not refused; an entry of today's versions still counts.
     const at = '2027-01-20T00:00:00.000Z';
     writeFileSync(t.l.failedFile, JSON.stringify({ format: 1, failed: [
-        { version: '27.0120.0000-plus', result: 'failed', at }, { version: NEWER, result: 'rolled-back', at }] }));
+        { version: '26.1222.0735-il', result: 'failed', at }, { version: NEWER, result: 'rolled-back', at }] }));
     const newer = writeSignedPackage(join(dir, 'newer'), NEWER, key).path;
     t.err.length = 0;
     t.out.length = 0;
     assert.equal(await t.run('apply', newer), 1);
-    assert.match(t.err.join('\n'), /check 4 of 6\): 27\.0201\.0800-il was installed here before and was rolled back/);
+    assert.match(t.err.join('\n'), /check 4 of 6\): 1\.11\.0 was installed here before and was rolled back/);
     await t.run('status');
-    assert.match(t.out.join('\n'), /^failed: {4}27\.0201\.0800-il \(rolled-back, .*\)/m);
-    assert.doesNotMatch(t.out.join('\n'), /-plus/);
+    assert.match(t.out.join('\n'), /^failed: {4}1\.11\.0 \(rolled-back, .*\)/m);
+    assert.doesNotMatch(t.out.join('\n'), /26\.1222\.0735/);
 
     writeFileSync(t.l.failedFile, '{"format":1,"failed":[{"version":"x"}]}');
     t.err.length = 0;
@@ -135,7 +135,7 @@ test('--reinstall of the installed version puts the package\'s copy in place; th
     const t = setup(NEW);
     writeFileSync(join(t.l.release(NEW), 'node/server.mjs'), 'damaged');
     assert.equal(await t.run('apply', good.path), 1, 'the same version without --reinstall');
-    assert.match(t.err.join('\n'), /check 4 of 6\): 27\.0115\.0930-il is already installed/);
+    assert.match(t.err.join('\n'), /check 4 of 6\): 1\.10\.0 is already installed/);
     assert.equal(await t.run('apply', '--reinstall', good.path), 0, t.err.join('\n'));
     assert.equal(readFileSync(join(t.l.release(NEW), 'node/server.mjs'), 'utf8'), releaseFiles(NEW)['node/server.mjs']![0]);
     assert.deepEqual(readdirSync(t.l.releases), [NEW]);
@@ -237,7 +237,7 @@ test('a database copy that fails its integrity check refuses the update before t
     assert.equal(await t.run('apply', good.path), 1);
     const s = status(t.l);
     assert.equal(s.result, 'refused');
-    assert.match(s.message, /^refused: the copy of the database fails PRAGMA integrity_check \(.+\); repair the database before updating; nothing was switched, 27\.0101\.1200-il runs again$/);
+    assert.match(s.message, /^refused: the copy of the database fails PRAGMA integrity_check \(.+\); repair the database before updating; nothing was switched, 1\.9\.0 runs again$/);
     assert.equal(readlinkSync(t.l.current), `releases/${OLD}`);
     assert.deepEqual(readdirSync(t.l.releases), [OLD], 'the new release was not moved into place');
     assert.deepEqual(readFileSync(join(t.l.data, 'inventory.db')), broken);
@@ -249,20 +249,20 @@ test('a database copy that fails its integrity check refuses the update before t
 
 test('prune keeps what an open run names, and its leftovers', async () => {
     const { l } = makeRoot(dir, NEW);
-    for (const v of [OLD, '26.1201.0000-il']) installRelease(l, v);
-    const set = await takeBackup(l, '26.1201.0000-il', NEW);
+    for (const v of [OLD, '1.1.0']) installRelease(l, v);
+    const set = await takeBackup(l, '1.1.0', NEW);
     mkdirSync(l.incoming(NEWER));
     const state = new RunState(l, 'apply');
-    await state.write('verify', { from: '26.1201.0000-il', to: NEW });
+    await state.write('verify', { from: '1.1.0', to: NEW });
     await state.write('backup', { set: set.name });
     await prune({ l: layout(l.root), log: new Log({ out: () => {}, err: () => {} }) });
-    assert.deepEqual(readdirSync(l.releases).sort(), [`.incoming-${NEWER}`, '26.1201.0000-il', NEW].sort());
+    assert.deepEqual(readdirSync(l.releases).sort(), [`.incoming-${NEWER}`, '1.1.0', NEW].sort());
     assert.deepEqual(readdirSync(l.backups), [set.name]);
 });
 
 test('a healthy run removes what broken runs left, although its own record is still open while it prunes', async () => {
     const t = setup();
-    for (const leftover of [t.l.aside('26.1201.0000-il'), t.l.incoming(NEWER), join(t.l.staging, 'junk')]) mkdirSync(leftover);
+    for (const leftover of [t.l.aside('1.1.0'), t.l.incoming(NEWER), join(t.l.staging, 'junk')]) mkdirSync(leftover);
     assert.equal(await t.run('apply', good.path), 0, t.err.join('\n'));
     assert.deepEqual(readdirSync(t.l.releases).sort(), [OLD, NEW].sort());
     assert.deepEqual(readdirSync(t.l.staging), []);

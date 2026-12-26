@@ -319,7 +319,7 @@ test('after a restore the note goes on: the noted entry stayed or was taken over
 });
 
 test('an older database put back by hand, or by a rollback, whose backup set the entry names', async (t) => {
-    for (const backupSet of [undefined, '27.0115.0930-il-to-27.0101.1200-il-20270116T080000Z']) {
+    for (const backupSet of [undefined, '1.10.0-to-1.9.0-20270116T080000Z']) {
         const s = await recording(t), older = s.backup();
         await s.rename(s.screws, 'A');
         await new HeadKeeper(dbAccess(s.live), '1.0', () => {}).keep();

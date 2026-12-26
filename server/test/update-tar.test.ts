@@ -40,14 +40,14 @@ test('a good archive comes out byte for byte, files 0755 or 0644, folders 0755',
     const archive = tarArchive([...BASE,
         { name: 'app/start', data: '#!/bin/sh\n', mode: 0o750 },
         { name: 'app/node/big.bin', data: big, mode: 0o600 },
-        { name: 'app/VERSION', data: '27.0115.0930-il\n', mode: 0o664 }]);
+        { name: 'app/VERSION', data: '1.10.0\n', mode: 0o664 }]);
     // Split into odd chunks, as a gunzip stream hands them over.
     const chunks = [];
     for (let i = 0; i < archive.length; i += 777) chunks.push(archive.subarray(i, i + 777));
-    const result = await extractTar(Readable.from(chunks), out, { maxBytes: big.length + 26, exact: true });
-    assert.deepEqual(result, { files: 3, folders: 1, bytes: big.length + 26 });
+    const result = await extractTar(Readable.from(chunks), out, { maxBytes: big.length + 17, exact: true });
+    assert.deepEqual(result, { files: 3, folders: 1, bytes: big.length + 17 });
     assert.deepEqual(readFileSync(join(out, 'node/big.bin')), big);
-    assert.equal(readFileSync(join(out, 'VERSION'), 'utf8'), '27.0115.0930-il\n');
+    assert.equal(readFileSync(join(out, 'VERSION'), 'utf8'), '1.10.0\n');
     const mode = (p: string) => (lstatSync(join(out, p)).mode & 0o7777).toString(8);
     assert.equal(mode('start'), '755');
     assert.equal(mode('node/big.bin'), '644');

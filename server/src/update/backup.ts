@@ -30,7 +30,8 @@ export const UNIT_FILES = ['itemlogistics.service', RESUME_UNIT, 'airgap.conf', 
  */
 const NOT_DATA = new Set<string>([...DB_FILES, 'backups', 'logs', 'tools', CARRY_FILE, CARRY_TEMP, CARRY_APPLYING, HEAD_NOTE, HEAD_NOTE_TEMP]);
 export const notData = (path: string): boolean => NOT_DATA.has(path) || /^\..+\.restore$/.test(path.split('/').at(-1)!);
-const SET_NAME = /^(\d{2}\.\d{4}\.\d{4}-[a-z]+)-to-(\d{2}\.\d{4}\.\d{4}-[a-z]+)-(\d{8}T\d{6}Z)$/;
+/** The two versions and the time in the name of a set; what is a version, rules.ts says. */
+const SET_NAME = /^([a-z\d.-]+?)-to-([a-z\d.-]+)-(\d{8}T\d{6}Z)$/;
 
 export interface SavedFile {
     readonly name: string;
@@ -152,7 +153,7 @@ const isSaved = (value: unknown, names: readonly string[]): value is SavedFile =
         && [f.size, f.mode, f.uid, f.gid].every((n) => Number.isSafeInteger(n) && n >= 0) && f.mode <= 0o777;
 };
 
-/** A set made by an updater of another version suffix (D8): never used, never removed. */
+/** A set of releases from before 1.0: never used, never removed. */
 export const isOtherSet = (name: string): boolean => {
     const m = name.match(SET_NAME);
     return m !== null && (isOtherVersion(m[1]) || isOtherVersion(m[2]));

@@ -184,7 +184,7 @@ test('where no update can be asked for: 409 with what the page says there', asyn
 
 test('the signature file: what is refused, with its words, and nothing is written', async (t) => {
     const s = updateServer(t), good = s.good.manifest, evil = newKey('test-o6');
-    const older = `Version ${OLD} is not newer than the installed one, ${OLD}.`, far = '27.0110.0000-il';
+    const older = `Version ${OLD} is not newer than the installed one, ${OLD}.`, far = '1.9.5';
     const cases: [string, string | Uint8Array, number, string][] = [
         ['too large', Buffer.alloc(4097, 32), 413, NO_SIGNATURE], ['empty', '', 400, NO_SIGNATURE], ['no JSON', '{', 400, NO_SIGNATURE],
         ['no UTF-8', Uint8Array.of(0xff, 0xfe), 400, NO_SIGNATURE], ['the package', readFileSync(s.good.path).subarray(0, 4096), 400, NO_SIGNATURE],

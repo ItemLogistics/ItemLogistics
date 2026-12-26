@@ -23,10 +23,13 @@
 # v2. Its tree is checked out in a temporary git worktree, <outDir>/n1-tree, which is removed after the build (also
 # when the build fails or is interrupted). It takes a few minutes more.
 #
-# Two versions from one tree: package-linux.sh takes the version, app/COMMIT and the archive times from GIT_SHA but
-# builds the working tree. v2 is HEAD (or V2_COMMIT), v1 the newest earlier commit with another version (or V1_COMMIT),
-# so v1 is older by the release-version rule. Both packages hold the same code; only VERSION and COMMIT differ. v2 must
-# be at least a minute younger than N-1: for a trial with N1_COMMIT=HEAD make an empty commit and give it as V2_COMMIT.
+# Two versions from one tree: package-linux.sh takes app/COMMIT and the archive times from GIT_SHA but builds the working
+# tree. v2 is HEAD (or V2_COMMIT), v1 the commit before it (or V1_COMMIT). A build between releases has no version an updater
+# takes, so the packages get their versions here, by TEST_VERSION, which package-linux.sh takes only with a test key: v1 the
+# version in .forgejo/min-from-version, v2 the one after it. With N1=1 the release before has its own version (or, without
+# a release tag, that of min-from-version, by TEST_VERSION too), v1 the one after it and v2 the next. v1 and v2 hold the same
+# code; only VERSION and COMMIT differ. A commit from before 1.0 cannot be N-1: its package-linux.sh does not know TEST_VERSION
+# and names the package by a date, which v2 does not take for a version. It is refused before the first build.
 # Needs what package-linux.sh needs (dotnet for n1, the npm registry for npm ci in server/, the pinned Node in its
 # cache) and a Node 24 or newer in PATH for sign.mjs. SMOKE_PORT (default 7800) picks the three ports of the smoke
 # starts.
@@ -44,29 +47,25 @@ n1_sha= n1=
 if [ -n "${N1:-}" ]; then
   n1_sha=$(git rev-parse --verify --quiet "${N1_COMMIT:-v$min_from}^{commit}") \
     || fail "no commit ${N1_COMMIT:-v$min_from} for N-1 (fetch the tag or set N1_COMMIT)"
+  git grep -q TEST_VERSION "$n1_sha" -- .forgejo/scripts/package-linux.sh \
+    || fail "${N1_COMMIT:-v$min_from} is from before 1.0 and cannot be N-1: its package has a date as version, which no release updates"
   n1=$(sh .forgejo/scripts/release-version.sh "$n1_sha")
+  case $n1 in *-dev.*) n1=$min_from ;; esac
 fi
+# The last number of a version and one more
+next() { echo "${1%.*}.$((${1##*.} + 1))"; }
 v2_sha=$(git rev-parse "${V2_COMMIT:-HEAD}^{commit}")
-v2=$(sh .forgejo/scripts/release-version.sh "$v2_sha")
 if [ -n "${V1_IS_N1:-}" ]; then
-  v1_sha=$n1_sha
-elif [ -n "${V1_COMMIT:-}" ]; then
-  v1_sha=$(git rev-parse "$V1_COMMIT^{commit}")
+  v1_sha=$n1_sha v1=$n1
 else
-  v1_sha=
-  for c in $(git rev-list --max-count=50 "$v2_sha"); do
-    if [ "$(sh .forgejo/scripts/release-version.sh "$c")" != "$v2" ]; then v1_sha=$c; break; fi
-  done
-  [ -n "$v1_sha" ] || fail "no earlier commit with another version than $v2"
+  v1_sha=$(git rev-parse --verify --quiet "${V1_COMMIT:-$v2_sha^}^{commit}") || fail "no commit ${V1_COMMIT:-before $v2_sha} for v1"
+  v1=$min_from
+  [ -z "$n1" ] || v1=$(next "$n1")
 fi
-v1=$(sh .forgejo/scripts/release-version.sh "$v1_sha")
-# Fixed-width versions: text order is release order.
-older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | LC_ALL=C sort | head -n 1)" = "$1" ]; }
-older "$v1" "$v2" || fail "v1 ($v1) is not older than v2 ($v2)"
-! older "$v1" "$min_from" || fail "v1 ($v1) is older than .forgejo/min-from-version ($min_from)"
+v2=$(next "$v1")
 if [ -n "$n1" ]; then
-  older "$n1" "$v2" || fail "N-1 ($n1) is not older than v2 ($v2)"
-  ! older "$n1" "$min_from" || fail "N-1 ($n1) is older than .forgejo/min-from-version ($min_from): v2 refuses it"
+  [ "$(printf '%s\n%s\n' "$min_from" "$n1" | sort -t . -k 1,1n -k 2,2n -k 3,3n | head -n 1)" = "$min_from" ] \
+    || fail "N-1 ($n1) is older than .forgejo/min-from-version ($min_from): v2 refuses it"
 fi
 
 # It deletes $out before the build: only an empty or missing folder, or one an earlier packages.sh made.
@@ -96,7 +95,7 @@ for v in v1 v2; do
   [ "$v" = v2 ] || [ -z "${V1_IS_N1:-}" ] || continue
   eval "sha=\$${v}_sha; version=\$$v"
   echo "[packages] $v: $version (GIT_SHA=$sha, without .NET)" >&2
-  FRONT=node GIT_SHA=$sha sh .forgejo/scripts/package-linux.sh "$out/$v" >&2
+  FRONT=node TEST_VERSION=$version GIT_SHA=$sha sh .forgejo/scripts/package-linux.sh "$out/$v" >&2
   rm -f "$out/$v/app-$sha.tar.gz" "$out/$v/app-$sha.tar.gz.sha256"
   ! has_dotnet "$out/$v/itemlogistics-$version-linux-x64.tar.gz" || fail "$v is a package with .NET"
   node tests/linux-update/sign.mjs sign "$out/key" "$out/$v/itemlogistics-$version-linux-x64.tar.gz" >/dev/null
@@ -112,7 +111,7 @@ if [ -n "$n1_sha" ]; then
   echo "[packages] n1: $n1 (GIT_SHA=$n1_sha, its own tree, with .NET)" >&2
   git worktree prune
   git worktree add --detach "$tree" "$n1_sha" >&2
-  (cd "$tree" && FRONT=dotnet GIT_SHA=$n1_sha sh .forgejo/scripts/package-linux.sh "$out/n1") >&2
+  (cd "$tree" && FRONT=dotnet TEST_VERSION=$n1 GIT_SHA=$n1_sha sh .forgejo/scripts/package-linux.sh "$out/n1") >&2
   remove_tree
   trap - EXIT INT TERM
   rm -f "$out/n1/app-$n1_sha.tar.gz" "$out/n1/app-$n1_sha.tar.gz.sha256"

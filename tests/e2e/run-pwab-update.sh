@@ -9,5 +9,5 @@ mkdir -p "$H/.data"; at=$(mktemp -d "$H/.data/pwab-update-XXXX"); profile=$at/pr
 new() { # <phase> <version> [fresh]
   ITEMLOGISTICS_NODE_SERVER=$at/root/opt/itemlogistics/releases/$2/node/server.mjs "$H/app.sh" start "$wt" "$port" ${3:-} \
     && node "$H/t-pwab-update.mjs" "$port" "$1" "$profile" || bad=1; "$H/app.sh" stop "$port"; }
-new v1 27.0101.1200-il fresh; new v2 27.0115.0930-il
+new v1 1.9.0 fresh; new v2 1.10.0
 rm -rf "$at"; exit $bad

@@ -211,7 +211,7 @@ test('refused before the app stops: a linked https.pfx, no database, proxy mode,
     assert.equal(await s.cert(['use', 'f'.repeat(32)]), 1);
     assert.match(s.err.join('\n'), /holds no certificate/);
 
-    writeFileSync(s.l.stateFile, JSON.stringify({ format: 1, command: 'apply', step: 'unpack', from: '27.0101.1200-il', to: '27.0115.0930-il', set: null }));
+    writeFileSync(s.l.stateFile, JSON.stringify({ format: 1, command: 'apply', step: 'unpack', from: '1.9.0', to: '1.10.0', set: null }));
     assert.equal(await s.cert(['use']), 1);
     assert.match(s.err.join('\n'), /an update run is open/);
     rmSync(s.l.stateFile);
@@ -314,7 +314,7 @@ test('renew-if-due skips while an update is open or the lock is held, and withou
     assert.equal(await s.cert(['renew-if-due']), 0);
     assert.match(s.out.join('\n'), /nothing to renew: the app serves no certificate/);
     const noted = readFileSync(s.l.statusFile, 'utf8');
-    writeFileSync(s.l.stateFile, JSON.stringify({ format: 1, command: 'apply', step: 'unpack', from: '27.0101.1200-il', to: '27.0115.0930-il', set: null }));
+    writeFileSync(s.l.stateFile, JSON.stringify({ format: 1, command: 'apply', step: 'unpack', from: '1.9.0', to: '1.10.0', set: null }));
     assert.equal(await s.cert(['renew-if-due'], { now: new Date(NOW.getTime() + 400 * DAY) }), 0);
     assert.match(s.out.join('\n'), /renew-if-due: skipped: an update run is open/);
     rmSync(s.l.stateFile);

@@ -120,7 +120,8 @@ export const REQUIRED_FILES = [
     'system/install.sh', 'system/itemlogistics.service', 'system/itemlogistics-update-resume.service',
     'system/lan-check.mjs', 'system/itemlogistics-update', 'system/itemlogistics-cert',
 ];
-const EXECUTABLE = ['node/node'];
+/** Those of them that must be executable. */
+export const EXECUTABLE = ['node/node'];
 
 /** Check 6 on an unpacked release: VERSION and COMMIT as signed, every file install.sh needs, the programs runnable. */
 export async function checkTree(dir: string, manifest: Manifest): Promise<void> {

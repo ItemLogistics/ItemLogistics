@@ -18,8 +18,8 @@ import { startedFiles } from '../../server/src/update/prune.ts';
 // IL_TEST_SH=<shell> runs install.sh with another shell, such as Debian's dash on a machine whose sh is bash.
 export const SH = process.env.IL_TEST_SH || 'sh';
 export const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
-export const V1 = '26.1218.1000-il';
-export const V2 = '26.1219.0800-il';
+export const V1 = '1.9.0';
+export const V2 = '1.10.0';
 /** The two packages: .NET in front of Node, as the releases up to the switch (#65 step 13) were, which installed servers update from, and Node alone. */
 export const FRONTS = ['dotnet', 'node'];
 /** The file in the repository that is a package's unit of the app. */

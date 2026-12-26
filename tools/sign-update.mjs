@@ -10,10 +10,11 @@
 // sign takes the draft release's files the maintainer copied into <folder> (the tar.gz and its .manifest.json; it
 // downloads nothing) and refuses unless: `git verify-tag` passes, the tag is the version of its commit, the manifest
 // names that commit, version and the commit's .forgejo/min-from-version, the tar.gz has the manifest's size and
-// sha256, the ledger (default: signed-versions.txt beside the key) has no version as new or newer, the tagged commit
-// trusts a real key and also the signing key (--release-drops-signing-key overrides only that, for an emergency
-// rotation), and every signed release from minFromVersion on trusts the signing key. Then it fills in the notes with
-// the same manifestText as CI, signs those bytes, adds the version to the ledger and writes <folder>/<package>.sig.json.
+// sha256, the ledger (default: signed-versions.txt beside the key) has no version as new or newer (its lines from before
+// 1.0, with a date as the version, stay in the file and are skipped), the tagged commit trusts a real key and also the
+// signing key (--release-drops-signing-key overrides only that, for an emergency rotation), and every signed release from
+// minFromVersion on trusts the signing key. Then it fills in the notes with the same manifestText as CI, signs those
+// bytes, adds the version to the ledger and writes <folder>/<package>.sig.json.
 // The passphrase is read from the terminal without echo; without a terminal, one line per question from stdin.
 // Needs Node 24 or newer (it imports the TypeScript rules of the updater) and git.
 import { spawnSync } from 'node:child_process';
@@ -153,16 +154,19 @@ const keysAt = (repo, ref) =>
 
 // ---- the ledger -----------------------------------------------------------------------------------------------------
 
-/** The signed versions: one line each, "<version> <commit> <sha256> <keyId>". */
+/** A release from before 1.0: its line stays in the ledger and is skipped, never compared, its tag never asked for. */
+const DATE_VERSION = /^\d{2}\.\d{4}\.\d{4}-[a-z]+$/;
+
+/** The signed versions since 1.0: one line each, "<version> <commit> <sha256> <keyId>". */
 export function readLedger(path) {
     if (!existsSync(path)) return [];
     return readFileSync(path, 'utf8').split('\n').filter(Boolean).map((line, i) => {
         const [version, commit, sha256, keyId, ...rest] = line.split(' ');
-        if (!isVersion(version) || !/^[0-9a-f]{40}$/.test(commit ?? '') || !/^[0-9a-f]{64}$/.test(sha256 ?? '') || !keyId || rest.length) {
+        if (!(isVersion(version) || DATE_VERSION.test(version)) || !/^[0-9a-f]{40}$/.test(commit ?? '') || !/^[0-9a-f]{64}$/.test(sha256 ?? '') || !keyId || rest.length) {
             fail(`${path}, line ${i + 1}, is not "<version> <commit> <sha256> <keyId>": ${line}`);
         }
         return { version, commit, sha256, keyId };
-    });
+    }).filter(({ version }) => isVersion(version));
 }
 
 /**
@@ -267,7 +271,7 @@ async function sign(args, log) {
     }
     const repo = resolve(o.repo ?? TOOL_REPO);
     const version = o.tag.slice(1);
-    if (!o.tag.startsWith('v') || !isVersion(version)) fail(`${o.tag} is not a release tag v<version>`);
+    if (!o.tag.startsWith('v') || !isVersion(version)) fail(`${o.tag} is not a release tag v<version>, such as v1.0.0`);
     const keyFile = readKeyFile(o.key);
     const ledgerPath = resolve(o.ledger ?? join(dirname(resolve(o.key)), 'signed-versions.txt'));
 
@@ -275,9 +279,8 @@ async function sign(args, log) {
     git(repo, ['verify-tag', o.tag], `git verify-tag ${o.tag} failed: the tag is not signed or its signature does not verify`);
     const commit = git(repo, ['rev-parse', '--verify', `${o.tag}^{commit}`], `no tag ${o.tag}`).trim();
     const stamp = spawnSync('sh', [join(TOOL_REPO, '.forgejo/scripts/release-version.sh'), commit], { cwd: repo, encoding: 'utf8' });
-    if (stamp.status !== 0 || stamp.stdout.trim() !== version) {
-        fail(`the version of ${commit} is ${stamp.stdout.trim() || '(unknown)'}, but the tag says ${version}`);
-    }
+    if (stamp.status !== 0) fail(`the version of ${commit} cannot be told: ${stamp.stderr.trim()}`);
+    if (stamp.stdout.trim() !== version) fail(`the version of ${commit} is ${stamp.stdout.trim()}, but the tag says ${version}`);
 
     // The manifest CI wrote, and the package: the tagged commit, its version and minimum, the real bytes.
     const name = assetName(version);

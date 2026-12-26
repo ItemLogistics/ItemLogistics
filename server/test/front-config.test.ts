@@ -119,10 +119,10 @@ test('an address is read as .NET read it, and the front takes each one for the a
 test('version and commit come from the files of the package beside the server folder', (t) => {
     const app = tempFolder(t);
     mkdirSync(join(app, 'node'));
-    writeFileSync(join(app, 'VERSION'), '26.1222.0900-il\n');
+    writeFileSync(join(app, 'VERSION'), '1.0.1-dev.12.g0be5171e\n');
     writeFileSync(join(app, 'COMMIT'), 'abc123\n');
     const c = frontConfig({ ITEMLOGISTICS_DATA: '/data/x' }, join(app, 'node'));
-    assert.deepEqual([c.info.version, c.commit], ['26.1222.0900-il', 'abc123']);
+    assert.deepEqual([c.info.version, c.commit], ['1.0.1-dev.12.g0be5171e', 'abc123']);
 });
 
 test('systemd starts the server again only when it started this process', (t) => {

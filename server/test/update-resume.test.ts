@@ -162,9 +162,9 @@ test('an open run blocks apply and rollback; resume with nothing open does nothi
     await s.killAt('switch', ['apply', good.path]);
     const again = await s.run(['apply', good.path]);
     assert.equal(again.code, 1);
-    assert.match(again.stderr, /refused: an earlier apply 27\.0101\.1200-il -> 27\.0115\.0930-il did not end \(it stopped after the step switch\); run: sudo itemlogistics-update resume/);
+    assert.match(again.stderr, /refused: an earlier apply 1\.9\.0 -> 1\.10\.0 did not end \(it stopped after the step switch\); run: sudo itemlogistics-update resume/);
     const shown = await s.run(['status']);
-    assert.match(shown.stdout, /open run:  apply 27\.0101\.1200-il -> 27\.0115\.0930-il, stopped after the step switch/);
+    assert.match(shown.stdout, /open run:  apply 1\.9\.0 -> 1\.10\.0, stopped after the step switch/);
     assert.equal((await s.run(['rollback', '--yes'])).code, 1);
     assert.equal(JSON.parse(readFileSync(s.l.stateFile, 'utf8')).step, 'switch', 'the refusals left the record alone');
 

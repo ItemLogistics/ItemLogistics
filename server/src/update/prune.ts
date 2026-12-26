@@ -2,7 +2,7 @@
 // at and the previous one (the release the newest backup set for current belongs to, so `rollback` can go back to it);
 // always that rollback set and the newest other complete sets, five in all; the newest run logs; and whatever an open
 // run in state.json names (its releases, its set, and its leftovers too, for resume, unless it is the caller's own run
-// that got healthy), and sets of another version suffix (D8). Everything else in releases/, backups/ and staging/ is
+// that got healthy), and sets of releases from before 1.0. Everything else in releases/, backups/ and staging/ is
 // removed: other releases, incomplete sets, .incoming-* and .replaced-* folders and staged copies a broken run left.
 // Runs with the lock held (after apply, rollback and resume, or as `itemlogistics-update prune`).
 import { readdir, rm } from 'node:fs/promises';

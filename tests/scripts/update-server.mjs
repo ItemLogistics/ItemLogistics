@@ -22,8 +22,8 @@ import { assetName, manifestText } from '../../server/src/update/rules.ts';
 import { dotnetProgram, unitOf } from './install-helpers.mjs';
 
 const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
-export const V1 = '27.0101.1200-il';
-export const V2 = '27.0115.0930-il';
+export const V1 = '1.9.0';
+export const V2 = '1.10.0';
 
 export const work = mkdtempSync(join(tmpdir(), 'il-update-e2e-'));
 after(() => rmSync(work, { recursive: true, force: true }));
@@ -109,7 +109,7 @@ export function tree(version) {
 }
 
 /** Packs a version as package-linux.sh does and signs its manifest with the test key: { path, sig }. */
-export function pack(version, { minFrom = '26.1218.0014-il', name } = {}) {
+export function pack(version, { minFrom = '1.0.0', name } = {}) {
     const app = tree(version);
     const out = join(work, `pkg-${version}-${frontOf(version)}-${minFrom}`);
     mkdirSync(out, { recursive: true });

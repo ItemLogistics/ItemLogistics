@@ -1,5 +1,3 @@
 [
-{"release":"26.1218.0849-il","required":["InventoryStore.App","node/node","node/server.mjs","node/update.mjs","VERSION","COMMIT","system/install.sh","system/itemlogistics.service","system/itemlogistics-update-resume.service","system/lan-check.mjs","system/itemlogistics-update","system/itemlogistics-cert"],"executable":["InventoryStore.App","node/node"]},
-{"release":"26.1222.0735-il","required":["InventoryStore.App","node/node","node/server.mjs","node/update.mjs","VERSION","COMMIT","system/install.sh","system/itemlogistics.service","system/itemlogistics-update-resume.service","system/lan-check.mjs","system/itemlogistics-update","system/itemlogistics-cert"],"executable":["InventoryStore.App","node/node"]},
-{"release":"26.1223.0728-il","required":["node/node","node/server.mjs","node/update.mjs","VERSION","COMMIT","system/install.sh","system/itemlogistics.service","system/itemlogistics-update-resume.service","system/lan-check.mjs","system/itemlogistics-update","system/itemlogistics-cert"],"executable":["node/node"]}
+{"release":"1.0.0","required":["node/node","node/server.mjs","node/update.mjs","VERSION","COMMIT","system/install.sh","system/itemlogistics.service","system/itemlogistics-update-resume.service","system/lan-check.mjs","system/itemlogistics-update","system/itemlogistics-cert"],"executable":["node/node"]}
 ]

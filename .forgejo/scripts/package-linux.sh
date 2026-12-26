@@ -10,7 +10,8 @@
 # It holds no file of the releases with .NET, such as appsettings.json.
 #
 # Leaves in <outDir>, each archive with one top-level folder, "app/":
-#   itemlogistics-<version>-linux-x64.tar.gz, .sha256, .manifest.json   the product package; release.yml publishes it
+#   itemlogistics-<version>-linux-x64.tar.gz, .sha256, .manifest.json   the product package; release.yml publishes it. Only a
+#                       release has the manifest: a build between releases (1.0.1-dev...) cannot be signed or installed
 #   app-<sha>.tar.gz, .sha256                                           the test instance's package; ci.yml publishes it
 # Only the test instance's package has app/deploy/: the files of .forgejo/deploy (its deployer replaces itself with the
 # deploy/deployer.sh of the package it installed) and linux/system/reset-admin-password.sh. <version> is the one
@@ -28,6 +29,7 @@
 # check), its LICENSE, the server bundle and the updater (update.mjs) built with that same Node, and texts/*.json, so
 # nothing shipped depends on the Node of the machine that runs this; that Node also writes the manifest.
 # TEST_UPDATE_KEYS (see node-folder.sh) makes a test build whose updater and server trust test keys; never for a release.
+# Only with it, TEST_VERSION=<version> takes the place of the commit's own version (tests/linux-update/packages.sh).
 set -eu
 
 out=${1:?usage: package-linux.sh <outDir>}
@@ -37,6 +39,12 @@ case $sha in *[!0-9a-f]* | "") fail "GIT_SHA is not a commit: '$sha'" ;; esac
 [ ${#sha} -eq 40 ] || fail "GIT_SHA is not a full 40-character SHA: $sha"
 
 version=$(sh .forgejo/scripts/release-version.sh "$sha")
+is_release() { printf '%s\n' "$1" | grep -Eqx '(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){2}'; }
+if [ -n "${TEST_VERSION:-}" ]; then
+  [ -n "${TEST_UPDATE_KEYS:-}" ] || fail "TEST_VERSION is for a test build only, with TEST_UPDATE_KEYS"
+  is_release "$TEST_VERSION" || fail "TEST_VERSION is not a version: '$TEST_VERSION'"
+  version=$TEST_VERSION
+fi
 commit_time=$(git show -s --format=%ct "$sha")
 min_from=$(cat .forgejo/min-from-version)
 node_version=$(sed -n 's/^NODE_VERSION=//p' .forgejo/scripts/fetch-node.sh)
@@ -239,8 +247,12 @@ pack() {
 
 product="itemlogistics-$version-linux-x64.tar.gz"
 pack "$product"
-unpacked=$(find "$rel" -type f -printf '%s\n' | awk '{ s += $1 } END { printf "%d", s }')
-"$rel/node/node" .forgejo/scripts/release-manifest.mjs "$out/$product" "$version" "$sha" "$unpacked" "$min_from" >/dev/null
+if is_release "$version"; then
+  unpacked=$(find "$rel" -type f -printf '%s\n' | awk '{ s += $1 } END { printf "%d", s }')
+  "$rel/node/node" .forgejo/scripts/release-manifest.mjs "$out/$product" "$version" "$sha" "$unpacked" "$min_from" >/dev/null
+else
+  echo "[package] $version is a build between releases: no manifest" >&2
+fi
 
 mkdir "$rel/deploy"
 cp .forgejo/deploy/* "$rel/deploy/"

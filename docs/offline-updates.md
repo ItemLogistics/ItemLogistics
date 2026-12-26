@@ -70,8 +70,8 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
 
 ```json
 { "format": 1, "product": "itemlogistics", "platform": "linux-x64",
-  "version": "27.0115.0930-il", "commit": "<40 hex>", "minFromVersion": "26.1217.2208-il",
-  "file": { "name": "itemlogistics-27.0115.0930-il-linux-x64.tar.gz", "size": 104857600,
+  "version": "1.1.0", "commit": "<40 hex>", "minFromVersion": "1.0.0",
+  "file": { "name": "itemlogistics-1.1.0-linux-x64.tar.gz", "size": 104857600,
             "sha256": "<hex>", "unpackedSize": 262144000 },
   "notes": { "en": "...", "de": "..." } }
 ```
@@ -93,25 +93,32 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
    `.forgejo/min-from-version` is past that release (`tests/fixtures/old-updaters.json` holds the lists). `fetch` in `deployer.sh` checks only `COMMIT`, `node/node` and `node/server.mjs`.
 
 ### 3.3 Versions and downgrade rule
-- One version source, `.forgejo/scripts/release-version.sh`: the UTC committer time of the commit,
-  `YY.MMDD.HHMM-il`. `package-linux.sh` writes it to `app/VERSION`, which the server reads (Settings > App
+- A version is three numbers of at most three digits, `1.0.0`; its tag is `v1.0.0`. The last number: repairs only. The middle
+  one: new functions or a change of the database. The first one: something the admin must act on. There is no suffix and no
+  release candidate. No version from before 1.0 (a date, `26.1223.2006-il`) and no tag of the original project fits this form:
+  the updater and `install.sh` take a server with one for no release, and it is installed anew.
+- One version source, `.forgejo/scripts/release-version.sh`: a commit with a release tag has its number. Every other one is a
+  build between releases, named after the next last number, the commits since the newest release tag behind it (first parents
+  only) and the commit: `1.0.1-dev.12.g0be5171e`, or `1.0.0-dev.<commits of master>.g<commit>` before the first release. Two
+  release tags on one commit and a clone without the whole history are errors. Such a build has no manifest, cannot be
+  signed, and the updater and `install.sh` refuse it. The test instance always runs one, also for a released commit, as its
+  package is built before the tag.
+- `package-linux.sh` writes it to `app/VERSION`, which the server reads (Settings > App
   Info shows it as `v<version>`, the service worker address carries it), and names the product package after it. `tools/tag-release.sh` tags `v<version>`; `release.yml` fails if the tag differs. A
-  run from the repository shows `dev`. The suffix is `-il` since the rename (D8); it is one
-  constant in that script, `VERSION_PATTERN` in `server/src/update/rules.ts` (the one copy of the rules: the updater
-  bundles it, `release-manifest.mjs` and the signing tool import it) and the tag pattern in `release.yml`, kept in
-  step by `tests/scripts/release-version.test.mjs`.
-- Order: the fixed-width numeric part (string order works until 2099). Same version: refused, `apply --reinstall`
+  run from the repository shows `dev`. The form is `VERSION_PATTERN` in `server/src/update/rules.ts` (the one copy of the
+  rules: the updater bundles it, `release-manifest.mjs` and the signing tool import it) and one expression in the shell scripts
+  and in `release.yml`, kept in step by `tests/scripts/release-version.test.mjs`.
+- Order: by the three numbers, never as text (1.9.0 is before 1.10.0). Same version: refused, `apply --reinstall`
   repairs. Older: refused; a deliberate downgrade only at the CLI (`rollback` to a release on disk, or
-  `apply --allow-downgrade`), never through the web. Two commits in the same minute share a version;
-  `tag-release.sh` refuses the second tag.
+  `apply --allow-downgrade`), never through the web.
 
 ### 3.4 Releasing and signing
-- `sh tools/tag-release.sh [--dry-run] [<commit>]` (default: newest `origin/master`) makes the signed tag
-  `v<version>` locally after checking that the commit is on master, the tag is new and newer than the newest release
-  tag. It never pushes; `git push origin v<version>` starts the release, with the owner's OK. Push the tag only after
+- `sh tools/tag-release.sh [--dry-run] <version> [<commit>]` (default: newest `origin/master`) makes the signed tag
+  `v<version>` locally after checking that the commit is on master and comes after the newest release, and that the version is
+  1.0.0 or the next last, middle or first number after the newest release tag. It never pushes; `git push origin v<version>` starts the release, with the owner's OK. Push the tag only after
   the test instance runs that commit: the release run posts statuses on it, and a failed run would make the test
   instance's deployer skip the commit.
-- `.forgejo/workflows/release.yml` (tags `vYY.MMDD.HHMM-il` only, never a branch): checks tag, commit and version,
+- `.forgejo/workflows/release.yml` (tags of three numbers such as `v1.0.0` only, never a branch): checks tag, commit and version,
   runs the script tests, the server tests, `package-linux.sh` (with its smoke starts)
   and the route check, then attaches the tar.gz, `.sha256` and the **unsigned** manifest to a **draft** release
   (`.forgejo/scripts/publish-release.mjs`). A published release is never changed; a draft from a failed run is reused.
@@ -272,15 +279,15 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 - **Lookups, API keys and costs** (#65 step 7) over updates and rollbacks, and without internet: `docs/updating.md`.
 - Backup sets are root-only (0700), so sign-in keys, `https.pfx` and the CA key leak nothing. Keep 5. The Settings >
   Database download (`server/src/restore/command.ts`) stays and never contains the CA key.
-- `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208` (then
+- `.forgejo/min-from-version` holds `minFromVersion` for the next release: `1.0.0`. Before 1.0 it started at `26.1217.2208` (then
   `-plus`), the first master commit without Windows; P1 raised it to the time P1 was built, so that only installs with
   the P1 layout count (an older install has no updater to take a bundle). The value must not be newer than the commit
   that is packed (`release-manifest.mjs` refuses that). P2 leaves it as it is: a P2 install can `verify` a bundle but
   not install it. **The first P3 release raised it** to its own version, `26.1218.0849-il` (2026-12-18), so only updaters
   with `apply` and `resume` count; P1/P2 sites run that release's `install.sh`. **#344 raised it to `26.1223.0728-il`**, the
-  first release whose updater does not ask for the program of the .NET app: a package has no file of that name any more. A
-  server with an older release first installs `26.1223.2006-il`; its updater refuses anything newer and names the oldest
-  release that will do ([updating.md](updating.md#from-v2612220735-il-or-an-older-release)).
+  first release whose updater does not ask for the program of the .NET app: a package has no file of that name any more. **1.0.0
+  starts anew:** no server with a version from before 1.0 can be updated to it, not over `26.1223.2006-il` either. Its updater
+  takes `1.0.0` for no version (check 1), and `install.sh` refuses such a server with nothing changed (3.3).
 - Release checklist (release PR template):
   - Can N-1 run on N's database? Test: apply N, `rollback` without data restore, health green.
   - Does N lack a step that only some releases before it had (such as the takeover of old sign-in cookies, which went
@@ -474,10 +481,9 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
   PH1/PH2); company CA import stays. Open detail: the CA key sits in `/var/lib/itemlogistics-update/ca/` beside the
   data folder, not in it (7.2). Recommend accepting that.
 - **D7 Air-gap drop-in** default on, LAN ranges asked (yes).
-- **D8 (decided, 2026-12-18):** the suffix is `-il` (`26.1218.0930-il`), not `-plus`; no `-plus` release was tagged,
-  so only `-il` is a version (3.3). A `-plus` test install: its updater refuses an `-il` bundle (check 1), an `-il`
-  updater refuses it (check 4); the new package's `app/system/install.sh` updates it (by the digits). Then the `-il`
-  updater skips `-plus` entries in `failed-versions.json` and keeps `-plus` backup sets (unused; remove by hand).
+- **D8 (decided, 2026-12-18; since 1.0.0 a version has no suffix, 3.3):** the suffix was `-il` (`26.1218.0930-il`), not `-plus`; no `-plus` release was tagged,
+  so only `-il` was a version until 1.0.0. A server with either suffix is installed anew: the updater and `install.sh` refuse
+  both. Entries with such a version in `failed-versions.json` are skipped, and such backup sets are kept (unused; remove by hand).
 - **D9 OS:** Debian 13 first, Debian 12 and Ubuntu 24.04 too; Ubuntu 26.04 when a site asks.
 - **D10 (decided, 2026-12-17):** a Forgejo issue with the phases as checkboxes: #103.
 - **D11 CA parameters:** CA 10 years, server certificate 397 days, renewal at 60 days, name constraints critical

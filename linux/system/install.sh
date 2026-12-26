@@ -88,7 +88,8 @@ for f in node/node node/server.mjs node/update.mjs VERSION COMMIT system/itemlog
 done
 version=$(head -n 1 "$pkg/VERSION")
 commit=$(head -n 1 "$pkg/COMMIT")
-printf '%s\n' "$version" | grep -Eqx '[0-9]{2}\.[0-9]{4}\.[0-9]{4}-[a-z]+' || refuse "app/VERSION is not a version: '$version'"
+release() { printf '%s\n' "$1" | grep -Eqx '(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){2}'; }
+release "$version" || refuse "app/VERSION is not the version of a release: '$version'"
 printf '%s\n' "$commit" | grep -Eqx '[0-9a-f]{40}' || refuse "app/COMMIT is not a commit: '$commit'"
 
 arch=$(uname -m)
@@ -141,16 +142,15 @@ for tool in curl ip systemd-notify; do
   command -v "$tool" >/dev/null 2>&1 || refuse "$tool is missing: sudo apt install curl iproute2 systemd"
 done
 
-# The same version again repairs, a newer one updates, an older one is refused (YY.MMDD.HHMM: numbers without the dots).
-number() { printf '%s\n' "${1%%-*}" | tr -d .; }
-installed=
-if [ -L "$OPT/current" ]; then
-  installed=$(readlink "$OPT/current")
-  installed=${installed##*/}
-fi
+# The same version again repairs, a newer one updates, an older one is refused (three numbers of at most three digits).
+number() { echo "$1" | awk -F . '{ print $1 * 1000000 + $2 * 1000 + $3 }'; }
+installed=$(readlink "$OPT/current" || true)
+installed=${installed##*/}
 if [ -n "$installed" ] && [ "$installed" != "$version" ]; then
-  printf '%s\n' "$installed" | grep -Eqx '[0-9]{2}\.[0-9]{4}\.[0-9]{4}-[a-z]+' \
-    || refuse "$OPT/current points at '$installed', which is not a release"
+  case $installed in [0-9][0-9].[0-9][0-9][0-9][0-9].[0-9][0-9][0-9][0-9]-*)
+    refuse "$installed is installed, a version from before 1.0; no release updates it.
+  Install $version anew: docs/install.md has the steps." ;; esac
+  release "$installed" || refuse "$OPT/current points at '$installed', which is not a release"
   [ "$(number "$version")" -gt "$(number "$installed")" ] \
     || refuse "ItemLogistics $installed is installed; this package ($version) is older"
 fi

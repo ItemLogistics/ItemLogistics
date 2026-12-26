@@ -115,14 +115,14 @@ createServer({ pfx: readFileSync(data + '/https.pfx') }, (socket) => socket.end(
 test('the bundle switches a certificate in (runuser, server.mjs https use-local) and renews it at 59 days, not at 61', async () => {
     const root = server();
     const data = join(root, 'var/lib/itemlogistics');
-    const release = join(root, 'opt/itemlogistics/releases/27.0101.1200-il');
+    const release = join(root, 'opt/itemlogistics/releases/1.9.0');
     mkdirSync(join(release, 'node'), { recursive: true });
     mkdirSync(data, { recursive: true });
     mkdirSync(join(root, 'usr/bin'), { recursive: true });
     mkdirSync(join(root, 'usr/sbin'), { recursive: true });
     symlinkSync(process.execPath, join(release, 'node/node'));
     writeFileSync(join(release, 'node/server.mjs'), `await import(${JSON.stringify(mainTs)});\n`);
-    symlinkSync('releases/27.0101.1200-il', join(root, 'opt/itemlogistics/current'));
+    symlinkSync('releases/1.9.0', join(root, 'opt/itemlogistics/current'));
     makeDatabase(join(data, 'inventory.db'), { 'https.enabled': 'false' });
     writeFileSync(join(root, 'usr/sbin/runuser'), runuserStub(), { mode: 0o755 });
     writeFileSync(join(root, 'usr/bin/systemd-run'), systemdRunStub(), { mode: 0o755 });

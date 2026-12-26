@@ -66,6 +66,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The whole history and the tags: the name of a build counts the commits since the last release.
+          fetch-depth: 0
 
       # The contract test's own unit tests and its coverage gate need no server; the test itself runs in e2e.yml.
       - name: Test the browser scripts, the release scripts and the contract harness

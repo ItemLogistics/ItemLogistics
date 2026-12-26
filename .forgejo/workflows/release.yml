@@ -1,12 +1,12 @@
 # Builds the Linux server package for a release tag and attaches it to a draft Forgejo release (phase P0 of
 # docs/offline-updates.md). Linux only: Debian or Ubuntu with systemd, x86-64.
 #
-#   sh tools/tag-release.sh            makes the signed tag v<version> for the newest master commit, locally
+#   sh tools/tag-release.sh <version>  makes the signed tag v<version> for the newest master commit, locally
 #   git push origin v<version>         starts this workflow; nothing is published before a tag is pushed
 #
-# It runs for tags of the shape vYY.MMDD.HHMM-il only, never for a branch, a pull request or by hand. The tag must
+# It runs for tags of three numbers only, such as v1.0.0, never for a branch, a pull request or by hand. The tag must
 # name a commit on master and be exactly that commit's version (.forgejo/scripts/release-version.sh), or the run fails
-# before it builds anything. The draft release gets:
+# before it builds anything: the pattern below also takes a tag with a date, such as v26.1208.1127. The draft release gets:
 #   itemlogistics-<version>-linux-x64.tar.gz                 the package (app/ with VERSION, COMMIT, system/; no deploy/)
 #   itemlogistics-<version>-linux-x64.tar.gz.sha256          its checksum
 #   itemlogistics-<version>-linux-x64.tar.gz.manifest.json   its unsigned manifest
@@ -20,8 +20,8 @@ name: Release
 on:
   push:
     tags:
-      # Keep the suffix in step with SUFFIX in .forgejo/scripts/release-version.sh.
-      - "v[0-9][0-9].[0-9][0-9][0-9][0-9].[0-9][0-9][0-9][0-9]-il"
+      # The first step holds the tag to the exact form; a pattern here cannot say "at most three digits".
+      - "v[0-9]+.[0-9]+.[0-9]+"
 
 jobs:
   release:
@@ -47,6 +47,8 @@ jobs:
         run: |
           git config --global --add safe.directory "$PWD"
           tag="${GITHUB_REF_NAME}"
+          printf '%s\n' "$tag" | grep -Eqx 'v(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){2}' \
+            || { echo "::error::${tag} is no release tag (v and three numbers of at most three digits, such as v1.0.0)"; exit 1; }
           commit=$(git rev-parse "refs/tags/${tag}^{commit}")
           [ "$commit" = "$(git rev-parse HEAD)" ] || { echo "::error::the checkout is not the commit of ${tag}"; exit 1; }
           git fetch -q origin +refs/heads/master:refs/remotes/origin/master

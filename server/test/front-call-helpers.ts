@@ -57,7 +57,7 @@ export interface LogLine { readonly level: string; readonly msg: string; readonl
 export function parts(file: string | null, given: Partial<FrontParts> = {}): FrontParts & { readonly lines: LogLine[] } {
     const lines: LogLine[] = [];
     return {
-        info: { version: '26.1222.0735-il', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false },
+        info: { version: '1.0.0', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false },
         sessions: file === null ? null : createSessionStore(file, { now: () => NOW }), db: file === null ? null : dbAccess(file), texts,
         proxy: { enabled: false, redirectToTls: false, trusted: [] }, commit: '0a1b2c3d4e5f', app: () => new Response(null, { status: 500 }), key: '',
         log: (level, msg, fields = {}) => void lines.push({ level, msg, fields }), ...given, lines,
