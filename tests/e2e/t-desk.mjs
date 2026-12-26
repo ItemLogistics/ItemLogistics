@@ -153,6 +153,14 @@ role(0);
   ok(await until(async () => await p.locator('#quick-add-form').isVisible() && await p.inputValue('#qa-sku') === 'XX-55' && await p.evaluate(() => document.activeElement.id === 'qa-name')),
     '"Add Item" opens the short form with the code as the SKU and the cursor in the name', await p.inputValue('#qa-sku'));
 
+  // One after the other on the same page, so that nothing of the text before stays in the form
+  const adds = async (key, text) => { await until(() => p.locator('.modal.show, .modal-backdrop').count().then(n => n === 0)); await p.locator(Q).fill(text); await shows('No item found: ' + text); await p.click('#desk-note button'); await opened();
+    await until(async () => await p.inputValue(key) === text && await p.evaluate(() => document.activeElement.id === 'qa-name'));
+    const form = await p.evaluate(() => [...['qa-name', 'qa-sku', 'modal-manual-sku'].map(id => document.getElementById(id).value), currentScannedSku, ...['scanner-idle', 'scanner-result', 'quick-add-form'].map(id => document.getElementById(id).checkVisibility())]);
+    await p.keyboard.press('Escape'); return form.join('|'); };
+  await at('/'); const forms = [await adds('#qa-name', 'grey xylophone'), await adds('#qa-sku', 'XY-7'), await adds('#qa-name', 'red xylophone')];
+  ok(forms.join() === 'grey xylophone||grey xylophone||false|true|true,|XY-7|XY-7|XY-7|false|true|true,red xylophone||red xylophone||false|true|true', 'words become the name of the new item, a code its SKU, each without the one before', forms);
+
   await at('/'); await scanKeys(p, 'PC-6A');
   ok(await shows('No item found: PC-6A') && (await rows()).length > 1 && !await p.locator(scanWindow).count(), 'an unknown code that is part of others: said so, and the others as hits', await note());
   await p.click('#desk-note button');

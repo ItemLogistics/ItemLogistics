@@ -21,6 +21,9 @@ interface ClientDetails extends ClientRow {
     updatedAt: string;
 }
 
+/** How a checkout of a client stands, in English. What is in check or in a machine is nobody's. */
+type ClientStanding = 'Checked out' | 'Returned' | 'Lost' | 'Written off' | 'Used';
+
 /** A checkout in the window of a client, also one that ended. */
 interface ClientCheckout {
     id: number;
@@ -39,8 +42,7 @@ interface ClientCheckout {
     writtenOffBy: string | null;
     jobNumber: string | null;
     notes: string | null;
-    /** Where it stands, in the language of the page */
-    standing: string;
+    standing: ClientStanding;
     daysOut: number;
     endedAt: string | null;
     isOverdue: boolean;

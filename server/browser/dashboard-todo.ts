@@ -9,39 +9,39 @@
     const todo = document.getElementById('todo');
     if (!todo) return;
     const BRAKE = 700;    // ms in which a second click belongs to the first one
-    const booking = new Set(), failed = new Map();    // the records on their way, and what went wrong with others
-    const done = new Map();    // the records booked here: { offer, row: as it was before }
-    let pressed = { row: null, at: -Infinity };       // the booking pressed last; without a row: the list was drawn anew
+    const booking = new Set<string>(), failed = new Map<string, { name: string; message: unknown }>();    // the records on their way, and what went wrong with others
+    const done = new Map<string, { offer: UndoOffer; row: Element }>();    // the records booked here: { offer, row: as it was before }
+    let pressed: { row: Element | null; at: number } = { row: null, at: -Infinity };       // the booking pressed last; without a row: the list was drawn anew
     let reads = 0, whole = false;
     const CALM = 300;     // ms without a character before an Enter in a note books (as holdScans, inventory-book.js)
     let lastKey = -Infinity;
     const keys = window.scanKeys && scanKeys.reader();
 
-    const buttonOf = id => todo.querySelector(`[data-book="${id}"]`);
-    const noteOf = id => document.getElementById(`note-${id}`);
-    const rowOf = el => el.closest('.il-job');
-    const names = () => [...todo.querySelectorAll('.il-open')];
+    const buttonOf = (id: string) => todo.querySelector<HTMLButtonElement>(`[data-book="${id}"]`);
+    const noteOf = (id: string) => document.getElementById(`note-${id}`) as HTMLInputElement | null;
+    const rowOf = (el: Element) => el.closest('.il-job')!;
+    const names = () => [...todo.querySelectorAll<HTMLElement>('.il-open')];
     const free = () => document.activeElement === document.body;
 
     // ── Booking ──────────────────────────────────────────────────────────
-    async function book(button, byKey) {
-        const id = button.dataset.book;
+    async function book(button: HTMLButtonElement, byKey: boolean) {
+        const id = button.dataset.book!;
         if (button.disabled || booking.has(id)) return;
-        const at = names().indexOf(rowOf(button).querySelector('.il-open')), item = rowOf(button).querySelector('.il-open b').textContent;
+        const at = names().indexOf(rowOf(button).querySelector<HTMLElement>('.il-open')!), item = rowOf(button).querySelector('.il-open b')!.textContent!;
         const name = button.dataset.piece ?? item;    // with the serial number of a piece
         const note = noteOf(id), notes = note?.hidden ? '' : note?.value.trim();    // one that was put away is not sent
         booking.add(id);
         failed.delete(id);
         rowOf(button).querySelector('.il-wrong')?.remove();
         pressed = { row: rowOf(button), at: performance.now() };
-        const row = rowOf(button).cloneNode(true), before = row.querySelector('.il-open i')?.textContent;
+        const row = rowOf(button).cloneNode(true) as Element, before = row.querySelector('.il-open i')?.textContent;
         button.disabled = true;
         let offer, other = false;
         try {
             // Without a note none is sent, so that the record keeps the one it has
             const sent = await apiSend('/api/inventory/checkin', notes ? { recordId: Number(id), notes } : { recordId: Number(id) });
-            const answer = await sent.json().catch(() => null);
-            other = Boolean(answer) && String(answer.id) !== id;
+            const answer = await sent.json().catch(() => null) as CheckedInRecord | null;
+            other = Boolean(answer) && String(answer!.id) !== id;
             offer = undoOffer(answer, { name: item, check: 'check' in button.dataset, typed: notes, before });
         } catch (message) {
             booking.delete(id);
@@ -64,40 +64,40 @@
         await readAgain(false);
     }
 
-    function booked(id, name, notes, byKey) {
+    function booked(id: string, name: string, notes: string | undefined, byKey: boolean) {
         const button = buttonOf(id);
         if (!button) return;
         const row = rowOf(button), text = 'check' in button.dataset ? t('Back in stock.') : t('Checked in.');
         row.classList.add('il-done');
-        row.querySelector('.il-much').innerHTML = '<i class="bi bi-check-lg il-ok" aria-hidden="true"></i>';
-        row.querySelector('.il-open b').textContent = name;    // with the serial number of a piece, which the line below had
-        row.querySelector('.il-open small').textContent = notes ? `${text} · ${notes}` : text;
+        row.querySelector('.il-much')!.innerHTML = '<i class="bi bi-check-lg il-ok" aria-hidden="true"></i>';
+        row.querySelector('.il-open b')!.textContent = name;    // with the serial number of a piece, which the line below had
+        row.querySelector('.il-open small')!.textContent = notes ? `${text} · ${notes}` : text;
         noteOf(id)?.remove();
-        if (done.has(id)) row.querySelector('.il-act').innerHTML = `<button type="button" class="btn il-btn" data-undo="${id}" aria-label="${escHtml(t('Undo'))}: ${escHtml(name)}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>${escHtml(t('Undo'))}</button>`;
-        else row.querySelector('.il-act').remove();
+        if (done.has(id)) row.querySelector('.il-act')!.innerHTML = `<button type="button" class="btn il-btn" data-undo="${id}" aria-label="${escHtml(t('Undo'))}: ${escHtml(name)}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>${escHtml(t('Undo'))}</button>`;
+        else row.querySelector('.il-act')!.remove();
         pressed = { row, at: performance.now() };    // a click too many is not for "Undo"
         row.querySelector('.il-wrong')?.remove();    // the hint of an Enter in the note meanwhile
-        document.getElementById('todo-said').textContent = `${name}: ${text}`;
-        if (byKey && free()) row.querySelector('.il-open').focus();
+        document.getElementById('todo-said')!.textContent = `${name}: ${text}`;
+        if (byKey && free()) row.querySelector<HTMLElement>('.il-open')!.focus();
     }
 
     // ── Taken back ───────────────────────────────────────────────────────
-    async function takeBack(button, byKey) {
-        const id = button.dataset.undo, row = rowOf(button);
+    async function takeBack(button: HTMLButtonElement, byKey: boolean) {
+        const id = button.dataset.undo!, row = rowOf(button);
         row.querySelector('.il-wrong')?.remove();
         button.disabled = true;
-        try { await undoCheckIn(done.get(id).offer); } catch (message) {
+        try { await undoCheckIn(done.get(id)!.offer); } catch (message) {
             button.disabled = false;
-            if (row.isConnected) sayAt(row, message, 'il-bad'); else showToast(message, 'danger');
+            if (row.isConnected) sayAt(row, message, 'il-bad'); else showToast(message as string, 'danger');
             if (byKey && free()) button.focus();
             return;
         }
-        if (byKey && free()) (buttonOf(id) ? rowOf(buttonOf(id)).querySelector('.il-open') : names()[0])?.focus();
+        if (byKey && free()) (buttonOf(id) ? rowOf(buttonOf(id)!).querySelector<HTMLElement>('.il-open') : names()[0])?.focus();
     }
     // By the button of the row or of the message: the row is as it was; without one the list is drawn anew
     document.addEventListener('checkin-undone', e => {
         e.preventDefault();
-        const id = String(e.detail.recordId), now = todo.querySelector(`[data-undo="${id}"]`), was = done.get(id)?.row;
+        const id = String((e as CustomEvent<UndoOffer>).detail.recordId), now = todo.querySelector(`[data-undo="${id}"]`), was = done.get(id)?.row;
         done.delete(id);
         if (!now || !was) { readAgain(true); return; }
         rowOf(now).replaceWith(was);
@@ -116,7 +116,7 @@
             sayAt(rowOf(button), message, 'il-bad');
         }
     }
-    function sayAt(row, message, tone) {
+    function sayAt(row: Element, message: unknown, tone: string) {
         row.querySelector('.il-wrong')?.remove();
         const line = document.createElement('p');
         line.className = `il-wrong ${tone}`;
@@ -127,22 +127,22 @@
 
     // ── The page read again ──────────────────────────────────────────────
     // Only the last answer counts; whoever needed the whole list gets it with that one
-    async function readAgain(all) {
+    async function readAgain(all: boolean) {
         const mine = ++reads;
         whole ||= all;
-        let page = null;
+        let page: Document | null = null;
         try {
             const answer = await apiFetch('/', { cache: 'no-store' });
             if (answer.ok) page = new DOMParser().parseFromString(await answer.text(), 'text/html');
         } catch { /* what is shown stays */ }
         if (mine !== reads) return;
         if (page?.getElementById('todo-list')) {
-            for (const part of document.querySelectorAll('[data-fresh]')) {
+            for (const part of document.querySelectorAll<HTMLElement>('[data-fresh]')) {
                 const now = page.querySelector(`[data-fresh="${part.dataset.fresh}"]`);
                 if (part.closest('#todo-list')) part.textContent = now ? now.textContent : '0';    // the number of a group
                 else if (now) part.replaceWith(now);
             }
-            if (whole) drawList(page.getElementById('todo-list'));    // after the numbers, which are read from it
+            if (whole) drawList(page!.getElementById('todo-list')!);    // after the numbers, which are read from it
             hydrateDates();
             turnPages();
             loadAvailableItems();
@@ -151,52 +151,52 @@
         tell();
     }
 
-    function drawList(now) {
-        const typed = [...todo.querySelectorAll('.il-remark:not([hidden])')].map(field => [field.id, field.value]);
-        const on = document.activeElement, was = todo.contains(on) ? on : null, at = was && rowOf(was) ? names().indexOf(rowOf(was).querySelector('.il-open')) : -1;
-        const record = was && rowOf(was)?.querySelector('[data-book]')?.dataset.book, marks = was?.matches('.il-remark') ? [was.selectionStart, was.selectionEnd] : null;
+    function drawList(now: HTMLElement) {
+        const typed = [...todo!.querySelectorAll<HTMLInputElement>('.il-remark:not([hidden])')].map((field): [string, string] => [field.id, field.value]);
+        const on = document.activeElement, was = todo!.contains(on) ? on as HTMLInputElement : null, at = was && rowOf(was) ? names().indexOf(rowOf(was).querySelector<HTMLElement>('.il-open')!) : -1;
+        const record = was && rowOf(was)?.querySelector<HTMLElement>('[data-book]')?.dataset.book, marks = was?.matches('.il-remark') ? [was.selectionStart, was.selectionEnd] as const : null;
         const which = was && ['.il-remark', '[data-note]', '[data-book]', '.il-open'].find(kind => was.matches(kind));
-        document.getElementById('todo-list').replaceWith(now);
+        document.getElementById('todo-list')!.replaceWith(now);
         pressed = { row: null, at: performance.now() };
         for (const [id, value] of typed) {
-            const field = document.getElementById(id);
+            const field = document.getElementById(id) as HTMLInputElement | null;
             if (field) { showNote(field, true); field.value = value; }
         }
-        for (const id of booking) if (buttonOf(id)) buttonOf(id).disabled = true;
+        for (const id of booking) if (buttonOf(id)) buttonOf(id)!.disabled = true;
         if (!was) return;
-        const row = record && buttonOf(record) ? rowOf(buttonOf(record)) : null;
-        const place = row ? row.querySelector(which ?? '.il-open') : names()[Math.min(Math.max(at, 0), names().length - 1)];
+        const row = record && buttonOf(record) ? rowOf(buttonOf(record)!) : null;
+        const place = row ? row.querySelector<HTMLInputElement>(which ?? '.il-open') : names()[Math.min(Math.max(at, 0), names().length - 1)];
         place?.focus();
-        if (row && marks) place.setSelectionRange(...marks);
+        if (row && marks) (place as HTMLInputElement).setSelectionRange(...marks);
     }
 
     // ── The note, and the ways into the item window ──────────────────────
-    function showNote(field, on) {
+    function showNote(field: HTMLInputElement, on: boolean) {
         field.hidden = !on;
         if (!on) rowOf(field).querySelector('.il-wrong.il-info')?.remove();
-        rowOf(field).querySelector('[data-note]').setAttribute('aria-expanded', String(on));
+        rowOf(field).querySelector('[data-note]')!.setAttribute('aria-expanded', String(on));
     }
 
     // Opens the item and then the place in its window, unless that was closed or shows another item by then. The window takes the
     // cursor once it is open, so this waits for both
-    async function openAt(id, place) {
-        const win = document.getElementById('itemDetailModal');
+    async function openAt(id: number, place: () => void) {
+        const win = document.getElementById('itemDetailModal')!;
         const open = new Promise(resolve => { win.addEventListener('shown.bs.modal', resolve, { once: true }); });
         await Promise.all([openItemModal(id), open]);
         if (_currentItemId === id) place();
     }
-    const refill = () => { const field = document.getElementById('adjust-qty'); field?.focus(); field?.select(); };
+    const refill = () => { const field = document.getElementById('adjust-qty') as HTMLInputElement | null; field?.focus(); field?.select(); };
     const service = () => { activateTab('view-tab-maintenance-btn'); document.getElementById('view-tab-maintenance-btn')?.focus(); };
 
     // ── Clicks and keys ──────────────────────────────────────────────────
     // The second click of a double click does nothing, whatever stands there by then
     todo.addEventListener('click', e => {
-        if (e.timeStamp - pressed.at >= BRAKE || pressed.row && pressed.row !== rowOf(e.target)) return;
+        if (e.timeStamp - pressed.at >= BRAKE || pressed.row && pressed.row !== rowOf(e.target as Element)) return;
         e.preventDefault();
         e.stopPropagation();
     }, true);
     todo.addEventListener('click', e => {
-        const button = e.target.closest('button');
+        const button = (e.target as Element).closest('button');
         if (!button) return;
         const { book: record, undo, refill: low, service: due } = button.dataset;
         if (record) book(button, e.detail === 0);
@@ -204,8 +204,8 @@
         else if (low) openAt(Number(low), refill);
         else if (due) openAt(Number(due), service);
         else if ('note' in button.dataset) {
-            const field = document.getElementById(button.getAttribute('aria-controls'));
-            showNote(field, field.hidden);
+            const field = document.getElementById(button.getAttribute('aria-controls')!) as HTMLInputElement;
+            showNote(field, field.hidden as boolean);
             if (!field.hidden) field.focus();
         }
     });
@@ -213,10 +213,10 @@
     todo.addEventListener('keydown', e => {
         if (e.key === 'Enter' && e.repeat) { e.preventDefault(); return; }    // a key held down books and opens once
         if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
-        if (e.target.matches('.il-remark')) { noteKey(e); return; }
+        if ((e.target as Element).matches('.il-remark')) { noteKey(e); return; }
         if (e.shiftKey) return;
-        const all = names(), at = all.indexOf(rowOf(e.target)?.querySelector('.il-open'));
-        const to = { ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: all.length - 1 }[e.key];
+        const all = names(), at = all.indexOf(rowOf(e.target as Element)?.querySelector<HTMLElement>('.il-open')!);
+        const to = ({ ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: all.length - 1 } as Record<string, number>)[e.key];
         if (at < 0 || to === undefined) return;
         e.preventDefault();
         all[to]?.focus();
@@ -226,17 +226,17 @@
     // field. An Enter less than CALM after a character may be that of a slow scanner or a short code: it books nothing either, and
     // a person who types that fast is told to press it again. So does one less than CALM after an Enter held back: some scanners
     // send two
-    function noteKey(e) {
-        const field = e.target, isCalm = e.timeStamp - lastKey >= CALM;
+    function noteKey(e: KeyboardEvent) {
+        const field = e.target as HTMLInputElement, isCalm = e.timeStamp - lastKey >= CALM;
         if (e.key?.length === 1) { lastKey = e.timeStamp; keys?.key(e.key, e.timeStamp, field, field.value); return; }
-        if (e.key === 'Escape') { showNote(field, false); rowOf(field).querySelector('[data-note]').focus(); }
+        if (e.key === 'Escape') { showNote(field, false); rowOf(field).querySelector<HTMLElement>('[data-note]')!.focus(); }
         if (e.key !== 'Enter') return;
         e.preventDefault();
-        const scan = keys?.enter(e.timeStamp), desk = document.getElementById('desk-q');
-        if (!scan && isCalm) { book(rowOf(field).querySelector('[data-book]'), true); return; }
+        const scan = keys?.enter(e.timeStamp), desk = document.getElementById('desk-q') as HTMLInputElement;
+        if (!scan && isCalm) { book(rowOf(field).querySelector<HTMLButtonElement>('[data-book]')!, true); return; }
         lastKey = e.timeStamp;
         if (!scan) { sayAt(rowOf(field), t('Press Enter again to book.'), 'il-info'); return; }
-        field.value = scan.before;
+        field.value = scan.before!;
         rowOf(field).querySelector('.il-wrong.il-info')?.remove();
         desk.focus();
         desk.value = scan.code;
@@ -244,13 +244,13 @@
     }
 
     // Who opened a window from the page with a key gets the cursor back there. After a click with the mouse it stays away
-    let opener = null;
+    let opener: HTMLElement | null = null;
     document.addEventListener('click', e => {
-        if (!e.target.closest('.modal')) opener = e.detail === 0 ? e.target.closest('main button') : null;
+        if (!(e.target as Element).closest('.modal')) opener = e.detail === 0 ? (e.target as Element).closest<HTMLElement>('main button') : null;
     }, true);
     document.addEventListener('hidden.bs.modal', () => {
         if (!opener || document.querySelector('.modal.show')) return;
-        if (opener.isConnected && (free() || document.activeElement.closest('.modal'))) opener.focus();
+        if (opener.isConnected && (free() || document.activeElement!.closest('.modal'))) opener.focus();
         opener = null;
     });
 }());

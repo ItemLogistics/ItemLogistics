@@ -10,3 +10,42 @@ declare function deskAdd(text: string, scanned?: boolean): (() => void) | null;
 declare function scanSeveralNow(): void;
 /** Opens the scan window from the view of an item, then runs this. */
 declare function scanWindowThen(run: () => void): void;
+
+/** Keys that came as fast as a scanner sends them into the field; list: what was searched for in the list before */
+interface DeskBurst {
+    code: string;
+    at: number;
+    list: string | null;
+}
+/** The keys typed into the view of an item. place: the field they went into, before and client: what it and its hidden field had */
+interface DeskOwnKeys {
+    code: string;
+    at: number;
+    place?: HTMLInputElement | null;
+    before?: string;
+    client?: string;
+}
+/** A code was scanned in the view of an item; borrower: the field it was typed into, if it is one */
+interface DeskFrom {
+    borrower?: HTMLInputElement | null;
+}
+/** What is known of a code or a text: its hits, a row of the list, or what the search finds. */
+interface DeskAnswer {
+    code: string;
+    hits: DeskHit[];
+    /** It is the label of a location that was deleted. */
+    gone: boolean;
+    row?: Awaited<ReturnType<InventoryList['hit']>>;
+    search?: DeskFound;
+}
+/** What opens once no window is closing any more, and the text that led there */
+interface DeskNext {
+    open: () => void;
+    text: string;
+    isItem?: boolean;
+}
+/** The piece with a serial number that was scanned, and its item */
+interface DeskPiece {
+    of: number;
+    unit: UnitName;
+}

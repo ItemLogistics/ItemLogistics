@@ -2,8 +2,9 @@
 // every card and in every list, escaped, and one that is in none as before. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { setImmediate } from 'node:timers/promises';
 import vm from 'node:vm';
-import { ITEM_WINDOW, load, webText } from './script-page.mjs';
+import { ITEM_WINDOW, load, run, webText } from './script-page.mjs';
 import { plain, whole } from './scan-page.mjs';
 
 const NAME = 'Box <7>', ONE = ['Shelf A'], THREE = ['Crate', 'Shelf A', 'Room & 1'];
@@ -68,7 +69,7 @@ test('the item in the view, in the scan window, on the Terminal and in the desk 
     reads(above => page.cells({ item: item(above) }).join('|'), 1, { text: text => text });
 });
 
-test('the lists of matches in the scan window and on the Terminal, and what can be checked out on the overview', () => {
+test('the lists of matches in the scan window and on the Terminal', () => {
     const { page, only, nothing, el } = cards('scanner-item.js'), items = above => [{ id: 1, name: 'Drill', availableQuantity: 1, itemType: 1, ...at(above) }, { id: 2, name: 'Saw', availableQuantity: 1, itemType: 1, location: null }];
     nothing('clearCard', 'hideAllCards');
     Object.assign(page, { isLocationLabel: () => false, listOn: () => false });
@@ -76,13 +77,23 @@ test('the lists of matches in the scan window and on the Terminal, and what can 
     only('terminal.js', 'showPicker');
     reads(above => { page.showPickDialog(items(above), 'x'); return el('search-results-list').innerHTML; }, 1);
     reads(above => { page.showPicker(items(above)); return el('term-picker-list').innerHTML; }, 1);
-    for (const name of ['availShown', 'renderAvailItems', 'showAvailState']) only('dashboard.js', name);
-    Object.assign(page, { availFilterStr: '', availPage: 1, availPageSize: 5 });
+});
+
+test('what can be checked out on the overview, and its filter, which finds what is in a box by the shelf', async () => {
+    const { page, el } = cards(), drawn = new Map(), found = [];
+    Object.assign(page, { URLSearchParams, pgInit() {} });
+    run(page, 'dashboard.js');
     el('avail').hasAttribute = () => true;
-    reads(above => { page.availAllItems = items(above); page.renderAvailItems(); return el('avail-rows').innerHTML; }, 1);
-    // Its filter finds what is in a box by the shelf
-    page.availFilterStr = 'shelf a';
-    assert.deepEqual([undefined, ONE, THREE].map(above => { page.availAllItems = items(above); return page.availShown().length; }), [0, 1, 1]);
+    for (const above of [undefined, ONE, THREE]) {
+        const items = [{ id: 1, name: 'Drill', availableQuantity: 1, categoryName: null, ...at(above) }, { id: 2, name: 'Saw', availableQuantity: 1, categoryName: null, location: null }];
+        page.fetch = async () => Response.json(items);
+        const filter = async text => { el('avail-filter').value = text; page.filterAvailItems(); page.loadAvailableItems(); await setImmediate(); return el('avail-rows').innerHTML; };
+        drawn.set(above, await filter(''));
+        el('avail-rows').innerHTML = '';
+        found.push((await filter('shelf a')).split('<li').length - 1);
+    }
+    reads(above => drawn.get(above), 1);
+    assert.deepEqual(found, [0, 1, 1]);
 });
 
 test('one piece: on its card and in the question whose it is', () => {
