@@ -1,4 +1,4 @@
-// The queue of notifications in the database (#65 step 6, tables of m0004): the SQL of the producers' insert, the
+// The queue of notifications in the database (#65 step 6): the SQL of the producers' insert, the
 // fan-out, the claims and results of the sender, the target states and the pause in NodeState, retention and the
 // status. Each function runs on the caller's connection; those that write run inside the caller's BEGIN IMMEDIATE
 // (sqlite.ts withImmediate), so a fan-out moves its deliveries and the mark together, and a result is written only
@@ -23,13 +23,13 @@ export const newKey = (): string => randomBytes(16).toString('hex');
 const hasTable = (db: Db, name: string): boolean =>
     scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", name) === 1;
 
-/** Whether the database has the queue (m0004). */
+/** Whether the database has the queue. */
 export const hasQueue = (db: Db): boolean =>
     ['Notifications', 'NotificationDeliveries', 'NodeState', 'AppSettings', 'WebhookEndpoints'].every((t) => hasTable(db, t));
 
 /** A producer's insert, inside the caller's transaction (a sign-in's start, later Node's stock changes); its id. */
 export function enqueue(db: Db, kind: Kind, name: string, payloadText: string, now: number): number {
-    return insert(db, 'INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt) VALUES (?, ?, ?, ?, ?)', kind, name, payloadText, 'node', int(now));
+    return insert(db, 'INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES (?, ?, ?, ?)', kind, name, payloadText, int(now));
 }
 
 const fact = (db: Db, key: string): string | undefined => scalar(db, 'SELECT Value FROM NodeState WHERE Key = ?', key) as string | undefined;
@@ -73,7 +73,6 @@ export interface NotificationRow {
     readonly Kind: string;
     readonly Name: string;
     readonly Payload: string;
-    readonly Source: string;
     readonly CreatedAt: number;
 }
 
@@ -108,7 +107,7 @@ const INSERT_DELIVERY = `INSERT OR IGNORE INTO NotificationDeliveries
 export function fanOut(db: Db, now: number, plan: (row: NotificationRow) => Plan, limit: number, cap: number): FanOut {
     // A CreatedAt that is no integer within JavaScript's safe range reads as null, so the row is a bad row, not an error
     // that stops the fan-out (and the mark) for good.
-    const rows = all(db, `SELECT Id, Kind, Name, Payload, Source,
+    const rows = all(db, `SELECT Id, Kind, Name, Payload,
             CASE WHEN typeof(CreatedAt) = 'integer' AND abs(CreatedAt) <= 9007199254740991 THEN CreatedAt END AS CreatedAt
         FROM Notifications WHERE Id > ? ORDER BY Id LIMIT ?`, int(markOf(db)), int(limit)) as unknown as NotificationRow[];
     const dropped = new Map<string, number>();
@@ -376,7 +375,7 @@ export function writeTargets(db: Db, targets: Record<string, TargetState>): void
  * Retention: one batch of done deliveries and of notifications fanned out and old enough; the rows deleted. Each
  * delete is one range of an index, bounded by `batch`: failed and dropped deliveries by DoneAt below their cut, then
  * sent ones by DoneAt below theirs (that range also passes the failed and dropped rows younger than their cut, as no
- * index has State and DoneAt together, and m0004 does not change); notifications by CreatedAt below the cut, then the
+ * index has State and DoneAt together, and the tables stay as they are); notifications by CreatedAt below the cut, then the
  * rare ones whose CreatedAt is text or a blob (a bad row, never older than the cut), which sort above every number.
  */
 export function cleanUpBatch(db: Db, cuts: { sent: number; failed: number; notifications: number }, batch: number): number {

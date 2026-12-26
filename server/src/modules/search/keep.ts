@@ -1,4 +1,4 @@
-// Keeps the index of the full-text search (#237) right. The triggers of the database (m0015) note in SearchQueue whose rows a
+// Keeps the index of the full-text search (#237) right. The triggers of the database (db/start/search.ts) note in SearchQueue whose rows a
 // change concerns, and refreshSearch, which every write of the app ends with (lib/db-access.ts), makes those rows of the index
 // anew before the same COMMIT. So the index is right for whoever reads it, also for a second server on the same file.
 //

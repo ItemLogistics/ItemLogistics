@@ -25,7 +25,3 @@ export function strangeCode(db: Db, head: readonly SchemaObject[]): SchemaObject
         .map((r) => ({ type: String(r.type) as Kind, name: String(r.name), table: String(r.tbl_name), sql: String(r.sql) }))
         .filter((o) => !head.some((h) => h.type === o.type && h.name === o.name && h.table === o.table && h.sql === o.sql));
 }
-
-/** Whether the file has the table of the locations; an older one gets it, with new ids, when it is brought up to date. */
-export const hasLocations = (db: Db): boolean =>
-    scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'Locations'") === 1;

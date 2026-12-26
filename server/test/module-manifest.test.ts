@@ -137,7 +137,7 @@ test('a key of a manifest is written only there', () => {
         ...starts.filter((start) => ["'", '"', '`'].some((q) => text.includes(`${q}${start}${q}`)) || text.includes(`\`${start}\${`)),
     ];
     assert.deepEqual(spelled("a('email.roles'); b(`email.notify.${event}`); c('module.email.' + name)"), ['email.roles', 'module.email.', 'email.notify.']);
-    const found = sources.filter((file) => !file.startsWith('db/migrations/')).flatMap((file) => spelled(code(file)).map((key) => `${file}: ${key}`));
+    const found = sources.flatMap((file) => spelled(code(file)).map((key) => `${file}: ${key}`));
     assert.deepEqual(found.sort(), MODULES.flatMap((m) => settingsOf(m).map(([, s]) => `modules/${m.key}/module.ts: ${s.key}`)).sort());
 });
 

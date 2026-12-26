@@ -1,4 +1,4 @@
-// The rules of a sign-in kept in the database (#65 step 5, table Sessions of m0003): how long it lasts, when it is
+// The rules of a sign-in kept in the database (#65 step 5, table Sessions): how long it lasts, when it is
 // renewed, when it no longer counts, and the values derived from its token. Pure functions, no database: the session
 // store (store.ts), the updater's carry of sessions over a data rollback (update/sessions-carry.ts) and the tests use
 // them. The lifetimes are those of the C# SignInRules (unchanged, owner decision 14 of step 5).
@@ -56,8 +56,6 @@ export interface SessionRow {
     readonly ExpiresAt: number;
     readonly RenewedAt: number;
     readonly EndedAt: number | null;
-    /** Not used: written as 0 as long as the table has the column. */
-    readonly Bridged: number;
 }
 
 /** The columns of Users the rules need. */

@@ -5,7 +5,7 @@
 // deletes no more. An entry that a restore took over has an older time than those before it and goes with its place.
 //
 // At most STEP entries go in one transaction, in this order: the entry HistoryShortened, which says what goes; the row in AuditCuts
-// that says the same, after which the triggers let the entries go (db/migrations/m0012-audit.ts); the deletion. The check of the
+// that says the same, after which the triggers let the entries go (db/start/audit-triggers.ts); the deletion. The check of the
 // history (check.ts) compares the two. Each entry is checked before its time is looked at: one that was changed stays, with all behind
 // it, and the log warns each day, or the deletion would take away the trace of the change. After a step comes a pause as long as the
 // step, in which bookings go on: the first cut of a long history has hundreds of steps.

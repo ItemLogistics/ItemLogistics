@@ -1,4 +1,4 @@
-// What the full-text search (#237) knows of a row, folded (fold.ts): a text for each column of its index (m0015), the values of
+// What the full-text search (#237) knows of a row, folded (fold.ts): a text for each column of its index (db/start/search.ts), the values of
 // one column on lines of their own, so that no word is found across two of them. All columns are always filled; which of them a
 // search looks into is decided when it is asked (find.ts), so a switch of the module counts at once.
 //
@@ -101,7 +101,7 @@ export interface Part {
     readonly make: (db: Db, ids: readonly number[]) => void;
     /** What a row of the queue about the row itself is called */
     readonly own: string;
-    /** By what else a row of the queue can be about (m0015): SQL that gives the rows of the index it changes */
+    /** By what else a row of the queue can be about: SQL that gives the rows of the index it changes */
     readonly leads: Readonly<Record<string, readonly string[]>>;
     /** The Ids of everything that belongs into the index */
     readonly all: string;

@@ -155,8 +155,8 @@ test('POST: the first admin, trimmed, with its System row, the zone, a sign-in, 
         Timestamp: efDate(new Date(NOW)),
     }]);
     assert.deepEqual(rows(file, "SELECT Value, UpdatedAt FROM AppSettings WHERE Key = 'general.timezone'"), [{ Value: 'Europe/Berlin', UpdatedAt: efDate(new Date(NOW)) }]);
-    const sessions = rows(file, 'SELECT UserId, Persistent, Bridged, EndedAt FROM Sessions');
-    assert.deepEqual(sessions, [{ UserId: user!['Id'], Persistent: 0, Bridged: 0, EndedAt: null }]);
+    const sessions = rows(file, 'SELECT UserId, Persistent, EndedAt FROM Sessions');
+    assert.deepEqual(sessions, [{ UserId: user!['Id'], Persistent: 0, EndedAt: null }]);
     assert.deepEqual(rows(file, 'SELECT Name FROM Notifications'), [], 'no "User Login" push');
 
     // once there is an account: 302 to / without a sign-in, nothing hashed or written

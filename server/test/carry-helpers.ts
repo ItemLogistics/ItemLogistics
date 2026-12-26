@@ -2,14 +2,10 @@
 // update-sessions-carry.test.ts): a database file of this release with synthetic accounts, Sessions rows and NodeState
 // facts, and reading them back. Every value is made up here.
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { migrate } from '../src/db/migrator.ts';
 import type { CarrySession } from '../src/db/sessions-carry-file.ts';
 import { int } from '../src/db/sqlite.ts';
-import { historyDb } from './db-helpers.ts';
+import { currentDb } from './db-helpers.ts';
 
 /** The Id of a test row: the hex SHA-256 of a label, as a real Id is of a token. */
 export const sid = (label: string): string => createHash('sha256').update(label).digest('hex');
@@ -27,25 +23,11 @@ export interface Account {
 /** A Sessions row of an account made at CREATED, signed in with `stamp`; live unless ended. */
 export const session = (label: string, user: number, stamp: string, ended: number | null = null): CarrySession => ({
     Id: sid(label), UserId: user, UserCreatedAt: CREATED, Stamp: stamp, Persistent: 1, CreatedAt: 1_000, ExpiresAt: 9_000_000_000_000,
-    RenewedAt: 1_000, EndedAt: ended, Bridged: 0,
+    RenewedAt: 1_000, EndedAt: ended,
 });
 
-let template: Buffer | undefined;
-
-/** A database file of this release: every migration, no rows. Made once, then copied. */
-export function headDbFile(file: string): void {
-    if (!template) {
-        const dir = mkdtempSync(join(tmpdir(), 'carry-test-'));
-        try {
-            historyDb('05923f4', join(dir, 'inventory.db'), false);
-            if (migrate(join(dir, 'inventory.db'), { mode: 'start', log: () => {} }) !== 0) throw new Error('the template did not migrate');
-            template = readFileSync(join(dir, 'inventory.db'));
-        } finally {
-            rmSync(dir, { recursive: true, force: true });
-        }
-    }
-    writeFileSync(file, template);
-}
+/** A database file of this release without rows. */
+export const headDbFile = (file: string): void => currentDb(file, false);
 
 export interface Rows {
     readonly users?: readonly Account[];
@@ -60,10 +42,10 @@ export function insertRows(db: DatabaseSync, rows: Rows): void {
             .run(int(u.Id), u.Username, 'x', int(u.IsActive ?? 1), u.CreatedAt ?? CREATED, u.SecurityStamp);
     }
     for (const s of rows.sessions ?? []) {
-        db.prepare('INSERT INTO Sessions (Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt, Bridged) '
-            + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        db.prepare('INSERT INTO Sessions (Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt) '
+            + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
             .run(s.Id, int(s.UserId), s.UserCreatedAt, s.Stamp, int(s.Persistent), int(s.CreatedAt), int(s.ExpiresAt), int(s.RenewedAt),
-                s.EndedAt === null ? null : int(s.EndedAt), int(s.Bridged));
+                s.EndedAt === null ? null : int(s.EndedAt));
     }
     for (const [key, value] of Object.entries(rows.facts ?? {})) db.prepare('INSERT INTO NodeState (Key, Value) VALUES (?, ?)').run(key, value);
 }
@@ -85,8 +67,8 @@ export function signInDb(file: string, rows: Rows): void {
 }
 
 /**
- * Every Sessions row of a database file, by Id, and its NodeState facts but those of the notifications (notify.* and mail.*,
- * m0004): a carry file never holds them, and db-m0004.test.ts checks what applying one does to the queue.
+ * Every Sessions row of a database file, by Id, and its NodeState facts but those of the notifications (notify.* and mail.*):
+ * a carry file never holds any, and db-queue.test.ts checks what applying one does to the queue.
  */
 export function signInsOf(file: string): { sessions: CarrySession[]; facts: Record<string, string> } {
     const db = new DatabaseSync(file);

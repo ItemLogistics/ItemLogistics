@@ -268,7 +268,7 @@ test('the updater imports only Node\'s modules, its own folder, src/tls and the 
         folders.flatMap((f) => readdirSync(f).map((name) => `${f.slice(src.length + 1)}/${name}`)).sort(),
         'every file of src/update and src/tls is part of the updater');
     assert.deepEqual([...seen].filter((f) => !inside(f)).map((f) => f.slice(src.length + 1)).sort(), [
-        'db/audit-head-file.ts', 'db/migrations/types.ts', 'db/notify-data.ts', 'db/schema.ts', 'db/search-names.ts', 'db/sessions-carry-file.ts', 'db/signin-data.ts', 'db/sqlite.ts',
+        'db/audit-head-file.ts', 'db/notify-data.ts', 'db/schema.ts', 'db/search-names.ts', 'db/sessions-carry-file.ts', 'db/sqlite.ts',
         'signin/rules.ts',
     ]);
 });

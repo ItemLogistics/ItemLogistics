@@ -1,30 +1,25 @@
-// m0004_notify (#65 step 6): the queue of notifications, and what the migrator does to it when data comes back that
+// The queue of notifications, and what the migrator does to it when data comes back that
 // another run may have sent from (src/db/notify-data.ts): open deliveries dropped with the reason, the mark moved past
-// every notification, done rows as they were; on a restore, inside the transaction that applies a carry file (or ends
-// the sign-ins instead), and after an older release ran. A migrator of step 5 leaves a database with the queue alone.
+// every notification, done rows as they were; on a restore, and inside the transaction that applies a carry file (or ends
+// the sign-ins instead). A release before a migration leaves the queue and a carry file alone.
 import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { finishRestore, migrate, type Log, type Mode } from '../src/db/migrator.ts';
-import { MIGRATIONS } from '../src/db/migrations/index.ts';
-import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
-import { m0002 } from '../src/db/migrations/m0002-normalize.ts';
-import { m0003 } from '../src/db/migrations/m0003-signin.ts';
-import type { Migration } from '../src/db/migrations/types.ts';
-import { dropOpen, EXPANDED_TO, logDropped, MAIL_PLANNED_TO, MAIL_SUMMARY_DAY } from '../src/db/notify-data.ts';
+import type { Migration } from '../src/db/migration.ts';
+import { dropOpen, EXPANDED_TO, MAIL_PLANNED_TO, MAIL_SUMMARY_DAY } from '../src/db/notify-data.ts';
 import { applyCarry, CARRY_APPLYING, CARRY_FILE, carryText } from '../src/db/sessions-carry-file.ts';
 import { int, openDb, run } from '../src/db/sqlite.ts';
 import { onDb, session, sid, signInDb, signInsOf, type Account } from './carry-helpers.ts';
-import { currentShape, HISTORY, historyDb, shapeOf, tempFolder } from './db-helpers.ts';
+import { later, shapeOf, tempFolder } from './db-helpers.ts';
 
-const STEP5 = [m0001, m0002, m0003];
 const USERS: Account[] = [{ Id: 1, Username: 'alex', SecurityStamp: 'S1' }, { Id: 2, Username: 'sam', SecurityStamp: 'S2' }];
 type Line = Record<string, unknown>;
 
 interface Run {
-    /** Another list of migrations: STEP5 is the migrator of a release of step 5. */
+    /** Another list of migrations, as of a later release */
     readonly migrations?: readonly Migration[];
     /** Called with each log line as it is written. */
     readonly onLine?: (line: Line) => void;
@@ -59,7 +54,7 @@ const mailMarks = (file: string): Line[] =>
 
 // Four notifications, the first two fanned out (mark 2), and deliveries in every state and channel: ids 1-4 open
 // (pending or sending, two of them mails), 5-8 done.
-const NOTIFICATIONS = [1, 2, 3, 4].map((id) => [id, id % 2 ? 'notice' : 'event', id % 2 ? 'checkout' : 'item.checkout', '{}', 'dotnet', 1_000 * id]);
+const NOTIFICATIONS = [1, 2, 3, 4].map((id) => [id, id % 2 ? 'notice' : 'event', id % 2 ? 'checkout' : 'item.checkout', '{}', 1_000 * id]);
 const DELIVERIES: [number, number, string, string, string | null, string, string | null, number | null, string | null][] = [
     // Id, NotificationId, Channel, Target, Body, State, ClaimToken, LeaseUntil, LastResult
     [1, 1, 'ntfy', 'ntfy', '{"title":"t"}', 'pending', null, null, 'timeout'],
@@ -76,7 +71,7 @@ const OPEN = [1, 2, 3, 4];
 /** Puts the queue above into an open database of this release. */
 function seedQueue(db: DatabaseSync): void {
     for (const n of NOTIFICATIONS) {
-        db.prepare('INSERT INTO Notifications (Id, Kind, Name, Payload, Source, CreatedAt) VALUES (?, ?, ?, ?, ?, ?)')
+        db.prepare('INSERT INTO Notifications (Id, Kind, Name, Payload, CreatedAt) VALUES (?, ?, ?, ?, ?)')
             .run(...n.map((v) => (typeof v === 'number' ? int(v) : v)));
     }
     for (const [id, notification, channel, target, body, state, claim, lease, result] of DELIVERIES) {
@@ -134,68 +129,14 @@ function assertDropped(file: string, before: Line[], reason: string, from: numbe
     assert.deepEqual(dropped.map((l) => [l.level, l.deliveries, l.notifications]), [['warn', 4, 2]]);
 }
 
-for (const name of [...HISTORY, 'empty']) {
-    test(`${name}: migrate gives the shape of current.sql with an empty queue and the mark 0`, (t) => {
-        const file = join(tempFolder(t), 'inventory.db');
-        if (name !== 'empty') historyDb(name, file);
-        const { code, lines } = migrateIn(file);
-        assert.equal(code, 0, JSON.stringify(lines.at(-1)));
-        const db = new DatabaseSync(file, { readOnly: true });
-        try {
-            assert.equal(shapeOf(db), currentShape());
-        } finally {
-            db.close();
-        }
-        assert.deepEqual(read(file, 'SELECT (SELECT count(*) FROM Notifications) AS n, (SELECT count(*) FROM NotificationDeliveries) AS d'),
-            [{ n: 0, d: 0 }]);
-        assert.deepEqual(read(file, 'SELECT Key, Value FROM NodeState'), [{ Key: EXPANDED_TO, Value: '0' }]);
-    });
-}
-
-/** A database of step 5 (head m0003) with a live sign-in and two facts. */
-function step5Db(t: { after(fn: () => void): void }): string {
-    const file = join(tempFolder(t), 'inventory.db');
-    historyDb('05923f4', file);
-    assert.equal(migrateIn(file, 'start', { migrations: STEP5 }).code, 0);
-    onDb(file, (db) => {
-        run(db, "INSERT INTO NodeState (Key, Value) VALUES ('signin.bridge-until', '1000'), ('other.fact', 'x')");
-        run(db, "INSERT INTO Sessions VALUES ('s', 1, 'c', 'S1', 1, 1000, 9000000000000, 1000, NULL, 0)");
-    });
-    return file;
-}
-
-test('a database of step 5 gets the queue and the mark, and keeps its sign-ins and facts', (t) => {
-    const file = step5Db(t);
-    const { code, lines } = migrateIn(file);
-    assert.equal(code, 0, JSON.stringify(lines.at(-1)));
-    assert.ok(lines.some((l) => l.event === 'migration' && l.id === 'm0004_notify'));
-    assert.deepEqual(read(file, 'SELECT Key, Value FROM NodeState ORDER BY Key'), [
-        { Key: EXPANDED_TO, Value: '0' }, { Key: 'other.fact', Value: 'x' }, { Key: 'signin.bridge-until', Value: '1000' },
-    ]);
-    assert.equal(read(file, 'SELECT count(*) AS n FROM Sessions WHERE EndedAt IS NULL')[0]?.n, 1);
-});
-
-test('a restore of a backup of step 5: m0004 runs first, then the sign-ins end and the drop finds an empty queue', (t) => {
-    const file = step5Db(t);
-    const { code, lines } = migrateIn(file, 'restore');
-    assert.equal(code, 0, JSON.stringify(lines.at(-1)));
-    const at = (event: string): number => lines.findIndex((l) => l.event === event && (event !== 'migration' || l.id === 'm0004_notify'));
-    assert.ok(at('migration') >= 0 && at('migration') < at('signins-ended') && at('signins-ended') < at('notify-dropped'),
-        JSON.stringify(lines.map((l) => l.event)));
-    assert.deepEqual(lines.filter((l) => l.event === 'notify-dropped').map((l) => [l.level, l.reason, l.deliveries, l.notifications]),
-        [['info', 'restore', 0, 0]]);
-    assert.equal(markOf(file), '0');
-    assert.equal(read(file, 'SELECT count(*) AS n FROM Sessions WHERE EndedAt IS NULL')[0]?.n, 0);
-});
-
-test('AUTOINCREMENT: an id is never used again after the newest rows are deleted', (t) => {
+test('an id is never used again after the newest rows are deleted', (t) => {
     const { file } = queueDb(t);
     for (const table of ['Notifications', 'NotificationDeliveries']) {
         assert.match(String(read(file, `SELECT sql FROM sqlite_master WHERE name = '${table}'`)[0]?.sql), /PRIMARY KEY AUTOINCREMENT/);
     }
     onDb(file, (db) => {
         run(db, 'DELETE FROM Notifications WHERE Id >= 3');
-        run(db, "INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt) VALUES ('notice', 'login', '{}', 'node', 9)");
+        run(db, "INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES ('notice', 'login', '{}', 9)");
     });
     assert.deepEqual(read(file, 'SELECT Id FROM Notifications ORDER BY Id').map((r) => r.Id), [1, 2, 5]);
 });
@@ -271,7 +212,7 @@ function broken(db: DatabaseSync, fails: (sql: string, commits: number) => boole
 }
 
 const carryOne = (folder: string): void =>
-    writeFileSync(join(folder, CARRY_FILE), carryText({ sessions: [session('kept', 2, 'S2')], facts: [] }), { mode: 0o600 });
+    writeFileSync(join(folder, CARRY_FILE), carryText([session('kept', 2, 'S2')]), { mode: 0o600 });
 
 test('a carry file drops the open deliveries in the transaction that puts the carried sign-ins in', (t) => {
     const { file, folder } = queueDb(t);
@@ -340,7 +281,7 @@ test('a carry file whose transaction did not commit drops nothing; the next star
 test('a carry file cut short at a start before, and one that is refused, drop the open deliveries too', (t) => {
     for (const how of ['cut short', 'refused'] as const) {
         const { file, folder } = queueDb(t);
-        if (how === 'cut short') writeFileSync(join(folder, CARRY_APPLYING), carryText({ sessions: [], facts: [] }));
+        if (how === 'cut short') writeFileSync(join(folder, CARRY_APPLYING), carryText([]));
         else writeFileSync(join(folder, CARRY_FILE), 'not a carry file\n');
         const before = deliveries(file);
         const from = Date.now();
@@ -362,69 +303,32 @@ test('no carry file, no drop: a start of this release leaves the open deliveries
     assert.equal(markOf(file), '2');
 });
 
-test('after an older release ran (MetadataSource is back): the open deliveries are dropped with the repair', (t) => {
-    // With and without each of the marks: the migrator refuses a change in NodeState it was not told of
-    for (const marks of ALL_MARKS) {
-        const markLost = !marks.includes(EXPANDED_TO);
-        const { file } = queueDb(t);
-        onDb(file, (db) => {
-            run(db, 'ALTER TABLE InventoryItems ADD COLUMN MetadataSource TEXT NULL');
-            // A mark that is gone comes back (declared as a row more, or the migrator would refuse the change)
-            if (markLost) run(db, 'DELETE FROM NodeState WHERE Key = ?', EXPANDED_TO);
-            seedMailMarks(db, marks);
-        });
-        const before = deliveries(file);
-        // --check rolls the repair back: no drop is reported for it
-        const check = migrateIn(file, 'check');
-        assert.equal(check.code, 3, JSON.stringify(check.lines.at(-1)));
-        assert.ok(!check.lines.some((l) => l.event === 'notify-dropped'));
-        const from = Date.now();
-        const { code, lines } = migrateIn(file);
-        assert.equal(code, 0, JSON.stringify(lines.at(-1)));
-        assert.ok(lines.some((l) => l.event === 'sessions-cleared'));
-        assert.ok(lines.some((l) => l.event === 'drift-repaired'));
-        const dropped = lines.filter((l) => l.event === 'notify-dropped');
-        assert.deepEqual(dropped.map((l) => [l.reason, l.deliveries, l.notifications]), [['older-release', 4, markLost ? 4 : 2]]);
-        if (!markLost) assertDropped(file, before, 'older-release', from, lines);
-        assert.equal(markOf(file), '4');
-        assert.deepEqual(mailMarks(file), [{ Key: MAIL_PLANNED_TO, Value: '4' }], marks.join());
-    }
-});
-
 test('a restore moves the mark of the mails to the highest notification and forgets the day of the summary', (t) => {
     for (const marks of ALL_MARKS) {
         const { file } = queueDb(t);
         onDb(file, (db) => {
             if (!marks.includes(EXPANDED_TO)) run(db, 'DELETE FROM NodeState WHERE Key = ?', EXPANDED_TO);
             seedMailMarks(db, marks);
-            const before = Number(db.prepare('SELECT count(*) AS n FROM NodeState').get()!['n']);
-            const dropped = dropOpen(db, 'restore')!;
-            assert.equal(Number(db.prepare('SELECT count(*) AS n FROM NodeState').get()!['n']) - before, dropped.rows.get('NodeState'), marks.join());
+            dropOpen(db, 'restore');
         });
         assert.deepEqual([markOf(file), mailMarks(file)], ['4', [{ Key: MAIL_PLANNED_TO, Value: '4' }]], marks.join());
         assert.equal(migrateIn(file, 'restore').code, 0, marks.join());
     }
 });
 
-test('dropOpen changes nothing and logs nothing on a database without the queue', (t) => {
-    const file = join(tempFolder(t), 'inventory.db');
-    historyDb('05923f4', file);
-    assert.equal(migrateIn(file, 'start', { migrations: STEP5 }).code, 0);
-    onDb(file, (db) => run(db, "INSERT INTO NodeState (Key, Value) VALUES ('other.fact', 'x')"));
-    const db = openDb(file);
-    try {
-        assert.equal(dropOpen(db, 'restore'), null);
-    } finally {
-        db.close();
-    }
-    const lines: Line[] = [];
-    logDropped((level, event) => lines.push({ level, event }), null);
-    assert.deepEqual(lines, []);
-    assert.deepEqual(read(file, 'SELECT Key FROM NodeState'), [{ Key: 'other.fact' }]);
+test('a backup that has to be brought up to date first: its migration, then the sign-ins end, then the drop', (t) => {
+    const { file } = queueDb(t);
+    const before = deliveries(file), from = Date.now();
+    const { code, lines } = migrateIn(file, 'restore', { migrations: later() });
+    assert.equal(code, 0, JSON.stringify(lines.at(-1)));
+    const order = ['migration', 'migrated', 'signins-ended', 'notify-dropped', 'restore-ready'];
+    assert.deepEqual(lines.map((l) => l.event).filter((e) => order.includes(String(e))), order);
+    assertDropped(file, before, 'restore', from, lines);
 });
 
-test('a migrator of step 5 (head m0003) finds a database with the queue newer: it starts and changes nothing', (t) => {
+test('a database of a newer release: the start changes nothing, and a carry file waits for that release', (t) => {
     const { file, folder } = queueDb(t);
+    assert.equal(migrateIn(file, 'start', { migrations: later() }).code, 0);
     const shape = (): string => {
         const db = new DatabaseSync(file, { readOnly: true });
         try {
@@ -434,18 +338,16 @@ test('a migrator of step 5 (head m0003) finds a database with the queue newer: i
         }
     };
     const before = { shape: shape(), deliveries: deliveries(file), mark: markOf(file) };
-    writeFileSync(join(folder, CARRY_FILE), carryText({ sessions: [], facts: [] }));
-    const start = migrateIn(file, 'start', { migrations: STEP5 });
+    writeFileSync(join(folder, CARRY_FILE), carryText([]));
+    const start = migrateIn(file);
     assert.equal(start.code, 0, JSON.stringify(start.lines.at(-1)));
     const newer = start.lines.find((l) => l.event === 'newer');
-    // m0004 and every migration after it, exactly
-    assert.equal(newer?.unknown, MIGRATIONS.slice(STEP5.length).map((m) => m.id).join(','));
-    assert.equal(String(newer?.unknown).split(',')[0], 'm0004_notify');
+    assert.equal(newer?.unknown, 'v0002_next');
     assert.ok(!start.lines.some((l) => l.event === 'notify-dropped' || String(l.event).startsWith('sessions-carr')));
     assert.deepEqual({ shape: shape(), deliveries: deliveries(file), mark: markOf(file) }, before);
-    assert.ok(existsSync(join(folder, CARRY_FILE)), 'the carry file waits for this release');
+    assert.ok(existsSync(join(folder, CARRY_FILE)), 'the carry file waits for that release');
     // Its restore refuses such a backup
-    const restore = migrateIn(file, 'restore', { migrations: STEP5 });
+    const restore = migrateIn(file, 'restore');
     assert.equal(restore.code, 1);
     assert.match(String(restore.lines.at(-1)?.reason), /newer release/);
 });

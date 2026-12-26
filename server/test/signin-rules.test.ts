@@ -40,7 +40,7 @@ function rowOf(c: CountsCase): SessionRow {
         Id: 'x'.repeat(64), UserId: fixture.account.Id, UserCreatedAt: fixture.account.CreatedAt, Stamp: fixture.account.SecurityStamp ?? '',
         Persistent: c.stay ? 1 : 0, CreatedAt: renewed, RenewedAt: renewed,
         ExpiresAt: expiresInHours === undefined ? renewed + lifeMs(c.stay) : Math.round(now + expiresInHours * HOUR),
-        EndedAt: endedHoursAgo === undefined ? null : Math.round(now - endedHoursAgo * HOUR), Bridged: 0,
+        EndedAt: endedHoursAgo === undefined ? null : Math.round(now - endedHoursAgo * HOUR),
         ...row,
     };
 }

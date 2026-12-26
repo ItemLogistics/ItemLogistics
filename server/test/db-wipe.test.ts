@@ -1,11 +1,8 @@
-// m0006_no_assistant (#65 step 7b): the assistant's tables are dropped and its settings deleted, counted, never logged;
-// the file is wiped afterwards, so neither text freed before the update nor text freed by it stays in the file or its
-// -wal; a wipe that cannot run (no room in the data folder or in SQLite's temporary folder, a lock) is a warning and
-// the start goes on, but every restore's copy is rebuilt, also one up to date, or refused until a run again can; the
-// migrator accepts declared drops only and drops the tables again and deletes the settings again after a release that
-// makes them anew; a wipe owed, also one stopped during its VACUUM, is repeated as a warning at every start until
-// `migrate --wipe` runs it (exit 4 while it is skipped). Migrators of step 6 and 7a find the result newer and leave it
-// alone, also with --wipe.
+// The wipe (src/db/wipe.ts) after a migration that takes away what must not stay on the disk: here an invented one, which drops two
+// tables and deletes settings with a key. Neither text freed before the update nor text freed by it stays in the file or its -wal; a wipe
+// that cannot run (no room in the data folder or in SQLite's temporary folder, a lock) is a warning and the start goes on, but every
+// restore's copy is rebuilt, also one up to date, or refused until a run again can; the migrator accepts declared drops only; a wipe owed,
+// also one stopped during its VACUUM, is repeated as a warning at every start until `migrate --wipe` runs it (exit 4 while it is skipped).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -14,33 +11,39 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import type { Migration } from '../src/db/migration.ts';
 import { EXIT, headSchema, migrate, type Log, type MigrateOptions, type Mode } from '../src/db/migrator.ts';
-import { MIGRATIONS } from '../src/db/migrations/index.ts';
-import { ENSURE } from '../src/db/migrations/m0001-tables.ts';
-import type { Migration } from '../src/db/migrations/types.ts';
 import { CARRY_FILE, carryText } from '../src/db/sessions-carry-file.ts';
 import { openDb, run, runScript } from '../src/db/sqlite.ts';
-import { pendingFile, sqliteTempFolder } from '../src/db/wipe.ts';
+import { deleteSettings, dropTables, pendingFile, SECURE_DELETE, sqliteTempFolder } from '../src/db/wipe.ts';
 import { session, signInDb } from './carry-helpers.ts';
-import { currentShape, digest, events, historyDb, INSTALLED, MAIN, migrateProcess, shapeOf, tempFolder, type Digest } from './db-helpers.ts';
+import { currentDb, digest, events, later, MAIN, migrateProcess, shapeOf, tempFolder, type Digest } from './db-helpers.ts';
 
 type Line = Record<string, unknown>;
-const before = (id: string): readonly Migration[] => MIGRATIONS.slice(0, MIGRATIONS.findIndex((m) => m.id === id));
-/** The migrators of releases of step 6 and step 7a. */
-const STEP6 = before('m0005_no_usage_id');
-const STEP7A = before('m0006_no_assistant');
-/** The migrations up to m0006, without any that came later (m0007 adds a table, which "every other row kept" would see). */
-const UPTO6: readonly Migration[] = MIGRATIONS.slice(0, STEP7A.length + 1);
+/** An invented later release with threads of its users, and the one after it, which takes them away. */
+const WITH = later({ id: 'v0002_threads', run: (db) => (runScript(db, `CREATE TABLE "Threads" ("Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "UserId" INTEGER NULL REFERENCES "Users" ("Id") ON DELETE CASCADE);
+    CREATE TABLE "Posts" ("Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "ThreadId" INTEGER NOT NULL REFERENCES "Threads" ("Id") ON DELETE CASCADE, "Content" TEXT NOT NULL);
+    CREATE INDEX "IX_Posts_ThreadId" ON "Posts" ("ThreadId");`), new Map()) });
+const TABLES = ['Posts', 'Threads'], SETTINGS = ['posts.enabled', 'posts.key', 'posts.model'];
+const WITHOUT: readonly Migration[] = [...WITH, {
+    id: 'v0003_no_threads', drops: TABLES, wipe: true,
+    run(db, context) {
+        run(db, SECURE_DELETE);
+        const settings = deleteSettings(db, SETTINGS), changes = dropTables(db, TABLES);
+        context.note('threads-removed', { threads: -changes.get('Threads')!, posts: -changes.get('Posts')!, settings });
+        return changes.set('AppSettings', -settings);
+    },
+}];
 
 /**
- * Text that must not survive: freed by a cascade before the update (in a page m0006 frees, and in overflow pages that
- * were already free, which only the VACUUM reaches), an overwritten key, and what m0006 deletes.
+ * Text that must not survive: freed by a cascade before the update (in a page the migration frees, and in overflow pages that
+ * were already free, which only the VACUUM reaches), an overwritten key, and what the migration deletes.
  */
 const CASCADED = 'cascaded-marker-5e1f';
 const OVERFLOW = 'overflow-marker-3c71';
-const OLD_KEY = 'nvapi-old-marker-77c2';
+const OLD_KEY = 'key-old-marker-77c2';
 const MESSAGE = 'message-marker-a93d';
-const KEY = 'nvapi-live-marker-0b4e';
+const KEY = 'key-live-marker-0b4e';
 const MARKERS = [CASCADED, OVERFLOW, OLD_KEY, MESSAGE, KEY];
 
 function migrateIn(file: string, mode: Mode = 'start', more: Partial<MigrateOptions> = {}): { code: number; lines: Line[] } {
@@ -48,7 +51,7 @@ function migrateIn(file: string, mode: Mode = 'start', more: Partial<MigrateOpti
     const log: Log = (level, event, fields = {}) => {
         lines.push({ level, event, ...fields });
     };
-    return { code: migrate(file, { mode, log, ...more }), lines };
+    return { code: migrate(file, { mode, log, migrations: WITHOUT, ...more }), lines };
 }
 
 const open = (file: string, foreignKeys = false): DatabaseSync => new DatabaseSync(file, { enableForeignKeyConstraints: foreignKeys });
@@ -61,7 +64,7 @@ function withDb<T>(file: string, fn: (db: DatabaseSync) => T): T {
     }
 }
 const tableNames = (file: string): string[] =>
-    withDb(file, (db) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'Chat%' ORDER BY name").all()
+    withDb(file, (db) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('Posts', 'Threads') ORDER BY name").all()
         .map((r) => String(r.name)));
 const settingKeys = (file: string): string[] =>
     withDb(file, (db) => db.prepare('SELECT Key FROM AppSettings ORDER BY Id').all().map((r) => String(r.Key)));
@@ -73,28 +76,28 @@ function markersIn(file: string, markers: readonly string[] = MARKERS): string[]
 const owed = (file: string): boolean => existsSync(pendingFile(file));
 
 /**
- * A database of a release of step 7a with the assistant used: a conversation of a user deleted since (the cascade freed
- * it; its long message left overflow pages on the free list), a key overwritten in place, and a conversation and the
- * key that m0006 deletes. The last rows are written through
+ * A database of the release with threads: a thread of a user deleted since (the cascade freed
+ * it; its long post left overflow pages on the free list), a key overwritten in place, and a thread and the
+ * key that the migration deletes. The last rows are written through
  * `keeper`, which the caller keeps open, so they are still in the -wal file when migrate runs.
  */
-function step7aDb(t: { after(fn: () => void): void }): { file: string; keeper: DatabaseSync } {
+function threadsDb(t: { after(fn: () => void): void }): { file: string; keeper: DatabaseSync } {
     const file = join(tempFolder(t), 'inventory.db');
-    historyDb('05923f4', file);
-    assert.equal(migrateIn(file, 'start', { migrations: STEP7A }).code, 0);
+    currentDb(file);
+    assert.equal(migrateIn(file, 'start', { migrations: WITH }).code, 0);
     const db = open(file, true);
     try {
         run(db, "INSERT INTO Users (Id, Username, Email, PasswordHash, Role, IsActive, CreatedAt) VALUES (7, 'gone', 'g@example.test', 'x', 2, 1, '2026-01-01 00:00:00')");
-        run(db, "INSERT INTO ChatConversations (Id, CreatedAt, LastMessageAt, UserId) VALUES (5, 'x', 'x', 7)");
-        run(db, `INSERT INTO ChatMessages (ConversationId, Role, Content, CreatedAt) VALUES (5, 0, '${CASCADED} ${'.'.repeat(3000)}', 'x')`);
-        run(db, `INSERT INTO ChatMessages (ConversationId, Role, Content, CreatedAt) VALUES (5, 1, '${`${OVERFLOW} ${'.'.repeat(300)} `.repeat(3_000)}', 'x')`);
-        run(db, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.ai.enabled', 'true', 'x'), ('module.ai.model', 'm', 'x')");
-        run(db, `INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.ai.apiKey', '${OLD_KEY}', 'x')`);
+        run(db, "INSERT INTO Threads (Id, UserId) VALUES (5, 7)");
+        run(db, `INSERT INTO Posts (ThreadId, Content) VALUES (5, '${CASCADED} ${'.'.repeat(3000)}')`);
+        run(db, `INSERT INTO Posts (ThreadId, Content) VALUES (5, '${`${OVERFLOW} ${'.'.repeat(300)} `.repeat(3_000)}')`);
+        run(db, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('posts.enabled', 'true', 'x'), ('posts.model', 'm', 'x')");
+        run(db, `INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('posts.key', '${OLD_KEY}', 'x')`);
         run(db, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('general.later', 'x', 'x')");
         run(db, 'PRAGMA wal_checkpoint(TRUNCATE)');
         run(db, 'DELETE FROM Users WHERE Id = 7');
         // A longer key does not fit in the old cell: the row moves and the old value stays in a freeblock of the page
-        run(db, `UPDATE AppSettings SET Value = '${'k'.repeat(80)}' WHERE Key = 'module.ai.apiKey'`);
+        run(db, `UPDATE AppSettings SET Value = '${'k'.repeat(80)}' WHERE Key = 'posts.key'`);
     } finally {
         db.close();
     }
@@ -102,38 +105,30 @@ function step7aDb(t: { after(fn: () => void): void }): { file: string; keeper: D
     t.after(() => {
         if (keeper.isOpen) keeper.close();
     });
-    run(keeper, "INSERT INTO ChatConversations (Id, CreatedAt, LastMessageAt) VALUES (6, 'x', 'x')");
-    run(keeper, `INSERT INTO ChatMessages (ConversationId, Role, Content, CreatedAt) VALUES (6, 0, '${MESSAGE}', 'x'), (6, 1, 'Seven.', 'x')`);
-    run(keeper, `UPDATE AppSettings SET Value = '${KEY}' WHERE Key = 'module.ai.apiKey'`);
+    run(keeper, "INSERT INTO Threads (Id) VALUES (6)");
+    run(keeper, `INSERT INTO Posts (ThreadId, Content) VALUES (6, '${MESSAGE}'), (6, 'Seven.')`);
+    run(keeper, `UPDATE AppSettings SET Value = '${KEY}' WHERE Key = 'posts.key'`);
     return { file, keeper };
 }
 
-/** Every table but the assistant's and AppSettings, the sequences without the assistant's, and the shape. */
+/** Every table but those that go and AppSettings, and the sequences without theirs. */
 function othersOf(d: Digest): unknown {
-    // LookupCache, CheckPlaces, CheckRecords, ItemUnits, Audit..., ClientMachines: the empty tables of m0007, m0009, m0011, m0012 and m0016, which run after m0006
-    const { AppSettings: _s, ChatConversations: _c, ChatMessages: _m, LookupCache: _l, CheckPlaces: _p, CheckRecords: _r, ItemUnits: _u,
-        AuditEntries: _ae, AuditValues: _av, AuditCuts: _ac, ClientMachines: _cm, ...tables } = d.tables;
-    const { ChatConversations: _cs, ChatMessages: _ms, ...sequences } = d.sequences;
-    return { tables, sequences };
+    const without = <V>(all: Record<string, V>, names: readonly string[]): Record<string, V> => Object.fromEntries(Object.entries(all).filter(([name]) => !names.includes(name)));
+    return { tables: without(d.tables, [...TABLES, 'AppSettings']), sequences: without(d.sequences, TABLES) };
 }
-
-test('m0006 drops exactly the two tables and their indexes: the head shape is step 7a\'s without them', () => {
-    const was = headSchema(STEP7A).filter((o) => !o.table.startsWith('Chat'));
-    assert.deepEqual(headSchema(UPTO6), was);
-    assert.deepEqual(headSchema(STEP7A).filter((o) => o.table.startsWith('Chat')).map((o) => o.name).sort(),
-        ['ChatConversations', 'ChatMessages', 'IX_ChatConversations_UserId', 'IX_ChatMessages_ConversationId']);
-});
+const shapeNow = (file: string): string => withDb(file, shapeOf);
+const HEAD = headSchema(WITHOUT).map((o) => `${o.sql};`).join('\n');
 
 test('at a start: tables dropped, settings deleted, counted; every other row kept; no text left in the file or -wal', (t) => {
-    const { file, keeper } = step7aDb(t);
+    const { file, keeper } = threadsDb(t);
     assert.ok(existsSync(`${file}-wal`), 'the last rows are in the -wal file');
     assert.deepEqual(markersIn(file), MARKERS, 'the test data holds every marker before the update');
     const was = withDb(file, (db) => digest(db));
     const keys = settingKeys(file);
     const result = migrateIn(file);
     assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
-    assert.deepEqual(result.lines.filter((l) => l.event === 'assistant-removed'),
-        [{ level: 'info', event: 'assistant-removed', conversations: 1, messages: 2, key: 1, settings: 3 }]);
+    assert.deepEqual(result.lines.filter((l) => l.event === 'threads-removed'),
+        [{ level: 'info', event: 'threads-removed', threads: 1, posts: 2, settings: 3 }]);
     assert.ok(result.lines.some((l) => l.event === 'wiped'));
     assert.ok(!result.lines.some((l) => l.event === 'extra-objects' || l.event === 'wipe-skipped'));
     assert.equal(result.lines.at(-1)?.event, 'migrated');
@@ -144,41 +139,37 @@ test('at a start: tables dropped, settings deleted, counted; every other row kep
     assert.ok(!MARKERS.some((m) => JSON.stringify(result.lines).includes(m)));
     keeper.close();
     assert.deepEqual(tableNames(file), []);
-    assert.deepEqual(settingKeys(file), keys.filter((k) => !k.startsWith('module.ai.')));
-    const now = withDb(file, (db) => digest(db, { ignoreColumns: [...INSTALLED, 'CheckoutRecords.UnitId', 'Users.AccentColor', 'Locations.ParentId'] }));
-    assert.deepEqual(othersOf(now), othersOf(was));
-    withDb(file, (db) => assert.equal(shapeOf(db), currentShape()));
+    assert.deepEqual(settingKeys(file), keys.filter((k) => !k.startsWith('posts.')));
+    assert.deepEqual(othersOf(withDb(file, (db) => digest(db))), othersOf(was));
+    assert.equal(shapeNow(file), HEAD);
     assert.ok(!owed(file), 'no wipe owed');
     // Migrate's checked copy keeps what the database held before the update (release note), named after the head
-    const copies = readdirSync(join(dirname(file), 'backups')).filter((f) => f.endsWith(`-migrate-to-${MIGRATIONS.at(-1)!.id}.db`));
+    const copies = readdirSync(join(dirname(file), 'backups')).filter((f) => f.endsWith('-migrate-to-v0003_no_threads.db'));
     assert.equal(copies.length, 1, copies.join(','));
     assert.deepEqual(markersIn(join(dirname(file), 'backups', copies[0]!), [MESSAGE, KEY]), [MESSAGE, KEY]);
     // Nothing more to do at the next start
-    assert.deepEqual(events(migrateProcess(['--db', file])), ['migrate-start', 'up-to-date']);
+    assert.deepEqual(migrateIn(file).lines.map((l) => l.event), ['migrate-start', 'up-to-date']);
 });
 
-test('migrators of step 6 and 7a find the result newer: they start and change nothing', (t) => {
-    const { file, keeper } = step7aDb(t);
+test('the releases before find the result newer: they start and change nothing, also with --wipe, which says so with exit 4', (t) => {
+    const { file, keeper } = threadsDb(t);
     keeper.close();
     assert.equal(migrateIn(file).code, 0);
     const was = withDb(file, (db) => digest(db));
-    for (const list of [STEP6, STEP7A]) {
-        const unknown = MIGRATIONS.slice(list.length).map((m) => m.id).join(',');
-        assert.ok(unknown.includes('m0006_no_assistant'));
-        const result = migrateIn(file, 'start', { migrations: list });
+    for (const [migrations, unknown] of [[undefined, 'v0002_threads,v0003_no_threads'], [WITH, 'v0003_no_threads']] as const) {
+        const older = migrations ?? WITH.slice(0, 1);
+        const result = migrateIn(file, 'start', { migrations: older });
         assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
         assert.equal(result.lines.find((l) => l.event === 'newer')?.unknown, unknown);
+        const wiping = migrateIn(file, 'start', { migrations: older, wipe: true });
+        assert.equal(wiping.code, EXIT.wipeSkipped);
+        assert.deepEqual(wiping.lines.map((l) => l.event), ['migrate-start', 'newer', 'wipe-skipped']);
         assert.deepEqual(withDb(file, (db) => digest(db)), was);
     }
-    // Their migrate --wipe leaves it alone too, and says so with exit 4
-    const wiping = migrateIn(file, 'start', { migrations: STEP7A, wipe: true });
-    assert.equal(wiping.code, EXIT.wipeSkipped);
-    assert.deepEqual(wiping.lines.map((l) => l.event), ['migrate-start', 'newer', 'wipe-skipped']);
-    assert.deepEqual(withDb(file, (db) => digest(db)), was);
 });
 
 test('too little room for the wipe: a warning, the data is migrated and the start goes on', (t) => {
-    const { file, keeper } = step7aDb(t);
+    const { file, keeper } = threadsDb(t);
     keeper.close();
     // Room for the checked copy and the migration (the first question), none for the wipe (the second)
     let asked = 0;
@@ -191,31 +182,31 @@ test('too little room for the wipe: a warning, the data is migrated and the star
     assert.match(String(skipped?.note), /migrate --wipe/);
     assert.equal(result.lines.at(-1)?.event, 'migrated');
     assert.deepEqual(tableNames(file), []);
-    // Without the wipe, secure_delete zeroed what m0006 freed: the pages of the dropped tables (with the text the cascade
+    // Without the wipe, secure_delete zeroed what the migration freed: the pages of the dropped tables (with the text the cascade
     // had freed in them) and the deleted settings' cells (SQLite then also clears the page's free space, the old key).
     // The overflow pages that were free before the update keep their text: only the rebuild removes it.
     assert.deepEqual(markersIn(file), [OVERFLOW]);
     // Every later start repeats the warning, without trying again
     assert.ok(owed(file));
-    const later = migrateProcess(['--db', file]);
-    assert.equal(later.status, 0, later.stderr);
-    assert.deepEqual(events(later), ['migrate-start', 'wipe-skipped', 'up-to-date']);
-    assert.match(String(later.lines[1]?.reason), /^an earlier rebuild did not end: .*MB free, the rebuild needs/);
+    const next = migrateIn(file);
+    assert.equal(next.code, 0);
+    assert.deepEqual(next.lines.map((l) => l.event), ['migrate-start', 'wipe-skipped', 'up-to-date']);
+    assert.match(String(next.lines[1]?.reason), /^an earlier rebuild did not end: .*MB free, the rebuild needs/);
     // migrate --wipe still without room: exit 4
     const none = migrateIn(file, 'start', { wipe: true, statfs: () => ({ bavail: 1, bsize: 4096 }) });
     assert.equal(none.code, EXIT.wipeSkipped);
     assert.deepEqual(none.lines.map((l) => l.event), ['migrate-start', 'wipe-skipped', 'up-to-date']);
     // Once there is room, migrate --wipe does it
-    const again = migrateProcess(['--wipe', '--db', file]);
-    assert.equal(again.status, 0, again.stderr);
-    assert.deepEqual(events(again), ['migrate-start', 'wiped', 'up-to-date']);
+    const again = migrateIn(file, 'start', { wipe: true });
+    assert.equal(again.code, 0);
+    assert.deepEqual(again.lines.map((l) => l.event), ['migrate-start', 'wiped', 'up-to-date']);
     assert.deepEqual(markersIn(file), []);
     assert.ok(!owed(file));
-    assert.deepEqual(events(migrateProcess(['--db', file])), ['migrate-start', 'up-to-date']);
+    assert.deepEqual(migrateIn(file).lines.map((l) => l.event), ['migrate-start', 'up-to-date']);
 });
 
 test('the VACUUM itself fails (another program holds the write lock): a warning, the data is migrated, the start goes on', (t) => {
-    const { file, keeper } = step7aDb(t);
+    const { file, keeper } = threadsDb(t);
     keeper.close();
     // The second question about room comes from the wipe, just before its VACUUM: another program starts writing then
     let asked = 0;
@@ -245,7 +236,7 @@ test('the VACUUM itself fails (another program holds the write lock): a warning,
 });
 
 test('another program reads during the wipe: a warning, the data is migrated and the start goes on', (t) => {
-    const { file, keeper } = step7aDb(t);
+    const { file, keeper } = threadsDb(t);
     // An open read transaction holds the -wal file, so it cannot be emptied
     run(keeper, 'BEGIN');
     keeper.prepare('SELECT count(*) FROM Users').get();
@@ -258,22 +249,22 @@ test('another program reads during the wipe: a warning, the data is migrated and
     assert.equal(result.lines.at(-1)?.event, 'migrated');
     keeper.close();
     assert.deepEqual(tableNames(file), []);
-    assert.deepEqual(settingKeys(file).filter((k) => k.startsWith('module.ai.')), []);
+    assert.deepEqual(settingKeys(file).filter((k) => k.startsWith('posts.')), []);
     assert.ok(owed(file));
 });
 
-test('a backup of step 7a restored: the copy loses the tables and settings, counted, and is wiped or refused', (t) => {
-    const { file, keeper } = step7aDb(t);
+test('a backup of the release before restored: the copy loses the tables and settings, counted, and is wiped or refused', (t) => {
+    const { file, keeper } = threadsDb(t);
     keeper.close();
     const result = migrateIn(file, 'restore');
     assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
-    assert.ok(result.lines.some((l) => l.event === 'assistant-removed' && l.conversations === 1 && l.messages === 2));
+    assert.ok(result.lines.some((l) => l.event === 'threads-removed' && l.threads === 1 && l.posts === 2));
     assert.ok(result.lines.some((l) => l.event === 'wiped'));
     assert.deepEqual(tableNames(file), []);
     assert.deepEqual(markersIn(file), []);
     assert.ok(!owed(file), 'a restore leaves no reminder beside its copy');
     // The restore copies every page into the data in use, free ones too: a copy that cannot be wiped is refused
-    const other = step7aDb(t);
+    const other = threadsDb(t);
     other.keeper.close();
     let asked = 0;
     const refused = migrateIn(other.file, 'restore', { statfs: () => ({ bavail: asked++ === 0 ? 1e9 : 1, bsize: 4096 }) });
@@ -289,7 +280,7 @@ test('a backup of step 7a restored: the copy loses the tables and settings, coun
 });
 
 test('--for-restore by hand refused for lack of room in SQLite\'s temporary folder: run again with room, it rebuilds', (t) => {
-    const { file, keeper } = step7aDb(t);
+    const { file, keeper } = threadsDb(t);
     keeper.close();
     const tmp = tempFolder(t);
     const was = process.env.SQLITE_TMPDIR;
@@ -302,14 +293,14 @@ test('--for-restore by hand refused for lack of room in SQLite\'s temporary fold
     assert.deepEqual(markersIn(file), [OVERFLOW], 'but not rebuilt');
     assert.ok(!owed(file));
     // The run again finds the file up to date and still rebuilds it
-    const again = migrateProcess(['--for-restore', '--db', file]);
-    assert.equal(again.status, 0, again.stderr);
-    assert.deepEqual(events(again), ['migrate-start', 'up-to-date', 'signins-ended', 'notify-dropped', 'wiped', 'restore-ready']);
+    const again = migrateIn(file, 'restore');
+    assert.equal(again.code, 0);
+    assert.deepEqual(again.lines.map((l) => l.event), ['migrate-start', 'up-to-date', 'signins-ended', 'notify-dropped', 'wiped', 'restore-ready']);
     assert.deepEqual(markersIn(file), []);
 });
 
 test('a copy already up to date with leftovers in its free pages (taken after a skipped wipe) is rebuilt by --for-restore', (t) => {
-    const { file, keeper } = step7aDb(t);
+    const { file, keeper } = threadsDb(t);
     keeper.close();
     let asked = 0;
     assert.equal(migrateIn(file, 'start', { statfs: () => ({ bavail: asked++ === 0 ? 1e9 : 1, bsize: 4096 }) }).code, 0);
@@ -325,100 +316,23 @@ test('a copy already up to date with leftovers in its free pages (taken after a 
     assert.ok(!owed(copy));
 });
 
-/** The assistant's tables as v26.1218.0849-il's initializer makes them at its start, with a conversation. */
-function olderReleaseMakesThemAgain(file: string, metadataSource = true): void {
-    withDb(file, (db) => {
-        if (metadataSource) run(db, 'ALTER TABLE InventoryItems ADD COLUMN MetadataSource TEXT NULL');
-        runScript(db, ENSURE.ChatConversationsTable);
-        runScript(db, ENSURE.ChatMessagesTable);
-        run(db, "INSERT INTO ChatConversations (CreatedAt, LastMessageAt) VALUES ('x', 'x')");
-        run(db, `INSERT INTO ChatMessages (ConversationId, Role, Content, CreatedAt) VALUES (1, 0, '${MESSAGE}', 'x')`);
-    });
-}
-
-test('a keep-data rollback to v26.1218.0849-il and forward: the tables made again are dropped, with no migration pending', (t) => {
-    const { file, keeper } = step7aDb(t);
-    keeper.close();
-    assert.equal(migrateIn(file).code, 0);
-    olderReleaseMakesThemAgain(file);
-    const was = withDb(file, (db) => digest(db, { ignoreColumns: ['InventoryItems.MetadataSource'] }));
-    const result = migrateIn(file);
-    assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
-    assert.ok(result.lines.some((l) => l.event === 'migrate-start' && l.pending === 'none'));
-    assert.deepEqual(result.lines.filter((l) => l.event === 'dropped-again').map((l) => `${l.tables} ${l.rows}`), ['ChatConversations,ChatMessages 2']);
-    assert.ok(!result.lines.some((l) => l.event === 'extra-objects'), 'the tables are not kept');
-    assert.ok(result.lines.some((l) => l.event === 'drift-repaired') && result.lines.some((l) => l.event === 'wiped'));
-    assert.deepEqual(tableNames(file), []);
-    assert.deepEqual(markersIn(file), []);
-    withDb(file, (db) => assert.equal(shapeOf(db), currentShape()));
-    // The rest as before, but the sign-ins the older release may have ended (signin-data.ts)
-    const { Sessions: _a, NodeState: _b, ...now } = withDb(file, (db) => digest(db)).tables;
-    const { Sessions: _c, NodeState: _d, ...then } = was.tables;
-    const { ChatConversations: _e, ChatMessages: _f, ...thenKept } = then;
-    assert.deepEqual(now, thenKept);
-    // Also when only the tables are back
-    olderReleaseMakesThemAgain(file, false);
-    const only = migrateIn(file);
-    assert.equal(only.code, 0, JSON.stringify(only.lines.at(-1)));
-    assert.ok(only.lines.some((l) => l.event === 'dropped-again'));
-    assert.deepEqual(tableNames(file), []);
-});
-
-/** An admin switched the assistant on under an older release and saved a key. */
-function keyEnteredAgain(file: string): void {
-    withDb(file, (db) => run(db, `INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.ai.enabled', 'true', 'x'),
-        ('module.ai.apiKey', '${KEY}', 'x')`));
-}
-
-test('a key entered again under an older release is deleted again at the next start, with the tables or without', (t) => {
-    const { file, keeper } = step7aDb(t);
-    keeper.close();
-    assert.equal(migrateIn(file).code, 0);
-    const keys = settingKeys(file);
-    // v26.1218.0849-il: the tables and the key
-    olderReleaseMakesThemAgain(file);
-    keyEnteredAgain(file);
-    const result = migrateIn(file);
-    assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
-    assert.deepEqual(result.lines.filter((l) => l.event === 'dropped-again').map((l) => `${l.tables} ${l.rows} ${l.settings}`),
-        ['ChatConversations,ChatMessages 2 2']);
-    assert.ok(result.lines.some((l) => l.event === 'wiped'));
-    assert.deepEqual(settingKeys(file), keys);
-    assert.deepEqual(markersIn(file), []);
-    assert.ok(!JSON.stringify(result.lines).includes(KEY));
-    // A step-6 or 7a release (no tables, no migration pending): the key alone; no room for the wipe, so secure_delete
-    // alone must zero it
-    keyEnteredAgain(file);
-    let asked = 0;
-    const alone = migrateIn(file, 'start', { statfs: () => ({ bavail: asked++ === 0 ? 1e9 : 1, bsize: 4096 }) });
-    assert.equal(alone.code, 0, JSON.stringify(alone.lines.at(-1)));
-    assert.ok(alone.lines.some((l) => l.event === 'migrate-start' && l.pending === 'none'));
-    assert.deepEqual(alone.lines.filter((l) => l.event === 'dropped-again').map((l) => `${l.tables} ${l.rows} ${l.settings}`), ['none 0 2']);
-    assert.ok(alone.lines.some((l) => l.event === 'wipe-skipped'));
-    assert.deepEqual(settingKeys(file), keys);
-    assert.deepEqual(markersIn(file), []);
-    assert.deepEqual(migrateIn(file, 'start', { wipe: true }).lines.map((l) => l.event), ['migrate-start', 'wiped', 'up-to-date']);
-    // Nothing back: nothing to do
-    assert.deepEqual(migrateIn(file).lines.map((l) => l.event), ['migrate-start', 'up-to-date']);
-});
-
 test('the check accepts only declared drops: a table dropped without its declaration is refused', (t) => {
     const file = join(tempFolder(t), 'inventory.db');
-    const make: Migration = { id: 'x1_make', run: (db) => (runScript(db, 'CREATE TABLE "Extra" ("Id" INTEGER NOT NULL);'), new Map()) };
+    const make: Migration = { id: 'v0002_make', run: (db) => (runScript(db, 'CREATE TABLE "Extra" ("Id" INTEGER NOT NULL);'), new Map()) };
     const drop = (declared: boolean, counted = declared): Migration => ({
-        id: 'x2_drop', ...(declared ? { drops: ['Extra'] } : {}),
+        id: 'v0003_drop', ...(declared ? { drops: ['Extra'] } : {}),
         run: (db) => (run(db, 'DROP TABLE "Extra"'), new Map(counted ? [['Extra', -1]] : [])),
     });
-    assert.equal(migrateIn(file, 'start', { migrations: [...MIGRATIONS, make] }).code, 0);
+    assert.equal(migrateIn(file, 'start', { migrations: [...later().slice(0, -1), make] }).code, 0);
     withDb(file, (db) => run(db, 'INSERT INTO "Extra" VALUES (1)'));
-    const refused = migrateIn(file, 'start', { migrations: [...MIGRATIONS, make, drop(false)] });
+    const refused = migrateIn(file, 'start', { migrations: [...later().slice(0, -1), make, drop(false)] });
     assert.equal(refused.code, 1);
     assert.match(String(refused.lines.at(-1)?.reason), /the table Extra is gone/);
     // Declared, but its rows not counted as removals
-    const uncounted = migrateIn(file, 'start', { migrations: [...MIGRATIONS, make, drop(true, false)] });
+    const uncounted = migrateIn(file, 'start', { migrations: [...later().slice(0, -1), make, drop(true, false)] });
     assert.equal(uncounted.code, 1);
     assert.match(String(uncounted.lines.at(-1)?.reason), /the table Extra went with 1 rows, 0 declared/);
-    const done = migrateIn(file, 'start', { migrations: [...MIGRATIONS, make, drop(true)] });
+    const done = migrateIn(file, 'start', { migrations: [...later().slice(0, -1), make, drop(true)] });
     assert.equal(done.code, 0, JSON.stringify(done.lines.at(-1)));
     // Not asked to wipe: no wipe
     assert.ok(!done.lines.some((l) => l.event === 'wiped'));
@@ -432,7 +346,7 @@ test('migrate --wipe is a flag of a start only', (t) => {
 });
 
 test('too little room in SQLite\'s temporary folder, where the VACUUM builds its copy: the wipe is skipped and names it', (t) => {
-    const { file, keeper } = step7aDb(t);
+    const { file, keeper } = threadsDb(t);
     keeper.close();
     const tmp = tempFolder(t);
     const was = process.env.SQLITE_TMPDIR;
@@ -453,10 +367,8 @@ test('too little room in SQLite\'s temporary folder, where the VACUUM builds its
 });
 
 test('a rebuild stopped during its VACUUM (a start stops migrate after 10 minutes): later starts still warn', async (t) => {
-    const { file, keeper } = step7aDb(t);
-    keeper.close();
-    assert.equal(migrateIn(file).code, 0);
-    assert.ok(!owed(file));
+    const file = join(tempFolder(t), 'inventory.db');
+    currentDb(file);
     // Another program holds the write lock, so the VACUUM of migrate --wipe waits; the run is killed while it waits
     const writer = openDb(file);
     t.after(() => {
@@ -482,18 +394,18 @@ test('a rebuild stopped during its VACUUM (a start stops migrate after 10 minute
     await exited;
     run(writer, 'ROLLBACK');
     writer.close();
-    const later = migrateProcess(['--db', file]);
-    assert.equal(later.status, 0, later.stderr);
-    assert.deepEqual(events(later), ['migrate-start', 'wipe-skipped', 'up-to-date']);
-    assert.equal(later.lines[1]?.reason, 'an earlier rebuild did not end: the rebuild was stopped before it ended');
+    const next = migrateProcess(['--db', file]);
+    assert.equal(next.status, 0, next.stderr);
+    assert.deepEqual(events(next), ['migrate-start', 'wipe-skipped', 'up-to-date']);
+    assert.equal(next.lines[1]?.reason, 'an earlier rebuild did not end: the rebuild was stopped before it ended');
 });
 
 test('migrate --wipe that exits 4 at the first start after a data rollback still puts in the carried sign-ins', (t) => {
     const dir = tempFolder(t);
     const file = join(dir, 'inventory.db');
     signInDb(file, { users: [{ Id: 1, Username: 'alex', SecurityStamp: 'S1' }] });
-    writeFileSync(join(dir, CARRY_FILE), carryText({ sessions: [session('carried', 1, 'S1')], facts: [] }), { mode: 0o600 });
-    const result = migrateIn(file, 'start', { wipe: true, statfs: () => ({ bavail: 1, bsize: 4096 }) });
+    writeFileSync(join(dir, CARRY_FILE), carryText([session('carried', 1, 'S1')]), { mode: 0o600 });
+    const result = migrateIn(file, 'start', { wipe: true, statfs: () => ({ bavail: 1, bsize: 4096 }), migrations: later().slice(0, -1) });
     assert.equal(result.code, EXIT.wipeSkipped, JSON.stringify(result.lines.at(-1)));
     assert.equal(result.lines.find((l) => l.event === 'sessions-carried')?.count, 1);
     assert.ok(!existsSync(join(dir, CARRY_FILE)));

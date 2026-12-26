@@ -1,4 +1,4 @@
-// The saved answers of the online lookups (#65 step 7f, brief 9.7), the table LookupCache of m0007, written by Node only.
+// The saved answers of the online lookups (#65 step 7f, brief 9.7), the table LookupCache.
 //   - Barcode sources: misses only (the source answered without the product), for 1 day; a found product is a
 //     ProductMetadata row, answered before any lookup.
 //   - PubChem (#65 step 7g, modules/sds): a complete sheet for 30 days, a miss with its suggestions for 1 day, keyed

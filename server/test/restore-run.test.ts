@@ -2,7 +2,7 @@
 // that are refused and with which text, the numbers of locations and templates, other page sizes, damaged data. The cases of
 // the .NET app's DatabaseBackupTests are here one by one.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, mkdirSync, statSync, writeFileSync, chmodSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, statSync, writeFileSync, chmodSync } from 'node:fs';
 import { dirname } from 'node:path';
 import test from 'node:test';
 import { problemText } from '../src/modules/settings/database.ts';
@@ -10,10 +10,9 @@ import type { SpaceProbe } from '../src/db/backup.ts';
 import { migrate } from '../src/db/migrator.ts';
 import type { Line, Ran } from '../src/restore/children.ts';
 import { restoreInto, type Outcome } from '../src/restore/run.ts';
-import { historyDb, HISTORY } from './db-helpers.ts';
 import { rows, sql } from './step7-helpers.ts';
 import { texts } from './pages-helpers.ts';
-import { BEFORE_MIGRATOR, change, damageTable, intact, PLENTY, site, value } from './restore-helpers.ts';
+import { BEFORE_1_0, change, damageTable, intact, NO_INDEX, PLENTY, site, value } from './restore-helpers.ts';
 import { ALEX, addSession } from './signin-helpers.ts';
 
 const said = (problem: Outcome, lang = 'en'): string => problemText(texts.translator(lang), problem!);
@@ -71,22 +70,31 @@ test('a file that is no backup is refused with its text, and nothing changes', a
     const foreign = await s.restore(s.backup('CREATE VIEW RefusedByMigrate AS SELECT 1'));
     assert.equal(foreign!.code, 'refused');
     assert.match(said(foreign), /^Restore failed: .*RefusedByMigrate/);
-    const newer = await s.restore(s.backup("INSERT INTO SchemaMigrations VALUES ('m9999_future', '2030-01-01 00:00:00')"));
+    const newer = await s.restore(s.backup("INSERT INTO SchemaMigrations VALUES ('v9999_future', '2030-01-01 00:00:00')"));
     assert.equal(newer!.code, 'refused');
     assert.match(said(newer), /^Restore failed: .*newer release/);
     assert.equal(s.quantity(), PLENTY - 1);
     assert.deepEqual(s.copies(), []);
 });
 
-test('a backup of the oldest release is brought up to date', async (t) => {
-    const s = site(t);
-    const upload = s.backup();
-    rmSync(upload);
-    historyDb(HISTORY[0]!, upload);
-    if (value(upload, 'SELECT COUNT(*) FROM Users') === 0) change(upload, "INSERT INTO Users (Username, PasswordHash, Role, IsActive, CreatedAt) VALUES ('old', 'x', 0, 1, '2025-01-01 00:00:00')");
-    const users = value(upload, 'SELECT COUNT(*) FROM Users');
+test('a backup of a version before 1.0 is refused with its reason, and nothing changes', async (t) => {
+    const s = site(t), good = s.backup(), early = s.backup(BEFORE_1_0), none = s.backup('DROP TABLE SchemaMigrations');
+    await s.consume();
+    for (const file of [early, none]) {
+        const problem = await s.restore(file);
+        assert.equal(problem!.code, 'refused');
+        assert.match(said(problem), /^Restore failed: .*this database was made by a version before 1\.0 or by another program/);
+        assert.equal(s.quantity(), PLENTY - 1);
+        assert.deepEqual(s.copies(), []);
+    }
+    assert.equal(await s.restore(good), null);
+});
+
+test('a backup that lacks something of this release is brought up to date', async (t) => {
+    const s = site(t), upload = s.backup(NO_INDEX);
     assert.equal(await s.restore(upload), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
-    assert.equal(value(s.live, 'SELECT COUNT(*) FROM Users'), users);
+    assert.equal(value(s.live, "SELECT count(*) FROM sqlite_master WHERE name = 'IX_ActivityLogs_Timestamp'"), 1);
+    assert.equal(s.quantity(), PLENTY);
     intact(s.live);
 });
 
@@ -96,16 +104,14 @@ test('the scanned lists come back with the backup, and none booked after it', as
     const lists = (): unknown => value(s.live, 'SELECT group_concat(RequestId) FROM ScanRequests');
     booked('before');
     await s.consume();
-    const upload = s.backup(), old = s.backup(`${BEFORE_MIGRATOR} DROP TABLE ScanRequests`);
+    const upload = s.backup();
     booked('after');
     await s.consume();
     assert.equal(await s.restore(upload), null);
     assert.deepEqual([lists(), s.quantity()], ['before', PLENTY - 1]);
-    // From before the table
-    assert.equal(await s.restore(old), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
-    assert.deepEqual([lists(), s.quantity()], [null, PLENTY - 1]);
-    booked('before');
-    assert.equal(lists(), 'before');
+    // The number of the one booked after it is free again: this server has not booked it
+    booked('after');
+    assert.equal(lists(), 'after,before');
 });
 
 const addLocation = (file: string, name: string): void => sql(file, 'INSERT INTO Locations (Name) VALUES (?)', name);
@@ -119,25 +125,6 @@ test('the label of a location printed after the backup does not open a new one',
     assert.equal(await s.restore(upload), null);
     addLocation(s.live, 'Y');
     assert.equal(locations(s.live), '1 A, 3 Y');
-});
-
-test('a backup from before the labels takes the labels in use; no other table refers to the id of a location, and no location is in another one', async (t) => {
-    const s = site(t);
-    for (const place of ['B', 'C', 'D']) sql(s.live, 'UPDATE InventoryItems SET Location = ? WHERE Id = ?', place, s.consumable('Tape', 1));
-    const upload = s.backup(`${BEFORE_MIGRATOR} DROP TABLE Locations`);
-    for (const place of ['A', 'D', 'C', 'E']) addLocation(s.live, place);
-    assert.equal(await s.restore(upload), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
-    addLocation(s.live, 'Y');
-    assert.equal(locations(s.live), '2 D, 3 C, 5 B, 6 Y');
-    // The renumbering would have to carry such a table along. A backup without locations has no check places and no numbered
-    // pieces either: their tables are made after it, empty. Locations refers to itself, by a column that is added after it too,
-    // so no row has a parent whose Id would have to be carried along
-    assert.equal(value(s.live, 'SELECT count(ParentId) FROM Locations'), 0);
-    assert.deepEqual(['CheckPlaces', 'CheckRecords', 'ItemUnits'].map((name) => value(s.live, `SELECT count(*) FROM ${name}`)), [0, 0, 0]);
-    for (const { name } of rows(s.live, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('CheckPlaces', 'CheckRecords', 'ItemUnits')")) {
-        if (name !== 'Locations') assert.ok(!rows(s.live, `PRAGMA foreign_key_list("${String(name)}")`).some((k) => k['table'] === 'Locations'), String(name));
-        assert.ok(!rows(s.live, `PRAGMA table_info("${String(name)}")`).some((c) => c['name'] === 'LocationId'), String(name));
-    }
 });
 
 test('a number given after the backup is not given again: by the id or by the prefix, whatever its case', async (t) => {
@@ -208,7 +195,7 @@ test('a restore ends the reminder of a wipe that is still owed', async (t) => {
 
 test('each reason why the file cannot be prepared has its own answer, and nothing is copied', async (t) => {
     const s = site(t);
-    const upToDate = s.backup(), older = s.backup(BEFORE_MIGRATOR);
+    const upToDate = s.backup(), older = s.backup(NO_INDEX);
     const full = () => ({ bavail: 1, bsize: 4096 });
     const broken = (): never => {
         throw new Error('i/o error');

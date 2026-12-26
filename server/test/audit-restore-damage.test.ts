@@ -10,12 +10,10 @@ import { carryHistory } from '../src/audit/carry.ts';
 import { append, SHORTENED } from '../src/audit/chain.ts';
 import { migrate } from '../src/db/migrator.ts';
 import { openDb, withImmediate } from '../src/db/sqlite.ts';
-import { check, lines, on, OTHER_SERVER, recording, said, sound, SWITCH, type Line as Entry } from './audit-restore-helpers.ts';
+import { check, lines, NO_HISTORY, on, OPEN, OTHER_SERVER, recording, said, sound, SWITCH, type Line as Entry } from './audit-restore-helpers.ts';
 import { change, damageTable, intact, value, type Line } from './restore-helpers.ts';
 import { ALEX } from './stock-helpers.ts';
 
-const OPEN = ['TR_AuditEntries_Update', 'TR_AuditEntries_Delete', 'TR_AuditValues_Update', 'TR_AuditValues_Delete'].map((name) => `DROP TRIGGER IF EXISTS ${name};`).join(' ');
-const NO_HISTORY = `${OPEN} DELETE FROM AuditCuts; DELETE FROM AuditValues; DELETE FROM AuditEntries;`;
 const LAST = '(SELECT max(Id) FROM AuditEntries)', MAX = Number.MAX_SAFE_INTEGER;
 
 /** Enough entries for several pages. */

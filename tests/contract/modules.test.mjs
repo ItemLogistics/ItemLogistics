@@ -217,7 +217,7 @@ test('expected/modules-off-*.json: one file per module, and one per case file fo
     }
 });
 
-// A data folder with the AppSettings and WebhookEndpoints of the app (m0001), for the settings the harness writes
+// A data folder with the AppSettings and WebhookEndpoints of the app, for the settings the harness writes
 function withSettings(work) {
     const dir = mkdtempSync(join(tmpdir(), 'modules-'));
     const db = new DatabaseSync(join(dir, 'inventory-dev.db'));

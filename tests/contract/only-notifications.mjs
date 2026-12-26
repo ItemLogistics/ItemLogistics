@@ -16,7 +16,7 @@ if (!ref) {
 const dir = new URL('expected/', import.meta.url);
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 const at = file => execFileSync('git', ['-C', root, 'show', `${ref}:tests/contract/expected/${file}`], { encoding: 'utf8', maxBuffer: 1 << 28 });
-const COLUMNS = ['Id', 'Kind', 'Name', 'Payload', 'Source'];
+const COLUMNS = ['Id', 'Kind', 'Name', 'Payload'];
 const OPEN = '"Notifications":{"added":[';
 const problems = [];
 let total = 0, changed = 0;

@@ -18,7 +18,7 @@ const WRITER = `
     import { DatabaseSync } from 'node:sqlite';
     const [file, count] = process.argv.slice(1);
     const db = new DatabaseSync(file, { timeout: 30000 });
-    const insert = db.prepare("INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt) VALUES ('event', 'x', '{}', 'dotnet', 0)");
+    const insert = db.prepare("INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES ('event', 'x', '{}', 0)");
     for (let left = Number(count); left > 0;) {
         const n = Math.min(left, 1 + Math.floor(Math.random() * 40));
         db.prepare('BEGIN IMMEDIATE').run();

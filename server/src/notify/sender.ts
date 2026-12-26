@@ -48,7 +48,7 @@ export interface NotifyContext {
 }
 
 /**
- * The context of the database file, or null without a file or without the queue (m0004): then the
+ * The context of the database file, or null without a file or without the queue: then the
  * sender does not run and the routes answer 503. The reason is logged by the session store already, or here once.
  */
 export function openNotify(file: string | undefined, log: Log, options: { second: number; limitMs?: number | undefined; outbound: Outbound; now?: () => number }): NotifyContext | null {

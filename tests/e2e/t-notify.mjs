@@ -122,7 +122,7 @@ ok(readFileSync(`/proc/${server}/cmdline`, 'utf8').split('\0').includes('start')
 // is committed and not yet fanned out, then the server is killed. It is started again on the same data, as systemd does it
 const killed = new Promise(resolve => { onHang = () => {
   db("insert into NodeState(Key,Value) values('notify.paused','1') on conflict(Key) do update set Value='1'");
-  db("insert into Notifications (Kind, Name, Payload, Source, CreatedAt) values ('event', 'item.checkout', ?, 'node', ?)", JSON.stringify({
+  db("insert into Notifications (Kind, Name, Payload, CreatedAt) values ('event', 'item.checkout', ?, ?)", JSON.stringify({
     item: { id: tools[7].Id, name: tools[7].Name, sku: null, quantity: 51 }, actor: 'admin', checkedOutBy: 'Finn', quantity: 1 }), Date.now());
   const inFlight = db("select State from NotificationDeliveries where Channel='webhook' and Target=? order by Id", String(hangId)).map(r => r.State).join();
   const unexpanded = db('select max(Id) m from Notifications')[0].m > mark();

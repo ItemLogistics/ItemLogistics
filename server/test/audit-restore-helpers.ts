@@ -18,6 +18,9 @@ import { NOW } from './step7-helpers.ts';
 
 export const SWITCH = 'module.audit.enabled';
 export const OTHER_SERVER = "UPDATE Users SET CreatedAt = '2020-02-02 02:02:02'";
+/** Takes the guards of the history away, so that a test can change what is in it. */
+export const OPEN = ['TR_AuditEntries_Update', 'TR_AuditEntries_Delete', 'TR_AuditValues_Update', 'TR_AuditValues_Delete'].map((name) => `DROP TRIGGER IF EXISTS ${name};`).join(' ');
+export const NO_HISTORY = `${OPEN} DELETE FROM AuditCuts; DELETE FROM AuditValues; DELETE FROM AuditEntries;`;
 export type Data = { name: string | null; leftOut?: boolean; values?: Record<string, unknown>; rows: unknown[] };
 export interface Line { id: number; batch: number; user: string | null; userId: number | null; origin: string; action: string; type: string | null; about: number | null; from: string | null; hash: string; at: string; data: Data }
 

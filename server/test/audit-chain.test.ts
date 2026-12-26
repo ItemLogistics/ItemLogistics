@@ -1,6 +1,6 @@
 // src/audit/chain.ts and check.ts (#236): entries are added as a chain, and the check finds every change of a line, every line
 // that is gone or was put in, and every cut that the history does not confirm. Whoever changes the file here drops the triggers
-// first (test/db-m0012.test.ts tests those). Then `server.mjs audit check` (src/audit/cli.ts).
+// first (test/db-audit-triggers.test.ts tests those). Then `server.mjs audit check` (src/audit/cli.ts).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

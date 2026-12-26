@@ -22,8 +22,7 @@ test('every Node write to a stock table is allowed, with a reason, and the list 
         assert.ok(found.some(w => !w.booked && w.key === key), `${key}: no longer found, remove it from the list`);
     }
     // Writes the scan must find, so a broken scan cannot pass by finding nothing
-    for (const key of ['server/src/db/migrations/m0001-tables.ts :: InventoryItems :: UPDATE(Location)',
-        'server/src/db/migrations/m0001-tables.ts :: Locations :: INSERT', 'server/src/db/migrations/m0001-tables.ts :: CheckoutRecords :: DELETE',
+    for (const key of ['server/src/restore/keep.ts :: NumberTemplates :: UPDATE(NextNumber)',
         'server/src/modules/maintenance/vendors/store.ts :: MaintenanceVisits :: UPDATE(VendorId)',
         'server/src/modules/lookup/explorer.ts :: InventoryItems :: UPDATE(IsMetadataMatched,SelectedMetadataId)'])
         assert.ok(found.some(w => w.key === key), key);

@@ -1,4 +1,4 @@
-// The start schema (src/db/start): the SQLite text gives today's tables but for the differences named here, the PostgreSQL text gives the
+// The start schema (src/db/start): schema/sqlite/current.sql is what the SQLite text gives, the PostgreSQL text gives the
 // same tables, the generated file is up to date, and the triggers do what they should.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -46,27 +46,16 @@ function factsOf(db: DatabaseSync): string[] {
     return facts;
 }
 
-test('the SQLite text gives the tables of schema/sqlite/current.sql but for what is left out on purpose', (t) => {
-    const today = factsOf(made(t, readFileSync(CURRENT_SQL, 'utf8'))), now = factsOf(start(t));
-    const open = 'CREATE UNIQUE INDEX "IX_CheckoutRecords_UnitId_Open" ON "CheckoutRecords" ("UnitId") WHERE "UnitId" IS NOT NULL AND ("CheckedInAt" IS NULL OR ';
-    assert.deepEqual(today.filter((f) => !now.includes(f) && !f.startsWith('row SchemaMigrations')), [
-        // The sender is always this server
-        'column Notifications.Source after Payload: TEXT notnull=1 default=null key=0 hidden=0',
-        'column Notifications.CreatedAt after Source: INTEGER notnull=1 default=null key=0 hidden=0',
-        // The mark of a sign-in from the server before this one
-        'column Sessions.Bridged after EndedAt: INTEGER notnull=1 default=0 key=0 hidden=0',
-        // The same condition, as PostgreSQL reads it too
-        `${open}"IsLost")`,
-        'row AppSettings {"Id":1,"Key":"usage.prompt.resolved","Value":"true","UpdatedAt":"2000-01-01T00:00:00.0000000Z"}',
-    ]);
-    assert.deepEqual(now.filter((f) => !today.includes(f)), [
-        'column Notifications.CreatedAt after Payload: INTEGER notnull=1 default=null key=0 hidden=0',
-        `${open}"IsLost" <> 0)`,
+test('schema/sqlite/current.sql, which the migrator writes, is what the SQLite text gives', (t) => {
+    const facts = factsOf(start(t)), count = (kind: string): number => readSchema(start(t)).filter((o) => o.type === kind).length;
+    assert.deepEqual(factsOf(made(t, readFileSync(CURRENT_SQL, 'utf8'))), facts);
+    assert.equal(new Set(facts).size, facts.length);
+    assert.deepEqual([count('table'), count('index'), count('trigger')], [43, 55, 48]);
+    // An empty database holds one mark of its own and no setting
+    assert.deepEqual(facts.filter((f) => f.startsWith('row ')), [
+        'row NodeState {"Key":"notify.expanded-to","Value":"0"}',
         'row SchemaMigrations {"Id":"v0001_start","AppliedAt":"2000-01-01 00:00:00"}',
     ]);
-    assert.equal(new Set(now).size, now.length);
-    const count = (kind: string): number => readSchema(start(t)).filter((o) => o.type === kind).length;
-    assert.deepEqual([count('table'), count('index'), count('trigger')], [43, 55, 48]);
 });
 
 test('each SQLite table begins as a rebuild needs it, and its keys have no names', () => {

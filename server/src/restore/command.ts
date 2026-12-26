@@ -1,11 +1,10 @@
 // The two commands of a restore and a backup in the app (#65 step 11), which the server runs as child processes (run.ts,
 // children.ts), as only a process can be stopped while SQLite waits for a lock:
 //
-//   node server.mjs restore --live <db> --copy <prepared backup> [--new-locations]
+//   node server.mjs restore --live <db> --copy <prepared backup>
 //       replaces the data in use with a backup that `migrate --for-restore` has prepared: the page size, the safety copy
 //       <db>.bak.new (copy.ts), what stays from the data in use (keep.ts), its audit history (audit/carry.ts; who.json beside the
 //       backup says who restores, who-file.ts), the copy in one transaction. The last line is {"event":"restored"}. Killed at any moment, the data in use is the old or the new one, never something between.
-//       --new-locations: the backup was older than the table of the locations.
 //   node server.mjs backup --live <db> --to <file>
 //       writes a complete copy into a new file (0600) while the app keeps running; the last line is {"event":"backed-up"}.
 //       It does not end with its server: it is one statement, during which nothing else is seen, and it changes no data in use.
@@ -31,7 +30,7 @@ const OWN_LIMIT_MS = COPY_LIMIT_MS + 10_000;
 const BUSY_MS = 2_000;
 const READ_BUSY_MS = 30_000;
 
-const USAGE = 'usage: node server.mjs restore --live <absolute database file> --copy <absolute file> [--new-locations]\n'
+const USAGE = 'usage: node server.mjs restore --live <absolute database file> --copy <absolute file>\n'
     + '       node server.mjs backup --live <absolute database file> --to <absolute file>\n';
 
 /** 'history': in the middle of taking it over, only when there is one to take over. */
@@ -73,8 +72,7 @@ const endWith = (stdin: Readable): void => {
 
 /** Runs `restore ...`; the exit code. */
 export async function restoreCommand(args: readonly string[], hooks: Hooks = {}): Promise<number> {
-    const newLocations = args.includes('--new-locations');
-    const files = paths(args.filter((arg) => arg !== '--new-locations'), '--live', '--copy');
+    const files = paths(args, '--live', '--copy');
     if (files === null || !files.every((file) => existsSync(file))) return wrongUse();
     const [live, copyFile] = files as [string, string];
     const server = process.ppid;
@@ -94,7 +92,7 @@ export async function restoreCommand(args: readonly string[], hooks: Hooks = {})
         await keepPrevious(db, live, writeLog);
         writeLog('info', 'the data in use is kept', { event: 'restore-kept' });
         at('kept');
-        keepFromLive(copy, live, newLocations, writeLog);
+        keepFromLive(copy, live, writeLog);
         await carryHistory(copy, live, by, writeLog, () => at('history'));
         // A long history leaves a -wal file of its size, whose room the copy needs
         run(copy, 'PRAGMA wal_checkpoint(TRUNCATE)');

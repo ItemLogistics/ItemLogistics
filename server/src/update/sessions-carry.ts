@@ -11,27 +11,22 @@
 //    Every row that is not ended and no longer counted in that data (its user missing or inactive, another stamp,
 //    another account under the same id: isSameAccount of signin/rules.ts) gets EndedAt = now; ended rows keep theirs.
 //    All live rows are ended when the waiting carry file is not valid, or a start was cut short applying one (the app
-//    would end them all). Of NodeState only the keys of NODE_STATE_RESTART go along. They are kept in the state folder
+//    would end them all). They are kept in the state folder
 //    (Layout.carryFile) until the restore is done, so a restore that a power cut ends, and resume finishes, carries the
 //    same sign-ins and not those of half-restored data.
 // 2. restoreData, with its sha256 check.
-// 3. If the restored database (a scratch copy of the set's own files) has a Sessions table, <data>/.sessions-carry.json
-//    is written: 0600, owned by the owner of the data folder, under a temporary name renamed into place. Nothing is
-//    written for a target from before step 5a (no Sessions table) or from before step 4 (InventoryItems.MetadataSource
-//    is there; such a release keeps a Sessions table it never reads, never reads the file, and the first start of a
-//    later release deletes the live rows: a file left for it would bring them back then). If the newer data could not
-//    be read, the file holds the restored data's own rows with every live one ended now: everybody signs in again,
-//    but no sign-in ended since the backup counts again. An earlier carry file in the data folder goes either way, under
+// 3. <data>/.sessions-carry.json is written: 0600, owned by the owner of the data folder, under a temporary name renamed
+//    into place; nothing for a set without a database. If the newer data could not be read, the file holds the restored
+//    data's own rows (read from a scratch copy of the set's files) with every live one ended now: everybody signs in
+//    again, but no sign-in ended since the backup counts again. An earlier carry file in the data folder goes either way, under
 //    each of its names: it belongs to the data that was replaced. The scratch copy is removed after each read and after
 //    an error; one a power cut left behind goes at the start of the next restore or resume.
 import { mkdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-    CARRY_APPLYING, CARRY_FILE, CARRY_MAX_BYTES, CARRY_TEMP, carryText, isCarryFact, isCarrySession, parseCarry, type Carry,
-    type CarryFact, type CarrySession,
+    CARRY_APPLYING, CARRY_FILE, CARRY_MAX_BYTES, CARRY_TEMP, carryText, isCarrySession, parseCarry, type CarrySession,
 } from '../db/sessions-carry-file.ts';
-import { NODE_STATE_RESTART } from '../db/signin-data.ts';
 import { isSameAccount, type UserRow } from '../signin/rules.ts';
 import { DB_FILES, restoreData, type BackupSet } from './backup.ts';
 import { copyHashed, createNew, lstatOrNull, readSmall, syncDir, writeAtomic } from './files.ts';
@@ -64,28 +59,20 @@ async function readCopy<T>(scratch: string, from: string, names: readonly string
     }
 }
 
-const hasSessions = (db: DatabaseSync): boolean =>
-    db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'Sessions'").get() !== undefined;
-
-/** The mark of a release from before step 4, which adds InventoryItems.MetadataSource again at every start. */
-const olderMark = (db: DatabaseSync): boolean =>
-    db.prepare("SELECT 1 FROM pragma_table_xinfo('InventoryItems') WHERE name = 'MetadataSource'").get() !== undefined;
-
 const textOrNull = (value: unknown): string | null => (value === null ? null : String(value));
 
 /** What isSameAccount reads of an account; only these columns are read, so a change to the others cannot break it. */
 type Account = Pick<UserRow, 'Id' | 'IsActive' | 'CreatedAt' | 'SecurityStamp'>;
 
 interface Read {
-    readonly carry: Carry;
+    readonly sessions: readonly CarrySession[];
     /** Rows ended now, and rows left out because a column had a value no row of this app has. */
     readonly ended: number;
     readonly dropped: number;
 }
 
 /** The sign-ins of a database, each live one that no longer counted there ended at now (all of them with endAll). */
-function signIns(db: DatabaseSync, now: number, endAll: boolean): Read | null {
-    if (!hasSessions(db)) return null;
+function signIns(db: DatabaseSync, now: number, endAll: boolean): Read {
     const users = new Map<number, Account>();
     // With endAll no account is looked at, so Users is not read at all.
     for (const r of endAll ? [] : db.prepare('SELECT Id, IsActive, CreatedAt, SecurityStamp FROM Users').all()) {
@@ -97,7 +84,7 @@ function signIns(db: DatabaseSync, now: number, endAll: boolean): Read | null {
     let ended = 0;
     let dropped = 0;
     // The columns by name: a newer release may have added one.
-    const columns = 'Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt, Bridged';
+    const columns = 'Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt';
     for (const row of db.prepare(`SELECT ${columns} FROM Sessions ORDER BY rowid`).all()) {
         if (!isCarrySession({ ...row })) {
             dropped++;
@@ -111,16 +98,11 @@ function signIns(db: DatabaseSync, now: number, endAll: boolean): Read | null {
             sessions.push(s);
         }
     }
-    const keys = NODE_STATE_RESTART.map(() => '?').join(', ');
-    const facts: CarryFact[] = [];
-    for (const row of db.prepare(`SELECT Key, Value FROM NodeState WHERE Key IN (${keys}) ORDER BY Key`).all(...NODE_STATE_RESTART)) {
-        const fact: unknown = { ...row };
-        if (isCarryFact(fact)) facts.push(fact);
-    }
-    return { carry: { sessions, facts }, ended, dropped };
+    return { sessions, ended, dropped };
 }
 
-type Found = { readonly carry: Carry; readonly from: string; readonly staged: boolean } | { readonly none: string; readonly error: boolean };
+/** The sign-ins to carry, or why they could not be read. */
+type Found = { readonly sessions: readonly CarrySession[]; readonly from: string; readonly staged: boolean } | { readonly none: string };
 
 /** The database files of the data folder that are there. */
 async function present(data: string): Promise<string[]> {
@@ -133,13 +115,13 @@ async function present(data: string): Promise<string[]> {
 async function newerSignIns(l: Layout, newer: BackupSet | 'live', now: number): Promise<Found> {
     try {
         const staged = await readSmall(l.carryFile, CARRY_MAX_BYTES);
-        if (staged !== null) return { carry: parseCarry(staged), from: 'kept by this run before a restore that was cut short', staged: true };
+        if (staged !== null) return { sessions: parseCarry(staged), from: 'kept by this run before a restore that was cut short', staged: true };
         const waiting = await readSmall(join(l.data, CARRY_FILE), CARRY_MAX_BYTES);
         // A start cut short while it applied a carry file: the app ends every live sign-in for it at its next start.
         let endAll = (await lstatOrNull(join(l.data, CARRY_APPLYING))) !== null;
         if (waiting !== null) {
             try {
-                return { carry: parseCarry(waiting), from: `the carry file no start has used yet in ${l.data}`, staged: false };
+                return { sessions: parseCarry(waiting), from: `the carry file no start has used yet in ${l.data}`, staged: false };
             } catch {
                 // The app would end every live sign-in for that file, so they are carried as ended.
                 endAll = true;
@@ -148,15 +130,14 @@ async function newerSignIns(l: Layout, newer: BackupSet | 'live', now: number): 
         const [folder, names, what] = newer === 'live'
             ? [l.data, await present(l.data), `the database in ${l.data}`]
             : [newer.dir, newer.info.files.map((f) => f.name), `the backup set ${newer.name} of that data`];
-        if (!names.includes('inventory.db')) return { none: `there is no inventory.db in ${folder}`, error: true };
+        if (!names.includes('inventory.db')) return { none: `there is no inventory.db in ${folder}` };
         const read = await readCopy(l.carryScratch, folder, names, (db) => signIns(db, now, endAll));
-        if (read === null) return { none: `${what} has no Sessions table`, error: false };
-        const counts = `${read.carry.sessions.length} row(s), ${read.ended} of them ended now as they no longer counted there`
+        const counts = `${read.sessions.length} row(s), ${read.ended} of them ended now as they no longer counted there`
             + (endAll ? ' (all live ones: its waiting carry file was not valid, or a start was cut short applying one)' : '')
             + (read.dropped ? `, ${read.dropped} with values no row of this app has left out` : '');
-        return { carry: read.carry, from: `${what}: ${counts}`, staged: false };
+        return { sessions: read.sessions, from: `${what}: ${counts}`, staged: false };
     } catch (error) {
-        return { none: `they could not be read: ${(error as Error).message}`, error: true };
+        return { none: `they could not be read: ${(error as Error).message}` };
     }
 }
 
@@ -185,44 +166,27 @@ export async function writeForApp(l: Layout, name: string, tempName: string, tex
     await syncDir(l.data);
 }
 
-const writeDataCarry = (l: Layout, carry: Carry): Promise<void> => writeForApp(l, CARRY_FILE, CARRY_TEMP, carryText(carry));
+const writeDataCarry = (l: Layout, sessions: readonly CarrySession[]): Promise<void> => writeForApp(l, CARRY_FILE, CARRY_TEMP, carryText(sessions));
 
 /** After restoreData: the carry file for the restored data, or the reason there is none. */
 async function finishCarry(l: Layout, set: BackupSet, found: Found, log: Log, now: number): Promise<void> {
     for (const name of [CARRY_TEMP, CARRY_FILE, CARRY_APPLYING]) await rm(join(l.data, name), { force: true });
     await syncDir(l.data);
     const names = set.info.files.map((f) => f.name);
-    const unreadable = 'none' in found && found.error;
-    // The restored set's own rows are read only when the newer data could not be.
-    const restored = names.includes('inventory.db')
-        ? await readCopy(l.carryScratch, set.dir, names, (db) => ({
-            sessions: hasSessions(db), older: hasSessions(db) && olderMark(db), own: unreadable ? signIns(db, now, true) : null,
-        }))
-        : null;
-    const unread = unreadable ? `; those of the replaced data could not be read either (${found.none})` : '';
-    if (!restored?.sessions) {
-        log.info(`the restored data has no Sessions table (a release from before step 5a): no sign-ins carried${unread}`);
-        return;
-    }
-    if (restored.older) {
-        log.info('the restored data is of a release from before step 4 (InventoryItems has MetadataSource), which never '
-            + `reads a carry file; the first start of a later release deletes its live sign-ins: no sign-ins carried${unread}`);
+    if (!names.includes('inventory.db')) {
+        log.info(`the restored set has no inventory.db: no sign-ins carried${'none' in found ? `; those of the replaced data could not be read either (${found.none})` : ''}`);
         return;
     }
     if ('none' in found) {
-        if (found.error && restored.own) {
-            // Fails closed, as the app does for a carry file it cannot read: a sign-out, never a revival.
-            await writeDataCarry(l, restored.own.carry);
-            log.error(`the sign-ins of the replaced data could not be read (${found.none}); so that no sign-in ended since `
-                + `${set.info.created} counts again, every live sign-in of the restored data ends at the next start `
-                + `(${restored.own.ended} of ${restored.own.carry.sessions.length} row(s)): everybody signs in again`);
-            return;
-        }
-        log.info(`the sign-ins of the replaced data were not carried (${found.none}); the restored data keeps its own `
-            + `sign-ins, so a sign-in ended since ${set.info.created} may count again`);
+        // Fails closed, as the app does for a carry file it cannot read: a sign-out, never a revival.
+        const own = await readCopy(l.carryScratch, set.dir, names, (db) => signIns(db, now, true));
+        await writeDataCarry(l, own.sessions);
+        log.error(`the sign-ins of the replaced data could not be read (${found.none}); so that no sign-in ended since `
+            + `${set.info.created} counts again, every live sign-in of the restored data ends at the next start `
+            + `(${own.ended} of ${own.sessions.length} row(s)): everybody signs in again`);
         return;
     }
-    await writeDataCarry(l, found.carry);
+    await writeDataCarry(l, found.sessions);
     log.info(`carried the sign-ins of the replaced data into the restored data (${found.from}): ${join(l.data, CARRY_FILE)}; `
         + 'the app puts them in at its next start');
 }
@@ -236,9 +200,9 @@ export async function restoreCarrying(l: Layout, set: BackupSet, newer: BackupSe
     // Not an error of the restore: a leftover that cannot be removed fails the read below, which logs it.
     await removeScratch(l).catch(() => {});
     const found = await newerSignIns(l, newer, now);
-    if ('carry' in found && !found.staged) {
+    if ('sessions' in found && !found.staged) {
         try {
-            await writeAtomic(l.carryFile, carryText(found.carry), 0o600);
+            await writeAtomic(l.carryFile, carryText(found.sessions), 0o600);
         } catch (error) {
             log.error(`could not keep the sign-ins to carry in ${l.carryFile} (${(error as Error).message}); `
                 + 'a restore cut short now would not carry them');

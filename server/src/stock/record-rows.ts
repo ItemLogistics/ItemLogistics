@@ -29,7 +29,7 @@ export function splitOff(change: StockChange, record: RecordRow, quantity: numbe
     const { id, ...rest } = record;
     run(change.db, 'UPDATE "CheckoutRecords" SET "Quantity" = ? WHERE "Id" = ?', int(record.quantity - quantity), int(id));
     const part = insertRecord(change, { ...rest, quantity });
-    run(change.db, 'INSERT INTO "CheckRecords" SELECT ?, "LocationId" FROM "CheckRecords" WHERE "CheckoutRecordId" = ?', int(part.id), int(id));
+    run(change.db, 'INSERT INTO "CheckRecords" ("CheckoutRecordId", "LocationId") SELECT ?, "LocationId" FROM "CheckRecords" WHERE "CheckoutRecordId" = ?', int(part.id), int(id));
     return part;
 }
 

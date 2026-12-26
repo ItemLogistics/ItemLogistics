@@ -41,9 +41,9 @@ test('checkOut: the record, the counter, the log and the messages', async (t) =>
         Timestamp: NOW_TEXT,
     }]);
     // The bytes too: the order of the members, and .NET's default encoder
-    assert.deepEqual(rows(s.file, 'SELECT Kind, Name, Payload, Source FROM Notifications ORDER BY Id'), [
-        { Kind: 'notice', Name: 'checkout', Payload: '{"item":"Drill","by":"Sam","client":null,"quantity":2}', Source: 'node' },
-        { Kind: 'event', Name: 'item.checkout', Payload: `{"item":{"id":${drill},"name":"Drill","sku":"DR-1","quantity":5},"actor":"alex","checkedOutBy":"Sam","quantity":2}`, Source: 'node' },
+    assert.deepEqual(rows(s.file, 'SELECT Kind, Name, Payload FROM Notifications ORDER BY Id'), [
+        { Kind: 'notice', Name: 'checkout', Payload: '{"item":"Drill","by":"Sam","client":null,"quantity":2}' },
+        { Kind: 'event', Name: 'item.checkout', Payload: `{"item":{"id":${drill},"name":"Drill","sku":"DR-1","quantity":5},"actor":"alex","checkedOutBy":"Sam","quantity":2}` },
     ]);
 });
 

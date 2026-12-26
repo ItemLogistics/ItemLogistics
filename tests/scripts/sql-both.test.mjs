@@ -169,6 +169,6 @@ test('files for SQLite only are not looked at, and those of a later pull request
     assert.deepEqual(check(t, code, 'restore/planted.ts')('f0'), []);
     assert.equal(check(t, code, 'signin/planted.ts')('f0').length, 1);
     assert.equal(notYet({ file: 'server/src/signin/planted.ts', within: [] }), true);
-    assert.equal(notYet({ file: 'server/src/stock/record-rows.ts', within: ['splitOff'] }), true);
-    assert.equal(notYet({ file: 'server/src/stock/record-rows.ts', within: ['insertRecord'] }), false);
+    assert.equal(notYet({ file: 'server/src/modules/audit/check-now.ts', within: ['gapsIn'] }), true);
+    assert.equal(notYet({ file: 'server/src/modules/audit/check-now.ts', within: ['checkNow'] }), false);
 });

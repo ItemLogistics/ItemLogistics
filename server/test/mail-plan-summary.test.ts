@@ -39,7 +39,7 @@ test('daily: switched on at noon, the first one comes at the next 07:00, one per
     assert.deepEqual([mona!.subject, mona!.user, desk!.user], ['Inventory summary', 4, null]);
     assert.equal(mona!.text, 'Low stock\nTape (1 left, minimum 5)\n\nMy Account sets which of these mails arrive.');
     assert.equal(desk!.text, 'Low stock\nTape (1 left, minimum 5)');
-    assert.deepEqual(rows(h.file, 'SELECT Kind, Name, Payload, Source FROM Notifications'), [{ Kind: 'mail', Name: 'summary', Payload: '{}', Source: 'node' }]);
+    assert.deepEqual(rows(h.file, 'SELECT Kind, Name, Payload FROM Notifications'), [{ Kind: 'mail', Name: 'summary', Payload: '{}' }]);
     await at(h, '2026-12-17T07:00:00Z');
     assert.equal(summaries(h).length, 4);
 });

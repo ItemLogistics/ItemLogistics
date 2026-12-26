@@ -49,7 +49,7 @@ test('the backup before a migration has what is still in the -wal file', (t) => 
     copyFileSync(s.file, copy);
     assert.equal(count(copy, `SELECT count(*) AS n FROM InventoryItems WHERE Id = ${id}`), 0);
 
-    const backup = backupBeforeMigrate(holder, s.file, 'm0000', new Date(0));
+    const backup = backupBeforeMigrate(holder, s.file, 'v0000', new Date(0));
     assert.equal(count(backup, `SELECT count(*) AS n FROM InventoryItems WHERE Id = ${id}`), 1);
     assert.equal(count(backup, 'SELECT count(*) AS n FROM InventoryItems'), count(s.file, 'SELECT count(*) AS n FROM InventoryItems'));
 });

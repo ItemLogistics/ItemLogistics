@@ -33,6 +33,7 @@ test('switchOn: on unless the value is exactly "false"; setting tells a missing 
 test('setSwitch: adds the row, then changes Value and UpdatedAt of the same row, in EF\'s date text', (t) => {
     const db = current(t);
     const key = 'lookup.pubchem.enabled';
+    setValue(db, 'general.timezone', 'Europe/Berlin', new Date('2026-05-01T00:00:00.000Z'));
     setSwitch(db, key, false, new Date('2026-05-06T07:08:09.120Z'));
     assert.deepEqual(rows(db, key), [{ Key: key, Value: 'false', UpdatedAt: '2026-05-06 07:08:09.12' }]);
     assert.equal(switchOn(db, key), false);
@@ -44,7 +45,7 @@ test('setSwitch: adds the row, then changes Value and UpdatedAt of the same row,
     setSwitch(db, key, true, new Date('2026-05-08T01:02:03.500Z'));
     assert.deepEqual(rows(db, key), [{ Key: key, Value: 'true', UpdatedAt: '2026-05-08 01:02:03.5' }]);
     // Other rows untouched
-    assert.deepEqual(rows(db, 'usage.prompt.resolved'), [{ Key: 'usage.prompt.resolved', Value: 'true', UpdatedAt: '2000-01-01T00:00:00.0000000Z' }]);
+    assert.deepEqual(rows(db, 'general.timezone'), [{ Key: 'general.timezone', Value: 'Europe/Berlin', UpdatedAt: '2026-05-01 00:00:00' }]);
 });
 
 test('setValue: a change of a row takes no number, so the next new row gets the next one', (t) => {
@@ -59,6 +60,7 @@ test('setValue: a change of a row takes no number, so the next new row gets the 
 test('setValue with null keeps the row with a NULL value; deleteSetting takes the row away', (t) => {
     const db = current(t);
     const key = 'general.timezone';
+    setValue(db, 'public.view.enabled', 'true');
     setValue(db, key, null, new Date('2026-05-06T07:08:09.120Z'));
     assert.deepEqual(rows(db, key), [{ Key: key, Value: null, UpdatedAt: '2026-05-06 07:08:09.12' }], 'a new row');
     setValue(db, key, 'Europe/Berlin', new Date('2026-05-07T00:00:00.000Z'));
@@ -68,5 +70,5 @@ test('setValue with null keeps the row with a NULL value; deleteSetting takes th
     deleteSetting(db, key);
     assert.equal(setting(db, key), undefined);
     deleteSetting(db, key); // nothing there: nothing happens
-    assert.equal(rows(db, 'usage.prompt.resolved').length, 1);
+    assert.equal(rows(db, 'public.view.enabled').length, 1);
 });

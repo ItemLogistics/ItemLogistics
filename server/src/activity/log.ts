@@ -1,6 +1,6 @@
 // The activity log for the reports (#65 step 9, read only): the newest entries, or every entry of a time span, the
 // newest first, entries of the same time with the later one first. Read in pages on the index of the Timestamp
-// (m0008), the event loop free between them: each page ends at the last row read, not at the end of the time span,
+// (IX_ActivityLogs_Timestamp), the event loop free between them: each page ends at the last row read, not at the end of the time span,
 // so SQLite starts it there and never walks again over the rows it gave before.
 //
 // On a provider-hosted site the read leaves out the entries of the first admin, so the newest n are n; entries without a

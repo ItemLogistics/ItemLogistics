@@ -1,5 +1,6 @@
 // The tables every new database starts with, described once: sqlite.ts writes the description as SQLite text, postgres.ts as
-// PostgreSQL text. Nothing uses it yet but `npm run schema`, which writes schema/postgres/current.sql from it.
+// PostgreSQL text (so far only for schema/postgres/current.sql). The first migration (../migrations.ts) makes them. Databases
+// have them now, so this description does not change any more: a change of a table is a migration of its own.
 //   - The columns stay in this order: the audit history reads the values of a row by position (audit/tables.ts).
 //   - Links are declared in SQLite, where they are switched off while the app runs and only checked by the migrator. PostgreSQL gets
 //     none, so that both behave the same; linksOf gives them for a check there.

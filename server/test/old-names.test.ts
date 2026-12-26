@@ -18,7 +18,6 @@ const SETTINGS = /\b(?:INVENTORYSTORE|COZART)\b|\b(?:INVENTORYSTORE|COZART)_[A-Z
 const OLD_INSTALL = /\binventorystore\b(?!\.(?!service\b|timer\b)\w)/g;
 const KEPT: readonly [reason: string, names: RegExp, files: readonly string[]][] = [
     ['the licence notice and the credit', /Jake Cozart\b|\bJTCozart\/inventory-store\b/g, ['LICENSE', 'NOTICES.md', 'README.md']],
-    ['the applied migration, frozen, says where its SQL comes from', /InventoryStore\.Infrastructure\/Data\/DatabaseInitializer\.cs/g, ['server/src/db/migrations/m0001-tables.ts']],
     ['the guide names two headers as an older receiver of webhooks knows them', /\bX-InventoryStore-(?:Event|Signature)\b/g,
         ['de', 'en'].map((language) => `server/src/modules/guide/text/${language}/connect.ts`)],
     ['a setting under its old name is refused with the new one, and an older release still runs with it', SETTINGS, [
