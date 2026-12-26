@@ -12,7 +12,8 @@ cd server
 npm ci                # exact versions from package-lock.json; .npmrc turns install scripts off
 npm run typecheck     # tsc (TypeScript 7) as a checker only, it writes no files; then the browser scripts, page by page
 npm test              # node --test on the .ts files; the two that measure times run last, alone
-npm run build         # esbuild: dist/server.mjs (the server) and dist/update.mjs (the updater), both ship
+npm run build         # esbuild: dist/server.mjs (the server), dist/update.mjs (the updater) and dist/postgres.mjs; all ship
+npm run test:postgres # the tests on PostgreSQL, inside of ../tests/postgres/run.sh, which starts one; without it they are skipped
 npm run smoke         # the process tests on dist/server.mjs, copied into an empty folder
 ```
 
@@ -38,6 +39,7 @@ properties), and imports name the `.ts` file.
 | `notify/` | the queue of the pushes, webhooks and mails, and what sends them |
 | `lib/` | helpers: answers, dates, numbers, the calls to other servers (`outbound/`) |
 | `db/`, `restore/` | the tables and their migrations; backup and restore |
+| `db/postgres/`, `postgres/` | PostgreSQL, which is being added (#50): the translator of the SQL, the connections, and the thread that talks to the database, a bundle of its own (`dist/postgres.mjs`) and the only file that uses the package `pg` |
 | `tls/`, `update/` | the local certificate authority; the updater |
 
 `src/modules`: `texts` (translations, language switch), `app-manifest`, `dashboard`, `inventory` (the Inventory page, the import of

@@ -52,7 +52,9 @@ test('node-folder.sh takes the Node program of the pin and the package uses it',
     const folderScript = readFileSync(repo('.forgejo/scripts/node-folder.sh'), 'utf8');
     assert.match(folderScript, /^ {2}linux-x64\) program=node ;;$/m);
     assert.match(folderScript, /fetch-node\.sh linux-x64\.tar\.gz\)/, 'the bundle is built with the pinned Linux Node');
-    assert.match(folderScript, /cp "\$node_dir\/LICENSE" "\$tmp\/server\/dist\/server\.mjs" "\$tmp\/server\/dist\/update\.mjs" "\$dir\/"/);
+    assert.match(folderScript, /cp "\$node_dir\/LICENSE" "\$tmp\/server\/dist\/server\.mjs" "\$tmp\/server\/dist\/update\.mjs" "\$tmp\/server\/dist\/postgres\.mjs" "\$dir\/"/);
+    // A server with SQLite and the updater have nothing of the client of PostgreSQL (#50)
+    assert.match(folderScript, /for bundle in server\.mjs update\.mjs; do\n {2}grep -Eq '[^']*\(pg\|pgpass\|postgres\)[^']*' "\$dir\/\$bundle" && fail/);
     // The root updater (docs/offline-updates.md, 8.1): no third-party code, runs with an empty environment, and test
     // keys only from TEST_UPDATE_KEYS, checked against the test key pattern before they reach the build.
     assert.match(folderScript, /grep -q 'node_modules' "\$dir\/update\.mjs" && fail/);
@@ -148,7 +150,7 @@ function packageFiles() {
     const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
     assert.match(folder, /^cp "\$source" "\$dir\/\$program"$/m);
     assert.match(folder, /^\[ -x "\$dir\/\$program" \] \|\| fail/m);
-    assert.match(folder, /^cp .*"\$tmp\/server\/dist\/server\.mjs" "\$tmp\/server\/dist\/update\.mjs" "\$dir\/"$/m);
+    assert.match(folder, /^cp .*"\$tmp\/server\/dist\/server\.mjs" "\$tmp\/server\/dist\/update\.mjs" "\$tmp\/server\/dist\/postgres\.mjs" "\$dir\/"$/m);
     assert.match(pack, /^cp -R "\$tmp\/node" "\$rel\/node"$/m);
     assert.match(pack, /^cp linux\/system\/\* "\$rel\/system\/"$/m);
     for (const name of ['VERSION', 'COMMIT']) assert.match(pack, new RegExp(`>"\\$rel/${name}"$`, 'm'));

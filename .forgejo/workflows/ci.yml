@@ -58,6 +58,41 @@ jobs:
         working-directory: server
         run: npm run smoke
 
+  # The same server on PostgreSQL (#50), of which Debian trixie has version 17. It stands beside the other jobs, so they take no longer.
+  postgres:
+    name: Server on PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: node:26.15.0-trixie
+      # The databases of the tests are in memory (tests/postgres/run.sh)
+      options: --tmpfs /tmp:exec,size=1g
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Without a cluster of Debian's own: each run makes one for itself
+      - name: Install PostgreSQL
+        run: |
+          mkdir -p /etc/postgresql-common
+          echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends postgresql-17
+
+      - name: Install
+        working-directory: server
+        run: npm ci
+
+      - name: Build the bundle
+        working-directory: server
+        run: npm run build
+
+      # TEST_POSTGRES_REQUIRED: a test that is skipped for want of a PostgreSQL is a fault here
+      - name: Test on PostgreSQL
+        env:
+          TEST_POSTGRES_REQUIRED: "1"
+        run: timeout --signal=INT --kill-after=30 720 tests/postgres/run.sh sh -c 'cd server && npm run test:postgres && node --test --test-name-pattern=PostgreSQL test/bundle.smoke.ts'
+
   test:
     name: Test and package
     runs-on: ubuntu-latest

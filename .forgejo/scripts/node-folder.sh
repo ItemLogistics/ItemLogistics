@@ -8,6 +8,7 @@
 #   node                the Node program of fetch-node.sh's pin, SHA256-checked
 #   LICENSE             Node's license (it also covers what Node bundles)
 #   server.mjs          the bundle of server/ (npm run build)
+#   postgres.mjs        the thread that talks to PostgreSQL, with the package pg (server/src/postgres); read only by a server that uses it
 #   update.mjs          the updater that runs as root (server/src/update, no third-party code; docs/offline-updates.md 8.1)
 #   texts/<code>.json   the translations of this same commit; those of single modules are in server.mjs
 #   api-docs/           the page of the Public API's document, server/api-docs/ as it is (#65 step 12c)
@@ -60,7 +61,7 @@ fi
 source="$node_dir/bin/node"
 mkdir -p "$dir/texts"
 cp "$source" "$dir/$program"
-cp "$node_dir/LICENSE" "$tmp/server/dist/server.mjs" "$tmp/server/dist/update.mjs" "$dir/"
+cp "$node_dir/LICENSE" "$tmp/server/dist/server.mjs" "$tmp/server/dist/update.mjs" "$tmp/server/dist/postgres.mjs" "$dir/"
 cp server/texts/*.json "$dir/texts/"
 cp -R server/api-docs "$dir/api-docs"
 cp server/data/zones.json "$dir/zones.json"
@@ -70,6 +71,14 @@ cmp -s "$dir/$program" "$source" || fail "$dir/$program is not the pinned Node"
 # The bundle is one file of some hundred KB; a few bytes or many MB mean the build went wrong.
 bundle_size=$(wc -c <"$dir/server.mjs")
 [ "$bundle_size" -ge 10000 ] && [ "$bundle_size" -le 5000000 ] || fail "$dir/server.mjs has $bundle_size bytes"
+# The client of PostgreSQL is in a file of its own, about 190 KB, without its optional parts; nothing of it is in the others.
+postgres_size=$(wc -c <"$dir/postgres.mjs")
+[ "$postgres_size" -ge 50000 ] && [ "$postgres_size" -le 1000000 ] || fail "$dir/postgres.mjs has $postgres_size bytes"
+grep -q '^// node_modules/pg/' "$dir/postgres.mjs" || fail "$dir/postgres.mjs lacks the client of PostgreSQL"
+grep -Eq '^// node_modules/pg-(native|cloudflare)/' "$dir/postgres.mjs" && fail "$dir/postgres.mjs carries a part of pg that is not wanted"
+for bundle in server.mjs update.mjs; do
+  grep -Eq '^// node_modules/(pg|pgpass|postgres)[-/]' "$dir/$bundle" && fail "$dir/$bundle carries the client of PostgreSQL"
+done
 # The updater runs as root and is bundled from Node's own modules and server/src/update only (esbuild marks every
 # bundled file with a comment line naming its path). It runs with an empty environment, as the wrappers start it.
 grep -q 'node_modules' "$dir/update.mjs" && fail "$dir/update.mjs carries third-party code"
@@ -81,4 +90,4 @@ if [ -n "$test_keys" ]; then
   printf '%s\n' "$keys" | grep -q '"slot":"test"' || fail "$dir/update.mjs lacks the test keys"
   echo "[node-folder] TEST BUILD: update.mjs and server.mjs trust the test keys of TEST_UPDATE_KEYS; never release it" >&2
 fi
-echo "[node-folder] $dir: Node v$node_version ($target) as $program, server.mjs ($bundle_size bytes), update.mjs, texts, api-docs, zones.json" >&2
+echo "[node-folder] $dir: Node v$node_version ($target) as $program, server.mjs ($bundle_size bytes), update.mjs, postgres.mjs, texts, api-docs, zones.json" >&2

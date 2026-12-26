@@ -19,7 +19,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { runInThisContext } from 'node:vm';
-import { askDecisions, closing } from './sql-branches.mjs';
+import { askDecisions, closing, isOpen, nameOf, reading, unknown } from './sql-branches.mjs';
 import { blankTsComments } from './stock-writes.mjs';
 
 const GLOBALS = { Array, BigInt, Boolean, Infinity, JSON, Map, Math, NaN, Number, Object, RegExp, Set, String, Symbol, WeakMap, undefined };
@@ -170,31 +170,6 @@ class Source {
 }
 
 const NOTHING = Symbol('nothing'), SPREAD = Symbol('one of ...values');
-const NAMES = new WeakMap();
-/** The name of a value nobody knows here, also of a text that is nothing but one; undefined: it is known. */
-const nameOf = (value) => (typeof value === 'function' ? NAMES.get(value) : typeof value === 'string' ? /^⟨([^⟩]*)⟩$/.exec(value)?.[1] : undefined);
-/**
- * A value only a running server knows: every use of it is unknown too, and as a text it is ⟨name⟩. choose(values, about): see Reader.
- * row: it is one of a list, so it can itself be a short list, such as a key with its value.
- */
-function unknown(name, choose, step, row = false) {
-    const shown = `⟨${name}⟩`, other = (more, isRow) => unknown(more, choose, step, isRow);
-    const value = new Proxy(function () {}, {
-        get: (_, key) => {
-            step();
-            if (key === Symbol.toPrimitive) return () => shown;
-            if (key === 'toString' || key === 'valueOf' || key === 'join') return () => shown;
-            if (key === 'length') return choose([1, 0], `${name}.length`);
-            if (key === 'map' || key === 'flatMap') return (make) => [make(other(name, true), 0)];
-            if (key === Symbol.iterator) return function* () { for (let i = 0; i < (row ? 4 : 1); i++) yield other(name, true); };
-            return typeof key === 'symbol' ? undefined : other(`${name}.${key}`);
-        },
-        apply: () => { step(); return other(`${name}()`); },
-        construct: () => other(name),
-    });
-    NAMES.set(value, name);
-    return value;
-}
 
 /** Runs the code of an expression again for each way its values can fall. */
 class Reader {
@@ -250,12 +225,17 @@ class Reader {
     /** What askDecisions (sql-branches.mjs) asks: what is not known falls one way in one run and the other way in another. */
     decisions = {
         Map: this.maps,
-        __if: (value) => (nameOf(value) === undefined ? value : this.choose([value, false], nameOf(value))),
+        Boolean: (value) => (nameOf(value) === undefined && !Number.isNaN(value) ? Boolean(value) : this.choose([true, false], nameOf(value))),
+        __if: (value) => (nameOf(value) !== undefined ? this.choose([value, false], nameOf(value)) : Number.isNaN(value) ? this.choose([0, 1]) : value),
+        __case: (value, cases) => (isOpen(value) ? this.choose([value, ...cases], `switch ${String(value)}`) : value),
+        __in: (key, on) => (isOpen(key) ? this.choose([false, true], `${String(key)} in ${nameOf(on) ?? Object.keys(on)}`) : key in on),
+        __of: (value, kind) => (isOpen(value) || nameOf(kind) !== undefined ? this.choose([false, true], `${String(value)} instanceof ${String(kind)}`) : value instanceof kind),
         __nil: (value) => (nameOf(value) === undefined ? value : this.choose([value, undefined], `${nameOf(value)} == null`)),
         __not: (value) => (nameOf(value) === undefined ? !value : !this.choose([true, false], nameOf(value))),
         __type: (value) => (nameOf(value) === undefined ? typeof value : this.unknown(`typeof ${nameOf(value)}`)),
-        __cmp: (left, sign, right) => {
+        __cmp: (left, sign, right, sum) => {
             this.step();
+            if (Number.isNaN(left) || Number.isNaN(right) || sum !== undefined && (isOpen(left) || isOpen(right))) return this.choose([false, true], sum);
             if (nameOf(left) !== undefined || nameOf(right) !== undefined) {
                 const [a, b] = [left, right].map((v) => nameOf(v) ?? String(v)), not = sign.startsWith('!');
                 return this.choose([false, true], `${a} ${not ? sign.replace('!', '=') : sign} ${b}`) !== not;
@@ -280,6 +260,7 @@ class Reader {
             get: (_, name) => { this.step(); return typeof name === 'symbol' ? undefined : this.decisions[name] ?? this.name(source, name, from); },
         });
         const work = source.compiled(from, to);
+        reading.by = this;
         if (timeout === undefined) return work(scope);
         // The limit counts for a call only, not for a function that is called later
         globalThis.__sqlText = () => work(scope);
@@ -456,11 +437,12 @@ export function readSqlTexts(root, only = () => true) {
             const text = written(source.code, span);
             if (WORDS.test(text)) pieces.push({ ...place(span[0]), text });
         }
-        const seen = new Set();
+        const seen = new Set(), runs = /\b(?:all|get|run|insert|scalar)\s*\(\s*\w*[dD]b\b|\.prepare\s*\(|\b\w*[dD]b\.exec\s*\(/.test(source.mask);
         for (const span of source.outer) {
-            if (span[2] === '/' || !/[A-Z]/.test(source.code.slice(span[0], span[1]))) continue;
-            const range = source.expression(span);
-            if (seen.has(range[0]) || !(/^`\s*\$\{|^.\s*(SAVEPOINT|RELEASE|ROLLBACK|BEGIN|COMMIT)\b/.test(source.code.slice(...span)) || WORDS.test(source.code.slice(...range)))) continue;
+            // Names alone, as `${columns} ${open}` or COLUMNS + ' ' + open, can have every word in them: looked at where a statement is run
+            if (span[2] === '/' || !runs && !/[A-Z]/.test(source.code.slice(span[0], span[1]))) continue;
+            const range = source.expression(span), code = source.code.slice(...range), joined = runs && range[0] < span[0] && /^[\w$.]+(\([^()]*\))?\s*\+/.test(code);
+            if (seen.has(range[0]) || !(joined || /^`\s*\$\{|^.\s*(SAVEPOINT|RELEASE|ROLLBACK|BEGIN|COMMIT)\b/.test(source.code.slice(...span)) || WORDS.test(code))) continue;
             seen.add(range[0]);
             if (range[0] === span[0] ? !begins(source, span) : source.code.startsWith('html`', range[0])) continue;
             if (reader.isPart(source, range[0])) continue;

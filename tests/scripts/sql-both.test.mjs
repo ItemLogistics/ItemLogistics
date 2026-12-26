@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { entryOf, findFaults, NOT_YET, notYet, READ_BY_HAND, SQLITE_ONLY } from './sql-both.mjs';
+import { BY_ITSELF, entryOf, findFaults, NOT_YET, notYet, READ_BY_HAND, SQLITE_ONLY } from './sql-both.mjs';
 import { readSqlTexts } from './sql-texts.mjs';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -17,7 +17,7 @@ test('every SQL text is for both databases, and no entry of the lists is stale',
     assert.deepEqual(found.filter((f) => !notYet(f)).map((f) => `${at(f)} ${f.fault}`), [],
         'SQL that PostgreSQL refuses or reads in another way. docs/development.md has the rules.');
     for (const key of Object.keys(NOT_YET)) assert.ok(found.some((f) => entryOf(NOT_YET, f) === key), `${key}: nothing is found there any more, take it out of NOT_YET`);
-    for (const reason of Object.values(SQLITE_ONLY)) assert.ok(reason.length > 20, `${reason}: give a longer reason`);
+    for (const reason of [SQLITE_ONLY, BY_ITSELF].flatMap(Object.values)) assert.ok(reason.length > 20, `${reason}: give a longer reason`);
 });
 
 test('the reader finds the whole statement of every text, and leaves open only what was read by hand', () => {
@@ -28,7 +28,7 @@ test('the reader finds the whole statement of every text, and leaves open only w
     for (const key of Object.keys(READ_BY_HAND)) assert.ok(open.some((s) => entryOf(READ_BY_HAND, s) === key), `${key}: not open any more, take it out of READ_BY_HAND`);
     // A piece that looks like a statement is one, or it is the beginning of others
     const whole = new Set(statements.map((s) => `${s.file}:${s.at}`));
-    const lost = pieces.filter((p) => /^\s*(SELECT|INSERT|UPDATE|DELETE|WITH)\s/.test(p.text) && !whole.has(`${p.file}:${p.at}`) && !statements.some((s) => s.sql.includes(p.text.split('⟨')[0])));
+    const lost = pieces.filter((p) => entryOf(BY_ITSELF, p) === undefined && /^\s*(SELECT|INSERT|UPDATE|DELETE|WITH)\s/.test(p.text) && !whole.has(`${p.file}:${p.at}`) && !statements.some((s) => s.sql.includes(p.text.split('⟨')[0])));
     assert.deepEqual(lost.map((p) => `${at(p)} ${p.text}`), []);
 });
 
@@ -134,6 +134,34 @@ export function fine(db: Db, page: Page) ${order(`const order = page.next ? BY_I
     assert.deepEqual(faults('fine'), []);
 });
 
+test('what a built-in says about something unknown is taken both ways, too', (t) => {
+    const order = (code) => `{ ${code} return all(db, \`SELECT "v"."Name" FROM "Vendors" AS "v" \${order}\`); }`, BY = `'ORDER BY "v"."Id"'`;
+    const ways = {
+        ofSet: "new Set(['a', 'b']).has(page.kind)", ofMap: "new Map([['a', 1]]).has(page.kind)", ofList: "['a', 'b'].includes(page.kind)", listed: "[page.kind, 'a'].includes('b')", ofPattern: '/^a/.test(page.kind)', ofText: "`a-${page.kind}`.startsWith('a-b')",
+        key: "page.kind in { a: 1 }", member: "'next' in page", kind: 'page.kind instanceof Map', sum: 'page.count - 1 > 0', part: 'page.count % 2 === 0', number: 'Number(page.count) > 3', place: "['a', 'b'].indexOf(page.kind) >= 0",
+        whole: 'Number.isInteger(page.count)', list: 'Array.isArray(page.kind)', truth: 'Boolean(page.kind)', found: "/^a/.exec(page.kind) !== null",
+    };
+    const code = Object.entries(ways).flatMap(([name, way]) => [[name, `${way} ? ${BY} : ''`], [`${name}Not`, `${way} ? '' : ${BY}`]])
+        .map(([name, way]) => `export function ${name}(db: Db, page: Page) ${order(`const order = ${way};`)}\n`).join('');
+    const faults = check(t, `${code}
+const by = (page: Page): string => { switch (page.kind) { case 'all': return ''; default: return ${BY}; } };
+export function branch(db: Db, page: Page) ${order('const order = by(page);')}
+export function known(db: Db) ${order(`const order = ['a', 'b'].includes('a') && new Set(['a']).has('a') && 'a' in { a: 1 } && /a/.test('a') && 3 - 1 > 0 ? ${BY} : '';`)}
+`);
+    for (const name of [...Object.keys(ways).flatMap((n) => [n, `${n}Not`]), 'branch']) assert.match(faults(name).join('\n'), /^Several rows without ORDER BY/, name);
+    assert.deepEqual(faults('known'), []);
+});
+
+test('a statement of names alone is read whatever the names are like', (t) => {
+    const faults = check(t, `
+const columns = 'SELECT "Name" FROM "Vendors"', open = 'WHERE "Phone" IS NULL';
+export function small(db: Db) { return all(db, \`\${columns} \${open}\`); }
+export function added(db: Db) { return all(db, columns + ' ' + open); }
+export function called(db: Db) { return db.prepare(columns.trim() + ' ' + open).all(); }
+`);
+    for (const name of ['small', 'added', 'called']) assert.match(faults(name).join('\n'), /^Several rows without ORDER BY/, name);
+});
+
 test('code without an end stops after the same number of steps, not after a time', (t) => {
     const faults = check(t, `
 const next = (page: Page): string => { let text = ''; while (page.more()) text = page.text; return text; };
@@ -168,7 +196,9 @@ test('files for SQLite only are not looked at, and those of a later pull request
     const code = functions([`'SELECT "Id" FROM "Tags"'`]);
     assert.deepEqual(check(t, code, 'restore/planted.ts')('f0'), []);
     assert.equal(check(t, code, 'signin/planted.ts')('f0').length, 1);
-    assert.equal(notYet({ file: 'server/src/signin/planted.ts', within: [] }), true);
+    assert.equal(notYet({ file: 'server/src/signin/store.ts', within: [] }), true);
+    assert.equal(notYet({ file: 'server/src/signin/planted.ts', within: [] }), false);
+    assert.equal(notYet({ file: 'server/src/db/postgres/planted.ts', within: [] }), true);
     assert.equal(notYet({ file: 'server/src/modules/audit/check-now.ts', within: ['gapsIn'] }), true);
     assert.equal(notYet({ file: 'server/src/modules/audit/check-now.ts', within: ['checkNow'] }), false);
 });

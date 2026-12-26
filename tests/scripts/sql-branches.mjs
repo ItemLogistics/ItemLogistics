@@ -1,6 +1,8 @@
 // sql-branches.mjs: rewrites a piece of the server's code for sql-texts.mjs, so that a decision about a value only a running server knows can
-// be taken both ways. a ? b : c, if (a), a && b, a || b, a ?? b, !a and a === b (also !==, <, >, <=, >=) ask __if, __nil, __not and __cmp, which
-// sql-texts.mjs provides, for what they decide on. The heads of for and while stay as they are: a loop that has no end would come of it.
+// be taken both ways. a ? b : c, if (a), a && b, a || b, a ?? b, !a, a === b (also !==, <, >, <=, >=), a in b, a instanceof b and switch (a) ask __if,
+// __nil, __not, __cmp, __in, __of and __case, which the reader provides, for what they decide on. The methods in ASKED get __ in front of their name, as
+// what a list, a set or a pattern says about an unknown value is such a decision too. The heads of for and while stay as they are: a loop
+// that has no end would come of it.
 const PUNCTUATION = /\.\.\.|=>|[=!]==?|(?:&&|\|\||\?\?|\*\*|>>>?|<<)=?|\?\.(?!\d)|\+\+|--|[-+*/%&|^<>]=|[^\s\w$]/y;
 const WORD = /[\w$]+/y;
 /** After these a new expression begins. */
@@ -8,6 +10,8 @@ const BETWEEN = new Set([';', ',', ':', '?', '=>', '...', 'return', 'throw', 'ca
 const ASSIGNS = /^(?:=|\+=|-=|[*/%&|^]=|\*\*=|<<=|>>>?=|&&=|\|\|=|\?\?=)$/;
 const COMPARES = new Set(['===', '!==', '==', '!=', '<', '>', '<=', '>=']);
 const HEADS = new Set(['if', 'for', 'while', 'switch', 'catch', 'with']);
+/** Methods that say something about their argument. */
+const ASKED = ['has', 'hasOwn', 'includes', 'startsWith', 'endsWith', 'test', 'exec', 'indexOf', 'isArray', 'isFinite', 'isInteger', 'isNaN', 'isSafeInteger'];
 const JOINS = /^(?:[-+*/%&|^]|\*\*|<<|>>>?|instanceof|in)$/;
 
 /** The bracket that closes the one at i. literals: the strings and regular expressions of the code, start -> end. */
@@ -51,13 +55,15 @@ export function askDecisions(code, from, to, literals) {
                 const close = closing(code, literals, i), before = last?.text === 'await' ? tokens.at(-2) : last, head = before?.kind === 'word' && code[i] === '(' && HEADS.has(before.text) ? before.text : null;
                 const inner = head === 'for' || head === 'while' ? code.slice(i + 1, close) : walk(i + 1, close);
                 kind = head === null ? (code[i] === '{' ? 'block' : 'value') : 'head';
-                value = code[i] + (head === 'if' ? `__if(${inner})` : inner) + code[close];
+                const cases = head !== 'switch' ? [] : [...code.slice(close, closing(code, literals, code.indexOf('{', close))).matchAll(/\bcase\s+('[^']*'|\d+)\s*:/g)].map((m) => m[1]);
+                value = code[i] + (head === 'if' ? `__if(${inner})` : cases.length > 0 ? `__case(${inner}, [${cases}])` : inner) + code[close];
                 i = close + 1;
             } else {
                 const at = /[\w$]/.test(code[i]) ? WORD : PUNCTUATION;
                 at.lastIndex = i;
                 value = at.exec(code)[0]; kind = at === WORD ? 'word' : 'sign'; i += value.length;
             }
+            if (kind === 'word' && ASKED.includes(value) && /^\??\.$/.test(last?.text ?? '') && code[i] === '(') value = `__${value}`;
             tokens.push({ kind, space: gap, text: value });
         }
         return tokens;
@@ -73,8 +79,12 @@ export function askDecisions(code, from, to, literals) {
         const found = split(tokens, (sign) => COMPARES.has(sign));
         if (found?.signs.length === 1) {
             const [left, right] = found.parts.map((side) => (side[0].text === 'typeof' ? [call('__type', side.slice(1))] : side));
-            return [{ kind: 'done', space: left[0].space, text: `__cmp(${text(left).trimStart()}, '${found.signs[0].text}', ${text(right)})` }];
+            // A sum of something unknown is no value with a name: then the code itself says what is decided
+            const sum = [...left, ...right].some((t, i) => i > 0 && t.kind === 'sign' && JOINS.test(t.text)) ? `, ${JSON.stringify(text(tokens).trim())}` : '';
+            return [{ kind: 'done', space: left[0].space, text: `__cmp(${text(left).trimStart()}, '${found.signs[0].text}', ${text(right)}${sum})` }];
         }
+        const at = tokens.findIndex((t, i) => i > 0 && i < tokens.length - 1 && t.kind === 'word' && (t.text === 'in' || t.text === 'instanceof') && !/^\??\.$/.test(tokens[i - 1].text));
+        if (at > 0) return [{ kind: 'done', space: tokens[0].space, text: `${tokens[at].text === 'in' ? '__in' : '__of'}(${text(tokens.slice(0, at)).trimStart()}, ${text(tokens.slice(at + 1))})` }];
         const [first, ...rest] = tokens;
         return first?.text === '!' && rest.length > 0 && !rest.some((t, i) => JOINS.test(t.text) || COMPARES.has(t.text) || i > 0 && t.text === '!') ? [{ ...call('__not', comparison(rest)), space: first.space }] : tokens;
     }
@@ -107,3 +117,46 @@ export function askDecisions(code, from, to, literals) {
     }
     return walk(from, to);
 }
+
+// ---- What is not known ----
+
+const NAMES = new WeakMap();
+/** The name of a value nobody knows here, also of a text that is nothing but one; undefined: it is known. */
+export const nameOf = (value) => (typeof value === 'function' ? NAMES.get(value) : typeof value === 'string' ? /^⟨([^⟩]*)⟩$/.exec(value)?.[1] : undefined);
+/**
+ * A value only a running server knows: every use of it is unknown too, and as a text it is ⟨name⟩. choose(values, about): see Reader.
+ * row: it is one of a list, so it can itself be a short list, such as a key with its value.
+ */
+export function unknown(name, choose, step, row = false) {
+    const shown = `⟨${name}⟩`, other = (more, isRow) => unknown(more, choose, step, isRow);
+    const value = new Proxy(function () {}, {
+        has: (_, key) => choose([false, true], `${String(key)} in ${name}`),
+        get: (_, key) => {
+            step();
+            if (key === Symbol.toPrimitive) return () => shown;
+            if (key === 'toString' || key === 'valueOf' || key === 'join') return () => shown;
+            if (key === 'length') return choose([1, 0], `${name}.length`);
+            if (key === 'map' || key === 'flatMap') return (make) => [make(other(name, true), 0)];
+            if (key === Symbol.iterator) return function* () { for (let i = 0; i < (row ? 4 : 1); i++) yield other(name, true); };
+            return typeof key === 'symbol' ? undefined : other(`${name}.${key.replace(/^__/, '')}`);
+        },
+        apply: () => { step(); return other(`${name}()`); },
+        construct: () => other(name),
+    });
+    NAMES.set(value, name);
+    return value;
+}
+
+/** The reader whose code runs just now. */
+export const reading = { by: null };
+/** Whether something in this value is not known; NaN is a sum with something unknown in it. */
+export const isOpen = (value) => nameOf(value) !== undefined || Number.isNaN(value) || typeof value === 'string' && value.includes('⟨');
+// __has(x) and the like, which askDecisions writes for has(x): what is not known falls both ways. On every object, as a set, a list, a text and a pattern have them
+for (const name of ASKED) Object.defineProperty(Object.prototype, `__${name}`, { value: function (...args) {
+    const plain = this[name](...args);
+    // What a list or a set holds for certain it has, whatever else is in it
+    if (!args.some(isOpen) && !(typeof this === 'string' ? isOpen(this) : !plain && (Array.isArray(this) || this instanceof Set) && [...this].some(isOpen))) return plain;
+    const about = `${name}(${args.map(String)}) of ${this instanceof RegExp ? this : typeof this === 'object' ? [...this[Symbol.iterator] ? this : Object.keys(this)] : this}`;
+    // What the name of the value itself gives comes first: the other way is one that turns off
+    return reading.by.choose(name === 'indexOf' ? [plain, plain < 0 ? 0 : -1] : name === 'exec' ? [plain, plain === null ? reading.by.unknown(about) : null] : [plain, !plain], about);
+} });

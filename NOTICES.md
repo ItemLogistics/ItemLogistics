@@ -51,6 +51,116 @@ It contains punycode.js, Copyright Mathias Bynens (https://mathiasbynens.be/), [
 
 ---
 
+## npm packages for PostgreSQL
+
+They are built into `node/postgres.mjs`, which only a server with PostgreSQL reads.
+
+### pg
+
+Version 8.23.1, the client of PostgreSQL.
+
+**Copyright** (c) 2010-2021 Brian Carlson  
+**License:** [MIT](#mit-licence)  
+https://github.com/brianc/node-postgres
+
+### pg-connection-string
+
+Version 2.14.1, reads addresses of databases.
+
+**Copyright** (c) 2014 Iced Development  
+**License:** [MIT](#mit-licence)  
+https://github.com/brianc/node-postgres
+
+### pg-int8
+
+Version 1.0.1, reads large whole numbers.
+
+**Copyright** (c) 2017 Charmander  
+**License:** [ISC](#isc-licence)  
+https://github.com/charmander/pg-int8
+
+### pg-pool
+
+Version 3.14.0, keeps connections open.
+
+**Copyright** (c) 2017 Brian M. Carlson  
+**License:** [MIT](#mit-licence)  
+https://github.com/brianc/node-postgres
+
+### pg-protocol
+
+Version 1.16.1, the messages from and to PostgreSQL.
+
+**Copyright** (c) 2010-2021 Brian Carlson  
+**License:** [MIT](#mit-licence)  
+https://github.com/brianc/node-postgres
+
+### pg-types
+
+Version 2.2.0, reads the values PostgreSQL sends.
+
+**Copyright** (c) 2014 Brian M. Carlson  
+**License:** [MIT](#mit-licence)  
+https://github.com/brianc/node-pg-types
+
+### pgpass
+
+Version 1.0.5, reads files with passwords, which ItemLogistics does not use.
+
+**Copyright** (c) 2013-2016 Hannes Hörl  
+**License:** [MIT](#mit-licence)  
+https://github.com/hoegaarden/pgpass
+
+### postgres-array
+
+Version 2.0.0, reads lists.
+
+**Copyright** (c) Ben Drucker  
+**License:** [MIT](#mit-licence)  
+https://github.com/bendrucker/postgres-array
+
+### postgres-bytea
+
+Version 1.0.1, reads binary data.
+
+**Copyright** (c) Ben Drucker  
+**License:** [MIT](#mit-licence)  
+https://github.com/bendrucker/postgres-bytea
+
+### postgres-date
+
+Version 1.0.7, reads dates.
+
+**Copyright** (c) Ben Drucker  
+**License:** [MIT](#mit-licence)  
+https://github.com/bendrucker/postgres-date
+
+### postgres-interval
+
+Version 1.2.0, reads spans of time.
+
+**Copyright** (c) Ben Drucker  
+**License:** [MIT](#mit-licence)  
+https://github.com/bendrucker/postgres-interval
+
+### split2
+
+Version 4.2.0, cuts a text into lines.
+
+**Copyright** (c) 2014-2018 Matteo Collina  
+**License:** [ISC](#isc-licence)  
+https://github.com/mcollina/split2
+
+### xtend
+
+Version 4.0.2, puts objects together.
+
+**Copyright** (c) 2012-2014 Raynos  
+**License:** [MIT](#mit-licence)  
+https://github.com/Raynos/xtend
+
+---
+
 ## Libraries of the pages
 
 They are in `wwwroot/lib`.

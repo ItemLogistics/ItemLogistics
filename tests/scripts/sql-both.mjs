@@ -2,7 +2,7 @@
 // server/src and every whole statement (sql-texts.mjs). Run it by hand to see what it finds: node tests/scripts/sql-both.mjs
 // docs/development.md has the rules, sql-both.test.mjs one planted fault for each of them.
 //
-// Not everything is ready for both databases: SQLITE_ONLY never will be, NOT_YET names the files and functions a later pull request
+// Not everything is for both databases: SQLITE_ONLY and BY_ITSELF never will be, NOT_YET names the files and functions a later pull request
 // changes and takes out. The test that prepares every statement on PostgreSQL leaves out the same ones (notYet).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,15 +25,24 @@ export const SQLITE_ONLY = {
     'server/src/audit/size.ts': 'the size of the history in a SQLite file',
 };
 
+/** Texts that are written for one database each, or that only read SQL. */
+export const BY_ITSELF = {
+    'server/src/db/start/': 'makes the tables, indexes and triggers, once for each database',
+    'server/src/db/postgres/': 'the translator, which names what it refuses, and the connections to PostgreSQL',
+    'server/src/postgres/': 'the thread that talks to PostgreSQL, with settings of PostgreSQL',
+};
+
 /** What a later pull request of #50 changes and then takes out here: a file, a folder, or "file :: function". The rest already holds. */
 export const NOT_YET = {
-    'server/src/db/': 'G4', 'server/src/signin/': 'G4', 'server/src/audit/': 'G4, and machinesOf of erase.ts in G7', 'server/src/lib/': 'G4',
-    'server/src/front/': 'G4', 'server/src/https-cli.ts': 'G4', 'server/src/modules/settings/': 'G4',
-    'server/src/modules/search/': 'G8, with a search of its own for PostgreSQL', 'server/src/modules/audit/check-now.ts :: gapsIn': 'G7',
+    ...Object.fromEntries(['db/notify-queue.ts', 'db/search-index.ts', 'db/signin-data.ts', 'db/sqlite.ts', 'signin/known.ts', 'signin/store.ts', 'signin/pages/forgot.ts',
+        'signin/pages/login.ts', 'signin/pages/setup.ts', 'audit/cli.ts', 'audit/events.ts', 'audit/head-note.ts', 'audit/record.ts', 'audit/things.ts', 'lib/db-access.ts',
+        'front/health.ts', 'https-cli.ts', 'modules/settings/database.ts', 'modules/settings/tags.ts'].map((file) => [`server/src/${file}`, 'G4'])),
+    'server/src/audit/erase.ts': 'G4, and machinesOf in G7', 'server/src/modules/search/': 'G8, with a search of its own for PostgreSQL', 'server/src/modules/audit/check-now.ts :: gapsIn': 'G7',
 };
 
 /** Statements the reader leaves open, as they are put together while the server runs; each was read by hand. */
 export const READ_BY_HAND = {
+    'server/src/audit/check.ts :: strayValues': 'one row, the lowest number; side is < or >',
     'server/src/modules/audit/read.ts :: walkSql': 'fixed columns and conditions, in the order of At and Id with a LIMIT; INDEXED BY is for SQLite',
     'server/src/modules/cost/routes.ts :: saveCost': 'an UPDATE of one row by its Id, with fixed column names',
 };
@@ -43,11 +52,12 @@ export const entryOf = (list, { file, within }) => Object.keys(list).find((key) 
     const [path, name] = key.split(' :: ');
     return (path.endsWith('/') ? file.startsWith(path) : file === path) && (name === undefined || within.includes(name));
 });
-export const notYet = (place) => entryOf(SQLITE_ONLY, place) !== undefined || entryOf(NOT_YET, place) !== undefined;
+const otherwise = (place) => entryOf(SQLITE_ONLY, place) !== undefined || entryOf(BY_ITSELF, place) !== undefined;
+export const notYet = (place) => otherwise(place) || entryOf(NOT_YET, place) !== undefined;
 
 // ---- The tables ----
 
-const FLAGS = ['AllowPartial', 'Bridged', 'ComesBack', 'Discarded', 'Enabled', 'IsActive', 'IsLost', 'IsMetadataMatched', 'IsPublic', 'LeftStock', 'LocationRequired',
+const FLAGS = ['AllowPartial', 'ComesBack', 'Discarded', 'Enabled', 'IsActive', 'IsLost', 'IsMetadataMatched', 'IsPublic', 'LeftStock', 'LocationRequired',
     'NeedsReconciliation', 'Persistent'];
 
 /** The tables of schema/sqlite/current.sql: name -> { columns: name -> may be NULL, unique: lists of columns }. */
@@ -389,10 +399,10 @@ const LISTS = 'server/src/stock/in-list.ts';
 
 /** Every fault under server/src: { file, line, within, fault }, those of NOT_YET too. texts: what readSqlTexts gave for this folder. */
 export function findFaults(root, texts = readSqlTexts(root)) {
-    const files = texts.sources, [pieces, statements] = [texts.pieces, texts.statements].map((all) => all.filter((place) => entryOf(SQLITE_ONLY, place) === undefined));
+    const files = texts.sources, [pieces, statements] = [texts.pieces, texts.statements].map((all) => all.filter((place) => !otherwise(place)));
     const tables = tablesOf(readFileSync(join(root, 'schema', 'sqlite', 'current.sql'), 'utf8'));
     const names = new Set([...tables].flatMap(([name, { columns }]) => [name, ...columns.keys()]));
-    const missing = FLAGS.filter((flag) => !names.has(flag) && flag !== 'Bridged');
+    const missing = FLAGS.filter((flag) => !names.has(flag));
     if (missing.length > 0) throw new Error(`No such flag column any more: ${missing.join(', ')}`);
     const found = new Map(), withSql = new Set();
     const add = (place, fault) => found.set(`${place.file}:${place.line}:${fault}`, { file: place.file, line: place.line, within: place.within, fault });

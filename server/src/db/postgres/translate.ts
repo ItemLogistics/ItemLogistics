@@ -11,7 +11,8 @@
 // - A parameter has its type from what it stands beside. Where nothing gives it one, PostgreSQL takes it as text, also a number: that
 //   is refused, and CAST(? AS TEXT) or CAST(? AS BIGINT) says what it is.
 // - Every number is a whole one. sum() is made one again, as PostgreSQL gives another kind, which divides with a fraction.
-// - x COLLATE NOCASE becomes lower(x), on both sides of a comparison: the index is on lower(x).
+// - x COLLATE NOCASE becomes lower(x), on both sides of a comparison: the index is on lower(x). In a CASE it is refused, as SQLite takes
+//   it for the value of the CASE, too.
 // - json_each(?), a list bound as one JSON text, gives its values as text.
 // - LIKE has no sign that takes the meaning from % and _ unless ESCAPE names one, as in SQLite.
 // - What is only there for SQLite's speed goes: INDEXED BY, NOT INDEXED, CROSS JOIN with a condition.
@@ -135,6 +136,7 @@ class Statement {
         this.parts.forEach((_, i) => this.cast(i));
         this.parts.forEach((_, i) => this.value(i));
         this.parts.forEach((_, i) => { this.like(i); this.noCase(i); });
+        for (const and of this.bounds) this.lowerBound(and);
         return { text: this.tokens.map((t) => t.out).join(''), params, lists: this.lists };
     }
 
@@ -178,7 +180,7 @@ class Statement {
             if (t.text === '||' && [this.up(this.start(i - 1) - 1), next, this.up(this.end(i + 1) + 1)].some((sign) => RECKONS.has(sign))) this.refuse('|| beside + - * / %: put it in brackets');
             return;
         }
-        if (t.kind === 'number' && t.text.includes('.')) this.refuse(`${t.text}, not a whole number`);
+        if (t.kind === 'number' && (before === '.' || t.text.includes('.'))) this.refuse(`${before === '.' ? '.' : ''}${t.text}, not a whole number`);
         if (t.kind !== 'word' || this.gone.has(i)) return;
         const ofTable = before === '.' || next === '.';
         if (OWN_NAMES.test(t.text) && !this.names.has(t.text)) this.refuse(t.text);
@@ -408,8 +410,20 @@ class Statement {
         if (this.up(right[1] + 1) !== 'ESCAPE') this.parts[right[1]]!.out += " ESCAPE ''";
     }
 
+    /** Behind BETWEEN and before its AND, PostgreSQL takes COLLATE only in brackets. */
+    private lowerBound(and: number): void {
+        let from = and - 1;
+        while (this.up(from) !== 'BETWEEN') from = (this.pair.get(from) ?? from) - 1;
+        if (this.parts.slice(from + 1, and).some((t) => t.out.includes('COLLATE "C"'))) this.wrap(from + 1, '(', and - 1, ')');
+    }
+
     private noCase(i: number): void {
         if (this.up(i) !== 'NOCASE' || this.up(i - 1) !== 'COLLATE') return;
+        // SQLite takes it for what the CASE gives, too
+        for (let at = i - 1; at >= 0 && this.up(at) !== 'SELECT'; at--) {
+            if ((this.pair.get(at) ?? at) < at) at = this.close(at);
+            else if (this.up(at) === 'CASE') this.refuse('COLLATE NOCASE in a CASE');
+        }
         const own = this.before(i - 1), before = this.up(own[0] - 1), after = this.up(i + 1), sides = [own];
         if (COMPARES.has(before)) sides.push(this.before(own[0] - 1));
         else if (COMPARES.has(after)) sides.push(this.after(i + 2));
@@ -417,8 +431,12 @@ class Statement {
             const list = after === 'IN' ? i + 2 : i + 3;
             if (this.up(list) !== '(' || this.up(list + 1) === 'SELECT') this.refuse('COLLATE NOCASE beside a query');
             sides.push(...this.args(list));
-        } else if (this.clause(i) !== 'BY' || !['', ',', ')', 'ASC', 'DESC', 'NULLS', 'LIMIT'].includes(after)) this.refuse('COLLATE NOCASE here');
-        else if (own[0] === own[1]) this.sameName(own[0]);
+        } else if (this.clause(i) !== 'BY' || !['BY', ','].includes(before) || !['', ',', ')', 'ASC', 'DESC', 'NULLS', 'LIMIT'].includes(after)) this.refuse('COLLATE NOCASE here');
+        else {
+            let [from, to] = own;
+            while (this.up(from) === '(' && this.close(from) === to) { from++; to--; }
+            if (from === to) this.sameName(from);
+        }
         this.drop(i - 1, i);
         for (const [from, to] of sides) {
             if (this.lowered.has(from)) continue;

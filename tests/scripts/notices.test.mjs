@@ -53,8 +53,11 @@ const missing = (notices, packages) => packages.flatMap(({ name, version, licenc
 const NOTICES = read('NOTICES.md');
 const LOCK = JSON.parse(read('server/package-lock.json'));
 
+/** An optional part of pg that the build leaves out of node/postgres.mjs (node-folder.sh checks it). */
+const LEFT_OUT = 'pg-cloudflare';
+
 test('every npm package in the bundle has an entry with its version, licence and copyright', () => {
-    const packages = bundled(LOCK);
+    const packages = bundled(LOCK).filter((p) => p.name !== LEFT_OUT);
     for (const name of Object.keys(LOCK.packages[''].dependencies)) assert.ok(packages.some((p) => p.name === name), name);
     assert.deepEqual(missing(NOTICES, packages), []);
 });
