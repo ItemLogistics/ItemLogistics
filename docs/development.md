@@ -51,7 +51,7 @@ The bundle is the file that ships. This builds it and runs it in place of the so
 
 ```bash
 cd server
-npm run build            # dist/server.mjs and dist/update.mjs, the updater
+npm run build            # dist/server.mjs, dist/update.mjs, the updater, and dist/postgres.mjs, for PostgreSQL
 ITEMLOGISTICS_DATA="$HOME/.local/share/itemlogistics-dev" ITEMLOGISTICS_ENVIRONMENT=Development \
   node --disable-sigusr1 --use-system-ca --openssl-legacy-provider dist/server.mjs start
 ```
@@ -121,6 +121,7 @@ In `server/`:
 npm run typecheck        # the server, then the browser scripts page by page; one page: node browser/typecheck.mjs frame
 npm test                 # the sources; a file alone: node --test test/texts.test.ts
 npm run build && npm run smoke    # the bundle
+../tests/postgres/run.sh npm run test:postgres    # on PostgreSQL, which run.sh starts: the one of this computer, or the image postgres:17-alpine
 ```
 
 In the repository's top folder. The tests of the browser scripts, the package and the contract harness need no packages from
@@ -186,10 +187,10 @@ The container tests of installing and updating are not in CI. Run them by hand b
 
 ## CI and the merge rule
 
-Forgejo runs `.forgejo/workflows/`. `ci.yml` checks and tests the server, runs the tests of the scripts, builds the package and
-checks its routes. `e2e.yml` runs two jobs on every push: "Browser tests" and "Contract and shared database". A pull request is
-merged only when CI and both e2e jobs are green. Each green commit on `master` is installed on the project's test server; CI
-deletes all its packages but the newest 10 and those under two days old (`.forgejo/scripts/prune-packages.mjs`).
+Forgejo runs `.forgejo/workflows/`. `ci.yml` checks and tests the server, also on PostgreSQL, runs the tests of the
+scripts, builds the package and checks its routes. `e2e.yml` runs two jobs on every push: "Browser tests" and "Contract and
+shared database". A pull request is merged only when CI and both e2e jobs are green. Each green commit on `master` is installed on the project's test
+server; CI deletes all its packages but the newest 10 and those under two days old (`.forgejo/scripts/prune-packages.mjs`).
 
 **Releases.** A signed tag starts `release.yml`, which tests, builds the package and attaches it to a draft release. The
 maintainer signs it offline and publishes it ([update-signing.md](update-signing.md)).

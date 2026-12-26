@@ -63,6 +63,7 @@ const CALLS: Readonly<Record<string, readonly string[] | string>> = {
     'hosting/ready.ts': 'systemd-notify, a program of the system on this computer',
     'lib/local-address.ts': 'asks the system for its route only: a UDP socket that sends nothing',
     'pages/offline.ts': 'the browser asks this server',
+    'postgres/worker.ts': 'the database of this server, on the computer the operator names in its environment',
     'update/cert-switch.ts': 'this server, on this computer',
     'update/service.ts': 'this server, on this computer, and the system\'s own programs',
 };
