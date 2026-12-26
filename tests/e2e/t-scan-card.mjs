@@ -87,8 +87,18 @@ ok(await seen('item-image-container') !== '' && await p.getAttribute('#item-imag
 const details = async () => { await p.evaluate(() => showMetadataInfo()); await p.locator('#metadataInfoModal.show').waitFor(); return text('#metadataInfoModal .il-kv'); };
 const inner = () => p.evaluate(() => ['metadata-info-image', 'metadata-info-placeholder'].map(id => document.getElementById(id).getAttribute(id.endsWith('image') ? 'src' : 'class')).join());
 ok(await details() === 'Brand Acme <b> Category Not available Description Strong' && (await inner()).startsWith('/favicon.svg?x'), 'its details, and what is not known', await text('#metadataInfoModal .il-kv'));
+const pictured = () => p.evaluate(() => ['metadata-info-image', 'metadata-info-placeholder'].filter(id => document.getElementById(id).checkVisibility()).join());
+ok(await until(async () => await pictured() === 'metadata-info-image'), 'the picture stands in the place of the icon', await pictured());
 await p.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('metadataInfoModal')).hide()); await p.locator('#metadataInfoModal').waitFor({ state: 'hidden' });
+await p.unroute('**/api/inventory/status/*');
+// A picture that cannot be loaded, and one that comes when the next product is there already
+const closed = async () => { await p.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('metadataInfoModal')).hide()); await p.locator('#metadataInfoModal').waitFor({ state: 'hidden' }); };
+await p.route('**/none.png', r => r.fulfill({ status: 404 })); await product({ metadataImageUrl: '/none.png' }); await look('VT-10'); const missing = p.waitForResponse('**/none.png'); await details(); await missing;
+ok(await until(async () => await pictured() === 'metadata-info-placeholder'), 'one that cannot be loaded: the icon', await pictured()); await closed(); await p.unroute('**/api/inventory/status/*');
+let send; const held = new Promise(done => { send = done; }); await p.route('**/slow.svg', async r => { await held; await r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' }).catch(() => {}); });
+await product({ metadataImageUrl: '/slow.svg' }); await look('VT-10'); await details(); ok(await pictured() === 'metadata-info-placeholder', 'the icon until the picture is there', await pictured()); await closed();
 await p.unroute('**/api/inventory/status/*'); await look('VT-10'); ok(await seen('item-image-container') === '', 'without a picture there is none');
+await details(); send(); await p.evaluate(async () => { const one = new Image(); one.src = '/favicon.svg?after'; await one.decode(); }); ok(await pictured() === 'metadata-info-placeholder', 'the late picture of the product before is not shown', await pictured()); await closed();
 await details(); ok(await p.locator('#metadata-info-image').isHidden() && await p.locator('#metadata-info-placeholder').isVisible(), 'the details have the icon in its place');
 await p.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('metadataInfoModal')).hide()); await p.locator('#metadataInfoModal').waitFor({ state: 'hidden' });
 

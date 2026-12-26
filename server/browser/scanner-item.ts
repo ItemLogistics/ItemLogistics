@@ -134,9 +134,13 @@ window.showMetadataInfo = () => {
     const item = modalEl.classList.contains('show') ? currentItem : _currentItemData;
     if (!item || !window.modules?.lookup) return;
     const picture = scanPart('metadata-info-image') as HTMLImageElement, icon = scanPart('metadata-info-placeholder');
-    if (item.metadataImageUrl) picture.src = item.metadataImageUrl;
-    picture.style.display = item.metadataImageUrl ? 'block' : 'none';
-    icon.style.display = item.metadataImageUrl ? 'none' : 'block';
+    // The icon until the picture is there, and when it cannot be loaded. Without an address nothing is loaded any more: a picture
+    // that comes late belongs to the product before
+    const loaded = (is: boolean) => { picture.hidden = !is; icon.hidden = is; };
+    loaded(false);
+    picture.onload = () => loaded(true);
+    picture.onerror = () => loaded(false);
+    if (item.metadataImageUrl) picture.src = item.metadataImageUrl; else picture.removeAttribute('src');
     const facts = { brand: item.metadataBrand, category: item.metadataCategory, description: item.metadataDescription };
     for (const [name, fact] of Object.entries(facts)) scanPart(`metadata-info-${name}`).textContent = fact || t('Not available');
     bootstrap.Modal.getOrCreateInstance(scanPart('metadataInfoModal')).show();
