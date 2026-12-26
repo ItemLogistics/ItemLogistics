@@ -1,5 +1,5 @@
 {
-  "name": "inventory-store-e2e",
+  "name": "itemlogistics-e2e",
   "private": true,
   "type": "module",
   "description": "Browser tests against a running ItemLogistics, see README.md",

@@ -89,9 +89,8 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
 5. Size and sha256 computed on the root-only staging copy that will be unpacked (4.4), never on the stick.
 6. After unpacking (`checkTree` in `server/src/update/staging.ts`): every file `install.sh` needs is there
    (`REQUIRED_FILES`), `node/node` is executable, `app/VERSION` == `manifest.version`, `app/COMMIT` == `manifest.commit`.
-   Updaters up to `26.1222.0735-il` also refuse a package without an executable `InventoryStore.App`. For them the start
-   script of that name (`linux/start/`) stays in the package until `.forgejo/min-from-version` is at least the first
-   release without that check. `fetch` in `deployer.sh` checks only `COMMIT`, `node/node` and `node/server.mjs`.
+   An installed updater goes by its own list, so a file on the list of a release may leave the package only when
+   `.forgejo/min-from-version` is past that release (`tests/fixtures/old-updaters.json` holds the lists). `fetch` in `deployer.sh` checks only `COMMIT`, `node/node` and `node/server.mjs`.
 
 ### 3.3 Versions and downgrade rule
 - One version source, `.forgejo/scripts/release-version.sh`: the UTC committer time of the commit,
@@ -281,12 +280,15 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
   the P1 layout count (an older install has no updater to take a bundle). The value must not be newer than the commit
   that is packed (`release-manifest.mjs` refuses that). P2 leaves it as it is: a P2 install can `verify` a bundle but
   not install it. **The first P3 release raised it** to its own version, `26.1218.0849-il` (2026-12-18), so only updaters
-  with `apply` and `resume` count; P1/P2 sites run that release's `install.sh`.
+  with `apply` and `resume` count; P1/P2 sites run that release's `install.sh`. **#344 raised it to `26.1223.0728-il`**, the
+  first release whose updater does not ask for the program of the .NET app: a package has no file of that name any more. A
+  server with an older release first installs `26.1223.2006-il`; its updater refuses anything newer and names the oldest
+  release that will do ([updating.md](updating.md#from-v2612220735-il-or-an-older-release)).
 - Release checklist (release PR template):
   - Can N-1 run on N's database? Test: apply N, `rollback` without data restore, health green.
   - Does N lack a step that only some releases before it had (such as the takeover of old sign-in cookies, which went
-    with .NET)? Then `minFromVersion` = the release that brought it, or the notes say what a skipping site loses (here:
-    who updates directly from `26.1218.0849-il` signs in once more on every device).
+    with .NET)? Then `minFromVersion` = the release that brought it, or the notes say what a skipping site loses (then:
+    who updated directly from `26.1218.0849-il` signed in once more on every device).
   - Does N change units (#65 step 13) or the data folder beyond the DB?
     Then the update test covers the unit refresh and the rollback restores both.
   - Does N raise the OS floor (glibc)? The updater refuses before stopping anything (step 2).

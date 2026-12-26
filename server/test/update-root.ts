@@ -25,14 +25,13 @@ export const commitOf = (version: string): string => createHash('sha1').update(v
 /** The files of a release (app/ without the prefix): path -> [content, mode]. */
 export function releaseFiles(version: string, commit = commitOf(version)): Record<string, [string, number]> {
     return {
-        'InventoryStore.App': [`#!/bin/sh\necho ${version}\n`, 0o755],
         COMMIT: [`${commit}\n`, 0o644],
         VERSION: [`${version}\n`, 0o644],
-        'node/node': ['#!/bin/sh\n', 0o755],
+        'node/node': [`#!/bin/sh\necho ${version}\n`, 0o755],
         'node/server.mjs': ['// server\n', 0o644],
         'node/update.mjs': ['// updater\n', 0o644],
         'system/install.sh': ['#!/bin/sh\n', 0o755],
-        'system/itemlogistics.service': [`[Service]\n# unit of ${version}\nExecStart=/opt/itemlogistics/current/InventoryStore.App\n`, 0o644],
+        'system/itemlogistics.service': [`[Service]\n# unit of ${version}\nExecStart=/opt/itemlogistics/current/node/node /opt/itemlogistics/current/node/server.mjs start\n`, 0o644],
         'system/itemlogistics-update-resume.service': [`[Service]\n# resume unit of ${version}\n`, 0o644],
         'system/lan-check.mjs': ['// lan\n', 0o644],
         'system/itemlogistics-update': ['#!/bin/sh\n# update wrapper\n', 0o755],
@@ -227,7 +226,7 @@ export function fakeService(l: Layout, port: number): FakeService {
                     fake.onStart?.(current);
                     rmSync(join(l.proc, '4242'), { recursive: true, force: true });
                     mkdirSync(join(l.proc, '4242'));
-                    symlinkSync(join(l.release(current), 'InventoryStore.App'), join(l.proc, '4242', 'exe'));
+                    symlinkSync(join(l.release(current), 'node/node'), join(l.proc, '4242', 'exe'));
                     return ok();
                 }
                 case 'show': {

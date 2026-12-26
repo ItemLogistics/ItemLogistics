@@ -88,12 +88,10 @@ function deploy(files, { published = PACKAGE, code, without = [], running, healt
 
 const NODE_ONLY = { COMMIT: [`${SHA}\n`, 0o644], 'node/node': ['#!/bin/sh\n', 0o755], 'node/server.mjs': ['', 0o644] };
 
-test('a release with node/node and node/server.mjs is installed, with or without InventoryStore.App', () => {
-    for (const files of [NODE_ONLY, { ...NODE_ONLY, 'InventoryStore.App': ['#!/bin/sh\n', 0o755] }]) {
-        const run = deploy(files);
-        assert.equal(run.status, 0, run.output);
-        assert.deepEqual([run.installed, run.current, run.restarted], [true, `releases/${SHA}`, true], run.output);
-    }
+test('a release with node/node and node/server.mjs is installed', () => {
+    const run = deploy(NODE_ONLY);
+    assert.equal(run.status, 0, run.output);
+    assert.deepEqual([run.installed, run.current, run.restarted], [true, `releases/${SHA}`, true], run.output);
 });
 
 test('a package of another commit, or without a runnable Node server, is refused and nothing restarts', () => {
@@ -122,7 +120,7 @@ test('the release comes from the package CI publishes and prunes; no other name 
     assert.equal(run.status, 0, run.output);
     assert.deepEqual([run.current, run.downloads], [`releases/${SHA}`, DOWNLOADS], run.output);
     for (const [options, downloads] of [
-        [{ published: 'inventory-store-plus' }, [DOWNLOADS[0]]],
+        [{ published: 'another-name' }, [DOWNLOADS[0]]],
         [{ code: '500' }, [DOWNLOADS[0]]],
         [{ without: [DOWNLOADS[1]] }, DOWNLOADS],
     ]) {

@@ -3,11 +3,11 @@
 # run.sh starts the container and runs one, for power-cut with a restart between the parts (power-cut-a, power-cut-b).
 set -u
 . /root/ctest/lib.sh
-# In their own files: the scenarios with the release before (n1-update, n1-keep-data) and the notification queue.
+# In their own files: what the scenarios with the release before share, and the notification queue.
 . /root/ctest/n1.sh
 . /root/ctest/notify.sh
 . /root/ctest/notify-airgap.sh
-# The simple APIs of #65 step 7 over updates and rollbacks, and their lookups without internet, in their own files.
+# The simple APIs of #65 step 7 for front-switch, and their lookups without internet, in their own files.
 . /root/ctest/simple-apis.sh
 . /root/ctest/lookups-airgap.sh
 # The pages of #65 step 8 over updates and rollbacks, without internet, and the reset page with each kind of host name.
@@ -387,8 +387,9 @@ s_move_old() {
   unpack_v1
   useradd --system --user-group --home-dir /var/lib/inventorystore --no-create-home --shell /usr/sbin/nologin inventorystore
   mkdir -p /opt/inventorystore && cp -a /root/v1/app/. /opt/inventorystore/
-  # With the names of settings that today's program reads
-  sed 's/INVENTORYSTORE_DATA=/ITEMLOGISTICS_DATA=/; s/COZART_LOG_DIR=/ITEMLOGISTICS_LOG_DIR=/' /root/ctest/inventorystore.service >/etc/systemd/system/inventorystore.service
+  # With the command and the names of settings of today's program
+  sed 's|^ExecStart=.*|ExecStart=/opt/inventorystore/node/node --disable-sigusr1 --use-system-ca --openssl-legacy-provider /opt/inventorystore/node/server.mjs start|
+    s/INVENTORYSTORE_DATA=/ITEMLOGISTICS_DATA=/; s/COZART_LOG_DIR=/ITEMLOGISTICS_LOG_DIR=/' /root/ctest/inventorystore.service >/etc/systemd/system/inventorystore.service
   mkdir -p /etc/systemd/system/inventorystore.service.d
   printf '[Service]\nEnvironment=CTEST_OLD_DROPIN=1\n' >/etc/systemd/system/inventorystore.service.d/ctest.conf
   check "the old install starts" sh -c 'systemctl daemon-reload && systemctl enable --now inventorystore'
@@ -469,14 +470,9 @@ case ${1:-} in
   shut-5050) shut_5050; exit ;;
   move-old) s_move_old ;;
   sessions-carry) s_sessions_carry ;;
-  n1-update) s_n1_update ;;
-  n1-keep-data) s_n1_keep_data ;;
-  n1-notify-update) s_n1_notify_update ;;
-  n1-notify-keep-data) s_n1_notify_keep_data ;;
   notify-rollback) s_notify_rollback ;;
   notify-power-cut) s_notify_power_cut ;;
   notify-airgap) s_notify_airgap ;;
-  n1-simple-apis) s_n1_simple_apis ;;
   lookups-airgap) s_lookups_airgap ;;
   lookups-dns-hang) s_lookups_dns_hang ;;
   lookups-airgap-named) s_lookups_airgap_named ;;

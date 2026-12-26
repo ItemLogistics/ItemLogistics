@@ -3,7 +3,7 @@
 # post, admin_in, api_ready, api, setting, apply_v2).
 # N makes a category, a consumable at a new place with tags, two reusable items, a kit and one more item, edits one,
 # converts one and deletes one, and imports three from a CSV file. N-1 must be able to do all that with them: open, edit, lend, take back, convert, delete,
-# and show one on the public page, with the page handlers of .NET or, once N-1 has step 10i, the routes of Node.
+# and show one on the public page. Every release that may be N-1 has the same routes for it.
 # shellcheck shell=sh
 
 item() { sql "SELECT $2 FROM InventoryItems WHERE Name = '$1';"; }
@@ -27,9 +27,7 @@ sent() {
   r=$(api "$1" "$2")
   [ "$r" = 200 ] || { echo "$1: $r $(head -c 200 /tmp/api.out)"; return 1; }
 }
-# Whether the release that runs changes items with Node (step 10i): a missing route answers 404 or 405, not a refusal
-node_items() { [ "$(api /api/inventory/edit '{}')" = 400 ]; }
-# page_post <path> <name=value>...: a page handler of .NET must answer {"success":true}
+# page_post <path> <name=value>...: a form of a page must be answered with {"success":true}
 page_post() {
   p=$1
   shift
@@ -39,22 +37,15 @@ page_post() {
 }
 # edit <id> <name> <opening quantity> <quantity> <place> <tags>
 edit() {
-  if node_items; then
-    sent /api/inventory/edit "{\"id\":$1,\"name\":\"$2\",\"openingQuantity\":$3,\"quantity\":$4,\"minimumQuantity\":1,\"location\":\"$5\",\"tags\":\"$6\"}"
-  else
-    page_post '/Inventory?handler=EditItem' "id=$1" "name=$2" "openingQuantity=$3" "quantity=$4" minimumQuantity=1 "location=$5" "tags=$6"
-  fi
+  sent /api/inventory/edit "{\"id\":$1,\"name\":\"$2\",\"openingQuantity\":$3,\"quantity\":$4,\"minimumQuantity\":1,\"location\":\"$5\",\"tags\":\"$6\"}"
 }
-convert() { if node_items; then sent /api/inventory/convert "{\"id\":$1}"; else page_post '/Inventory?handler=ConvertItemType' "id=$1"; fi; }
-delete() {
-  if node_items; then sent /api/inventory/delete "{\"id\":$1}"; return; fi
-  get admin /Inventory >/dev/null
-  r=$(post admin '/Inventory?handler=Delete' "id=$1")
-  [ "$r" = "302 $URL/Inventory" ] || { echo "Delete: $r"; return 1; }
-}
+convert() { sent /api/inventory/convert "{\"id\":$1}"; }
+delete() { sent /api/inventory/delete "{\"id\":$1}"; }
+# opens <id>: the item window, which has the form for editing, gets this item under its name
 opens() {
-  r=$(get admin "/Inventory?handler=EditItemData&id=$1")
-  [ "$r" = 200 ] && grep -q '"success":true' /tmp/page.html || { echo "EditItemData: $r $(head -c 200 /tmp/page.html)"; return 1; }
+  r=$(get admin "/api/inventory/item/$1")
+  [ "$r" = 200 ] && grep -qF "\"id\":$1,\"name\":\"$(sql "SELECT Name FROM InventoryItems WHERE Id = $1;")\"" /tmp/page.html \
+    || { echo "item $1: $r $(head -c 200 /tmp/page.html)"; return 1; }
 }
 create() { sent /api/inventory/create "$1"; }
 # import_csv <row>...: a CSV file with these rows, all of which must be imported

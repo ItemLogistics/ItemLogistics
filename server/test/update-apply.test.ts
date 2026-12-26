@@ -326,18 +326,19 @@ test('a previous release without the program its own unit starts is refused befo
     assert.equal(await t.run('apply', good.path), 0, t.err.join('\n'));
     t.fake.calls.length = 0;
     t.out.length = 0;
-    const old = t.l.release(OLD);
-    rmSync(join(old, 'InventoryStore.App'));
+    // As a release with .NET, whose unit starts a program that no list of files names
+    const old = t.l.release(OLD), written = join(old, 'system/itemlogistics.service');
+    writeFileSync(written, '[Service]\nExecStart=/opt/itemlogistics/current/Old.Program\n');
     await t.run('status');
-    assert.match(t.out.join('\n'), /previous:  27\.0101\.1200-il \(.*; not possible: releases\/27\.0101\.1200-il lacks InventoryStore\.App\)/);
+    assert.match(t.out.join('\n'), /previous:  27\.0101\.1200-il \(.*; not possible: releases\/27\.0101\.1200-il lacks Old\.Program\)/);
     assert.equal(await t.run('rollback', '--yes'), 1);
-    assert.match(t.err.join('\n'), /cannot go back to 27\.0101\.1200-il with .*: releases\/27\.0101\.1200-il lacks InventoryStore\.App/);
+    assert.match(t.err.join('\n'), /cannot go back to 27\.0101\.1200-il with .*: releases\/27\.0101\.1200-il lacks Old\.Program/);
     assert.deepEqual(t.fake.calls.filter((c) => /^(stop|start)/.test(c)), [], 'nothing was stopped');
     assert.equal(readlinkSync(t.l.current), `releases/${NEW}`);
     assert.equal(readdirSync(t.l.backups).length, 1, 'no further backup set');
 
-    // A release whose unit starts Node does not need the old name, but the files its unit names.
-    const unit = (script: string) => writeFileSync(join(old, 'system/itemlogistics.service'),
+    // A release whose unit starts Node needs the files its unit names.
+    const unit = (script: string) => writeFileSync(written,
         `[Service]\nExecStart=/opt/itemlogistics/current/node/node --some-flag /opt/itemlogistics/current/${script} start\n`);
     unit('node/server.mjs');
     assert.equal(await releaseProblem(t.l, OLD), null);

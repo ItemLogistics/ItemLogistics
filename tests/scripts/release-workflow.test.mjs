@@ -40,7 +40,7 @@ test('release.yml runs on a pushed release tag only, never for a branch, a pull 
     assert.equal(workflow.match(/publish-release\.mjs/g).length, 1);
     assert.match(workflow, /"\$name" "\$name\.sha256" "\$name\.manifest\.json"$/m);
     assert.doesNotMatch(workflow, /secrets\./, 'the automatic token is enough for a release');
-    assert.doesNotMatch(workflow, /\.exe|windows|inventory-store-plus/i);
+    assert.doesNotMatch(workflow, /\.exe|windows/i);
     assert.doesNotMatch(workflow, /TEST_UPDATE_KEYS/, 'a release is never a test build');
     // Normal CI builds may carry test keys and no real key yet: the key check is for releases only.
     assert.doesNotMatch(read('.forgejo/workflows/ci.yml'), /check-trusted-keys/);

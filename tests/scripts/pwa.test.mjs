@@ -50,19 +50,20 @@ test('the cache is named after the version, and holds only the offline page', as
     const { stored, run, scope } = worker('26.1215.1000-abc');
     await run('install');
 
-    assert.deepEqual(Object.keys(stored), ['inventory-store-26.1215.1000-abc']);
-    assert.deepEqual(Object.keys(stored['inventory-store-26.1215.1000-abc']), ['/Offline']);
-    assert.equal(stored['inventory-store-26.1215.1000-abc']['/Offline'].mode, 'reload');   // never from the browser's cache
+    assert.deepEqual(Object.keys(stored), ['itemlogistics-26.1215.1000-abc']);
+    assert.deepEqual(Object.keys(stored['itemlogistics-26.1215.1000-abc']), ['/Offline']);
+    assert.equal(stored['itemlogistics-26.1215.1000-abc']['/Offline'].mode, 'reload');   // never from the browser's cache
     assert.equal(scope.skipped, true);
 });
 
 test('a new version deletes the caches of all older ones', async () => {
-    const stored = { 'inventory-store-static-v1': {}, 'inventory-store-1.0-old': { '/Offline': {} } };
+    // The second one as the releases before #344 named it: a browser that comes from there has it
+    const stored = { 'itemlogistics-1.0-old': { '/Offline': {} }, 'inventory-store-1.0-older': { '/Offline': {} } };
     const { run, scope } = worker('1.1-new', { stored });
     await run('install');
     await run('activate');
 
-    assert.deepEqual(Object.keys(stored), ['inventory-store-1.1-new']);
+    assert.deepEqual(Object.keys(stored), ['itemlogistics-1.1-new']);
     assert.equal(scope.claimed, true);
 });
 

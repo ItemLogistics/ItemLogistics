@@ -1,14 +1,15 @@
 // Tests for the Node part of the Linux package (#65 step 3d), without building it: node-folder.sh lays out the node/
-// folder, the layout package-linux.sh builds is the one the deployers check, and a package with the start script
-// (linux/start) has what the installed updaters ask for.
+// folder, the layout package-linux.sh builds is the one the deployers check, and a package has what the installed updaters ask for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compareVersions } from '../../server/src/update/rules.ts';
 import { REQUIRED_FILES } from '../../server/src/update/staging.ts';
+import { checkVersions } from '../../server/src/update/verify.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
@@ -20,7 +21,6 @@ test('the package layout is the one the deployers check', () => {
     assert.match(pack, /^cp linux\/system\/reset-admin-password\.sh "\$rel\/deploy\/"$/m, 'the test instance keeps the admin reset');
     const deployer = readFileSync(repo('.forgejo/deploy/deployer.sh'), 'utf8');
     assert.match(deployer, /\[ -x "\$tmp\/app\/node\/node" \] && \[ -f "\$tmp\/app\/node\/server\.mjs" \]/);
-    assert.doesNotMatch(deployer, /InventoryStore\.App/, 'the deployer does not ask for the program by name');
     assert.match(deployer, /HEALTH_URL:-http:\/\/127\.0\.0\.1:5050\/health\?node=1\}/);
 });
 
@@ -73,8 +73,7 @@ test('node-folder.sh takes the Node program of the pin and the package uses it',
 test('package-linux.sh takes everything but Node from the repository, and nothing of .NET', () => {
     const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
     assert.doesNotMatch(pack, /\bdotnet\b/);
-    for (const line of ['cp -R server/wwwroot "$rel/wwwroot"', 'cp NOTICES.md "$rel/NOTICES.md"',
-        'cp linux/start/InventoryStore.App "$rel/InventoryStore.App"', 'chmod 0755 "$rel/InventoryStore.App"'])
+    for (const line of ['cp -R server/wwwroot "$rel/wwwroot"', 'cp NOTICES.md "$rel/NOTICES.md"'])
         assert.ok(pack.split('\n').includes(line), line);
     // A file of a release with .NET that came along would be refused
     assert.match(pack, /find \. \\\( .*-name '\*\.dll' -o -name 'appsettings\*'/);
@@ -144,7 +143,7 @@ test('package-linux.sh puts the browser scripts into wwwroot without their types
     }
 });
 
-// What the package scripts put into app/, with the start script under the program's name: the path and whether it can be run.
+// What the package scripts put into app/: the path and whether it can be run.
 function packageFiles() {
     const folder = readFileSync(repo('.forgejo/scripts/node-folder.sh'), 'utf8');
     const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
@@ -157,23 +156,25 @@ function packageFiles() {
     return new Map([
         ['node/node', true], ['node/server.mjs', false], ['node/update.mjs', false], ['VERSION', false], ['COMMIT', false],
         ...readdirSync(repo('linux/system')).map((name) => [`system/${name}`, false]),
-        ...readdirSync(repo('linux/start')).map((name) => [name, (statSync(repo(`linux/start/${name}`)).mode & 0o100) !== 0]),
     ]);
 }
 
-// tests/fixtures/old-updaters.json: what the updater of each release that asks for InventoryStore.App wants in a
-// package. The start script may leave the package only with the commit that raises .forgejo/min-from-version past them
-// (server/src/update/staging.ts). Without the file or without that release this fails; it never skips.
-test('a package with the start script has every file the installed updaters ask for', () => {
+// tests/fixtures/old-updaters.json: what the updater of a release wants in a package. An updater from
+// .forgejo/min-from-version on gets this package, so it has to hold every file of that list; an older one refuses it by
+// the version before it looks at a file. Without the file or without that release this fails; it never skips.
+test('a package has every file the installed updaters that may take it ask for', () => {
     const updaters = JSON.parse(readFileSync(repo('tests/fixtures/old-updaters.json'), 'utf8'));
     const oldest = readFileSync(repo('.forgejo/min-from-version'), 'utf8').trim();
     assert.ok(updaters.some((u) => u.release === oldest), `tests/fixtures/old-updaters.json has no entry for ${oldest}, the release of .forgejo/min-from-version`);
     const files = packageFiles();
     for (const { release, required, executable } of updaters) {
+        if (compareVersions(release, oldest) < 0) {
+            assert.throws(() => checkVersions({ version: '99.0101.0000-il', minFromVersion: oldest }, release), { message: new RegExp(`only from ${oldest} or newer`) }, release);
+            continue;
+        }
         assert.ok(required.includes('node/node') && executable.length > 0, release);
         assert.deepEqual(required.filter((file) => !files.has(file)), [], `the updater of ${release} refuses the package`);
         assert.deepEqual(executable.filter((file) => files.get(file) !== true), [], `${release}: not executable`);
     }
-    assert.ok(!REQUIRED_FILES.includes('InventoryStore.App'));
     assert.deepEqual(REQUIRED_FILES.filter((file) => !files.has(file)), [], 'the updater of this release');
 });

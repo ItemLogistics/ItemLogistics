@@ -111,11 +111,9 @@ export async function stagePackage(l: Layout, source: PackageSource, manifest: M
 }
 
 /**
- * The files install.sh needs in a release; node/node must be executable. Up to 26.1222.0735-il the list also held
- * InventoryStore.App, executable, and those updaters refuse a package without it. So the start script of that name
- * (linux/start/InventoryStore.App) stays in the product package until .forgejo/min-from-version is at least the first
- * release without the old list. Only the commit that raises that file may drop it. The old lists are kept in
- * tests/fixtures/old-updaters.json; a release tagged with the old list is added there by hand.
+ * The files install.sh needs in a release; node/node must be executable. An installed updater refuses a package that
+ * lacks a file of its own list, so a file leaves the package only with the commit that raises .forgejo/min-from-version
+ * past the last release that asks for it. The lists of older releases are kept in tests/fixtures/old-updaters.json.
  */
 export const REQUIRED_FILES = [
     'node/node', 'node/server.mjs', 'node/update.mjs', 'VERSION', 'COMMIT',

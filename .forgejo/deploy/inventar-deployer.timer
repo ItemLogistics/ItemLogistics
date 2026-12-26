@@ -1,5 +1,5 @@
 [Unit]
-Description=Look for a new Inventory Store Plus release every minute
+Description=Look for a new ItemLogistics release every minute
 
 [Timer]
 OnCalendar=minutely

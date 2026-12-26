@@ -1,5 +1,5 @@
 // t-pwab-update.mjs <port> <phase> <profile>: the service worker across updates, in one browser profile.
-//   old      the previous release: its service worker and its cache of scripts
+//   old      the previous release: its service worker and its cache
 //   v1, v2   this change with two versions: each update brings a new cache and deletes every older one
 import { launchPersistent } from './lib.mjs';
 const [port, phase, profile] = [+process.argv[2], process.argv[3], process.argv[4]];
@@ -29,13 +29,13 @@ await page.evaluate(() => navigator.serviceWorker.ready);
 for (const p of ['/Inventory', '/Clients', '/']) { await page.goto(p); await page.waitForLoadState('networkidle'); }
 let s = await state();
 if (phase === 'old') {
-  check(/\/sw\.js$/.test(s.active) && s.keys.includes('inventory-store-static-v1'), 'the previous release runs its own service worker with its cache of scripts', JSON.stringify(s));
+  check(/\/sw\.js\b/.test(s.active) && s.keys.length === 1, 'the previous release runs its own service worker with its cache', JSON.stringify(s));
 } else {
   // The page asks for /sw.js?v=<new version>: the browser installs it, and its activation deletes the rest.
   await page.waitForFunction(v => navigator.serviceWorker.controller?.scriptURL.endsWith(v), s.version, { timeout: 15000 }).catch(() => {});
   await page.waitForFunction(async () => (await caches.keys()).length === 1, null, { timeout: 15000 }).catch(() => {});
   s = await state();
-  const expected = 'inventory-store-' + decodeURIComponent(s.version.split('v=')[1]);
+  const expected = 'itemlogistics-' + decodeURIComponent(s.version.split('v=')[1]);
   check(s.controller && s.controller.endsWith(s.version) && JSON.stringify(s.keys) === JSON.stringify([expected]),
     'the new version controls the page, its cache is the only one left', JSON.stringify(s));
   const stored = await page.evaluate(async k => (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname), expected);

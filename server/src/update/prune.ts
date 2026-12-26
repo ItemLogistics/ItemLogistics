@@ -26,8 +26,8 @@ export function startedFiles(unit: string): string[] {
 }
 
 /**
- * Why a release on disk cannot be gone back to, or null when it can (its files are there, VERSION fits). The program
- * its own unit starts is asked for too: REQUIRED_FILES no longer holds InventoryStore.App, which older units start.
+ * Why a release on disk cannot be gone back to, or null when it can (its files are there, VERSION fits). The files
+ * its own unit starts are asked for too: a release that still had .NET starts a program that REQUIRED_FILES does not hold.
  */
 export async function releaseProblem(l: Layout, version: string): Promise<string | null> {
     const unit = await readSmall(join(l.release(version), 'system/itemlogistics.service')).catch(() => null);
