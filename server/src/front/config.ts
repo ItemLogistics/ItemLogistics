@@ -1,7 +1,7 @@
 // The settings of `server.mjs start` (#65 step 12, PR 12b-1): all of them come from the environment, with the names the
 // units, their drop-ins and the updater use (update/service.ts servicePort), read by the
-// rules of .NET's configuration. A wrong value, no data folder and a setting under its old name only (update/setting-names.ts)
-// end the start with 2 (ConfigError).
+// rules of .NET's configuration. A wrong value, no data folder, an entry of the trusted proxies that is no single address
+// and a setting under its old name only (update/setting-names.ts) end the start with 2 (ConfigError).
 import { readFileSync } from 'node:fs';
 import { isIPv4, isIPv6 } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -52,8 +52,7 @@ const firstInt = (...values: (string | undefined)[]): number | null =>
 
 /**
  * A single address as IPAddress.TryParse reads it, or null: IPv6 also in brackets and with a port, IPv4 also with fewer
- * than four numbers and with octal and hexadecimal ones. An entry .NET took must not be left out: a list without any
- * entry trusts every sender.
+ * than four numbers and with octal and hexadecimal ones.
  */
 export function singleAddress(text: string): string | null {
     const bracketed = text.match(/^\[([^\]]+)\](?::(?:\d*|0x[0-9a-f]+))?$/i);
@@ -68,6 +67,20 @@ export function singleAddress(text: string): string | null {
     if (numbers.some((n) => n > 255) || last >= 256 ** (4 - numbers.length)) return null;
     const value = numbers.reduce((sum, n, i) => sum + n * 256 ** (3 - i), last);
     return [24, 16, 8, 0].map((bits) => Math.floor(value / 2 ** bits) % 256).join('.');
+}
+
+/**
+ * The senders whose forwarded headers count; none set: every sender. An entry that is no single address, such as a range or
+ * the name of a computer, is refused.
+ */
+function trustedProxies(env: Env): string[] {
+    const own = env['ITEMLOGISTICS_PROXY_TRUSTED_PROXIES'];
+    const [name, value] = own === undefined ? ['Proxy__TrustedProxies', section(env, 'Proxy__TrustedProxies') ?? ''] : ['ITEMLOGISTICS_PROXY_TRUSTED_PROXIES', own];
+    const entries = value.split(/[,; ]/).map((entry) => entry.trim()).filter((entry) => entry !== '');
+    const refused = entries.filter((entry) => singleAddress(entry) === null);
+    if (refused.length > 0)
+        throw new ConfigError(`${name} must be single addresses with commas between them, no ranges and no names, not ${refused.map((entry) => `'${entry}'`).join(', ')}`);
+    return entries.map((entry) => singleAddress(entry)!);
 }
 
 /** What a file of the package beside the server's folder says, or "" (a development tree has none). */
@@ -108,8 +121,7 @@ export function frontConfig(env: Env, serverFolder: string, parent = `/proc/${pr
         // A port of its own means a proxy is in front; the switch alone keeps the usual port
         enabled: port !== null || firstBool(env['ITEMLOGISTICS_PROXY_ENABLED'], section(env, 'Proxy__Enabled')) === true,
         redirectToTls: firstBool(env['ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS'], section(env, 'Proxy__RedirectToTls')) === true,
-        trusted: (env['ITEMLOGISTICS_PROXY_TRUSTED_PROXIES'] ?? section(env, 'Proxy__TrustedProxies') ?? '').split(/[,; ]/)
-            .map((entry) => singleAddress(entry.trim())).filter((entry) => entry !== null),
+        trusted: trustedProxies(env),
     };
     return {
         dataDir, development, proxy,

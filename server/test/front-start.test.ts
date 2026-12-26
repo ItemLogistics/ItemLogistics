@@ -162,7 +162,7 @@ test('a start removes the log files under their old name once they are old', asy
 
 test('a wrong setting or folder of translations ends it with 2 before the database is touched', async (t) => {
     const data = join(tempFolder(t), 'data');
-    for (const env of [{ ITEMLOGISTICS_PROXY_PORT: '70000' }, { ITEMLOGISTICS_NODE_TEXTS: join(data, 'none') }] as Record<string, string>[]) {
+    for (const env of [{ ITEMLOGISTICS_PROXY_PORT: '70000' }, { ITEMLOGISTICS_PROXY_TRUSTED_PROXIES: '10.0.0.0/8' }, { ITEMLOGISTICS_NODE_TEXTS: join(data, 'none') }] as Record<string, string>[]) {
         const running = run(t, { ITEMLOGISTICS_DATA: data, ...env }, MAIN);
         assert.deepEqual(await exitWithin(running, START_MS), { code: 2, signal: null });
         assert.equal(errors(running).length, 1, running.stdout());

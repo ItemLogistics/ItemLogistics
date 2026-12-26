@@ -161,10 +161,10 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   `X-Forwarded-Proto`, and it decides whether the sign-in cookies are `Secure`. While `Proxy__TrustedProxies` is empty,
   the app takes `X-Forwarded-*` from whoever reaches its port, so a client that goes around the proxy can set the
   scheme, host and address the app sees for its own requests. Block the port in the firewall for every address but the
-  proxy's, and set the proxy's address there, as this server sees it: single addresses separated by commas. A range such
-  as `10.0.0.0/24` is not understood and is left out without a message, and with no valid entry every sender counts
-  again. A request from an address not on the list is taken as it arrives (plain HTTP), so check afterwards that signing
-  in through the proxy works and that the browser marks `inv_session` as Secure.
+  proxy's, and set the proxy's address there, as this server sees it: single addresses separated by commas. With a range
+  such as `10.0.0.0/24` or a name in the list the app does not start, and the journal names the entry. A request
+  from an address not on the list is taken as it arrives (plain HTTP), so check afterwards that signing in through the
+  proxy works and that the browser marks `inv_session` as Secure.
 
 **Pages over updates and rollbacks** (#65 step 8; `n1-pages` and `n1-pages-setup` of docs/linux-tests.md checked it with
 `v26.1218.0849-il` as the release before until #344, and check it with a newer one since: each page's answer per role after

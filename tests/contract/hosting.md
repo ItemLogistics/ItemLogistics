@@ -18,8 +18,8 @@ tests/contract/hosting.sh record                             # rewrites the reco
 ```
 
 The app runs once per start, each time on port 5051: `setup` (no account yet), `plain` (no proxy mode), `proxy-listed`
-(the sender is in the list of trusted proxies), `proxy-not-listed`, `proxy-list-of-rubbish` (no entry is an address),
-`proxy-no-list-redirect` (no list, redirect to TLS), `https-443` and `https-8443` (own certificate, port 80 open).
+(the sender is in the list of trusted proxies), `proxy-not-listed`, `proxy-no-list-redirect`
+(no list, redirect to TLS), `https-443` and `https-8443` (own certificate, port 80 open).
 `hosting-seed.mjs` adds the accounts and items of `lib/hosting-fixtures.mjs` to the base seed.
 Everything runs in a network of its own (`unshare`), where the ports are free; a CI container already is one.
 

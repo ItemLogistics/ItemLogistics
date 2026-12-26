@@ -310,7 +310,6 @@ export const startCases = files => ({
         ...group('limits', LIMITS), ...group('hosting', HOSTING), ...group('local', LOCAL), ...group('shell', SHELL), ...group('forwarded', FORWARDED.plain)],
     'proxy-listed': group('forwarded', FORWARDED.all),
     'proxy-not-listed': group('forwarded', FORWARDED.few),
-    'proxy-list-of-rubbish': group('forwarded', FORWARDED.few),
     'proxy-no-list-redirect': [...group('forwarded', FORWARDED.secure), ...group('redirects', REDIRECT)],
     'https-443': [...group('https', SSL.all), ...group('forwarded', FORWARDED.plain)],
     'https-8443': group('https', SSL.port),

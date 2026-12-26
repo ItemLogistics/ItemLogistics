@@ -18,11 +18,11 @@ Environment=Proxy__Port=8080
 Environment=Proxy__RedirectToTls=false
 
 # The reverse proxy's own address, as this server sees it, and only that
-# address (single addresses, comma separated). A range such as 10.0.0.0/24 or
-# a host name is left out without a message, and with no valid entry left the
-# list counts as unset. While unset, X-Forwarded-* is taken from whoever
-# reaches the port, so a client that goes around the proxy can set the scheme,
-# host and address the app sees, also the address the sign-in limit counts.
+# address (single addresses, comma separated). With a range such as
+# 10.0.0.0/24 or a host name the app does not start, and the journal names the
+# entry. While unset, X-Forwarded-* is taken from whoever reaches the port, so
+# a client that goes around the proxy can set the scheme, host and address the
+# app sees, also the address the sign-in limit counts.
 # Block the port in the firewall for every address but the proxy's, and set
 # this, so that limit sees each visitor's own address (docs/updating.md).
 #Environment=Proxy__TrustedProxies=10.0.0.5
