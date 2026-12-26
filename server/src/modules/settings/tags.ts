@@ -1,6 +1,6 @@
 // The tab "Tags" of the Settings page (#65 step 11; Pages/Settings/Index.cshtml before): the list, the windows that add and
 // rename a tag and give it to items, and their handlers. The rules are in stock/tags.ts and stock/item-fields.ts, the script
-// is wwwroot/js/settings-catalog.js.
+// is browser/settings-catalog.ts.
 import { all, int } from '../../db/sqlite.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { toLowerNet, trimNet } from '../../lib/dotnet-case.ts';

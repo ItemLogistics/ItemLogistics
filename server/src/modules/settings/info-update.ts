@@ -1,5 +1,5 @@
 // An update from files in the tab "App Info" of the Settings page (#103, docs/offline-updates.md, section 4.3), for an admin who may
-// install one: two sheets, the form and "Last update". The markup holds every step, all hidden: wwwroot/js/settings-update.js asks
+// install one: two sheets, the form and "Last update". The markup holds every step, all hidden: browser/settings-update.ts asks
 // GET /api/updates/status first and shows the one the update is at, so a page opened in the middle goes on there. Without the
 // script nothing of it is there.
 import { mayManageProtected } from '../../accounts/protected.ts';

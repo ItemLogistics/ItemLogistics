@@ -10,12 +10,12 @@ window.askUpdates = async function () {
     try {
         const answer = await fetch('/api/updates/status', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
         if (!answer.ok) return { code: answer.status };
-        const data = await answer.json();
-        return { code: 200, data, now: Date.parse(answer.headers.get('Date')) || Date.now() };
+        const data = await answer.json() as UpdaterStatus;
+        return { code: 200, data, now: Date.parse(answer.headers.get('Date')!) || Date.now() };
     } catch { return { code: 0 }; }
 };
 
-window.pauseUpdates = () => new Promise(resolve => { setTimeout(resolve, UPDATE_EVERY); });
+window.pauseUpdates = () => new Promise((resolve: (value: void) => void) => { setTimeout(resolve, UPDATE_EVERY); });
 
 window.updateAge = (last, now) => (last?.started ? now - Date.parse(last.started) : 0);
 // Whether the updater works at a request of this kind
@@ -41,14 +41,14 @@ window.waitForUpdates = async function ({ mine, step, stop, tooLong, most }) {
 // { status, text }: 0 without an answer
 window.postUpdates = async function (address, body, type) {
     try {
-        const answer = await fetch(address, { method: 'POST', ...body && { body, headers: { 'Content-Type': type } }, signal: AbortSignal.timeout(60000) });
+        const answer = await fetch(address, { method: 'POST', ...body && { body, headers: { 'Content-Type': type! } }, signal: AbortSignal.timeout(60000) });
         return { status: answer.status, text: await answer.text() };
     } catch { return { status: 0, text: '' }; }
 };
 
 // The sentence of an answer that is an error; null: it has none of ours, as one of a proxy
 window.errorOfUpdates = function (status, text) {
-    try { if (JSON.parse(text).error) return JSON.parse(text).error; } catch { /* no answer of ours */ }
+    try { if ((JSON.parse(text) as { error?: string }).error) return (JSON.parse(text) as { error: string }).error; } catch { /* no answer of ours */ }
     if (status === 400) return t('This page is out of date. Reload it and try again.');
     if (status === 403) return t('You do not have permission to do that.');
     return null;

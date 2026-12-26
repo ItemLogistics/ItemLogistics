@@ -14,13 +14,13 @@ import { byNameThenId, int32, pagedRows, stopWith } from '../../stock/items.ts';
 import { language } from '../../visitor.ts';
 import type { Request } from './types.ts';
 
-/** The window that puts items into a category, a location or gives them a tag (settings-catalog.js and settings-locations.js fill it). */
+/** The window that puts items into a category, a location or gives them a tag. settingsItemWindow in server/browser/settings-catalog.ts fills it. */
 export interface ItemWindow {
     readonly id: string;
     /** Of the ids inside it: mgr-cat, mgr-tag, mgr for a location */
     readonly prefix: string;
     readonly title: Html;
-    /** The list of the items that are in it, whose name differs between the scripts */
+    /** The id of the list of the items that are in it, of its own in each of the three windows */
     readonly list: string;
     /** Above the items that are in it */
     readonly inside: string;

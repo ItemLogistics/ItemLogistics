@@ -1,6 +1,6 @@
 // The tab "Categories" of the Settings page (#65 step 11; Pages/Settings/Index.cshtml before): the list, the windows that add
 // and edit a category and put items into it, and their handlers. The rules are in stock/categories.ts and
-// stock/item-fields.ts, the script is wwwroot/js/settings-catalog.js.
+// stock/item-fields.ts, the script is browser/settings-catalog.ts.
 import { all, type Db } from '../../db/sqlite.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { trimNet } from '../../lib/dotnet-case.ts';

@@ -109,7 +109,7 @@ function certificateForm(v: View, uploaded: boolean): Html {
                 </form>`;
 }
 
-/** The button of wwwroot/js/settings-network.js and the place of its answer: only where systemd starts the server again. */
+/** The button of browser/settings-network.ts and the place of its answer: only where systemd starts the server again. */
 export const restartButton = (t: Translate): Html => html`<button type="button" class="btn il-btn" onclick="restartService()">
                             <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>${t('Restart Service')}
                         </button>

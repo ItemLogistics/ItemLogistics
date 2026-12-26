@@ -2,18 +2,18 @@
 // the request, with its progress, and goes to the page the answer names. The form asks its question first (onsubmit); without
 // data-max-bytes on it, the form is sent as it is.
 (function () {
-    const form = document.querySelector('form[data-max-bytes]');
+    const form = document.querySelector<DatabaseBackupForm>('form[data-max-bytes]');
     if (!form) return;
-    const button = form.querySelector('button[type=submit]');
+    const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     const note = document.createElement('div');
     note.setAttribute('role', 'status');
     form.appendChild(note);
 
-    function show(kind, text) {
+    function show(kind: 'info' | 'warning' | 'danger', text: string) {
         note.className = 'alert alert-' + kind + ' mt-3 mb-0';
         note.textContent = text;
     }
-    function failed(text) {
+    function failed(text: string) {
         button.disabled = false;
         show('danger', text);
     }
@@ -22,7 +22,7 @@
         // The question was answered with no
         if (e.defaultPrevented) return;
         e.preventDefault();
-        const file = form.elements.backupFile.files[0];
+        const file = form.elements.backupFile.files![0];
         const limit = Number(form.dataset.maxBytes);
         if (!file || button.disabled) return;
         if (file.size > limit) return failed(t('The file is larger than {0} MB.', Math.floor(limit / 1048576)));
@@ -50,8 +50,8 @@
         request.addEventListener('error', function () { failed(sent ? lost : notComplete); });
         request.addEventListener('abort', function () { failed(sent ? lost : notComplete); });
         request.addEventListener('load', function () {
-            let answer = null;
-            try { answer = JSON.parse(request.responseText); } catch { /* no answer of the restore */ }
+            let answer: { location?: string } | null = null;
+            try { answer = JSON.parse(request.responseText) as { location?: string } | null; } catch { /* no answer of the restore */ }
             if (request.status === 200 && answer && answer.location) location.assign(answer.location);
             // Signed out meanwhile: the request ended at the sign-in page
             else if (request.status === 200 && new URL(request.responseURL).pathname !== location.pathname) location.assign(request.responseURL);

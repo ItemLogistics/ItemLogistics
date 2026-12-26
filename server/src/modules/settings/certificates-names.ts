@@ -1,6 +1,6 @@
 // What can be done on the tab "Certificates" of the Settings page (#103, docs/https-local-ca.md, "Names from the browser"), while the
 // certificate comes from the server's own authority: another one with other names, chosen from those root names for it, and the
-// certificate of the next authority for the devices, while that one waits. wwwroot/js/settings-certificates.js asks the server
+// certificate of the next authority for the devices, while that one waits. browser/settings-certificates.ts asks the server
 // first how a request stands, so the form is hidden until then.
 import type { X509Certificate } from 'node:crypto';
 import { caAddress, certNames, NEXT_CA_FILE } from '../../hosting/ca-file.ts';

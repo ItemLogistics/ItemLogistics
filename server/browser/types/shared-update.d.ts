@@ -10,16 +10,13 @@ type UpdatePart = string | {
 };
 /** What is said about an update or a certificate. */
 interface UpdateSaid {
-    tone?: UpdateTone;
+    /** The colour; without one the place keeps its own */
+    tone?: UpdateTone | null;
     parts: UpdatePart[];
 }
 
-/** An answer about the updater: code 0 without one; data and now (the time of the server) only with 200. */
-interface UpdateAnswer {
-    code: number;
-    data?: UpdaterStatus;
-    now?: number;
-}
+/** An answer about the updater: code 0 without one; data and now (the time of the server) only with 200, and then both. */
+type UpdateAnswer = { code: number; data: UpdaterStatus; now: number } | { code: number; data?: undefined; now?: undefined };
 
 /** What waitForUpdates does. */
 interface UpdateWaiting {

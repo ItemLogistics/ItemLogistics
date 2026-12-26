@@ -2,7 +2,7 @@
 // admins only (handlers.ts):
 //   DownloadBackup   a complete copy of the data in use, inventory_backup_<yyyyMMdd_HHmmss>.db (restore/download.ts)
 //   RestoreBackup    replaces all data with a backup, sent as the plain body (application/octet-stream) by
-//                    wwwroot/js/settings-database.js. Any other body, also the form itself, is "No file selected." and is not read.
+//                    browser/settings-database.ts. Any other body, also the form itself, is "No file selected." and is not read.
 // With Accept: application/json the restore answers 200 {"location": ...} instead of the redirect, which a script would follow by
 // itself and so load the page twice.
 //
