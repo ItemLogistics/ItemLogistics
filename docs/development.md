@@ -140,7 +140,7 @@ review:
 
 ```bash
 cd server
-npm run schema           # schema/sqlite/current.sql, after a new migration
+npm run schema           # schema/sqlite/current.sql and schema/postgres/current.sql, after a new migration or a change in src/db/start
 npm run routes           # tests/contract/routes.json, after a change of a route
 ```
 
