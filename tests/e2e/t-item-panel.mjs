@@ -5,7 +5,7 @@
 // no button for Staff, no form for a Viewer. A phone has the list or the item. An item that is gone. Scans with the cursor in the
 // quantity, the borrower and the notes; an item then a shelf label, a check place, a customer number, also while the item waits for
 // "Discard". The widths from 1440 to 360 px in German, with one scroll area on a phone, and paper from a wide window.
-import { open, ok, summary, until, settled, watchCalls, addUsers, dbFile, out, PASS, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, addUsers, dbFile, out, PASS, holds, shutWindow } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port), base = `http://localhost:${port}`;
 const item1 = id => db('select Id id, Name name from InventoryItems where Id=?', id)[0];
 const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
@@ -168,7 +168,7 @@ ok(/checked out/i.test(await refused(page)) && db('select Id from InventoryItems
 
 // ── Scans ──
 const by = () => page.inputValue('#co-by'), records = () => outOf(dock.id).length, scanWindow = page.locator('#scannerModal.show'), alert = page.locator('#modal-alert');
-const closeScan = async () => { await page.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('scannerModal')).hide()); await page.locator('#scannerModal').waitFor({ state: 'hidden' }); };
+const closeScan = () => shutWindow(page, 'scannerModal');
 for (const [name, value] of [['co-qty', '2'], ['co-notes', 'with care'], ['co-by', 'Ri']]) {
   await list(); await pick(dock); const n = records(); await page.fill('#' + name, value); await page.focus('#' + name); await scanKeys(page, 'A-100');
   ok(await until(async () => await by() === client.name) && await page.inputValue('#co-client-id') === String(client.id) && (name === 'co-by' || await page.inputValue('#' + name) === value) && records() === n, `a customer number scanned into ${name}: the client is in the form, the field is as it was, nothing is booked`, [await by(), await page.inputValue('#' + name)]);

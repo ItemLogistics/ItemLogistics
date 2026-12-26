@@ -138,6 +138,13 @@ export async function until(f, ms = WAIT_MS) {
   for (const end = Date.now() + ms; ; await new Promise(r => setTimeout(r, 50))) { const found = await f(); if (found || Date.now() > end) return found; }
 }
 
+// shutWindow(page, id): closes a window of Bootstrap and waits until it is gone. It asks again: a window that is still opening does not
+// listen, and on a slow machine that takes longer than the test.
+export async function shutWindow(page, id) {
+  const gone = () => page.evaluate(id => { const el = document.getElementById(id); if (!el.checkVisibility()) return true; bootstrap.Modal.getInstance(el)?.hide(); return false; }, id);
+  if (!await until(gone)) ok(false, `the window ${id} closes`);
+}
+
 // watchToasts(context): every message in the corner (toast) of the pages opened from now on is kept, as it goes by itself after some
 // seconds; toasts(page) gives those since it was asked last. The one with "Undo" stays for WAIT_MS instead of 8 s, so that a slow
 // computer can press it.

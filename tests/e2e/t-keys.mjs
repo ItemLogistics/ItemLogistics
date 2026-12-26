@@ -6,7 +6,7 @@
 // of in the scan window, also one scanned while an item is open; a name typed by hand wins; after 10 minutes nothing is booked; signing out and another account forget the
 // client. A client scanned while nothing of the open item is left is in its form once a piece came back; F2 while a scan is still being
 // looked up is for what that shows; a list begun in the scan window keeps its "Where to". The bar names what the role can do; a Viewer has neither keys nor a client.
-import { open, ok, summary, addUsers, openMenu, watchCalls, settled, until, dbFile, out, PASS, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, addUsers, openMenu, watchCalls, settled, until, dbFile, out, PASS, holds, shutWindow } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 import { scanKeys, sendKeys } from './keys.mjs';
 const port = +process.argv[2], O = out(port), DAY = 864e5;
 const db = (sql, ...values) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { const q = d.prepare(sql); return /^\s*select/i.test(sql) ? q.all(...values) : Number(q.run(...values).lastInsertRowid); } finally { d.close(); } };
@@ -109,7 +109,7 @@ await page.keyboard.press('F4'); await cursor('adjust-qty'); await scanKeys(page
 await scanKeys(page, 'KEY-1'); await view('Key Drill'); await page.fill('#co-by', 'By Hand');
 await page.evaluate(() => openScannerModal()); await page.waitForFunction(() => bootstrap.Modal.getInstance('#scannerModal')?._isShown && !bootstrap.Modal.getInstance('#scannerModal')._isTransitioning);
 ok((await page.innerText('#scan-for')).includes(client.name), 'the scan window shows the client who is kept'); await page.click('#scan-for button');
-ok(await kept() === '', 'let go of there, the client is gone from the desk'); await page.evaluate(() => bootstrap.Modal.getInstance('#scannerModal').hide()); await until(async () => !await page.locator('.modal.show, .modal-backdrop').count());
+ok(await kept() === '', 'let go of there, the client is gone from the desk'); await shutWindow(page, 'scannerModal'); await until(async () => !await page.locator('.modal.show, .modal-backdrop').count());
 ok((await borrower()).join() === 'By Hand,', 'the name typed by hand stays in the form', await borrower()); await page.fill('#co-by', '');
 await scanKeys(page, 'KEY-2'); await view('Key Saw'); ok((await borrower()).join() === ',', 'the next item is for nobody', await borrower());
 
@@ -142,7 +142,7 @@ for (const [width, height, code, who, button] of [[1360, 900, 'A-100', client, '
   await page.setViewportSize({ width, height }); await at('/Inventory'); await scanKeys(page, 'KEY-1'); await view('Key Drill');
   await page.evaluate(code => { Object.defineProperty(window, 'isSecureContext', { value: true }); BarcodeScanner.scanFromVideo = (video, on) => { setTimeout(() => on.onResult(code)); return { stop() {} }; }; }, code);
   await page.click(button); await until(() => page.evaluate(() => { const w = bootstrap.Modal.getInstance('#scannerModal'); return !!w && w._isShown && !w._isTransitioning; })); await page.click('#scanBtn');
-  ok(await until(async () => (await page.innerText('#scan-for')).includes(who.name)), `${width}: read by the camera, the scan window shows the client`); await page.evaluate(() => bootstrap.Modal.getInstance('#scannerModal').hide()); await until(async () => !await page.locator('#scannerModal.show, .modal-backdrop').count());
+  ok(await until(async () => (await page.innerText('#scan-for')).includes(who.name)), `${width}: read by the camera, the scan window shows the client`); await shutWindow(page, 'scannerModal'); await until(async () => !await page.locator('#scannerModal.show, .modal-backdrop').count());
   ok((await kept()).includes(who.name) && await isIn(who), `${width}: the open item is for the client, who is kept`, [await kept(), await borrower()]); await scanKeys(page, 'KEY-2'); await view('Key Saw'); ok(await isIn(who), `${width}: so is the next item`); await page.screenshot({ path: O + `keys-kept-${width}.png` });
   ok(await letGo() && (await borrower()).join() === ',' && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}: let go of, and the page is not wider than the screen`);
 }
@@ -177,7 +177,7 @@ for (const [answer, said] of [[route => route.abort(), 'No connection to the ser
 
 // ── A list begun in the scan window keeps its "Where to", also when that is nobody; an empty one is for the client who is kept ──
 const where = () => page.inputValue('#scan-list-box input[aria-label="Where to"]'), windowIs = shown => until(() => page.evaluate(shown => { const w = bootstrap.Modal.getInstance('#scannerModal'); return !!w && w._isShown === shown && !w._isTransitioning && (shown || !document.querySelector('.modal-backdrop')); }, shown));
-const openList = async () => { await page.evaluate(() => scanSeveralNow()); await windowIs(true); }, closeList = async () => { await page.evaluate(() => bootstrap.Modal.getInstance('#scannerModal').hide()); await windowIs(false); };
+const openList = async () => { await page.evaluate(() => scanSeveralNow()); await windowIs(true); }, closeList = async () => { await shutWindow(page, 'scannerModal'); await windowIs(false); };
 await at('/Inventory'); await page.click('#desk-for button'); await openList(); await scanKeys(page, 'KEY-5'); await page.locator('#scan-list-box', { hasText: 'Key Lamp' }).waitFor(); await settled(page); await closeList();
 await scanKeys(page, 'B-200'); await until(async () => (await kept()).includes(other.name)); await openList(); ok(await where() === '', 'the rows are still a return, not for the client scanned in the desk', await where());
 await page.click('#scan-list-box [data-act=clear]'); await closeList(); await scanKeys(page, 'A-100'); await until(async () => (await kept()).includes(client.name)); await openList(); ok(await where() === client.name, 'an empty list is for the client', await where()); await closeList();

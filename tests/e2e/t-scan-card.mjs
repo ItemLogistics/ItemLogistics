@@ -1,7 +1,7 @@
 // t-scan-card.mjs <port>: the scan window for one item at a time (#336): the card with its numbers, warnings, signs and picture,
 // the choice from several, a new item for an unknown code, what is booked on the card and what is said when that fails, the
 // camera and the photo in its place, and the page after the window is closed. "Scan several" is in t-scan-window, t-check and others.
-import { ok, out, summary, launch, open, watchCalls, watchToasts, toasts, settled, until } from './lib.mjs';
+import { ok, out, summary, launch, open, watchCalls, watchToasts, toasts, settled, until, shutWindow } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
@@ -89,10 +89,10 @@ const inner = () => p.evaluate(() => ['metadata-info-image', 'metadata-info-plac
 ok(await details() === 'Brand Acme <b> Category Not available Description Strong' && (await inner()).startsWith('/favicon.svg?x'), 'its details, and what is not known', await text('#metadataInfoModal .il-kv'));
 const pictured = () => p.evaluate(() => ['metadata-info-image', 'metadata-info-placeholder'].filter(id => document.getElementById(id).checkVisibility()).join());
 ok(await until(async () => await pictured() === 'metadata-info-image'), 'the picture stands in the place of the icon', await pictured());
-await p.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('metadataInfoModal')).hide()); await p.locator('#metadataInfoModal').waitFor({ state: 'hidden' });
+await shutWindow(p, 'metadataInfoModal');
 await p.unroute('**/api/inventory/status/*');
 // A picture that cannot be loaded, and one that comes when the next product is there already
-const closed = async () => { await p.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('metadataInfoModal')).hide()); await p.locator('#metadataInfoModal').waitFor({ state: 'hidden' }); };
+const closed = () => shutWindow(p, 'metadataInfoModal');
 await p.route('**/none.png', r => r.fulfill({ status: 404 })); await product({ metadataImageUrl: '/none.png' }); await look('VT-10'); const missing = p.waitForResponse('**/none.png'); await details(); await missing;
 ok(await until(async () => await pictured() === 'metadata-info-placeholder'), 'one that cannot be loaded: the icon', await pictured()); await closed(); await p.unroute('**/api/inventory/status/*');
 let send; const held = new Promise(done => { send = done; }); await p.route('**/slow.svg', async r => { await held; await r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' }).catch(() => {}); });
@@ -100,7 +100,7 @@ await product({ metadataImageUrl: '/slow.svg' }); await look('VT-10'); await det
 await p.unroute('**/api/inventory/status/*'); await look('VT-10'); ok(await seen('item-image-container') === '', 'without a picture there is none');
 await details(); send(); await p.evaluate(async () => { const one = new Image(); one.src = '/favicon.svg?after'; await one.decode(); }); ok(await pictured() === 'metadata-info-placeholder', 'the late picture of the product before is not shown', await pictured()); await closed();
 await details(); ok(await p.locator('#metadata-info-image').isHidden() && await p.locator('#metadata-info-placeholder').isVisible(), 'the details have the icon in its place');
-await p.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('metadataInfoModal')).hide()); await p.locator('#metadataInfoModal').waitFor({ state: 'hidden' });
+await shutWindow(p, 'metadataInfoModal');
 
 // ── What was typed for one item is not booked on the next one ──
 const empty = async () => [await value('action-qty'), await value('action-notes'), await value('action-job'), await value('checkout-client-input')].join() === '1,,,';
