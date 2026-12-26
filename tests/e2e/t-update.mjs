@@ -53,7 +53,8 @@ const watch = who => page => {
   page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/install')) posts.push(who); if (r.url().includes('/package/')) packages.push(who); });
 };
 const secure = { locale: 'en-US', extraHTTPHeaders: { 'X-Forwarded-Proto': 'https' } };
-const { browser, context, page } = await open(port, { ...secure, viewport: { width: 1280, height: 900 }, onContext: async c => { c.on('page', watch('first')); await holds(c); } });
+// Without a service worker: a tab loading itself again while a new worker takes over can hang for good in Chromium, but only with a debugger on the worker, as Playwright has
+const { browser, context, page } = await open(port, { ...secure, serviceWorkers: 'block', viewport: { width: 1280, height: 900 }, onContext: async c => { c.on('page', watch('first')); await holds(c); } });
 await addUsers(page, [['e2e-second', 'Admin'], ['e2e-manager', 'Manager'], ['e2e-viewer', 'Viewer']]);
 async function as(username, options = {}) {
   const own = await browser.newContext({ baseURL: base, ...secure, ...options }); own.on('page', watch(username)); await holds(own);
