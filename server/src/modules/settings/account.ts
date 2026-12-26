@@ -9,6 +9,7 @@
 //
 // The new password signs out every other device; this one goes on (keepSignIn), or signs in again when that fails.
 import { changeOwnPassword, MIN_PASSWORD, ownPassword } from '../../accounts/users.ts';
+import { isAway } from '../../db/postgres/errors.ts';
 import type { PageContext } from '../../pages/context.ts';
 import { html, localUrl, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
@@ -60,7 +61,7 @@ export const changedText = (t: PageTexts['t']): string => t('Password updated su
 
 /**
  * Moves this device's sign-in to the stamp the own account has now, so that it goes on. false: it ended meanwhile, or the
- * database stayed locked; the change is saved, and the visitor signs in again. null: the stamp did not change.
+ * database stayed locked or is gone; the change is saved, and the visitor signs in again. null: the stamp did not change.
  */
 export function keepSignIn({ c, deps: { sessions } }: Request, stamp: string | null): boolean {
     if (stamp === null) return true;
@@ -68,7 +69,7 @@ export function keepSignIn({ c, deps: { sessions } }: Request, stamp: string | n
     try {
         return candidateTokens(c.req.header('Cookie')).some((token) => sessions.keep(token, stamp));
     } catch (error) {
-        if (!isBusy(error)) throw error;
+        if (!isBusy(error) && !isAway(error)) throw error;
         return false;
     }
 }

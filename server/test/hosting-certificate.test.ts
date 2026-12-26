@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { getCACertificates, setDefaultCACertificates } from 'node:tls';
@@ -128,6 +128,21 @@ test('a file that cannot be loaded turns HTTPS off with one line that names file
     const levels: string[] = [];
     assert.equal(await httpsAtStart({ ...HTTPS_OFF, enabled: true }, folder, (level) => void levels.push(level)), null);
     assert.deepEqual(levels, ['error']);
+});
+
+test('after an exchange whose end nobody knows, the start takes the file the saved password fits', async (t) => {
+    const locked = (password: string): Buffer => pkcs12({ key: leaf.key, cert: leaf.cert, chain: [ca.cert], password });
+    const [before, after] = [locked('before'), locked('after')];
+    for (const [certPassword, inPlace, served, levels, left] of [
+        ['before', after, before, ['warn'], ['https.pfx']], ['before', null, before, ['warn'], ['https.pfx']],
+        ['after', after, after, [], ['https.pfx', 'https.pfx.old']], ['neither', after, after, ['error'], ['https.pfx', 'https.pfx.old']],
+    ] as const) {
+        const folder = tempFolder(t), file = join(folder, 'https.pfx'), said: string[] = [];
+        if (inPlace !== null) writeFileSync(file, inPlace);
+        writeFileSync(`${file}.old`, before);
+        const https = await httpsAtStart({ ...HTTPS_OFF, enabled: true, certPassword }, folder, (level) => void said.push(level));
+        assert.deepEqual([https !== null, readFileSync(file), said, readdirSync(folder).sort()], [certPassword !== 'neither', served, levels, left]);
+    }
 });
 
 test('no HTTPS: switched off, and without a file', async (t) => {

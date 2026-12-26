@@ -21,7 +21,7 @@ import { codeForms } from '../../stock/code-forms.ts';
 import { checkNew, insertNew, type NewItem } from '../../stock/item-write.ts';
 import { CONSUMABLE, REUSABLE, type ItemType } from '../../stock/items.ts';
 import { Names } from '../../stock/names.ts';
-import { insertUnit } from '../../stock/unit-edit.ts';
+import { NewRows, writeRows } from '../../stock/new-rows.ts';
 import type { Translate, TranslatePlural } from '../texts/catalog.ts';
 import { columnNotes, itemColumns, MINIMUM, SERIALS, type ItemColumns } from './import-columns.ts';
 import { behindNames, serialsIn, wrongSerials } from './import-serials.ts';
@@ -183,7 +183,7 @@ export async function readImport(text: string, t: Translate): Promise<ImportFile
  * location) is left out. giveNumbers: a row without a SKU gets the next number of its category's template.
  */
 export function bookImport(change: StockChange, file: ImportFile, giveNumbers: boolean): { imported: number; errors: RowError[] } {
-    const names = new Names(change.db), errors: RowError[] = [];
+    const names = new Names(change.db), rows = new NewRows(file.rows.length), errors: RowError[] = [];
     for (const { line, category, item, serials } of file.rows) {
         const known = category === null ? null : names.categoryNamed(category);
         try {
@@ -192,13 +192,17 @@ export function bookImport(change: StockChange, file: ImportFile, giveNumbers: b
                 ...item, categoryId: known?.id ?? null, templateId: giveNumbers ? known?.templateId ?? null : null,
                 ...(known === null && category !== null ? { newCategory: category } : {}),
             }, names);
-            const { id } = insertNew(change, checked, names, file.numbers);
-            for (const serial of serials) insertUnit(change, id, serial);
+            const { id } = insertNew(change, checked, { names, rows, alsoInUse: file.numbers });
+            for (const serial of serials) rows.unit(change, id, serial);
+            // The history names the tables in the order they were first written to, so that is the one of the file
+            if (rows.isFirst) writeRows(change, rows);
         } catch (error) {
+            // Never one of the database: after it nothing more could be saved with PostgreSQL
             if (!(error instanceof Refused)) throw error;
             errors.push({ line, text: change.t('Row {0}: {1}', line, error.message) });
         }
     }
+    writeRows(change, rows);
     return { imported: file.rows.length - errors.length, errors };
 }
 

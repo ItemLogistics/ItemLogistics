@@ -6,7 +6,7 @@
 // - An entry gets the number of the last one plus one, not the next of a counter: no number is left out, also after a rollback,
 //   and a hole is a fault.
 import { createHash, randomBytes } from 'node:crypto';
-import { efDate, get, int, keepStatements, run, type Db, type Value } from '../db/db.ts';
+import { efDate, get, insertMany, int, type Db, type Value } from '../db/db.ts';
 import type { Who } from './who.ts';
 
 /** The columns of an entry that its hash covers, in this order: all but the hash itself. */
@@ -50,7 +50,7 @@ const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8
 export const valuesHash = (data: string): string => sha256(data);
 export const entryHash = (previous: string, values: HashedValues): string => sha256(`${previous}\n${JSON.stringify(values)}`);
 
-const ADD = `INSERT INTO AuditEntries (${HASHED.join(', ')}, Hash) VALUES (${[...HASHED, 'Hash'].map(() => '?').join(', ')})`;
+const ADDED = [...HASHED, 'Hash'];
 
 /** Half a character cannot be stored, and the hash is taken of what is. */
 const wellFormed = (text: string | null | undefined): string | null => text?.toWellFormed() ?? null;
@@ -64,17 +64,26 @@ export function headOf(db: Db): Head | null {
 /** The values of an entry as they are stored, with their salt. */
 export const salted = (data: object): string => JSON.stringify({ ...data, salt: randomBytes(16).toString('hex') });
 
+/** The entry behind head as its two rows, and the new end. */
+function behind(head: Head | null, columns: readonly unknown[], values: string, takenFrom: string | null = null): { readonly head: Head; readonly entry: Value[]; readonly values: Value[] } {
+    const id = (head?.id ?? 0) + 1;
+    if (!Number.isSafeInteger(id)) throw new Error('The audit history has no numbers left');
+    const line = [id, ...columns, valuesHash(values), takenFrom], hash = entryHash(head?.hash ?? NO_HASH, line);
+    return { head: { id, hash }, entry: [...line.map((value) => (Number.isSafeInteger(value) ? int(value as number) : value) as Value), hash], values: [int(id), values] };
+}
+function add(db: Db, entries: readonly { readonly entry: Value[]; readonly values: Value[] }[]): void {
+    insertMany(db, 'AuditEntries', ADDED, entries.map(({ entry }) => entry));
+    insertMany(db, 'AuditValues', ['EntryId', 'Data'], entries.map(({ values }) => values));
+}
+
 /**
  * Adds one entry behind head; the new end. columns: At to EntityId of HASHED; values: its values as they are stored. takenFrom: only
  * of an entry of other data that a restore takes over (carry.ts), where it was there.
  */
 export function link(db: Db, head: Head | null, columns: readonly unknown[], values: string, takenFrom: string | null = null): Head {
-    const id = (head?.id ?? 0) + 1;
-    if (!Number.isSafeInteger(id)) throw new Error('The audit history has no numbers left');
-    const line = [id, ...columns, valuesHash(values), takenFrom], hash = entryHash(head?.hash ?? NO_HASH, line);
-    run(db, ADD, ...line.map((value) => (Number.isSafeInteger(value) ? int(value as number) : value) as Value), hash);
-    run(db, 'INSERT INTO AuditValues (EntryId, Data) VALUES (?, ?)', int(id), values);
-    return { id, hash };
+    const next = behind(head, columns, values, takenFrom);
+    add(db, [next]);
+    return next.head;
 }
 
 /**
@@ -83,16 +92,16 @@ export function link(db: Db, head: Head | null, columns: readonly unknown[], val
  */
 export function append(db: Db, who: Who, at: Date, entries: readonly Addition[]): Head | null {
     if (!db.isTransaction) throw new Error('The audit history is only written inside the transaction of a change');
-    return keepStatements(db, () => {
-        const time = efDate(at);
-        let head = headOf(db);
-        const batch = (head?.id ?? 0) + 1;
-        for (const { action, entityType, entityId, data } of entries) {
-            head = link(db, head, [
-                time, batch, who.id, wellFormed(who.username), who.origin, who.key?.id ?? null, wellFormed(who.key?.name),
-                wellFormed(action), wellFormed(entityType), entityId,
-            ], salted(data));
-        }
-        return head;
-    });
+    const time = efDate(at);
+    let head = headOf(db);
+    const batch = (head?.id ?? 0) + 1;
+    add(db, entries.map(({ action, entityType, entityId, data }) => {
+        const next = behind(head, [
+            time, batch, who.id, wellFormed(who.username), who.origin, who.key?.id ?? null, wellFormed(who.key?.name),
+            wellFormed(action), wellFormed(entityType), entityId,
+        ], salted(data));
+        head = next.head;
+        return next;
+    }));
+    return head;
 }

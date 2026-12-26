@@ -4,7 +4,7 @@
 // Foreign keys are off on Node's connections (db/sqlite.ts), so a category or product data that is gone is refused here.
 // An edit writes only what the form holds: never a counter, and the quantity only when the user changed it, so nothing that
 // was booked while the form was open is undone.
-import { get, insert, int, run } from '../db/db.ts';
+import { get, int, run } from '../db/db.ts';
 import { parseDateInput } from '../lib/date-input.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
@@ -13,7 +13,8 @@ import { addLocation, ensureLocation, findLocation } from './item-location.ts';
 import type { StockItem } from './item-row.ts';
 import { KIT, REUSABLE, type ItemType } from './items.ts';
 import { checkedOutOf } from './machines.ts';
-import { addItemTag, findOrCreateTags, insertCategory, Names, setTags, type CategoryRow } from './names.ts';
+import { findOrCreateTags, insertCategory, Names, setTags, type CategoryRow } from './names.ts';
+import { NewRows, writeRows } from './new-rows.ts';
 import { ITEM_NUMBER, takeMany } from './numbers.ts';
 import { itemOr, itemPayload } from './records.ts';
 import { tidyPlaces } from './unit-write.ts';
@@ -125,10 +126,12 @@ export function checkNew(change: StockChange, input: NewItem, names?: Names): Ch
 
 /**
  * Stores an item that was checked in the same change, and refuses nothing any more. number: the one its template gave.
- * alsoInUse: numbers a template must not give, in upper case, such as the SKUs in the other rows of an import.
+ * For an import: its names; rows, where the rows wait for writeRows; alsoInUse, numbers a template must not give, in upper case, such as
+ * the SKUs in its other rows.
  */
-export function insertNew(change: StockChange, item: CheckedItem, names?: Names, alsoInUse?: ReadonlySet<string>): { id: number; number: string | null } {
-    const { db, at, actor } = change;
+export function insertNew(change: StockChange, item: CheckedItem,
+    { names, rows, alsoInUse }: { readonly names?: Names; readonly rows?: NewRows; readonly alsoInUse?: ReadonlySet<string> } = {}): { id: number; number: string | null } {
+    const { at, actor } = change, into = rows ?? new NewRows(1);
     if (actor.id === null) throw new Error('an item needs the account that made it');
     const name = trimNet(item.name), typed = textOf(item.sku);
     const location = item.place ?? (isBlank(item.location) ? null : addLocation(change, item.location!, names));
@@ -138,16 +141,20 @@ export function insertNew(change: StockChange, item: CheckedItem, names?: Names,
     if (sku !== null) names?.addNumber(sku);
     // Only a reusable item has counters; the columns of the other kinds stay NULL, as EF wrote them
     const counter = item.type === REUSABLE ? int(0) : null;
-    const id = insert(db, `INSERT INTO "InventoryItems" ("Name", "Quantity", "Description", "Location", "LocationRequired", "SKU",
-        "MinimumQuantity", "ScanWarning", "ExpiryDate", "CategoryId", "IsPublic", "IsMetadataMatched", "SelectedMetadataId", "CreatedAt", "UpdatedAt",
-        "CreatedByUserId", "ItemType", "AllowPartial", "CheckedOutCount", "LostCount", "OutForMaintenanceCount")
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    name, int(item.quantity), textOf(item.description), location, bit(item.locationRequired), sku, int(item.minimum), textOf(item.scanWarning),
-    parseDateInput(item.expiry), idOf(categoryId), bit(item.isMatched ?? false), idOf(item.metadataId), at, at, int(actor.id), int(item.type),
-    item.type === KIT ? bit(item.allowPartial) : null, counter, counter, counter);
-    if (item.tags.length > 0) for (const tag of findOrCreateTags(change, item.tags, names)) addItemTag(change, id, tag);
-    change.log('Created', id, `Created ${TYPE_NAMES[item.type]} item '${name}'`);
+    const id = into.item(change, {
+        Name: name, Quantity: int(item.quantity), Description: textOf(item.description), Location: location, LocationRequired: bit(item.locationRequired), SKU: sku,
+        MinimumQuantity: int(item.minimum), ScanWarning: textOf(item.scanWarning), ExpiryDate: parseDateInput(item.expiry), CategoryId: idOf(categoryId), IsPublic: bit(false),
+        IsMetadataMatched: bit(item.isMatched ?? false), SelectedMetadataId: idOf(item.metadataId), CreatedAt: at, UpdatedAt: at, CreatedByUserId: int(actor.id),
+        ItemType: int(item.type), AllowPartial: item.type === KIT ? bit(item.allowPartial) : null, CheckedOutCount: counter, LostCount: counter, OutForMaintenanceCount: counter,
+    });
+    if (item.tags.length > 0) {
+        // A new tag is written at once, and the history names the tables in the order they were first written to: the item comes first
+        if (into.isFirst) writeRows(change, into);
+        for (const tag of findOrCreateTags(change, item.tags, names)) into.tag(id, tag);
+    }
+    into.line(change, 'Created', id, `Created ${TYPE_NAMES[item.type]} item '${name}'`);
     change.event('item.created', { item: itemPayload({ id, name, sku, quantity: item.quantity }), actor: actor.username });
+    if (rows === undefined) writeRows(change, into);
     return { id, number };
 }
 

@@ -5,36 +5,16 @@ import { dirname, join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { all, columnsOf, get, hasTable, insert, isBusy, journalMode, readTogether, run, scalar, waitAtMost, walNormal, type Db } from '../src/db/db.ts';
 import { claim, cleanUpBatch, crashed, dueRows, enqueue, fanOut, finish, liveTargets, queueStatus, type Plan } from '../src/db/notify-queue.ts';
-import { connectTo, openDb } from '../src/db/open.ts';
+import { openDb } from '../src/db/open.ts';
 import { fileOf, folderOf, isThere, placeAt, placeText, type At } from '../src/db/place.ts';
 import type { PostgresDb } from '../src/db/postgres/client.ts';
 import { endSignIns } from '../src/db/signin-data.ts';
 import { asSqlite } from '../src/db/sqlite.ts';
-import { POSTGRES_START } from '../src/db/start/postgres.ts';
 import { ensureSecret, readSecret } from '../src/signin/known.ts';
-import { currentDb, tempFolder } from './db-helpers.ts';
-import { onPostgres, placeOf, testDatabase } from './postgres-helpers.ts';
+import { tempFolder } from './db-helpers.ts';
+import { NEW, onBoth } from './postgres-both.ts';
+import { onPostgres, placeOf } from './postgres-helpers.ts';
 
-/** A new database with our tables, and what openDb takes for it. */
-const NEW: Readonly<Record<'sqlite' | 'postgres', (t: TestContext) => At>> = {
-    sqlite: (t) => { const file = join(tempFolder(t), 'inventory.db'); currentDb(file, false); const db = openDb(file); run(db, 'PRAGMA journal_mode = WAL'); db.close(); return file; },
-    postgres: (t) => {
-        const place = placeOf(testDatabase(t)), server = connectTo(place, null), db = server.open({ limits: 'command' });
-        t.after(() => server.close());
-        db.own([...POSTGRES_START.tables, ...POSTGRES_START.indexes, ...POSTGRES_START.triggers, ...POSTGRES_START.rows].join(';\n')).run();
-        db.close();
-        return place;
-    },
-};
-/** The same test on both databases. */
-function onBoth(name: string, body: (at: At, open: (options?: { readOnly?: boolean; timeoutMs?: number }) => Db) => void): void {
-    for (const kind of ['sqlite', 'postgres'] as const) test(`${name} (${kind})`, kind === 'postgres' ? onPostgres : {}, (t) => {
-        const at = NEW[kind](t), opened: Db[] = [];
-        try {
-            body(at, (options) => { const db = openDb(at, options); opened.push(db); return db; });
-        } finally { for (const db of opened) db.close(); }
-    });
-}
 const plain = (rows: unknown[]): unknown[] => rows.map((row) => ({ ...(row as object) }));
 const tag = (db: Db, name: string): number => insert(db, 'INSERT INTO Tags (Name) VALUES (?)', name);
 

@@ -88,6 +88,7 @@ ${g.table(['Code', 'Meaning'], [
     [html`<code>INVALID_REQUEST</code>`, 'The request cannot be read'],
     [html`<code>RATE_LIMITED</code>`, html`Too many requests. Wait the seconds in <code>Retry-After</code>`],
     [html`<code>DATABASE_BUSY</code>`, 'Nothing was booked. Try again'],
+    [html`<code>RESULT_UNKNOWN</code>`, 'The connection to the database broke while saving. Check the stock before you send the booking again'],
 ])}
 <p>A key can send 600 requests at once, then 20 a second.</p>`,
     },

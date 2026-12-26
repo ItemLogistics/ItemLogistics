@@ -293,6 +293,14 @@ test('a commit that fails, then a next try that refuses: the file from before is
     assert.deepEqual(saved(file), { ...MANUAL, 'https.cert.password': 'changed' });
 });
 
+test('both files are there, as nobody knew the end of an exchange: the next save begins with the one that fits', async (t) => {
+    const old = pfx(PASSWORD);
+    const { send, file, path } = network(t, { values: MANUAL, cert: pfx('not saved') });
+    writeFileSync(`${path}.old`, old);
+    assert.deepEqual(said(await send(null, { httpsEnabled: 'true', httpsDomain: 'a.example' })), ['success', SAVED]);
+    assert.deepEqual([saved(file)['https.domain'], readFileSync(path), existsSync(`${path}.old`)], ['a.example', old, false]);
+});
+
 test('removing the certificate switches HTTPS off and forgets the password', async (t) => {
     const { post, file, path } = network(t, { values: MANUAL, cert: pfx(PASSWORD) });
     assert.deepEqual(said(await post('ClearHttpsCert', {})), ['success', 'Certificate removed. Restart the service to disable HTTPS.']);

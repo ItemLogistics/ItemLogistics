@@ -26,7 +26,7 @@ test('every Node write to a stock table is allowed, with a reason, and the list 
         'server/src/modules/maintenance/vendors/store.ts :: MaintenanceVisits :: UPDATE(VendorId)',
         'server/src/modules/lookup/explorer.ts :: InventoryItems :: UPDATE(IsMetadataMatched,SelectedMetadataId)'])
         assert.ok(found.some(w => w.key === key), key);
-    for (const key of ['stock/record-rows.ts :: CheckoutRecords :: INSERT', 'stock/unit-edit.ts :: ItemUnits :: INSERT', 'stock/unit-write.ts :: ItemUnits :: UPDATE(LeftStock,LocationId,RetiredAt)', 'stock/records.ts :: InventoryItems :: UPDATE(CheckedOutCount,UpdatedAt)',
+    for (const key of ['stock/record-rows.ts :: CheckoutRecords :: INSERT', 'stock/unit-edit.ts :: ItemUnits :: INSERT', 'stock/new-rows.ts :: InventoryItems :: INSERT', 'stock/unit-write.ts :: ItemUnits :: UPDATE(LeftStock,LocationId,RetiredAt)', 'stock/records.ts :: InventoryItems :: UPDATE(CheckedOutCount,UpdatedAt)',
         'stock/consume.ts :: StockMovements :: INSERT', 'stock/item-location.ts :: InventoryItems :: UPDATE(Location,UpdatedAt)',
         'stock/scan-requests.ts :: ScanRequests :: INSERT', 'modules/kits/kit-book.ts :: KitConsumableAllocations :: INSERT',
         'modules/kits/kit-count.ts :: KitConsumableAllocations :: UPDATE(ReconciledAt,UsedQuantity)',
@@ -113,6 +113,19 @@ function nodeScan(files) {
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, 'server', 'src', name), text);
     try { return findNodeStockWrites(dir).map(w => `${w.line} ${w.key}`); } finally { rmSync(dir, { recursive: true, force: true }); }
 }
+
+test('the Node scan finds insertMany by the table it is given, and every way to hide that table', () => {
+    const own = 'export function insertMany(db: Db, table: string): void {\n    run(db, `INSERT INTO ${table} VALUES (1)`);\n}\n';
+    assert.deepEqual(nodeScan({
+        'a.ts': "import { insertMany, run } from './db/db.ts';\ninsertMany(change.db, 'InventoryItems', ['Id'], rows);\ninsertMany(db, 'Tags', ['Name'], rows);",
+        'b.ts': "insertMany(open(file, { a: [1, 2] }), \"StockMovements\", COLUMNS, rows); // insertMany(db, 'Clients', [], [])",
+        'c.ts': "insertMany(db, table, COLUMNS, rows);", 'd.ts': "insertMany(db, `${'Item'}Units`, COLUMNS, rows);", 'e.ts': "insertMany(db, 'Tags' + '', COLUMNS, rows);",
+        'f.ts': "import { insertMany as add } from './db/db.ts';", 'g.ts': 'const add = insertMany;', 'h.ts': 'work(db, insertMany);',
+        // Its own statement counts only in its own file
+        'i.ts': own,
+    }), ['2 server/src/a.ts :: InventoryItems :: INSERT', '1 server/src/b.ts :: StockMovements :: INSERT', ...['c', 'd', 'e', 'f', 'g', 'h'].map(f => `1 server/src/${f}.ts :: <dynamic> :: INSERT`),
+        '2 server/src/i.ts :: <dynamic> :: INSERT']);
+});
 
 test('the Node scan keys an UPDATE by every column of its SET clause (SQL strings, names, comments and subqueries do not end it), and reads escaped quotes', () => {
     const visits = 'UPDATE "MaintenanceVisits" SET';

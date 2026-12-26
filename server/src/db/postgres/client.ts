@@ -15,8 +15,12 @@ import type { Db, Named, Row, Statement, Value } from '../db.ts';
 import { placeText, type PostgresPlace } from '../place.ts';
 import { SEARCH_TABLES } from '../start/search.ts';
 import { TABLES } from '../start/tables.ts';
+import { ConnectError, Lost, PostgresError } from './errors.ts';
 import type { Answer, Ask, Group, Limits, Run, Start, Status } from './messages.ts';
 import { bindValues, translate, type Translated } from './translate.ts';
+import { write } from './writer.ts';
+
+export { ConnectError, Lost, NotKnown, PostgresError } from './errors.ts';
 
 /** Every table and column, for the translator. */
 export const NAMES: ReadonlySet<string> = new Set([...TABLES.flatMap((t) => [t.name, ...t.columns.map((c) => c.name)]), ...Object.entries(SEARCH_TABLES).flatMap(([name, columns]) => [name, ...columns])]);
@@ -27,37 +31,22 @@ const ANSWER_MS = 15_000, STATEMENT_MS = 14_000, IDLE_MS = 60_000;
 /** A command hears of its statement every 10 s. */
 const SILENT_MS = 30_000, PAGED_WAIT_MS = 10_000, END_MS = 2_000;
 
-/** What SQLite's errors have, and the app asks for (isBusy in signin/store.ts). */
-const BUSY = 5;
-
-/** A statement PostgreSQL refused, or no connection was free. code: the one of PostgreSQL, such as 23505. */
-export class PostgresError extends Error {
-    readonly code: string;
-    readonly errcode?: number;
-    constructor(code: string, text: string) {
-        super(text);
-        this.code = code;
-        // 55P03: another connection held the lock for longer than timeoutMs
-        if (code === '55P03' || code === 'BUSY') this.errcode = BUSY;
-    }
-}
-/** The connection could not be opened. code: the one of PostgreSQL or of Node, such as 28P01 or ECONNREFUSED. */
-export class ConnectError extends PostgresError {}
-/** The connection broke, or no answer came in time: whether the last statement was done is not known. */
-export class Lost extends PostgresError {}
-
 export interface PostgresOptions {
     readonly readOnly?: boolean;
     /** How long a statement waits for a lock of another connection. */
     readonly timeoutMs?: number;
     /** command: for one that may take minutes, such as a migration, in a process that serves nobody. */
     readonly limits?: Limits;
+    /** The longest sleep for one answer, when that is less than usual. */
+    readonly answerMs?: number;
 }
 export interface PostgresDb extends Db {
     /** A statement in PostgreSQL's own words, which is not translated and not kept ready; without values also several of them. */
     own(text: string): Statement;
     /** Another timeoutMs, from the next statement on until close(). */
     waitAtMost(ms: number): void;
+    /** withImmediate (db.ts) on PostgreSQL: writer.ts. */
+    writeAlone<T>(body: () => T, retries: number): T;
 }
 
 interface Connection { readonly id: number; readonly group: Group; status: Status; settings: string; lent: boolean; open: boolean }
@@ -111,7 +100,7 @@ export class Postgres {
         } else this.connections.splice(this.connections.indexOf(connection), 1);
         connection.lent = true;
         this.connections.push(connection);
-        return new Lent(this, connection, settings, options.limits ?? 'request');
+        return new Lent(this, connection, settings, options);
     }
 
     /**
@@ -158,13 +147,13 @@ export class Postgres {
     }
 
     /** Runs one statement on a lent connection. */
-    run(connection: Connection, settings: string, statement: Pick<Run, 'text' | 'values' | 'keep' | 'bigInts'>, limits: Limits): Extract<Answer, { tag: string }> {
+    run(connection: Connection, settings: string, statement: Pick<Run, 'text' | 'values' | 'keep' | 'bigInts'>, { limits = 'request', answerMs = limits === 'command' ? SILENT_MS : ANSWER_MS }: PostgresOptions): Extract<Answer, { tag: string }> {
         this.hear();
         if (!connection.open) throw new Lost('LOST', `${this.text}: the connection broke`);
         const changed = connection.settings === settings ? null : settings;
         let answer;
         try {
-            answer = this.ask({ do: 'run', id: ++this.last, on: connection.id, group: connection.group, settings: changed, ...statement, limits }, limits === 'command' ? SILENT_MS : ANSWER_MS);
+            answer = this.ask({ do: 'run', id: ++this.last, on: connection.id, group: connection.group, settings: changed, ...statement, limits }, answerMs);
         } catch (error) { this.drop(connection); throw error; }
         connection.status = answer.status;
         // After an error outside a transaction it could be the settings that were refused, so they go once more with the next statement
@@ -248,19 +237,20 @@ class Lent implements PostgresDb {
     private readonly pool: Postgres;
     private readonly connection: Connection;
     private settings: string;
-    private readonly limits: Limits;
+    private readonly options: PostgresOptions;
     private closed = false;
-    constructor(pool: Postgres, connection: Connection, settings: string, limits: Limits) {
+    constructor(pool: Postgres, connection: Connection, settings: string, options: PostgresOptions) {
         this.pool = pool;
         this.connection = connection;
         this.settings = settings;
-        this.limits = limits;
+        this.options = options;
     }
 
     get isTransaction(): boolean { return !this.closed && this.connection.status !== 'I'; }
     location(): string { return placeText(this.pool.place); }
     get postgres(): PostgresDb { return this; }
-    waitAtMost(ms: number): void { this.settings = settingsFor({ timeoutMs: ms, limits: this.limits }); }
+    waitAtMost(ms: number): void { this.settings = settingsFor({ ...this.options, timeoutMs: ms }); }
+    writeAlone<T>(body: () => T, retries: number): T { return write(this, (options) => this.pool.open(options), body, retries); }
 
     prepare(sql: string): Statement {
         this.isOpen();
@@ -285,7 +275,7 @@ class Lent implements PostgresDb {
         const run = (given: readonly (Value | Named)[]): Extract<Answer, { tag: string }> => {
             this.isOpen();
             const values = translated === undefined ? given as readonly Value[] : bindValues<Value>(translated, given);
-            return this.pool.run(this.connection, this.settings, { text, values: values.map(bound), keep, bigInts }, this.limits);
+            return this.pool.run(this.connection, this.settings, { text, values: values.map(bound), keep, bigInts }, this.options);
         };
         const all = (...given: (Value | Named)[]): Row[] => {
             const { columns, rows } = run(given);

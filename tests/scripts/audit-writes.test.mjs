@@ -13,7 +13,7 @@ const DOOR = 'server/src/lib/db-access.ts';
 const allowed = JSON.parse(readFileSync(new URL('audit-writes-allowed.json', import.meta.url), 'utf8'));
 // part: why a listed file needs no entries. One without a part writes only what the history leaves out: tables is all of it, that of
 // the files in with too, whose statements run on its connection
-const PARTS = { migration: /^server\/src\/db\//, restore: /^server\/src\/(?:(?:db|restore)\/|audit\/carry\.ts$)/, copy: /^/, opener: /^server\/src\/db\/(?:db|open|sqlite)\.ts$/, recorded: /^/ };
+const PARTS = { migration: /^server\/src\/db\//, restore: /^server\/src\/(?:(?:db|restore)\/|audit\/carry\.ts$)/, copy: /^/, opener: /^server\/src\/db\/(?:db|open|sqlite|postgres\/writer)\.ts$/, recorded: /^/ };
 
 test('only DbAccess.write writes to the database, in the recorder; every other writer is listed, with a reason and what it writes', t => {
     const places = findWriters(root), writes = writesOf(root);
@@ -41,7 +41,7 @@ test('only DbAccess.write writes to the database, in the recorder; every other w
     // What the scans must find, so that a broken one cannot pass by finding nothing
     for (const place of ['server/src/signin/store.ts begins a write', 'server/src/notify/sender.ts opens the file', 'server/src/restore/copy.ts copies a file',
         'server/src/db/migrator.ts begins a write']) assert.ok(places.some(p => `${p.file} ${p.what}` === place), place);
-    for (const write of ['stock/item-write.ts InventoryItems(INSERT)', 'accounts/users.ts Users(DELETE)', 'lib/settings.ts AppSettings(UpdatedAt,Value)'])
+    for (const write of ['stock/new-rows.ts InventoryItems(INSERT)', 'accounts/users.ts Users(DELETE)', 'lib/settings.ts AppSettings(UpdatedAt,Value)'])
         assert.ok(writes.some(w => w.recorded && `${w.file} ${w.name}` === `server/src/${write}`), write);
     assert.ok(writes.some(w => !w.recorded && w.name === 'WebhookEndpoints(LastSentAt,LastStatus)'));
 });
@@ -78,6 +78,13 @@ test('the scan finds a new writer in any shape, and no reader', () => {
         'handed-on.ts': ["import { openDb } from './db/sqlite.ts';\nwork(openDb, file);", renamed],
         'kept.ts': ['const begin = withImmediate;', renamed],
         'constructor.ts': ['const Kind = DatabaseSync;', renamed],
+        'server.ts': ['const server = new Postgres(place, null);', opens],
+        'connect.ts': ["import { connectTo } from './db/open.ts';\nconst db = connectTo(place, password).open();\nrun(db, 'BEGIN');\nrun(db, 'UPDATE Users SET Role = 0');", opens],
+        'connect-as.ts': ["import { connectTo as server } from './db/open.ts';", renamed],
+        'connect-handed-on.ts': ['const begin = connectTo;', renamed],
+        'lock.ts': ["db.postgres!.own('BEGIN; SELECT pg_advisory_xact_lock(1)').run();", begins],
+        'writer.ts': ['return db.postgres!.writeAlone(() => work(db), 0);', begins],
+        'class-as.ts': ["import { Postgres as Pool } from './db/postgres/client.ts';", renamed],
         'reader.ts': ["import { openDb, withImmediate, type Db } from './db/sqlite.ts';\nconst db = openDb(file, { readOnly: true, timeoutMs: 5 });\nrun(db, 'BEGIN');"],
         'memory.ts': ["const [a, b] = [openDb(':memory:'), new DatabaseSync(':memory:', { allowExtension: false })];"],
         'comment.ts': ["// openDb(file) and withImmediate(db)\n/* run(db, 'BEGIN IMMEDIATE') */ export const x = 1;"],

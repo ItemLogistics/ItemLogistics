@@ -155,7 +155,8 @@ export async function answer(c: Context, deps: SettingsDeps, access: DbAccess, v
     } catch (error) {
         if (saved) {
             deps.log('error', 'a change of the settings is saved, but what came after it failed', { event: 'settings-after-save', handler: name, error: errorText(error) });
-            throw error;
+            // Not as an error of PostgreSQL, which app.ts answers with "Try again": the change would be made twice
+            throw new Error(errorText(error), { cause: error });
         }
         return busy(error);
     } finally {

@@ -13,10 +13,11 @@ like a password. The API covers consumables only.
 | `POST /api/v1/consumables/{id}/consume` | record usage, body `{"quantity": 2, "notes": "..."}` |
 | `POST /api/v1/consumables/{id}/restock` | add stock |
 
-Errors come back with a code, for example `INSUFFICIENT_QUANTITY` (409), or `DATABASE_BUSY` (503: nothing was booked, try again). Each key may send 600 requests at once, then
-20 a second; above that every route answers 429 `RATE_LIMITED`, with `Retry-After` in seconds. The interactive
-documentation is at `/api/docs`, the OpenAPI file at `/api/docs/v1/openapi.json`. Both exist only while the module is
-on.
+Errors come back with a code, for example `INSUFFICIENT_QUANTITY` (409), or `DATABASE_BUSY` (503: nothing was booked, try again).
+`RESULT_UNKNOWN` (503, only with PostgreSQL) says that the connection to the database broke while saving: check the stock before the
+booking is sent again. Each key may send 600 requests at once, then 20 a second; above that every route answers 429 `RATE_LIMITED`, with
+`Retry-After` in seconds. The interactive documentation is at `/api/docs`, the OpenAPI file at `/api/docs/v1/openapi.json`. Both exist
+only while the module is on.
 
 ## Serial numbers
 

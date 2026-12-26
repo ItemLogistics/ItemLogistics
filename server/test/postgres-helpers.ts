@@ -7,8 +7,10 @@ import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { connectTo } from '../src/db/open.ts';
 import { DATABASE, readPlace, type PostgresPlace } from '../src/db/place.ts';
 import { Postgres } from '../src/db/postgres/client.ts';
+import { POSTGRES_START } from '../src/db/start/postgres.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const address = process.env['TEST_POSTGRES'] ?? '';
@@ -66,6 +68,15 @@ export function testServer(t: TestContext, template?: string): { server: Postgre
     return { server, address };
 }
 
+/** A new database with our tables, and what openDb takes for it: the one of this process, so one at a time in a test file. */
+export function ourDatabase(t: TestContext): { readonly place: PostgresPlace; readonly address: string } {
+    const address = testDatabase(t), place = placeOf(address), server = connectTo(place, null), db = server.open({ limits: 'command' });
+    t.after(() => server.close());
+    db.own([...POSTGRES_START.tables, ...POSTGRES_START.indexes, ...POSTGRES_START.triggers, ...POSTGRES_START.rows].join(';\n')).run();
+    db.close();
+    return { place, address };
+}
+
 /** A thread that talks to no database: say(answer) answers, and body does it for each ask. */
 export const falseWorker = (body: string): URL => new URL(`data:text/javascript,${encodeURIComponent(`import { workerData } from 'node:worker_threads';
 const { port, signal } = workerData, say = (answer) => { port.postMessage(answer); Atomics.add(signal, 0, 1); Atomics.notify(signal, 0); };
@@ -74,7 +85,7 @@ port.on('message', (ask) => { ${body} });`)}`);
 export const NOWHERE = placeOf('postgres:///none?host=/nowhere&user=nobody');
 
 /**
- * Runs work with Postgres, placeOf and args in a process of its own; what it returns goes to the output as JSON. Without --input-type, as
+ * Runs work with Postgres, placeOf, the helpers of db.ts and args in a process of its own; what it returns goes to the output as JSON. Without --input-type, as
  * a thread gets the flags of its process and refuses this one.
  */
 export const inProcess = (work: string, args: readonly string[] = [], options: { readonly env?: Record<string, string>; readonly flags?: readonly string[] } = {}): ChildProcessPromise =>
@@ -82,6 +93,7 @@ export const inProcess = (work: string, args: readonly string[] = [], options: {
         import { inspect } from 'node:util';
         import { Postgres } from ${JSON.stringify(new URL('../src/db/postgres/client.ts', import.meta.url).href)};
         import { readPlace } from ${JSON.stringify(new URL('../src/db/place.ts', import.meta.url).href)};
+        import { all, get, insert, isBusy, run, scalar, withImmediate } from ${JSON.stringify(new URL('../src/db/db.ts', import.meta.url).href)};
         const placeOf = (address) => readPlace({ ITEMLOGISTICS_DATABASE: address }, ''), args = process.argv.slice(1);
         console.log(JSON.stringify(await (async () => { ${work} })()));`, ...args], { env: { PATH: process.env['PATH'] ?? '', ...options.env } });
 type ChildProcessPromise = PromiseWithChild<{ stdout: string; stderr: string }>;

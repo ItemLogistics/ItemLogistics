@@ -1,4 +1,4 @@
-// The error page (Error.cshtml) in the frame: what a page route answers with status 500 when its handler fails
+// The error page (Error.cshtml) in the frame: what a page route answers with status 500 (503 without the database) when its handler fails
 // (#65 step 8c, used by the first Node pages from 8f on). The request id is the one the front
 // made (shell context); the log line of the failure has it too (app.ts), so an administrator can find that line.
 import type { Context, Hono } from 'hono';
@@ -7,7 +7,9 @@ import { escapeDataString } from '../lib/dotnet-case.ts';
 import { APP_NAME } from './brand.ts';
 import { tokenHeaders } from './headers.ts';
 import { html, PAGE_TYPE, pageResponse, type Html } from './html.ts';
-import { pageContext, signedIn, type PageContext, type PageDeps, type ShellContext } from './context.ts';
+import { cost } from '../modules/cost/module.ts';
+import { language } from '../visitor.ts';
+import { makeContext, pageContext, requestShell, signedIn, type PageContext, type PageDeps, type ShellContext } from './context.ts';
 import { layout } from './layout/index.ts';
 
 export function errorBody(ctx: PageContext): Html {
@@ -53,11 +55,11 @@ export const ERROR_CACHE: Readonly<Record<string, string>> = { 'Cache-Control': 
  * The answer of a failed page: a new response, so nothing the handler set before it failed goes out (as .NET clears the
  * response before its error page). The signed-in frame holds tokens, so it gets X-Frame-Options.
  */
-export function errorPage(failed: PageContext): Response {
+export function errorPage(failed: PageContext, status: 500 | 503 = 500): Response {
     const ctx: PageContext = { ...failed, shell: errorShell(failed.shell) };
     const page = layout(ctx, { title: ctx.texts.t('Error'), active: null, body: errorBody(ctx) });
     const frame = ctx.shell.user === null ? {} : { 'X-Frame-Options': 'SAMEORIGIN' };
-    return new Response(page.toString(), { status: 500, headers: { ...frame, ...ERROR_CACHE, 'Content-Type': PAGE_TYPE } });
+    return new Response(page.toString(), { status, headers: { ...frame, ...ERROR_CACHE, 'Content-Type': PAGE_TYPE } });
 }
 
 /** GET /Error, the page asked for by its own address: with status 200, for anyone (#65 step 12, PR 12b-1). */
@@ -80,14 +82,17 @@ export const markPage = (c: Context, context: (c: Context) => PageContext): void
 /**
  * The error page for a marked page GET or HEAD and the request id it shows, or null (then the empty 500). Hono runs a
  * HEAD through the GET handler but keeps its method, and drops the body itself; .NET ran a HEAD as HEAD /Error, with the
- * same headers. It never throws.
+ * same headers. While the database is away (503) the frame of a signed-in visitor cannot be read, and the guard of a module fails before
+ * the page marks the request: a request to a page, which alone brings a shell, then gets the page without that frame. It never throws.
  */
-export function errorAnswer(c: Context): { readonly page: Response; readonly requestId: string } | null {
+export function errorAnswer(c: Context, status: 500 | 503 = 500, deps: Pick<PageDeps, 'texts' | 'assets'> | null = null): { readonly page: Response; readonly requestId: string } | null {
     const context = pageRequests.get(c.req.raw);
-    if (context === undefined || (c.req.method !== 'GET' && c.req.method !== 'HEAD')) return null;
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return null;
+    const answer = (failed: PageContext) => ({ page: errorPage(failed, status), requestId: failed.shell.trace });
+    if (context !== undefined) try { return answer(context(c)); } catch { /* the next one needs no database */ }
+    if (status !== 503 || deps === null) return null;
     try {
-        const failed = context(c);
-        return { page: errorPage(failed), requestId: failed.shell.trace };
+        return answer(makeContext(deps, { lang: language(c), roles: [], shell: { ...requestShell(c), user: null }, modules: {}, currency: cost.form.currency.default }));
     } catch {
         return null;
     }

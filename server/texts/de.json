@@ -1146,6 +1146,7 @@
   "The client was released because nothing was scanned for 10 minutes. Nothing was booked.": "Der Kunde ist nach 10 Minuten ohne Scan nicht mehr ausgewählt. Es wurde nichts gebucht.",
   "The clock of the server is wrong. Certificates may be refused.": "Die Uhr des Servers geht falsch. Zertifikate werden womöglich abgelehnt.",
   "The connection is back.": "Die Verbindung ist wieder da.",
+  "The connection to the database broke while saving. Check whether the change was saved before repeating it.": "Die Verbindung zur Datenbank ist beim Speichern abgebrochen. Vor einem neuen Versuch prüfen, ob die Änderung gespeichert wurde.",
   "The connection was lost while the backup was being restored. Sign in again and check whether the data is the restored one.": "Die Verbindung ist beim Einspielen der Sicherung abgebrochen. Bitte neu anmelden und prüfen, ob die wiederhergestellten Daten da sind.",
   "The customer number {0} already belongs to {1}.": "Die Kundennummer {0} gehört bereits zu {1}.",
   "The data in the PostgreSQL database stays as it is. What was entered is still there.": "Die Daten in der PostgreSQL-Datenbank bleiben, wie sie sind. Alle Eingaben sind noch da.",

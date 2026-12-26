@@ -47,7 +47,8 @@ import { registerCaFiles } from './hosting/ca-routes.ts';
 import type { HostState } from './hosting/host-state.ts';
 import { registerLocalStatus } from './hosting/local-status.ts';
 import { registerRestart } from './hosting/restart.ts';
-import type { DbAccess } from './lib/db-access.ts';
+import { jsonError } from './lib/answers.ts';
+import { notNow, type DbAccess } from './lib/db-access.ts';
 import { moduleGuard } from './lib/module-guard.ts';
 import type { Lookups } from './lib/outbound/get.ts';
 import { registerUpdateRoutes } from './modules/updates/routes.ts';
@@ -66,6 +67,7 @@ import { registerNotFoundPage } from './pages/not-found.ts';
 import { registerOfflinePage } from './pages/offline.ts';
 import { registerUserGuidePage } from './modules/guide/page.ts';
 import { NO_ZONES, type TimeZones } from './lib/time-zones.ts';
+import { language } from './visitor.ts';
 
 export { CULTURE_HEADER, ROLES_HEADER } from './visitor.ts';
 export const KEY_HEADER = 'X-Internal-Key';
@@ -187,9 +189,9 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
         }
         // A page GET or HEAD gets the error page in the frame, and the line has the request id which that page shows;
         // other routes answer empty
-        const failed = errorAnswer(c);
+        const away = notNow(error), failed = errorAnswer(c, away === null ? 500 : 503, pages);
         log('error', 'request failed', failed === null ? fields : { ...fields, requestId: failed.requestId });
-        return failed?.page ?? c.body(null, 500);
+        return failed?.page ?? (away === null ? c.body(null, 500) : jsonError(c, 503, texts.translator(language(c))(away)));
     });
     return app;
 }

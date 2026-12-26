@@ -9,10 +9,11 @@ import { fileText } from '../src/lib/csv-read.ts';
 import { openDb } from '../src/db/sqlite.ts';
 import { bookImport, MAX_ROWS, MAX_TAGS, readImport, resultText } from '../src/modules/inventory/import.ts';
 import { inventoryCsv } from '../src/modules/reports/csv.ts';
+import { createItem } from '../src/stock/item-write.ts';
 import { itemTags, reportItems } from '../src/stock/items.ts';
 import { CLIENT_NUMBER } from '../src/stock/numbers.ts';
 import { serialNumbers } from '../src/stock/units.ts';
-import { CONSUMABLE, items, REUSABLE, rows } from './item-helpers.ts';
+import { CONSUMABLE, items, newItem, REUSABLE, rows } from './item-helpers.ts';
 import { addItem, addTag, addUnit } from './stock-read-helpers.ts';
 import { ALEX, english, refusal, sql } from './stock-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -340,4 +341,20 @@ test('the German texts', () => {
         resultText(imported, errors, { unused: [], byPlace: new Map() }, texts.translator('de'), texts.plural('de'));
     assert.equal(say(1, []), 'ok:1 Artikel importiert.');
     assert.equal(say(2, [{ line: 9, text: 'b' }, { line: 3, text: 'a' }]), 'warn:2 importiert, 2 fehlgeschlagen. a | b');
+});
+
+test('the history names the tables in the order they were first written to: the item before the tags made for it', async (t) => {
+    const noted = async (make: (s: ReturnType<typeof fixture>) => Promise<unknown>): Promise<unknown[]> => {
+        const s = fixture(t);
+        await make(s);
+        return rows(s.file, "SELECT EntityType, EntityId FROM AuditEntries WHERE Action = 'Created' ORDER BY Id").map((r) => `${String(r['EntityType'])} ${String(r['EntityId'])}`);
+    };
+    assert.deepEqual(await noted((s) => s.book((c) => createItem(c, newItem({ location: 'Shelf', tags: ['red', 'blue'] })))),
+        ['Location 1', 'InventoryItem 1', 'Tag 1', 'Tag 2']);
+    // A new tag in the first row
+    assert.deepEqual(await noted((s) => s.load(HEADER + line('Saw', { place: 'Shelf', category: 'Tools', tags: 'red;blue' }) + line('Nail', { tags: 'red;green' }))),
+        ['Location 1', 'Category 1', 'InventoryItem 1', 'InventoryItem 2', 'Tag 1', 'Tag 2', 'Tag 3']);
+    // Each table first in a later row, the item in the first
+    assert.deepEqual(await noted((s) => s.load(HEADER + line('Saw') + line('Pen', { category: 'Office' }) + line('Glue', { place: 'Shelf' }) + line('Nail', { tags: 'red' }))),
+        ['InventoryItem 1', 'InventoryItem 2', 'InventoryItem 3', 'InventoryItem 4', 'Category 1', 'Location 1', 'Tag 1']);
 });

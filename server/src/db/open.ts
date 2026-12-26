@@ -14,9 +14,27 @@ export function connectTo(place: PostgresPlace, password: string | null): Postgr
     return server = new Postgres(place, password);
 }
 
+function serverAt(place: PostgresPlace): Postgres {
+    if (server === null || placeText(server.place) !== placeText(place)) throw new Error(`${placeText(place)}: connectTo comes first`);
+    return server;
+}
+
 export function openDb(at: At, options: OpenOptions = {}): Db {
     const place = placeAt(at);
-    if (place.kind === 'sqlite') return openFile(place.file, options);
-    if (server === null || placeText(server.place) !== placeText(place)) throw new Error(`${placeText(place)}: connectTo comes first`);
-    return server.open(options);
+    return place.kind === 'sqlite' ? openFile(place.file, options) : serverAt(place).open(options);
+}
+
+/**
+ * Runs work on a connection that only reads, on which it may wait for something else between its reads. With PostgreSQL some connections stay
+ * free for openDb, so work can have to wait for its turn, up to 10 s; not inside of itself (postgres/client.ts paged).
+ */
+export async function readWaiting<T>(at: At, timeoutMs: number, work: (db: Db) => Promise<T>): Promise<T> {
+    const place = placeAt(at);
+    if (place.kind === 'postgres') return serverAt(place).paged(work, { timeoutMs });
+    const db = openFile(place.file, { readOnly: true, timeoutMs });
+    try {
+        return await work(db);
+    } finally {
+        db.close();
+    }
 }

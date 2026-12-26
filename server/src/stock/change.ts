@@ -9,7 +9,7 @@
 // notifications after the body, before the commit: a message exists if and only if its change is saved.
 import type { Who } from '../audit/who.ts';
 import { efDate, int, keepStatements, run, type Db } from '../db/db.ts';
-import { enqueue, type Kind } from '../db/notify-queue.ts';
+import { enqueueMany, type Kind } from '../db/notify-queue.ts';
 import type { DbAccess, WriteOptions } from '../lib/db-access.ts';
 import { toJson, type Json } from '../lib/dotnet-json.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
@@ -139,7 +139,7 @@ export function bookStock<T>(access: DbAccess, who: Who, t: Translate, now: () =
         if (pushes !== null && pushes.length > 0)
             messages.push({ kind: 'notice', name: 'batch', payload: { pushes: pushes.map(({ out, item, who, quantity, check, machine }) =>
                 ({ out, item, who, quantity, ...(check === undefined ? {} : { check }), ...(machine === undefined ? {} : { machine }) })) } });
-        for (const m of messages) enqueue(db, m.kind, m.name, toJson(m.payload, 'default'), at);
+        enqueueMany(db, messages.map((m) => [m.kind, m.name, toJson(m.payload, 'default')]), at);
         return result;
     };
     return access.write(who, options.many === true ? (db) => keepStatements(db, () => work(db)) : work, options.request ?? {});

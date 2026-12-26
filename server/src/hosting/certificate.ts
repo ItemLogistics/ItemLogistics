@@ -6,7 +6,7 @@
 // in one warning, and to the pages by HostState.missingIssuer.
 import { createHmac, randomBytes, X509Certificate } from 'node:crypto';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { duplexPair } from 'node:stream';
 import { connect, createSecureContext, getCACertificates, TLSSocket, type SecureContextOptions } from 'node:tls';
@@ -15,6 +15,7 @@ import type { Translate } from '../modules/texts/catalog.ts';
 import type { Log } from '../signin/store.ts';
 import { child, children, int, nul, octets, oid, read, seq } from '../tls/der.ts';
 import { bmpPassword, OID, pkcs12Kdf } from '../tls/pkcs12.ts';
+import { oldCertPath } from './cert-file.ts';
 import type { TlsConfig } from './listen.ts';
 import type { HttpsSettings } from './settings.ts';
 
@@ -120,9 +121,16 @@ export async function loadPfx(file: string, password: string | null): Promise<Ce
 /** What the server serves HTTPS with from the certificate file, or null for none; each reason why it is off although it is switched on is one line. */
 export async function httpsAtStart({ enabled, port, certPassword }: HttpsSettings, dataDir: string, log: Log): Promise<TlsConfig & Certificate | null> {
     if (!enabled) return null;
-    const file = join(dataDir, CERT_FILE);
+    const file = join(dataDir, CERT_FILE), old = oldCertPath(dataDir);
     try {
-        const loaded = await loadPfx(file, certPassword);
+        const loaded = await loadPfx(file, certPassword).catch(async (error: unknown) => {
+            // After an exchange whose end nobody knows (cert-file.ts) the file from before can be the one that belongs to the settings
+            const before = await loadPfx(old, certPassword).catch(() => null);
+            if (before === null) throw error;
+            renameSync(old, file);
+            log('warn', 'the certificate file did not fit the saved settings: the one from before is in place again', { file });
+            return before;
+        });
         if (loaded.missingIssuer !== null)
             log('warn', 'the certificate file lacks the certificate of its issuer: some devices will refuse the connection', { file, issuer: loaded.missingIssuer });
         return { port, ...loaded };

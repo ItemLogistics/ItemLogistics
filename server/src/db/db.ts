@@ -71,6 +71,43 @@ export function insert(db: Db, sql: string, ...params: Value[]): number {
     if (db.postgres !== undefined) return Number(get(db, `${sql} RETURNING "Id"`, ...params)!['Id']);
     return Number((statement(db, sql).run(...params) as { lastInsertRowid?: number | bigint }).lastInsertRowid);
 }
+
+/** The most rows and values of one statement for PostgreSQL, which takes 65,535 values. */
+const MANY_ROWS = 500, MANY_VALUES = 30_000;
+/**
+ * Adds rows to a table, in their order, with a value for each of the columns. With PostgreSQL many go in one statement, as each has its
+ * way through the network; with SQLite one statement runs for each. table is written out where this is called (tests/scripts/stock-writes.mjs).
+ */
+export function insertMany(db: Db, table: string, columns: readonly string[], rows: readonly (readonly Value[])[]): void {
+    if (rows.length === 0) return;
+    // SQLite would take a value that is missing for NULL
+    if (rows.some((row) => row.length !== columns.length)) throw new Error(`A row for ${table} has not ${columns.length} values`);
+    const into = `INSERT INTO ${ident(table)} (${columns.map(ident).join(', ')}) VALUES `;
+    if (db.postgres === undefined || rows.length === 1) {
+        const add = statement(db, `${into}(${columns.map(() => '?').join(', ')})`);
+        for (const row of rows) add.run(...row);
+        return;
+    }
+    const most = Math.min(MANY_ROWS, Math.floor(MANY_VALUES / columns.length));
+    for (let from = 0; from < rows.length; from += most) {
+        const part = rows.slice(from, from + most);
+        let n = 0;
+        db.postgres.own(into + part.map((row) => `(${row.map(() => `$${++n}`).join(', ')})`).join(', ')).run(...part.flat());
+    }
+}
+
+/**
+ * The first of n Ids that follow each other, for rows whose Id is needed before they are written. They are good until the end of the write,
+ * and only while nothing else is added to the table. With PostgreSQL those that are not used stay unused, as after a rollback.
+ */
+export function takeIds(db: Db, table: string, n: number): number {
+    if (!Number.isSafeInteger(n) || n < 1) throw new RangeError(`${n} Ids`);
+    if (db.postgres === undefined) return Number(scalar(db, `SELECT max(coalesce((SELECT seq FROM sqlite_sequence WHERE name = ?), 0), coalesce((SELECT max("Id") FROM ${ident(table)}), 0)) + 1`, table));
+    // Nobody else takes one in between: whoever writes holds the lock (postgres/writer.ts)
+    return Number(db.postgres.own(`SELECT setval(s, nextval(s) + CAST($2 AS BIGINT) - 1) AS "Last" FROM (SELECT CAST(pg_get_serial_sequence(quote_ident($1), 'Id') AS regclass) AS s) AS q`)
+        .get(table, int(n))!['Last']) - n + 1;
+}
+
 /** The first column of the first row. */
 export const scalar = (db: Db, sql: string, ...params: Value[]): unknown => {
     const row = get(db, sql, ...params);
@@ -128,8 +165,11 @@ export const isBusy = (error: unknown): boolean => (((error as { errcode?: numbe
  * Runs body in BEGIN IMMEDIATE ... COMMIT, ROLLBACK on an error. BEGIN IMMEDIATE takes the write lock before the first
  * read, so nothing read can change before it is written. While another connection holds the lock (a restore is
  * copied in one transaction, restore/copy.ts) it is tried again, up to `retries` times after the open's busy timeout.
+ * With PostgreSQL a lock of ours makes it the only writer (postgres/writer.ts). There a statement that failed ends the transaction: body may
+ * go on after an error of the database only when what failed ran in a savepoint of its own.
  */
 export function withImmediate<T>(db: Db, body: () => T, retries = 10): T {
+    if (db.postgres !== undefined) return db.postgres.writeAlone(body, retries);
     for (let attempt = 0; ; attempt++) {
         try {
             run(db, 'BEGIN IMMEDIATE');
