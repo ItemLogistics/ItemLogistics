@@ -1,9 +1,11 @@
 // The camera beside the SKU in the window "Add item": a live picture over HTTPS, over HTTP a photo, as the browser gives a page
-// without a certificate no camera. A code that was read is put into the field as if it were typed. All arguments are ids.
+// without a certificate no camera. A code that was read is put into the field as if it were typed. Why nothing was read is a
+// message in the corner, as the place under the camera is closed again. All arguments are ids.
 function initSkuScanner(skuInputId: string, scanBtnId: string, cancelBtnId: string, areaId: string, _viewportId: string, videoId: string, captureId: string, hintId: string): void {
     const field = document.getElementById(skuInputId) as HTMLInputElement, video = document.getElementById(videoId) as HTMLVideoElement;
     const button = document.getElementById(scanBtnId) as HTMLButtonElement, photo = document.getElementById(captureId) as HTMLInputElement;
     const area = document.getElementById(areaId)!, hint = document.getElementById(hintId)!;
+    const whatToDo = hint.textContent;
     let camera: BarcodeReading | null = null;
 
     const show = (isOpen: boolean): void => { area.classList.toggle('d-none', !isOpen); };
@@ -29,7 +31,7 @@ function initSkuScanner(skuInputId: string, scanBtnId: string, cancelBtnId: stri
             },
             onError(error) {
                 switchOff();
-                hint.textContent = t('Camera unavailable: {0}', (error as Error).message || error);
+                showToast(t('Camera unavailable: {0}', (error as Error).message || error), 'danger');
             },
         });
     };
@@ -39,11 +41,11 @@ function initSkuScanner(skuInputId: string, scanBtnId: string, cancelBtnId: stri
         button.disabled = true;
         try {
             enter(await BarcodeScanner.scanFromImageFile(file));
-            hint.textContent = '';
         } catch {
-            hint.textContent = t('Could not read barcode — try again in better light.');
+            showToast(t('Could not read barcode — try again in better light.'), 'danger');
         }
         show(false);
+        hint.textContent = whatToDo;
         button.disabled = false;
     };
 

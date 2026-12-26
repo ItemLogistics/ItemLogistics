@@ -10,7 +10,7 @@ const until = async done => { for (let i = 0; i < 500 && !done(); i++) await new
 
 // A page with a camera, photos and canvases. native: the formats the browser's own reader knows, a function that gives the answer,
 // or undefined for a browser without one. zbar: what becomes of the script of the library: 'loads', 'fails' or 'empty' (loaded without
-// giving anything); held: only once seen.answer() is called. codes(): what either reader reads now.
+// giving anything), or a function that says it for each time; held: only once seen.answer() is called. codes(): what either reader reads now.
 function browser({ native, zbar = 'loads', held = false, codes = () => [], camera = async () => {}, photo = [800, 600] } = {}) {
     const seen = { scripts: [], pictures: [], canvases: 0, detected: 0, stopped: 0, asked: [], links: [], freed: [], pages: [] };
     const read = () => { const found = codes(); if (found instanceof Error) throw found; return found; };
@@ -38,8 +38,9 @@ function browser({ native, zbar = 'loads', held = false, codes = () => [], camer
         appendChild(script) {
             seen.scripts.push([script.tag, script.src]);
             seen.answer = () => {
-                if (zbar === 'fails') { script.onerror(); return; }
-                if (zbar === 'loads') page.zbarWasm = { scanImageData: async () => read().map(text => ({ typeName: 'ZBAR_CODE128', decode: () => text })) };
+                const how = typeof zbar === 'function' ? zbar() : zbar;
+                if (how === 'fails') { script.onerror(); return; }
+                if (how === 'loads') page.zbarWasm = { scanImageData: async () => read().map(text => ({ typeName: 'ZBAR_CODE128', decode: () => text })) };
                 script.onload();
             };
             if (!held) setTimeout(seen.answer, 0);
@@ -81,6 +82,17 @@ test('a library that cannot be loaded is told, and the camera goes off', async (
         await until(() => got.errors.length);
         assert.deepEqual([got.errors, got.texts, seen.stopped, video.srcObject], [[message], [], 1, null]);
     }
+});
+
+test('the library is asked for again after it could not be loaded', async () => {
+    const answers = ['fails', 'empty', 'loads'];
+    const { seen, photo, scan } = browser({ zbar: () => answers.shift(), codes: () => ['SKU-3'] });
+    const got = scan();
+    await until(() => got.errors.length);
+    await assert.rejects(photo());
+    assert.equal(await photo(), 'SKU-3', 'the connection is back');
+    assert.equal(await photo(), 'SKU-3');
+    assert.deepEqual(seen.scripts, [LIBRARY, LIBRARY, LIBRARY], 'and once it is there, not any more');
 });
 
 test('a camera that is refused is told once', async () => {
