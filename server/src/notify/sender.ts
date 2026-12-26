@@ -24,6 +24,7 @@ import {
 } from '../db/notify-queue.ts';
 import { efDate, walNormal, withImmediate, type Db } from '../db/db.ts';
 import { openDb } from '../db/open.ts';
+import { isAway } from '../db/postgres/errors.ts';
 import { isThere, placeAt, type At } from '../db/place.ts';
 import { errorText } from '../log.ts';
 import { CLEANUP_TIMES, isBusy, type CleanUpTimes, type Log } from '../signin/store.ts';
@@ -184,9 +185,9 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
         try {
             write();
         } catch (error) {
-            // Busy: kept for the next tick. Anything else would fail each time and stop every tick before its claims:
-            // the results are let go, and their rows are sent again once their leases run out.
-            if (!isBusy(error)) results = results.filter((p) => !taken.includes(p));
+            // Busy, or no connection: kept for the next tick. Anything else would fail each time and stop every tick before its
+            // claims: the results are let go, and their rows are sent again once their leases run out.
+            if (!isBusy(error) && !isAway(error)) results = results.filter((p) => !taken.includes(p));
             throw error;
         }
         results = results.filter((p) => !taken.includes(p));

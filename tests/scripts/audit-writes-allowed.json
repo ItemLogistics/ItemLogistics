@@ -19,6 +19,10 @@
         "part": "opener",
         "reason": "The function itself that opens the database, whichever it is; whoever calls it is looked at."
     },
+    "server/src/db/postgres/writer.ts": {
+        "part": "opener",
+        "reason": "What withImmediate does with PostgreSQL, its lock and its COMMIT; whoever calls withImmediate is looked at."
+    },
     "server/src/db/search-index.ts": {
         "part": "restore",
         "reason": "Empties the index of the search in an uploaded backup, before it takes the place of the data in use."

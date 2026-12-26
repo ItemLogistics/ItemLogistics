@@ -36,7 +36,9 @@ export const BY_ITSELF = {
     'server/src/db/db.ts :: columnsOf': 'asks each database about its columns in its own way',
     'server/src/db/db.ts :: waitAtMost': 'sets the time in the way of each database',
     'server/src/db/db.ts :: journalMode': 'SQLite alone has one, and PostgreSQL is not asked',
-    'server/src/db/db.ts :: withImmediate': 'BEGIN IMMEDIATE is of SQLite; PostgreSQL gets a writer of its own (#50, G5)',
+    'server/src/db/db.ts :: withImmediate': 'BEGIN IMMEDIATE is of SQLite; PostgreSQL has a writer of its own (db/postgres/writer.ts)',
+    'server/src/db/db.ts :: insertMany': 'one statement for each row with SQLite, one for many rows with PostgreSQL',
+    'server/src/db/db.ts :: takeIds': 'each database keeps the last Id in its own way',
     'server/src/db/db.ts :: walNormal': 'says something only to a SQLite file in WAL mode',
 };
 

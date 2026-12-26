@@ -5,7 +5,7 @@
 // the log or in a message.
 import { certificateChanged, recordEvent, switchedOn } from '../../audit/events.ts';
 import {
-    CERT_MAX_BYTES, exchangeCertificate, hasCertificate, readCertificate, readFit, removeCertificate, type ReadFit,
+    CERT_MAX_BYTES, exchangeCertificate, hasCertificate, readCertificate, readFit, removeCertificate, settleCertificate, type ReadFit,
 } from '../../hosting/cert-file.ts';
 import { fileOfLocalCa } from '../../hosting/ca-file.ts';
 import { issuerNotice } from '../../hosting/certificate.ts';
@@ -218,6 +218,7 @@ export const saveHttps: Run = async (r) => {
     const enabled = flag(form, 'httpsEnabled') === true, typed = textOrNull(form, 'httpsCertPassword');
     const port = number(form, 'httpsPort') ?? 0;
     const problem = await exchangeCertificate(dataDir(r.deps), async (put) => {
+        settleCertificate(dataDir(r.deps), setting(r.db, PASSWORD) ?? null);
         const check = checker(r, file, typed, enabled);
         // First without the lock of the database: a file can take seconds to open
         return check(r.db).problem ?? r.write((db) => {

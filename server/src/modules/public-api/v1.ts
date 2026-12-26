@@ -9,7 +9,8 @@
 //                                               equals it ignoring case; 404 when there is none or it is no consumable
 // The front lets them through without a sign-in. The query is bound first, as the minimal API bound it before its filter
 // (a lowStock that is no bool: 400 without a body), then the key check (check.ts), then the route. A route that fails
-// answers 500 INTERNAL_ERROR in the envelope, as PublicApiFilter's catch did.
+// answers 500 INTERNAL_ERROR in the envelope, as PublicApiFilter's catch did; while PostgreSQL cannot be reached 503 DATABASE_BUSY, and 503
+// RESULT_UNKNOWN when the connection broke while saving and nobody knows whether the change is saved.
 // The order by name: EF read them in SQLite's binary order by Name and Id, then .NET sorted them stably by its culture's
 // comparison, which without a system locale (the unit sets none, and CI records that) is ICU's root collation. Here
 // they are read by Id (the primary key; Name has no index) and sorted stably by the collation, then by the UTF-8 bytes
@@ -18,8 +19,9 @@
 // lists run at once (each holds every consumable several times), the others wait their turn.
 import type { Context, Hono } from 'hono';
 import { all, get, int, type Db, type Row } from '../../db/db.ts';
+import { NotKnown } from '../../db/postgres/errors.ts';
 import { apiDate, empty, ok, routeInt } from '../../lib/answers.ts';
-import type { DbAccess } from '../../lib/db-access.ts';
+import { notNow, type DbAccess } from '../../lib/db-access.ts';
 import { equalsIgnoreCase, isBlank, toLowerNet, trimNet, upperOrdinal } from '../../lib/dotnet-case.ts';
 import { toJson } from '../../lib/dotnet-json.ts';
 import { bindQuery } from '../../lib/query.ts';
@@ -169,15 +171,21 @@ async function list(c: Context, db: DbAccess, q: string | null | undefined, lowS
 
 export function registerV1Routes(app: Hono, db: DbAccess | null, keys: KeyCheck | null, log: Log, now: () => number): void {
     const lists = new Slots(LISTS);
-    // The key check, then the route; 503 without the database. A route that throws is 500 INTERNAL_ERROR, logged.
+    // The key check, then the route; 503 without the database. A route that throws is 500 INTERNAL_ERROR,
+    // or 503 while PostgreSQL cannot be reached, logged.
     const checked = async (c: Context, route: (db: DbAccess, key: Key) => Promise<Response> | Response): Promise<Response> => {
         if (db === null || keys === null) return empty(c, 503);
-        const result = await keys.check(c, c.req.header('X-Api-Key'), c.req.header('Authorization'));
-        if (result instanceof Response) return result;
+        let known = false;
         try {
-            return await route(db, result);
+            const result = await keys.check(c, c.req.header('X-Api-Key'), c.req.header('Authorization'));
+            known = true;
+            return result instanceof Response ? result : await route(db, result);
         } catch (error) {
+            const away = notNow(error);
+            if (!known && away === null) throw error;
             log('error', 'Public API request failed', { path: c.req.path, error: errorText(error) });
+            // Another code, as a program that repeats a booking after DATABASE_BUSY could book twice
+            if (away !== null) return apiError(c, 503, error instanceof NotKnown ? 'RESULT_UNKNOWN' : 'DATABASE_BUSY', away);
             return apiError(c, 500, 'INTERNAL_ERROR', 'Something went wrong on the server. Check the server log.');
         }
     };

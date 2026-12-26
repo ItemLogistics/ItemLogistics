@@ -27,8 +27,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { audited } from '../audit/record.ts';
 import { SERVER, type Writer } from '../audit/who.ts';
 import { hasTable, readTogether, run, withImmediate, type Db } from '../db/db.ts';
-import { openDb } from '../db/open.ts';
+import { openDb, readWaiting } from '../db/open.ts';
 import { folderOf, placeAt, type At, type Place } from '../db/place.ts';
+import { isAway, NotKnown, PostgresError } from '../db/postgres/errors.ts';
 import { errorText } from '../log.ts';
 import { goOn, refreshSearch, writesWith } from '../modules/search/keep.ts';
 import { isBusy, type Log, type SessionStore } from '../signin/store.ts';
@@ -52,6 +53,16 @@ export function releaseWrites(): void {
 }
 /** The error of a write that was not made in time: busy, as isBusy (signin/store.ts) reads it. */
 const notMade = (why: string): Error => Object.assign(new Error(why), { errcode: 5 });
+
+const N = (text: string): string => text;
+/**
+ * The text of a 503 for an error of PostgreSQL that nobody expected: another one held it up, or the connection is gone. A new one is opened for
+ * the next request. null for every other error, and always with SQLite.
+ */
+export function notNow(error: unknown): string | null {
+    if (error instanceof NotKnown) return N('The connection to the database broke while saving. Check whether the change was saved before repeating it.');
+    return isAway(error) || (error instanceof PostgresError && isBusy(error)) ? N('The data is in use right now. Try again.') : null;
+}
 
 const turn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
@@ -79,7 +90,8 @@ export interface DbAccess {
     /**
      * Runs body in one read transaction on a read-only connection, so all its reads see one state of the file (WAL:
      * writers go on meanwhile); body may await between its reads, which keeps a long read from holding the event loop
-     * (#65 step 7e, 18.5).
+     * (#65 step 7e, 18.5). Never one inside another: with PostgreSQL 16 of them run at a time, the next one waits up to 10 s for its turn
+     * and then gets the busy error, and an inner one could wait for its outer one.
      */
     readPaged<T>(body: (db: Db) => Promise<T>): Promise<T>;
     /**
@@ -110,18 +122,14 @@ export function dbAccess(at: At, version: string | null = null, dataDir?: string
             }
         },
         async readPaged<T>(body: (db: Db) => Promise<T>): Promise<T> {
-            const db = openDb(place, { readOnly: true, timeoutMs: READ_TIMEOUT_MS });
-            try {
+            return readWaiting(place, READ_TIMEOUT_MS, async (db) => {
                 writesWith(db, more);
                 readTogether(db);
-                try {
-                    return await body(db);
-                } finally {
-                    if (db.isTransaction) run(db, 'COMMIT');
-                }
-            } finally {
-                db.close();
-            }
+                const result = await body(db);
+                // After an error the end of the connection ends the transaction: a COMMIT would fail then, and hide the error
+                if (db.isTransaction) run(db, 'COMMIT');
+                return result;
+            });
         },
         async write<T>(who: Writer, body: (db: Db) => T, { deadlineMs = WRITE_DEADLINE_MS, signal = null }: WriteOptions = {}): Promise<T> {
             const until = performance.now() + deadlineMs;

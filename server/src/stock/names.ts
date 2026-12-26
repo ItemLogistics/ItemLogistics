@@ -61,6 +61,7 @@ export class Names {
     private ofLocations: Spellings<PlaceName> | null = null;
     private ofTemplates: ReadonlySet<number> | null | undefined;
     private inUse: Set<string> | null = null;
+    private readonly given = new Set<string>();
     constructor(db: Db) {
         this.db = db;
     }
@@ -114,12 +115,16 @@ export class Names {
 
     /** Every number in use, in upper case (allNumbersInUse), and those given to addNumber since. */
     numbers(): ReadonlySet<string> {
-        return this.inUse ??= allNumbersInUse(this.db);
+        if (this.inUse === null) {
+            this.inUse = allNumbersInUse(this.db);
+            for (const number of this.given) this.inUse.add(number);
+        }
+        return this.inUse;
     }
 
-    /** A number about to be saved. Before the first numbers() nothing is kept: that reads it from the database. */
+    /** A number about to be saved, which can wait longer than the first numbers() (new-rows.ts). */
     addNumber(number: string): void {
-        this.inUse?.add(upperOrdinal(number));
+        (this.inUse ?? this.given).add(upperOrdinal(number));
     }
 }
 

@@ -6,7 +6,7 @@
 // (the SQL is in them). A write is UPDATE [OR <word>], INSERT [OR <word>] INTO, REPLACE INTO or DELETE FROM, in any letter
 // case as SQLite reads them, followed by a stock table (any letter case; bare or quoted with "", [ ] or ``, the quotes also
 // escaped; after a schema such as main.), or by ${ (a table from a variable, reported as <dynamic>; with the keyword in
-// lower case only when SQL follows, as "update ${x}" is also English). Its key is "<file> :: <table> :: <keyword>", the
+// lower case only when SQL follows, as "update ${x}" is also English). insertMany(db, 'Table', ...) of db/db.ts is an INSERT too. Its key is "<file> :: <table> :: <keyword>", the
 // table and keyword as stockTables and SQL write them, an UPDATE with its SET columns sorted ("UPDATE(VendorId)"; a column
 // from a variable, or a clause not known to its end, is <dynamic>), so the same file writing another column later is a new
 // key. The bookings of server/src/stock/ and of the modules in BOOKING_FOLDERS need no entry (booked).
@@ -71,6 +71,17 @@ const gap = String.raw`(?:${space}|/\*[\s\S]*?\*/|--(?:[^\n\\]|\\[^n])*(?:\n|\\n
 const writeTo = tables => new RegExp(String.raw`\b(UPDATE(?:${gap}OR${gap}\w+)?|INSERT(?:${gap}OR${gap}\w+)?${gap}INTO|REPLACE${gap}INTO|DELETE${gap}FROM)`
     + String.raw`(?:${gap}(?:${quotedName(String.raw`\w+`)}\s*\.\s*)?(?:(${quotedName(`(?:${tables.join('|')})`)})|(\$\{))`
     + String.raw`|(?:${gap})?(["[\x60]?['"\x60]\s*\+))`, 'gi');
+// insertMany(db, 'Table', ...) of server/src/db/db.ts, which adds many rows: with the bracket when it is called (group 1). Its table is
+// written out there, else it is <dynamic>, as it is when the function is handed on or gets another name
+const manyRows = /(?<!function\s+)\binsertMany\b(\s*\()?/g;
+const IMPORTS = /^(?:import|export)\b[^;'"]*from\s*'[^']*'/gm;
+// Its own statement, which has the table of whoever calls it
+const OPENER = 'server/src/db/db.ts', ownStatement = /\bfunction\s+insertMany\b[\s\S]*?\n\}/;
+function tableOfMany(code, start) {
+    let depth = 0, i = start;
+    for (; i < code.length && (depth > 0 || code[i] !== ',') && depth >= 0; i++) depth += '([{'.includes(code[i]) ? 1 : ')]}'.includes(code[i]) ? -1 : 0;
+    return code.slice(i).match(/^,\s*(['"\x60])(\w+)\1\s*,/)?.[2];
+}
 // The rest of an UPDATE up to its SET (after the table, an alias may come)
 const setAfter = new RegExp(String.raw`^(?:\$\{[^}]*\}|(?!${space})[^\s])*${space}+SET${space}+`, 'i');
 
@@ -155,7 +166,19 @@ export function findNodeStockWrites(root, tables = stockTables) {
             const strings = [];
             const code = blankTsComments(readFileSync(path, 'utf8'), strings);
             const file = relative(root, path).split('\\').join('/');
+            const add = (at, table, write) => {
+                const key = `${file} :: ${table} :: ${write}`;
+                const place = { key, file, line: lineOf(code, at), table, write, booked: booked(file, code, at) };
+                if (!found.has(key) || (found.get(key).booked && !place.booked)) found.set(key, place);
+            };
+            const own = file === OPENER ? code.match(ownStatement) : null;
+            for (const m of code.replace(IMPORTS, text => (/\binsertMany\s+as\b/.test(text) ? text : text.replace(/[^\n]/g, ' '))).matchAll(manyRows)) {
+                const table = m[1] === undefined ? undefined : tableOfMany(code, m.index + m[0].length);
+                if (table === undefined) add(m.index, '<dynamic>', 'INSERT');
+                else if (named.has(table.toLowerCase())) add(m.index, named.get(table.toLowerCase()), 'INSERT');
+            }
             for (const m of code.matchAll(nodeWrite)) {
+                if (own !== null && m.index > own.index && m.index < own.index + own[0].length) continue;
                 const keyword = m[1].match(/^\w+/)[0].toUpperCase();
                 // "update ${x}" in a message is no SQL: a lower-case UPDATE of a table from code counts only with a SET
                 // after it (a statement needs one). Every other dynamic write counts in any letter case.
@@ -167,9 +190,7 @@ export function findNodeStockWrites(root, tables = stockTables) {
                 // The innermost string or template literal the SET clause starts in
                 const span = strings.filter(([start, end]) => start < set && set < end).sort((a, b) => b[0] - a[0])[0];
                 const write = keyword === 'UPDATE' && m[2] !== undefined && after ? `UPDATE(${setColumns(code, set, span).join(',')})` : keyword;
-                const key = `${file} :: ${table} :: ${write}`;
-                const place = { key, file, line: lineOf(code, m.index), table, write, booked: booked(file, code, m.index) };
-                if (!found.has(key) || (found.get(key).booked && !place.booked)) found.set(key, place);
+                add(m.index, table, write);
             }
         }
     };

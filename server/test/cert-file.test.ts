@@ -8,7 +8,8 @@ import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createSecureContext } from 'node:tls';
-import { CERT_MAX_BYTES, certificateFit, certPath, exchangeCertificate, hasCertificate, readCertificate, removeCertificate } from '../src/hosting/cert-file.ts';
+import { NotKnown } from '../src/db/postgres/errors.ts';
+import { CERT_MAX_BYTES, certificateFit, certPath, exchangeCertificate, hasCertificate, oldCertPath, readCertificate, removeCertificate, settleCertificate } from '../src/hosting/cert-file.ts';
 import { child, children, explicit, int, octets, oid, read, seq, tlv } from '../src/tls/der.ts';
 import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
 import { OID, pkcs12 } from '../src/tls/pkcs12.ts';
@@ -184,6 +185,30 @@ test('a write that fails after the exchange leaves the file from before, or none
         assert.deepEqual(readCertificate(dir), old);
         assert.deepEqual(readdirSync(dir), old === null ? [] : ['https.pfx']);
     }
+});
+
+test('a write nobody knows the end of keeps both files, and the saved password then says which one counts', async (t) => {
+    const before = pfx('before'), after = pfx('after');
+    for (const [password, counts] of [['before', before], ['after', after], ['neither', after]] as const) {
+        const dir = folder(t, before);
+        await assert.rejects(exchangeCertificate(dir, async (put) => {
+            put(after);
+            throw new NotKnown('LOST', 'the connection broke');
+        }), NotKnown);
+        assert.deepEqual([readCertificate(dir), readFileSync(oldCertPath(dir))], [after, before]);
+        settleCertificate(dir, password);
+        assert.deepEqual(readCertificate(dir), counts, password);
+        // The next exchange leaves one file, as ever
+        await exchangeCertificate(dir, async (put) => put(NEW));
+        assert.deepEqual([readCertificate(dir), readdirSync(dir)], [NEW, ['https.pfx']]);
+    }
+    // Between the two moves of an exchange none is in place; and without a file from before there is nothing to do
+    const cut = folder(t, null);
+    writeFileSync(oldCertPath(cut), before);
+    settleCertificate(cut, 'before');
+    assert.deepEqual([readCertificate(cut), readdirSync(cut)], [before, ['https.pfx']]);
+    settleCertificate(cut, 'other');
+    assert.deepEqual(readCertificate(cut), before);
 });
 
 test('a second run of the body that saves nothing puts the file from before back', async (t) => {

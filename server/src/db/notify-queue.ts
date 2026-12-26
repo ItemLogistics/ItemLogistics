@@ -6,7 +6,8 @@
 // the fan-out its plan as a function: src/db imports only node: modules and its own files.
 import { randomBytes } from 'node:crypto';
 import { EXPANDED_TO } from './notify-data.ts';
-import { all, get, hasTable, insert, int, run, scalar, type Db } from './db.ts';
+import { all, get, hasTable, insert, insertMany, int, run, scalar, type Db } from './db.ts';
+import { PostgresError } from './postgres/errors.ts';
 
 /** NodeState: "1" while an operator has paused the sender (server.mjs notify pause). */
 export const PAUSED = 'notify.paused';
@@ -28,6 +29,9 @@ export const hasQueue = (db: Db): boolean =>
 export function enqueue(db: Db, kind: Kind, name: string, payloadText: string, now: number): number {
     return insert(db, 'INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES (?, ?, ?, ?)', kind, name, payloadText, int(now));
 }
+/** The same for all messages of a change, in their order. */
+export const enqueueMany = (db: Db, messages: readonly (readonly [kind: Kind, name: string, payloadText: string])[], now: number): void =>
+    insertMany(db, 'Notifications', ['Kind', 'Name', 'Payload', 'CreatedAt'], messages.map((message) => [...message, int(now)]));
 
 const fact = (db: Db, key: string): string | undefined => scalar(db, 'SELECT Value FROM NodeState WHERE Key = ?', key) as string | undefined;
 function setFact(db: Db, key: string, value: string): void {
@@ -128,6 +132,8 @@ export function fanOut(db: Db, now: number, plan: (row: NotificationRow) => Plan
             if (typeof row.Kind !== 'string' || typeof row.Name !== 'string') throw new Error('Kind or Name is no text');
             planned = plan(row);
         } catch (error) {
+            // The settings plan reads: an error of the database is no fault of the row, and with PostgreSQL nothing more could be saved
+            if (error instanceof PostgresError) throw error;
             bad.push({ id: row.Id, why: error instanceof Error ? error.message : String(error) });
             continue;
         }

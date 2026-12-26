@@ -116,6 +116,15 @@ Where the data is says `DbAccess.place` (`db/place.ts`); the files beside it, su
 - An `INSERT` names its columns; `insert()` of `db/db.ts` gives the new Id (`run()` for a table without one), `ON CONFLICT` says what happens to a double one.
 - `lower(x) LIKE lower(?)`, no `GLOB`. A list is bound as one JSON text with `idsIn()` or `textsIn()` of `stock/in-list.ts`.
 - A parameter alone in a `SELECT` has a type: `CAST(? AS BIGINT)`. A new name with capitals is in double quotes.
+- Many rows of one table go in with `insertMany()`, with the name of the table written out there, as a test looks for who writes what;
+  `takeIds()` gives Ids that are needed before their rows. The import of items and the audit history do so.
+- **An error of the database ends the transaction.** PostgreSQL refuses every statement after it, also the `COMMIT`. Code in a write that
+  catches one and goes on needs a savepoint of its own, as `guarded()` in `modules/lookup/cache.ts` and `apart()` in
+  `modules/search/keep.ts`, or it catches only `Refused`, which no database throws.
+- One write runs at a time, also with PostgreSQL (`db/postgres/writer.ts`). A `readPaged()` never begins inside another one: with
+  PostgreSQL 16 run at a time, and it could wait for itself.
+- `isBusy()`: nothing was saved, and a try again is right. `isAway()`: the connection broke, which `lib/db-access.ts` answers with 503;
+  only with `NotKnown` can the write be saved, so nothing repeats it by itself.
 - Several reads that must see one state of the data begin with `readTogether()`; `hasTable()` and `columnsOf()` ask about tables.
 - Times, random values, JSON and joined texts are made or read in the code, not by a function of one database.
 

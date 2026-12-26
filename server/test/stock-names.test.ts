@@ -5,6 +5,7 @@ import { addLocation, findLocation } from '../src/stock/item-location.ts';
 import { createCategory, findOrCreateTags, insertCategory, Names, nameTaken, setTags } from '../src/stock/names.ts';
 import { items, newItem, rows } from './item-helpers.ts';
 import { checkNew, insertNew, type NewItem } from '../src/stock/item-write.ts';
+import { NewRows, writeRows } from '../src/stock/new-rows.ts';
 import { refusal } from './stock-helpers.ts';
 import { addTag } from './stock-read-helpers.ts';
 
@@ -76,7 +77,7 @@ test('Names finds what the change has made', async (t) => {
         assert.deepEqual([names.categoryNamed('ämter')?.id, names.category(id)?.name, names.category(99), names.categoryNamed('x')], [id, 'Ämter', null, null]);
 
         // A number saved before the first look is read, one saved after it is added
-        const save = (sku: string | null, templateId: number | null = null) => insertNew(c, checkNew(c, newItem({ sku, templateId }), names), names);
+        const save = (sku: string | null, templateId: number | null = null) => insertNew(c, checkNew(c, newItem({ sku, templateId }), names), { names });
         save('k-1');
         assert.equal(save(null, template).number, 'K-2');
         save('k-3');
@@ -92,16 +93,18 @@ test('rows of an import that share new names make each of them once, and all row
     s.insert('Locations', { Name: 'Lager' });
     addTag(s.file, 1, 'red');
     await s.book((c) => {
-        const names = new Names(c.db), statements: string[] = [], prepare = c.db.prepare.bind(c.db);
-        const save = (more: Partial<NewItem>) => insertNew(c, checkNew(c, newItem({ templateId: template, ...more }), names), names);
+        const names = new Names(c.db), rows = new NewRows(4), statements: string[] = [], prepare = c.db.prepare.bind(c.db);
+        const save = (more: Partial<NewItem>) => insertNew(c, checkNew(c, newItem({ templateId: template, ...more }), names), { names, rows });
         c.db.prepare = (sql: string) => { statements.push(sql); return prepare(sql); };
         save({ location: 'Shelf Ä', newCategory: 'Neu Ö', tags: ['Rot Ü'] });
         save({ location: ' SHELF ä', newCategory: 'NEU ö ', tags: ['ROT ü', 'rot Ü'] });
         save({ location: 'Regal', newCategory: 'Other', tags: ['new'] });
         save({ location: 'LAGER', categoryId: tools, tags: ['RED', 'NEW'] });
+        writeRows(c, rows);
         Reflect.deleteProperty(c.db, 'prepare');
-        // The one template that gives the number is read for each row on purpose
-        const read = statements.filter((q) => !q.endsWith('WHERE "n"."Id" = ?'))
+        // The one template that gives the number is read for each row on purpose, and the last Id once for all of them
+        assert.equal(statements.filter((q) => q.includes('sqlite_sequence')).length, 1);
+        const read = statements.filter((q) => !q.endsWith('WHERE "n"."Id" = ?') && !q.includes('sqlite_sequence'))
             .flatMap((q) => [...q.matchAll(/FROM "(Categories|Clients|InventoryItems|Locations|NumberTemplates|Tags)"/g)].map((m) => m[1]));
         assert.deepEqual(read.sort(), ['Categories', 'Clients', 'InventoryItems', 'Locations', 'NumberTemplates', 'Tags']);
     });
@@ -117,11 +120,24 @@ test('a template gives no number that another row of the import names', async (t
     const template = s.template('K-');
     const numbers = await s.book((c) => {
         const names = new Names(c.db), typed = new Set(['K-2', 'K-3']);
-        const save = (sku: string | null) => insertNew(c, checkNew(c, newItem({ sku, templateId: template }), names), names, typed).number;
+        const save = (sku: string | null) => insertNew(c, checkNew(c, newItem({ sku, templateId: template }), names), { names, alsoInUse: typed }).number;
         return [save(null), save(null), save('k-2'), save('K-3'), save(null)];
     });
     assert.deepEqual([numbers, s.next()], [['K-1', 'K-4', null, null, 'K-5'], [6]]);
     assert.deepEqual(rows(s.file, 'SELECT SKU FROM InventoryItems ORDER BY Id').map((r) => r['SKU']), ['K-1', 'K-4', 'k-2', 'K-3', 'K-5']);
+});
+
+test('a template gives no number of an item that still waits to be written, also one saved before the numbers were read', async (t) => {
+    const s = items(t);
+    const template = s.template('K-');
+    await s.book((c) => {
+        const names = new Names(c.db), waiting = new NewRows(3);
+        const save = (sku: string | null) => insertNew(c, checkNew(c, newItem({ sku, templateId: template }), names), { names, rows: waiting }).number;
+        assert.deepEqual([save('k-1'), save(null), waiting.items.length], [null, 'K-2', 2]);
+        assert.deepEqual([save('K-3'), save(null)], [null, 'K-4']);
+        writeRows(c, waiting);
+    });
+    assert.deepEqual(rows(s.file, 'SELECT SKU FROM InventoryItems ORDER BY Id').map((r) => r['SKU']), ['k-1', 'K-2', 'K-3', 'K-4']);
 });
 
 test('a change that is run again starts with fresh names', async (t) => {
@@ -131,7 +147,7 @@ test('a change that is run again starts with fresh names', async (t) => {
     // The first run fails as a busy database does; what it had cached must not count in the second
     const number = await s.book((c) => {
         const names = new Names(c.db);
-        const { number: given } = insertNew(c, checkNew(c, newItem({ templateId: template, tags: ['a'], location: 'Shelf' }), names), names);
+        const { number: given } = insertNew(c, checkNew(c, newItem({ templateId: template, tags: ['a'], location: 'Shelf' }), names), { names });
         if (runs++ === 0) throw Object.assign(new Error('busy'), { errcode: 5 });
         return given;
     });

@@ -6,7 +6,7 @@
 //
 // It reads the source files under server/src, their comments blanked: openDb( without { readOnly: true }, new DatabaseSync(,
 // withImmediate(, BEGIN IMMEDIATE or EXCLUSIVE in a string, backup of node:sqlite, which writes a whole file, and one of these
-// functions under another name. A database in memory is not the file.
+// functions under another name; for PostgreSQL new Postgres( and connectTo(, which gives one, the lock of the one writer and postgres.writeAlone(. A database in memory is not the file.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,13 +15,13 @@ import { blankTsComments, findNodeStockWrites, NODE_SOURCE } from './stock-write
 
 const call = String.raw`(?:<[^()]*>)?\s*\(`;
 const PLACES = {
-    'opens the file': new RegExp(String.raw`(?<!function\s+)\bopenDb${call}|\bnew\s+(?:\w+\.)?DatabaseSync\s*\(`, 'g'),
-    'begins a write': new RegExp(String.raw`(?<!function\s+)\bwithImmediate${call}|['"\x60]\s*BEGIN\s+(?:IMMEDIATE|EXCLUSIVE)\b`, 'gi'),
+    'opens the file': new RegExp(String.raw`(?<!function\s+)\b(?:openDb|connectTo)${call}|\bnew\s+(?:\w+\.)?(?:DatabaseSync|Postgres)\s*\(`, 'g'),
+    'begins a write': new RegExp(String.raw`(?<!function\s+)\bwithImmediate${call}|['"\x60]\s*BEGIN\s+(?:IMMEDIATE|EXCLUSIVE)\b|\bpg_advisory_(?:xact_)?lock\b|\bpostgres!?\??\.writeAlone\s*(?:<[^()]*>)?\(`, 'gi'),
     'copies a file': /\bbackup\b[^;]*\}\s*from\s*'node:sqlite'/g,
-    'under another name': /\b(?:openDb|withImmediate|DatabaseSync|backup)\s+as\s+\w|import\s+(?:\w+|\*\s*as\s+\w+)[^;{]*from\s*'node:sqlite'/g,
+    'under another name': /\b(?:openDb|connectTo|withImmediate|DatabaseSync|backup|Postgres)\s+as\s+\w|import\s+(?:\w+|\*\s*as\s+\w+)[^;{]*from\s*'node:sqlite'/g,
 };
 // Handed on instead of called, looked for outside the imports
-const HANDED_ON = /\b(?:openDb|withImmediate)\b(?!(?:<[^()]*>)?\s*\()|[=(,]\s*DatabaseSync\s*[;,)]/g;
+const HANDED_ON = /\b(?:openDb|connectTo|withImmediate)\b(?!(?:<[^()]*>)?\s*\()|[=(,]\s*DatabaseSync\s*[;,)]/g;
 const IMPORTS = /^(?:import|export)\b[^;'"]*from\s*'[^']*'/gm;
 
 // The arguments of a call as text, from the character after its bracket to the one that closes it

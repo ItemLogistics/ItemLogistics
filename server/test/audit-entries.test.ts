@@ -306,7 +306,7 @@ test('the next number of a template: only when somebody typed it', async (t) => 
     const items = imported.filter((e) => e.entityType === 'InventoryItem');
     assert.deepEqual(items.map((e) => e.data.name), Array.from({ length: 12 }, (_, i) => `Saw ${i}`), 'in the order of the file');
     assert.ok(items.every((e) => e.action === 'Created' && rowsOf(e, 'InventoryItemTags').length === 2));
-    assert.deepEqual(imported.filter((e) => e.entityType !== 'InventoryItem').map((e) => [e.entityType, e.data.name]), [['Tag', 'a'], ['Tag', 'b']]);
+    assert.deepEqual(imported.slice(12).map((e) => [e.entityType, e.data.name]), [['Tag', 'a'], ['Tag', 'b']], 'behind the items');
     assert.equal(rows(f.file, 'SELECT NextNumber FROM NumberTemplates WHERE Id = ?', id)[0]!['NextNumber'], 513);
 });
 

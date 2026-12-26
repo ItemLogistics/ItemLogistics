@@ -5,10 +5,13 @@
 // The exchange: the new file is written whole beside the old one (https.pfx.new, only for the service user, on the disk).
 // As the last step of the write the old one is moved to https.pfx.old and the new one into its place, then the write is
 // committed. If the commit fails, the old file comes back; else https.pfx.old goes. (https.pfx.prev is itemlogistics-cert's.)
-// Only a power cut within the few milliseconds between the two moves and the commit leaves a file beside older settings.
+// Two things leave both files: a power cut within the few milliseconds between the two moves and the commit, and a connection to
+// PostgreSQL that breaks at the commit when nobody can say whether it was saved. The saved password then says which one counts, at the
+// next start of the server (certificate.ts httpsAtStart) and before the next exchange (settleCertificate).
 import { X509Certificate } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { NotKnown } from '../db/postgres/errors.ts';
 import { Pkcs12Error, readPkcs12 } from '../tls/pkcs12-read.ts';
 
 const CERT_FILE = 'https.pfx';
@@ -18,6 +21,8 @@ export const CERT_MAX_BYTES = 1_048_576;
 const MAX_ITERATIONS = 2_500_000;
 
 export const certPath = (dataDir: string): string => join(dataDir, CERT_FILE);
+/** The file from before an exchange */
+export const oldCertPath = (dataDir: string): string => `${certPath(dataDir)}.old`;
 export const hasCertificate = (dataDir: string): boolean => existsSync(certPath(dataDir));
 
 /** The file in place, null without one. */
@@ -84,10 +89,21 @@ function inTurn<T>(change: () => Promise<T>): Promise<T> {
     return mine;
 }
 
-/** Runs a write that may put a new file; when it fails, the file from before is in place again. */
+/**
+ * Puts the file from before an exchange back when it fits the saved password (null: none) and the one in place does not. Only after an
+ * exchange whose end nobody knows is there one.
+ */
+export function settleCertificate(dataDir: string, password: string | null): void {
+    const old = oldCertPath(dataDir);
+    if (!existsSync(old)) return;
+    const inPlace = readCertificate(dataDir);
+    if ((inPlace === null || certificateFit(inPlace, password) !== 'fits') && certificateFit(readFileSync(old), password) === 'fits') renameSync(old, certPath(dataDir));
+}
+
+/** Runs a write that may put a new file; when it fails, the file from before is in place again, and with NotKnown both stay. */
 export function exchangeCertificate<T>(dataDir: string, write: (put: PutCertificate) => Promise<T>): Promise<T> {
     const path = certPath(dataDir);
-    const [fresh, old] = [`${path}.new`, `${path}.old`];
+    const [fresh, old] = [`${path}.new`, oldCertPath(dataDir)];
     // What put has done so far, for the way back
     let hadOne = false, moved = false, placed = false;
     const back = (): void => {
@@ -117,7 +133,8 @@ export function exchangeCertificate<T>(dataDir: string, write: (put: PutCertific
         try {
             result = await write(put);
         } catch (error) {
-            back();
+            // The new settings can be saved: then the old file would not fit them
+            if (!(error instanceof NotKnown)) back();
             throw error;
         }
         // Without a new file, what a power cut left stays: it may be the only copy

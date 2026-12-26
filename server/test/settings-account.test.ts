@@ -3,6 +3,7 @@
 // passwords are hashed, and the 503 without a lock or a turn.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { ConnectError, Lost, NotKnown } from '../src/db/postgres/errors.ts';
 import { keepSignIn } from '../src/modules/settings/account.ts';
 import type { Request } from '../src/modules/settings/types.ts';
 import { Brakes } from '../src/signin/brake.ts';
@@ -208,6 +209,7 @@ test('no sign-in that can go on: the password is changed, the cookies go, and th
 test('the sign-in is not moved to the new stamp in time: the change is saved, so sign in again; any other mistake is one', () => {
     const keep = (error: Error): boolean => keepSignIn({ c: { req: { header: () => `inv_session=${MINE}` } },
         deps: { sessions: { keep: () => { throw error; } } } } as unknown as Request, 'new stamp');
-    assert.equal(keep(Object.assign(new Error('database is locked'), { errcode: 5 })), false);
+    for (const error of [Object.assign(new Error('database is locked'), { errcode: 5 }), new Lost('LOST', 'broken'), new ConnectError('53300', 'too many'), new NotKnown('LOST', 'broken')])
+        assert.equal(keep(error), false);
     assert.throws(() => keep(new Error('a mistake')), /a mistake/);
 });
