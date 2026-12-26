@@ -105,6 +105,9 @@ unchanged itself, the refusals of a circle, the question before a shelf with box
 `t-box-scan` puts a box on a shelf with two scans and one tap (#23), in the scan window and on the Terminal, as Staff on a
 phone: what is offered and when nothing is, the refusal of a card that is out of date, a double tap, a box in a box, labels
 faster than the answers, the hint of "Scan several", a Viewer; and that the list and Take Inventory find what is in a box by its shelf.
+`t-add-fields` checks the two fields of the windows "Add item" and "Edit item" with a script of their own (#336): the tags
+(suggestions, keys, comma, pasted text, names with markup, what is saved) and the camera beside the SKU (on, off, a code read, a
+camera that is refused, a photo).
 `t-inventory` checks the list of the Inventory page (#199): each chip leads to as many items as its number says, chips, orders and
 the search in the desk field are an address that the back button and a reload keep, the arrow keys that show the item beside the list, Enter and the cursor after a window, a
 search without a hit that offers a new item of that name, the columns that fit beside the item from 1920 down to 360 px, buttons of 44 px on a

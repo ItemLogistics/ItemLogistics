@@ -24,7 +24,7 @@ interface TagRow {
     readonly name: string;
 }
 
-// A tag has no colour of its own: it comes from its name, by the same palette and sum as tagColor() in wwwroot/js/tag-input.js
+// A tag has no colour of its own: it comes from its name, by the same palette and sum as tagColor() in browser/tag-input.ts
 const PALETTE = ['#0d6efd', '#198754', '#dc3545', '#ffc107', '#fd7e14', '#6f42c1', '#d63384', '#0dcaf0', '#20c997', '#6c757d', '#212529'];
 const DARK_TEXT = new Set(['#ffc107', '#0dcaf0', '#20c997']);
 
