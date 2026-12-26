@@ -102,37 +102,36 @@ test('package-linux.sh puts the browser scripts into wwwroot without their types
         symlinkSync(process.execPath, join(work, 'tmp/node/node'));
         mkdirSync(join(work, '.forgejo'));
         symlinkSync(repo('.forgejo/scripts'), join(work, '.forgejo/scripts'));
-        file('server/wwwroot/js/site.js');
+        // Git keeps no empty folder: every script is TypeScript, so a fresh checkout has no wwwroot/js
+        file('server/wwwroot/css/site.css');
         file('server/src/modules/registry.ts');
-        file('server/src/modules/a/js/a.js', 'a');
-        file('server/src/modules/a/js/typed.ts', 'let n: number = 1;\n');
+        file('server/src/modules/a/js/a.ts', 'let n: number = 1;\n');
         file('server/src/modules/a/routes.ts');
         assert.deepEqual(build(), [0, ''], 'also without server/browser');
         file('server/browser/shared.ts', "window.x = 'y' as string;\n");
         file('server/browser/sw.ts', 'self.skipWaiting();\n');
         file('server/browser/types/shared.d.ts', 'declare var x: string;');
         assert.deepEqual(build(), [0, '']);
-        assert.deepEqual(readdirSync(join(work, 'app/wwwroot'), { recursive: true }).sort(), ['js', 'js/a.js', 'js/shared.js', 'js/site.js', 'js/typed.js', 'sw.js']);
-        assert.deepEqual(['js/a.js', 'js/typed.js', 'js/shared.js', 'sw.js'].map(built), ['a', 'let n = 1;\n', "window.x = 'y';\n", 'self.skipWaiting();\n']);
-        for (const [second, first] of [['server/src/modules/b/js/a.js', 'server/src/modules/a/js/a.js'], ['server/src/modules/b/js/a.ts', 'server/src/modules/a/js/a.js'],
-            ['server/src/modules/b/js/site.js', 'server/wwwroot/js/site.js'], ['server/browser/site.ts', 'server/wwwroot/js/site.js'], ['server/src/modules/b/js/shared.js', 'server/browser/shared.ts']]) {
+        assert.deepEqual(readdirSync(join(work, 'app/wwwroot'), { recursive: true }).sort(), ['css', 'css/site.css', 'js', 'js/a.js', 'js/shared.js', 'sw.js']);
+        assert.deepEqual(['js/a.js', 'js/shared.js', 'sw.js'].map(built), ['let n = 1;\n', "window.x = 'y';\n", 'self.skipWaiting();\n']);
+        file('server/wwwroot/js/site.js');
+        for (const [second, first] of [['server/src/modules/b/js/a.ts', 'server/src/modules/a/js/a.ts'], ['server/src/modules/b/js/shared.ts', 'server/browser/shared.ts'],
+            ['server/src/modules/b/js/site.ts', 'server/wwwroot/js/site.js'], ['server/browser/site.ts', 'server/wwwroot/js/site.js']]) {
             file(second);
             assert.deepEqual(build(), [1, `two scripts have the name ${second.split('/').at(-1).replace('.ts', '.js')}: ${first} and ${second}`]);
             rmSync(join(work, second));
         }
-        for (const link of ['server/src/modules/b/js/link.js', 'server/browser/link.ts']) {
-            symlinkSync(join(work, 'server/src/modules/a/js/a.js'), join(work, link));
+        rmSync(join(work, 'server/wwwroot/js'), { recursive: true });
+        for (const link of ['server/src/modules/b/js/link.ts', 'server/browser/link.ts']) {
+            symlinkSync(join(work, 'server/src/modules/a/js/a.ts'), join(work, link));
             assert.deepEqual(build(), [1, `links in the folders of the scripts: ${link}`]);
             rmSync(join(work, link));
         }
         file('server/browser/broken.ts', 'let = ;');
         assert.equal(build()[0], 1);
         rmSync(join(work, 'server/browser/broken.ts'));
-        // Git keeps no empty folder: when every script is TypeScript, a fresh checkout has no wwwroot/js
-        rmSync(join(work, 'server/wwwroot/js'), { recursive: true });
-        file('server/wwwroot/css/site.css');
         assert.deepEqual(build(), [0, '']);
-        assert.equal(built('js/typed.js'), 'let n = 1;\n');
+        assert.equal(built('js/a.js'), 'let n = 1;\n');
         // A file of that name in the package already, and a folder without the sources
         const again = (cwd) => spawnSync(process.execPath, [repo('.forgejo/scripts/browser-scripts.ts'), join(work, 'app/wwwroot')], { cwd, encoding: 'utf8' });
         assert.match(again(work).stderr, /^browser-scripts: EEXIST/);

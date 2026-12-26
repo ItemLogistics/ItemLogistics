@@ -1,4 +1,4 @@
-// Kits in the item window (server/wwwroot/js/inventory-detail.js) and the edit window (inventory-edit.js beside it): checking a
+// Kits in the item window (server/browser/inventory-detail.ts) and the edit window (inventory-edit.ts beside it): checking a
 // kit out, marking it lost, the count at its check-in and changing what is in it. The page loads it only while the module is on.
 // What is in a kit and its check-in are in the window itself, as a kit that is out can come back while the module is off.
 itemParts.push({ module: 'kits', view: setupViewKit, edit: editKit, lostButton: kitLostButton, checkOutPanel: kitCheckOutPanel,

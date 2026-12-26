@@ -1,4 +1,4 @@
-// Who gets the keys of a page and in which order its scans are dealt with (js/desk-scan.js, #199), on a clock of the test: what
+// Who gets the keys of a page and in which order its scans are dealt with (server/browser/desk-scan.ts, #199), on a clock of the test: what
 // t-desk.mjs cannot time in a browser. The page is a stand-in (desk-page.mjs). Its scans while an item is shown: desk-item.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';

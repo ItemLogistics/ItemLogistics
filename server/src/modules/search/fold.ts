@@ -1,5 +1,5 @@
 // The form in which the full-text search (#237) compares texts: small letters, without umlauts and accents, and compatible
-// characters as the usual ones (m² is m2). Both sides are folded, what is searched and what is typed; js/search-text.js does the
+// characters as the usual ones (m² is m2). Both sides are folded, what is searched and what is typed; js/search-text.ts does the
 // same in the browser. A change here needs a new VERSION (keep.ts), so that every index is made again.
 
 /** Letters that no accent explains. */

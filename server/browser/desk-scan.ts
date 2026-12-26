@@ -441,7 +441,7 @@
         if (!listOn()) toggleScanList();
     });
 
-    // The scan window from the view of an item, for what then happens in it (partsInto in modules/machines/js/install.js)
+    // The scan window from the view of an item, for what then happens in it (partsInto in modules/machines/js/install.ts)
     window.scanWindowThen = function (run) {
         leaveItem(function () { whenClosed(function () { openScannerModal(null); run(); }); });
     };

@@ -1,4 +1,4 @@
-// The tab "History" in the item window (server/wwwroot/js/inventory-detail.js): who changed what of this item, the newest first (#236).
+// The tab "History" in the item window (server/browser/inventory-detail.ts): who changed what of this item, the newest first (#236).
 // Only Admin and Manager have the tab, and the page loads this only while the module is on. The entries are read when the tab is opened,
 // not with the item, and again once something was booked. An answer that comes after another item was opened is left out.
 itemParts.push({ module: 'audit', view: setupViewAudit });

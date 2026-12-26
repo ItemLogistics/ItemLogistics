@@ -26,8 +26,6 @@ const { scriptSources, checkPages } = await load<Checker>('../browser/typecheck.
 const { blankTsComments } = await load<{ blankTsComments(source: string): string }>('../../tests/scripts/stock-writes.mjs');
 const SERVER = fileURLToPath(new URL('..', import.meta.url));
 
-/** The line in x.d.ts below which the names stand that x.js gives without window; x.ts declares them itself. */
-const TOP_LEVEL = '// top level: goes when the script is TypeScript';
 /** The shared files that may declare names: those of the libraries, and those the server writes. */
 const NAMES_OF_OTHERS = ['from-server', 'libraries'];
 /** The files that add to what the compiler knows of the browser. */
@@ -36,9 +34,8 @@ const ADDS_TO_BROWSER = ['strict', 'sw'];
 const compiler = new API({ cwd: SERVER });
 after(() => compiler.close());
 
-interface Declared { name: string; at: number; mayBeMissing: boolean }
+interface Declared { name: string; mayBeMissing: boolean }
 interface Source {
-    text: string;
     /** The names it declares at its top level */
     names: Declared[];
     /** Its interfaces and types, wherever they stand */
@@ -61,7 +58,7 @@ const nameOf = (node: Node): string => {
 function sourceOf(file: Node, text: string): Source {
     const names: Declared[] = [], types: string[] = [], ways = new Set<string>(), lines = text.split('\n'), codeLines = blankTsComments(text).split('\n');
     let hasNamespace = false;
-    const declares = (node: Node, type?: Node): void => void names.push({ name: nameOf(node), at: node.end, mayBeMissing: allowsUndefined(type) });
+    const declares = (node: Node, type?: Node): void => void names.push({ name: nameOf(node), mayBeMissing: allowsUndefined(type) });
     const hasReason = (end: number): boolean => {
         const at = text.slice(0, end).split('\n').length - 1;
         return codeLines[at] !== lines[at] || (at > 0 && codeLines[at - 1]!.trim() === '' && lines[at - 1]!.trim() !== '');
@@ -83,7 +80,7 @@ function sourceOf(file: Node, text: string): Source {
     };
     file.forEachChild(look);
     for (const [mark] of text.matchAll(/@ts-(?:ignore|expect-error|nocheck)/g)) ways.add(mark);
-    return { text, names, types, waysAround: [...ways], hasNamespace };
+    return { names, types, waysAround: [...ways], hasNamespace };
 }
 
 /** Reads files with the compiler, without looking at what they mean. */
@@ -101,7 +98,7 @@ function read(paths: readonly string[]): (path: string) => Source {
 }
 
 /** The script as the browser gets it, as far as a test needs it: without types and comments. */
-const plainCode = (path: string): string => transformSync(readFileSync(path, 'utf8'), { loader: path.endsWith('.ts') ? 'ts' : 'js', minifyWhitespace: true, legalComments: 'none' }).code;
+const plainCode = (path: string): string => transformSync(readFileSync(path, 'utf8'), { loader: 'ts', minifyWhitespace: true, legalComments: 'none' }).code;
 
 /** What a script gives: its names on window, and whether it has a name at its top level. */
 function given(path: string): { onWindow: ReadonlySet<string>; atTop: (name: string) => boolean } {
@@ -132,7 +129,7 @@ const LIBRARY = ((): ReadonlySet<string> => {
 function problems(server: string): string[] {
     const found: string[] = [], sources = scriptSources(server), types = join(server, 'browser/types'), seen = new Map<string, string>();
     const files = readdirSync(types, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.ts')).sort();
-    const scripts = [...sources.values()].filter((path) => path.endsWith('.ts')), sourceAt = read([...scripts, ...files.map((file) => join(types, file))]);
+    const scripts = [...sources.values()], sourceAt = read([...scripts, ...files.map((file) => join(types, file))]);
     for (const path of scripts) {
         const script = sourceAt(path);
         for (const type of script.types) found.push(`${relative(server, path)}: the type ${type} belongs into browser/types`);
@@ -140,7 +137,7 @@ function problems(server: string): string[] {
     }
     if (found.some((text) => /: (?:import|export)$/.test(text))) return found;    // a module: no names to look for
     for (const file of files) {
-        const { text, names, ...is } = sourceAt(join(types, file)), name = basename(file, '.d.ts'), source = sources.get(name), isAbsent = file.startsWith('absent/');
+        const { names, ...is } = sourceAt(join(types, file)), name = basename(file, '.d.ts'), source = sources.get(name), isAbsent = file.startsWith('absent/');
         const say = (what: string): void => void found.push(`types/${file}: ${what}`);
         if (!/^(?:absent\/)?[\w-]+\.d\.ts$/.test(file)) say('is not x.d.ts or absent/x.d.ts');
         for (const what of is.waysAround) say(what);
@@ -150,8 +147,6 @@ function problems(server: string): string[] {
             seen.set(type, `types/${file}`);
             if (!ADDS_TO_BROWSER.includes(file.slice(0, -'.d.ts'.length)) && LIBRARY.has(type)) say(`the type ${type} is one of the browser`);
         }
-        const line = text.indexOf(TOP_LEVEL), isAbove = ({ at }: Declared): boolean => line < 0 || at < line;
-        if (line !== text.lastIndexOf(TOP_LEVEL)) say('two parts "top level"');
         if (source === undefined) {
             if (isAbsent) say('there is no such script');
             else if (names.length > 0 && !NAMES_OF_OTHERS.includes(name)) say(`declares ${names.map((one) => one.name).join(', ')}, but there is no script ${name}`);
@@ -165,10 +160,8 @@ function problems(server: string): string[] {
             }
             continue;
         }
-        for (const { name: one } of names.filter(isAbove)) if (!onWindow.has(one)) say(`${script} does not give window.${one}${atTop(one) ? ', but has it at its top level' : ''}`);
-        if (line < 0) continue;
-        if (source.endsWith('.ts')) say(`the part "top level" is still there, but ${script} declares these names itself`);
-        else for (const { name: one } of names.filter((each) => !isAbove(each))) if (!atTop(one)) say(`${script} does not have ${one} at its top level`);
+        // What it has at its top level the script declares itself: the compiler reports a second let or const, but no function
+        for (const { name: one } of names) if (!onWindow.has(one)) say(`${script} does not give window.${one}${atTop(one) ? ', but has it at its top level' : ''}`);
     }
     return found;
 }
@@ -201,11 +194,11 @@ test('app-config.js sets the names of types/from-server.d.ts, and the frame writ
 const RIGHT = {
     'browser/pages.json': '{ "both": ["giver", "old", "user"], "alone": { "with": "both", "without": ["giver", "old"] } }',
     'browser/giver.ts': "window.greet = function (name) { return 'Hello ' + name; };\nfunction twice(n: number): number { return 2 * n; }\nconst limit = 5;",
-    'wwwroot/js/old.js': 'window.oldOne = function (n) { return n; };\nasync function later() { return 1; }\nlet first = 1, second = 2;',
+    'browser/old.ts': 'window.oldOne = function (n) { return n; };\nasync function later() { return 1; }\nlet first = 1, second = 2;',
     'src/modules/registry.ts': '',
     'src/modules/shop/js/user.ts': "if (typeof greet === 'function') greet('Kim').trim();\nif (typeof limit !== 'undefined') limit.toFixed();\ndocument.title = shopName;",
     'browser/types/giver.d.ts': '/** Says hello. */\ndeclare function greet(name: string): string;\n',
-    'browser/types/old.d.ts': `declare function oldOne(n: number): number;\n${TOP_LEVEL}\ndeclare function later(): Promise<number>;\ndeclare let first: number, second: number;\n`,
+    'browser/types/old.d.ts': 'declare function oldOne(n: number): number;\n',
     'browser/types/absent/giver.d.ts': 'declare var greet: ((name: string) => string) | undefined;\ndeclare const limit: number | undefined;\n',
     'browser/types/from-server.d.ts': 'declare var shopName: string;\n',
     'browser/types/api-shop.d.ts': 'interface ShopAnswer { name: string }\n',
@@ -237,13 +230,13 @@ test('the check of a page: a missing script, a wrong argument, a name nobody ask
         /^both,alone: .*user\.ts\(6,40\): error TS2345/, /^both,alone: .*user\.ts\(8,1\): error TS2532/, /^both,alone: .*user\.ts\(9,1\): error TS2\d+: Cannot find name 'process'/,
         /^both,alone: .*user\.ts\(10,6\): error TS1294/, /^alone: .*user\.ts\(4,1\): error TS2722/, /^alone: .*user\.ts\(5,1\): error TS18048/, /^alone: .*user\.ts\(7,1\): error TS2304: Cannot find name 'twice'/);
     // A name of window nobody declared, and two scripts of a page with one name
-    await refused(plus('browser/giver.ts', 'window.nobody = 1;\nlet first = 2;'), /^both: .*giver\.ts\(4,8\): error TS2339/, /^both: .*giver\.ts\(5,5\): error TS2451/, /^both: .*old\.d\.ts\(4,13\): error TS2451/);
+    await refused(plus('browser/giver.ts', 'window.nobody = 1;\nlet first = 2;'), /^both: .*giver\.ts\(4,8\): error TS2339/, /^both: .*giver\.ts\(5,5\): error TS2451/, /^both: .*old\.ts\(3,5\): error TS2451/);
 
     for (const [changed, error] of [
         [{ 'browser/pages.json': '{ "both": ["giver", "gone"] }' }, /"both" has gone, and there is no such script/],
         [{ 'browser/pages.json': '{ "both": ["giver"], "a": { "with": "both", "without": ["user"] } }' }, /"a" leaves out user, which "both" does not have/],
         [{ 'browser/pages.json': '{ "a": { "with": "b" }, "b": { "with": "a" } }' }, /made from itself/],
-        [{ 'wwwroot/js/giver.js': '' }, /two scripts have the name giver/],
+        [{ 'src/modules/shop/js/giver.ts': '' }, /two scripts have the name giver/],
     ] as const) await assert.rejects(checkPages(folder(t, changed as unknown as Tree)), error);
     await assert.rejects(checkPages(folder(t), ['nowhere']), /no page "nowhere"/);
     assert.deepEqual((await checkPages(folder(t), ['alone'])).pages, ['alone']);
@@ -271,9 +264,8 @@ test('what the compiler does not say is found', (t) => {
         [{}, []],
         [plus('browser/types/giver.d.ts', 'declare var gone: string;'), [/^types\/giver\.d\.ts: browser\/giver\.ts does not give window\.gone$/]],
         [plus('browser/types/giver.d.ts', 'declare function twice(n: number): number;'), [/does not give window\.twice, but has it at its top level$/]],
-        [plus('browser/types/giver.d.ts', TOP_LEVEL), [/the part "top level" is still there/]],
-        [plus('browser/types/old.d.ts', 'declare const third: number;'), [/wwwroot\/js\/old\.js does not have third at its top level$/]],
-        [plus('browser/types/old.d.ts', 'declare let first: Map<string, number>, fourth: (a: number, b: number) => void;'), [/does not have fourth/]],
+        [plus('browser/types/old.d.ts', 'declare let first: Map<string, number>, third: (a: number, b: number) => void;'),
+            [/^types\/old\.d\.ts: browser\/old\.ts does not give window\.first, but has it at its top level$/, /does not give window\.third$/]],
         [plus('browser/types/absent/giver.d.ts', 'declare var gone: string | undefined;'), [/^types\/absent\/giver\.d\.ts: browser\/giver\.ts does not give gone$/]],
         [plus('browser/types/absent/giver.d.ts', 'declare function twice(n: number): number;'), [/twice without "\| undefined"/]],
         // Of one that is not there it is the name that has to be "| undefined", not only what it gives back
@@ -282,7 +274,6 @@ test('what the compiler does not say is found', (t) => {
         [{ 'browser/types/absent/giver.d.ts': 'declare let limit: number, twice: string | undefined;' }, [/limit without/]],
         [plus('browser/types/absent/giver.d.ts', 'declare var twice: { a: string; b: string } | undefined;'), []],
         [plus('browser/types/absent/giver.d.ts', 'declare var twice: ((o: { a: string; b: string }) => void) | undefined;'), []],
-        [plus('browser/types/old.d.ts', 'declare let first: (a: string, b: { x: string; y: string }) => void;\ndeclare let second: Record<string, { x: string; y: string }>;'), []],
         [plus('browser/types/giver.d.ts', '/** gone */ declare var gone: string;'), [/does not give window\.gone$/]],
         [{ 'browser/types/absent/gone.d.ts': 'declare var gone: string | undefined;' }, [/^types\/absent\/gone\.d\.ts: there is no such script$/]],
         [plus('browser/types/api-shop.d.ts', 'declare var shop: ShopAnswer;'), [/declares shop, but there is no script api-shop/]],

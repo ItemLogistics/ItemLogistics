@@ -356,7 +356,7 @@
             h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'minus', 'aria-label': '−' }, '−'),
             h('input', { type: 'number', min: '1', class: look.input + ' text-center', style: 'max-width:7rem', value: String(row.quantity), 'data-qty': true, readonly: locked, 'aria-label': t('Quantity') }),
             h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'plus', 'aria-label': '+' }, '+'));
-        // A piece can be the machine that is filled instead (#11, modules/machines/js/install.js)
+        // A piece can be the machine that is filled instead (#11, modules/machines/js/install.ts)
         var into = !locked && !(target && target.machine) && window.partsInto && partsInto!.fits(item)
             ? h('button', { type: 'button', class: look.btn + ' w-100 mt-1', 'data-act': 'into' }, icon('bi-pc-display me-1'), partsInto!.text()) : null;
         var colour = failed ? ' border-danger bg-danger-subtle' : problem ? ' border-warning bg-warning-subtle' : '';

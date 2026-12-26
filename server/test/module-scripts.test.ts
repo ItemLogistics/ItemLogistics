@@ -1,11 +1,11 @@
-// The scripts outside the web root (pages/module-scripts.ts): browser/x.ts and modules/<key>/js/x.ts or x.js are served as
-// /js/x.js in the repository, without their types, a web root without the sources beside it is read alone, links are left
-// out, and a second script of one name is an error.
+// The scripts outside the web root (pages/module-scripts.ts): browser/x.ts and modules/<key>/js/x.ts are served as /js/x.js in
+// the repository, without their types, a web root without the sources beside it is read alone, links are left out, and a
+// second script of one name is an error. In the repository every script of ours is one of these.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, parse } from 'node:path';
+import { join, parse, relative } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { loadStaticFiles } from '../src/front/static.ts';
 import { loadAssets } from '../src/pages/assets.ts';
@@ -25,9 +25,9 @@ function tree(t: TestContext, content: Record<string, string>): string {
     return dir;
 }
 
-test('a script of a module has the address and the version of one in wwwroot/js, and shows a change in Development', (t) => {
-    const dir = tree(t, { 'src/modules/a/js/reports.js': 'one', 'src/modules/a/view.ts': '', 'src/modules/b/routes.ts': '' }), web = join(dir, 'wwwroot');
-    const files = loadStaticFiles(web, none, true), assets = loadAssets(web, none), file = join(dir, 'src/modules/a/js/reports.js');
+test('a script of a module has the address and the version of a file in wwwroot/js, and shows a change in Development', (t) => {
+    const dir = tree(t, { 'src/modules/a/js/reports.ts': 'one', 'src/modules/a/view.ts': '', 'src/modules/b/routes.ts': '' }), web = join(dir, 'wwwroot');
+    const files = loadStaticFiles(web, none, true), assets = loadAssets(web, none), file = join(dir, 'src/modules/a/js/reports.ts');
     const version = (text: string): string => createHash('sha256').update(text).digest('base64url');
     assert.deepEqual(files.names, ['js/reports.js', 'js/site.js']);
     assert.equal(Buffer.from(files.get('js/reports.js')!.bytes).toString(), 'one');
@@ -41,7 +41,7 @@ test('a script of a module has the address and the version of one in wwwroot/js,
 test('a script in TypeScript is served without its types under the address of JavaScript, the service worker as /sw.js', (t) => {
     const dir = tree(t, {
         'browser/shared.ts': 'let a: string;', 'browser/sw.ts': 'let b = 1 as number;', 'browser/old.js': '', 'browser/x.d.ts': '', 'browser/types/shared.d.ts': '', 'browser/typecheck.mjs': '',
-        'src/modules/a/js/own.ts': 'let c!: number;', 'src/modules/a/js/own.d.ts': '',
+        'src/modules/a/js/own.ts': 'let c!: number;', 'src/modules/a/js/own.d.ts': '', 'src/modules/a/js/old.js': '',
     }), web = join(dir, 'wwwroot'), files = loadStaticFiles(web, none), assets = loadAssets(web, none);
     assert.deepEqual([...moduleScripts(web)].sort(), [['js/own.js', join(dir, 'src/modules/a/js/own.ts')], ['js/shared.js', join(dir, 'browser/shared.ts')], ['sw.js', join(dir, 'browser/sw.ts')]]);
     assert.deepEqual(files.names, ['js/own.js', 'js/shared.js', 'js/site.js', 'sw.js']);
@@ -83,16 +83,15 @@ test('in Development a script in TypeScript is read again only when it changed; 
 });
 
 test('an installed server reads its web root alone', (t) => {
-    const dir = tree(t, { 'src/modules/a/js/a.js': 'a', 'browser/b.ts': 'b' }), web = join(dir, 'wwwroot');
+    const dir = tree(t, { 'src/modules/a/js/a.ts': 'a', 'browser/b.ts': 'b' }), web = join(dir, 'wwwroot');
     rmSync(join(dir, 'src/modules/registry.ts'));
     assert.deepEqual([moduleScripts(web).size, loadStaticFiles(web, none).names], [0, ['js/site.js']]);
 });
 
 test('two scripts with one name are an error that names both', (t) => {
     for (const [content, names] of [
-        [{ 'src/modules/a/js/x.js': '', 'src/modules/b/js/x.js': '' }, /two scripts have the name x\.js: .*\/modules\/[ab]\/js\/x\.js and .*\/modules\/[ab]\/js\/x\.js$/],
-        [{ 'src/modules/a/js/site.js': '' }, /two scripts have the name site\.js: .*\/wwwroot\/js\/site\.js and .*\/modules\/a\/js\/site\.js$/],
-        [{ 'src/modules/a/js/x.js': '', 'src/modules/a/js/x.ts': '' }, /two scripts have the name x\.js: .*\/a\/js\/x\.[jt]s and .*\/a\/js\/x\.[jt]s$/],
+        [{ 'src/modules/a/js/x.ts': '', 'src/modules/b/js/x.ts': '' }, /two scripts have the name x\.js: .*\/modules\/[ab]\/js\/x\.ts and .*\/modules\/[ab]\/js\/x\.ts$/],
+        [{ 'src/modules/a/js/site.ts': '' }, /two scripts have the name site\.js: .*\/wwwroot\/js\/site\.js and .*\/modules\/a\/js\/site\.ts$/],
         [{ 'browser/site.ts': '' }, /two scripts have the name site\.js: .*\/wwwroot\/js\/site\.js and .*\/browser\/site\.ts$/],
         [{ 'browser/x.ts': '', 'src/modules/a/js/x.ts': '' }, /two scripts have the name x\.js: .*\/browser\/x\.ts and .*\/a\/js\/x\.ts$/],
         [{ 'browser/sw.ts': '', 'wwwroot/sw.js': '' }, /two scripts have the name sw\.js: .*\/wwwroot\/sw\.js and .*\/browser\/sw\.ts$/],
@@ -104,13 +103,33 @@ test('two scripts with one name are an error that names both', (t) => {
 });
 
 test('links, hidden files, other kinds and deeper folders are left out', (t) => {
-    const dir = tree(t, { 'src/modules/a/js/a.js': 'a', 'src/modules/a/js/.b.js': 'b', 'src/modules/a/js/c.txt': 'c', 'src/modules/a/js/deep/d.js': 'd', 'src/modules/b/b.ts': '', 'other/js/e.js': 'e' });
-    symlinkSync(join(dir, 'other/js/e.js'), join(dir, 'src/modules/a/js/file.js'));
+    const dir = tree(t, { 'src/modules/a/js/a.ts': 'a', 'src/modules/a/js/.b.ts': 'b', 'src/modules/a/js/c.txt': 'c', 'src/modules/a/js/deep/d.ts': 'd', 'src/modules/b/b.ts': '', 'other/js/e.ts': 'e' });
+    symlinkSync(join(dir, 'other/js/e.ts'), join(dir, 'src/modules/a/js/file.ts'));
     symlinkSync(join(dir, 'other/js'), join(dir, 'src/modules/b/js'));
     symlinkSync(join(dir, 'other'), join(dir, 'src/modules/c'));
     mkdirSync(join(dir, 'browser'));
-    symlinkSync(join(dir, 'other/js/e.js'), join(dir, 'browser/f.ts'));
+    symlinkSync(join(dir, 'other/js/e.ts'), join(dir, 'browser/f.ts'));
     assert.deepEqual(loadStaticFiles(join(dir, 'wwwroot'), none).names, ['js/a.js', 'js/site.js']);
+});
+
+test('every script of ours is TypeScript in server/browser or in the folder js of its module (#336)', () => {
+    const server = join(REPOSITORY_WEBROOT, '..'), found: string[] = [];
+    const look = (folder: string, wrong: (name: string) => boolean): void => {
+        for (const entry of readdirSync(folder, { withFileTypes: true })) {
+            const path = join(folder, entry.name), name = relative(server, path);
+            // The libraries lie in wwwroot/lib as they came
+            if (entry.isDirectory() && name !== 'wwwroot/lib') look(path, wrong);
+            else if (!entry.isDirectory() && wrong(name)) found.push(name);
+        }
+    };
+    // Nothing of a browser would look at the types of a .js, and a script in the web root is in no list of a page
+    look(join(server, 'wwwroot'), (name) => /\.[cm]?[jt]sx?$/.test(name));
+    look(join(server, 'src/modules'), (name) => /\/js\/.*\.[cm]?jsx?$/.test(name));
+    look(join(server, 'browser'), (name) => /\.[cm]?jsx?$/.test(name) && name !== 'browser/typecheck.mjs');
+    assert.deepEqual(found, []);
+    const scripts = [...browserScripts()];
+    assert.ok(scripts.length > 90 && scripts.every(([, path]) => path.endsWith('.ts') && isBrowserScript(path)), `${scripts.length} scripts`);
+    assert.equal(webPath('sw.js'), join(server, 'browser/sw.ts'));
 });
 
 test('a folder js of a module holds scripts and nothing else, as the package takes nothing else', () => {

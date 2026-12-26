@@ -1,7 +1,7 @@
 // Machines in "Scan several" (#11): what a row will do when the list goes into a machine, and the texts of a part that comes out of one,
 // by the rules of the server (server/src/stock/move-install.ts, move-unit.ts, check.ts). target.machine: { unitId or, one of a client,
 // clientMachineId, text: Laptop T14 (S/N 5CG123), itemId: of an own one, client: { id, name } of whoever has it, or null,
-// asks: parts that go in now need the answer whether they come back, comesBack: that answer (modules/machines/js/install.js) }.
+// asks: parts that go in now need the answer whether they come back, comesBack: that answer (modules/machines/js/install.ts) }.
 window.scanMachines = (function () {
     // One machine, in record.installed as in target.machine
     function key(machine: { unitId?: number; clientMachineId?: number }): string { return machine.unitId ? 'own ' + machine.unitId : 'client ' + machine.clientMachineId; }
