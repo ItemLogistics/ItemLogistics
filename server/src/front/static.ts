@@ -1,6 +1,6 @@
 // The files every visitor may load, without a sign-in and before the first run: the scripts, styles, fonts and pictures
-// under the web root (#65 step 12, PR 12c), and in the repository the scripts in the folders of the modules, too
-// (pages/module-scripts.ts). Their names are read once at the start into a map, with the bytes, and a
+// under the web root (#65 step 12, PR 12c), and in the repository the scripts written in TypeScript, too, without their
+// types (pages/module-scripts.ts, pages/browser-text.ts). Their names are read once at the start into a map, with the bytes, and a
 // request only looks its path up there; no path from a request ever reaches the file system. A new file shows after a
 // restart; in Development a changed one shows at once (watch).
 //
@@ -9,8 +9,9 @@
 // Cache-Control, as the links of the pages carry ?v=; sw.js must never get a long life. The ETag comes from the content,
 // so it stays the same over a release that did not change the file.
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { webBytes } from '../pages/browser-text.ts';
 import { moduleScripts, webFile } from '../pages/module-scripts.ts';
 import type { Step } from './pipeline.ts';
 
@@ -28,6 +29,8 @@ export interface StaticFile {
     /** Whole seconds, in ms since 1970, as a header can name them */
     readonly modified: number;
     readonly mtimeMs: number;
+    /** Of the file on the disk; a script with types is longer than its bytes here */
+    readonly size: number;
 }
 
 export interface StaticFiles {
@@ -43,20 +46,22 @@ type Warn = (msg: string, fields: Readonly<Record<string, string>>) => void;
 /** The first 16 hex digits of the content's SHA-256, in quotes. */
 export const etagOf = (bytes: Uint8Array): string => `"${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}"`;
 
-function readStatic(path: string): StaticFile {
-    const { mtimeMs } = statSync(path);
-    const bytes = new Uint8Array(readFileSync(path));
-    return { bytes, type: STATIC_TYPES[extname(path)]!, etag: etagOf(bytes), modified: Math.floor(mtimeMs / 1000) * 1000, mtimeMs };
+/** name: the one it is served by, which says its type */
+function readStatic(name: string, path: string): StaticFile {
+    const { mtimeMs, size } = statSync(path);
+    const bytes = new Uint8Array(webBytes(path));
+    return { bytes, type: STATIC_TYPES[extname(name)]!, etag: etagOf(bytes), modified: Math.floor(mtimeMs / 1000) * 1000, mtimeMs, size };
 }
 
 /**
  * Reads the files under the web root; links to files or folders, hidden ones and unknown extensions are left out. Without
  * the folder it warns and has none; a single file or folder that cannot be read is left out with a warning of its own. Two
  * scripts with one name are an error.
- * watch: every request looks at the file's size and time and reads a changed file again.
+ * watch: every request looks at the file's size and time and reads a changed file again. One that cannot be read, such as a
+ * script with a syntax error, answers 404 until it can be read again, with one warning; so does one that was broken at the start.
  */
 export function loadStaticFiles(folder: string, warn: Warn, watch = false): StaticFiles {
-    const files = new Map<string, StaticFile>(), scripts = moduleScripts(folder);
+    const files = new Map<string, StaticFile>(), scripts = moduleScripts(folder), told = new Map<string, string>();
     const guarded = (name: string, read: () => void): void => {
         try {
             read();
@@ -65,7 +70,13 @@ export function loadStaticFiles(folder: string, warn: Warn, watch = false): Stat
         }
     };
     const add = (name: string): void => {
-        if (STATIC_TYPES[extname(name)] !== undefined) files.set(name, readStatic(webFile(folder, scripts, name)));
+        if (STATIC_TYPES[extname(name)] === undefined) return;
+        try {
+            files.set(name, readStatic(name, webFile(folder, scripts, name)));
+        } catch (error) {
+            told.set(name, (error as Error).message);
+            throw error;
+        }
     };
     // Folder by folder: readdirSync with recursive also goes into a linked folder. An entry that is a link is neither a
     // file nor a folder here.
@@ -89,15 +100,20 @@ export function loadStaticFiles(folder: string, warn: Warn, watch = false): Stat
         bytes: [...files.values()].reduce((sum, file) => sum + file.bytes.byteLength, 0),
         get(name) {
             const kept = files.get(name);
-            if (!watch || kept === undefined) return kept;
+            if (!watch || (kept === undefined && !told.has(name))) return kept;
             try {
                 const path = webFile(folder, scripts, name), { size, mtimeMs } = statSync(path);
-                if (size === kept.bytes.byteLength && mtimeMs === kept.mtimeMs) return kept;
-                const changed = readStatic(path);
+                if (size === kept?.size && mtimeMs === kept.mtimeMs) return kept;
+                const changed = readStatic(name, path);
                 files.set(name, changed);
+                told.delete(name);
                 return changed;
-            } catch {
-                return undefined; // deleted meanwhile; its name stays known, so it is found again
+            } catch (error) {
+                // Its name stays known, so it is found again; one deleted meanwhile is no reason for a warning
+                const { code, message } = error as NodeJS.ErrnoException;
+                if (code !== 'ENOENT' && told.get(name) !== message) warn('a static file cannot be read: its path answers 404', { file: name, reason: message });
+                told.set(name, message);
+                return undefined;
             }
         },
     };

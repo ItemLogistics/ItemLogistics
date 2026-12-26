@@ -6,12 +6,14 @@
 // The folder, the first that applies:
 // 1. ITEMLOGISTICS_NODE_WEBROOT: a folder, absolute or relative to the folder of the server file.
 // 2. ../wwwroot from the server file: app/node/server.mjs beside app/wwwroot in the package, and server/wwwroot in the
-//    repository, for src/main.ts and dist/server.mjs. There the scripts of the modules come from their own folders
-//    (module-scripts.ts).
-// Without the folder or a file the link has no version (as asp-append-version without the file) and one warn line says so.
+//    repository, for src/main.ts and dist/server.mjs. There the scripts in TypeScript come from their own folders
+//    (module-scripts.ts), without their types (browser-text.ts).
+// Without the folder or a file the link has no version (as asp-append-version without the file) and one warn line says so,
+// as for a script with a syntax error.
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
+import { webBytes } from './browser-text.ts';
 import { moduleScripts, webFile } from './module-scripts.ts';
 
 /** The icons only the manifests name (modules/app-manifest). */
@@ -71,7 +73,7 @@ type Warn = (msg: string, fields: Readonly<Record<string, string>>) => void;
 export function loadAssets(folder: string, warn: Warn): Assets {
     const known = new Set<string>(ASSETS), scripts = moduleScripts(folder);
     const cache = new Map<string, { size: number; mtimeMs: number; version: string }>();
-    const missing = new Set<string>();
+    const missing = new Set<string>(), broken = new Map<string, string>();
     return {
         folder,
         asset(path) {
@@ -88,7 +90,17 @@ export function loadAssets(folder: string, warn: Warn): Assets {
             missing.delete(path);
             const kept = cache.get(path);
             if (kept !== undefined && kept.size === stat.size && kept.mtimeMs === stat.mtimeMs) return `${path}?v=${kept.version}`;
-            const version = createHash('sha256').update(readFileSync(file)).digest('base64url');
+            let bytes;
+            try {
+                bytes = webBytes(file);
+            } catch (error) {
+                const reason = (error as Error).message;
+                if (broken.get(path) !== reason) warn('asset cannot be read, linked without a version', { file, reason });
+                broken.set(path, reason);
+                return path;
+            }
+            broken.delete(path);
+            const version = createHash('sha256').update(bytes).digest('base64url');
             cache.set(path, { size: stat.size, mtimeMs: stat.mtimeMs, version });
             return `${path}?v=${version}`;
         },
