@@ -142,7 +142,7 @@ password or a suspended account counts at the very next request.
 `inv_csrf` (32 random bytes, HttpOnly, SameSite=Lax, Secure under HTTPS), set when a page that needs no sign-in shows a form, and
 taken only on a route that needs no sign-in, so a cookie set by a sibling site never passes a signed-in route. A page gets it
 masked anew at every render (86 characters: a random pad, then the pad XOR the token), in the form field
-`__RequestVerificationToken` and the hidden `#af-token`; `wwwroot/js/site.js` adds it as the `RequestVerificationToken` header to
+`__RequestVerificationToken` and the hidden `#af-token`; `browser/site.ts` adds it as the `RequestVerificationToken` header to
 every changing `fetch` to the site itself. It is compared in fixed time.
 
 - **Checked:** every request to a known path that is not GET, HEAD, OPTIONS or TRACE, signed in or not; 400 without it.

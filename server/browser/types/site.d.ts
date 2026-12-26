@@ -1,6 +1,6 @@
 /** A time in UTC as the page's language and time zone write it; '' for none. fmt: 'date', the day alone, unless it says something else. */
 declare function fmtUtc(utc: string | Date | null | undefined, fmt?: SiteTimeFormat | null): string;
-/** Writes the times of the elements with data-utc, those in root or on the whole page. */
+/** Writes the text of every <time class="js-dt" datetime>, those in root or on the whole page. */
 declare function hydrateDates(root?: ParentNode): void;
 /** Any value as text for HTML, also in an attribute. */
 declare function escHtml(value: unknown): string;
@@ -10,7 +10,7 @@ declare function showNoMatch(list: Element, none: boolean, clear: () => void): v
 declare function noConnection(): string;
 /** The sentence for a request that got no answer: it may have been carried out all the same. */
 declare function noAnswer(): string;
-/** One of these two sentences, by whether the device is connected. */
+/** The sentence for something to read that could not be loaded. */
 declare function noServer(): string;
 /** fetch with the sign-in; refused with a sentence when there is no answer, or when the visitor was signed out. */
 declare function apiFetch(url: string, options?: RequestInit): Promise<Response>;
@@ -82,6 +82,12 @@ interface SiteMaintenanceWarning {
     cls: string;
 }
 
-// top level: goes when the script is TypeScript
-/** The answer, or a refusal with the sentence for the page when it is an error. */
-declare function throwIfFailed(response: Response): Response | Promise<Response>;
+/** A list that is turned by pages */
+interface SitePager {
+    /** The id of the element with the rows */
+    list: string;
+    perPage: number;
+    page: number;
+    /** The filter; null: every row */
+    fits: ((row: HTMLElement) => boolean) | null;
+}

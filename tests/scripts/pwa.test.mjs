@@ -6,7 +6,7 @@ import { webText } from './script-page.mjs';
 
 
 // The service worker in an empty worker scope. `stored` holds the caches by name, `network` answers fetch.
-function worker(version, { stored = {}, network = () => Promise.resolve({ from: 'network' }) } = {}) {
+function worker(version, { stored = {}, network = () => Promise.resolve({ from: 'network' }), preloads = true } = {}) {
     const listeners = {};
     const caches = {
         open: async name => {
@@ -28,7 +28,7 @@ function worker(version, { stored = {}, network = () => Promise.resolve({ from: 
         addEventListener: (type, fn) => { listeners[type] = fn; },
         skipWaiting: async () => { scope.skipped = true; },
         clients: { claim: async () => { scope.claimed = true; } },
-        registration: { navigationPreload: { enable: async () => { scope.preload = true; } } }
+        registration: preloads ? { navigationPreload: { enable: async () => { scope.preload = true; } } } : {}
     };
     scope.self = scope;
     vm.createContext(scope);
@@ -64,6 +64,14 @@ test('a new version deletes the caches of all older ones', async () => {
 
     assert.deepEqual(Object.keys(stored), ['inventory-store-1.1-new']);
     assert.equal(scope.claimed, true);
+});
+
+test('a new version lets the browser load a page ahead, and takes over the open pages also where it cannot', async () => {
+    for (const preloads of [true, false]) {
+        const { run, scope } = worker('1', { preloads });
+        await run('activate');
+        assert.deepEqual([scope.preload ?? false, scope.claimed], [preloads, true]);
+    }
 });
 
 test('pages come from the server while it answers', async () => {
