@@ -1,58 +1,49 @@
 #!/usr/bin/env bash
-#
-# Installs and starts a systemd timer that takes a data-only backup of
-# ItemLogistics every night into ~/backups/autobackups, keeping only the
-# most recent backup (the stale one is deleted each run).
-#
-# Usage (from the extracted release directory):
+# Turns on the nightly backup of this server: copies autobackup.sh to /usr/local/bin and has a systemd timer run that
+# copy at 02:00. The archives go to ~/backups/autobackups of whoever calls this (docs/operation.md, "Nightly backup on
+# the server"):
 #   sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh
-#
-# Expects autobackup.sh next to this script.
-if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
-
+# An update leaves the copy as it is. Calling this once more brings it up to date.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORKER=/usr/local/bin/itemlogistics-autobackup
-SERVICE_UNIT=/etc/systemd/system/itemlogistics-backup.service
-TIMER_UNIT=/etc/systemd/system/itemlogistics-backup.timer
+name=itemlogistics-backup
+worker=/usr/local/bin/itemlogistics-autobackup
+packed=$(dirname -- "$0")/autobackup.sh
 
-if [[ $EUID -ne 0 ]]; then
-  echo "Please run as root: sudo ./setup-autobackup.sh" >&2
-  exit 1
-fi
+refuse() { printf '%s\n' "$1" >&2; exit 1; }
 
-if [[ ! -f "$SCRIPT_DIR/autobackup.sh" ]]; then
-  echo "Could not find autobackup.sh next to this script." >&2
-  exit 1
-fi
+# The home of the user behind sudo, or root's own when root is signed in.
+callers_home() {
+  local account
+  [[ ${SUDO_USER:-root} != root ]] || { printf '%s\n' "${HOME:-/root}"; return; }
+  account=$(getent passwd "$SUDO_USER") || return
+  cut -d: -f6 <<<"$account"
+}
 
-# Resolve "~" to the human user's home, even when invoked via sudo. This home
-# is baked into the service so the nightly run (which runs as root) backs up to
-# the right place.
-if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != "root" ]]; then
-  HOME_DIR="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
-else
-  HOME_DIR="${HOME:-/root}"
-fi
+# Writes the unit of the kind $1 (service, timer) from standard input.
+unit() { cat >"/etc/systemd/system/$name.$1"; }
 
-# 1. Install the backup worker.
-install -m 0755 "$SCRIPT_DIR/autobackup.sh" "$WORKER"
+[[ $EUID -eq 0 ]] || refuse 'Please run as root: sudo ./setup-autobackup.sh'
+[[ -f $packed ]] || refuse 'Could not find autobackup.sh next to this script.'
+home=$(callers_home)
 
-# 2. Write the oneshot service that runs the worker.
-cat > "$SERVICE_UNIT" <<EOF
+install -m 755 -- "$packed" "$worker"
+
+# The timer starts the service as root, which knows no caller any more: so the unit names the home.
+unit service <<UNIT
 [Unit]
 Description=ItemLogistics nightly backup
 After=network.target
 
 [Service]
 Type=oneshot
-Environment=BACKUP_HOME=$HOME_DIR
-ExecStart=$WORKER
-EOF
+Environment=BACKUP_HOME=$home
+ExecStart=$worker
+UNIT
 
-# 3. Write the timer that fires nightly (catching up if the machine was off).
-cat > "$TIMER_UNIT" <<'EOF'
+# Persistent: a night the server was off is made up for at the next start.
+unit timer <<'UNIT'
 [Unit]
 Description=Run ItemLogistics nightly backup
 
@@ -62,18 +53,19 @@ Persistent=true
 
 [Install]
 WantedBy=timers.target
-EOF
+UNIT
 
-# 4. Enable + start the timer.
 systemctl daemon-reload
-systemctl enable --now itemlogistics-backup.timer
+systemctl enable --now "$name.timer"
 
-echo
-echo "Nightly backup service installed."
-echo "Backups are written to: $HOME_DIR/backups/autobackups (only the latest is kept)."
-echo "Runs every night at 02:00."
-echo
-echo "Useful commands:"
-echo "  systemctl list-timers itemlogistics-backup.timer   # next run time"
-echo "  systemctl start itemlogistics-backup.service       # back up right now"
-echo "  journalctl -u itemlogistics-backup.service         # backup logs"
+cat <<TEXT
+
+Nightly backup service installed.
+Backups are written to: $home/backups/autobackups (only the latest is kept).
+Runs every night at 02:00.
+
+Useful commands:
+  systemctl list-timers $name.timer   # next run time
+  systemctl start $name.service       # back up right now
+  journalctl -u $name.service         # backup logs
+TEXT

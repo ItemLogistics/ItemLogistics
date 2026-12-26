@@ -1,26 +1,20 @@
-# Reverse-proxy / hosted deployment drop-in.
+# Settings for a server behind nginx, Caddy or another reverse proxy (docs/operation.md, "HTTPS and reverse proxy").
+# The proxy holds the certificate and speaks HTTPS with the browsers; between it and the app goes plain HTTP. What the
+# app itself has for HTTPS (its own certificate, Let's Encrypt, ports 80 and 443) is off then, whatever is saved in
+# it, and Settings > Network only says that the proxy looks after this.
 #
-# Install as:
+# This file is only the sample. Copy it:
 #   sudo mkdir -p /etc/systemd/system/itemlogistics.service.d
 #   sudo cp /opt/itemlogistics/current/system/hosted.conf.sample /etc/systemd/system/itemlogistics.service.d/hosted.conf
+# Then change the settings in the copy, and make them count:
 #   sudo systemctl daemon-reload && sudo systemctl restart itemlogistics
-#
-# With Proxy__Port set, the app binds ONLY that port as plain HTTP. It does not
-# bind 80 or 443, does not serve TLS, and skips Let's Encrypt and manual
-# certificates entirely -- even if HTTPS is still switched on in Settings. The
-# proxy in front terminates TLS and forwards to this port.
-#
-# The Network tab in Settings is disabled in this mode, since remote access,
-# HTTPS and certificates all belong to the proxy.
 
 [Service]
-# The port the proxy forwards to.
+# The app answers here and nowhere else, so this is the port to name in the proxy.
 Environment=Proxy__Port=8080
 
-# Send plain-HTTP requests on to https://. Uses the proxy's X-Forwarded-Proto,
-# so it only fires for requests the proxy itself received over plain HTTP --
-# requests it already served over TLS are left alone. Leave false if the proxy
-# already does the redirect (HostRouter does).
+# true: a page asked for with http:// is sent on to https://. The app goes by the X-Forwarded-Proto of the proxy, so the
+# proxy has to send it. Most proxies can send such requests on themselves; then this stays false.
 Environment=Proxy__RedirectToTls=false
 
 # The reverse proxy's own address, as this server sees it, and only that
@@ -33,9 +27,9 @@ Environment=Proxy__RedirectToTls=false
 # this, so that limit sees each visitor's own address (docs/updating.md).
 #Environment=Proxy__TrustedProxies=10.0.0.5
 
-# Forwarded headers without a port change (proxy forwards to the default 5050).
+# For a proxy that is to use the usual port 5050: take out the line with Proxy__Port and turn this on in its place.
 #Environment=Proxy__Enabled=true
 
-# The app no longer binds privileged ports in this mode, so the unit's
-# AmbientCapabilities=CAP_NET_BIND_SERVICE can be dropped if you wish:
+# The unit lets the app open ports below 1024, for its own HTTPS. With a Proxy__Port above that, this line takes the right
+# away.
 #AmbientCapabilities=
