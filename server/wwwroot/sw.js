@@ -1,14 +1,10 @@
-/*
- * Service worker for ItemLogistics: makes the app and the Terminal installable, and shows our own page
- * while the server cannot be reached.
- *
- * It stores one thing only: the offline page, which carries everything it needs. Pages, scripts and answers
- * of the server always come from the server, so a phone never runs old scripts with new pages, and nobody
- * sees stored data of a sign-in. Nothing is sent or booked later: a request without a connection fails.
- *
- * The page registers it as /sw.js?v=<version>. A new version is a new address, so the browser installs it,
- * and its activation deletes the caches of every older version.
- */
+// Service worker for ItemLogistics: makes the app and the Terminal installable, and shows our own page while the server cannot
+// be reached.
+// It stores one thing only: the offline page, which carries everything it needs. Pages, scripts and answers of the server always
+// come from the server, so a phone never runs old scripts with new pages, and nobody sees stored data of a sign-in. Nothing is
+// sent or booked later: a request without a connection fails.
+// The page registers it as /sw.js?v=<version>. A new version is a new address, so the browser installs it, and its activation
+// deletes the caches of every older version.
 var VERSION = new URL(self.location.href).searchParams.get('v') || '0';
 var CACHE = 'inventory-store-' + VERSION;
 var OFFLINE = '/Offline';
@@ -21,14 +17,16 @@ self.addEventListener('install', function (event) {
     );
 });
 
-self.addEventListener('activate', function (event) {
-    event.waitUntil(
-        caches.keys()
-            .then(function (keys) { return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); })
-            .then(function () { return self.registration.navigationPreload ? self.registration.navigationPreload.enable() : null; })
-            .then(function () { return self.clients.claim(); })
-    );
-});
+self.addEventListener('activate', (event) => event.waitUntil(takeOver()));
+
+// This version begins: what older ones stored goes, the browser may ask for a page while the worker still starts, and the pages
+// that are open already belong to it.
+async function takeOver() {
+    const stored = await caches.keys(), older = stored.filter((name) => name !== CACHE);
+    await Promise.all(older.map((name) => caches.delete(name)));
+    await self.registration.navigationPreload?.enable();
+    await self.clients.claim();
+}
 
 // Only opening a page is handled: from the server, or the offline page when the server cannot be reached.
 // Everything else, sending a form included, goes to the server untouched.

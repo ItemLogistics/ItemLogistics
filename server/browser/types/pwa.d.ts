@@ -12,3 +12,17 @@ interface PwaDevice {
     ios: boolean;
     android: boolean;
 }
+
+/** What a browser gives that can install the page at once */
+interface PwaPromptEvent extends Event {
+    prompt(): Promise<unknown>;
+    readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+/** Safari says itself whether the page runs as the app. */
+interface PwaNavigator extends Navigator {
+    readonly standalone?: boolean;
+}
+/** pwaBusy: the form is on its way, or waits for the answer whether it can go. */
+interface PwaForm extends HTMLFormElement {
+    pwaBusy?: boolean;
+}

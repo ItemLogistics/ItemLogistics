@@ -1,16 +1,15 @@
 // ItemLogistics as an app on phones and tablets: the service worker, "Install as app" in the user menu,
 // and forms that are not sent without a connection. Loaded after site.js where there is one (server/src/pages/layout/head.ts).
 (function () {
-    var script = document.currentScript;
+    var script = document.currentScript as HTMLScriptElement | null;
 
     // The offline page has no other way to know the language of the app.
     try { localStorage.setItem('it-lang', document.documentElement.lang || 'en'); } catch (e) { }
 
     if ('serviceWorker' in navigator && script && script.dataset.sw) {
-        window.addEventListener('load', function () {
-            // Without it the app still works, only without the offline page.
-            navigator.serviceWorker.register(script.dataset.sw).catch(function () { });
-        });
+        // Once the page is there. Without it the app still works, only without the offline page.
+        const address = script.dataset.sw;
+        window.addEventListener('load', () => navigator.serviceWorker.register(address).catch(() => {}));
     }
 
     // ── Install as app ──────────────────────────────────────────────────────
@@ -31,7 +30,7 @@
     function environment() {
         var ua = navigator.userAgent || '';
         return {
-            standalone: (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true,
+            standalone: (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) || (navigator as PwaNavigator).standalone === true,
             secure: window.isSecureContext === true,
             prompt: !!deferred,
             // iPadOS reports itself as a Mac, but a Mac has no touch screen.
@@ -40,10 +39,10 @@
         };
     }
 
-    var deferred = null;
+    var deferred: PwaPromptEvent | null = null;
     window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();          // offered from the menu, not by the browser at a random moment
-        deferred = e;
+        deferred = e as PwaPromptEvent;
     });
     window.addEventListener('appinstalled', function () {
         deferred = null;
@@ -79,13 +78,13 @@
         }, function () { });
     }
 
-    function openDialog(kind, withCode) {
+    function openDialog(kind: string, withCode: boolean) {
         var modal = document.getElementById('installAppModal');
         if (!modal) return;
-        modal.querySelectorAll('[data-install]').forEach(function (part) {
+        modal.querySelectorAll<HTMLElement>('[data-install]').forEach(function (part) {
             part.hidden = part.getAttribute('data-install') !== kind;
         });
-        var box = document.getElementById('install-app-code');
+        var box = document.getElementById('install-app-code')!;
         box.hidden = !withCode;
         if (withCode) drawCode();
         bootstrap.Modal.getOrCreateInstance(modal).show();
@@ -94,13 +93,13 @@
     // The address of this page as a QR code, to open it on the phone. The library is only loaded here.
     function drawCode() {
         var address = location.origin + location.pathname + location.search;
-        document.getElementById('install-app-address').textContent = address;
+        document.getElementById('install-app-address')!.textContent = address;
         loadQrLibrary().then(function () {
-            QRCode.toCanvas(document.getElementById('install-app-qr'), address, { width: 180, margin: 1 });
+            QRCode!.toCanvas(document.getElementById('install-app-qr') as HTMLCanvasElement, address, { width: 180, margin: 1 });
         }, function () { });
     }
 
-    var qrLoading = null;
+    var qrLoading: Promise<unknown> | null = null;
     function loadQrLibrary() {
         if (window.QRCode) return Promise.resolve();
         return qrLoading || (qrLoading = new Promise(function (resolve, reject) {
@@ -113,7 +112,7 @@
     }
 
     document.addEventListener('click', function (e) {
-        if (e.target.closest && e.target.closest('#install-app-now')) promptInstall();
+        if ((e.target as Element).closest && (e.target as Element).closest('#install-app-now')) promptInstall();
     });
 
     // ── Forms without a connection ─────────────────────────────────────────
@@ -122,7 +121,7 @@
     // otherwise it stays on the page and says so. Nothing is sent later. Forms sent by script get their
     // message from apiFetch in site.js.
     var CHECK_MS = 4000;
-    var released = null;     // the form that passed the check: its next submit goes through untouched
+    var released: HTMLFormElement | null = null;     // the form that passed the check: its next submit goes through untouched
 
     // The page's own handlers ran on the first submit already (a confirm() among them), so the second one,
     // made here, goes straight to the browser.
@@ -132,7 +131,7 @@
 
     // On window, so it runs after every handler of the page and sees whether one stopped the form.
     window.addEventListener('submit', function (e) {
-        var form = e.target, submitter = e.submitter || null;
+        var form = e.target as PwaForm, submitter = e.submitter as HTMLButtonElement | null || null;
         if (e.defaultPrevented || !form || form.tagName !== 'FORM') return;
         var method = (submitter && submitter.getAttribute('formmethod')) || form.getAttribute('method') || 'get';
         if (method.toLowerCase() !== 'post') return;
@@ -148,12 +147,12 @@
         });
     });
     window.addEventListener('pageshow', function () {
-        document.querySelectorAll('form').forEach(function (form) { form.pwaBusy = false; });
+        document.querySelectorAll<PwaForm>('form').forEach(function (form) { form.pwaBusy = false; });
     });
 
     // The page asked before leaving (it has something to lose) and the answer was Cancel: the page stays, so the form is
     // free again at once, on the next tap, key or focus, and not only after a while.
-    function freeWhenStaying(form) {
+    function freeWhenStaying(form: PwaForm) {
         window.addEventListener('beforeunload', function asked(e) {
             window.removeEventListener('beforeunload', asked);
             if (!e.defaultPrevented) return;
@@ -173,7 +172,7 @@
             .then(function (ok) { clearTimeout(timer); return ok; });
     }
 
-    function send(form, submitter) {
+    function send(form: PwaForm, submitter: HTMLButtonElement | null) {
         // It goes now: for the page (site.js forgets what signing out forgets only then)
         var event = document.createEvent('Event');
         event.initEvent('pwa-release', true, false);
