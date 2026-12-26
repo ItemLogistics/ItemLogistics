@@ -91,11 +91,12 @@ test('rawRequest catches up with what it sent too late', async () => {
         socket.on('error', () => {});
         socket.on('data', bytes => {
             pieces.push(bytes.length);
+            // Nobody gets a turn for 300 ms, once the body is on its way: by a timer it could be before the connection is there
+            if (pieces.length === 3) for (const until = performance.now() + 300; performance.now() < until;);
             if (bytes.includes('z')) socket.end('HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n');
         });
     }).listen(0, '127.0.0.1');
     await once(server, 'listening');
-    setTimeout(() => { for (const until = performance.now() + 300; performance.now() < until;); }, 60);
     const res = await rawRequest({ port: server.address().port, method: 'POST', body: `${'x'.repeat(79)}z`, pace: { bytes: 2, everyMs: 20 } });
     server.close();
     assert.equal(res.status, 200);
