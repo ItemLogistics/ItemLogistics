@@ -1,6 +1,6 @@
 // The head of every framed page (_Layout.cshtml up to <body>), and the two pieces other pages take too: the scripts of
 // the translations and the service worker's script.
-import { html, type Html } from '../html.ts';
+import { html, join, type Html } from '../html.ts';
 import { accentAttribute, favicon } from '../accent.ts';
 import { APP_NAME, THEME_COLOR } from '../brand.ts';
 import type { PageContext } from '../context.ts';
@@ -34,14 +34,19 @@ export function styleSheets(ctx: PageContext): Html {
     <link rel="stylesheet" href="${a.asset('/css/phone.css')}" />`;
 }
 
+/** What the browsers of phones read when the page is put on the home screen; the first name is the one Chrome knows, the others are Safari's. */
+const AS_AN_APP = [['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-status-bar-style', 'default'], ['apple-mobile-web-app-title', APP_NAME]] as const;
+
+/** Opens the head of a page: how its bytes are read comes first, then how wide a phone shows it. */
+export const headStart = (viewport: string): Html => html`<head><meta charset="utf-8" />
+    <meta name="viewport" content="${viewport}" />`;
+
 /** From <!DOCTYPE html> to <body>: title "{title} - ItemLogistics", theme.js before the style sheets. */
 export function head(ctx: PageContext, title: string | null): Html {
     const a = ctx.assets;
     return html`<!DOCTYPE html>
 <html lang="${ctx.lang}"${accentAttribute(ctx)}>
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+${headStart('width=device-width, initial-scale=1.0, viewport-fit=cover')}
     <title>${title ?? ''} - ${APP_NAME}</title>
     <script src="${a.asset('/js/theme.js')}"></script>
     ${languageScripts(ctx)}
@@ -49,10 +54,7 @@ export function head(ctx: PageContext, title: string | null): Html {
     <link rel="alternate icon" href="${a.asset('/favicon.ico')}">
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
     <meta name="theme-color" content="${THEME_COLOR}">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="${APP_NAME}">
+    ${join(AS_AN_APP.map(([name, content]) => html`<meta name="${name}" content="${content}">`))}
     <link rel="apple-touch-icon" href="${a.asset('/img/apple-touch-icon.png')}">
     <link rel="stylesheet" href="/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="/lib/bootstrap-icons/font/bootstrap-icons.min.css" />

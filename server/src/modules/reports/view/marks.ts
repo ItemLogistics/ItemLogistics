@@ -37,3 +37,15 @@ export const figures = (...all: readonly (readonly [number, string])[]): Html =>
     <div class="il-sheet il-rep-figs mb-3 no-print">${join(all.map(([number, text]) => html`
         <div><b class="il-num">${number}</b><span>${text}</span></div>`))}
     </div>`;
+
+/** In the place of a list: there is nothing yet that it could show. */
+export const nothingYet = (icon: string, text: string): Html => html`
+    <div class="text-center py-5 text-muted"><i class="bi bi-${icon} display-4"></i>
+        <p class="mt-2">${text}</p>
+    </div>`;
+
+/** In the place of a list of what is still to do: nothing is. */
+export const allDone = (text: string): Html => html`
+    <div class="il-sheet p-3 py-5 text-center text-muted"><i class="bi bi-check-circle display-6 d-block mb-2 text-success opacity-75"></i>
+        ${text}
+    </div>`;

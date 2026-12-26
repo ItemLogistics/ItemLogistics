@@ -1,10 +1,15 @@
-// Reports > Kit Reconciliation (#65 step 9), a 1:1 port of its part of Index.cshtml: the kits that came back without a
+// Reports > Kit Reconciliation (#65 step 9): the kits that came back without a
 // count of their consumables, and the window reports-reconcile.js counts them in. The button is for Admin and Manager,
 // who may count (modules/kits/kit-routes.ts).
 import { isInRole, type PageContext } from '../../../pages/context.ts';
 import { html, num, type Html } from '../../../pages/html.ts';
+import { failure, slot } from '../../../pages/parts.ts';
+import { windowHead } from '../../../pages/sheet.ts';
+import { FROM_MD, NUMBER, tableSheet, type Column } from '../../../pages/table.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
+import { leave, popup, popupBody, popupFoot } from '../../../pages/window.ts';
 import type { PendingReconciliation } from '../../../stock/kits.ts';
+import { allDone } from './marks.ts';
 
 const row = (ctx: PageContext, kit: PendingReconciliation, counts: boolean): Html => html`
                         <tr>
@@ -22,60 +27,29 @@ const row = (ctx: PageContext, kit: PendingReconciliation, counts: boolean): Htm
 function* list(ctx: PageContext, kits: readonly PendingReconciliation[]): Generator<Html> {
     const { t, tn } = ctx.texts;
     if (kits.length === 0) {
-        yield html`
-        <div class="il-sheet p-3 py-5 text-center text-muted">
-            <i class="bi bi-check-circle display-6 d-block mb-2 text-success opacity-75"></i>
-            ${t('Nothing to reconcile. Every checked-in kit has been accounted for.')}
-        </div>`;
+        yield allDone(t('Nothing to reconcile. Every checked-in kit has been accounted for.'));
         return;
     }
     const counts = isInRole(ctx, 'Admin') || isInRole(ctx, 'Manager');
+    const action: Column[] = counts ? [[t('Action'), 'text-end no-print']] : [];
+    yield* tableSheet([[t('Kit')], [t('Checked Out By')], [t('Checked In'), FROM_MD], [t('Consumables'), NUMBER], ...action], kits.values().map((kit) => row(ctx, kit, counts)));
     yield html`
-        <div class="il-sheet">
-            <div class="table-responsive">
-                <table class="table table-sm mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>${t('Kit')}</th>
-                            <th>${t('Checked Out By')}</th>
-                            <th class="d-none d-md-table-cell">${t('Checked In')}</th>
-                            <th class="text-end">${t('Consumables')}</th>${counts ? html`
-                            <th class="text-end no-print">${t('Action')}</th>` : ''}
-                        </tr>
-                    </thead>
-                    <tbody>`;
-    yield* kits.values().map((kit) => row(ctx, kit, counts));
-    yield html`
-                    </tbody>
-                </table>
-            </div>
-        </div>
         <p class="text-muted small mt-3 no-print">${tn(kits.length, '{0} kit awaiting reconciliation', '{0} kits awaiting reconciliation')}</p>`;
 }
+
+/** Counts what came back of a kit: a line for each of its consumables. */
+const countWindow = ({ texts }: PageContext): Html => {
+    const { t } = texts;
+    return popup({ id: 'reconcileModal', name: 'reconcile-title', stands: 'centered', more: { 'aria-hidden': 'true' } }, html`${windowHead(texts, 'reconcile-title', t('Reconcile kit consumables'))}${popupBody(html`
+            <p class="text-muted small mb-3">${t('For each item, count how many came back unused. The leftover is returned to stock.')}</p>
+            ${failure('rec-error')}${slot('rec-lines')}`)}${popupFoot(html`${leave(t('Cancel'))}
+            <button type="button" class="btn il-btn il-btn-go" id="rec-confirm" onclick="submitReconcile()">${t('Confirm')}</button>`)}`);
+};
 
 export function* reconcileTab(ctx: PageContext, kits: readonly PendingReconciliation[]): Generator<Html> {
     const { t } = ctx.texts;
     yield html`
     <p class="text-muted small no-print">${t('Kits that were checked in without counting their consumables. Reconcile each to return the unused remainder to stock.')}</p>`;
     yield* list(ctx, kits);
-    yield html`
-    <div class="modal fade il-win" id="reconcileModal" tabindex="-1" aria-labelledby="reconcile-title" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h2 class="modal-title" id="reconcile-title">${t('Reconcile kit consumables')}</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${t('Close')}"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="text-muted small mb-3">${t('For each item, count how many came back unused. The leftover is returned to stock.')}</p>
-                    <div id="rec-error" class="alert alert-danger d-none"></div>
-                    <div id="rec-lines"></div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn il-btn" data-bs-dismiss="modal">${t('Cancel')}</button>
-                    <button type="button" class="btn il-btn il-btn-go" id="rec-confirm" onclick="submitReconcile()">${t('Confirm')}</button>
-                </div>
-            </div>
-        </div>
-    </div>`;
+    yield countWindow(ctx);
 }

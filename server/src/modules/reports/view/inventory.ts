@@ -1,7 +1,8 @@
-// Reports > Take Inventory (#65 step 9), a 1:1 port of its part of Index.cshtml: a sheet to print, a row for each item
+// Reports > Take Inventory (#65 step 9): a sheet to print, a row for each item
 // by location, with boxes for what was counted.
 import type { PageContext } from '../../../pages/context.ts';
 import { attrs, html, join, type Html } from '../../../pages/html.ts';
+import { FROM_LG, FROM_MD, FROM_SM, NUMBER, tableSheet } from '../../../pages/table.ts';
 import { cultureCompare, sortBy } from '../../../lib/collate.ts';
 import type { ReportItem } from '../../../stock/items.ts';
 import type { Above } from '../../../stock/place-tree.ts';
@@ -17,6 +18,10 @@ export interface CountRow {
 /** The pieces with a shelf of their own (#10), by its name. */
 type Shelves = ReadonlyMap<string, number>;
 const NO_SHELVES: Shelves = new Map();
+
+/** A box on the paper for what is written by hand. */
+const ON_PAPER = 'd-none d-print-table-cell';
+const toWrite = (more = ''): Html => html`<td class="${ON_PAPER}"><div class="${`print-input-box ${more}`.trimEnd()}"></div></td>`;
 
 function row(ctx: PageContext, { item, available }: CountRow, held: Held, own: Shelves, around: readonly string[]): Html {
     const { out, lines } = outAndHeld(ctx.texts, item, held);
@@ -34,8 +39,7 @@ function row(ctx: PageContext, { item, available }: CountRow, held: Held, own: S
                         <td class="text-end">${available}${lines}</td>
                         <td class="text-end d-none d-lg-table-cell">${out > 0 ? out : '-'}</td>
                         <td class="text-end d-none d-lg-table-cell">${item.lost > 0 ? item.lost : '-'}</td>
-                        <td class="d-none d-print-table-cell"><div class="print-input-box"></div></td>
-                        <td class="d-none d-print-table-cell"><div class="print-input-box wide"></div></td>
+                        ${toWrite()}${toWrite('wide')}
                     </tr>`;
 }
 
@@ -49,9 +53,8 @@ export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[], held:
     const around = (item: ReportItem): string[] => [...new Set([item.location ?? '', ...shelvesOf(item).keys()].flatMap((place) => above.get(place) ?? []).map((p) => p.name))];
     const places = placeOptions(ctx, [...rows.flatMap((r) => [r.item.location, ...around(r.item)]), ...own.values().flatMap((shelves) => shelves.keys())]);
     yield html`
-    <p class="text-muted small no-print">${t('Print this page and walk the warehouse to confirm quantities.')}</p>
-
-    <div class="il-sheet">
+    <p class="text-muted small no-print">${t('Print this page and walk the warehouse to confirm quantities.')}</p>`;
+    const bar = html`
         <div class="il-rep-bar no-print">
             <input type="search" id="f-inv-q" aria-label="${t('Search')}" class="form-control" placeholder="${t('Search name or SKU...')}">
             <select id="f-inv-type" aria-label="${t('Type')}" class="form-select">
@@ -63,29 +66,12 @@ export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[], held:
                 <option value="">${t('All Locations')}</option>${join(places)}
             </select>`}
             <span id="f-inv-count"></span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-sm mb-0 take-inventory-table" id="inventory-table">
-                <thead class="table-light">
-                    <tr>
-                        <th>${t('Name')}</th>
-                        <th class="d-none d-md-table-cell">${t('SKU')}</th>
-                        <th class="d-none d-md-table-cell">${t('Location')}</th>
-                        <th class="d-none d-md-table-cell">${t('Type')}</th>
-                        <th class="text-end d-none d-sm-table-cell">${t('Expected')}</th>
-                        <th class="text-end">${t('Available')}</th>
-                        <th class="text-end d-none d-lg-table-cell">${t('Checked Out')}</th>
-                        <th class="text-end d-none d-lg-table-cell">${t('Lost')}</th>
-                        <th class="d-none d-print-table-cell" style="width:90px">${t('Actual Count')}</th>
-                        <th class="d-none d-print-table-cell" style="width:100px">${t('Notes')}</th>
-                    </tr>
-                </thead>
-                <tbody id="rinv-tbody">`;
-    yield* rows.values().map((r) => row(ctx, r, held, shelvesOf(r.item), around(r.item)));
+        </div>`;
+    yield* tableSheet([
+        [t('Name')], [t('SKU'), FROM_MD], [t('Location'), FROM_MD], [t('Type'), FROM_MD], [t('Expected'), `${NUMBER} ${FROM_SM}`], [t('Available'), NUMBER],
+        [t('Checked Out'), `${NUMBER} ${FROM_LG}`], [t('Lost'), `${NUMBER} ${FROM_LG}`], [t('Actual Count'), ON_PAPER, 'width:90px'], [t('Notes'), ON_PAPER, 'width:100px'],
+    ], rows.values().map((r) => row(ctx, r, held, shelvesOf(r.item), around(r.item))),
+    { id: 'inventory-table', rows: 'rinv-tbody', look: 'mb-0 take-inventory-table', bar, foot: pager(ctx, PAGERS.inventory) });
     yield html`
-                </tbody>
-            </table>
-        </div>${pager(ctx, PAGERS.inventory)}
-    </div>
     <p class="text-muted small mt-3 no-print" id="f-inv-count-bottom">${tn(rows.length, 'Total: {0} item', 'Total: {0} items')}</p>`;
 }

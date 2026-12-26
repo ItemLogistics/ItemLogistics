@@ -2,10 +2,13 @@
 // opens over itself, or on /Inventory the panel beside the list. A page has one of them, so that no id is there twice. The tab
 // "General" is in item-general.ts. inventory-detail.js and inventory-book.js fill the view, with the parts of the modules that are on
 // (item-*.js in their folders); item-panel.js knows where it is shown.
-import { html, type Html } from '../html.ts';
+import { attrs, html, join, type Html } from '../html.ts';
 import { isInRole, type PageContext } from '../context.ts';
+import { slot, type Attributes } from '../parts.ts';
+import { popup } from '../window.ts';
 import type { FrameFlags } from './flags.ts';
 import { itemGeneral } from './item-general.ts';
+import { hazardSigns, signalWord, tabBar, tabPane } from './item-parts.ts';
 
 type Texts = PageContext['texts'];
 
@@ -59,22 +62,63 @@ const itemStock = ({ t }: Texts): Html => html`<div id="modal-level"></div>
     figure('lost', 'lost', t('Lost'), true)}${figure('min', 'min', t('Min Qty'), false)}</dl>`;
 
 /** What the scripts read of the role: Admin and Manager may write, they and Staff may book. */
-const rights = (flags: FrameFlags): Html => html`data-can-write="${flags.canWrite ? '1' : '0'}" data-can-book="${flags.canBookList ? '1' : '0'}"`;
+const rights = (flags: FrameFlags): Attributes => ({ 'data-can-write': flags.canWrite ? '1' : '0', 'data-can-book': flags.canBookList ? '1' : '0' });
+
+/** A name and its value, which inventory-detail.js or the script of a module writes; a dash until then. */
+const line = (name: string, id: string): Html => html`<dt>${name}</dt><dd id="${id}">-</dd>`;
+
+/** One that is only there while the item has a value for it: id "category" gives lbl-category and modal-detail-category. */
+const lineIfSet = (name: string, id: string): Html => html`<dt class="d-none" id="lbl-${id}">${name}</dt><dd class="d-none" id="modal-detail-${id}"></dd>`;
+
+const detailsPane = ({ t }: Texts): Html => html`<dl class="il-kv">${line(t('SKU'), 'modal-detail-sku')}${line(t('Location'), 'modal-detail-location')}${lineIfSet(t('Category'), 'category')}${lineIfSet(t('Expiry'), 'expiry')}</dl>
+        <dl id="modal-tags-block" class="il-kv d-none"><dt>${t('Tags')}</dt><dd id="modal-detail-tags" class="d-flex flex-wrap gap-1"></dd></dl>
+        <dl id="modal-desc-block" class="il-kv d-none"><dt>${t('Description')}</dt><dd id="modal-detail-desc"></dd></dl>`;
+
+/** Filled by item-jobs.js: the sums of the jobs and each booking of them. */
+const jobsPane = ({ t }: Texts): Html => html`<input type="search" id="jobs-filter" class="form-control mb-2" placeholder="${t('Filter by job number or name')}" aria-label="${t('Filter job history')}" oninput="renderJobHistory()">
+        ${slot('jobs-summary', 'd-flex flex-wrap gap-1 mb-2')}${slot('jobs-list', 'table-responsive')}`;
+
+const safetyPane = ({ t }: Texts): Html => html`<div class="d-none" id="modal-sds-block">
+            <div class="d-flex align-items-center gap-2 flex-wrap mb-3">${signalWord('modal')} ${hazardSigns('modal')}</div>
+            <button type="button" class="btn il-btn" onclick="viewSds()"><i class="bi bi-eyedropper"></i>${t('View SDS Info')}</button>
+        </div>`;
+
+const costPane = ({ t }: Texts): Html => html`<div class="d-none" id="modal-cost-block">
+            <dl class="il-kv">${line(t('Unit Cost'), 'modal-cost-unit')}${line(t('Line Value'), 'modal-cost-line')}</dl>
+        </div>`;
+
+/** item-maintenance.js puts the form to send the item away, or to take it back, below the two days. */
+const maintenancePane = ({ t }: Texts): Html => html`<dl class="il-kv mb-3">${line(t('Last Maintained'), 'modal-maint-last')}${line(t('Next Due'), 'modal-maint-next')}</dl>
+        ${slot('modal-maintenance-actions')}`;
 
 /** What happened to the item (#236), filled by item-audit.js when it is opened. The report is for an admin only. */
-const historyPane = (ctx: PageContext, flags: FrameFlags): Html => html`
+const historyPane = (ctx: PageContext, flags: FrameFlags): Html => html`<div id="audit-list"></div>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <button type="button" id="audit-show-more" class="btn il-btn d-none" onclick="showMoreAudit()">${ctx.texts.t('Show more')}</button>${flags.reportsOn && isInRole(ctx, 'Admin') ? html`
+            <a id="audit-report" class="btn il-btn" href="/Reports?tab=audit"><i class="bi bi-shield-check" aria-hidden="true"></i>${ctx.texts.t('Show in the report')}</a>` : ''}
+        </div>`;
 
-                <div class="tab-pane fade" id="view-pane-audit" role="tabpanel">
-                  <div id="audit-list"></div>
-                  <div class="d-flex flex-wrap gap-2 mt-2">
-                    <button type="button" id="audit-show-more" class="btn il-btn d-none" onclick="showMoreAudit()">${ctx.texts.t('Show more')}</button>${flags.reportsOn && isInRole(ctx, 'Admin') ? html`
-                    <a id="audit-report" class="btn il-btn" href="/Reports?tab=audit"><i class="bi bi-shield-check" aria-hidden="true"></i>${ctx.texts.t('Show in the report')}</a>` : ''}
-                  </div>
-                </div>`;
+/** Grey bars in the place of the item while it is loaded: the height, the space below and the width of each. */
+const PENDING: readonly (readonly [height: number, below?: number, width?: number])[] = [[18, 3], [52, 4], [14, 2, 55], [14, 4, 38], [56]];
+const pending = (): Html => html`<div id="modal-loading">${join(PENDING.map(([height, below, width]) => html`
+            <div${attrs({ class: `skeleton-block${below === undefined ? '' : ` mb-${below}`}`, style: `height:${height}px${width === undefined ? '' : `;width:${width}%`}` })}></div>`))}
+        </div>`;
+
+const itemTabs = (ctx: PageContext, flags: FrameFlags): Html => {
+    const { texts } = ctx, { t } = texts;
+    return html`${tabBar('view', [{ key: 'general', name: t('General') }, { key: 'details', name: t('Details') }, { key: 'safety', name: t('Safety'), later: true },
+        { key: 'cost', name: t('Cost'), later: true }, { key: 'maintenance', name: t('Maintenance'), later: true }, { key: 'jobs', name: t('Jobs'), later: true },
+        ...(flags.itemHistory ? [{ key: 'audit', name: t('History') }] : [])])}
+        <div class="tab-content">${tabPane('view', 'general', itemGeneral(ctx, flags), { open: true })}${tabPane('view', 'jobs', jobsPane(texts))}${
+        tabPane('view', 'details', detailsPane(texts))}${tabPane('view', 'safety', safetyPane(texts))}${tabPane('view', 'cost', costPane(texts))}${
+        tabPane('view', 'maintenance', maintenancePane(texts), { more: { 'data-can-write': flags.canWrite ? '1' : '0' } })}${
+        flags.itemHistory ? tabPane('view', 'audit', historyPane(ctx, flags)) : ''}
+        </div>`;
+};
 
 /** Below the head, the same in both frames. */
 function itemBody(ctx: PageContext, flags: FrameFlags): Html {
-    const { t } = ctx.texts, canWrite = flags.canWrite ? '1' : '0';
+    const { t } = ctx.texts;
     return html`<div id="modal-view-body" class="modal-body">
             <div id="modal-alert" class="alert d-none" role="alert"></div>
             <div id="item-typed" class="il-note d-none" role="alert"><i class="bi bi-pencil-square" aria-hidden="true"></i>
@@ -82,119 +126,20 @@ function itemBody(ctx: PageContext, flags: FrameFlags): Html {
                 <div class="d-flex flex-wrap gap-2 mt-2"><button type="button" id="item-keep" class="btn il-btn">${t('Keep editing')}</button><button type="button" id="item-discard" class="btn il-btn il-btn-quiet">${t('Discard')}</button></div>
               </div>
             </div>
-            <div id="modal-loading">
-              <div class="skeleton-block mb-3" style="height:18px"></div>
-              <div class="skeleton-block mb-4" style="height:52px"></div>
-              <div class="skeleton-block mb-2" style="height:14px;width:55%"></div>
-              <div class="skeleton-block mb-4" style="height:14px;width:38%"></div>
-              <div class="skeleton-block" style="height:56px"></div>
-            </div>
-            <div id="modal-content" class="d-none">
-              ${itemWarnings(ctx.texts)}
+            ${pending()}
+            <div class="d-none" id="modal-content">${itemWarnings(ctx.texts)}
               ${itemStock(ctx.texts)}
-
-              <ul class="nav nav-tabs il-tabs" role="tablist">
-                <li class="nav-item" role="presentation">
-                  <button class="nav-link active" id="view-tab-general-btn" data-bs-toggle="tab"
-                          data-bs-target="#view-pane-general" type="button" role="tab">${t('General')}</button>
-                </li>
-                <li class="nav-item" role="presentation">
-                  <button class="nav-link" id="view-tab-details-btn" data-bs-toggle="tab"
-                          data-bs-target="#view-pane-details" type="button" role="tab">${t('Details')}</button>
-                </li>
-                <li class="nav-item d-none" id="view-tab-safety" role="presentation">
-                  <button class="nav-link" id="view-tab-safety-btn" data-bs-toggle="tab"
-                          data-bs-target="#view-pane-safety" type="button" role="tab">${t('Safety')}</button>
-                </li>
-                <li class="nav-item d-none" id="view-tab-cost" role="presentation">
-                  <button class="nav-link" id="view-tab-cost-btn" data-bs-toggle="tab"
-                          data-bs-target="#view-pane-cost" type="button" role="tab">${t('Cost')}</button>
-                </li>
-                <li class="nav-item d-none" id="view-tab-maintenance" role="presentation">
-                  <button class="nav-link" id="view-tab-maintenance-btn" data-bs-toggle="tab"
-                          data-bs-target="#view-pane-maintenance" type="button" role="tab">${t('Maintenance')}</button>
-                </li>
-                <li class="nav-item d-none" id="view-tab-jobs" role="presentation">
-                  <button class="nav-link" id="view-tab-jobs-btn" data-bs-toggle="tab"
-                          data-bs-target="#view-pane-jobs" type="button" role="tab">${t('Jobs')}</button>
-                </li>${flags.itemHistory ? html`
-                <li class="nav-item" role="presentation">
-                  <button class="nav-link" id="view-tab-audit-btn" data-bs-toggle="tab"
-                          data-bs-target="#view-pane-audit" type="button" role="tab">${t('History')}</button>
-                </li>` : ''}
-              </ul>
-
-              <div class="tab-content">
-                <div class="tab-pane fade show active" id="view-pane-general" role="tabpanel">
-                ${itemGeneral(ctx, flags)}
-                </div>
-
-                <div class="tab-pane fade" id="view-pane-jobs" role="tabpanel">
-                  <input type="search" id="jobs-filter" class="form-control mb-2"
-                         placeholder="${t('Filter by job number or name')}" aria-label="${t('Filter job history')}" oninput="renderJobHistory()">
-                  <div id="jobs-summary" class="d-flex flex-wrap gap-1 mb-2"></div>
-                  <div id="jobs-list" class="table-responsive"></div>
-                </div>
-
-                <div class="tab-pane fade" id="view-pane-details" role="tabpanel">
-                  <dl class="il-kv">
-                    <dt>${t('SKU')}</dt><dd id="modal-detail-sku">-</dd>
-                    <dt>${t('Location')}</dt><dd id="modal-detail-location">-</dd>
-                    <dt class="d-none" id="lbl-category">${t('Category')}</dt><dd class="d-none" id="modal-detail-category"></dd>
-                    <dt class="d-none" id="lbl-expiry">${t('Expiry')}</dt><dd class="d-none" id="modal-detail-expiry"></dd>
-                  </dl>
-                  <dl id="modal-tags-block" class="il-kv d-none"><dt>${t('Tags')}</dt><dd id="modal-detail-tags" class="d-flex flex-wrap gap-1"></dd></dl>
-                  <dl id="modal-desc-block" class="il-kv d-none"><dt>${t('Description')}</dt><dd id="modal-detail-desc"></dd></dl>
-                </div>
-
-                <div class="tab-pane fade" id="view-pane-safety" role="tabpanel">
-                  <div id="modal-sds-block" class="d-none">
-                    <div class="d-flex align-items-center gap-2 flex-wrap mb-3">
-                      <span id="modal-sds-signal" class="badge d-none"></span>
-                      <span id="modal-sds-pictograms" class="d-flex align-items-center gap-1"></span>
-                    </div>
-                    <button type="button" class="btn il-btn" onclick="viewSds()">
-                      <i class="bi bi-eyedropper"></i>${t('View SDS Info')}
-                    </button>
-                  </div>
-                </div>
-
-                <div class="tab-pane fade" id="view-pane-cost" role="tabpanel">
-                  <div id="modal-cost-block" class="d-none">
-                    <dl class="il-kv">
-                      <dt>${t('Unit Cost')}</dt><dd id="modal-cost-unit">-</dd>
-                      <dt>${t('Line Value')}</dt><dd id="modal-cost-line">-</dd>
-                    </dl>
-                  </div>
-                </div>
-
-                <div class="tab-pane fade" id="view-pane-maintenance" role="tabpanel" data-can-write="${canWrite}">
-                  <dl class="il-kv mb-3">
-                    <dt>${t('Last Maintained')}</dt><dd id="modal-maint-last">-</dd>
-                    <dt>${t('Next Due')}</dt><dd id="modal-maint-next">-</dd>
-                  </dl>
-                  <!-- Out / return action panel built dynamically by item-maintenance.js. -->
-                  <div id="modal-maintenance-actions"></div>
-                </div>${flags.itemHistory ? historyPane(ctx, flags) : ''}
-              </div>
+              ${itemTabs(ctx, flags)}
             </div>
           </div>`;
 }
 
 export function itemWindow(ctx: PageContext, flags: FrameFlags): Html {
-    return html`
-    <!-- Global item detail modal -->
-    <div class="modal fade il-item" id="itemDetailModal" tabindex="-1" aria-labelledby="modal-item-name" ${rights(flags)}>
-      <div class="modal-dialog modal-dialog-scrollable">
-        <div class="modal-content">
-          <div class="il-item-back">
+    return html`${popup({ id: 'itemDetailModal', name: 'modal-item-name', look: 'il-item', stands: 'scrollable', more: rights(flags) }, html`<div class="il-item-back">
             <button type="button" class="btn il-btn il-btn-quiet" data-bs-dismiss="modal"><i class="bi bi-chevron-left"></i>${ctx.texts.t('Back')}</button>
           </div>
           ${itemHead(ctx.texts, windowButtons(ctx.texts))}
-          ${itemBody(ctx, flags)}
-        </div>
-      </div>
-    </div>
+          ${itemBody(ctx, flags)}`)}
 `;
 }
 
@@ -202,7 +147,7 @@ export function itemWindow(ctx: PageContext, flags: FrameFlags): Html {
 export function itemPanel(ctx: PageContext, flags: FrameFlags): Html {
     const { t } = ctx.texts;
     return html`
-    <section class="il-sheet il-item il-item-panel is-empty" id="item-panel" tabindex="-1" aria-label="${t('Item')}" ${rights(flags)}>
+    <section class="il-sheet il-item il-item-panel is-empty" id="item-panel" tabindex="-1" aria-label="${t('Item')}"${attrs(rights(flags))}>
           <div class="il-item-back">
             <button type="button" class="btn il-btn il-btn-quiet" onclick="itemView.back()"><i class="bi bi-chevron-left"></i>${t('Back to the list')}</button>
           </div>

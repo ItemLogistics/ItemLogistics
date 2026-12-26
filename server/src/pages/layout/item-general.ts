@@ -3,6 +3,7 @@
 // and Staff); filling the stock up is for Admin and Manager; the job number fields only while the jobs module is on.
 import { html, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
+import { kept, slot } from '../parts.ts';
 import type { FrameFlags } from './flags.ts';
 
 /** Minus, the number, plus: the two buttons change the field beside them (inventory-detail.js), the arrow keys do it too. */
@@ -28,7 +29,7 @@ function checkOut(ctx: PageContext, jobsOn: boolean): Html {
                         <label for="co-by">${t('Client')}</label>
                         <div class="position-relative">
                           <input type="text" id="co-by" class="form-control" placeholder="${t('Search by name…')}" autocomplete="off" />
-                          <input type="hidden" id="co-client-id" />
+                          ${kept('co-client-id')}
                           <div id="co-client-dd" class="client-list d-none"></div>
                         </div>
                         <div id="co-client-err" class="il-err d-none" role="alert">${t('Please enter a name.')}</div>
@@ -62,10 +63,10 @@ export function itemGeneral(ctx: PageContext, flags: FrameFlags): Html {
                   ${canBook ? checkOut(ctx, jobsOn) : ''}
                   <section class="il-work-out">
                     <h3>${t('Active Checkouts')}</h3>
-                    <div id="active-checkouts-list"></div>
+                    ${slot('active-checkouts-list')}
                     <div id="lost-checkouts-section" class="d-none">
                       <h3 class="il-st-bad"><i class="bi bi-x-circle me-2"></i>${t('Lost Items')}</h3>
-                      <div id="lost-checkouts-list"></div>
+                      ${slot('lost-checkouts-list')}
                     </div>
                     <div id="serials-section" class="d-none"></div>
                   </section>

@@ -126,6 +126,9 @@ const addWindow = (texts: PageTexts, raw: Uint8Array | null): Html => {
 `;
 };
 
+/** A field of the window that settings-users.js fills: editEmail is sent as Edit.Email. */
+const typed = (field: string, type?: 'email'): Html => html`<input${attrs({ name: `Edit.${field}`, id: `edit${field}`, class: 'form-control', type })} />`;
+
 // The box of the active state sends nothing without a tick: the hidden field before it says "false" then (users.ts editUser)
 const editWindow = (texts: PageTexts, raw: Uint8Array | null): Html => {
     const { t } = texts;
@@ -134,15 +137,14 @@ const editWindow = (texts: PageTexts, raw: Uint8Array | null): Html => {
         <div class="modal-dialog">
             <div class="modal-content">${windowHead(texts, 'edit-user-title', html`${t('Edit User')} — <span id="editModalUsername"></span>`)}
                 <form method="post" action="/Settings?handler=EditUser">
-                    <input type="hidden" name="Edit.UserId" id="editUserId" />
-                    <div class="modal-body">
-                        <div class="il-form">
+                    <input${attrs({ type: 'hidden', name: 'Edit.UserId', id: 'editUserId' })} />
+                    <div class="modal-body"><div class="il-form">
                             <label for="editFirstName">${t('First Name')}</label>
-                            <input name="Edit.FirstName" id="editFirstName" class="form-control" />
+                            ${typed('FirstName')}
                             <label for="editLastName">${t('Last Name')}</label>
-                            <input name="Edit.LastName" id="editLastName" class="form-control" />
+                            ${typed('LastName')}
                             <label for="editEmail">${t('Email')} <small>${t('(optional)')}</small></label>
-                            <input name="Edit.Email" id="editEmail" class="form-control" type="email" />
+                            ${typed('Email', 'email')}
                             <label for="editRole">${t('Role')}</label>
                             <select name="Edit.Role" id="editRole" class="form-select">${roles(texts)}
                             </select>
@@ -151,11 +153,10 @@ const editWindow = (texts: PageTexts, raw: Uint8Array | null): Html => {
                                    placeholder="${t('Leave blank to keep unchanged')}" />
                             <div class="form-check il-full">
                                 <input type="hidden" name="Edit.IsActive" value="false" />
-                                <input name="Edit.IsActive" id="editIsActive" class="form-check-input" type="checkbox" value="true" />
+                                <input class="form-check-input" type="checkbox" name="Edit.IsActive" id="editIsActive" value="true" />
                                 <label class="form-check-label" for="editIsActive">${t('Active (uncheck to suspend)')}</label>
                             </div>
-                        </div>
-                    </div>${windowFoot(texts, t('Save Changes'))}
+                    </div></div>${windowFoot(texts, t('Save Changes'))}
                     ${tokenField(raw)}
                 </form>
             </div>

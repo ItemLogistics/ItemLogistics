@@ -18,9 +18,7 @@ import { frameFlags, type FrameFlags } from './flags.ts';
 /** From </main> to the end of #app-wrapper of a signed-in visitor's frame. */
 function footer(ctx: PageContext, active: Active | null): Html {
     return html`</main>
-            <footer class="py-2 px-4 text-muted small border-top">
-                ${APP_NAME} &copy; ${ctx.shell.year}
-            </footer>
+            <footer class="py-2 px-4 text-muted small border-top">${APP_NAME} &copy; ${ctx.shell.year}</footer>
         </div>${keyBar(ctx, active)}
 ${phoneBar(ctx, active)}
     </div>

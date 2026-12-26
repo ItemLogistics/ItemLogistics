@@ -44,13 +44,11 @@ export function loginBody(ctx: PageContext, view: LoginView): Html {
                 <input type="hidden" id="returnUrl"${attrs({ value: view.returnUrl })} />
                 <div class="mb-3">
                     <label for="username" class="form-label">${t('Username')}</label>
-                    <input id="username" name="username" class="form-control"
-                           autocomplete="username" autofocus />
+                    <input class="form-control" id="username" name="username" autocomplete="username" autofocus />
                 </div>
                 <div class="mb-3">
                     <label for="password" class="form-label">${t('Password')}</label>
-                    <input id="password" name="password" class="form-control"
-                           type="password" autocomplete="current-password" />
+                    <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" />
                 </div>
                 <div class="form-check mb-4">
                     <input id="stay" name="stay" class="form-check-input" type="checkbox" value="true" />

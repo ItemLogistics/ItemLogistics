@@ -7,6 +7,7 @@ import { setting, setValue } from '../../lib/settings.ts';
 import type { PageContext } from '../../pages/context.ts';
 import { attrs, html, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
+import { tick } from '../../pages/parts.ts';
 import { onOff, sheet } from '../../pages/sheet.ts';
 import { flag as truth, textOrNull as columnText } from '../../stock/dto.ts';
 import { setItemPublic } from '../../stock/item-fields.ts';
@@ -67,11 +68,7 @@ const switchCard = ({ texts: { t, THtml } }: PageContext, raw: Uint8Array | null
                 ${THtml('Embed it anywhere with an <code>&lt;iframe&gt;</code> — no login required.')}
             </p>
             <form method="post" action="/Settings?handler=SavePublicViewSetting">
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" role="switch"
-                           id="publicViewEnabled" name="enabled" value="true"${attrs({ checked: enabled })}>
-                    <label class="form-check-label" for="publicViewEnabled">${t('Enable public view')}</label>
-                </div>
+                ${tick('publicViewEnabled', t('Enable public view'), { asSwitch: true, more: { role: 'switch', name: 'enabled', value: 'true', checked: enabled } })}
                 <div class="il-set-go"><button type="submit" class="btn il-btn il-btn-go">${t('Save')}</button></div>
                 ${tokenField(raw)}
             </form>`, { icon: 'bi-eye', side: onOff(enabled, enabled ? t('Enabled') : t('Disabled')) });

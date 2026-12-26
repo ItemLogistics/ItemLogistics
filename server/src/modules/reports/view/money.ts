@@ -1,31 +1,23 @@
-// Reports > Valuation and Forecast (#65 step 9), a 1:1 port of their parts of Index.cshtml: empty tables that
+// Reports > Valuation and Forecast (#65 step 9): empty tables that
 // reports-valuation.js and reports-forecast.js fill from /api/cost/valuation and /api/forecast.
 import type { PageContext } from '../../../pages/context.ts';
 import { html, type Html } from '../../../pages/html.ts';
+import { failure, slot } from '../../../pages/parts.ts';
+import { NUMBER, tableToFill, type Column } from '../../../pages/table.ts';
+
+const sheetToFill = (columns: readonly Column[], rows: string): Html => html`
+    <div class="il-sheet il-open table-responsive">${tableToFill(columns, rows, 'table-sm align-middle')}
+    </div>`;
+const nothing = (id: string, text: string): Html => html`<div id="${id}" class="text-center text-muted py-3 d-none">${text}</div>`;
 
 export function* valuationTab(ctx: PageContext): Generator<Html> {
     const { t } = ctx.texts;
-    yield html`
-    <div id="val-error" class="alert alert-danger d-none"></div>
-    <div id="val-summary" class="row g-3 mb-3"></div>
-    <div id="val-empty" class="text-center text-muted py-3 d-none">${t('No item costs recorded yet.')}</div>
-    <div class="il-sheet il-open table-responsive">
-        <table class="table table-sm align-middle">
-            <thead class="table-light"><tr><th>${t('Item')}</th><th>${t('Category')}</th><th class="text-end">${t('Qty')}</th><th class="text-end">${t('Unit Cost')}</th><th class="text-end">${t('Line Value')}</th><th class="text-end">${t('Book Value')}</th></tr></thead>
-            <tbody id="val-tbody"></tbody>
-        </table>
-    </div>`;
+    yield html`${failure('val-error')}${slot('val-summary', 'row g-3 mb-3')}${nothing('val-empty', t('No item costs recorded yet.'))}`;
+    yield sheetToFill([[t('Item')], [t('Category')], [t('Qty'), NUMBER], [t('Unit Cost'), NUMBER], [t('Line Value'), NUMBER], [t('Book Value'), NUMBER]], 'val-tbody');
 }
 
 export function* forecastTab(ctx: PageContext): Generator<Html> {
     const { t } = ctx.texts;
-    yield html`
-    <div id="fc-error" class="alert alert-danger d-none"></div>
-    <div id="fc-empty" class="text-center text-muted py-3 d-none">${t('No consumption recorded yet in the forecast window.')}</div>
-    <div class="il-sheet il-open table-responsive">
-        <table class="table table-sm align-middle">
-            <thead class="table-light"><tr><th>${t('Item')}</th><th class="text-end">${t('In Stock')}</th><th class="text-end">${t('Avg/Day')}</th><th class="text-end">${t('Days Left')}</th><th>${t('Projected Run-out')}</th></tr></thead>
-            <tbody id="fc-tbody"></tbody>
-        </table>
-    </div>`;
+    yield html`${failure('fc-error')}${nothing('fc-empty', t('No consumption recorded yet in the forecast window.'))}`;
+    yield sheetToFill([[t('Item')], [t('In Stock'), NUMBER], [t('Avg/Day'), NUMBER], [t('Days Left'), NUMBER], [t('Projected Run-out')]], 'fc-tbody');
 }

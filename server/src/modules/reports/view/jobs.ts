@@ -1,15 +1,15 @@
-// Reports > Jobs (#65 step 9), a 1:1 port of _Jobs.cshtml: the form of the filter, and a card for each job number with
+// Reports > Jobs (#65 step 9): the form of the filter, and a card for each job number with
 // the consumables used and each checkout of its reusables. Without a filter and without a job only a sentence.
 import { isEmptyFilter, jobUnits, totalTimeOut, type JobCheckout, type JobFilter, type JobReusable, type JobSummary } from '../data/jobs.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { durationText } from '../../../pages/dates.ts';
 import { attrs, html, join, type Html } from '../../../pages/html.ts';
+import { NUMBER, table } from '../../../pages/table.ts';
 import type { PageTexts } from '../../../pages/texts.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { spanMs } from '../../../lib/zone.ts';
 import { JOB_LINES, type JobLines } from '../query.ts';
-import { mark, serialLine, standing } from './marks.ts';
-import { standingText } from './pagers.ts';
+import { mark, nothingYet, serialLine, standing } from './marks.ts';
 
 function linesText({ t }: PageTexts, lines: JobLines): string {
     switch (lines) {
@@ -67,23 +67,15 @@ function activeFilter({ texts }: PageContext, filter: JobFilter): string {
 function* consumables(ctx: PageContext, job: JobSummary): Generator<Html> {
     const { t } = ctx.texts;
     yield html`
-            <h6 class="fw-semibold">${t('Consumables used')}</h6>
-            <div class="table-responsive">
-                <table class="table table-sm">
-                    <thead class="table-light"><tr><th>${t('Item')}</th><th class="text-end">${t('Quantity')}</th></tr></thead>
-                    <tbody>`;
-    yield* job.consumables.values().map((used) => html`
+            <h6 class="fw-semibold">${t('Consumables used')}</h6>`;
+    yield* table([[t('Item')], [t('Quantity'), NUMBER]], job.consumables.values().map((used) => html`
                         <tr>
                             <td>
                                 ${used.itemName}${used.client === null ? '' : html`
                                 <div class="text-muted small">${used.client}</div>`}
                             </td>
                             <td class="text-end">${used.quantityUsed}</td>
-                        </tr>`);
-    yield html`
-                    </tbody>
-                </table>
-            </div>`;
+                        </tr>`), { look: '' });
 }
 
 function checkoutRow(ctx: PageContext, c: JobCheckout): Html {
@@ -107,21 +99,10 @@ function* reusable(ctx: PageContext, item: JobReusable): Generator<Html> {
     const { texts } = ctx;
     const { t, tn } = texts;
     yield html`
-            <div class="d-flex justify-content-between flex-wrap gap-2 mt-2">
-                <span class="fw-semibold small">${item.itemName}</span>
-                <span class="text-muted small">
-                    ${tn(item.checkouts.length, '{0} checkout, {1} in total', '{0} checkouts, {1} in total', durationText(texts, spanMs(totalTimeOut(item))))}
-                </span>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-sm small mb-0">
-                    <thead class="table-light"><tr><th>${t('Who')}</th><th class="text-end">${t('Qty')}</th><th>${t('Out')}</th><th>${t('Ended')}</th><th>${t('Duration')}</th><th>${t('Status')}</th></tr></thead>
-                    <tbody>`;
-    yield* item.checkouts.values().map((c) => checkoutRow(ctx, c));
-    yield html`
-                    </tbody>
-                </table>
+            <div class="d-flex justify-content-between flex-wrap gap-2 mt-2"><span class="fw-semibold small">${item.itemName}</span>
+                <span class="text-muted small">${tn(item.checkouts.length, '{0} checkout, {1} in total', '{0} checkouts, {1} in total', durationText(texts, spanMs(totalTimeOut(item))))}</span>
             </div>`;
+    yield* table([[t('Who')], [t('Qty'), NUMBER], [t('Out')], [t('Ended')], [t('Duration')], [t('Status')]], item.checkouts.values().map((c) => checkoutRow(ctx, c)), { look: 'small mb-0' });
 }
 
 function* card(ctx: PageContext, job: JobSummary): Generator<Html> {
@@ -129,8 +110,7 @@ function* card(ctx: PageContext, job: JobSummary): Generator<Html> {
     const [lost, writtenOff] = [jobUnits(job, 'Lost'), jobUnits(job, 'Written off')];
     yield html`
 <div class="card mb-3 job-card">
-    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span class="fw-semibold">${t('Job {0}', job.jobNumber)}</span>
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2"><span class="fw-semibold">${t('Job {0}', job.jobNumber)}</span>
         <span class="small text-muted">${lost > 0 ? html`
             ${mark('bad', 'x-circle', t('{0} lost', lost), 'il-boxed me-2')}` : ''}${writtenOff > 0 ? html`
             ${mark('bad', 'dash-circle', t('{0} written off', writtenOff), 'il-boxed me-2')}` : ''}
@@ -153,11 +133,7 @@ export function* jobsTab(ctx: PageContext, filter: JobFilter, jobs: readonly Job
     const { t } = ctx.texts;
     const all = isEmptyFilter(filter);
     if (jobs.length === 0 && all) {
-        yield html`
-    <div class="text-center py-5 text-muted">
-        <i class="bi bi-hash display-4"></i>
-        <p class="mt-2">${t('Nothing has been checked out or used against a job number yet.')}</p>
-    </div>`;
+        yield nothingYet('hash', t('Nothing has been checked out or used against a job number yet.'));
         return;
     }
     yield form(ctx, filter);
