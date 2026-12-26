@@ -19,7 +19,9 @@ async function start(options) {
   return all;
 }
 // How far a section stands below the desk, or below the select of a phone, which stays in view; and what is marked
+// Right after a click on a link the page may not be there yet: then it stands nowhere
 const look = (page, id) => page.evaluate(id => {
+  if (!['guide-select', 'guide-language', 'guide-text', id].every(part => document.getElementById(part))) return { y: -1 };
   const shown = [...document.querySelectorAll('#topnav, #guide-select')].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect().bottom);
   return { y: Math.round(document.getElementById(id).getBoundingClientRect().top - Math.max(0, ...shown)),
     marked: document.querySelector('.guide-list [aria-current]')?.hash, chosen: document.getElementById('guide-select').value,
