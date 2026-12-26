@@ -36,8 +36,8 @@ const costRow = (db: Db, itemId: number) =>
 type Saved = 'saved' | 'no-item';
 
 const PAGE = 1_000;
-/** Below every Id (bound as a REAL), so the first page starts at the lowest one: 0 and negative Ids too, as EF read them. */
-const BEFORE_ANY_ID = -Infinity;
+/** Below every Id (they fit into 32 bits), so the first page starts at the lowest one: 0 and negative Ids too, as EF read them. */
+const BEFORE_ANY_ID = Number.MIN_SAFE_INTEGER;
 
 /** Runs each row of a query by Id ("Id" > ? ... LIMIT ?) through take, PAGE rows at a time with the event loop free between. */
 async function paged(db: Db, query: string, take: (row: Row) => void): Promise<void> {

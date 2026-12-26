@@ -23,7 +23,7 @@ export function setItemTag(change: StockChange, itemId: number, tagId: number, a
     if (item === undefined) throw new Refused(change.t('Item {0} not found.', itemId));
     const tag = get(db, 'SELECT "Name" FROM "Tags" WHERE "Id" = ?', int(tagId));
     if (!assigned) run(db, 'DELETE FROM "InventoryItemTags" WHERE "InventoryItemId" = ? AND "TagId" = ?', int(itemId), int(tagId));
-    else if (tag !== undefined) run(db, 'INSERT OR IGNORE INTO "InventoryItemTags" ("InventoryItemId", "TagId") VALUES (?, ?)', int(itemId), int(tagId));
+    else if (tag !== undefined) run(db, 'INSERT INTO "InventoryItemTags" ("InventoryItemId", "TagId") VALUES (?, ?) ON CONFLICT DO NOTHING', int(itemId), int(tagId));
     change.log(assigned ? 'TagAdded' : 'TagRemoved', itemId, `'${String(item['Name'])}' tag '${String(tag?.['Name'] ?? tagId)}' ${assigned ? 'added' : 'removed'}`);
 }
 

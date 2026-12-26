@@ -44,7 +44,7 @@ function plannedTo(db: Db): number | null {
 }
 
 // The time of a row; null for one that is no whole number JavaScript holds
-const CREATED_AT = "CASE WHEN typeof(CreatedAt) = 'integer' AND abs(CreatedAt) <= 9007199254740991 THEN CreatedAt END AS CreatedAt";
+const CREATED_AT = 'CASE WHEN CreatedAt BETWEEN -9007199254740991 AND 9007199254740991 THEN CreatedAt END AS CreatedAt';
 const READ_ROWS = `SELECT Id, Kind, Name, ${CREATED_AT}, CASE WHEN length(Payload) <= ? AND (Kind = 'notice' OR (Kind = 'event'
     AND Name IN ('item.restocked', 'item.updated'))) THEN Payload END AS Payload FROM Notifications WHERE Id > ? ORDER BY Id LIMIT ?`;
 
@@ -114,7 +114,7 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
         const stillLow = (item: number): boolean => low.get(int(item)) !== undefined;
         // Only the mails with a low stock line (their GroupKey ends in :low): another one that was sent told nobody
         const states = (id: number): MailStates => {
-            const r = get(db, `SELECT count(*) AS n, coalesce(sum(State = 'sent'), 0) AS sent, coalesce(sum(State IN ('pending', 'sending')), 0) AS open
+            const r = get(db, `SELECT count(*) AS n, coalesce(sum(CASE WHEN State = 'sent' THEN 1 ELSE 0 END), 0) AS sent, coalesce(sum(CASE WHEN State IN ('pending', 'sending') THEN 1 ELSE 0 END), 0) AS open
                 FROM NotificationDeliveries WHERE NotificationId = ? AND Channel = 'mail' AND GroupKey = ?`, int(id), `events:${id}:low`)!;
             return { rows: Number(r['n']), sent: Number(r['sent']), open: Number(r['open']) };
         };

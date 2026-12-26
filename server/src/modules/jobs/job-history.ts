@@ -27,12 +27,12 @@ interface Entry {
 export function jobHistory(db: Db, itemId: number): Json[] {
     const where = machinesLater(db);
     const who = (r: RecordRow): string => (r.installedIn === null ? null : where(r.installedIn).chain[0]?.text) ?? r.checkedOutBy;
-    const checkouts = all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."InventoryItemId" = ? ORDER BY "r"."CheckedOutAt" DESC`, int(itemId))
+    const checkouts = all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."InventoryItemId" = ? ORDER BY "r"."CheckedOutAt" DESC, "r"."Id"`, int(itemId))
         .map(recordRow)
         .flatMap((r): Entry[] => (r.jobNumber === null ? []
             : [{ jobNumber: r.jobNumber, at: r.checkedOutAt, who: who(r), action: standing(r), quantity: r.quantity, ...(r.unit === null ? {} : { serialNumber: r.unit.serialNumber }) }]));
     const movements = all(db, `SELECT "s"."ChangeType", "s"."Quantity", "s"."Timestamp", "s"."Username", "s"."JobNumber" FROM "StockMovements" AS "s"
-        WHERE "s"."InventoryItemId" = ? ORDER BY "s"."Timestamp" DESC`, int(itemId))
+        WHERE "s"."InventoryItemId" = ? ORDER BY "s"."Timestamp" DESC, "s"."Id"`, int(itemId))
         .flatMap((r): Entry[] => (r['JobNumber'] === null ? [] : [{
             jobNumber: String(r['JobNumber']), at: String(r['Timestamp']), who: textOrNull(r['Username']) ?? '',
             action: r['ChangeType'] === 'Consume' ? 'Used' : 'Returned unused', quantity: int32(r['Quantity'], 'Quantity'),

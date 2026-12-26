@@ -1,17 +1,15 @@
-// The Vendors table as the .NET app's VendorRepository read and wrote it through EF (#65 step 7e), with EF's SQL where
-// the order or a match depends on it, so the rows come back in the same order:
-// - The list and the search order by Name (binary); ties as SQLite's sorter leaves them.
+// The Vendors table (#65 step 7e):
+// - The list and the search order by Name (binary), equal names by Id.
 // - The search lowers the columns with SQLite's lower() (ASCII only) and finds the query, lowered as .NET's ToLower
 //   does (lib/dotnet-case.ts), with instr(); Phone is not lowered.
-// - A quick create reuses the first vendor whose lower(Name) equals the lowered name, in the table's order (EF's
-//   FirstOrDefault without ORDER BY).
+// - A quick create reuses the first vendor whose lower(Name) equals the lowered name, that with the lowest Id.
 // Dates are written as EF writes a DateTime (efDate) and answered as the API writes one (apiDate).
 //
 // A delete also unlinks the vendor's maintenance visits (VendorId set NULL). The database did that (ON DELETE SET NULL),
 // but Node's connections have foreign keys off (db/sqlite.ts), so it is written here, in the same BEGIN IMMEDIATE. That
 // makes Node a second writer of MaintenanceVisits, a table of the stock group, for this one column: the exception of
 // #65 decision 30, listed in tests/scripts/stock-writes-node-allowed.json. No counter is touched.
-import { all, efDate, get, int, type Db, type Row } from '../../../db/sqlite.ts';
+import { all, efDate, get, insert, int, type Db, type Row } from '../../../db/sqlite.ts';
 import { apiDate } from '../../../lib/answers.ts';
 import type { Json } from '../../../lib/dotnet-json.ts';
 import { toLowerNet } from '../../../lib/dotnet-case.ts';
@@ -28,21 +26,21 @@ export function vendorJson(r: Row): Json {
     };
 }
 
-export const listVendors = (db: Db): Row[] => all(db, `SELECT ${COLUMNS} FROM "Vendors" AS "v" ORDER BY "v"."Name"`);
+export const listVendors = (db: Db): Row[] => all(db, `SELECT ${COLUMNS} FROM "Vendors" AS "v" ORDER BY "v"."Name", "v"."Id"`);
 
 /** The vendors whose name or email (ASCII-lowered) or phone holds the query lowered. */
 export function searchVendors(db: Db, query: string): Row[] {
     return all(db, `SELECT ${COLUMNS} FROM "Vendors" AS "v"
         WHERE instr(lower("v"."Name"), ?1) > 0 OR ("v"."Phone" IS NOT NULL AND instr("v"."Phone", ?1) > 0)
             OR ("v"."Email" IS NOT NULL AND instr(lower("v"."Email"), ?1) > 0)
-        ORDER BY "v"."Name"`, toLowerNet(query));
+        ORDER BY "v"."Name", "v"."Id"`, toLowerNet(query));
 }
 
 export const vendorById = (db: Db, id: number): Row | undefined => get(db, `SELECT ${COLUMNS} FROM "Vendors" AS "v" WHERE "v"."Id" = ? LIMIT 1`, int(id));
 
 /** The first vendor whose lower(Name) is the name lowered. */
 export const vendorByName = (db: Db, name: string): Row | undefined =>
-    get(db, `SELECT ${COLUMNS} FROM "Vendors" AS "v" WHERE lower("v"."Name") = ? LIMIT 1`, toLowerNet(name));
+    get(db, `SELECT ${COLUMNS} FROM "Vendors" AS "v" WHERE lower("v"."Name") = ? ORDER BY "v"."Id" LIMIT 1`, toLowerNet(name));
 
 export interface VendorFields {
     readonly name: string;
@@ -55,9 +53,9 @@ export interface VendorFields {
 /** Inserts a vendor as EF did; the new row as it is read back. */
 export function insertVendor(db: Db, v: VendorFields, now: Date): Row {
     const at = efDate(now);
-    const id = db.prepare('INSERT INTO "Vendors" ("Address", "CreatedAt", "Email", "Name", "Notes", "Phone", "UpdatedAt") VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .run(v.address, at, v.email, v.name, v.notes, v.phone, at).lastInsertRowid;
-    return vendorById(db, Number(id))!;
+    const id = insert(db, 'INSERT INTO "Vendors" ("Address", "CreatedAt", "Email", "Name", "Notes", "Phone", "UpdatedAt") VALUES (?, ?, ?, ?, ?, ?, ?)',
+        v.address, at, v.email, v.name, v.notes, v.phone, at);
+    return vendorById(db, id)!;
 }
 
 /** Writes every field and UpdatedAt of a vendor (EF's Update marks them all); false when there is no such vendor. */

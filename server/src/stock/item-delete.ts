@@ -38,7 +38,7 @@ export const ITEM_TABLES: Readonly<Record<string, string>> = {
 export function deleteItem(change: StockChange, id: number): void {
     const { db } = change;
     const item = itemOr(change, id);
-    if (item.type === KIT && get(db, 'SELECT "Id" FROM "KitCheckouts" WHERE "KitItemId" = ? AND "CheckedInAt" IS NULL AND NOT "IsLost"', int(id)) !== undefined)
+    if (item.type === KIT && get(db, 'SELECT "Id" FROM "KitCheckouts" WHERE "KitItemId" = ? AND "CheckedInAt" IS NULL AND "IsLost" = 0 -- any order', int(id)) !== undefined)
         throw new Refused(change.t('This kit is currently checked out. Check it in before deleting.'));
     const { out, inCheck, installed } = checkedOutOf(db, item);
     if (out === 1) throw new Refused(change.t('This item cannot be deleted: {0} piece is checked out. Check it in first.', out));

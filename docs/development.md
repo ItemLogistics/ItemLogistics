@@ -97,6 +97,22 @@ version ([tests/contract/README.md](../tests/contract/README.md)).
 | `tests/scripts/*.test.mjs` | what the scripts do, on a page of the test. `webText('js/x.js')` gives the text as it is served |
 | `tests/e2e` | the pages in the browser |
 
+## SQL for both databases
+
+The server runs on SQLite, and PostgreSQL is being added (#50). A statement is written so that both read it in the same way;
+`node tests/scripts/sql-both.mjs` lists what is not, and a test refuses it. Its lists name the files that are for SQLite only.
+`node tests/scripts/sql-texts.mjs` lists every whole statement it reads, one for each way the code can put it together.
+
+- A flag is a number: `"IsLost" <> 0`, `"IsLost" = 0`. A condition is no number: `sum(CASE WHEN ... THEN 1 ELSE 0 END)`.
+- Several rows have an `ORDER BY` that ends with a unique column, or `-- any order` at the end when the code sorts or counts
+  them (`/* any order */` in a text that others put in brackets). `LIMIT 1` needs one too. A column that can be NULL says
+  `NULLS FIRST` (as SQLite sorts upwards) or `NULLS LAST`.
+- Every selected column is counted or in `GROUP BY`, every query in `FROM` has a name.
+- An `INSERT` names its columns; `insert()` of `db/sqlite.ts` gives the new Id, `ON CONFLICT` says what happens to a double one.
+- `lower(x) LIKE lower(?)`, no `GLOB`. A list is bound as one JSON text with `idsIn()` or `textsIn()` of `stock/in-list.ts`.
+- A parameter alone in a `SELECT` has a type: `CAST(? AS BIGINT)`. A new name with capitals is in double quotes.
+- Times, random values, JSON and joined texts are made or read in the code, not by a function of one database.
+
 ## Tests
 
 In `server/`:

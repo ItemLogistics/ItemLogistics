@@ -1,7 +1,7 @@
 // The number templates themselves (#65 step 11, Settings > Number Templates), with the rules of the .NET app's
 // NumberTemplateService and NumberTemplateText. A template is written as its next number: the digits at the end count,
 // leading zeros stay, so K-0099 is followed by K-0100. The numbers it gives are in stock/numbers.ts.
-import { get, int, run } from '../../db/sqlite.ts';
+import { get, insert, int, run } from '../../db/sqlite.ts';
 import { equalsIgnoreCase, trimNet } from '../../lib/dotnet-case.ts';
 import type { Translate } from '../texts/catalog.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';
@@ -44,8 +44,8 @@ function known(change: StockChange, id: number): void {
 /** Adds a template for clients or items (stock/numbers.ts CLIENT_NUMBER, ITEM_NUMBER); its first number. */
 export function addTemplate(change: StockChange, kind: number, entered: string | null): string {
     const { prefix, next, digits } = checked(change, entered, null);
-    const id = Number(change.db.prepare('INSERT INTO "NumberTemplates" ("Kind", "Prefix", "NextNumber", "Digits") VALUES (?, ?, ?, ?)')
-        .run(int(kind), prefix, int(next), int(digits)).lastInsertRowid);
+    const id = insert(change.db, 'INSERT INTO "NumberTemplates" ("Kind", "Prefix", "NextNumber", "Digits") VALUES (?, ?, ?, ?)',
+        int(kind), prefix, int(next), int(digits));
     return formatNumber({ id, kind, prefix, next, digits }, next);
 }
 

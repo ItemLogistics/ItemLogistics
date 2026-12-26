@@ -111,7 +111,7 @@ export interface InventoryList {
 /** The hazards of each item, by the names on its sheets, each name once. */
 function pictograms(db: Db): Map<number, string[]> {
     const found = new Map<number, string[]>();
-    for (const r of all(db, 'SELECT "s"."InventoryItemId", "s"."Pictograms" FROM "SafetyDataSheets" AS "s" ORDER BY "s"."FetchedAt" DESC')) {
+    for (const r of all(db, 'SELECT "s"."InventoryItemId", "s"."Pictograms" FROM "SafetyDataSheets" AS "s" ORDER BY "s"."FetchedAt" DESC, "s"."Id"')) {
         const names = pictogramNames(textOrNull(r['Pictograms']));
         if (names.length === 0) continue;
         const id = int32(r['InventoryItemId'], 'InventoryItemId');
@@ -125,8 +125,8 @@ function pictograms(db: Db): Map<number, string[]> {
 const NONE: readonly string[] = [];
 
 /** The item, the parts of it if it is a kit, and the kits that have one of these in them: a booking of one changes what is available of all. */
-const sharing = (db: Db, id: number): Set<number> => new Set([id, ...all(db, `WITH "Shared" AS (SELECT ? AS "Id" UNION SELECT "ComponentItemId" FROM "KitComponents" WHERE "KitItemId" = ?)
-    SELECT "Id" FROM "Shared" UNION SELECT "KitItemId" FROM "KitComponents" WHERE "ComponentItemId" IN (SELECT "Id" FROM "Shared")`, id, id).map((r) => int32(r['Id'], 'Id'))]);
+const sharing = (db: Db, id: number): Set<number> => new Set([id, ...all(db, `WITH "Shared" AS (SELECT CAST(? AS BIGINT) AS "Id" UNION SELECT "ComponentItemId" FROM "KitComponents" WHERE "KitItemId" = ?)
+    SELECT "Id" FROM "Shared" UNION SELECT "KitItemId" FROM "KitComponents" WHERE "ComponentItemId" IN (SELECT "Id" FROM "Shared") -- any order`, id, id).map((r) => int32(r['Id'], 'Id'))]);
 
 /**
  * The text of a row that the search field of the page looks in while someone types (data-search), as inventory-list.js does.

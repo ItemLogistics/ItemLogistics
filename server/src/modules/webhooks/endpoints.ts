@@ -16,7 +16,7 @@
 import type { Context, Hono } from 'hono';
 import { whoOf } from '../../audit/who.ts';
 import { dropTarget, targetUp } from '../../db/notify-queue.ts';
-import { all, efDate, int, type Db } from '../../db/sqlite.ts';
+import { all, efDate, insert, int, type Db } from '../../db/sqlite.ts';
 import { apiDate, empty, ok, routeInt } from '../../lib/answers.ts';
 import { dbAccess } from '../../lib/db-access.ts';
 import { bindBody } from '../../lib/json-body.ts';
@@ -58,9 +58,9 @@ export function registerEndpointRoutes(app: Hono, ctx: NotifyContext | null, tex
         const refusal = urlRefusal(input.url);
         if (refusal === 'not-absolute') return ok(c, { error: t('A valid absolute URL is required.') }, 400);
         if (refusal === 'not-http') return ok(c, { error: t('The URL must start with http:// or https://.') }, 400);
-        const id = await write(c, (db) => Number(db.prepare(`INSERT INTO WebhookEndpoints (Url, Events, Secret, Enabled, CreatedAt, LastStatus,
-            LastSentAt) VALUES (?, ?, ?, ?, ?, NULL, NULL)`).run(trimNet(input.url!), isBlank(input.events) ? 'all' : trimNet(input.events!),
-        isBlank(input.secret) ? null : trimNet(input.secret!), int(1), efDate(new Date(ctx!.now()))).lastInsertRowid));
+        const id = await write(c, (db) => insert(db, `INSERT INTO WebhookEndpoints (Url, Events, Secret, Enabled, CreatedAt, LastStatus,
+            LastSentAt) VALUES (?, ?, ?, ?, ?, NULL, NULL)`, trimNet(input.url!), isBlank(input.events) ? 'all' : trimNet(input.events!),
+        isBlank(input.secret) ? null : trimNet(input.secret!), int(1), efDate(new Date(ctx!.now()))));
         return ok(c, { success: true, id });
     });
 

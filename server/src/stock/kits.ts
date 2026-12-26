@@ -64,7 +64,7 @@ export function pendingReconciliations(db: Db): PendingReconciliation[] {
     for (const r of all(db, `SELECT "a"."KitCheckoutId", "a"."ConsumableItemId", "a"."AllocatedQuantity", "i"."Name"
         FROM "KitConsumableAllocations" AS "a" INNER JOIN "KitCheckouts" AS "k" ON "a"."KitCheckoutId" = "k"."Id"
         LEFT JOIN "InventoryItems" AS "i" ON "a"."ConsumableItemId" = "i"."Id"
-        WHERE "k"."NeedsReconciliation" AND "a"."ReconciledAt" IS NULL ORDER BY "a"."Id"`)) {
+        WHERE "k"."NeedsReconciliation" <> 0 AND "a"."ReconciledAt" IS NULL ORDER BY "a"."Id"`)) {
         const kit = int32(r['KitCheckoutId'], 'KitCheckoutId'), itemId = int32(r['ConsumableItemId'], 'ConsumableItemId');
         const line = { itemId, itemName: textColumn(r['Name']) ?? String(itemId), allocated: int32(r['AllocatedQuantity'], 'AllocatedQuantity') };
         const list = lines.get(kit);
@@ -73,7 +73,7 @@ export function pendingReconciliations(db: Db): PendingReconciliation[] {
     }
     return all(db, `SELECT "k"."Id", "k"."KitItemId", "k"."CheckedOutBy", "k"."CheckedOutAt", "k"."CheckedInAt", "i"."Name"
         FROM "KitCheckouts" AS "k" LEFT JOIN "InventoryItems" AS "i" ON "k"."KitItemId" = "i"."Id"
-        WHERE "k"."NeedsReconciliation" ORDER BY "k"."CheckedInAt" DESC, "k"."Id"`).map((r) => {
+        WHERE "k"."NeedsReconciliation" <> 0 ORDER BY "k"."CheckedInAt" DESC NULLS LAST, "k"."Id"`).map((r) => {
         const kitCheckoutId = int32(r['Id'], 'Id'), kitItemId = int32(r['KitItemId'], 'KitItemId');
         return {
             kitCheckoutId, kitItemId, kitName: textColumn(r['Name']) ?? String(kitItemId), checkedOutBy: String(r['CheckedOutBy']),

@@ -33,9 +33,9 @@ const byDate = (a: DatedItem, b: DatedItem): number => codePointOrder(a.date, b.
 /** The items whose maintenance is due, the earliest first. */
 export function maintenanceDue(db: Db, today: string): MaintenanceDue[] {
     const soon = addDays(today, MAINTENANCE_DAYS);
-    return all(db, `SELECT i.Id, i.Name, substr(s.LastMaintainedDate, 1, 10) AS Last, s.IntervalValue, s.IntervalUnit,
-            EXISTS (SELECT 1 FROM MaintenanceVisits v WHERE v.InventoryItemId = i.Id AND v.ReturnedAt IS NULL) AS Away
-        FROM MaintenanceSchedules s JOIN InventoryItems i ON i.Id = s.InventoryItemId WHERE s.LastMaintainedDate IS NOT NULL`)
+    return all(db, `SELECT i.Id, i.Name, substr(s.LastMaintainedDate, 1, 10) AS "Last", s.IntervalValue, s.IntervalUnit,
+            EXISTS (SELECT 1 FROM MaintenanceVisits v WHERE v.InventoryItemId = i.Id AND v.ReturnedAt IS NULL) AS "Away"
+        FROM MaintenanceSchedules s JOIN InventoryItems i ON i.Id = s.InventoryItemId WHERE s.LastMaintainedDate IS NOT NULL -- any order`)
         .flatMap((r) => {
             const date = nextDueDate(String(r['Last']), Number(r['IntervalValue']), Number(r['IntervalUnit']));
             return date !== null && date <= soon ? [{ id: Number(r['Id']), name: String(r['Name']), date, away: Number(r['Away']) === 1 }] : [];
@@ -44,8 +44,8 @@ export function maintenanceDue(db: Db, today: string): MaintenanceDue[] {
 
 /** The consumables in stock that have expired or expire soon, the earliest first. */
 export const expiryDue = (db: Db, today: string): DatedItem[] =>
-    all(db, `SELECT Id, Name, substr(ExpiryDate, 1, 10) AS Expiry FROM InventoryItems
-        WHERE ItemType = 0 AND Quantity > 0 AND ExpiryDate IS NOT NULL AND substr(ExpiryDate, 1, 10) <= ?`, addDays(today, EXPIRY_DAYS))
+    all(db, `SELECT Id, Name, substr(ExpiryDate, 1, 10) AS "Expiry" FROM InventoryItems
+        WHERE ItemType = 0 AND Quantity > 0 AND ExpiryDate IS NOT NULL AND substr(ExpiryDate, 1, 10) <= ? -- any order`, addDays(today, EXPIRY_DAYS))
         .map((r) => ({ id: Number(r['Id']), name: String(r['Name']), date: String(r['Expiry']) }))
         .filter((i) => isDate(i.date)).sort(byDate);
 
@@ -56,15 +56,15 @@ export async function overdueItems(db: Db, now: number): Promise<Set<number>> {
         if (isOverdueAfter(daysOut({ checkedOutAt: String(checkedOutAt), checkedInAt: null }, ticks))) found.add(int32(id, 'Id'));
     };
     await pagedRows(db, `SELECT "i"."Id", "i"."InventoryItemId", "i"."CheckedOutAt" FROM "CheckoutRecords" AS "i"
-        WHERE "i"."Id" > ? AND "i"."CheckedInAt" IS NULL AND NOT "i"."IsLost"
+        WHERE "i"."Id" > ? AND "i"."CheckedInAt" IS NULL AND "i"."IsLost" = 0
             AND "i"."InstalledInUnitId" IS NULL AND "i"."InstalledInClientMachineId" IS NULL
             AND NOT EXISTS (SELECT 1 FROM "CheckRecords" AS "m" WHERE "m"."CheckoutRecordId" = "i"."Id")
         ORDER BY "i"."Id" LIMIT ?`, (r) => take(r['InventoryItemId'], r['CheckedOutAt']));
-    for (const r of all(db, 'SELECT "KitItemId", "CheckedOutAt" FROM "KitCheckouts" WHERE "CheckedInAt" IS NULL AND NOT "IsLost"'))
+    for (const r of all(db, 'SELECT "KitItemId", "CheckedOutAt" FROM "KitCheckouts" WHERE "CheckedInAt" IS NULL AND "IsLost" = 0 -- any order'))
         take(r['KitItemId'], r['CheckedOutAt']);
     return found;
 }
 
 /** The kits that are out. */
 export const kitsOut = (db: Db): Set<number> =>
-    new Set(all(db, 'SELECT DISTINCT "KitItemId" FROM "KitCheckouts" WHERE "CheckedInAt" IS NULL AND NOT "IsLost"').map((r) => int32(r['KitItemId'], 'KitItemId')));
+    new Set(all(db, 'SELECT DISTINCT "KitItemId" FROM "KitCheckouts" WHERE "CheckedInAt" IS NULL AND "IsLost" = 0 -- any order').map((r) => int32(r['KitItemId'], 'KitItemId')));

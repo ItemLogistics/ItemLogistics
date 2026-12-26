@@ -54,7 +54,7 @@ function efTime(text: string): number {
 function keyByHash(db: Db, hash: string, now: Date) {
     const row = get(db, `SELECT "a"."Id", "a"."Enabled", "a"."LastUsedAt", "a"."Name" FROM "ApiKeys" AS "a"
         WHERE "a"."KeyHash" = ?1 OR ("a"."PreviousKeyHash" = ?1 AND "a"."PreviousKeyExpiresAt" IS NOT NULL AND "a"."PreviousKeyExpiresAt" > ?2)
-        LIMIT 1`, hash, efDate(now));
+        ORDER BY "a"."Id" LIMIT 1`, hash, efDate(now));
     return row === undefined ? undefined
         : { id: Number(row['Id']), enabled: Number(row['Enabled']) !== 0, lastUsedAt: row['LastUsedAt'] as string | null, name: String(row['Name']) };
 }

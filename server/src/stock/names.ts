@@ -145,7 +145,7 @@ export const addItemTag = (change: StockChange, itemId: number, tagId: number): 
 /** Gives an item exactly these tags. */
 export function setTags(change: StockChange, itemId: number, ids: readonly number[]): void {
     const { db } = change;
-    const has = new Set(all(db, 'SELECT "TagId" FROM "InventoryItemTags" WHERE "InventoryItemId" = ?', int(itemId)).map((r) => int32(r['TagId'], 'TagId')));
+    const has = new Set(all(db, 'SELECT "TagId" FROM "InventoryItemTags" WHERE "InventoryItemId" = ? ORDER BY "TagId"', int(itemId)).map((r) => int32(r['TagId'], 'TagId')));
     const wanted = new Set(ids);
     for (const id of has)
         if (!wanted.has(id)) run(db, 'DELETE FROM "InventoryItemTags" WHERE "InventoryItemId" = ? AND "TagId" = ?', int(itemId), int(id));
@@ -156,7 +156,7 @@ export function setTags(change: StockChange, itemId: number, ids: readonly numbe
 /** Whether another row of the table has this name, ignoring case; exceptId: the row that may have it. */
 export function nameTaken(db: Db, table: 'Categories' | 'Tags', name: string, exceptId?: number): boolean {
     const wanted = toLowerNet(trimNet(name));
-    return all(db, `SELECT "Id", "Name" FROM "${table}"`)
+    return all(db, `SELECT "Id", "Name" FROM "${table}" -- any order`)
         .some((r) => int32(r['Id'], 'Id') !== exceptId && toLowerNet(trimNet(String(r['Name']))) === wanted);
 }
 

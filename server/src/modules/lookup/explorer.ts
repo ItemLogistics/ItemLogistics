@@ -23,9 +23,9 @@ export const metadataJson = (r: Row, linkedCount: number): Json => ({
 });
 
 export function listMetadata(db: Db): Json[] {
-    const rows = all(db, `SELECT ${COLUMNS} FROM ProductMetadata ORDER BY Barcode, Source`);
-    const counts = new Map(all(db, 'SELECT SelectedMetadataId AS Id, COUNT(*) AS Count FROM InventoryItems '
-        + 'WHERE SelectedMetadataId IS NOT NULL GROUP BY SelectedMetadataId').map((r) => [Number(r['Id']), Number(r['Count'])]));
+    const rows = all(db, `SELECT ${COLUMNS} FROM ProductMetadata ORDER BY Barcode, Source, Id`);
+    const counts = new Map(all(db, 'SELECT SelectedMetadataId AS Id, COUNT(*) AS "Count" FROM InventoryItems '
+        + 'WHERE SelectedMetadataId IS NOT NULL GROUP BY SelectedMetadataId -- any order').map((r) => [Number(r['Id']), Number(r['Count'])]));
     return rows.map((r) => metadataJson(r, counts.get(Number(r['Id'])) ?? 0));
 }
 

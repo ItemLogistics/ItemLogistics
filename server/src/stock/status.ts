@@ -26,9 +26,9 @@ export type TypeAs = 'number' | 'name';
 const TYPE_NAMES = ['Consumable', 'Reusable', 'Kit'] as const;
 export const typeJson = (type: ItemType, as: TypeAs): Json => (as === 'name' ? TYPE_NAMES[type] : type);
 
-/** The item's checkout records that match, in the given order; equal times as SQLite gives them. */
+/** The item's checkout records that match, in the given order, equal times by Id. */
 const records = (db: Db, item: StockItem, where: string, order: string): RecordRow[] =>
-    all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."InventoryItemId" = ? AND ${where} ORDER BY ${order} DESC`, int(item.id))
+    all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."InventoryItemId" = ? AND ${where} ORDER BY ${order}, "r"."Id"`, int(item.id))
         .map(recordRow);
 
 /** KitComponentDto: the kit's lines by the name of the member. */
@@ -42,7 +42,7 @@ export const kitLines = (kit: StockItem, as: TypeAs): Json[] =>
 const kitsOut = (db: Db, kit: number): Json[] =>
     all(db, `SELECT "k"."Id", "k"."KitItemId", "k"."CheckedOutBy", "k"."Quantity", "k"."CheckedOutAt", "k"."CheckedInAt", "k"."IsLost", "k"."Notes",
             "k"."ClientId", "k"."JobNumber"
-        FROM "KitCheckouts" AS "k" WHERE "k"."KitItemId" = ? AND "k"."CheckedInAt" IS NULL AND NOT ("k"."IsLost") ORDER BY "k"."CheckedOutAt" DESC, "k"."Id"`, int(kit))
+        FROM "KitCheckouts" AS "k" WHERE "k"."KitItemId" = ? AND "k"."CheckedInAt" IS NULL AND "k"."IsLost" = 0 ORDER BY "k"."CheckedOutAt" DESC, "k"."Id"`, int(kit))
         .map((r) => ({
             id: int32(r['Id'], 'Id'), kitItemId: int32(r['KitItemId'], 'KitItemId'), checkedOutBy: String(r['CheckedOutBy']),
             quantity: int32(r['Quantity'], 'Quantity'), checkedOutAt: apiDate(r['CheckedOutAt']), checkedInAt: apiDate(r['CheckedInAt']),
@@ -69,8 +69,8 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: nu
     const reusable = item.type === REUSABLE, kit = item.type === KIT;
     const marks = reusable ? marksOf(db, id) : new Map<number, Mark>();
     const asJson = (record: RecordRow): Json => markedJson(record, item, marks, above, where);
-    const active = reusable ? records(db, item, '"r"."CheckedInAt" IS NULL AND NOT ("r"."IsLost")', '"r"."CheckedOutAt"') : [];
-    const lost = reusable ? records(db, item, '"r"."IsLost"', '"r"."CheckedInAt"') : [];
+    const active = reusable ? records(db, item, '"r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0', '"r"."CheckedOutAt" DESC') : [];
+    const lost = reusable ? records(db, item, '"r"."IsLost" <> 0', '"r"."CheckedInAt" DESC NULLS LAST') : [];
     const removed = new Set([...active, ...lost].some((r) => r.unit !== null) ? unitsOf(db, id).filter((piece) => piece.retired).map((piece) => piece.id) : []);
     const statusJson = (r: RecordRow): Json => (r.unit !== null && removed.has(r.unit.id) ? { ...(asJson(r) as object), unit: { ...r.unit, removed: true } } : asJson(r));
     const serials = pieceCounts(db, item);

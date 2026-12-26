@@ -52,7 +52,7 @@ export function editCategory(change: StockChange, id: number, input: CategoryInp
         name, isBlank(input.color) ? null : trimNet(input.color!), int(locationRequired ?? flag(old['LocationRequired']) ? 1 : 0),
         template === null ? null : int(template), int(id));
     // A kit holds no stock of its own, so it needs no location
-    const withoutLocation = locationRequired !== true ? 0 : all(db, 'SELECT "Location" FROM "InventoryItems" WHERE "CategoryId" = ? AND "ItemType" <> ?', int(id), int(KIT))
+    const withoutLocation = locationRequired !== true ? 0 : all(db, 'SELECT "Location" FROM "InventoryItems" WHERE "CategoryId" = ? AND "ItemType" <> ? -- any order', int(id), int(KIT))
         .filter((r) => isBlank(textOrNull(r['Location']))).length;
     return { withoutLocation };
 }

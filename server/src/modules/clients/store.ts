@@ -14,9 +14,9 @@ import { changeClient, insertClient, type ClientInput } from '../../stock/client
 import { CLIENT_NUMBER, isOn, numberTemplates, takeMany } from '../../stock/numbers.ts';
 import { displayName } from '../dashboard/summary.ts';
 
-/** Every client in the order of the list; equal names in the order SQLite gives them. */
+/** Every client in the order of the list; equal names by Id. */
 export const listClients = (db: Db): ClientRow[] =>
-    all(db, 'SELECT * FROM "Clients" AS "c" ORDER BY "c"."LastName", "c"."FirstName"').map(clientRow);
+    all(db, 'SELECT * FROM "Clients" AS "c" ORDER BY "c"."LastName" NULLS FIRST, "c"."FirstName", "c"."Id"').map(clientRow);
 
 const trimmed = (value: string | null): string | null => (value === null ? null : trimNet(value));
 const tidy = (c: ClientInput, number: string | null): ClientInput => ({

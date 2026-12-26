@@ -59,7 +59,7 @@ function wentOn(db: Db, itemId: number): Map<string, (Start & { readonly id: num
     for (const r of all(db, `SELECT "r"."Id", "r"."CheckedOutAt", "r"."CheckedInAt", "r"."KitCheckoutId" FROM "CheckoutRecords" AS "r"
         LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
         WHERE "r"."InventoryItemId" = ?1 AND "r"."IsLost" = 0 AND "r"."WrittenOffAt" IS NULL AND "u"."Id" IS NULL
-            AND "r"."CheckedInAt" IN (SELECT "CheckedOutAt" FROM "CheckoutRecords" WHERE "InventoryItemId" = ?1)`, int(itemId))) {
+            AND "r"."CheckedInAt" IN (SELECT "CheckedOutAt" FROM "CheckoutRecords" WHERE "InventoryItemId" = ?1) ORDER BY "r"."Id"`, int(itemId))) {
         const at = String(r['CheckedInAt']), ended = { id: int32(r['Id'], 'Id'), since: String(r['CheckedOutAt']), kit: r['KitCheckoutId'] !== null };
         const same = found.get(at);
         if (same === undefined) found.set(at, [ended]);
@@ -72,7 +72,7 @@ function wentOn(db: Db, itemId: number): Map<string, (Start & { readonly id: num
 function loansOf(db: Db, itemId: number): Loan[] {
     const rows = all(db, `SELECT "r"."Id", "r"."Quantity", "r"."CheckedOutAt", "r"."KitCheckoutId", "r"."IsLost", "r"."InstalledInUnitId"
         FROM "CheckoutRecords" AS "r" LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
-        WHERE "r"."InventoryItemId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost") AND "u"."Id" IS NULL ORDER BY "r"."CheckedOutAt", "r"."Id"`, int(itemId));
+        WHERE "r"."InventoryItemId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) AND "u"."Id" IS NULL ORDER BY "r"."CheckedOutAt", "r"."Id"`, int(itemId));
     if (rows.length === 0) return [];
     const before = wentOn(db, itemId);
     return rows.map((r) => {
@@ -86,14 +86,14 @@ function loansOf(db: Db, itemId: number): Loan[] {
 const freeOf = (db: Db, itemId: number): Piece[] => all(db, `SELECT "u"."Id", "u"."SerialNumber", "u"."CreatedAt", "l"."Id" AS "Own", max("r"."CheckedInAt") AS "Back"
     FROM "ItemUnits" AS "u" LEFT JOIN "CheckoutRecords" AS "r" ON "r"."UnitId" = "u"."Id" LEFT JOIN "Locations" AS "l" ON "l"."Id" = "u"."LocationId"
     WHERE "u"."InventoryItemId" = ? AND "u"."RetiredAt" IS NULL
-    GROUP BY "u"."Id" HAVING coalesce(max("r"."Id" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")), 0) = 0`, int(itemId))
+    GROUP BY "u"."Id", "l"."Id" HAVING max(CASE WHEN "r"."Id" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) THEN 1 ELSE 0 END) = 0 ORDER BY "u"."Id"`, int(itemId))
     .map((r) => ({ id: int32(r['Id'], 'Id'), serial: String(r['SerialNumber']), created: String(r['CreatedAt']), back: textOrNull(r['Back']), own: r['Own'] !== null }));
 
 /** The pieces of which was said that they are on no checkout when they got their number: the log line of that booking has the same time. */
 function saidNotOut(db: Db, itemId: number, pieces: readonly Piece[]): ReadonlySet<number> {
     const said = new Map<string, string[]>();
     for (const r of all(db, `SELECT "Timestamp", "Details" FROM "ActivityLogs" WHERE "Timestamp" IN (SELECT "CreatedAt" FROM "ItemUnits" WHERE "InventoryItemId" = ?1)
-        AND "EntityType" = 'InventoryItem' AND "EntityId" = ?1 AND "Action" IN (?2, ?3)`, int(itemId), UNIT_LOG.added, UNIT_LOG.restored)) {
+        AND "EntityType" = 'InventoryItem' AND "EntityId" = ?1 AND "Action" IN (?2, ?3) -- any order`, int(itemId), UNIT_LOG.added, UNIT_LOG.restored)) {
         const at = String(r['Timestamp']), text = String(r['Details']);
         if (text.endsWith(NOT_OUT)) said.set(at, [...said.get(at) ?? [], text]);
     }

@@ -48,7 +48,7 @@ export function piecesAtPlace(db: Db, name: string): PieceThere[] {
 
 /** Every location with the number of its items, by name in the order of the language. */
 export function locationRows(db: Db, lang: string): LocationRow[] {
-    const counts = new Map(all(db, `SELECT "Location", count(*) AS "Items" FROM "InventoryItems" WHERE "Location" <> '' GROUP BY "Location"`)
+    const counts = new Map(all(db, `SELECT "Location", count(*) AS "Items" FROM "InventoryItems" WHERE "Location" <> '' GROUP BY "Location" -- any order`)
         .map((r) => [String(r['Location']), int32(r['Items'], 'Items')]));
     const byName = cultureCompareIgnoreCase(lang), check = checkPlaces(db), pieces = piecesByLocation(db);
     const above = placesAbove(db), boxes = boxCounts(db);
@@ -89,10 +89,10 @@ function removeLocation(change: StockChange, id: number): void {
 }
 
 /** The records at a check place that are out or lost: a lost piece that is found is in check there again. */
-const HELD = `"CheckoutRecords" WHERE ("CheckedInAt" IS NULL OR "IsLost") AND "Id" IN (SELECT "CheckoutRecordId" FROM "CheckRecords" WHERE "LocationId" = ?)`;
+const HELD = `"CheckoutRecords" WHERE ("CheckedInAt" IS NULL OR "IsLost" <> 0) AND "Id" IN (SELECT "CheckoutRecordId" FROM "CheckRecords" WHERE "LocationId" = ?)`;
 
 function refuseWhileHeld(change: StockChange, { id, name }: Place): void {
-    if (get(change.db, `SELECT "Id" FROM ${HELD} LIMIT 1`, int(id)) !== undefined)
+    if (get(change.db, `SELECT "Id" FROM ${HELD} LIMIT 1 -- any order`, int(id)) !== undefined)
         throw new Refused(change.t("Items are still in check at '{0}'. Release them first.", name));
 }
 

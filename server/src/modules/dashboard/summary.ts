@@ -18,6 +18,7 @@ import { activityLog, type LogEntry } from '../../activity/log.ts';
 import { holderInEnglish, inCheckByItem, MARK_COLUMNS, markJoin, type Holder } from '../../stock/check-places.ts';
 import { intOrNull, linkOf, textOrNull, type MachineRef } from '../../stock/dto.ts';
 import { expiryDue, isOverdueAfter, kitsOut, maintenanceDue, type DatedItem } from '../../stock/due.ts';
+import { idsIn } from '../../stock/in-list.ts';
 import { allItems, Availability, byNameThenId, CONSUMABLE, int32, isLowStock, kitMembers, REUSABLE, type StockItem } from '../../stock/items.ts';
 import { installedByItem, machinesLater } from '../../stock/machines.ts';
 import type { MachineNames } from '../../stock/where-text.ts';
@@ -184,25 +185,25 @@ const CHECKOUT = `SELECT "c"."Id", "c"."InventoryItemId", "c"."CheckedOutBy", "c
         "c"."InstalledInUnitId", "c"."InstalledInClientMachineId", ${MARK_COLUMNS}
     FROM "CheckoutRecords" AS "c" ${markJoin('c')} LEFT JOIN "KitCheckouts" AS "kc" ON "kc"."Id" = "c"."KitCheckoutId"
     LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "c"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId"`;
-const OPEN = 'WHERE "c"."CheckedInAt" IS NULL AND NOT ("c"."IsLost")';
+const OPEN = 'WHERE "c"."CheckedInAt" IS NULL AND "c"."IsLost" = 0';
 
 /** The kits that are out without a piece of theirs being out: a checkout of no pieces, of the kit itself. */
 const kitsAlone = (db: Db): Checkout[] => all(db, `SELECT "k"."Id", "k"."KitItemId", "k"."CheckedOutBy", "k"."CheckedOutAt", "k"."ClientId", "k"."JobNumber", "k"."Notes"
-    FROM "KitCheckouts" AS "k" WHERE "k"."CheckedInAt" IS NULL AND NOT "k"."IsLost"
-        AND NOT EXISTS (SELECT 1 FROM "CheckoutRecords" AS "c" ${OPEN} AND "c"."KitCheckoutId" = "k"."Id")`)
+    FROM "KitCheckouts" AS "k" WHERE "k"."CheckedInAt" IS NULL AND "k"."IsLost" = 0
+        AND NOT EXISTS (SELECT 1 FROM "CheckoutRecords" AS "c" ${OPEN} AND "c"."KitCheckoutId" = "k"."Id") ORDER BY "k"."Id"`)
     .map((r) => checkout({ ...r, InventoryItemId: r['KitItemId'], KitCheckoutId: r['Id'], Quantity: 0, CheckedInAt: null, Marked: null } as Row));
 
 /** The names of the clients the open checkouts name (Client.DisplayName). */
 function clientNames(db: Db): Map<number, string> {
     return new Map(all(db, `SELECT "l"."Id", "l"."FirstName", "l"."LastName" FROM "Clients" AS "l"
         WHERE "l"."Id" IN (SELECT "c"."ClientId" FROM "CheckoutRecords" AS "c" ${OPEN}
-            UNION SELECT "ClientId" FROM "KitCheckouts" WHERE "CheckedInAt" IS NULL AND NOT "IsLost")`)
+            UNION SELECT "ClientId" FROM "KitCheckouts" WHERE "CheckedInAt" IS NULL AND "IsLost" = 0) -- any order`)
         .map((r) => [int32(r['Id'], 'Id'), displayName(String(r['FirstName']), textOrNull(r['LastName']))]));
 }
 
 /** The SKUs of these items, by the Id. */
 const skus = (db: Db, ids: readonly number[]): Map<number, string> => new Map(all(db, `SELECT "Id", "SKU" FROM "InventoryItems"
-    WHERE "SKU" IS NOT NULL AND "Id" IN (SELECT "value" FROM json_each(?))`, JSON.stringify(ids)).map((r) => [int32(r['Id'], 'Id'), String(r['SKU'])]));
+    WHERE "SKU" IS NOT NULL AND "Id" IN ${idsIn()} -- any order`, JSON.stringify(ids)).map((r) => [int32(r['Id'], 'Id'), String(r['SKU'])]));
 
 export async function dashboardSummary(access: DbAccess, { now, zone, hosted, maintenance, unknown, holder = holderInEnglish }: SummaryOptions): Promise<DashboardSummary> {
     return access.readPaged(async (db) => {
@@ -214,7 +215,7 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
             ({ itemName: items.get(id)?.name ?? unknown, itemLocation: shelf ?? items.get(id)?.location ?? null });
         const canReturn = (r: Checkout): boolean => items.get(r.itemId)?.type === REUSABLE;
 
-        const { out: active = [], held = [], installed = [] } = Object.groupBy([...all(db, `${CHECKOUT} ${OPEN}`).map(checkout), ...kitsAlone(db)]
+        const { out: active = [], held = [], installed = [] } = Object.groupBy([...all(db, `${CHECKOUT} ${OPEN} -- any order`).map(checkout), ...kitsAlone(db)]
             .map((r) => ({ r, at: moment(r.checkedOutAt) }))
             .sort((a, b) => order(a.at.key, b.at.key) || a.r.id - b.r.id), ({ r }) => (r.check !== null ? 'held' : r.installedIn !== null ? 'installed' : 'out'));
 
@@ -236,7 +237,7 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
             itemId: r.itemId, ...about(r.itemId, r.shelf), recordId: canReturn(r) ? r.id : null, place: r.check!.place, quantity: r.quantity, notes: r.notes,
             days: Math.max(0, Math.round((Date.parse(day) - Date.parse(today(zone, at.ms))) / DAY_MS)), serial: r.serial,
         }));
-        const lostRecords = all(db, `${CHECKOUT} WHERE "c"."IsLost"`).map(checkout)
+        const lostRecords = all(db, `${CHECKOUT} WHERE "c"."IsLost" <> 0 -- any order`).map(checkout)
             .map((r) => ({ r, at: moment(r.checkedInAt ?? r.checkedOutAt).key })).sort((a, b) => order(b.at, a.at) || a.r.id - b.r.id).map(({ r }) => r);
         const where = machinesLater(db);
         const wasIn = (r: Checkout): MachineNames | null => {

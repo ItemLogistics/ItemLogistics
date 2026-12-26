@@ -18,11 +18,11 @@ import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import { clientById, clientRow, type ClientRow } from '../../stock/borrower.ts';
 import { clientMachinesStatus } from '../../stock/machine-status.ts';
 
-/** The clients a text finds; equal names in the order SQLite gives them. */
+/** The clients a text finds; equal names by Id. */
 export function searchClients(db: Db, query: string): ClientRow[] {
     // Folded once, and a value shorter than the text cannot hold it (folding keeps the length): a long text costs little
     const text = upperOrdinal(trimNet(query));
-    return all(db, 'SELECT * FROM "Clients" AS "c" ORDER BY "c"."LastName", "c"."FirstName"').map(clientRow)
+    return all(db, 'SELECT * FROM "Clients" AS "c" ORDER BY "c"."LastName" NULLS FIRST, "c"."FirstName", "c"."Id"').map(clientRow)
         .filter((c) => [c.displayName, c.phone, c.number].some((value) => value !== null && value.length >= text.length && upperOrdinal(value).includes(text)));
 }
 

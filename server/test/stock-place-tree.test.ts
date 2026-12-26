@@ -2,7 +2,7 @@
 // hand, and how many items a location holds with everything in it.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openDb, type Db } from '../src/db/sqlite.ts';
+import { all, openDb, type Db } from '../src/db/sqlite.ts';
 import type { Json } from '../src/lib/dotnet-json.ts';
 import { scanned } from '../src/stock/list.ts';
 import { locationLabel } from '../src/stock/location-label.ts';
@@ -119,6 +119,18 @@ test('the items a location holds: by their place, by the shelf of a piece and in
     // What has come back is in check no more
     sql(s.file, 'UPDATE CheckoutRecords SET CheckedInAt = ?', NOW_TEXT);
     assert.deepEqual([s.items(returns), s.card(returns), s.items(shelf)], [0, 0, 2]);
+});
+
+test('the items a location holds are counted from the few locations: neither every piece nor every record is read', (t) => {
+    const s = tree(t), shelf = s.shelf('Shelf A');
+    s.read((db) => {
+        const w = watched(db);
+        itemsWithin(w.db, shelf);
+        assert.equal(w.statements.length, 1);
+        const plan = all(db, `EXPLAIN QUERY PLAN ${w.statements[0]}`, shelf).map((r) => String(r['detail']));
+        for (const table of ['l', 'u', 'm', 'r'])
+            assert.ok(plan.some((step) => step.startsWith(`SEARCH ${table} USING `)) && !plan.some((step) => step.startsWith(`SCAN ${table}`) || step.startsWith(`SEARCH ${table} USING AUTOMATIC`)), `${table}: ${plan.join('; ')}`);
+    });
 });
 
 test('a check place that is still the usual place of an item, as an older release can have left it: neither the card nor the number has it', (t) => {

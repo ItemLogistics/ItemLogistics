@@ -26,7 +26,7 @@ import { isBlank, toLowerNet, trimNet } from '../../lib/dotnet-case.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import type { Lookups } from '../../lib/outbound/get.ts';
 import { bindRouteQuery } from '../../lib/query.ts';
-import { all, efDate, get, int, run, type Db, type Row } from '../../db/sqlite.ts';
+import { all, efDate, get, insert, int, run, type Db, type Row } from '../../db/sqlite.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { language } from '../../visitor.ts';
 import { writeLeft } from '../lookup/barcode.ts';
@@ -64,10 +64,10 @@ function attach(db: Db, row: Row, cache: readonly CacheEntry[], at: Date, cacheL
     const itemId = Number(row['InventoryItemId']);
     if (!itemExists(db, itemId)) return undefined;
     run(db, 'DELETE FROM SafetyDataSheets WHERE InventoryItemId = ?', int(itemId));
-    const id = Number(db.prepare(`INSERT INTO SafetyDataSheets (${SAVED}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    const id = insert(db, `INSERT INTO SafetyDataSheets (${SAVED}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         int(itemId), 'pubchem', row['ChemicalName'] as string, row['Cid'] as string, row['CasNumber'] as string | null,
         row['SignalWord'] as string | null, row['Pictograms'] as string | null, row['HazardStatements'] as string | null,
-        row['PrecautionaryStatements'] as string | null, row['SdsUrl'] as string, row['FetchedAt'] as string).lastInsertRowid);
+        row['PrecautionaryStatements'] as string | null, row['SdsUrl'] as string, row['FetchedAt'] as string);
     writeCache(db, cache, at, cacheLog);
     return { ...row, Id: id };
 }
@@ -101,7 +101,7 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
         if (stop !== null) return stop;
         const itemId = routeInt(c.req.param('itemId'));
         if (itemId === null) return empty(c, 404);
-        return ok(c, db!.read((d) => all(d, `SELECT ${COLUMNS} FROM SafetyDataSheets WHERE InventoryItemId = ? ORDER BY Source`,
+        return ok(c, db!.read((d) => all(d, `SELECT ${COLUMNS} FROM SafetyDataSheets WHERE InventoryItemId = ? ORDER BY Source, Id`,
             int(itemId))).map((r) => sheetJson(r)));
     });
 
@@ -164,8 +164,8 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
         const stop = refused(c, db, WRITERS);
         if (stop !== null) return stop;
         return ok(c, db!.read((d) => {
-            const rows = all(d, `SELECT ${COLUMNS} FROM SafetyDataSheets ORDER BY FetchedAt DESC`);
-            const names = new Map(all(d, 'SELECT Id, Name FROM InventoryItems WHERE Id IN (SELECT InventoryItemId FROM SafetyDataSheets)')
+            const rows = all(d, `SELECT ${COLUMNS} FROM SafetyDataSheets ORDER BY FetchedAt DESC, Id`);
+            const names = new Map(all(d, 'SELECT Id, Name FROM InventoryItems WHERE Id IN (SELECT InventoryItemId FROM SafetyDataSheets) -- any order')
                 .map((r) => [Number(r['Id']), r['Name'] as string]));
             const t = texts.translator(language(c));
             const deleted = t('(deleted item)');

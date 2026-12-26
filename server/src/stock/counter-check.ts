@@ -23,8 +23,8 @@ const SUMS = `SELECT "i"."Id", "i"."Name", coalesce("i"."CheckedOutCount", 0) AS
         "i"."Quantity", coalesce("u"."Active", 0) AS "Active",
         coalesce("r"."OutPieces", 0) AS "OutRecords", coalesce("r"."LostPieces", 0) AS "LostRecords", coalesce("m"."Pieces", 0) AS "MaintenanceRecords"
     FROM "InventoryItems" AS "i"
-    LEFT JOIN (SELECT "InventoryItemId", sum(CASE WHEN "CheckedInAt" IS NULL AND NOT "IsLost" THEN "Quantity" ELSE 0 END) AS "OutPieces",
-        sum(CASE WHEN "IsLost" THEN "Quantity" ELSE 0 END) AS "LostPieces" FROM "CheckoutRecords" GROUP BY "InventoryItemId") AS "r" ON "r"."InventoryItemId" = "i"."Id"
+    LEFT JOIN (SELECT "InventoryItemId", sum(CASE WHEN "CheckedInAt" IS NULL AND "IsLost" = 0 THEN "Quantity" ELSE 0 END) AS "OutPieces",
+        sum(CASE WHEN "IsLost" <> 0 THEN "Quantity" ELSE 0 END) AS "LostPieces" FROM "CheckoutRecords" GROUP BY "InventoryItemId") AS "r" ON "r"."InventoryItemId" = "i"."Id"
     LEFT JOIN (SELECT "InventoryItemId", sum("Quantity") AS "Pieces" FROM "MaintenanceVisits" WHERE "ReturnedAt" IS NULL
         GROUP BY "InventoryItemId") AS "m" ON "m"."InventoryItemId" = "i"."Id"
     LEFT JOIN (SELECT "InventoryItemId", count(*) AS "Active" FROM "ItemUnits" WHERE "RetiredAt" IS NULL
@@ -37,7 +37,7 @@ const LINKS = `SELECT "i"."Id", "i"."Name", "r"."Id" AS "RecordId", "r"."Install
     LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."InstalledInUnitId" AND "u"."RetiredAt" IS NULL AND "u"."InventoryItemId" IN (SELECT "Id" FROM "InventoryItems")
     LEFT JOIN "ClientMachines" AS "m" ON "m"."Id" = "r"."InstalledInClientMachineId"
     WHERE ("r"."InstalledInUnitId" IS NOT NULL AND "r"."InstalledInClientMachineId" IS NOT NULL)
-        OR ("r"."CheckedInAt" IS NULL AND NOT "r"."IsLost" AND (("r"."InstalledInUnitId" IS NOT NULL AND "u"."Id" IS NULL)
+        OR ("r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0 AND (("r"."InstalledInUnitId" IS NOT NULL AND "u"."Id" IS NULL)
             OR ("r"."InstalledInClientMachineId" IS NOT NULL AND "m"."Id" IS NULL))) ORDER BY "i"."Id", "r"."Id"`;
 const wrongLinks = (db: Db): string[] => all(db, LINKS).map((row) => `Item ${String(row['Id'])} '${String(row['Name'])}': checkout ${String(row['RecordId'])} ${
     row['Both'] === 0 ? 'is installed in a machine that is gone' : 'names two machines'}.`);

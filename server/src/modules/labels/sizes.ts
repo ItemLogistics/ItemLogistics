@@ -116,7 +116,7 @@ export function readSizes(db: Db): { readonly sizes: LabelSizes; readonly rev: s
  */
 export function saveSizes(db: Db, sizes: LabelSizes, rev: string, now: Date): boolean {
     if (revision(setting(db, KEY)) !== rev) return false;
-    const known = new Set(all(db, 'SELECT Id FROM Categories').map((row) => String(row['Id'])));
+    const known = new Set(all(db, 'SELECT Id FROM Categories -- any order').map((row) => String(row['Id'])));
     setValue(db, KEY, JSON.stringify({
         sizes: sizes.sizes.map(({ name, width, height }) => ({ name, width, height })),
         locations: sizes.locations,

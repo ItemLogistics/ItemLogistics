@@ -23,11 +23,11 @@ export const ENABLED_KEY = 'public.view.enabled';
  */
 const PUBLIC_ITEMS = `SELECT ${ITEM_COLUMNS}, "c"."Name" AS "CategoryName", "c"."Color" AS "CategoryColor"
     FROM "InventoryItems" AS "i" LEFT JOIN "Categories" AS "c" ON "i"."CategoryId" = "c"."Id"
-    WHERE "i"."IsPublic" AND "i"."Id" > ? ORDER BY "i"."Id" LIMIT ?`;
+    WHERE "i"."IsPublic" <> 0 AND "i"."Id" > ? ORDER BY "i"."Id" LIMIT ?`;
 
 /** The parts of the public kits, and of the kits in them, for their counts. */
 const PARTS = `WITH RECURSIVE "Parts" ("Id") AS (
-        SELECT "k"."ComponentItemId" FROM "KitComponents" AS "k" JOIN "InventoryItems" AS "p" ON "p"."Id" = "k"."KitItemId" WHERE "p"."IsPublic"
+        SELECT "k"."ComponentItemId" FROM "KitComponents" AS "k" JOIN "InventoryItems" AS "p" ON "p"."Id" = "k"."KitItemId" WHERE "p"."IsPublic" <> 0
         UNION SELECT "k"."ComponentItemId" FROM "KitComponents" AS "k" JOIN "Parts" ON "k"."KitItemId" = "Parts"."Id")
     SELECT ${ITEM_COLUMNS} FROM "InventoryItems" AS "i" WHERE "i"."Id" IN (SELECT "Id" FROM "Parts") AND "i"."Id" > ? ORDER BY "i"."Id" LIMIT ?`;
 
