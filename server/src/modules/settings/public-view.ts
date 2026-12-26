@@ -2,6 +2,7 @@
 // that embeds it and the items it shows, and their handlers.
 import type { Db } from '../../db/sqlite.ts';
 import { cultureCompare } from '../../lib/collate.ts';
+import { colorOrNone } from '../../lib/color.ts';
 import { sortInTurns } from '../../lib/event-loop.ts';
 import { setting, setValue } from '../../lib/settings.ts';
 import type { PageContext } from '../../pages/context.ts';
@@ -45,7 +46,7 @@ function typeName({ texts: { t } }: PageContext, type: ItemType): string {
 
 // The category's colour goes into the style as it is, as the public page writes it
 const categoryOf = (item: ShownItem): Html | null => item.category === null || item.category === '' ? null
-    : html`<span class="il-set-dot" style="background:${item.color ?? '#6c757d'}"></span>${item.category}`;
+    : html`<span class="il-set-dot" style="background:${colorOrNone(item.color) ?? '#6c757d'}"></span>${item.category}`;
 
 // The name is no label of the switch: a click on it must not show an item to everybody
 const row = (ctx: PageContext, item: ShownItem): Html => html`

@@ -4,6 +4,7 @@
 import { all, get, int, type Db } from '../db/sqlite.ts';
 import { apiDate } from '../lib/answers.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../lib/collate.ts';
+import { colorOrNone } from '../lib/color.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { flag, intOrNull, textOrNull } from './dto.ts';
 import { inCheckOf } from './check-places.ts';
@@ -45,7 +46,7 @@ function itemJson(db: Db, id: number): Json | null {
         checkedOutCount: item.checkedOut, lostCount: item.lost, isLowStock: isLowStock(item, available), scanWarning: item.scanWarning,
         createdAt: apiDate(row['CreatedAt']), updatedAt: apiDate(row['UpdatedAt']),
         categoryId: intOrNull(row['CategoryId'], 'CategoryId'), categoryName: item.category?.name ?? null, expiryDate: item.expiryDate,
-        isPublic: flag(row['IsPublic']), categoryColor: item.category?.color ?? null, tags: item.tags.map(({ id: tag, name }) => ({ id: tag, name })),
+        isPublic: flag(row['IsPublic']), categoryColor: colorOrNone(item.category?.color), tags: item.tags.map(({ id: tag, name }) => ({ id: tag, name })),
         metadataImageUrl: item.product?.imageUrl ?? null, metadataBrand: item.product?.brand ?? null,
         metadataCategory: item.product?.category ?? null, metadataDescription: item.product?.description ?? null,
         allowPartial: item.allowPartial, buildableQuantity: kit ? available : 0, components: kit ? kitLines(item, 'name') : null,

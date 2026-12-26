@@ -3,6 +3,7 @@
 // stock/item-fields.ts, the script is browser/settings-catalog.ts.
 import { all, type Db } from '../../db/sqlite.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
+import { colorOrNone } from '../../lib/color.ts';
 import { trimNet } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import type { PageContext } from '../../pages/context.ts';
@@ -51,7 +52,7 @@ const templates = (db: Db): Template[] => (!isOn(db) ? [] : numberTemplates(db).
 // The colour is written as on the other pages
 const row = ({ texts: { t } }: PageContext, raw: Uint8Array | null, c: CategoryRow, template: Template | undefined): Html => html`
                     <tr>
-                        <td class="fw-semibold"><span class="il-set-dot"${attrs({ style: c.color === null || c.color === '' ? null : `background:${c.color}` })}></span>${c.name}${template === undefined ? '' : html`
+                        <td class="fw-semibold"><span class="il-set-dot"${attrs({ style: colorOrNone(c.color) === null ? null : `background:${c.color}` })}></span>${c.name}${template === undefined ? '' : html`
                             <span class="text-muted small fw-normal ms-2 text-nowrap" title="${t('Number template')}"><i class="bi bi-123" aria-hidden="true"></i> ${template.next}</span>`}
                         </td>
                         <td class="text-muted d-none d-sm-table-cell">${c.color ?? '—'}</td>

@@ -5,7 +5,7 @@ import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
 import { flag, intOrNull, textOrNull } from './dto.ts';
 import { KIT } from './items.ts';
-import { createCategory, nameTaken } from './names.ts';
+import { colorToStore, createCategory, nameTaken } from './names.ts';
 import { isOn, ITEM_NUMBER, numberTemplates } from './numbers.ts';
 
 export interface CategoryInput {
@@ -49,7 +49,7 @@ export function editCategory(change: StockChange, id: number, input: CategoryInp
     const wanted = templateOf(change, input.template);
     const template = wanted === undefined ? intOrNull(old['NumberTemplateId'], 'NumberTemplateId') : wanted;
     run(db, 'UPDATE "Categories" SET "Name" = ?, "Color" = ?, "LocationRequired" = ?, "NumberTemplateId" = ? WHERE "Id" = ?',
-        name, isBlank(input.color) ? null : trimNet(input.color!), int(locationRequired ?? flag(old['LocationRequired']) ? 1 : 0),
+        name, colorToStore(change, input.color), int(locationRequired ?? flag(old['LocationRequired']) ? 1 : 0),
         template === null ? null : int(template), int(id));
     // A kit holds no stock of its own, so it needs no location
     const withoutLocation = locationRequired !== true ? 0 : all(db, 'SELECT "Location" FROM "InventoryItems" WHERE "CategoryId" = ? AND "ItemType" <> ? -- any order', int(id), int(KIT))

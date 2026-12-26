@@ -135,7 +135,7 @@ function group(ctx: PageContext, g: PublicGroup): Html {
     const label = g.key === ''
         ? html`
           <span class="category-none">${ctx.texts.t('Uncategorized')}</span>`
-        : html`${color === null || color === '' ? '' : html`
+        : html`${color === null ? '' : html`
             <span class="cat-swatch" style="background:${color}"></span>`}
           ${g.key}`;
     return html`

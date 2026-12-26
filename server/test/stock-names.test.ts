@@ -50,6 +50,7 @@ test('a new category: trimmed, without a log or a message; blank or taken it is 
         [{ Id: 1, Name: 'Tools', Color: '#112233', LocationRequired: 0, NumberTemplateId: null }]);
     const before = s.whole();
     for (const name of [null, '', ' \u00a0']) assert.equal(await refusal(s.book((c) => createCategory(c, name, null))), 'Category name is required.');
+    assert.equal(await refusal(s.book((c) => createCategory(c, 'New', '#112233;inset:0'))), 'Choose a color from the list.');
     assert.equal(await refusal(s.book((c) => createCategory(c, ' TOOLS', null))), "A category named 'TOOLS' already exists.");
     assert.equal(s.whole(), before);
     assert.deepEqual([s.logs(), s.messages()], [[], []]);

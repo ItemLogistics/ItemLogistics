@@ -173,6 +173,11 @@ test('GET /Public: switched on only by "true", the public items by name, with th
     assert.deepEqual(types(on), ['bi-box Consumable', 'bi-arrow-repeat Reusable', 'bi-box-seam Kit', 'bi-box Consumable', 'bi-box Consumable',
         'bi-arrow-repeat Reusable', 'bi-box Consumable', 'bi-box-seam Kit']);
     assert.match(on, /<span class="cat-swatch" style="background:#123456"><\/span>\s*Tools/);
+    // A stored value that is no colour, as from a backup of before the rule, does not reach the style
+    sql(file, "UPDATE Categories SET Color = '#123456;position:fixed;inset:0' WHERE Id = 1");
+    const plain = await page();
+    assert.ok(!plain.includes('cat-swatch" style') && !plain.includes('inset:0') && /<div class="item-name" title="Stakes">/.test(plain));
+    sql(file, "UPDATE Categories SET Color = '#123456' WHERE Id = 1");
     assert.match(on, /<span>5 items<\/span>/);
     const de = await page({ lang: 'de' });
     assert.ok(states(de).includes('qty-low bi-exclamation-triangle 1 verfügbar Knapp'));
