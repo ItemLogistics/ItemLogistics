@@ -7,7 +7,7 @@
 const UPDATE_STATUS = 'sudo itemlogistics-update status';
 
 // The reason for each code; null: the result says it all. status: the command that says more
-function updateReason(last, status = UPDATE_STATUS) {
+function updateReason(last: UpdaterAnswer, status = UPDATE_STATUS): UpdatePart[] | null {
     const atServer = [t('The server could not carry out the request. At the server:'), { command: status }];
     switch (last.code ?? null) {
         case null: return null;
@@ -34,7 +34,7 @@ function updateReason(last, status = UPDATE_STATUS) {
 window.updateResult = function (last, version) {
     const time = [last.started, last.finished].filter(Boolean).map(at => fmtUtc(at, 'datetime')).join(' – ');
     const details = last.message ? [{ details: [time, last.message].filter(Boolean) }] : [];
-    const said = (tone, text, reason) => ({ tone, parts: [text, ...reason ?? [], ...details] });
+    const said = (tone: UpdateTone, text: string, reason?: UpdatePart[] | null): UpdateSaid => ({ tone, parts: [text, ...reason ?? [], ...details] });
     switch (last.result) {
         case 'updated': return said('success', t('Version {0} is installed.', last.to));
         case 'reverted': return said('info', t('Version {1} was put back at the server; version {0} ran before.', last.from, last.to));
@@ -53,7 +53,7 @@ window.sayUpdate = function (place, { tone, parts }) {
     if (place.dataset.said === now) return;
     place.dataset.said = now;
     if (tone) place.className = `alert alert-${tone}`;
-    place.replaceChildren(...parts.map(part => {
+    place.replaceChildren(...(parts as (string & { command?: string; details?: string[]; links?: string[] })[]).map(part => {
         const el = document.createElement(part.command ? 'code' : part.details ? 'details' : part.links ? 'ul' : 'p');
         if (part.command) { el.className = 'il-upd-cmd'; el.textContent = part.command; }
         else if (part.details) {
@@ -77,13 +77,13 @@ window.sayUpdate = function (place, { tone, parts }) {
 (function () {
     const SEEN = 'il-update-seen', note = document.getElementById('update-notice');
     if (!note) return;
-    const last = JSON.parse(note.dataset.last);
+    const last = JSON.parse(note.dataset.last!) as UpdaterAnswer & { id: string };
     try { if (localStorage.getItem(SEEN) === last.id) return; } catch { /* not kept here: shown each time */ }
     const { parts } = updateResult(last, note.dataset.version);
-    sayUpdate(document.getElementById('update-notice-text'), { parts });
+    sayUpdate(document.getElementById('update-notice-text')!, { parts });
     note.classList.toggle('il-note-alarm', last.result !== 'updated');
     note.hidden = false;
-    note.querySelector('.btn-close').addEventListener('click', () => {
+    note.querySelector('.btn-close')!.addEventListener('click', () => {
         try { localStorage.setItem(SEEN, last.id); } catch { /* as above */ }
         note.remove();
     });

@@ -14,7 +14,3 @@ declare function postUpdates(address: string, body?: BodyInit | null, type?: str
 declare function errorOfUpdates(status: number, text: string): string | null;
 /** Says that the sign-in has ended, with the link to a new one. */
 declare function sayUpdateSignIn(place: HTMLElement, text: string): void;
-
-// top level: goes when the script is TypeScript
-/** The command that lets the updater begin */
-declare const UPDATE_START: string;

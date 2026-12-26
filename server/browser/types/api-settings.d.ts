@@ -103,6 +103,20 @@ interface LocationItems {
     pieces?: { name: string; serialNumber: string }[];
 }
 
+/** What a click in a list of /Settings is answered (server/src/modules/settings/booking.ts bookClick). */
+interface SettingsClick {
+    success: boolean;
+    /** Why not */
+    error?: string;
+}
+/** The handler SetCheckPlace of /Settings */
+interface CheckPlaceSet extends SettingsClick {
+    message?: string;
+    /** Refused, as these items have their usual place there; more: how many are not named */
+    items?: { id: number; name: string }[];
+    more?: number;
+}
+
 // ── Mail and messages ────────────────────────────────────────────────────────
 
 /** GET /api/mail/settings */

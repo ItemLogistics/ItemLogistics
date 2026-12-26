@@ -1,5 +1,5 @@
 // The tab "App Info" of the Settings page (#65 step 11): the version, the addresses of the app, for an
-// admin the database file, and the button of the update check (lib/update-check.ts), which wwwroot/js/settings-info.js asks. Whether
+// admin the database file, and the button of the update check (lib/update-check.ts), which browser/settings-info.ts asks. Whether
 // there is a newer version is not known here, so nothing says it beside the version. The database file is the one that is open;
 // the .NET page wrote a fixed path. An admin also reads where updates are installed (hosting/updater.ts), with the button of the
 // tab "Network" and its script when only a restart is missing for updates in the browser, and installs one here (info-update.ts).

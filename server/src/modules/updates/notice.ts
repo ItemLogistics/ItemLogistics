@@ -1,6 +1,6 @@
 // How the last update from the browser ended (#103), for a line on the overview: only for an admin who may install one, and for
 // seven days, and no longer than until the next run at the terminal: then another version may run. Whether it was closed is known
-// only to the browser (wwwroot/js/update-notice.js), so each device shows it once.
+// only to the browser (browser/update-notice.ts), so each device shows it once.
 import { mayManageProtected } from '../../accounts/protected.ts';
 import type { HostState } from '../../hosting/host-state.ts';
 import type { DbAccess } from '../../lib/db-access.ts';

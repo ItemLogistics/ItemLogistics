@@ -92,6 +92,9 @@ webhook endpoints, and the tables of the safety data sheets, the valuation and t
 nothing saved; the way from the list of the modules over the screens of the number templates and of maintenance to their
 tabs; at 390 px every tab and every module's screen without sideways scrolling, with buttons of 44 px that all show a text or an
 icon, and the list of the tabs as a select (#199); and the line of a module that is off.
+`t-settings-lists` checks what these scripts send and say when it does not work (#336): the window with the items of a category, a tag
+and a location, a late answer in it, the pages of the lists, the colours, categories and tags added, renamed
+and deleted, the public view and its code, the push test and its token, the restart, and the check for a newer version.
 `t-update` installs updates from files in Settings > App Info (#103): who sees the form, files that are not taken, a package cut in the
 middle and sent again, a second admin, a request or its answer that gets lost, a second tab, a computer that slept, the server away, and
 every way it can end, in German on a phone too. `t-update.sh` builds the server with a throwaway key and puts it into a folder like

@@ -7,7 +7,7 @@ import { read } from '../manifest.ts';
 import type { View } from '../settings/types.ts';
 import { lookup } from './module.ts';
 
-/** The button of each module: whose route it asks (wwwroot/js/settings-lookups.js). Written whole, as no value is inside an on* handler. */
+/** The button of each module: whose route it asks (browser/settings-lookups.ts). Written whole, as no value is inside an on* handler. */
 const CLEAR = {
     lookup: html`<button type="button" class="btn il-btn" id="saved-lookups-clear" onclick="clearSavedLookups('lookup')">`,
     sds: html`<button type="button" class="btn il-btn" id="saved-lookups-clear" onclick="clearSavedLookups('sds')">`,

@@ -9,10 +9,10 @@
 // While the page waits, the server becomes one of another version. So these fields of the status keep their name and meaning in every
 // release: version, upload.id, .kind and .phase, waiting, until, and last.id, .kind, .state, .result, .code, .from and .to.
 (function () {
-    const el = id => document.getElementById(id);
+    const el = (id: string) => document.getElementById(id)!;
     const lastSheet = el('update-last'), sheet = el('update-sheet');
     if (!lastSheet) return;
-    const form = el('update-form'), signature = el('update-signature'), file = el('update-package'), place = el('update-say');
+    const form = el('update-form'), signature = el('update-signature') as HTMLInputElement, file = el('update-package') as HTMLInputElement, place = el('update-say');
     const SECOND = 1000, MINUTE = 60 * SECOND;
     const MOST = 40 * MINUTE;       // so long the page asks for a result
     const LOST = 30 * SECOND;       // so long the server may know nothing of an update that was asked for
@@ -20,29 +20,29 @@
     const PARTS = ['update-form', 'update-blocked', 'update-about', 'update-sending', 'update-go'];
     const NO_SIGNATURE = t('This is not a signature file of an ItemLogistics release (.sig.json).');
 
-    let accepted = null;            // the upload whose signature file this page sent: { id, from, to, size, notes }
-    let offered = null;             // the one that can be installed now
+    let accepted: UpdateAccepted | null = null;            // the upload whose signature file this page sent: { id, from, to, size, notes }
+    let offered: UpdateOffered | null = null;             // the one that can be installed now
     let turn = 0;                   // one waits at a time: a new step ends the one before
-    let sending = null;             // the request with the package
+    let sending: XMLHttpRequest | null = null;             // the request with the package
 
     // ── What is shown ────────────────────────────────────────────────────
-    const show = (...parts) => { for (const part of PARTS) if (el(part)) el(part).hidden = !parts.includes(part); };
-    const say = (tone, ...parts) => sayUpdate(place, { tone, parts });
+    const show = (...parts: string[]) => { for (const part of PARTS) if (el(part)) el(part).hidden = !parts.includes(part); };
+    const say = (tone: UpdateTone | null | undefined, ...parts: UpdatePart[]) => sayUpdate(place, { tone, parts });
     const quiet = () => { place.replaceChildren(); place.className = ''; delete place.dataset.said; };
 
-    function signedOut(text) {
+    function signedOut(text: string) {
         turn++;
         show();
         sayUpdateSignIn(place, text);
     }
 
-    function about({ from, to, size, notes, by, at }) {
-        const mb = new Intl.NumberFormat(APP_LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(size / 1048576);
+    function about({ from, to, size, notes, by, at }: UpdateOffered) {
+        const mb = new Intl.NumberFormat(APP_LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(size! / 1048576);
         el('update-from').textContent = from;
         el('update-to').textContent = to;
         el('update-size').textContent = `${mb} MB`;
         el('update-notes').textContent = notes;
-        el('update-notes').hidden = el('update-notes').previousElementSibling.hidden = !notes;
+        el('update-notes').hidden = (el('update-notes').previousElementSibling as HTMLElement).hidden = !notes;
         el('update-by').textContent = by ? t('{0} uploaded version {1} on {2}.', by, to, fmtUtc(at, 'datetime')) : '';
         el('update-by').hidden = !by;
     }
@@ -58,44 +58,44 @@
         show('update-form', ...accepted ? ['update-about'] : []);
     }
 
-    function offer(upload) {
+    function offer(upload: UpdateOffered) {
         accepted = null;
         offered = upload;
         about(upload);
         el('update-question').textContent = t('Install version {0} now? Everybody who works with the app is interrupted.', upload.to);
-        el('update-discard').disabled = false;
+        (el('update-discard') as HTMLButtonElement).disabled = false;
         show('update-about', 'update-go');
         say('success', t('The package is complete and genuine.'));
     }
 
     // What the server says about itself, below the form
-    function showLast({ last, run, version }) {
-        const known = r => ['updated', 'rolled-back', 'reverted', 'refused', 'failed', 'interrupted'].includes(r?.result);
+    function showLast({ last, run, version }: UpdaterStatus) {
+        const known = (r: UpdaterRun | null) => ['updated', 'rolled-back', 'reverted', 'refused', 'failed', 'interrupted'].includes(r?.result!);
         const web = last?.state === 'unreadable' || last?.kind === 'update' && last.state === 'done' ? last : null, other = known(run) ? run : null;
-        const younger = web && !(other && web.finished && other.finished > web.finished) ? web : other;
+        const younger = web && !(other && web.finished && other.finished! > web.finished) ? web : other;
         lastSheet.hidden = !younger;
         if (!younger) return;
         const versions = [younger.from, younger.to].filter(Boolean).join(' → ');
-        for (const [id, text] of [['update-last-date', younger.finished ? fmtUtc(younger.finished, 'datetime') : ''], ['update-last-versions', versions]]) {
+        for (const [id, text] of [['update-last-date', younger.finished ? fmtUtc(younger.finished, 'datetime') : ''], ['update-last-versions', versions]] as [string, string][]) {
             el(id).textContent = text;
-            el(id).hidden = el(id).previousElementSibling.hidden = !text;
+            el(id).hidden = (el(id).previousElementSibling as HTMLElement).hidden = !text;
         }
         sayUpdate(el('update-last-result'), { parts: updateResult(younger, version).parts });
     }
 
     // ── The state of the server ──────────────────────────────────────────
-    const uploadOf = data => (data.upload?.kind === 'update' ? data.upload : null);
-    const isRunning = (data, now) => updateRuns('update', data, now);
+    const uploadOf = (data: UpdaterStatus) => (data.upload?.kind === 'update' ? data.upload : null);
+    const isRunning = (data: UpdaterStatus, now: number) => updateRuns('update', data, now);
 
     // The step the update is at
-    function view(data, now) {
+    function view(data: UpdaterStatus, now: number) {
         turn++;
         showLast(data);
         if (!sheet) return;
         const upload = uploadOf(data);
         offered = null;
         if (upload?.phase === 'requested') { follow(upload.id); return; }
-        if (isRunning(data, now)) { follow(data.last.id); return; }
+        if (isRunning(data, now)) { follow(data.last!.id!); return; }
         if (upload?.id !== accepted?.id) accepted = null;
         quiet();
         if (form && upload?.phase === 'checked') offer(upload);
@@ -110,11 +110,11 @@
     }
 
     // How it ended, above the form for the next one
-    const ended = ({ last, version }) => { const { tone, parts } = updateResult(last?.state === 'done' ? last : {}, version); say(tone, ...parts); };
+    const ended = ({ last, version }: { last?: UpdaterAnswer | null; version?: string }) => { const { tone, parts } = updateResult(last?.state === 'done' ? last : {}, version); say(tone, ...parts); };
 
     // The server has the result for this id. After an update this page is one of the version before, so it is loaded again
-    function result(id, data, now) {
-        if (data.last.result === 'updated') {
+    function result(id: string, data: UpdaterStatus, now: number) {
+        if (data.last!.result === 'updated') {
             try { sessionStorage.setItem(DONE, id); } catch { /* the sheet "Last update" says it, too */ }
             location.reload();
             return;
@@ -122,10 +122,10 @@
         view(data, now);
         ended(data);
     }
-    const hasEnded = ({ last }, id) => last?.id === id && last.state === 'done';
+    const hasEnded = ({ last }: UpdaterStatus, id: string) => last?.id === id && last.state === 'done';
 
     // Asks until step says that it is over (update-wait.js)
-    function wait(step, tooLong) {
+    function wait(step: UpdateWaiting['step'], tooLong: () => void) {
         const mine = ++turn;
         waitForUpdates({
             mine: () => mine === turn, step, tooLong, most: MOST,
@@ -139,7 +139,7 @@
     const long = () => say('warning', t('The update takes unusually long. At the server:'), { command: UPDATE_STATUS });
 
     // Until the update with this id has ended
-    function follow(id) {
+    function follow(id: string) {
         let nothing = 0;
         show();
         say('info', t('The update is being installed. This page can stay open.'));
@@ -172,11 +172,11 @@
     }
 
     // While somebody else, or this page before it was loaded again, sends a package
-    function watch({ id, by, to }) {
+    function watch({ id, by, to }: UpdaterRequest) {
         show();
         say('info', t('{0} is uploading version {1}.', by ?? '—', to));
         wait(({ data, now }) => {
-            if (!data || uploadOf(data)?.id === id && uploadOf(data).phase === 'uploading') return false;
+            if (!data || uploadOf(data)?.id === id && uploadOf(data)!.phase === 'uploading') return false;
             view(data, now);
             return true;
         }, () => {});
@@ -184,12 +184,12 @@
 
     // ── What was asked for ───────────────────────────────────────────────
     // The sentence of an answer that is an error; null: it has none of ours, as one of a proxy
-    const errorOf = (status, text) => errorOfUpdates(status, text) ?? (status === 413 ? t('The file is too large for the proxy in front of the app.') : null);
-    const other = status => (status === 0 ? t('The upload was not complete. Nothing was changed.') : t('Something went wrong ({0}).', status));
+    const errorOf = (status: number, text: string) => errorOfUpdates(status, text) ?? (status === 413 ? t('The file is too large for the proxy in front of the app.') : null);
+    const other = (status: number) => (status === 0 ? t('The upload was not complete. Nothing was changed.') : t('Something went wrong ({0}).', status));
 
     // After an answer that was refused or did not come: where the update is now, and why. began: it may be under way. Until the
     // server says that the package is there all the same, it is not
-    function look(id, error, began = false) {
+    function look(id: string, error: string | null, began = false) {
         const lost = t('The upload was not complete. Nothing was changed.');
         if (began) say('info', t('The update is being installed. This page can stay open.')); else { choose(); say('danger', error ?? lost); }
         wait(({ code, data, now }) => {
@@ -207,11 +207,11 @@
         }, began ? long : () => {});
     }
 
-    const post = (address, body) => postUpdates(address, body, 'application/octet-stream');
+    const post = (address: string, body?: Blob) => postUpdates(address, body, 'application/octet-stream');
     const NOT_SAVED = t('You have been signed out. Nothing was saved.');
 
     signature?.addEventListener('change', async () => {
-        const [chosen] = signature.files;
+        const [chosen] = signature.files!;
         turn++;
         accepted = null;
         quiet();
@@ -219,14 +219,14 @@
         el('update-package-hint').hidden = false;
         show('update-form');
         if (!chosen) return;
-        const refuse = text => { choose(); say('danger', text); };
+        const refuse = (text: string) => { choose(); say('danger', text); };
         // As the server has it: a file of another kind, the package itself for example, is not sent at all
         if (chosen.size > 4096) { refuse(NO_SIGNATURE); return; }
         signature.disabled = true;
         const { status, text } = await post('/api/updates/signature', chosen);
         if (status === 401) { signedOut(NOT_SAVED); return; }
         if (status !== 200) { refuse(errorOf(status, text) ?? other(status)); return; }
-        accepted = JSON.parse(text);
+        accepted = JSON.parse(text) as UpdateAccepted;
         about(accepted);
         signature.disabled = false;
         file.disabled = false;
@@ -236,12 +236,12 @@
     });
 
     file?.addEventListener('change', () => {
-        const [chosen] = file.files, upload = accepted;
+        const [chosen] = file.files!, upload = accepted;
         if (!chosen || !upload || sending) return;
-        const back = text => { choose(); say('danger', text); };
+        const back = (text: string) => { choose(); say('danger', text); };
         if (chosen.size !== upload.size) { back(t('The package does not belong to this signature file.')); return; }
-        const bar = el('update-sent');
-        const progress = percent => { bar.value = percent; el('update-sent-text').textContent = t('Uploading: {0} %', percent); };
+        const bar = el('update-sent') as HTMLProgressElement;
+        const progress = (percent: number) => { bar.value = percent; el('update-sent-text').textContent = t('Uploading: {0} %', percent); };
         turn++;
         quiet();
         progress(0);
@@ -252,7 +252,7 @@
         const request = sending = new XMLHttpRequest();
         request.open('POST', `/api/updates/package/${upload.id}`);
         request.setRequestHeader('Content-Type', 'application/octet-stream');
-        request.setRequestHeader('RequestVerificationToken', el('af-token').value);
+        request.setRequestHeader('RequestVerificationToken', (el('af-token') as HTMLInputElement).value);
         request.upload.addEventListener('progress', p => { if (p.lengthComputable) progress(Math.floor(p.loaded / p.total * 100)); });
         // The package may be there, and only the answer is missing, also when "Cancel" was pressed at the last moment
         for (const end of ['abort', 'error']) request.addEventListener(end, () => look(upload.id, null));
@@ -289,7 +289,7 @@
     el('update-discard')?.addEventListener('click', async () => {
         const upload = offered;
         if (!upload) return;
-        el('update-discard').disabled = true;
+        (el('update-discard') as HTMLButtonElement).disabled = true;
         const { status, text } = await post(`/api/updates/${upload.id}/discard`);
         if (status === 401) signedOut(NOT_SAVED);
         else if (status !== 204) look(upload.id, status === 0 ? t('No connection to the server.') : errorOf(status, text) ?? other(status));

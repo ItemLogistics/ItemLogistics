@@ -1,6 +1,6 @@
 // The tab "Locations" of the Settings page (#65 step 11; _Locations.cshtml before): the list, the windows that add, rename (or
 // put together) and fill a location, make it a check place (#9) or put it into another one (#23), and their handlers. The rules are
-// in stock/locations.ts and stock/item-location.ts, the script is wwwroot/js/settings-locations.js.
+// in stock/locations.ts and stock/item-location.ts, the script is browser/settings-locations.ts.
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import type { PageContext } from '../../pages/context.ts';
