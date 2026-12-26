@@ -173,12 +173,12 @@ const lateCame = await late, failCame = await failed;
 // time to change the modal, as they would without the check of the lookup's number
 await sp.waitForTimeout(500);
 const after = await sp.evaluate(() => ({
-  results: _upcResults.map(r => r.name), cards: document.querySelectorAll('#upc-lookup-results .card').length,
+  name: (applyUpcMatch(0), document.getElementById('add-name').value), cards: document.querySelectorAll('#upc-lookup-results .card').length,
   alerts: document.querySelectorAll('#upc-lookup-results .alert').length,
   empty: !document.getElementById('upc-lookup-empty').classList.contains('d-none'),
   spinner: !document.getElementById('upc-lookup-spinner').classList.contains('d-none'),
 }));
-ok(answered && shown && lateCame && failCame && after.results.length === 0 && after.cards === 0 && after.alerts === 0
+ok(answered && shown && lateCame && failCame && after.name === '' && after.cards === 0 && after.alerts === 0
   && after.empty && !after.spinner,
   'three lookups: the late answer and the late failure of the first two are dropped, the third one\'s answer stays',
   { routed, answered, shown, lateCame, failCame, ...after });

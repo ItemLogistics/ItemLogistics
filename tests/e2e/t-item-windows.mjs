@@ -1,9 +1,10 @@
 // t-item-windows.mjs <port>: the scripts of the Inventory page (#65 step 10h). For a Viewer and the admin the page loads
 // without a script error, sorts, filters and opens the item of ?open=; the Viewer gets no script of a window that role does not
 // have. Then, as admin, the import and the delete window: an answer that leads to no page is shown in the window, which
-// stays open; it cannot be closed while a request runs, and says so when no answer came; a file that is too large is not
-// sent, a double click sends once, and a file and a delete that work lead to the list with its message. If loading that list is
-// stopped, the window is free again and leads to the result; a sign-in that ends while the import runs does not hide it.
+// stays open; it cannot be closed while a request runs, and says so when no answer came; the delete window does not keep
+// the message for the next item; a file that is too large is not sent, a double click sends once, and a file and a delete that
+// work lead to the list with its message. If loading that list is stopped, the window is free again and leads to the result; a
+// sign-in that ends while the import runs does not hide it.
 // Last the edit window: an item that could not be loaded cannot be saved with the fields of the one edited before.
 import { open, ok, summary, PASS, WAIT_MS, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
@@ -65,9 +66,16 @@ ok(posts === 1 && count() === 1, 'import: a double click sends the file once', `
 ok((await page.locator('.alert-success').innerText()).includes('1 item imported'), 'import: the list shows the result');
 
 const id = db("select Id id from InventoryItems where Name='Window Test'")[0].id;
-await page.evaluate(id => confirmDelete({ dataset: { itemId: id, itemName: 'Window Test' } }), id); await page.locator('#deleteModal.show').waitFor();
+const askDelete = (id, name) => page.evaluate(([id, name]) => new Promise(done => { document.getElementById('deleteModal').addEventListener('shown.bs.modal', () => done(), { once: true });
+  confirmDelete({ dataset: { itemId: String(id), itemName: name } }); }), [id, name]);
+await askDelete(id, 'Window Test');
 await spoil(); await page.locator('#deleteModal button[type=submit]').click(); await page.locator('#delete-alert:not(.d-none)').waitFor({ timeout: WAIT_MS });
 ok(/out of date/.test(await page.locator('#delete-alert').innerText()) && count() === 1, 'delete refused: the reason is in the window');
+for (const [next, name] of [[item.id, item.name], [id, 'Window Test']]) {
+  await page.locator('#deleteModal [data-bs-dismiss=modal]').last().click(); await page.waitForFunction(() => !document.body.classList.contains('modal-open')); await askDelete(next, name);
+  const asks = [await page.locator('#deleteItemName').innerText(), await page.locator('#deleteItemId').inputValue(), await page.locator('#delete-alert').isVisible()];
+  ok(JSON.stringify(asks) === JSON.stringify([name, String(next), false]), 'delete: opened for another item it names that one, without the message of the one before', JSON.stringify(asks));
+}
 await restore(); await Promise.all([page.waitForNavigation(), page.locator('#deleteModal button[type=submit]').click()]);
 ok(new URL(page.url()).pathname + new URL(page.url()).search === '/Inventory' && count() === 0, 'delete: the item is gone, back in the list', page.url());
 

@@ -4,38 +4,38 @@
 (function () {
     'use strict';
 
-    function load(kind) {
+    function load(kind: string): Promise<NumberTemplate[]> {
         return fetch('/api/number-templates?kind=' + kind, { credentials: 'include' })
-            .then(function (r) { return r.ok ? r.json() : []; })
+            .then(function (r) { return r.ok ? r.json() as Promise<NumberTemplate[]> : []; })
             .catch(function () { return []; });
     }
 
-    function element(tag, className, text) {
+    function element<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, className?: string, text?: string): HTMLElementTagNameMap[Tag] {
         var el = document.createElement(tag);
         if (className) el.className = className;
         if (text) el.textContent = text;
         return el;
     }
 
-    function icon(name) { return element('i', 'bi ' + name); }
+    function icon(name: string) { return element('i', 'bi ' + name); }
 
-    function fill(select, templates) {
-        select.replaceChildren.apply(select, templates.map(function (x) { return new Option(x.next, x.id); }));
+    function fill(select: HTMLSelectElement, templates: NumberTemplate[]) {
+        select.replaceChildren.apply(select, templates.map(function (x) { return new Option(x.next, x.id as number & string); }));
     }
 
-    function selectedText(select) {
+    function selectedText(select: HTMLSelectElement) {
         var option = select.selectedOptions[0];
         return option && option.value ? option.textContent : '';
     }
 
     // A typed or scanned number always comes first, so the offer only shows in an empty field.
-    function placeholder(input, text) {
+    function placeholder(input: HTMLInputElement, text: string | null) {
         if (input.dataset.ownPlaceholder === undefined) input.dataset.ownPlaceholder = input.getAttribute('placeholder') || '';
         input.placeholder = text || input.dataset.ownPlaceholder;
     }
 
     // Listeners are added once per field; each opening of a form replaces what they call.
-    function listen(el, event, name) {
+    function listen<Name extends string>(el: HTMLElement & { [key in Name]?: (() => void) | null }, event: string, name: Name) {
         var mark = 'own' + event + name;
         if (el.dataset[mark]) return;
         el.dataset[mark] = '1';
@@ -44,8 +44,8 @@
 
     // Items: a button "Own number" under the SKU field, with the template of the category selected first.
     // An item that already has a SKU is never offered one. Returns { templateId() } for saving.
-    window.ownItemNumber = function (box, sku, category, hasSku) {
-        var state = { on: false, templates: [] };
+    window.ownItemNumber = function (box, sku: OwnNumberField, category: OwnNumberCategory, hasSku) {
+        var state: { on: boolean; templates: NumberTemplate[] } = { on: false, templates: [] };
         var select = element('select', 'form-select');
         var on = element('button', 'btn btn-sm btn-outline-secondary');
         var off = element('button', 'btn btn-outline-secondary');
@@ -89,7 +89,7 @@
 
         on.addEventListener('click', function () {
             state.on = true;
-            select.value = categoryTemplate() || state.templates[0].id;
+            select.value = categoryTemplate() || state.templates[0]!.id as number & string;
             show();
             select.focus();
         });
@@ -117,7 +117,7 @@
 
     // Clients: a new client gets the next number of the chosen template unless a number is typed.
     // Returns { templateId() } for saving.
-    window.ownClientNumber = function (select, number, isNew) {
+    window.ownClientNumber = function (select: OwnNumberSelect, number: OwnNumberField, isNew) {
         select.replaceChildren();
         select.classList.add('d-none');
         select.disabled = false;
