@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { later, plain } from './scan-page.mjs';
+import { webText } from './script-page.mjs';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 // An element with as much of a page as these cards use. Markup is a text; what is in it is found by its attributes, always the same element
@@ -39,7 +40,7 @@ function pageWith(texts = {}, lang = 'en') {
         escHtml: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
     page.window = page;
     vm.createContext(page);
-    for (const name of ['i18n.js', 'item-level.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-list-core.js']) vm.runInContext(read(`server/wwwroot/js/${name}`), page);
+    for (const name of ['i18n.js', 'item-level.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-list-core.js']) vm.runInContext(webText(`js/${name}`), page);
     return page;
 }
 const page = pageWith(), german = pageWith(JSON.parse(read('server/texts/de.json')), 'de');
@@ -214,7 +215,7 @@ test('a number that was removed since: its piece is one without, as on the serve
 });
 
 // ── The pages around the cards: one function of a script that needs the whole page to load ──
-const only = (page, file, start) => vm.runInContext(read(`server/wwwroot/js/${file}`).split(start)[1].split(/^}/m)[0].replace(/^/, start) + '}', page);
+const only = (page, file, start) => vm.runInContext(webText(`js/${file}`).split(start)[1].split(/^}/m)[0].replace(/^/, start) + '}', page);
 test('the Terminal: "Check In" and "Take Out" on the card that is still there while the next code is looked up', async () => {
     const page = pageWith(), sent = [], said = [], undo = [], asked = element();
     Object.assign(page, { lookupNo: 2, currentItem: null, cardItem: ram({ activeCheckouts: [{ id: 9 }, rec(1), rec(2, { quantity: 4 })] }), refresh() {}, showAlert: message => said.push(message), offerPieceUndo: (record, name) => undo.push(name),

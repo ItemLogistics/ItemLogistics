@@ -3,10 +3,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { webText } from './web-files.ts';
 
-const SITE = readFileSync(new URL('../wwwroot/js/site.js', import.meta.url), 'utf8');
+const SITE = webText('/js/site.js');
 const ORIGIN = 'https://inventory.example';
 
 interface Sent { input: unknown; init: RequestInit | undefined }

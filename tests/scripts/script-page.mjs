@@ -1,12 +1,9 @@
 // An empty page for the browser scripts, for scripts.test.mjs and item-window-scripts.test.mjs.
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { moduleScripts, webFile } from '../../server/src/pages/module-scripts.ts';
+import { webText } from '../../server/test/web-files.ts';
 
-const WEBROOT = fileURLToPath(new URL('../../server/wwwroot', import.meta.url)), MODULE_SCRIPTS = moduleScripts(WEBROOT);
-// The path of a file by its name under the web root, such as js/site.js; the scripts of one module are in its folder.
-export const webPath = name => webFile(WEBROOT, MODULE_SCRIPTS, name);
+// A file by its name under the web root, such as js/site.js: its path, and what the server sends for it
+export { browserScripts, isBrowserScript, webBytes, webPath, webText } from '../../server/test/web-files.ts';
 
 // The item window and the edit window in the order of the page (pages/layout/tail.ts)
 export const ITEM_WINDOW = ['client-pick.js', 'kept-client.js', 'item-level.js', 'check-in-undo.js', 'inventory-book.js', 'inventory-edit.js', 'inventory-detail.js', 'item-panel.js'];
@@ -25,4 +22,4 @@ export function load(scripts, values = {}, elements = {}) {
 }
 
 // One more script in a page made by load()
-export function run(page, name) { vm.runInContext(readFileSync(webPath(`js/${name}`), 'utf8'), page); }
+export function run(page, name) { vm.runInContext(webText(`js/${name}`), page); }

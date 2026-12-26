@@ -2,10 +2,9 @@
 // it is on but cannot say, as its index is not ready. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { inBoth } from '../../server/src/stock/code-forms.ts';
-import { load, webPath } from './script-page.mjs';
+import { load, webText } from './script-page.mjs';
 
 const UPC = '036000291452', EAN = `0${UPC}`;
 const ROWS = { short: `Drill ${UPC} Shelf 1`, long: `Saw ${EAN} Shelf 2`, box: `Box of ${UPC}-B Shelf 3`, other: 'Tape 036000291453 Shelf 4', wrong: 'Glue 0036000291453 Shelf 5', maker: 'Lamp 4006381333931 Shelf 6' };
@@ -19,7 +18,7 @@ function pageOf(scripts) {
     const counter = { said: [], childNodes: ['60 items'], set textContent(text) { this.said.push(text); }, replaceChildren(...nodes) { this.said.push(...nodes); } };
     page.document.getElementById = id => parts[id] ?? null;
     page.document.querySelector = s => (s === '.il-inv-count > span' ? counter : null);
-    vm.runInContext(readFileSync(webPath('js/inventory-list.js'), 'utf8'), page);
+    vm.runInContext(webText('js/inventory-list.js'), page);
     return { page, rows, counter };
 }
 // filter(text): the names of the rows that text leaves. scripts: those of the page beside its own.

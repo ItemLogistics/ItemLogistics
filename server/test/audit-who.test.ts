@@ -19,7 +19,7 @@ import { bookStock } from '../src/stock/change.ts';
 import { SITE_HEADER, USER_HEADER } from '../src/visitor.ts';
 import { beginHistory } from './db-helpers.ts';
 import { openSteps, plainMatcher, serveFront } from './front-helpers.ts';
-import { assets, shell, texts } from './pages-helpers.ts';
+import { assets, isBrowserScript, shell, texts } from './pages-helpers.ts';
 import { addConsumable, addKey, keyRow } from './public-api-helpers.ts';
 import { addSession, NOW, signinDb } from './signin-helpers.ts';
 import { justSent, longer, rows, setting, sql } from './step7-helpers.ts';
@@ -243,7 +243,7 @@ function whos(text: string): { visitor: number; others: string[] } {
 
 test('every write names the visitor of the request; these are all that do not', () => {
     const src = join(import.meta.dirname, '../src'), others: Record<string, string[]> = {}, visitor: Record<string, number> = {};
-    for (const file of globSync('**/*.ts', { cwd: src }).sort()) {
+    for (const file of globSync('**/*.ts', { cwd: src }).filter((name) => !isBrowserScript(name)).sort()) {
         const text = readFileSync(join(src, file), 'utf8'), found = whos(text);
         if (found.others.length > 0) others[file] = found.others;
         if (found.visitor > 0) visitor[file] = found.visitor;

@@ -14,9 +14,11 @@
 // be one of the known places in HELPERS. The map gets another name in a pattern ({ modules: on }, also of a parameter), in
 // a declaration, assignment or property (on = ctx.modules, { on: ctx.modules }), or as a parameter or variable of the type
 // ModuleMap, Record<string, boolean> or PageContext['modules']. Behind any other type the scan does not see it.
+// The scripts of the pages in the folders of the modules are left out: they decide nothing for the server.
 // The migrations are left out: they write the settings of modules, also of removed ones, and answer nothing.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { isBrowserScript } from '../../../server/src/pages/module-scripts.ts';
 import { callsOf, closing, definitions, parts, reach, readCode, registrations } from './node-source.mjs';
 
 const SRC = new URL('../../../server/src/', import.meta.url).pathname;
@@ -186,7 +188,7 @@ function files(dir) {
  */
 export function scanNodeChecks(rows) {
     const found = {}, unread = {}, routes = [], loose = [];
-    for (const file of files(SRC).map(path => relative(SRC, path)).sort()) {
+    for (const file of files(SRC).map(path => relative(SRC, path)).filter(file => !isBrowserScript(file)).sort()) {
         const source = readFileSync(join(SRC, file), 'utf8');
         const all = nodeChecksIn(file, source);
         for (const key of new Set(all.checks.map(c => c.key))) (found[key] ??= []).push(file);

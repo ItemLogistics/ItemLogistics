@@ -3,7 +3,6 @@
 // it ended: every code of root in both languages, and none that root does not know. The way through is tests/e2e/t-cert-names.sh.
 import assert from 'node:assert/strict';
 import { X509Certificate } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import type { HostState } from '../src/hosting/host-state.ts';
@@ -11,7 +10,7 @@ import type { RootCertificates } from '../src/hosting/root-certificates.ts';
 import type { UpdaterState } from '../src/hosting/updater.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { CERT_CODES, CERT_RESULTS, CODES } from '../src/update/web-files.ts';
-import { texts, webPath } from './pages-helpers.ts';
+import { texts, webText } from './pages-helpers.ts';
 import { settingsApp, type Ask } from './settings-helpers.ts';
 import { NOW } from './signin-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
@@ -107,7 +106,7 @@ const LAST = { id: 'a'.repeat(32), kind: 'cert', state: 'done', result: 'refused
 function words(lang: string): (last: Record<string, unknown>) => Said {
     const window = vm.createContext({ t: texts.translator(lang), fmtUtc: (at: Date | string, format: string) => `${format} ${new Date(at).toISOString()}`, document: { getElementById: () => null } }) as { window?: unknown; certificateResult?: (last: unknown) => Said };
     window.window = window;
-    for (const script of ['/js/update-notice.js', '/js/settings-certificates.js'] as const) vm.runInContext(readFileSync(webPath(script), 'utf8'), window as vm.Context);
+    for (const script of ['/js/update-notice.js', '/js/settings-certificates.js'] as const) vm.runInContext(webText(script), window as vm.Context);
     return (last) => JSON.parse(JSON.stringify(window.certificateResult!({ ...LAST, ...last }))) as Said;
 }
 
@@ -125,7 +124,7 @@ test('every reason of root has its words in both languages, and there are none f
         if (own.includes(code)) seen.add(reason);
     }
     assert.equal(seen.size, own.length, 'a sentence of its own for each that only a certificate has');
-    const source = readFileSync(webPath('/js/settings-certificates.js'), 'utf8');
+    const source = webText('/js/settings-certificates.js');
     const reasons = source.slice(source.indexOf('function certificateReason'), source.indexOf('window.certificateResult'));
     assert.deepEqual([...reasons.matchAll(/case '([a-z-]+)'/g)].map((m) => m[1]).sort(), [...own].sort());
 });

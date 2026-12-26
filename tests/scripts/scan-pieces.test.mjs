@@ -2,15 +2,15 @@
 // and the list with both. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { plain, whole } from './scan-page.mjs';
+import { webText } from './script-page.mjs';
 
 const page = { console, navigator: { languages: ['en'] }, document: { documentElement: { lang: 'en' } } };
 page.window = page;
 vm.createContext(page);
 for (const name of ['i18n.js', 'location-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
-    vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+    vm.runInContext(webText(`js/${name}`), page);
 const { meaning, request, buttonText, count } = page.scanListCore, { same, title, lower } = page.scanPieces;
 
 const returns = { place: { id: 9, name: 'Returns', check: true } }, second = { place: { id: 10, name: 'Second', check: true } };
@@ -184,7 +184,7 @@ test('a quantity set by hand is what counts: nothing taken off before is given b
 // The camera and the list together: [ms since the picture before, codes of the picture], each read four times, or what is done between
 async function filmed(withoutNumber, where, ...takes) {
     const clock = { now: 1e12 }, t = whole(box(withoutNumber), { more: { Date: { now: () => clock.now, parse: Date.parse } } });
-    vm.runInContext(readFileSync(new URL('../../server/wwwroot/js/barcode-scanner.js', import.meta.url), 'utf8'), t.page);
+    vm.runInContext(webText('js/barcode-scanner.js'), t.page);
     const seen = t.page.BarcodeScanner.sightings();
     await scan(t, where);
     for (const step of takes) {

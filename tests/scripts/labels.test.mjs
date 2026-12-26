@@ -3,9 +3,8 @@
 // scripts.test.mjs holds the tests for 203 dpi. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { webPath } from './script-page.mjs';
+import { webText } from './script-page.mjs';
 
 // Loads the real libraries and labels.js into an empty page, because the number of bars and squares decides what fits.
 function load() {
@@ -14,7 +13,7 @@ function load() {
     page.document = { addEventListener() {}, getElementById: () => null };
     vm.createContext(page);
     for (const name of ['lib/jsbarcode/JsBarcode.all.min.js', 'lib/qrcode/qrcode.js', 'js/labels.js'])
-        vm.runInContext(readFileSync(webPath(name), 'utf8'), page);
+        vm.runInContext(webText(name), page);
     return page;
 }
 

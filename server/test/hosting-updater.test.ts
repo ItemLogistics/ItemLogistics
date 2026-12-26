@@ -21,6 +21,7 @@ import { exitWithin, freePort, start } from './helpers.ts';
 import { ALEX, signinDb } from './signin-helpers.ts';
 import { REPOSITORY_TEXTS } from './texts-helpers.ts';
 import { newKey } from './update-helpers.ts';
+import { copyWebroot } from './web-files.ts';
 
 const OLD = '27.0101.1200-il', NEW = '27.0115.0930-il';
 const asRoot = process.getuid?.() === 0;
@@ -191,7 +192,7 @@ test('the bundle lists its signing keys and trusts no others; only a test build 
     s.file(`opt/itemlogistics/releases/${NEW}/VERSION`, `${NEW}\n`);
     s.file('var/lib/itemlogistics-update/web-off');
     cpSync(REPOSITORY_TEXTS, join(release, 'node', 'texts'), { recursive: true });
-    cpSync(join(serverDir, 'wwwroot'), join(release, 'wwwroot'), { recursive: true });
+    copyWebroot(join(release, 'wwwroot'));
     const app = async (file: string) => {
         copyFileSync(file, s.entry);
         const data = tempFolder(t), db = join(data, 'inventory.db'), port = await freePort();

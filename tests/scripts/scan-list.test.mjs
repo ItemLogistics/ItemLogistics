@@ -1,8 +1,8 @@
 // What the rows of "Scan several" say they will do, run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { webText } from './script-page.mjs';
 
 // A device's storage, as the browser has it
 function storage(full = false) {
@@ -22,7 +22,7 @@ function load(localStorage = storage()) {
     page.window = page;
     vm.createContext(page);
     for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-list.js'])
-        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(webText(`js/${name}`), page);
     return page.scanList;
 }
 
@@ -32,7 +32,7 @@ function loadCore(page) {
     page.window = page;
     vm.createContext(page);
     for (const name of ['i18n.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
-        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(webText(`js/${name}`), page);
     return page.scanListCore;
 }
 
@@ -318,7 +318,7 @@ function cardPage() {
     page.window = page;
     vm.createContext(page);
     for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
-        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(webText(`js/${name}`), page);
     return page;
 }
 const inside = (node, name) => name in node.attributes ? node : node.children.reduce((found, child) => found ?? inside(child, name), null);

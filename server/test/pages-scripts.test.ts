@@ -7,7 +7,6 @@
 // after site.js, the Clients page (step 10f) client-machines.js and clients.js, the Inventory page (step 10h) those of its list and its windows. The Terminal (step 10f) has no frame and its own order, which
 // tests/scripts/scripts.test.mjs kept while it was a Razor page.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { MODULES } from '../src/modules/registry.ts';
@@ -25,7 +24,7 @@ import { reportsFrame } from '../src/modules/reports/view/page.ts';
 import { terminalPage } from '../src/modules/terminal/view.ts';
 import { offlinePage } from '../src/pages/offline.ts';
 import { contract } from './contract-records.ts';
-import { allOn, context, texts, webPath, type ContextOptions } from './pages-helpers.ts';
+import { allOn, context, texts, webText, type ContextOptions } from './pages-helpers.ts';
 
 const changes = (text: string): boolean => /method\s*:|apiSend\(|apiFetch\(/.test(text) && !text.includes('RequestVerificationToken');
 const SCRIPTS = '<script src="/js/page-scripts.js"></script>';
@@ -50,7 +49,7 @@ test('site.js comes before every script that changes something', () => {
             if (tag === SCRIPTS) return { name: 'section Scripts', changes: true };
             if (src === undefined) return { name: 'an inline script', changes: changes(inline!) };
             if (src.startsWith('/lib/') || src.startsWith('/i18n/')) return { name: src, changes: false };
-            return { name: src, changes: changes(readFileSync(webPath(src), 'utf8')) };
+            return { name: src, changes: changes(webText(src)) };
         });
         const site = scripts.findIndex((s) => s.name === '/js/site.js');
         const first = scripts.findIndex((s) => s.changes && s.name !== '/js/site.js');
@@ -151,7 +150,7 @@ test('the public page loads app-config.js, site.js and public-view.js in that or
                     return 'json';
                 }
                 if (src.startsWith('/i18n/')) return 'i18n';
-                if (src !== '/js/site.js') assert.equal(changes(readFileSync(webPath(src), 'utf8')), false, src);
+                if (src !== '/js/site.js') assert.equal(changes(webText(src)), false, src);
                 return src;
             });
             assert.deepEqual(scripts, [...(lang === 'en' ? [] : ['i18n']), '/js/i18n.js', 'json', '/js/app-config.js', '/js/site.js', '/js/public-view.js']);
@@ -228,6 +227,6 @@ test('the Terminal: its scripts in their order, site.js before every one that ch
                 ...['app-config', 'barcode-scanner', 'site', 'tag-input', 'location-card', 'parts-card', 'box-card', 'unit-card', 'item-level', 'check-in-undo', 'client-pick', 'scan-pieces', 'scan-machines', 'scan-list-core', 'scan-list', 'scan-keys', 'scan-feedback',
                     'scan-several', ...(machines ? ['install', 'machine-form'] : []), 'terminal-item', 'terminal-kits', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
             for (const src of scripts.slice(0, scripts.indexOf('/js/site.js')).filter((s) => s.startsWith('/js/')))
-                assert.equal(changes(readFileSync(webPath(src), 'utf8')), false, src);
+                assert.equal(changes(webText(src)), false, src);
         }
 });

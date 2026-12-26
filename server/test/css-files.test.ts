@@ -9,7 +9,7 @@ import { terminalPage } from '../src/modules/terminal/view.ts';
 import { ASSETS } from '../src/pages/assets.ts';
 import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
-import { context, REPOSITORY_WEBROOT } from './pages-helpers.ts';
+import { context, isBrowserScript, REPOSITORY_WEBROOT } from './pages-helpers.ts';
 
 const ORDER = ['site.css', 'accents.css', 'frame.css', 'parts.css', 'print.css', 'windows.css', 'ui.css', 'desk.css', 'item.css', 'phone.css'];
 /** Loaded by its own pages only, at the start of their body and so after the others (pages/sheet.ts, the pages of the reports, of the overview, of the inventory, the user guide and the Terminal) */
@@ -57,7 +57,7 @@ test('every style sheet is linked, with its version, in one order: the colours f
 
 test('the sheet of the overview, which names its parts without a page before them, is linked by the overview only', () => {
     const src = fileURLToPath(new URL('../src/', import.meta.url));
-    const by = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.ts') && readFileSync(join(src, name), 'utf8').includes("asset('/css/dashboard.css')"));
+    const by = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.ts') && !isBrowserScript(name) && readFileSync(join(src, name), 'utf8').includes("asset('/css/dashboard.css')"));
     assert.deepEqual(by, [join('modules', 'dashboard', 'view', 'page.ts')]);
 });
 

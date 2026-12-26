@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { loadStaticFiles } from '../src/front/static.ts';
 import { loadAssets } from '../src/pages/assets.ts';
 import { moduleScripts } from '../src/pages/module-scripts.ts';
-import { MODULE_SCRIPTS, REPOSITORY_WEBROOT } from './pages-helpers.ts';
+import { browserScripts, isBrowserScript, REPOSITORY_WEBROOT, webPath } from './pages-helpers.ts';
 
 const none = (): void => assert.fail('no warning expected');
 
@@ -65,7 +65,10 @@ test('links, hidden files, other kinds and deeper folders are left out', (t) => 
 test('a folder js of a module holds scripts and nothing else, as the package takes nothing else', () => {
     const modules = join(REPOSITORY_WEBROOT, '../src/modules');
     const found = readdirSync(modules).filter((key) => existsSync(join(modules, key, 'js')))
-        .flatMap((key) => readdirSync(join(modules, key, 'js')).map((name) => [`js/${name}`, join(modules, key, 'js', name)]));
-    assert.deepEqual(found.sort(), [...MODULE_SCRIPTS].sort());
-    assert.ok(MODULE_SCRIPTS.has('js/reports.js'));
+        .flatMap((key) => readdirSync(join(modules, key, 'js')).map((name) => [`js/${parse(name).name}.js`, join(modules, key, 'js', name)]));
+    assert.deepEqual(found.sort(), [...browserScripts()].filter(([, path]) => path.startsWith(`${modules}/`)).sort());
+    assert.ok(isBrowserScript(webPath('js/reports.js')));
+    // What the tests of the server's own code leave out: by the folder, with any ending, from any folder on
+    assert.deepEqual(['modules/a/js/a.ts', 'server/browser/site.ts', '/x/server/src/modules/a/js/a.js', 'modules/a/view.ts', 'modules/js/view.ts', 'pages/js/a.ts', 'src/browser/a.ts'].map(isBrowserScript),
+        [true, true, true, false, false, false, false]);
 });

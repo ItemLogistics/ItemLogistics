@@ -11,6 +11,7 @@ import { itemStatus } from '../src/stock/status.ts';
 import { machines, SINCE } from './machine-helpers.ts';
 import { NOW } from './signin-helpers.ts';
 import { rows, sql } from './stock-helpers.ts';
+import { webText } from './web-files.ts';
 
 interface Shown { id: number; checkedOutBy?: string; label?: string; installed?: { machine: string } | null; check?: unknown }
 interface Meaning { kind: string; text: string; problem?: string | null; question?: boolean; serial?: boolean; record?: Shown | null; ask?: Shown[] | null }
@@ -27,7 +28,7 @@ const page: Record<string, unknown> = { navigator: { languages: ['en'] }, docume
 page['window'] = page;
 vm.createContext(page);
 for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
-    vm.runInContext(readFileSync(new URL(`../wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+    vm.runInContext(webText(`js/${name}`), page);
 const core = page['scanListCore'] as Core, { lower } = page['scanPieces'] as { lower(rows: Row[], target: unknown): void };
 const table = JSON.parse(readFileSync(new URL('../../tests/fixtures/scan-machines.json', import.meta.url), 'utf8')) as Entry[];
 const WHERE = 'Some pieces of RAM are out without a serial number. Choose where S/N R1 was.';

@@ -16,7 +16,7 @@ import { ASSETS } from '../src/pages/assets.ts';
 import { html } from '../src/pages/html.ts';
 import { signInParts } from '../src/signin/pages/login.ts';
 import { contract, recorded } from './contract-records.ts';
-import { assets, fingerprintLib, texts } from './pages-helpers.ts';
+import { assets, fingerprintLib, isBrowserScript, texts } from './pages-helpers.ts';
 import { createApp, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { settingsApp, ZONES } from './settings-helpers.ts';
@@ -213,7 +213,7 @@ test('every script of a tab is a file with a version, none is inline, and every 
 
 test('no file of a tab imports the tables that import it', () => {
     const folder = new URL('../src/modules/', import.meta.url);
-    const files = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.ts'));
+    const files = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.ts') && !isBrowserScript(`modules/${name}`));
     const tables = files.filter((name) => (name.startsWith('settings/') ? /from '\.\/(tabs|handlers|index)\.ts'/ : /from '[./]+\/settings\/(tabs|handlers|index)\.ts'/)
         .test(readFileSync(new URL(name, folder), 'utf8')));
     assert.deepEqual(tables, ['settings/index.ts']);
