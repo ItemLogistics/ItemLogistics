@@ -1,0 +1,18 @@
+{
+  // The options of the check of the browser scripts (typecheck.mjs), which gives each page its own list of files. The
+  // scripts stay global scripts, without import and export. Types are only taken out and nothing is translated, so target
+  // and lib name what the oldest supported browser knows: es2022.
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true,
+    "erasableSyntaxOnly": true,
+    "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "module": "preserve",
+    "moduleDetection": "legacy",
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "types": [],
+    "skipLibCheck": false
+  }
+}

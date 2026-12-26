@@ -19,5 +19,7 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  // The scripts of the pages are checked page by page with options of their own: browser/typecheck.mjs
+  "exclude": ["src/modules/*/js"]
 }
