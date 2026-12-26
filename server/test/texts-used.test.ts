@@ -25,9 +25,9 @@ const translations = LANGUAGES.filter((code) => code !== DEFAULT_LANGUAGE)
 
 test('the texts are read from Node, from the pages\' scripts and from every folder of both', () => {
     assert.ok(NODE.some((f) => f.startsWith('server/src/lib/')) && NODE.some((f) => f.startsWith('server/src/pages/')), 'every folder of server/src');
-    // By the name alone: a source may have another ending than what is served
+    // By the name alone: a source has another ending than what is served
     const plain = (file: string): string => basename(file).replace(/\.[jt]s$/, '');
-    assert.ok(SCRIPTS.some((f) => /\/site\.[jt]s$/.test(f)) && SCRIPTS.some((f) => f.startsWith('server/src/modules/')), 'the shared scripts and those of the modules');
+    assert.ok(SCRIPTS.includes('server/browser/site.ts') && SCRIPTS.some((f) => f.startsWith('server/src/modules/')), 'the shared scripts and those of the modules');
     assert.deepEqual(SCRIPTS.map((f) => plain(f)).sort(), ASSETS.filter((a) => a.startsWith('/js/') && a !== '/js/i18n.js').map(plain).sort(), 'every script but i18n.js');
     const node = [...used.values()].filter(([f]) => f!.startsWith('server/src/')).length;
     assert.ok(node > 500, `${node} texts in Node`);
@@ -64,8 +64,8 @@ test('every text is one whole literal: none is joined with + or built from a tem
 
 test('where a text belongs', () => {
     const kits = 'server/src/modules/kits', settings = 'server/src/modules/settings';
-    assert.equal(home([`${kits}/module.ts`, `${kits}/js/item-kits.js`]), kits);
-    for (const users of [[`${kits}/module.ts`, 'server/src/modules/cost/panel.ts'], [`${kits}/module.ts`, 'server/src/notify/mail-lines.ts'], [`${kits}/module.ts`, 'server/wwwroot/js/site.js'],
+    assert.equal(home([`${kits}/module.ts`, `${kits}/js/item-kits.ts`]), kits);
+    for (const users of [[`${kits}/module.ts`, 'server/src/modules/cost/panel.ts'], [`${kits}/module.ts`, 'server/src/notify/mail-lines.ts'], [`${kits}/module.ts`, 'server/browser/site.ts'],
         [`${settings}/general.ts`], ['server/src/pages/offline.ts']]) assert.equal(home(users), 'server/texts', users.join());
 });
 

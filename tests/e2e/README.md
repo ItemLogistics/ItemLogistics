@@ -380,7 +380,8 @@ Some tests need more than `suite.sh` gives them; the first lines of each file sa
   listens on 5051 then).
 - `t-a17.mjs` and `t-pwab-android.mjs` drive an Android emulator (helpers in `android/`, adb forwards on 7109 and 6740).
 - `run-pwab-ios.sh` runs `t-pwab-ios.mjs` in the local Playwright Docker image (it never pulls one).
-- `run-pwab-update.sh` runs `t-pwab-update.mjs` across two versions, `t-restore9.mjs` restores a backup of the .NET 9
-  version, `rv-regression-upd.mjs` checks a sign-in across the update of #56.
+- `run-pwab-update.sh <worktree> <old source> <port>` runs `t-pwab-update.mjs` from the previous release across two versions of this
+  change; the old source is a checkout of that release with `npm run build` done in its `server/`. `t-restore9.mjs` restores a backup of
+  the .NET 9 version, `rv-regression-upd.mjs` checks a sign-in across the update of #56.
   `app.sh` starts versions without .NET only. A version with it is started by `tests/e2e` of a checkout of 54ba81c, which needs the
   .NET SDK in `~/.dotnet`.

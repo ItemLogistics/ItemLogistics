@@ -1,6 +1,6 @@
 // The machines of a client in the window of the Clients page (#11, GET /api/clients/{id}/machines): the client's own, which are not in
 // the inventory, then the pieces of the inventory that are on loan to the client with parts inside, each with what is in it. Without
-// either there is nothing, except for "Add machine" while the module is on (modules/machines/js/machine-form.js). Admin and Manager change and delete one of the client's own in its place, not in a second window.
+// either there is nothing, except for "Add machine" while the module is on (modules/machines/js/machine-form.ts). Admin and Manager change and delete one of the client's own in its place, not in a second window.
 (function () {
     // box: gets the section. id: the client. on: { mayChange, open(itemId, unit): a part or a lent machine was chosen }.
     // A promise that ends once the section is there

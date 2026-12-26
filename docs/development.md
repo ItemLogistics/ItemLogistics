@@ -9,7 +9,7 @@ How the repository is laid out, and how to build, run and test the server. How t
 server/src/          the server: TypeScript, run by Node without a build step
 server/browser/      scripts of the pages, in TypeScript; those of one module are in server/src/modules/<key>/js. types/ says
                      what they give each other, pages.json which of them a page loads
-server/wwwroot/      style sheets, pictures and libraries of the pages, and in js/ the scripts that are not TypeScript yet
+server/wwwroot/      style sheets, pictures, fonts and libraries of the pages; no script of our own
 server/texts/        translations; the English texts are in the code; the translations only one module uses are in
                      server/src/modules/<key>/de.json
 server/api-docs/     Swagger UI for the documentation of the Public API
@@ -45,9 +45,7 @@ The app is then at `http://localhost:5051`, and the first page creates the admin
 data folder. Ctrl-C ends the app. After a change of the server start it again; the scripts in `server/browser` and in the
 folders of the modules, and what lies in `server/wwwroot`, are read again when they change. A new file needs a new start.
 
-The browser gets JavaScript: the server takes the types out of a script when it reads it, and the package holds the scripts
-without types. `server/browser/x.ts` is `/js/x.js` for the pages. A script with a syntax error answers 404 until it is
-repaired, and the log names the file and the reason.
+How the scripts of the pages are written and served: [The scripts of the pages](#the-scripts-of-the-pages).
 
 The bundle is the file that ships. This builds it and runs it in place of the sources:
 
@@ -63,6 +61,41 @@ development runs moves with `mv ~/.local/share/inventorystore-dev ~/.local/share
 
 `node src/main.ts` without a command prints the other commands: the database setup, the certificates and the queue of the
 notifications.
+
+## The scripts of the pages
+
+Every script of our own is TypeScript: `server/browser/x.ts`, or `server/src/modules/<key>/js/x.ts` when only that module uses
+it. For the pages both are `/js/x.js`, and `server/browser/sw.ts`, the service worker, is `/sw.js`. A comment that names only
+`x.js` means the script by this address. No two scripts have the same name.
+
+**Served.** There is no build step. The server takes the types out of a script when it reads it (`server/src/pages/browser-text.ts`)
+and changes nothing else: names, comments and lines are those of the source, and nothing is translated for older browsers. What
+is newer than ES2022 is refused by the check of the types. A script with a syntax error answers 404 until it is repaired, and the
+log names the file and the reason. The package holds the result as JavaScript in its `wwwroot`
+(`.forgejo/scripts/browser-scripts.ts`), and its build compares every script with what the repository serves.
+
+**Written.** The scripts are no modules: without `import` and `export`, the scripts of a page share their names.
+
+- What a script gives to others it sets as `window.x = ...`, and `server/browser/types/<script>.d.ts` declares it. What it has at
+  its top level as `function`, `let` or `const` it declares itself.
+- A name that a page uses although the giving script may be missing there is declared a second time, with `| undefined`, in
+  `server/browser/types/absent/<script>.d.ts`. Ask with `typeof x === 'function'` before the call.
+- Types with a name are only in `server/browser/types`: those of one script in its file, those of the answers of the server in
+  `api-*.d.ts`, those several scripts use in `shared-*.d.ts`. `from-server.d.ts` has the names the server writes into the page.
+- `any`, `@ts-ignore` and the like are refused, and `as unknown as` needs a comment that says why.
+
+**Checked.** `npm run typecheck` checks each page alone, with the scripts it loads: `server/browser/pages.json` lists them. A new
+script goes into these lists and into `ASSETS` (`server/src/pages/assets.ts`). After a change of what is served, record its new
+version ([tests/contract/README.md](../tests/contract/README.md)).
+
+| Test | What it holds |
+|---|---|
+| `server/test/browser-text.test.ts` | what is served is the source without its types, for every script |
+| `server/test/browser-types.test.ts` | the declarations are those of the scripts, and nothing steps around the check |
+| `server/test/browser-pages.test.ts` | the lists are what the pages load, for each role and with each module off |
+| `server/test/module-scripts.test.ts` | addresses and names, and no script of our own is JavaScript |
+| `tests/scripts/*.test.mjs` | what the scripts do, on a page of the test. `webText('js/x.js')` gives the text as it is served |
+| `tests/e2e` | the pages in the browser |
 
 ## Tests
 

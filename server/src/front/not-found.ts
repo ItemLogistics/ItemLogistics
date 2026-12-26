@@ -20,7 +20,7 @@ function isNavigation({ method, headers }: Request): boolean {
     return !['Sec-Purpose', 'Purpose', 'X-Moz'].some((name) => /prefetch|prerender/i.test(headers.get(name) ?? ''));
 }
 
-/** Whether the address is one of a page, as opposed to a file or an API: the rule of isPage in wwwroot/sw.js. */
+/** Whether the address is one of a page, as opposed to a file or an API: the rule of isPage in browser/sw.ts. */
 function isPageAddress(rawPath: string, query: string): boolean {
     const path = decodedPath(rawPath);
     const handler = queryValues(query, 'handler')[0] ?? '';

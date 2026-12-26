@@ -29,7 +29,7 @@ const user = 'testadmin';
 // (its add-on update check, after about 30 s), so that fallback is switched off.
 export const noNet = { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1,[::1],.test,.example' };
 const noDirect = { 'network.proxy.failover_direct': false };
-// Before a page sends a form it asks /health and gives up after 4 s (js/pwa.js); then nothing is sent, and the test waits
+// Before a page sends a form it asks /health and gives up after 4 s (server/browser/pwa.ts); then nothing is sent, and the test waits
 // for it in vain. A computer that stands still for that long is no lost connection, so this one timer runs for WAIT_MS on
 // every page of these browsers. A refused or cut connection is seen at once, as before.
 const patientForms = context => context.addInitScript(wait => {

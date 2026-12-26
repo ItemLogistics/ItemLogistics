@@ -9,7 +9,7 @@
 // head) and those that come last.
 //
 // What a check reads, all from types/ but the scripts:
-//   x.ts and types/x.d.ts    for each script of the page; a script that is still .js counts with its .d.ts alone
+//   x.ts and types/x.d.ts    for each script of the page
 //   types/absent/x.d.ts      for each script the page does not load: its names with "| undefined"
 //   every other .d.ts        the shared ones: the libraries, the names the server writes, its answers. A type that an absent
 //                            file names has to be here too, as the page does not read x.d.ts
@@ -36,11 +36,11 @@ function namesIn(folder) {
 }
 const filesIn = (folder, ending) => namesIn(folder).filter((e) => e.isFile() && ending.test(e.name)).map((e) => join(folder, e.name)).sort();
 
-/** Every script of the folder server/ by its name, with the path of its source, .ts or .js. */
+/** Every script of the folder server/ by its name, with the path of its source. */
 export function scriptSources(server) {
     const modules = join(server, 'src/modules');
-    const paths = [join(server, 'browser'), join(server, 'wwwroot/js'), ...namesIn(modules).filter((e) => e.isDirectory()).map((module) => join(modules, module.name, 'js'))]
-        .flatMap((folder) => filesIn(folder, /^[^.]+\.[jt]s$/)).concat(filesIn(join(server, 'wwwroot'), /^sw\.js$/));
+    const paths = [join(server, 'browser'), ...namesIn(modules).filter((e) => e.isDirectory()).map((module) => join(modules, module.name, 'js'))]
+        .flatMap((folder) => filesIn(folder, /^[^.]+\.ts$/));
     const sources = new Map();
     for (const path of paths) {
         const name = basename(path).slice(0, -3);
@@ -75,7 +75,7 @@ function filesOf(server, page, list, sources) {
     return [
         ...types.filter((path) => (sources.has(nameOf(path)) ? list.includes(nameOf(path)) : page !== WORKER)),
         ...(page === WORKER ? [] : absent.filter((path) => !list.includes(nameOf(path)))),
-        ...list.map((name) => sources.get(name)).filter((path) => path.endsWith('.ts')),
+        ...list.map((name) => sources.get(name)),
     ];
 }
 

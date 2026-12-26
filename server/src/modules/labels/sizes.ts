@@ -10,7 +10,7 @@ import { equalsIgnoreCase, trimNet } from '../../lib/dotnet-case.ts';
 import { setting, setValue } from '../../lib/settings.ts';
 
 export const KEY = 'labels.sizes';
-/** The smallest and largest side of a label in mm, as LABEL_MIN and LABEL_MAX of js/labels.js. */
+/** The smallest and largest side of a label in mm, as LABEL_MIN and LABEL_MAX of js/labels.ts. */
 export const MIN_MM = 15, MAX_MM = 200;
 export const MAX_SIZES = 30, MAX_NAME = 40;
 

@@ -1,7 +1,7 @@
 // Reports > Audit history (#236): who changed what, for an admin. A form that asks the server (the period, the user, the kind,
 // from where, the item), a row for each entry with its old and new values, and the way to older and newer ones. What it shows
 // comes in words from modules/audit/report.ts; a row for the many entries of one change leads to all of them (?batch=). ?print=true has
-// all the filter finds on one page and opens the print (js/reports.js).
+// all the filter finds on one page and opens the print (js/reports.ts).
 import { kindText, originText, type ShownEntry } from '../../audit/describe.ts';
 import { KINDS } from '../../audit/kinds.ts';
 import { FROMS } from '../../audit/read.ts';

@@ -1,4 +1,4 @@
-// The scans of the desk while an item is shown, in its window or beside the list (js/desk-scan.js, js/item-panel.js, #199), on the
+// The scans of the desk while an item is shown, in its window or beside the list (server/browser/desk-scan.ts, item-panel.ts, #199), on the
 // stand-in page of desk-page.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';

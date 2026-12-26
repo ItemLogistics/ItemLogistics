@@ -65,7 +65,7 @@ ok((await message(page)).includes(`'${shelf}' and '${box}' cannot be put togethe
 // Deleting the shelf
 await list(page); accept = false; asked.length = 0;
 const remove = p => row(p, shelf).locator('form button[type=submit]');
-// A form that goes out marks itself at once (js/pwa.js) and is sent when /health has answered, so the database alone says nothing yet
+// A form that goes out marks itself at once (server/browser/pwa.ts) and is sent when /health has answered, so the database alone says nothing yet
 const sent = []; page.on('request', r => { if (r.method() === 'POST') sent.push(r.url()); });
 await remove(page).click();
 const onItsWay = await row(page, shelf).locator('form').evaluate(f => !!f.pwaBusy); if (!onItsWay) await settled(page);

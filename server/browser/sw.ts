@@ -47,12 +47,12 @@ self.addEventListener('fetch', function (event) {
 });
 
 // A page the browser shows, as opposed to a file it saves.
-function isPage(request) {
+function isPage(request: Request) {
     var accept = (request.headers && request.headers.get('Accept')) || '';
     if (accept.indexOf('text/html') < 0) return false;
     var url = new URL(request.url);
     if (/^(export|download)/i.test(url.searchParams.get('handler') || '')) return false;
     if (/^\/api\//i.test(url.pathname)) return false;
     var extension = /\.([a-z0-9]+)$/i.exec(url.pathname);
-    return !extension || /^html?$/i.test(extension[1]);
+    return !extension || /^html?$/i.test(extension[1]!);
 }

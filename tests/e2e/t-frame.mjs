@@ -92,7 +92,7 @@ setRole(0);
   await page.locator('#menuModal').waitFor({ state: 'hidden' }); await page.locator('.modal-backdrop').waitFor({ state: 'detached' });
   await openMenu(page);
   ok(await page.locator('#topnav #user-menu.show #theme-toggle').isVisible(), 'the window gets wide: the menu is closed, the entries are in the user menu');
-  // css/frame.css and js/phone-bar.js each have the width: the entries are where the button is on both sides of it
+  // css/frame.css and browser/phone-bar.ts each have the width: the entries are where the button is on both sides of it
   for (const width of [899, 900]) {
     await page.setViewportSize({ width, height: 900 }); await page.goto('/Inventory'); await openMenu(page).catch(() => {});
     const at = await page.evaluate(() => ({ out: document.querySelector('#user-menu form[action="/Auth/Logout"] button').checkVisibility(), bar: document.getElementById('phone-bar').checkVisibility(), desk: document.querySelector('.desk-tools').checkVisibility() }));

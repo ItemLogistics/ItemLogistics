@@ -1,4 +1,4 @@
-// What the view of an item writes (js/inventory-detail.js, js/inventory-book.js): text in markup, a date until which it is good, and
+// What the view of an item writes (server/browser/inventory-detail.ts, inventory-book.ts): text in markup, a date until which it is good, and
 // the lists of who has it and of what is in a kit. In the browser: tests/e2e/t-item-form.mjs. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
