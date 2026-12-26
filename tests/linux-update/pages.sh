@@ -12,7 +12,7 @@
 #   admin signs in and sees the zone under N, under N-1 after a rollback with --keep-data, and under N again.
 # - pages-airgap: v1 with the air-gap drop-in and no resolver: the setup page offers the zones of zones.json; mail
 #   ready, so the forgot-password page opens; no page of any role names an address on another host that a browser
-#   would load, and each of the 17 pages is read for at least one browser; a barcode lookup answers the offline object within 1 s, [] once off.
+#   would load, and each of the 16 pages is read for at least one browser; a barcode lookup answers the offline object within 1 s, [] once off.
 # - n1-reset-hosts: the reset page with each kind of host name, under N-1 and under N: the same answers.
 # The browsers are curl cookie jars (n1.sh): no page script runs. A token made here is never printed or logged.
 # shellcheck shell=sh
@@ -21,7 +21,7 @@ SNAPP=/root/pages
 NEW_PASS=ctest-pass-2026-reset
 # The jars of n1-pages and pages-airgap: Admin, Manager, Viewer, Staff, and a browser that is not signed in
 ROLE_JARS="admin alex kim sam anon"
-PAGES="/ /Index /Inventory /Clients /Reports /Settings /Terminal /UserGuide /UserGuide/Index /Offline
+PAGES="/ /Inventory /Clients /Reports /Settings /Terminal /UserGuide /UserGuide/Index /Offline
 /Public /Public/Index /Error /Auth/Login /Auth/Setup /Auth/ForgotPassword /Auth/ResetPassword"
 ZONE=Pacific/Chatham
 # The zone list of the running release
@@ -283,7 +283,7 @@ s_pages_airgap() {
   files=$(ls "$saved" | wc -l)
   unread=
   for p in $PAGES; do grep -qxF -- "$p" "$saved.read" || unread="$unread $p"; done
-  expect "each of the 17 pages is read whole for at least one browser" "$unread" ""
+  expect "each of the 16 pages is read whole for at least one browser" "$unread" ""
   printf '<p><img alt="" src="https://ctest.example/x.png"></p>\n' >/root/py/control.html
   check "the check finds a picture from another host (control)" sh -c '! python3 /root/py/loads.py /root/py/control.html'
   # shellcheck disable=SC2046 # the file names have no spaces

@@ -4,7 +4,7 @@
 // not moved yet (Settings). Those of /Inventory are in inventory-page.mjs. Each HEAD is recorded by
 // status, type and Location, anonymous and as admin; the aliases by their digest, as every identity. The anonymous HEAD
 // of /Auth/Setup and /Auth/ForgotPassword gets the redirect of a contract run, as their GET cases in auth.mjs do.
-const PAGES = ['/', '/Index', '/Public', '/Public/Index', '/UserGuide', '/UserGuide/Index', '/Offline', '/Auth/Login',
+const PAGES = ['/', '/Public', '/Public/Index', '/UserGuide', '/UserGuide/Index', '/Offline', '/Auth/Login',
     '/Auth/ForgotPassword', '/Auth/ResetPassword', '/Auth/Setup', '/Account', '/Clients', '/Clients/Index', '/Terminal', '/Terminal/Index',
     '/Settings', '/Settings/Index'];
 const nameOf = path => (path === '/' ? 'root' : path.slice(1).toLowerCase().replace(/\//g, '-'));
@@ -13,7 +13,6 @@ export default [
     ...PAGES.map(path => ({
         name: `head-${nameOf(path)}`, method: 'HEAD', path, identities: ['anonymous', 'admin'], statusOnly: true,
     })),
-    { name: 'alias-index', path: '/Index' },
     { name: 'alias-user-guide', path: '/UserGuide/Index' },
     { name: 'alias-public', path: '/Public/Index' },
     { name: 'alias-clients', path: '/Clients/Index' },

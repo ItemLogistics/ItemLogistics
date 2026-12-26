@@ -226,7 +226,7 @@ test('the frame of a page gets the request, the sign-in and the time zone as it 
     assert.match(shell.trace, /^[0-9A-V]{13}:[0-9A-F]{8}$/);
     assert.deepEqual({ ...shell, trace: '', zone: '' }, {
         v: 1, path: '/account', returnUrl: '%2Faccount%3FTab%3Da%2520b%26n%3D%25C3%25A4%26x%3D', https: true, host: 'shop.test:81', client: '203.0.113.7',
-        trace: '', year: new Date().getFullYear(), tz: '', zone: '', sw: '/sw.js?v=1.0.0-0a1b2c3d', update: null,
+        trace: '', year: new Date().getFullYear(), tz: '', zone: '', sw: '/sw.js?v=1.0.0-0a1b2c3d',
         user: { displayName: "Sam O'neil", name: "sam O'NEIL", account: '7-8de49ab96c9d707', csrf: user.csrf, accent: 'petrol' },
     });
     assert.equal(shell.zone, new Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -247,7 +247,7 @@ test('the frame of a page gets the request, the sign-in and the time zone as it 
     away = true;
     assert.equal(shellOf(page(), shaky).tz, 'Asia/Tokyo');
     const anonymous = shellOf(page({ user: null }), parts(null));
-    assert.deepEqual([anonymous.user, anonymous.tz, anonymous.update], [null, '', null]);
+    assert.deepEqual([anonymous.user, anonymous.tz], [null, '']);
     assert.notEqual(anonymous.trace, shell.trace);
 });
 

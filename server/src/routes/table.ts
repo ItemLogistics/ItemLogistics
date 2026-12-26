@@ -18,7 +18,7 @@ export interface RouteEntry {
     readonly roles: null | '*' | string;
     /** A page: the app gets the shell context (pages/context.ts), for any method; a GET page also answers HEAD. */
     readonly page?: true;
-    /** Other patterns of the same route, as /Index */
+    /** Other patterns of the same route, as /Inventory/Index */
     readonly aliases?: readonly string[];
     /** The names Node reads from ?handler= on this page (pages/handlers.ts) */
     readonly handlers?: readonly string[];
@@ -128,7 +128,7 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'GET', pattern: '/UserGuide', roles: SIGNED_IN, page: true, aliases: ['/UserGuide/Index'] },
     { method: 'GET', pattern: '/Offline', roles: null, page: true },
     // The dashboard and the public stock page, read only (step 8g)
-    { method: 'GET', pattern: '/', roles: SIGNED_IN, page: true, aliases: ['/Index'] },
+    { method: 'GET', pattern: '/', roles: SIGNED_IN, page: true },
     { method: 'GET', pattern: '/Public', roles: null, page: true, aliases: ['/Public/Index'] },
     // The Reports page and its files (step 9)
     {
@@ -214,7 +214,6 @@ export const ROUTES: readonly RouteEntry[] = [
     // The Inventory page, what its windows ask for, and the address the scan window links to (step 10h)
     { method: 'GET', pattern: '/api/inventory/form-data', roles: SIGNED_IN },
     { method: 'GET', pattern: '/Inventory', roles: SIGNED_IN, page: true, aliases: ['/Inventory/Index'] },
-    { method: 'GET', pattern: '/Inventory/Edit', roles: WRITERS, page: true },
     // The import of items from a CSV file (step 10i)
     { method: 'POST', pattern: '/api/inventory/import', roles: WRITERS },
     // The Settings page (step 11). Node checks the role of each handler (modules/settings/handlers.ts). A restore uploads the whole
@@ -235,7 +234,6 @@ export const ROUTES: readonly RouteEntry[] = [
         ],
         upload: { handler: 'RestoreBackup', roles: ADMIN, maxBody: 4_294_967_296 },
     },
-    { method: 'POST', pattern: '/api/updates/check', roles: SIGNED_IN },
     // An update from the browser (#103): its signature file, its package of at most 2 GiB, the wish to install it, and its state
     { method: 'POST', pattern: '/api/updates/signature', roles: ADMIN, shell: true },
     {

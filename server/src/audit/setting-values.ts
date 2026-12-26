@@ -25,7 +25,6 @@ const OWN: Readonly<Record<string, Shown>> = {
     'labels.sizes': 'value',
     'ntfy.server': 'address',
     'privacy.maps': 'value',
-    'privacy.updates': 'value',
     'public.view.enabled': 'value',
     [SERVER_REQUEST]: 'value',
 };

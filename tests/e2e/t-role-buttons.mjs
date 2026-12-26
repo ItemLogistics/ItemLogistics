@@ -154,7 +154,7 @@ const REACHED = {
   'field at the top': [['quickScan()', 'view-tab-general-btn'], ['scanSeveralNow()'], ['Add Item']] };
 // What Staff may not do and an admin finds there: the walk would have seen it
 const CAUGHT = {
-  'scan window': ['/api/inventory/restock', '/api/inventory/lost', '/api/inventory/found', '/api/inventory/quick-add', 'link /Inventory/Edit'], Terminal: ['/api/inventory/restock'],
+  'scan window': ['/api/inventory/restock', '/api/inventory/lost', '/api/inventory/found', '/api/inventory/quick-add'], Terminal: ['/api/inventory/restock'],
   'item window': ['/api/inventory/lost', '/api/inventory/writeoff', '/api/inventory/found', '/api/inventory/restock', '/api/inventory/kit/lost', '/api/inventory/maintenance/out', '/audit ('],
   'item beside the list': ['/api/inventory/delete'], clients: ['POST /api/clients', 'DELETE /api/clients/'], overview: ['link /Reports "View report"'], 'field at the top': ['link /Reports'] };
 

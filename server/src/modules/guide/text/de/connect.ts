@@ -38,7 +38,6 @@ ${g.part(null, 'Was in einer Nachricht steht')}
     <li><code>X-ItemLogistics-Event</code> ist der Name des Ereignisses.</li>
     <li><code>X-ItemLogistics-Signature</code> gibt es mit einem gemeinsamen Schlüssel: <code>sha256=</code> und der HMAC-SHA256 des Inhalts.</li>
 </ul>
-<p>Früher hießen diese beiden Header <code>X-InventoryStore-Event</code> und <code>X-InventoryStore-Signature</code>; ein älterer Empfänger muss auf die neuen Namen umgestellt werden, die Signatur wird berechnet wie bisher.</p>
 
 ${g.part(null, 'Wenn der Empfänger nicht antwortet')}
 <ul>

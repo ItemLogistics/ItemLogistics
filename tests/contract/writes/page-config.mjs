@@ -41,8 +41,7 @@ export default [
     ...pair('save-general', 'SaveGeneral', { timeZoneId: 'Asia/Tokyo' }, { timeZoneId: 'Europe/Berlin' }),
     // A trailing slash is dropped; empty clears it
     ...pair('save-public-base-url', 'SavePublicBaseUrl', { publicBaseUrl: ' https://inventory.example.test/ ' }, { publicBaseUrl: '' }),
-    ...pair('save-internet', 'SaveInternet', { maps: 'false', updates: 'false' },
-        { maps: 'true', updates: 'true' }),
+    ...pair('save-internet', 'SaveInternet', { maps: 'false' }, { maps: 'true' }),
     // A token and two of the five switches; then the token is cleared, then everything goes back to the defaults
     post('save-notifications-en', 'SaveNotifications', {
         ntfyServer: ' https://ntfy.example.test ', ntfyTopic: ' p-topic ', ntfyToken: secret.ntfy, ntfyOnCheckout: 'false',
@@ -66,7 +65,7 @@ export default [
     // No field at all: each saves all the same; the German case puts the values of the seed back where they changed
     ...pair('save-general-none', 'SaveGeneral', {}, { timeZoneId: 'Europe/Berlin' }),
     post('save-public-base-url-none', 'SavePublicBaseUrl', {}),
-    ...pair('save-internet-none', 'SaveInternet', {}, { maps: 'true', updates: 'true' }),
+    ...pair('save-internet-none', 'SaveInternet', {}, { maps: 'true' }),
     post('save-notifications-none', 'SaveNotifications', {}),
     // Without its field the currency is the default
     post('save-module-cost-none', 'SaveModule', { key: 'cost' }),

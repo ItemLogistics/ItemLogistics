@@ -190,9 +190,9 @@ test('the list of routes: "none" adds nothing, "event" no changed row, "rows" an
         work();
         return audit.look({ name: 'x', identity, method, path }, file, end, state, after);
     };
-    const check = 'POST /api/updates/check: listed as "none", but added Exported';
-    assert.deepEqual(send('POST', '/api/updates/check', () => add('Exported', [])), [check]);
-    assert.deepEqual(send('POST', '/api/updates/check', () => add('CertificateChanged', [], 'server')), []);
+    const check = 'POST /api/updates/signature: listed as "none", but added Exported';
+    assert.deepEqual(send('POST', '/api/updates/signature', () => add('Exported', [])), [check]);
+    assert.deepEqual(send('POST', '/api/updates/signature', () => add('CertificateChanged', [], 'server')), []);
     assert.deepEqual(send('GET', '/Inventory', () => add('Exported', [])), ['GET /Inventory: listed as "none", but added Exported']);
     send('POST', '/api/clients');
     assert.deepEqual(send('POST', '/api/lookup/cache/clear', () => add('Updated', [{ table: 'Tags', id: 1 }])),

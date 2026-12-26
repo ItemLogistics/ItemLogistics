@@ -1,4 +1,4 @@
-// The Inventory page asked in odd ways, its alias and the old edit address (#65 step 10h), recorded from .NET before the
+// The Inventory page asked in odd ways, its alias (#65 step 10h), recorded from .NET before the
 // page moved. What the list shows is in cases/pages.mjs and in the write area inventory-data; the plain page of every role
 // is in cases/fingerprints.mjs.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
@@ -55,9 +55,4 @@ export default [
 
     head('inventory', '/Inventory'),
     head('inventory-index', '/Inventory/Index'),
-    head('inventory-edit', `/Inventory/Edit?id=${F.item.tester}`),
-    { name: 'edit-no-id', path: '/Inventory/Edit' },
-    { name: 'edit-id-text', path: '/Inventory/Edit?id=abc' },
-    { name: 'edit-id-empty', path: '/Inventory/Edit?id=', ...ADMIN },
-    { name: 'edit-id-missing', path: `/Inventory/Edit?id=${F.missing}`, ...ADMIN },
 ];

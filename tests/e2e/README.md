@@ -92,7 +92,7 @@ tabs; at 390 px every tab and every module's screen without sideways scrolling, 
 icon, and the list of the tabs as a select (#199); and the line of a module that is off.
 `t-settings-lists` checks what these scripts send and say when it does not work (#336): the window with the items of a category, a tag
 and a location, a late answer in it, the pages of the lists, the colours, categories and tags added, renamed
-and deleted, the public view and its code, the push test and its token, the restart, and the check for a newer version.
+and deleted, the public view and its code, the push test and its token, and the restart.
 `t-settings-modules` does the same for Vendors, Public API, Webhooks, the safety data sheets, the valuation and the forecast (#336): each list
 with rows, empty, not loaded and with rows again on the same page, what the requests to add, change, delete, rotate and test carry,
 every refusal, that a window keeps nothing of the vendor before, also when the answer for that one comes late, and that a vendor cannot be saved while

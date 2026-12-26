@@ -53,8 +53,6 @@ const FIELDS: Record<string, (v: string) => ContextOptions> = {
     returnUrl: (v) => ({ user: {}, returnUrl: v }),
     currency: (v) => ({ user: {}, currency: v }),
     tz: (v) => ({ user: {}, tz: v }),
-    updateVersion: (v) => ({ user: {}, update: { version: v, url: '/release' } }),
-    updateUrl: (v) => ({ user: {}, update: { version: '1', url: v } }),
     trace: (v) => ({ user: {}, trace: v }),
     sw: (v) => ({ user: {}, sw: v }),
     swAnonymous: (v) => ({ user: null, sw: v }),

@@ -1,170 +1,170 @@
 <link href="/css/settings.css?v=<v>" rel="stylesheet">
 <div class="il-inv-head">
 <h1 class="mb-0">
-"Einstellungen"
+"Settings"
 </h1>
 </div>
 <div class="page-layout">
-<select aria-label="Einstellungen" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Passwort ändern"
+"Change Password"
 </option>
 <option value="/Settings?tab=general">
-"Allgemein"
+"General"
 </option>
 <option value="/Settings?tab=users">
-"Benutzer"
+"Users"
 </option>
 <option value="/Settings?tab=network">
-"Netzwerk"
+"Network"
 </option>
 <option value="/Settings?tab=certificates">
-"Zertifikate"
+"Certificates"
 </option>
 <option value="/Settings?tab=publicview">
-"Öffentliche Ansicht"
+"Public View"
 </option>
 <option value="/Settings?tab=database">
-"Datenbank"
+"Database"
 </option>
 <option value="/Settings?tab=notifications">
-"Benachrichtigungen"
+"Notifications"
 </option>
 <option value="/Settings?tab=modules">
-"Module"
+"Modules"
 </option>
 <option value="/Settings?tab=categories">
-"Kategorien"
+"Categories"
 </option>
 <option value="/Settings?tab=tags">
-"Schlagwörter"
+"Tags"
 </option>
 <option value="/Settings?tab=locations">
-"Lagerorte"
+"Locations"
 </option>
 <option value="/Settings?tab=numbers">
-"Nummernvorlagen"
+"Number Templates"
 </option>
 <option value="/Settings?tab=vendors">
-"Dienstleister"
+"Vendors"
 </option>
 <option selected="selected" value="/Settings?tab=info">
-"App-Info"
+"App Info"
 </option>
 </select>
-<nav aria-label="Einstellungen" class="page-sidenav il-side no-print">
+<nav aria-label="Settings" class="page-sidenav il-side no-print">
 <a class="nav-link il-line" href="/Settings?tab=account">
 <i aria-hidden="true" class="bi bi-person">
 </i>
 <span>
-"Passwort ändern"
+"Change Password"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Administration"
+"ADMIN"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=general">
 <i aria-hidden="true" class="bi bi-sliders">
 </i>
 <span>
-"Allgemein"
+"General"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=users">
 <i aria-hidden="true" class="bi bi-people">
 </i>
 <span>
-"Benutzer"
+"Users"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=network">
 <i aria-hidden="true" class="bi bi-diagram-3">
 </i>
 <span>
-"Netzwerk"
+"Network"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=certificates">
 <i aria-hidden="true" class="bi bi-shield-lock">
 </i>
 <span>
-"Zertifikate"
+"Certificates"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=publicview">
 <i aria-hidden="true" class="bi bi-eye">
 </i>
 <span>
-"Öffentliche Ansicht"
+"Public View"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=database">
 <i aria-hidden="true" class="bi bi-database">
 </i>
 <span>
-"Datenbank"
+"Database"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=notifications">
 <i aria-hidden="true" class="bi bi-bell">
 </i>
 <span>
-"Benachrichtigungen"
+"Notifications"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=modules">
 <i aria-hidden="true" class="bi bi-puzzle">
 </i>
 <span>
-"Module"
+"Modules"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Inventar"
+"Inventory"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=categories">
 <i aria-hidden="true" class="bi bi-tags">
 </i>
 <span>
-"Kategorien"
+"Categories"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=tags">
 <i aria-hidden="true" class="bi bi-tag">
 </i>
 <span>
-"Schlagwörter"
+"Tags"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=locations">
 <i aria-hidden="true" class="bi bi-geo-alt">
 </i>
 <span>
-"Lagerorte"
+"Locations"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=numbers">
 <i aria-hidden="true" class="bi bi-123">
 </i>
 <span>
-"Nummernvorlagen"
+"Number Templates"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=vendors">
 <i aria-hidden="true" class="bi bi-truck">
 </i>
 <span>
-"Dienstleister"
+"Vendors"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Über"
+"About"
 </div>
 <a aria-current="page" class="nav-link il-line active" href="/Settings?tab=info">
 <i aria-hidden="true" class="bi bi-info-circle">
 </i>
 <span>
-"App-Info"
+"App Info"
 </span>
 </a>
 </nav>
@@ -172,7 +172,7 @@
 <section class="il-sheet il-set-sheet">
 <div class="il-grp">
 <h2>
-"Über die Anwendung"
+"Application Info"
 </h2>
 </div>
 <div class="il-set-body">
@@ -184,7 +184,7 @@
 "vdev"
 </dd>
 <dt>
-"Lokale URL"
+"Local URL"
 </dt>
 <dd>
 <a href="http://<host>" target="_blank">
@@ -192,7 +192,7 @@
 </a>
 </dd>
 <dt>
-"Netzwerk-URL"
+"Network URL"
 </dt>
 <dd>
 <a href="http://<host>" target="_blank">
@@ -200,21 +200,12 @@
 </a>
 </dd>
 <dt>
-"Datenbank"
+"Database"
 </dt>
 <dd>
 "<data>/inventory-dev.db"
 </dd>
 </dl>
-<div class="il-set-go">
-<button class="btn il-btn" id="btn-check-updates" onclick="checkForUpdates()" type="button">
-<i aria-hidden="true" class="bi bi-arrow-repeat">
-</i>
-"Nach Updates suchen"
-</button>
-<span class="small" id="update-check-result" role="status">
-</span>
-</div>
 </div>
 </section>
 </div>

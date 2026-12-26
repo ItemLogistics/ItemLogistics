@@ -3,7 +3,6 @@
 //                                              it, ?sort= orders it (data.ts, sort.ts), ?item= shows an item beside
 //                                              it, ?open= shows it wide, ?importResult= is the message of an import;
 //                                              ?row= answers only the row of an item, with the numbers of the filters
-//   GET /Inventory/Edit?id=                    Admin, Manager         to the list with the item opened (the scan window links here)
 //   GET /api/inventory/form-data[?item=]       every signed-in role   what the add and the edit window need: {categories,
 //                                              locations, tags}, with an item also {item}; 404 when it is gone
 //
@@ -11,7 +10,7 @@
 // made in parts, with the event loop free between them, and a request given up stops there. It holds the sign-in's token
 // (the layout), so tokenHeaders; a failure shows the error page in the frame.
 import type { Context, Hono } from 'hono';
-import { empty, jsonError, ok } from '../../lib/answers.ts';
+import { jsonError, ok } from '../../lib/answers.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { trimNet } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
@@ -64,7 +63,4 @@ export function registerInventoryRoutes(app: Hono, deps: PageDeps, now: () => nu
         tokenHeaders(c);
         return partsResponse(c, parts);
     });
-
-    app.get('/Inventory/Edit', (c: Context) => refused(c, db, WRITERS)
-        ?? empty(c, 302, { Location: `/Inventory?open=${tryParseInt(trimNet(queryValues(c.req.url, 'id')[0] ?? '')) ?? 0}` }));
 }

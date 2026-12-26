@@ -146,12 +146,11 @@ const handlerValues = (t: string): string[] => attributes(t)
     .filter((a) => a.name.startsWith('on') && parts(a.value).some((p) => p.value && !wholeCall(p.text, 'num'))).map((a) => a.text);
 const scriptValues = (t: string): string[] => [...t.matchAll(/<script\b(?:[^>"']|"[^"]*"|'[^']*')*>([\s\S]*?)<\/script>/gi)]
     .filter((m) => m[1]!.includes('${')).map((m) => m[0].slice(0, 60));
-// An address that starts with a value takes it through localUrl() or the asset versions (a literal path), or is the
-// update link, or an address of the app itself from serverUrl() (lib/local-address.ts). Whatever follows must start with a fixed part of this site, as must an address that starts with literal
+// An address that starts with a value takes it through localUrl() or the asset versions (a literal path), or is
+// an address of the app itself from serverUrl() (lib/local-address.ts). Whatever follows must start with a fixed part of this site, as must an address that starts with literal
 // text: a path with its first segment ("/language/${code}"), a query or a fragment. "/${x}" could become
 // "//other.example", and so could "${localUrl(a)}${b}" when localUrl() gives "" for an address of another site.
-const FROM_VALUE = (p: string): boolean => wholeCall(p, 'localUrl') || wholeCall(p, 'serverUrl') || wholeCall(p, 'favicon') || wholeCall(p, 'guidePicture') || /^\$\{(?:a|ctx\.assets)\.asset\('[^'\\]*'\)\}$/.test(p)
-    || p === '${update.url}';
+const FROM_VALUE = (p: string): boolean => wholeCall(p, 'localUrl') || wholeCall(p, 'serverUrl') || wholeCall(p, 'favicon') || wholeCall(p, 'guidePicture') || /^\$\{(?:a|ctx\.assets)\.asset\('[^'\\]*'\)\}$/.test(p);
 const FIXED_START = /^(?:\/[A-Za-z0-9_.~-]|[?#])/;
 function address(value: string): boolean {
     const [first, next] = parts(value);
@@ -215,8 +214,6 @@ test('4: no value in a <script> body but jsonData()', () => {
 
 test('5: an address from a value goes through localUrl() or the asset versions', () => {
     assert.deepEqual(problems(addressValues), []);
-    // The one external address: the release address of the update link
-    assert.deepEqual([...new Set(problems((t) => [...t.matchAll(/href="\$\{update\.url\}"/g)].map(() => '')))], ['pages/layout/nav.ts: ']);
 });
 
 test('6: no src or href to an http(s) literal', () => {
@@ -235,10 +232,10 @@ test('the rules catch what they are for, and pass what is allowed', () => {
             ['<script src="${a.asset(\'/js/a.js\')}"></script>', '<p>${x}</p><script>go()</script>']],
         [addressValues, ['<a href="${x}">', '<a href="/${item.link}">', '<img src="${a.asset(path)}">', '<a href="\\${x}">',
             '<form action="${url}">', '<a href="x${y}">', "<a href='${x}'>", '<a href = "${x}">', '<a href=${x}>', '<a HREF="${x}">',
-            '<a href="${localUrl(a)}${b}">', '<a href="${localUrl(a)}/${b}">', '<a href="${update.url}${x}">', '<a href="${localUrl(a) + b}">',
+            '<a href="${localUrl(a)}${b}">', '<a href="${localUrl(a)}/${b}">', '<a href="${update.url}">', '<a href="${localUrl(a) + b}">',
             '<a href="${a.asset(\'/js/a.js\') + x}">', '<img src="${guidePicture(a, b) + x}">'],
             ['<a href="${localUrl(x)}">', '<a href="/language/${code}?r=${u}">', '<a href="?page=${n}">', '<a href="#${id}">',
-                '<link href="${ctx.assets.asset(\'/css/a.css\')}">', '<a href="${update.url}">', "<a href='${localUrl(x)}'>", '<a href="${serverUrl(host, port)}">', '<img src="${guidePicture(assets, name, lang, \'light\')}">',
+                '<link href="${ctx.assets.asset(\'/css/a.css\')}">', "<a href='${localUrl(x)}'>", '<a href="${serverUrl(host, port)}">', '<img src="${guidePicture(assets, name, lang, \'light\')}">',
                 '<a href="${localUrl(x)}?r=${u}">', '<a title="${x}">', '<a href="/x">']],
         [internetAddresses, ['<script src="https://cdn.example/x.js">', '<a href=//other.example>', "<img SRC = 'http://x'>",
             '<a href="https://ntfy.sh">', '<a href="https://ntfy.sh.example" target="_blank">', '<img src="https://ntfy.sh">'],

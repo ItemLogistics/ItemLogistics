@@ -52,7 +52,7 @@ async function open(t: Test, front: Front, certificate = pfxOf(first)): Promise<
 
 /** The pipeline with the redirect alone, behind it the address the app would see. */
 const pipeline = (httpsPort: number, from: number): Front => createFront({
-    info: { version: 'test', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 0, supervised: false },
+    info: { version: 'test', proxy: { enabled: false, redirectToTls: false }, httpPort: 0, supervised: false },
     sessions: null, db: null, texts, log: () => {}, proxy: { enabled: false, redirectToTls: false, trusted: [] }, commit: '', app: () => new Response(), key: KEY,
 }, openSteps({ portRedirect: redirectToHttps(httpsPort, from), statics: ({ address }) => new Response(`${address.scheme} ${address.host} ${address.remote}`) }));
 

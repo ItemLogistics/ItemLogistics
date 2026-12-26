@@ -45,7 +45,7 @@ const PATHS = [
         'plus': '/Reports+', 'semicolon': '/Reports;x=1',
         'empty-query': '/Reports?', 'query': '/Reports?tab=a%20b&x=%C3%A4&y=/z%2F', 'query-raw': '/Reports?a=\xe4"<>\\', 'query-broken': '/Reports?a=%ZZ&b=%',
         'query-twice': '/Reports?a?b', 'fragment': '/Reports#x',
-        'alias': '/Reports/Index', 'alias-other-case': '/reports/INDEX/', 'root': '/', 'root-alias': '/index', 'root-query': '/?a=1', 'below-page': '/Reports/Nope',
+        'alias': '/Reports/Index', 'alias-other-case': '/reports/INDEX/', 'root': '/', 'root-query': '/?a=1', 'below-page': '/Reports/Nope',
         'handler': '/Reports?handler=Nope',
         'unknown': '/nope', 'unknown-api': '/api/nope', 'unknown-v1': '/api/v1/nope', 'internal': '/internal/health', 'internal-other-case': '/INTERNAL/Health',
         'internal-session': '/internal/session/check',

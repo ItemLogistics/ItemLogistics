@@ -6,11 +6,10 @@
 //                       device zone
 //   SavePublicBaseUrl   publicBaseUrl: an absolute http or https address without the slashes at its end, or nothing. One of the
 //                       protected settings: accounts/protected.ts says who may change it
-//   SaveInternet        maps, updates: the two switches of the card, both of them on every save
+//   SaveInternet        maps: the switch of the card
 import { mayManageProtected } from '../../accounts/protected.ts';
 import { trimEnds, trimNet } from '../../lib/dotnet-case.ts';
 import { setSwitch, setting, setValue } from '../../lib/settings.ts';
-import { UPDATES_KEY } from '../../lib/update-check.ts';
 import { urlRefusal } from '../../notify/webhook-url.ts';
 import { attrs, html, join, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
@@ -88,11 +87,7 @@ export const savePublicBaseUrl: Run = async ({ db, visitor, form, t, deps, write
 };
 
 export const saveInternet: Run = async ({ form, t, deps, write }) => {
-    const maps = flag(form, 'maps') === true, updates = flag(form, 'updates') === true;
-    await write((d) => {
-        const now = new Date(deps.now());
-        setSwitch(d, MAPS_KEY, maps, now);
-        setSwitch(d, UPDATES_KEY, updates, now);
-    });
+    const maps = flag(form, 'maps') === true;
+    await write((d) => setSwitch(d, MAPS_KEY, maps, new Date(deps.now())));
     return done('general', t('Connections saved.'));
 };

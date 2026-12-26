@@ -31,7 +31,7 @@ const submit = locator => Promise.all([page.waitForNavigation(), locator.click()
 for (const [where, file] of Object.entries({
   account: '', general: '', notifications: '', users: 'settings-users', categories: 'settings-catalog', tags: 'settings-catalog',
   locations: 'settings-catalog,settings-locations', numbers: 'settings-numbers', network: 'settings-network', publicview: 'settings-public-view',
-  database: 'settings-database', info: 'settings-info', vendors: 'settings-vendors', modules: '',
+  database: 'settings-database', info: '', vendors: 'settings-vendors', modules: '',
   'modules&section=sds': 'settings-lookups,settings-sds', 'modules&section=lookup': 'settings-lookups', 'modules&section=cost': 'settings-cost', 'modules&section=forecast': 'settings-forecast',
   'modules&section=kits': '', 'modules&section=maintenance': '', 'modules&section=numbers': '',
   'modules&section=webhooks': 'settings-webhooks', 'modules&section=api': 'settings-apikeys', 'modules&section=audit': 'settings-audit',

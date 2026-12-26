@@ -23,7 +23,7 @@ import { texts } from './pages-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 
 const HERE = '127.0.0.1';
-const info = (supervised = false): AppInfo => ({ version: 'dev', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5077, supervised });
+const info = (supervised = false): AppInfo => ({ version: 'dev', proxy: { enabled: false, redirectToTls: false }, httpPort: 5077, supervised });
 const HOST: HostState = { app: info() };
 
 /** A database, its key file, and the app of `start` behind the front's match, sign-in check and headers. */

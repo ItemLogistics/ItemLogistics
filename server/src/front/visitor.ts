@@ -225,7 +225,6 @@ export function shellOf(call: FrontCall, parts: FrontParts): ShellContext {
         https: address.scheme === 'https', host: address.host, client: address.remote, trace: requestId(), year: new Date().getFullYear(),
         tz, zone: isZone(tz) ? tz : processZone(), // A new build is a new service worker
         sw: `/sw.js?v=${escapeDataString(`${parts.info.version}-${parts.commit.slice(0, 8)}`)}`,
-        update: null, // no package names a repository to ask (lib/update-check.ts)
         user: user === null ? null : { displayName: titleCase(user.name), name: user.name, account: accountKey(user), csrf: user.csrf, accent: user.accent },
     };
 }

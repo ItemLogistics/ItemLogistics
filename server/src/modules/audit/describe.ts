@@ -121,9 +121,6 @@ const VALUES: Readonly<Record<string, string>> = {
     user: N('User'), apiKey: N('API key'), kind: N('Kind'), origin: N('From where'), batch: N('Change'), names: N('Names'), until: N('Valid until'), removed: N('Removed entries'), recipients: N('Recipients'),
 };
 
-/** The columns that are no longer recorded, but are in older entries. */
-const FORMER: Readonly<Record<string, string>> = { 'Users.AccentColor': N('Accent colour') };
-
 const YES_NO = new Set(['LocationRequired', 'IsPublic', 'IsMetadataMatched', 'AllowPartial', 'IsLost', 'ComesBack', 'NeedsReconciliation', 'Enabled', 'IsActive', 'LeftStock']);
 const DAYS = new Set(['ExpiryDate', 'PurchaseDate', 'DateOfBirth', 'LastMaintainedDate']);
 const TIME = /(?:[a-z]At|^Timestamp)$/;
@@ -354,7 +351,7 @@ export class Describer {
         const names = new Set([...Object.keys(columns), ...Object.keys(old), ...Object.keys(now), ...Object.keys(hidden)]);
         for (const name of names) {
             const column = Object.hasOwn(columns, name) ? columns[name] : undefined;
-            const label = typeof column === 'object' ? column.label : Object.hasOwn(SECRETS, name) ? SECRETS[name] : FORMER[`${table}.${name}`] ?? name;
+            const label = typeof column === 'object' ? column.label : Object.hasOwn(SECRETS, name) ? SECRETS[name] : name;
             // The name of the account is beside its Id
             if (label === null || label === undefined || (table === 'StockMovements' && 'new' in row && isRepeated(entry, name, now[name])) || (name === 'UserId' && (old['Username'] ?? now['Username']) !== undefined)) continue;
             if (name in hidden) {

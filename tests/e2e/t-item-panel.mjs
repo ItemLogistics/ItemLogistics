@@ -75,7 +75,7 @@ await page.goForward(); await until(() => q().startsWith('?open=')); await settl
 await page.click('#btn-item-beside'); await until(async () => !await page.locator('.is-wide').count()); ok(q().startsWith('?item='), '"Show beside the list" as well', q());
 await row(tester).locator('.il-inv-name').focus(); await page.keyboard.press('Enter'); ok(await until(() => page.locator('.is-wide').count()), 'Enter on the row that is shown already shows it wide');
 await page.keyboard.press('Escape'); ok(await until(async () => !await page.locator('.is-wide').count()) && await until(async () => await focused() === String(tester.id)), 'Escape leads back to its row', await focused());
-await list(`/Inventory/Edit?id=${dock.id}`); ok(q() === '?open=' + dock.id && await shown(dock) && await page.locator('.is-wide').count() === 1, 'the old address opens the item wide');
+await list(`/Inventory?open=${dock.id}`); ok(q() === '?open=' + dock.id && await shown(dock) && await page.locator('.is-wide').count() === 1, 'the address of the scan window opens the item wide');
 await page.locator('.il-inv-strip button').click(); ok(q() === '?item=' + dock.id && await row(dock).isVisible(), 'and its way back stays on the page', q());
 
 // ── The item of the address on another page of the list ──

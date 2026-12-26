@@ -66,8 +66,7 @@ test('no page holds an id twice', async (t) => {
     await look('/Auth/Setup', '/Auth/Setup', null, 'before the first account');
     assert.deepEqual([...twice.values()], []);
     assert.ok(pages.has('not found'));
-    // It only leads to the item's window
-    assert.deepEqual(PAGES.map((r) => r.pattern).filter((pattern) => !pages.has(pattern)), ['/Inventory/Edit']);
+    assert.deepEqual(PAGES.map((r) => r.pattern).filter((pattern) => !pages.has(pattern)), []);
 });
 
 test('the reader finds an id twice, in any spelling, and none in a script, a comment or another attribute', () => {

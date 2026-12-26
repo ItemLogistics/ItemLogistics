@@ -17,7 +17,7 @@ import { signinDb, write } from './signin-helpers.ts';
 const b64 = (text: string): string => Buffer.from(text, 'utf8').toString('base64url');
 
 test('a header decodes to the context the front sent', () => {
-    for (const value of [shell(), shell({ user: { displayName: 'Ünal Ğ', name: 'ünal ğ' }, update: { version: '26.1', url: 'https://example.invalid/r' } })]) {
+    for (const value of [shell(), shell({ user: { displayName: 'Ünal Ğ', name: 'ünal ğ' } })]) {
         assert.deepEqual(decodeShell(encodeShell(value)), value);
         assert.deepEqual(parseShell(JSON.parse(JSON.stringify(value))), value);
     }
@@ -30,7 +30,7 @@ test('a missing or unreadable header and another version are ShellErrors', () =>
     const bad = [undefined, '', 'not base64!', b64('{'), b64('[]'), b64('null'), Buffer.from([0xff, 0xfe]).toString('base64url'),
         b64(JSON.stringify({ ...good, v: 2 })), b64(JSON.stringify({ ...good, v: undefined })), b64(JSON.stringify({ ...good, year: '2026' })),
         b64(JSON.stringify({ ...good, year: 2026.5 })), b64(JSON.stringify({ ...good, https: 'false' })), b64(JSON.stringify({ ...good, user: {} })),
-        b64(JSON.stringify({ ...good, update: { version: 1, url: 'x' } })), b64(JSON.stringify({ ...good, tz: undefined })),
+        b64(JSON.stringify({ ...good, tz: undefined })),
         b64(JSON.stringify({ ...good, zone: undefined })), b64(JSON.stringify({ ...good, zone: null }))];
     for (const header of bad) assert.throws(() => decodeShell(header), ShellError, String(header));
 });

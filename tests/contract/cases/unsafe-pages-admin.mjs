@@ -20,8 +20,8 @@ export default withoutCsrf([
     post('save-general-bad-zone', 'SaveGeneral', { timeZoneId: 'Mars/Olympus_Mons' }),
     post('save-public-base-url-bad', 'SavePublicBaseUrl', { publicBaseUrl: 'ftp://inventory.example.test' }),
 
-    refusalOnly('save-internet', 'SaveInternet', { maps: 'false', updates: 'false' },
-        'saves the switches on any form (C7)'),
+    refusalOnly('save-internet', 'SaveInternet', { maps: 'false' },
+        'saves the switch on any form (C7)'),
     refusalOnly('save-notifications', 'SaveNotifications', { ntfyServer: '', ntfyTopic: '' }, 'saves the settings on any form (C7)'),
     refusalOnly('clear-ntfy-token', 'ClearNtfyToken', {}, 'clears the token on any request (C7)'),
 

@@ -444,7 +444,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   records whose answer changes, with how: the order of a list, the body of a page, or another answer as a whole, which the list then has. It prints the lines the shells lost
   and gained. Each list holds only what the change at hand needs, so the next change empties what is left of the one
   before. Any other difference is named, and the records of both sides are compared all the same.
-- **Outside effects.** The routes that act outside the database on any request that gets through (restart, update check)
+- **Outside effects.** The routes that act outside the database on any request that gets through (restart)
   have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason for each. The
   HTTPS and Let's Encrypt forms, which stop at the lock of the reverse proxy in phase B, are written in the direct
   run: they only save, as nothing restarts the app after them. The settings forms that only save (notifications, connections, the module settings) are written with

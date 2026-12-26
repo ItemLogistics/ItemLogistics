@@ -50,7 +50,6 @@ import { registerRestart } from './hosting/restart.ts';
 import type { DbAccess } from './lib/db-access.ts';
 import { moduleGuard } from './lib/module-guard.ts';
 import type { Lookups } from './lib/outbound/get.ts';
-import { registerUpdateCheck } from './lib/update-check.ts';
 import { registerUpdateRoutes } from './modules/updates/routes.ts';
 import type { Texts } from './modules/texts/catalog.ts';
 import { registerTextRoutes } from './modules/texts/routes.ts';
@@ -167,7 +166,6 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     const settings = { ...pages, sessions, signIn: signin, zones: options.zones ?? NO_ZONES, app: host.app, host, log, now };
     registerSettings(app, settings);
     registerAccountPage(app, settings);
-    registerUpdateCheck(app, db, texts, host.app);
     registerUpdateRoutes(app, { db, sessions, texts, host, log, now });
     registerLocalReset(app, db, signin, log, now);
     registerOfflinePage(app, texts);

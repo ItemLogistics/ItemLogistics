@@ -71,7 +71,6 @@
 }
 .topnav-btn:hover, .topnav-btn.active { background: var(--il-desk-2); color: #fff; }
 .topnav-btn.dropdown-toggle::after { display: none; }
-.topnav-update { padding: 0 10px; color: var(--il-desk-ring); font-size: 13px; }
 
 /* Second line: the pages; the open one is a tab of the page below it */
 #topnav-links { display: flex; gap: 4px; padding: 0 16px; }
@@ -96,7 +95,6 @@
 
 #phone-bar { display: none; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px; }
 .phone-bar-item {
-    position: relative;
     height: 54px;
     display: grid;
     align-content: center;
@@ -117,8 +115,6 @@
 .phone-bar-item.active { background: var(--il-desk-2); color: #fff; }
 .phone-bar-item:focus-visible { outline-offset: -3px; }
 .phone-bar-scan { margin: 0 4px; background: var(--il-desk-on); color: #fff; }
-/* There is a new version: the menu says which */
-.phone-bar-dot { position: absolute; top: 7px; left: calc(50% + 11px); width: 8px; height: 8px; border-radius: 50%; background: var(--il-desk-ring); }
 
 #menuModal .modal-body { padding-block: 0; }
 #menuModal ul { list-style: none; margin: 0; padding: 0; }
@@ -196,8 +192,6 @@
     #topnav-links { align-self: flex-end; padding-left: 0; gap: 0; }
     .topnav-link { padding: 0 10px; }
     .topnav-link i { display: none; }
-    /* No room for the version: a screen reader still reads it, and the notice shows it as its title */
-    .topnav-update span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     #content-wrapper { flex: 1 0 auto; overflow: visible; }
     #phone-bar { position: sticky; bottom: 0; }
 }

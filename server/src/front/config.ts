@@ -29,7 +29,7 @@ export interface FrontConfig {
 const PORT = 5050;
 const DEVELOPMENT_PORT = 5051;
 
-/** A setting of .NET's configuration (GitHub__Repository): its names count in any case. */
+/** A setting of .NET's configuration (Https__AcmeDirectory, hosting/acme/service.ts): its names count in any case. */
 export function section(env: Env, name: string): string | undefined {
     const wanted = name.toLowerCase();
     const key = Object.keys(env).find((k) => k.toLowerCase() === wanted && env[k] !== undefined);
@@ -116,7 +116,6 @@ export function frontConfig(env: Env, serverFolder: string, parent = `/proc/${pr
         commit: packaged(serverFolder, 'COMMIT'),
         info: {
             version: packaged(serverFolder, 'VERSION') || 'dev',
-            repository: section(env, 'GitHub__Repository')?.trim() ?? '',
             proxy: { enabled: proxy.enabled, redirectToTls: proxy.redirectToTls },
             httpPort: port ?? (development ? DEVELOPMENT_PORT : PORT),
             supervised: bySystemd(env, parent),

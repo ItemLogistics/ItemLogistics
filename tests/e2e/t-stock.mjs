@@ -37,7 +37,6 @@ if(!api){
  await post('/api/inventory/checkout',{itemId:drill,quantity:2,checkedOutBy:'Sam'}); const m=await post('/api/inventory/maintenance/out',{itemId:drill,quantity:3}); console.log('     maintenance:',m.s);
  await openEdit(drill); await page.fill('#edit-quantity','3'); await save(); ok(item(drill).Quantity===40,'too low refused',await alert());
  const n=m.s===200?5:2; await page.fill('#edit-quantity',String(n)); await save(); ok(item(drill).Quantity===n,'down to what is away',String(item(drill).Quantity));
- await page.goto('/Inventory/Edit?id='+drill); ok(page.url().includes('/Inventory?open='+drill),'old edit address',page.url());
  const r=await form('UpdateItem',{id:drill,name:'x',quantity:1}); ok(item(drill).Name==='T-Bohrer','UpdateItem handler is gone',String(r.s));
 }
 ok(!errs.length,'no script errors',errs.join()); await browser.close(); console.log(bad?bad+' FAILED':'all ok');

@@ -10,7 +10,6 @@ import { pageLinks, toolLinks } from './nav.ts';
 /** The bar: after #content-wrapper, so that nothing of the page lies under it. */
 export function phoneBar(ctx: PageContext, active: Active | null): Html {
     const { t } = ctx.texts;
-    const update = ctx.shell.update;
     const pages = pageLinks(ctx, active, 'phone-bar-item');
     return html`
         <nav id="phone-bar" aria-label="${t('Menu')}">
@@ -18,8 +17,7 @@ export function phoneBar(ctx: PageContext, active: Active | null): Html {
             ${pages.inventory}
             <button type="button" class="phone-bar-item phone-bar-scan" onclick="quickScan()"><i class="bi bi-upc-scan"></i> ${t('Scan')}</button>
             ${pages.clients}
-            <button type="button" class="phone-bar-item" data-bs-toggle="modal" data-bs-target="#menuModal"><i class="bi bi-list"></i> ${t('Menu')}${update === null ? '' : html`
-                <span class="phone-bar-dot"><span class="visually-hidden">${t('v{0} available', update.version)}</span></span>`}</button>
+            <button type="button" class="phone-bar-item" data-bs-toggle="modal" data-bs-target="#menuModal"><i class="bi bi-list"></i> ${t('Menu')}</button>
         </nav>`;
 }
 
@@ -35,7 +33,6 @@ export function menuModal(ctx: PageContext, active: Active | null): Html {
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${t('Close')}"></button>
       </div>
       <div class="modal-body">
-        ${tools.update}
         ${pages.reports}
         ${pages.settings}
         ${tools.terminal}

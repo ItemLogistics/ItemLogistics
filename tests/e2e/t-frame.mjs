@@ -139,14 +139,13 @@ setRole(0);
   await page.goto('/Inventory');
   const line = await page.evaluate(() => ({ height: document.getElementById('topnav').offsetHeight, links: [...document.querySelectorAll('.topnav-link')].filter(e => e.checkVisibility()).length, bar: document.getElementById('phone-bar').checkVisibility() }));
   ok(line.height <= 60 && line.links === 5 && !line.bar && !(await wider(page)).length, 'a large phone on its side: the desk is one line, in German too', [line, await wider(page)]);
-  // The notice of a new version as nav.ts writes it, in the narrowest window that has the desk
+  // The narrowest window that has the desk
   await page.setViewportSize({ width: 900, height: 412 });
   const scan = await page.evaluate(() => {
-    document.querySelector('.desk-tools').insertAdjacentHTML('afterbegin', '<a href="#" class="topnav-btn topnav-update"><i class="bi bi-arrow-up-circle-fill"></i> <span>v999.999.999</span></a>');
     const box = s => document.querySelector(s).getBoundingClientRect();
-    return { input: box('#desk-q').width, button: box('#topnav [onclick="quickScan()"]').right, field: box('.desk-field').right, notice: document.querySelector('.topnav-update').getBoundingClientRect().left };
+    return { input: box('#desk-q').width, button: box('#topnav [onclick="quickScan()"]').right, field: box('.desk-field').right, tools: box('.desk-tools').left };
   });
-  ok(scan.input >= 60 && scan.button <= scan.field && scan.field <= scan.notice, 'a low window with a notice of a new version: the desk field still has room', scan);
+  ok(scan.input >= 60 && scan.button <= scan.field && scan.field <= scan.tools, 'a low window: the desk field still has room', scan);
   await page.goto('/Reports?tab=stock');
   const side = await page.evaluate(() => { for (const id of ['content-wrapper', 'app-wrapper']) document.getElementById(id).scrollTop = 300; return { top: document.querySelector('.page-sidenav').getBoundingClientRect().top, desk: document.getElementById('topnav').getBoundingClientRect().bottom }; });
   ok(side.top >= 0 && side.desk <= 0, 'a low window: the desk scrolls away, the side navigation of a page stays', side);

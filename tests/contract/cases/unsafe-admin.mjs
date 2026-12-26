@@ -22,8 +22,6 @@ export default withoutCsrf([
     // Answers 409 without a service manager, but under one it stops the app: never sent to an admin with the token.
     refusalOnly('restart', '/api/admin/restart', ADMIN, 'an admin restarts the app'),
     refusalOnly('ntfy-test', '/api/ntfy/test', ADMIN, 'an admin sends a test push to the ntfy server'),
-    // Node answers it and asks nobody (#65 step 11); with its switch off: phase B (writes/lookups.mjs)
-    { name: 'updates-check', method: 'POST', path: '/api/updates/check' },
     // An update from the browser (#103): behind the proxy of this run, over plain HTTP, an admin is told that this is not secure
     // enough. The direct run gets one step further (writes/settings-network.mjs), server/test/updates-routes.test.ts all the way
     ...[['signature', '/api/updates/signature'], ['package', `/api/updates/package/${UPLOAD}`, '/api/updates/package/{id}'],

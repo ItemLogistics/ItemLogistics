@@ -82,8 +82,8 @@ const fresh = async (p, f) => { await p.goto(INFO); await choose(p, f); await sa
 await page.goto(INFO); await shows(page, 'form', 'an admin has the form');
 ok(await page.locator('#update-package').isDisabled(), 'the package waits for the signature file');
 for (const who of ['e2e-manager', 'e2e-viewer']) {
-  const p = await as(who); await p.goto(INFO); await p.locator('#btn-check-updates').waitFor();
-  ok(await p.locator('[id^=update-]:not(#update-check-result)').count() === 0 && !/install/i.test(await p.locator('main').innerText()), `${who} reads nothing of it`);
+  const p = await as(who); await p.goto(INFO); await p.locator('main .il-kv').waitFor();
+  ok(await p.locator('[id^=update-]').count() === 0 && !/install/i.test(await p.locator('main').innerText()), `${who} reads nothing of it`);
   await p.context().close();
 }
 const plain = await as('e2e-second', { extraHTTPHeaders: {} }); await plain.goto(INFO); await shows(plain, 'blocked', 'over plain HTTP there is no form');

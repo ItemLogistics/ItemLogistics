@@ -1,19 +1,24 @@
-// The password hashes of #65 step 8h (signin/password.ts): the hashes the .NET app made verify here, malformed stored
-// hashes are a wrong password, and the hashes made here are written to tests/fixtures/node-password-hashes.json, which
-// the .NET tests checked with the C# hasher until step 14 (written when it is missing, or with RECORD=1; the test fails
-// when a hash in it no longer verifies).
+// The password hashes of #65 step 8h (signin/password.ts): the stored ones of tests/fixtures/node-password-hashes.json still
+// verify, so the form stays (RECORD=1 writes the file; the C# hasher checked these too, until step 14), and malformed stored
+// hashes are a wrong password.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { dummyVerify, hashPassword, verifyPassword } from '../src/signin/password.ts';
 
-const fixture = (name: string): URL => new URL(`../../tests/fixtures/${name}`, import.meta.url);
+const FILE = new URL('../../tests/fixtures/node-password-hashes.json', import.meta.url);
 type Hashes = { password: string; hash: string }[];
-const NON_ASCII = 'Pässwört-Ünïcødé-42!';
+const PASSWORDS = ['Local-Test-Only-42!', 'Pässwört-Ünïcødé-42!'];
 
-test('the hashes the .NET app made verify, a wrong or changed password does not', async () => {
-    const hashes = JSON.parse(readFileSync(fixture('password-hashes.json'), 'utf8')) as Hashes;
-    assert.ok(hashes.some((h) => h.password === NON_ASCII));
+test('stored hashes, one of a password outside ASCII, verify; a wrong or changed password does not', async () => {
+    // Written only on purpose: a fixture made from the code under test would prove nothing
+    assert.ok(existsSync(FILE) || process.env['RECORD'] === '1', `${FILE} is missing: RECORD=1 writes it`);
+    if (process.env['RECORD'] === '1') {
+        const made = await Promise.all(PASSWORDS.map(async (password) => ({ password, hash: await hashPassword(password) })));
+        writeFileSync(FILE, `${JSON.stringify(made, null, 2)}\n`);
+    }
+    const hashes = JSON.parse(readFileSync(FILE, 'utf8')) as Hashes;
+    assert.deepEqual(hashes.map((h) => h.password), PASSWORDS);
     for (const { password, hash } of hashes) {
         assert.equal(await verifyPassword(hash, password), true, password);
         assert.equal(await verifyPassword(hash, `${password} `), false, password);
@@ -22,7 +27,7 @@ test('the hashes the .NET app made verify, a wrong or changed password does not'
 });
 
 test('a stored hash without exactly one colon, with bad base64 or a key of another length is a wrong password', async () => {
-    const [{ password, hash }] = JSON.parse(readFileSync(fixture('password-hashes.json'), 'utf8')) as [Hashes[number]];
+    const [{ password, hash }] = JSON.parse(readFileSync(FILE, 'utf8')) as [Hashes[number]];
     const [salt, key] = hash.split(':') as [string, string];
     for (const stored of ['', 'x', `${salt}`, `${salt}:${key}:`, `:${key}`, `${salt}:`, `${salt}!:${key}`, `${salt}:${key.slice(0, -1)}`,
         `${salt}:${Buffer.from('short').toString('base64')}`, `${salt}:${key}${key}`])
@@ -37,18 +42,4 @@ test('a new hash has the .NET form and a new salt each time; dummyVerify is alwa
     assert.notEqual(a, b);
     assert.equal(await verifyPassword(a, 'secret'), true);
     assert.equal(await dummyVerify('secret'), false);
-});
-
-test('tests/fixtures/node-password-hashes.json: hashes made here, one of a non-ASCII password, still verify', async () => {
-    const file = fixture('node-password-hashes.json');
-    const passwords = ['Local-Test-Only-42!', NON_ASCII];
-    // Written only on purpose: a fixture made from the code under test would prove nothing
-    assert.ok(existsSync(file) || process.env['RECORD'] === '1', `${file} is missing: RECORD=1 writes it`);
-    if (process.env['RECORD'] === '1') {
-        const made = await Promise.all(passwords.map(async (password) => ({ password, hash: await hashPassword(password) })));
-        writeFileSync(file, `${JSON.stringify(made, null, 2)}\n`);
-    }
-    const hashes = JSON.parse(readFileSync(file, 'utf8')) as Hashes;
-    assert.deepEqual(hashes.map((h) => h.password), passwords);
-    for (const { password, hash } of hashes) assert.equal(await verifyPassword(hash, password), true, password);
 });

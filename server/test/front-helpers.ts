@@ -46,7 +46,7 @@ export async function serveFront(t: Test, steps: Steps, app: FrontParts['app'], 
     const lines: LogLine[] = [];
     const log: FrontParts['log'] = (level, msg, fields = {}) => void lines.push({ level, msg, ...fields });
     const parts: FrontParts = {
-        info: { version: 'test', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 0, supervised: false },
+        info: { version: 'test', proxy: { enabled: false, redirectToTls: false }, httpPort: 0, supervised: false },
         sessions: null, db: null, texts, log, proxy: { enabled: false, redirectToTls: false, trusted: [] }, commit: '', app, key: KEY, ...own,
     };
     const listeners = await openListeners(createFront(parts, steps), { httpPort: 0, addresses: ['127.0.0.1'] }, log);

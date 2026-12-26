@@ -38,7 +38,7 @@ function loadItemStatus(item: ItemStatus): void {
     const place = item.unit ? '' : placeText(item) + (item.sku ? ' · ' : '');
     scanPart('item-meta').textContent = place + (item.sku || '');
     const edit = document.getElementById('item-edit-link') as HTMLAnchorElement | null;    // for Admin and Manager only
-    if (edit) edit.href = `/Inventory/Edit?id=${item.id}`;
+    if (edit) edit.href = `/Inventory?open=${item.id}`;
     showScanPart('item-edit-link', true);
     void loadScanSafety(item.id);
     updateItemImage(item);

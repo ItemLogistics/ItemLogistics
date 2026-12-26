@@ -53,7 +53,7 @@ await fresh();
 ok(await seen(...PARTS) === 'scanner-idle' && await p.evaluate(() => document.activeElement.id) === 'modal-manual-sku', 'the window opens with the camera off and the cursor in the field', await seen(...PARTS));
 ok(await text('#scanner-idle-label') === 'Click Start to activate camera' && await text('#scanBtn') === 'Start Camera', 'over HTTPS it offers the camera');
 await look('NB-15-WS');
-ok(await text('#item-name') === 'Laptop 15 inch Workstation' && await text('#item-meta') === 'Cabinet C1 · NB-15-WS' && await p.getAttribute('#item-edit-link', 'href') === '/Inventory/Edit?id=' + row('NB-15-WS').Id && !await has('#item-edit-link', 'd-none'), 'the card has name, place, code and the link to edit it');
+ok(await text('#item-name') === 'Laptop 15 inch Workstation' && await text('#item-meta') === 'Cabinet C1 · NB-15-WS' && await p.getAttribute('#item-edit-link', 'href') === '/Inventory?open=' + row('NB-15-WS').Id && !await has('#item-edit-link', 'd-none'), 'the card has name, place, code and the link to edit it');
 ok(await seen(...PARTS, ...CARD) === 'scanner-result,reusable-actions', 'of a reusable item only its own form is shown', await seen(...PARTS, ...CARD));
 ok(await text('#item-stats') === 'Total 3 Available 2 Checked Out 1' && await cls('#item-stats dd >> nth=1') === 'text-success' && await cls('#item-stats dd >> nth=0') === null, 'its numbers', await text('#item-stats'));
 ok(/^Mia Vogt x1 .* Mark Lost Check In$/.test(await text('#checkout-list')) && !await has('#active-checkouts', 'd-none'), 'who has it, with the two buttons', await text('#checkout-list'));
