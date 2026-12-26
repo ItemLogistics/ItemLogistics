@@ -124,7 +124,7 @@ await openAdd({ name: 'Reopened' }); await page.click('#add-more > summary'); aw
 let save = await hold('**/api/inventory/create'); await page.click('#add-save-btn'); await closeAdd(); await openAdd({ name: 'Next' }); ok(!await page.isEnabled('#add-save-btn'), 'the next item waits until the one before is saved');
 await Promise.all([page.waitForEvent('load'), save()]); same(sent, [{ ...PLAIN, name: 'Reopened', sku: '' }, `?itemId=${newest('Reopened')}&name=Acetone`], 'opened again while an item is saved: that one still gets its safety data');
 await openAdd({ name: 'Meanwhile' }); await page.click('#add-more > summary'); await page.fill('#add-sds-name', 'Acetone'); let find; const finding = new Promise(r => { find = r; });
-answer = async r => { await finding; await r.fulfill({ json: { success: true, sheets: [sheet] } }); }; await page.click('#add-sds-lookup-btn'); sent.length = 0; save = await hold('**/api/inventory/create'); await page.click('#add-save-btn');
+answer = async r => { await finding; await r.fulfill({ json: { success: true, sheets: [sheet] } }); }; await page.click('#add-sds-lookup-btn'); await until(() => sent.length > 0); sent.length = 0; save = await hold('**/api/inventory/create'); await page.click('#add-save-btn');
 find(); await until(async () => /Found/.test(await status())); await Promise.all([page.waitForEvent('load'), save()]);
 same(sent, [{ ...PLAIN, name: 'Meanwhile', sku: '' }, `?itemId=${newest('Meanwhile')}&name=Acetone`], 'found only while the item is saved: it gets them too');
 
