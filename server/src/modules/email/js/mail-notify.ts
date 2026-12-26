@@ -3,11 +3,11 @@
 // check again and says what is wrong. "Send summary now" uses the saved settings. Without a mail server it only says so, and
 // draws the form once one is saved above it (mail-settings.js, the event mail-server-changed).
 (function () {
-    var box = document.getElementById('mail-notify');
+    var box = document.getElementById('mail-notify')!;
     if (!box) return;
     var changed = function () { return false; }; // whether the form holds what is not saved yet
 
-    function el(tag, className, text) {
+    function el<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, className?: string, text?: string): HTMLElementTagNameMap[Tag] {
         var e = document.createElement(tag);
         if (className) e.className = className;
         if (text !== undefined) e.textContent = text;
@@ -23,10 +23,10 @@
     }
 
     // role=status is in the page before its text, so a screen reader says it
-    function alertIn(parent) {
+    function alertIn(parent: Element) {
         var status = parent.appendChild(el('div', ''));
         status.setAttribute('role', 'status');
-        return function (kind, message) {
+        return function (kind?: string, message?: string) {
             status.textContent = '';
             if (!message) return;
             var alert = status.appendChild(el('div', 'alert alert-' + kind + ' mt-3 mb-0 text-break'));
@@ -35,14 +35,14 @@
     }
 
     // The answer of a POST as an object; a refusal's sentence is in its "error". 404: the module was switched off since
-    function send(path, body) {
-        var options = { method: 'POST' };
+    function send(path: string, body?: object) {
+        var options: RequestInit = { method: 'POST' };
         if (body) {
             options.headers = { 'Content-Type': 'application/json' };
             options.body = JSON.stringify(body);
         }
         return apiFetch(path, options).then(function (r) {
-            return r.json().catch(function () { return {}; }).then(function (answer) {
+            return (r.json() as Promise<MailNotifyAnswer>).catch(function (): MailNotifyAnswer { return {}; }).then(function (answer) {
                 if (r.ok) return answer;
                 throw answer.error || (r.status === 403 ? t('You do not have permission to do that.')
                     : r.status === 400 || r.status === 404 ? t('This page is out of date. Reload it and try again.') : t('Something went wrong ({0}).', r.status));
@@ -50,13 +50,13 @@
         });
     }
 
-    function group(form, title) {
+    function group(form: Element, title: string) {
         var set = form.appendChild(el('fieldset', ''));
         set.appendChild(el('legend', '', title));
         return set;
     }
 
-    function tick(parent, id, label, on, more) {
+    function tick(parent: Element, id: string, label: string, on: boolean, more?: string) {
         var row = parent.appendChild(el('div', 'form-check' + (more === undefined ? ' form-switch' : '')));
         var input = row.appendChild(el('input', 'form-check-input'));
         input.type = 'checkbox';
@@ -71,7 +71,7 @@
         return input;
     }
 
-    function field(form, id, label, input, hint) {
+    function field(form: Element, id: string, label: string, input: HTMLElement, hint: string) {
         var grid = form.appendChild(el('div', 'il-form')), l = grid.appendChild(el('label', '', label)), row = grid.appendChild(el('div', ''));
         l.htmlFor = input.id = 'mail-notify-' + id;
         row.appendChild(input);
@@ -86,7 +86,7 @@
     }
 
     // How the last mail did, as the form's last line
-    function drawLast(form, last) {
+    function drawLast(form: Element, last: MailSent | null) {
         var old = document.getElementById('mail-notify-last');
         if (old) old.remove();
         if (!last) return;
@@ -94,15 +94,15 @@
             last.error || t('Last email sent {0}.', fmtUtc(last.at, 'datetime')))).id = 'mail-notify-last';
     }
 
-    function draw(saved, message) {
+    function draw(saved: MailNotify, message?: string) {
         if (!saved.ready) return notReady();
         var form = sheet().appendChild(el('form', ''));
         form.id = 'mail-notify-form';
 
         var to = group(form, t('Send to'));
-        var names = { Admin: t('Admin'), Manager: t('Manager'), Viewer: t('Viewer'), Staff: t('Staff') };
-        var roles = saved.roles.map(function (r) {
-            return [r.role, tick(to, 'role-' + r.role, names[r.role], r.on, t('{0} of {1} have an email address', r.withAddress, r.people))];
+        var names: Record<string, string> = { Admin: t('Admin'), Manager: t('Manager'), Viewer: t('Viewer'), Staff: t('Staff') };
+        var roles = saved.roles.map(function (r): [string, HTMLInputElement] {
+            return [r.role, tick(to, 'role-' + r.role, names[r.role]!, r.on, t('{0} of {1} have an email address', r.withAddress, r.people))];
         });
         var recipients = el('input', 'form-control');
         recipients.type = 'text';
@@ -117,14 +117,14 @@
 
         var about = group(form, t('Events'));
         var events = [['checkout', t('Item checked out')], ['checkin', t('Item returned (checked in)')], ['lost', t('Item marked lost')],
-            ['lowstock', t('Low stock alert (after consume)')], ['login', t('User login')]].map(function (e) {
-            return [e[0], tick(about, e[0], e[1], saved.events[e[0]])];
+            ['lowstock', t('Low stock alert (after consume)')], ['login', t('User login')]].map(function (e): [string, HTMLInputElement] {
+            return [e[0]!, tick(about, e[0]!, e[1]!, saved.events[e[0]!]!)];
         });
 
         var summary = el('select', 'form-select');
         [['off', t('Off')], ['daily', t('Daily at 07:00')], ['weekly', t('Mondays at 07:00')]].forEach(function (o) {
             var option = summary.appendChild(el('option', '', o[1]));
-            option.value = o[0];
+            option.value = o[0]!;
         });
         summary.value = saved.summary;
         field(form, 'summary', t('Summary'), summary,
@@ -143,7 +143,7 @@
         drawLast(form, saved.last);
 
         function values() {
-            var v = { roles: roles.filter(function (r) { return r[1].checked; }).map(function (r) { return r[0]; }).join(','),
+            var v: Record<string, string | boolean> = { roles: roles.filter(function (r) { return r[1].checked; }).map(function (r) { return r[0]; }).join(','),
                 recipients: recipients.value, summary: summary.value };
             events.forEach(function (e) { v[e[0]] = e[1].checked; });
             return v;
@@ -179,8 +179,8 @@
         });
     }
 
-    function load(message) {
-        return apiGet('/api/mail/notify').then(function (saved) { draw(saved, message); });
+    function load(message?: string) {
+        return apiGet<MailNotify>('/api/mail/notify').then(function (saved) { draw(saved, message); });
     }
 
     // site.js (apiFetch, apiGet, fillAlert) comes after the page's body
@@ -190,8 +190,8 @@
     // Another mail server, or a test mail that got through: whether mail is set up, and how the last mail did. What is not
     // saved yet stays
     document.addEventListener('mail-server-changed', function () {
-        apiGet('/api/mail/notify').then(function (saved) {
-            if (changed()) drawLast(document.getElementById('mail-notify-form'), saved.last);
+        apiGet<MailNotify>('/api/mail/notify').then(function (saved) {
+            if (changed()) drawLast(document.getElementById('mail-notify-form')!, saved.last);
             else draw(saved);
         }).catch(function () { });
     });

@@ -95,6 +95,10 @@ icon, and the list of the tabs as a select (#199); and the line of a module that
 `t-settings-lists` checks what these scripts send and say when it does not work (#336): the window with the items of a category, a tag
 and a location, a late answer in it, the pages of the lists, the colours, categories and tags added, renamed
 and deleted, the public view and its code, the push test and its token, the restart, and the check for a newer version.
+`t-settings-modules` does the same for Vendors, Public API, Webhooks, the safety data sheets, the valuation and the forecast (#336): each list
+with rows, empty, not loaded and with rows again on the same page, what the requests to add, change, delete, rotate and test carry,
+every refusal, that a window keeps nothing of the vendor before, also when the answer for that one comes late, and that a vendor cannot be saved while
+its values are not in the form.
 `t-update` installs updates from files in Settings > App Info (#103): who sees the form, files that are not taken, a package cut in the
 middle and sent again, a second admin, a request or its answer that gets lost, a second tab, a computer that slept, the server away, and
 every way it can end, in German on a phone too. `t-update.sh` builds the server with a throwaway key and puts it into a folder like

@@ -1,4 +1,4 @@
-// The hand-written part of the module's screen in the settings: the valuation, filled by js/settings-cost.js from
+// The hand-written part of the module's screen in the settings: the valuation, filled by js/settings-cost.ts from
 // /api/cost/valuation.
 import { html, type Html } from '../../pages/html.ts';
 import { listSheet } from '../../pages/sheet.ts';
