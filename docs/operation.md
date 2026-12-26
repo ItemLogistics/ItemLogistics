@@ -46,7 +46,7 @@ Then `sudo systemctl restart itemlogistics`.
 | `ITEMLOGISTICS_PROXY_PORT` | Turns on proxy mode on this port. See below. Also `Proxy__Port`. |
 | `ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS` | `true`: redirect plain HTTP to HTTPS, judged by the proxy's `X-Forwarded-Proto`. Also `Proxy__RedirectToTls`. |
 | `ITEMLOGISTICS_PROXY_ENABLED` | `true`: accept forwarded headers on the normal port 5050. Also `Proxy__Enabled`. |
-| `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES` | Comma-separated addresses that may send `X-Forwarded-*`. Empty means any. Also `Proxy__TrustedProxies`. |
+| `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES` | Comma-separated addresses that may send `X-Forwarded-*`. Empty means any. Only single addresses: with a range such as `10.0.0.0/24` or a name, the app does not start and names the entry in the journal. Also `Proxy__TrustedProxies`. |
 | `ITEMLOGISTICS_NODE_TEXTS`, `ITEMLOGISTICS_NODE_WEBROOT` | Other folders for the translation files and for the scripts and style sheets of the pages. A relative path is from the folder of `server.mjs`. Default: `node/texts` and `wwwroot` of the package. The texts of single modules are part of `server.mjs`; a translation file that holds one of them, too, stops the start. |
 | `ITEMLOGISTICS_LOG_DIR` | Root folder for the log file. Default `/var/log`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/itemlogistics/logs`. |
 | `Https__AcmeDirectory` | The address (https) of another certificate authority that works like Let's Encrypt. Default: Let's Encrypt. |
