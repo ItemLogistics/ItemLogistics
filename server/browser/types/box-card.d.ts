@@ -17,6 +17,13 @@ interface BoxTrail {
     /** Calls draw with the location scanned directly before, or null, once that is known. */
     show(location: LocationFound, draw: (before: LocationFound | null) => void): void;
 }
+/** A label that was scanned */
+interface BoxTrailStep {
+    /** Its code without what can be written in more than one way */
+    key: string;
+    /** What it stands for; null: no location */
+    place: Promise<LocationFound | null>;
+}
 interface BoxLook {
     /** The classes of the button for the only offer, for one below another, and for a row */
     move: string;

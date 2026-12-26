@@ -1,4 +1,4 @@
-// "Scan several" says before what a row will do (wwwroot/js/scan-list-core.js, scan-pieces.js); the server decides when it is
+// "Scan several" says before what a row will do (browser/scan-list-core.ts, scan-pieces.ts); the server decides when it is
 // booked (move.ts, move-unit.ts). Here both answer for the same item with numbered pieces (#10) in many states: what the page
 // lets through is booked with the effect it named, and what it holds back would be refused.
 import assert from 'node:assert/strict';

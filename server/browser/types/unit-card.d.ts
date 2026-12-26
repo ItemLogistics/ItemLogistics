@@ -19,6 +19,8 @@ declare function saidThere(box: Element): 0 | null;
 /** The card of the piece the item was scanned as. */
 declare function unitCard(item: ItemFigures, can: { book: boolean; manage: boolean }, look: UnitCardLook, on: UnitCardHandlers): HTMLElement;
 
+/** What the buttons of the card do */
+type UnitCardAct = 'back' | 'link-back' | 'lost' | 'found' | 'link';
 interface UnitCardLook {
     btn: string;
     /** Of "Mark Lost" */

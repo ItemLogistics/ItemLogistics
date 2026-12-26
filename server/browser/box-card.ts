@@ -5,12 +5,12 @@
 // Which locations were scanned one directly after the other: the last one and the one before it. Every other scan or search
 // ends it, and so does the page. What was found counts, not only what was scanned: a label can come before the answer to the last one.
 window.placeTrail = function () {
-    var before = null, last = null;    // { key, place: Promise of the location, or of null }
-    function key(code) { return code.trim().toUpperCase().replace(/^LOC0*/, ''); }
+    var before: BoxTrailStep | null = null, last: BoxTrailStep | null = null;    // { key, place: Promise of the location, or of null }
+    function key(code: string): string { return code.trim().toUpperCase().replace(/^LOC0*/, ''); }
     return {
         // A label was scanned; find: the promise of what it stands for. The same label again is no other location
         scanned: function (code, find) {
-            var place = find.then(function (found) { return [].concat(found || []).find(function (r) { return r.contents; }) || null; }, function () { return null; });
+            var place = find.then(function (found) { return ([] as FoundChoice[]).concat(found || []).find(function (r) { return r.contents; }) as FoundLocation | undefined || null; }, function () { return null; });
             if (last && last.key === key(code)) last.place = place;
             else { before = last; last = { key: key(code), place: place }; }
         },
@@ -38,13 +38,13 @@ window.placeTrail = function () {
 
 (function () {
     // An element with its text and other elements; a name is only ever text
-    function make(tag, className, children) {
+    function make<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, className: string, children: (Node | string)[]): HTMLElementTagNameMap[Tag] {
         var el = document.createElement(tag);
         el.className = className;
         children.forEach(function (child) { el.appendChild(typeof child === 'string' ? document.createTextNode(child) : child); });
         return el;
     }
-    function button(className, mark, children) {
+    function button(className: string, mark: string, children: (Node | string)[]): HTMLButtonElement {
         var el = make('button', className, children);
         el.type = 'button';
         el.setAttribute(mark, '');
@@ -55,7 +55,7 @@ window.placeTrail = function () {
     // anything: a shelf and then a box on it is how both are looked at. second: there is an offer for an item above it.
     // on.sending(): the button was used. on.boxMoved(message), on.failed(message).
     window.boxOffer = function (location, look, on, second) {
-        var box = on.box, has = function (places) { return (places || []).some(function (place) { return place.id === box.id; }); };
+        var box = on.box, has = function (places: { id: number }[] | undefined) { return (places || []).some(function (place) { return place.id === box!.id; }); };
         if (!box || !location.canMove || box.id === location.id) return null;
         if (has(location.boxes)) return make('div', 'alert alert-info py-2 px-3 mb-3', [t('{0} is already here.', box.name)]);
         if (location.check || has(location.inside)) return null;
@@ -64,8 +64,8 @@ window.placeTrail = function () {
         move.addEventListener('click', function () {
             move.disabled = true;
             on.sending();
-            apiSend('/api/inventory/locations/move', { id: box.id, parentId: location.id })
-                .then(function () { on.boxMoved(t('{0} moved to {1}.', box.name, location.name)); }, function (message) { move.disabled = false; on.failed(message); });
+            apiSend('/api/inventory/locations/move', { id: box!.id, parentId: location.id })
+                .then(function () { on.boxMoved(t('{0} moved to {1}.', box!.name, location.name)); }, function (message) { move.disabled = false; on.failed(message); });
         });
         return make('div', 'alert alert-primary py-2 px-3 mb-3', [
             make('div', 'fw-semibold', [items ? tn(items, 'Move {1} with {0} item to {2}?', 'Move {1} with {0} items to {2}?', box.name, location.name) : t('Move {0} to {1}?', box.name, location.name)]), move]);

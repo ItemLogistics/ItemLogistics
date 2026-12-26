@@ -12,33 +12,33 @@
     var PREFIX = 'it-scan-open-';
     var AGE = DAYS * 864e5;
 
-    function isBooking(kept) { return !!kept && typeof kept.at === 'number' && !!kept.body && typeof kept.body.requestId === 'string' && Array.isArray(kept.rows); }
-    function parse(value) {
-        var kept = null;
-        try { kept = JSON.parse(value); } catch (e) { return []; }
-        return Array.isArray(kept) ? kept : [kept];
+    function isBooking(kept: ScanStored): kept is ScanKept & Partial<ScanNews> { return !!kept && typeof kept.at === 'number' && !!kept.body && typeof kept.body.requestId === 'string' && Array.isArray(kept.rows); }
+    function parse(value: string | null): ScanStored[] {
+        var kept: unknown = null;
+        try { kept = JSON.parse(value!); } catch (e) { return []; }
+        return Array.isArray(kept) ? kept : [kept] as ScanStored[];
     }
-    function load(key) {
+    function load(key: string): ScanKept[] {
         try { return parse(localStorage.getItem(key)).filter(isBooking); } catch (e) { return []; }
     }
     // False if the device does not keep it (private window, full)
-    function store(key, bookings) {
+    function store(key: string, bookings: ScanKept[]): boolean {
         try {
             if (bookings.length) localStorage.setItem(key, JSON.stringify(bookings)); else localStorage.removeItem(key);
             return true;
         } catch (e) { return false; }
     }
-    function keptKeys() {
-        var keys = [];
+    function keptKeys(): string[] {
+        var keys: (string | null)[] = [];
         try { for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) { return []; }
-        return keys.filter(function (key) { return typeof key === 'string' && key.indexOf(PREFIX) === 0; });
+        return keys.filter(function (key): key is string { return typeof key === 'string' && key.indexOf(PREFIX) === 0; });
     }
 
-    var keeping = {
+    var keeping: ScanKeeping = {
         // When the page opens: the oldest booking of the account, to be reopened, how many more wait, and those too old to
         // send again, which are removed. Too old ones of other accounts on this device are removed without being shown.
         open: function (key, now) {
-            var fresh = function (kept) { return now - kept.at < AGE; };
+            var fresh = function (kept: ScanKept) { return now - kept.at < AGE; };
             keptKeys().forEach(function (other) {
                 if (other === key) return;
                 var all = load(other), left = all.filter(fresh);
@@ -64,13 +64,13 @@
         forget: function (key, requestId, news, reason) {
             var all = load(key), left = all.filter(function (b) { return b.body.requestId !== requestId; });
             if (news) {
-                try { localStorage.setItem(key, JSON.stringify(left.concat([{ news: news, requestId: requestId, reason: reason || null }]))); } catch (e) { /* not told */ }
+                try { localStorage.setItem(key, JSON.stringify((left as ScanStored[]).concat([{ news: news, requestId: requestId, reason: reason || null }]))); } catch (e) { /* not told */ }
                 store(key, left);
             } else if (left.length !== all.length) store(key, left);
         },
         // The news about requestId in a new value of the key (from the storage event), or null
         heard: function (value, requestId) {
-            return parse(value).filter(function (n) { return !!n && typeof n.news === 'string' && n.requestId === requestId; })[0] || null;
+            return parse(value).filter(function (n) { return !!n && typeof n.news === 'string' && n.requestId === requestId; })[0] as ScanNews | undefined || null;
         },
         // Signed out: all of the account
         forgetAll: function (key) {
@@ -83,15 +83,15 @@
     // those that stay with a client apart from those that come back. The status has the newest first.
     // A checkout of a piece with a serial number (#10) is left out: only a row about that piece books it (scan-pieces.js). One
     // whose number was removed since is like one without.
-    function older(a, b) { return (Date.parse(a.checkedOutAt) - Date.parse(b.checkedOutAt) || a.id - b.id) < 0; }
-    function groupsOf(item) {
-        var groups = [];
+    function older(a: ScanGroup, b: ScanGroup): boolean { return (Date.parse(a.checkedOutAt!) - Date.parse(b.checkedOutAt!) || a.id - b.id) < 0; }
+    function groupsOf(item: ItemFigures): ScanGroup[] {
+        var groups: ScanGroup[] = [];
         (item.activeCheckouts || []).forEach(function (r) {
             if (r.unit && !r.unit.removed) return;
             var place = r.check ? 'check ' + r.check.id : r.installed ? scanMachines.key(r.installed) + ' ' + r.installed.stays : null;
             var held = place && groups.find(function (g) { return g.place === place; });
             if (held) {
-                held.ids.push(r.id);
+                held.ids!.push(r.id);
                 held.quantity += r.quantity;
                 if (older(r, held)) { held.id = r.id; held.checkedOutAt = r.checkedOutAt; }
             }
@@ -99,21 +99,21 @@
         });
         return groups;
     }
-    function named(groups, id) { return groups.find(function (g) { return g.id === id || !!g.ids && g.ids.indexOf(id) >= 0; }) || null; }
+    function named(groups: ScanGroup[], id: number | null | undefined): ScanGroup | null { return groups.find(function (g) { return g.id === id || !!g.ids && g.ids.indexOf(id!) >= 0; }) || null; }
 
     // Several checkouts to choose from, and none chosen yet
-    function whose(m) {
-        m.problem = m.ask.some(function (g) { return g.check || g.installed || !g.id; }) ? t('Which pieces are meant?') : t('Several people have it. Whose is it?');
+    function whose(m: ScanMeaning): ScanMeaning {
+        m.problem = m.ask!.some(function (g) { return g.check || g.installed || !g.id; }) ? t('Which pieces are meant?') : t('Several people have it. Whose is it?');
         m.question = true;
         return m;
     }
 
     // How many are on the shelf without a serial number
-    function free(item) { return item.serials ? item.serials.withoutNumber : item.availableQuantity; }
+    function free(item: ItemStatus): number { return item.serials ? item.serials.withoutNumber : item.availableQuantity; }
 
     // From the shelf: no more than there are, and of an item with numbered pieces (#10) no more than have no number. Then the
     // others wait for the scan of their serial number (serial), which is no error.
-    function fromShelf(m, row) {
+    function fromShelf(m: ScanMeaning, row: ScanRow): ScanMeaning {
         var item = row.item, without = free(item);
         if (row.quantity > item.availableQuantity) m.problem = t('Only {0} available. Cannot check out {1}.', item.availableQuantity, row.quantity);
         else if (row.quantity > without) {
@@ -124,27 +124,27 @@
         return m;
     }
 
-    function tooMany(row, record) {
+    function tooMany(row: ScanRow, record: ScanGroup | CheckoutRecord): string | null {
         if (row.quantity <= record.quantity) return null;
         return record.check ? t('Only {0} in check at {1}.', record.quantity, record.check.name || '-')
             : record.installed ? t('Only {0} installed in {1}.', record.quantity, record.installed.machine) : t('{0} has only {1} of them.', record.checkedOutBy, record.quantity);
     }
 
     // Onto a check place: from the person who has it, out of a machine, from the shelf (id 0) or from another check place
-    function intoCheck(row, place) {
+    function intoCheck(row: ScanRow, place: NonNullable<ScanTarget['place']>): ScanMeaning {
         var item = row.item;
         if (item.itemType !== 1) return { kind: 'refused', problem: t('{0} is a consumable. Only reusable items can go into check.', item.name) };
         var all = groupsOf(item), others = all.filter(function (g) { return !g.check || g.check.id !== place.id; });
-        var shelf = free(item) > 0 ? { id: 0, checkedOutBy: t('From the shelf into check'), quantity: free(item), checkedOutAt: null, jobNumber: null } : null;
+        var shelf: ScanGroup | null = free(item) > 0 ? { id: 0, checkedOutBy: t('From the shelf into check'), quantity: free(item), checkedOutAt: null, jobNumber: null } : null;
         var ask = shelf ? others.concat([shelf]) : others;
         if (!ask.length && !all.length && item.availableQuantity > 0) return fromShelf({ kind: 'check', record: null, ask: null }, row);
         var record = named(ask, row.recordId), back = others.filter(comes);
         // Not chosen: the only one, or the only person or machine, whose pieces come back also when others are on the shelf
-        if (!record) record = back.length ? (back.length === 1 && !(shelf && back[0].check) ? back[0] : null) : shelf;
+        if (!record) record = back.length ? (back.length === 1 && !(shelf && back[0]!.check) ? back[0]! : null) : shelf;
         // What stays with a client is a choice, but no reason to ask what else is meant
         if (!record && !back.length && (all.length > others.length || !ask.length)) return { kind: 'refused', ask: scanPieces.offered(ask),
             problem: all.length ? t('{0} is already in check at {1}.', item.name, place.name) : t('Only {0} available. Cannot check out {1}.', 0, row.quantity) };
-        var m = { kind: 'check', record: record, ask: scanPieces.offered(ask) };
+        var m: ScanMeaning = { kind: 'check', record: record, ask: scanPieces.offered(ask) };
         if (!record) return whose(m);
         m.text = !record.id ? record.checkedOutBy : record.check ? t('Put into check')
             : record.installed ? t('Take out of {0}, then into check', record.installed.machine) : t('Return from {0}, then into check', record.checkedOutBy);
@@ -155,13 +155,13 @@
     }
 
     // Its pieces come back without being chosen: not those that stay with a client in a machine, which are out for years
-    function comes(group) { return !scanPieces.stays(group); }
+    function comes(group: ScanGroup): boolean { return !scanPieces.stays(group); }
 
     // Where the list goes: { place: { id, name, check } }, { person: name, clientId }, { machine } (scan-machines.js), or null for back
     // to the usual place.
     // What a row will do there. text: what it means; problem: why it cannot be booked yet; question: the problem is a question
     // to answer, not an error; ask: the checkouts to choose from; serial: serial numbers have to be scanned first (#10).
-    function meaning(row, target) {
+    function meaning(row: ScanRow, target: ScanTarget | null): ScanMeaning {
         var item = row.item, place = target && target.place, person = target && target.person;
         if (target && target.machine) return scanMachines.meaning(row, target.machine);
         if (item.itemType === 2) return { kind: 'refused', problem: t('{0} is a kit. Open the kit to check it out or return it.', item.name) };
@@ -176,19 +176,19 @@
 
         // What is out comes back, also onto a shelf. With an installed part the row can also mean what is on the shelf (id 0).
         var open = item.itemType === 1 ? groupsOf(item) : [], back = open.filter(comes);
-        var rest = place && item.installed && item.availableQuantity > 0
+        var rest: ScanGroup | null = place && item.installed && item.availableQuantity > 0
             ? { id: 0, checkedOutBy: t('The pieces on the shelf'), quantity: item.availableQuantity, checkedOutAt: null, jobNumber: null } : null;
-        var ask = rest ? open.concat([rest]) : open;
-        var record = named(ask, row.recordId) || (back.length === 1 ? back[0] : !back.length && open.length && free(item) > 0 ? rest : null);
+        var ask: ScanGroup[] | null = rest ? open.concat([rest]) : open;
+        var record = named(ask, row.recordId) || (back.length === 1 ? back[0]! : !back.length && open.length && free(item) > 0 ? rest : null);
         if (record ? record !== rest : back.length || open.length && free(item) < 1) {
-            var m = { kind: 'return', record: record, ask: scanPieces.offered(ask) };
+            var m: ScanMeaning = { kind: 'return', record: record, ask: scanPieces.offered(ask) };
             if (!record) return whose(m);
             if (tooMany(row, record)) m.problem = tooMany(row, record);
             if (record.check) {
                 // Released: the usual place stays, unless there is none or all pieces move
                 var other = place && item.location !== place.name;
                 m.canMoveAll = !!(other && item.location);
-                m.text = other && (row.moveAll || !item.location) ? t('Check finished. Usual place becomes {0}', place.name)
+                m.text = other && (row.moveAll || !item.location) ? t('Check finished. Usual place becomes {0}', place!.name)
                     : item.location ? t('Check finished. Usual place stays {0}', item.location) : t('OK, back to stock');
                 return m;
             }
@@ -220,19 +220,19 @@
 
     // Whether 0, from the shelf, is an answer to whose pieces a row means: of one piece, into check, into a machine, and onto a shelf
     // beside an installed part
-    function takesShelf(row, target) {
+    function takesShelf(row: ScanRow, target: ScanTarget | null): boolean {
         return !!row.item.unit || !!target && !!(target.machine || target.place && (target.place.check || row.item.installed));
     }
 
     // A move counts once, it takes all pieces. What is already there does not move, nor what is in the list by serial number.
-    function count(rows, target) {
+    function count(rows: ScanRow[], target: ScanTarget | null): number {
         return rows.reduce(function (sum, row) {
             var m = meaning(row, target);
             return sum + (m.kind !== 'move' ? row.quantity : m.here || !row.quantity ? 0 : 1);
         }, 0);
     }
 
-    function buttonText(rows, target) {
+    function buttonText(rows: ScanRow[], target: ScanTarget | null): string {
         var n = count(rows, target);
         if (!rows.length) return t('Scan the first item');
         if (rows.some(function (row) { return meaning(row, target).serial; })) return t('Scan the serial number');
@@ -243,7 +243,7 @@
         return t('Return {0}', n);
     }
 
-    function doneText(n, target) {
+    function doneText(n: number, target: ScanTarget | null): string {
         if (target && target.machine) return scanMachines.doneText(n, target.machine);
         if (target && target.place && target.place.check) return tn(n, '{0} item is in check at {1}.', '{0} items are in check at {1}.', target.place.name);
         if (target && target.place) return tn(n, '{0} item put on {1}.', '{0} items put on {1}.', target.place.name);
@@ -254,12 +254,12 @@
     // What is sent: the rows as the server books them. check: whether the page took the place for a check place; the server
     // refuses the list when that is no longer so. unsaid: from the shelf without having been chosen. Only a row about a piece with a serial number has unitId, and only a list into
     // a machine names one.
-    function request(requestId, rows, target, jobNumber) {
+    function request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null): ScanRequest {
         return Object.assign({
             requestId: requestId,
             rows: rows.map(function (row) {
                 var m = meaning(row, target);
-                var sent = { itemId: row.item.id, quantity: m.kind === 'move' ? 1 : row.quantity, recordId: m.record && !m.unsaid ? m.record.id : null, moveAll: !!row.moveAll };
+                var sent: ScanRequest['rows'][number] = { itemId: row.item.id, quantity: m.kind === 'move' ? 1 : row.quantity, recordId: m.record && !m.unsaid ? m.record.id : null, moveAll: !!row.moveAll };
                 if (row.item.unit) sent.unitId = row.item.unit.id;
                 return sent;
             }),
@@ -273,10 +273,10 @@
 
     // What the Terminal says when it opens (keeping.open): the bookings too old to send again, which were removed, and
     // how many more wait. { text, warning }, or null.
-    function openText(open) {
-        var said = [];
+    function openText(open: Pick<ScanOpen, 'more' | 'old'>): ScanOpenText | null {
+        var said: string[] = [];
         if (open.old.length) {
-            var names = [].concat.apply([], open.old.map(function (kept) { return kept.rows.map(function (row) { return row.item && row.item.name; }); })).filter(Boolean);
+            var names = ([] as string[]).concat.apply([], open.old.map(function (kept) { return kept.rows.map(function (row) { return row.item && row.item.name; }); })).filter(Boolean);
             said.push(tn(open.old.length, 'An open booking older than {1} days was removed from this device: {2}. Check whether it was saved.',
                 '{0} open bookings older than {1} days were removed from this device: {2}. Check whether they were saved.',
                 DAYS, names.slice(0, 5).join(', ') + (names.length > 5 ? ', …' : '')));
@@ -287,16 +287,17 @@
     }
 
     // An element with its attributes and children. Text is set as text, so names cannot become markup.
-    function h(tag, attributes) {
+    function h<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, attributes?: ElementAttributes | null, ...children: ElementChild[]): HTMLElementTagNameMap[Tag];
+    function h(tag: string, attributes?: ElementAttributes | null): HTMLElement {
         var node = document.createElement(tag);
         Object.keys(attributes || {}).forEach(function (name) {
-            var value = attributes[name];
+            var value = attributes![name];
             if (value === null || value === undefined || value === false) return;
-            if (name === 'class') node.className = value;
-            else node.setAttribute(name, value === true ? '' : value);
+            if (name === 'class') node.className = value as string;
+            else node.setAttribute(name, value === true ? '' : value as string);
         });
         for (var i = 2; i < arguments.length; i++) {
-            var child = arguments[i];
+            var child = arguments[i] as ElementChild;
             if (child === null || child === undefined || child === '') continue;
             node.appendChild(typeof child === 'string' || typeof child === 'number' ? document.createTextNode(String(child)) : child);
         }
@@ -304,20 +305,20 @@
     }
 
     // The buttons to choose which checkout is meant. look: as for scanList. A piece with a serial number is one of them (label).
-    function choices(m, look) {
-        return h.apply(null, ['div', { class: 'd-grid gap-1 my-1' }].concat(m.ask.map(function (r) {
+    function choices(m: ScanMeaning, look: Pick<ScanLook, 'btn' | 'chosen'>): HTMLElement {
+        return h.apply(null, (['div', { class: 'd-grid gap-1 my-1' }] as unknown[]).concat(m.ask!.map(function (r) {
             var chosen = m.record === r;
             return h('button', { type: 'button', class: (chosen ? look.chosen || look.btn + ' active' : look.btn) + ' text-start text-wrap', 'data-act': 'whose', 'data-record': r.id, 'aria-pressed': String(chosen) },
                 chosen ? h('i', { class: 'bi bi-check-circle-fill me-2' }) : null,
                 h('span', { class: 'fw-semibold' }, r.label || r.checkedOutBy), r.label ? null : h('span', { class: 'ms-1' }, '×' + r.quantity),
                 h('span', { class: 'small ms-2' + (chosen ? '' : ' text-muted') }, (r.checkedOutAt ? fmtUtc(r.checkedOutAt, 'date') : '') + (r.jobNumber ? ' · ' + r.jobNumber : '')));
-        })));
+        })) as ['div', ElementAttributes, ...HTMLElement[]]);
     }
 
     // The quantity typed into a row: at least 1, at most what the server can read (an unreadable one is an empty 400)
-    function quantity(value) { return Math.min(Math.max(1, parseInt(value, 10) || 1), 999999999); }
+    function quantity(value: string | number): number { return Math.min(Math.max(1, parseInt(value as string, 10) || 1), 999999999); }
     // Set by hand: the row has that many now, so what was taken off it for the pieces in the list (row.less) is not given back
-    function setQuantity(row, value) {
+    function setQuantity(row: ScanRow, value: string | number): void {
         var n = quantity(value);
         if (n !== row.quantity) { row.quantity = n; row.less = 0; }
     }
@@ -327,37 +328,37 @@
     // field loses the cursor, as when it is left. A scan being typed into it is not part of it, nor a key that came
     // less than 50 ms before, the first of a code (scan-keys.js). Marked, so that the change the browser may report then
     // is not taken again.
-    function settle(rowsBox, drawn, locked) {
-        var field = document.activeElement;
+    function settle(rowsBox: Element, drawn: ScanRow[], locked: boolean): void {
+        var field = document.activeElement as HTMLInputElement | null;
         if (!field || !field.matches || !field.matches('[data-qty]') || !rowsBox.contains(field)) return;
-        var row = drawn[+field.closest('[data-i]').dataset.i];
+        var row = drawn[+field.closest<HTMLElement>('[data-i]')!.dataset.i!];
         var before = field.hasAttribute('data-scan-before') ? field.getAttribute('data-scan-before')
-            : window.scanKeys ? scanKeys.before(field, performance.now()) : null;
+            : (window.scanKeys as ScanKeys | undefined) ? scanKeys.before(field, performance.now()) : null;
         var typed = before !== null ? before : field.value;
         if (row && !locked) setQuantity(row, typed);
         field.setAttribute('data-settled', '');
         field.blur();
     }
 
-    function icon(name) { return h('i', { class: 'bi ' + name }); }
+    function icon(name: string): HTMLElement { return h('i', { class: 'bi ' + name }); }
 
     // Not a row that is in the list by serial number altogether: one line says so
-    function isCounted(row) { return row.quantity > 0; }
+    function isCounted(row: ScanRow): boolean { return row.quantity > 0; }
     // One row, as it is drawn: what it is about, what it will do, and its buttons. locked: the list cannot be changed now
-    function rowNode(row, i, target, look, locked) {
+    function rowNode(row: ScanRow, i: number, target: ScanTarget | null, look: ScanLook, locked: boolean): HTMLElement {
         if (!isCounted(row)) return h('div', { class: 'text-muted small mb-2', 'data-i': i, 'data-less': true }, row.item.name + ': ' + scanPieces.lessText(row));
         var item = row.item, m = meaning(row, target), problem = row.error || m.problem, failed = !!row.error || !!m.problem && !m.question;
         var maintenance = maintenanceWarning(item);
         var whose = m.ask ? choices(m, look) : null, less = scanPieces.lessText(row);
         var moveAll = m.canMoveAll ? h('button', { type: 'button', class: look.btn + ' w-100 my-1', 'data-act': 'moveall' },
-            row.moveAll ? t('Keep usual place {0}', item.location) : t('Move all pieces to {0} instead', target.place.name)) : null;
+            row.moveAll ? t('Keep usual place {0}', item.location) : t('Move all pieces to {0} instead', target!.place!.name)) : null;
         var quantity = m.kind === 'move' || m.kind === 'refused' || item.unit ? null : h('div', { class: 'd-flex align-items-center gap-2 mt-1' },
             h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'minus', 'aria-label': '−' }, '−'),
             h('input', { type: 'number', min: '1', class: look.input + ' text-center', style: 'max-width:7rem', value: String(row.quantity), 'data-qty': true, readonly: locked, 'aria-label': t('Quantity') }),
             h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'plus', 'aria-label': '+' }, '+'));
         // A piece can be the machine that is filled instead (#11, modules/machines/js/install.js)
-        var into = !locked && !(target && target.machine) && window.partsInto && partsInto.fits(item)
-            ? h('button', { type: 'button', class: look.btn + ' w-100 mt-1', 'data-act': 'into' }, icon('bi-pc-display me-1'), partsInto.text()) : null;
+        var into = !locked && !(target && target.machine) && window.partsInto && partsInto!.fits(item)
+            ? h('button', { type: 'button', class: look.btn + ' w-100 mt-1', 'data-act': 'into' }, icon('bi-pc-display me-1'), partsInto!.text()) : null;
         var colour = failed ? ' border-danger bg-danger-subtle' : problem ? ' border-warning bg-warning-subtle' : '';
         return h('div', { class: 'border rounded-3 p-2 mb-2' + colour, 'data-i': i },
             h('div', { class: 'd-flex align-items-start gap-2' },
@@ -372,7 +373,7 @@
     }
 
     // A row scanned once more, shown for a moment
-    function flash(node) {
+    function flash(node: HTMLElement): void {
         node.setAttribute('data-again', '');
         node.style.boxShadow = '0 0 0 .3rem rgba(var(--bs-primary-rgb), .45)';
         setTimeout(function () { node.style.boxShadow = ''; node.removeAttribute('data-again'); }, 1500);
