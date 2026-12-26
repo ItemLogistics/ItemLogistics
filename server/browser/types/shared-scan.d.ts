@@ -138,7 +138,7 @@ interface ScanKeeping {
 }
 
 type ElementAttributes = Record<string, string | number | boolean | null | undefined>;
-type ElementChild = Node | string | number | false | null | undefined;
+type ElementChild = Node | string | number | null | undefined;
 
 /** The classes of the parts of the list. */
 interface ScanLook {

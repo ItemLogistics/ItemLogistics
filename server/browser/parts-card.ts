@@ -7,14 +7,14 @@
 
     // The one text for where a part is, the same as whereText in server/src/stock/where-text.ts
     window.whereText = function (record) {
-        var at = record.installed, machine = [at.machine].concat(at.in).reduceRight(function (outer, inner) { return t('{0}, in {1}', inner, outer); });
+        var at = record.installed!, machine = [at.machine].concat(at.in).reduceRight(function (outer, inner) { return t('{0}, in {1}', inner, outer); });
         return record.isLost ? t('Last installed in {0}', machine) : expected(at, placeOf(at, machine));
     };
     // Behind the machine of a part that the client gives back (comesBack in server/src/stock/machines.ts)
-    function expected(at, text) { return at.comesBack ? text + ' · ' + t('Expected back') : text; }
+    function expected(at: Pick<InstalledIn, 'comesBack'>, text: string): string { return at.comesBack ? text + ' · ' + t('Expected back') : text; }
     // The machine in a list to choose from. Of one with a client what stays there and what comes back are told apart
     window.machineChoice = function (at) { return expected(at, at.machine); };
-    function placeOf(at, machine) {
+    function placeOf(at: InstalledIn, machine: string): string {
         var place = placeText(at);
         if (at.state === 'lost') return t('Installed in {0} (lost)', machine);
         if (at.state === 'maintenance') return t('Installed in {0}, in maintenance', machine);
@@ -33,7 +33,7 @@
         return records.filter(function (r) { return !r.installed; }).concat(records.filter(function (r) { return r.installed; }));
     };
     window.installedRecord = function (item, id) {
-        return [].concat(item.unit && item.unit.record || [], item.activeCheckouts || []).find(function (r) { return r.id === id && r.installed; });
+        return ([] as CheckoutRecord[]).concat(item!.unit && item!.unit.record || [], item!.activeCheckouts || []).find(function (r) { return r.id === id && r.installed; });
     };
     // A client's machine in a list to choose from, beside its name
     window.machineSays = function (machine) {
@@ -43,12 +43,12 @@
     // What is in a machine, at any depth. A row can stand for several records, so it books nothing and opens the part.
     // on: { row: the classes of its button, open(id, unit) }
     window.insideList = function (parts, on) {
-        var all = [], box = document.createElement('div');
-        function list(some) {
+        var all: MachinePart[] = [], box = document.createElement('div');
+        function list(some: MachinePart[]): string {
             return '<ul>' + some.map(function (part) {
                 var at = all.push(part) - 1;
                 return '<li' + (at < FIRST ? '' : ' class="d-none"') + '><button type="button" class="' + on.row + '" data-part="' + at + '"><span class="fw-semibold">' + escHtml(part.name) + '</span>' +
-                    (part.unitId ? '<span>' + escHtml(serialText({ unit: part })) + '</span>' : '') + (part.quantity > 1 ? '<span>×' + part.quantity + '</span>' : '') +
+                    (part.unitId ? '<span>' + escHtml(serialText({ unit: part as { serialNumber: string } })) + '</span>' : '') + (part.quantity > 1 ? '<span>×' + part.quantity + '</span>' : '') +
                     (part.lost ? '<span class="il-st il-st-bad"><i class="bi bi-x-circle" aria-hidden="true"></i>' + t('Lost') + '</span>' : '') +
                     (part.comesBack ? '<span class="il-st il-st-info"><i class="bi bi-arrow-return-left" aria-hidden="true"></i>' + t('Expected back') + '</span>' : '') + '</button>' +
                     (part.inside ? list(part.inside) : '') + '</li>';
@@ -58,12 +58,12 @@
         box.innerHTML = list(parts);
         if (all.length > FIRST) box.innerHTML += '<button type="button" class="btn btn-link px-0" data-all>' + t('Show all {0}', all.length) + '</button>';
         box.addEventListener('click', function (e) {
-            var row = e.target.closest('[data-part]'), more = e.target.closest('[data-all]');
-            if (row) { var part = all[+row.dataset.part]; on.open(part.itemId, part.unitId ? { id: part.unitId, serialNumber: part.serialNumber } : undefined); }
+            var row = (e.target as Element).closest<HTMLElement>('[data-part]'), more = (e.target as Element).closest('[data-all]');
+            if (row) { var part = all[+row.dataset.part!]!; on.open(part.itemId, part.unitId ? { id: part.unitId, serialNumber: part.serialNumber } : undefined); }
             if (!more) return;
             box.querySelectorAll('li.d-none').forEach(function (hidden) { hidden.classList.remove('d-none'); });
             more.remove();
-            box.querySelector('[data-part="' + FIRST + '"]').focus();
+            box.querySelector<HTMLElement>('[data-part="' + FIRST + '"]')!.focus();
         });
         return box;
     };
@@ -74,25 +74,25 @@
         box.innerHTML = '<div class="' + look.title + '"><i class="bi bi-pc-display text-primary me-2" aria-hidden="true"></i>' + escHtml(machine.name) + '</div>' +
             '<div class="text-muted" data-machine="' + machine.id + '">' + t("Client's machine") + ' · ' + escHtml(serialText({ unit: { serialNumber: machine.number } })) + '</div>' +
             (machine.client ? '<a class="' + look.row + ' mt-2" href="/Clients?open=' + machine.client.id + '"><i class="bi bi-person me-1" aria-hidden="true"></i>' + escHtml(machine.client.name) + '</a>' : '') +
-            '<h4 class="fs-6 mt-3 mb-2">' + t('Installed parts') + '</h4>' + (machine.inside.length ? '' : '<div class="text-muted">' + tn(0, '{0} part', '{0} parts') + '</div>');
-        if (machine.inside.length) box.append(insideList(machine.inside, { row: look.row, open: on.open }));
-        var into = window.partsInto && partsInto.button(look.row + ' mt-3', function () { partsInto.start(partsInto.target({ machine: machine })); });
+            '<h4 class="fs-6 mt-3 mb-2">' + t('Installed parts') + '</h4>' + (machine.inside!.length ? '' : '<div class="text-muted">' + tn(0, '{0} part', '{0} parts') + '</div>');
+        if (machine.inside!.length) box.append(insideList(machine.inside!, { row: look.row, open: on.open }));
+        var into = window.partsInto && partsInto!.button(look.row + ' mt-3', function () { partsInto!.start(partsInto!.target({ machine: machine })); });
         if (into) box.append(into);
     };
 
     // One whose number was removed since is like one without, as openGroups in server/src/stock/check.ts
-    function numbered(record) { return !!record.unit && !record.unit.removed; }
+    function numbered(record: CheckoutRecord): boolean { return !!record.unit && !record.unit.removed; }
 
     // The list that takes pieces of one record out, onto a shelf or to where they were (POST /api/scan/move)
-    function listOf(requestId, record, quantity, location) {
-        var row = { itemId: record.inventoryItemId, quantity: quantity, recordId: record.id, moveAll: false };
-        if (numbered(record)) row.unitId = record.unit.id;
+    function listOf(requestId: string, record: CheckoutRecord, quantity: number, location: LocationFound | null): ScanRequest {
+        var row: ScanRequest['rows'][number] = { itemId: record.inventoryItemId, quantity: quantity, recordId: record.id, moveAll: false };
+        if (numbered(record)) row.unitId = record.unit!.id;
         return { requestId: requestId, rows: [row], locationId: location ? location.id : null, check: location ? false : null, to: null, clientId: null, jobNumber: null };
     }
     // How many of these come out: the field, and the list for what is in it. Its id stays until the quantity changes, so that a
     // second press after a lost answer books once
-    function howMany(record, most, location, id) {
-        var field = document.createElement('input'), requestId = scanListCore.newId(), last = 1;
+    function howMany(record: CheckoutRecord, most: number, location: LocationFound | null, id?: string): { field: HTMLInputElement; body(): ScanRequest } {
+        var field = document.createElement('input'), requestId = scanListCore!.newId(), last = 1;
         field.type = 'number';
         if (id) field.id = id;
         field.min = '1';
@@ -102,15 +102,15 @@
         field.setAttribute('aria-label', t('Quantity'));
         field.setAttribute('data-take-qty', '');
         function read() {
-            var now = Math.min(scanListCore.quantity(field.value), most);
+            var now = Math.min(scanListCore!.quantity(field.value), most);
             field.value = String(now);
-            if (now !== last) requestId = scanListCore.newId();
+            if (now !== last) requestId = scanListCore!.newId();
             return last = now;
         }
         field.addEventListener('change', read);
         return { field: field, body: function () { var quantity = read(); return listOf(requestId, record, quantity, location); } };
     }
-    function button(className, mark, text) {
+    function button(className: string, mark: string, text: string): HTMLButtonElement {
         var el = document.createElement('button');
         el.type = 'button';
         el.className = className;
@@ -124,7 +124,7 @@
     // promise that ends in any case }
     window.takeOut = function (record, on) {
         if (record.quantity === 1) return on.book('/api/inventory/checkin', { recordId: record.id, notes: on.notes || null });
-        var open = on.at.querySelector('[data-take-qty]');
+        var open = on.at.querySelector<HTMLElement>('[data-take-qty]');
         if (open) { open.focus(); return Promise.resolve(); }
         var ask = howMany(record, record.quantity, null, 'take-qty-' + record.id), box = document.createElement('div'), label = document.createElement('label');
         var go = button(on.look.go, 'data-take', t('Take Out')), no = button(on.look.btn, 'data-take-no', t('Cancel'));
@@ -144,10 +144,10 @@
 
     // The installed pieces of an item by machine; a lost one is not there any more, though its record still names the machine. Those that stay with a client and those that come back are not one group, and a piece
     // with a serial number is alone: { record: the oldest, quantity }
-    function groupsOf(item) {
-        var groups = [], records = !item.unit ? item.activeCheckouts || [] : item.unit.state === 'installed' ? [item.unit.record] : [];
+    function groupsOf(item: ItemStatus): PartsGroup[] {
+        var groups: PartsGroup[] = [], records = !item.unit ? item.activeCheckouts || [] : item.unit.state === 'installed' ? [item.unit.record!] : [];
         records.filter(function (r) { return r.installed; }).sort(function (a, b) { return Date.parse(a.checkedOutAt) - Date.parse(b.checkedOutAt) || a.id - b.id; }).forEach(function (r) {
-            var at = r.installed, key = numbered(r) ? 'r' + r.id : [at.unitId || '', at.clientMachineId || '', at.stays].join();
+            var at = r.installed!, key = numbered(r) ? 'r' + r.id : [at.unitId || '', at.clientMachineId || '', at.stays].join();
             var same = groups.find(function (g) { return g.key === key; });
             if (same) same.quantity += r.quantity; else groups.push({ key: key, record: r, quantity: r.quantity });
         });
@@ -160,16 +160,16 @@
         if (!groups.length) return null;
         box.className = 'alert alert-primary py-2 px-3 mb-3';
         box.setAttribute('data-parts-offer', '');
-        box.innerHTML = '<div class="fw-semibold">' + escHtml(scanPieces.title(item)) + '</div>';
+        box.innerHTML = '<div class="fw-semibold">' + escHtml(scanPieces!.title(item)) + '</div>';
         groups.slice(0, GROUPS).forEach(function (group) {
             var record = group.record, ask = howMany(record, group.quantity, location), row = document.createElement('div');
-            var go = button(look.second, 'data-take', t('Take out of {0}', machineChoice(record.installed)) + (numbered(record) && !item.unit ? ' (' + serialText(record) + ')' : ''));
+            var go = button(look.second, 'data-take', t('Take out of {0}', machineChoice(record.installed!)) + (numbered(record) && !item.unit ? ' (' + serialText(record) + ')' : ''));
             row.className = 'il-take mt-2';
             if (group.quantity > 1) row.append(ask.field);
             row.append(go);
             box.append(row);
             go.addEventListener('click', function () {
-                var all = box.querySelectorAll('button, input'), body = ask.body();
+                var all = box.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input'), body = ask.body();
                 all.forEach(function (el) { el.disabled = true; });
                 apiSend('/api/scan/move', body).then(function () { on.moved(t('Taken out.')); }, function (message) {
                     all.forEach(function (el) { el.disabled = false; });

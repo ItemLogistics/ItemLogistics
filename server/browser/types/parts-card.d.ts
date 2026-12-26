@@ -19,6 +19,13 @@ declare function takeOut(record: CheckoutRecord, on: PartsTaking): Promise<unkno
 /** The offer to take the parts of an item out onto this shelf; null: none is in a machine. */
 declare function partsOffer(location: LocationFound, item: ItemStatus, look: LocationLook, on: LocationHandlers): HTMLElement | null;
 
+/** Installed pieces that come out together */
+interface PartsGroup {
+    key: string;
+    /** The oldest of them */
+    record: CheckoutRecord;
+    quantity: number;
+}
 interface PartsTaking {
     /** Where the question goes */
     at: Element;

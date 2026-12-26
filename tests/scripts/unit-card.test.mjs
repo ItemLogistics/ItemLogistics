@@ -64,6 +64,7 @@ test('a free piece: its number and its place, nothing to press', () => {
     for (const can of [viewer, staff, manager]) {
         const c = card(piece({ location: 'Shelf <B>' }), can);
         assert.deepEqual([c.says, c.acts], ['S/N FXC On the shelf Shelf &lt;B&gt;', []]);
+        assert.equal(String(c.box.attributes['data-unit']), '1', 'the card names its piece');
     }
     assert.equal(card(piece({ location: null }), staff).says, 'S/N FXC On the shelf no location yet');
     const none = piece({}, { availableQuantity: 0, serials: { active: 3, withoutNumber: 0, outWithout: 2 } });

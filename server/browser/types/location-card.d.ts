@@ -22,7 +22,10 @@ interface LocationHandlers extends BoxHandlers {
     moved(message?: string): void;
     scans: ScanSeveral | null;
 }
-
-// top level: goes when the script is TypeScript
-/** Puts the item and the location into "Scan several", where the pieces that are meant can be chosen. */
-declare function chooseInList(location: LocationFound, item: ItemStatus, on: LocationHandlers): void;
+/** A piece that is only here with its own shelf */
+interface LocationPiece {
+    /** Of its item */
+    id: number;
+    name: string;
+    unit: UnitName & { installed?: InstalledIn };
+}

@@ -6,7 +6,7 @@ import { efDate, get, int, run } from '../db/sqlite.ts';
 import { toJson } from '../lib/dotnet-json.ts';
 import type { StockChange } from './change.ts';
 
-/** How long a list is known by its id; the page sends it again for as long (DAYS in wwwroot/js/scan-list-core.js). */
+/** How long a list is known by its id; the page sends it again for as long (DAYS in browser/scan-list-core.ts). */
 export const KEEP_MS = 30 * 86_400_000;
 
 /** A kit whose parts all came back through the list. Only its own check-in counts the unused consumables. */

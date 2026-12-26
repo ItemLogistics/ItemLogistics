@@ -1,5 +1,5 @@
-// "Scan several" with machines (#11): the page says before what a row will do (wwwroot/js/scan-list-core.js, scan-pieces.js,
-// scan-machines.js), the server decides when it is booked (move.ts, move-install.ts, move-unit.ts, check.ts). Both are held against one table,
+// "Scan several" with machines (#11): the page says before what a row will do (browser/scan-list-core.ts, scan-pieces.ts,
+// scan-machines.ts), the server decides when it is booked (move.ts, move-install.ts, move-unit.ts, check.ts). Both are held against one table,
 // which the test of the scripts reads as well (tests/scripts/scan-machines.test.mjs), and then against each other in many states.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
