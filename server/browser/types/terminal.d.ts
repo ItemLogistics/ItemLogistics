@@ -22,37 +22,11 @@ declare function termStartScan(ignored?: string): void;
 declare function termStopScan(): void;
 declare function termToggleTheme(): void;
 
-// top level: goes when the script is TypeScript
-/** The element with this id */
-declare function $(id: string): HTMLElement | null;
-/** Any value as text for HTML */
-declare var esc: (value: unknown) => string;
-/** type: danger unless it says something else */
-declare function showAlert(message: unknown, type?: string): void;
-declare function hideAllCards(): void;
-/** Reads the item on the card again, if this lookup is still the last one. */
-declare function refresh(no: number): void;
-/** The card asks for a name only if nobody is picked. */
-declare function showPicked(): void;
-/** A scanner typed a code into the field of a client: gives what takes that client. */
-declare function scanIntoField(): (client: ClientChosen) => void;
-/** btn: off until the answer is there */
-declare function apiPost(url: string, body: object, btn?: HTMLButtonElement | null): Promise<Response>;
-/** Books on the piece on the card, and says said. */
-declare function termOnPiece(url: string, body: object, said: string): void;
-/** The item on the card */
-declare var currentItem: ItemStatus | null;
-/** Stays after its card is gone, so that a location scanned next can take it */
-declare var lastItem: ItemStatus | null;
-/** The item scanned last if nothing was done with it yet */
-declare var unbooked: Promise<ItemStatus | null>;
-/** The item the fields were filled in for */
-declare var cardItem: ItemStatus | null;
-declare var searchInput: HTMLInputElement;
-/** Goes up with each lookup: the answer to an earlier one is ignored. */
-declare var lookupNo: number;
-/** The last lookup of a code the camera read */
-declare var cameraScan: { no: number; code: string };
-/** The client everything is booked on */
-declare var picked: ClientPick;
-declare var scans: ScanSeveral;
+/** What the list of matches can choose from: the location and the client in it, and the item scanned before them that nothing was done with yet. */
+interface TerminalChoices {
+    location?: FoundLocation;
+    client?: FoundClient;
+    /** null while somebody types: such a list has only items */
+    before?: Promise<ItemStatus | null> | null;
+    items?: FoundChoices;
+}
