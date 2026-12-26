@@ -8,9 +8,9 @@
 // A value the block does not have is not set.
 (function () {
     var block = document.getElementById('app-config');
-    var config = block ? JSON.parse(block.textContent) : {};
-    var names = { tz: 'APP_TZ', canManage: 'canManage', modules: 'modules', currency: 'costCurrency' };
+    var config: AppConfigBlock = block ? JSON.parse(block.textContent) as AppConfigBlock : {};
+    var names: Readonly<Record<keyof AppConfigBlock, 'APP_TZ' | 'canManage' | 'modules' | 'costCurrency'>> = { tz: 'APP_TZ', canManage: 'canManage', modules: 'modules', currency: 'costCurrency' };
     Object.keys(names).forEach(function (key) {
-        if (Object.prototype.hasOwnProperty.call(config, key)) window[names[key]] = config[key];
+        if (Object.prototype.hasOwnProperty.call(config, key)) window[names[key as keyof AppConfigBlock]] = config[key as keyof AppConfigBlock] as /* each name has a type of its own */ never;
     });
 }());

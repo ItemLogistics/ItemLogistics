@@ -7,8 +7,9 @@ How the repository is laid out, and how to build, run and test the server. How t
 
 ```
 server/src/          the server: TypeScript, run by Node without a build step
-server/wwwroot/      scripts, style sheets, pictures and libraries of the pages; the scripts of one module are in
-                     server/src/modules/<key>/js
+server/browser/      scripts of the pages, in TypeScript; those of one module are in server/src/modules/<key>/js. types/ says
+                     what they give each other, pages.json which of them a page loads
+server/wwwroot/      style sheets, pictures and libraries of the pages, and in js/ the scripts that are not TypeScript yet
 server/texts/        translations; the English texts are in the code; the translations only one module uses are in
                      server/src/modules/<key>/de.json
 server/api-docs/     Swagger UI for the documentation of the Public API
@@ -42,8 +43,12 @@ INVENTORYSTORE_DATA="$HOME/.local/share/inventorystore-dev" ASPNETCORE_ENVIRONME
 ```
 
 The app is then at `http://localhost:5051`, and the first page creates the admin. The database is `inventory-dev.db` in the
-data folder. Ctrl-C ends the app. After a change of the server start it again; scripts and style sheets in
-`server/wwwroot` and in the folders of the modules are read again when they change.
+data folder. Ctrl-C ends the app. After a change of the server start it again; the scripts in `server/browser` and in the
+folders of the modules, and what lies in `server/wwwroot`, are read again when they change. A new file needs a new start.
+
+The browser gets JavaScript: the server takes the types out of a script when it reads it, and the package holds the scripts
+without types. `server/browser/x.ts` is `/js/x.js` for the pages. A script with a syntax error answers 404 until it is
+repaired, and the log names the file and the reason.
 
 The bundle is the file that ships. This builds it and runs it in place of the sources:
 
@@ -62,7 +67,7 @@ notifications.
 In `server/`:
 
 ```bash
-npm run typecheck
+npm run typecheck        # the server, then the browser scripts page by page; one page: node browser/typecheck.mjs frame
 npm test                 # the sources; a file alone: node --test test/texts.test.ts
 npm run build && npm run smoke    # the bundle
 ```

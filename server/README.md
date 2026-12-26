@@ -10,7 +10,7 @@ It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.f
 ```bash
 cd server
 npm ci                # exact versions from package-lock.json; .npmrc turns install scripts off
-npm run typecheck     # tsc (TypeScript 7) as a checker only, it writes no files
+npm run typecheck     # tsc (TypeScript 7) as a checker only, it writes no files; then the browser scripts, page by page
 npm test              # node --test on the .ts files; the two that measure times run last, alone
 npm run build         # esbuild: dist/server.mjs (the server) and dist/update.mjs (the updater), both ship
 npm run smoke         # the process tests on dist/server.mjs, copied into an empty folder
@@ -291,8 +291,8 @@ The folder of `server/texts` is the first of:
 A missing `de.json`, a file that is not one JSON object of texts, an integer-like key (JavaScript would move it to
 the front and change the order), or the same text in two files stops the start with exit code 2. The log line
 `files loaded` names the folder of the translations (`texts`) and the one of the pages' scripts and style sheets
-(`webroot`; `src/pages/assets.ts`: `ITEMLOGISTICS_NODE_WEBROOT`, else `../wwwroot` from the server file; in the repository also the scripts of the modules,
-`src/pages/module-scripts.ts`), and how many static files, files of the API page and
+(`webroot`; `src/pages/assets.ts`: `ITEMLOGISTICS_NODE_WEBROOT`, else `../wwwroot` from the server file; in the repository also the scripts of `browser/` and of the modules,
+`src/pages/module-scripts.ts`, without their types, `src/pages/browser-text.ts`), and how many static files, files of the API page and
 time zones it found. `test/texts-used.test.ts` compares the texts in the code with the translations
 and names the file a text belongs in.
 

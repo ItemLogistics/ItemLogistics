@@ -85,31 +85,60 @@ test('package-linux.sh takes everything but Node from the repository, and nothin
     assert.deepEqual(taken.stdout.trim().split('\n').sort(), ['-u NODE_AUTH_TOKEN', '-u NODE_VERSION']);
 });
 
-test('package-linux.sh puts the scripts of the modules into wwwroot/js, and stops at a second one of a name and at a link', () => {
+test('package-linux.sh puts the browser scripts into wwwroot without their types, and stops at a second one of a name and at a link', () => {
     const lines = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8').split('\n');
-    const from = lines.indexOf('cp -R server/wwwroot "$rel/wwwroot"'), part = lines.slice(from, lines.indexOf('done', from) + 1).join('\n');
+    const from = lines.indexOf('cp -R server/wwwroot "$rel/wwwroot"'), part = lines.slice(from, lines.findIndex((line, i) => i > from && line.includes('browser-scripts.ts')) + 1).join('\n');
     const work = mkdtempSync(join(tmpdir(), 'package-scripts-'));
     const file = (name, text = '') => { mkdirSync(join(work, name, '..'), { recursive: true }); writeFileSync(join(work, name), text); };
     const build = () => {
         rmSync(join(work, 'app'), { recursive: true, force: true });
         mkdirSync(join(work, 'app'));
-        const { status, stderr } = spawnSync('sh', ['-c', `set -eu; rel=app; fail() { echo "$*" >&2; exit 1; }\n${part}`], { cwd: work, encoding: 'utf8' });
-        return [status, stderr.trim()];
+        const { status, stderr } = spawnSync('sh', ['-c', `set -eu; rel=app tmp=tmp; fail() { echo "$*" >&2; exit 1; }\n${part}`], { cwd: work, encoding: 'utf8' });
+        assert.equal(stderr.trim().split('\n').at(-1), status === 0 ? '' : 'the browser scripts are not in the package');
+        return [status, stderr.split('\n')[0].replace('browser-scripts: ', '')];
     };
+    const built = (name) => readFileSync(join(work, 'app/wwwroot', name), 'utf8');
     try {
+        mkdirSync(join(work, 'tmp/node'), { recursive: true });
+        symlinkSync(process.execPath, join(work, 'tmp/node/node'));
+        mkdirSync(join(work, '.forgejo'));
+        symlinkSync(repo('.forgejo/scripts'), join(work, '.forgejo/scripts'));
         file('server/wwwroot/js/site.js');
+        file('server/src/modules/registry.ts');
         file('server/src/modules/a/js/a.js', 'a');
+        file('server/src/modules/a/js/typed.ts', 'let n: number = 1;\n');
         file('server/src/modules/a/routes.ts');
+        assert.deepEqual(build(), [0, ''], 'also without server/browser');
+        file('server/browser/shared.ts', "window.x = 'y' as string;\n");
+        file('server/browser/sw.ts', 'self.skipWaiting();\n');
+        file('server/browser/types/shared.d.ts', 'declare var x: string;');
         assert.deepEqual(build(), [0, '']);
-        assert.deepEqual(readdirSync(join(work, 'app/wwwroot'), { recursive: true }).sort(), ['js', 'js/a.js', 'js/site.js']);
-        assert.equal(readFileSync(join(work, 'app/wwwroot/js/a.js'), 'utf8'), 'a');
-        for (const second of ['server/src/modules/b/js/a.js', 'server/src/modules/b/js/site.js']) {
+        assert.deepEqual(readdirSync(join(work, 'app/wwwroot'), { recursive: true }).sort(), ['js', 'js/a.js', 'js/shared.js', 'js/site.js', 'js/typed.js', 'sw.js']);
+        assert.deepEqual(['js/a.js', 'js/typed.js', 'js/shared.js', 'sw.js'].map(built), ['a', 'let n = 1;\n', "window.x = 'y';\n", 'self.skipWaiting();\n']);
+        for (const [second, first] of [['server/src/modules/b/js/a.js', 'server/src/modules/a/js/a.js'], ['server/src/modules/b/js/a.ts', 'server/src/modules/a/js/a.js'],
+            ['server/src/modules/b/js/site.js', 'server/wwwroot/js/site.js'], ['server/browser/site.ts', 'server/wwwroot/js/site.js'], ['server/src/modules/b/js/shared.js', 'server/browser/shared.ts']]) {
             file(second);
-            assert.deepEqual(build(), [1, `two scripts have the name ${second.split('/').at(-1)}: ${second} is the second`]);
+            assert.deepEqual(build(), [1, `two scripts have the name ${second.split('/').at(-1).replace('.ts', '.js')}: ${first} and ${second}`]);
             rmSync(join(work, second));
         }
-        symlinkSync('../../a/js/a.js', join(work, 'server/src/modules/b/js/link.js'));
-        assert.deepEqual(build(), [1, 'links in the folders of the modules: server/src/modules/b/js/link.js']);
+        for (const link of ['server/src/modules/b/js/link.js', 'server/browser/link.ts']) {
+            symlinkSync(join(work, 'server/src/modules/a/js/a.js'), join(work, link));
+            assert.deepEqual(build(), [1, `links in the folders of the scripts: ${link}`]);
+            rmSync(join(work, link));
+        }
+        file('server/browser/broken.ts', 'let = ;');
+        assert.equal(build()[0], 1);
+        rmSync(join(work, 'server/browser/broken.ts'));
+        // Git keeps no empty folder: when every script is TypeScript, a fresh checkout has no wwwroot/js
+        rmSync(join(work, 'server/wwwroot/js'), { recursive: true });
+        file('server/wwwroot/css/site.css');
+        assert.deepEqual(build(), [0, '']);
+        assert.equal(built('js/typed.js'), 'let n = 1;\n');
+        // A file of that name in the package already, and a folder without the sources
+        const again = (cwd) => spawnSync(process.execPath, [repo('.forgejo/scripts/browser-scripts.ts'), join(work, 'app/wwwroot')], { cwd, encoding: 'utf8' });
+        assert.match(again(work).stderr, /^browser-scripts: EEXIST/);
+        assert.match(again(join(work, 'app')).stderr, /^browser-scripts: no scripts found/);
+        assert.equal(again(work).status, 1);
     } finally {
         rmSync(work, { recursive: true, force: true });
     }

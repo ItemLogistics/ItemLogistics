@@ -1,5 +1,6 @@
-// The scripts of the pages, read from their templates (#65 step 13). Every page keeps its scripts in wwwroot/js or in the folder of its module, linked with their version, or in wwwroot/lib; its values come
-// in one JSON block (jsonData). No script waits (defer or async), so the order stays; server/test/pages-scripts.test.ts
+// The scripts of the pages, read from their templates (#65 step 13). Every page keeps its scripts in server/browser, in the
+// folder of its module or, until they are TypeScript (#336), in wwwroot/js, linked with their version, or in wwwroot/lib; its
+// values come in one JSON block (jsonData). No script waits (defer or async), so the order stays; server/test/pages-scripts.test.ts
 // checks the order on the pages themselves. Only the offline page has a script of its own in the page: it must work from the
 // service worker's cache alone.
 import test from 'node:test';
@@ -53,7 +54,7 @@ test('a script a Settings tab or a module names is a file with its version or a 
     assert.deepEqual(problems, []);
 });
 
-test('ASSETS lists every script of wwwroot/js and of the modules, and a page loads each of them', () => {
+test('ASSETS lists every script of server/browser, wwwroot/js and the modules, and a page loads each of them', () => {
     const all = browserScripts(), own = [...all.keys()].filter(name => name !== 'sw.js').map(name => `/${name}`).sort();
     assert.ok(all.has('js/site.js') && isBrowserScript(all.get('js/reports.js')), 'the shared scripts and those of the modules');
     assert.deepEqual([...linked].sort(), own);

@@ -14,7 +14,7 @@ opt=$at/root/opt/itemlogistics
 for version in 27.0101.1200-il 27.0115.0930-il; do
   rel=$opt/releases/$version; mkdir -p "$rel/node/texts" "$rel/system" "$rel/wwwroot"
   cp "$at/server.mjs" "$S/data/zones.json" "$rel/node/"; cp "$S"/texts/*.json "$rel/node/texts/"; cp -R "$S/api-docs" "$rel/node/"
-  cp -R "$S/wwwroot/." "$rel/wwwroot/"; cp "$S"/src/modules/*/js/*.js "$rel/wwwroot/js/"
+  cp -R "$S/wwwroot/." "$rel/wwwroot/"; (cd "$H/../.." && node .forgejo/scripts/browser-scripts.ts "$rel/wwwroot") || exit 1
   cp "$H/../../linux/system/web-requests" "$rel/system/"; echo "$version" >"$rel/VERSION"
 done
 ln -s releases/27.0101.1200-il "$opt/updater"
