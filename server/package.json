@@ -9,7 +9,7 @@
     "node": ">=26.15.0 <27"
   },
   "scripts": {
-    "typecheck": "tsc -p .",
+    "typecheck": "tsc -p . && node browser/typecheck.mjs",
     "test": "node --test \"test/!(signin-load|notify-chain|mail-plan-speed|reports-audit-speed|stock-places-speed).test.ts\" && npm run test:timing",
     "test:timing": "node --test --test-concurrency=1 test/signin-load.test.ts test/notify-chain.test.ts test/mail-plan-speed.test.ts test/reports-audit-speed.test.ts test/stock-places-speed.test.ts",
     "build": "npm run build:server && npm run build:update",
