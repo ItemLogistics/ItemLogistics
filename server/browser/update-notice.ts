@@ -25,6 +25,7 @@ function updateReason(last: UpdaterAnswer, status = UPDATE_STATUS): UpdatePart[]
         case 'off': return [t('Requests from the browser are switched off at the server.')];
         case 'stopped': return [t('The app was being stopped at the server.')];
         case 'process': return [t("Another program is using the app's data on the server. End it and try again.")];
+        case 'kept': return [t('The data in the PostgreSQL database stays as it is. What was entered is still there.')];
         case 'request': case 'unknown': case 'inbox': case 'start': case 'other': return atServer;
         default: return atServer;    // of a newer updater
     }
@@ -38,7 +39,8 @@ window.updateResult = function (last, version) {
     switch (last.result) {
         case 'updated': return said('success', t('Version {0} is installed.', last.to));
         case 'reverted': return said('info', t('Version {1} was put back at the server; version {0} ran before.', last.from, last.to));
-        case 'rolled-back': return said('warning', t('Version {0} did not start. Version {1} runs again with the data from before the update.', last.to, last.from),
+        case 'rolled-back': return said('warning', last.code === 'kept' ? t('Version {0} did not start. Version {1} runs again.', last.to, last.from)
+            : t('Version {0} did not start. Version {1} runs again with the data from before the update.', last.to, last.from),
             last.code === 'start' ? null : updateReason(last));
         case 'refused': return said('warning', t('The update was refused. Nothing was changed.'), updateReason(last));
         case 'failed': return said('danger', t('The update failed.'), updateReason(last));

@@ -71,7 +71,9 @@ export async function closeLeft(l: Layout, clock: Clock): Promise<void> {
     const last = await readStatus(l);
     const known = last !== null && (last.command === 'apply' || last.command === 'resume') && answer.kind === 'update' && isWebResult(last.result)
         && answer.to !== null && last.to === answer.to && Date.parse(last.started ?? '') >= Date.parse(answer.started ?? '');
-    await closeKilled(l, answer, known ? { result: last.result as WebResult, message: last.message ?? '' } : { result: 'interrupted', message: LOST }, clock);
+    await closeKilled(l, answer, known
+        ? { result: last.result as WebResult, message: last.message ?? '', ...(last.databaseStays ? { code: 'kept' } : {}) }
+        : { result: 'interrupted', message: LOST }, clock);
 }
 
 const isOf = (answer: Answer, open: RunRecord | null): open is RunRecord =>
@@ -88,5 +90,6 @@ export async function closeResumed(l: Layout, open: RunRecord | null, outcome: O
     const answer = await runningAnswer(l.webFile);
     if (answer === null) return;
     if (!isOf(answer, open) || !isWebResult(outcome.result)) return await closeLeft(l, clock);
-    await closeKilled(l, answer, { result: outcome.result, message: outcome.message, code: TOUCHED.includes(open.step) ? 'start' : 'other' }, clock);
+    const code = outcome.databaseStays ? 'kept' : TOUCHED.includes(open.step) ? 'start' : 'other';
+    await closeKilled(l, answer, { result: outcome.result, message: outcome.message, code }, clock);
 }

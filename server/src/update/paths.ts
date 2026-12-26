@@ -54,6 +54,8 @@ export interface Layout {
     readonly renewUnitFile: string;
     readonly renewTimerFile: string;
     readonly airgapDropIn: string;
+    /** The address and the password of a PostgreSQL (root 0600); without it the data is inventory.db (database.ts). */
+    readonly databaseFile: string;
     readonly sbin: string;
     readonly proc: string;
     /** A program by its absolute path, never looked up in PATH (the root unit has none). */
@@ -103,6 +105,7 @@ export function layout(root: string): Layout {
         renewUnitFile: join(units, RENEW_UNIT),
         renewTimerFile: join(units, RENEW_TIMER),
         airgapDropIn: join(units, `${SERVICE}.service.d`, 'airgap.conf'),
+        databaseFile: at('etc/itemlogistics/database.env'),
         sbin: at('usr/local/sbin'),
         proc: at('proc'),
         // runuser is in /usr/sbin on Debian and Ubuntu (util-linux), the others in /usr/bin.

@@ -37,7 +37,7 @@ export const USAGE = `usage: itemlogistics-update verify <package.tar.gz> [<pack
             installed version again, or a version that failed here before
   status    shows the installed and previous release, an open run, failed versions, the last run, the backup sets
   rollback  goes back to the previous release with the data of its backup set (--keep-data: keeps the current
-            data); without --yes it only says what it would do
+            data); without --yes it only says what it would do. With PostgreSQL apply and rollback leave the database as it is
   resume    finishes or undoes a run that a power cut or a kill ended; the resume unit runs it before the app starts
   prune     removes old releases, backup sets and leftovers (apply does it after each update)
   web       off: takes no request from the browser any more, also after a restart or an update; on: takes them again and

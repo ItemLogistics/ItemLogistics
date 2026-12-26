@@ -360,7 +360,7 @@ test('prune keeps current, updater and previous, the rollback set and the newest
         const name = `${from}-to-${to}-${created.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')}`;
         mkdirSync(join(l.backups, name, 'units'), { recursive: true });
         writeFileSync(join(l.backups, name, 'backup.json'), JSON.stringify({
-            format, from, to, created, sequence: ++sequence, files: [], units: [], data: [], ca: [], skipped: [],
+            format, from, to, created, sequence: ++sequence, database: 'sqlite', files: [], units: [], data: [], ca: [], skipped: [],
         }));
         if (complete) writeFileSync(join(l.backups, name, 'complete'), '');
         return name;

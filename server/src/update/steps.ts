@@ -1,12 +1,13 @@
 // What apply, rollback and resume share: the run's environment, the named steps (logged, and written to state.json
 // for the resume unit through Env.record, state.ts), starting a release and checking it, going back to a release with
 // a backup set (docs/offline-updates.md, section 4.4, steps 6 and 8; the sign-ins of the data it replaces are carried
-// into it, sessions-carry.ts) and finishing step 7.
+// into it, sessions-carry.ts; with PostgreSQL only files go back, database.ts) and finishing step 7.
 import { putNoteBack } from './audit-note.ts';
 import type { TrustedKey } from './keys.ts';
 import type { Log } from './log.ts';
 import type { Layout } from './paths.ts';
-import { restoreUnits, type BackupSet } from './backup.ts';
+import { restoreData, restoreUnits, type BackupSet } from './backup.ts';
+import type { Database } from './database.ts';
 import { prune } from './prune.ts';
 import { ensureRelease, pointAt, putWrappers } from './release.ts';
 import {
@@ -58,6 +59,8 @@ export interface Outcome {
     readonly to?: string;
     readonly message: string;
     readonly backup?: string;
+    /** Another version had been started, and the data was not put back as it is in PostgreSQL. Not there otherwise. */
+    readonly databaseStays?: true;
     /** With `refused`: the name of the refusal and its numbers, for the caller. Not kept in status.json. */
     readonly refusal?: Refusal;
 }
@@ -91,7 +94,7 @@ export async function startAndCheck(env: Env, version: string): Promise<string |
 export interface Back {
     /** The release to run again. */
     readonly version: string;
-    /** The set whose units (and, with restoreData, database files) go back; null when nothing was changed yet. */
+    /** The set whose units (and, with restoreData, data) go back; null when nothing was changed yet. */
     readonly set: BackupSet | null;
     readonly restoreData: boolean;
 }
@@ -137,7 +140,10 @@ export async function putBack(env: Env, back: Back): Promise<void> {
         log.info(`put back the units of ${back.set.name}`);
         await daemonReload(sc);
     }
-    if (back.restoreData && back.set) {
+    if (back.restoreData && back.set?.info.database === 'postgres') {
+        await restoreData(l, back.set);
+        log.info(`restored the files of the data folder of ${back.set.name} (sha256 checked); the database stays as it is`);
+    } else if (back.restoreData && back.set) {
         await restoreCarrying(l, back.set, 'live', log);
         await putNoteBack(l, back.set, log);
         log.info(`restored the data of ${back.set.name} (sha256 checked)`);
@@ -168,8 +174,8 @@ export async function finish(env: Env, to: string): Promise<void> {
 }
 
 /** The lines for an app that is down after a failed way back. */
-export const manualSteps = (l: Layout, version: string, set: BackupSet | null): string =>
+export const manualSteps = (l: Layout, version: string, set: BackupSet | null, database: Database): string =>
     `ItemLogistics may be down. By hand: sudo systemctl stop itemlogistics; check that ${l.current} points at `
-    + `releases/${version}${set ? `; if the newer version had started: ${restoreByHand(l, set.dir)}` : ''}; `
+    + `releases/${version}${set ? `; if the newer version had started: ${restoreByHand(l, set.dir, database)}` : ''}; `
     + 'sudo systemctl start itemlogistics (the resume unit runs first and finishes what it can); see journalctl -u '
     + `itemlogistics and the run log in ${l.state}.`;
