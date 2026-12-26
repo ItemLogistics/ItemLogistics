@@ -1,7 +1,6 @@
 // Helpers of the install.sh tests (install.test.mjs, install-https.test.mjs): a temporary root (IL_ROOT), stand-ins
 // for systemctl, useradd, chown, ldconfig, ldd, ip, ss, curl, id and uname first in PATH that log their calls and
-// answer from files in a state folder, and an unpacked package with the real linux/system folder, with the unit of the
-// releases that still had the .NET app or with today's.
+// answer from files in a state folder, and an unpacked package with the real linux/system folder.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -13,19 +12,14 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startedFiles } from '../../server/src/update/prune.ts';
 
 // IL_TEST_SH=<shell> runs install.sh with another shell, such as Debian's dash on a machine whose sh is bash.
 export const SH = process.env.IL_TEST_SH || 'sh';
 export const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 export const V1 = '1.9.0';
 export const V2 = '1.10.0';
-/** The two packages: .NET in front of Node, as the releases up to the switch (#65 step 13) were, which installed servers update from, and Node alone. */
-export const FRONTS = ['dotnet', 'node'];
-/** The file in the repository that is a package's unit of the app. */
-export const unitOf = (front) => repo(front === 'node' ? 'linux/system/itemlogistics.service' : 'tests/fixtures/itemlogistics-dotnet.service');
-/** The program a package with .NET had, by the unit of that time. */
-export const dotnetProgram = () => startedFiles(readFileSync(unitOf('dotnet'), 'utf8'))[0];
+/** The unit of the app. */
+export const UNIT = repo('linux/system/itemlogistics.service');
 export const LIBS = '\tlibatomic.so.1 (libc6,x86-64) => /lib/x86_64-linux-gnu/libatomic.so.1';
 
 const STUBS = {
@@ -81,26 +75,20 @@ function stubs(dir) {
     }
 }
 
-// Writes an unpacked package (app/ with a stand-in Node and the real system/ folder) and returns app/. With front =
-// dotnet there are the program that unit starts and an appsettings.json too.
-export function makePackage(work, version, commit = 'a'.repeat(40), front = 'dotnet') {
+// Writes an unpacked package (app/ with a stand-in Node and the real system/ folder) and returns app/.
+export function makePackage(work, version, commit = 'a'.repeat(40)) {
     const app = join(work, `pkg-${version}-${commit.slice(0, 4)}`, 'app');
     mkdirSync(join(app, 'node'), { recursive: true });
-    if (front === 'dotnet') {
-        writeFileSync(join(app, dotnetProgram()), '#!/bin/sh\necho app\n', { mode: 0o755 });
-        writeFileSync(join(app, 'appsettings.json'), '{}\n');
-    }
     writeFileSync(join(app, 'node', 'node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 });
     writeFileSync(join(app, 'node', 'server.mjs'), '');
     writeFileSync(join(app, 'node', 'update.mjs'), UPDATER);
     writeFileSync(join(app, 'VERSION'), `${version}\n`);
     writeFileSync(join(app, 'COMMIT'), `${commit}\n`);
     cpSync(repo('linux/system'), join(app, 'system'), { recursive: true });
-    cpSync(unitOf(front), join(app, 'system/itemlogistics.service'));
     return app;
 }
 
-export function setup(front = 'dotnet') {
+export function setup() {
     const work = mkdtempSync(join(tmpdir(), 'il-install-'));
     const root = join(work, 'root');
     const state = join(work, 'state');
@@ -114,9 +102,9 @@ export function setup(front = 'dotnet') {
     stubs(join(work, 'bin'));
     const env = { PATH: `${join(work, 'bin')}:/usr/bin:/bin`, IL_ROOT: root, IL_HEALTH_TRIES: '2', STATE: state };
     const t = {
-        work, root, state, front,
+        work, root, state,
         at: (path) => join(root, path),
-        pkg: (version, commit, form = front) => makePackage(work, version, commit, form),
+        pkg: (version, commit) => makePackage(work, version, commit),
         calls: () => (existsSync(join(state, 'calls')) ? readFileSync(join(state, 'calls'), 'utf8') : ''),
         clearCalls: () => rmSync(join(state, 'calls'), { force: true }),
         run: (app, args = [], options = {}) => spawnSync(SH,
@@ -127,8 +115,8 @@ export function setup(front = 'dotnet') {
     return t;
 }
 
-export function withSetup(fn, front) {
-    const t = setup(front);
+export function withSetup(fn) {
+    const t = setup();
     try {
         fn(t);
     } finally {
@@ -136,10 +124,8 @@ export function withSetup(fn, front) {
     }
 }
 
-/** A test that runs once with each of the two packages. */
-export const both = (name, fn) => {
-    for (const front of FRONTS) test(`${name} (${front})`, () => withSetup(fn, front));
-};
+/** A test with a server of its own, below a temporary root. */
+export const onServer = (name, fn) => test(name, () => withSetup(fn));
 
 // Every path below the root with its type, mode, link target or content hash.
 export function snapshot(root) {

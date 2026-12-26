@@ -307,13 +307,13 @@ test('a previous release without the program its own unit starts is refused befo
     assert.equal(await t.run('apply', good.path), 0, t.err.join('\n'));
     t.fake.calls.length = 0;
     t.out.length = 0;
-    // As a release with .NET, whose unit starts a program that no list of files names
+    // As a release whose unit starts a program that no list of files names
     const old = t.l.release(OLD), written = join(old, 'system/itemlogistics.service');
-    writeFileSync(written, '[Service]\nExecStart=/opt/itemlogistics/current/Old.Program\n');
+    writeFileSync(written, '[Service]\nExecStart=/opt/itemlogistics/current/node/other\n');
     await t.run('status');
-    assert.match(t.out.join('\n'), /previous:  1\.9\.0 \(.*; not possible: releases\/1\.9\.0 lacks Old\.Program\)/);
+    assert.match(t.out.join('\n'), /previous:  1\.9\.0 \(.*; not possible: releases\/1\.9\.0 lacks node\/other\)/);
     assert.equal(await t.run('rollback', '--yes'), 1);
-    assert.match(t.err.join('\n'), /cannot go back to 1\.9\.0 with .*: releases\/1\.9\.0 lacks Old\.Program/);
+    assert.match(t.err.join('\n'), /cannot go back to 1\.9\.0 with .*: releases\/1\.9\.0 lacks node\/other/);
     assert.deepEqual(t.fake.calls.filter((c) => /^(stop|start)/.test(c)), [], 'nothing was stopped');
     assert.equal(readlinkSync(t.l.current), `releases/${NEW}`);
     assert.equal(readdirSync(t.l.backups).length, 1, 'no further backup set');
@@ -356,10 +356,12 @@ test('prune keeps current, updater and previous, the rollback set and the newest
     mkdirSync(l.incoming(NEWER));
     mkdirSync(join(l.staging, NEWER));
     let sequence = 0;
-    const set = (from: string, to: string, created: string, complete = true) => {
+    const set = (from: string, to: string, created: string, complete = true, format = 2) => {
         const name = `${from}-to-${to}-${created.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')}`;
         mkdirSync(join(l.backups, name, 'units'), { recursive: true });
-        writeFileSync(join(l.backups, name, 'backup.json'), JSON.stringify({ format: 1, from, to, created, sequence: ++sequence, files: [], units: [] }));
+        writeFileSync(join(l.backups, name, 'backup.json'), JSON.stringify({
+            format, from, to, created, sequence: ++sequence, files: [], units: [], data: [], ca: [], skipped: [],
+        }));
         if (complete) writeFileSync(join(l.backups, name, 'complete'), '');
         return name;
     };
@@ -367,8 +369,8 @@ test('prune keeps current, updater and previous, the rollback set and the newest
     // The clock stepped back after the first of these: the order is the sequence, not the time.
     const later = ['20', '02', '03', '04', '05'].map((d) => set('1.1.0', '1.2.0', `2027-02-${d}T00:00:00.000Z`));
     const broken = set(OLD, NEW, '2027-03-01T00:00:00.000Z', false);
-    // Of releases from before 1.0: not ours, so it stays, complete as it is.
-    const oldSet = set('26.1222.0735-il', '26.1223.2006-il', '2027-03-02T00:00:00.000Z');
+    // Of another format, or of something that is no version: no set, so it counts as incomplete.
+    const others = [set(OLD, NEW, '2027-03-02T00:00:00.000Z', true, 1), set('26.1223.2006-il', NEW, '2027-03-03T00:00:00.000Z')];
 
     // Without current, prune would keep only the updater's release: refused, nothing removed.
     rmSync(l.current);
@@ -382,14 +384,13 @@ test('prune keeps current, updater and previous, the rollback set and the newest
     const left = readdirSync(l.backups).sort();
     assert.ok(left.includes(rollbackSet), 'the rollback set stays even when five are newer');
     assert.ok(!left.includes(broken), 'an incomplete set goes');
-    assert.ok(left.includes(oldSet), 'a set of versions from before 1.0 stays');
-    assert.ok(existsSync(join(l.backups, oldSet, 'complete')));
-    assert.doesNotMatch(t.out.join('\n'), /26\.1222/, 'and is not logged as removed');
+    for (const name of others) {
+        assert.ok(!left.includes(name), name);
+        assert.ok(t.out.some((line) => line.includes(`removed the backup set ${name} (incomplete)`)), name);
+    }
     assert.deepEqual(left.filter((n) => later.includes(n)), later.slice(1).sort(), 'the four highest sequences, not the latest times');
     assert.deepEqual(readdirSync(l.staging), []);
     assert.equal(existsSync(l.statusFile), false, 'prune writes no status');
-    await t.run('status');
-    assert.match(t.out.join('\n'), new RegExp(`^  ${oldSet}: of a version from before 1.0, not used and kept$`, 'm'));
 });
 
 test('the commands and their wrong use', async () => {

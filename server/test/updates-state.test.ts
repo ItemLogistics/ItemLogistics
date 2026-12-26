@@ -2,7 +2,7 @@
 // nobody answers is taken back, and a server that starts again takes over the request that is there. Then what the pages can read:
 // web.json and status.json of root, of this version and of others.
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { busyWith, take } from '../src/hosting/busy.ts';
@@ -218,11 +218,15 @@ test('the clock is set back: a request is not held for longer than ten minutes f
     assert.deepEqual([s.uploads.current!.phase, busyWith()], ['withdrawn', null]);
 });
 
-test('web.json of format 1 as it was stored, with fields more and less, and one that is no answer', async (t) => {
+test('web.json as the updater stores it, with fields more and less, and one that is no answer', async (t) => {
     const s = updateServer(t);
     assert.deepEqual([(await s.status()).last, (await s.status()).run], [null, null]);
-    copyFileSync(new URL('fixtures/update/web-format-1.json', import.meta.url), s.l.webFile);
-    const stored = JSON.parse(readFileSync(s.l.webFile, 'utf8')) as Record<string, unknown>;
+    // Written out here, not made by the updater's own code: a page of one version may read the answer of another one
+    const stored = {
+        format: 1, id: ID, kind: 'update', state: 'done', stopped: true, result: 'rolled-back', code: 'start', from: '1.9.0', to: '1.10.0', needMb: null, freeMb: null,
+        next: '2026-12-15T12:05:00.000Z', message: '1.10.0 did not start', started: '2026-12-15T11:58:00.000Z', finished: '2026-12-15T12:00:00.000Z',
+    };
+    writeFileSync(s.l.webFile, JSON.stringify(stored));
     assert.deepEqual((await s.status()).last, stored);
     writeFileSync(s.l.webFile, JSON.stringify({ ...stored, later: { a: 1 }, code: 'of-later', from: '../../x' }));
     assert.deepEqual((await s.status()).last, { ...stored, code: 'other', from: null });

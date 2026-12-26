@@ -356,13 +356,13 @@ key for Serveo and the switch "Tunnels" (log line `tunnels-removed`, with counts
   so delete the copy once the start went well, revoke a token saved there too, and take a key made there out of the Serveo
   account.
 - **Back with the data** (`rollback --yes`): the settings are those of before the update, so a tunnel with auto-start
-  starts again; that release downloads the program again, as `tools/` is in no backup set.
+  starts again.
 
 ## What a backup set holds
 
 - `inventory.db` with its `-wal`, `-shm` and `-journal` files, exactly as they were after the stop;
-- the rest of the data folder `/var/lib/itemlogistics`: sign-in keys (`keys/`), `https.pfx`, `local-api.key` and
-  anything else there, except the app's own `backups/`, its `logs/` and `tools/` (a program older releases downloaded there);
+- the rest of the data folder `/var/lib/itemlogistics`: `https.pfx`, `local-api.key` and anything else there, except the
+  app's own `backups/` and its `logs/`;
 - the certificate tool's folder `/var/lib/itemlogistics-update/ca/`, the units and the air-gap drop-in;
 - `backup.json` with the size, sha256, mode and owner of each file, and what was skipped.
 

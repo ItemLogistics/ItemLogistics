@@ -1,9 +1,9 @@
 // The backup set of a run (docs/offline-updates.md, section 4.4, step 4) and putting it back (step 8). While the app
 // is stopped, backups/<from>-to-<to>-<UTC time>/ (root 0700) gets: the SQLite files of the data folder (inventory.db
 // and its -wal, -shm and -journal, as they lie: copied together after the stop they are consistent), checked on a
-// scratch copy with PRAGMA integrity_check (dbcheck.ts); the rest of the data folder in data/ (sign-in keys,
-// https.pfx, local-api.key, ...; not backups/, logs/, tools/ with the tunnel program of older releases, .sessions-carry.json* or audit-head.json) and the CA
-// folder in ca/ (tree.ts); the units and the air-gap drop-in in units/; backup.json naming each file's size, sha256,
+// scratch copy with PRAGMA integrity_check (dbcheck.ts); the rest of the data folder in data/
+// (https.pfx, local-api.key, ...; not backups/, logs/, .sessions-carry.json* or audit-head.json) and the CA folder in
+// ca/ (tree.ts); the units and the air-gap drop-in in units/; backup.json naming each file's size, sha256,
 // mode and owner and what was skipped (a symbolic link is never followed), synced, then the marker `complete`. A
 // restore checks every sha256 first, then puts the files back under temporary names renamed into place (owner and mode
 // as they were) and checks the database bytes again: every file of the set then has the bytes it had at the backup,
@@ -17,18 +17,18 @@ import { CARRY_APPLYING, CARRY_FILE, CARRY_TEMP } from '../db/sessions-carry-fil
 import { checkDatabaseCopy } from './dbcheck.ts';
 import { copyHashed, hashFile, lstatOrNull, readSmall, stamp, syncDir, writeAtomic } from './files.ts';
 import { RENEW_TIMER, RENEW_UNIT, RESUME_UNIT, type Layout } from './paths.ts';
-import { isOtherVersion, isVersion } from './rules.ts';
+import { isVersion } from './rules.ts';
 import { copyTree, isTreeEntry, restoreTree, treeBytes, type TreeEntry } from './tree.ts';
 import { UpdateRefused } from './verify.ts';
 
 export const DB_FILES = ['inventory.db', 'inventory.db-wal', 'inventory.db-shm', 'inventory.db-journal'] as const;
 export const UNIT_FILES = ['itemlogistics.service', RESUME_UNIT, 'airgap.conf', RENEW_UNIT, RENEW_TIMER] as const;
 /**
- * Not in a backup set: the database files (saved on their own), the app's own backups, its logs, downloaded tools,
- * the sign-ins carried into restored data (sessions-carry.ts), which belong to that one restore only, and the note of
- * the last entry of the audit history, which must not go back with the data (audit-note.ts).
+ * Not in a backup set: the database files (saved on their own), the app's own backups, its logs, the sign-ins
+ * carried into restored data (sessions-carry.ts), which belong to that one restore only, and the note of the last entry
+ * of the audit history, which must not go back with the data (audit-note.ts).
  */
-const NOT_DATA = new Set<string>([...DB_FILES, 'backups', 'logs', 'tools', CARRY_FILE, CARRY_TEMP, CARRY_APPLYING, HEAD_NOTE, HEAD_NOTE_TEMP]);
+const NOT_DATA = new Set<string>([...DB_FILES, 'backups', 'logs', CARRY_FILE, CARRY_TEMP, CARRY_APPLYING, HEAD_NOTE, HEAD_NOTE_TEMP]);
 export const notData = (path: string): boolean => NOT_DATA.has(path) || /^\..+\.restore$/.test(path.split('/').at(-1)!);
 /** The two versions and the time in the name of a set; what is a version, rules.ts says. */
 const SET_NAME = /^([a-z\d.-]+?)-to-([a-z\d.-]+)-(\d{8}T\d{6}Z)$/;
@@ -43,8 +43,7 @@ export interface SavedFile {
 }
 
 export interface BackupInfo {
-    /** 2 since the rest of the data and ca/ are kept (a set of format 1 has neither). */
-    readonly format: 1 | 2;
+    readonly format: 2;
     readonly from: string;
     readonly to: string;
     readonly created: string;
@@ -153,12 +152,6 @@ const isSaved = (value: unknown, names: readonly string[]): value is SavedFile =
         && [f.size, f.mode, f.uid, f.gid].every((n) => Number.isSafeInteger(n) && n >= 0) && f.mode <= 0o777;
 };
 
-/** A set of releases from before 1.0: never used, never removed. */
-export const isOtherSet = (name: string): boolean => {
-    const m = name.match(SET_NAME);
-    return m !== null && (isOtherVersion(m[1]) || isOtherVersion(m[2]));
-};
-
 /** A backup set by its folder name, if it is complete and its backup.json fits its name; else null. */
 export async function readBackup(l: Layout, name: string): Promise<BackupSet | null> {
     const m = name.match(SET_NAME);
@@ -167,12 +160,11 @@ export async function readBackup(l: Layout, name: string): Promise<BackupSet | n
     if ((await lstatOrNull(join(dir, 'complete')))?.isFile() !== true) return null;
     let info: BackupInfo;
     try {
-        const read = JSON.parse((await readSmall(join(dir, 'backup.json'), 8 * 1024 * 1024)) ?? 'null') as BackupInfo;
-        info = read?.format === 1 ? { ...read, data: [], ca: [], skipped: [] } : read;
+        info = JSON.parse((await readSmall(join(dir, 'backup.json'), 8 * 1024 * 1024)) ?? 'null') as BackupInfo;
     } catch {
         return null;
     }
-    if ((info?.format !== 1 && info?.format !== 2) || info.from !== m[1] || info.to !== m[2] || !isVersion(info.from) || !isVersion(info.to)) return null;
+    if (info?.format !== 2 || info.from !== m[1] || info.to !== m[2] || !isVersion(info.from) || !isVersion(info.to)) return null;
     if (typeof info.created !== 'string' || Number.isNaN(Date.parse(info.created))) return null;
     if (!Number.isSafeInteger(info.sequence) || info.sequence < 1) return null;
     if (!Array.isArray(info.files) || !info.files.every((f) => isSaved(f, DB_FILES))) return null;

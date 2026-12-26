@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { rmSync, readlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { both, ok, refused, SH, V1, V2 } from './install-helpers.mjs';
+import { ok, onServer, refused, SH, V1, V2 } from './install-helpers.mjs';
 
-both('--https-local sets up HTTPS at the end: cert init, issue and use through the updater, with a clean environment', (t) => {
+onServer('--https-local sets up HTTPS at the end: cert init, issue and use through the updater, with a clean environment', (t) => {
     const app = t.pkg(V1);
     const result = t.run(app, ['--no-airgap', '--https-local', '--domain', 'lager.example', '--domain', 'firma.example']);
     ok(result);
@@ -34,7 +34,7 @@ both('--https-local sets up HTTPS at the end: cert init, issue and use through t
     assert.deepEqual(t.calls().split('\n').filter((l) => l.startsWith('update.mjs')), ['update.mjs cert issue [IL_ROOT]', 'update.mjs cert use [IL_ROOT]']);
 });
 
-both('HTTPS is never set up without a terminal or --https-local, and a failed setup leaves the app on HTTP', (t) => {
+onServer('HTTPS is never set up without a terminal or --https-local, and a failed setup leaves the app on HTTP', (t) => {
     const app = t.pkg(V1);
     const plain = t.run(app, ['--no-airgap']);
     ok(plain);
@@ -55,7 +55,7 @@ both('HTTPS is never set up without a terminal or --https-local, and a failed se
     assert.equal(readlinkSync(t.at('opt/itemlogistics/current')), `releases/${V1}`, 'the release stays installed');
 });
 
-both('on a terminal a first install asks for HTTPS; Enter or the end of input is no', (t) => {
+onServer('on a terminal a first install asks for HTTPS; Enter or the end of input is no', (t) => {
     const script = spawnSync('script', ['--version'], { encoding: 'utf8' });
     if (script.error || script.status !== 0) return; // no util-linux script here: nothing gives the run a terminal
     const env = Object.entries(t.env).map(([k, v]) => `${k}='${v}'`).join(' ');
