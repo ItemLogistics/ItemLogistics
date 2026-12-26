@@ -1,0 +1,393 @@
+// "Scan several" for the scripts of several pages: what its list holds, and what its parts give (scan-list-core.js,
+// scan-pieces.js, scan-several.js, scan-keys.js, scan-feedback.js). How each works is said at the top of its script.
+
+/** The machine a list goes into (#11): an own one by unitId, one of a client by clientMachineId. */
+interface ScanMachine {
+    unitId?: number;
+    clientMachineId?: number;
+    /** Laptop T14 (S/N 5CG123) */
+    text: string;
+    /** Of an own one */
+    itemId: number | null;
+    /** Whoever has it */
+    client: { id: number; name: string } | null;
+    /** Parts that go in need the answer whether they come back, and that answer. */
+    asks?: boolean;
+    comesBack?: boolean;
+}
+
+/** Where a list goes; without a target back to the usual places. */
+interface ScanTarget {
+    place?: { id: number; name: string; check?: boolean };
+    person?: string;
+    clientId?: number | null;
+    machine?: ScanMachine;
+}
+
+/** Pieces that are out together, or on the shelf (id 0): the answer to whose pieces a row means. */
+interface ScanGroup {
+    id: number;
+    /** All its checkouts */
+    ids?: number[];
+    /** What makes them one group: a check place or a machine */
+    place?: string | null;
+    check?: CheckMark;
+    installed?: InstalledIn;
+    /** Not there for a piece on the shelf, which has a label */
+    checkedOutBy?: string;
+    quantity: number;
+    checkedOutAt?: string | null;
+    /** When the newest of them went out */
+    newest?: string;
+    jobNumber?: string | null;
+    /** What it is called, when that is not who has it */
+    label?: string;
+    unit?: UnitName;
+}
+
+/** A row of the list. */
+interface ScanRow {
+    item: ItemStatus;
+    quantity: number;
+    /** The group somebody chose, 0 for the shelf */
+    recordId?: number | null;
+    /** All pieces move, not only those that come back. */
+    moveAll?: boolean;
+    /** What the server said about it */
+    error?: string | null;
+    /** How many were taken off as they are in the list by their serial numbers */
+    less?: number;
+    /** Another row says where pieces of this item come from. */
+    told?: boolean;
+    /** How many scans added nothing, because the row moves all pieces anyway: uncount takes back one of these first */
+    moved?: number;
+}
+
+/** What a row will do. */
+interface ScanMeaning {
+    kind: 'refused' | 'install' | 'use' | 'check' | 'return' | 'move' | 'missing' | 'out';
+    text?: string;
+    /** Why it cannot be booked yet; question: that is something to answer, no error */
+    problem?: string | null;
+    question?: boolean;
+    /** The groups to choose from, and the one that is meant */
+    ask?: ScanGroup[] | null;
+    record?: ScanGroup | CheckoutRecord | null;
+    /** Serial numbers have to be scanned first. */
+    serial?: boolean;
+    canMoveAll?: boolean;
+    /** It is there already. */
+    here?: boolean;
+    /** From the shelf without having been chosen */
+    unsaid?: boolean;
+}
+
+/** The body of POST /api/scan/move. The account the page is for is not in it: that goes as the header X-Scan-Account. */
+interface ScanRequest {
+    requestId: string;
+    rows: { itemId: number; quantity: number; recordId: number | null; moveAll: boolean; unitId?: number }[];
+    locationId: number | null;
+    check: boolean | null;
+    to: string | null;
+    clientId: number | null;
+    jobNumber: string | null;
+    /** The machine the list goes into: an own one, or one of a client. The server skips a name it does not know. */
+    intoUnitId?: number;
+    intoClientMachineId?: number;
+    comesBack?: boolean;
+}
+
+/** A booking on its way or without an answer, kept on this device. */
+interface ScanKept {
+    /** When it was sent (Date.now()) */
+    at: number;
+    /** How many it books */
+    n: number;
+    target: ScanTarget | null;
+    body: ScanRequest;
+    rows: ScanRow[];
+}
+
+/** What of the account is open when the page opens. */
+interface ScanOpen {
+    booking: ScanKept | null;
+    /** How many more wait */
+    more: number;
+    /** Those too old to send again, which were removed */
+    old: ScanKept[];
+}
+
+/** What became of a booking, told to the other tabs. */
+interface ScanNews {
+    news: 'booked' | 'discarded' | 'refused';
+    requestId: string;
+    reason: string | null;
+}
+
+/** The bookings kept on this device, by the key of the account. */
+interface ScanKeeping {
+    open(key: string, now: number): ScanOpen;
+    /** False if the device does not keep it. */
+    save(key: string, kept: ScanKept): boolean;
+    has(key: string, requestId: string): boolean;
+    size(key: string): number;
+    forget(key: string, requestId: string, news?: ScanNews['news'], reason?: string | null): void;
+    /** The news about a booking in a new value of the key, or null. */
+    heard(value: string | null, requestId: string): ScanNews | null;
+    forgetAll(key: string): void;
+}
+
+type ElementAttributes = Record<string, string | number | boolean | null | undefined>;
+type ElementChild = Node | string | number | false | null | undefined;
+
+/** The classes of the parts of the list. */
+interface ScanLook {
+    btn: string;
+    chosen?: string;
+    remove: string;
+    input: string;
+    big: string;
+    close: string;
+}
+
+interface ScanListCore {
+    /** The most rows the server takes at once, the days it knows a booked list, and the beginning of the keys on this device */
+    MAX: number;
+    DAYS: number;
+    PREFIX: string;
+    keeping: ScanKeeping;
+    meaning(row: ScanRow, target: ScanTarget | null): ScanMeaning;
+    count(rows: ScanRow[], target: ScanTarget | null): number;
+    buttonText(rows: ScanRow[], target: ScanTarget | null): string;
+    doneText(n: number, target: ScanTarget | null): string;
+    request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null): ScanRequest;
+    /** What the page says about the bookings that are open; null: nothing. */
+    openText(open: Pick<ScanOpen, 'more' | 'old'>): ScanOpenText | null;
+    /** An element with its attributes and children; text stays text. */
+    h<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, attributes?: ElementAttributes | null, ...children: ElementChild[]): HTMLElementTagNameMap[Tag];
+    icon(name: string): HTMLElement;
+    isCounted(row: ScanRow): boolean;
+    rowNode(row: ScanRow, at: number, target: ScanTarget | null, look: ScanLook, locked: boolean): HTMLElement;
+    /** The buttons to choose which group is meant. */
+    choices(meaning: ScanMeaning, look: Pick<ScanLook, 'btn' | 'chosen'>): HTMLElement;
+    flash(node: HTMLElement): void;
+    newId(): string;
+    quantity(value: string | number): number;
+    setQuantity(row: ScanRow, value: string | number): void;
+    settle(rowsBox: Element, drawn: ScanRow[], locked: boolean): void;
+    groupsOf(item: ItemFigures): ScanGroup[];
+    named(groups: ScanGroup[], id: number | null | undefined): ScanGroup | null;
+    /** Asks which group is meant. */
+    whose(meaning: ScanMeaning): ScanMeaning;
+    /** How many are on the shelf without a serial number */
+    free(item: ItemStatus): number;
+    fromShelf(meaning: ScanMeaning, row: ScanRow): ScanMeaning;
+    /** Why this group does not have as many; null: it does. */
+    tooMany(row: ScanRow, record: ScanGroup | CheckoutRecord): string | null;
+    /** Whether the shelf is an answer to whose pieces are meant. */
+    takesShelf(row: ScanRow, target: ScanTarget | null): boolean;
+}
+interface ScanOpenText {
+    text: string;
+    warning: boolean;
+}
+
+interface ScanPieces {
+    /** Drill (S/N FXC) */
+    title(item: { name: string; unit?: { serialNumber: string } | null }): string;
+    /** Whether the row is about the same item and piece. */
+    same(row: ScanRow, item: ItemStatus): boolean;
+    /** Whether the piece can be one of this group. */
+    fits(unit: ItemUnit, group: ScanGroup): boolean;
+    choice(group: ScanGroup): ScanGroup;
+    /** Parts that stay with a client in a machine. */
+    stays(group: ScanGroup): boolean;
+    /** The groups to choose from, null when there is nothing to choose. */
+    offered(ask: ScanGroup[]): ScanGroup[] | null;
+    notThere(item: ItemFigures): string;
+    isLost(unit: UnitName): string;
+    where(row: Pick<ScanRow, 'item' | 'told'>, groups: ScanGroup[]): ScanPieceWhere;
+    /** Why a free piece is not on the shelf; nothing: it may be there. */
+    away(item: ItemFigures): string | null | undefined;
+    openText(ask: ScanGroup[], holder: (record: ScanGroup) => string): string;
+    shelfOf(item: ItemStatus, isFree: boolean): ScanGroup | null;
+    question(item: ItemFigures): string;
+    meaning(row: Omit<ScanRow, 'quantity'>, target: ScanTarget | null, groups: ScanGroup[]): ScanMeaning;
+    /** Takes off the rows by SKU what is in the list by serial number. */
+    lower(rows: ScanRow[], target: ScanTarget | null): void;
+    without(rows: ScanRow[], unitId: number): ScanRow[];
+    lessText(row: ScanRow): string;
+}
+/** Where a free piece can be. */
+interface ScanPieceWhere {
+    /** The group of its only place, null for the shelf; not there: it can be at several */
+    sure?: ScanGroup | null;
+    held?: ScanGroup | null;
+    of?: ScanGroup[];
+    /** Only the server can say it. */
+    open?: boolean;
+    problem?: string | null;
+}
+
+/** What a scan field gives: whether what was there is undecided, and when it is over. */
+interface ScanFieldState {
+    undecided(): boolean;
+    ended(): Promise<void>;
+}
+/** decided: true if the field was typed over or emptied by hand before; n is how many of the early keys belong to the code. */
+type ScanDecided = (n: number) => boolean;
+
+interface ScanKeys {
+    /** Takes the keys of a scanner on a page while isActive() says so. */
+    (isActive: () => boolean, on: { code(code: string): void; typed(append: boolean): void; field: HTMLInputElement; enter?(): boolean }): void;
+    /** What the field had before the scan that is being typed into it; null: no scan is. */
+    before(field: HTMLInputElement, now: number): string | null;
+    /** A field that takes scans itself. State is what the page wants back after a scan (its state()). */
+    field<State>(field: HTMLInputElement, on: {
+        scan?(code: string, early: string, decided?: ScanDecided): void;
+        state(): State;
+        back(state: State): void;
+        /** What it gives back is undone when the key was one of a scan. */
+        typed?(): (() => void) | false | void;
+        /** The field was left while this was undecided: true if it still has what was typed over or emptied by hand. */
+        left?(): boolean;
+    }): ScanFieldState;
+    /** Whether a code looks like that of a maker (EAN, UPC). */
+    maker(code: string, format?: string): boolean;
+    /** Reads one key after the other and says which were a scan. */
+    reader(): ScanKeyReader;
+    /** What a field does with keys: none (no field), skip, own (takes scans itself) or field. */
+    kind(element: Element | null): 'none' | 'skip' | 'own' | 'field';
+}
+interface ScanKeyReader {
+    /** before: what the field had, null when no field has the cursor. fast: it came as fast as a scanner types; ended: the keys before it, when it did not */
+    key(key: string, at: number, place: Element | null, before: string | null): { fast: boolean; ended: ScanBurst | null };
+    /** The scan that an Enter ended, or null. */
+    enter(at: number): ScanBurst | null;
+    reset(): void;
+    /** The keys since the last Enter, also when they are no scan */
+    open(): ScanBurst | null;
+}
+/** Keys typed one after the other. */
+interface ScanBurst {
+    code: string;
+    /** When the last of them came */
+    at: number;
+    /** Where the first was typed, and what that field had; null: no field had the cursor */
+    place: Element | null;
+    before: string | null;
+    /** Some of them were held back from the page. */
+    held?: boolean;
+}
+
+/** ok: taken; bad: somebody has to look. */
+type ScanSound = 'ok' | 'bad';
+interface ScanFeedback {
+    /** The tones of each sound; their form is known to scan-feedback.js alone. */
+    SOUNDS: Record<ScanSound, unknown>;
+    play(kind: ScanSound): void;
+    /** One sound after the other: gives when the next one of so many ms begins. */
+    queue(): (now: number, ms: number) => number;
+    length(sound: unknown): number;
+    /** Readies the sound, which a browser allows only after a tap or a key. */
+    wake(): void;
+}
+
+/** A code the camera counted. */
+interface ScanSeen {
+    code: string;
+    at: number;
+    known: Promise<boolean>;
+    item: Promise<{ id: number; piece: boolean } | null>;
+    /** How many lists were booked when it went into the list */
+    list?: number | null;
+    /** It added nothing, because its row moves all pieces anyway. */
+    isIdle?: boolean;
+}
+
+/** The list of "Scan several". */
+interface ScanList {
+    /** False when it did not take the item. */
+    add(item: ItemStatus, scan?: ScanSeen): boolean;
+    /** Takes back what this scan counted. */
+    uncount(item: ItemStatus, scan: ScanSeen): void;
+    setPlace(location: LocationFound): boolean;
+    setMachine(machine: ScanMachine): boolean;
+    /** keep: "Where to" stays when it has something else than a client. */
+    setClient(client: ClientChosen | null, keep?: boolean): void;
+    /** Whether what was found for a typed text is still what "Where to" waits for. */
+    typedIn(text: string, found: Found | FoundNothing | null): boolean;
+    /** Asks whose machine a number is that nobody has; false: not here. */
+    ask(number: string, isTyped: boolean): boolean;
+    target(): ScanTarget | null;
+    /** Once it is certain whether "Where to" is typed in by hand. */
+    typed(): Promise<void>;
+    size(): number;
+    /** Why it cannot be changed now, '' if it can; and the same for a scan */
+    locked(): string;
+    lockedScan(): string;
+    /** Shows a booking left open by an earlier page. */
+    reopen(): ScanOpenText | null;
+}
+
+/** Where a code comes from (scan-several.js take). */
+interface ScanFrom {
+    camera?: boolean;
+    /** The other codes of its picture, and of the last moment */
+    frame?: string[];
+    near?: string[];
+    format?: string;
+    counted?: string[];
+    seen?: ScanSeen;
+    beside?: ScanSeen[];
+    /** Chosen among several matches */
+    chosen?: boolean;
+    code?: string;
+    /** Typed into "Where to"; typed: by hand */
+    into?: boolean;
+    typed?: boolean;
+}
+
+/** What the page does around the list. */
+interface ScanPage {
+    alert(message: string, type?: string): void;
+    hide(): void;
+    alertBox: HTMLElement;
+    picked: ClientPick;
+    field: HTMLInputElement;
+    active(): boolean;
+    begin(): void;
+    pick(found: FoundChoices, query: string): void;
+    clear(): void;
+    switched(on: boolean): void;
+    openKit(kitId: number): void;
+    done?(): void;
+}
+
+/** "Scan several" of a page. */
+interface ScanSeveral {
+    list: ScanList;
+    on(): boolean;
+    /** How many scans are being looked up, and when none is any more */
+    waiting(): number;
+    settled(): Promise<unknown>;
+    /** Whether the message still lists scans that were not taken. */
+    listing(): boolean;
+    client(client: ClientChosen | null): void;
+    /** How often it was switched */
+    switches(): number;
+    toggle(): void;
+    take(find: Promise<Found | FoundNothing | null>, query: string | null | undefined, from?: ScanFrom): void;
+    code(text: string): void;
+    camera(text: string, picture?: string[], near?: string[], format?: string, counted?: string[]): void;
+    /** Names a scan whose answer came after the switch. */
+    switchedAway(name: string | null | undefined): void;
+    start(): void;
+    /** Whether a booking waits for its answer. */
+    open(): boolean;
+    /** The window was opened for one item. */
+    one(): void;
+    /** Names a booking that is open while one item is shown. */
+    held(): void;
+}
+type ScanSeveralMaker = (box: HTMLElement, look: ScanLook, page: ScanPage) => ScanSeveral;
