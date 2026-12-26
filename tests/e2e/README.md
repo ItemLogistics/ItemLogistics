@@ -253,6 +253,8 @@ work in the windows once (a vendor that is only typed is asked for, and nothing 
 three beside the list without a control.
 `t-item-modules` does in them what `t-item-parts` and `t-kits` leave out: a kit with a part that is short, the count of what came back of it, a safety sheet found under a
 name that PubChem suggests (the test plays PubChem), a vendor out of the list, and the next service while the schedule is typed.
+`t-reports` counts kits that came back uncounted on the page of the reports, with a late answer and a refusal, and checks the sums of the valuation, the forecast
+and the line that names the filters on paper.
 `t-item-windows` checks the windows of an item: a file dropped into the import, the categories the add window offers, and that after
 a booking and an edit the row in the list shows the new numbers without a reload.
 `t-item-form` checks the fields of an item (#336): the edit window shows every value with the fields of its kind and sends each back, the

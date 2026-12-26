@@ -5,16 +5,16 @@
 (function () {
     const open = document.getElementById('label-sizes-edit'), block = document.getElementById('label-sizes');
     if (!open || !block) return;
-    const saved = JSON.parse(block.textContent);
+    const saved = JSON.parse(block.textContent) as SavedLabelSizes;
 
-    function el(tag, className, text) {
+    function el<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, className?: string, text?: string): HTMLElementTagNameMap[Tag] {
         const element = document.createElement(tag);
         if (className) element.className = className;
         if (text !== undefined) element.textContent = text;
         return element;
     }
 
-    function button(className, text) {
+    function button(className: string, text?: string): HTMLButtonElement {
         const element = el('button', className, text);
         element.type = 'button';
         return element;
@@ -22,14 +22,14 @@
 
     let fields = 0;
     // A field with its label, in a box of its own
-    function labelled(input, text, className) {
+    function labelled(input: HTMLElement, text: string, className?: string): HTMLElement {
         const box = el('div', className), label = el('label', 'form-label small mb-1', text);
         label.htmlFor = input.id = 'label-sizes-field-' + ++fields;
         box.append(label, input);
         return box;
     }
 
-    function build() {
+    function build(): HTMLElement {
         const modal = el('div', 'modal fade no-print il-win');
         modal.id = 'labelSizesModal';
         modal.tabIndex = -1;
@@ -60,17 +60,17 @@
         save.id = 'label-sizes-save';
 
         // The sizes. A select refers to the row of a size, not to its name, so a renamed size keeps its labels.
-        const rows = [], selects = [];
-        const optionText = row => row.name.value.trim() || '…';
+        const rows: LabelSizeRow[] = [], selects: { id: string; select: HTMLSelectElement }[] = [];
+        const optionText = (row: LabelSizeRow) => row.name.value.trim() || '…';
 
-        function number(value) {
+        function number(value: number | ''): HTMLInputElement {
             const input = el('input', 'form-control');
             Object.assign(input, { type: 'number', min: '15', max: '200', step: '0.1', autocomplete: 'off', value });
             input.style.width = '6.5rem';
             return input;
         }
 
-        function addRow(size) {
+        function addRow(size: { name: string; width: number | ''; height: number | '' }): LabelSizeRow {
             const name = el('input', 'form-control');
             Object.assign(name, { type: 'text', maxLength: 40, autocomplete: 'off', value: size.name });
             const row = { key: String(rows.length + 1), name, width: number(size.width), height: number(size.height), gone: false };
@@ -80,14 +80,14 @@
             rows.push(row);
             selects.forEach(({ select }) => select.add(new Option(optionText(row), row.key)));
             name.addEventListener('input', () => selects.forEach(({ select }) => {
-                Array.from(select.options).find(option => option.value === row.key).text = optionText(row);
+                Array.from(select.options).find(option => option.value === row.key)!.text = optionText(row);
             }));
             remove.addEventListener('click', () => {
                 row.gone = true;
                 box.remove();
                 selects.forEach(({ select }) => {
                     const used = select.value === row.key;
-                    Array.from(select.options).find(option => option.value === row.key).remove();
+                    Array.from(select.options).find(option => option.value === row.key)!.remove();
                     if (used) select.value = '';
                 });
                 add.focus();
@@ -96,7 +96,7 @@
         }
 
         // id: 'locations', 'uncategorized' or the number of a category
-        function addSelect(id, text, name) {
+        function addSelect(id: string, text: string, name: string | null | undefined): void {
             const select = el('select', 'form-select');
             select.autocomplete = 'off';
             select.dataset.use = id;
@@ -114,20 +114,20 @@
         add.addEventListener('click', () => addRow({ name: '', width: '', height: '' }).name.focus());
 
         // What is typed, as the server takes it; an empty field is null there and gets the server's text
-        function typed() {
-            const nameOf = key => rows.find(row => row.key === key)?.name.value ?? null;
-            const used = Object.fromEntries(selects.map(({ id, select }) => [id, nameOf(select.value)]));
+        function typed(): LabelSizesToSave {
+            const nameOf = (key: string) => rows.find(row => row.key === key)?.name.value ?? null;
+            const used = Object.fromEntries(selects.map(({ id, select }) => [id, nameOf(select.value)])) as Pick<LabelSizeUses, 'locations' | 'uncategorized'> & Record<string, string | null>;
             const { locations, uncategorized, ...categories } = used;
             return {
                 rev: saved.rev,
                 sizes: rows.filter(row => !row.gone)
                     .map(({ name, width, height }) => ({ name: name.value, width: width.valueAsNumber, height: height.valueAsNumber })),
                 locations, uncategorized,
-                categories: Object.fromEntries(Object.entries(categories).filter(([, name]) => name !== null)),
+                categories: Object.fromEntries(Object.entries(categories).filter(([, name]) => name !== null) as [string, string][]),
             };
         }
 
-        function fail(message) {
+        function fail(message: unknown): void {
             fillAlert(alert, message);
             alert.classList.remove('d-none');
         }
@@ -142,7 +142,7 @@
                 });
                 done = answer.ok;
                 if (done) return location.reload();
-                const error = await answer.json().then(value => value?.error, () => null);
+                const error = await answer.json().then(value => (value as { error?: unknown } | null)?.error, () => null);
                 fail(typeof error === 'string' && error ? error
                     : answer.status === 403 ? t('You do not have permission to do that.')
                     : answer.status === 400 ? t('This page is out of date. Reload it and try again.')
