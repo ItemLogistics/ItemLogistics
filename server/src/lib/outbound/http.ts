@@ -1,6 +1,6 @@
 // One outbound POST of the sender or the test buttons (#65 step 6), with Node's fetch; the hops of the
 // lookups' GET (get.ts, #65 step 7) go the same way. Node runs with
-// --use-system-ca (ExecStart in linux/system/itemlogistics.service, and linux/start/InventoryStore.App), so an internal CA in the system store is trusted, and each hop goes through the
+// --use-system-ca (ExecStart in linux/system/itemlogistics.service), so an internal CA in the system store is trusted, and each hop goes through the
 // proxy of HTTP_PROXY, HTTPS_PROXY, ALL_PROXY and NO_PROXY as HttpClient chose it (proxy.ts via; start-parts.ts reads them).
 //
 // - One time limit for the whole send, redirects included (AbortSignal.timeout); a send never throws.

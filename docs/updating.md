@@ -77,6 +77,12 @@ is taken, and after each attempt the next one may have to wait (`status`: until 
   Settings > App Info tells an Admin when that restart is still missing, or that updates are installed at the terminal here. From
   then on there is the form.
 
+## From v26.1222.0735-il or an older release
+
+Such a server updates in two steps: first to `v26.1223.2006-il`, then to the newest release. Its updater refuses a newer one before
+it stops anything, and says so: `<version> updates only from 26.1223.0728-il or newer`. Between the two steps, sites with settings of
+their own in a drop-in add the new names of the next section. `v26.1223.2006-il` needs the room of "Free space for an update".
+
 ## Settings with a new name
 
 **Before the update from `v26.1223.2006-il` or an older release**, a site with settings of its own in a drop-in adds their new
@@ -160,11 +166,12 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   again. A request from an address not on the list is taken as it arrives (plain HTTP), so check afterwards that signing
   in through the proxy works and that the browser marks `inv_session` as Secure.
 
-**Pages over updates and rollbacks** (#65 step 8; `n1-pages` and `n1-pages-setup` of docs/linux-tests.md check, with
-`v26.1218.0849-il`, the release before: each page's answer per role after the update, the rollback and forward again,
-the setup page's account and zone, a password set by Node's reset page, a reset token row in the text form this
-release writes taken by the release before, and a last sign-in written by this release shown there. The fields and
-buttons are checked by the contract tests, the 405 by the browser tests). Step 8 adds no table or column, and no setting an admin has to set.
+**Pages over updates and rollbacks** (#65 step 8; `n1-pages` and `n1-pages-setup` of docs/linux-tests.md checked it with
+`v26.1218.0849-il` as the release before until #344, and check it with a newer one since: each page's answer per role after
+the update, the rollback and forward again, the setup page's account and zone, a password set by Node's reset page, a reset
+token row in the text form this release writes taken by the release before, and a last sign-in written by this release shown
+there. The fields and buttons are checked by the contract tests, the 405 by the browser tests). Step 8 adds no table or
+column, and no setting an admin has to set.
 
 | Going | What happens |
 |---|---|
@@ -251,9 +258,9 @@ the .NET app (server/README.md, "Notifications"):
   "Node server unavailable", a test mail "Something went wrong (503).", and Delete does nothing. On an air-gapped server Email Delivery needs a mail server in
   the local network; without one, switch it off.
 
-**Notifications over updates, rollbacks and restores** (`v26.1218.0849-il` is the release before; the container tests
-of docs/linux-tests.md check the first, third and fourth rows and the carried case of the sixth, the server tests the
-rest of what Node does):
+**Notifications over updates, rollbacks and restores** (`v26.1218.0849-il` is the release before; container tests
+checked the first, third and fourth rows with it until #344, `notify-rollback` of docs/linux-tests.md checks the carried case
+of the sixth, the server tests the rest of what Node does):
 
 | Going | Notifications not sent yet |
 |---|---|
@@ -321,8 +328,7 @@ Pages keep their addresses; a page left open over the update gets 405 on its loo
   the `lookup` and the `sds` module off first. The release before ignores the per-service switches and would send
   barcodes and chemical names to every service again.
 
-**Simple APIs over updates and rollbacks** (`v26.1218.0849-il` is the release before; `n1-simple-apis` of
-docs/linux-tests.md checks the first three rows and the last with it and with a release of step 6):
+**Simple APIs over updates and rollbacks** (`v26.1218.0849-il` is the release before):
 
 | Going | What happens |
 |---|---|

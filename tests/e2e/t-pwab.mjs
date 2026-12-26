@@ -52,7 +52,7 @@ const qrDrawn = page => page.evaluate(() => {
     return { controlled: !!navigator.serviceWorker.controller, script: navigator.serviceWorker.controller?.scriptURL, keys, stored };
   });
   check(sw.controlled && /\/sw\.js\?v=/.test(sw.script), 'service worker controls the page, with the version in its address', sw.script);
-  check(sw.keys.length === 1 && /^inventory-store-/.test(sw.keys[0]) && JSON.stringify(sw.stored) === '["/Offline"]', 'one cache, named after the version, holding only the offline page', JSON.stringify(sw));
+  check(sw.keys.length === 1 && /^itemlogistics-/.test(sw.keys[0]) && JSON.stringify(sw.stored) === '["/Offline"]', 'one cache, named after the version, holding only the offline page', JSON.stringify(sw));
 
   const entry = await openMenuEntry(page);
   check(await entry.isVisible(), 'browser: "Install as app" is in the user menu');
@@ -238,8 +238,8 @@ const qrDrawn = page => page.evaluate(() => {
   await lp.waitForURL('**/UserGuide#phone-app');
   await lp.locator('#phone-app h2').waitFor();
   const guide = await lp.locator('#phone-app').textContent();
-  check(/Use it as an app on the phone or tablet/.test(guide) && /iOS 18/.test(guide) && /Android 14/.test(guide),
-    'the link opens the guide section, with the supported versions');
+  check(/Als App auf Handy und Tablet/.test(guide) && /iOS 18/.test(guide) && /Android 14/.test(guide),
+    'the link opens the guide section, in German as this browser asks, with the supported versions');
   await lan.close();
   await browser.close();
 }

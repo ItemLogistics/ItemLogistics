@@ -24,7 +24,6 @@ tests/shared-db/     many bookings at the same time on one database
 tests/linux-update/  installing and updating in containers, by hand (linux-tests.md)
 tests/bench/         measurements against another build, by hand
 linux/system/        system/ of the package: installer, units, admin and backup scripts
-linux/start/         the start script InventoryStore.App of the package, for updaters and units of older releases
 tools/               the offline signing tool for releases
 .forgejo/            CI workflows, build scripts and the files of the test server
 docs/                these documents, the mark as a file, and the pictures of the README (written by a command, see below)

@@ -60,7 +60,7 @@ start)
   echo "$wt" >"$D/wt-$port"
   cd "$wt"
   # A repository, as a development run has it: the pages then show the row of the update check in use
-  certs+=("UV_THREADPOOL_SIZE=8" "GitHub__Repository=JTCozart/inventory-store")
+  certs+=("UV_THREADPOOL_SIZE=8" "GitHub__Repository=example/itemlogistics")
   run=("$exe" --disable-sigusr1 --use-system-ca --openssl-legacy-provider "$server" start)
   supervised=(); [ -z "${SUPERVISED:-}" ] || supervised=(sh -c 'SYSTEMD_EXEC_PID=$$ exec "$@"' sh)
   # The log file goes into the run's folder, as for a user who cannot write /var/log: as root (CI) it would go

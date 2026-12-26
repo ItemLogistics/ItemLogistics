@@ -3,8 +3,7 @@
 # - service: one process under the product's unit, that said it is ready; the log file and the journal hold the same lines,
 #   warnings with their priority; seven quick restarts; a certificate file that cannot be read leaves port 5050 working; a stop and a start
 #   with an upload under way take less than 6 s, and the server ends by itself, without an error; the memory after $SOAK_MINUTES of pages and bookings; then the unit of the test
-#   instance (.forgejo/deploy/inventar.service), which starts the start script and takes the ready message from its main
-#   process only.
+#   instance (.forgejo/deploy/inventar.service), which starts Node itself too.
 # - admin-reset: linux/system/reset-admin-password.sh as an admin runs it, without DATA_DIR and PORT.
 # - https_renewal, part of https: the renewal keeps to the app's settings and leaves no process beside the app.
 # - https_names, part of https: the approved names, and what status.json tells the app.
@@ -385,28 +384,21 @@ s_service() {
   s_deployed_unit
 }
 
-# The unit of the test instance, with the start script. It has no NotifyAccess line: the message must come from the main
-# process, which the script does with systemd-notify --exec (from systemd 254 on); systemd 252 needs the line
-# NotifyAccess=all. /bin/sh is dash on all three.
+# The unit of the test instance, which starts Node as the product's unit does. /bin/sh is dash on all three.
 s_deployed_unit() {
   expect "/bin/sh is dash" "$(readlink -f /bin/sh)" /usr/bin/dash
   useradd --system --user-group --home-dir /var/lib/inventar --no-create-home --shell /usr/sbin/nologin inventar
   mkdir -p /srv/inventar && cp -a "$OPT/releases/$V1" /srv/inventar/v1 && ln -sfn v1 /srv/inventar/current
   mkdir -p /srv/inventar/v1/deploy && cp /root/ctest/backup-db.sh /srv/inventar/v1/deploy/
   cp /root/ctest/inventar.service /etc/systemd/system/
-  if ! systemd-notify --help | grep -q -e --exec; then
-    note "systemd-notify has no --exec here: the unit gets NotifyAccess=all"
-    mkdir -p /etc/systemd/system/inventar.service.d
-    printf '[Service]\nNotifyAccess=all\n' >/etc/systemd/system/inventar.service.d/notify.conf
-  fi
   # NODE_OPTIONS of the machine must not reach the server, and there is nothing at that path
   printf '[Service]\nEnvironment=NODE_OPTIONS=--require=/nonexistent/ctest.cjs\n' >/tmp/node-options.conf
   mkdir -p /etc/systemd/system/inventar.service.d && cp /tmp/node-options.conf /etc/systemd/system/inventar.service.d/
   systemctl daemon-reload
-  check "the test instance's unit starts the start script" systemctl start inventar
+  check "the test instance's unit starts" systemctl start inventar
   check "healthy" wait_health 60
   main=$(systemctl show -p MainPID --value inventar)
-  expect "its main process has become the server" "$(readlink "/proc/$main/exe")" /srv/inventar/v1/node/node
+  expect "its main process is the server" "$(readlink "/proc/$main/exe")" /srv/inventar/v1/node/node
   expect "  ... and is the only one" "$(processes_of inventar | tr '\n' ' ')" "$main "
   check "  ... without NODE_OPTIONS" sh -c "! tr '\\0' '\\n' <'/proc/$main/environ' | grep -q '^NODE_'"
   check "a restart" systemctl restart inventar

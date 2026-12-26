@@ -1,10 +1,10 @@
 # The unit of an install by the old steps (/opt/inventorystore), for the scenario move-old of the container tests
-# (scenarios.sh): install.sh --move-old takes such an install over. It starts the program by its old name; in a package
-# without .NET that is the start script. NotifyAccess=all, because systemd 252 (Debian 12) has no way for that script to
-# say as the main process that the server is ready: there the message comes from a child of the server.
+# (scenarios.sh): install.sh --move-old takes such an install over. The scenario puts in the
+# command and the names of settings of today's program. NotifyAccess=all, because there the ready message comes from a
+# child of the server.
 
 [Unit]
-Description=Inventory Store
+Description=An install by the old steps
 After=network.target
 
 [Service]

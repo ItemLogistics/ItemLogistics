@@ -3,10 +3,10 @@
 # scenarios.sh after n1.sh, notify.sh and lookups-airgap.sh, whose helpers it uses (get, post, page_token, setup_admin,
 # add_user, login, apply_v2, admin_in, api, setting, now_j, token_of, look).
 # - n1-pages: N-1 with an account per role, signed in through its pages; after the update every page answers each role
-#   as under N-1; the sign-in brake in proxy mode with Proxy:TrustedProxies=127.0.0.1; a password set by Node's reset
-#   page (a token row in N's text form, made here: the containers send no mail) signs in under N, under N-1 after a
-#   rollback with --keep-data, and under N again; a second row made under N is taken by N-1's reset page after the
-#   rollback; the last sign-in Node wrote is shown by N-1's settings page, that very time; forward again, every page
+#   as under N-1, but for Staff on the sign-in page (staff_start); the sign-in brake in proxy mode with
+#   Proxy:TrustedProxies=127.0.0.1; a password set by Node's reset page (a token row in N's text form,
+#   made here: the containers send no mail) signs in under N, under N-1 after a rollback with --keep-data, and under N
+#   again; a second row made under N is taken by N-1's reset page after the rollback; the last sign-in Node wrote is shown by N-1's settings page, that very time; forward again, every page
 #   answers each role as under N.
 # - n1-pages-setup: N-1 without an account, updated; the first admin and the time zone through Node's setup page; that
 #   admin signs in and sees the zone under N, under N-1 after a rollback with --keep-data, and under N again.
@@ -85,6 +85,9 @@ same_statuses() {
     bad "$1: $(diff "$SNAPP/$2" "$SNAPP/$3" | grep '^[<>]' | head -n 6 | tr '\n' ' ')"
   fi
 }
+# staff_start <a> <b> [page]: snapshot b is a, but a signed-in Staff account goes from the sign-in page to this page: the
+# overview (none given; since commit 7af3c98d), or Terminal, where an older N-1 sends it.
+staff_start() { sed "s|^\(sam /Auth/Login 302 .*/\)[^/]*\$|\1${3:-}|" "$SNAPP/$1" >"$SNAPP/$2"; }
 # status_of <name> <jar> <page>: the status in snapshot <name>.
 status_of() { awk -v j="$2" -v p="$3" '$1 == j && $2 == p { print $3 }' "$SNAPP/$1"; }
 # login_pw <jar> <user> <password>: as login of n1.sh, with another password.
@@ -100,20 +103,8 @@ the_roles() {
   login alex ctest-alex true && login kim ctest-kim '' && login sam ctest-sam true || return 1
   rm -f "$JARS/anon"
 }
-# roles_go_on "<when>": after an update from N-1. A sign-in that N-1 kept in Sessions goes on; one of an older N-1 (its old
-# cookie, n1.sh) has ended, and that browser signs in again.
-roles_go_on() {
-  if [ -n "$(cookie admin inv_session)" ]; then
-    for j in admin alex kim sam; do expect "$1: $j is still signed in" "$(get "$j" /Inventory)" 200; done
-    return
-  fi
-  keep_old admin alex kim sam
-  old_ignored "$1" admin alex kim sam
-  signed_in_again "$1" admin ctest-admin ''
-  signed_in_again "$1" alex ctest-alex true
-  signed_in_again "$1" kim ctest-kim ''
-  signed_in_again "$1" sam ctest-sam true
-}
+# roles_go_on "<when>": after an update from N-1, the sign-ins of before go on.
+roles_go_on() { for j in admin alex kim sam; do expect "$1: $j is still signed in" "$(get "$j" /Inventory)" 200; done; }
 # no_text <text>: in no line of the journal or the app's log files.
 no_text() {
   if journalctl --no-pager -o cat | grep -q -F -- "$1"; then echo "in the journal"; return 1; fi
@@ -174,7 +165,8 @@ s_n1_pages() {
   apply_v2 "N-1 -> N"
   roles_go_on N
   statuses n $ROLE_JARS
-  same_statuses "N: every page answers each role as N-1 did" n1 n
+  staff_start n1 n1-as-n
+  same_statuses "N: every page answers each role as N-1 did, and Staff starts on the overview" n1-as-n n
   for p in / /Inventory /Settings /UserGuide /Offline; do
     expect "N: the admin gets $p" "$(status_of n admin "$p")" 200
   done
@@ -208,7 +200,7 @@ s_n1_pages() {
   expect "current points at N-1" "$(current)" "releases/$N1"
   check "healthy on N-1 with N's database" wait_health 30
   check "N-1: kim signs in with the password set by Node's reset page" login_pw kim ctest-kim "$NEW_PASS"
-  # Their old cookies went with the sign-in under N, where N-1 keeps no Sessions. alex only after the look at the last sign-in
+  # alex only after the look at the last sign-in
   again() { [ "$(get "$1" /Inventory)" = 200 ] || check "N-1: $1 signs in" login_again "$1" "ctest-$1" ''; }
   again admin
   expect "N-1: alex's last sign-in is still the one Node wrote" "$(sql "SELECT LastLoginAt FROM Users WHERE Username = 'ctest-alex';")" "$last_n"
@@ -324,7 +316,10 @@ wide = re.compile(b'm\0o\0d\0u\0l\0e\0\\.\0e\0m\0a\0i\0l\0\\.\0(?:[A-Za-z]\0)+')
 plain = re.compile(rb'module\.email\.[A-Za-z]+')
 found = set()
 for name in ('InventoryStore.App', 'node/server.mjs'):
-    data = open(os.path.join('/opt/itemlogistics/current', name), 'rb').read()
+    path = os.path.join('/opt/itemlogistics/current', name)
+    if not os.path.exists(path):
+        continue
+    data = open(path, 'rb').read()
     found.update(m.replace(b'\0', b'').decode() for m in wide.findall(data) + plain.findall(data))
 found = {key for key in found if key.endswith('Key')}
 print(*sorted(found))

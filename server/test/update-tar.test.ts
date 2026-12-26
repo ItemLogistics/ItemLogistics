@@ -38,7 +38,7 @@ test('a good archive comes out byte for byte, files 0755 or 0644, folders 0755',
     const out = fresh();
     const big = Buffer.alloc(3 * 1024 * 1024 + 7, 7);
     const archive = tarArchive([...BASE,
-        { name: 'app/InventoryStore.App', data: '#!/bin/sh\n', mode: 0o750 },
+        { name: 'app/start', data: '#!/bin/sh\n', mode: 0o750 },
         { name: 'app/node/big.bin', data: big, mode: 0o600 },
         { name: 'app/VERSION', data: '27.0115.0930-il\n', mode: 0o664 }]);
     // Split into odd chunks, as a gunzip stream hands them over.
@@ -49,7 +49,7 @@ test('a good archive comes out byte for byte, files 0755 or 0644, folders 0755',
     assert.deepEqual(readFileSync(join(out, 'node/big.bin')), big);
     assert.equal(readFileSync(join(out, 'VERSION'), 'utf8'), '27.0115.0930-il\n');
     const mode = (p: string) => (lstatSync(join(out, p)).mode & 0o7777).toString(8);
-    assert.equal(mode('InventoryStore.App'), '755');
+    assert.equal(mode('start'), '755');
     assert.equal(mode('node/big.bin'), '644');
     assert.equal(mode('VERSION'), '644');
     assert.equal(mode('node'), '755');
@@ -73,7 +73,7 @@ test('an archive GNU tar packs the way package-linux.sh does is read', async (t)
     const tree = join(dir, 'gnu/app');
     mkdirSync(join(tree, 'node/texts'), { recursive: true });
     mkdirSync(join(tree, 'x'.repeat(110)), { recursive: true });
-    writeFileSync(join(tree, 'InventoryStore.App'), '#!/bin/sh\n', { mode: 0o755 });
+    writeFileSync(join(tree, 'start'), '#!/bin/sh\n', { mode: 0o755 });
     writeFileSync(join(tree, 'node/texts/de.json'), '{"a":"Grüße"}');
     writeFileSync(join(tree, 'x'.repeat(110), 'y'.repeat(120)), 'deep');
     const tarball = join(dir, 'gnu.tar.gz');
@@ -87,7 +87,7 @@ test('an archive GNU tar packs the way package-linux.sh does is read', async (t)
     assert.equal(result.files, 3);
     assert.equal(readFileSync(join(out, 'x'.repeat(110), 'y'.repeat(120)), 'utf8'), 'deep');
     assert.equal(readFileSync(join(out, 'node/texts/de.json'), 'utf8'), '{"a":"Grüße"}');
-    assert.deepEqual(readdirSync(out).sort(), ['InventoryStore.App', 'node', 'x'.repeat(110)]);
+    assert.deepEqual(readdirSync(out).sort(), ['node', 'start', 'x'.repeat(110)]);
 });
 
 test('names: "..", absolute, outside app/, empty or "." parts, control characters, before their folder, twice', async () => {

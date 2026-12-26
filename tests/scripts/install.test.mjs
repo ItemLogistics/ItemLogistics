@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { startedFiles } from '../../server/src/update/prune.ts';
 import {
     both, LIBS, mode, ok, refused, repo, SH, snapshot, unitOf, UPDATER, V1, V2, withSetup,
 } from './install-helpers.mjs';
@@ -22,7 +23,7 @@ both('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and d
     assert.equal(readlinkSync(t.at('opt/itemlogistics/current')), `releases/${V1}`);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/updater')), `releases/${V1}`);
     const release = t.at(`opt/itemlogistics/releases/${V1}`);
-    assert.equal(mode(join(release, 'InventoryStore.App')), '755');
+    for (const file of startedFiles(readFileSync(unitOf(t.front), 'utf8')).filter((path) => !path.endsWith('.mjs'))) assert.equal(mode(join(release, file)), '755', file);
     assert.equal(mode(join(release, 'VERSION')), '644');
     assert.equal(mode(join(release, 'system/install.sh')), '755');
     assert.deepEqual(readdirSync(t.at('opt/itemlogistics/releases')), [V1], 'no .incoming folder is left');
@@ -106,7 +107,7 @@ both('a newer package goes in beside the old one and both symlinks move after he
     assert.match(result.stdout, /updated from 26\.1218\.1000-il/);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/current')), `releases/${V2}`);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/updater')), `releases/${V2}`);
-    assert.ok(existsSync(t.at(`opt/itemlogistics/releases/${V1}/InventoryStore.App`)), 'the old release stays');
+    assert.ok(existsSync(t.at(`opt/itemlogistics/releases/${V1}/node/server.mjs`)), 'the old release stays');
     assert.match(t.calls(), /^systemctl restart itemlogistics$/m);
     assert.doesNotMatch(t.calls(), /useradd/);
 });

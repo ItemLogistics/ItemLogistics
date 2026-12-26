@@ -197,7 +197,7 @@ s_lookups_dns_hang() {
   check "the token from a page" api_ready
   check "an item through /api/inventory/quick-add" new_item
   ITEM=$(item_id)
-  check "the queue settled" wait_for 10 settled
+  check "the queue settled" wait_for 10 drained
   # The webhook goes to localhost: its name is looked up in libuv's thread pool, beside the hung lookups.
   setting module.webhooks.enabled true && sql "INSERT INTO WebhookEndpoints (Url, Events, Secret, Enabled, CreatedAt)
     VALUES ('http://localhost:$RECV_PORT/hook', 'all', 'ctest-secret', 1, '2026-12-19 00:00:00');"

@@ -1,20 +1,24 @@
 # The test instance behind BunkerWeb. Runs the release /srv/inventar/current points at. Copy to /etc/systemd/system.
 
 [Unit]
-Description=Inventory Store Plus (test instance)
+Description=ItemLogistics (test instance)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
+# As in linux/system/itemlogistics.service: the ready message comes from a child of Node, which needs NotifyAccess=all.
 Type=notify
+NotifyAccess=all
 User=inventar
 Group=inventar
 WorkingDirectory=/srv/inventar/current
 ExecStartPre=/bin/sh /srv/inventar/current/deploy/backup-db.sh /var/lib/inventar
-ExecStart=/srv/inventar/current/InventoryStore.App
+ExecStart=/srv/inventar/current/node/node --disable-sigusr1 --use-system-ca --openssl-legacy-provider /srv/inventar/current/node/server.mjs start
 # "Restart Service" in the app is a clean exit.
 Restart=always
 RestartSec=5
+# The app ends itself with SIGKILL when only a name lookup that hangs keeps it from ending.
+SuccessExitStatus=SIGKILL
 TimeoutStartSec=90
 
 StateDirectory=inventar
@@ -24,6 +28,17 @@ Environment=ASPNETCORE_ENVIRONMENT=Production
 Environment=ITEMLOGISTICS_DATA=/var/lib/inventar
 # The data folder is also the home folder of the service.
 Environment=HOME=/var/lib/inventar
+Environment=UV_THREADPOOL_SIZE=8
+# The same list as in linux/system/itemlogistics.service, compared by server/test/service-unit.test.ts.
+UnsetEnvironment=NODE_BENCH_CONTEXT NODE_BENCH_FILE_RUN_ID NODE_BENCH_RUN_ID NODE_CHANNEL_FD
+UnsetEnvironment=NODE_CHANNEL_SERIALIZATION_MODE NODE_CLUSTER_SCHED_POLICY NODE_COMPILE_CACHE
+UnsetEnvironment=NODE_COMPILE_CACHE_PORTABLE NODE_COMPILE_CACHE_READONLY NODE_DEBUG NODE_DEBUG_NATIVE
+UnsetEnvironment=NODE_DISABLE_COLORS NODE_DISABLE_COMPILE_CACHE NODE_EXTRA_CA_CERTS NODE_ICU_DATA
+UnsetEnvironment=NODE_INSPECT_RESUME_ON_START NODE_NO_READLINE NODE_NO_WARNINGS NODE_OPTIONS NODE_PATH
+UnsetEnvironment=NODE_PENDING_DEPRECATION NODE_PENDING_PIPE_INSTANCES NODE_PRESERVE_SYMLINKS
+UnsetEnvironment=NODE_PRESERVE_SYMLINKS_MAIN NODE_REDIRECT_WARNINGS NODE_REPL_EXTERNAL_MODULE NODE_REPL_HISTORY
+UnsetEnvironment=NODE_REPL_HISTORY_SIZE NODE_REPL_MODE NODE_SKIP_PLATFORM_CHECK NODE_TEST_CONTEXT NODE_TEST_WORKER_ID
+UnsetEnvironment=NODE_TLS_REJECT_UNAUTHORIZED NODE_UNIQUE_ID NODE_USE_ENV_PROXY NODE_USE_SYSTEM_CA NODE_V8_COVERAGE
 # Proxy mode: plain HTTP on this port only, client address and scheme taken from the nginx on this host.
 Environment=Proxy__Port=5050
 Environment=Proxy__TrustedProxies=127.0.0.1

@@ -6,8 +6,7 @@
 #   GIT_SHA=<full sha> sh .forgejo/scripts/package-linux.sh <outDir>
 #
 # Node with server.mjs is the whole server. wwwroot/ and NOTICES.md come from the repository, the scripts of server/browser and
-# server/src/modules/<key>/js as JavaScript (browser-scripts.ts), and app/InventoryStore.App is
-# the start script of linux/start, the name that installed updaters and older units ask for.
+# server/src/modules/<key>/js as JavaScript (browser-scripts.ts).
 # It holds no file of the releases with .NET, such as appsettings.json.
 #
 # Leaves in <outDir>, each archive with one top-level folder, "app/":
@@ -21,9 +20,9 @@
 # Before packing, the server is started once against an empty data folder: setup, a sign-in and /Inventory with its cookie
 # must work there, and the user guide with that cookie. Then once against the oldest tables (its
 # migrate brings them up to date, #65 step 4); then https-smoke.sh serves a .pfx of the local CA's code over HTTPS
-# (ports: SMOKE_PORT, the next one and the one after). It is started with the command of its unit, then with the start
-# script, both with NODE_* variables around them that must have no effect, as one process without a child; and the page of
-# the Public API answers while the module is on.
+# (ports: SMOKE_PORT, the next one and the one after). It is started with the command of its unit, twice on the same data, with
+# NODE_* variables around it that must have no effect, as one process without a child; and the page of the Public API
+# answers while the module is on.
 # Needs curl, git, GNU tar, gzip and sha256sum, and the npm registry for the server's packages. The Node part
 # of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh, with its cache and SHA256
 # check), its LICENSE, the server bundle and the updater (update.mjs) built with that same Node, and texts/*.json, so
@@ -56,8 +55,6 @@ cp -R server/wwwroot "$rel/wwwroot"
 # The browser scripts written in TypeScript lie in folders of their own; the installed server reads one, without types
 "$tmp/node/node" .forgejo/scripts/browser-scripts.ts "$rel/wwwroot" || fail "the browser scripts are not in the package"
 cp NOTICES.md "$rel/NOTICES.md"
-cp linux/start/InventoryStore.App "$rel/InventoryStore.App"
-chmod 0755 "$rel/InventoryStore.App"
 cp -R "$tmp/node" "$rel/node"
 printf '%s\n' "$sha" >"$rel/COMMIT"
 printf '%s\n' "$version" >"$rel/VERSION"
@@ -83,15 +80,14 @@ unit_env=$(sed -n 's/^Environment=\(UV_[^ ]*\)$/\1/p' "$unit")
 unit_unset=$(sed -n 's/^UnsetEnvironment=//p' "$unit" | tr '\n' ' ' | sed 's/NODE_/-u NODE_/g')
 
 # Starts the packed app on port $1 with the data folder $2 (default: a new $tmp/data). The Node settings of the
-# environment are left out, so the server finds its files on its own. It starts as the unit starts it, or with $3 = script
-# through InventoryStore.App. The three NODE_* variables around it would show there: the
+# environment are left out, so the server finds its files on its own. It starts as the unit starts it. The three NODE_* variables around it would show there: the
 # first keeps Node from starting, the second writes lines into the log, the third makes a folder at the end. Those of the
 # build machine are taken away first (the image node:<version> sets NODE_VERSION), so node_alone sees only these three.
 start() {
   data=${2:-$tmp/data}
   mkdir -p "$data"
-  listen=$1 how=${3:-unit}
-  if [ "$how" = script ]; then set -- ./InventoryStore.App; else set -- env $unit_unset $unit_env $unit_start; fi
+  listen=$1
+  set -- env $unit_unset $unit_env $unit_start
   set -- env $(env | sed -n 's/^\(NODE_[A-Za-z0-9_]*\)=.*/-u \1/p') ITEMLOGISTICS_LOG_DIR="$tmp/logs" \
     NODE_OPTIONS=--require=/nonexistent/smoke.cjs NODE_DEBUG=net,http NODE_V8_COVERAGE="$tmp/coverage" "$@"
   (cd "$rel" && exec env -u NOTIFY_SOCKET -u ITEMLOGISTICS_NODE_TEXTS -u ITEMLOGISTICS_NODE_WEBROOT ITEMLOGISTICS_DATA="$data" ITEMLOGISTICS_PROXY_PORT="$listen" "$@") \
@@ -180,7 +176,7 @@ reports() { curl -s -o "$tmp/reports.out" -w '%{http_code} %{content_type}' --ma
   || { cat "$tmp/out.log" >&2; fail "the inventory file of /Reports is missing"; }
 
 # The files the server says it read are the package's, all of them; the page of the Public API (step 12c) is
-# there while the module is on, and only then; and the start script starts the same server, where the sign-in still counts.
+# there while the module is on, and only then; and after a stop and a start the sign-in still counts.
 docs() { curl -s -o "$tmp/docs.out" -w '%{http_code}' --max-time 60 "http://127.0.0.1:$port/api/docs/index.html"; }
 files=$(grep '"msg":"files loaded"' "$tmp/out.log" | tail -n 1)
 for part in "\"texts\":\"$rel_path/node/texts\"" "\"webroot\":\"$rel_path/wwwroot\"" '"docs":8,'; do
@@ -207,13 +203,13 @@ if grep -E '"level":"(warn|error)"' "$tmp/out.log" >&2; then fail "the first sta
   db.exec(\"INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.api.enabled', 'true', '2026-01-01 00:00:00')\"); db.close();" "$tmp/data/inventory.db"
 [ "$(docs)" = 200 ] && grep -q 'swagger-ui' "$tmp/docs.out" || fail "/api/docs/index.html is not the page of the API while the module is on"
 stop
-start "$port" "$tmp/data" script
+start "$port"
 wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out.log"
 node_alone
 code=$(page_code "http://127.0.0.1:$port")
-[ "$code" = 200 ] || { cat "$tmp/out.log" >&2; fail "/Inventory after a start with InventoryStore.App answered $code, not 200"; }
+[ "$code" = 200 ] || { cat "$tmp/out.log" >&2; fail "/Inventory after a stop and a start answered $code, not 200"; }
 stop
-echo "[package] smoke start: one Node by the unit's command and by InventoryStore.App, /health?node=1 is Healthy, setup, sign-in, /Inventory, the user guide, the reports and /api/docs work" >&2
+echo "[package] smoke start: one Node by the unit's command, /health?node=1 is Healthy, setup, sign-in, /Inventory, the user guide, the reports and /api/docs work" >&2
 check_db "$tmp/data/inventory.db" || { cat "$tmp/check.log" >&2; fail "the new database is not up to date after the start"; }
 
 # Node's migrate brings the oldest tables of the history (server/test/fixtures/db) up to date at the start (#65 step 4)

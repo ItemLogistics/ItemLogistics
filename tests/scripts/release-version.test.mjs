@@ -128,7 +128,7 @@ test('the manifest refuses what the updater would refuse later', () => {
         [{ commit: 'A'.repeat(40) }, /commit/],
         [{ commit: 'a'.repeat(39) }, /commit/],
         [{ name: 'app-x.tar.gz' }, /expected itemlogistics-27\.0115\.0930-il-linux-x64\.tar\.gz/],
-        [{ name: 'inventory-store-plus-27.0115.0930-il-linux-x64.tar.gz' }, /expected/],
+        [{ name: 'another-name-27.0115.0930-il-linux-x64.tar.gz' }, /expected/],
         [{ sha256: 'b'.repeat(63) }, /sha256/],
         [{ size: 0 }, /size/],
         [{ unpackedSize: 1.5 }, /unpackedSize/],

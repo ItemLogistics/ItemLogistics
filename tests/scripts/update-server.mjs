@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assetName, manifestText } from '../../server/src/update/rules.ts';
-import { unitOf } from './install-helpers.mjs';
+import { dotnetProgram, unitOf } from './install-helpers.mjs';
 
 const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 export const V1 = '27.0101.1200-il';
@@ -91,8 +91,10 @@ export function tree(version) {
     const app = join(work, `tree-${version}-${front}`, 'app');
     if (existsSync(app)) return app;
     mkdirSync(join(app, 'node'), { recursive: true });
-    writeFileSync(join(app, 'InventoryStore.App'), `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
-    if (front === 'dotnet') writeFileSync(join(app, 'appsettings.json'), '{}\n');
+    if (front === 'dotnet') {
+        writeFileSync(join(app, dotnetProgram()), `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
+        writeFileSync(join(app, 'appsettings.json'), '{}\n');
+    }
     writeFileSync(join(app, 'node/node'), nodeWrapper, { mode: 0o755 });
     writeFileSync(join(app, 'node/server.mjs'), '');
     cpSync(updater, join(app, 'node/update.mjs'));

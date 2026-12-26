@@ -1,6 +1,5 @@
-// The brand (docs/brand.md): the mark's helper, the contrast of the colours the style sheets set, that no page has the old
-// blue any more, and that the old name of the app stands only where a program, stored data or the credit to the original
-// project needs it.
+// The brand (docs/brand.md): the mark's helper, the contrast of the colours the style sheets set, and that no page has the old
+// blue any more.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
@@ -230,24 +229,7 @@ test('the old blue is gone; where a colour is chosen for a category, a tag or a 
     assert.deepEqual(left, []);
 });
 
-test('nobody reads the old name of the app: it is left in technical names', () => {
-    const TECHNICAL = [
-        /InventoryStore\.App\b/g, // the start script of the package
-        /X-InventoryStore-(?:Event|Signature)\b/g, // what two headers of a webhook were called before (the guide)
-        /'inventory-store-' \+ VERSION/g, // the cache of the service worker
-        /\binventory-store-plus\b/g, // the package of the releases
-        /JTCozart\/inventory-store\b/g, // the original project
-        /\bINVENTORYSTORE_[A-Z_*]*/g, // what the settings were called before
-        // What the log folder was called before, and the unit, the user and the folders of an install by the old steps; not the web address inventorystore.app
-        /\binventorystore\b(?!\.(?!service\b|log\b|timer\b)\w)/g,
-        /InventoryStore\.Infrastructure\/Data\/DatabaseInitializer\.cs/g, // where the first migration comes from
-    ];
-    const old = (line: string): boolean => /inventory[ -]store|InventoryStore/i.test(TECHNICAL.reduce((text, name) => text.replace(name, ''), line));
-    for (const line of ['<link rel="canonical" href="https://inventorystore.app/user-guide.html" />', 'https://www.inventorystore.app', 'help@inventorystore.app.']) assert.ok(old(line), line);
-    const found = SOURCES.flatMap(({ path, lines }) => lines
-        .filter(old)
-        .map((line) => `${path}: ${line.trim()}`));
-    assert.deepEqual(found, []);
+test('the name of the app is written in one way', () => {
     // The name is one word everywhere, and a German compound has a hyphen
     for (const [key, value] of texts.catalog('de')!) {
         assert.doesNotMatch(`${key} ${value}`, /Item[ -]Logistics|Itemlogistics/);

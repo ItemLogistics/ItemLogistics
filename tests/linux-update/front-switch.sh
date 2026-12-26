@@ -39,13 +39,15 @@ taken() {
   statuses "$1" $ROLE_JARS
   snap "$1" "$KEY1"
 }
-# as_before "<when>" <name of before> <name of now> <journal time>
+# as_before "<when>" <name of before> <name of now> <journal time> [page]: page is where Staff starts under the program that
+# runs now: Terminal under N-1, which is what counts when none is given, or '' for the overview (staff_start)
 as_before() {
   taken "$3"
   lost=$(rows_lost "$SNAPP/rows-$2" "$SNAPP/rows-$3")
   if [ -z "$lost" ]; then ok "$1: each of the $(wc -l <"$SNAPP/rows-$2") tables has the rows it had, a new one is empty"
   else bad "$1: rows: $(printf '%s\n' "$lost" | head -n 6 | tr '\n' ';')"; fi
-  same_statuses "$1: every page answers each role as before" "$2" "$3"
+  staff_start "$2" "$2-as-$3" "${5-Terminal}"
+  same_statuses "$1: every page answers each role as before, and Staff starts on /${5-Terminal}" "$2-as-$3" "$3"
   same_snap "$1: the reads of the API are the same, byte for byte" "$2" "$3"
   for j in admin alex kim sam; do
     same "$1: $j still has the sign-in of before" "$(cookie "$j" inv_session)" "$(cat "$JARS/$j.token0")"
@@ -87,7 +89,7 @@ s_front_switch() {
   t=$(now_j)
   apply_v2 "to Node"
   runs_node "to Node"
-  as_before "to Node" n1 n "$t"
+  as_before "to Node" n1 n "$t" ''
   check "Node: the token" api_ready
   check "Node: one loan taken back, one of two pieces made" eval 'take_back && lend_open 2'
   expect "  ... three pieces are out" "$(lent)" 3
@@ -104,7 +106,7 @@ s_front_switch() {
   t=$(now_j)
   apply_v2 "to Node again"
   runs_node "to Node again"
-  as_before "to Node again" n1-booked n-again "$t"
+  as_before "to Node again" n1-booked n-again "$t" ''
 
   back_keeping_data "back again"
   t=$(now_j)

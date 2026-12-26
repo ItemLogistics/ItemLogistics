@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startedFiles } from '../../server/src/update/prune.ts';
 
 // IL_TEST_SH=<shell> runs install.sh with another shell, such as Debian's dash on a machine whose sh is bash.
 export const SH = process.env.IL_TEST_SH || 'sh';
@@ -23,6 +24,8 @@ export const V2 = '26.1219.0800-il';
 export const FRONTS = ['dotnet', 'node'];
 /** The file in the repository that is a package's unit of the app. */
 export const unitOf = (front) => repo(front === 'node' ? 'linux/system/itemlogistics.service' : 'tests/fixtures/itemlogistics-dotnet.service');
+/** The program a package with .NET had, by the unit of that time. */
+export const dotnetProgram = () => startedFiles(readFileSync(unitOf('dotnet'), 'utf8'))[0];
 export const LIBS = '\tlibatomic.so.1 (libc6,x86-64) => /lib/x86_64-linux-gnu/libatomic.so.1';
 
 const STUBS = {
@@ -83,15 +86,13 @@ function stubs(dir) {
     }
 }
 
-// Writes an unpacked package (app/ with a stand-in program, Node and the real system/ folder) and returns app/. With
-// front = node there is no appsettings.json, the program is the real start script, and the unit is that of Node.
+// Writes an unpacked package (app/ with a stand-in Node and the real system/ folder) and returns app/. With front =
+// dotnet there are the program that unit starts and an appsettings.json too.
 export function makePackage(work, version, commit = 'a'.repeat(40), front = 'dotnet') {
     const app = join(work, `pkg-${version}-${commit.slice(0, 4)}`, 'app');
     mkdirSync(join(app, 'node'), { recursive: true });
-    if (front === 'node') {
-        cpSync(repo('linux/start/InventoryStore.App'), join(app, 'InventoryStore.App'));
-    } else {
-        writeFileSync(join(app, 'InventoryStore.App'), '#!/bin/sh\necho app\n', { mode: 0o755 });
+    if (front === 'dotnet') {
+        writeFileSync(join(app, dotnetProgram()), '#!/bin/sh\necho app\n', { mode: 0o755 });
         writeFileSync(join(app, 'appsettings.json'), '{}\n');
     }
     writeFileSync(join(app, 'node', 'node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 });

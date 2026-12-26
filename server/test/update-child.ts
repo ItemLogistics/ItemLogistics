@@ -33,7 +33,7 @@ case $1 in
     [ ! -e "$S/crash-$v" ] || { echo "Job for itemlogistics.service failed." >&2; exit 1; }
     touch "$S/active"
     if [ -e "$S/migrate-$v" ]; then cp "$S/migrate-$v" "$R/var/lib/itemlogistics/inventory.db"; rm -f "$R/var/lib/itemlogistics/inventory.db-wal"; fi
-    mkdir -p "$R/proc/4242"; ln -sfn "$R/opt/itemlogistics/releases/$v/InventoryStore.App" "$R/proc/4242/exe" ;;
+    mkdir -p "$R/proc/4242"; ln -sfn "$R/opt/itemlogistics/releases/$v/node/node" "$R/proc/4242/exe" ;;
   show)
     case $3 in
       Environment) echo "ITEMLOGISTICS_DATA=/var/lib/itemlogistics ITEMLOGISTICS_PROXY_PORT=$(cat "$S/port")" ;;

@@ -1,7 +1,7 @@
 // t-old-cookie.mjs <port>: the sign-in cookie of releases before #65 step 5, .AspNetCore.Cookies, with a server without .NET
 // (#65 step 13b). It is no sign-in there: a browser that has only that one gets the sign-in page and
 // keeps the cookie, which counts again after a rollback, and no row in Sessions is made. A new sign-in and a sign-out delete
-// it with all its chunks. Real old cookies are tried by the container tests n1-update and n1-keep-data (docs/linux-tests.md).
+// it with all its chunks.
 import { open, ok, summary, launch, dbFile, session, PASS } from './lib.mjs';
 import { execFileSync } from 'child_process'; import { randomBytes } from 'crypto'; import { readFileSync } from 'fs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], H = new URL('.', import.meta.url).pathname, base = `http://localhost:${port}`, file = dbFile(port), OLD = '.AspNetCore.Cookies';

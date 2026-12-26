@@ -6,7 +6,7 @@
 // The page registers it as /sw.js?v=<version>. A new version is a new address, so the browser installs it, and its activation
 // deletes the caches of every older version.
 var VERSION = new URL(self.location.href).searchParams.get('v') || '0';
-var CACHE = 'inventory-store-' + VERSION;
+var CACHE = 'itemlogistics-' + VERSION;
 var OFFLINE = '/Offline';
 
 self.addEventListener('install', function (event) {

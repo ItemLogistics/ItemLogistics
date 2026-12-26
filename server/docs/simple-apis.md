@@ -70,7 +70,7 @@ described in [server/README.md](../README.md), "Public API".
 
 [docs/updating.md](../../docs/updating.md), "Simple APIs over updates and rollbacks", has the table. `v26.1218.0849-il` ignores the
 switch of each lookup service: before a rollback to it with `--keep-data`, switch the `lookup` and `sds` modules off when a
-service is off. The container test `n1-simple-apis` checks this.
+service is off.
 
 ## Benchmark (`tests/bench/run.sh`)
 

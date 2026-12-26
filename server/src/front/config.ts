@@ -128,8 +128,8 @@ export function frontConfig(env: Env, serverFolder: string, parent = `/proc/${pr
 
 /**
  * Removes every NODE_* variable (NODE_OPTIONS, NODE_PATH, NODE_TLS_REJECT_UNAUTHORIZED ...) from the environment, so that
- * no program this one starts gets it; the names that were set. The unit and the start script take them away before Node
- * starts, so there are none on an installed server.
+ * no program this one starts gets it; the names that were set. The unit takes them away before Node starts, so there are
+ * none on an installed server.
  */
 export function cleanEnvironment(env: Record<string, string | undefined>): string[] {
     const names = Object.keys(env).filter((name) => /^NODE_/i.test(name)).sort();

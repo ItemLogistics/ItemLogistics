@@ -2,7 +2,7 @@
 # /etc/inventar/deployer.env (0600 root:root) holds FORGEJO_HOST, FORGEJO_OWNER and FORGEJO_TOKEN.
 
 [Unit]
-Description=Inventory Store Plus deployer: installs the newest release CI called green
+Description=ItemLogistics deployer: installs the newest release CI called green
 After=network-online.target
 Wants=network-online.target
 

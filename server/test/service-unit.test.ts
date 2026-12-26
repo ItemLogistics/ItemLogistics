@@ -41,6 +41,13 @@ test('the unit takes away every NODE_* variable the pinned Node reads', () => {
     assert.deepEqual(taken, read, 'UnsetEnvironment= of the unit; a new name that is no variable goes into CONSTANTS here');
 });
 
+test('the unit of the test instance starts the same command, and takes away the same variables', () => {
+    const theirs = settings(repo('.forgejo/deploy/inventar.service'));
+    const part = (lines: string[], name: RegExp): string[] => lines.filter((line) => name.test(line)).map((line) => line.replaceAll('/srv/inventar/', '/opt/itemlogistics/'));
+    for (const name of [/ ExecStart=/, / UnsetEnvironment=/, / (?:Type|NotifyAccess|Restart|RestartSec|SuccessExitStatus)=/, / Environment=UV_/])
+        assert.deepEqual(part(theirs, name), part(settings(unit), name));
+});
+
 test('it differs from the unit of the .NET app only in how the server is started and stopped and in the names of the settings', () => {
     const old = settings(repo('tests/fixtures/itemlogistics-dotnet.service'));
     const mine = settings(unit);
