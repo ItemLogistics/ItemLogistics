@@ -111,21 +111,28 @@ starts the app and waits until `/health` answers `Healthy`:
 The unit runs `/opt/itemlogistics/current/node/node` with `node/server.mjs start` as `itemlogistics`, restarts it when it
 stops, and lets it bind ports 80 and 443 for HTTPS.
 
-**The air-gap drop-in.** `install.sh` asks for the networks of the clients and writes them to
-`itemlogistics.service.d/airgap.conf`. With it, the app can reach only this server and these networks; the internet
+**Internet or not.** `install.sh` first asks whether the app may reach the internet. The app uses it for the product lookup, mail,
+messages and certificates from Let's Encrypt, and works without it. After `y` nothing is blocked,
+neither what the app reaches nor who reaches the app. Every device that can reach the server can then open the app on port 5050.
+Limit that with a firewall, or answer `n`, also on a server that has no internet anyway.
+
+After `n` it asks for the networks of the clients and writes them to `itemlogistics.service.d/airgap.conf`, the air-gap drop-in.
+With it, the app can reach only this server and these networks; the internet
 and every other network are blocked for the app (not for the rest of the server), and nothing leaves the network. The
 packets are dropped, so a lookup can wait its full 10 s: turn off Online Product Lookup under Settings > Modules. Browsers from other networks
-are blocked too, so name every network the clients use. Enter takes the server's own networks (not those of Docker or
-virtual machine bridges); `none` writes no rules. Ranges that hold none of the server's addresses are refused, so the
+are blocked too, so name every network the clients use. A VPN and a reverse proxy in a container have networks of their own, which
+must be named too. Enter takes the server's own networks (not those of Docker or
+virtual machine bridges). Ranges that hold none of the server's addresses are refused, so the
 clients cannot be locked out by a typo, and so is a range that holds only the server's own address (such as
 `192.168.10.5/32`): give the clients' networks. Ranges wider than /8 (IPv6: /16, except inside `fc00::/7` and
 `fe80::/10`) are refused too. Without a terminal (a script), give the answer as an option:
 
 ```bash
-sudo sh itemlogistics-<version>/app/system/install.sh --lan "192.168.10.0/24 10.20.0.0/16"   # or --no-airgap
+sudo sh itemlogistics-<version>/app/system/install.sh --no-airgap                              # no rules in either direction
+sudo sh itemlogistics-<version>/app/system/install.sh --lan "192.168.10.0/24 10.20.0.0/16"   # only these networks
 ```
 
-The choice is kept; [Change the networks later](#change-the-networks-later) says how to change it.
+The choice is kept when `install.sh` runs again; [Change the networks later](#change-the-networks-later) says how to change it.
 
 **HTTPS.** On a first install at a terminal, `install.sh` asks at the end whether to set up HTTPS with a local
 certificate authority. It works without internet. `N` or Enter leaves it for later:

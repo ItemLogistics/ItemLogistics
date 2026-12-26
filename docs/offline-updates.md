@@ -45,7 +45,8 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
    this one; the update, path and resume units come with P3), the wrappers `itemlogistics-update` and
    `itemlogistics-cert` in `/usr/local/sbin` (from P2 `itemlogistics-update verify`; installing comes with P3), data in
    `/var/lib/itemlogistics` (`ITEMLOGISTICS_DATA`, `server/src/front/config.ts`), and
-   asks for the client networks of the air-gap drop-in (section 6, or `--lan`/`--no-airgap`). Create the
+   asks whether the app may reach the internet and, if not, for the client networks of the air-gap drop-in (section 6, or
+   `--no-airgap`/`--lan`). Create the
    first admin **before** LAN clients can reach port 5050 (the setup page is open to whoever comes first). No
    trusted key exists yet: compare the tar.gz's sha256 with the maintainer's value from a second channel (phone, paper).
 3. **HTTPS:** Let's Encrypt cannot work air-gapped. Built with PH1: a first `install.sh` at a terminal asks for HTTPS
@@ -304,7 +305,8 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 ## 6. Phase R: fixes for running without internet (Linux)
 
 What the app still tries to reach on the internet, and how each is handled (HTTPS itself is section 7):
-- **Air-gap drop-in** `itemlogistics.service.d/airgap.conf`, offered by `install.sh`: `IPAddressDeny=any`,
+- **Air-gap drop-in** `itemlogistics.service.d/airgap.conf`, written by `install.sh` when the app may not reach the internet
+  (it asks; after a yes nothing is blocked in either direction): `IPAddressDeny=any`,
   `IPAddressAllow=localhost` + LAN ranges (as `.forgejo/deploy/inventar.service`). It blocks every internet call, bounds
   certificate status lookups. It drops the packets: a lookup fails at once only where names do not resolve; where a LAN
   resolver knows them it waits 10 s (down for 5 min after two), hence the switches below. It also drops incoming
@@ -482,7 +484,8 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
 - **D6 (decided, 2026-12-17):** HTTPS at the site uses a local, self-made certificate built into the app (section 7,
   PH1/PH2); company CA import stays. Open detail: the CA key sits in `/var/lib/itemlogistics-update/ca/` beside the
   data folder, not in it (7.2). Recommend accepting that.
-- **D7 Air-gap drop-in** default on, LAN ranges asked (yes).
+- **D7 Air-gap drop-in** (changed with #392): `install.sh` asks whether the app may reach the internet, without an answer for Enter. A yes sets
+  no rules, also none for incoming connections. A site that wants the block answers `n` and names the LAN ranges, or gives `--lan`.
 - **D8 (decided, 2026-12-18; since 1.0.0 a version has no suffix, 3.3):** the suffix was `-il` (`26.1218.0930-il`), not `-plus`; no `-plus` release was tagged,
   so only `-il` was a version until 1.0.0. A server with either suffix is installed anew: the updater and `install.sh` refuse
   both. Entries with such a version in `failed-versions.json` are skipped, and such backup sets are kept (unused; remove by hand).

@@ -46,6 +46,15 @@ test('every address people have leads to a section or a part', () => {
     assert.deepEqual(linked.filter(({ id }) => !places.has(id)), []);
 });
 
+test('the installation names each question of the installer, in its words and order, and no other', () => {
+    const asked = [...readFileSync(join(REPOSITORY, 'linux/system/install.sh'), 'utf8').matchAll(/^\s*printf '([A-Z][^'(\[]*?):? [(\[][^']*'$/gm)].map((m) => m[1]);
+    assert.equal(asked.length, 3);
+    for (const lang of ['en', 'de']) {
+        const text = readFileSync(join(REPOSITORY, `server/src/modules/guide/text/${lang}/server.ts`), 'utf8');
+        assert.deepEqual([...text.matchAll(/<li><strong>([A-Z][^<]*)<\/strong>/g)].map((m) => m[1]).filter((name) => /clients|\?$/.test(name!)), asked, lang);
+    }
+});
+
 test('the list of sections: no id twice, its modules and icons exist, its parts are in the text', () => {
     const sections = CHAPTERS.flatMap((chapter) => chapter.sections);
     const ids = sections.flatMap(({ id, parts = [] }) => [id, ...parts]);

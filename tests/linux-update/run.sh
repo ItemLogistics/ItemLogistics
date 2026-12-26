@@ -2,7 +2,7 @@
 # Container tests of install, update, rollback, resume and the local CA in a real systemd (docs/linux-tests.md).
 # Needs docker and the right to run containers with CAP_SYS_ADMIN and CAP_SYS_PTRACE; not part of CI.
 #
-#   sh tests/linux-update/run.sh <debian13|debian12|ubuntu2404|all> [<scenario>...]     from the repository's top folder
+#   sh tests/linux-update/run.sh <debian13|debian12|ubuntu2404|ubuntu2604|all> [<scenario>...]     from the repository's top folder
 #
 # Scenarios: those of ALL below, which is the default. For the n1-* scenarios the packages need n1/, the release before.
 # PKGS=<folder of packages.sh> uses packages built before; without it packages.sh builds them into a temporary folder,
@@ -24,7 +24,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 repo=$(cd "$here/../.." && pwd -P)
-ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https https-question install-refuses sessions-carry
+ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https https-question internet-question install-refuses sessions-carry
 notify-rollback notify-power-cut notify-airgap
 lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap n1-reset-hosts
 n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut web-cert web-units"
@@ -32,12 +32,12 @@ PREFIX=${PREFIX:-il-ctest}
 DOCKER=${DOCKER:-docker}
 fail() { echo "[ctest] $*" >&2; exit 1; }
 
-distro=${1:?usage: run.sh <debian13|debian12|ubuntu2404|all> [<scenario>...]}
+distro=${1:?usage: run.sh <debian13|debian12|ubuntu2404|ubuntu2604|all> [<scenario>...]}
 shift
 scenarios=$*
 case $distro in
-  all) distros="debian13 debian12 ubuntu2404" ;;
-  debian13 | debian12 | ubuntu2404) distros=$distro ;;
+  all) distros="debian13 debian12 ubuntu2404 ubuntu2604" ;;
+  debian13 | debian12 | ubuntu2404 | ubuntu2604) distros=$distro ;;
   *) fail "unknown distribution: $distro" ;;
 esac
 scenarios=${scenarios:-$ALL}
@@ -73,6 +73,7 @@ image() {
     debian13) echo "debian:13|libatomic1 curl iproute2 python3" ;;
     debian12) echo "debian:12|libatomic1 curl iproute2 python3" ;;
     ubuntu2404) echo "ubuntu:24.04|libatomic1 curl iproute2 python3" ;;
+    ubuntu2604) echo "ubuntu:26.04|libatomic1 curl iproute2 python3" ;;
   esac
 }
 built=

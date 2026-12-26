@@ -152,10 +152,10 @@ ${g.table(['Function', 'Contacts', 'Switched under'], [
 ${g.note(html`On a server without internet, switch off ${g.w('Online Product Lookup')} and leave ${g.w('Safety Data Sheets')} off. Otherwise each lookup can take up to 10 seconds before it gives up.`)}
 
 ${g.part(null, 'When the app may reach only certain networks')}
-<p>The installer asks for the networks of the computers and phones. The app then reaches only this server and these networks, and is reached only from there. Everything on the internet is blocked for it, also <code>ntfy.sh</code>, the lookups and Let's Encrypt.</p>
-<p>When devices in a new network should use the app, run this on the server. Name all networks, also the ones from before:</p>
+<p>The installer asks whether the app may reach the internet. If not, it asks for the networks of the computers and phones. The app then reaches only this server and these networks, and is reached only from there. Everything on the internet is blocked for it, also <code>ntfy.sh</code>, the lookups and Let's Encrypt.</p>
+<p>When devices in a new network should use the app, run this on the server. Name all networks, also the ones from before. A VPN and a reverse proxy in a container have networks of their own:</p>
 ${g.code('sudo sh /opt/itemlogistics/current/system/install.sh --lan "192.168.10.0/24 10.20.0.0/16"')}
-<p>When the app needs the internet, remove the limit:</p>
+<p>When the app needs the internet, remove the limit. Then every device that can reach the server can open the app, unless a firewall stops that:</p>
 ${g.code('sudo sh /opt/itemlogistics/current/system/install.sh --no-airgap')}
 <p>Both commands restart the app. It is away for a short time.</p>`,
     },

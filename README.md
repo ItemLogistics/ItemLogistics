@@ -131,9 +131,11 @@ Installing, updating and going back are tested on Debian 13, Debian 12 and Ubunt
    sudo sh itemlogistics-26.1223.2006-il/app/system/install.sh
    ```
 
-4. The installer checks the server first and changes nothing if something is missing. It asks which networks the clients
-   use. Name every one of them: browsers from other networks are blocked, and the app can reach only these networks.
-   Enter takes the server's own network ([change it later](docs/install.md#change-the-networks-later)). At the end it
+4. The installer checks the server first and changes nothing if something is missing. It asks whether the app may
+   reach the internet. After `y` nothing is blocked, and every device that can reach the server can open the app
+   (limit that with a firewall, or answer `n`). After `n` it asks for the networks of the clients. Name every one of them, also that of a VPN
+   or of a proxy in a container: browsers from other networks are blocked, and the app can reach only these networks
+   ([change it later](docs/install.md#change-the-networks-later)). At the end it
    asks about HTTPS with a local certificate authority. That can also be done later.
 5. If the server has a firewall, open port 5050. With ufw: `sudo ufw allow 5050/tcp`.
 

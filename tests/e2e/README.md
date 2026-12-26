@@ -89,7 +89,8 @@ webhook endpoints, and the tables of the safety data sheets, the valuation and t
 (#65 step 15d): the forms of the kits and of the forecast are saved, and 0 days are refused with the name of the field and
 nothing saved; the way from the list of the modules over the screens of the number templates and of maintenance to their
 tabs; at 390 px every tab and every module's screen without sideways scrolling, with buttons of 44 px that all show a text or an
-icon, and the list of the tabs as a select (#199); and the line of a module that is off.
+icon, and the list of the tabs as a select (#199); the line of a module that is off; and in both languages the addresses of the project
+under App Info, which nothing asks before a click, and the line at the foot of the pages (#392).
 `t-settings-lists` checks what these scripts send and say when it does not work (#336): the window with the items of a category, a tag
 and a location, a late answer in it, the pages of the lists, the colours, categories and tags added, renamed
 and deleted, the public view and its code, the push test and its token, and the restart.

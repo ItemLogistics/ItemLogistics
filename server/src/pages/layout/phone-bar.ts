@@ -1,7 +1,7 @@
 // The frame of a signed-in visitor up to 899px: the bar at the bottom with the pages used most and the scan button, and the
 // menu (#menuModal) with everything else the desk shows on a wider screen. The entries of the account stand once on a page,
 // in the desk (nav.ts); phone-bar.js moves them into #menu-account.
-import { APP_NAME } from '../brand.ts';
+import { COPYRIGHT_HOLDER } from '../brand.ts';
 import type { PageContext } from '../context.ts';
 import { html, type Html } from '../html.ts';
 import type { Active } from './index.ts';
@@ -39,7 +39,7 @@ export function menuModal(ctx: PageContext, active: Active | null): Html {
         ${tools.guide}
         <div id="menu-account"></div>
       </div>
-      <footer class="modal-footer">${APP_NAME} &copy; ${ctx.shell.year}</footer>
+      <footer class="modal-footer">&copy; ${ctx.shell.year} ${COPYRIGHT_HOLDER}</footer>
     </div>
   </div>
 </div>`;

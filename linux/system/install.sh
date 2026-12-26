@@ -3,11 +3,12 @@
 # systemd (docs/offline-updates.md, sections 2, 4.1 and 6). From the folder the package was unpacked in:
 #
 #   sudo sh app/system/install.sh [--lan "<ranges>" | --no-airgap] [--https-local]
-#   --lan "<ranges>"  the networks of the clients for the air-gap drop-in, e.g. "192.168.10.0/24 10.20.0.0/16"
-#   --no-airgap       no air-gap rules (the drop-in then only notes that choice)
+#   --lan "<ranges>"  no internet for the app: it reaches only these networks of the clients, "192.168.10.0/24 10.20.0.0/16"
+#   --no-airgap       the app may reach the internet: no air-gap rules, also none for incoming connections
 #   --https-local     HTTPS with the local CA unless https.pfx exists (docs/https-local-ca.md); --domain <suffix>...
-# Without these options it asks on a terminal; without a terminal it stops and names the option it needs (HTTPS is
-# asked on a first install only, and never set up without a terminal unless --https-local is given).
+# Without these options it asks on a terminal whether the app may reach the internet and, if not, for the
+# networks; without a terminal it stops and names the options. An earlier choice is kept. (HTTPS is asked on a first
+# install only, and never set up without a terminal unless --https-local is given.)
 # Every check runs before anything is changed: root, the package, x86-64, systemd, the libraries, that the package's
 # Node runs (no noexec mount), curl, ip, systemd-notify, the version order, what is left of a version from before 1.0, a
 # database that is there already, the free port and the ranges. Then it creates the user itemlogistics, copies the package
@@ -229,40 +230,58 @@ fi
 own=$(ip -o addr show 2>/dev/null \
   | awk '($3 == "inet" || $3 == "inet6") && $2 !~ /^(docker[0-9]|br-|veth|virbr)/ { print $4 }' | tr '\n' ' ' || true)
 lan_check() { env -i "$pkg/node/node" "$here/lan-check.mjs" "$@"; }
-if [ -z "$own" ] && { [ "$airgap" = yes ] || { [ "$airgap" = ask ] && [ ! -f "$DROPINS/airgap.conf" ]; }; }; then
-  refuse "ip -o addr shows no address of this server outside container bridges, so the air-gap ranges cannot be checked"
-fi
+need_own() {
+  [ -n "$own" ] || refuse "ip -o addr shows no address of this server outside container bridges, so the air-gap ranges cannot be checked"
+}
 if [ "$airgap" = ask ] && [ -f "$DROPINS/airgap.conf" ]; then
   airgap=keep
 fi
 if [ "$airgap" = ask ]; then
   suggested=$(lan_check default "$own")
-  [ "$interactive" = yes ] || refuse "decide on the air-gap drop-in: run it again with --lan \"<ranges of the clients>\"
-  (this server's networks: ${suggested:-none found}), or with --no-airgap"
-  echo "The air-gap drop-in lets the app reach only this computer and the clients' networks; everything else, also"
-  shown=${suggested:-none found, type the networks of the clients}
-  echo "the internet, is blocked for it. This server's networks: $shown"
+  [ "$interactive" = yes ] || refuse "decide whether the app may reach the internet: run it again with --no-airgap if it may,
+  or with --lan \"<ranges of the clients>\" if not (this server's networks: ${suggested:-none found})"
+  # Enter alone is no answer: a no blocks what the app needs outside, and its rules also keep devices of other networks
+  # out, so a yes leaves the app open to every network. The text says both.
+  echo "The app uses the internet to look up products, to send mail and messages, and for certificates from Let's Encrypt."
+  echo "It also works without. With \"y\" nothing is blocked, in either direction: every device that can reach this"
+  echo "server can open it, unless a firewall stops that. With \"n\" the app reaches only this server and the networks of the"
+  echo "clients, and only devices in these networks can open it."
   tries=0
   while [ "$airgap" = ask ]; do
-    printf 'Networks of the clients (Enter for the ones above, "none" for no drop-in): '
+    printf 'May the app reach the internet? (y/n) '
     if ! read -r answer; then
       echo
-      refuse "no answer for the air-gap drop-in (end of input)"
+      refuse "no answer whether the app may reach the internet (end of input)"
     fi
     case $answer in
-      none) airgap=no ;;
+      [yY] | [yY][eE][sS]) airgap=no ;;
+      [nN] | [nN][oO]) airgap=yes ;;
       *)
-        [ -n "$answer" ] || answer=$suggested
-        if ranges=$(lan_check check "$answer" "$own"); then
-          airgap=yes
-        else
-          tries=$((tries + 1))
-          [ "$tries" -lt 3 ] || refuse "no usable network ranges"
-        fi
+        tries=$((tries + 1))
+        [ "$tries" -lt 3 ] || refuse "no usable answer whether the app may reach the internet"
+        echo "Please answer y or n."
         ;;
     esac
   done
+  if [ "$airgap" = yes ]; then
+    need_own
+    echo "Name every network from which the app is used: devices in other networks cannot open it. A VPN and a proxy that runs"
+    echo "in a container have networks of their own, which must be named too, for example 10.8.0.0/24 or 172.18.0.0/16."
+    echo "This server's networks: ${suggested:-none found, type the networks of the clients}"
+    tries=0 ranges=
+    until [ -n "$ranges" ]; do
+      printf 'Networks of the clients (Enter for the ones above): '
+      if ! read -r answer; then
+        echo
+        refuse "no answer for the networks of the clients (end of input)"
+      fi
+      ranges=$(lan_check check "${answer:-$suggested}" "$own") || ranges=
+      [ -n "$ranges" ] || tries=$((tries + 1))
+      [ "$tries" -lt 3 ] || refuse "no usable network ranges"
+    done
+  fi
 elif [ "$airgap" = yes ]; then
+  need_own
   ranges=$(lan_check check "$lan" "$own") || refuse "the ranges of --lan are not usable"
 fi
 
@@ -361,7 +380,7 @@ case $airgap in
       echo "# --lan \"<ranges>\" to let the app reach only this computer and the clients' networks"
       echo "# (docs/offline-updates.md, section 6)."
     } >"$drop"
-    if put "$DROPINS/airgap.conf" "$drop" 0644; then changed=yes; say "no air-gap rules"; fi
+    if put "$DROPINS/airgap.conf" "$drop" 0644; then changed=yes; say "the app may reach the internet (no air-gap rules)"; fi
     rm -f "$drop"
     ;;
 esac

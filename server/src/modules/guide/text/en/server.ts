@@ -32,7 +32,8 @@ sudo sh itemlogistics-<version>/app/system/install.sh`)}`,
 ])}
 <p>The installer asks in English:</p>
 <ul>
-    <li><strong>Networks of the clients:</strong> the networks of the computers and phones that use the app. Enter takes the networks of the server. Other networks are typed like this, with a space between them: <code>192.168.10.0/24 10.20.0.0/16</code>. The app then reaches nothing else, also not the internet. The answer <code>none</code> sets no limit. How to change this later is in ${g.see('internet')}.</li>
+    <li><strong>May the app reach the internet?</strong> With <code>y</code> nothing is blocked, and every device that can reach the server can open the app. A firewall can limit that. With <code>n</code> the app reaches only the server and the networks of the next question, and only devices in these networks can open it.</li>
+    <li><strong>Networks of the clients</strong> (only after <code>n</code>): the networks of the computers and phones that use the app. Enter takes the networks of the server. Other networks are typed like this, with a space between them: <code>192.168.10.0/24 10.20.0.0/16</code>. A VPN and a reverse proxy in a container have networks of their own, which must be named too. How to change this later is in ${g.see('internet')}.</li>
     <li><strong>Set up HTTPS with a local CA now?</strong> With <code>y</code>, the server makes its own certificate. Phones need HTTPS for the camera, see ${g.see('custom-https')}. It can also be done later.</li>
 </ul>
 <p>If something is missing, the installer names it and changes nothing.</p>

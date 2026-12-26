@@ -35,6 +35,7 @@ const CONNECTIONS = [
 /** Names, examples and links to read more. Nothing is loaded from there. */
 const ONLY_MENTIONED = [
     'learn.microsoft.com', 'letsencrypt.org', 'inventory.example.com', 'example.com', 'sqlite.org',
+    'github.com', 'forgejo.skyfar.de', // the project page and the source, links under "App Info"
     'www.w3.org', // the name of the SVG format, in the pictures css/site.css holds itself (data:)
 ];
 

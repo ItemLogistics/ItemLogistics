@@ -160,6 +160,43 @@ https_names() {
   has "  ... in the list" "$(itemlogistics-cert names)" '^  il-ctest.ctest.lan'
 }
 
+# The question on the internet on a first install at a terminal: the end of input changes nothing, "n" with the networks makes the
+# air-gap drop-in, and another run keeps it. Then a yes on the same server once the drop-in is gone; Enter alone is asked again.
+at_terminal() { script -qec "sh /root/v1/app/system/install.sh" /dev/null 2>&1; }
+s_internet_question() {
+  dropin=/etc/systemd/system/itemlogistics.service.d/airgap.conf
+  check "unpack v1" unpack_v1
+  out=$(at_terminal </dev/null)
+  check "the end of input: install.sh refuses" test $? != 0
+  has "  ... for want of an answer" "$out" 'no answer whether the app may reach the internet'
+  check "  ... with nothing changed" sh -c "! test -e $OPT && ! test -e $DATA"
+  out=$(printf 'n\n%s\n\n' "$LAN" | at_terminal)
+  check "the answer n and $LAN" test $? = 0
+  has "  ... asks plainly" "$out" 'May the app reach the internet'
+  has "  ... names a VPN and a proxy in a container" "$out" 'A VPN and a proxy'
+  expect "  ... unit: IPAddressAllow" "$(systemctl show -p IPAddressAllow --value itemlogistics | tr ' ' '\n' | LC_ALL=C sort | tr '\n' ' ')" "$LAN 127.0.0.0/8 ::1/128 "
+  check "a web server outside the app answers" web_server
+  expect "  ... the LAN ($LAN_IP) is reachable for the app" "$(curl_as_app "http://$LAN_IP:7000/")" 200
+  expect "  ... $OUTSIDE_IP is blocked for it" "$(curl_as_app "http://$OUTSIDE_IP:7000/")" 000
+  pid=$(main_pid) sum=$(sha256sum "$dropin")
+  out=$(at_terminal </dev/null)
+  check "install.sh again" test $? = 0
+  check "  ... does not ask again" sh -c "! printf '%s' \"\$1\" | grep -q 'May the app'" - "$out"
+  expect "  ... and keeps the choice" "$(main_pid) $(sha256sum "$dropin")" "$pid $sum"
+  rm "$dropin"
+  out=$(printf '\ny\n\n' | at_terminal)
+  check "the answer y" test $? = 0
+  has "  ... after Enter alone was asked again" "$out" 'Please answer y or n'
+  check "  ... does not ask for networks" sh -c "! printf '%s' \"\$1\" | grep -q 'Networks of the clients'" - "$out"
+  expect "  ... unit: no IPAddressDeny" "$(systemctl show -p IPAddressDeny --value itemlogistics)" ''
+  check "  ... healthy" wait_health 10
+  expect "  ... $OUTSIDE_IP is reachable for the app" "$(curl_as_app "http://$OUTSIDE_IP:7000/")" 200
+  out=$(at_terminal </dev/null)
+  check "install.sh again keeps that choice too" test $? = 0
+  check "  ... without a question" sh -c "! printf '%s' \"\$1\" | grep -q 'May the app'" - "$out"
+  expect "  ... unit: still no IPAddressDeny" "$(systemctl show -p IPAddressDeny --value itemlogistics)" ''
+}
+
 # HTTPS as install.sh sets it up on a first install at a terminal, after a "y" to its question
 s_https_question() {
   check "unpack v1" unpack_v1

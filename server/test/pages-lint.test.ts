@@ -160,9 +160,11 @@ function address(value: string): boolean {
 }
 const addressValues = (t: string): string[] => attributes(t)
     .filter((a) => ['href', 'src', 'action'].includes(a.name) && a.value.includes('${') && !address(a.value)).map((a) => a.text);
-// Links of the Settings page that open in a tab of their own: the project behind the push messages (tab "Notifications"), and
-// the terms of Let's Encrypt (tab "Network")
-const FOLLOWED = ['https://ntfy.sh', 'https://letsencrypt.org/repository/'];
+// Links of the Settings page that open in a tab of their own: the project behind the push messages (tab "Notifications"), the
+// terms of Let's Encrypt (tab "Network") and the addresses of this project (tab "App Info")
+const GITHUB = 'https://github.com/ItemLogistics/ItemLogistics';
+const FOLLOWED = ['https://ntfy.sh', 'https://letsencrypt.org/repository/', GITHUB, `${GITHUB}/releases`, `${GITHUB}/issues/new/choose`,
+    `${GITHUB}/blob/master/LICENSE`, `${GITHUB}/blob/master/NOTICES.md`, 'https://forgejo.skyfar.de/SkyfaR/ItemLogistics'];
 const followed = new RegExp(`<a href=(["'])(?:${FOLLOWED.map((url) => url.replaceAll('.', '\\.')).join('|')})\\1 target=\\1_blank\\1`, 'g');
 const internetAddresses = (text: string): string[] =>
     [...text.replace(followed, '').matchAll(/\b(?:src|href)\s*=\s*["']?\s*(?:https?:)?\/\//gi)].map((m) => m[0]);
