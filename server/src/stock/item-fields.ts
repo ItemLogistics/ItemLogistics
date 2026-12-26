@@ -1,5 +1,5 @@
 // Single fields of an item that the Settings page writes (#65 step 11), each in a stock change.
-import { get, int, run } from '../db/sqlite.ts';
+import { get, int, run } from '../db/db.ts';
 import { Refused, type StockChange } from './change.ts';
 import { flag } from './dto.ts';
 import { ensureLocation } from './item-location.ts';

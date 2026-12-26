@@ -1,6 +1,8 @@
 // The front's steps (front/pipeline.ts) over a real port (hosting/listen.ts): their order, the headers the app gets, the
 // ends of the chain, /health and /Error, an error inside, a client that hangs up.
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -194,7 +196,10 @@ test('/health: the database decides, on every method but GET 405', async (t) => 
         assert.deepEqual([answer.status, answer.headers.get('content-type'), answer.headers.get('cache-control'), await answer.text()],
             [200, 'text/plain; charset=utf-8', 'no-store', 'Healthy']);
     }
-    for (const db of [null, join(tempFolder(t), 'gone.db')]) {
+    // Opening a file reads nothing of it, so only a question finds out that it is no database
+    const broken = join(tempFolder(t), 'broken.db');
+    writeFileSync(broken, randomBytes(20_000));
+    for (const db of [null, join(tempFolder(t), 'gone.db'), broken]) {
         const answer = await fetch(`${(await serveFront(t, steps, appOf(db))).base}/health`);
         assert.deepEqual([answer.status, answer.headers.get('cache-control'), await answer.text()], [503, 'no-store', 'Database unavailable']);
     }

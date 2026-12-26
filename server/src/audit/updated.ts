@@ -3,7 +3,7 @@
 // is the first start with another version, or with migrations that were not there at the last one, also after a rollback; a start with
 // nothing new adds nothing. Only a history without a first entry of this kind has no version before its first update. When the keep
 // time deletes these entries, the one that says so carries on what the last of them said (cut.ts).
-import { all, get, scalar, type Db } from '../db/sqlite.ts';
+import { all, get, scalar, type Db } from '../db/db.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { errorText } from '../log.ts';
 import type { Log } from '../signin/store.ts';

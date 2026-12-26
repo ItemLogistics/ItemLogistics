@@ -16,7 +16,7 @@
 // also while kits are not counted. Not the check-in: a kit that is still out can always come back.
 // The two reads of the count are then empty, also while kits are not counted.
 import type { Hono } from 'hono';
-import { run, type Db } from '../../db/sqlite.ts';
+import { readTogether, run, type Db } from '../../db/db.ts';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
@@ -59,7 +59,7 @@ export function registerKitRoutes(app: Hono, db: DbAccess | null, texts: Texts, 
 
     // One read transaction, so that the parts of an answer fit together
     const read = <T>(body: (d: Db) => T): T => db!.read((d) => {
-        run(d, 'BEGIN');
+        readTogether(d);
         try {
             return body(d);
         } finally {

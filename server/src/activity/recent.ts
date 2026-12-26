@@ -1,7 +1,7 @@
 // Whose entries of the activity log a provider-hosted site (PROFESSIONAL_SERVICES_HOSTED=true, ignoring case, as
 // HostingMode reads it) keeps to itself: those of the first admin (the admin with the lowest Id). The entries are read in
 // activity/log.ts.
-import { get, type Db } from '../db/sqlite.ts';
+import { get, type Db } from '../db/db.ts';
 import { equalsIgnoreCase } from '../lib/dotnet-case.ts';
 import { int32 } from '../stock/items.ts';
 

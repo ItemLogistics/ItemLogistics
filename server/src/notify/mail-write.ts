@@ -4,7 +4,7 @@
 import { recordEvent } from '../audit/events.ts';
 import type { Who } from '../audit/who.ts';
 import { enqueue, newKey } from '../db/notify-queue.ts';
-import { int, run, type Db } from '../db/sqlite.ts';
+import { int, run, type Db } from '../db/db.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { setting } from '../lib/settings.ts';
 import { isOn } from '../modules/registry.ts';

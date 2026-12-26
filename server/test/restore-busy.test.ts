@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { scalar } from '../src/db/sqlite.ts';
+import { asSqlite, scalar } from '../src/db/sqlite.ts';
 import { consume } from '../src/stock/consume.ts';
 import { until } from './notify-helpers.ts';
 import { patient, rows } from './step7-helpers.ts';
@@ -46,10 +46,10 @@ test('a row every few milliseconds, readers and bookings: the restore ends, and 
         for (; working; reads++) {
             // The stock and its movements always fit: one state, never a part of the old and a part of the new one
             seen.add(s.access.read((db) => {
-                db.exec('BEGIN');
+                asSqlite(db).exec('BEGIN');
                 const [name, left, used] = [scalar(db, 'SELECT Name FROM InventoryItems'), scalar(db, 'SELECT Quantity FROM InventoryItems'), scalar(db, 'SELECT COUNT(*) FROM StockMovements')];
                 assert.equal(Number(left) + Number(used), PLENTY);
-                db.exec('COMMIT');
+                asSqlite(db).exec('COMMIT');
                 return String(name);
             }));
             await sleep(2);

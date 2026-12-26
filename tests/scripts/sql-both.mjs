@@ -23,6 +23,8 @@ export const SQLITE_ONLY = {
     'server/src/update/': 'the updater puts a SQLite file back',
     'server/src/audit/carry.ts': 'takes the history over from one SQLite file into another',
     'server/src/audit/size.ts': 'the size of the history in a SQLite file',
+    'server/src/db/sqlite.ts': 'opens a file, which only SQLite has',
+    'server/src/modules/settings/database.ts :: backupBytes': 'the size of the file a backup is, which only SQLite has',
 };
 
 /** Texts that are written for one database each, or that only read SQL. */
@@ -30,18 +32,25 @@ export const BY_ITSELF = {
     'server/src/db/start/': 'makes the tables, indexes and triggers, once for each database',
     'server/src/db/postgres/': 'the translator, which names what it refuses, and the connections to PostgreSQL',
     'server/src/postgres/': 'the thread that talks to PostgreSQL, with settings of PostgreSQL',
+    'server/src/db/db.ts :: hasTable': 'asks each database about its tables in its own way',
+    'server/src/db/db.ts :: columnsOf': 'asks each database about its columns in its own way',
+    'server/src/db/db.ts :: waitAtMost': 'sets the time in the way of each database',
+    'server/src/db/db.ts :: journalMode': 'SQLite alone has one, and PostgreSQL is not asked',
+    'server/src/db/db.ts :: withImmediate': 'BEGIN IMMEDIATE is of SQLite; PostgreSQL gets a writer of its own (#50, G5)',
+    'server/src/db/db.ts :: walNormal': 'says something only to a SQLite file in WAL mode',
 };
 
 /** What a later pull request of #50 changes and then takes out here: a file, a folder, or "file :: function". The rest already holds. */
 export const NOT_YET = {
-    ...Object.fromEntries(['db/notify-queue.ts', 'db/search-index.ts', 'db/signin-data.ts', 'db/sqlite.ts', 'signin/known.ts', 'signin/store.ts', 'signin/pages/forgot.ts',
-        'signin/pages/login.ts', 'signin/pages/setup.ts', 'audit/cli.ts', 'audit/events.ts', 'audit/head-note.ts', 'audit/record.ts', 'audit/things.ts', 'lib/db-access.ts',
-        'front/health.ts', 'https-cli.ts', 'modules/settings/database.ts', 'modules/settings/tags.ts'].map((file) => [`server/src/${file}`, 'G4'])),
-    'server/src/audit/erase.ts': 'G4, and machinesOf in G7', 'server/src/modules/search/': 'G8, with a search of its own for PostgreSQL', 'server/src/modules/audit/check-now.ts :: gapsIn': 'G7',
+    'server/src/audit/erase.ts :: machinesOf': 'G7',
+    'server/src/modules/audit/check-now.ts :: gapsIn': 'G7',
+    'server/src/modules/search/': 'G8, with a search of its own for PostgreSQL',
+    'server/src/db/search-index.ts': 'G8, with a search of its own for PostgreSQL',
 };
 
 /** Statements the reader leaves open, as they are put together while the server runs; each was read by hand. */
 export const READ_BY_HAND = {
+    'server/src/audit/things.ts :: column': 'one row by its key, of a table and a column of the list in tables.ts',
     'server/src/audit/check.ts :: strayValues': 'one row, the lowest number; side is < or >',
     'server/src/modules/audit/read.ts :: walkSql': 'fixed columns and conditions, in the order of At and Id with a LIMIT; INDEXED BY is for SQLite',
     'server/src/modules/cost/routes.ts :: saveCost': 'an UPDATE of one row by its Id, with fixed column names',

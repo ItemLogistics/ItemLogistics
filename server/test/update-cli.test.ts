@@ -221,6 +221,8 @@ test('the updater imports only Node\'s modules, its own folder, src/tls and the 
             if (spec.startsWith('node:')) continue;
             assert.match(spec, /^\.\.?\/([a-z]+\/)?[a-z0-9-]+\.ts$/, `${file} imports ${spec}`);
             const target = resolve(dirname(file), spec);
+            // Of what is only imported as a type nothing is in the bundle
+            if (/^\s*import type\b/.test(m[0]) && ![...folders, ...shared].includes(dirname(target))) continue;
             assert.ok([...folders, ...shared].includes(dirname(target)), `${file} imports ${spec} from outside the updater's folders`);
             visit(target);
         }
@@ -231,7 +233,7 @@ test('the updater imports only Node\'s modules, its own folder, src/tls and the 
         folders.flatMap((f) => readdirSync(f).map((name) => `${f.slice(src.length + 1)}/${name}`)).sort(),
         'every file of src/update and src/tls is part of the updater');
     assert.deepEqual([...seen].filter((f) => !inside(f)).map((f) => f.slice(src.length + 1)).sort(), [
-        'db/audit-head-file.ts', 'db/notify-data.ts', 'db/place.ts', 'db/schema.ts', 'db/search-names.ts', 'db/sessions-carry-file.ts', 'db/sqlite.ts',
+        'db/audit-head-file.ts', 'db/db.ts', 'db/notify-data.ts', 'db/place.ts', 'db/schema.ts', 'db/search-names.ts', 'db/sessions-carry-file.ts', 'db/sqlite.ts',
         'signin/rules.ts',
     ]);
 });

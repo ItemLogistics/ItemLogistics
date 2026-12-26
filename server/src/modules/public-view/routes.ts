@@ -4,7 +4,7 @@
 // with what it has available, a kit with how many can be put together from its parts, public or not. 503 without the
 // database; a failure after the context is read shows the error page (500).
 import type { Context, Hono } from 'hono';
-import type { Row } from '../../db/sqlite.ts';
+import type { Row } from '../../db/db.ts';
 import { empty } from '../../lib/answers.ts';
 import { colorOrNone } from '../../lib/color.ts';
 import { setting } from '../../lib/settings.ts';

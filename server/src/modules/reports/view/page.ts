@@ -1,7 +1,7 @@
 // The Reports page around its tab (#65 step 9), a 1:1 port of Index.cshtml: the title with the export and print
 // buttons, the list of the tabs (pages/side-list.ts), the lines only the print shows, and the scripts. The tab's own markup
 // comes in pieces from the file of the tab, so a page with many rows is rendered and sent in parts (pages/html.ts).
-import { efDate } from '../../../db/sqlite.ts';
+import { efDate } from '../../../db/db.ts';
 import { urlEncode } from '../../../lib/url-encode.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { html, type Html } from '../../../pages/html.ts';

@@ -8,7 +8,7 @@
 // Its row says where the machine is now, and has the client who has that. withInstalled: with a client, the parts in the machines
 // the client has now are listed too, as the report wants it. One that came out again is found without a client only: nobody
 // stored where its machine was then. Those expected back from the client have a list of their own as well.
-import { get, type Db } from '../../../db/sqlite.ts';
+import { get, type Db } from '../../../db/db.ts';
 import { ascending, descending } from '../../../lib/collate.ts';
 import { containsIgnoreCase } from '../../../lib/dotnet-case.ts';
 import { inTurns, sortInTurns } from '../../../lib/event-loop.ts';

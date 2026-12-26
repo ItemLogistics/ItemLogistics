@@ -6,7 +6,7 @@
 // A part installed in a machine for the job (#11) is listed with its state, not with what is out. Its client is the one of the
 // machine; the machine itself is no client, so the filter by client does not look at its name, nor at that of one something was
 // used up in. Of a machine that was deleted since only the name is left, so its parts have no client any more.
-import type { Db } from '../../../db/sqlite.ts';
+import type { Db } from '../../../db/db.ts';
 import { ascending, cultureCompare, descending, sortBy } from '../../../lib/collate.ts';
 import { containsIgnoreCase, upperOrdinal } from '../../../lib/dotnet-case.ts';
 import { inTurns, turn } from '../../../lib/event-loop.ts';

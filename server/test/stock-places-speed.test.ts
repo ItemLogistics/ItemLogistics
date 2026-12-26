@@ -27,7 +27,7 @@ function measure(s: Machines, name: string, pieces: number, inCheck: boolean): n
     return s.read((db) => {
         assert.equal(new FreePlaces(db, itemById(db, item)!).of(listed[0]!.unitId).there, true);
         return Math.min(...Array.from({ length: 30 }, () => {
-            const start = process.cpuUsage(), { free } = beforeList({ db } as Parameters<typeof beforeList>[0], item, listed, machinesNow(db, [item]), true)!;
+            const start = process.cpuUsage(), { free } = beforeList({ db } as unknown as Parameters<typeof beforeList>[0], item, listed, machinesNow(db, [item]), true)!;
             const { user, system } = process.cpuUsage(start);
             assert.deepEqual([free.size, [...free.values()].filter(({ record }) => record !== null).length], [listed.length, inCheck ? listed.length : 0]);
             return (user + system) / 1000;

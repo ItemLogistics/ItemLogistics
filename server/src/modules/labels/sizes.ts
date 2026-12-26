@@ -5,7 +5,7 @@
 // no table. parseSizes is the one check for a request's body and for the stored text; a stored text it refuses (edited by
 // hand) counts as no sizes, and the next save replaces it.
 import { createHash } from 'node:crypto';
-import { all, type Db } from '../../db/sqlite.ts';
+import { all, type Db } from '../../db/db.ts';
 import { equalsIgnoreCase, trimNet } from '../../lib/dotnet-case.ts';
 import { setting, setValue } from '../../lib/settings.ts';
 

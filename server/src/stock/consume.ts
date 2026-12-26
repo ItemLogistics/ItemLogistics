@@ -1,6 +1,6 @@
 // Use and restock of consumables (#65 step 10), with the rules of the .NET app's CheckoutService. Each writes a line of the
 // ledger (StockMovements), which the forecast and the reports read, whether their modules are on or off.
-import { int, run } from '../db/sqlite.ts';
+import { int, run } from '../db/db.ts';
 import { clientById, jobNumber, jobSuffix } from './borrower.ts';
 import { NotEnough, Refused, type StockChange } from './change.ts';
 import type { StockItem } from './item-row.ts';

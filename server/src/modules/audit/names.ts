@@ -2,7 +2,7 @@
 // page a thing has while it exists. Read inside the transaction of the report, each once. Only numbers of this database are asked
 // for: those of an entry taken over from other data mean other things (read.ts).
 import { firstAdmin } from '../../activity/recent.ts';
-import { get, ident, int, scalar, type Db } from '../../db/sqlite.ts';
+import { get, ident, int, scalar, type Db } from '../../db/db.ts';
 import { NAMES, OWN_TABLE } from '../../audit/things.ts';
 import { displayName } from '../dashboard/summary.ts';
 import type { ModuleMap } from '../registry.ts';

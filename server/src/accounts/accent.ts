@@ -2,7 +2,7 @@
 // Users.AccentColor, so that it goes with the account to every device. The colours themselves are in
 // wwwroot/css/accents.css; here are their keys, the one list a choice is checked against. NULL in the database is petrol,
 // and so is a value this release does not know. A choice does not touch the security stamp, so it signs nobody out.
-import { int, run, type Db } from '../db/sqlite.ts';
+import { int, run, type Db } from '../db/db.ts';
 
 export const ACCENTS = ['petrol', 'blue', 'violet', 'berry', 'copper', 'green', 'slate'] as const;
 export type Accent = (typeof ACCENTS)[number];

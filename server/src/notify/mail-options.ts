@@ -7,7 +7,7 @@
 //   email.language            the language of every mail, "en" without a known one
 //   email.off.<Users.Id>      what this person turned off, separated by commas ("lost,summary"); no row: nothing. A list
 //                             of what is off, so an event added later is on for everybody.
-import type { Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 import { setting } from '../lib/settings.ts';
 import { email } from '../modules/email/module.ts';
 import { read, type Value } from '../modules/manifest.ts';

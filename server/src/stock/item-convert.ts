@@ -1,6 +1,6 @@
 // A consumable item made reusable and back (#65 step 10i), with the rules of the .NET app's InventoryService: not a kit, and
 // not while pieces are out, lost or in maintenance, because a consumable has no counters for them, nor serial numbers (#10).
-import { int, run } from '../db/sqlite.ts';
+import { int, run } from '../db/db.ts';
 import { Refused, type StockChange } from './change.ts';
 import { CONSUMABLE, KIT, REUSABLE } from './items.ts';
 import { checkedOutOf } from './machines.ts';

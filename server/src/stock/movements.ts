@@ -1,5 +1,5 @@
 // The stock movements the reports read (#65 step 9, read only): consumables used and what came back of them, by Id.
-import { all, int, type Db, type Row } from '../db/sqlite.ts';
+import { all, int, type Db, type Row } from '../db/db.ts';
 import { idColumn, textColumn } from './checkouts.ts';
 import { int32, pagedRows } from './items.ts';
 import { namesPiece } from './units.ts';

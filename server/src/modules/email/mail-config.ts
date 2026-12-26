@@ -3,7 +3,7 @@
 // empty password field keeps it. It is kept only for the server it was entered for: with another server name it has to be
 // entered again, so nobody can have a stored password sent to a server of their choice.
 import { isIP } from 'node:net';
-import { run, type Db } from '../../db/sqlite.ts';
+import { run, type Db } from '../../db/db.ts';
 import { trimNet } from '../../lib/dotnet-case.ts';
 import { setValue } from '../../lib/settings.ts';
 import { email } from './module.ts';

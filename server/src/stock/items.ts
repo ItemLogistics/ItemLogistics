@@ -11,8 +11,7 @@
 // C# counts in ints without an overflow check, so the subtraction wraps as there. A column is read as EF reads it
 // (GetInt32, a checked cast of SQLite's int64 value): a REAL cut toward 0, a TEXT by its leading whole number or 0, and
 // only a value outside the int range is an error.
-import type { SQLInputValue } from 'node:sqlite';
-import { all, int, type Db, type Row } from '../db/sqlite.ts';
+import { all, int, type Db, type Row, type Value } from '../db/db.ts';
 import { moment } from '../lib/ef-date.ts';
 import { sortInTurns, turn } from '../lib/event-loop.ts';
 
@@ -152,7 +151,7 @@ async function betweenPages(db: Db): Promise<void> {
  * Every row of a query in pages by Id ("i"."Id" > ? ORDER BY "i"."Id" LIMIT ?), with the event loop free between the
  * pages, inside the caller's read transaction (DbAccess.readPaged). params: the values between the Id and the limit.
  */
-export async function pagedRows(db: Db, query: string, take: (row: Row) => void, ...params: SQLInputValue[]): Promise<void> {
+export async function pagedRows(db: Db, query: string, take: (row: Row) => void, ...params: Value[]): Promise<void> {
     for (let last = Number.MIN_SAFE_INTEGER; ;) {
         const rows = all(db, query, last, ...params, int(PAGE));
         rows.forEach(take);
@@ -238,7 +237,7 @@ export async function reportItems(db: Db): Promise<ReportItems> {
  */
 export async function itemTags(db: Db): Promise<Map<number, string[]>> {
     const tags = new Map<number, string[]>();
-    for (let last: SQLInputValue[] = [Number.MIN_SAFE_INTEGER, Number.MIN_SAFE_INTEGER]; ;) {
+    for (let last: Value[] = [Number.MIN_SAFE_INTEGER, Number.MIN_SAFE_INTEGER]; ;) {
         const rows = all(db, `SELECT "i"."InventoryItemId", "i"."TagId", "t"."Name" FROM "InventoryItemTags" AS "i"
             CROSS JOIN "Tags" AS "t" ON "i"."TagId" = "t"."Id" WHERE ("i"."InventoryItemId", "i"."TagId") > (?, ?)
             ORDER BY "i"."InventoryItemId", "i"."TagId" LIMIT ?`, ...last, int(PAGE));

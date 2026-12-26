@@ -8,7 +8,7 @@
 // The messages of a change (push notices, webhook events) are collected in order and written into the outbox of the
 // notifications after the body, before the commit: a message exists if and only if its change is saved.
 import type { Who } from '../audit/who.ts';
-import { efDate, int, keepStatements, run, type Db } from '../db/sqlite.ts';
+import { efDate, int, keepStatements, run, type Db } from '../db/db.ts';
 import { enqueue, type Kind } from '../db/notify-queue.ts';
 import type { DbAccess, WriteOptions } from '../lib/db-access.ts';
 import { toJson, type Json } from '../lib/dotnet-json.ts';

@@ -5,7 +5,7 @@
 // transaction and by the same user. event makes a write of its own for one, and none at all while the module is off. No network
 // address, no password and no text somebody searched for is ever in an event.
 import type { Context } from 'hono';
-import { scalar, type Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 import { empty } from '../lib/answers.ts';
 import type { DbAccess, WriteOptions } from '../lib/db-access.ts';
 import { errorText } from '../log.ts';
@@ -35,9 +35,8 @@ export interface AuditEvent {
 /** The server itself, as a thing of the history. */
 export const THE_SERVER: About = { type: 'Server', id: null };
 
-/** Whether the module is on, and never in a file that is no database of the app. */
-export const switchedOn = (db: Db): boolean =>
-    scalar(db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'AppSettings'") === 1 && isOn(db, 'audit');
+/** Whether the module is on. */
+export const switchedOn = (db: Db): boolean => isOn(db, 'audit');
 
 const pending = new WeakMap<Db, Addition[]>();
 

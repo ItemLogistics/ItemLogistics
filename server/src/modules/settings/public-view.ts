@@ -1,6 +1,6 @@
 // The tab "Public View" of the Settings page (#65 step 11): the switch of the public stock page (modules/public-view), the code
 // that embeds it and the items it shows, and their handlers.
-import type { Db } from '../../db/sqlite.ts';
+import type { Db } from '../../db/db.ts';
 import { cultureCompare } from '../../lib/collate.ts';
 import { colorOrNone } from '../../lib/color.ts';
 import { sortInTurns } from '../../lib/event-loop.ts';

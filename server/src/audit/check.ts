@@ -9,8 +9,7 @@
 // The oldest entries may be gone, up to the newest row of AuditCuts, but only when an entry behind it says the same
 // (HistoryShortened): else anybody could add a row there and delete everything before it. The values of an entry may be gone
 // only when they were about a person or a client's machine and a later entry says so (ValuesErased).
-import type { StatementSync } from 'node:sqlite';
-import { int, type Db } from '../db/sqlite.ts';
+import { int, type Db, type Statement } from '../db/db.ts';
 import { turn } from '../lib/event-loop.ts';
 import { ERASED, entryHash, HASHED, NO_HASH, SHORTENED, valuesHash, type CutValues, type Head } from './chain.ts';
 import type { Thing } from './tables.ts';
@@ -48,7 +47,7 @@ const PAGE = 1_000;
 export const PEOPLE: readonly unknown[] = ['Client', 'ClientMachine', 'User'] satisfies Thing[];
 
 /** Read as BigInt, as a changed file can hold any number and node:sqlite throws for one beyond 2^53. */
-function prepared(db: Db, sql: string): StatementSync {
+function prepared(db: Db, sql: string): Statement {
     const statement = db.prepare(sql);
     statement.setReadBigInts(true);
     return statement;

@@ -1,21 +1,21 @@
 // The rows of CheckoutRecords that bookings add (#65 step 10): a new one, and a part of one that is there. The rules of the
 // bookings are in records.ts.
-import { int, run } from '../db/sqlite.ts';
+import { insert, int, run } from '../db/db.ts';
 import type { StockChange } from './change.ts';
 import type { MachineRef, RecordRow } from './dto.ts';
 
 export function insertRecord(change: StockChange, record: Omit<RecordRow, 'id'>): RecordRow {
     const { db } = change;
     const machine = (kind: MachineRef['kind']): bigint | null => (record.installedIn?.kind === kind ? int(record.installedIn.id) : null);
-    const id = db.prepare(`INSERT INTO "CheckoutRecords" ("InventoryItemId", "CheckedOutBy", "Quantity", "CheckedOutAt", "CheckedInAt",
+    const id = insert(db, `INSERT INTO "CheckoutRecords" ("InventoryItemId", "CheckedOutBy", "Quantity", "CheckedOutAt", "CheckedInAt",
         "IsLost", "Notes", "ClientId", "JobNumber", "WrittenOffAt", "WrittenOffBy", "KitCheckoutId", "UnitId", "InstalledInUnitId", "InstalledInClientMachineId", "ComesBack",
-        "InstalledForClientId") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(int(record.itemId), record.checkedOutBy, int(record.quantity), record.checkedOutAt, record.checkedInAt, int(record.isLost ? 1 : 0),
+        "InstalledForClientId") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        int(record.itemId), record.checkedOutBy, int(record.quantity), record.checkedOutAt, record.checkedInAt, int(record.isLost ? 1 : 0),
             record.notes, record.clientId === null ? null : int(record.clientId), record.jobNumber, record.writtenOffAt, record.writtenOffBy,
             record.kitCheckoutId === null ? null : int(record.kitCheckoutId),
             record.unit === null ? null : int(record.unit.id), machine('own'), machine('client'),
-            record.comesBack === null ? null : int(record.comesBack ? 1 : 0), record.installedFor === null ? null : int(record.installedFor)).lastInsertRowid;
-    return { id: Number(id), ...record };
+            record.comesBack === null ? null : int(record.comesBack ? 1 : 0), record.installedFor === null ? null : int(record.installedFor));
+    return { id, ...record };
 }
 
 /**

@@ -9,7 +9,8 @@
 // at the next tick, as is a busy database, after the tries the sender makes (LOCK_WAIT_MS). No tick throws.
 import { SERVER } from '../audit/who.ts';
 import { MAIL_PLANNED_TO, MAIL_SUMMARY_DAY } from '../db/notify-data.ts';
-import { get, int, openDb, run, scalar, type Db } from '../db/sqlite.ts';
+import { get, int, readTogether, run, scalar, type Db } from '../db/db.ts';
+import { openDb } from '../db/open.ts';
 import { dbAccess } from '../lib/db-access.ts';
 import { isOn } from '../modules/registry.ts';
 import { errorText } from '../log.ts';
@@ -65,16 +66,16 @@ export interface MailPlan {
 }
 
 export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
-    const access = dbAccess(ctx.file);
+    const access = dbAccess(ctx.place);
     let running = false;
     let stopped = false;
     const said = new Map<string, number>(); // the errors logged within the last minute
 
     // Reads that belong together, on a connection that waits for a lock no longer than the sender's
     async function look<T>(body: (db: Db) => T | Promise<T>): Promise<T> {
-        const db = openDb(ctx.file, { readOnly: true, timeoutMs: LOCK_TRY_MS });
+        const db = openDb(ctx.place, { readOnly: true, timeoutMs: LOCK_TRY_MS });
         try {
-            run(db, 'BEGIN');
+            readTogether(db);
             return await body(db);
         } finally {
             db.close();

@@ -39,7 +39,7 @@ interface Call {
 function app(file: string | null) {
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
-    const ctx: NotifyContext | null = file === null ? null : { file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
+    const ctx: NotifyContext | null = file === null ? null : { place: file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
     const hono = createApp(KEY, repositoryTexts(), log, { notify: ctx, db: file === null ? null : dbAccess(file) });
     const call = (path: string, options: Call = {}) => {
         const headers: Record<string, string> = { 'X-Internal-Roles': options.roles ?? 'Admin', 'X-Internal-Culture': options.culture ?? 'en',

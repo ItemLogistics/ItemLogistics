@@ -10,7 +10,7 @@
 // hold these, or moving one box would write it for every item in there: they are looked up for each search (inBoxes).
 //
 // null: the module is off, or its index is not ready, or damaged (keep.ts). Then the search of before answers (stock/list.ts).
-import { all, int, type Db } from '../../db/sqlite.ts';
+import { all, int, type Db } from '../../db/db.ts';
 import { inBoth } from '../../stock/code-forms.ts';
 import { REUSABLE } from '../../stock/items.ts';
 import { namesInside, placesAbove } from '../../stock/place-tree.ts';

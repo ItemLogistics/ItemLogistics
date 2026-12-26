@@ -2,7 +2,7 @@
 // NumberTemplateRepository.NumbersInUseAsync): the prefix and the next number, filled with zeros to the template's
 // digits, without those a client, an item or a piece of one (its serial number, #10) has already, ignoring case.
 // takeMany gives numbers away, in the caller's stock change, so that nobody else gives away the same one.
-import { all, get, int, run, type Db, type Row } from '../db/sqlite.ts';
+import { all, get, int, run, type Db, type Row } from '../db/db.ts';
 import { upperOrdinal } from '../lib/dotnet-case.ts';
 import * as registry from '../modules/registry.ts';
 import { Refused, type StockChange } from './change.ts';

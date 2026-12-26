@@ -4,7 +4,7 @@
 //
 // Of a client only the name and the number are in it, never a note, the date of birth, an address, a phone number or a mail address.
 import type { SearchIndex } from '../../db/search-names.ts';
-import { all, ident, int, run, type Db, type Row } from '../../db/sqlite.ts';
+import { all, ident, int, run, type Db, type Row } from '../../db/db.ts';
 import { displayName } from '../dashboard/summary.ts';
 import { markJoin } from '../../stock/check-places.ts';
 import { KIT, REUSABLE } from '../../stock/items.ts';

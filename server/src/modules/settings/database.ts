@@ -16,7 +16,8 @@ import { event } from '../../audit/events.ts';
 import { HeadKeeper } from '../../audit/head-note.ts';
 import { SERVER, whoOf } from '../../audit/who.ts';
 import { databaseBytes, isFull, type SpaceProbe } from '../../db/backup.ts';
-import { scalar, type Db } from '../../db/sqlite.ts';
+import { scalar, type Db } from '../../db/db.ts';
+import { fileOf } from '../../db/place.ts';
 import { busyWith, take } from '../../hosting/busy.ts';
 import { queryValue } from '../../lib/aspnet-query.ts';
 import { zoneOfPage } from '../../lib/zone.ts';
@@ -179,7 +180,7 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
         const { c, t, deps } = r;
         const { log } = deps;
         const no = (text: string): Response => failed('database', text);
-        const live = deps.db!.file;
+        const live = fileOf(deps.db!.place);
         const header = c.req.header('Content-Length');
         const length = header !== undefined && /^\d{1,15}$/.test(header) ? Number(header) : null;
         if (!FILE.test(c.req.header('Content-Type') ?? '') || length === 0) return no(t('No file selected.'));
@@ -231,7 +232,7 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
         async downloadBackup({ c, t, deps }) {
             // First its entry in the audit history, which is so in the backup too; a busy database: 503 and no file
             if (c.req.method !== 'HEAD') await event(deps.db!, whoOf(c), { action: 'BackupDownloaded' }, { signal: c.req.raw.signal });
-            const made = await makeBackup(deps.db!.file, c.req.raw.signal, { log: deps.log, ...parts });
+            const made = await makeBackup(fileOf(deps.db!.place), c.req.raw.signal, { log: deps.log, ...parts });
             if (made === 'left') return new Response(null, { status: 400 });
             if (made === 'failed') return failed('database', t('Backup failed: {0}', t("the server's log names the reason")));
             if ('room' in made)

@@ -1,7 +1,7 @@
 // What the add and the edit window of an item ask for (#65 step 10h, read only): the categories, places and tags they
 // offer, and the item to change, with the members of InventoryItemDto in its order. The list of the Inventory page
 // offers the same categories.
-import { all, get, int, type Db } from '../db/sqlite.ts';
+import { all, get, int, type Db } from '../db/db.ts';
 import { apiDate } from '../lib/answers.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../lib/collate.ts';
 import { colorOrNone } from '../lib/color.ts';

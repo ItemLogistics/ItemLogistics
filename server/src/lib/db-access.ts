@@ -1,4 +1,4 @@
-// Reads and writes of the shared database file for the routes Node answers (#65 steps 6 and 7), each on a connection of
+// Reads and writes of the database for the routes Node answers (#65 steps 6 and 7), each on a connection of
 // its own, opened and closed around the work.
 //
 // The rule for every route that goes online: never hold a transaction across a network call. Fetch first, then open
@@ -26,7 +26,9 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { audited } from '../audit/record.ts';
 import { SERVER, type Writer } from '../audit/who.ts';
-import { openDb, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
+import { hasTable, readTogether, run, withImmediate, type Db } from '../db/db.ts';
+import { openDb } from '../db/open.ts';
+import { folderOf, placeAt, type At, type Place } from '../db/place.ts';
 import { errorText } from '../log.ts';
 import { goOn, refreshSearch, writesWith } from '../modules/search/keep.ts';
 import { isBusy, type Log, type SessionStore } from '../signin/store.ts';
@@ -69,7 +71,9 @@ export interface WriteOptions {
 }
 
 export interface DbAccess {
-    readonly file: string;
+    readonly place: Place;
+    /** The folder of the files that belong to the data, such as the certificate */
+    readonly dataDir: string;
     /** Runs body on a read-only connection that waits up to 2 s for a lock. */
     read<T>(body: (db: Db) => T): T;
     /**
@@ -89,13 +93,15 @@ export interface DbAccess {
     write<T>(who: Writer, body: (db: Db) => T, options?: WriteOptions): Promise<T>;
 }
 
-/** version: of the server, for the entry a history begins with (audit/updated.ts). */
-export function dbAccess(file: string, version: string | null = null): DbAccess {
+/** version: of the server, for the entry a history begins with (audit/updated.ts). dataDir: needed for a database that is no file. */
+export function dbAccess(at: At, version: string | null = null, dataDir?: string): DbAccess {
+    const place = placeAt(at);
     const more = (body: (db: Db) => boolean): Promise<boolean> => access.write(SERVER, body);
     const access: DbAccess = {
-        file,
+        place,
+        get dataDir() { return folderOf(place, dataDir); },
         read<T>(body: (db: Db) => T): T {
-            const db = openDb(file, { readOnly: true, timeoutMs: READ_TIMEOUT_MS });
+            const db = openDb(place, { readOnly: true, timeoutMs: READ_TIMEOUT_MS });
             try {
                 writesWith(db, more);
                 return body(db);
@@ -104,10 +110,10 @@ export function dbAccess(file: string, version: string | null = null): DbAccess 
             }
         },
         async readPaged<T>(body: (db: Db) => Promise<T>): Promise<T> {
-            const db = openDb(file, { readOnly: true, timeoutMs: READ_TIMEOUT_MS });
+            const db = openDb(place, { readOnly: true, timeoutMs: READ_TIMEOUT_MS });
             try {
                 writesWith(db, more);
-                run(db, 'BEGIN');
+                readTogether(db);
                 try {
                     return await body(db);
                 } finally {
@@ -126,7 +132,7 @@ export function dbAccess(file: string, version: string | null = null): DbAccess 
                 }
                 try {
                     if (held) throw notMade('writes are held back while a backup is restored');
-                    const db = openDb(file, { timeoutMs: TRY_MS });
+                    const db = openDb(place, { timeoutMs: TRY_MS });
                     const path = db.location() ?? '';
                     let left = false;
                     try {
@@ -157,13 +163,14 @@ export function dbAccess(file: string, version: string | null = null): DbAccess 
  * One connection that does nothing, held open while the server runs: SQLite writes the
  * -wal file back and deletes it when the last connection closes, so without it nearly every request would pay for that. It
  * is in no transaction, so it holds up no writer, checkpoint or restore. Returns what closes it, the last of all: the -wal file
- * is written back then.
+ * is written back then. With PostgreSQL there is nothing to hold.
  */
-export function holdOpen(file: string, log: Log): () => void {
+export function holdOpen(at: At, log: Log): () => void {
+    if (placeAt(at).kind === 'postgres') return () => {};
     try {
-        const db = openDb(file, { timeoutMs: READ_TIMEOUT_MS });
+        const db = openDb(at, { timeoutMs: READ_TIMEOUT_MS });
         // The file is opened with the first read
-        scalar(db, 'SELECT count(*) FROM sqlite_schema');
+        hasTable(db, 'Users');
         return () => db.close();
     } catch (error) {
         log('warn', 'no connection to the database is held open, so the server is slower', { error: errorText(error) });
@@ -172,10 +179,10 @@ export function holdOpen(file: string, log: Log): () => void {
 }
 
 /**
- * The database access of the step-7 routes for the database file, or null (guard.ts: they answer 503). It is there only when
+ * The database access of the step-7 routes, or null (guard.ts: they answer 503). It is there only when
  * the session store opened (openSessionStore): the file exists and has the tables. Otherwise no route opens the file,
  * so none answers 500 or creates an empty file at the path.
  */
-export function stepDbAccess(file: string | undefined, sessions: SessionStore | null, version: string | null = null): DbAccess | null {
-    return file === undefined || sessions === null ? null : dbAccess(file, version);
+export function stepDbAccess(at: At | undefined, sessions: SessionStore | null, version: string | null = null, dataDir?: string): DbAccess | null {
+    return at === undefined || sessions === null ? null : dbAccess(at, version, dataDir);
 }

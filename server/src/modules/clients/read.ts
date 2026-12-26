@@ -8,7 +8,7 @@
 //                                that are out to the client with parts inside, each with these (stock/machine-status.ts); no
 //                                such client: 404 without a body
 import type { Hono } from 'hono';
-import { all, type Db } from '../../db/sqlite.ts';
+import { all, type Db } from '../../db/db.ts';
 import { apiDate, empty, ok, routeInt } from '../../lib/answers.ts';
 import { queryValue } from '../../lib/aspnet-query.ts';
 import type { DbAccess } from '../../lib/db-access.ts';

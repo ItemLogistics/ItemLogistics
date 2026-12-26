@@ -2,7 +2,7 @@
 // the reusable items and what a scanned code stands for (ScanService). Items come in SQLite's binary order of their
 // names, then by Id, as EF read them. An item whose place is inside another one (#23) has locationIn, the names of the places
 // above, the nearest first; the rows of a location's contents have not, as the card they are on says it.
-import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
+import { all, get, int, type Db, type Row } from '../db/db.ts';
 import { colorOrNone } from '../lib/color.ts';
 import { equalsIgnoreCase, toLowerNet, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';

@@ -4,7 +4,7 @@
 //
 // A day starts at local midnight. Some countries change the clocks at midnight: where that midnight is missing, the day
 // starts at the next quarter of an hour that exists, and where it comes twice, with the first one.
-import type { Db } from '../db/sqlite.ts';
+import type { Db } from '../db/db.ts';
 import { log } from '../log.ts';
 import { moment } from './ef-date.ts';
 import { setting } from './settings.ts';

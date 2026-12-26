@@ -2,7 +2,7 @@
 // of 32 random bytes) only in the mail, the row holding the upper-case hex SHA-256 of it, valid 30 minutes, ended by
 // UsedAt. Dates in EF's text form (sqlite.ts efDate), so a compare with ExpiresAt is EF's text compare.
 import { createHash, randomBytes } from 'node:crypto';
-import { efDate, get, int, run, type Db } from '../db/sqlite.ts';
+import { efDate, get, int, run, type Db } from '../db/db.ts';
 
 export const TOKEN_LIFETIME_MS = 30 * 60_000;
 

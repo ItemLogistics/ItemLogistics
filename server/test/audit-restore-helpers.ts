@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { type TestContext } from 'node:test';
 import { checkHistory, type HistoryCheck } from '../src/audit/check.ts';
 import { headSchema } from '../src/db/migrator.ts';
-import { openDb, withImmediate, type Db } from '../src/db/sqlite.ts';
+import { insert, openDb, withImmediate, type Db } from '../src/db/sqlite.ts';
 import { compareSchema, readSchema } from '../src/db/schema.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { setValue } from '../src/lib/settings.ts';
@@ -78,8 +78,8 @@ export function on(file: string) {
     return {
         module: (state: 'true' | 'false' | null = 'true'): Promise<void> => access.write(ALEX, (db) => setValue(db, SWITCH, state)),
         rename: (id: number, name: string): Promise<unknown> => access.write(ALEX, (db) => db.prepare('UPDATE InventoryItems SET Name = ? WHERE Id = ?').run(name, id)),
-        account: (name: string): Promise<number> => access.write(ALEX, (db) => Number(db.prepare(`INSERT INTO Users (Username, PasswordHash, Role, IsActive, CreatedAt)
-            VALUES (?, 'x', 0, 1, '2026-12-15 12:00:00')`).run(name).lastInsertRowid)),
+        account: (name: string): Promise<number> => access.write(ALEX, (db) => insert(db, `INSERT INTO Users (Username, PasswordHash, Role, IsActive, CreatedAt)
+            VALUES (?, 'x', 0, 1, '2026-12-15 12:00:00')`, name)),
         client: (name: string): Promise<number> => book((c) => createClient(c, {
             firstName: name, lastName: `${name}-Last`, phone: null, email: `${name}@example.test`, dateOfBirth: null, address: null, notes: null, number: null, numberTemplateId: null,
         }).id),

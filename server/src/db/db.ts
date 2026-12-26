@@ -1,5 +1,8 @@
-// What the server asks of its database, whichever it is (#50). It is a part of what node:sqlite's DatabaseSync has, so a connection to a
-// SQLite file is one; postgres/client.ts makes the one to PostgreSQL. A statement is written once for both (docs/development.md).
+// What the server asks of its database, whichever it is (#50), and the helpers for it. Db is a part of what node:sqlite's DatabaseSync has,
+// so a connection to a SQLite file is one; postgres/client.ts makes the one to PostgreSQL, and open.ts opens either. A statement is written
+// once for both (docs/development.md). Writes run in BEGIN IMMEDIATE, integers are bound as BigInt, dates are texts in EF Core's format.
+// Only files for SQLite alone take these from sqlite.ts (tests/scripts/db-imports.mjs). Imports only node: modules, like everything in src/db.
+import type { PostgresDb } from './postgres/client.ts';
 
 export type Value = null | number | bigint | string;
 export type Row = Record<string, unknown>;
@@ -27,4 +30,120 @@ export interface Db {
     /** The path of the file, or the name of the database as placeText (place.ts) gives it. */
     location(): string | null;
     close(): void;
+    /** The same connection with what only PostgreSQL has; not there on one to a SQLite file. */
+    readonly postgres?: PostgresDb;
+}
+
+export interface OpenOptions {
+    readonly readOnly?: boolean;
+    /** How long a statement waits for a lock of another connection; the server's own writes wait briefly and try again. */
+    readonly timeoutMs?: number;
+    /** For a SQLite file another program wrote (an uploaded backup): no schema code is trusted, cells are checked. */
+    readonly untrusted?: boolean;
+}
+
+const kept = new WeakMap<Db, Map<string, Statement>>();
+
+/** Runs work, which must not wait for anything, with each statement on this connection prepared once: for thousands of rows. */
+export function keepStatements<T>(db: Db, work: () => T): T {
+    if (kept.has(db)) return work();
+    kept.set(db, new Map());
+    try {
+        return work();
+    } finally {
+        kept.delete(db);
+    }
+}
+
+function statement(db: Db, sql: string): Statement {
+    const ready = kept.get(db);
+    if (ready === undefined) return db.prepare(sql);
+    let found = ready.get(sql);
+    if (found === undefined) ready.set(sql, found = db.prepare(sql));
+    return found;
+}
+
+export const all = (db: Db, sql: string, ...params: Value[]): Row[] => statement(db, sql).all(...params);
+export const get = (db: Db, sql: string, ...params: Value[]): Row | undefined => statement(db, sql).get(...params);
+export const run = (db: Db, sql: string, ...params: Value[]): number => Number(statement(db, sql).run(...params).changes);
+/** Adds one row to a table with an Id, and gives that Id. For a table without one: run. */
+export function insert(db: Db, sql: string, ...params: Value[]): number {
+    if (db.postgres !== undefined) return Number(get(db, `${sql} RETURNING "Id"`, ...params)!['Id']);
+    return Number((statement(db, sql).run(...params) as { lastInsertRowid?: number | bigint }).lastInsertRowid);
+}
+/** The first column of the first row. */
+export const scalar = (db: Db, sql: string, ...params: Value[]): unknown => {
+    const row = get(db, sql, ...params);
+    return row === undefined ? undefined : Object.values(row)[0];
+};
+
+/** Whether the database has this table. Every one the server serves has them all; this is for what looks at one before that is known. */
+export const hasTable = (db: Db, name: string): boolean =>
+    Number((db.postgres === undefined ? get(db, "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name = ?", name)
+        : db.postgres.own("SELECT count(*) AS n FROM pg_catalog.pg_class WHERE relkind = 'r' AND relname = $1 AND relnamespace = current_schema()::regnamespace").get(name))!['n']) === 1;
+/** The columns of a table in their order; none without the table. */
+export const columnsOf = (db: Db, table: string): string[] =>
+    (db.postgres === undefined ? all(db, 'SELECT name AS "Name" FROM pragma_table_info(?) ORDER BY cid', table)
+        : db.postgres.own('SELECT attname AS "Name" FROM pg_catalog.pg_attribute WHERE attrelid = to_regclass(quote_ident($1)) AND attnum > 0 AND NOT attisdropped ORDER BY attnum').all(table))
+        .map((row) => String(row['Name']));
+
+/** The reads that follow on this connection see one state of the data, while others go on writing, until its COMMIT or its end. */
+export const readTogether = (db: Db): void => void run(db, 'BEGIN');
+
+/** From now on a statement on this connection waits this long for a lock of another one. */
+export function waitAtMost(db: Db, ms: number): void {
+    if (db.postgres === undefined) run(db, `PRAGMA busy_timeout = ${ms}`);
+    else db.postgres.waitAtMost(ms);
+}
+
+/** How SQLite keeps what is written until it is in the file: 'wal' in every database of ours; null: it is not SQLite. */
+export const journalMode = (db: Db): string | null => (db.postgres === undefined ? String(scalar(db, 'PRAGMA journal_mode')) : null);
+
+/**
+ * synchronous NORMAL on this connection when its file is in WAL mode, which keeps a commit without a flush consistent;
+ * in any other journal mode, and with PostgreSQL, the connection stays as it is. wal: whether it is WAL, when that is known already. Whether it is.
+ */
+export function walNormal(db: Db, wal = journalMode(db) === 'wal'): boolean {
+    if (wal) run(db, 'PRAGMA synchronous = NORMAL');
+    return wal;
+}
+
+/** An identifier in double quotes, as EF writes them. */
+export const ident = (name: string): string => `"${name.replaceAll('"', '""')}"`;
+
+/** node:sqlite binds a JS number as REAL (7 becomes 7.0, also in a TEXT column): integers go in as BigInt. */
+export const int = (n: number | bigint): bigint => BigInt(n);
+
+/** The way EF Core writes a DateTime: UTC, a space, up to seven digits of the second, no zone. */
+export const efDate = (d = new Date()): string => d.toISOString().replace('T', ' ').replace('Z', '').replace(/\.?0+$/, '');
+
+/** .NET's DateTime.UtcNow.ToString("o"): 2026-12-18T09:30:00.1230000Z. */
+export const roundTripDate = (d = new Date()): string => d.toISOString().replace(/\.(\d{3})Z$/, '.$10000Z');
+
+const BUSY = 5;
+/** Whether another connection held the lock for longer than this one waits: the error of SQLite, which postgres/client.ts gives too. */
+export const isBusy = (error: unknown): boolean => (((error as { errcode?: number }).errcode ?? 0) & 0xff) === BUSY;
+
+/**
+ * Runs body in BEGIN IMMEDIATE ... COMMIT, ROLLBACK on an error. BEGIN IMMEDIATE takes the write lock before the first
+ * read, so nothing read can change before it is written. While another connection holds the lock (a restore is
+ * copied in one transaction, restore/copy.ts) it is tried again, up to `retries` times after the open's busy timeout.
+ */
+export function withImmediate<T>(db: Db, body: () => T, retries = 10): T {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            run(db, 'BEGIN IMMEDIATE');
+            break;
+        } catch (error) {
+            if (!isBusy(error) || attempt >= retries) throw error;
+        }
+    }
+    try {
+        const result = body();
+        run(db, 'COMMIT');
+        return result;
+    } catch (error) {
+        if (db.isTransaction) run(db, 'ROLLBACK');
+        throw error;
+    }
 }

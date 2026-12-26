@@ -11,7 +11,7 @@
 // many ways that each get a counter. Deleting the cookie only drops the browser back to the counter of its address.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { KNOWN_SECRET_KEY } from '../db/signin-data.ts';
-import { get, run, type Db } from '../db/sqlite.ts';
+import { get, run, type Db } from '../db/db.ts';
 
 export const KNOWN_COOKIE = 'inv_known';
 export const SECRET_KEY = KNOWN_SECRET_KEY;
@@ -44,7 +44,7 @@ export function ensureSecret(db: Db): Buffer {
     const found = readSecret(db);
     if (found !== null) return found;
     const made = randomBytes(32);
-    run(db, 'INSERT OR REPLACE INTO NodeState (Key, Value) VALUES (?, ?)', SECRET_KEY, made.toString('base64url'));
+    run(db, 'INSERT INTO NodeState (Key, Value) VALUES (?, ?) ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value', SECRET_KEY, made.toString('base64url'));
     return made;
 }
 

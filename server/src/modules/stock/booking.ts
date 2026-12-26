@@ -10,7 +10,7 @@
 //      end answers 503, nothing booked; so does a request sent on more than 12 s ago, or without that time (guard.ts bookingTime)
 import type { Context, Hono } from 'hono';
 import { whoOf } from '../../audit/who.ts';
-import type { Db } from '../../db/sqlite.ts';
+import type { Db } from '../../db/db.ts';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import type { Json } from '../../lib/dotnet-json.ts';

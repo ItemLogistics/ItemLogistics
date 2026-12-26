@@ -103,14 +103,20 @@ The server runs on SQLite, and PostgreSQL is being added (#50). A statement is w
 `node tests/scripts/sql-both.mjs` lists what is not, and a test refuses it. Its lists name the files that are for SQLite only.
 `node tests/scripts/sql-texts.mjs` lists every whole statement it reads, one for each way the code can put it together.
 
+Only a file for SQLite alone imports from `db/sqlite.ts`. All others take `Db` and the helpers from `db/db.ts` and open with
+`openDb` of `db/open.ts`; `node tests/scripts/db-imports.mjs` changes the import lines that say otherwise, `--check` only names
+them and then ends with 1.
+Where the data is says `DbAccess.place` (`db/place.ts`); the files beside it, such as the certificate, are in `DbAccess.dataDir`.
+
 - A flag is a number: `"IsLost" <> 0`, `"IsLost" = 0`. A condition is no number: `sum(CASE WHEN ... THEN 1 ELSE 0 END)`.
 - Several rows have an `ORDER BY` that ends with a unique column, or `-- any order` at the end when the code sorts or counts
   them (`/* any order */` in a text that others put in brackets). `LIMIT 1` needs one too. A column that can be NULL says
   `NULLS FIRST` (as SQLite sorts upwards) or `NULLS LAST`.
 - Every selected column is counted or in `GROUP BY`, every query in `FROM` has a name.
-- An `INSERT` names its columns; `insert()` of `db/sqlite.ts` gives the new Id, `ON CONFLICT` says what happens to a double one.
+- An `INSERT` names its columns; `insert()` of `db/db.ts` gives the new Id (`run()` for a table without one), `ON CONFLICT` says what happens to a double one.
 - `lower(x) LIKE lower(?)`, no `GLOB`. A list is bound as one JSON text with `idsIn()` or `textsIn()` of `stock/in-list.ts`.
 - A parameter alone in a `SELECT` has a type: `CAST(? AS BIGINT)`. A new name with capitals is in double quotes.
+- Several reads that must see one state of the data begin with `readTogether()`; `hasTable()` and `columnsOf()` ask about tables.
 - Times, random values, JSON and joined texts are made or read in the code, not by a function of one database.
 
 ## Tests

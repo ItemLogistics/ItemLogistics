@@ -12,7 +12,7 @@
 // - a changed row about one piece of an item (#10) says its serial number, as the piece can get another number later, and a loan
 //   another piece.
 import { createHash } from 'node:crypto';
-import { keepStatements, type Db } from '../db/sqlite.ts';
+import { keepStatements, type Db } from '../db/db.ts';
 import type { Change, Value } from './changeset.ts';
 import { erasedRows, leftOf } from './erase.ts';
 import { shownAs } from './setting-values.ts';

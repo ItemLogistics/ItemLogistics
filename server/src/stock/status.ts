@@ -8,7 +8,7 @@
 // The unit of an open or lost record has removed: true when its number was removed since: such a record counts as one without a number.
 // Only when its place is inside another one (#23) there is locationIn, the names of the places above, the nearest first; the
 // place of a piece (unit) and that of a record in check have it in the same way.
-import { all, get, int, type Db } from '../db/sqlite.ts';
+import { all, get, int, type Db } from '../db/db.ts';
 import { apiDate } from '../lib/answers.ts';
 import { colorOrNone } from '../lib/color.ts';
 import type { Json } from '../lib/dotnet-json.ts';

@@ -13,7 +13,7 @@ const DOOR = 'server/src/lib/db-access.ts';
 const allowed = JSON.parse(readFileSync(new URL('audit-writes-allowed.json', import.meta.url), 'utf8'));
 // part: why a listed file needs no entries. One without a part writes only what the history leaves out: tables is all of it, that of
 // the files in with too, whose statements run on its connection
-const PARTS = { migration: /^server\/src\/db\//, restore: /^server\/src\/(?:(?:db|restore)\/|audit\/carry\.ts$)/, copy: /^/, opener: /sqlite\.ts$/, recorded: /^/ };
+const PARTS = { migration: /^server\/src\/db\//, restore: /^server\/src\/(?:(?:db|restore)\/|audit\/carry\.ts$)/, copy: /^/, opener: /^server\/src\/db\/(?:db|open|sqlite)\.ts$/, recorded: /^/ };
 
 test('only DbAccess.write writes to the database, in the recorder; every other writer is listed, with a reason and what it writes', t => {
     const places = findWriters(root), writes = writesOf(root);

@@ -5,7 +5,7 @@
 // client lists the checkouts of that client for everybody who is signed in. So those who may not open the reports, or everybody
 // while that module is off, get only the checkouts of a client and no entry of the log.
 import { firstAdmin, isHosted } from '../../activity/recent.ts';
-import { all, int, type Db } from '../../db/sqlite.ts';
+import { all, int, type Db } from '../../db/db.ts';
 import { apiDate } from '../../lib/answers.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { today, zoneOfDb } from '../../lib/zone.ts';

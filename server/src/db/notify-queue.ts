@@ -1,12 +1,12 @@
 // The queue of notifications in the database (#65 step 6): the SQL of the producers' insert, the
 // fan-out, the claims and results of the sender, the target states and the pause in NodeState, retention and the
 // status. Each function runs on the caller's connection; those that write run inside the caller's BEGIN IMMEDIATE
-// (sqlite.ts withImmediate), so a fan-out moves its deliveries and the mark together, and a result is written only
+// (db.ts withImmediate), so a fan-out moves its deliveries and the mark together, and a result is written only
 // where its claim still holds (ClaimToken). What goes where and how it reads is the sender's (src/notify), which hands
 // the fan-out its plan as a function: src/db imports only node: modules and its own files.
 import { randomBytes } from 'node:crypto';
 import { EXPANDED_TO } from './notify-data.ts';
-import { all, get, insert, int, run, scalar, type Db } from './sqlite.ts';
+import { all, get, hasTable, insert, int, run, scalar, type Db } from './db.ts';
 
 /** NodeState: "1" while an operator has paused the sender (server.mjs notify pause). */
 export const PAUSED = 'notify.paused';
@@ -19,9 +19,6 @@ export type DeliveryState = 'pending' | 'sending' | 'sent' | 'failed' | 'dropped
 
 /** 32 random lower-case hex digits: a delivery's Key (X-ItemLogistics-Delivery) or a claim's token. */
 export const newKey = (): string => randomBytes(16).toString('hex');
-
-const hasTable = (db: Db, name: string): boolean =>
-    scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", name) === 1;
 
 /** Whether the database has the queue. */
 export const hasQueue = (db: Db): boolean =>
@@ -96,9 +93,9 @@ export interface FanOut {
     readonly bad: readonly { readonly id: number; readonly why: string }[];
 }
 
-const INSERT_DELIVERY = `INSERT OR IGNORE INTO NotificationDeliveries
+const INSERT_DELIVERY = `INSERT INTO NotificationDeliveries
     (NotificationId, Key, Channel, Target, Body, State, Attempts, NextAt, NotAfter, CreatedAt, DoneAt, LastResult)
-    VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`;
+    VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`;
 
 /**
  * Fans out up to `limit` notifications above the mark into deliveries and moves the mark past the last one read, in
@@ -108,7 +105,7 @@ export function fanOut(db: Db, now: number, plan: (row: NotificationRow) => Plan
     // A CreatedAt that is no integer within JavaScript's safe range reads as null, so the row is a bad row, not an error
     // that stops the fan-out (and the mark) for good.
     const rows = all(db, `SELECT Id, Kind, Name, Payload,
-            CASE WHEN typeof(CreatedAt) = 'integer' AND abs(CreatedAt) <= 9007199254740991 THEN CreatedAt END AS CreatedAt
+            CASE WHEN CreatedAt BETWEEN -9007199254740991 AND 9007199254740991 AND CreatedAt = CAST(CreatedAt AS BIGINT) THEN CreatedAt END AS CreatedAt
         FROM Notifications WHERE Id > ? ORDER BY Id LIMIT ?`, int(markOf(db)), int(limit)) as unknown as NotificationRow[];
     const dropped = new Map<string, number>();
     const bad: { id: number; why: string }[] = [];
@@ -116,7 +113,7 @@ export function fanOut(db: Db, now: number, plan: (row: NotificationRow) => Plan
     // The open deliveries of a target, counted up to the cap through the index, once per target the batch touches
     const open = new Map<string, number>();
     const openOf = db.prepare(`SELECT count(*) AS n FROM (SELECT 1 FROM NotificationDeliveries
-        WHERE State IN ('pending', 'sending') AND Channel = ? AND Target = ? LIMIT ?)`);
+        WHERE State IN ('pending', 'sending') AND Channel = ? AND Target = ? LIMIT ? /* any order */) AS o`);
     const opened = (channel: string, target: string, key: string): number => {
         if (!open.has(key)) open.set(key, Number(openOf.get(channel, target, int(cap))!['n']));
         return open.get(key)!;
@@ -197,7 +194,7 @@ export function crashed(db: Db, w: Window, maxAttempts: number, write: boolean):
     const statement = write
         ? db.prepare(`UPDATE NotificationDeliveries SET State = 'failed', LastResult = 'crashed', DoneAt = :now, ClaimToken = NULL,
             LeaseUntil = NULL, ${MAIL_BODY} ${where} RETURNING Id, Channel, Target, Attempts`)
-        : db.prepare(`SELECT Id, Channel, Target, Attempts FROM NotificationDeliveries ${where} LIMIT 1`);
+        : db.prepare(`SELECT Id, Channel, Target, Attempts FROM NotificationDeliveries ${where} LIMIT 1 -- any order`);
     return statement.all({ ...lease(w), max: int(maxAttempts) }) as { Id: number; Channel: string; Target: string; Attempts: number }[];
 }
 
@@ -248,14 +245,14 @@ export function dueRow(db: Db, w: Window, channel: string, target: string): Deli
  */
 export function dueRows(db: Db, w: Window): Delivery[] {
     // The next target in the same channel, else the first of the next channel: each a seek on the index's columns
-    const PENDING = "SELECT Channel, Target FROM NotificationDeliveries WHERE State = 'pending'";
-    const sameChannel = db.prepare(`${PENDING} AND Channel = ? AND Target > ? ORDER BY Target LIMIT 1`);
-    const nextChannel = db.prepare(`${PENDING} AND Channel > ? ORDER BY Channel, Target LIMIT 1`);
+    const PENDING = "Channel, Target FROM NotificationDeliveries WHERE State = 'pending'";
+    const sameChannel = db.prepare(`SELECT ${PENDING} AND Channel = ? AND Target > ? ORDER BY Target LIMIT 1`);
+    const nextChannel = db.prepare(`SELECT ${PENDING} AND Channel > ? ORDER BY Channel, Target LIMIT 1`);
     const targets = new Map<string, [string, string]>();
     const add = (r: Record<string, unknown>): void => void targets.set(JSON.stringify([r['Channel'], r['Target']]), [String(r['Channel']), String(r['Target'])]);
-    const first = db.prepare(`${PENDING} ORDER BY Channel, Target LIMIT 1`);
+    const first = db.prepare(`SELECT ${PENDING} ORDER BY Channel, Target LIMIT 1`);
     for (let r = first.get(); r !== undefined; r = sameChannel.get(r['Channel'] as string, r['Target'] as string) ?? nextChannel.get(r['Channel'] as string)) add(r);
-    const sending = db.prepare(`SELECT DISTINCT Channel, Target, ${LIVE} AS live FROM NotificationDeliveries WHERE State = 'sending'`).all(lease(w));
+    const sending = db.prepare(`SELECT DISTINCT Channel, Target, ${LIVE} AS live FROM NotificationDeliveries WHERE State = 'sending' -- any order`).all(lease(w));
     for (const r of sending) if (r['live'] === 0) add(r);
     for (const r of sending) if (r['live'] === 1) targets.delete(JSON.stringify([r['Channel'], r['Target']]));
     return [...targets.values()].map(([channel, target]) => dueRow(db, w, channel, target))
@@ -313,9 +310,9 @@ export interface Result {
 /** Writes a result where the claim still holds; false when the lease was lost (reclaimed, or the data was restored). */
 export function finish(db: Db, r: Result): boolean {
     const done = r.state !== 'pending';
-    return run(db, `UPDATE NotificationDeliveries SET State = ?, Attempts = max(Attempts + ?, 0), NextAt = ?, LastResult = ?, DoneAt = ?,
+    return run(db, `UPDATE NotificationDeliveries SET State = ?, Attempts = CASE WHEN Attempts + ? > 0 THEN Attempts + ? ELSE 0 END, NextAt = ?, LastResult = ?, DoneAt = ?,
         ClaimToken = NULL, LeaseUntil = NULL${done ? `, ${MAIL_BODY}` : ''} WHERE Id = ? AND ClaimToken = ?`,
-    r.state, int(r.attempts), int(r.nextAt), r.lastResult, done ? int(r.at) : null, int(r.id), r.token) === 1;
+    r.state, int(r.attempts), int(r.attempts), int(r.nextAt), r.lastResult, done ? int(r.at) : null, int(r.id), r.token) === 1;
 }
 
 /**
@@ -338,7 +335,7 @@ const TARGET_KEY = `CASE WHEN Channel = 'mail' THEN '${MAIL_TARGET}' ELSE Channe
 
 /** The targets (keys as targetKey) with a live claim: the mail server is busy while any address is. */
 export function liveTargets(db: Db, w: Window): Set<string> {
-    return new Set(db.prepare(`SELECT DISTINCT ${TARGET_KEY} AS target FROM NotificationDeliveries WHERE State = 'sending' AND ${LIVE}`)
+    return new Set(db.prepare(`SELECT DISTINCT ${TARGET_KEY} AS target FROM NotificationDeliveries WHERE State = 'sending' AND ${LIVE} -- any order`)
         .all(lease(w)).map((r) => String(r['target'])));
 }
 
@@ -375,20 +372,21 @@ export function writeTargets(db: Db, targets: Record<string, TargetState>): void
  * Retention: one batch of done deliveries and of notifications fanned out and old enough; the rows deleted. Each
  * delete is one range of an index, bounded by `batch`: failed and dropped deliveries by DoneAt below their cut, then
  * sent ones by DoneAt below theirs (that range also passes the failed and dropped rows younger than their cut, as no
- * index has State and DoneAt together, and the tables stay as they are); notifications by CreatedAt below the cut, then the
- * rare ones whose CreatedAt is text or a blob (a bad row, never older than the cut), which sort above every number.
+ * index has State and DoneAt together, and the tables stay as they are); notifications by CreatedAt below the cut, then
+ * the rare ones whose CreatedAt is a text (a bad row, only in a SQLite file, never older than the cut), which sorts above every number.
+ * The oldest go first, those of the same time by their Id.
  */
 export function cleanUpBatch(db: Db, cuts: { sent: number; failed: number; notifications: number }, batch: number): number {
     const deliveries = (where: string, cut: number, limit: number): number => limit <= 0 ? 0 : run(db, `DELETE FROM NotificationDeliveries
-        WHERE Id IN (SELECT Id FROM NotificationDeliveries INDEXED BY IX_NotificationDeliveries_DoneAt WHERE DoneAt < ? AND ${where} LIMIT ?)`,
+        WHERE Id IN (SELECT Id FROM NotificationDeliveries INDEXED BY "IX_NotificationDeliveries_DoneAt" WHERE DoneAt < ? AND ${where} ORDER BY DoneAt, Id LIMIT ?)`,
     int(cut), int(limit));
     const failed = deliveries("State IN ('failed', 'dropped')", cuts.failed, batch);
     const sent = deliveries("State = 'sent'", cuts.sent, batch - failed);
     const mark = int(markOf(db));
-    const notifications = (where: string, limit: number, ...values: (bigint | string)[]): number => limit <= 0 ? 0 : run(db, `DELETE FROM Notifications
-        WHERE Id IN (SELECT Id FROM Notifications INDEXED BY IX_Notifications_CreatedAt WHERE ${where} AND Id <= ? LIMIT ?)`, ...values, mark, int(limit));
+    const notifications = (where: string, limit: number, ...values: bigint[]): number => limit <= 0 ? 0 : run(db, `DELETE FROM Notifications
+        WHERE Id IN (SELECT Id FROM Notifications INDEXED BY "IX_Notifications_CreatedAt" WHERE ${where} AND Id <= ? ORDER BY CreatedAt, Id LIMIT ?)`, ...values, mark, int(limit));
     const old = notifications('CreatedAt < ?', batch, int(cuts.notifications));
-    const bad = notifications("CreatedAt >= ''", batch - old);
+    const bad = notifications('CreatedAt > 9007199254740991', batch - old);
     return failed + sent + old + bad;
 }
 
@@ -415,9 +413,9 @@ export function queueStatus(db: Db, now: number): QueueStatus {
     const of = (key: string): TargetStatus => targets[key] ?? { state: states[key]?.state ?? 'up', reason: states[key]?.reason ?? null,
         since: states[key]?.since ?? null, open: 0, failed24h: 0 };
     for (const key of Object.keys(states)) targets[key] = of(key);
-    for (const r of all(db, `SELECT ${TARGET_KEY} AS target, sum(State IN ('pending', 'sending')) AS open,
-            sum(State = 'failed' AND DoneAt >= ?) AS failed FROM NotificationDeliveries
-            WHERE State IN ('pending', 'sending') OR (State = 'failed' AND DoneAt >= ?) GROUP BY 1`, int(now - 86_400_000), int(now - 86_400_000))) {
+    for (const r of all(db, `SELECT ${TARGET_KEY} AS target, sum(CASE WHEN State IN ('pending', 'sending') THEN 1 ELSE 0 END) AS open,
+            sum(CASE WHEN State = 'failed' AND DoneAt >= ? THEN 1 ELSE 0 END) AS failed FROM NotificationDeliveries
+            WHERE State IN ('pending', 'sending') OR (State = 'failed' AND DoneAt >= ?) GROUP BY 1 -- any order`, int(now - 86_400_000), int(now - 86_400_000))) {
         const key = String(r['target']);
         targets[key] = { ...of(key), open: Number(r['open']), failed24h: Number(r['failed']) };
     }

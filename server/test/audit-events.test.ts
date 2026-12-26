@@ -47,7 +47,7 @@ function setUp(t: TestContext, on = true) {
     const log = (level: string, msg: string, fields = {}): void => void lines.push(JSON.stringify([level, msg, fields]));
     const make = (access = db) => createApp(KEY, texts, log, {
         assets, db: access, sessions: createSessionStore(file, { now: () => NOW }), now: () => NOW, host: { app: { ...NO_HOST.app, supervised: true } },
-        notify: { file, second: SECOND, outbound: 'loopback', now: () => NOW, log },
+        notify: { place: file, second: SECOND, outbound: 'loopback', now: () => NOW, log },
         signin: { hash: async (password) => `h:${password}`, verify: async (stored, password) => stored === `h:${password}`, dummy: async () => false, own: () => true },
     });
     const app = make();

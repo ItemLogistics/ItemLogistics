@@ -18,7 +18,7 @@ import { createHash } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { recordEvent } from '../../audit/events.ts';
 import { nobody, whoIs } from '../../audit/who.ts';
-import { efDate, get, int, run, type Db } from '../../db/sqlite.ts';
+import { efDate, get, int, run, type Db } from '../../db/db.ts';
 import { empty } from '../../lib/answers.ts';
 import { isThisComputer } from '../../lib/own-address.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
@@ -125,7 +125,7 @@ const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8
 
 export function registerLoginPage(app: Hono, deps: PageDeps, sessions: SessionStore | null, log: Log, parts: SignInParts, now: () => number): void {
     // The known-browser secret, read again at most once a minute (a restore brings its own)
-    let secret: { value: Buffer | null; at: number } = { value: null, at: -Infinity };
+    let secret: { value: Buffer | null; at: number } = { value: null, at: Number.MIN_SAFE_INTEGER };
     const knownSecret = (): Buffer | null => {
         const at = performance.now();
         if (deps.db !== null && at - secret.at >= SECRET_READ_MS) secret = { value: deps.db.read(readSecret), at };

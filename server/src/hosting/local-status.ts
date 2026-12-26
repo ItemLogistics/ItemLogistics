@@ -64,7 +64,7 @@ export function networkAddress(): Promise<string> {
 export function registerLocalStatus(app: Hono, db: DbAccess | null, host: HostState, address: () => Promise<string> = networkAddress): void {
     app.get('/api/local/status', async (c) => {
         if (db === null) return empty(c, 503);
-        if (!localKeyFits(requestShell(c).client, c.req.header(LOCAL_KEY_HEADER), dirname(db.file))) return empty(c, 403);
+        if (!localKeyFits(requestShell(c).client, c.req.header(LOCAL_KEY_HEADER), db.dataDir)) return empty(c, 403);
         return ok(c, { networkUrl: `http://${await address()}:${host.app.httpPort}` });
     });
 }

@@ -3,11 +3,12 @@
 // back during a restore (#65 step 10a, restore/run.ts).
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../src/app.ts';
 import { SERVER, type Who } from '../src/audit/who.ts';
-import { run, scalar, type Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
+import { run, scalar } from '../src/db/sqlite.ts';
 import { dbAccess, holdWrites, releaseWrites, stepDbAccess } from '../src/lib/db-access.ts';
 import { isBusy, openSessionStore } from '../src/signin/store.ts';
 import { tempFolder } from './db-helpers.ts';
@@ -45,7 +46,7 @@ test('a database with the tables: reads, paged reads and writes work', async (t)
     for (const module of ['maintenance', 'forecast', 'cost']) setting(file, `module.${module}.enabled`, 'true');
     const db = access(file);
     assert.notEqual(db, null);
-    assert.equal(db!.file, file);
+    assert.deepEqual([db!.place, db!.dataDir], [{ kind: 'sqlite', file }, dirname(file)]);
     assert.equal(await db!.write(SERVER, addSetting), 1);
     assert.equal(db!.read((d) => scalar(d, "SELECT Value FROM AppSettings WHERE Key = 'a'")), 'b');
     assert.equal(await db!.readPaged(async (d) => scalar(d, "SELECT Value FROM AppSettings WHERE Key = 'a'")), 'b');

@@ -10,7 +10,7 @@ import type { Context, Hono } from 'hono';
 import { eventOrWarning, type AuditEvent } from '../audit/events.ts';
 import { whoOf } from '../audit/who.ts';
 import { newKey, targetUp } from '../db/notify-queue.ts';
-import { efDate, int, run, type Db } from '../db/sqlite.ts';
+import { efDate, int, run, type Db } from '../db/db.ts';
 import { empty, ok, routeInt } from '../lib/answers.ts';
 import { dbAccess } from '../lib/db-access.ts';
 import { errorText } from '../log.ts';
@@ -28,21 +28,21 @@ import { endpoint, ntfyConfigured, ntfySettings } from './settings.ts';
 export const TEST_ENTRY_MS = 2_000;
 
 export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts: Texts, log: Log): void {
-    const read = <T>(body: (db: Db) => T): T => dbAccess(ctx!.file).read(body);
+    const read = <T>(body: (db: Db) => T): T => dbAccess(ctx!.place).read(body);
     // After a test that got through: a write tried as the sender's (lib/db-access.ts, 5 ms a try, the event loop free in
     // between), for up to waitMs: the opening of a target 50 ms, the status of a webhook test, which the page shows
     // next, 2 s (a sign-in's wait, as .NET's save waited for it; nothing holds the stock changes' Gate for this route).
     // When still busy it is left out and logged.
     const write = async (c: Context, what: string, body: (db: Db) => void, waitMs = LOCK_WAIT_MS): Promise<void> => {
         try {
-            await dbAccess(ctx!.file).write(whoOf(c), body, { deadlineMs: waitMs });
+            await dbAccess(ctx!.place).write(whoOf(c), body, { deadlineMs: waitMs });
         } catch (error) {
             log(isBusy(error) ? 'warn' : 'error', `${what} not written`, { event: 'notify-test', error: errorText(error) });
         }
     };
     /** The entry of a test that was answered. */
     const tell = (c: Context, event: Omit<AuditEvent, 'action'>): Promise<boolean> =>
-        eventOrWarning(dbAccess(ctx!.file), whoOf(c), { ...event, action: 'TestSent' }, log, TEST_ENTRY_MS);
+        eventOrWarning(dbAccess(ctx!.place), whoOf(c), { ...event, action: 'TestSent' }, log, TEST_ENTRY_MS);
     const admin = (c: Context): boolean => roles(c)?.includes('Admin') ?? false;
 
     // As Program.cs answered before 6c: Results.Ok(new { ok, code }), code 0 without a topic or without an answer.

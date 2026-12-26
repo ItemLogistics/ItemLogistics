@@ -7,7 +7,7 @@ import { X509Certificate } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Hono } from 'hono';
-import { get } from '../src/db/sqlite.ts';
+import { asSqlite, get } from '../src/db/sqlite.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { NO_HOST, registerSettings, type SettingsTables } from '../src/modules/settings/index.ts';
 import { TABS } from '../src/modules/settings/tabs.ts';
@@ -146,7 +146,7 @@ test('a tab gets the section, the visitor, one read of the database and the cloc
     assert.equal([...page.matchAll(/<i>alex \d+<\/i>/g)].length, rows);
     assert.equal(Number(res.headers.get('content-length')), Buffer.byteLength(page));
     assert.deepEqual([views[0]!.section, views[0]!.visitor], ['cost', { id: 7, username: 'max', account: '7:3', roles: ['Manager'] }]);
-    assert.ok(views[0]!.raw !== null && !views[0]!.db.isOpen, 'closed again');
+    assert.ok(views[0]!.raw !== null && !asSqlite(views[0]!.db).isOpen, 'closed again');
     const own = [...page.slice(page.lastIndexOf('/js/scanner.js')).matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
     assert.deepEqual(own, [assets.asset('/js/notifications.js'), '/lib/qrcode/qrcode.js']);
     await ask('?section=');

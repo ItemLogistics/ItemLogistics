@@ -1,10 +1,9 @@
 // Empties the tables of the full-text search (#237): the migrator does it with an upload and after a repair, the app when an
 // index is damaged or no longer wanted (modules/search/keep.ts). Everything in them is made from the other tables.
 import { DERIVED, FORMAT, INDEX_NAMES, type SearchIndex } from './search-names.ts';
-import { all, ident, run, scalar, withImmediate, type Db } from './sqlite.ts';
+import { all, hasTable, ident, run, scalar, withImmediate, type Db } from './db.ts';
+import { asSqlite } from './sqlite.ts';
 import { SEARCH_INDEXES } from './start/search.ts';
-
-const exists = (db: Db, table: string): boolean => scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", table) === 1;
 
 /** Makes an index again, empty: at once, however large it was. */
 export function emptyIndex(db: Db, name: SearchIndex): void {
@@ -12,12 +11,12 @@ export function emptyIndex(db: Db, name: SearchIndex): void {
         run(db, `DROP TABLE ${ident(name)}`);
     } catch {
         // SQLite opens an index before it drops it, and refuses when the number of its format is damaged
-        db.enableDefensive(false);
+        asSqlite(db).enableDefensive(false);
         try {
             run(db, `INSERT OR REPLACE INTO ${ident(`${name}_config`)} (k, v) VALUES ('version', ${FORMAT})`);
             run(db, `DROP TABLE ${ident(name)}`);
         } finally {
-            db.enableDefensive(true);
+            asSqlite(db).enableDefensive(true);
         }
     }
     run(db, SEARCH_INDEXES[name]);
@@ -28,7 +27,7 @@ export function emptyIndex(db: Db, name: SearchIndex): void {
  * alone. In the caller's transaction.
  */
 export function resetSearch(db: Db): void {
-    if (![...DERIVED].every((table) => exists(db, table))) return;
+    if (![...DERIVED].every((table) => hasTable(db, table))) return;
     run(db, 'DELETE FROM "SearchState"');
     run(db, 'DELETE FROM "SearchQueue"');
     for (const name of INDEX_NAMES) emptyIndex(db, name);
@@ -40,7 +39,7 @@ export function resetSearch(db: Db): void {
  */
 export function dropSearchOfUpload(db: Db, known: readonly string[]): string | null {
     try {
-        if (!INDEX_NAMES.every((name) => exists(db, `${name}_docsize`)) || !exists(db, 'SearchState')) return null;
+        if (!INDEX_NAMES.every((name) => hasTable(db, `${name}_docsize`)) || !hasTable(db, 'SearchState')) return null;
         const full = scalar(db, 'SELECT count(*) FROM "SearchState"') !== 0 || INDEX_NAMES.some((name) => scalar(db, `SELECT count(*) FROM ${ident(`${name}_docsize`)}`) !== 0);
         const newer = all(db, 'SELECT "Id" FROM "SchemaMigrations"').some((row) => !known.includes(String(row['Id'])));
         if (full && !newer) withImmediate(db, () => resetSearch(db));

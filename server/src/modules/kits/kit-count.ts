@@ -1,7 +1,7 @@
 // The count of the consumables of a kit that came back (#65 step 10e), with the rules of the .NET app's KitService. What
 // went out with a kit counts as used (KitConsumableAllocations.UsedQuantity); a count puts the rest back into the stock.
 // It is made with the check-in, or later for a kit that was checked in without one (KitCheckouts.NeedsReconciliation).
-import { all, get, int, run, type Db } from '../../db/sqlite.ts';
+import { all, get, int, run, type Db } from '../../db/db.ts';
 import { apiDate } from '../../lib/answers.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { kits } from './module.ts';

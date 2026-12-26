@@ -3,16 +3,17 @@
 //
 // Node opens the file with foreign keys off (db/sqlite.ts), so every insert checks in its own BEGIN IMMEDIATE that the
 // account exists and is active. The writes that must happen (start, keep, end) wait up to 2 s for the lock, once, and
-// then throw SQLITE_BUSY (the routes answer 503): a longer wait would block Node. The sign-in page (pages/login.ts)
+// then throw the busy error (the routes answer 503): a longer wait would block Node. The sign-in page (pages/login.ts)
 // calls startIn in its own transaction, with its own time limit, and only it queues the login push.
 // The renewal inside check waits 50 ms and is left out when another program holds the lock (the request still
 // counts, the next one renews). ExpiresAt only ever moves forward, and no write revives a row that has ended or expired.
 //
 // Tokens never leave this module towards a log: the rows hold only their hashes (rules.ts sessionId).
-import { existsSync } from 'node:fs';
 import { accentOf, type Accent } from '../accounts/accent.ts';
 import { enqueue } from '../db/notify-queue.ts';
-import { get, int, openDb, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
+import { get, hasTable, int, isBusy, journalMode, run, waitAtMost, withImmediate, type Db } from '../db/db.ts';
+import { openDb } from '../db/open.ts';
+import { isThere, placeAt, placeText, type At } from '../db/place.ts';
 import { toJson } from '../lib/dotnet-json.ts';
 import { errorText, type Fields, type Level } from '../log.ts';
 import {
@@ -84,10 +85,7 @@ const CLEANUP_BATCH = 500;
 /** An ended row is kept a day, so a sign-out can still be seen in the table. */
 const ENDED_KEEP_MS = 24 * 3_600_000;
 
-const SQLITE_BUSY = 5;
-const errcode = (error: unknown): number | undefined => (error as { errcode?: number }).errcode;
-/** Whether an error is SQLITE_BUSY: another program held the lock longer than the busy timeout. */
-export const isBusy = (error: unknown): boolean => ((errcode(error) ?? 0) & 0xff) === SQLITE_BUSY;
+export { isBusy };
 
 const USER_COLUMNS = 'Id, Username, FirstName, LastName, Role, IsActive, CreatedAt, SecurityStamp, AccentColor';
 type Account = UserRow & { readonly AccentColor: string | null };
@@ -117,10 +115,11 @@ function checkOn(db: Db, token: string, now: number): SignedIn | null {
     const user = userById(db, row.UserId);
     if (user === undefined || !counts(row, user, now)) return null;
     if (renewDue(row, now)) {
-        run(db, `PRAGMA busy_timeout = ${RENEW_TIMEOUT_MS}`);
+        const until = int(now + lifeMs(row.Persistent === 1));
+        waitAtMost(db, RENEW_TIMEOUT_MS);
         try {
-            run(db, 'UPDATE Sessions SET RenewedAt = ?, ExpiresAt = max(ExpiresAt, ?) WHERE Id = ? AND EndedAt IS NULL AND ExpiresAt > ?',
-                int(now), int(now + lifeMs(row.Persistent === 1)), row.Id, int(now));
+            run(db, 'UPDATE Sessions SET RenewedAt = ?, ExpiresAt = CASE WHEN ExpiresAt < ? THEN ? ELSE ExpiresAt END WHERE Id = ? AND EndedAt IS NULL AND ExpiresAt > ?',
+                int(now), until, until, row.Id, int(now));
         } catch (error) {
             if (!isBusy(error)) throw error;
         }
@@ -171,12 +170,12 @@ export function startIn(db: Db, { userId, username, persistent, replaces, login,
 
 // Deleted by the clean-up: rows that ended a day ago or expired 31 days ago.
 const CLEANUP_SQL = 'DELETE FROM Sessions WHERE Id IN (SELECT Id FROM Sessions WHERE '
-    + `EndedAt < ? OR ExpiresAt < ? LIMIT ${CLEANUP_BATCH})`;
+    + `EndedAt < ? OR ExpiresAt < ? LIMIT ${CLEANUP_BATCH} /* any order */)`;
 
-export function createSessionStore(file: string, options: { now?: () => number } = {}): SessionStore {
+export function createSessionStore(at: At, options: { now?: () => number } = {}): SessionStore {
     const clock = options.now ?? Date.now;
     const using = <T>(timeoutMs: number, body: (db: Db) => T): T => {
-        const db = openDb(file, { timeoutMs });
+        const db = openDb(at, { timeoutMs });
         try {
             return body(db);
         } finally {
@@ -281,22 +280,22 @@ export function scheduleCleanUp(store: SessionStore, log: Log, times: CleanUpTim
  * file, or no Sessions table in it (a database the migrator has not brought up to date). Logs why once, here, and warns
  * when the file is not in WAL mode, in which every write of another program would block the reads.
  */
-export function openSessionStore(file: string | undefined, log: Log, options: { now?: () => number } = {}): SessionStore | null {
-    if (file === undefined) {
+export function openSessionStore(at: At | undefined, log: Log, options: { now?: () => number } = {}): SessionStore | null {
+    if (at === undefined) {
         log('error', 'no database file: the session routes answer 503', { event: 'sessions-unavailable' });
         return null;
     }
-    if (!existsSync(file)) {
+    const file = placeText(placeAt(at));
+    if (!isThere(placeAt(at))) {
         log('error', 'the database file does not exist: the session routes answer 503', { event: 'sessions-unavailable', file });
         return null;
     }
     let db: Db | undefined;
     try {
-        db = openDb(file, { timeoutMs: WRITE_TIMEOUT_MS });
-        const journalMode = String(scalar(db, 'PRAGMA journal_mode'));
-        if (journalMode !== 'wal') log('warn', 'the database is not in WAL mode', { event: 'journal-mode', journalMode, file });
-        const tables = Number(scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('Sessions', 'NodeState', 'Users')"));
-        if (tables !== 3) {
+        db = openDb(at, { timeoutMs: WRITE_TIMEOUT_MS });
+        const mode = journalMode(db);
+        if (mode !== null && mode !== 'wal') log('warn', 'the database is not in WAL mode', { event: 'journal-mode', journalMode: mode, file });
+        if (!['Sessions', 'NodeState', 'Users'].every((table) => hasTable(db!, table))) {
             log('error', 'the database has no Sessions table: the session routes answer 503', { event: 'sessions-unavailable', file });
             return null;
         }
@@ -306,5 +305,5 @@ export function openSessionStore(file: string | undefined, log: Log, options: { 
     } finally {
         db?.close();
     }
-    return createSessionStore(file, options);
+    return createSessionStore(at, options);
 }

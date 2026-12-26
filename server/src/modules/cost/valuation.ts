@@ -10,7 +10,7 @@
 //   added up. byCategory is ordered by value, items by lineValue, both descending and stable.
 // - A large valuation is read in pages and written in slices, with the event loop free in between (routes.ts, #65
 //   18.5: 20,000 items in under 20 ms of event loop delay at the 99th percentile).
-import type { Row } from '../../db/sqlite.ts';
+import type { Row } from '../../db/db.ts';
 import { Decimal, parseDecimal } from '../../lib/decimal.ts';
 import { JsonNumber, toJson, type Json } from '../../lib/dotnet-json.ts';
 

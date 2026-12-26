@@ -1,6 +1,6 @@
 // Reports > Activity Log (#65 step 9): the newest 500 entries, or, with a first or a last day, every entry of those
 // days in the site's time zone.
-import type { Db } from '../../../db/sqlite.ts';
+import type { Db } from '../../../db/db.ts';
 import { activityLog, type LogEntry } from '../../../activity/log.ts';
 import { isHosted } from '../../../activity/recent.ts';
 import { dayRange } from '../../../lib/zone.ts';

@@ -13,7 +13,7 @@
 // columns that changed are written, with UpdatedAt, as EF wrote them. The unit cost is stored as EF stores a decimal.
 import type { Hono } from 'hono';
 import { whoOf } from '../../audit/who.ts';
-import { all, efDate, get, int, type Db, type Row } from '../../db/sqlite.ts';
+import { all, efDate, get, int, type Db, type Row } from '../../db/db.ts';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { parseDateInput } from '../../lib/date-input.ts';

@@ -196,7 +196,7 @@ test('files for SQLite only are not looked at, and those of a later pull request
     const code = functions([`'SELECT "Id" FROM "Tags"'`]);
     assert.deepEqual(check(t, code, 'restore/planted.ts')('f0'), []);
     assert.equal(check(t, code, 'signin/planted.ts')('f0').length, 1);
-    assert.equal(notYet({ file: 'server/src/signin/store.ts', within: [] }), true);
+    assert.equal(notYet({ file: 'server/src/modules/search/find.ts', within: [] }), true);
     assert.equal(notYet({ file: 'server/src/signin/planted.ts', within: [] }), false);
     assert.equal(notYet({ file: 'server/src/db/postgres/planted.ts', within: [] }), true);
     assert.equal(notYet({ file: 'server/src/modules/audit/check-now.ts', within: ['gapsIn'] }), true);

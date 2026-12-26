@@ -1,7 +1,7 @@
 // The machines of clients that are not in the inventory (#11, ClientMachines): entered, changed and deleted. They are no stock, so
 // there is no push and no webhook. What is in one, and where it is, is read in machines.ts. The same number may belong to an own
 // piece or to another client's machine; a scan then offers each of them.
-import { insert, int, run } from '../db/sqlite.ts';
+import { insert, int, run } from '../db/db.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { clientById, type ClientRow } from './borrower.ts';
 import { Refused, type StockChange } from './change.ts';

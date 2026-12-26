@@ -6,7 +6,7 @@
 //   there is exactly one template to take it from.
 // - Texts are trimmed; '' stays ''.
 // The rows are written in stock/clients.ts.
-import { all, type Db } from '../../db/sqlite.ts';
+import { all, type Db } from '../../db/db.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { clientById, clientByNumber, clientRow, type ClientRow } from '../../stock/borrower.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';

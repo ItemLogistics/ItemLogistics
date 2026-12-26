@@ -36,7 +36,7 @@ async function setUp(t: { after(fn: () => Promise<void> | void): void }, options
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     let at = 0;
     const brakes = new Brakes(log, { now: () => at, sweepEvery: false });
-    const notify: NotifyContext = { file, second: options.second ?? SECOND, outbound: 'loopback', now: () => NOW, log };
+    const notify: NotifyContext = { place: file, second: options.second ?? SECOND, outbound: 'loopback', now: () => NOW, log };
     const { access, waits, named } = notedAccess(file);
     const app = createApp(KEY, texts, log, {
         assets, db: options.db === false ? null : access, notify: options.notify === false ? null : notify, now: () => NOW, signin: { brakes, own: (host) => host === 'localhost', ...options.signin },

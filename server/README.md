@@ -414,7 +414,11 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   `Sessions` gets no file. In the same transaction the open deliveries of the restored data are dropped
   (`notify-dropped`, reason `rollback`): the newer data may have sent them.
 - **A newer release's database** (it has a migration this release does not know) is left alone at a start, with a
-  warning; a restore refuses it.
+  warning; a restore refuses it. This release goes on working on it after an update that failed, and the audit history
+  then finds the values of a changed row by the names of their columns (`src/audit/newer.ts`): columns and tables this
+  release does not know are not in the history, which one warning for each start says (event `audit-later-tables`). A
+  change of a table that lost a column this release knows is refused. So a migration that drops or renames a column
+  takes the writes to that table away from the release before.
 - `schema/sqlite/current.sql` is the result, generated (`npm run schema`); tests create their databases from it.
   `test/db-*.test.ts` run the migrations on the tables of eight older releases (`test/fixtures/db`), with data;
   `ITEMLOGISTICS_REAL_DBS=<folder> npm test` also on copies of real databases from that folder.
@@ -428,8 +432,8 @@ transaction for each answer. Every stock change runs in `bookStock` (`src/stock/
 takes first; the log rows and messages are in the same transaction. Every `DbAccess.write` names first who makes the change
 (`src/audit/who.ts`), so a new write without it does not compile, and runs in the recorder of the audit history
 (`src/audit/record.ts`): while the module `audit` is on, the entries of the change are in its transaction too, else the change
-is not saved either. The module is on by default, also for a database from before it; a row `module.audit.enabled` that says
-`false` or holds NULL (an admin switched it off) keeps it off. The first entry is `HistoryStarted`, with the version of the server and the number of its
+is not saved either (on a newer release's database without what this release does not know, see above). The module is on by
+default, also for a database from before it; a row `module.audit.enabled` that says `false` or holds NULL (an admin switched it off) keeps it off. The first entry is `HistoryStarted`, with the version of the server and the number of its
 migrations: made by the server at its start, or by the first change recorded after that. A later start with others is `ServerUpdated` (`src/audit/updated.ts`). When a client or an
 account is deleted, that transaction also takes every value about it out of the history, those of the client's machines too,
 and leaves the customer number or the login name (`src/audit/erase.ts`), even while the module is off. What changes no

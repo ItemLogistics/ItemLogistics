@@ -1,6 +1,6 @@
 // The tags themselves (#65 step 11, Settings > Tags), with the rules of the .NET app's TagService. Those of an item are in
 // item-fields.ts and names.ts.
-import { get, int, run } from '../db/sqlite.ts';
+import { get, int, run } from '../db/db.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
 import { nameTaken } from './names.ts';

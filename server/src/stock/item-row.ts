@@ -1,7 +1,7 @@
 // One stock item with everything a booking or its status needs (#65 step 10, read only), as InventoryRepository.GetByIdAsync
 // loaded it: its category, the product data chosen for it, its tags and, for a kit, the members with their stock. The
 // counting rules are those of items.ts.
-import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
+import { all, get, int, type Db, type Row } from '../db/db.ts';
 import { dateOnly, flag, textOrNull } from './dto.ts';
 import { Availability, int32, ITEM_COLUMNS, KIT, stockItem, type StockItem as CountedItem } from './items.ts';
 

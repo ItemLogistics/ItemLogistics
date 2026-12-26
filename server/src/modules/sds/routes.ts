@@ -26,7 +26,7 @@ import { isBlank, toLowerNet, trimNet } from '../../lib/dotnet-case.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import type { Lookups } from '../../lib/outbound/get.ts';
 import { bindRouteQuery } from '../../lib/query.ts';
-import { all, efDate, get, insert, int, run, type Db, type Row } from '../../db/sqlite.ts';
+import { all, efDate, get, insert, int, run, type Db, type Row } from '../../db/db.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { language } from '../../visitor.ts';
 import { writeLeft } from '../lookup/barcode.ts';

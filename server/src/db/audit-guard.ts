@@ -1,7 +1,7 @@
 // A trigger that lets the audit history (#236) only be added to was missing or changed, and the migrator has made it again. It
 // cannot write an entry (nothing in src/db knows the history), so it leaves a fact in NodeState, in the transaction of the repair, and
 // the server makes the entry HistoryUnprotected of it (audit/head-note.ts).
-import { efDate, run, type Db } from './sqlite.ts';
+import { efDate, run, type Db } from './db.ts';
 
 export const REPAIRED_KEY = 'audit.triggers-repaired';
 

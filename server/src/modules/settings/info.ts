@@ -2,6 +2,7 @@
 // file, which is the one that is open. Whether there is a newer version is not known here, and nobody is asked. An admin also
 // reads where updates are installed (hosting/updater.ts), with the button of the tab "Network" and its script when only a restart
 // is missing for updates in the browser, and installs one here (info-update.ts).
+import { placeText } from '../../db/place.ts';
 import type { UpdaterState } from '../../hosting/updater.ts';
 import { localAddress, serverUrl } from '../../lib/local-address.ts';
 import { html, type Html } from '../../pages/html.ts';
@@ -46,7 +47,7 @@ export const infoTab: TabContent = {
                 <dt>${t('Network URL')}</dt>
                 <dd><a href="${serverUrl(network, httpPort)}" target="_blank">${serverUrl(network, httpPort)}</a></dd>${isAdmin(visitor) ? html`
                 <dt>${t('Database')}</dt>
-                <dd>${deps.db!.file}</dd>` : ''}
+                <dd>${placeText(deps.db!.place)}</dd>` : ''}
             </dl>${updatesLine(v, state)}`)}${updateSheets(v, state)}`;
     },
 };

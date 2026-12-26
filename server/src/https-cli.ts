@@ -21,7 +21,8 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { audited } from './audit/record.ts';
 import { CLI } from './audit/who.ts';
-import { get, openDb, withImmediate, type Db } from './db/sqlite.ts';
+import { hasTable, withImmediate, type Db } from './db/db.ts';
+import { openDb } from './db/open.ts';
 import { httpsSettings } from './hosting/settings.ts';
 import { deleteSetting, setting, setValue } from './lib/settings.ts';
 
@@ -54,7 +55,7 @@ function openDatabase(data: string, readOnly = false): Db {
     }
     if (!stat.isFile()) throw new Refused(`${file} is not a regular file`);
     const db = openDb(file, { readOnly, timeoutMs: 30_000 });
-    if (get(db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'AppSettings'") === undefined) {
+    if (!hasTable(db, 'AppSettings')) {
         db.close();
         throw new Refused(`${file} has no AppSettings table: start the app once first, it sets up the database`);
     }

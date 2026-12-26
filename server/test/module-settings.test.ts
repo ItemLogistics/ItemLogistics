@@ -4,7 +4,7 @@
 // the same for read().
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Db } from '../src/db/sqlite.ts';
+import type { Db } from '../src/db/db.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { serviceOn } from '../src/modules/lookup/switches.ts';
 import { mailCard } from '../src/modules/email/mail-config.ts';

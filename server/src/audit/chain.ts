@@ -6,8 +6,7 @@
 // - An entry gets the number of the last one plus one, not the next of a counter: no number is left out, also after a rollback,
 //   and a hole is a fault.
 import { createHash, randomBytes } from 'node:crypto';
-import type { SQLInputValue } from 'node:sqlite';
-import { efDate, get, insert, int, keepStatements, type Db } from '../db/sqlite.ts';
+import { efDate, get, int, keepStatements, run, type Db, type Value } from '../db/db.ts';
 import type { Who } from './who.ts';
 
 /** The columns of an entry that its hash covers, in this order: all but the hash itself. */
@@ -73,8 +72,8 @@ export function link(db: Db, head: Head | null, columns: readonly unknown[], val
     const id = (head?.id ?? 0) + 1;
     if (!Number.isSafeInteger(id)) throw new Error('The audit history has no numbers left');
     const line = [id, ...columns, valuesHash(values), takenFrom], hash = entryHash(head?.hash ?? NO_HASH, line);
-    insert(db, ADD, ...line.map((value) => (Number.isSafeInteger(value) ? int(value as number) : value) as SQLInputValue), hash);
-    insert(db, 'INSERT INTO AuditValues (EntryId, Data) VALUES (?, ?)', int(id), values);
+    run(db, ADD, ...line.map((value) => (Number.isSafeInteger(value) ? int(value as number) : value) as Value), hash);
+    run(db, 'INSERT INTO AuditValues (EntryId, Data) VALUES (?, ?)', int(id), values);
     return { id, hash };
 }
 

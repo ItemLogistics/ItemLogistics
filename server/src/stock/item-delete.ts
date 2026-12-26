@@ -1,7 +1,7 @@
 // An item deleted (#65 step 10i), with the rules of the .NET app's InventoryService. Foreign keys are off on Node's
 // connections (db/sqlite.ts), so every row that hangs on the item is deleted here by hand; stock-item-delete.test.ts follows
 // the references of the database and fails when a table is missing in ITEM_TABLES.
-import { get, int, run } from '../db/sqlite.ts';
+import { get, int, run } from '../db/db.ts';
 import { Refused, type StockChange } from './change.ts';
 import { refuseFilled } from './install.ts';
 import { KIT } from './items.ts';

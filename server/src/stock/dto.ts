@@ -1,6 +1,6 @@
 // A checkout record as the bookings and the item status answer it (#65 step 10): the row as it is stored, and its JSON with
 // the members of CheckoutRecordDto in their order.
-import type { Row } from '../db/sqlite.ts';
+import type { Row } from '../db/db.ts';
 import { apiDate } from '../lib/answers.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { int32 } from './items.ts';

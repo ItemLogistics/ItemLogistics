@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { SERVER } from '../src/audit/who.ts';
 import { emptyIndex, resetSearch } from '../src/db/search-index.ts';
-import { all, openDb, run } from '../src/db/sqlite.ts';
+import { asSqlite, all, openDb, run } from '../src/db/sqlite.ts';
 import { dbAccess, holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { AT_ONCE, isReady, VERSION } from '../src/modules/search/keep.ts';
 import { findItems } from '../src/modules/search/find.ts';
@@ -63,7 +63,7 @@ test('after every kind of change the index is what a new one would be, in the sa
     ];
     for (const step of steps) {
         const before = holds(file);
-        await db.write(SERVER, (d) => d.exec(step));
+        await db.write(SERVER, (d) => asSqlite(d).exec(step));
         assert.equal(indexState(file).queue, 0, step);
         const kept = holds(file);
         assert.notDeepEqual(kept, before, `${step}: it is in the index`);
@@ -256,10 +256,11 @@ for (const [what, damage] of Object.entries({
     await right(file, what);
 });
 
-test('a write without the tables of the search, or in a database of another kind, is made as ever', async (t) => {
+test('a write without the tables of the search is made as ever', async (t) => {
     const file = join(dirname(stepDb(t, 'kits')), 'other.db');
     const db = openDb(file);
-    db.exec('CREATE TABLE T (A TEXT)');
+    // What the recorder asks before every write
+    db.exec('CREATE TABLE T (A TEXT); CREATE TABLE AppSettings (Key TEXT, Value TEXT); CREATE TABLE AuditValues (EntryId INTEGER, Data TEXT)');
     db.close();
     await dbAccess(file).write(SERVER, (d) => run(d, "INSERT INTO T VALUES ('x')"));
     assert.equal(rows(file, 'SELECT * FROM T').length, 1);

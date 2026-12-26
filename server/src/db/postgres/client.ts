@@ -56,6 +56,8 @@ export interface PostgresOptions {
 export interface PostgresDb extends Db {
     /** A statement in PostgreSQL's own words, which is not translated and not kept ready; without values also several of them. */
     own(text: string): Statement;
+    /** Another timeoutMs, from the next statement on until close(). */
+    waitAtMost(ms: number): void;
 }
 
 interface Connection { readonly id: number; readonly group: Group; status: Status; settings: string; lent: boolean; open: boolean }
@@ -245,7 +247,7 @@ export class Postgres {
 class Lent implements PostgresDb {
     private readonly pool: Postgres;
     private readonly connection: Connection;
-    private readonly settings: string;
+    private settings: string;
     private readonly limits: Limits;
     private closed = false;
     constructor(pool: Postgres, connection: Connection, settings: string, limits: Limits) {
@@ -257,6 +259,8 @@ class Lent implements PostgresDb {
 
     get isTransaction(): boolean { return !this.closed && this.connection.status !== 'I'; }
     location(): string { return placeText(this.pool.place); }
+    get postgres(): PostgresDb { return this; }
+    waitAtMost(ms: number): void { this.settings = settingsFor({ timeoutMs: ms, limits: this.limits }); }
 
     prepare(sql: string): Statement {
         this.isOpen();

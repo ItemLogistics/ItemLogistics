@@ -6,7 +6,7 @@
 // account's role, state or password signs it out everywhere; after one of the own account this device stays signed in.
 import { addUser as add, checkAdmin, checkEdit, checkNewUser, deleteUser as remove, editUser as edit, listUsers, MIN_PASSWORD, setActive, trimmed, VIEWER,
     type By, type Edit } from '../../accounts/users.ts';
-import type { Db } from '../../db/sqlite.ts';
+import type { Db } from '../../db/db.ts';
 import { trimNet } from '../../lib/dotnet-case.ts';
 import { tryParseEnum } from '../../lib/dotnet-enum.ts';
 import type { Form } from '../../signin/logout.ts';

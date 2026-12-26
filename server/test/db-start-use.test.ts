@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { insert } from '../src/db/db.ts';
 import { start } from '../src/db/migrations.ts';
 import { headSchema, migrate } from '../src/db/migrator.ts';
 import { compareSchema, readSchema } from '../src/db/schema.ts';
@@ -62,9 +63,9 @@ for (const [what, make] of Object.entries(DATABASES)) {
         beginHistory(file);
         const access = dbAccess(file, '1.0');
         const book = <R>(body: (c: StockChange) => R): Promise<R> => bookStock(access, ALEX, english, () => NOW, body, { request: null, batch: false });
-        const item = (name: string, type: number): Promise<number> => access.write(ALEX, (db) => Number(db.prepare(`INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity,
-            IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType, CheckedOutCount, LostCount) VALUES (?, 5, 0, 0, 0, 0, '2026-12-01 00:00:00', '2026-12-01 00:00:00', 1, ?, 0, 0)`)
-            .run(name, BigInt(type)).lastInsertRowid));
+        const item = (name: string, type: number): Promise<number> => access.write(ALEX, (db) => insert(db, `INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity,
+            IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType, CheckedOutCount, LostCount) VALUES (?, 5, 0, 0, 0, 0, '2026-12-01 00:00:00', '2026-12-01 00:00:00', 1, ?, 0, 0)`,
+            name, BigInt(type)));
         const glue = await item('Tape', 0), drill = await item('Saw', 1);
         // No number of a row that was there before is given again
         assert.ok(glue > (what.startsWith('one') ? 9 : 0));

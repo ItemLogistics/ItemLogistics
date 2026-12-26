@@ -101,7 +101,7 @@ async function matrix(t: { after(fn: () => void): void }) {
     const log = (level: string, msg: string, fields = {}): void => void lines.push(JSON.stringify({ level, msg, ...fields }));
     const access = dbAccess(file);
     const sessions = createSessionStore(file, { now: () => NOW });
-    const notify = { file, second: 1_000, outbound: 'loopback', now: () => NOW, log } as const;
+    const notify = { place: file, second: 1_000, outbound: 'loopback', now: () => NOW, log } as const;
     const app = createApp(KEY, texts, log, { assets, db: access, zones: ZONES, now: () => NOW, sessions, notify });
     const token = sessions.start({ userId: 1, username: 'alex', persistent: false, replaces: [] });
     assert.ok(token !== null);

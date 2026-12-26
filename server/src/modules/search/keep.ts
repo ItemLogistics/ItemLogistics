@@ -12,7 +12,7 @@
 import { existsSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { emptyIndex, resetSearch } from '../../db/search-index.ts';
-import { all, get, int, run, scalar, type Db } from '../../db/sqlite.ts';
+import { all, get, int, run, scalar, type Db } from '../../db/db.ts';
 import { errorText, log as writeLog } from '../../log.ts';
 import { read } from '../manifest.ts';
 import { isOn } from '../registry.ts';

@@ -19,7 +19,7 @@
 // as NULL.
 import type { Context, Hono } from 'hono';
 import { whoIs, whoOf, type Who } from '../../audit/who.ts';
-import { efDate, int, run, scalar, type Db } from '../../db/sqlite.ts';
+import { efDate, get, int, run, scalar, type Db } from '../../db/db.ts';
 import { empty } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { setValue } from '../../lib/settings.ts';
@@ -66,11 +66,11 @@ export interface SetupAccount {
  */
 export function createFirst(db: Db, account: SetupAccount, replaces: readonly string[], now: number, sessionNow: number): string | null {
     const at = efDate(new Date(now));
-    const added = run(db, `INSERT INTO Users (Username, FirstName, LastName, Email, PasswordHash, Role, IsActive, CreatedAt, LastLoginAt, SecurityStamp)
-        SELECT ?, ?, ?, ?, ?, ?, 1, ?, NULL, ? WHERE NOT EXISTS (SELECT 1 FROM Users)`,
+    const added = get(db, `INSERT INTO Users (Username, FirstName, LastName, Email, PasswordHash, Role, IsActive, CreatedAt, LastLoginAt, SecurityStamp)
+        SELECT ?, ?, ?, ?, ?, ?, 1, ?, NULL, ? WHERE NOT EXISTS (SELECT 1 FROM Users) RETURNING Id`,
     account.username, account.firstName, account.lastName, account.email, account.passwordHash, ADMIN, at, newStamp());
-    if (added !== 1) return null;
-    const id = Number(scalar(db, 'SELECT last_insert_rowid()'));
+    if (added === undefined) return null;
+    const id = Number(added['Id']);
     run(db, `INSERT INTO ActivityLogs (UserId, Username, Action, EntityType, EntityId, Details, Timestamp)
         VALUES (?, ?, 'System', NULL, NULL, 'Initial admin account created', ?)`, int(id), account.username, at);
     if (account.zone !== null) setValue(db, ZONE_SETTING, account.zone, new Date(now));

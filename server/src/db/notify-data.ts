@@ -10,7 +10,7 @@
 //   - rollback: the carry file of a data rollback (sessions-carry-file.ts), in the transaction that applies it, so a kill
 //     before the file is removed cannot leave the carried sign-ins in and the open rows waiting.
 // A done delivery (sent, failed, dropped) stays as it is. A mail's rendered body is not kept once its row is done.
-import { int, run, scalar, type Db } from './sqlite.ts';
+import { int, run, scalar, type Db } from './db.ts';
 
 /** The NodeState key of the highest Notifications.Id fanned out into deliveries (0 in a new database). */
 export const EXPANDED_TO = 'notify.expanded-to';

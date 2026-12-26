@@ -3,7 +3,6 @@
 // start of the server on. So a certificate file is checked with its password before it is saved, and refused when the server could
 // not serve it (hosting/cert-file.ts); HTTPS with a file of one's own is refused without one. Its password is never on the page, in
 // the log or in a message.
-import { dirname } from 'node:path';
 import { certificateChanged, recordEvent, switchedOn } from '../../audit/events.ts';
 import {
     CERT_MAX_BYTES, exchangeCertificate, hasCertificate, readCertificate, readFit, removeCertificate, type ReadFit,
@@ -16,7 +15,7 @@ import { trimNet } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { setting, setValue } from '../../lib/settings.ts';
 import { readUpload, type Upload } from '../../lib/upload.ts';
-import type { Db } from '../../db/sqlite.ts';
+import type { Db } from '../../db/db.ts';
 import { attrs, html, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import { tick } from '../../pages/parts.ts';
@@ -27,7 +26,7 @@ import { done, failed, flag, number, textOrNull } from './answer.ts';
 import type { Request, Run, SettingsDeps, View } from './types.ts';
 
 const PASSWORD = 'https.cert.password';
-const dataDir = (deps: SettingsDeps): string => dirname(deps.db!.file);
+const dataDir = (deps: SettingsDeps): string => deps.db!.dataDir;
 
 /** Whether the server takes its certificate from Let's Encrypt, and not from the file. */
 const automatic = ({ enabled, mode }: HttpsSettings): boolean => enabled && mode === 'letsencrypt';

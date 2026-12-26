@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { asSqlite } from '../src/db/sqlite.ts';
 import { SERVER } from '../src/audit/who.ts';
 import { reportCounters } from '../src/stock/counter-check.ts';
 import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
@@ -111,9 +112,9 @@ test('a checkout that names two machines, and one that is open in a machine that
     s.client(4, null, 'Ada', null);
     sql(s.file, "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (7, 4, 'PC', 'P1', 'P1', 'x')");
     const record = (id: number, item: number, own: number | null, client: number | null, more = 'NULL, 0'): Promise<void> => s.access.write(SERVER, (db) => {
-        db.exec(`INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, InstalledInUnitId, InstalledInClientMachineId)
+        asSqlite(db).exec(`INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, InstalledInUnitId, InstalledInClientMachineId)
             VALUES (${id}, ${item}, 'x', 1, 'x', ${more}, ${own}, ${client})`);
-        db.exec(`UPDATE InventoryItems SET CheckedOutCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.CheckedInAt IS NULL),
+        asSqlite(db).exec(`UPDATE InventoryItems SET CheckedOutCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.CheckedInAt IS NULL),
             LostCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.IsLost)`);
     });
     await record(1, ram, unit, null);

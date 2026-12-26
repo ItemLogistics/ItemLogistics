@@ -1,7 +1,7 @@
 // Every job one item was used on (#65 step 10b, JobHistory.cs): the checkouts of a reusable item and the stock movements
 // of a consumable that carry a job number, newest first. Entries of the same time keep their order: the checkouts first,
 // each list as its query gives it. A part in a machine (#11) has that for who had it.
-import { all, int, type Db } from '../../db/sqlite.ts';
+import { all, int, type Db } from '../../db/db.ts';
 import { apiDate } from '../../lib/answers.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { moment } from '../../lib/ef-date.ts';

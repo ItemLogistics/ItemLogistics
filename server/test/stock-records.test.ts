@@ -4,6 +4,7 @@
 // that a booking is saved whole or not at all.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { asSqlite } from '../src/db/sqlite.ts';
 import { SERVER } from '../src/audit/who.ts';
 import { bookStock, Refused, type StockChange } from '../src/stock/change.ts';
 import { jobNumber, JOB_NUMBER_LENGTH } from '../src/stock/borrower.ts';
@@ -170,14 +171,14 @@ test('splitOff: a copy with the split quantity; the sum stays', async (t) => {
     const { record } = await take(s, drill, 3, { job: 'J-1', notes: 'n' });
     sql(s.file, `INSERT INTO KitCheckouts (Id, KitItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, NeedsReconciliation)
         VALUES (8, 99, 'Sam', 1, '2026-01-01 00:00:00', 0, 0)`);
-    await s.access.write(SERVER, (db) => db.exec('UPDATE CheckoutRecords SET KitCheckoutId = 8, ClientId = 4, InstalledInUnitId = 6, ComesBack = 1, InstalledForClientId = 4'));
+    await s.access.write(SERVER, (db) => asSqlite(db).exec('UPDATE CheckoutRecords SET KitCheckoutId = 8, ClientId = 4, InstalledInUnitId = 6, ComesBack = 1, InstalledForClientId = 4'));
     const whole = { ...record, kitCheckoutId: 8, clientId: 4, installedIn: { kind: 'own' as const, id: 6 }, comesBack: true, installedFor: 4 };
     const part = await s.book((c) => splitOff(c, whole, 1));
     const [first, second] = s.records();
     assert.deepEqual([first!['Quantity'], second], [2, { ...first, Id: part.id, Quantity: 1 }]);
     assert.deepEqual([second!['InstalledInUnitId'], second!['InstalledInClientMachineId'], second!['ComesBack']], [6, null, 1]);
     assert.deepEqual(s.differences(), []);
-    await s.access.write(SERVER, (db) => db.exec(`UPDATE CheckoutRecords SET InstalledInUnitId = NULL, InstalledInClientMachineId = 5, ComesBack = 0 WHERE Id = ${record.id}`));
+    await s.access.write(SERVER, (db) => asSqlite(db).exec(`UPDATE CheckoutRecords SET InstalledInUnitId = NULL, InstalledInClientMachineId = 5, ComesBack = 0 WHERE Id = ${record.id}`));
     await s.book((c) => splitOff(c, { ...whole, quantity: 2, installedIn: { kind: 'client', id: 5 }, comesBack: false }, 1));
     assert.deepEqual(s.records().map((r) => [r['Quantity'], r['InstalledInUnitId'], r['InstalledInClientMachineId'], r['ComesBack']]), [[1, null, 5, 0], [1, 6, null, 1], [1, null, 5, 0]]);
     for (const wrong of [0, -1, 3, 4, 1.5]) await assert.rejects(s.book((c) => splitOff(c, whole, wrong)), RangeError);

@@ -2,7 +2,7 @@
 // finds, narrowed to a category, a state and a kind, in one of the orders of sort.ts (#199). The caller gives one read
 // transaction (DbAccess.readPaged); items, tags, serial numbers and matches are read in pages, so a long list leaves the
 // event loop free. The rest is read in one go: the categories, the kits' members and the safety data sheets.
-import { all, type Db } from '../../db/sqlite.ts';
+import { all, type Db } from '../../db/db.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';

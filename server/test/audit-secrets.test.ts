@@ -8,6 +8,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
+import { asSqlite } from '../src/db/sqlite.ts';
 import { LOCAL_KEY_FILE, LOCAL_KEY_HEADER } from '../src/accounts/local-key.ts';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { checkHistory } from '../src/audit/check.ts';
@@ -43,7 +44,7 @@ function setUp(t: TestContext) {
     const log = (level: string, msg: string, fields = {}): void => void lines.push(JSON.stringify([level, msg, fields]));
     const sessions = createSessionStore(file, { now: () => NOW });
     const app = createApp(KEY, texts, log, {
-        assets, db, sessions, now: () => NOW, notify: { file, second: 1_000, outbound: 'loopback', now: () => NOW, log },
+        assets, db, sessions, now: () => NOW, notify: { place: file, second: 1_000, outbound: 'loopback', now: () => NOW, log },
         signin: { hash: async (password) => `h:${password}`, verify: async (stored, password) => stored === `h:${password}`, dummy: async () => false },
     });
     const once = async (path: string, body: Record<string, unknown> | FormData, o: { json?: boolean; user?: boolean } = {}): Promise<Response> => {
@@ -206,7 +207,7 @@ test('a setting is shown with its value only when it is known to be harmless; ev
     for (const key of [...OWN, 'new.apiToken', 'module.new.key', 'module.x.enabled.key', 'Https.Port', 'email.off.x', 'constructor', '', null, 7]) assert.equal(shownAs(key), 'hidden', String(key));
     // In an entry: a new secret nobody has thought of
     const row = async (sql: string): Promise<unknown> => {
-        await db.write(SERVER, (d) => d.exec(sql));
+        await db.write(SERVER, (d) => asSqlite(d).exec(sql));
         const { rows: [found] } = JSON.parse(String(rows(file, 'SELECT Data FROM AuditValues ORDER BY EntryId DESC LIMIT 1')[0]!['Data'])) as { rows: { old?: unknown; new?: unknown; hidden?: unknown }[] };
         return [found!.old, found!.new, found!.hidden];
     };

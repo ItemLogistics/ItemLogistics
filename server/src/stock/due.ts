@@ -4,7 +4,7 @@
 //   overdue      a checkout, also that of a kit, is open for more than OVERDUE_DAYS whole days; what is in check (#9) never is, nor what
 //                is installed in a machine (#11): it is in place there, however long
 // Days are yyyy-MM-dd in the site's zone. Call them in the caller's read transaction.
-import { all, type Db } from '../db/sqlite.ts';
+import { all, type Db } from '../db/db.ts';
 import { addDays, msToTicks } from '../lib/zone.ts';
 import { daysOut } from './checkouts.ts';
 import { byNameThenId, codePointOrder, int32, pagedRows } from './items.ts';

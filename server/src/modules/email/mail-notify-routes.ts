@@ -10,7 +10,7 @@
 import type { Context, Hono } from 'hono';
 import { firstAdmin, isHosted } from '../../activity/recent.ts';
 import { whoOf } from '../../audit/who.ts';
-import type { Db } from '../../db/sqlite.ts';
+import type { Db } from '../../db/db.ts';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
 import { refused } from '../../lib/guard.ts';
 import { bindBody } from '../../lib/json-body.ts';

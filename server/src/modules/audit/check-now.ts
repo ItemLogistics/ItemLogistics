@@ -13,7 +13,8 @@ import { isKnown, wasCut } from '../../audit/head-note.ts';
 import { historyBytes } from '../../audit/size.ts';
 import type { Who } from '../../audit/who.ts';
 import { isOfAnother, readNote, type HeadNote } from '../../db/audit-head-file.ts';
-import { get, scalar, type Db, type Row } from '../../db/sqlite.ts';
+import { get, scalar, type Db, type Row } from '../../db/db.ts';
+import { fileOf, placeText, type Place } from '../../db/place.ts';
 import { apiDate } from '../../lib/answers.ts';
 import { WRITE_DEADLINE_MS, type DbAccess } from '../../lib/db-access.ts';
 import { zoneOfDb } from '../../lib/zone.ts';
@@ -88,7 +89,7 @@ function valuesOf({ entries, fault, shortened, erased }: HistoryCheck, end: EndV
 /** at: null when the entry holds no time. */
 interface Checked { readonly at: string | null; readonly values: Values }
 /**
- * The last check of a database file whose entry could not be added, until a later one is or the server restarts. Without it the screen
+ * The last check of a database, by its placeText, whose entry could not be added, until a later one is or the server restarts. Without it the screen
  * would go on showing the good result of the check before.
  */
 const notAdded = new Map<string, Checked>();
@@ -102,7 +103,7 @@ export const isSound = (values: Values): boolean => values['fault'] === undefine
  */
 export async function checkNow(access: DbAccess, who: Who, log: Log, signal: AbortSignal | null = null): Promise<Values> {
     // Read first: the server may add entries meanwhile, and the file then has more than the note, never less
-    const note = noteOf(access.file);
+    const note = noteOf(fileOf(access.place));
     let values: EventValues, error: string | null = null;
     try {
         values = await access.readPaged(async (db) => {
@@ -114,8 +115,8 @@ export async function checkNow(access: DbAccess, who: Who, log: Log, signal: Abo
         [values, error] = [UNREADABLE, errorText(failed)];
     }
     if (!isSound(values)) log('warn', 'the check of the audit history found a fault', { event: 'audit-check', ...values, ...(error === null ? {} : { error }) });
-    if (await eventOrWarning(access, who, { action: CHECKED, about: THE_SERVER, values }, log, WRITE_DEADLINE_MS)) notAdded.delete(access.file);
-    else notAdded.set(access.file, { at: new Date().toISOString(), values });
+    if (await eventOrWarning(access, who, { action: CHECKED, about: THE_SERVER, values }, log, WRITE_DEADLINE_MS)) notAdded.delete(placeText(access.place));
+    else notAdded.set(placeText(access.place), { at: new Date().toISOString(), values });
     return values;
 }
 
@@ -136,8 +137,8 @@ function restoredSince(db: Db, at: string): boolean {
 }
 
 /** The last check of this history; one from other data says nothing about it. */
-export function lastCheck(db: Db, file: string): Checked | null {
-    const later = notAdded.get(file);
+export function lastCheck(db: Db, place: Place): Checked | null {
+    const later = notAdded.get(placeText(place));
     if (later !== undefined && !restoredSince(db, later.at!)) return later;
     const row = readable(() => get(db, LAST_OF, THE_SERVER.type, CHECKED), null);
     if (row === null) return { at: null, values: UNREADABLE };
@@ -158,8 +159,8 @@ export interface Facts {
     readonly last: { readonly id: number | string; readonly at: string | null; readonly hash: string } | null;
 }
 
-export function factsOf(db: Db, file: string, lang: string): Facts {
-    const ends = readable(() => ({ start: endOf(db, 'ASC'), end: endOf(db, 'DESC') }), null), start = ends?.start, end = ends?.end, bytes = historyBytes(file);
+export function factsOf(db: Db, place: Place, lang: string): Facts {
+    const ends = readable(() => ({ start: endOf(db, 'ASC'), end: endOf(db, 'DESC') }), null), start = ends?.start, end = ends?.end, bytes = historyBytes(fileOf(place));
     const number = (value: number, digits = 0): string => new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(value);
     // No number is left out, unless somebody changed one
     const entries = ends === null ? NaN : end === undefined ? 0 : Number(end['Id']) - Number(start!['Id']) + 1;

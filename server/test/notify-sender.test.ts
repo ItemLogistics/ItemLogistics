@@ -226,7 +226,7 @@ async function busyTick(t: TestContext): Promise<{ began: number[]; blocked: num
         return Date.now();
     };
     // The first tick comes after one "second" (500 ms), the next one 500 ms later
-    const sender = createSender({ file, second: 500, outbound: 'loopback', now, log: () => {} }, { tick: true });
+    const sender = createSender({ place: file, second: 500, outbound: 'loopback', now, log: () => {} }, { tick: true });
     armed = true;
     t.after(() => sender.stop());
     await Promise.race([twoTries, pause(5_000)]);

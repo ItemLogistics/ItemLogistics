@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SERVER } from '../src/audit/who.ts';
-import { all } from '../src/db/sqlite.ts';
+import { fileOf } from '../src/db/place.ts';
+import { all, asSqlite } from '../src/db/sqlite.ts';
 import { dbAccess, holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { findItems, nearest } from '../src/modules/search/find.ts';
 import { fold, isLong, wordsOf } from '../src/modules/search/fold.ts';
@@ -123,7 +124,7 @@ test('a word that is a product code finds both of its forms, the one that was as
 });
 
 test('similar words: only when nothing is found, only for words with letters, only while the switch is on', async (t) => {
-    const { best, set, db } = await searchDb(t), { call } = stepApp(db.file);
+    const { best, set, db } = await searchDb(t), { call } = stepApp(fileOf(db.place));
     for (const word of ['zebranmae', 'zebrname', 'zebrannames', 'uberkabbel', 'Überkbel']) assert.equal(best(word)[0], 1, word);
     assert.deepEqual(best('zebraname'), [1]);
     for (const word of ['zbrame', 'zebrasku-3', '64-17-6', 'nme', 'xylophon']) assert.deepEqual(best(word), [], word);
@@ -297,7 +298,7 @@ test('a new switch or a new module: made in the background, with the search of b
     await db.write(SERVER, () => undefined);
     assert.ok(indexState(file).queue > 0);
     assert.deepEqual([await ids('Teil%20100'), await ids('Mass%20100')], [0, 1], 'the search of before');
-    await db.write(SERVER, (d) => void d.exec("UPDATE InventoryItems SET Name = 'Changed meanwhile' WHERE Id = 899"));
+    await db.write(SERVER, (d) => void asSqlite(d).exec("UPDATE InventoryItems SET Name = 'Changed meanwhile' WHERE Id = 899"));
     await ready(file);
     assert.deepEqual([await ids('Teil%20100'), await ids('meanwhile%20chang'), await ids('teil%20899')], [1, 1, 0]);
     assert.equal(indexState(file).items, 815);

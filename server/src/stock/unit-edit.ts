@@ -3,7 +3,7 @@
 // The pieces themselves are described in units.ts, the bookings of one in unit-write.ts.
 //
 // A question is answered by sending the same number again with every answer so far, so nothing about it is stored.
-import { insert, int, run } from '../db/sqlite.ts';
+import { insert, int, run } from '../db/db.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Question, Refused, type Choice, type StockChange } from './change.ts';
 import { codeForms, inEitherForm, isProductCode } from './code-forms.ts';

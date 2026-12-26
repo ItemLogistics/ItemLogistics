@@ -4,7 +4,7 @@
 //
 // Every hand-in makes a record of its own. Which of them belong together is in groups.ts. handIn is for the pieces without a
 // number; a row about one with a number is in move-unit.ts.
-import { int, run } from '../db/sqlite.ts';
+import { int, run } from '../db/db.ts';
 import { Refused, type StockChange } from './change.ts';
 import { CHECK_LOG, storedHolder } from './check-places.ts';
 import type { RecordUnit } from './dto.ts';

@@ -259,7 +259,7 @@ test('no page, no GET route and no log line holds a secret, for an admin and for
     writeFileSync(join(dirname(file), LOCAL_KEY_FILE), local);
     const sessions = createSessionStore(file, { now });
     const cookie = `inv_session=${sessions.start({ userId: ALEX.id, username: ALEX.username, persistent: false, replaces: [] })}`;
-    const app = createApp(key, texts, log, { assets, db: dbAccess(file), sessions, now, zones: ZONES, notify: { file, second: SECOND, outbound: 'loopback', now, log } });
+    const app = createApp(key, texts, log, { assets, db: dbAccess(file), sessions, now, zones: ZONES, notify: { place: file, second: SECOND, outbound: 'loopback', now, log } });
     const admin = { [ROLES_HEADER]: 'Admin', [USER_HEADER]: Buffer.from(JSON.stringify({ id: ALEX.id, username: ALEX.username, account: '1:1' })).toString('base64url'),
         Cookie: cookie, 'X-Api-Key': addKey(file, 'marker').key, [LOCAL_KEY_HEADER]: local };
     const ask = async (path: string, as: Record<string, string>): Promise<number> => {
