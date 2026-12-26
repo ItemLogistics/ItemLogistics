@@ -3,37 +3,37 @@
 // not with the item, and again once something was booked. An answer that comes after another item was opened is left out.
 itemParts.push({ module: 'audit', view: setupViewAudit });
 
-let _auditShown = null;    // the item whose entries are in the tab, or asked for; null: to be read when it is opened
+let _auditShown: number | null = null;    // the item whose entries are in the tab, or asked for; null: to be read when it is opened
 let _auditReading = 0;
-let _auditMore = null;     // the entry to go on behind; null while the entries are read
+let _auditMore: number | null = null;     // the entry to go on behind; null while the entries are read
 const AUDIT_LINES = 5;     // always in sight; the others are folded, as in the report
 
 document.getElementById('view-tab-audit-btn')?.addEventListener('shown.bs.tab', () => { if (_auditShown === null) readAudit(); });
 
-function setupViewAudit(s) {
+function setupViewAudit(s: ItemDetails) {
     const tab = document.getElementById('view-tab-audit-btn');
     if (!tab) return;
-    const link = document.getElementById('audit-report');    // an admin's, while the reports are on
+    const link = document.getElementById('audit-report') as HTMLAnchorElement | null;    // an admin's, while the reports are on
     if (link) link.href = `/Reports?tab=audit&item=${s.id}`;
-    if (_auditShown !== s.id) { document.getElementById('audit-list').innerHTML = `<p class="text-muted">${t('Loading...')}</p>`; showAuditMore(null); }
+    if (_auditShown !== s.id) { document.getElementById('audit-list')!.innerHTML = `<p class="text-muted">${t('Loading...')}</p>`; showAuditMore(null); }
     _auditShown = null;
     _auditReading++;    // what is on its way is from before
     if (tab.classList.contains('active')) readAudit();
 }
 
-function showAuditMore(more) {
+function showAuditMore(more: number | null) {
     _auditMore = more;
-    document.getElementById('audit-show-more').classList.toggle('d-none', more === null);
+    document.getElementById('audit-show-more')!.classList.toggle('d-none', more === null);
 }
 
 // before: the entries behind this one are added; without it the list begins anew
-async function readAudit(before = null) {
-    const id = _currentItemId, mine = ++_auditReading, list = document.getElementById('audit-list');
+async function readAudit(before: number | null = null) {
+    const id = _currentItemId, mine = ++_auditReading, list = document.getElementById('audit-list')!;
     if (id === null) return;
     _auditShown = id;
     _auditMore = null;    // until showAuditMore. The button stays as it is: a disabled one would lose the cursor
-    let found;
-    try { found = await apiGet(`/api/inventory/item/${id}/audit${before === null ? '' : `?before=${before}`}`); }
+    let found: ItemAudit;
+    try { found = await apiGet<ItemAudit>(`/api/inventory/item/${id}/audit${before === null ? '' : `?before=${before}`}`); }
     catch (message) {
         if (mine !== _auditReading || id !== _currentItemId) return;
         list.querySelector('.text-danger')?.remove();
@@ -51,8 +51,8 @@ async function readAudit(before = null) {
     keepCursor();    // the button can be gone
 }
 
-function auditRow(e) {
-    const lines = texts => texts.map(text => `<div>${esc(text)}</div>`).join(''), folded = e.changes.slice(AUDIT_LINES);
+function auditRow(e: ItemAuditEntry) {
+    const lines = (texts: string[]) => texts.map(text => `<div>${esc(text)}</div>`).join(''), folded = e.changes.slice(AUDIT_LINES);
     return `<div class="il-out" data-entry="${e.id}">
         <div class="il-out-say"><p><b>${esc(e.action)}</b> <span>${esc(e.user ?? '—')}</span> <span class="text-muted">${esc(e.origin)}</span> <span class="text-muted">${window.fmtUtc(e.at, 'datetime')}</span></p></div>
         <div class="small text-break">${lines(e.changes.slice(0, AUDIT_LINES))}${folded.length ? `<details><summary class="text-muted">${t('... and {0} more', folded.length)}</summary>${lines(folded)}</details>` : ''}</div>
