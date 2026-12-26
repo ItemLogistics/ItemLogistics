@@ -16,8 +16,8 @@ import { get, int, openDb, run, scalar, withImmediate, type Db } from '../db/sql
 import { toJson } from '../lib/dotnet-json.ts';
 import { errorText, type Fields, type Level } from '../log.ts';
 import {
-    BRIDGE_UNTIL_KEY, counts, csrfToken, displayName, isSameAccount, KEEP_ROWS_MS, lifeMs, MAX_LIVE_PER_USER, newToken,
-    renewDue, ROLES, sessionId, type SessionRow, type UserRow,
+    counts, csrfToken, displayName, isSameAccount, KEEP_ROWS_MS, lifeMs, MAX_LIVE_PER_USER, newToken, renewDue, ROLES, sessionId,
+    type SessionRow, type UserRow,
 } from './rules.ts';
 
 /** A sign-in that counts. */
@@ -38,7 +38,7 @@ export interface StartInput {
     readonly userId: number;
     readonly username: string;
     readonly persistent: boolean;
-    /** The tokens this browser carried (inv_session, the derived one of its old cookie): they end with the new sign-in. */
+    /** The tokens this browser carried (its inv_session): they end with the new sign-in. */
     readonly replaces: readonly string[];
     /** A sign-in on the login page: the "User Login" notice (#65 step 6) is queued in the same transaction. */
     readonly login?: boolean;
@@ -81,7 +81,7 @@ const WRITE_TIMEOUT_MS = 2_000;
 const RENEW_TIMEOUT_MS = 50;
 const CLEANUP_TIMEOUT_MS = 50;
 const CLEANUP_BATCH = 500;
-/** An ended row that cannot be derived again is kept a day, so a sign-out can still be seen in the table. */
+/** An ended row is kept a day, so a sign-out can still be seen in the table. */
 const ENDED_KEEP_MS = 24 * 3_600_000;
 
 const SQLITE_BUSY = 5;
@@ -150,12 +150,6 @@ function endIds(db: Db, ids: readonly string[], now: number): number {
         int(now), ...unique);
 }
 
-// When the first sign-in was made here (INSERT OR IGNORE: later ones never move it). Only a release with .NET reads it: after a
-// step back to one (updater, rollback --keep-data) it takes no .AspNetCore.Cookies sign-in issued later than this.
-function noOldCookiesFrom(db: Db, now: number): void {
-    run(db, 'INSERT OR IGNORE INTO NodeState (Key, Value) VALUES (?, ?)', BRIDGE_UNTIL_KEY, String(now));
-}
-
 /**
  * A new sign-in, on a connection inside its BEGIN IMMEDIATE (the caller commits): the token, or null when the account
  * is gone, suspended, has another username or (input.stamp given) another stamp. Used by start and by the sign-in page,
@@ -170,19 +164,14 @@ export function startIn(db: Db, { userId, username, persistent, replaces, login,
     endIds(db, replaces.map(sessionId), now);
     insert(db, id, user, persistent, now);
     cap(db, user.Id, id, now);
-    noOldCookiesFrom(db, now);
     // The push of a sign-in commits with the session, or neither does; the sender sends it (notify/).
     if (login === true) enqueue(db, 'notice', 'login', toJson({ user: displayName(user) }, 'default'), now);
     return token;
 }
 
-// Deleted by the clean-up: rows that cannot be derived again once they ended a day ago or expired 31 days ago, and
-// bridged rows (made from an old cookie by a release with .NET, which gives the same token again) only when both their expiry and their end lie 31 days back,
-// so a tombstone outlives every copy of the old cookie.
+// Deleted by the clean-up: rows that ended a day ago or expired 31 days ago.
 const CLEANUP_SQL = 'DELETE FROM Sessions WHERE Id IN (SELECT Id FROM Sessions WHERE '
-    + '(Bridged = 0 AND (EndedAt < ? OR ExpiresAt < ?)) '
-    + 'OR (Bridged <> 0 AND ExpiresAt < ? AND (EndedAt IS NULL OR EndedAt < ?)) '
-    + `LIMIT ${CLEANUP_BATCH})`;
+    + `EndedAt < ? OR ExpiresAt < ? LIMIT ${CLEANUP_BATCH})`;
 
 export function createSessionStore(file: string, options: { now?: () => number } = {}): SessionStore {
     const clock = options.now ?? Date.now;
@@ -241,8 +230,7 @@ export function createSessionStore(file: string, options: { now?: () => number }
             try {
                 using(CLEANUP_TIMEOUT_MS, (db) => {
                     for (;;) {
-                        const removed = withImmediate(db, () => run(db, CLEANUP_SQL, int(now - ENDED_KEEP_MS), int(now - KEEP_ROWS_MS),
-                            int(now - KEEP_ROWS_MS), int(now - KEEP_ROWS_MS)), 0);
+                        const removed = withImmediate(db, () => run(db, CLEANUP_SQL, int(now - ENDED_KEEP_MS), int(now - KEEP_ROWS_MS)), 0);
                         deleted += removed;
                         batches += 1;
                         if (removed < CLEANUP_BATCH) break;

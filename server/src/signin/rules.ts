@@ -19,16 +19,13 @@ export const STAY_MS = 30 * DAY;
 export const RENEW_STAY_MS = HOUR;
 /** The "stay" cookie lasts as long as browsers allow (400 days); the server alone decides when the sign-in ends. */
 export const STAY_COOKIE_MS = 400 * DAY;
-/** Ended or expired rows that can be derived again (Bridged) are kept this long past their expiry. */
+/** An expired row is kept this long past its expiry. */
 export const KEEP_ROWS_MS = 31 * DAY;
 /** Live sign-ins per account; a new one beyond it ends the least recently renewed (owner decision 15). */
 export const MAX_LIVE_PER_USER = 100;
 
 /** UserRole of the C# domain, by its stored number. */
 export const ROLES = ['Admin', 'Manager', 'Viewer', 'Staff'] as const;
-
-/** NodeState: the moment of the first sign-in under a release that has the session service (store.ts noOldCookiesFrom). */
-export const BRIDGE_UNTIL_KEY = 'signin.bridge-until';
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -45,9 +42,6 @@ export const sessionId = (token: string): string => sha256(token).toString('hex'
 /** The raw CSRF token of a sign-in (base64url of 32 bytes): constant for the sign-in, it dies with it. */
 export const csrfToken = (token: string): string => sha256(`inv_session csrf ${token}`).toString('base64url');
 
-/** The token a release with .NET swapped an old .AspNetCore.Cookies sign-in for: derived from the whole cookie value (chunks joined). */
-export const bridgeToken = (oldCookieValue: string): string => sha256(`inv_session from ${oldCookieValue}`).toString('base64url');
-
 export const lifeMs = (persistent: boolean): number => (persistent ? STAY_MS : SESSION_MS);
 export const renewAfterMs = (persistent: boolean): number => (persistent ? RENEW_STAY_MS : RENEW_SESSION_MS);
 
@@ -62,6 +56,7 @@ export interface SessionRow {
     readonly ExpiresAt: number;
     readonly RenewedAt: number;
     readonly EndedAt: number | null;
+    /** Not used: written as 0 as long as the table has the column. */
     readonly Bridged: number;
 }
 

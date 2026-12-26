@@ -208,7 +208,7 @@ test('a restore: the data, the new sign-in of this device, the redirect or the a
     assert.equal(value(s.file, 'SELECT FirstName FROM Users WHERE Id = 1'), 'Restored');
     const cookies = res.headers.getSetCookie();
     assert.match(cookies[0]!, /^inv_session=[^;]+; path=\/; samesite=lax; httponly$/);
-    assert.match(cookies[1]!, /^\.AspNetCore\.Cookies=; expires=Thu, 01 Jan 1970/);
+    assert.equal(cookies.length, 1, 'a .NET cookie is ignored');
     const token = (cookie: string): string => cookie.split(';')[0]!.split('=')[1]!;
     assert.equal(s.sessions.check(token(cookies[0]!))?.username, 'alex');
     assert.equal(s.sessions.check(token(mine)), null);

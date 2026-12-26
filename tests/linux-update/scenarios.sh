@@ -419,13 +419,13 @@ s_move_old() {
 # old stamp matches again), and one made after the update. The sign-out gets the time of now: an end older than a day
 # would be deleted by Node's hourly clean-up (its first run comes a minute after each start) before the rollback.
 sid() { printf '%s' "ctest-$1" | sha256sum | cut -c1-64; }
-srow() { echo "('$(sid "$1")', $2, '2026-01-02 03:04:05', '$3', $4, 1000, 9000000000000, 1000, NULL, 0)"; }
+srow() { echo "('$(sid "$1")', $2, '2026-01-02 03:04:05', '$3', $4, 1000, 9000000000000, 1000, NULL)"; }
 ended_at() { sql "SELECT coalesce(EndedAt, 'live') FROM Sessions WHERE Id = '$(sid "$1")';"; }
 s_sessions_carry() {
   check "install v1" install_v1
   check "healthy" wait_health 10
   expect "v1's database has the Sessions table" "$(sql "SELECT count(*) FROM sqlite_master WHERE name = 'Sessions';")" 1
-  cols='(Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt, Bridged)'
+  cols='(Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt)'
   check "two accounts and three sign-ins before the update" sql "INSERT INTO Users (Id, Username, PasswordHash, Role,
     IsActive, CreatedAt, SecurityStamp) VALUES (901, 'ctest-alex', 'x', 2, 1, '2026-01-02 03:04:05', 'S1'),
     (902, 'ctest-kim', 'x', 2, 1, '2026-01-02 03:04:05', 'S2');

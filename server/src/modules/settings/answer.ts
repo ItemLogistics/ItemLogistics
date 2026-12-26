@@ -1,12 +1,11 @@
 // What the handlers of the Settings page answer (#65 step 11), and how they read a form.
-import type { Context } from 'hono';
 import { toJson, type Encoder, type Json } from '../../lib/dotnet-json.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { urlEncode } from '../../lib/url-encode.ts';
-import { deletion, oldCookieNames, parseCookies, SESSION_COOKIE } from '../../signin/cookies.ts';
+import { deletion, SESSION_COOKIE } from '../../signin/cookies.ts';
 import type { Form } from '../../signin/logout.ts';
-import { LOGIN_PATH, OLD_COOKIES } from '../../signin/pages/login.ts';
+import { LOGIN_PATH } from '../../signin/pages/login.ts';
 
 export const SETTINGS_PATH = '/Settings';
 
@@ -32,11 +31,10 @@ export const forbidden = (): Response => redirect(LOGIN_PATH);
 export const jsonAnswer = (value: Json, status = 200, encoder: Encoder = 'default'): Response =>
     new Response(toJson(value, encoder), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 
-/** This device's sign-in ended: its cookies go, and the sign-in page says why. */
-export function signInAgain(c: Context, text: string): Response {
+/** This device's sign-in ended: its cookie goes, and the sign-in page says why. */
+export function signInAgain(text: string): Response {
     const answer = redirect(`${LOGIN_PATH}?success=${urlEncode(text)}`);
-    const old = oldCookieNames(parseCookies(c.req.header('Cookie'))).slice(0, OLD_COOKIES);
-    for (const name of [...old, SESSION_COOKIE]) answer.headers.append('Set-Cookie', deletion(name));
+    answer.headers.append('Set-Cookie', deletion(SESSION_COOKIE));
     return answer;
 }
 

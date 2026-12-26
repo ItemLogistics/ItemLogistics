@@ -54,9 +54,7 @@ Since #65 step 5 the sign-in is the cookie `inv_session` and a row of the table 
 renewal moves the row's expiry and never writes the cookie ("stay": a cookie of 400 days, 30 days on the server;
 otherwise a browser-session cookie, 8 hours on the server). Every changing request of a signed-in browser carries the
 token of its sign-in (the form field, or the `RequestVerificationToken` header the `fetch` of `site.js` adds), so a page
-rendered before a new sign-in, or before the update, must be reloaded before it changes anything. `t-old-cookie`
-covers the old `.AspNetCore.Cookies` of releases before that step: no sign-in, deleted by a new sign-in
-and by a sign-out.
+rendered before a new sign-in, or before the update, must be reloaded before it changes anything.
 `t-errs` checks the token path of real clicks: as Admin, Manager, Viewer and Staff, on a desktop and on a phone (the
 Playwright profile Pixel 7 in Chromium), it signs in, opens every page and settings tab the role can reach, the item
 window and the scan window, then a sample of the changing actions the role may do: the language switch, a check-out

@@ -260,16 +260,13 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 
 | Situation | Sign-ins afterwards |
 |---|---|
-| Update N-1 -> N | Everybody signs in once more, on every device: the old cookie is not taken over. It stays in the browser for a rollback until a sign-in or a sign-out deletes it. A database that cannot be asked gives 503, never a sign-out. Pages left open must be reloaded once (no CSRF grace); scripts with a copied cookie must use `/api/v1` with a key. |
-| Data rollback or put-back N -> N-1 | The set's database has no `Sessions`, so nothing is carried. A browser stays signed in only while its old cookie counts (8 h, or 30 days after N-1 last renewed a "stay" cookie); one that signed in or out under N signs in again. |
-| `--keep-data` rollback to N-1 | N-1 ignores `Sessions` and checks old cookies against the current stamps; a sign-in made under N does not count there. A copy of an old cookie that was signed out under N counts there again (its stamp did not change). |
+| Update N-1 -> N | Everybody signs in once more, on every device: the old cookie is not taken over. It stays in the browser, ignored. A database that cannot be asked gives 503, never a sign-out. Pages left open must be reloaded once (no CSRF grace); scripts with a copied cookie must use `/api/v1` with a key. |
+| Data rollback or put-back N -> N-1 | The set's database has no `Sessions`, so nothing is carried. A browser stays signed in only while its old cookie counts (8 h, or 30 days after N-1 last renewed a "stay" cookie), also one that signed out under N: N does not delete that cookie. |
+| `--keep-data` rollback to N-1 | N-1 ignores `Sessions` and checks old cookies against the current stamps; a sign-in made under N does not count there. The old cookie of a browser that signed out under N, or a copy of it, counts there again (its stamp did not change). |
 | Forward again after either (`apply`, or `apply --reinstall` after a failed update) | Everybody signs in once more. A data rollback left no `Sessions` (m0001-m0003 run again); after `--keep-data` the marker repair deletes the live rows, ended rows stay (`server/src/db/signin-data.ts`). Old cookies, and copies of them, count for nothing. |
 | Undoing a data rollback to N-1 (`rollback --yes` back to N) | N's data as the fresh set holds it, its sign-ins included; nothing is carried (N-1's data has no `Sessions`), so a sign-out under N-1 in between does not count, and a device signed in only under N-1 signs in again. |
 | Data rollback or put-back between two releases after step 5 | Carried (5b): the updater reads the replaced data's sign-ins from a scratch copy in `backups/.carry` (0700, removed by every run), ends those that no longer counted there, keeps them in `state/sessions-carry.json` before the restore begins (so `resume` carries the same rows) and leaves `<data>/.sessions-carry.json` for the next start. Sign-outs and new stamps since the set stick, later sign-ins stay where the restored account still matches; old passwords and stamps come back by design. `--keep-data` carries nothing. |
 | A set or an archive put back by hand | Its `Sessions` rows come back as they were. `server.mjs migrate --for-restore --db <file>` as the service user before the start gives every account a new stamp and ends every sign-in (`docs/updating.md`, "When resume fails"). |
-
-  The first sign-in under N writes `signin.bridge-until` (`server/src/signin/store.ts`). Only a release with .NET after
-  step 5 reads it: after a step back to one, it takes over no old cookie issued later than that.
 
 - **Notifications** (#65 step 6, a queue in the database) over updates, rollbacks and restores: `docs/updating.md`.
 - **Lookups, API keys and costs** (#65 step 7) over updates and rollbacks, and without internet: `docs/updating.md`.

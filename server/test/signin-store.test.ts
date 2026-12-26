@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { BRIDGE_UNTIL_KEY, displayName, MAX_LIVE_PER_USER, newToken, sessionId } from '../src/signin/rules.ts';
+import { displayName, MAX_LIVE_PER_USER, newToken, sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, isBusy, openSessionStore, scheduleCleanUp } from '../src/signin/store.ts';
 import { tempFolder } from './db-helpers.ts';
 import { timed } from './helpers.ts';
 import { until } from './notify-helpers.ts';
-import { addSession, ALEX, clock, DAY, HOUR, KIM, nodeState, NOW, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
+import { addSession, ALEX, clock, DAY, HOUR, KIM, NOW, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
 
 const MIN = 60_000;
 
@@ -121,7 +121,7 @@ test('the renewal moves ExpiresAt forward only, when due, and never revives a ro
     assert.equal(store.check('e'.repeat(43)), null);
     assert.equal(row(file, 'e'.repeat(43))!.RenewedAt, NOW - 8 * HOUR);
 
-    // An expiry beyond the lifetime (a bridged ticket, a renewal of a lasting row) is never moved back
+    // An expiry beyond the lifetime (a renewal of a lasting row) is never moved back
     addSession(file, { Id: sessionId('f'.repeat(43)), UserId: 1, RenewedAt: NOW + 4 * HOUR, ExpiresAt: NOW + 40 * HOUR });
     assert.notEqual(store.check('f'.repeat(43)), null);
     assert.deepEqual([row(file, 'f'.repeat(43))!.RenewedAt, row(file, 'f'.repeat(43))!.ExpiresAt], [NOW + 9 * HOUR, NOW + 40 * HOUR]);
@@ -174,23 +174,6 @@ test('end is idempotent, keeps the first end and names each account whose sign-i
     assert.notEqual(row(file, old)!.EndedAt, null);
 });
 
-// A release with .NET, which an update can go back to, refuses every old cookie issued after this moment
-test('the first sign-in, and nothing before it, records from when on no old cookie counts', (t) => {
-    const { file, store, time } = setUp(t);
-    assert.equal(store.check(newToken()), null);
-    assert.equal(store.keep(newToken(), 'S1'), false);
-    assert.deepEqual(store.end([newToken()]), []);
-    assert.equal(store.start({ userId: 1, username: 'Alex', persistent: false, replaces: [] }), null);
-    store.cleanUp();
-    assert.deepEqual(nodeState(file), {});
-
-    assert.notEqual(store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] }), null);
-    assert.deepEqual(nodeState(file), { [BRIDGE_UNTIL_KEY]: String(NOW) });
-    time.set(NOW + DAY);
-    assert.notEqual(store.start({ userId: 2, username: 'sam', persistent: false, replaces: [] }), null);
-    assert.deepEqual(nodeState(file), { [BRIDGE_UNTIL_KEY]: String(NOW) }, 'a later sign-in does not move it');
-});
-
 test(`the cap ends the least recently renewed of more than ${MAX_LIVE_PER_USER} live sign-ins`, (t) => {
     const { file, store } = setUp(t);
     for (let i = 1; i <= MAX_LIVE_PER_USER; i++)
@@ -222,22 +205,18 @@ test('deleting an account deletes its sign-ins (foreign keys on)', (t) => {
     assert.deepEqual(sessions(file).map((r) => r.Id), [sessionId(sam)]);
 });
 
-test('the clean-up deletes in batches what can never count again, and keeps bridged tombstones', (t) => {
+test('the clean-up deletes in batches what can never count again', (t) => {
     const { file, store } = setUp(t);
-    const rows: [string, number, number, number | null, boolean][] = [
-        // id, bridged, ExpiresAt, EndedAt, kept
-        ['ended-25h', 0, NOW + HOUR, NOW - 25 * HOUR, false],
-        ['ended-23h', 0, NOW + HOUR, NOW - 23 * HOUR, true],
-        ['expired-32d', 0, NOW - 32 * DAY, null, false],
-        ['expired-30d', 0, NOW - 30 * DAY, null, true],
-        ['live', 0, NOW + HOUR, null, true],
-        ['bridged-ended-2d', 1, NOW - DAY, NOW - 2 * DAY, true],
-        ['bridged-expired-32d', 1, NOW - 32 * DAY, null, false],
-        ['bridged-expired-32d-ended-20d', 1, NOW - 32 * DAY, NOW - 20 * DAY, true],
-        ['bridged-expired-32d-ended-32d', 1, NOW - 32 * DAY, NOW - 32 * DAY, false],
-        ['bridged-expired-30d-ended-40d', 1, NOW - 30 * DAY, NOW - 40 * DAY, true],
+    const rows: [string, number, number | null, boolean][] = [
+        // id, ExpiresAt, EndedAt, kept
+        ['ended-25h', NOW + HOUR, NOW - 25 * HOUR, false],
+        ['ended-23h', NOW + HOUR, NOW - 23 * HOUR, true],
+        ['expired-32d', NOW - 32 * DAY, null, false],
+        ['expired-30d', NOW - 30 * DAY, null, true],
+        ['live', NOW + HOUR, null, true],
+        ['expired-2d-ended-2d', NOW - 2 * DAY, NOW - 2 * DAY, false],
     ];
-    for (const [Id, Bridged, ExpiresAt, EndedAt] of rows) addSession(file, { Id, UserId: 1, Bridged, ExpiresAt, EndedAt, RenewedAt: NOW - 40 * DAY });
+    for (const [Id, ExpiresAt, EndedAt] of rows) addSession(file, { Id, UserId: 1, ExpiresAt, EndedAt, RenewedAt: NOW - 40 * DAY });
     const db = open(file);
     try {
         const add = db.prepare("INSERT INTO Sessions (Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt, Bridged) "
@@ -246,8 +225,8 @@ test('the clean-up deletes in batches what can never count again, and keeps brid
     } finally {
         db.close();
     }
-    assert.deepEqual(store.cleanUp(), { deleted: 1_204, batches: 3, busy: false });
-    assert.deepEqual(sessions(file).map((r) => r.Id).sort(), rows.filter((r) => r[4]).map((r) => r[0]).sort());
+    assert.deepEqual(store.cleanUp(), { deleted: 1_203, batches: 3, busy: false });
+    assert.deepEqual(sessions(file).map((r) => r.Id).sort(), rows.filter((r) => r[3]).map((r) => r[0]).sort());
     assert.deepEqual(store.cleanUp(), { deleted: 0, batches: 1, busy: false });
 });
 

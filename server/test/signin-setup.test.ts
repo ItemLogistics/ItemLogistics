@@ -140,9 +140,8 @@ test('POST: the first admin, trimmed, with its System row, the zone, a sign-in, 
         'Input.Email': ' ada@example.org ', 'Input.TimeZoneId': ' Europe/Berlin ' }), '', '.AspNetCore.Cookies=old; inv_session=gone'));
     assert.deepEqual([res.status, res.headers.get('location'), await res.text()], [302, '/', '']);
     const cookies = res.headers.getSetCookie();
-    assert.equal(cookies.length, 2);
+    assert.equal(cookies.length, 1, 'a .NET cookie is ignored');
     assert.match(cookies[0]!, /^inv_session=[A-Za-z0-9_-]{43}; path=\/; samesite=lax; httponly$/);
-    assert.equal(cookies[1], '.AspNetCore.Cookies=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/');
     const [user] = users(file);
     assert.deepEqual({ ...user, Id: undefined, PasswordHash: undefined, SecurityStamp: undefined }, {
         Id: undefined, Username: 'admin', FirstName: 'Ada', LastName: null, Email: 'ada@example.org', PasswordHash: undefined, Role: 0,

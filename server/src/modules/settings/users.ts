@@ -88,7 +88,7 @@ export const editUser: Run = withRules(async (r) => {
     if (password !== null && password.length < MIN_PASSWORD) throw new Refused(t('New password must be at least 8 characters.'));
     const hash = password === null ? null : await hashOf(r, password);
     const stamp = await asAdmin(r, (db, who) => edit(db, id, wanted, hash, who));
-    return id !== r.visitor.id || keepSignIn(r, stamp) ? done(TAB, t('User updated.')) : signInAgain(r.c, t('User updated. Sign in again.'));
+    return id !== r.visitor.id || keepSignIn(r, stamp) ? done(TAB, t('User updated.')) : signInAgain(t('User updated. Sign in again.'));
 });
 
 export const toggleSuspend: Run = withRules(async (r) => {

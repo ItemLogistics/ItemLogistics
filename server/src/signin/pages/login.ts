@@ -34,7 +34,7 @@ import { pageTexts, type PageTexts } from '../../pages/texts.ts';
 import { language, roles } from '../../visitor.ts';
 import { ClientAddresses } from '../address.ts';
 import { Brakes, isRefused } from '../brake.ts';
-import { deletion, oldCookieNames, parseCookies, sessionCookie } from '../cookies.ts';
+import { sessionCookie } from '../cookies.ts';
 import { mask, requestRaw } from '../csrf.ts';
 import { SignInFailures } from '../failures.ts';
 import { HashTurns, NoTurn } from '../hash-turns.ts';
@@ -53,8 +53,6 @@ export const WRITE_MS = 10_000;
 /** The forgot page (8i): the most of the budget its token write may wait for the lock, and the most a send may take. */
 export const TOKEN_MS = 4_000;
 export const SEND_MS = 10_000;
-/** At most this many old cookies are deleted, so the answer's headers stay small. */
-export const OLD_COOKIES = 32;
 const SECRET_READ_MS = 60_000;
 
 /**
@@ -230,7 +228,6 @@ export function registerLoginPage(app: Hono, deps: PageDeps, sessions: SessionSt
 
             for (const line of [
                 sessionCookie(made.token, stay, shell.https, sessions.now()),
-                ...oldCookieNames(parseCookies(cookieHeader)).slice(0, OLD_COOKIES).map(deletion),
                 knownCookie(made.secret, user.Username, now(), shell.https),
             ]) c.header('Set-Cookie', line, { append: true });
             const redirect = isLocalUrl(returnUrl) ? returnUrl : '/';

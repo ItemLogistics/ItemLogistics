@@ -122,13 +122,12 @@ test('the fields of a form as MVC bound them', () => {
     assert.deepEqual(['five', 'big', 'word', 'blank', 'missing'].map((name) => number(form, name)), [5, null, null, null, null]);
 });
 
-test('signInAgain: the cookies of the sign-in go, the old ones with them, and the sign-in page says why', async () => {
+test('signInAgain: the cookie of the sign-in goes, and the sign-in page says why', async () => {
     const app = new Hono();
-    app.get('/', (c) => signInAgain(c, 'Password changed & saved.'));
-    const res = await app.request('/', { headers: { Cookie: 'inv_session=x; .AspNetCore.Cookies=chunks-1; .AspNetCore.CookiesC1=y; other=z' } });
+    app.get('/', () => signInAgain('Password changed & saved.'));
+    const res = await app.request('/');
     assert.deepEqual([res.status, res.headers.get('location')], [302, '/Auth/Login?success=Password%20changed%20%26%20saved.']);
-    const gone = (name: string): string => `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
-    assert.deepEqual(res.headers.getSetCookie(), ['.AspNetCore.Cookies', '.AspNetCore.CookiesC1', 'inv_session'].map(gone));
+    assert.deepEqual(res.headers.getSetCookie(), ['inv_session=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/']);
 });
 
 test('a write: one transaction, seen by the reads after it; a mistake in it leaves nothing and is no 503', async (t) => {

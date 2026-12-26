@@ -71,8 +71,7 @@
   {"case": "an ended row due for renewal is not renewed", "stay": false, "hoursOld": 5, "row": {"endedHoursAgo": 0.5}, "expect": "out"},
   {"case": "an ended lasting row due for renewal is not renewed", "stay": true, "hoursOld": 2, "row": {"endedHoursAgo": 1}, "expect": "out"},
   {"case": "a row whose ExpiresAt lies beyond its lifetime counts until then and renews when due", "stay": false, "hoursOld": 5, "row": {"expiresInHours": 20}, "expect": "renew"},
-  {"case": "a row past its ExpiresAt does not count, whatever its renewal", "stay": false, "hoursOld": 1, "row": {"expiresInHours": -0.1}, "expect": "out"},
-  {"case": "a bridged row follows the same rules", "stay": true, "hoursOld": 0.5, "row": {"Bridged": 1}, "expect": "keep"}
+  {"case": "a row past its ExpiresAt does not count, whatever its renewal", "stay": false, "hoursOld": 1, "row": {"expiresInHours": -0.1}, "expect": "out"}
  ],
  "canonDate": [
   {"text": "2026-03-01 08:30:00", "canon": "2026-03-01 08:30:00.0000000", "case": "EF without a fraction"},
@@ -103,10 +102,6 @@
   "tokens": [
    {"token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "sessionId": "0f007385b6f9d4b7eeb2748605afe1a984a0a3bfa3f014d09e2a784ce9e5cd1a", "csrf": "qWX6iZELVbYiUhwQ6ojeA58Duf3IFW_epo4SUgmuNoQ"},
    {"token": "Zm9vYmFyLWJhei1xdXV4LTAxMjM0NTY3ODktX19fX18", "sessionId": "eda40bce7ab73f6c17611114e697a178c7df207fab7fe3132c81856c62e557a0", "csrf": "UD-SghGcbmhN3KzP4PMayndWf94X3mI_xvEc6kHs9_o"}
-  ],
-  "bridge": [
-   {"oldCookie": "CfDJ8chunked-old-cookie-value_0123456789", "token": "JmiaynFoHOyYFOnTriHz3nXRK_GKULAz2R9xMkzVpHU"},
-   {"oldCookie": "chunks-2", "token": "HTtJj37_j-vdyMQaotCYJZi0-W-Uh_xOiConzZ4aFhQ"}
   ],
   "notTokens": [
    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",

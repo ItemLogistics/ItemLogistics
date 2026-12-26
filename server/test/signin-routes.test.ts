@@ -5,10 +5,10 @@ import test from 'node:test';
 import { createApp, KEY_HEADER } from '../src/app.ts';
 import { urlEncode } from '../src/lib/url-encode.ts';
 import { isLocalUrl } from '../src/signin/local-url.ts';
-import { bridgeToken, sessionId } from '../src/signin/rules.ts';
+import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, type SessionStore } from '../src/signin/store.ts';
 import { timed } from './helpers.ts';
-import { addSession, clock, open, sessions, signinDb } from './signin-helpers.ts';
+import { clock, open, sessions, signinDb } from './signin-helpers.ts';
 import { contractRecords, repositoryTexts } from './texts-helpers.ts';
 
 const KEY = 'session-routes-key-'.padEnd(43, 'k');
@@ -42,72 +42,54 @@ test('without a database the sign-out answers 503 and touches no cookie', async 
     assert.equal(res.headers.get('Location'), null);
 });
 
-test('the sign-out ends inv_session and the sign-in of a chunked old cookie, and deletes every sign-in cookie', async (t) => {
+test('the sign-out ends the sign-in of inv_session and deletes that cookie; a .NET cookie is ignored', async (t) => {
     const { file, store, logout } = setUp(t);
     const token = store!.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
-    const old = bridgeToken('CfDJ8first-half' + 'second-half');
-    addSession(file, { Id: sessionId(old), UserId: 1, Bridged: 1 });
-    assert.notEqual(store!.check(old), null);
     const other = store!.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
 
     const res = await logout(`inv_session=${token}; .AspNetCore.Cookies=chunks-2; .AspNetCore.CookiesC1=CfDJ8first-half; .AspNetCore.CookiesC2=second-half`);
     assert.equal(res.status, 302);
     assert.equal(res.headers.get('Location'), '/Auth/Login');
-    assert.deepEqual(res.headers.getSetCookie(),
-        ['inv_session', '.AspNetCore.Cookies', '.AspNetCore.CookiesC1', '.AspNetCore.CookiesC2'].map((name) => name + DELETED));
+    assert.deepEqual(res.headers.getSetCookie(), [`inv_session${DELETED}`]);
     assert.equal(res.headers.get('Cache-Control'), 'no-cache,no-store');
     assert.equal(res.headers.get('Pragma'), 'no-cache');
     assert.equal(res.headers.get('Expires'), 'Thu, 01 Jan 1970 00:00:00 GMT');
     assert.equal(await res.text(), '');
     assert.equal(store!.check(token), null);
-    assert.equal(store!.check(old), null);
     assert.notEqual(store!.check(other), null, 'another browser stays signed in');
-    assert.equal(sessions(file).filter((r) => r.EndedAt !== null).length, 2);
+    assert.deepEqual(sessions(file).filter((r) => r.EndedAt !== null).map((r) => r.Id), [sessionId(token)]);
+
+    // Alone it is no sign-in: nothing ends
+    assert.deepEqual((await logout('.AspNetCore.Cookies=CfDJ8rubbish')).headers.getSetCookie(), [`inv_session${DELETED}`]);
+    assert.equal(sessions(file).filter((r) => r.EndedAt !== null).length, 1);
 });
 
 test('the sign-out reads the cookies as ASP.NET does', async (t) => {
-    const { file, store, logout } = setUp(t);
-    const bridged = (value: string): string => {
-        const token = bridgeToken(value);
-        addSession(file, { Id: sessionId(token), UserId: 1, Bridged: 1 });
-        assert.notEqual(store!.check(token), null);
-        return token;
-    };
-    // A missing chunk: ASP.NET reads the value "chunks-3" itself, and so does Node
-    const partial = bridged('chunks-3');
-    let res = await logout('.AspNetCore.Cookies=chunks-3; .AspNetCore.CookiesC1=a; .AspNetCore.CookiesC3=c');
-    assert.equal(store!.check(partial), null);
-    assert.deepEqual(res.headers.getSetCookie(),
-        ['inv_session', '.AspNetCore.Cookies', '.AspNetCore.CookiesC1', '.AspNetCore.CookiesC3'].map((name) => name + DELETED));
-
-    // Names ignore case, the last value counts, %XX is decoded, quotes stay, malformed pairs are skipped
-    const decoded = bridged('a b"');
-    res = await logout('.AspNetCore.Cookies=first;  .aspnetcore.cookies=a%20b%22 ; bad pair; =x; inv_session=short');
-    assert.equal(store!.check(decoded), null);
-    assert.deepEqual(res.headers.getSetCookie(), ['inv_session', '.AspNetCore.Cookies'].map((name) => name + DELETED));
-    const quoted = bridged('"q"');
-    await logout('x=1;.AspNetCore.Cookies="q";y=2');
-    assert.equal(store!.check(quoted), null);
-    const kept = bridged('v');
-    await logout('.AspNetCore.Cookies=v w; .AspNetCore.Cookies=');
-    assert.notEqual(store!.check(kept), null, 'a value with a space is no value; an empty one is left out');
-
-    // "chunks-2" followed by NUL characters is a count, as int.TryParse(NumberStyles.None) reads it; a leading one is not
-    const nul = bridged('ab');
-    res = await logout('.AspNetCore.Cookies=chunks-2%00; .AspNetCore.CookiesC1=a; .AspNetCore.CookiesC2=b');
-    assert.equal(store!.check(nul), null);
-    const nuls = bridged('cd');
-    await logout('.AspNetCore.Cookies=chunks-2%00%00; .AspNetCore.CookiesC1=c; .AspNetCore.CookiesC2=d');
-    assert.equal(store!.check(nuls), null);
-    const leading = bridged('chunks-\u00002');
-    await logout('.AspNetCore.Cookies=chunks-%002; .AspNetCore.CookiesC1=e; .AspNetCore.CookiesC2=f');
-    assert.equal(store!.check(leading), null, 'a NUL before the digits: the value itself');
+    const { store, logout } = setUp(t);
+    // Each header holds a live sign-in's token as T; whether the sign-out finds it
+    const cases: [string, boolean, string][] = [
+        ['inv_session=first;  INV_Session=T ; bad pair; =x', true, 'names ignore case, the last value counts, malformed pairs are skipped'],
+        ['x=1;inv_session=T;y=2', true, 'spaces are optional'],
+        ['inv_session=T; inv_session=', true, 'an empty value is left out'],
+        ['inv_session=T; inv_session=v w', true, 'a value with a space is no value'],
+        ['inv_session=T; inv_session="open', true, 'nor is one without its closing quote'],
+        ['inv_session=%T', true, '%XX is decoded'],
+        ['inv_session="T"', false, 'quotes stay, so it is no token'],
+        ['inv_session=T; inv_session=short', false, 'the last value counts, also one that is no token'],
+    ];
+    for (const [header, found, why] of cases) {
+        const token = store!.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
+        // '%T' is the token with its first character written as %XX
+        const encoded = `%${token.charCodeAt(0).toString(16)}${token.slice(1)}`;
+        const res = await logout(header.replace(/%?T/, (mark) => (mark === 'T' ? token : encoded)));
+        assert.deepEqual([store!.check(token) === null, res.headers.getSetCookie()], [found, [`inv_session${DELETED}`]], why);
+    }
 
     // A malformed inv_session costs nothing and is still deleted
-    res = await logout(`inv_session=${'a'.repeat(42)}`);
-    assert.deepEqual(res.headers.getSetCookie(), ['inv_session', '.AspNetCore.Cookies'].map((name) => name + DELETED));
-    res = await logout();
-    assert.deepEqual([res.status, res.headers.getSetCookie().length], [302, 2]);
+    for (const cookie of [`inv_session=${'a'.repeat(42)}`, undefined]) {
+        const res = await logout(cookie);
+        assert.deepEqual([res.status, res.headers.getSetCookie()], [302, [`inv_session${DELETED}`]]);
+    }
 });
 
 test('while another program holds the write lock, the sign-out answers 503 without a body and touches no cookie', async (t) => {

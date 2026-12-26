@@ -121,7 +121,7 @@ password or a suspended account counts at the very next request.
   program holds the lock of the database longer than 50 ms the renewal is left out, and the next request renews. A new sign-in
   beyond 100 live ones of an account ends the least recently renewed. Old rows are deleted 1 minute after the start and then
   every hour, 500 at a time.
-- **Sign-out** (`logout.ts`) ends the row, for every tab and every copy of the cookie at once (also the row of an old cookie, below), and leads to `/Auth/Login` (with a
+- **Sign-out** (`logout.ts`) ends the row, for every tab and every copy of the cookie at once, and leads to `/Auth/Login` (with a
   local `returnUrl`).
 - **The sign-in page** (`pages/login.ts`) has **the brake** (`brake.ts`, in memory): 5 failed sign-ins of one account from one
   address within 15 minutes make that address wait 15 minutes for that account (429), the right password included; the
@@ -132,10 +132,6 @@ password or a suspended account counts at the very next request.
   empty.
 - **A database that cannot be asked** signs nobody out: what needs a sign-in answers 503 with `Retry-After: 5` and "Signing in is
   not possible just now. Try again in a minute."
-- **The old cookie:** `.AspNetCore.Cookies` of older releases signs nobody in here. But the later releases with .NET made a session
-  from it, with a token derived from the cookie's value (`bridgeToken` in `rules.ts`), and that session can still be in the
-  data. So a sign-in and a sign-out read the cookie with its chunks (`candidateTokens` in `logout.ts`), end that session too and
-  delete the cookie. Until then it stays in the browser for a rollback.
 
 **The CSRF token** (`signin/csrf.ts`, checked in `front/token.ts`): signed in, it is derived from the session's token (SHA-256 of
 `inv_session csrf <token>`), constant for the sign-in and gone with it; nothing usable is stored. Not signed in, it is the cookie

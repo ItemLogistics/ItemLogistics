@@ -27,9 +27,8 @@ import { contentOf, makeBackup } from '../../restore/download.ts';
 import { restoreInto, type Limits, type Outcome } from '../../restore/run.ts';
 import { saveWho } from '../../restore/who-file.ts';
 import { receive, removeFolder, roomIn, transferFolder, type Room } from '../../restore/transfer.ts';
-import { deletion, oldCookieNames, parseCookies, sessionCookie } from '../../signin/cookies.ts';
+import { sessionCookie } from '../../signin/cookies.ts';
 import { candidateTokens } from '../../signin/logout.ts';
-import { OLD_COOKIES } from '../../signin/pages/login.ts';
 import type { SignedIn } from '../../signin/store.ts';
 import type { Translate } from '../texts/catalog.ts';
 import { done, failed, jsonAnswer, signInAgain } from './answer.ts';
@@ -140,18 +139,16 @@ function ownSignIn({ c, deps }: Request): SignedIn | null {
 
 /** The answer after a restore: this device goes on with a new sign-in, or its account is not in the restored data. */
 function signedInAnew({ c, t, deps }: Request, own: SignedIn | null): Response {
-    const cookies = c.req.header('Cookie');
     let token: string | null = null;
     try {
         if (own !== null && !c.req.raw.signal.aborted)
-            token = deps.sessions!.start({ userId: own.userId, username: own.username, persistent: own.persistent, replaces: candidateTokens(cookies) });
+            token = deps.sessions!.start({ userId: own.userId, username: own.username, persistent: own.persistent, replaces: candidateTokens(c.req.header('Cookie')) });
     } catch (error) {
         deps.log('warn', 'no new sign-in after the restore', { event: 'restore-signin', error: errorText(error) });
     }
-    if (own === null || token === null) return signInAgain(c, t('The data was restored. Sign in with the password of the restored data.'));
+    if (own === null || token === null) return signInAgain(t('The data was restored. Sign in with the password of the restored data.'));
     const answer = done('database', t('Database restored successfully. A backup of the previous database was saved alongside it.'));
-    for (const line of [sessionCookie(token, own.persistent, requestShell(c).https, deps.sessions!.now()),
-        ...oldCookieNames(parseCookies(cookies)).slice(0, OLD_COOKIES).map(deletion)]) answer.headers.append('Set-Cookie', line);
+    answer.headers.append('Set-Cookie', sessionCookie(token, own.persistent, requestShell(c).https, deps.sessions!.now()));
     return answer;
 }
 

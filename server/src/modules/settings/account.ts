@@ -114,7 +114,7 @@ export async function changeOwn(r: Request): Promise<PasswordResult> {
 }
 
 /** The answer when the sign-in of this device could not go on. */
-export const signInWithNew = ({ c, t }: Request): Response => signInAgain(c, t('Password changed. Sign in again with the new password.'));
+export const signInWithNew = ({ t }: Request): Response => signInAgain(t('Password changed. Sign in again with the new password.'));
 
 export const changePassword: Run = async (r) => {
     const result = await changeOwn(r);
