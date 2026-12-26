@@ -6,8 +6,6 @@ declare function tagPillHtml(name: string): string;
 declare function initTagInput(rootId: string, allTagNames: (string | ItemTag)[], selectedNames: (string | ItemTag)[]): TagInput | null;
 
 interface TagInput {
+    /** The names in the field, as they were written */
     getTags(): string[];
-    setTags(names: (string | ItemTag)[]): void;
-    /** What can be chosen */
-    setAll(names: (string | ItemTag)[]): void;
 }

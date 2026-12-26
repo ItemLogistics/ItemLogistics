@@ -29,3 +29,20 @@ interface BarcodeSightings {
     beside(text: string): string[];
     counted(texts: string[]): string[];
 }
+
+/** A code in a picture; format: as the browser's own reader names it. */
+interface BarcodeFound {
+    text: string;
+    format: string;
+}
+/** Reads every code of a picture; longestEdge: how many pixels its longer side has at most, for a reader that needs it smaller. */
+type BarcodeReader = (picture: HTMLVideoElement | HTMLImageElement, longestEdge: number) => Promise<BarcodeFound[]>;
+/** What is known of a code while it is in front of the camera */
+interface BarcodeSeen {
+    reads: number;
+    counted: boolean;
+    last: number;
+    /** The numbers of the last two pictures with it */
+    picture: number;
+    before: number;
+}
