@@ -115,12 +115,12 @@ test('no room, seen before anything is held, and a disk that gets full at the sa
     // The first child looks at the real disk; what it needs is there
     const before = await s.restore(s.backup(), { statfs: () => small });
     assert.equal(before!.code, 'room');
-    assert.match(problemText(say, before!), /^The uploaded backup could not be brought up to date: .* has 2 MB free, 1[789] MB are needed\./);
+    assert.match(problemText(say, before!), /^There is too little room in the data folder .*: 2 MB are free, 1[789] MB are needed\./);
     assert.ok(!s.lines.some((l) => l.msg.startsWith('restore:')), 'the second child was not started');
-    for (const [point, more] of [['kept', {}], ['third', { RESTORE_RATE: '20' }], ['two-thirds', { RESTORE_RATE: '20' }]] as const) {
+    for (const [point, more] of [['kept', {}], ['adjusted', {}], ['third', { RESTORE_RATE: '20' }], ['two-thirds', { RESTORE_RATE: '20' }]] as const) {
         const problem = await s.restore(s.backup(FILL), { env: { RESTORE_FULL: point, ...more } });
         assert.equal(problem!.code, 'room', point);
-        assert.match(problemText(texts.translator('de'), problem!), /MB frei, nötig sind \d+ MB/);
+        assert.match(problemText(texts.translator('de'), problem!), /^Im Datenordner \S+ ist zu wenig Platz[.:]/);
         assert.equal(fileHash(s.bak), old);
         assert.deepEqual(s.copies(), ['inventory.db.bak']);
         assert.equal(s.walBytes(), 0, 'the -wal file, which had grown by the copy, is empty');

@@ -3,7 +3,7 @@
 // page itself is no handler (index.ts). The names are compared ignoring case (pages/handlers.ts).
 import { changePassword } from './account.ts';
 import { addCategory, categoryItemsJson, deleteCategory, editCategory, setItemCategory } from './categories.ts';
-import { downloadBackup, restoreBackup } from './database.ts';
+import { downloadBackup, restoreAnswer, restoreBackup } from './database.ts';
 import { saveGeneral, saveInternet, savePublicBaseUrl } from './general.ts';
 import { createLocation, deleteLocation, locationItemsJson, locationsJson, putLocation, renameLocation, setCheckPlace, setItemLocation } from './locations.ts';
 import { saveModule } from './module-screen.ts';
@@ -26,6 +26,7 @@ export const GET_HANDLERS: Readonly<Record<string, Handler>> = {
     DownloadBackup: { roles: ADMIN, run: downloadBackup },
     LocationItemsJson: { roles: WRITERS, run: locationItemsJson },
     LocationsJson: { roles: READERS, run: locationsJson },
+    RestoreAnswer: { roles: ADMIN, run: restoreAnswer },
     TagItemsJson: { roles: WRITERS, run: tagItemsJson },
 };
 

@@ -18,9 +18,10 @@ import { closeSync, existsSync, openSync, statSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';
 import type { Readable } from 'node:stream';
 import { carryHistory } from '../audit/carry.ts';
+import { isFull } from '../db/backup.ts';
 import { openDb, run, type Db } from '../db/sqlite.ts';
 import { errorText, log as writeLog } from '../log.ts';
-import { emptyWal, isFull, keepPrevious, matchPageSize, previousFile, replaceData } from './copy.ts';
+import { emptyWal, keepPrevious, matchPageSize, previousFile, replaceData } from './copy.ts';
 import { keepFromLive } from './keep.ts';
 import { readWho } from './who-file.ts';
 

@@ -34,7 +34,7 @@
 import { lstatSync, rmSync, statSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { backupBeforeMigrate, checkSpace, databaseBytes, SpaceError, type SpaceProbe } from './backup.ts';
+import { backupBeforeMigrate, checkSpace, databaseBytes, isFull, SpaceError, type SpaceProbe } from './backup.ts';
 import { forgetRepaired, noteRepaired } from './audit-guard.ts';
 import { runSqlite, type Migration, type MigrationContext, type RowChanges } from './migration.ts';
 import { MIGRATIONS } from './migrations.ts';
@@ -190,7 +190,7 @@ function change(db: Db, p: Plan, head: readonly SchemaObject[], log: Log): Schem
     const extraBefore = new Set(p.extra.map((o) => `${o.type} ${o.name}`));
     const added = after.extra.filter((o) => !extraBefore.has(`${o.type} ${o.name}`));
     if (added.length) problems.push(`the result has objects this release does not make: ${describe(added)}`);
-    if (problems.length) throw new RefusedError(problems.join('; '));
+    if (problems.length) throw isFull(integrity ?? '') ? new Error(integrity!) : new RefusedError(problems.join('; '));
     return drift;
 }
 
@@ -260,7 +260,7 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
     const headId = migrations.at(-1)!.id;
     // An upload is checked before anything else is read from it; its search is made again, and not even the check reads it
     const unfit = mode === 'restore' ? unfitUpload(db, migrations) : null;
-    if (unfit) throw new RefusedError(unfit, { code: 'restore-not-intact' });
+    if (unfit) throw isFull(unfit) ? new Error(unfit) : new RefusedError(unfit, { code: 'restore-not-intact' });
     let p = plan(db, migrations, head);
     log('info', 'migrate-start', {
         db: file, mode, applied: p.applied.join(',') || 'none', pending: p.pending.map((m) => m.id).join(',') || 'none',
@@ -410,7 +410,7 @@ export function finishRestore(db: Db, log: Log): void {
 function rebuildCopy(db: Db, file: string, options: MigrateOptions): void {
     const skipped = wipe(db, file, options.log, options.statfs, true);
     if (!skipped) return;
-    const fields = skipped.room ? { code: 'restore-wipe-room', ...skipped.room } : { code: 'restore-wipe-failed' };
+    const fields = skipped.room ? { code: 'restore-wipe-room', ...skipped.room } : { code: skipped.full ? 'restore-full' : 'restore-wipe-failed' };
     throw new RefusedError(`the copy to restore could not be rebuilt, so data removed from it could stay in its free space `
         + `and reach the data in use: ${skipped.reason}`, fields);
 }
@@ -446,9 +446,8 @@ export function migrate(file: string, options: MigrateOptions): number {
     } catch (error) {
         const message = (error as Error).message;
         const known = error instanceof RefusedError || error instanceof SpaceError;
-        const full = !known && /disk is full|ENOSPC/i.test(message);
-        const reason = known ? message : full ? `the disk got full during the migration (${message}): free some space and start again`
-            : `failed: ${message}`;
+        const full = !known && isFull(error);
+        const reason = known ? message : full ? `the disk got full during the migration (${message}): free some space and start again` : `failed: ${message}`;
         if (!state.committed) dropBackup(state);
         // A restore in the app uses the file only after exit 0; one put back by hand must run again
         const again = 'run migrate --for-restore on it again (a restore in the app left the data in use as it was)';
@@ -456,9 +455,10 @@ export function migrate(file: string, options: MigrateOptions): number {
             : !state.committed ? 'the database was not changed'
             : options.mode === 'restore' ? `the file was brought up to date but not finished: ${again}`
             : 'the migration was committed before this error';
-        // A code and its values for the text of the restore page: restore-refused, when the reason itself can be shown
+        // For the text of the restore page: restore-refused, when the reason itself can be shown
         const fields = error instanceof RefusedError ? { ...(options.mode === 'restore' ? { code: 'restore-refused' } : {}), ...error.fields }
-            : error instanceof SpaceError && options.mode === 'restore' ? { code: 'restore-room', ...error.room } : {};
+            : error instanceof SpaceError && options.mode === 'restore' ? { code: 'restore-room', ...error.room }
+            : full && options.mode === 'restore' ? { code: 'restore-full' } : {};
         log('error', 'refused', { reason, ...fields, db: file, note });
         return EXIT.refused;
     } finally {

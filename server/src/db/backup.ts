@@ -24,6 +24,15 @@ export class SpaceError extends Error {
     }
 }
 
+const SQLITE_FULL = 13, SQLITE_IOERR_SHMSIZE = 4874;
+
+/** Whether an error, or what somebody made of its text, says that the disk is full. The second code: no room for the -shm file. */
+export function isFull(error: unknown): boolean {
+    if (typeof error === 'string') return /disk is full|ENOSPC|EDQUOT/i.test(error);
+    const { errcode, code, message } = (error ?? {}) as { errcode?: number; code?: unknown; message?: unknown };
+    return errcode === SQLITE_FULL || errcode === SQLITE_IOERR_SHMSIZE || isFull(`${String(code)} ${String(message)}`);
+}
+
 const MB = 1024 * 1024;
 
 /** The bytes of the database with its -wal file; 0 when the file is missing. */

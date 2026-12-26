@@ -1,11 +1,12 @@
 // t-restore-upload.mjs <port> [room|above|below|made]: the restore form of Node's Settings page (#65 step 11): the question, the progress of the upload, a file of
 // 100 MB on a slow line that is refused while it is still being sent, because another backup is being restored right now, then the
-// restore itself. The text must be the server's own or "The upload was not complete. Nothing was changed.", never the one about a
-// connection lost during the restore. "room": only a file of 1000 MB that is refused, as the data folder has less than the 4 GB
-// it needs (t-restore-upload.sh starts the app so). "above", "below": only the warning for a database
+// restore itself. The text must be the server's own, also when it closes the connection while the file is on its way. "The upload was not
+// complete. Nothing was changed." is only for a connection that breaks. "room": a file of 1000 MB that is refused, as the data folder has
+// less than the 4 GB it needs (t-restore-upload.sh starts the app so), then the same behind a proxy that says 502, a disk that gets full while a file is on its way, a connection
+// that breaks, and the next try, which works. "above", "below": only the warning for a database
 // of just above and just below three quarters of what can be restored here, which "made above" and "made below" make while the app is
 // stopped, in name only: a file with a hole at its end. The form must have the mark its script looks for.
-import { open, ok, summary, dbFile, restoreFile } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs';
+import { open, ok, summary, until, out, dbFile, restoreFile } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import net from 'node:net'; import http from 'node:http';
 const port = +process.argv[2], mode = process.argv[3], room = mode === 'room', live = dbFile(port), dir = new URL(`./.data/${port}/`, import.meta.url).pathname;
 const PAGES = 3 * 2 ** 30 / 4096; // of 4096 bytes, three quarters of 4096 MB
 if (mode === 'made') {
@@ -38,7 +39,7 @@ else { db('vacuum into ?', small); fs.copyFileSync(small, big); const d = new Da
 const note = page.locator('form[data-max-bytes] [role=status]'), text = () => note.innerText();
 const settled = async (ms = 60000) => { await note.locator('xpath=self::*[contains(@class,"alert-danger")]').or(page.locator('.alert-danger.alert-dismissible')).first().waitFor({ timeout: ms });
   return (await page.locator('.alert-danger').first().innerText()).trim(); };
-const send = async f => { await page.goto('/Settings?tab=database'); await page.setInputFiles('[name=backupFile]', f); await page.click('form[action*="RestoreBackup"] button[type=submit]'); };
+const send = async (f, at = '') => { await page.goto(at + '/Settings?tab=database'); await page.setInputFiles('[name=backupFile]', f); await page.click('form[action*="RestoreBackup"] button[type=submit]'); };
 const cdp = await context.newCDPSession(page); await cdp.send('Network.enable');
 const line = bytes => cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: bytes });
 
@@ -47,8 +48,33 @@ if (room) {
   const own = live.replace(/[^/]*$/, ''), copies = () => fs.readdirSync(own).filter(f => f.includes('.bak')).map(f => f + fs.statSync(own + f).mtimeMs).join(), before = copies();
   const disk = fs.statfsSync(own); ok(disk.bavail * disk.bsize < 4 * 1000 * 1048576, 'the disk has less room than the file needs');
   await line(5e6); await send(big); const t = await settled();
-  ok(t === NOTHING || /sind \d+ MB frei, nötig sind \d+ MB/.test(t), 'too little room: the text says that nothing was changed', t);
-  ok(db('select count(*) n from InventoryItems')[0].n > 0 && copies() === before, 'the data is there, and no copy of it was made');
+  const noRoom = /^Im Datenordner \/\S+ ist zu wenig Platz: (\d+) MB sind frei, (\d+) MB werden gebraucht\. Speicherplatz freigeben und erneut wiederherstellen\. Die Daten in Verwendung wurden nicht geändert\.$/;
+  ok(noRoom.exec(t)?.[2] === '4016', 'too little room: the text says so, with the folder and the numbers', t); await page.screenshot({ path: out(port) + 'room.png' });
+  const same = () => db('select count(*) n from InventoryItems')[0].n > 0 && copies() === before && !(fs.existsSync(own + 'backups/transfer') && fs.readdirSync(own + 'backups/transfer').length);
+  ok(same(), 'the data is there, no copy of it was made, and nothing of the upload is left');
+  // A reverse proxy to which the app closes the connection, and which says 502 for it: the same text
+  const proxy = http.createServer((q, a) => { const lost = () => { q.unpipe(); q.resume(); if (!a.headersSent) a.writeHead(502).end(); };
+    const p = http.request({ port, host: 'localhost', path: q.url, method: q.method, headers: q.headers }, r => { if (q.url.includes('handler=RestoreBackup&')) { r.resume(); return lost(); } a.writeHead(r.statusCode, r.rawHeaders); r.pipe(a); });
+    p.on('error', lost); q.pipe(p); });
+  await new Promise(done => proxy.listen(0, 'localhost', done)); const codes = [], code = r => { if (r.url().includes('handler=RestoreBackup&')) codes.push(r.status()); }; page.on('response', code);
+  await line(-1); await send(big, `http://localhost:${proxy.address().port}`); const behind = await settled(); page.off('response', code); proxy.close(); proxy.closeAllConnections();
+  ok(noRoom.test(behind) && codes.join() === '502', 'behind a proxy that says 502: the same text', `${behind} ${codes}`); ok(same(), 'and nothing was changed or left');
+  // Room for the file when it begins, and none any more once a part of it is here: another file takes the rest of the small disk
+  const disk2 = fs.statfsSync(own), size = Math.min(100 * 1048576, Math.floor(disk2.bavail * disk2.bsize / 8)); fs.truncateSync(big, size); db('vacuum into ?', small);
+  const filler = own + 'filler'; process.on('exit', () => fs.rmSync(filler, { force: true }));
+  const under = () => until(async () => /^Wird übertragen: ([1-9]|\d\d) %$/.test(await text()));
+  await line(size / 10); await send(big); ok(await under(), 'a file is on its way', await text());
+  { const fd = fs.openSync(filler, 'w'), piece = Buffer.alloc(1048576); try { for (;;) fs.writeSync(fd, piece); } catch (e) { ok(e.code === 'ENOSPC', 'the disk is full now', e.message); } finally { fs.closeSync(fd); } }
+  const full = await settled(); fs.rmSync(filler); ok(noRoom.test(full), 'full on the way: the same text, not that the file did not arrive', full); ok(same(), 'and nothing was changed or left');
+  // The connection breaks, in a relay before the app, also when the browser sends the file once more by itself; the question for an answer goes through
+  let cut = false; const sockets = new Set(), relay = net.createServer(a => { const b = net.connect(port, 'localhost'); for (const s of [a, b]) { sockets.add(s); s.on('error', () => {}); }
+    a.on('data', piece => { if (cut && piece.includes('handler=RestoreBackup&')) { a.destroy(); b.destroy(); } }); a.pipe(b).pipe(a); });
+  await new Promise(done => relay.listen(0, 'localhost', done)); const asks = []; page.on('response', r => { if (r.url().includes('RestoreAnswer')) asks.push(r.status()); });
+  await send(big, `http://localhost:${relay.address().port}`); ok(await under(), 'the next one is on its way', await text()); cut = true; for (const s of sockets) s.destroy();
+  const broken = await settled(); ok(broken === NOTHING && asks.join() === '200', 'a connection that breaks: the file did not arrive', `${broken} ${asks}`); relay.close(); await line(-1); ok(await until(same), 'and nothing was changed or left');
+  // With room it works
+  await send(small); await page.waitForURL(/success=/, { timeout: 60000 }); ok((await page.locator('.alert-success').innerText()).startsWith('Datenbank wiederhergestellt'), 'with room again the restore works');
+  ok(!errs.length, 'no script errors', errs.join(' | '));
   await browser.close(); summary(); process.exit();
 }
 // Another restore, which waits for a lock this test holds
@@ -59,7 +85,7 @@ for (let i = 0; i < 400 && !fs.existsSync(live + '.bak.new'); i++) await new Pro
 ok(fs.existsSync(live + '.bak.new'), 'another restore is under way');
 await line(5e6); await send(big);
 const busy = await settled();
-ok(busy === NOTHING || busy === 'Gerade wird schon eine Sicherung eingespielt. Bitte erneut versuchen, wenn das fertig ist.', 'refused while 100 MB are being sent: the right one of the texts', busy);
+ok(busy === 'Gerade wird schon eine Sicherung eingespielt. Bitte erneut versuchen, wenn das fertig ist.', 'refused while 100 MB are being sent: the text says why', busy);
 ok(!busy.startsWith(LOST) && !names(), 'and nothing was changed');
 other.exec('commit'); other.close();
 const done = await first; ok(decodeURIComponent(done.location).startsWith('/Settings?tab=database&success='), 'the other restore ended well', done.location);

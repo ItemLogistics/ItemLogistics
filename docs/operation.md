@@ -131,7 +131,7 @@ ends every sign-in but the restoring device's (if its account is in the backup);
 - **Numbers are not given again:** a new item, client, location, account and so on gets a number after the highest one ever given,
   also when the backup did not have those any more.
 - **Free space in the data folder:** four times the file plus 16 MB for the upload, then the size of `inventory.db` plus
-  twice the file plus three times the audit history in `inventory.db` (about 0.6 to 1.1 KB for each entry). Without it nothing is changed, and the page names what is missing. The upload lies in
+  twice the file plus three times the audit history in `inventory.db` (about 0.6 to 1.1 KB for each entry). Without it, or when the disk gets full on the way, nothing is changed, and the page names the folder and what is missing. The upload lies in
   `backups/transfer/` until the restore is done. A file may have up to 4096 MB. The page warns when the database has more than
   three quarters of that; a larger one is [restored by hand](#restore-a-backup-that-is-too-large-for-the-page).
 - **Time for the file:** its upload may take 4 hours, so a file of 4096 MB needs a connection of at least 2.5 Mbit/s, and a file

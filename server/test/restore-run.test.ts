@@ -3,7 +3,6 @@
 // the .NET app's DatabaseBackupTests are here one by one.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, mkdirSync, statSync, writeFileSync, chmodSync } from 'node:fs';
-import { dirname } from 'node:path';
 import test from 'node:test';
 import { problemText } from '../src/modules/settings/database.ts';
 import type { SpaceProbe } from '../src/db/backup.ts';
@@ -213,7 +212,7 @@ test('each reason why the file cannot be prepared has its own answer, and nothin
         const problem = await restoreInto(s.live, upload, { log: s.log, run: prepare(statfs) });
         assert.equal(problem?.code, code);
         if ('room' in problem!) {
-            assert.deepEqual([problem.room.folder, problem.room.free], [dirname(upload), 0], code);
+            assert.deepEqual([problem.room.folder, problem.room.free], [s.folder, 0], `${code}: the data folder, not that of the upload, which is gone afterwards`);
             assert.ok(problem.room.need >= 1, code);
         }
     }
@@ -224,12 +223,10 @@ test('each reason why the file cannot be prepared has its own answer, and nothin
 });
 
 test('no room for bringing the file up to date or for its rebuild: the texts in both languages', () => {
-    const room = { folder: '/var/tmp', free: 3, need: 120 };
-    assert.equal(said({ code: 'wipe-room', room }, 'de'), 'Die hochgeladene Sicherung konnte nicht neu aufgebaut werden: in /var/tmp sind 3 MB frei, nötig sind 120 MB. '
+    const room = { folder: '/srv/data', free: 3, need: 120 };
+    for (const code of ['room', 'wipe-room'] as const) assert.equal(said({ code, room }, 'de'), 'Im Datenordner /srv/data ist zu wenig Platz: 3 MB sind frei, 120 MB werden gebraucht. '
         + 'Speicherplatz freigeben und erneut wiederherstellen. Die Daten in Verwendung wurden nicht geändert.');
     assert.ok(said({ code: 'wipe-failed' }, 'de').startsWith('Die hochgeladene Sicherung konnte nicht neu aufgebaut werden. Erneut'));
-    assert.equal(said({ code: 'room', room }, 'de'), 'Die hochgeladene Sicherung konnte nicht auf den aktuellen Stand gebracht werden: in /var/tmp sind 3 MB frei, '
-        + 'nötig sind 120 MB. Speicherplatz freigeben und erneut wiederherstellen. Die Daten in Verwendung wurden nicht geändert.');
     assert.equal(said({ code: 'refused', reason: 'newer' }, 'de'), 'Wiederherstellung fehlgeschlagen: newer');
     assert.equal(said({ code: 'open' }), "Restore failed: the server's log names the reason");
     assert.equal(said({ code: 'timeout' }), 'The restore took too long and was stopped. Nothing was changed.');

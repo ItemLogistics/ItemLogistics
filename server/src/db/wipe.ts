@@ -16,7 +16,7 @@
 // the nightly backup, <database>.bak of a restore in the app and any copy an admin made.
 import { accessSync, constants, existsSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { databaseBytes, type SpaceProbe } from './backup.ts';
+import { databaseBytes, isFull, type SpaceProbe } from './backup.ts';
 import { get, run, scalar, type Db } from './sqlite.ts';
 
 type Log = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, string | number>) => void;
@@ -46,10 +46,11 @@ export function sqliteTempFolder(): string {
     return process.cwd();
 }
 
-/** Why a wipe was skipped; for too little room also the folder and its MB free and needed. */
+/** Why a wipe was skipped; for too little room also the folder and its MB free and needed, or that the disk got full on the way. */
 export interface Skipped {
     readonly reason: string;
     readonly room?: { readonly folder: string; readonly free: number; readonly need: number };
+    readonly full?: boolean;
 }
 
 /**
@@ -104,7 +105,7 @@ export function wipe(db: Db, file: string, log: Log, statfs: SpaceProbe = statfs
         log('info', 'wiped', { bytes: before, after: databaseBytes(file) });
         return null;
     } catch (error) {
-        return skipped((error as Error).message);
+        return { ...skipped((error as Error).message), full: isFull(error) };
     }
 }
 

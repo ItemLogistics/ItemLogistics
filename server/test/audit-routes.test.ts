@@ -12,7 +12,7 @@ import { contract } from './contract-records.ts';
 
 const LIST = JSON.parse(readFileSync(new URL('../../tests/contract/audit-routes.json', import.meta.url), 'utf8')) as Record<string, string>;
 /** The handlers of the Settings page that only read for the page itself. */
-const FOR_THE_PAGE = ['CategoryItemsJson', 'LocationItemsJson', 'LocationsJson', 'TagItemsJson'];
+const FOR_THE_PAGE = ['CategoryItemsJson', 'LocationItemsJson', 'LocationsJson', 'RestoreAnswer', 'TagItemsJson'];
 
 test('every route that changes data or hands it out is in the list, and nothing else', async () => {
     const { WRITING_GETS } = await contract('lib/writes.mjs') as { WRITING_GETS: string[] };

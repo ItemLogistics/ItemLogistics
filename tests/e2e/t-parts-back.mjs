@@ -3,7 +3,7 @@
 // the button off until something is; not in the house, not for what is used up. Then the part, the machine, the window of the client and the report
 // say what is expected back, and taking one out takes the right one. The machine at home, the part is simply installed. Switched off nobody is
 // asked, and what is known stays. The pictures show both sizes, themes and languages.
-import { open, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port), AT = '2026-01-01 00:00:00';
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
@@ -43,8 +43,9 @@ await save(true); ok(await ask.isChecked() && db("select Value v from AppSetting
 const ways = (p, names) => { // Longer than between two keys of a scanner
   const pause = () => p.evaluate(() => new Promise(next => setTimeout(next, 220))), box = p.locator(names.box), act = name => box.locator(`[data-act=${name}]`), who = box.getByRole('combobox'); const w = { ...names, p, box, act,
   card: p.locator(names.card), row: text => box.locator('[data-i]', { hasText: text }), question: box.getByRole('radiogroup', { name: 'Bleiben die Teile dort oder kommen sie zurück?' }),
-  scan: async (...codes) => { for (const c of codes) { await p.evaluate(() => document.activeElement?.blur()); await pause(); await p.keyboard.type(c); await p.keyboard.press('Enter'); await settled(p); } },
-  into: async text => { await who.click(); await pause(); await p.keyboard.type(text); await p.keyboard.press('Enter'); await settled(p); },
+  // As a scanner types it, with the times of its keys (keys.mjs): one by one, a busy computer puts more than 50 ms between them
+  scan: async (...codes) => { for (const c of codes) { await p.evaluate(() => document.activeElement?.blur()); await pause(); await scanKeys(p, c); await settled(p); } },
+  into: async text => { await who.click(); await pause(); await scanKeys(p, text); await settled(p); },
   answer: text => w.question.getByRole('radio', { name: text }), send: async () => { await act('send').click(); await settled(p); }, said: () => says(p.locator(names.alert)),
   // Nothing is wider than the page, and what is pressed is at least 44 pixels high
   fits: async (name, el) => { const small = await el.locator('button:visible, label:visible').evaluateAll(els => els.map(el => [el.textContent.trim(), Math.round(el.getBoundingClientRect().height)]).filter(([, height]) => height < 44));

@@ -15,6 +15,8 @@ export default [
     { name: 'category-items-json', path: `/Settings?handler=CategoryItemsJson&categoryId=${F.category.tools}` },
     { name: 'location-items-json', path: `/Settings?handler=LocationItemsJson&location=${encodeURIComponent(F.location)}` },
     { name: 'locations-json', path: '/Settings?handler=LocationsJson' },
+    // No file was refused on its way: the answers to those are in server/test/settings-database.test.ts
+    { name: 'restore-answer', path: '/Settings?handler=RestoreAnswer' },
     { name: 'tag-items-json', path: `/Settings?handler=TagItemsJson&tagId=${F.tag}` },
     { name: 'category-items-json-missing', path: `/Settings?handler=CategoryItemsJson&categoryId=${F.missing}`, identities: MANAGERS },
     { name: 'category-items-json-none', path: '/Settings?handler=CategoryItemsJson', identities: MANAGERS },

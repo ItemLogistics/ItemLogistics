@@ -22,9 +22,10 @@
 import { createHash } from 'node:crypto';
 import type { SQLInputValue } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { isFull } from '../db/backup.ts';
 import { all, get, ident, int, keepStatements, openDb, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
 import { errorText } from '../log.ts';
-import { isFull, type Log } from '../restore/copy.ts';
+import type { Log } from '../restore/copy.ts';
 import type { RestoredBy } from '../restore/who-file.ts';
 import { append, HASHED, headOf, link, salted } from './chain.ts';
 import { checkHistory, PEOPLE, plain, type HistoryCheck } from './check.ts';
