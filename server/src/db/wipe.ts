@@ -1,5 +1,5 @@
 // The wipe after a migration that removed data that must not stay on the disk (its `wipe`), such as a password or a key of an
-// outside service, and what such a migration deletes with. PRAGMA secure_delete zeroes only what is
+// outside service. PRAGMA secure_delete, with which such a migration begins, zeroes only what is
 // freed while it is on; text freed before (rows a cascade deleted, a value overwritten in place) can sit in free pages
 // and freeblocks. VACUUM writes every page anew, so no old cell survives in the file, and PRAGMA
 // wal_checkpoint(TRUNCATE) then copies the -wal file back and empties it. Runs after COMMIT: the data is ready either
@@ -17,32 +17,13 @@
 import { accessSync, constants, existsSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { databaseBytes, type SpaceProbe } from './backup.ts';
-import type { RowChanges } from './migration.ts';
-import { get, ident, run, scalar, type Db } from './sqlite.ts';
+import { get, run, scalar, type Db } from './sqlite.ts';
 
 type Log = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, string | number>) => void;
 
 const MB = 1024 * 1024;
 const NOTE = 'removed data may stay in free space of the file: free some room, then run server.mjs migrate --wipe --db <file>';
 const STOPPED = 'the rebuild was stopped before it ended';
-
-/** The first statement of such a migration; it counts for this connection. */
-export const SECURE_DELETE = 'PRAGMA secure_delete = ON';
-
-/** Deletes the settings of these keys; the number of rows deleted. */
-export const deleteSettings = (db: Db, keys: readonly string[]): number =>
-    run(db, `DELETE FROM "AppSettings" WHERE "Key" IN (${keys.map(() => '?').join(', ')})`, ...keys);
-
-/** Drops the tables that exist; the rows that went with each, for the migrator's count. */
-export function dropTables(db: Db, tables: readonly string[]): RowChanges {
-    const changes: RowChanges = new Map();
-    for (const table of tables) {
-        if (scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", table) !== 1) continue;
-        changes.set(table, -Number(scalar(db, `SELECT count(*) FROM ${ident(table)}`)));
-        run(db, `DROP TABLE ${ident(table)}`);
-    }
-    return changes;
-}
 
 /** The reminder file of a wipe still owed. */
 export const pendingFile = (file: string): string => `${file}.wipe-pending`;

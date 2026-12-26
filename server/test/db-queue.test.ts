@@ -13,7 +13,7 @@ import { dropOpen, EXPANDED_TO, MAIL_PLANNED_TO, MAIL_SUMMARY_DAY } from '../src
 import { applyCarry, CARRY_APPLYING, CARRY_FILE, carryText } from '../src/db/sessions-carry-file.ts';
 import { int, openDb, run } from '../src/db/sqlite.ts';
 import { onDb, session, sid, signInDb, signInsOf, type Account } from './carry-helpers.ts';
-import { later, shapeOf, tempFolder } from './db-helpers.ts';
+import { later, nextId, shapeOf, tempFolder } from './db-helpers.ts';
 
 const USERS: Account[] = [{ Id: 1, Username: 'alex', SecurityStamp: 'S1' }, { Id: 2, Username: 'sam', SecurityStamp: 'S2' }];
 type Line = Record<string, unknown>;
@@ -342,7 +342,7 @@ test('a database of a newer release: the start changes nothing, and a carry file
     const start = migrateIn(file);
     assert.equal(start.code, 0, JSON.stringify(start.lines.at(-1)));
     const newer = start.lines.find((l) => l.event === 'newer');
-    assert.equal(newer?.unknown, 'v0002_next');
+    assert.equal(newer?.unknown, nextId('next'));
     assert.ok(!start.lines.some((l) => l.event === 'notify-dropped' || String(l.event).startsWith('sessions-carr')));
     assert.deepEqual({ shape: shape(), deliveries: deliveries(file), mark: markOf(file) }, before);
     assert.ok(existsSync(join(folder, CARRY_FILE)), 'the carry file waits for that release');

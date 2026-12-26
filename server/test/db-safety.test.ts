@@ -9,7 +9,7 @@ import test from 'node:test';
 import { migrate, type Log, type MigrateOptions } from '../src/db/migrator.ts';
 import type { Migration } from '../src/db/migration.ts';
 import { run } from '../src/db/sqlite.ts';
-import { currentDb, currentShape, editSchema, events, fileHash, later, migrateProcess, otherText, shapeOf, tempFolder } from './db-helpers.ts';
+import { currentDb, currentShape, editSchema, events, fileHash, later, migrateProcess, nextId, otherText, shapeOf, tempFolder } from './db-helpers.ts';
 
 type Line = { level: string; event: string; fields: Record<string, unknown> };
 
@@ -40,8 +40,8 @@ const NO_INDEX = 'DROP INDEX "IX_ActivityLogs_Timestamp"';
 
 /** The migrations and a step that changes the file and fails. In memory (the head schema) it does nothing. */
 const failing = (body: (db: DatabaseSync) => void): readonly Migration[] => later({
-    id: 'v0002_fails',
-    run(db) {
+    id: nextId('fails'),
+    sqlite(db) {
         if (db.location() !== null) body(db);
         return new Map();
     },

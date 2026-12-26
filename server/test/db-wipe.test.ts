@@ -14,25 +14,29 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Migration } from '../src/db/migration.ts';
 import { EXIT, headSchema, migrate, type Log, type MigrateOptions, type Mode } from '../src/db/migrator.ts';
 import { CARRY_FILE, carryText } from '../src/db/sessions-carry-file.ts';
-import { openDb, run, runScript } from '../src/db/sqlite.ts';
-import { deleteSettings, dropTables, pendingFile, SECURE_DELETE, sqliteTempFolder } from '../src/db/wipe.ts';
+import { openDb, run, runScript, scalar } from '../src/db/sqlite.ts';
+import { pendingFile, sqliteTempFolder } from '../src/db/wipe.ts';
 import { session, signInDb } from './carry-helpers.ts';
-import { currentDb, digest, events, later, MAIN, migrateProcess, shapeOf, tempFolder, type Digest } from './db-helpers.ts';
+import { currentDb, digest, events, later, MAIN, migrateProcess, nextId, shapeOf, tempFolder, type Digest } from './db-helpers.ts';
 
 type Line = Record<string, unknown>;
 /** An invented later release with threads of its users, and the one after it, which takes them away. */
-const WITH = later({ id: 'v0002_threads', run: (db) => (runScript(db, `CREATE TABLE "Threads" ("Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "UserId" INTEGER NULL REFERENCES "Users" ("Id") ON DELETE CASCADE);
+const WITH = later({ id: nextId('threads'), sqlite: (db) => (runScript(db, `CREATE TABLE "Threads" ("Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "UserId" INTEGER NULL REFERENCES "Users" ("Id") ON DELETE CASCADE);
     CREATE TABLE "Posts" ("Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "ThreadId" INTEGER NOT NULL REFERENCES "Threads" ("Id") ON DELETE CASCADE, "Content" TEXT NOT NULL);
     CREATE INDEX "IX_Posts_ThreadId" ON "Posts" ("ThreadId");`), new Map()) });
+const SQLITE = { reason: 'only a file of SQLite is wiped' };
 const TABLES = ['Posts', 'Threads'], SETTINGS = ['posts.enabled', 'posts.key', 'posts.model'];
 const WITHOUT: readonly Migration[] = [...WITH, {
-    id: 'v0003_no_threads', drops: TABLES, wipe: true,
-    run(db, context) {
-        run(db, SECURE_DELETE);
-        const settings = deleteSettings(db, SETTINGS), changes = dropTables(db, TABLES);
-        context.note('threads-removed', { threads: -changes.get('Threads')!, posts: -changes.get('Posts')!, settings });
-        return changes.set('AppSettings', -settings);
+    id: nextId('no_threads', 2), drops: TABLES, wipe: true,
+    sqlite(db, context) {
+        run(db, 'PRAGMA secure_delete = ON');
+        const settings = run(db, `DELETE FROM AppSettings WHERE Key IN (${SETTINGS.map((key) => `'${key}'`).join(', ')})`);
+        const rows = TABLES.map((table) => Number(scalar(db, `SELECT count(*) FROM ${table}`))), [posts, threads] = rows as [number, number];
+        for (const table of TABLES) run(db, `DROP TABLE ${table}`);
+        context.note('threads-removed', { threads, posts, settings });
+        return new Map([['Posts', -posts], ['Threads', -threads], ['AppSettings', -settings]]);
     },
+    postgres: SQLITE,
 }];
 
 /**
@@ -144,7 +148,7 @@ test('at a start: tables dropped, settings deleted, counted; every other row kep
     assert.equal(shapeNow(file), HEAD);
     assert.ok(!owed(file), 'no wipe owed');
     // Migrate's checked copy keeps what the database held before the update (release note), named after the head
-    const copies = readdirSync(join(dirname(file), 'backups')).filter((f) => f.endsWith('-migrate-to-v0003_no_threads.db'));
+    const copies = readdirSync(join(dirname(file), 'backups')).filter((f) => f.endsWith(`-migrate-to-${nextId('no_threads', 2)}.db`));
     assert.equal(copies.length, 1, copies.join(','));
     assert.deepEqual(markersIn(join(dirname(file), 'backups', copies[0]!), [MESSAGE, KEY]), [MESSAGE, KEY]);
     // Nothing more to do at the next start
@@ -156,8 +160,8 @@ test('the releases before find the result newer: they start and change nothing, 
     keeper.close();
     assert.equal(migrateIn(file).code, 0);
     const was = withDb(file, (db) => digest(db));
-    for (const [migrations, unknown] of [[undefined, 'v0002_threads,v0003_no_threads'], [WITH, 'v0003_no_threads']] as const) {
-        const older = migrations ?? WITH.slice(0, 1);
+    for (const [migrations, unknown] of [[undefined, `${nextId('threads')},${nextId('no_threads', 2)}`], [WITH, nextId('no_threads', 2)]] as const) {
+        const older = migrations ?? WITH.slice(0, -1);
         const result = migrateIn(file, 'start', { migrations: older });
         assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
         assert.equal(result.lines.find((l) => l.event === 'newer')?.unknown, unknown);
@@ -318,10 +322,10 @@ test('a copy already up to date with leftovers in its free pages (taken after a 
 
 test('the check accepts only declared drops: a table dropped without its declaration is refused', (t) => {
     const file = join(tempFolder(t), 'inventory.db');
-    const make: Migration = { id: 'v0002_make', run: (db) => (runScript(db, 'CREATE TABLE "Extra" ("Id" INTEGER NOT NULL);'), new Map()) };
+    const make: Migration = { id: nextId('make'), postgres: SQLITE, sqlite: (db) => (runScript(db, 'CREATE TABLE "Extra" ("Id" INTEGER NOT NULL);'), new Map()) };
     const drop = (declared: boolean, counted = declared): Migration => ({
-        id: 'v0003_drop', ...(declared ? { drops: ['Extra'] } : {}),
-        run: (db) => (run(db, 'DROP TABLE "Extra"'), new Map(counted ? [['Extra', -1]] : [])),
+        id: nextId('drop', 2), ...(declared ? { drops: ['Extra'] } : {}),
+        postgres: SQLITE, sqlite: (db) => (run(db, 'DROP TABLE "Extra"'), new Map(counted ? [['Extra', -1]] : [])),
     });
     assert.equal(migrateIn(file, 'start', { migrations: [...later().slice(0, -1), make] }).code, 0);
     withDb(file, (db) => run(db, 'INSERT INTO "Extra" VALUES (1)'));

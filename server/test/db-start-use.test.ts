@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { headSchema } from '../src/db/migrator.ts';
+import { start } from '../src/db/migrations.ts';
+import { headSchema, migrate } from '../src/db/migrator.ts';
 import { compareSchema, readSchema } from '../src/db/schema.ts';
+import { renderCurrentSql } from '../src/db/schema-file.ts';
 import { SQLITE_START } from '../src/db/start/sqlite.ts';
 import { START_ID } from '../src/db/start/tables.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
@@ -23,7 +25,7 @@ type T = { after(fn: () => void): void };
 /** The start schema with the rows of another database put in between its tables and its indexes and triggers. */
 function filled(t: T, file: string): void {
     const from = join(tempFolder(t), 'from.db');
-    currentDb(from);
+    currentDb(from, true, renderCurrentSql([start]));
     const db = new DatabaseSync(file, { enableForeignKeyConstraints: false });
     db.prepare('ATTACH DATABASE ? AS source').run(from);
     for (const sql of SQLITE_START.tables) db.prepare(sql).run();
@@ -32,9 +34,14 @@ function filled(t: T, file: string): void {
     db.prepare('DELETE FROM main.sqlite_sequence').run();
     db.prepare('INSERT INTO main.sqlite_sequence SELECT * FROM source.sqlite_sequence').run();
     for (const sql of [...SQLITE_START.indexes, ...SQLITE_START.triggers]) db.prepare(sql).run();
-    assert.deepEqual(compareSchema(readSchema(db), headSchema()), { differs: [], extra: [] });
+    assert.deepEqual(compareSchema(readSchema(db), headSchema([start])), { differs: [], extra: [] });
     db.close();
     assert.deepEqual(rows(file, 'SELECT Id FROM SchemaMigrations').map((r) => r['Id']), [START_ID]);
+    const said: string[] = [];
+    assert.equal(migrate(file, { mode: 'start', migrations: [start], log: (_level, event) => void said.push(event) }), 0);
+    assert.deepEqual(said.filter((e) => e !== 'wal'), ['migrate-start', 'up-to-date']);
+    // The later migrations of this release
+    assert.equal(migrate(file, { mode: 'start', log: () => {} }), 0);
 }
 
 const DATABASES: Readonly<Record<string, (t: T, file: string) => void>> = {

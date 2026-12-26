@@ -36,7 +36,7 @@ import { dirname, isAbsolute } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { backupBeforeMigrate, checkSpace, databaseBytes, SpaceError, type SpaceProbe } from './backup.ts';
 import { forgetRepaired, noteRepaired } from './audit-guard.ts';
-import type { Migration, MigrationContext, RowChanges } from './migration.ts';
+import { runSqlite, type Migration, type MigrationContext, type RowChanges } from './migration.ts';
 import { MIGRATIONS } from './migrations.ts';
 import { dropOpen, logDropped } from './notify-data.ts';
 import { converge, RefusedError } from './rebuild.ts';
@@ -82,7 +82,7 @@ export function headSchema(migrations: readonly Migration[] = MIGRATIONS): Schem
     if (!head) {
         const db = openDb(':memory:');
         try {
-            for (const migration of migrations) migration.run(db, quiet);
+            for (const migration of migrations) runSqlite(migration, db, quiet);
             head = readSchema(db);
             heads.set(migrations, head);
         } finally {
@@ -146,7 +146,7 @@ function change(db: Db, p: Plan, head: readonly SchemaObject[], log: Log): Schem
     if (p.pending.length > 0) {
         for (const migration of p.pending) {
             const started = performance.now();
-            add(migration.run(db, context));
+            add(runSqlite(migration, db, context));
             log('info', 'migration', { id: migration.id, ms: Math.round(performance.now() - started) });
         }
         for (const migration of p.pending) run(db, 'INSERT INTO SchemaMigrations (Id, AppliedAt) VALUES (?, ?)', migration.id, efDate());
