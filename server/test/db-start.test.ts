@@ -1,19 +1,19 @@
-// The start schema (src/db/start): schema/sqlite/current.sql is what the SQLite text gives, the PostgreSQL text gives the
-// same tables, the generated file is up to date, and the triggers do what they should.
+// The start schema (src/db/start): the migrator makes what the SQLite text gives, the PostgreSQL text gives the same tables, its
+// generated file is up to date, and the triggers do what they should. What later migrations add to both: postgres-parts.test.ts.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { readSchema } from '../src/db/schema.ts';
-import { renderStart } from '../src/db/schema-file.ts';
+import { start as first } from '../src/db/migrations.ts';
+import { renderCurrentSql, renderPostgresSql, renderStart } from '../src/db/schema-file.ts';
 import { INDEX_NAMES } from '../src/db/search-names.ts';
 import { runScript } from '../src/db/sqlite.ts';
-import { POSTGRES_START } from '../src/db/start/postgres.ts';
 import { SEARCH_INDEXES, SEARCH_TABLES } from '../src/db/start/search.ts';
+import { POSTGRES_START } from '../src/db/start/postgres.ts';
 import { SQLITE_START } from '../src/db/start/sqlite.ts';
 import { INDEXES, linksOf, TABLES } from '../src/db/start/tables.ts';
-import { HISTORY_CASES, SEARCH_CASES, type Case } from './db-start-cases.ts';
-import { CURRENT_SQL } from './db-helpers.ts';
+import { HISTORY_CASES, SEARCH_CASES, triggerOf, type Case } from './db-start-cases.ts';
 
 type T = { after(fn: () => void): void };
 const CURRENT_POSTGRES = new URL('../../schema/postgres/current.sql', import.meta.url);
@@ -46,9 +46,9 @@ function factsOf(db: DatabaseSync): string[] {
     return facts;
 }
 
-test('schema/sqlite/current.sql, which the migrator writes, is what the SQLite text gives', (t) => {
+test('the migrator makes what the SQLite text gives', (t) => {
     const facts = factsOf(start(t)), count = (kind: string): number => readSchema(start(t)).filter((o) => o.type === kind).length;
-    assert.deepEqual(factsOf(made(t, readFileSync(CURRENT_SQL, 'utf8'))), facts);
+    assert.deepEqual(factsOf(made(t, renderCurrentSql([first]))), facts);
     assert.equal(new Set(facts).size, facts.length);
     assert.deepEqual([count('table'), count('index'), count('trigger')], [43, 55, 48]);
     // An empty database holds one mark of its own and no setting
@@ -65,13 +65,13 @@ test('each SQLite table begins as a rebuild needs it, and its keys have no names
     }
 });
 
-test('schema/postgres/current.sql is what the description gives (cd server && npm run schema writes it)', () => {
-    assert.equal(readFileSync(CURRENT_POSTGRES, 'utf8'), renderStart(POSTGRES_START));
+test('schema/postgres/current.sql is what the migrations give (cd server && npm run schema writes it)', () => {
+    assert.equal(readFileSync(CURRENT_POSTGRES, 'utf8'), renderPostgresSql());
 });
 
 test('the PostgreSQL text has the columns, keys and indexes of the SQLite database', (t) => {
     const db = start(t), numbers = new Set(['AuditValues', 'CheckPlaces', 'CheckRecords']);
-    const text = readFileSync(CURRENT_POSTGRES, 'utf8');
+    const text = renderStart(POSTGRES_START);
     const body = (name: string): string[] => new RegExp(`^CREATE TABLE "${name}" \\(\\n([^;]*)\\n\\);$`, 'm').exec(text)![1]!.split('\n').map((l) => l.trim().replace(/,$/, ''));
     const tables = readSchema(db).filter((o) => o.type === 'table');
     assert.equal([...text.matchAll(/^CREATE TABLE /gm)].length, tables.length);
@@ -98,15 +98,9 @@ test('the PostgreSQL text has the columns, keys and indexes of the SQLite databa
 });
 
 test('each PostgreSQL trigger calls a function that is there and does what the SQLite trigger does', (t) => {
-    // A trigger as its name, when it runs, and the body of its function
-    const want = readSchema(start(t)).filter((o) => o.type === 'trigger').map(({ sql }) => {
-        const [, name, when, event, condition, does] = /^CREATE TRIGGER ("\w+") ((?:BEFORE|AFTER) (\w+).*? ON "\w+") (?:WHEN (.*) )?BEGIN (.*) END$/.exec(sql)!;
-        const body = does!.replace(/^SELECT RAISE\(ABORT, ('[^']+')\);$/, 'RAISE EXCEPTION $1;');
-        if (when!.startsWith('AFTER')) return [name, when, `${body} RETURN NULL;`];
-        return [name, when, condition ? `IF ${condition.replaceAll('ifnull(', 'coalesce(')} THEN ${body} END IF; RETURN ${event === 'DELETE' ? 'OLD' : 'NEW'};` : body];
-    });
+    const want = readSchema(start(t)).filter((o) => o.type === 'trigger').map(({ sql }) => triggerOf(sql));
     const functions = new Map<string, string>(), called = new Set<string>(), got: string[][] = [];
-    for (const [line] of readFileSync(CURRENT_POSTGRES, 'utf8').matchAll(/^CREATE (?:FUNCTION|TRIGGER) .*$/gm)) {
+    for (const [line] of renderStart(POSTGRES_START).matchAll(/^CREATE (?:FUNCTION|TRIGGER) .*$/gm)) {
         const its = /^CREATE FUNCTION ("\w+")\(\) RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN (.*) END \$\$;$/.exec(line);
         if (its) { functions.set(its[1]!, its[2]!); continue; }
         const [, name, when, calls] = /^CREATE TRIGGER ("\w+") (.*) FOR EACH ROW EXECUTE FUNCTION ("\w+")\(\);$/.exec(line) ?? assert.fail(line);

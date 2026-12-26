@@ -119,19 +119,25 @@ function seed(db: DatabaseSync): void {
     db.prepare('DELETE FROM InventoryItems WHERE Id = 9').run();
 }
 
-let empty: Uint8Array | undefined;
-
-/** A database file of this release, by default with the seed rows, in rollback-journal mode, so the file alone is the database. */
-export function currentDb(file: string, withRows = true): void {
-    // Foreign keys off, as a value that points at no row is part of the seed
-    if (!empty) {
+const images = new Map<string, Uint8Array>();
+/** The database a script makes, as a file in rollback-journal mode, so the file alone is the database. Made in memory, once for each script. */
+export function scriptDb(file: string, sql: string): void {
+    let image = images.get(sql);
+    if (image === undefined) {
         const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
-        runScript(db, readFileSync(CURRENT_SQL, 'utf8'));
-        empty = db.serialize();
+        runScript(db, sql);
+        image = db.serialize();
         db.close();
+        images.set(sql, image);
     }
-    writeFileSync(file, empty);
+    writeFileSync(file, image);
+}
+
+/** A database file of this release, or of the given script, by default with the seed rows. */
+export function currentDb(file: string, withRows = true, sql = readFileSync(CURRENT_SQL, 'utf8')): void {
+    scriptDb(file, sql);
     if (!withRows) return;
+    // Foreign keys off, as a value that points at no row is part of the seed
     const db = new DatabaseSync(file, { enableForeignKeyConstraints: false });
     try {
         seed(db);
@@ -140,16 +146,20 @@ export function currentDb(file: string, withRows = true): void {
     }
 }
 
+/** The id of an invented migration behind those of this release, whose number grows: 1 is the next one. */
+export const nextId = (words: string, number = 1): string => `v${String(MIGRATIONS.length + number).padStart(4, '0')}_${words}`;
+
 /**
  * The migrations of an invented later release: those of this one and one more, which makes a table unless told otherwise. What an
  * open database of this release has to do with them is pending.
  */
 export const later = (migration: Partial<Migration> = {}): readonly Migration[] => [...MIGRATIONS, {
-    id: 'v0002_next',
-    run(db) {
+    id: nextId('next'),
+    sqlite(db) {
         db.prepare('CREATE TABLE "Next" ("Id" INTEGER NOT NULL PRIMARY KEY)').run();
         return new Map();
     },
+    postgres: { reason: 'only tried on SQLite' },
     ...migration,
 }];
 

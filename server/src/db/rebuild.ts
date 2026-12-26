@@ -11,7 +11,8 @@
 // table that are not in the target, and every view and trigger that is not in the target (made again from their stored
 // text). A trigger of the target that is missing or has another text is made from the target's. Views and triggers are
 // dropped before the first table is rebuilt: RENAME checks every one of them, and one that names a table while it
-// is dropped would stop the rebuild. One that cannot be made again on the new tables is a refusal; SQLite checks the
+// is dropped would stop the rebuild. So they are when links are emptied and no table is rebuilt: a trigger of an admin's
+// own must not fire on that. One that cannot be made again on the new tables is a refusal; SQLite checks the
 // columns of a view only when it is read, so a view on a dropped column comes back and fails when used.
 //
 // The migrator repairs with it what differs at a start, and then names no column that may be dropped, added or cleared. A
@@ -133,10 +134,11 @@ export function converge(db: Db, target: Target, options: ConvergeOptions): Conv
         if (now.sql !== table.sql) rebuilt.push(table.name);
     }
     // In the order they were made, so that a view on a view finds it
-    const code = rebuilt.length === 0 ? [] : all(db, CODE).map((r) => ({
+    const code = rebuilt.length === 0 && !options.orphansToNull?.size ? [] : all(db, CODE).map((r) => ({
         type: String(r.type), name: String(r.name), table: String(r.tbl_name), sql: String(r.sql),
     }));
-    for (const object of code) run(db, `DROP ${object.type === 'view' ? 'VIEW' : 'TRIGGER'} ${ident(object.name)}`);
+    // Triggers first: those on a view (INSTEAD OF) go with it
+    for (const type of ['trigger', 'view']) for (const { name } of code.filter((o) => o.type === type)) run(db, `DROP ${type} ${ident(name)}`);
     for (const name of rebuilt) rebuildTable(db, target.tables.find((t) => t.name === name)!, known, options);
     // Before the views and triggers are back: a trigger of an admin's own must not fire on this clean-up.
     clearOrphans(db, options);

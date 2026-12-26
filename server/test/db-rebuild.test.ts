@@ -53,13 +53,17 @@ test('a link that leads nowhere is emptied only in the columns named', (t) => {
     assert.deepEqual(rows(db, 'PRAGMA foreign_key_check'), []);
 });
 
-test('no trigger of an admin\'s own fires when a link is emptied in a table that is built anew', (t) => {
+for (const [how, target] of [['in a table that is built anew', `${T}, ${OLD} )`], ['and no table is built anew', `${T}, ${OLD})`]] as const) test(`no trigger of an admin's own fires when a link is emptied ${how}, and a view with a trigger of its own comes back`, (t) => {
     const trigger = "CREATE TRIGGER t_own AFTER UPDATE OF Old ON T BEGIN INSERT INTO Seen VALUES (old.Id); END";
-    const db = convergeT(t, `${T}, ${OLD} )`, { orphansToNull: new Set(['T.Old']) }, `UPDATE T SET Old = 77 WHERE Id = 5; CREATE TABLE Seen (Id INTEGER); ${trigger}`);
+    // DROP VIEW takes the trigger of a view with it
+    const view = 'CREATE VIEW t_view AS SELECT Id, A FROM T', instead = 'CREATE TRIGGER t_instead INSTEAD OF UPDATE ON t_view BEGIN UPDATE T SET A = new.A WHERE Id = old.Id; END';
+    const db = convergeT(t, target, { orphansToNull: new Set(['T.Old']) }, `UPDATE T SET Old = 77 WHERE Id = 5; CREATE TABLE Seen (Id INTEGER); ${view}; ${instead}; ${trigger}`);
     assert.deepEqual(rows(db, 'SELECT Id, Old FROM T ORDER BY Id'), ['1 null', '5 null']);
     assert.deepEqual(rows(db, 'SELECT Id FROM Seen'), []);
     // It is there again and works
     db.exec('UPDATE T SET Old = 1 WHERE Id = 5');
     assert.deepEqual(rows(db, 'SELECT Id FROM Seen'), ['5']);
-    assert.deepEqual(rows(db, "SELECT sql FROM sqlite_master WHERE type = 'trigger'"), [trigger]);
+    db.exec("UPDATE t_view SET A = 'new' WHERE Id = 1");
+    assert.deepEqual(rows(db, 'SELECT A FROM T WHERE Id = 1'), ['new']);
+    assert.deepEqual(rows(db, "SELECT sql FROM sqlite_master WHERE type IN ('view', 'trigger') ORDER BY rowid"), [view, instead, trigger]);
 });

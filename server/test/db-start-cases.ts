@@ -87,3 +87,11 @@ export const SEARCH_CASES: readonly Case[] = [
     ...does(`INSERT INTO "SearchState" ("Part", "Version") VALUES ('items', 1), ('log', 1)`),
     ...WATCHED.flatMap(searchCases),
 ];
+
+/** A trigger of SQLite as PostgreSQL has it: its name, when it runs, and the body of its function. */
+export function triggerOf(sql: string): [name: string, when: string, body: string] {
+    const [, name, when, event, condition, does] = /^CREATE TRIGGER ("\w+") ((?:BEFORE|AFTER) (\w+).*? ON "\w+") (?:WHEN (.*) )?BEGIN (.*) END$/.exec(sql)!;
+    const body = does!.replace(/^SELECT RAISE\(ABORT, ('[^']+')\);$/, 'RAISE EXCEPTION $1;');
+    if (when!.startsWith('AFTER')) return [name!, when!, `${body} RETURN NULL;`];
+    return [name!, when!, condition ? `IF ${condition.replaceAll('ifnull(', 'coalesce(')} THEN ${body} END IF; RETURN ${event === 'DELETE' ? 'OLD' : 'NEW'};` : body];
+}

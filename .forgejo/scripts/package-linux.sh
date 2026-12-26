@@ -20,7 +20,8 @@
 # a name or time.
 # Before packing, the server is started once against an empty data folder: setup, a sign-in and /Inventory with its cookie
 # must work there, and the user guide with that cookie. Then once against a database that lacks an index (its
-# migrate makes a copy and repairs it); then https-smoke.sh serves a .pfx of the local CA's code over HTTPS
+# migrate makes a copy and repairs it), and once against the frozen database of 1.0.0 (server/test/fixtures/db/v1.0.0.sql),
+# which it takes as it is or brings up to date; then https-smoke.sh serves a .pfx of the local CA's code over HTTPS
 # (ports: SMOKE_PORT, the next one and the one after). It is started with the command of its unit, twice on the same data, with
 # NODE_* variables around it that must have no effect, as one process without a child; and the page of the Public API
 # answers while the module is on.
@@ -232,6 +233,25 @@ stop
 check_db "$tmp/old/inventory.db" || { cat "$tmp/check.log" "$tmp/out.log" >&2; fail "the database without one index is not up to date after the start"; }
 ls "$tmp/old/backups/"*-migrate-to-*.db >/dev/null || fail "no backup of the database before migrate"
 echo "[package] smoke start on a database without one index: repaired, backup made, Healthy" >&2
+
+# The database of 1.0.0 with rows in every table: as it is while this release has the first migration only; else it is brought up to
+# date, with a copy of it made first
+mkdir "$tmp/v1"
+"$rel/node/node" --input-type=module -e "import { openDb, runScript } from './server/src/db/sqlite.ts';
+  import { readFileSync } from 'node:fs'; const db = openDb(process.argv[1]);
+  runScript(db, readFileSync('server/test/fixtures/db/v1.0.0.sql', 'utf8')); db.close();" "$tmp/v1/inventory.db"
+want=0
+[ "$(grep -c '^INSERT INTO "SchemaMigrations"' schema/sqlite/current.sql)" = 1 ] || want=3
+code=0
+check_db "$tmp/v1/inventory.db" || code=$?
+[ "$code" = "$want" ] || { cat "$tmp/check.log" >&2; fail "migrate --check of the database of 1.0.0 ended with $code, not $want"; }
+start $((port + 2)) "$tmp/v1"
+wait_healthy "http://127.0.0.1:$((port + 2))/health?node=1" "$tmp/out.log"
+stop
+check_db "$tmp/v1/inventory.db" || { cat "$tmp/check.log" "$tmp/out.log" >&2; fail "the database of 1.0.0 is not up to date after the start"; }
+copies=$(find "$tmp/v1" -path '*/backups/*-migrate-to-*.db' | wc -l)
+[ "$copies" = $((want / 3)) ] || fail "the start made $copies copies of the database of 1.0.0, not $((want / 3))"
+echo "[package] smoke start on the database of 1.0.0: $([ "$want" = 0 ] && echo "nothing to do" || echo "brought up to date, one copy made"), Healthy" >&2
 
 # Manual HTTPS with a .pfx of the local CA's code (server/src/tls): the server must load it without a password and serve it
 # (docs/https-local-ca.md). Skipped, with a notice, where user and network namespaces are not allowed.

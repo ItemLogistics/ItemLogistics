@@ -6,9 +6,10 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import type { Migration } from '../src/db/migration.ts';
+import { MIGRATIONS } from '../src/db/migrations.ts';
 import { migrate, type Log, type Mode } from '../src/db/migrator.ts';
 import { run } from '../src/db/sqlite.ts';
-import { currentDb, currentShape, digest, events, fileHash, later, migrateProcess, otherText, shapeOf, tempFolder } from './db-helpers.ts';
+import { currentDb, currentShape, digest, events, fileHash, later, migrateProcess, nextId, otherText, shapeOf, tempFolder } from './db-helpers.ts';
 
 const lines: { level: string; event: string; fields: Record<string, unknown> }[] = [];
 const log: Log = (level, event, fields = {}) => {
@@ -31,6 +32,9 @@ function seeded(t: { after(fn: () => void): void }, change?: string): string {
     if (change !== undefined) sql(file, change);
     return file;
 }
+/** One more migration after that of later(). */
+const NOTHING = { reason: 'only its id counts here' };
+const LAST: Migration = { id: nextId('last', 2), sqlite: NOTHING, postgres: NOTHING };
 /** The same without one of its indexes: the next start has something to do. */
 const LOST = 'DROP INDEX IX_Sessions_EndedAt';
 
@@ -42,7 +46,7 @@ test('an empty file gets the shape of current.sql; a second start changes nothin
     assert.deepEqual(events(first).slice(-1), ['migrated']);
     const db = new DatabaseSync(file, { readOnly: true });
     assert.equal(shapeOf(db), currentShape());
-    assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id), ['v0001_start']);
+    assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id), MIGRATIONS.map(({ id }) => id));
     assert.deepEqual(db.prepare('SELECT Key, Value FROM NodeState').all().map((r) => ({ ...r })), [{ Key: 'notify.expanded-to', Value: '0' }]);
     assert.equal(db.prepare('SELECT count(*) AS n FROM AppSettings').get()?.n, 0);
     db.close();
@@ -178,9 +182,9 @@ function migrateHere(file: string, mode: Mode, migrations?: readonly Migration[]
 const FOREIGN: readonly (readonly [what: string, change: string, migrations?: readonly Migration[]])[] = [
     ['the ids of a version before 1.0', "DELETE FROM SchemaMigrations; INSERT INTO SchemaMigrations VALUES ('m0001_adopt', 'x'), ('m0018_installed_for', 'x')"],
     ['one unknown id while a later one of ours is missing', "INSERT INTO SchemaMigrations VALUES ('m0018_installed_for', 'x')", later()],
-    ['an unknown id in the place of one of ours', "INSERT INTO SchemaMigrations VALUES ('v0002_other', 'x')", later()],
-    ['a gap: the last without the one before', "INSERT INTO SchemaMigrations VALUES ('v0003_last', 'x')", [...later(), { id: 'v0003_last', run: () => new Map() }]],
-    ['the last without the first', "DELETE FROM SchemaMigrations; INSERT INTO SchemaMigrations VALUES ('v0002_next', 'x')", later()],
+    ['an unknown id in the place of one of ours', `INSERT INTO SchemaMigrations VALUES ('${nextId('other')}', 'x')`, later()],
+    ['a gap: the last without the one before', `INSERT INTO SchemaMigrations VALUES ('${LAST.id}', 'x')`, [...later(), LAST]],
+    ['the last without the first', `DELETE FROM SchemaMigrations; INSERT INTO SchemaMigrations VALUES ('${nextId('next')}', 'x')`, later()],
     ['tables without SchemaMigrations', 'DROP TABLE SchemaMigrations'],
     ['tables and an empty SchemaMigrations', 'DELETE FROM SchemaMigrations'],
     ['a SchemaMigrations of another program', 'DROP TABLE SchemaMigrations; CREATE TABLE SchemaMigrations (version INTEGER); INSERT INTO SchemaMigrations VALUES (7)'],
@@ -234,7 +238,7 @@ test('own ids with some missing at the end: a copy of the file, then the missing
         }
     };
     const before = data(file);
-    const two = [...later(), { id: 'v0003_last', run: () => new Map() }];
+    const two = [...later(), LAST];
     assert.equal(migrateHere(file, 'check', two).code, 3);
     const { code, events: said } = migrateHere(file, 'start', two);
     assert.equal(code, 0, JSON.stringify(lines.at(-1)));
@@ -242,14 +246,14 @@ test('own ids with some missing at the end: a copy of the file, then the missing
     assert.deepEqual(data(String(lines.find((l) => l.event === 'backup')?.fields.file)), before);
     assert.deepEqual(data(file), { ...(before as object), next: 0 });
     const db = open(file);
-    assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id), ['v0001_start', 'v0002_next', 'v0003_last']);
+    assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id), two.map(({ id }) => id));
     db.close();
     assert.deepEqual(migrateHere(file, 'start', two).events, ['migrate-start', 'up-to-date']);
     // This release finds it newer: it starts, changes nothing and refuses it as a backup
     const shape = data(file);
     assert.ok(migrateHere(file, 'start').events.includes('newer'));
     assert.deepEqual(data(file), shape);
-    assert.match(migrateHere(file, 'restore').reason, /newer release \(it has v0002_next, v0003_last\)/);
+    assert.match(migrateHere(file, 'restore').reason, new RegExp(`newer release \\(it has ${nextId('next')}, ${LAST.id}\\)`));
     assert.deepEqual(data(file), shape);
 });
 
@@ -257,5 +261,5 @@ test('an empty file gets every migration of a later release at once', (t) => {
     const file = join(tempFolder(t), 'inventory.db');
     const { code, events: said } = migrateHere(file, 'start', later());
     assert.equal(code, 0, JSON.stringify(lines.at(-1)));
-    assert.deepEqual(said, ['migrate-start', 'migration', 'migration', 'migrated']);
+    assert.deepEqual(said, ['migrate-start', ...later().map(() => 'migration'), 'migrated']);
 });
