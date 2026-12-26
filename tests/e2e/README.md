@@ -115,6 +115,11 @@ faster than the answers, the hint of "Scan several", a Viewer; and that the list
 `t-add-fields` checks the two fields of the windows "Add item" and "Edit item" with a script of their own (#336): the tags
 (suggestions, keys, comma, pasted text, names with markup, what is saved) and the camera beside the SKU (on, off, a code read, a
 camera that is refused, a photo).
+`t-add-window` checks the rest of the window "Add item" on one page from one item to the next (#336): the fields of each kind, a
+new category with its colour, the safety data looked up for it, what is refused, what is sent, the lists that cannot be loaded, and that
+nothing of one item is left for the next, also not without the lists or by an answer that comes late.
+`t-products` checks the products of the barcode lookup (#336): the choice from several, in the window "Add item" and for the short form
+of the scan window, what is said without one, and the window "Product Metadata" with refresh, the question before a delete and its errors.
 `t-inventory` checks the list of the Inventory page (#199): each chip leads to as many items as its number says, chips, orders and
 the search in the desk field are an address that the back button and a reload keep, the arrow keys that show the item beside the list, Enter and the cursor after a window, a
 search without a hit that offers a new item of that name, the columns that fit beside the item from 1920 down to 360 px, buttons of 44 px on a
@@ -255,7 +260,8 @@ three beside the list without a control.
 name that PubChem suggests (the test plays PubChem), a vendor out of the list, and the next service while the schedule is typed.
 `t-reports` counts kits that came back uncounted on the page of the reports, with a late answer and a refusal, and checks the sums of the valuation, the forecast
 and the line that names the filters on paper.
-`t-item-windows` checks the windows of an item: a file dropped into the import, the categories the add window offers, and that after
+`t-item-windows` checks the windows of an item: a file dropped into the import, the categories the add window offers, the delete
+window from one item to the next, and that after
 a booking and an edit the row in the list shows the new numbers without a reload.
 `t-item-form` checks the fields of an item (#336): the edit window shows every value with the fields of its kind and sends each back, the
 small form for a new category (colours, Cancel, Enter sends it once), the conversion that asks first, also while the answer for

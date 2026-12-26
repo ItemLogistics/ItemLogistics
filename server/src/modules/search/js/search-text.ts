@@ -7,27 +7,27 @@
 //                       They never hold up or spoil the items: after an error, or when the site shows neither, it is null
 //   groups(past, query) these two as elements for below the hits, in which a checkout opens its item and an entry the report
 (function () {
-    var OTHERS = { 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'ð': 'd', 'þ': 'th', 'ı': 'i', 'ς': 'σ' };
-    function bare(text) { return text.normalize('NFKD').replace(/\p{M}+/gu, ''); }
-    function fold(text) { return bare(bare(text).toLowerCase()).replace(/[ßæœøłđðþıς]/g, function (c) { return OTHERS[c]; }); }
-    function words(text) { return fold(text).split(/\s+/).filter(Boolean); }
+    var OTHERS: Readonly<Record<string, string>> = { 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'ð': 'd', 'þ': 'th', 'ı': 'i', 'ς': 'σ' };
+    function bare(text: string) { return text.normalize('NFKD').replace(/\p{M}+/gu, ''); }
+    function fold(text: string) { return bare(bare(text).toLowerCase()).replace(/[ßæœøłđðþıς]/g, function (c) { return OTHERS[c]!; }); }
+    function words(text: string) { return fold(text).split(/\s+/).filter(Boolean); }
 
-    function finder(text) {
+    function finder(text: string) {
         var all = words(text);
-        return function (other) {
+        return function (other: string) {
             var folded = fold(other);
             return all.every(function (word) { return folded.includes(word); });
         };
     }
 
-    function items(text) {
-        return apiGet('/api/search/items?q=' + encodeURIComponent(text)).then(function (found) { return found.ids && found; }, function () { return null; });
+    function items(text: string) {
+        return apiGet<SearchedItems>('/api/search/items?q=' + encodeURIComponent(text)).then(function (found) { return found.ids && found as SearchedItems & { ids: number[] }; }, function () { return null; });
     }
 
     // Each letter is folded alone, so that it is known where it came from
-    function lit(text, query) {
+    function lit(text: string | null | undefined, query: string) {
         text = text || '';
-        var folded = '', from = [], letters = Array.from(text), marked = [];
+        var folded = '', from: number[] = [], letters = Array.from(text), marked: boolean[] = [];
         letters.forEach(function (letter, i) {
             var part = fold(letter);
             for (var n = 0; n < part.length; n++) from.push(i);
@@ -35,7 +35,7 @@
         });
         words(query).forEach(function (word) {
             for (var at = folded.indexOf(word); at >= 0; at = folded.indexOf(word, at + word.length))
-                for (var i = from[at]; i <= from[at + word.length - 1]; i++) marked[i] = true;
+                for (var i = from[at]!; i <= from[at + word.length - 1]!; i++) marked[i] = true;
         });
         return letters.map(function (letter, i) {
             return (marked[i] && !marked[i - 1] ? '<mark>' : '') + escHtml(letter) + (marked[i] && !marked[i + 1] ? '</mark>' : '');
@@ -43,15 +43,15 @@
     }
 
     var none = false;    // both groups are off for this visitor: not asked again on this page
-    function past(text) {
+    function past(text: string) {
         if (none) return Promise.resolve(null);
-        return apiGet('/api/search/past?q=' + encodeURIComponent(text)).then(function (found) {
+        return apiGet<SearchedPast>('/api/search/past?q=' + encodeURIComponent(text)).then(function (found) {
             none = !found.on;
             return found;
         }, function () { return null; });
     }
 
-    function group(title, rows, fill) {
+    function group<Row>(title: string, rows: Row[], fill: (row: Row) => HTMLElement) {
         var box = document.createElement('div');
         box.className = 'desk-past';
         box.setAttribute('role', 'group');
@@ -60,14 +60,14 @@
         rows.forEach(function (row) { box.appendChild(fill(row)); });
         return box;
     }
-    function element(tag, icon, name, below) {
+    function element<Tag extends 'a' | 'button'>(tag: Tag, icon: string, name: string, below: string[]): HTMLElementTagNameMap[Tag] {
         var el = document.createElement(tag);
         el.className = 'desk-past-hit';
         el.innerHTML = '<i class="bi ' + icon + '"></i><span><b>' + name + '</b><small>' + below.filter(Boolean).join(' · ') + '</small></span>';
         return el;
     }
-    function groups(found, query) {
-        var both = [];
+    function groups(found: SearchedPast | null, query: string) {
+        var both: HTMLElement[] = [];
         if (found && found.checkouts && found.checkouts.length) both.push(group(t('Closed checkouts'), found.checkouts, function (r) {
             var el = element('button', 'bi-clock-history', lit(r.itemName, query), [lit(r.checkedOutBy, query), escHtml(r.standing + ' ' + fmtUtc(r.endedAt)),
                 lit(r.jobNumber, query), lit(r.notes, query)]);

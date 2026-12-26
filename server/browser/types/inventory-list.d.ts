@@ -1,8 +1,16 @@
 /** The list of /Inventory, there while the page has one. */
 declare var inventoryList: InventoryList | undefined;
+/** Asks before an item is deleted; button: names it in data-item-id and data-item-name. */
+declare function confirmDelete(button: HTMLElement): void;
 
-// top level: goes when the script is TypeScript
-/** Sends the form of a window. send makes the request and gives the page to go to; a message it fails with is shown in the window. */
-declare function sendFromWindow(form: HTMLFormElement, alertEl: HTMLElement, send: () => Promise<string>): Promise<void>;
-/** Shows a message in a window. */
-declare function showInWindow(alertEl: HTMLElement, message: string): void;
+/** Which rows a text leaves */
+interface InventoryRowFilter {
+    (row: HTMLElement): boolean;
+    /** They only have words similar to those of the text. */
+    similar?: boolean;
+}
+/** The form of a window that is sent by a script */
+interface InventoryForm extends HTMLFormElement {
+    /** Until the answer is there and the page is left */
+    sending?: boolean;
+}
