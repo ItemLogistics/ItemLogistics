@@ -7,7 +7,7 @@
     // null when they do not make up the quantity. The rest up to the minimum is what is missing.
     window.levelParts = function (s) {
         var inCheck = s.inCheck || 0, installed = s.installed || 0;
-        var parts = [['on', s.availableQuantity], ['out', s.checkedOutCount - inCheck - installed], ['check', inCheck], ['inst', installed], ['maint', s.outForMaintenanceCount], ['lost', s.lostCount]];
+        var parts: [string, number][] = [['on', s.availableQuantity], ['out', s.checkedOutCount - inCheck - installed], ['check', inCheck], ['inst', installed], ['maint', s.outForMaintenanceCount], ['lost', s.lostCount]];
         var sum = parts.reduce(function (n, part) { return n + part[1]; }, 0);
         if (sum !== s.quantity || parts.some(function (part) { return !(part[1] >= 0); })) return null;
         var least = Math.max(s.minimumQuantity, 0), all = Math.max(s.quantity, least, 1);
@@ -17,7 +17,7 @@
 
     // The bar as markup, '' without one. The numbers below say the same, so it is hidden from a screen reader.
     window.levelHtml = function (s) {
-        var level = window.levelParts(s);
+        var level = window.levelParts(s)!;
         if (!level) return '';
         var boxes = level.parts.map(function (part) {
             var box = '<i class="il-level-' + part[0] + '"';

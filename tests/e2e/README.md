@@ -245,6 +245,10 @@ three beside the list without a control.
 name that PubChem suggests (the test plays PubChem), a vendor out of the list, and the next service while the schedule is typed.
 `t-item-windows` checks the windows of an item: a file dropped into the import, the categories the add window offers, and that after
 a booking and an edit the row in the list shows the new numbers without a reload.
+`t-item-form` checks the fields of an item (#336): the edit window shows every value with the fields of its kind and sends each back, the
+small form for a new category (colours, Cancel, Enter sends it once), the conversion that asks first, also while the answer for
+another item is on its way, and says what stands in its way; in the view the tabs, the numbers of each kind, who has the item, the date
+until which it is good, the messages, and the job number, which goes with its booking and never to the next item.
 `t-item-panel` checks the item beside the list of the inventory (#199, U6): a click and the arrow keys show it, a late answer of an item
 passed on the way changes nothing, the address (also of an item on another page of the list) and the back button, "Show wide", an item
 that is gone, the row after a booking and an edit without a reload (also when the edit window was closed before the answer), the list

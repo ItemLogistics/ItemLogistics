@@ -64,7 +64,7 @@ interface InventoryList {
     move(by: number): void;
     mark(id: number | null, isSeen?: boolean): void;
     read(id: number): Promise<void>;
-    focus(id: number): void;
+    focus(id: number | null): void;
     /** null when it has no row. */
     name(id: number): string | null;
 }

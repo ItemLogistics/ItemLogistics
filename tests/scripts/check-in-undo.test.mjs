@@ -1,4 +1,4 @@
-// The way back of a return (server/wwwroot/js/check-in-undo.js): pressed at two places it is sent once, and what comes of it is told to
+// The way back of a return (server/browser/check-in-undo.ts): pressed at two places it is sent once, and what comes of it is told to
 // both; after a refusal or a lost answer the item is read, to see whether the record is open again; how long the message stays.
 // Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
