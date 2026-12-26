@@ -93,8 +93,8 @@ test('every refusal before the stop has its name', async () => {
         ['a key not trusted', files(writeSignedPackage(join(dir, 'other'), NEW, other)), { code: 'signature' }, 2],
         ['another product', manifest((m) => { (m as { product: string }).product = 'other'; }), { code: 'signature' }, 3],
         ['the same version', files(writeSignedPackage(join(dir, 'same'), OLD, key)), { code: 'older' }, 4],
-        ['an older version', files(writeSignedPackage(join(dir, 'older'), '26.1230.1000-il', key)), { code: 'older' }, 4],
-        ['needs a newer one', files(writeSignedPackage(join(dir, 'far'), NEWER, key, { minFromVersion: '27.0110.0000-il' })), { code: 'older' }, 4],
+        ['an older version', files(writeSignedPackage(join(dir, 'older'), '1.8.0', key)), { code: 'older' }, 4],
+        ['needs a newer one', files(writeSignedPackage(join(dir, 'far'), NEWER, key, { minFromVersion: '1.9.5' })), { code: 'older' }, 4],
         ['no such package', { ...files(good), tarball: packageFile(join(dir, 'missing')) }, { code: 'package' }, 5],
         ['a link', { ...files(good), tarball: packageFile(link) }, { code: 'package' }, 5],
         ['another size', { ...files(good), tarball: packageFile(good.sigPath) }, { code: 'package' }, 5],
@@ -190,7 +190,7 @@ test('a damaged database: refused by its name after the stop; status.json gets n
     const outcome = await applyPackage(t.env, files(good));
     assert.equal(outcome.result, 'refused', outcome.message);
     assert.deepEqual(only(outcome.refusal!), { code: 'database' });
-    assert.match(outcome.message, /^refused: the copy of the database fails PRAGMA integrity_check .*; nothing was switched, 27\.0101\.1200-il runs again$/);
+    assert.match(outcome.message, /^refused: the copy of the database fails PRAGMA integrity_check .*; nothing was switched, 1\.9\.0 runs again$/);
     assert.equal(t.fake.active, true);
     assert.equal(existsSync(t.l.failedFile), false);
     await t.state.clear();

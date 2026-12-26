@@ -142,7 +142,7 @@ setRole(0);
   // The notice of a new version as nav.ts writes it, in the narrowest window that has the desk
   await page.setViewportSize({ width: 900, height: 412 });
   const scan = await page.evaluate(() => {
-    document.querySelector('.desk-tools').insertAdjacentHTML('afterbegin', '<a href="#" class="topnav-btn topnav-update"><i class="bi bi-arrow-up-circle-fill"></i> <span>v26.1224.0900-il</span></a>');
+    document.querySelector('.desk-tools').insertAdjacentHTML('afterbegin', '<a href="#" class="topnav-btn topnav-update"><i class="bi bi-arrow-up-circle-fill"></i> <span>v999.999.999</span></a>');
     const box = s => document.querySelector(s).getBoundingClientRect();
     return { input: box('#desk-q').width, button: box('#topnav [onclick="quickScan()"]').right, field: box('.desk-field').right, notice: document.querySelector('.topnav-update').getBoundingClientRect().left };
   });

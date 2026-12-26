@@ -193,7 +193,7 @@ test('a resume that fails keeps state.json: the next start of the app runs it ag
     symlinkSync(`releases/${OLD}`, h.l.current);
     const r = await h.run(['resume']);
     assert.equal(r.code, 1);
-    assert.match(r.stderr, /state\.json says 27\.0115\.0930-il ran healthy, but .* points at 27\.0101\.1200-il/);
+    assert.match(r.stderr, /state\.json says 1\.10\.0 ran healthy, but .* points at 1\.9\.0/);
     assert.doesNotMatch(r.stderr, /the app was not stopped/);
     assert.equal(step(h.l), 'healthy');
 });
@@ -225,7 +225,7 @@ test('a new release that served long after its update was killed: resume refuses
     const later = new Date(recorded.getTime() + 24 * 3600_000);
     utimesSync(join(s.l.data, 'inventory.db'), later, later);
     const shown = await s.run(['status']);
-    assert.match(shown.stderr, /WARNING: {2}itemlogistics runs while the apply 27\.0101\.1200-il -> 27\.0115\.0930-il is open \(step start\)\. .* discards what was entered since\. .*to keep 27\.0115\.0930-il: sudo rm .*state\.json/);
+    assert.match(shown.stderr, /WARNING: {2}itemlogistics runs while the apply 1\.9\.0 -> 1\.10\.0 is open \(step start\)\. .* discards what was entered since\. .*to keep 1\.10\.0: sudo rm .*state\.json/);
     const r = await s.run(['resume']);
     assert.equal(r.code, 1);
     assert.match(r.stderr, new RegExp(`but ${NEW.replace(/\./g, '\\.')} has run since: the database changed at ${later.toISOString().slice(0, 16)}`));

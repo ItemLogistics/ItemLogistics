@@ -159,7 +159,7 @@ export async function printStatus(
         const what = set
             ? `${set.info.files.length} database file(s), ${size(await folderBytes(join(l.backups, name)))}, made ${set.info.created}`
                 + `${set.info.skipped.length ? `; skipped: ${printable(set.info.skipped.join(', '))}` : ''}`
-            : isOtherSet(name) ? 'of another version suffix, not used and kept' : 'incomplete';
+            : isOtherSet(name) ? 'of a version from before 1.0, not used and kept' : 'incomplete';
         log.info(`  ${name}: ${what}`);
     }
     return true;

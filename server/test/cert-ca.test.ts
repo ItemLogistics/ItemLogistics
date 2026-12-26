@@ -203,7 +203,7 @@ test('a backup set keeps the certificate files of ca/ and the data folder; a res
     const files = ['data/https.pfx', 'data/ca.crt', 'ca/state.json', 'ca/ca-2/ca.key', 'ca/ca-2/ca.json'];
     const read = (f: string) => readFileSync(join(f.startsWith('data/') ? s.l.data : s.l.ca, f.slice(f.indexOf('/') + 1)));
     const before = files.map(read);
-    const set = await takeBackup(s.l, '27.0101.1200-il', '27.0115.0930-il', NOW);
+    const set = await takeBackup(s.l, '1.9.0', '1.10.0', NOW);
     assert.ok(set.info.ca.some((e) => e.path === 'ca-2/ca.key' && e.mode === 0o600), 'the new CA\'s key, 0600');
     assert.ok(set.info.data.some((e) => e.path === 'https.pfx'));
 

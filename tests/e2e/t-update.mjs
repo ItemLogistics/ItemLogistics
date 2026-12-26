@@ -11,7 +11,7 @@ import { assetName, manifestText } from '../../server/src/update/rules.ts';
 import { open, ok, summary, until, addUsers, out, holds, PASS, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], at = process.argv[3], base = `http://localhost:${port}`, shots = out(port), run = promisify(execFile);
 const HERE = new URL('.', import.meta.url).pathname, STATUS = 'sudo itemlogistics-update status', START = 'sudo systemctl start itemlogistics-update.path';
-const V1 = '27.0101.1200-il', V2 = '27.0115.0930-il', V3 = '27.0201.0800-il', MINUTE = 60000;
+const V1 = '1.9.0', V2 = '1.10.0', V3 = '1.11.0', MINUTE = 60000;
 const updateDir = join(at, 'root/var/lib/itemlogistics-update'), inbox = join(updateDir, 'inbox'), request = join(inbox, 'request');
 
 // ── The files of an update, the server and root ──────────────────────
@@ -23,7 +23,7 @@ function packed(name, buffer) {
 }
 function files(version, { notes = { en: 'Better.', de: 'Besser.' }, mb = 1, tamper = false } = {}) {
   const buffer = randomBytes(mb * 1048576), name = assetName(version);
-  const manifest = manifestText({ version, commit: 'c'.repeat(40), minFromVersion: '26.1218.0849-il', name, size: buffer.length,
+  const manifest = manifestText({ version, commit: 'c'.repeat(40), minFromVersion: '1.0.0', name, size: buffer.length,
     sha256: createHash('sha256').update(buffer).digest('hex'), unpackedSize: buffer.length * 2, notes });
   const sig = sign(null, Buffer.from(manifest), key).toString('base64');
   const text = JSON.stringify({ manifest: tamper ? manifest.replace('Better', 'Worse') : manifest, keyId: 'test-e2e', sig });
@@ -96,7 +96,7 @@ const wrong = async (sig, want, what) => { await choose(page, { sig }); await sa
 await wrong({ ...good.sig, buffer: Buffer.from('{"hello":1}') }, 'This is not a signature file of an ItemLogistics release', 'another file');
 await wrong(good.pkg, 'This is not a signature file of an ItemLogistics release', 'the package in the place of the signature file');
 await wrong(files(V2, { tamper: true }).sig, 'The signature does not fit.', 'a signature file that was changed');
-await wrong(files('26.1224.1000-il').sig, `Version 26.1224.1000-il is not newer than the installed one, ${V1}.`, 'an older version');
+await wrong(files('1.8.0').sig, `Version 1.8.0 is not newer than the installed one, ${V1}.`, 'an older version');
 
 // 3. The summary, then the package: not the right one, cut in the middle, and sent again
 await choose(page, { sig: large.sig }); await shows(page, 'form,about', 'the signature file fills the summary');
@@ -128,7 +128,7 @@ await page.setInputFiles('#update-package', large.pkg); await says(page, COMPLET
 
 // 4. Loaded again, a second admin who discards it, an install without its package
 await page.reload(); await shows(page, 'about,go', 'loaded again the page goes on there');
-await watcher.goto(INFO); await shows(watcher, 'about,go', 'a second admin sees it, too'); ok(/^testadmin uploaded version 27\.0115\.0930-il on .+\.$/.test(await text(watcher.locator('#update-by'))), 'and who uploaded it', await text(watcher.locator('#update-by')));
+await watcher.goto(INFO); await shows(watcher, 'about,go', 'a second admin sees it, too'); ok(/^testadmin uploaded version 1\.10\.0 on .+\.$/.test(await text(watcher.locator('#update-by'))), 'and who uploaded it', await text(watcher.locator('#update-by')));
 await watcher.click('#update-discard'); await shows(watcher, 'form', 'discarded, the form is back'); ok(readdirSync(inbox).length === 0, 'and the files are gone');
 await install(page); await says(page, 'This upload is no longer there. Choose the files again.', 'the first admin reads that when installing it'); await shows(page, 'form', 'and has the form');
 

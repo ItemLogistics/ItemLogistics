@@ -423,7 +423,7 @@ test('names --remove is refused while an update runs or is open', async () => {
     rmSync(s.l.lockFile);
     rmSync(join(s.l.proc, '4242'), { recursive: true });
     const open = join(s.l.state, 'state.json');
-    writeFileSync(open, JSON.stringify({ format: 1, command: 'apply', step: 'unpack', from: '27.0101.1200-il', to: '27.0115.0930-il', set: null }));
+    writeFileSync(open, JSON.stringify({ format: 1, command: 'apply', step: 'unpack', from: '1.9.0', to: '1.10.0', set: null }));
     await stays(/an update run is open/);
     rmSync(open);
     await ok(s, ['names', '--remove', 'a.lager.example']);

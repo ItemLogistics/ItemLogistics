@@ -40,7 +40,7 @@ export async function readFailed(l: Layout): Promise<FailedVersion[]> {
         return bad();
     }
     if (o?.format !== 1 || !Array.isArray(o.failed) || !o.failed.every(valid)) bad();
-    // An entry of another version suffix (D8) cannot be applied here: skipped, and dropped at the next write.
+    // A version from before 1.0 cannot be applied here: skipped, and dropped at the next write.
     return (o.failed as FailedVersion[]).filter((f) => isVersion(f.version));
 }
 

@@ -16,8 +16,8 @@ import { texts } from './pages-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 import { answer, JSON_TYPE } from './step7-helpers.ts';
 
-const APP: AppInfo = { version: '26.1222.0735-il', repository: 'someone/app', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: true };
-const NONE = '{"hasUpdate":false,"latestVersion":null,"releaseUrl":null,"currentVersion":"26.1222.0735-il"}';
+const APP: AppInfo = { version: '1.0.0', repository: 'someone/app', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: true };
+const NONE = '{"hasUpdate":false,"latestVersion":null,"releaseUrl":null,"currentVersion":"1.0.0"}';
 
 function check(db: DbAccess | null, app = APP) {
     const hono = new Hono();

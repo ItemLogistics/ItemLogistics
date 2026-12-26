@@ -132,7 +132,7 @@ s_web_inbox() {
   check "web on ends the pause" update web on
 
   # An updater whose Node does not start
-  bad_release=26.0101.0000-il
+  bad_release=0.0.1
   cp -R "$OPT/releases/$V1" "$OPT/releases/$bad_release" && echo broken >"$OPT/releases/$bad_release/node/node"
   ln -sfn "releases/$bad_release" "$OPT/updater"
   t=$(now_t)

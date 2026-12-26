@@ -29,7 +29,7 @@ function assertOld(s, what) {
     assert.deepEqual(s.data(), DATA, what);
     assert.equal(readFileSync(s.at('var/lib/itemlogistics-update/ca/ca.key'), 'utf8'), 'the CA key', what);
     for (const unit of ['itemlogistics.service', 'itemlogistics-update-resume.service']) {
-        assert.match(readFileSync(s.at(`etc/systemd/system/${unit}`), 'utf8'), /# 27\.0101\.1200-il\n$/, `${what}: ${unit}`);
+        assert.match(readFileSync(s.at(`etc/systemd/system/${unit}`), 'utf8'), /# 1\.9\.0\n$/, `${what}: ${unit}`);
     }
     assert.deepEqual(readdirSync(s.at('opt/itemlogistics/releases')).filter((n) => n.startsWith('.')), [], what);
 }
@@ -90,7 +90,7 @@ each('a start after the kill runs the resume first, as the app unit\'s Requires=
     const started = spawnSync(s.at('usr/bin/systemctl'), ['start', 'itemlogistics'], { encoding: 'utf8' });
     assert.equal(started.status, 0, started.stderr);
     assertOld(s, 'start after the kill');
-    assert.match(s.resumeLog(), /the update from 27\.0101\.1200-il to 27\.0115\.0930-il was interrupted after the step switch/);
+    assert.match(s.resumeLog(), /the update from 1\.9\.0 to 1\.10\.0 was interrupted after the step switch/);
     assert.equal(s.status().result, 'interrupted');
 });
 

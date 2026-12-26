@@ -16,7 +16,7 @@ import type { Result, Systemctl } from '../src/update/service.ts';
 import { PATIENT_MS } from './helpers.ts';
 import { portsToTry } from './ports.ts';
 
-const VERSION = '27.0101.1200-il';
+const VERSION = '1.9.0';
 export const NOW = new Date('2026-12-18T10:00:00Z');
 export const DAY = 86_400_000;
 export const HOST = {

@@ -25,7 +25,9 @@ N1=1 N1_COMMIT=<M> V1_IS_N1=1 sh tests/linux-update/packages.sh /tmp/il-pkgs-b  
 PKGS=/tmp/il-pkgs-b sh tests/linux-update/run.sh all      # with set B: the change from .NET and the way back
 ```
 
-There are two sets of packages (#65 step 13b):
+There are two sets of packages (#65 step 13b). N-1 must know the versions of three numbers: `packages.sh` refuses a commit from
+before 1.0 as `N1_COMMIT` before it builds anything, since such a package has a date as its version and no release updates it. So
+there is no `n1/` before the tag `v1.0.0`, and set B, whose N-1 is one of the older releases named below, can no longer be built.
 
 - **Set A**: v1 and v2 without .NET, `n1/` the release before, with .NET (the tag of `.forgejo/min-from-version`, the oldest release
   an update may start from). The whole default list runs with it.
@@ -33,13 +35,13 @@ There are two sets of packages (#65 step 13b):
   the last release with .NET), v2 is without .NET. `run.sh` sees that from `versions.env` and
   runs `front-switch`, `back-by-hand`, `rollback`, `kill`, `power-cut`, `https`, `web-units` and `names-update` by default: the change itself
   and the way back. For `web-units` alone any published release from before the update from the browser (#103) serves as
-  `N1_COMMIT`, also one without .NET; `names-update` needs one from before #344 (`v26.1223.2006-il`). v2 must be at least a minute younger than N-1; while `N1_COMMIT` is `HEAD`, make an
+  `N1_COMMIT`, also one without .NET; `names-update` needs one from before #344 (`v26.1223.2006-il`). While `N1_COMMIT` is `HEAD`, make an
   empty commit in a clone and give it as `V2_COMMIT`.
 
 The default scenario list includes `n1-pages`, `n1-pages-setup`, `n1-reset-hosts` and `n1-stock`, so a run of all scenarios
 without `PKGS` also builds the release before (a few minutes more), and `PKGS` must hold `n1/` for them. The scenarios that
-started from `v26.1218.0849-il` (old sign-in cookies, notifications sent by C#, the assistant's data) went with #344: an update
-starts from `v26.1223.0728-il` or a newer release, so such a server passes `v26.1223.2006-il` first. Their runs stand below.
+started from `v26.1218.0849-il` (old sign-in cookies, notifications sent by C#, the assistant's data) went with #344. Their
+runs stand below.
 
 Each scenario prints one line, `<time> <distribution> <scenario> pass|FAIL <n> ok, <n> failed`, and the failed checks;
 the lines collect in `$RESULTS/summary.txt` (default `/tmp/il-ctest-results`), each scenario's full output beside it.
@@ -59,8 +61,9 @@ only a new or empty folder or one it made before (with `versions.env`).
   `procps` to check with. Built once, with network, when a scenario needs one; `REBUILD=1` builds them again.
 - **Packages** (`packages.sh`): a throwaway Ed25519 key (`sign.mjs keygen`), then `package-linux.sh` twice with
   `TEST_UPDATE_KEYS`, so the updater of both trusts that key. Both build the working tree; `GIT_SHA` gives them their
-  version: v2 is `HEAD`, v1 the newest earlier commit with another version (or `V1_COMMIT`, `V2_COMMIT`). So v1 is
-  older by the release-version rule and the two differ only in `VERSION` and `COMMIT`. Both are packages without .NET
+  commit: v2 is `HEAD`, v1 the commit before it (or `V1_COMMIT`, `V2_COMMIT`). `TEST_VERSION`, which `package-linux.sh` takes only
+  together with a test key, gives them their version: v1 that of `.forgejo/min-from-version`, v2 the next one (with `N1=1`: the two
+  after that of n1). So v1 is older and the two differ only in `VERSION` and `COMMIT`. Both are packages without .NET
   (`FRONT=node`), n1 is one with .NET (`FRONT=dotnet`), whatever `FRONT` says outside; each is looked into after its build. A
   third package, `broken/`, is v2 whose `server.mjs start` ends at once with exit code 1; a fourth, `refuses/`, is v2 whose `server.mjs migrate` refuses every database, so the app does not start. Each is
   signed by `sign.mjs sign` with the same `manifestText` as the release tools. With `N1=1` a fifth, `n1/` (`N1=` in

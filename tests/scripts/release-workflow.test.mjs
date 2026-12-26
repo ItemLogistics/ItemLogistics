@@ -146,15 +146,15 @@ async function withForgejo(releases, fn) {
 }
 
 test('publish-release.mjs makes a draft release and attaches the files', async () => {
-    const releases = [{ id: 3, tag_name: 'v26.1201.0000-il', draft: false, assets: [] }];
+    const releases = [{ id: 3, tag_name: 'v1.1.0', draft: false, assets: [] }];
     await withForgejo(releases, async ({ api, files, calls }) => {
-        const release = await publishDraft({ api, token: 'secret', tag: 'v27.0115.0930-il', files });
+        const release = await publishDraft({ api, token: 'secret', tag: 'v1.10.0', files });
         assert.equal(release.id, 7);
         const made = releases.find((r) => r.id === 7);
         assert.equal(made.draft, true);
         assert.equal(made.prerelease, false);
-        assert.equal(made.tag_name, 'v27.0115.0930-il');
-        assert.equal(made.name, 'ItemLogistics 27.0115.0930-il');
+        assert.equal(made.tag_name, 'v1.10.0');
+        assert.equal(made.name, 'ItemLogistics 1.10.0');
         assert.match(made.body, /not signed yet/);
         assert.deepEqual(made.assets.map((a) => a.name), ['p.tar.gz', 'p.tar.gz.sha256', 'p.tar.gz.manifest.json']);
         assert.deepEqual(releases.find((r) => r.id === 3).assets, [], 'another release was touched');
@@ -163,19 +163,19 @@ test('publish-release.mjs makes a draft release and attaches the files', async (
 });
 
 test('publish-release.mjs replaces the files of a draft from a former run and never touches a published release', async () => {
-    const draft = { id: 7, tag_name: 'v27.0115.0930-il', draft: true, assets: [{ id: 1, name: 'p.tar.gz', size: 1 }, { id: 2, name: 'notes.txt', size: 5 }] };
+    const draft = { id: 7, tag_name: 'v1.10.0', draft: true, assets: [{ id: 1, name: 'p.tar.gz', size: 1 }, { id: 2, name: 'notes.txt', size: 5 }] };
     await withForgejo([draft], async ({ api, files, calls }) => {
-        await publishDraft({ api, token: 'secret', tag: 'v27.0115.0930-il', files });
+        await publishDraft({ api, token: 'secret', tag: 'v1.10.0', files });
         assert.ok(!calls.some((c) => c === 'POST /api/v1/repos/o/r/releases'), 'a second release was made');
         assert.ok(calls.includes('DELETE /api/v1/repos/o/r/releases/7/assets/1'));
         assert.deepEqual(draft.assets.map((a) => a.name).sort(), ['notes.txt', 'p.tar.gz', 'p.tar.gz.manifest.json', 'p.tar.gz.sha256']);
     });
-    const published = { id: 7, tag_name: 'v27.0115.0930-il', draft: false, assets: [{ id: 1, name: 'p.tar.gz', size: 1 }] };
+    const published = { id: 7, tag_name: 'v1.10.0', draft: false, assets: [{ id: 1, name: 'p.tar.gz', size: 1 }] };
     await withForgejo([published], async ({ api, files, calls }) => {
-        await assert.rejects(publishDraft({ api, token: 'secret', tag: 'v27.0115.0930-il', files }), /already published/);
+        await assert.rejects(publishDraft({ api, token: 'secret', tag: 'v1.10.0', files }), /already published/);
         assert.deepEqual(calls.filter((c) => !c.startsWith('GET')), []);
     });
     await withForgejo([], async ({ api, files }) => {
-        await assert.rejects(publishDraft({ api, token: 'wrong', tag: 'v27.0115.0930-il', files }), /HTTP 401/);
+        await assert.rejects(publishDraft({ api, token: 'wrong', tag: 'v1.10.0', files }), /HTTP 401/);
     });
 });

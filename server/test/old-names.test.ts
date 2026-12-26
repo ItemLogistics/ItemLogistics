@@ -32,7 +32,7 @@ const KEPT: readonly [reason: string, names: RegExp, files: readonly string[]][]
         ...['inventorystore.service', 'run.sh', 'scenarios.sh'].map((name) => `tests/linux-update/${name}`), 'tests/scripts/install.test.mjs']],
     ['the folder of a development run, to be moved', /\binventorystore-dev\b/g, ['docs/development.md']],
     ['the program of the releases with .NET, which a server updates from and goes back to', /\bInventoryStore\.App\b/g, ['server/test/service-unit.test.ts',
-        'tests/fixtures/itemlogistics-dotnet.service', 'tests/fixtures/old-updaters.json', ...['front-switch.sh', 'inventorystore.service', 'pages.sh'].map((name) => `tests/linux-update/${name}`)]],
+        'tests/fixtures/itemlogistics-dotnet.service', ...['front-switch.sh', 'inventorystore.service', 'pages.sh'].map((name) => `tests/linux-update/${name}`)]],
     ['this list and its examples', /inventory[ _-]?store|cozart/gi, ['server/test/old-names.test.ts']],
     ['a browser that comes from an older release has a cache of that name, which has to go', /'inventory-store-1\.0-older'/g, ['tests/scripts/pwa.test.mjs']],
 ];

@@ -5,19 +5,21 @@
 
 export const PRODUCT = 'itemlogistics';
 export const PLATFORM = 'linux-x64';
-// YY.MMDD.HHMM-<suffix>, as .forgejo/scripts/release-version.sh prints it; month, day, hour and minute must be real.
-// The suffix is SUFFIX in that script (decision D8); tests/scripts/release-version.test.mjs keeps them in step.
-export const VERSION_PATTERN = /^\d{2}\.(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\.([01]\d|2[0-3])[0-5]\d-il$/;
+// Three numbers of at most three digits, such as 1.0.0: the version of a release, and its tag is v<version>. What
+// .forgejo/scripts/release-version.sh names a build between two releases (1.0.1-dev.12.g0be5171e) is no version here, so such
+// a build is never signed and never installed as an update.
+export const VERSION_PATTERN = /^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/;
 
 export const isVersion = (value: unknown): value is string => typeof value === 'string' && VERSION_PATTERN.test(value);
-/** The shape with another suffix (`-plus`, before D8): not ours to judge; the updater skips such sets and entries. */
+/** The version of a release from before 1.0, a date such as `26.1223.2006-il`: the updater skips such sets and entries. */
 export const isOtherVersion = (value: unknown): boolean =>
-    typeof value === 'string' && /^\d{2}\.\d{4}\.\d{4}-[a-z]+$/.test(value) && !isVersion(value);
+    typeof value === 'string' && /^\d{2}\.\d{4}\.\d{4}-[a-z]+$/.test(value);
 
-/** Release order: below 0 when a is older than b, 0 when equal. The digits have a fixed width, so text order works. */
+/** Release order by the three numbers, never as text (1.9.0 is before 1.10.0): below 0 when a is older than b, 0 when equal. */
 export function compareVersions(a: string, b: string): number {
     if (!isVersion(a) || !isVersion(b)) throw new Error(`not a version: ${isVersion(a) ? b : a}`);
-    return a < b ? -1 : a > b ? 1 : 0;
+    const [x, y] = [a.split('.').map(Number), b.split('.').map(Number)];
+    return x[0]! - y[0]! || x[1]! - y[1]! || x[2]! - y[2]!;
 }
 
 export const assetName = (version: string): string => `${PRODUCT}-${version}-${PLATFORM}.tar.gz`;

@@ -17,9 +17,9 @@ import { PATIENT_MS } from './helpers.ts';
 import { portsToTry } from './ports.ts';
 import { signed, type TestKey } from './update-helpers.ts';
 
-export const OLD = '27.0101.1200-il';
-export const NEW = '27.0115.0930-il';
-export const NEWER = '27.0201.0800-il';
+export const OLD = '1.9.0';
+export const NEW = '1.10.0';
+export const NEWER = '1.11.0';
 export const commitOf = (version: string): string => createHash('sha1').update(version).digest('hex');
 
 /** The files of a release (app/ without the prefix): path -> [content, mode]. */
@@ -74,7 +74,7 @@ export function writeSignedPackage(dir: string, version: string, key: TestKey, o
     const path = join(dir, assetName(version));
     writeFileSync(path, bytes);
     const manifest = manifestText({
-        version, commit: options.commit ?? commitOf(version), minFromVersion: options.minFromVersion ?? '26.1218.0014-il',
+        version, commit: options.commit ?? commitOf(version), minFromVersion: options.minFromVersion ?? '1.0.0',
         name: assetName(version), size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
         unpackedSize: unpacked, notes: { en: 'Test update.', de: 'Testupdate.' },
     });

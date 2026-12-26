@@ -176,23 +176,26 @@ sudo userdel inventorystore
 
 ## Build the package yourself
 
-You need this only to install something that is not released yet, or to check the build. On the build machine
+You need this only to check the build of a release, or to install one you built yourself. On the build machine
 (see [Requirements](#requirements)); `git clone` asks for your sign-in to forgejo.skyfar.de:
 
 ```bash
 git clone https://forgejo.skyfar.de/SkyfaR/ItemLogistics.git
 cd ItemLogistics
+git checkout v<version>
 sh .forgejo/scripts/package-linux.sh release
 ```
 
 The script downloads Node 26.15.0 (and checks its SHA256), builds the server, puts Node, the server and the files of the
 pages into one folder, and starts the result as a test. It leaves the package
-`release/itemlogistics-<version>-linux-x64.tar.gz` with a `.sha256` and a `.manifest.json` file, and
-`app-<commit>.tar.gz`, the same app with the files of the project's test server. `<version>` is the commit's time in
-UTC with a suffix, for example `26.1223.2006-il`; Settings > App Info shows the same version. Each archive has one
+`release/itemlogistics-<version>-linux-x64.tar.gz` with a `.sha256` file, and
+`app-<commit>.tar.gz`, the same app with the files of the project's test server. `<version>` is the number of the release tag
+the commit has, for example `1.0.0`; such a build also has a `.manifest.json` file. Any other commit gives a name such as
+`1.0.1-dev.12.g0be5171e`, and `install.sh` refuses that package. Settings > App Info shows
+the same version. The script needs the whole history and the tags, not a clone with `--depth`. Each archive has one
 top folder, `app/`. The script deletes and recreates the `release/` folder on every run.
 
-A package you built yourself has no signature, so install it, also as an update, with `install.sh`
+A package of a release that you built yourself has no signature, so install it, also as an update, with `install.sh`
 ([With the installer](operation.md#with-the-installer)).
 
 ## First run

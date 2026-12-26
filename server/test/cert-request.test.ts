@@ -217,7 +217,7 @@ test('the moment: switched off, an app that is down, an open run, another update
     await refused(s, 'stopped', [[SHOP], []]);
     assert.equal(s.active, false, 'a request starts nothing');
     s.active = true;
-    writeFileSync(s.l.stateFile, '{"format":1,"command":"apply","step":"verify","from":"27.0101.1200-il","to":"27.0115.0930-il","set":null}\n');
+    writeFileSync(s.l.stateFile, '{"format":1,"command":"apply","step":"verify","from":"1.9.0","to":"1.10.0","set":null}\n');
     await refused(s, 'open', [[SHOP], []]);
     rmSync(s.l.stateFile);
     mkdirSync(join(s.l.proc, '4243'), { recursive: true });
@@ -234,7 +234,7 @@ test('the look with the lock held counts: an update left open, a name taken out,
     const s = await ready();
     const list = join(s.l.ca, 'names.json'), before = readFileSync(inData(s, 'https.pfx'));
     // An apply that was killed after the look without the lock
-    const open = '{"format":1,"command":"apply","step":"switch","from":"27.0101.1200-il","to":"27.0115.0930-il","set":null}\n';
+    const open = '{"format":1,"command":"apply","step":"switch","from":"1.9.0","to":"1.10.0","set":null}\n';
     const late = await ask(s, [[SHOP], []], { systemctl: atLook(s, 1, () => writeFileSync(s.l.stateFile, open)) });
     assert.deepEqual([late.result, late.code, late.stopped, appCalls(s), marked(s)], ['refused', 'open', false, [], []]);
     assert.deepEqual([readFileSync(s.l.stateFile, 'utf8'), readFileSync(inData(s, 'https.pfx'))], [open, before]);

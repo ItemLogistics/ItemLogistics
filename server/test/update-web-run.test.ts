@@ -74,7 +74,7 @@ test('a good request: the same result, folders and status.json as apply with the
 test('every refusal by its name; a package that was tampered with is found under the lock and leaves nothing', async () => {
     const w = setup();
     await refused(w, 'older', writeSignedPackage(join(dir, 'same'), OLD, key));
-    await refused(w, 'older', writeSignedPackage(join(dir, 'older'), '26.1230.1000-il', key));
+    await refused(w, 'older', writeSignedPackage(join(dir, 'older'), '1.8.0', key));
     await refused(w, 'signature', writeSignedPackage(join(dir, 'foreign'), NEW, newKey('test-foreign')));
     assert.equal(answer(w.l).to, null, 'a version nobody signed is not repeated');
     assert.equal(existsSync(w.l.webStateFile), false, 'none of them took the lock');

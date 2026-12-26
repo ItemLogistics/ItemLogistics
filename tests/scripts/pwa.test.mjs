@@ -47,12 +47,12 @@ const navigation = (url, method = 'GET', accept = 'text/html,application/xhtml+x
     ({ request: { url, mode: 'navigate', method, headers: headers(accept) } });
 
 test('the cache is named after the version, and holds only the offline page', async () => {
-    const { stored, run, scope } = worker('26.1215.1000-abc');
+    const { stored, run, scope } = worker('1.0.0-abc');
     await run('install');
 
-    assert.deepEqual(Object.keys(stored), ['itemlogistics-26.1215.1000-abc']);
-    assert.deepEqual(Object.keys(stored['itemlogistics-26.1215.1000-abc']), ['/Offline']);
-    assert.equal(stored['itemlogistics-26.1215.1000-abc']['/Offline'].mode, 'reload');   // never from the browser's cache
+    assert.deepEqual(Object.keys(stored), ['itemlogistics-1.0.0-abc']);
+    assert.deepEqual(Object.keys(stored['itemlogistics-1.0.0-abc']), ['/Offline']);
+    assert.equal(stored['itemlogistics-1.0.0-abc']['/Offline'].mode, 'reload');   // never from the browser's cache
     assert.equal(scope.skipped, true);
 });
 

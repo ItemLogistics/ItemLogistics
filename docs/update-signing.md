@@ -58,7 +58,7 @@ git. No network is needed.
   git repository, a cloud folder, a Forgejo secret, an e-mail or a chat (decision D2).
 - The passphrase on paper, kept apart from the sticks. The file is useless without it; the passphrase is useless
   without the file.
-- The ledger `signed-versions.txt` (section 4) lives beside the key on the medium you sign from. That one file is
+- The ledger `signed-versions.txt` (section 4) lives beside the key on the medium you sign from. That one file, with its lines from before 1.0, is
   the **master ledger**; there is never a second one that is also written to. After each signing, copy it to the
   backup medium, over the old copy there. Sign from a backup only when the master is lost, and then make that copy
   the new master: a ledger that misses a signed version lets that version, or an older one, be signed again.
@@ -71,7 +71,9 @@ git. No network is needed.
 
 ## 4. Sign a release
 
-1. `sh tools/tag-release.sh` makes the signed tag `v<version>`; `git push origin v<version>` (with the owner's OK)
+1. `sh tools/tag-release.sh <version>` makes the signed tag `v<version>`. The first version is 1.0.0; after it only the next last
+   number (repairs), the next middle one (new functions or a change of the database) or the next first one (something the
+   admin must act on) is taken. `git push origin v<version>` (with the owner's OK)
    starts `release.yml`, which attaches the package, `.sha256` and the unsigned `.manifest.json` to a draft release.
 2. Copy the package and its `.manifest.json` from the draft into an empty folder. Write the release notes as two plain
    text files, English and German (at most 1500 characters each; the updater shows them escaped).
@@ -85,7 +87,8 @@ git. No network is needed.
    It downloads nothing and refuses unless: `git verify-tag` accepts the tag; the tag is the version of its commit
    (`.forgejo/scripts/release-version.sh`); the manifest names that commit and version and the commit's
    `.forgejo/min-from-version`; the package has the manifest's size and sha256; the ledger holds no version as new or
-   newer; the tagged commit trusts a real key, and the signing key among its slots (else the sites that install it
+   newer, by the three numbers (its lines from before 1.0, with a date such as `26.1223.2006-il`, stay where they are and are skipped: never
+   compared, and their tags never asked for); the tagged commit trusts a real key, and the signing key among its slots (else the sites that install it
    could not verify the next update signed with that key; `--release-drops-signing-key` overrides only this, for the
    emergency rotation of section 5); and every release in the ledger from `minFromVersion` on trusts the signing key
    (else its sites could not verify this update). It prints the keys the tagged commit trusts with their
@@ -119,6 +122,8 @@ the new key and set `.forgejo/min-from-version` to N for N+1, as above.
 
 ## 6. Test keys and test builds
 
+- Only the build of a commit with a release tag has a manifest. One between releases (`1.0.1-dev.12.g0be5171e`) has none, so it
+  cannot be signed; a test build gets a version by `TEST_VERSION`, which `package-linux.sh` takes only with a test key.
 - Tests make throwaway keys while they run and never store them; the repository has no test key.
 - A **test build** trusts extra test keys: `TEST_UPDATE_KEYS="test-<name>:<base64 public key> ..."` for
   `package-linux.sh` (passed on by `node-folder.sh`, which accepts only that exact form). Its updater says
