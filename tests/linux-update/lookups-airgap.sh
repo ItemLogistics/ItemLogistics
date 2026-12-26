@@ -75,7 +75,7 @@ no_terms() {
   done
 }
 uv_pool() {
-  pid=$(node_pid)
+  pid=$(main_pid)
   [ -n "$pid" ] && tr '\0' '\n' <"/proc/$pid/environ" | grep -qx UV_THREADPOOL_SIZE=8
 }
 lookup_setup() {

@@ -94,9 +94,8 @@ sind englisch.
 ## Der Wechsel (`use`, `import`, Erneuerung, `rollover --activate`)
 
 1. Zuerst die Prüfungen, noch ohne Änderung: keine Aktualisierung läuft oder ist offen; die Datenbank der App besteht
-   (die App lief einmal); die App läuft nicht hinter einem Reverse-Proxy (`ITEMLOGISTICS_PROXY_PORT` oder
-   `Proxy__Port` in der Unit: dort ist HTTPS Sache des Proxys); `https.pfx` und `ca.crt` im Datenordner sind keine
-   symbolischen Links (sie werden nie verfolgt, sondern abgelehnt).
+   (die App lief einmal); die App läuft nicht hinter einem Reverse-Proxy (`ITEMLOGISTICS_PROXY_PORT` in der
+   Unit: dort ist HTTPS Sache des Proxys); `https.pfx` und `ca.crt` im Datenordner sind keine symbolischen Links (sie werden nie verfolgt, sondern abgelehnt).
 2. Die App hält an. Die bisherige `https.pfx` bleibt als `https.pfx.prev`; die neue `https.pfx` und `ca.crt` werden
    unter einem temporären Namen geschrieben, dem Dienstbenutzer übergeben, gesichert und umbenannt.
 3. `server.mjs https use-local` setzt als Dienstbenutzer `itemlogistics` (nie als root) die Einstellungen der App:

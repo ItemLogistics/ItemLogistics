@@ -1,8 +1,7 @@
 // `itemlogistics-update rollback [--keep-data] --yes` (docs/offline-updates.md, sections 3.3 and 5): back to the
 // previous release with the data of its backup set, the set made when the update to the running release began.
 // Refused while a run is open, when there is no such set, when the set's pair does not fit (its "to" must be the
-// running release, its "from" release must be on disk and whole), when a file of the set lost its bytes or when a
-// drop-in has a setting only under a name that release does not know (setting-names.ts). First a
+// running release, its "from" release must be on disk and whole) or when a file of the set lost its bytes. First a
 // fresh backup set of the current data is taken (<current>-to-<previous>-<time>), so the rollback itself can be undone;
 // if the previous release does not get healthy (or a power cut ends the run), the current one comes back on that fresh
 // set. The steps are those of apply (state.ts): stop, backup, switch (current and the units of the older set),
@@ -10,15 +9,12 @@
 // checklist), start, healthy, finish. The sign-ins of the current data, read from the fresh set, are carried into the
 // restored data (sessions-carry.ts); the entries of the audit history since then are not, they stay in the fresh set
 // (audit-note.ts).
-import { join } from 'node:path';
 import { hasHistory, keepNote, nameSetInNote } from './audit-note.ts';
 import { backupBytes, checkBackup, restoreUnits, takeBackup, type BackupSet } from './backup.ts';
 import { requireInstalled } from './apply.ts';
 import { previousRelease } from './prune.ts';
-import { SERVICE } from './paths.ts';
 import { pointAt } from './release.ts';
 import { daemonReload, stopService } from './service.ts';
-import { wayBackRefusal } from './setting-names.ts';
 import { checkSpace } from './staging.ts';
 import { restoreCarrying } from './sessions-carry.ts';
 import { refuseOpen } from './state.ts';
@@ -41,8 +37,6 @@ export async function rollback(env: Env, options: RollbackOptions): Promise<Outc
     const { version, set } = previous;
     if (previous.problem) throw new UpdateRefused(0, `cannot go back to ${version} with ${set.name}: ${previous.problem}`);
     await checkBackup(set);
-    const unknown = wayBackRefusal(l.root, `${SERVICE}.service`, join(l.release(version), 'system', `${SERVICE}.service`));
-    if (unknown) throw new UpdateRefused(0, `cannot go back to ${version} with the settings of this server: ${unknown}`);
 
     const data = options.keepData ? 'keeps the current data' : `restores the data of ${set.info.created}`;
     log.info(`rollback: ${current} -> ${version}; ${data} (backup set ${set.dir})`);

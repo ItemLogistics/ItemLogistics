@@ -2,7 +2,8 @@
 // (IL_ROOT), and stand-ins for systemctl, useradd, chown, ldconfig, ldd, ip, ss, curl, id and uname come first in
 // PATH; they log their calls and answer from files in a state folder. What only a real systemd shows (the service
 // user, the unit's sandbox, ports 80/443) is left to the container test of docs/offline-updates.md, section 8.2.
-// Every test runs with both packages: that of a release that still had the .NET app and today's.
+// Every test runs with both packages: that of a release that still had the .NET app and today's. What it finds without an
+// installed release: install-anew.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -124,7 +125,7 @@ both('a server with a version from before 1.0 is refused with nothing changed', 
         }
         const before = snapshot(t.root);
         t.clearCalls();
-        for (const args of [[], ['--no-airgap'], ['--move-old']]) refused(t.run(t.pkg(V2), args), pattern);
+        for (const args of [[], ['--no-airgap']]) refused(t.run(t.pkg(V2), args), pattern);
         assert.equal(snapshot(t.root), before);
         assert.doesNotMatch(t.calls(), /^(useradd|chown|systemctl (stop|start|restart|enable|disable|daemon-reload))/m);
     }
@@ -195,40 +196,9 @@ both('an older package and another build of the same version are refused', (t) =
 });
 
 both('the health check uses the proxy port of a drop-in', (t) => {
-    writeFileSync(join(t.state, 'env'), 'ITEMLOGISTICS_DATA=/var/lib/itemlogistics Proxy__Port=8080\n');
+    writeFileSync(join(t.state, 'env'), 'ITEMLOGISTICS_DATA=/var/lib/itemlogistics ITEMLOGISTICS_PROXY_PORT=8080\n');
     ok(t.run(t.pkg(V1), ['--no-airgap']));
     assert.match(t.calls(), /^url http:\/\/127\.0\.0\.1:8080\/health\?node=1$/m);
-});
-
-both('a drop-in with a setting under its old name only is refused before any change, beside the new name it is fine', (t) => {
-    ok(t.run(t.pkg(V1), ['--no-airgap']));
-    const conf = t.at('etc/systemd/system/itemlogistics.service.d/hosted.conf');
-    writeFileSync(conf, '[Service]\nEnvironment=INVENTORYSTORE_PROXY_PORT=8080\n');
-    const before = snapshot(t.root);
-    t.clearCalls();
-    const result = t.run(t.pkg(V2));
-    refused(result, /the setting INVENTORYSTORE_PROXY_PORT has a new name: write ITEMLOGISTICS_PROXY_PORT with the same value beside it in .*\/itemlogistics\.service\.d\/hosted\.conf\./);
-    assert.equal(snapshot(t.root), before);
-    assert.doesNotMatch(t.calls(), /^systemctl (stop|restart|start|daemon-reload)/m);
-
-    writeFileSync(conf, '[Service]\nEnvironment=INVENTORYSTORE_PROXY_PORT=8080 ITEMLOGISTICS_PROXY_PORT=8080\n');
-    writeFileSync(join(t.state, 'env'), 'ITEMLOGISTICS_DATA=/var/lib/itemlogistics INVENTORYSTORE_PROXY_PORT=8080 ITEMLOGISTICS_PROXY_PORT=8080\n');
-    t.clearCalls();
-    ok(t.run(t.pkg(V2)));
-    assert.match(t.calls(), /^url http:\/\/127\.0\.0\.1:8080\/health\?node=1$/m);
-    assert.equal(readlinkSync(t.at('opt/itemlogistics/current')), `releases/${V2}`);
-});
-
-both('--move-old does not take over a drop-in with a setting under its old name only', (t) => {
-    const folder = t.at('etc/systemd/system/inventorystore.service.d');
-    mkdirSync(folder, { recursive: true });
-    mkdirSync(t.at('var/lib/inventorystore'), { recursive: true });
-    const app = t.pkg(V1);
-    writeFileSync(join(folder, 'hosted.conf'), '[Service]\nEnvironment="INVENTORYSTORE_PROXY_PORT=8080"\n');
-    refused(t.run(app, ['--no-airgap', '--move-old']), /write ITEMLOGISTICS_PROXY_PORT with the same value beside it in .*\/inventorystore\.service\.d\/hosted\.conf\./);
-    assert.equal(existsSync(t.at('etc/systemd/system/itemlogistics.service')), false);
-    // The earlier install is left alone: its drop-ins are not looked at
-    ok(t.run(app, ['--no-airgap', '--keep-old']));
 });
 
 both('--no-airgap empties the air-gap drop-in, --lan rewrites it, and the choice is kept', (t) => {
@@ -245,90 +215,6 @@ both('--no-airgap empties the air-gap drop-in, --lan rewrites it, and the choice
     const before = snapshot(t.root);
     ok(t.run(app));
     assert.equal(snapshot(t.root), before, 'a run without options keeps the choice');
-});
-
-both('an install of the README\'s earlier steps is moved over with --move-old', (t) => {
-    mkdirSync(t.at('etc/systemd/system/inventorystore.service.d'), { recursive: true });
-    writeFileSync(t.at('etc/systemd/system/inventorystore.service'), '[Service]\n');
-    // The old hosted.conf.sample names the old path in its comments; comments do not count.
-    writeFileSync(t.at('etc/systemd/system/inventorystore.service.d/hosted.conf'),
-        '# Copy to:\n#   sudo mkdir -p /etc/systemd/system/inventorystore.service.d\n[Service]\nEnvironment=Proxy__Port=8080\n');
-    mkdirSync(t.at('var/lib/inventorystore/keys'), { recursive: true });
-    writeFileSync(t.at('var/lib/inventorystore/inventory.db'), 'db');
-    writeFileSync(t.at('var/lib/inventorystore/keys/key-1.xml'), 'key');
-    writeFileSync(join(t.state, 'active-inventorystore'), '');
-    writeFileSync(join(t.state, 'enabled-inventorystore'), '');
-    writeFileSync(join(t.state, 'ss'), 'LISTEN 0 512 *:5050 *:*\n');
-    // The nightly backup of the earlier setup-autobackup.sh.
-    writeFileSync(t.at('etc/systemd/system/inventorystore-backup.timer'), '[Timer]\n');
-    writeFileSync(join(t.state, 'enabled-inventorystore-backup.timer'), '');
-    const app = t.pkg(V1);
-
-    refused(t.run(app, ['--no-airgap']), /--move-old to move its data to .*--keep-old/s);
-    refused(t.run(app, ['--no-airgap', '--keep-old']),
-        /inventorystore\.service is enabled and would take port 5050 .*'systemctl disable --now inventorystore'/s);
-    rmSync(join(t.state, 'enabled-inventorystore'));
-    refused(t.run(app, ['--no-airgap', '--keep-old']), /port 5050 is taken/);
-    writeFileSync(join(t.state, 'enabled-inventorystore'), '');
-
-    const result = t.run(app, ['--no-airgap', '--move-old']);
-    ok(result);
-    assert.match(t.calls(), /^systemctl disable --now inventorystore-backup\.timer\n(.*\n)*systemctl disable --now inventorystore$/m,
-        'the backup timer first, as it starts the earlier service again');
-    assert.equal(existsSync(join(t.state, 'enabled-inventorystore-backup.timer')), false);
-    assert.match(result.stdout, /sudo rm -f \/etc\/systemd\/system\/inventorystore-backup\.\* \/usr\/local\/bin\/inventorystore-autobackup/);
-    assert.match(result.stdout, /nightly backup is disabled too.*\n.*sudo sh \/opt\/itemlogistics\/current\/system\/setup-autobackup\.sh/);
-    assert.equal(readFileSync(t.at('var/lib/itemlogistics/inventory.db'), 'utf8'), 'db');
-    assert.equal(readFileSync(t.at('var/lib/itemlogistics/keys/key-1.xml'), 'utf8'), 'key');
-    assert.match(t.calls(), /^chown -R itemlogistics:itemlogistics .*\/var\/lib\/itemlogistics$/m);
-    assert.match(readFileSync(t.at('etc/systemd/system/itemlogistics.service.d/hosted.conf'), 'utf8'), /Proxy__Port=8080/);
-    assert.equal(readFileSync(t.at('var/lib/inventorystore/inventory.db'), 'utf8'), 'db', 'the old data stays');
-    assert.match(result.stdout, /Once all is well, remove it/);
-
-    // Once moved, the earlier install is no reason to ask again.
-    ok(t.run(app));
-});
-
-both('a drop-in with the earlier paths or a user is not taken over', (t) => {
-    mkdirSync(t.at('etc/systemd/system/inventorystore.service.d'), { recursive: true });
-    mkdirSync(t.at('var/lib/inventorystore'), { recursive: true });
-    const conf = t.at('etc/systemd/system/inventorystore.service.d/site.conf');
-    const app = t.pkg(V1);
-    for (const line of ['Environment=INVENTORYSTORE_DATA=/var/lib/inventorystore', 'User=inventorystore', ' Group = staff']) {
-        writeFileSync(conf, `[Service]\nEnvironment=Proxy__Port=8080\n${line}\n`);
-        refused(t.run(app, ['--no-airgap', '--move-old']), new RegExp(`site\\.conf is to be taken over.*\\n    3:${line}\\n`, 's'));
-    }
-    assert.equal(existsSync(t.at('etc/systemd/system/itemlogistics.service')), false);
-});
-
-both('the data is not copied while the earlier service still runs, and failures name the way back', (t) => {
-    mkdirSync(t.at('etc/systemd/system'), { recursive: true });
-    writeFileSync(t.at('etc/systemd/system/inventorystore.service'), '[Service]\n');
-    mkdirSync(t.at('var/lib/inventorystore'), { recursive: true });
-    writeFileSync(t.at('var/lib/inventorystore/inventory.db'), 'db');
-    writeFileSync(join(t.state, 'active-inventorystore'), '');
-    writeFileSync(join(t.state, 'stuck-inventorystore'), '');
-    const app = t.pkg(V1);
-    const stuck = t.run(app, ['--no-airgap', '--move-old']);
-    assert.notEqual(stuck.status, 0);
-    assert.match(stuck.stderr, /inventorystore\.service still runs, so its data was not copied/);
-    assert.match(stuck.stderr, /To go back to it:\n  sudo systemctl disable --now itemlogistics; sudo systemctl enable --now inventorystore\n/);
-    assert.equal(existsSync(t.at('var/lib/itemlogistics/inventory.db')), false);
-
-    rmSync(join(t.state, 'stuck-inventorystore'));
-    writeFileSync(join(t.state, `broken-${V1}`), '');
-    const unhealthy = t.run(app, ['--no-airgap', '--move-old']);
-    assert.notEqual(unhealthy.status, 0);
-    assert.match(unhealthy.stderr, /did not get healthy.*\n.*To go back to it:\n.*systemctl enable --now inventorystore\n/s);
-});
-
-both('a database in the new data folder is never overwritten by the move', (t) => {
-    mkdirSync(t.at('var/lib/inventorystore'), { recursive: true });
-    mkdirSync(t.at('var/lib/itemlogistics'), { recursive: true });
-    writeFileSync(t.at('var/lib/inventorystore/inventory.db'), 'old');
-    writeFileSync(t.at('var/lib/itemlogistics/inventory.db'), 'new');
-    refused(t.run(t.pkg(V1), ['--no-airgap', '--move-old']), /already holds a database/);
-    assert.equal(readFileSync(t.at('var/lib/itemlogistics/inventory.db'), 'utf8'), 'new');
 });
 
 both('a lock whose process belongs to another user is stale, whatever its arguments say', (t) => {

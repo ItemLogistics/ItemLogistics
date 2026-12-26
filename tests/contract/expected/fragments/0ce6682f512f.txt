@@ -208,11 +208,11 @@
 </dt>
 <dd>
 <code>
-"Environment=Proxy__Port"
+"Environment=ITEMLOGISTICS_PROXY_PORT"
 </code>
 "/"
 <code>
-"Proxy__RedirectToTls"
+"ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS"
 </code>
 "in der systemd-Unit"
 </dd>

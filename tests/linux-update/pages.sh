@@ -3,8 +3,8 @@
 # scenarios.sh after n1.sh, notify.sh and lookups-airgap.sh, whose helpers it uses (get, post, page_token, setup_admin,
 # add_user, login, apply_v2, admin_in, api, setting, now_j, token_of, look).
 # - n1-pages: N-1 with an account per role, signed in through its pages; after the update every page answers each role
-#   as under N-1, but for Staff on the sign-in page (staff_start); the sign-in brake in proxy mode with
-#   Proxy:TrustedProxies=127.0.0.1; a password set by Node's reset page (a token row in N's text form,
+#   as under N-1; the sign-in brake in proxy mode with
+#   ITEMLOGISTICS_PROXY_TRUSTED_PROXIES=127.0.0.1; a password set by Node's reset page (a token row in N's text form,
 #   made here: the containers send no mail) signs in under N, under N-1 after a rollback with --keep-data, and under N
 #   again; a second row made under N is taken by N-1's reset page after the rollback; the last sign-in Node wrote is shown by N-1's settings page, that very time; forward again, every page
 #   answers each role as under N.
@@ -85,9 +85,6 @@ same_statuses() {
     bad "$1: $(diff "$SNAPP/$2" "$SNAPP/$3" | grep '^[<>]' | head -n 6 | tr '\n' ' ')"
   fi
 }
-# staff_start <a> <b> [page]: snapshot b is a, but a signed-in Staff account goes from the sign-in page to this page: the
-# overview (none given; since commit 7af3c98d), or Terminal, where an older N-1 sends it.
-staff_start() { sed "s|^\(sam /Auth/Login 302 .*/\)[^/]*\$|\1${3:-}|" "$SNAPP/$1" >"$SNAPP/$2"; }
 # status_of <name> <jar> <page>: the status in snapshot <name>.
 status_of() { awk -v j="$2" -v p="$3" '$1 == j && $2 == p { print $3 }' "$SNAPP/$1"; }
 # login_pw <jar> <user> <password>: as login of n1.sh, with another password.
@@ -114,7 +111,7 @@ no_text() {
 # The sign-in brake behind a reverse proxy on this computer: proxy mode on the app's port, 127.0.0.1 the one trusted proxy.
 proxy_mode() {
   mkdir -p "$DROPINS"
-  printf '[Service]\nEnvironment=Proxy__Port=5050\nEnvironment=Proxy__TrustedProxies=127.0.0.1\n' >"$DROPINS/ctest-proxy.conf"
+  printf '[Service]\nEnvironment=ITEMLOGISTICS_PROXY_PORT=5050\nEnvironment=ITEMLOGISTICS_PROXY_TRUSTED_PROXIES=127.0.0.1\n' >"$DROPINS/ctest-proxy.conf"
   systemctl daemon-reload && systemctl restart itemlogistics && wait_health 60
 }
 proxy_off() { rm -f "$DROPINS/ctest-proxy.conf" && systemctl daemon-reload && systemctl restart itemlogistics && wait_health 60; }
@@ -129,7 +126,7 @@ try_from() {
 }
 brake_lines() { journalctl --no-pager -o cat --since "$1" | grep -o 'sign-in brake: [a-z]* from [^ ]* waits 15 min' | sort | uniq -c | tr -s ' \n' ' '; }
 
-# A reset link's token without mail: 32 random bytes in base64url without padding (as Node and .NET make it), its row
+# A reset link's token without mail: 32 random bytes in base64url without padding (as Node makes it), its row
 # with the upper-case hex SHA-256, 30 minutes, in the text form Node writes (sqlite.ts efDate: milliseconds without
 # trailing zeros, here .123).
 raw_token() { head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'; }
@@ -165,14 +162,13 @@ s_n1_pages() {
   apply_v2 "N-1 -> N"
   roles_go_on N
   statuses n $ROLE_JARS
-  staff_start n1 n1-as-n
-  same_statuses "N: every page answers each role as N-1 did, and Staff starts on the overview" n1-as-n n
+  same_statuses "N: every page answers each role as N-1 did" n1 n
   for p in / /Inventory /Settings /UserGuide /Offline; do
     expect "N: the admin gets $p" "$(status_of n admin "$p")" 200
   done
   expect "N: a visitor gets the sign-in page" "$(status_of n anon /Auth/Login)" 200
 
-  check "proxy mode with Proxy__TrustedProxies=127.0.0.1" proxy_mode
+  check "proxy mode with ITEMLOGISTICS_PROXY_TRUSTED_PROXIES=127.0.0.1" proxy_mode
   t=$(now_j)
   for i in 1 2 3 4 5; do expect "visitor 192.0.2.1: wrong password $i of 5" "$(try_from 192.0.2.1 "wrong-$i")" 400; done
   expect "visitor 192.0.2.1: the 6th try, with the right password, waits" "$(try_from 192.0.2.1 "$PASS")" 429
@@ -305,29 +301,10 @@ s_pages_airgap() {
 
 # 4. The reset page with each kind of host name, under N-1 and under N.
 RESET_HOSTS="il-ctest il-ctest.ctest.internal 10.77.0.1 localhost ctest-web.example 198.51.100.20"
-# mail_ready: a mail server nobody runs. A release from before #12 needs keys of its own to call mail ready: their names
-# are read from its files, and they get dummy values.
+# mail_ready: a mail server nobody runs.
 mail_ready() {
-  mkdir -p /root/py
-  cat >/root/py/mailkeys.py <<'EOF'
-import os, re
-# .NET keeps its texts in UTF-16, server.mjs in UTF-8
-wide = re.compile(b'm\0o\0d\0u\0l\0e\0\\.\0e\0m\0a\0i\0l\0\\.\0(?:[A-Za-z]\0)+')
-plain = re.compile(rb'module\.email\.[A-Za-z]+')
-found = set()
-for name in ('InventoryStore.App', 'node/server.mjs'):
-    path = os.path.join('/opt/itemlogistics/current', name)
-    if not os.path.exists(path):
-        continue
-    data = open(path, 'rb').read()
-    found.update(m.replace(b'\0', b'').decode() for m in wide.findall(data) + plain.findall(data))
-found = {key for key in found if key.endswith('Key')}
-print(*sorted(found))
-EOF
   setting module.email.enabled true && setting module.email.fromAddress app@ctest.example \
     && setting module.email.smtpHost 127.0.0.1 && setting module.email.smtpPort 9 && setting module.email.smtpSecurity none || return 1
-  keys=$(python3 /root/py/mailkeys.py) || return 1
-  for key in $keys; do setting "$key" ctest-dummy || return 1; done
   systemctl restart itemlogistics && wait_health 60
 }
 # jar_cookies <jar>: the jar's cookies as one Cookie header value. With its own Host header curl picks the cookies by

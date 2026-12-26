@@ -8,7 +8,7 @@
 #   web-broken     a version that does not run: rolled back, and not a second time
 #   web-kill       the run killed at each step and in the health wait: the app comes back by itself
 #   web-cut-a/b    the power cut at each step (run.sh)
-#   web-units      an installed published release (v1 of set B) gets the units by an update and loses them by a rollback
+#   web-units      v1, its two units taken out by hand, gets them by an update and loses them by a rollback
 # shellcheck shell=sh
 
 INBOX=$UPD/inbox
@@ -445,18 +445,18 @@ resume_time() {
   echo "$least"
 }
 s_web_units() {
-  check "install the published release ($V1)" install_v1
-  check "healthy" wait_health 60
+  check "install v1" install_v1; check "healthy" wait_health 60
   check "a row" mark row kept
+  # As a release that takes no requests from the browser: neither the server nor its folder has the two units
+  systemctl stop "$WEB_PATH"; for u in "$WEB_PATH" "$WEB_UNIT"; do rm -f "/etc/systemd/system/$u" "$OPT/releases/$V1/system/$u"; done
+  check "the app restarts without the two units" sh -c "systemctl daemon-reload && systemctl restart itemlogistics"
+  check "healthy" wait_health 60
   check "it has no such units" test ! -e "/etc/systemd/system/$WEB_PATH" -a ! -e "$OPT/current/system/$WEB_PATH"
   old=$(resume_time)
   check "apply v2 at the terminal" update apply "$V2_PKG"
   check "healthy" wait_health 60
-  expect "its updater brought no units" "$(active "$WEB_PATH") $(ls "/etc/systemd/system/$WEB_PATH" 2>/dev/null)" "inactive "
   expect "the inbox is there" "$(stat -c '%U %a' "$INBOX")" 'itemlogistics 750'
-  check "restart the app once" systemctl restart itemlogistics
-  check "healthy" wait_health 60
-  check "the inbox is watched" waits 10 watching
+  check "the update brought the units: the inbox is watched" waits 10 watching
   for u in "$WEB_PATH" "$WEB_UNIT"; do
     check "$u is that of v2, and systemd has read it" sh -c "cmp $OPT/releases/$V2/system/$u /etc/systemd/system/$u && [ \$(systemctl show -p NeedDaemonReload --value $u) = no ]"
   done
@@ -466,7 +466,7 @@ s_web_units() {
   new=$(resume_time)
   note "resume at a start of the app: $((old / 1000)) ms before, $((new / 1000)) ms now"
   check "it takes less than 100 ms more" test $((new - old)) -lt 100000
-  check "rollback to the published release" update rollback --yes
+  check "rollback to v1" update rollback --yes
   check "healthy" wait_health 60
   expect "current and updater" "$(current) $(updater)" "releases/$V1 releases/$V1"
   expect "both units are gone" "$(ls /etc/systemd/system | grep -c '^itemlogistics-update\.' || true) $(active "$WEB_PATH")" "0 inactive"

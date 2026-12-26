@@ -1,5 +1,5 @@
 # What the scenarios with the release before share (N-1; docs/linux-tests.md), sourced by scenarios.sh after lib.sh. N-1 is
-# n1/ of packages.sh (N1=1): the tree of the tag in .forgejo/min-from-version, built by its own scripts. It keeps its
+# n1/ of packages.sh (N1=1): the newest release, built from the tree of its tag, or v1 while there is none. It keeps its
 # sign-ins in Sessions, as this tree does, so they go on over an update.
 # Each browser is a curl cookie jar in /root/jars; the app listens on 127.0.0.1:5050 (the container has no network).
 # shellcheck shell=sh
@@ -18,7 +18,7 @@ install_n1() {
 # get <jar> <path>: the status of a GET with the jar (read and written), the body in /tmp/page.html. No redirect is
 # followed, so a request that is not signed in gives 302 (to the login page).
 get() { curl -s -o /tmp/page.html -w '%{http_code}' -b "$JARS/$1" -c "$JARS/$1" --max-time 30 "$URL$2"; }
-# The antiforgery token of the page in /tmp/page.html: N-1's (ASP.NET's) and N's (bound to the sign-in) use one field.
+# The token of the page in /tmp/page.html, which every form sends.
 page_token() {
   grep -o '<input[^>]*name="__RequestVerificationToken"[^>]*>' /tmp/page.html | head -n 1 | sed -n 's/.*value="\([^"]*\)".*/\1/p'
 }
@@ -36,9 +36,8 @@ post() {
   echo "$r"
 }
 # The cookies the answer in /tmp/post.headers deletes leave jar $1, as in a browser: those whose last Set-Cookie line
-# in the answer is a deletion (as ASP.NET and Node write it: empty, expired in 1970); one set again after a deletion
-# stays. curl 7.88.1 (Debian 12) at times kept inv_session in the jar although the sign-out's answer deleted it beside
-# .AspNetCore.Cookies (seen twice in a row there, not with curl 8 of Debian 13 and Ubuntu 24.04).
+# in the answer is a deletion (empty, expired in 1970); one set again after a deletion stays. curl 7.88.1 (Debian 12) at
+# times kept inv_session in the jar although the sign-out's answer deleted it (not with curl 8 of Debian 13 and Ubuntu 24.04).
 drop_deleted() {
   for name in $(tr -d '\r' </tmp/post.headers | awk 'tolower(substr($0, 1, 12)) == "set-cookie: " {
       v = substr($0, 13); n = v; sub(/[=;].*/, "", n)

@@ -137,7 +137,7 @@ Installing, updating and going back are tested on Debian 13, Debian 12 and Ubunt
    asks about HTTPS with a local certificate authority. That can also be done later.
 5. If the server has a firewall, open port 5050. With ufw: `sudo ufw allow 5050/tcp`.
 
-Every step in detail, an earlier install, building from source: [docs/install.md](docs/install.md).
+Every step in detail, installing anew, building from source: [docs/install.md](docs/install.md).
 
 ### First run
 

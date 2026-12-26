@@ -43,12 +43,9 @@ const STUBS = {
     curl: `for a; do url=$a; done; echo "url $url" >>"$STATE/calls"
 v=$(readlink "$IL_ROOT/opt/itemlogistics/current"); v=\${v##*/}
 [ -e "$STATE/broken-$v" ] && echo Unhealthy || echo Healthy`,
-    // A unit marked stuck keeps running after disable --now.
     systemctl: `case $1 in
   is-active) [ -e "$STATE/active-$3" ] ;;
-  is-enabled) [ -e "$STATE/enabled-$3" ] ;;
   restart|start) [ ! -e "$STATE/fail-start" ] && touch "$STATE/active-$2" ;;
-  disable) rm -f "$STATE/enabled-$3"; [ -e "$STATE/stuck-$3" ] || rm -f "$STATE/active-$3" ;;
   show) cat "$STATE/env" 2>/dev/null || true ;;
   *) exit 0 ;;
 esac`,
@@ -56,15 +53,8 @@ esac`,
 
 // The updater as install.sh's HTTPS setup calls it (cert init, issue, use): it logs its arguments and environment,
 // makes ca.json on init and https.pfx on use, and fails a command whose name is in the state folder as fail-<command>.
-// `old-names` is the updater's own rule for the drop-ins (server/src/update/setting-names.ts).
 export const UPDATER = `import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 const root = process.env.IL_ROOT;
-if (process.argv[2] === 'old-names') {
-    const { siteRefusal } = await import(${JSON.stringify(new URL('../../server/src/update/setting-names.ts', import.meta.url).href)});
-    const renamed = siteRefusal(root, 'itemlogistics.service', process.argv[3]);
-    if (renamed) console.log(renamed);
-    process.exit(renamed ? 1 : 0);
-}
 const command = process.argv[3];
 // PWD and SHLVL come from the test's node/node, a shell script.
 const names = Object.keys(process.env).filter((name) => name !== 'PWD' && name !== 'SHLVL');
@@ -75,6 +65,11 @@ if (command === 'init') {
     writeFileSync(root + '/var/lib/itemlogistics-update/ca/ca.json', '{}');
 }
 if (command === 'use') writeFileSync(root + '/var/lib/itemlogistics/https.pfx', 'pfx');
+`;
+
+// The server's own check of a database (`server.mjs migrate`, server/src/migrate-cli.ts), as node/server.mjs of a package
+export const MIGRATES = `import { migrateCommand } from ${JSON.stringify(new URL('../../server/src/migrate-cli.ts', import.meta.url).href)};
+if (process.argv[2] === 'migrate') process.exitCode = migrateCommand(process.argv.slice(3));
 `;
 
 function stubs(dir) {

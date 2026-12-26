@@ -15,23 +15,14 @@ const read = (path: string): string => readFileSync(join(ROOT, path), 'latin1');
  * goes from the list, or the test fails.
  */
 const SETTINGS = /\b(?:INVENTORYSTORE|COZART)\b|\b(?:INVENTORYSTORE|COZART)_[A-Z_*]*/g;
-const OLD_INSTALL = /\binventorystore\b(?!\.(?!service\b|timer\b)\w)/g;
 const KEPT: readonly [reason: string, names: RegExp, files: readonly string[]][] = [
     ['the licence notice and the credit', /Jake Cozart\b|\bJTCozart\/inventory-store\b/g, ['LICENSE', 'NOTICES.md', 'README.md']],
     ['the guide names two headers as an older receiver of webhooks knows them', /\bX-InventoryStore-(?:Event|Signature)\b/g,
         ['de', 'en'].map((language) => `server/src/modules/guide/text/${language}/connect.ts`)],
-    ['a setting under its old name is refused with the new one, and an older release still runs with it', SETTINGS, [
-        'server/src/update/setting-names.ts', 'linux/system/reset-admin-password.sh', 'docs/operation.md',
-        ...['cert-use', 'front-config', 'front-start', 'service-unit', 'setting-names', 'update-apply', 'update-cli'].map((name) => `server/test/${name}.test.ts`),
-        'tests/scripts/install.test.mjs', 'tests/scripts/reset-admin-password.test.mjs', 'tests/linux-update/names.sh', 'tests/linux-update/scenarios.sh',
-        'tests/linux-update/inventorystore.service', 'tests/fixtures/itemlogistics-dotnet.service']],
-    ['the log files of older releases are removed by age', /\binventorystore(?:\/|\.log\b|(?='))/g,
-        ['server/src/hosting/old-logs.ts', 'server/test/hosting-old-logs.test.ts', 'server/test/front-start.test.ts', 'tests/linux-update/names.sh', 'docs/operation.md']],
-    ['install.sh --move-old finds the install of the original project by its unit, user and folders', OLD_INSTALL, ['linux/system/install.sh', 'docs/install.md', 'docs/linux-tests.md',
-        ...['inventorystore.service', 'run.sh', 'scenarios.sh'].map((name) => `tests/linux-update/${name}`), 'tests/scripts/install.test.mjs']],
+    ['the settings in the unit of the releases with .NET', SETTINGS, ['server/test/service-unit.test.ts', 'tests/fixtures/itemlogistics-dotnet.service']],
     ['the folder of a development run, to be moved', /\binventorystore-dev\b/g, ['docs/development.md']],
     ['the program of the releases with .NET, which a server updates from and goes back to', /\bInventoryStore\.App\b/g, ['server/test/service-unit.test.ts',
-        'tests/fixtures/itemlogistics-dotnet.service', ...['front-switch.sh', 'inventorystore.service', 'pages.sh'].map((name) => `tests/linux-update/${name}`)]],
+        'tests/fixtures/itemlogistics-dotnet.service']],
     ['this list and its examples', /inventory[ _-]?store|cozart/gi, ['server/test/old-names.test.ts']],
     ['a browser that comes from an older release has a cache of that name, which has to go', /'inventory-store-1\.0-older'/g, ['tests/scripts/pwa.test.mjs']],
 ];

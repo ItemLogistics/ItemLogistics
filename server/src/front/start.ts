@@ -20,8 +20,6 @@ import type { HostState } from '../hosting/host-state.ts';
 import { openListeners } from '../hosting/listen.ts';
 import { makeLocalKey } from '../hosting/local-status.ts';
 import { openLogFile } from '../hosting/log-file.ts';
-import { removeOldLogs } from '../hosting/old-logs.ts';
-import { removeTunnelFiles, reportTunnelAddress } from '../hosting/old-tunnel-files.ts';
 import { readyMessage } from '../hosting/ready.ts';
 import { redirectToHttps } from '../hosting/redirects.ts';
 import { HTTPS_OFF, loadHttpsSettings } from '../hosting/settings.ts';
@@ -37,7 +35,6 @@ import { loadAssets, type Assets } from '../pages/assets.ts';
 import { holdOpen } from '../lib/db-access.ts';
 import { openParts } from '../start-parts.ts';
 import { reportCounters } from '../stock/counter-check.ts';
-import { filesOf, ownOldNames, ownSettings, type OwnSettings } from '../update/setting-names.ts';
 import { apiDocsFolder, loadApiDocs, serveApiDocs, type ApiDocs } from './api-docs.ts';
 import { cleanEnvironment, frontConfig, type FrontConfig } from './config.ts';
 import { runMigrate } from './migrate.ts';
@@ -69,9 +66,9 @@ async function loadFiles(env: NodeJS.ProcessEnv, serverFolder: string, { webroot
     return { texts, assets, zones, statics, docs };
 }
 
-function settings(env: NodeJS.ProcessEnv, serverFolder: string, own: OwnSettings) {
+function settings(env: NodeJS.ProcessEnv, serverFolder: string) {
     return {
-        config: frontConfig(env, serverFolder, undefined, own), cleanUp: cleanUpTimes(env), lookups: { second: lookupSecond(env) },
+        config: frontConfig(env, serverFolder), cleanUp: cleanUpTimes(env), lookups: { second: lookupSecond(env) },
         notify: { second: notifySecond(env), limitMs: notifyLimit(env), outbound: outbound(env) },
     };
 }
@@ -91,21 +88,11 @@ function sayStart({ info, database, proxy, development }: FrontConfig, updates: 
     });
 }
 
-/** One warning while a setting is set under its old name too: the new one counts. The old line can go, but a way back needs it. */
-function sayOldNames(env: NodeJS.ProcessEnv, own: OwnSettings): void {
-    const { beside } = ownOldNames(env, own);
-    if (beside.length === 0) return;
-    const files = filesOf(own);
-    const names = beside.map((name) => (files.has(name) ? `${name} in ${files.get(name)}` : name)).join(', ');
-    warn('settings are set under their old names too: the new names count. A release from before the change reads only the old ones: '
-        + 'their lines can go once nobody wants to go back to one', { event: 'old-names', names });
-}
-
 /**
  * Runs the server until a signal ends the process; it never returns. entry: the server file, main.ts or server.mjs.
- * steps: those of the front, own: what sets the settings of this service; the tests set their own.
+ * steps: those of the front; the tests set their own.
  */
-export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: typeof frontSteps = frontSteps, own = ownSettings()): Promise<never> {
+export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: typeof frontSteps = frontSteps): Promise<never> {
     process.on('uncaughtException', (error, origin) => crash(error, origin, log));
     // Until the ports are open, a signal ends the start, with the migrate process it may have
     const starting = new AbortController();
@@ -120,20 +107,18 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     const removed = cleanEnvironment(env);
     let set: ReturnType<typeof settings>;
     try {
-        set = settings(env, serverFolder, own);
+        set = settings(env, serverFolder);
     } catch (error) {
         return giveUp('a setting is wrong', error);
     }
     const { config, cleanUp, notify, lookups } = set;
     // Taken out of the environment before any other program is started
     const ready = readyMessage(env, log);
-    const logFile = openLogFile({ env, dataDir: config.dataDir });
+    openLogFile({ env, dataDir: config.dataDir });
     const root = updaterRoot(env);
     const updates = (kind?: RequestKind): UpdaterState => updaterState({ version: config.info.version, entry }, root, kind);
     sayStart(config, updates());
     if (removed.length > 0) warn('NODE_* variables are set for the server; no program it starts gets them', { names: removed.join(', ') });
-    sayOldNames(env, own);
-    removeOldLogs(logFile, log);
 
     let files: Files;
     try {
@@ -147,8 +132,6 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     if (failed !== null) return giveUp(`the database could not be set up, so the server does not start: ${failed}`);
     reportCounters(config.database, log);
     makeLocalKey(config.dataDir, log);
-    removeTunnelFiles(config.dataDir, log);
-    reportTunnelAddress(config.database, log);
 
     const uploads = new Uploads({ root, here: updates, log });
     await uploads.begin();

@@ -74,7 +74,7 @@ only_root_counts() {
   other_user_in_the_lock "the same, running as root"
 }
 
-# HTTPS with a certificate of the local CA, for the scenarios https and front-switch
+# HTTPS with a certificate of the local CA, for the scenario https
 HTTPS_URL=https://il-ctest.ctest.lan/health
 HTTPS_AT="il-ctest.ctest.lan:443:$LAN_IP"
 https_health() { [ "$(curl -s --max-time 5 --cacert /root/export/ca.pem --resolve "$HTTPS_AT" "$HTTPS_URL")" = Healthy ]; }

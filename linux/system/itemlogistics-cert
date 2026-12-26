@@ -3,8 +3,4 @@
 # points at, as root and with an empty environment (docs/offline-updates.md, sections 4.1 and 7).
 u=/opt/itemlogistics/updater/node
 [ "$(id -u)" = 0 ] || { echo "itemlogistics-cert: run it as root (sudo itemlogistics-cert ...)" >&2; exit 1; }
-if [ ! -f "$u/update.mjs" ]; then
-  echo "itemlogistics-cert: the installed release has no certificate tool yet; a later version brings it." >&2
-  exit 1
-fi
 exec env -i "$u/node" "$u/update.mjs" cert "$@"

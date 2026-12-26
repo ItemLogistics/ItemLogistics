@@ -219,7 +219,7 @@ set's name only; every path is derived from validated values; anything else refu
    only regular files and directories under `app/`; no `..`, absolute paths, NUL, duplicates, links or devices; pax
    `x` only for `path`/`size`/`mtime`, `g` and GNU `L`/`K` refused; total <= `unpackedSize`; `O_EXCL|O_NOFOLLOW`,
    modes 0755/0644, owner root. Check 3.2 6 and the library check of section 2, then rename to `releases/<version>`.
-   (`package-linux.sh` already refuses links and special files in `app/`.) A drop-in with only the [old name of a setting](operation.md#settings-with-a-new-name) refuses the update.
+   (`package-linux.sh` already refuses links and special files in `app/`.)
 3. **Stop** `itemlogistics.service`.
 4. **Back up** into `backups/before-<to>-<UTC ts>/`: copy `inventory.db`, `-wal`, `-shm` while stopped (as
    `.forgejo/deploy/backup-db.sh`), checkpoint the copy, `PRAGMA integrity_check` (`node:sqlite`); tar the
@@ -231,7 +231,7 @@ set's name only; every path is derived from validated values; anything else refu
 5. **Switch**: refresh units from `releases/<to>/system/` if they differ (site drop-ins untouched), `daemon-reload`;
    `ln -sfn` + `mv -T` for `current` (as `switch_to` in `deployer.sh`), fsync.
 6. **Start** and **check health**: `systemctl start` returns after READY; `/health?node=1` on the effective port
-   (`systemctl show -p Environment`: `ITEMLOGISTICS_PROXY_PORT`, for a release from before #344 its old name, or `Proxy__Port`, else 5050); `/proc/<MainPID>/exe`
+   (`systemctl show -p Environment`: `ITEMLOGISTICS_PROXY_PORT`, else 5050); `/proc/<MainPID>/exe`
    must lie in `releases/<to>/`. Fail fast when the unit is `failed` or in `auto-restart` (a version that crashes
    while starting never reaches `failed` under `Restart=always`, and `systemctl start` would wait the whole
    `TimeoutStartSec`; P3a watches for it while `systemctl start` waits and during the health wait).
@@ -407,10 +407,9 @@ its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI sh
   `app/deploy/` is added, and the test instance's `app-<sha>.tar.gz` as before; `tools/tag-release.sh`; `release.yml`
   publishes a draft on a tag. Tests: `release-version.test.mjs`, `release-workflow.test.mjs`. First tag: owner's OK.
 - **P1 (M) Product layout and first install. Built (#110).** `linux/system/` becomes `app/system/`: `install.sh`
-  (all checks before any change, layout of 4.1, unit, air-gap drop-in, wrappers, switch-back; moves the README's
-  earlier install with `--move-old`), `itemlogistics.service`, `lan-check.mjs`, the moved helper scripts. Tests:
+  (all checks before any change, layout of 4.1, unit, air-gap drop-in, wrappers, switch-back), `itemlogistics.service`, `lan-check.mjs`, the moved helper scripts. Tests:
   `install.test.mjs`, `lan-check.test.mjs`. Container tests pass on the three OS (2026-12-18; `docs/linux-tests.md`:
-  `install` without network and its sandbox and air-gap checks, `https` on 443 as the service user, `move-old`).
+  `install` without network and its sandbox and air-gap checks, `https` on 443 as the service user).
 - **P2 (M) Signature. Built.** `server/src/update/`: `rules.ts` (the one copy of the version rules and `manifestText`),
   `verify.ts` (3.2 checks 1-5: strict shape incl. the exact manifest bytes, Ed25519 by key id, product/platform/file
   name, version order and `minFromVersion`, size and sha256 read with `O_NOFOLLOW`), `keys.ts` + `trusted-keys.ts`

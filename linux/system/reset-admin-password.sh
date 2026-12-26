@@ -14,8 +14,7 @@
 # activity log.
 #
 # The data folder and the port come from the Environment= settings of the unit (ITEMLOGISTICS_DATA, and
-# ITEMLOGISTICS_PROXY_PORT or Proxy__Port, else 5050); a release from before #344 has them under INVENTORYSTORE_DATA and
-# INVENTORYSTORE_PROXY_PORT. DATA_DIR=... and PORT=... set them by hand instead. Only
+# ITEMLOGISTICS_PROXY_PORT, else 5050). DATA_DIR=... and PORT=... set them by hand instead. Only
 # Environment= lines are read: settings from an EnvironmentFile= need DATA_DIR and PORT, and so does
 # a data folder whose path has spaces. Without PORT the script sends the key only after it checked that the process
 # listening on the port is the service itself, so no other local account can catch it while the service is down.
@@ -52,15 +51,11 @@ if [ -z "${DATA_DIR:-}" ] || [ -z "${PORT:-}" ]; then
   UNIT_ENV=$(systemctl show -p Environment --value "$UNIT")
 fi
 
-# The names the running release reads, by the one its unit gives the data folder (server/src/update/setting-names.ts)
-names=ITEMLOGISTICS
-if [ -z "$(unit_env ITEMLOGISTICS_DATA)" ] && [ -n "$(unit_env INVENTORYSTORE_DATA)" ]; then names=INVENTORYSTORE; fi
-data=${DATA_DIR:-$(unit_env "${names}_DATA")}
+data=${DATA_DIR:-$(unit_env ITEMLOGISTICS_DATA)}
 [ -n "$data" ] || fail "the service '$UNIT' sets no ITEMLOGISTICS_DATA; give the data folder as DATA_DIR=..."
-port=${PORT:-$(unit_env "${names}_PROXY_PORT")}
-port=${port:-$(unit_env Proxy__Port)}
+port=${PORT:-$(unit_env ITEMLOGISTICS_PROXY_PORT)}
 if [ -z "$port" ]; then
-  if [ "$(unit_env ASPNETCORE_ENVIRONMENT)" = Development ]; then port=5051; else port=5050; fi
+  if [ "$(unit_env ITEMLOGISTICS_ENVIRONMENT)" = Development ]; then port=5051; else port=5050; fi
 fi
 [[ $port =~ ^[0-9]+$ ]] || fail "the port '$port' is not a number."
 
@@ -77,8 +72,8 @@ trap 'rm -rf "$work"' EXIT
 # The key goes to curl in a file of its own (mktemp makes it readable by root only), not as an argument.
 printf 'X-Local-Secret: %s\n' "$key" >"$work/header"
 
-# Asks the service. A proxy setup with Proxy__RedirectToTls sends plain HTTP on to https://, so the request says that
-# it came over TLS; redirects are never followed.
+# Asks the service. A proxy setup with ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS sends plain HTTP on to https://, so the
+# request says that it came over TLS; redirects are never followed.
 ask() {
   curl -s --max-time 30 -o "$work/answer" -D "$work/headers" -w '%{http_code}' -H @"$work/header" -H 'X-Forwarded-Proto: https' "$@" || true
 }
@@ -102,7 +97,7 @@ case $status in
   403) fail "the service did not take the key of $keyfile. Restart it (systemctl restart $UNIT) and try again." ;;
   3??) grep -qi '^location:.*/Auth/Setup' "$work/headers" \
          && fail "there is no admin account yet. Create one in the browser on the setup page."
-       fail "the service sends the request elsewhere (Proxy__RedirectToTls?). Add 127.0.0.1 to Proxy__TrustedProxies, or set PORT=... to a port without the redirect." ;;
+       fail "the service sends the request elsewhere (ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS?). Add 127.0.0.1 to ITEMLOGISTICS_PROXY_TRUSTED_PROXIES, or set PORT=... to a port without the redirect." ;;
   *) fail "the service answered HTTP $status on $base/status." ;;
 esac
 

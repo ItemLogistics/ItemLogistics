@@ -156,7 +156,6 @@ s_notify_airgap() {
   printf '%s\n' "$w" | grep -v '"event":"notify-target-down"' | grep . | head -n 5 | sed 's/^/     | /'
   expect "one warn line in all: Node's warn and error lines since the topic was set, and notify-target-down among them" \
     "$(printf '%s\n' "$w" | grep -c .) $(printf '%s\n' "$w" | grep -c '"event":"notify-target-down"')" '1 1'
-  note ".NET's warn, fail and crit lines since then: $(journalctl --no-pager -o cat --since "$t" | grep -cE '^(warn|fail|crit): ' || true)"
   has "  ... and the topic is in no log line" "$(journalctl --no-pager -o cat | grep -c "$TOPIC")" '^0$'
   expect "no ntfy delivery was sent" "$(sql "SELECT count(*) FROM NotificationDeliveries WHERE Channel = 'ntfy' AND State = 'sent';")" 0
   for c in set off; do

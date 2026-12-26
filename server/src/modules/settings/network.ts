@@ -23,7 +23,7 @@ function behindProxy({ ctx, deps }: View): Html {
                 <dt>${t('Redirect to TLS')}</dt>
                 <dd>${deps.app.proxy.redirectToTls ? t('Enabled') : t('Disabled')}</dd>
                 <dt>${t('Configured in')}</dt>
-                <dd>${THtml('<code>Environment=Proxy__Port</code> / <code>Proxy__RedirectToTls</code> in the systemd unit')}</dd>
+                <dd>${THtml('<code>Environment=ITEMLOGISTICS_PROXY_PORT</code> / <code>ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS</code> in the systemd unit')}</dd>
             </dl>`);
 }
 

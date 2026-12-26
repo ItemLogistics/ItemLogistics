@@ -187,7 +187,7 @@ test('the container tests refuse a release before with a date as version before 
         };
         const old = packs('exit 1\n'), today = packs('version=$TEST_VERSION\nexit 1\n');
         const run = (n1, out) => spawnSync('sh', [repo('tests/linux-update/packages.sh'), out],
-            { cwd: work, encoding: 'utf8', env: { ...gitEnv, N1: '1', N1_COMMIT: n1, V1_COMMIT: '', V2_COMMIT: '', V1_IS_N1: '' } });
+            { cwd: work, encoding: 'utf8', env: { ...gitEnv, N1: '1', N1_COMMIT: n1, V1_COMMIT: '', V2_COMMIT: '' } });
         const refused = run(old, join(dir, 'old'));
         assert.equal(refused.status, 1);
         assert.match(refused.stderr, new RegExp(`${old} is from before 1\\.0 and cannot be N-1`));
@@ -196,6 +196,31 @@ test('the container tests refuse a release before with a date as version before 
         const taken = run(today, join(dir, 'today'));
         assert.doesNotMatch(taken.stderr, /cannot be N-1/);
         assert.ok(existsSync(join(dir, 'today/key')), taken.stderr);
+    });
+});
+
+test('the container tests take the newest release tag before the commit as the release before, and say when there is none', () => {
+    withRepo((work, dir) => {
+        const scripts = join(work, '.forgejo/scripts');
+        mkdirSync(scripts, { recursive: true });
+        copyFileSync(versionScript, join(scripts, 'release-version.sh'));
+        writeFileSync(join(work, '.forgejo/min-from-version'), '1.0.0\n');
+        // As before 1.0, so that packages.sh refuses the commit it took and names its tag
+        writeFileSync(join(scripts, 'package-linux.sh'), 'exit 1\n');
+        git(work, ['add', '-A']);
+        const run = (out) => spawnSync('sh', [repo('tests/linux-update/packages.sh'), join(dir, out)],
+            { cwd: work, encoding: 'utf8', env: { ...gitEnv, N1: '1', N1_COMMIT: '', V1_COMMIT: '', V2_COMMIT: '' } });
+        const commits = [commit(work), commit(work), commit(work)];
+        // A date, a name that is no version and the tag of the commit itself do not count
+        for (const [tag, on] of [['v26.1223.2006-il', 1], ['v2.0.0-rc', 1], ['v1.11.0', 2]]) git(work, ['tag', tag, commits[on]]);
+        const none = run('none');
+        assert.match(none.stderr, /^\[packages\] warning: n1 is a copy of v1: no tag of a release before [0-9a-f]{40} is in this clone/m);
+        assert.ok(existsSync(join(dir, 'none/key')), 'it goes on');
+        git(work, ['tag', 'v1.10.0', commits[0]]);
+        git(work, ['tag', 'v1.9.0', commits[1]]);
+        const taken = run('taken');
+        assert.match(taken.stderr, /\bv1\.10\.0 is from before 1\.0 and cannot be N-1/);
+        assert.doesNotMatch(taken.stderr, /warning/);
     });
 });
 

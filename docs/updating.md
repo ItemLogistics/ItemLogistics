@@ -80,13 +80,8 @@ is taken, and after each attempt the next one may have to wait (`status`: until 
 ## From v26.1222.0735-il or an older release
 
 Such a server updates in two steps: first to `v26.1223.2006-il`, then to the newest release. Its updater refuses a newer one before
-it stops anything, and says so: `<version> updates only from 26.1223.0728-il or newer`. Between the two steps, sites with settings of
-their own in a drop-in add the new names of the next section. `v26.1223.2006-il` needs the room of "Free space for an update".
-
-## Settings with a new name
-
-**Before the update from `v26.1223.2006-il` or an older release**, a site with settings of its own in a drop-in adds their new
-names: [operation.md](operation.md#settings-with-a-new-name).
+it stops anything, and says so: `<version> updates only from 26.1223.0728-il or newer`. `v26.1223.2006-il` needs the room of
+"Free space for an update".
 
 ## The nightly backup after the update from v26.1218.0849-il
 
@@ -138,7 +133,7 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   `reset-admin-password.sh`) does not end a wait; it runs out within 15 minutes, or a restart of the service ends it.
   A new password set through the mailed reset link ends it at once (from step 8i on). The brake counts per address
   the app sees: behind a reverse proxy turn on proxy mode and list only the reverse proxy's address in
-  `Proxy__TrustedProxies` (below), so it sees each visitor's own address. Without proxy mode every visitor has the
+  `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES` (below), so it sees each visitor's own address. Without proxy mode every visitor has the
   proxy's address and they share one count per account; behind more than one proxy (a CDN in front of the reverse proxy) visitors
   share the address of the outer proxy.
 - **Reset requests make a wait too** (from #65 step 8i on). Every request on the forgot-password page counts: after 5
@@ -154,12 +149,12 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   browser` and a request without a readable address `from unknown`, after `login` or `forgot` alike. The lines without
   an address are never for banning. Feed fail2ban or CrowdSec from the lines with an address only in two setups: direct
   access without a reverse proxy and without proxy mode, or a reverse proxy on another computer whose address is the
-  only entry in `Proxy:TrustedProxies`. Never ban the proxy's address or 127.0.0.1, or every visitor is locked out.
+  only entry in `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES`. Never ban the proxy's address or 127.0.0.1, or every visitor is locked out.
 - **One host name, one scheme.** Over HTTPS the sign-in cookies are `Secure`. A browser that holds them cannot sign
   in over plain HTTP on the same host name, whatever the port (`https://server` and `http://server:5050` share their
   cookies), until they are gone: use one address, or delete the site's cookies in that browser.
 - **Behind a reverse proxy** (proxy mode, [operation.md](operation.md#https-and-reverse-proxy)), the scheme comes from the proxy's
-  `X-Forwarded-Proto`, and it decides whether the sign-in cookies are `Secure`. While `Proxy__TrustedProxies` is empty,
+  `X-Forwarded-Proto`, and it decides whether the sign-in cookies are `Secure`. While `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES` is empty,
   the app takes `X-Forwarded-*` from whoever reaches its port, so a client that goes around the proxy can set the
   scheme, host and address the app sees for its own requests. Block the port in the firewall for every address but the
   proxy's, and set the proxy's address there, as this server sees it: single addresses separated by commas. With a range
@@ -347,15 +342,11 @@ The app no longer opens tunnels through Cloudflare, localtunnel or Serveo. It is
 (Settings > Network) or behind a reverse proxy ([operation.md](operation.md)). Whoever used a tunnel sets up one of
 these first: its address stops working with the update. **If Public Base URL (Settings > General) holds the tunnel's
 address, enter the new one before the update**, or empty the field: links in emails, such as those for a new password,
-start with it. The update does not change this setting. While it names a host of loca.lt, serveousercontent.com, serveo.net
-or trycloudflare.com, every start says so (log line `tunnel-address`), which can be ignored if a tunnel of one's own serves
-that address; a tunnel's own domain at Cloudflare is not recognised.
+start with it. The update does not change this setting.
 
 The first start deletes the settings of the tunnels from the database, among them the Cloudflare token, the private SSH
 key for Serveo and the switch "Tunnels" (log line `tunnels-removed`, with counts only), and rebuilds the database file once
-(`wiped`; when it says `wipe-skipped`, see the section on the assistant's data above). It also removes the files the tunnels
-left in the data folder: `serveo_ed25519`, `serveo_ed25519.pub`, `serveo_key`, `tools/cloudflared` with its unfinished
-downloads, and `.ssh/known_hosts` when it names nobody but serveo.net (log line `tunnel-files`). Other files there stay.
+(`wiped`; when it says `wipe-skipped`, see the section on the assistant's data above).
 
 - **Copies made before the update** still hold the token and the key: the backup sets, `backups/`, `inventory.db.bak`,
   the nightly backup and copies made by hand. Revoke the token at Cloudflare and take the key out of the Serveo account.

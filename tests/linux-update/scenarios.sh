@@ -7,23 +7,21 @@ set -u
 . /root/ctest/n1.sh
 . /root/ctest/notify.sh
 . /root/ctest/notify-airgap.sh
-# The simple APIs of #65 step 7 for front-switch, and their lookups without internet, in their own files.
-. /root/ctest/simple-apis.sh
+# The lookups of #65 step 7 without internet.
 . /root/ctest/lookups-airgap.sh
 # The pages of #65 step 8 over updates and rollbacks, without internet, and the reset page with each kind of host name.
 . /root/ctest/pages.sh
 . /root/ctest/stock.sh # items made and changed by Node (#65 step 10i) over updates and rollbacks
-# The server as a service of systemd, whose processes hold up an update, and the change from the last release with .NET (#65 step 13b).
+# The server as a service of systemd, whose processes hold up an update.
 . /root/ctest/service.sh
-. /root/ctest/front-switch.sh
-# Requests from the browser (#103): the two units, the inbox, `web off` (web-*), certificates (web-cert); names.sh: #344.
+# Requests from the browser (#103): the two units, the inbox, `web off` (web-*), certificates (web-cert).
 . /root/ctest/web.sh
 . /root/ctest/web-cert.sh
-. /root/ctest/names.sh
+# What install.sh refuses without an installed release (install-refuses).
+. /root/ctest/refuses.sh
 
 # 1. Fresh install with the air-gap drop-in; health; what the service user may write; the sandbox; the air gap.
 s_install() {
-  expect "this computer has no ICU library, which only a release with .NET needs" "$(ldconfig -p | grep -c libicu || true)" 0
   out=$(install_v1 2>&1)
   check "install.sh --lan $LAN exits 0" test $? = 0
   printf '%s\n' "$out" | sed 's/^/     | /' | tail -n 4
@@ -382,37 +380,6 @@ s_https() {
   https_devices
 }
 
-# 10. install.sh --move-old from an install by the README's old steps (/opt/inventorystore, inventorystore.service).
-s_move_old() {
-  unpack_v1
-  useradd --system --user-group --home-dir /var/lib/inventorystore --no-create-home --shell /usr/sbin/nologin inventorystore
-  mkdir -p /opt/inventorystore && cp -a /root/v1/app/. /opt/inventorystore/
-  # With the command and the names of settings of today's program
-  sed 's|^ExecStart=.*|ExecStart=/opt/inventorystore/node/node --disable-sigusr1 --use-system-ca --openssl-legacy-provider /opt/inventorystore/node/server.mjs start|
-    s/INVENTORYSTORE_DATA=/ITEMLOGISTICS_DATA=/; s/COZART_LOG_DIR=/ITEMLOGISTICS_LOG_DIR=/' /root/ctest/inventorystore.service >/etc/systemd/system/inventorystore.service
-  mkdir -p /etc/systemd/system/inventorystore.service.d
-  printf '[Service]\nEnvironment=CTEST_OLD_DROPIN=1\n' >/etc/systemd/system/inventorystore.service.d/ctest.conf
-  check "the old install starts" sh -c 'systemctl daemon-reload && systemctl enable --now inventorystore'
-  check "the old install is healthy" wait_health 60
-  check "a row in the old database" runuser -u inventorystore -- sqlite3 -cmd '.timeout 15000' /var/lib/inventorystore/inventory.db \
-    "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('ctest.old', 'moved', '2026-12-18T00:00:00Z');"
-  out=$(sh /root/v1/app/system/install.sh --lan "$LAN" 2>&1)
-  check "without --move-old or --keep-old it refuses (no terminal)" test $? != 0
-  has "  ... naming --move-old" "$out" '--move-old'
-  check "  ... and the old install still runs" health
-  out=$(sh /root/v1/app/system/install.sh --lan "$LAN" --move-old 2>&1)
-  check "install.sh --move-old exits 0" test $? = 0
-  printf '%s\n' "$out" | sed 's/^/     | /' | tail -n 5
-  check "healthy" wait_health 30
-  expect "the old unit is inactive" "$(systemctl is-active inventorystore || true)" inactive
-  expect "the old unit is disabled" "$(systemctl is-enabled inventorystore 2>/dev/null || true)" disabled
-  expect "the new unit runs as itemlogistics" "$(ps -o user= -p "$(main_pid)")" itemlogistics
-  expect "the row moved over" "$(marker old)" moved
-  check "the data folder belongs to itemlogistics" sh -c "[ -z \"\$(find $DATA ! -user itemlogistics)\" ]"
-  check "the old drop-in was taken over" test -f /etc/systemd/system/itemlogistics.service.d/ctest.conf
-  check "the old data stays where it was" test -f /var/lib/inventorystore/inventory.db
-}
-
 # 11. #65 step 5b: a rollback with data carries the sign-ins of the data it replaces. Sessions rows are put into the
 # database directly (no sign-in writes them before step 5c), for two accounts made here: a sign-in that stays live,
 # one signed out after the update, one of an account that got a new stamp after the update (in the restored data its
@@ -468,7 +435,7 @@ case ${1:-} in
   https) s_https ;;
   https-question) s_https_question ;;
   shut-5050) shut_5050; exit ;;
-  move-old) s_move_old ;;
+  install-refuses) s_install_refuses ;;
   sessions-carry) s_sessions_carry ;;
   notify-rollback) s_notify_rollback ;;
   notify-power-cut) s_notify_power_cut ;;
@@ -483,12 +450,7 @@ case ${1:-} in
   n1-stock) s_n1_stock ;;
   admin-reset) s_admin_reset ;;
   service) s_service ;;
-  front-switch) s_front_switch ;;
-  back-by-hand) s_back_by_hand ;;
-  front-switch-cut-a) s_front_switch_cut_a "$2" ;;
-  front-switch-cut-b) s_front_switch_cut_b "$2" ;;
   web-cert) s_web_cert ;;
-  names-*) "s_names_${1#names-}" ;;
   web-*) web_scenario "$@" ;;
   *) echo "usage: scenarios.sh <scenario>" >&2; exit 2 ;;
 esac
