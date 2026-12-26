@@ -8,6 +8,9 @@ import { html, type Html } from './html.ts';
 
 export const APP_NAME = 'ItemLogistics';
 
+/** Who holds the copyright of the app, as in LICENSE: the line at the foot of the pages. */
+export const COPYRIGHT_HOLDER = 'LevelXStudios';
+
 /** Petrol: the bar of a phone's browser and of the installed app. */
 export const THEME_COLOR = '#0f5561';
 

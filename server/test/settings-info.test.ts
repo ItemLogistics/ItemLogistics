@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createSocket } from 'node:dgram';
 import { once } from 'node:events';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { test } from 'node:test';
 import { isIPv4 } from 'node:net';
@@ -10,6 +11,7 @@ import type { HostState } from '../src/hosting/host-state.ts';
 import type { UpdaterState } from '../src/hosting/updater.ts';
 import type { AppInfo } from '../src/lib/app-info.ts';
 import { localAddress, serverUrl } from '../src/lib/local-address.ts';
+import { COPYRIGHT_HOLDER } from '../src/pages/brand.ts';
 import { recorded } from './contract-records.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { assets, fingerprintLib } from './pages-helpers.ts';
@@ -70,6 +72,20 @@ test('the version and the port of the server; the version is written as text', a
     const links = [...page.matchAll(/<a href="(http:[^"]*)" target="_blank">([^<]*)<\/a>/g)].map((m) => [m[1], m[2]]);
     const network = serverUrl(await localAddress(), 8080);
     assert.deepEqual(links, [['http://localhost:8080', 'http://localhost:8080'], [network, network]]);
+});
+
+test('the project: plain links in new tabs with their address as text, for every role, and the file of the licences', async (t) => {
+    const { ask } = settingsApp(t, { host: hostOf(APP) });
+    const github = 'https://github.com/ItemLogistics/ItemLogistics', repo = new URL('../../', import.meta.url);
+    for (const [roles, lang] of [['Admin', 'en'], ['Manager', 'de'], ['Viewer', 'de']] as const) {
+        const page = await (await ask('?tab=info', { roles, lang })).text();
+        const links = [...page.matchAll(/<a href="https:\/\/([^"]*)" target="_blank" rel="noopener">([^<]*)<\/a>/g)].map((m) => [`https://${m[1]}`, `https://${m[2]}`]);
+        const want = [github, `${github}/releases`, `${github}/issues/new/choose`, 'https://forgejo.skyfar.de/SkyfaR/ItemLogistics', `${github}/blob/master/LICENSE`, `${github}/blob/master/NOTICES.md`];
+        assert.deepEqual(links, want.map((url) => [url, url]), roles);
+    }
+    for (const name of ['LICENSE', 'NOTICES.md']) assert.ok(existsSync(new URL(name, repo)), name);
+    const licence = readFileSync(new URL('LICENSE', repo), 'utf8');
+    assert.ok(licence.startsWith('MIT License') && licence.includes(`Copyright (c) 2026 ${COPYRIGHT_HOLDER}`), 'as the foot of the pages says');
 });
 
 test('the address of this computer: found without sending anything, "localhost" without a way there', async (t) => {

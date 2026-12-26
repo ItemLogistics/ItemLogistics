@@ -3,9 +3,10 @@
 // attributes: edit and suspend a user, also with the box of the edit window, the own password with its brake, edit a category and a tag and put items into them, edit a number template,
 // the windows of the locations, the public view's switch, a vendor added, edited and deleted, a webhook endpoint, the tables of three modules, and
 // the forms and links of the modules: saved, refused outside the limits, and all of it on a phone without sideways scrolling;
-// at last what the section of the safety data sheets says while its module is off.
+// then what the section of the safety data sheets says while its module is off; at last the addresses of the project under "App Info" and the
+// line at the foot of every page, in both languages: nothing goes there before a click.
 import { DatabaseSync } from 'node:sqlite';
-import { open, ok, summary, addUsers, signIn, session, PASS, WAIT_MS } from './lib.mjs';
+import { open, ok, summary, addUsers, signIn, session, out, PASS, WAIT_MS } from './lib.mjs';
 
 const port = +process.argv[2];
 const live = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
@@ -253,5 +254,25 @@ for (const [lang, text] of [['en', 'The Safety Data Sheets module is disabled. E
   const line = page.locator('.alert', { has: page.locator('a[href="/Settings?tab=modules"]') });
   ok((await line.innerText()).replace(/\s+/g, ' ').trim() === text && await page.locator('#sds-tbody').count() === 0, `the sheets while their module is off (${lang})`, await line.innerText());
 }
+// The addresses of the project. A pretended internet answers here, so that a request that goes out is seen
+const context = page.context(), outside = [];
+await context.route(url => url.hostname !== 'localhost', route => { outside.push(route.request().url()); return route.fulfill({ contentType: 'text/html', body: '<title>outside</title>' }); });
+const G = 'https://github.com/ItemLogistics/ItemLogistics', links = [G, `${G}/releases`, `${G}/issues/new/choose`, 'https://forgejo.skyfar.de/SkyfaR/ItemLogistics', `${G}/blob/master/LICENSE`, `${G}/blob/master/NOTICES.md`];
+for (const [lang, title, names, hint] of [
+  ['en', 'Project', ['Project page', 'Releases', 'Report a problem or ask', 'Source code', 'Licence (MIT)', 'Third-party software'], 'The app loads nothing from there and works without them.'],
+  ['de', 'Projekt', ['Projektseite', 'Versionen', 'Problem melden oder fragen', 'Quellcode', 'Lizenz (MIT)', 'Software anderer Hersteller'], 'Die App lädt nichts von dort und läuft auch ohne sie.']]) {
+  await page.goto(`/language/${lang}?returnUrl=${encodeURIComponent('/Settings?tab=info')}`); await page.waitForLoadState('networkidle');
+  const part = page.locator('.il-set-sheet', { has: page.getByRole('heading', { name: title, exact: true }) });
+  ok((await part.locator('dt').allInnerTexts()).join() === names.join() && (await part.innerText()).includes(hint), `App Info: the project (${lang})`, await part.innerText());
+  const got = await part.locator('dd a').evaluateAll(all => all.map(a => [a.href, `https://${a.innerText}`, a.target, a.rel].join(' ')));
+  ok(got.join() === links.map(l => `${l} ${l} _blank noopener`).join(), `its addresses, written out (${lang})`, got.join());
+  ok(!outside.length, `nothing is asked there (${lang})`, outside.join());
+  const [tab] = await Promise.all([context.waitForEvent('page', { timeout: WAIT_MS }), part.locator('dd a').first().click()]);
+  await tab.waitForURL(G, { timeout: WAIT_MS });
+  ok(outside.join() === G && page.url().endsWith('/Settings?tab=info'), `a click opens it in a new tab (${lang})`, outside.join()); await tab.close(); outside.length = 0;
+  ok(await page.locator('#content-wrapper > footer').innerText() === `© ${new Date().getFullYear()} LevelXStudios`, `the foot of the page (${lang})`, await page.locator('#content-wrapper > footer').innerText());
+  await page.screenshot({ path: `${out(port)}info-${lang}.png`, fullPage: true });
+}
+await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: `${out(port)}info-phone.png`, fullPage: true });
 ok(!errors.length, 'no script error', errors.join(' | '));
 await browser.close(); summary();

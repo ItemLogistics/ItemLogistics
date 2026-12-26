@@ -1,8 +1,8 @@
 # Container tests of the Linux server
 
 The scripts in `tests/linux-update/` install, update, roll back and resume ItemLogistics in a real systemd, one
-container per scenario, on Debian 13, Debian 12 and Ubuntu 24.04 (the plan's section 8.2 in
-[offline-updates.md](offline-updates.md)). They cover what the script tests with stand-ins cannot: the unit's sandbox,
+container per scenario, on Debian 13, Debian 12, Ubuntu 24.04 and Ubuntu 26.04 (the plan's section 8.2 in
+[offline-updates.md](offline-updates.md); no run on Ubuntu 26.04 yet). They cover what the script tests with stand-ins cannot: the unit's sandbox,
 the air-gap drop-in, `Requires=` on the resume unit, the crash loop of a broken release, a killed updater and a power
 cut, the local CA with `openssl`, and HTTPS on port 443 as the service user.
 
@@ -16,7 +16,7 @@ From the repository's top folder, with what `package-linux.sh` needs (the npm re
 `server/`, the pinned Node in its cache), and a Node 24 or newer in `PATH`:
 
 ```bash
-sh tests/linux-update/run.sh all                          # every scenario on the three distributions
+sh tests/linux-update/run.sh all                          # every scenario on the four distributions
 sh tests/linux-update/run.sh debian12 apply kill          # some scenarios on one
 PKGS=/tmp/il-pkgs sh tests/linux-update/run.sh all        # with packages built before (below)
 N1=1 sh tests/linux-update/packages.sh /tmp/il-pkgs       # build them once; delete the folder afterwards
@@ -39,8 +39,8 @@ only a new or empty folder or one it made before (with `versions.env`).
 
 ## What they build and run
 
-- **Images** (`tests/linux-update/Dockerfile`), one per distribution: `il-ctest-debian13`, `il-ctest-debian12` and
-  `il-ctest-ubuntu2404`, with the packages of [install.md](install.md#requirements), systemd, and `openssl`, `sqlite3` and
+- **Images** (`tests/linux-update/Dockerfile`), one per distribution: `il-ctest-debian13`, `il-ctest-debian12`,
+  `il-ctest-ubuntu2404` and `il-ctest-ubuntu2604`, with the packages of [install.md](install.md#requirements), systemd, and `openssl`, `sqlite3` and
   `procps` to check with. No ICU: `install` and `service` look whether the server has loaded a library of the system for ICU or
   OpenSSL (Node has its own). Built once, with network, when a scenario needs one; `REBUILD=1` builds them again. Images from
   before #392 still hold ICU.
@@ -82,6 +82,7 @@ only a new or empty folder or one it made before (with `versions.env`).
 | `resume-fails` | a `state.json` that is not valid: the app does not start (`Dependency failed`), `Restart=always` does not bring it back, `install.sh` refuses; after removing it the app starts |
 | `ca` | `itemlogistics-cert init`, `issue`, `status`, `export-ca`; `openssl verify -x509_strict -purpose sslserver`, the SAN, the `.pfx` without a password and without `-legacy`, the fingerprint file; a second `init` and a name outside the constraints refused |
 | `https` | the issued `https.pfx` put in by hand (manual mode, port 443, no password, as `https-local-ca.md` says); `curl --cacert` by name and by address, refused without the CA; the app's own process listens on 443 and 80 as `itemlogistics` with only `CAP_NET_BIND_SERVICE`; the served certificate is the issued one; HTTPS still answers after `apply` of v2. Then the renewal of a certificate that is due (`IL_TEST_NOW`): with HTTPS off in the settings, and on Let's Encrypt, the app is not restarted, no certificate is made and the settings stay, and `status.json` calls the certificate not in use; a program that leaves a process behind in the unit in which the settings are read: the process is gone when `systemd-run` returns, also one that ignores SIGTERM (then the renewal counts as failed, until `use`), and the program had the service user, no capability, no environment, no network, a read-only system and no debugger that a signal opens; with HTTPS on, `itemlogistics-cert-renew.service` renews a certificate for 30 days. Before it the approved names: a name issued at the terminal stands in `status.json` at once, which the service user can read, unlike `ca/names.json`; one that was taken out is gone from both and comes back with `use <serial>`. Then the certificate for the devices (#103): none while the data folder has no `ca.crt`; after `use`, `http://<server>/ca.crt` on port 80 is the local CA, with `/ca.pem` curl trusts the app, and any other address there leads to HTTPS; the same at a second address, where port 5050 is blocked; 404 after `import` of a company's certificate, its root after `import --ca`, and the local CA again after `use` |
+| `internet-question` | a first install at a terminal: the end of input changes nothing; `n` and the LAN make the air-gap drop-in, which another run keeps without a question; Enter lets the app reach an address outside the LAN, and another run keeps that too |
 | `https-question` | a first install at a terminal (`script`) with a "y" to the question of `install.sh`: HTTPS answers with the local CA, `status.json` has the served certificate, its names are approved, the timer of the renewal is on |
 | `install-refuses` | without an installed release: a backup set, a `status.json` and a `failed-versions.json` of a version from before 1.0 are refused, each with every file, time and owner as before; by the steps of [Installing anew](install.md#installing-anew) `install.sh --https-local` installs with an empty database and a certificate of the authority that stayed; a database of another program, a damaged one and a file that is none are refused in the same way, with no copy left; a good one is taken with its row. The package lies below `/root` |
 | `sessions-carry` | the sign-ins kept in the database over a data rollback (#65 step 5b): rows put into `Sessions` on v1, then on v2 one signed out, one account's stamp changed and a sign-in made; `rollback --yes` with data: the signed-out one stays ended, the one of the changed account is ended, the one made on v2 and the one of before are live; the carry file is used and gone after the start, nothing left in the update state or the backup sets |

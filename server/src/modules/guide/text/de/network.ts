@@ -152,10 +152,10 @@ ${g.table(['Funktion', 'Verbindung mit', 'Schalter unter'], [
 ${g.note(html`Auf einem Server ohne Internet ${g.w('Online Product Lookup')} ausschalten und ${g.w('Safety Data Sheets')} ausgeschaltet lassen. Sonst dauert jedes Nachschlagen bis zu 10 Sekunden, bevor es aufgibt.`)}
 
 ${g.part(null, 'Wenn die App nur bestimmte Netze erreichen darf')}
-<p>Das Installationsprogramm fragt nach den Netzen der Computer und Handys. Die App erreicht dann nur diesen Server und diese Netze und ist nur von dort erreichbar. Alles im Internet ist für sie gesperrt, auch <code>ntfy.sh</code>, das Nachschlagen und Let's Encrypt.</p>
-<p>Sollen Geräte aus einem neuen Netz die App verwenden, diesen Befehl auf dem Server ausführen. Alle Netze nennen, auch die bisherigen:</p>
+<p>Das Installationsprogramm fragt, ob die App das Internet erreichen darf. Falls nicht, fragt es nach den Netzen der Computer und Handys. Die App erreicht dann nur diesen Server und diese Netze und ist nur von dort erreichbar. Alles im Internet ist für sie gesperrt, auch <code>ntfy.sh</code>, das Nachschlagen und Let's Encrypt.</p>
+<p>Sollen Geräte aus einem neuen Netz die App verwenden, diesen Befehl auf dem Server ausführen. Alle Netze nennen, auch die bisherigen. Ein VPN und ein Reverse Proxy in einem Container haben eigene Netze:</p>
 ${g.code('sudo sh /opt/itemlogistics/current/system/install.sh --lan "192.168.10.0/24 10.20.0.0/16"')}
-<p>Braucht die App das Internet, die Einschränkung aufheben:</p>
+<p>Braucht die App das Internet, die Einschränkung aufheben. Dann kann jedes Gerät, das den Server erreicht, die App öffnen, falls keine Firewall das verhindert:</p>
 ${g.code('sudo sh /opt/itemlogistics/current/system/install.sh --no-airgap')}
 <p>Beide Befehle starten die App neu. Dabei ist sie kurz nicht erreichbar.</p>`,
     },

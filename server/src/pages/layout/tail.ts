@@ -1,7 +1,7 @@
 // The frame after the page's body (_Layout.cshtml from </main>): the footer, the key bar and the phone bar of a signed-in visitor, then for everybody
 // the toasts, what the scripts read (app-config) and the frame's scripts, then for a signed-in visitor the second token,
 // the windows every page opens and their scripts, up to scanner.js. The page's own Scripts part follows it.
-import { APP_NAME } from '../brand.ts';
+import { COPYRIGHT_HOLDER } from '../brand.ts';
 import { html, jsonData, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
 import { mask } from '../../signin/csrf.ts';
@@ -18,7 +18,7 @@ import { frameFlags, type FrameFlags } from './flags.ts';
 /** From </main> to the end of #app-wrapper of a signed-in visitor's frame. */
 function footer(ctx: PageContext, active: Active | null): Html {
     return html`</main>
-            <footer class="py-2 px-4 text-muted small border-top">${APP_NAME} &copy; ${ctx.shell.year}</footer>
+            <footer class="py-2 px-4 text-muted small border-top">&copy; ${ctx.shell.year} ${COPYRIGHT_HOLDER}</footer>
         </div>${keyBar(ctx, active)}
 ${phoneBar(ctx, active)}
     </div>

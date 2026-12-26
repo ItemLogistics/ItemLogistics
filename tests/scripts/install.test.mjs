@@ -325,7 +325,7 @@ onServer('the change to a package with another unit and the switch back bring th
 onServer('the air-gap ranges are checked against the server\'s own addresses first', (t) => {
     const app = t.pkg(V1);
     const base = snapshot(t.root);
-    refused(t.run(app), /decide on the air-gap drop-in: run it again with --lan .*this server's networks: 192\.168\.10\.0\/24/s);
+    refused(t.run(app), /decide whether the app may reach the internet: run it again with --no-airgap if it may,\n.*--lan .*this server's networks: 192\.168\.10\.0\/24\)/);
     refused(t.run(app, ['--lan', '10.0.0.0/8']),
         /none of this server's addresses \(192\.168\.10\.5\) lies in these ranges.*add this server's own network as well/);
     refused(t.run(app, ['--lan', '192.168.10.5']), /'192\.168\.10\.5\/32' holds only this server's own address, no client/);
@@ -336,7 +336,7 @@ onServer('the air-gap ranges are checked against the server\'s own addresses fir
     writeFileSync(join(t.state, 'ip'), ['1: lo    inet 127.0.0.1/8 scope host lo', '2: eth0    inet 203.0.113.5/32 scope global eth0',
         '3: docker0    inet 172.17.0.1/16 scope global docker0', '4: br-1a2b    inet 172.18.0.1/16 scope global br-1a2b',
         '5: virbr0    inet 192.168.122.1/24 scope global virbr0', '6: veth9@if5    inet6 fd99::1/64 scope global'].join('\n'));
-    refused(t.run(app), /this server's networks: none found\), or with --no-airgap/);
+    refused(t.run(app), /this server's networks: none found\)/);
     refused(t.run(app, ['--lan', '172.17.0.0/16']), /none of this server's addresses \(203\.0\.113\.5\)/);
     writeFileSync(join(t.state, 'ip'), '1: lo    inet 127.0.0.1/8 scope host lo\n');
     refused(t.run(app, ['--lan', '192.168.10.0/24']), /none of this server's addresses \(none\)/);
@@ -347,29 +347,79 @@ onServer('the air-gap ranges are checked against the server\'s own addresses fir
     assert.equal(snapshot(t.root), base);
 });
 
-onServer('on a terminal it asks, and Enter takes the server\'s own networks', (t) => {
+// The answers a person types, one line each, at a terminal; null: no util-linux script here, so nothing gives the run a terminal
+function atTerminal(t) {
     const script = spawnSync('script', ['--version'], { encoding: 'utf8' });
-    if (script.error || script.status !== 0) return; // no util-linux script here: nothing gives the run a terminal
-    const app = t.pkg(V1);
-    const env = Object.entries(t.env).map(([k, v]) => `${k}='${v}'`).join(' ');
-    const result = spawnSync('script', ['-qec', `env ${env} ${SH} '${join(app, 'system/install.sh')}'`, '/dev/null'],
-        { input: '\n', encoding: 'utf8' });
+    if (script.error || script.status !== 0) return null;
+    const app = t.pkg(V1), env = Object.entries(t.env).map(([k, v]) => `${k}='${v}'`).join(' ');
+    return (input) => spawnSync('script', ['-qec', `env ${env} ${SH} '${join(app, 'system/install.sh')}'`, '/dev/null'], { input, encoding: 'utf8' });
+}
+const DROPIN = 'etc/systemd/system/itemlogistics.service.d/airgap.conf', INTERNET = /May the app reach the internet\? \(y\/n\)/, NETWORKS = /Networks of the clients/;
+
+onServer('on a terminal it asks whether the app may reach the internet: after y nothing is blocked, and the choice is kept', (t) => {
+    const run = atTerminal(t);
+    if (run === null) return;
+    for (const answer of ['y', 'YES']) {
+        const result = run(`${answer}\n\n`);
+        assert.equal(result.status, 0, result.stdout);
+        assert.match(result.stdout, INTERNET);
+        assert.match(result.stdout, /look up products, to send mail and messages, and for certificates from Let's Encrypt/);
+        assert.match(result.stdout, /every device that can reach this\s+server can open it, unless a firewall stops that/);
+        assert.doesNotMatch(result.stdout, NETWORKS, 'nothing to ask then');
+        assert.match(result.stdout, /the app may reach the internet \(no air-gap rules\)/);
+        assert.doesNotMatch(readFileSync(t.at(DROPIN), 'utf8'), /^[^#\n]/m, 'comments only');
+        const before = snapshot(t.root), again = run('');
+        assert.equal(again.status, 0, again.stdout);
+        assert.doesNotMatch(again.stdout, INTERNET, 'not asked again');
+        assert.equal(snapshot(t.root), before);
+        rmSync(t.at(DROPIN));
+    }
+});
+
+onServer('without the internet it asks for the networks of the clients, and Enter takes the server\'s own', (t) => {
+    const run = atTerminal(t);
+    if (run === null) return;
+    const result = run('n\n\n');
     assert.equal(result.status, 0, result.stdout);
+    assert.match(result.stdout, INTERNET);
+    assert.match(result.stdout, /A VPN and a proxy that runs\s+in a container have networks of their own, which must be named too/);
     assert.match(result.stdout, /This server's networks: 192\.168\.10\.0\/24/);
-    assert.match(readFileSync(t.at('etc/systemd/system/itemlogistics.service.d/airgap.conf'), 'utf8'),
-        /^IPAddressAllow=localhost 192\.168\.10\.0\/24$/m);
+    const dropin = readFileSync(t.at(DROPIN), 'utf8');
+    assert.match(dropin, /^IPAddressDeny=any$/m);
+    assert.match(dropin, /^IPAddressAllow=localhost 192\.168\.10\.0\/24$/m);
+    const again = run('');
+    assert.equal(again.status, 0, again.stdout);
+    assert.doesNotMatch(again.stdout, INTERNET);
+    assert.equal(readFileSync(t.at(DROPIN), 'utf8'), dropin, 'the choice is kept');
 
-    // The end of input (Ctrl-D) is no answer: it stops instead of choosing "none".
-    rmSync(t.at('etc/systemd/system/itemlogistics.service.d/airgap.conf'));
-    const eof = spawnSync('script', ['-qec', `env ${env} ${SH} '${join(app, 'system/install.sh')}'`, '/dev/null'],
-        { input: '', encoding: 'utf8' });
-    assert.match(eof.stdout, /no answer for the air-gap drop-in \(end of input\)/);
-    assert.equal(existsSync(t.at('etc/systemd/system/itemlogistics.service.d/airgap.conf')), false);
+    // An answer that is none and a range that is none are asked again
+    rmSync(t.at(DROPIN));
+    const typed = run('\nNo\n10.0.0.0/8\n192.168.10.0/24 172.18.0.0/16\n');
+    assert.equal(typed.status, 0, typed.stdout);
+    assert.match(typed.stdout, /Please answer y or n\.[^]*none of this server's addresses/);
+    assert.match(readFileSync(t.at(DROPIN), 'utf8'), /^IPAddressAllow=localhost 192\.168\.10\.0\/24 172\.18\.0\.0\/16$/m);
+});
 
+onServer('without a usable answer on a terminal nothing is changed', (t) => {
+    const run = atTerminal(t);
+    if (run === null) return;
+    const base = snapshot(t.root);
+    const stops = (input, pattern) => {
+        const result = run(input);
+        assert.notEqual(result.status, 0, result.stdout);
+        assert.match(result.stdout, pattern);
+        assert.match(result.stdout, /nothing was changed/);
+        assert.equal(snapshot(t.root), base);
+    };
+    // The end of input (Ctrl-D) is no answer, and Enter alone is none either: it would open the app to every network, or close it to some.
+    stops('', /no answer whether the app may reach the internet \(end of input\)/);
+    stops('n\n', /no answer for the networks of the clients \(end of input\)/);
+    stops('\n\n\n', /Please answer y or n\.[^]*no usable answer whether the app may reach the internet/);
+    stops('maybe\n1\nnone\n', /no usable answer whether the app may reach the internet/);
+    stops('n\nnone\n10.0.0.0/8\n0.0.0.0/0\n', /'none' is not an address or a range[^]*no usable network ranges/);
     // A server with only a /32 address offers nothing, so Enter is no answer either.
     writeFileSync(join(t.state, 'ip'), '2: eth0    inet 203.0.113.5/32 scope global eth0\n');
-    const none = spawnSync('script', ['-qec', `env ${env} ${SH} '${join(app, 'system/install.sh')}'`, '/dev/null'],
-        { input: '\n\n\n', encoding: 'utf8' });
-    assert.match(none.stdout, /This server's networks: none found, type the networks of the clients/);
-    assert.match(none.stdout, /no network range given[^]*no usable network ranges/);
+    stops('n\n\n\n\n', /This server's networks: none found, type the networks of the clients[^]*no network range given[^]*no usable network ranges/);
+    writeFileSync(join(t.state, 'ip'), '3: docker0    inet 172.17.0.1/16 scope global docker0\n');
+    stops('n\n', /ip -o addr shows no address of this server outside container bridges/);
 });

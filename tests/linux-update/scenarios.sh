@@ -434,6 +434,7 @@ case ${1:-} in
   ca) s_ca ;;
   https) s_https ;;
   https-question) s_https_question ;;
+  internet-question) s_internet_question ;;
   shut-5050) shut_5050; exit ;;
   install-refuses) s_install_refuses ;;
   sessions-carry) s_sessions_carry ;;

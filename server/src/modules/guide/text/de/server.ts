@@ -32,7 +32,8 @@ sudo sh itemlogistics-<version>/app/system/install.sh`)}`,
 ])}
 <p>Das Installationsprogramm fragt auf Englisch:</p>
 <ul>
-    <li><strong>Networks of the clients:</strong> die Netze der Computer und Handys, die die App verwenden. <kbd>Enter</kbd> übernimmt die Netze des Servers. Andere Netze so eingeben, mit einem Leerzeichen dazwischen: <code>192.168.10.0/24 10.20.0.0/16</code>. Die App erreicht dann nichts anderes, auch nicht das Internet. Die Antwort <code>none</code> setzt keine Grenze. Wie sich das später ändern lässt, steht unter ${g.see('internet')}.</li>
+    <li><strong>May the app reach the internet?</strong> (Darf die App das Internet erreichen?) Mit <code>y</code> ist nichts gesperrt, und jedes Gerät, das den Server erreicht, kann die App öffnen. Eine Firewall kann das einschränken. Mit <code>n</code> erreicht die App nur den Server und die Netze der nächsten Frage, und nur Geräte in diesen Netzen können sie öffnen.</li>
+    <li><strong>Networks of the clients</strong> (nur nach <code>n</code>): die Netze der Computer und Handys, die die App verwenden. <kbd>Enter</kbd> übernimmt die Netze des Servers. Andere Netze so eingeben, mit einem Leerzeichen dazwischen: <code>192.168.10.0/24 10.20.0.0/16</code>. Ein VPN und ein Reverse Proxy in einem Container haben eigene Netze, die auch zu nennen sind. Wie sich das später ändern lässt, steht unter ${g.see('internet')}.</li>
     <li><strong>Set up HTTPS with a local CA now?</strong> Mit <code>y</code> stellt sich der Server selbst ein Zertifikat aus. Handys brauchen HTTPS für die Kamera, siehe ${g.see('custom-https')}. Das geht auch später.</li>
 </ul>
 <p>Fehlt etwas, nennt es das Installationsprogramm und ändert nichts.</p>

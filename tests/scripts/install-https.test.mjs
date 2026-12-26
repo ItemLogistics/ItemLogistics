@@ -61,7 +61,7 @@ onServer('on a terminal a first install asks for HTTPS; Enter or the end of inpu
     const env = Object.entries(t.env).map(([k, v]) => `${k}='${v}'`).join(' ');
     const run = (app, input, args = '') => spawnSync('script', ['-qec', `env ${env} ${SH} '${join(app, 'system/install.sh')}' ${args}`, '/dev/null'],
         { input, encoding: 'utf8' });
-    const no = run(t.pkg(V1), '\n\n');
+    const no = run(t.pkg(V1), 'y\n\n'); // the question on the internet comes first
     assert.equal(no.status, 0, no.stdout);
     assert.match(no.stdout, /Set up HTTPS with a local CA now\? \[y\/N\]/);
     assert.doesNotMatch(t.calls(), /update\.mjs/);
