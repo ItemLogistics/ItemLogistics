@@ -158,7 +158,9 @@ for (let i = 0, gap = Infinity; i < 5 && gap > 500; i++) {
   await sendKeys(page, [['Enter', Date.now()]]); await settled(page); gap = await page.evaluate(() => window.__enters.length === 2 ? window.__enters[1] - window.__enters[0] : -1); did = [posts.join(), await heard()];
   if (gap <= 500) ok(gap > 0 && did.join() === 'kit/checkout,Kit checked out.', 'Enter pressed twice for a kit books once, and the success stays', [did, gap]);
 }
-// Its count: an Enter right after a number is held back, which the count itself says
+// Its count: an Enter right after a number is held back, which the count itself says. After more tries than two the window shows the
+// newest rows only
+{ const all = page.locator('#actions-kit').getByRole('button', { name: 'Show all' }); if (await all.isVisible()) await all.click(); }
 await page.locator('#actions-kit .il-out', { hasText: 'Enter 0' }).getByRole('button', { name: 'Check In' }).click(); await page.locator('#kit-recon-modal.show').waitFor();
 { const start = Date.now(); posts.length = 0; await heard(); await page.focus('.kit-recon-input'); await sendKeys(page, [['0', start]]); await page.focus('#kit-recon-confirm'); await sendKeys(page, [['Enter', start + 250]]);
   ok(await text(page, '#kit-recon-alert') === 'Press Enter again.' && await heard() === '' && !posts.length, 'an Enter held back in the count says so there', await text(page, '#kit-recon-alert'));
