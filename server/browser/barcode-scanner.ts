@@ -67,9 +67,10 @@
         };
     };
 
-    // Looked for once, when something is to be read for the first time
+    // Looked for once, when something is to be read for the first time; again after the library could not be loaded
     let found: Promise<BarcodeReader> | undefined;
-    const reader = (): Promise<BarcodeReader> => found ??= browserReader().catch(() => null).then(own => own ?? zbarReader());
+    const reader = (): Promise<BarcodeReader> => found ??= browserReader().catch(() => null).then(own => own ?? zbarReader())
+        .catch(error => { found = undefined; throw error; });
 
     // The labels seen by a camera that stays on. seen(texts, now): the codes read in one picture; returns those that
     // count now: read SAME_READS times since they came into the picture, and not counted since. A code not seen for

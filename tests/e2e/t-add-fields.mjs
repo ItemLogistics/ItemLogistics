@@ -3,10 +3,10 @@
 // on, off by its button and by "Cancel", a code read, a camera that is refused, and a photo where the page has no live picture.
 // The camera is Chromium's fake one, and the browser's reader of codes is replaced: it reads what __codes holds.
 import { DatabaseSync } from 'node:sqlite';
-import { dbFile, launch, ok, open, summary, until, watchCalls } from './lib.mjs';
+import { dbFile, launch, ok, open, summary, toasts, until, watchCalls, watchToasts } from './lib.mjs';
 const port = +process.argv[2], first = await open(port), storageState = await first.context.storageState(); await first.browser.close();
 const browser = await launch('chromium', { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
-const context = await browser.newContext({ baseURL: `http://localhost:${port}`, storageState, locale: 'en-US' }); await watchCalls(context);
+const context = await browser.newContext({ baseURL: `http://localhost:${port}`, storageState, locale: 'en-US' }); await watchCalls(context); await watchToasts(context);
 await context.addInitScript(() => {
   window.__codes = [];
   window.BarcodeDetector = class { static async getSupportedFormats() { return ['ean_13', 'code_128']; }
@@ -103,8 +103,10 @@ same([await page.inputValue('#add-sku'), await page.evaluate(() => __typed)], ['
 await on(); await page.evaluate(() => { __codes = ['CAM-1']; }); await until(async () => !await area.isVisible());
 same([await look(), await page.inputValue('#add-sku'), await page.evaluate(() => [__typed, document.activeElement.id])], [OFF, 'CAM-1', [1, 'add-sku']], 'a code read is in the field as if typed, with the cursor, and the camera is off');
 await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError'); }; });
-await start.click(); await until(async () => (await hint.textContent()).includes('Camera unavailable'));
-same([await look(), await hint.textContent(), await page.inputValue('#add-sku')], [OFF, 'Camera unavailable: Permission denied', 'CAM-1'], 'a camera that is refused: off, with the reason, the field stays');
+// The place under the camera is closed again by then, so the reason is a message in the corner
+const said = async () => { let all = []; await until(async () => (all = [...all, ...await toasts(page)]).length > 0); return all; };
+await toasts(page); await start.click();
+same([await said(), await look(), await page.inputValue('#add-sku')], [['Camera unavailable: Permission denied'], OFF, 'CAM-1'], 'a camera that is refused: off, with the reason, the field stays');
 
 // Over HTTP there is no live picture: the button asks for a photo
 await page.evaluate(() => { Object.defineProperty(window, 'isSecureContext', { value: false }); });
@@ -115,8 +117,9 @@ const photo = async codes => {
   const during = [await area.isVisible(), await hint.innerText(), await start.isDisabled()]; await page.evaluate(() => __go()); await until(() => start.isEnabled()); return during;
 };
 same(await photo(['PIC-1', 'PIC-2']), [true, 'Reading barcode…', true], 'a photo is read, and the button waits for it');
-same([await area.isVisible(), await hint.textContent(), await page.inputValue('#add-sku'), await page.evaluate(() => [__typed, document.activeElement.id])], [false, '', 'PIC-1', [2, 'add-sku']], 'its first code is in the field');
-await photo([]); same([await area.isVisible(), await hint.textContent(), await page.inputValue('#add-sku')], [false, 'Could not read barcode — try again in better light.', 'PIC-1'], 'a photo without a code: the reason, the field stays');
+same([await area.isVisible(), await toasts(page), await page.inputValue('#add-sku'), await page.evaluate(() => [__typed, document.activeElement.id])], [false, [], 'PIC-1', [2, 'add-sku']], 'its first code is in the field');
+await photo([]); same([await said(), await area.isVisible(), await page.inputValue('#add-sku')], [['Could not read barcode — try again in better light.'], false, 'PIC-1'], 'a photo without a code: the reason, the field stays');
+ok((await hint.textContent()).includes('Point the camera at the barcode'), 'and the camera would say again what to do');
 same([await photo(['PIC-3']).then(d => d[2]), await page.inputValue('#add-sku')], [true, 'PIC-3'], 'the same photo can be taken again');
 ok(!errors.length, 'no script errors', errors.join(' | '));
 await browser.close(); summary();
