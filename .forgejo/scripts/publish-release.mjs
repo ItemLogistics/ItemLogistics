@@ -4,8 +4,8 @@
 //     node .forgejo/scripts/publish-release.mjs <tag> <file>...
 //
 // Makes a draft release for <tag>, or takes the draft a former run left and replaces its files of the same name. A
-// release that is no longer a draft is never changed: the run fails. The draft stays unpublished until the maintainer
-// has checked it and added the signature (docs/offline-updates.md, section 3.4).
+// release that is no longer a draft is never changed: the run fails. The maintainer checks and signs the draft, and
+// tools/publish-release.mjs gives it its text and publishes it (docs/update-signing.md, section 4).
 import { openAsBlob, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -34,9 +34,7 @@ export async function publishDraft({ api, token, tag, files, log = () => {} }) {
         const version = tag.replace(/^v/, '');
         release = await call('POST', '/releases', {
             tag_name: tag, name: `ItemLogistics ${version}`, draft: true, prerelease: false,
-            body: `Linux server package ${version} (x86-64), built by the release workflow from ${tag}.\n\n`
-                + 'Draft: the manifest is not signed yet. Sign it offline (docs/offline-updates.md, section 3.4), '
-                + 'attach the .sig.json, then publish.',
+            body: `Linux server package ${version} (x86-64), built by the release workflow from ${tag}.`,
         });
         log(`made the draft release ${release.id} for ${tag}`);
     } else {

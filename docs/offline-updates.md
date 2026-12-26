@@ -124,9 +124,10 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
   (`.forgejo/scripts/publish-release.mjs`). A published release is never changed; a draft from a failed run is reused.
 - `tools/sign-update.mjs` (built in P2), on the maintainer's machine with the key offline and passphrase-encrypted,
   signs the asset files copied from the draft after its checks (tag, commit, version, `minFromVersion`, sha256 and
-  size, a ledger of signed versions, the keys the releases trust); the `.sig.json` is attached to the draft before it
-  is published. Two trusted key slots per build (`current` + `next`, `server/src/update/trusted-keys.ts`) for
+  size, a ledger of signed versions, the keys the releases trust). Two trusted key slots per build (`current` + `next`, `server/src/update/trusted-keys.ts`) for
   rotation; test keys only in test builds. Checks, ledger, backup, `release.yml`'s key check: `docs/update-signing.md`.
+- `tools/compare-packages.mjs` before the signing and `tools/publish-release.mjs` after it: a second build of the same commit
+  must have the same contents, and one command publishes on Forgejo, then on GitHub (`docs/update-signing.md`, section 4).
 
 ## 4. Applying an update: two entry points, one root updater
 

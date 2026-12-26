@@ -11,7 +11,8 @@ import { freePort, newKey } from './helpers.ts';
 import {
     addEndpoint, harness, MINUTE, notify, notifyDb, NOW, receiver, rows, SECOND, setting, sql, type LogLine,
 } from './notify-helpers.ts';
-import { addressCertificate, smtpOn, smtpServer, trust } from './smtp-helpers.ts';
+import { smtpOn, smtpServer, trust } from './smtp-helpers.ts';
+import { addressCertificate } from './tls-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 const SECRETS = {

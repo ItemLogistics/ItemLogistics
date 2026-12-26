@@ -239,8 +239,20 @@ The file `COPYING` of ZBar 0.23.90 says, here without the mail addresses:
 > The Reed-Solomon decoder is derived from an implementation (C) 1991-1995 Henry Minsky, and is licensed under the LGPL with
 > permission.
 
-The source code is in `zbar-wasm-0.11.0-source.tar.gz`, which lies beside the package on the page of each release. It holds the two
-sources that `zbar.wasm` and `index.js` were built from:
+ZBar does not bring the text of that BSD-style license. The code comes from libogg, as `zbar/qrcode/qrdec.c` says, and libogg has the
+[BSD-3-Clause licence](#bsd-3-clause-licence).
+
+The compiler added parts of its own libraries to both files:
+
+| Parts | Copyright | Licence |
+| --- | --- | --- |
+| Emscripten 3.1.44 | (c) 2010-2014 Emscripten authors; parts from Node.js: Joyent, Inc. and other Node contributors | [MIT](#mit-licence) |
+| musl, the C library in Emscripten | (c) 2005-2020 Rich Felker, et al.; mathematical functions: (c) 1993, 2004 Sun Microsystems, (c) 2003-2011 David Schultz, (c) 2003-2009 Steven G. Kargl, (c) 2003-2009 Bruce D. Evans, (c) 2008 Stephen L. Moshier, (c) 2017-2018 Arm Limited | [MIT](#mit-licence) |
+| compiler-rt of LLVM, in Emscripten | (c) 2009-2019 the contributors listed in its CREDITS.TXT | Apache License 2.0 with LLVM Exceptions |
+
+The source code is in `zbar-wasm-0.11.0-source.tar.gz` (SHA-256
+`d3181aa234eab28ad338ac6f05bcb80879dcbd78a2d99dada3b95a599e0c39db`), which lies beside the package on the page of each release. It holds
+the two sources that `zbar.wasm` and `index.js` were built from:
 
 - zbar-wasm 0.11.0, commit c04ab59682681e27a24b36b36084806437a5d224 of https://github.com/undecaf/zbar-wasm.
 - ZBar 0.23.90, `zbar-0.23.90.tar.gz` from https://linuxtv.org/downloads/zbar/zbar-0.23.90.tar.gz, which the `Makefile` of

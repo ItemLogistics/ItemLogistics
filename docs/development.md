@@ -24,7 +24,7 @@ tests/shared-db/     many bookings at the same time on one database
 tests/linux-update/  installing and updating in containers, by hand (linux-tests.md)
 tests/bench/         measurements against another build, by hand
 linux/system/        system/ of the package: installer, units, admin and backup scripts
-tools/               the offline signing tool for releases
+tools/               the tools of a release: tag, compare, sign, publish
 .forgejo/            CI workflows, build scripts and the files of the test server
 docs/                these documents, the mark as a file, and the pictures of the README (written by a command, see below)
 ```
@@ -193,4 +193,6 @@ shared database". A pull request is merged only when CI and both e2e jobs are gr
 server; CI deletes all its packages but the newest 10 and those under two days old (`.forgejo/scripts/prune-packages.mjs`).
 
 **Releases.** A signed tag starts `release.yml`, which tests, builds the package and attaches it to a draft release. The
-maintainer signs it offline and publishes it ([update-signing.md](update-signing.md)).
+maintainer builds the same commit again, compares both packages, signs offline and publishes on Forgejo and GitHub with one command
+for each ([update-signing.md](update-signing.md#4-sign-and-publish-a-release)). The text of a release is `docs/releases/<version>.md`; the
+two `.txt` files beside it are the short notes that the app shows before an update.

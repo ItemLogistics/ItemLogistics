@@ -46,6 +46,15 @@ test('release.yml runs on a pushed release tag only, never for a branch, a pull 
     assert.doesNotMatch(read('.forgejo/workflows/ci.yml'), /check-trusted-keys/);
 });
 
+test('release.yml fixes its image and its action by their hashes, the image that of the pinned Node', () => {
+    const node = read('.forgejo/scripts/fetch-node.sh').match(/^NODE_VERSION=(\S+)$/m)[1];
+    assert.deepEqual([...workflow.matchAll(/^\s+image: (\S+?)@sha256:[0-9a-f]{64}$/gm)].map((m) => m[1]), [`node:${node}-trixie`]);
+    assert.equal(workflow.match(/^\s+image: /gm).length, 1);
+    const actions = workflow.match(/^\s+- uses: .*$|^\s+uses: .*$/gm);
+    assert.ok(actions.length >= 1);
+    for (const line of actions) assert.match(line, /@[0-9a-f]{40} # v\d+\.\d+\.\d+$/, line);
+});
+
 test('the server tests of a release find the same small disk as those of ci.yml', () => {
     const disk = (text) => text.match(/^\s+options: .*(--tmpfs \/small-disk:size=\d+m)/m)?.[1];
     assert.ok(disk(read('.forgejo/workflows/ci.yml')), 'ci.yml has the disk');
@@ -155,7 +164,7 @@ test('publish-release.mjs makes a draft release and attaches the files', async (
         assert.equal(made.prerelease, false);
         assert.equal(made.tag_name, 'v1.10.0');
         assert.equal(made.name, 'ItemLogistics 1.10.0');
-        assert.match(made.body, /not signed yet/);
+        assert.equal(made.body, 'Linux server package 1.10.0 (x86-64), built by the release workflow from v1.10.0.');
         assert.deepEqual(made.assets.map((a) => a.name), ['p.tar.gz', 'p.tar.gz.sha256', 'p.tar.gz.manifest.json']);
         assert.deepEqual(releases.find((r) => r.id === 3).assets, [], 'another release was touched');
         assert.ok(calls.includes('POST /api/v1/repos/o/r/releases/7/assets?name=p.tar.gz.sha256'), calls.join('\n'));

@@ -9,7 +9,8 @@ import { mailFingerprint, mailOutcome, mailReady, sendMail, type MailResult } fr
 import { maskedText, smtpFailure, type SmtpOptions as SendOptions, type Stage } from '../src/notify/adapters/mail/smtp.ts';
 import type { MailSettings } from '../src/notify/settings.ts';
 import { PATIENT_MS, reachedBefore } from './helpers.ts';
-import { addressCertificate, certificate, lookupOf, noteTimers, smtpServer, smtpSettings, trust, type Reaction, type SmtpOptions, type Step } from './smtp-helpers.ts';
+import { certificate, lookupOf, noteTimers, smtpServer, smtpSettings, trust, type Reaction, type SmtpOptions, type Step } from './smtp-helpers.ts';
+import { addressCertificate } from './tls-helpers.ts';
 
 const MESSAGE = { to: 'anna@example.test', subject: 'S', html: '<p>H</p>', text: 'H' };
 const KEY = 'a'.repeat(32);

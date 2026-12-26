@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { textProblems } from '../../tools/publish-release.mjs';
 
 const at = (name) => new URL(`../../${name}`, import.meta.url);
 const read = (name) => readFileSync(at(name), 'utf8');
@@ -36,6 +37,25 @@ test('every link has its full address and leads to a page or a file that is ther
     for (const name of FILES) assert.deepEqual(wrongLinks(read(name)), [], name);
     for (const link of ['[a](docs/install.md)', '[a](#here)', `${GITHUB}/blob/master/none.md`, `${GITHUB}/issues/new?template=none.md`,
         `${FORGEJO}/src/branch/master/README.md#none`, 'https://example.com/x', 'http://forgejo.skyfar.de/SkyfaR/ItemLogistics']) assert.equal(wrongLinks(link).length, 1, link);
+});
+
+test('the texts of each release: for both sites, in both languages, with short notes for the app', () => {
+    const versions = readdirSync(at('docs/releases')).filter((name) => name.endsWith('.md')).map((name) => name.slice(0, -3));
+    assert.ok(versions.includes('1.0.0'));
+    for (const version of versions) {
+        const page = read(`docs/releases/${version}.md`);
+        assert.deepEqual(textProblems(page), [], version);
+        const own = page.replaceAll(`/blob/v${version}/`, '/blob/master/');
+        // The credit has the link of the README
+        assert.deepEqual(wrongLinks(own).filter((to) => !read('README.md').includes(`](${to})`)), [], version);
+        assert.equal([...page.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading).join(), 'Deutsch', `${version}: English first, then German`);
+        const [english, german] = page.split('\n## Deutsch\n');
+        const shape = (text) => text.split('\n').filter((line) => /^(### |- )/.test(line)).map((line) => line.slice(0, 2)).join();
+        assert.equal(shape(german), shape(english), `${version}: both languages say the same`);
+        const notes = ['en', 'de'].map((lang) => read(`docs/releases/${version}.${lang}.txt`).trimEnd());
+        for (const note of notes) assert.ok(note.length > 0 && note.length <= 1500 && !/[*_`#<>[\]]/.test(note), `${version}: plain text of at most 1500 characters`);
+        for (const text of [german, notes[1]]) assert.doesNotMatch(text, /\b([Dd]u|[Dd]ein\w*|Sie|Ihr\w*)\b/, `${version}: neutral`);
+    }
 });
 
 test('security reports come in only through the private form: it is linked, and there is no mail address', () => {

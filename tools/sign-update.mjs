@@ -360,8 +360,8 @@ async function sign(args, log) {
         fail(`cannot write ${out} (${error.code ?? error.message}); the ledger line for ${version} was removed again`);
     }
     log(`signed ${name} with ${keyFile.keyId}: ${out}`);
-    log(`ledger ${ledgerPath}: ${version} added. Copy it to the backup medium, attach the .sig.json to the draft `
-        + 'release, then publish it.');
+    log(`ledger ${ledgerPath}: ${version} added. Copy it to the backup medium. Attach nothing by hand: `
+        + 'tools/publish-release.mjs completes and publishes the draft (docs/update-signing.md, section 4).');
 }
 
 export async function main(argv, log = (line) => console.log(line)) {
