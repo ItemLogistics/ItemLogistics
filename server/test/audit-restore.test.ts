@@ -11,9 +11,9 @@ import { databaseBytes } from '../src/db/backup.ts';
 import { openDb, withImmediate, type Db } from '../src/db/sqlite.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { saveWho } from '../src/restore/who-file.ts';
-import { actions, check, hashes, lines, on, OTHER_SERVER, recording, said, sound, SWITCH } from './audit-restore-helpers.ts';
+import { actions, check, hashes, lines, NO_HISTORY, on, OTHER_SERVER, recording, said, sound, SWITCH } from './audit-restore-helpers.ts';
 import { fileHash } from './db-helpers.ts';
-import { BEFORE_MIGRATOR, change, damageTable, site, value } from './restore-helpers.ts';
+import { change, damageTable, site, value } from './restore-helpers.ts';
 import { ALEX, rows } from './stock-helpers.ts';
 import { NOW } from './step7-helpers.ts';
 
@@ -105,7 +105,7 @@ test('a kept time: the last entry of the backup is gone from the data in use, or
 });
 
 test('a backup without a history: of this server it gets all of it, of another one a new history begins', async (t) => {
-    for (const older of [BEFORE_MIGRATOR, `DELETE FROM AppSettings WHERE Key = '${SWITCH}'`]) {
+    for (const older of [NO_HISTORY, `DELETE FROM AppSettings WHERE Key = '${SWITCH}'`]) {
         const s = site(t);
         const upload = s.backup(older), foreign = s.backup(`${older}; ${OTHER_SERVER}`.replace(';;', ';'));
         await on(s.live).module();

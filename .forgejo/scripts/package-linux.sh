@@ -19,8 +19,8 @@
 # Both archives are packed reproducibly: sorted pax entries, owner 0, every time set to the commit time, gzip without
 # a name or time.
 # Before packing, the server is started once against an empty data folder: setup, a sign-in and /Inventory with its cookie
-# must work there, and the user guide with that cookie. Then once against the oldest tables (its
-# migrate brings them up to date, #65 step 4); then https-smoke.sh serves a .pfx of the local CA's code over HTTPS
+# must work there, and the user guide with that cookie. Then once against a database that lacks an index (its
+# migrate makes a copy and repairs it); then https-smoke.sh serves a .pfx of the local CA's code over HTTPS
 # (ports: SMOKE_PORT, the next one and the one after). It is started with the command of its unit, twice on the same data, with
 # NODE_* variables around it that must have no effect, as one process without a child; and the page of the Public API
 # answers while the module is on.
@@ -220,18 +220,18 @@ stop
 echo "[package] smoke start: one Node by the unit's command, /health?node=1 is Healthy, setup, sign-in, /Inventory, the user guide, the reports and /api/docs work" >&2
 check_db "$tmp/data/inventory.db" || { cat "$tmp/check.log" >&2; fail "the new database is not up to date after the start"; }
 
-# Node's migrate brings the oldest tables of the history (server/test/fixtures/db) up to date at the start (#65 step 4)
+# A database that lacks something of this release is repaired at the start, with a copy of it made first
 mkdir "$tmp/old"
-"$rel/node/node" --input-type=module -e "import { openDb, runScript } from './server/src/db/sqlite.ts';
+"$rel/node/node" --input-type=module -e "import { openDb, run, runScript } from './server/src/db/sqlite.ts';
   import { readFileSync } from 'node:fs'; const db = openDb(process.argv[1]);
-  runScript(db, readFileSync('server/test/fixtures/db/history/9150861.sql', 'utf8')); db.close();" "$tmp/old/inventory.db"
-check_db "$tmp/old/inventory.db" && fail "migrate --check finds nothing to do on the old database"
+  runScript(db, readFileSync('schema/sqlite/current.sql', 'utf8')); run(db, 'DROP INDEX IX_ActivityLogs_Timestamp'); db.close();" "$tmp/old/inventory.db"
+check_db "$tmp/old/inventory.db" && fail "migrate --check finds nothing to do on a database without one index"
 start $((port + 2)) "$tmp/old"
 wait_healthy "http://127.0.0.1:$((port + 2))/health?node=1" "$tmp/out.log"
 stop
-check_db "$tmp/old/inventory.db" || { cat "$tmp/check.log" "$tmp/out.log" >&2; fail "the old database is not up to date after the start"; }
-ls "$tmp/old/backups/"*-migrate-to-*.db >/dev/null || fail "no backup of the old database before migrate"
-echo "[package] smoke start on the oldest tables: migrated, backup made, Healthy" >&2
+check_db "$tmp/old/inventory.db" || { cat "$tmp/check.log" "$tmp/out.log" >&2; fail "the database without one index is not up to date after the start"; }
+ls "$tmp/old/backups/"*-migrate-to-*.db >/dev/null || fail "no backup of the database before migrate"
+echo "[package] smoke start on a database without one index: repaired, backup made, Healthy" >&2
 
 # Manual HTTPS with a .pfx of the local CA's code (server/src/tls): the server must load it without a password and serve it
 # (docs/https-local-ca.md). Skipped, with a notice, where user and network namespaces are not allowed.

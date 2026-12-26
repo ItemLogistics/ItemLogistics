@@ -129,8 +129,8 @@ function checkOn(db: Db, token: string, now: number): SignedIn | null {
 }
 
 function insert(db: Db, id: string, user: UserRow, persistent: boolean, now: number): void {
-    run(db, 'INSERT INTO Sessions (Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt, Bridged) '
-        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0)',
+    run(db, 'INSERT INTO Sessions (Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt) '
+        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)',
         id, int(user.Id), user.CreatedAt, user.SecurityStamp ?? '', int(persistent ? 1 : 0), int(now),
         int(now + lifeMs(persistent)), int(now));
 }
@@ -278,7 +278,7 @@ export function scheduleCleanUp(store: SessionStore, log: Log, times: CleanUpTim
 
 /**
  * The store of the database file, or null (the session routes then answer 503) when there is no
- * file, or no Sessions table in it (a database the migrator has not brought to m0003). Logs why once, here, and warns
+ * file, or no Sessions table in it (a database the migrator has not brought up to date). Logs why once, here, and warns
  * when the file is not in WAL mode, in which every write of another program would block the reads.
  */
 export function openSessionStore(file: string | undefined, log: Log, options: { now?: () => number } = {}): SessionStore | null {

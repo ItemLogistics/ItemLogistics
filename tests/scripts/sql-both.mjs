@@ -10,7 +10,7 @@ import { readSqlTexts, serverFiles } from './sql-texts.mjs';
 
 /** Files (or folders, with / at the end) that only ever work on a SQLite file. */
 export const SQLITE_ONLY = {
-    'server/src/db/migrations/': 'the migrations of a SQLite file',
+    'server/src/db/migrations.ts': 'the migrations of a SQLite file',
     'server/src/db/migrator.ts': 'runs the migrations of a SQLite file',
     'server/src/db/rebuild.ts': 'makes the tables of a SQLite file again',
     'server/src/db/schema.ts': 'reads and compares the tables of a SQLite file',
@@ -30,7 +30,6 @@ export const NOT_YET = {
     'server/src/db/': 'G4', 'server/src/signin/': 'G4', 'server/src/audit/': 'G4, and machinesOf of erase.ts in G7', 'server/src/lib/': 'G4',
     'server/src/front/': 'G4', 'server/src/https-cli.ts': 'G4', 'server/src/modules/settings/': 'G4',
     'server/src/modules/search/': 'G8, with a search of its own for PostgreSQL', 'server/src/modules/audit/check-now.ts :: gapsIn': 'G7',
-    'server/src/stock/record-rows.ts :: splitOff': 'A2: the columns are named once the start schema of 1.0.0 has their order',
 };
 
 /** Statements the reader leaves open, as they are put together while the server runs; each was read by hand. */

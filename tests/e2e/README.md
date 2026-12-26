@@ -23,8 +23,8 @@ own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one f
 `ci.sh` runs the tests that need no phone, VM or old build (only Chromium; the list is in the script) with `WORKERS`
 workers side by side (default 5), each on a port of its own from `BASE_PORT` (default 7150) on. Each takes the next test
 of the list as soon as its last one is done, the long ones first. It prints the lines of each test (also in
-`.data/ci-<test>.txt`, for `test:arg` in `.data/ci-<test>-<arg>.txt`) and exits with 1 if any test failed or did not run. Left out: `rv-regression-upd` and
-`t-restore9`, which need an older version (see below).
+`.data/ci-<test>.txt`, for `test:arg` in `.data/ci-<test>-<arg>.txt`) and exits with 1 if any test failed or did not run. Left out: `rv-regression-upd`,
+which needs an older version (see below).
 
 ```bash
 BASE_PORT=7150 ./ci.sh
@@ -379,7 +379,7 @@ Some tests need more than `suite.sh` gives them; the first lines of each file sa
 - `t-a17.mjs` and `t-pwab-android.mjs` drive an Android emulator (helpers in `android/`, adb forwards on 7109 and 6740).
 - `run-pwab-ios.sh` runs `t-pwab-ios.mjs` in the local Playwright Docker image (it never pulls one).
 - `run-pwab-update.sh <worktree> <old source> <port>` runs `t-pwab-update.mjs` from the previous release across two versions of this
-  change; the old source is a checkout of that release with `npm run build` done in its `server/`. `t-restore9.mjs` restores a backup of
-  the .NET 9 version, `rv-regression-upd.mjs` checks a sign-in across the update of #56.
+  change; the old source is a checkout of that release with `npm run build` done in its `server/`.
+  `rv-regression-upd.mjs` checks a sign-in across the update of #56.
   `app.sh` starts versions without .NET only. A version with it is started by `tests/e2e` of a checkout of 54ba81c, which needs the
   .NET SDK in `~/.dotnet`.

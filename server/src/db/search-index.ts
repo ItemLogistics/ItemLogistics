@@ -1,8 +1,8 @@
-// Empties the tables of the full-text search (m0015, #237): the migrator does it with an upload and after a repair, the app when an
+// Empties the tables of the full-text search (#237): the migrator does it with an upload and after a repair, the app when an
 // index is damaged or no longer wanted (modules/search/keep.ts). Everything in them is made from the other tables.
-import { SEARCH_INDEXES } from './migrations/m0015-search.ts';
 import { DERIVED, FORMAT, INDEX_NAMES, type SearchIndex } from './search-names.ts';
 import { all, ident, run, scalar, withImmediate, type Db } from './sqlite.ts';
+import { SEARCH_INDEXES } from './start/search.ts';
 
 const exists = (db: Db, table: string): boolean => scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", table) === 1;
 

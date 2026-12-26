@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { removeTunnelFiles, reportTunnelAddress, tunnelHost } from '../src/hosting/old-tunnel-files.ts';
-import { endsFirst, historyDb, tempFolder } from './db-helpers.ts';
+import { endsFirst, currentDb, tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-call-helpers.ts';
 import { exitWithin, freePort, start } from './helpers.ts';
 
@@ -88,7 +88,7 @@ test('what cannot be removed is a warning, and what went before it is named', { 
 
 /** A database with this public base URL */
 function dbWith(file: string, address: string): void {
-    historyDb('05923f4', file);
+    currentDb(file);
     const db = new DatabaseSync(file);
     db.prepare("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('app.publicBaseUrl', ?, 'x')").run(address);
     db.close();

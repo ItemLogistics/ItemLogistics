@@ -12,8 +12,8 @@ test('more than 2,000 rows: the rest at the next tick; for 50 people under 100 m
     const times: number[] = [];
     // The quickest of up to 10 rounds: a machine that is busy or stands still for a while makes some of them slower
     for (let round = 1; round <= 10 && !(times.at(-1)! < 100); round++) {
-        sql(h.file, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2001) INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt)
-            SELECT 'notice', CASE i % 2 WHEN 0 THEN 'checkout' ELSE 'lost' END, json_object('item', 'Item ' || i, 'by', 'Sam', 'client', NULL, 'quantity', 1), 'dotnet', ? FROM n`, h.clock.now());
+        sql(h.file, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2001) INSERT INTO Notifications (Kind, Name, Payload, CreatedAt)
+            SELECT 'notice', CASE i % 2 WHEN 0 THEN 'checkout' ELSE 'lost' END, json_object('item', 'Item ' || i, 'by', 'Sam', 'client', NULL, 'quantity', 1), ? FROM n`, h.clock.now());
         h.clock.add(MINUTE);
         const seen = await statements(h.plan.tick);
         const [begin, commit] = [seen.find((s) => s.sql === 'BEGIN IMMEDIATE')!, seen.find((s) => s.sql === 'COMMIT')!];

@@ -6,7 +6,7 @@
 # of a test is in .data/out-<port>/ as with suite.sh.
 # t-network, t-certificates and t-cert-names run their app on 5051, in a network namespace of their own where one can be made, else one after the
 # other (t-network.sh).
-# Left out: rv-regression-upd and t-restore9, which need builds of older versions (see README.md).
+# Left out: rv-regression-upd, which needs a build of an older version (see README.md).
 H=$(cd "$(dirname "$0")" && pwd); base=${BASE_PORT:-7150} workers=${WORKERS:-5}
 tests=(
   t-update t-n7 t-num:en-US t-notify t-mail-notify t-renew-late rv-regression t-client t-clients t-desk t-search t-shell t-many t-frame t-accent t-lookup t-errs t-restore t-restore-signin

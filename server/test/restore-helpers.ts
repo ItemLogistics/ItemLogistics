@@ -11,7 +11,7 @@ import type { SpaceProbe } from '../src/db/backup.ts';
 import { runner, spawnServer, type Spawn } from '../src/restore/children.ts';
 import { restoreInto, type Limits, type Outcome } from '../src/restore/run.ts';
 import { consume } from '../src/stock/consume.ts';
-import { fileHash, NO_SEARCH } from './db-helpers.ts';
+import { fileHash } from './db-helpers.ts';
 import { open } from './signin-helpers.ts';
 import { stock } from './stock-helpers.ts';
 
@@ -63,16 +63,10 @@ export function change(file: string, sql: string): void {
         db.close();
     }
 }
-/** Makes a file one of the last release before the migrator: without its tables, so that it is brought up to date from there. */
-export const BEFORE_MIGRATOR = `${NO_SEARCH} DROP TABLE SchemaMigrations; DROP TABLE Sessions; DROP TABLE NodeState; DROP TABLE NotificationDeliveries;
-    DROP TABLE Notifications; DROP TABLE LookupCache; DROP TABLE CheckRecords; DROP TABLE CheckPlaces; DROP INDEX IF EXISTS IX_ActivityLogs_Timestamp;
-    DROP INDEX IX_CheckoutRecords_InstalledInUnitId; DROP INDEX IX_CheckoutRecords_InstalledInClientMachineId;
-    ALTER TABLE CheckoutRecords DROP COLUMN InstalledInUnitId; ALTER TABLE CheckoutRecords DROP COLUMN InstalledInClientMachineId;
-    ALTER TABLE CheckoutRecords DROP COLUMN ComesBack; ALTER TABLE CheckoutRecords DROP COLUMN InstalledForClientId; DROP TABLE ClientMachines;
-    DROP INDEX IX_CheckoutRecords_UnitId; DROP INDEX IX_CheckoutRecords_UnitId_Open; ALTER TABLE CheckoutRecords DROP COLUMN UnitId; DROP TABLE ItemUnits;
-    DROP TABLE AuditCuts; DROP TABLE AuditValues; DROP TABLE AuditEntries;
-    ALTER TABLE Users DROP COLUMN AccentColor;
-    DROP INDEX IX_Locations_ParentId; ALTER TABLE Locations DROP COLUMN ParentId;`;
+/** Less than this release needs, so that a backup has to be brought up to date. */
+export const NO_INDEX = 'DROP INDEX IX_ActivityLogs_Timestamp;';
+/** What a version before 1.0 left: its list of migrations has other names. */
+export const BEFORE_1_0 = "DELETE FROM SchemaMigrations; INSERT INTO SchemaMigrations VALUES ('m0018_installed_for', '2026-12-24 00:00:00');";
 export const intact = (file: string): void => assert.equal(value(file, 'PRAGMA integrity_check'), 'ok', file);
 
 /** Overwrites the first page of a table, or the last one of its rows, as a bad disk does; the -wal file is emptied first. */

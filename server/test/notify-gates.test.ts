@@ -140,7 +140,7 @@ test('limits: 200 notifications per fan-out, a payload above 256 KiB is a bad ro
         [200, 500, 10_000, 256 * 1024, 500, 500, 20]);
     const file = notifyDb(t);
     sql(file, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 201)
-        INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt) SELECT 'event', 'item.checkout', '{}', 'dotnet', ${NOW} FROM n`);
+        INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) SELECT 'event', 'item.checkout', '{}', ${NOW} FROM n`);
     const h = harness(t, file);
     h.sender.tick();
     assert.equal(fact(file, MARK), '200');
@@ -172,8 +172,8 @@ test('a row Node cannot read (a CreatedAt with a fraction or as text) gets no de
     const file = notifyDb(t);
     const r = await receiver(t);
     addEndpoint(file, `${r.base}/hook`);
-    sql(file, `INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt) VALUES ('notice', 'checkin', '{}', 'dotnet', ${NOW} + 0.5)`);
-    sql(file, "INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt) VALUES ('event', 'item.lost', '{}', 'dotnet', 'yesterday')");
+    sql(file, `INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES ('notice', 'checkin', '{}', ${NOW} + 0.5)`);
+    sql(file, "INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES ('event', 'item.lost', '{}', 'yesterday')");
     const good = event(file);
     const h = harness(t, file);
     await h.run();

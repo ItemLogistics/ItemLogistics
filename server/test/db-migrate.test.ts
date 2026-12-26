@@ -1,14 +1,14 @@
 // `server.mjs migrate`: the calls, the exit codes, --check and --for-restore (#65 step 4, server/README.md "Database
-// setup"). The history of shapes is in db-history.test.ts, the failure paths in db-safety.test.ts.
+// setup"), and whose database it takes. The failure paths are in db-safety.test.ts.
 import assert from 'node:assert/strict';
 import { chownSync, mkdirSync, readdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { migrate, type Log } from '../src/db/migrator.ts';
-import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
+import type { Migration } from '../src/db/migration.ts';
+import { migrate, type Log, type Mode } from '../src/db/migrator.ts';
 import { run } from '../src/db/sqlite.ts';
-import { currentShape, events, fileHash, historyDb, migrateProcess, shapeOf, tempFolder } from './db-helpers.ts';
+import { currentDb, currentShape, digest, events, fileHash, later, migrateProcess, otherText, shapeOf, tempFolder } from './db-helpers.ts';
 
 const lines: { level: string; event: string; fields: Record<string, unknown> }[] = [];
 const log: Log = (level, event, fields = {}) => {
@@ -24,13 +24,15 @@ const sql = (file: string, text: string): void => {
     }
 };
 
-/** An old database (a C# release's shape and rows) in rollback-journal mode, so its bytes can be compared. */
-function oldDb(t: { after(fn: () => void): void }, name = 'b8500e8'): string {
+/** A database of this release with rows, in rollback-journal mode, so its bytes can be compared. */
+function seeded(t: { after(fn: () => void): void }, change?: string): string {
     const file = join(tempFolder(t), 'inventory.db');
-    historyDb(name, file);
-    sql(file, 'PRAGMA journal_mode = DELETE');
+    currentDb(file);
+    if (change !== undefined) sql(file, change);
     return file;
 }
+/** The same without one of its indexes: the next start has something to do. */
+const LOST = 'DROP INDEX IX_Sessions_EndedAt';
 
 test('an empty file gets the shape of current.sql; a second start changes nothing and makes no backup', (t) => {
     const dir = tempFolder(t);
@@ -40,11 +42,9 @@ test('an empty file gets the shape of current.sql; a second start changes nothin
     assert.deepEqual(events(first).slice(-1), ['migrated']);
     const db = new DatabaseSync(file, { readOnly: true });
     assert.equal(shapeOf(db), currentShape());
-    assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id),
-        ['m0001_adopt', 'm0002_normalize', 'm0003_signin', 'm0004_notify', 'm0005_no_usage_id', 'm0006_no_assistant', 'm0007_lookup_cache',
-            'm0008_activity_timestamp', 'm0009_check_places', 'm0010_no_tunnels', 'm0011_item_units', 'm0012_audit',
-            'm0013_accent_color', 'm0014_location_parent', 'm0015_search', 'm0016_installed_parts', 'm0017_audit_erased',
-            'm0018_installed_for']);
+    assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id), ['v0001_start']);
+    assert.deepEqual(db.prepare('SELECT Key, Value FROM NodeState').all().map((r) => ({ ...r })), [{ Key: 'notify.expanded-to', Value: '0' }]);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM AppSettings').get()?.n, 0);
     db.close();
     const second = migrateProcess(['--db', file]);
     assert.equal(second.status, 0);
@@ -72,8 +72,8 @@ test('root may only migrate a folder root owns: the -wal and -shm files must sta
     assert.match(String(lines.at(-1)?.fields.reason), /never as root/);
 });
 
-test('--check: exit 3 while changes are pending, the file untouched; 0 once migrated; also for a WAL database', (t) => {
-    const file = oldDb(t);
+test('--check: exit 3 while changes are pending, the file untouched; 0 once they are made; also for a WAL database', (t) => {
+    const file = seeded(t, LOST);
     const before = fileHash(file);
     const check = migrateProcess(['--check', '--db', file]);
     assert.equal(check.status, 3, JSON.stringify(check.lines));
@@ -90,7 +90,7 @@ test('--check: exit 3 while changes are pending, the file untouched; 0 once migr
 test('a database of a newer release: a start changes nothing, a restore refuses it', (t) => {
     const file = join(tempFolder(t), 'inventory.db');
     assert.equal(migrateProcess(['--db', file]).status, 0);
-    sql(file, "INSERT INTO SchemaMigrations VALUES ('m9999_future', '2030-01-01 00:00:00')");
+    sql(file, "INSERT INTO SchemaMigrations VALUES ('v9999_future', '2030-01-01 00:00:00')");
     sql(file, "INSERT INTO Users (Id, Username, PasswordHash, Role, IsActive, CreatedAt) VALUES (1, 'alex', 'x', 0, 1, '2026-01-01 00:00:00')");
     const shapeNow = (): string => {
         const db = new DatabaseSync(file, { readOnly: true });
@@ -114,11 +114,11 @@ test('a database of a newer release: a start changes nothing, a restore refuses 
 });
 
 test('--for-restore: no backup copy; views and triggers the app never makes are refused, own tables and indexes kept', (t) => {
-    const file = oldDb(t);
+    const file = seeded(t, LOST);
     assert.equal(migrateProcess(['--for-restore', '--db', file]).status, 0);
     assert.deepEqual(readdirSync(join(file, '..')).filter((n) => n === 'backups'), []);
     // A table of the admin's own (the e2e test pads a backup with one) is only data: kept, with a warning
-    const own = oldDb(t);
+    const own = seeded(t);
     sql(own, 'CREATE TABLE Filler (x); INSERT INTO Filler VALUES (1); CREATE INDEX my_names ON InventoryItems (Name)');
     const kept = migrateProcess(['--for-restore', '--db', own]);
     assert.equal(kept.status, 0, JSON.stringify(kept.lines.at(-1)));
@@ -129,7 +129,7 @@ test('--for-restore: no backup copy; views and triggers the app never makes are 
     // A trigger or a view runs code on reads and writes
     for (const extra of ['CREATE TRIGGER t AFTER INSERT ON Tags BEGIN DELETE FROM Users; END',
         'CREATE VIEW v AS SELECT * FROM Users']) {
-        const copy = oldDb(t);
+        const copy = seeded(t);
         const db = open(copy);
         run(db, extra);
         db.close();
@@ -141,14 +141,16 @@ test('--for-restore: no backup copy; views and triggers the app never makes are 
     }
 });
 
-test('at a start, an index or table of the admin\'s own is kept and named in a warning', (t) => {
-    const file = oldDb(t);
-    sql(file, 'CREATE INDEX my_names ON InventoryItems (Name); CREATE TABLE Notes (x)');
+test('at a start, an index or table of the admin\'s own is kept and named in a warning, also an index on a table that is built anew', (t) => {
+    const file = seeded(t, 'CREATE INDEX my_names ON InventoryItems (Name); CREATE TABLE Notes (x)');
+    otherText(file, 'InventoryItems');
     const result = migrateProcess(['--db', file]);
     assert.equal(result.status, 0, JSON.stringify(result.lines.at(-1)));
     assert.ok(result.lines.some((l) => l.event === 'extra-objects' && String(l.objects).includes('my_names')));
+    // DROP TABLE takes the index with it: it is made again
+    assert.ok(result.lines.some((l) => l.event === 'rebuilt' && l.table === 'InventoryItems'), JSON.stringify(result.lines));
     const db = new DatabaseSync(file, { readOnly: true });
-    assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'my_names'").get());
+    assert.equal(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'my_names'").get()?.sql, 'CREATE INDEX my_names ON InventoryItems (Name)');
     db.close();
     assert.equal(migrateProcess(['--db', file]).status, 0);
 });
@@ -156,42 +158,104 @@ test('at a start, an index or table of the admin\'s own is kept and named in a w
 test('a linked database file is used, with a warning', (t) => {
     const dir = tempFolder(t);
     mkdirSync(join(dir, 'disk'));
-    historyDb('05923f4', join(dir, 'disk', 'inventory.db'));
+    currentDb(join(dir, 'disk', 'inventory.db'));
     symlinkSync(join(dir, 'disk', 'inventory.db'), join(dir, 'inventory.db'));
     const result = migrateProcess(['--db', join(dir, 'inventory.db')]);
     assert.equal(result.status, 0);
     assert.ok(events(result).includes('linked'));
 });
 
-// The upgrade tests of the C# initializer (WriteOffTests, SignInStampTests, NumberTemplateTests, DatabaseBackupTests):
-// a database the last C# release made (m0001 only, no bookkeeping) that lacks what a later release added.
-for (const [what, drop] of [
-    ['the write-off columns', 'ALTER TABLE CheckoutRecords DROP COLUMN WrittenOffAt; ALTER TABLE CheckoutRecords DROP COLUMN WrittenOffBy'],
-    ['the sign-in stamp', 'ALTER TABLE Users DROP COLUMN SecurityStamp'],
-    ['the number templates', 'DROP TABLE NumberTemplates; ALTER TABLE Categories DROP COLUMN NumberTemplateId'],
-    ['the job number, maintenance visits and reset tokens', 'ALTER TABLE StockMovements DROP COLUMN JobNumber; DROP TABLE MaintenanceVisits; DROP TABLE PasswordResetTokens'],
-] as const) {
-    for (const mode of ['start', 'restore'] as const) {
-        test(`a database without ${what} gets it (${mode})`, (t) => {
-            const file = join(tempFolder(t), 'inventory.db');
-            historyDb('05923f4', file);
-            const db = open(file);
-            run(db, 'BEGIN');
-            m0001.run(db, { note: () => {} });
-            run(db, 'COMMIT');
-            run(db, "INSERT INTO Users (Username, PasswordHash, Role, IsActive, CreatedAt) VALUES ('kim', 'z', 1, 1, '2026-01-01 00:00:00')");
-            db.close();
-            sql(file, drop);
-            const result = migrateProcess(mode === 'start' ? ['--db', file] : ['--for-restore', '--db', file]);
-            assert.equal(result.status, 0, JSON.stringify(result.lines.at(-1)));
-            const after = new DatabaseSync(file, { readOnly: true });
-            assert.equal(shapeOf(after), currentShape());
-            // At a start, accounts without a stamp keep none: their sign-ins stay until the next password change. A
-            // restore gives every account a new one, as everybody signs in again after it.
-            const stamp = after.prepare("SELECT SecurityStamp FROM Users WHERE Username = 'kim'").get()?.SecurityStamp;
-            if (mode === 'start') assert.equal(stamp, null);
-            else assert.match(String(stamp), /^[0-9A-F]{32}$/);
-            after.close();
-        });
-    }
+type Done = { code: number; events: string[]; reason: string; files: string[] };
+/** migrate in this process: the exit code, the log, the reason of a refusal and what lies beside the file. */
+function migrateHere(file: string, mode: Mode, migrations?: readonly Migration[]): Done {
+    lines.length = 0;
+    const code = migrate(file, { mode, log, ...(migrations ? { migrations } : {}) });
+    return { code, events: lines.map((l) => l.event), reason: String(lines.find((l) => l.event === 'refused')?.fields.reason), files: readdirSync(join(file, '..')) };
 }
+
+// Whose database it is: own ids only, with some missing at the end or none, are this release's; all of them and more a newer release's
+// (above); anything else is a version's before 1.0 or another program's, and stays as it is, in every mode.
+const FOREIGN: readonly (readonly [what: string, change: string, migrations?: readonly Migration[]])[] = [
+    ['the ids of a version before 1.0', "DELETE FROM SchemaMigrations; INSERT INTO SchemaMigrations VALUES ('m0001_adopt', 'x'), ('m0018_installed_for', 'x')"],
+    ['one unknown id while a later one of ours is missing', "INSERT INTO SchemaMigrations VALUES ('m0018_installed_for', 'x')", later()],
+    ['an unknown id in the place of one of ours', "INSERT INTO SchemaMigrations VALUES ('v0002_other', 'x')", later()],
+    ['a gap: the last without the one before', "INSERT INTO SchemaMigrations VALUES ('v0003_last', 'x')", [...later(), { id: 'v0003_last', run: () => new Map() }]],
+    ['the last without the first', "DELETE FROM SchemaMigrations; INSERT INTO SchemaMigrations VALUES ('v0002_next', 'x')", later()],
+    ['tables without SchemaMigrations', 'DROP TABLE SchemaMigrations'],
+    ['tables and an empty SchemaMigrations', 'DELETE FROM SchemaMigrations'],
+    ['a SchemaMigrations of another program', 'DROP TABLE SchemaMigrations; CREATE TABLE SchemaMigrations (version INTEGER); INSERT INTO SchemaMigrations VALUES (7)'],
+];
+for (const [what, change, migrations] of FOREIGN) {
+    test(`a database of a version before 1.0 or of another program is refused and untouched: ${what}`, (t) => {
+        // One with something in its search: a restore empties that of a sound backup
+        const file = seeded(t, `${change}; INSERT INTO SearchState VALUES ('log', 1)`);
+        const before = fileHash(file);
+        for (const mode of ['start', 'check', 'restore'] as const) {
+            const { code, events: said, reason, files } = migrateHere(file, mode, migrations);
+            assert.equal(code, 1, mode);
+            assert.deepEqual(said, ['refused'], mode);
+            assert.equal(reason, 'this database was made by a version before 1.0 or by another program', mode);
+            // The page of the restore can show it (restore/run.ts)
+            assert.equal(lines.at(-1)?.fields.code, mode === 'restore' ? 'restore-refused' : undefined);
+            assert.equal(fileHash(file), before, mode);
+            assert.deepEqual(files, ['inventory.db'], `${mode}: no copy is made`);
+        }
+    });
+}
+
+test('that refusal as a process: exit 1 for a start, --check, --for-restore and --wipe, the file untouched', (t) => {
+    const file = seeded(t, "DELETE FROM SchemaMigrations; INSERT INTO SchemaMigrations VALUES ('m0001_adopt', 'x')");
+    const before = fileHash(file);
+    for (const args of [[], ['--check'], ['--for-restore'], ['--wipe']]) {
+        const result = migrateProcess([...args, '--db', file]);
+        assert.equal(result.status, 1, args.join());
+        assert.match(String(result.lines.at(-1)?.reason), /version before 1\.0/);
+        assert.equal(fileHash(file), before);
+        assert.deepEqual(readdirSync(join(file, '..')), ['inventory.db']);
+    }
+});
+
+test('a file with a table of somebody else only is no empty one', (t) => {
+    const file = join(tempFolder(t), 'inventory.db');
+    sql(file, 'CREATE TABLE Notes (x)');
+    assert.equal(migrateHere(file, 'start').reason, 'this database was made by a version before 1.0 or by another program');
+});
+
+test('own ids with some missing at the end: a copy of the file, then the missing migrations, with every row kept', (t) => {
+    const file = seeded(t);
+    const data = (path: string): unknown => {
+        const db = new DatabaseSync(path, { readOnly: true });
+        try {
+            const { tables, sequences } = digest(db);
+            const { Next: next, SchemaMigrations: ids, ...rest } = tables;
+            return { next: next?.rows, sequences, rest, ids: ids ?? null };
+        } finally {
+            db.close();
+        }
+    };
+    const before = data(file);
+    const two = [...later(), { id: 'v0003_last', run: () => new Map() }];
+    assert.equal(migrateHere(file, 'check', two).code, 3);
+    const { code, events: said } = migrateHere(file, 'start', two);
+    assert.equal(code, 0, JSON.stringify(lines.at(-1)));
+    assert.deepEqual(said.filter((e) => ['backup', 'migration', 'migrated'].includes(e)), ['backup', 'migration', 'migration', 'migrated']);
+    assert.deepEqual(data(String(lines.find((l) => l.event === 'backup')?.fields.file)), before);
+    assert.deepEqual(data(file), { ...(before as object), next: 0 });
+    const db = open(file);
+    assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id), ['v0001_start', 'v0002_next', 'v0003_last']);
+    db.close();
+    assert.deepEqual(migrateHere(file, 'start', two).events, ['migrate-start', 'up-to-date']);
+    // This release finds it newer: it starts, changes nothing and refuses it as a backup
+    const shape = data(file);
+    assert.ok(migrateHere(file, 'start').events.includes('newer'));
+    assert.deepEqual(data(file), shape);
+    assert.match(migrateHere(file, 'restore').reason, /newer release \(it has v0002_next, v0003_last\)/);
+    assert.deepEqual(data(file), shape);
+});
+
+test('an empty file gets every migration of a later release at once', (t) => {
+    const file = join(tempFolder(t), 'inventory.db');
+    const { code, events: said } = migrateHere(file, 'start', later());
+    assert.equal(code, 0, JSON.stringify(lines.at(-1)));
+    assert.deepEqual(said, ['migrate-start', 'migration', 'migration', 'migrated']);
+});

@@ -5,9 +5,8 @@
 //     whom only the failed sign-ins of cases/unsafe-pages-auth.mjs name (3 tries each, below the brake of #65 step 8);
 //     the phase B seed removes them again, so the users of phase B keep their ids
 //   - a Public API key (only its SHA-256 is stored, as the app does), the api module on
-//   - the usage prompt answered, so that a build from before #65 step 7a (which removed it) does not show it on pages.
-//     A build from 7a on writes that row when it sets up the database (m0005); the seed takes it out first and writes
-//     it at its old place, so that every setting has the same id with every build
+//   - settings that nothing reads (contract.reserved*), where a build before 1.0 had rows of its own, so that every later
+//     setting keeps the id it was recorded with
 //   - base fixtures for the cases: 2 categories, 2 locations, 2 consumables (one low on stock) and 1 reusable item
 //   - every module on (lookup is on by default, as the audit history, which gets no row), so that the module routes answer; the
 //     module-off part of the run switches each one off for a while (lib/modules.mjs). The app's time zone is fixed, so that no answer depends on
@@ -61,10 +60,7 @@ if (!admin || one('SELECT count(*) AS n FROM Users').n !== 1 || one('SELECT coun
 }
 
 run('BEGIN');
-if (one("SELECT 1 AS x FROM AppSettings WHERE Key = 'usage.prompt.resolved'")) {
-    run("DELETE FROM AppSettings WHERE Key = 'usage.prompt.resolved'");
-    run("UPDATE sqlite_sequence SET seq = (SELECT coalesce(max(Id), 0) FROM AppSettings) WHERE name = 'AppSettings'");
-}
+for (const n of [1, 2]) add('AppSettings', { Key: `contract.reserved-${n}`, Value: 'true', UpdatedAt: T });
 for (const id of ['manager', 'viewer', 'staff']) {
     const { username, role } = USERS[id];
     add('Users', {
@@ -84,7 +80,7 @@ for (const [Key, Value] of [
     // Keeps the id the AI module's row had, so the later ids stay (the assistant was removed, #65 step 7b); nothing reads it
     ['contract.reserved', 'true'],
     ...MODULES.map(m => [`module.${m}.enabled`, 'true']), ['module.kits.reconcile', 'true'],
-    ['usage.prompt.resolved', 'true'], ['general.timezone', 'Europe/Berlin'], ['public.view.enabled', 'true'],
+    ['contract.reserved-3', 'true'], ['general.timezone', 'Europe/Berlin'], ['public.view.enabled', 'true'],
     // On by default (the parts in machines are not) and written like lookup, but last, so the ids of the rows before them stay
     ['module.reports.enabled', 'true'], ['module.labels.enabled', 'true'], ['module.search.enabled', 'true'], ['module.machines.enabled', 'true'],
 ]) add('AppSettings', { Key, Value, UpdatedAt: T });

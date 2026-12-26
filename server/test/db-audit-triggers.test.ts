@@ -1,32 +1,25 @@
-// m0012_audit (#236): the three empty tables of the audit history, their indexes and triggers, and nothing else; every row of
-// every earlier release is kept, at a start and at a restore. The triggers let the history only be added to, but for a cut and
+// The audit history in the database (#236, src/db/start/audit-triggers.ts): its triggers let it only be added to, but for a cut and
 // for erased values. A start makes a missing or changed trigger again; a restore refuses a changed one, and one in another place.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { headSchema, migrate, type Log, type Mode } from '../src/db/migrator.ts';
-import { MIGRATIONS } from '../src/db/migrations/index.ts';
-import type { Migration } from '../src/db/migrations/types.ts';
 import { readSchema } from '../src/db/schema.ts';
 import { isOfSearch } from '../src/db/search-names.ts';
 import { openDb } from '../src/db/sqlite.ts';
-import { currentShape, digest, fileHash, HISTORY, historyDb, shapeOf, tempFolder, type Digest } from './db-helpers.ts';
+import { currentDb, digest, editSchema, fileHash, otherText, tempFolder, type Digest } from './db-helpers.ts';
 
 type Line = Record<string, unknown>;
 type T = { after(fn: () => void): void };
-const AT = MIGRATIONS.findIndex((m) => m.id === 'm0012_audit');
-/** The migrator of a release before the audit history. */
-const BEFORE: readonly Migration[] = MIGRATIONS.slice(0, AT);
-const UPTO12: readonly Migration[] = MIGRATIONS.slice(0, AT + 1);
 const TABLES = ['AuditCuts', 'AuditEntries', 'AuditValues'];
 const TRIGGERS = TABLES.flatMap((table) => ['Delete', 'Insert', 'Update'].map((what) => `TR_${table}_${what}`));
 const REFUSED = /the audit history is only added to/;
 
-function migrateIn(file: string, mode: Mode = 'start', migrations: readonly Migration[] = UPTO12): { code: number; lines: Line[] } {
+function migrateIn(file: string, mode: Mode = 'start'): { code: number; lines: Line[] } {
     const lines: Line[] = [];
     const log: Log = (level, event, fields = {}) => void lines.push({ level, event, ...fields });
-    return { code: migrate(file, { mode, log, migrations }), lines };
+    return { code: migrate(file, { mode, log }), lines };
 }
 /** With the server's own opener, or with one that can write to sqlite_master. */
 function withDb<R>(file: string, fn: (db: DatabaseSync) => R, own = false): R {
@@ -39,16 +32,10 @@ function withDb<R>(file: string, fn: (db: DatabaseSync) => R, own = false): R {
 }
 const digestOf = (file: string): Digest => withDb(file, (db) => digest(db));
 const triggersOf = (file: string): unknown => withDb(file, (db) => readSchema(db).filter((o) => o.type === 'trigger'));
-const OURS = headSchema(UPTO12).filter((o) => o.type === 'trigger');
+const TRIGGERS_NOW = headSchema().filter((o) => o.type === 'trigger');
+/** Those of the history; the others are the search's */
+const OURS = TRIGGERS_NOW.filter((o) => !isOfSearch(o));
 const textOf = (name: string): string => OURS.find((o) => o.name === name)!.sql;
-
-/** A database of an old release with its rows, brought up to these migrations. */
-function olderDb(t: T, name = '05923f4', migrations = BEFORE): string {
-    const file = join(tempFolder(t), 'inventory.db');
-    historyDb(name, file);
-    assert.equal(migrateIn(file, 'start', migrations).code, 0);
-    return file;
-}
 
 const entry = (id: number, action = 'Updated', thing: string | null = 'Client', about: number | null = 7, from: string | null = null): string =>
     `INSERT INTO AuditEntries (Id, At, Batch, Origin, Action, EntityType, EntityId, TakenFrom, Hash)
@@ -60,8 +47,8 @@ const FIVE = [1, 2, 3, 4, 5].map((id) => entry(id) + values(id)).join('\n');
 
 /** An up-to-date database with five entries about client 7. */
 function filled(t: T, more = ''): string {
-    const file = olderDb(t);
-    assert.equal(migrateIn(file).code, 0);
+    const file = join(tempFolder(t), 'inventory.db');
+    currentDb(file);
     withDb(file, (db) => db.exec(FIVE + more));
     return file;
 }
@@ -74,46 +61,10 @@ function refuses(file: string, statements: readonly string[]): void {
     assert.deepEqual(digestOf(file), was);
 }
 
-test('m0012 adds the three tables, their indexes and triggers, nothing else', () => {
-    const was = headSchema(BEFORE), now = headSchema(UPTO12);
-    const added = now.filter((o) => !was.some((w) => w.name === o.name));
-    assert.deepEqual(added.map((o) => `${o.type} ${o.name}`).sort(), [
-        ...['At', 'EntityType_EntityId_At', 'UserId_At'].map((name) => `index IX_AuditEntries_${name}`),
-        ...TABLES.map((name) => `table ${name}`), ...TRIGGERS.map((name) => `trigger ${name}`)].sort());
-    assert.deepEqual(now.filter((o) => !added.includes(o)), was);
-    // Those of the search (m0015) are repaired without a word about the history; a later trigger of another kind has to look at
-    // what a repair and a restore say about it
-    assert.deepEqual(headSchema().filter((o) => o.type === 'trigger' && !isOfSearch(o)).map((o) => o.name).sort(), [...TRIGGERS].sort());
-});
-
-for (const mode of ['start', 'restore'] as const) for (const name of HISTORY)
-    test(`${name}, at a ${mode}: every row is kept, and the history is empty`, (t) => {
-        const file = olderDb(t, name);
-        const before = digestOf(file);
-        const result = migrateIn(file, mode);
-        assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
-        assert.ok(!result.lines.some((l) => l['event'] === 'audit-triggers-repaired'));
-        const { AuditCuts, AuditEntries, AuditValues, Users: users, NodeState: marks, ...rest } = digestOf(file).tables;
-        // A restore gives every account a new stamp and sets the mark of the mails
-        const { Users: hadUsers, NodeState: hadMarks, ...was } = before.tables;
-        assert.deepEqual([AuditCuts, AuditEntries, AuditValues].map((one) => one!.rows), [0, 0, 0]);
-        assert.deepEqual(rest, was);
-        assert.equal(users!.rows, hadUsers!.rows);
-        if (mode === 'start') assert.deepEqual([users, marks], [hadUsers, hadMarks]);
-        assert.deepEqual(digestOf(file).sequences, before.sequences);
-        assert.deepEqual(triggersOf(file), OURS);
-        withDb(file, (db) => {
-            assert.equal(db.prepare('PRAGMA integrity_check').get()!['integrity_check'], 'ok');
-            assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
-            if (UPTO12.length === MIGRATIONS.length) assert.equal(shapeOf(db), currentShape());
-        });
-        assert.ok(migrateIn(file, mode).lines.some((l) => l['event'] === 'up-to-date'));
-    });
-
-test('an empty database gets it with the rest', (t) => {
-    const file = join(tempFolder(t), 'inventory.db');
-    assert.equal(migrateIn(file).code, 0);
-    assert.deepEqual(triggersOf(file), OURS);
+// Those of the search are repaired without a word about the history; a later trigger of another kind has to look at what a repair
+// and a restore say about it
+test('the triggers are those of the history, one for each table and kind of change, and those of the search', () => {
+    assert.deepEqual(OURS.map((o) => o.name).sort(), [...TRIGGERS].sort());
 });
 
 test('an entry and its values are not changed, deleted or written over', (t) => {
@@ -161,7 +112,8 @@ test('a later cut deletes the entry of an earlier one, and the database stays so
             db.exec(`${cut(id, by, last)} DELETE FROM AuditValues WHERE EntryId <= ${last}; DELETE FROM AuditEntries WHERE Id <= ${last}`);
         assert.deepEqual(db.prepare('SELECT Id FROM AuditEntries').all().map((r) => r['Id']), [8]);
         assert.deepEqual(db.prepare('SELECT EntryId FROM AuditCuts ORDER BY Id').all().map((r) => r['EntryId']), [6, 8]);
-        assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+        // The seed has links that lead nowhere
+        assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all().filter((r) => String(r['table']).startsWith('Audit')), []);
     });
     // Broken foreign keys are looked for only when there is something to do, here a trigger to repair
     for (const mode of ['start', 'restore'] as const) {
@@ -169,7 +121,7 @@ test('a later cut deletes the entry of an earlier one, and the database stays so
         const result = migrateIn(file, mode);
         assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
         assert.ok(result.lines.some((l) => l['event'] === 'audit-triggers-repaired'));
-        assert.ok(!result.lines.some((l) => l['event'] === 'foreign-key-problem'), JSON.stringify(result.lines));
+        assert.ok(!result.lines.some((l) => l['event'] === 'foreign-key-problem' && String(l['where']).startsWith('Audit')), JSON.stringify(result.lines));
     }
     refuses(file, ['DELETE FROM AuditCuts', 'DELETE FROM AuditEntries']);
 });
@@ -208,21 +160,14 @@ test('a start makes a dropped, a changed and a moved trigger again, says so and 
 
 test('a rebuild of other tables, and of the history itself, keeps its rows and triggers', (t) => {
     const file = filled(t);
-    // MetadataSource is the mark of an older release, whose clean-up touches NodeState
-    const now = (): unknown => {
-        const { tables: { NodeState: _marks, ...tables }, ...rest } = digestOf(file);
-        return { tables, ...rest };
-    };
+    const now = (): unknown => digestOf(file);
     const was = now();
-    withDb(file, (db) => db.exec('ALTER TABLE InventoryItems ADD COLUMN MetadataSource TEXT NULL'));
+    otherText(file, 'InventoryItems');
     const other = migrateIn(file);
     assert.equal(other.code, 0, JSON.stringify(other.lines.at(-1)));
-    assert.ok(other.lines.some((l) => l['event'] === 'drift-repaired') && !other.lines.some((l) => l['event'] === 'audit-triggers-repaired'));
+    assert.ok(other.lines.some((l) => l['event'] === 'rebuilt' && l['table'] === 'InventoryItems') && !other.lines.some((l) => l['event'] === 'audit-triggers-repaired'));
     assert.deepEqual(now(), was);
-    withDb(file, (db) => {
-        db.exec('PRAGMA writable_schema = ON');
-        db.exec(`UPDATE sqlite_master SET sql = replace(sql, '"Origin" TEXT NOT NULL', '"Origin" TEXT NULL') WHERE name = 'AuditEntries'`);
-    }, true);
+    editSchema(file, 'AuditEntries', '"Origin" TEXT NOT NULL', '"Origin" TEXT NULL');
     assert.notDeepEqual(now(), was);
     const own = migrateIn(file);
     assert.equal(own.code, 0, JSON.stringify(own.lines.at(-1)));
@@ -279,16 +224,11 @@ test('a backup with our own triggers is taken with its history; a missing one is
     assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
     assert.ok(result.lines.some((l) => l['event'] === 'audit-triggers-repaired'));
     assert.deepEqual(history(), was);
-    assert.deepEqual(triggersOf(file), OURS);
+    assert.deepEqual(triggersOf(file), TRIGGERS_NOW);
 });
 
-test('a migrator of the release before finds the result newer: it starts and changes nothing, and refuses it as a backup', (t) => {
-    const file = filled(t);
-    const was = digestOf(file);
-    const result = migrateIn(file, 'start', BEFORE);
-    assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
-    assert.equal(result.lines.find((l) => l['event'] === 'newer')?.['unknown'], 'm0012_audit');
-    assert.notEqual(migrateIn(file, 'restore', BEFORE).code, 0);
-    assert.deepEqual(digestOf(file), was);
-    assert.ok(migrateIn(file).lines.some((l) => l['event'] === 'up-to-date'));
+test('the trigger finds the entry ValuesErased by its thing and Id in the index, whatever else is known about the thing', (t) => {
+    const asked = /NOT EXISTS \((SELECT 1 FROM "AuditEntries" AS "o".*?)\) BEGIN/.exec(textOf('TR_AuditValues_Delete'))![1]!;
+    const plan = withDb(filled(t), (db) => db.prepare(`EXPLAIN QUERY PLAN ${asked.replace('OLD."EntryId"', '?')}`).all(1).map((r) => String(r['detail'])));
+    assert.match(plan.join('\n'), /SEARCH e USING .*INDEX IX_AuditEntries_Erased \(EntityType=\? AND EntityId=\? AND rowid>\?\)/);
 });

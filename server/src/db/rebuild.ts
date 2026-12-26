@@ -12,7 +12,10 @@
 // text). A trigger of the target that is missing or has another text is made from the target's. Views and triggers are
 // dropped before the first table is rebuilt: RENAME checks every one of them, and one that names a table while it
 // is dropped would stop the rebuild. One that cannot be made again on the new tables is a refusal; SQLite checks the
-// columns of a view only when it is read, so a view on the dropped MetadataSource comes back and fails when used.
+// columns of a view only when it is read, so a view on a dropped column comes back and fails when used.
+//
+// The migrator repairs with it what differs at a start, and then names no column that may be dropped, added or cleared. A
+// migration that rebuilds a table names them.
 import { createHash } from 'node:crypto';
 import { columnsOf, readSchema, sequences, type SchemaObject } from './schema.ts';
 import { all, ident, int, run, scalar, type Db } from './sqlite.ts';
@@ -25,13 +28,11 @@ export interface Target {
 
 export interface ConvergeOptions {
     /** "Table.Column": columns that are dropped by a rebuild, when no row has a value in them. */
-    readonly mayDrop: ReadonlySet<string>;
+    readonly mayDrop?: ReadonlySet<string>;
     /** "Table.Column": foreign key columns whose orphans (a value with no parent row) are set to NULL. */
-    readonly orphansToNull: ReadonlySet<string>;
+    readonly orphansToNull?: ReadonlySet<string>;
     /** "Table.Column": new nullable columns without a default that a table may lack; they are NULL in every row. */
     readonly mayAdd?: ReadonlySet<string>;
-    /** The scratch table is "<table>_<scratch>" (m0002 by default; the name is never stored). */
-    readonly scratch?: string;
     note(event: string, fields: Record<string, string | number>): void;
 }
 
@@ -63,7 +64,8 @@ function dataHash(db: Db, table: string, columns: readonly string[]): string {
 function rebuildTable(db: Db, target: SchemaObject, known: ReadonlySet<string>, options: ConvergeOptions): void {
     const name = target.name;
     const have = columnsOf(db, name);
-    const scratch = `${name}_${options.scratch ?? 'm0002'}`;
+    // The name is never stored
+    const scratch = `${name}_rebuild`;
     const prefix = `CREATE TABLE ${ident(name)} (`;
     if (!target.sql.startsWith(prefix)) throw new RefusedError(`the target text of ${name} does not start with ${prefix}`);
     runCreate(db, `CREATE TABLE ${ident(scratch)} (${target.sql.slice(prefix.length)}`);
@@ -80,7 +82,7 @@ function rebuildTable(db: Db, target: SchemaObject, known: ReadonlySet<string>, 
     const missing = want.filter((c) => !have.includes(c));
     if (missing.length) throw new RefusedError(`${name} lacks the column(s) ${missing.join(', ')}`);
     for (const column of have.filter((c) => !targetColumns.includes(c))) {
-        if (!options.mayDrop.has(`${name}.${column}`)) {
+        if (!options.mayDrop?.has(`${name}.${column}`)) {
             throw new RefusedError(`${name}.${column} is not part of this version's tables; it is kept, so nothing is changed`);
         }
         const used = Number(scalar(db, `SELECT count(*) FROM ${ident(name)} WHERE ${ident(column)} IS NOT NULL`));
@@ -96,7 +98,7 @@ function rebuildTable(db: Db, target: SchemaObject, known: ReadonlySet<string>, 
     try {
         run(db, `INSERT INTO ${ident(scratch)} (${list}) SELECT ${list} FROM ${ident(name)}`);
     } catch (error) {
-        // "NOT NULL constraint failed: InventoryItems_m0002.Name" names the scratch table: say which table it is
+        // "NOT NULL constraint failed: InventoryItems_rebuild.Name" names the scratch table: say which table it is
         const message = (error as Error).message.replaceAll(`${scratch}.`, `${name}.`);
         throw new RefusedError(`the rows of ${name} do not fit its new shape: ${message}`);
     }
@@ -175,12 +177,13 @@ export function converge(db: Db, target: Target, options: ConvergeOptions): Conv
 
 /** Values of the listed foreign key columns that point at no row are set to NULL; the count goes to the log. */
 function clearOrphans(db: Db, options: ConvergeOptions): void {
+    if (!options.orphansToNull) return;
     const cleared = new Map<string, number>();
     for (const violation of all(db, 'PRAGMA foreign_key_check')) {
         const table = String(violation.table);
         const fk = all(db, `PRAGMA foreign_key_list(${ident(table)})`).find((f) => Number(f.id) === Number(violation.fkid));
         const column = `${table}.${String(fk?.from)}`;
-        if (!fk || !options.orphansToNull.has(column) || violation.rowid === null) continue;
+        if (!fk || !options.orphansToNull?.has(column) || violation.rowid === null) continue;
         run(db, `UPDATE ${ident(table)} SET ${ident(String(fk.from))} = NULL WHERE rowid = ?`, int(violation.rowid as number));
         cleared.set(column, (cleared.get(column) ?? 0) + 1);
     }

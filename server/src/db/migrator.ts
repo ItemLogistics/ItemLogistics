@@ -5,16 +5,19 @@
 // violation that was not there before, every row count as before plus the changes the migrations declared, no id
 // sequence lower than before, and sqlite_master equal to the head schema (the result of all migrations on an empty
 // database; schema/sqlite/current.sql is the same text). Anything else is a ROLLBACK, a "refused" line and exit 1.
-// With nothing pending, a shape that differs from the head (the previous release adds InventoryItems.MetadataSource
-// again) is repaired the same way, also after pending migrations; the sign-ins kept in the database then lose their live
-// rows (signin-data.ts) and the open notifications are dropped (notify-data.ts). Before a change at start, a checked
-// copy goes to <data>/backups (backup.ts); a run that is refused removes its copy again, as the file is as it was.
+// With nothing pending, an index or a trigger that is missing or differs from the head is made again the same way, and a
+// table with the same columns but another text is rebuilt (rebuild.ts); a table or a column that is missing or too many is
+// refused. Before a change at start, a checked copy goes to <data>/backups (backup.ts); a run that is refused removes its
+// copy again, as the file is as it was.
 // PRAGMA integrity_check runs before a change, not at a start with nothing to do (it reads the whole file).
-// A migration may drop tables (its `drops`): the check accepts them gone when their rows are declared. Where such a
-// table is back (a release before it made it again, as v26.1218.0849-il does with the assistant's tables at every
-// start), it is dropped again with its rows, counted, and accepted the same way; AppSettings keys a migration deleted
-// (its `settings`) that an older release wrote again are deleted again. A migration with `wipe`, and that repair, have
-// the file rebuilt after COMMIT (wipe.ts), so the content they freed leaves the disk; `--wipe` does that once more for
+//
+// Whose database it is comes first, in every mode, before anything is written: an empty file gets every migration; one with
+// this release's ids but for some at the end gets those; one with all of them and more is of a newer release: a start leaves
+// it as it is, a restore refuses it. Anything else was made by a version before 1.0 or by another program and is refused:
+// tables without SchemaMigrations, an unknown id while one of ours is missing, a gap in ours.
+//
+// A migration may drop tables (its `drops`): the check accepts them gone when their rows are declared. One with `wipe` has
+// the file rebuilt after COMMIT (wipe.ts), so the content it freed leaves the disk; `--wipe` does that once more for
 // a database that is up to date, and exits 4 when the rebuild was skipped (always on one of a newer release).
 // `--for-restore` rebuilds every copy at its end, also one that was up to date: the restore copies its pages, free ones
 // too, into the data in use. A copy that cannot be rebuilt is refused (exit 1; the file may have been brought up to date
@@ -27,28 +30,25 @@
 // line "restore-ready" says it is done)
 // and check (the whole migration on an in-memory copy; the file is not touched; names damage it finds without refusing).
 // At a start with the database ready (not one of a newer release), the sign-ins the updater carried over a data rollback
-// are put in (sessions-carry-file.ts), only the ended ones when this start found that an older release had run on the
-// database; restore and check never touch that file.
+// are put in (sessions-carry-file.ts); restore and check never touch that file.
 import { lstatSync, rmSync, statSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { backupBeforeMigrate, checkSpace, databaseBytes, SpaceError, type SpaceProbe } from './backup.ts';
 import { forgetRepaired, noteRepaired } from './audit-guard.ts';
-import { MIGRATIONS } from './migrations/index.ts';
-import { MAY_DROP, ORPHANS_TO_NULL } from './migrations/m0002-normalize.ts';
-import { deleteSettings, dropTables, SECURE_DELETE } from './migrations/m0006-no-assistant.ts';
-import type { Migration, MigrationContext, RowChanges } from './migrations/types.ts';
-import { dropOpen, logDropped, type Dropped } from './notify-data.ts';
+import type { Migration, MigrationContext, RowChanges } from './migration.ts';
+import { MIGRATIONS } from './migrations.ts';
+import { dropOpen, logDropped } from './notify-data.ts';
 import { converge, RefusedError } from './rebuild.ts';
 import { applyCarry } from './sessions-carry-file.ts';
-import { clearLiveSessions, endSignIns, olderReleaseRan } from './signin-data.ts';
+import { endSignIns } from './signin-data.ts';
 import {
-    compareSchema, describe, foreignKeyViolations, integrityProblem, readSchema, rowCounts, sequences, type SchemaObject,
+    columnsOf, compareSchema, describe, foreignKeyViolations, integrityProblem, readSchema, rowCounts, sequences, type SchemaObject,
 } from './schema.ts';
 import { all, efDate, openDb, run, scalar, withImmediate, type Db } from './sqlite.ts';
 import { dropSearchOfUpload, resetSearch } from './search-index.ts';
 import { isOfSearch } from './search-names.ts';
-import { hasLocations, notABackup, strangeCode } from './upload-check.ts';
+import { notABackup, strangeCode } from './upload-check.ts';
 import { owedWipe, wipe } from './wipe.ts';
 
 export type Mode = 'start' | 'restore' | 'check';
@@ -73,11 +73,6 @@ export const EXIT = { ready: 0, refused: 1, usage: 2, pending: 3, wipeSkipped: 4
 
 export class UsageError extends Error {}
 
-const BOOKKEEPING = `CREATE TABLE "SchemaMigrations" (
-    "Id" TEXT NOT NULL CONSTRAINT "PK_SchemaMigrations" PRIMARY KEY,
-    "AppliedAt" TEXT NOT NULL
-)`;
-
 const quiet: MigrationContext = { note: () => {} };
 const heads = new WeakMap<readonly Migration[], SchemaObject[]>();
 
@@ -88,7 +83,6 @@ export function headSchema(migrations: readonly Migration[] = MIGRATIONS): Schem
         const db = openDb(':memory:');
         try {
             for (const migration of migrations) migration.run(db, quiet);
-            db.prepare(BOOKKEEPING).run();
             head = readSchema(db);
             heads.set(migrations, head);
         } finally {
@@ -98,6 +92,24 @@ export function headSchema(migrations: readonly Migration[] = MIGRATIONS): Schem
     return head;
 }
 
+const FOREIGN = 'this database was made by a version before 1.0 or by another program';
+
+/** The ids in the file, or the reason why this release leaves it alone; read only. */
+function appliedIds(db: Db, migrations: readonly Migration[]): string[] {
+    const table = scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'SchemaMigrations'") === 1;
+    const applied = table && columnsOf(db, 'SchemaMigrations').includes('Id') ? all(db, 'SELECT Id FROM SchemaMigrations ORDER BY Id').map((r) => String(r.Id)) : [];
+    if (applied.length === 0) {
+        if (scalar(db, "SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\'") !== 0) throw new RefusedError(FOREIGN);
+        return applied;
+    }
+    const has = new Set(applied);
+    const missing = migrations.findIndex((m) => !has.has(m.id));
+    // Ours that it has, without a gap from the first on; with one missing at the end it has nothing else
+    const ours = missing === -1 ? migrations.length : missing;
+    if (missing !== -1 && applied.length > ours) throw new RefusedError(FOREIGN);
+    return applied;
+}
+
 interface Plan {
     readonly applied: string[];
     /** Rows a newer release wrote. */
@@ -105,49 +117,21 @@ interface Plan {
     readonly pending: Migration[];
     readonly differs: SchemaObject[];
     readonly extra: SchemaObject[];
-    /** Tables an applied migration dropped that are back (made again by an older release): dropped again. */
-    readonly back: string[];
-    /** AppSettings keys an applied migration deleted that are back (written again by an older release): deleted again. */
-    readonly settingsBack: string[];
-}
-
-/** The keys of `keys` that AppSettings holds. */
-function settingsPresent(db: Db, keys: readonly string[]): string[] {
-    const table = scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'AppSettings'") === 1;
-    if (keys.length === 0 || !table) return [];
-    return all(db, `SELECT DISTINCT "Key" FROM "AppSettings" WHERE "Key" IN (${keys.map(() => '?').join(', ')}) ORDER BY "Key"`, ...keys)
-        .map((r) => String(r.Key));
 }
 
 function plan(db: Db, migrations: readonly Migration[], head: readonly SchemaObject[]): Plan {
-    const kept = scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'SchemaMigrations'") === 1;
-    const applied = kept ? all(db, 'SELECT Id FROM SchemaMigrations ORDER BY Id').map((r) => String(r.Id)) : [];
+    const applied = appliedIds(db, migrations);
     const known = new Set(migrations.map((m) => m.id));
-    const { differs, extra } = compareSchema(readSchema(db), head);
-    const done = migrations.filter((m) => applied.includes(m.id));
-    const dropped = new Set(done.flatMap((m) => m.drops ?? []));
     return {
         applied, unknown: applied.filter((id) => !known.has(id)), pending: migrations.filter((m) => !applied.includes(m.id)),
-        differs, extra, back: extra.filter((o) => o.type === 'table' && dropped.has(o.name)).map((o) => o.name),
-        settingsBack: settingsPresent(db, done.flatMap((m) => m.settings ?? [])),
+        ...compareSchema(readSchema(db), head),
     };
 }
 
-const hasWork = (p: Plan): boolean =>
-    p.unknown.length === 0 && (p.pending.length > 0 || p.differs.length > 0 || repairs(p));
+const hasWork = (p: Plan): boolean => p.unknown.length === 0 && (p.pending.length > 0 || p.differs.length > 0);
 
-/** Something an applied migration removed is back: the older-release repair removes it again, and the file is wiped. */
-const repairs = (p: Plan): boolean => p.back.length > 0 || p.settingsBack.length > 0;
-
-interface Changed {
-    /** The objects it repaired, empty when the migrations alone gave the head. */
-    readonly repaired: SchemaObject[];
-    /** The notifications dropped because an older release ran (logged once committed), or null. */
-    readonly dropped: Dropped | null;
-}
-
-/** Runs the pending migrations, repairs what still differs from the head, and checks the result; inside BEGIN IMMEDIATE. */
-function change(db: Db, p: Plan, head: readonly SchemaObject[], log: Log): Changed {
+/** Runs the pending migrations, repairs what still differs from the head, and checks the result; inside BEGIN IMMEDIATE. What it repaired. */
+function change(db: Db, p: Plan, head: readonly SchemaObject[], log: Log): SchemaObject[] {
     const context: MigrationContext = { note: (event, fields) => log('info', event, fields) };
     const fkBefore = foreignKeyViolations(db);
     for (const [where, rows] of fkBefore) log('warn', 'foreign-key-problem', { where, rows });
@@ -157,43 +141,24 @@ function change(db: Db, p: Plan, head: readonly SchemaObject[], log: Log): Chang
     const add = (changes: RowChanges): void => {
         for (const [table, rows] of changes) declared.set(table, (declared.get(table) ?? 0) + rows);
     };
-    // The tables the pending migrations drop, and those dropped again below: gone on purpose
+    // The tables the pending migrations drop: gone on purpose
     const accepted = new Set(p.pending.flatMap((m) => m.drops ?? []));
-    let dropped: Dropped | null = null;
-    if (olderReleaseRan(db)) {
-        add(clearLiveSessions(db, context.note));
-        dropped = dropOpen(db, 'older-release');
-        if (dropped) add(dropped.rows);
-    }
-    if (repairs(p)) {
-        run(db, SECURE_DELETE);
-        const again = dropTables(db, p.back);
-        add(again);
-        for (const table of again.keys()) accepted.add(table);
-        const rows = -[...again.values()].reduce((n, r) => n + r, 0);
-        const settings = p.settingsBack.length ? deleteSettings(db, p.settingsBack) : 0;
-        if (settings) add(new Map([['AppSettings', -settings]]));
-        context.note('dropped-again', {
-            tables: [...again.keys()].join(',') || 'none', rows, settings, reason: 'an older release brought them back',
-        });
-    }
     if (p.pending.length > 0) {
         for (const migration of p.pending) {
             const started = performance.now();
             add(migration.run(db, context));
             log('info', 'migration', { id: migration.id, ms: Math.round(performance.now() - started) });
         }
-        if (!countsBefore.has('SchemaMigrations')) db.prepare(BOOKKEEPING).run();
         for (const migration of p.pending) run(db, 'INSERT INTO SchemaMigrations (Id, AppliedAt) VALUES (?, ?)', migration.id, efDate());
         add(new Map([['SchemaMigrations', p.pending.length]]));
     }
-    // What an older release changed (a migration changes only its own tables)
+    // What somebody else changed (a migration changes only its own tables)
     const drift = compareSchema(readSchema(db), head).differs;
     if (drift.length) {
         const tables = head.filter((o) => o.type === 'table');
         const indexes = head.filter((o) => o.type === 'index');
         const triggers = head.filter((o) => o.type === 'trigger');
-        converge(db, { tables, indexes, triggers }, { mayDrop: MAY_DROP, orphansToNull: ORPHANS_TO_NULL, note: context.note });
+        converge(db, { tables, indexes, triggers }, { note: context.note });
         // While one of its triggers was missing, a change could pass by the search
         if (drift.some(isOfSearch)) resetSearch(db);
     }
@@ -226,7 +191,7 @@ function change(db: Db, p: Plan, head: readonly SchemaObject[], log: Log): Chang
     const added = after.extra.filter((o) => !extraBefore.has(`${o.type} ${o.name}`));
     if (added.length) problems.push(`the result has objects this release does not make: ${describe(added)}`);
     if (problems.length) throw new RefusedError(problems.join('; '));
-    return { repaired: drift, dropped };
+    return drift;
 }
 
 /** Switches to WAL. A failure (another program reads the file just then) is a warning: the data is ready either way. */
@@ -242,7 +207,7 @@ function useWal(db: Db, log: Log): string {
 }
 
 /**
- * The wipe at the end of a start: when a migration or the repair asks for it, or `--wipe`; else a reminder of one owed
+ * The wipe at the end of a start: when a migration asks for it, or `--wipe`; else a reminder of one owed
  * (wipe.ts). False only when `--wipe` was given and the rebuild was skipped: the command's exit code says so.
  */
 function finalWipe(db: Db, file: string, options: MigrateOptions, asked: boolean): boolean {
@@ -265,12 +230,8 @@ interface State {
     committed: boolean;
     /** The database was made by a newer release: nothing is changed. */
     newer: boolean;
-    /** An older release had run on the database when this run began: its live sign-ins are deleted (signin-data.ts). */
-    olderReleaseRan: boolean;
     /** `--for-restore` got to its rebuild: the file is up to date and its sign-ins ended, a refusal now is the rebuild's. */
     rebuilding: boolean;
-    /** Whether the uploaded file had the table Locations before it was brought up to date. */
-    hadLocations: boolean;
 }
 
 /** Removes the backup this run made: the file is as it was (refused), or another program changed it meanwhile. */
@@ -279,18 +240,28 @@ function dropBackup(state: State): void {
     state.backup = null;
 }
 
+/** Why an uploaded file is no sound backup, or null; read only until it is known whose it is (appliedIds throws for another one's). */
+function unfitUpload(db: Db, migrations: readonly Migration[]): string | null {
+    try {
+        appliedIds(db, migrations);
+    } catch (error) {
+        if (error instanceof RefusedError) throw error;
+        // Not even its list of tables can be read
+        return `the database is damaged: ${(error as Error).message}`;
+    }
+    return dropSearchOfUpload(db, migrations.map((m) => m.id)) ?? damage(db) ?? notABackup(db);
+}
+
 /** The migration on an open database: the file itself, or its in-memory copy for --check. */
 function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State): number {
     const { mode, log } = options;
     const migrations = options.migrations ?? MIGRATIONS;
     const head = headSchema(migrations);
     const headId = migrations.at(-1)!.id;
-    // An upload is checked before anything is read from it; its search is made again, and not even the check reads it
-    const unfit = mode === 'restore' ? dropSearchOfUpload(db, migrations.map((m) => m.id)) ?? damage(db) ?? notABackup(db) : null;
+    // An upload is checked before anything else is read from it; its search is made again, and not even the check reads it
+    const unfit = mode === 'restore' ? unfitUpload(db, migrations) : null;
     if (unfit) throw new RefusedError(unfit, { code: 'restore-not-intact' });
-    state.hadLocations = hasLocations(db);
     let p = plan(db, migrations, head);
-    state.olderReleaseRan = olderReleaseRan(db);
     log('info', 'migrate-start', {
         db: file, mode, applied: p.applied.join(',') || 'none', pending: p.pending.map((m) => m.id).join(',') || 'none',
     });
@@ -310,8 +281,8 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
     if (strange.length) {
         throw new RefusedError(`the backup has objects this app never makes: ${describe(strange)}`);
     }
-    // Not the tables a pending migration drops or that are dropped again: those go
-    const going = new Set([...p.back, ...p.pending.flatMap((m) => m.drops ?? [])]);
+    // Not the tables a pending migration drops
+    const going = new Set(p.pending.flatMap((m) => m.drops ?? []));
     const kept = p.extra.filter((o) => !going.has(o.table));
     if (kept.length) log('warn', 'extra-objects', { objects: describe(kept), note: 'kept as they are' });
     if (!hasWork(p)) {
@@ -349,7 +320,7 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
                 return wiped ? EXIT.ready : EXIT.wipeSkipped;
             }
             const started = performance.now();
-            const { repaired, dropped } = change(db, p, head, log);
+            const repaired = change(db, p, head, log);
             const from = p.applied.at(-1) ?? 'none';
             if (mode === 'check') {
                 run(db, 'ROLLBACK');
@@ -362,11 +333,10 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
             if (triggers.length && mode === 'start') noteRepaired(db, triggers.map((o) => o.name));
             run(db, 'COMMIT');
             state.committed = true;
-            logDropped(log, dropped);
             if (others.length) log('warn', 'drift-repaired', { objects: describe(others) });
             if (triggers.length) log('warn', 'audit-triggers-repaired', { objects: describe(triggers) });
             const journal = useWal(db, log);
-            const asked = p.pending.some((m) => m.wipe) || repairs(p);
+            const asked = p.pending.some((m) => m.wipe);
             const wiped = mode === 'start' ? finalWipe(db, file, options, asked) : true;
             log('info', 'migrated', { from, to: headId, ms: Math.round(performance.now() - started), journal, backup: state.backup ?? 'none' });
             return wiped ? EXIT.ready : EXIT.wipeSkipped;
@@ -456,7 +426,7 @@ export function migrate(file: string, options: MigrateOptions): number {
         log('error', 'usage', { reason: error.message });
         return EXIT.usage;
     }
-    const state: State = { backup: null, committed: false, newer: false, olderReleaseRan: false, rebuilding: false, hadLocations: false };
+    const state: State = { backup: null, committed: false, newer: false, rebuilding: false };
     let db: Db | undefined;
     try {
         db = options.mode === 'check'
@@ -467,10 +437,10 @@ export function migrate(file: string, options: MigrateOptions): number {
             finishRestore(db, log);
             state.rebuilding = true;
             rebuildCopy(db, file, options);
-            log('info', 'restore-ready', { hadLocations: state.hadLocations });
+            log('info', 'restore-ready');
         }
         if ((code === EXIT.ready || code === EXIT.wipeSkipped) && options.mode === 'start' && !state.newer) {
-            applyCarry(db, dirname(file), log, { olderReleaseRan: state.olderReleaseRan });
+            applyCarry(db, dirname(file), log);
         }
         return code;
     } catch (error) {

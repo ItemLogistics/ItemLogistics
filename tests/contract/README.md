@@ -354,7 +354,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   also the send state of the notification
   queue of step 6 (`NotificationDeliveries`, and `Notifications.CreatedAt`), as what was sent is recorded from the
   receiver; the id counters are not compared. The rows of `Notifications` are recorded like those of `ActivityLogs`
-  (`LOG_TABLES` in `lib/write-ids.mjs`): `Kind`, `Name`, `Payload` and `Source` show what a change queued with it (#65
+  (`LOG_TABLES` in `lib/write-ids.mjs`): `Kind`, `Name` and `Payload` show what a change queued with it (#65
   step 6c). Before it takes what reached the receiver, and again after the settle wait, a case waits until Node's queue
   is drained (`queueDrained` in `lib/writes.mjs`: every notification fanned out, none being sent, and none due as the
   sender sees it: a row of a paused target, or of a target that is down until a later retry, waits for its target), so

@@ -68,11 +68,11 @@ export function addSession(file: string, row: Partial<SessionRow> & Pick<Session
     const account = [ALEX, SAM, KIM].find((a) => a.id === row.UserId);
     const full: SessionRow = {
         UserCreatedAt: account?.createdAt ?? '2026-01-01 00:00:00', Stamp: account?.stamp ?? '', Persistent: 0, CreatedAt: NOW,
-        ExpiresAt: NOW + 8 * HOUR, RenewedAt: NOW, EndedAt: null, Bridged: 0, ...row,
+        ExpiresAt: NOW + 8 * HOUR, RenewedAt: NOW, EndedAt: null, ...row,
     };
-    write(file, ['INSERT INTO Sessions (Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt, Bridged) '
-        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', full.Id, full.UserId, full.UserCreatedAt, full.Stamp, full.Persistent, full.CreatedAt,
-    full.ExpiresAt, full.RenewedAt, full.EndedAt, full.Bridged]);
+    write(file, ['INSERT INTO Sessions (Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt) '
+        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', full.Id, full.UserId, full.UserCreatedAt, full.Stamp, full.Persistent, full.CreatedAt,
+    full.ExpiresAt, full.RenewedAt, full.EndedAt]);
 }
 
 /** A clock the test sets and moves. */

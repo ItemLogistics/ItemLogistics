@@ -1,16 +1,15 @@
 // What migrate does when something goes wrong: every refusal leaves the database file byte for byte as it was (the
-// fixtures are in rollback-journal mode, so the file alone is the database). Also the backup copy and the repair of
-// what the previous release leaves behind.
+// databases are in rollback-journal mode, so the file alone is the database). Also the backup copy and the repair of a
+// database whose tables or indexes are not those of this release.
 import assert from 'node:assert/strict';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, statSync, utimesSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { migrate, type Log, type MigrateOptions } from '../src/db/migrator.ts';
-import { MIGRATIONS } from '../src/db/migrations/index.ts';
-import type { Migration } from '../src/db/migrations/types.ts';
+import type { Migration } from '../src/db/migration.ts';
 import { run } from '../src/db/sqlite.ts';
-import { currentShape, events, fileHash, historyDb, migrateProcess, shapeOf, tempFolder } from './db-helpers.ts';
+import { currentDb, currentShape, editSchema, events, fileHash, later, migrateProcess, otherText, shapeOf, tempFolder } from './db-helpers.ts';
 
 type Line = { level: string; event: string; fields: Record<string, unknown> };
 
@@ -24,28 +23,32 @@ function migrateHere(file: string, options: Partial<MigrateOptions> = {}): { cod
 
 const reason = (lines: Line[]): string => String(lines.find((l) => l.event === 'refused')?.fields.reason);
 
-function oldDb(t: { after(fn: () => void): void }, name = 'd6ab838'): string {
+/** A database of this release with rows. */
+function filledDb(t: { after(fn: () => void): void }): string {
     const file = join(tempFolder(t), 'inventory.db');
-    historyDb(name, file);
-    const db = new DatabaseSync(file);
-    run(db, 'PRAGMA journal_mode = DELETE');
-    db.close();
+    currentDb(file);
     return file;
 }
-
-/** m0001 and m0002, then a step that changes the file and fails. In memory (the head schema) it does nothing. */
-function failing(body: (db: DatabaseSync) => void): Migration[] {
-    return [...MIGRATIONS, {
-        id: 'm0003_fails',
-        run(db) {
-            if (db.location() !== null) body(db);
-            return new Map();
-        },
-    }];
+/** Statements on a file, foreign keys off. */
+function change(file: string, ...statements: string[]): void {
+    const db = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    for (const statement of statements) run(db, statement);
+    db.close();
 }
+/** Less than this release needs, so that a start has something to do. */
+const NO_INDEX = 'DROP INDEX "IX_ActivityLogs_Timestamp"';
+
+/** The migrations and a step that changes the file and fails. In memory (the head schema) it does nothing. */
+const failing = (body: (db: DatabaseSync) => void): readonly Migration[] => later({
+    id: 'v0002_fails',
+    run(db) {
+        if (db.location() !== null) body(db);
+        return new Map();
+    },
+});
 
 test('a migration that fails half way: refused, the file byte for byte as it was', (t) => {
-    const file = oldDb(t);
+    const file = filledDb(t);
     const before = fileHash(file);
     const result = migrateHere(file, {
         migrations: failing((db) => {
@@ -62,7 +65,7 @@ test('a migration that fails half way: refused, the file byte for byte as it was
 });
 
 test('rows that go without being declared: the check before COMMIT refuses', (t) => {
-    const file = oldDb(t);
+    const file = filledDb(t);
     const before = fileHash(file);
     const result = migrateHere(file, { migrations: failing((db) => {
         run(db, 'DELETE FROM ActivityLogs WHERE Id = 1');
@@ -73,7 +76,7 @@ test('rows that go without being declared: the check before COMMIT refuses', (t)
 });
 
 test('a new foreign key violation: refused', (t) => {
-    const file = oldDb(t);
+    const file = filledDb(t);
     const db = new DatabaseSync(file);
     run(db, "INSERT INTO ItemCosts (InventoryItemId, UnitCost, UpdatedAt) VALUES (1, '2.50', '2026-01-01 00:00:00')");
     db.close();
@@ -87,7 +90,8 @@ test('a new foreign key violation: refused', (t) => {
 });
 
 test('a damaged database: refused before anything is changed, no backup', (t) => {
-    const file = oldDb(t);
+    const file = filledDb(t);
+    change(file, NO_INDEX);
     const db = new DatabaseSync(file, { readOnly: true });
     const page = Number(db.prepare("SELECT rootpage FROM sqlite_master WHERE name = 'ActivityLogs'").get()?.rootpage);
     const size = Number(db.prepare('PRAGMA page_size').get()?.page_size);
@@ -105,12 +109,12 @@ test('a damaged database: refused before anything is changed, no backup', (t) =>
 });
 
 test('a database another program holds the write lock of: refused after the wait, unchanged', (t) => {
-    const file = oldDb(t);
+    const file = filledDb(t);
     const before = fileHash(file);
     const other = new DatabaseSync(file);
     run(other, 'BEGIN IMMEDIATE');
     try {
-        const result = migrateHere(file, { timeoutMs: 200 });
+        const result = migrateHere(file, { timeoutMs: 200, migrations: later() });
         assert.equal(result.code, 1);
         assert.match(reason(result.lines), /locked/);
     } finally {
@@ -118,13 +122,13 @@ test('a database another program holds the write lock of: refused after the wait
         other.close();
     }
     assert.equal(fileHash(file), before);
-    assert.equal(migrateHere(file).code, 0);
+    assert.equal(migrateHere(file, { migrations: later() }).code, 0);
 });
 
 test('too little free space: refused before the backup and before any change', (t) => {
-    const file = oldDb(t);
+    const file = filledDb(t);
     const before = fileHash(file);
-    const result = migrateHere(file, { statfs: () => ({ bavail: 100, bsize: 4096 }) });
+    const result = migrateHere(file, { statfs: () => ({ bavail: 100, bsize: 4096 }), migrations: later() });
     assert.equal(result.code, 1);
     assert.match(reason(result.lines), /MB free/);
     assert.equal(fileHash(file), before);
@@ -134,11 +138,11 @@ test('too little free space: refused before the backup and before any change', (
 });
 
 test('a copy to restore that needs migrating, with too little room: refused with a code, the folder and its MB', (t) => {
-    const file = oldDb(t);
+    const file = filledDb(t);
     const before = fileHash(file);
     // Room for twice the copy (the rebuild at the end) is not enough: bringing it up to date needs three times and 16 MB
     const blocks = Math.ceil((2.5 * statSync(file).size) / 4096);
-    const result = migrateHere(file, { mode: 'restore', statfs: () => ({ bavail: blocks, bsize: 4096 }) });
+    const result = migrateHere(file, { mode: 'restore', statfs: () => ({ bavail: blocks, bsize: 4096 }), migrations: later() });
     assert.equal(result.code, 1);
     const last = result.lines.at(-1)!;
     assert.equal(last.event, 'refused');
@@ -151,22 +155,21 @@ test('a copy to restore that needs migrating, with too little room: refused with
     assert.equal(fileHash(file), before);
 });
 
-test('the backup:an intact copy of the data before the change, 0600 in a 0700 folder, the newest three kept', (t) => {
-    const file = oldDb(t);
+test('the backup: an intact copy of the data before the change, 0600 in a 0700 folder, the newest three kept', (t) => {
+    const file = filledDb(t);
+    change(file, NO_INDEX);
     const first = migrateHere(file);
     assert.equal(first.code, 0);
     const backup = String(first.lines.find((l) => l.event === 'backup')?.fields.file);
     assert.equal(statSync(backup).mode & 0o777, 0o600);
     assert.equal(statSync(join(file, '..', 'backups')).mode & 0o777, 0o700);
     const copy = new DatabaseSync(backup, { readOnly: true });
-    assert.equal(copy.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'SchemaMigrations'").get()?.n, 0);
+    assert.equal(copy.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'IX_ActivityLogs_Timestamp'").get()?.n, 0);
     assert.equal(copy.prepare('SELECT count(*) AS n FROM InventoryItems').get()?.n, 5);
     copy.close();
-    // What the previous release does at each of its starts, repaired at each start of this one: one backup each time
+    // Repaired again and again: one backup each time
     for (let round = 0; round < 4; round++) {
-        const db = new DatabaseSync(file);
-        run(db, 'ALTER TABLE InventoryItems ADD COLUMN MetadataSource TEXT NULL');
-        db.close();
+        change(file, NO_INDEX);
         const repaired = migrateHere(file);
         assert.equal(repaired.code, 0, reason(repaired.lines));
         // Named once it is done, not before the checks
@@ -180,12 +183,8 @@ test('the backup:an intact copy of the data before the change, 0600 in a 0700 fo
 });
 
 test('a column of unknown origin is kept: the repair refuses and leaves the file as it was', (t) => {
-    const file = join(tempFolder(t), 'inventory.db');
-    assert.equal(migrateHere(file).code, 0);
-    const db = new DatabaseSync(file);
-    run(db, 'ALTER TABLE Clients ADD COLUMN Shoesize INTEGER NULL');
-    run(db, 'PRAGMA journal_mode = DELETE');
-    db.close();
+    const file = filledDb(t);
+    change(file, 'ALTER TABLE Clients ADD COLUMN Shoesize INTEGER NULL');
     const before = fileHash(file);
     const result = migrateHere(file);
     assert.equal(result.code, 1);
@@ -193,24 +192,9 @@ test('a column of unknown origin is kept: the repair refuses and leaves the file
     assert.equal(fileHash(file), before);
 });
 
-test('MetadataSource with a value is not dropped', (t) => {
-    const file = oldDb(t);
-    const db = new DatabaseSync(file);
-    run(db, 'ALTER TABLE InventoryItems ADD COLUMN MetadataSource TEXT NULL');
-    run(db, "UPDATE InventoryItems SET MetadataSource = 'manual' WHERE Id = 1");
-    db.close();
-    const before = fileHash(file);
-    const result = migrateHere(file);
-    assert.equal(result.code, 1);
-    assert.match(reason(result.lines), /MetadataSource would be dropped, but 1 row/);
-    assert.equal(fileHash(file), before);
-});
-
 test('a foreign key problem that was there before is named and kept, not a reason to refuse', (t) => {
-    const file = oldDb(t, '05923f4');
-    const db = new DatabaseSync(file, { enableForeignKeyConstraints: false });
-    run(db, "INSERT INTO ItemCosts (InventoryItemId, UnitCost, UpdatedAt) VALUES (999, '1', '2026-01-01 00:00:00')");
-    db.close();
+    const file = filledDb(t);
+    change(file, NO_INDEX, "INSERT INTO ItemCosts (InventoryItemId, UnitCost, UpdatedAt) VALUES (999, '1', '2026-01-01 00:00:00')");
     const result = migrateProcess(['--db', file]);
     assert.equal(result.status, 0, JSON.stringify(result.lines.at(-1)));
     assert.ok(result.lines.some((l) => l.event === 'foreign-key-problem' && l.where === 'ItemCosts -> InventoryItems'));
@@ -228,22 +212,11 @@ function headDb(t: { after(fn: () => void): void }): string {
     return file;
 }
 
-/** Changes a stored CREATE text, as only a damaged or hand-edited file has it. */
-function editSchema(file: string, name: string, from: string, to: string): void {
-    const db = new DatabaseSync(file, { defensive: false });
-    run(db, 'PRAGMA writable_schema = ON');
-    run(db, 'UPDATE sqlite_master SET sql = replace(sql, ?, ?) WHERE name = ?', from, to, name);
-    run(db, 'PRAGMA writable_schema = OFF');
-    db.close();
-}
-
 test('a damaged index in an up-to-date database: the start goes on (no full read), --check names it with the repair', (t) => {
     const file = headDb(t);
     // The index skips a row while its text says WHERE 0, then gets its own text back: "row 2 missing from index"
     editSchema(file, 'IX_Locations_Name', '("Name")', '("Name") WHERE 0');
-    let db = new DatabaseSync(file);
-    run(db, "INSERT INTO Locations (Name) VALUES ('Shelf B')");
-    db.close();
+    change(file, "INSERT INTO Locations (Name) VALUES ('Shelf B')");
     editSchema(file, 'IX_Locations_Name', '("Name") WHERE 0', '("Name")');
     const before = fileHash(file);
     const start = migrateHere(file);
@@ -254,10 +227,7 @@ test('a damaged index in an up-to-date database: the start goes on (no full read
     const warning = check.lines.find((l) => l.event === 'damaged');
     assert.match(String(warning?.reason), /missing from index IX_Locations_Name.*REINDEX/);
     // With work to do it refuses, with the same hint, and leaves the file and makes no backup
-    db = new DatabaseSync(file);
-    run(db, 'ALTER TABLE InventoryItems ADD COLUMN MetadataSource TEXT NULL');
-    run(db, 'PRAGMA journal_mode = DELETE');
-    db.close();
+    change(file, NO_INDEX, 'PRAGMA journal_mode = DELETE');
     const drifted = fileHash(file);
     assert.notEqual(drifted, before);
     const refused = migrateHere(file);
@@ -267,10 +237,27 @@ test('a damaged index in an up-to-date database: the start goes on (no full read
     assert.equal(existsSync(join(file, '..', 'backups')), false);
 });
 
+test('an index with another text is made again with its own', (t) => {
+    const file = headDb(t);
+    // Another condition, other columns, and not unique any more
+    change(file, 'DROP INDEX IX_CheckoutRecords_UnitId_Open', 'DROP INDEX IX_ActivityLogs_Timestamp', 'DROP INDEX IX_Locations_Name',
+        'CREATE UNIQUE INDEX "IX_CheckoutRecords_UnitId_Open" ON "CheckoutRecords" ("UnitId") WHERE "UnitId" IS NOT NULL AND ("CheckedInAt" IS NULL OR "IsLost")',
+        'CREATE INDEX "IX_ActivityLogs_Timestamp" ON "ActivityLogs" ("Username")', 'CREATE INDEX "IX_Locations_Name" ON "Locations" ("Name")');
+    const result = migrateHere(file);
+    assert.equal(result.code, 0, reason(result.lines));
+    const repaired = String(result.lines.find((l) => l.event === 'drift-repaired')?.fields.objects);
+    for (const name of ['IX_CheckoutRecords_UnitId_Open', 'IX_ActivityLogs_Timestamp', 'IX_Locations_Name']) assert.ok(repaired.includes(name), repaired);
+    assert.ok(!result.lines.some((l) => l.event === 'rebuilt'), 'no table is built anew for it');
+    const db = new DatabaseSync(file, { readOnly: true });
+    assert.equal(shapeOf(db), currentShape());
+    db.close();
+    assert.deepEqual(migrateHere(file).lines.map((l) => l.event), ['migrate-start', 'up-to-date']);
+});
+
 test('a view and a trigger that name a rebuilt table are made again after the rebuild', (t) => {
     const file = headDb(t);
+    otherText(file, 'InventoryItems');
     const db = new DatabaseSync(file);
-    run(db, 'ALTER TABLE InventoryItems ADD COLUMN MetadataSource TEXT NULL');
     run(db, 'CREATE VIEW v_items AS SELECT Id, Name FROM InventoryItems');
     run(db, 'CREATE VIEW v_names AS SELECT Name FROM v_items');
     run(db, 'CREATE TRIGGER t_cr AFTER INSERT ON CheckoutRecords BEGIN UPDATE InventoryItems SET UpdatedAt = UpdatedAt WHERE Id = new.InventoryItemId; END');
@@ -288,23 +275,17 @@ test('a view and a trigger that name a rebuilt table are made again after the re
     after.close();
 });
 
-test('an orphan cleared on a rebuilt table does not fire a trigger of an admin\'s own', (t) => {
+test('a value that points at no row stays through a repair', (t) => {
     const file = headDb(t);
-    editSchema(file, 'InventoryItems',
-        '    CONSTRAINT "FK_InventoryItems_Categories_CategoryId" FOREIGN KEY ("CategoryId") REFERENCES "Categories" ("Id") ON DELETE SET NULL,\n', '');
-    const db = new DatabaseSync(file, { enableForeignKeyConstraints: false });
-    run(db, `INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt,
+    otherText(file, 'InventoryItems');
+    change(file, `INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt,
         UpdatedAt, CreatedByUserId, ItemType, CategoryId) VALUES ('Drill', 1, 0, 0, 0, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1, 0, 999)`);
-    run(db, 'CREATE TABLE Audit (Note TEXT)');
-    run(db, "CREATE TRIGGER t_audit AFTER UPDATE OF CategoryId ON InventoryItems BEGIN INSERT INTO Audit VALUES ('changed'); END");
-    db.close();
     const result = migrateHere(file);
     assert.equal(result.code, 0, reason(result.lines));
-    assert.ok(result.lines.some((l) => l.event === 'orphans-cleared' && l.fields.column === 'InventoryItems.CategoryId'));
+    assert.ok(result.lines.some((l) => l.event === 'drift-repaired'));
+    assert.ok(result.lines.some((l) => l.event === 'foreign-key-problem' && l.fields.where === 'InventoryItems -> Categories'));
     const after = new DatabaseSync(file, { readOnly: true });
-    assert.equal(after.prepare('SELECT count(*) AS n FROM Audit').get()?.n, 0);
-    assert.equal(after.prepare("SELECT CategoryId FROM InventoryItems WHERE Name = 'Drill'").get()?.CategoryId, null);
-    assert.equal(after.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 't_audit'").get()?.n, 1);
+    assert.equal(after.prepare("SELECT CategoryId FROM InventoryItems WHERE Name = 'Drill'").get()?.CategoryId, 999);
     after.close();
 });
 
@@ -341,16 +322,16 @@ test('WAL cannot be set while another program reads: a warning, the start goes o
 });
 
 test('what a backup stopped half way leaves behind goes once it is an hour old; a younger one may still be written', (t) => {
-    const file = oldDb(t);
+    const file = filledDb(t);
     const folder = join(file, '..', 'backups');
     mkdirSync(folder);
-    const old = ['20260101T000000000Z-migrate-to-m0002_normalize.db.tmp', '20260101T000000000Z-migrate-to-m0002_normalize.db.tmp-journal',
-        '20260102T000000000Z-migrate-to-m0002_normalize.db-journal'];
-    const young = '20260103T000000000Z-migrate-to-m0002_normalize.db.tmp';
+    const old = ['20260101T000000000Z-migrate-to-v0001_start.db.tmp', '20260101T000000000Z-migrate-to-v0001_start.db.tmp-journal',
+        '20260102T000000000Z-migrate-to-v0001_start.db-journal'];
+    const young = '20260103T000000000Z-migrate-to-v0001_start.db.tmp';
     for (const name of [...old, young]) writeFileSync(join(folder, name), 'half');
     const hoursAgo = new Date(Date.now() - 2 * 3_600_000);
     for (const name of old) utimesSync(join(folder, name), hoursAgo, hoursAgo);
-    const result = migrateHere(file);
+    const result = migrateHere(file, { migrations: later() });
     assert.equal(result.code, 0, reason(result.lines));
     const backup = String(result.lines.find((l) => l.event === 'backup')?.fields.file);
     assert.deepEqual(readdirSync(folder).sort(), [young, backup.slice(folder.length + 1)].sort());

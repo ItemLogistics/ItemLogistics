@@ -205,7 +205,7 @@ test('an idle tick opens no write transaction, with mail on, off or an event tha
 test('a bad row is logged once with its id and never stops the plan; an old one gives no line', async (t) => {
     const h = await planHarness(t);
     h.notice('lost', 'no json');
-    sql(h.file, "INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt) VALUES ('notice', 'lost', '{}', 'dotnet', 'yesterday')");
+    sql(h.file, "INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES ('notice', 'lost', '{}', 'yesterday')");
     notify(h.file, 'notice', 'lost', { ...LOST, item: 'Old' }, NOW - 25 * 60 * MINUTE);
     h.notice('lost', { ...LOST, item: 'x'.repeat(300_000) });
     h.notice('checkout', {}); // off, and bad

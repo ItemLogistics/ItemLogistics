@@ -59,17 +59,9 @@ function keepSequence(copy: Db, thing: string, table: string): void {
 
 /**
  * The numbers of all things of the audit history. The label of a location holds its id, so one printed after the backup was made
- * must not open another location either. newIds: the backup is older than the table of the locations, which have just been given new
- * ids, so they take those of the data in use by the names.
+ * must not open another location either.
  */
-function keepIds(copy: Db, newIds: boolean): void {
-    if (newIds) {
-        const last = lastGiven(copy, 'Location', 'Locations') ?? 0;
-        run(copy, 'UPDATE main.Locations SET Id = -Id');
-        run(copy, 'UPDATE main.Locations SET Id = (SELECT l.Id FROM live.Locations l WHERE l.Name = Locations.Name) '
-            + 'WHERE Name IN (SELECT Name FROM live.Locations)');
-        run(copy, 'UPDATE main.Locations SET Id = ? - Id WHERE Id < 0', int(last));
-    }
+function keepIds(copy: Db): void {
     for (const [thing, table] of OWN_TABLE) keepSequence(copy, thing, table);
 }
 
@@ -148,7 +140,7 @@ function checkCertificate(copy: Db, live: string, own: boolean, log: Log): void 
 }
 
 /** All of it, on the prepared backup; each step whole or not at all. */
-export function keepFromLive(copy: Db, live: string, newLocations: boolean, log: Log): void {
+export function keepFromLive(copy: Db, live: string, log: Log): void {
     const step = (what: string, body: () => void): void => {
         try {
             body();
@@ -163,7 +155,7 @@ export function keepFromLive(copy: Db, live: string, newLocations: boolean, log:
     step('anything', () => {
         run(copy, 'ATTACH DATABASE ? AS live', `${pathToFileURL(live).href}?mode=ro`);
         try {
-            step('the numbers already given', () => withImmediate(copy, () => keepIds(copy, newLocations)));
+            step('the numbers already given', () => withImmediate(copy, () => keepIds(copy)));
             step('the number templates', () => withImmediate(copy, () => keepNumbers(copy)));
             step('how long the audit history is kept', () => withImmediate(copy, () => keepKeepTime(copy)));
             step('the settings of this server', () => void (own = withImmediate(copy, () => {

@@ -132,11 +132,11 @@ test('the version that began the history is no update at the next start; the fir
     await start('1.0');
     assert.equal(s.entries().length, 2, 'the same version, such as a restart for a setting');
     const count = s.migrations();
-    sql(s.file, "INSERT INTO SchemaMigrations (Id, AppliedAt) VALUES ('m9999_next', '2026-01-01 00:00:00')");
+    sql(s.file, "INSERT INTO SchemaMigrations (Id, AppliedAt) VALUES ('v9999_next', '2026-01-01 00:00:00')");
     await start('1.1');
     await start('1.1');
     assert.deepEqual(s.entries().slice(2).map(([, , user, origin, action]) => [user, origin, action]), [[null, 'server', 'ServerUpdated']]);
-    assert.deepEqual(s.data(3).values, { version: '1.1', before: '1.0', migrations: count + 1, added: ['m9999_next'] });
+    assert.deepEqual(s.data(3).values, { version: '1.1', before: '1.0', migrations: count + 1, added: ['v9999_next'] });
     // An update while the module is off is told at the first start after it is on again
     await s.toggle(false);
     await start('1.2');

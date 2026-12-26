@@ -1,4 +1,4 @@
-// How the index of the full-text search is kept (#237, modules/search/keep.ts, m0015): after every kind of change it is what a new
+// How the index of the full-text search is kept (#237, modules/search/keep.ts): after every kind of change it is what a new
 // one would be, in the same transaction; with a second server, after a restore, an import and a damage; and that a booking never
 // fails because of it. What is found with it is in search.test.ts.
 import assert from 'node:assert/strict';

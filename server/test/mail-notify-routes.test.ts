@@ -233,7 +233,7 @@ test('the line about the last mail: when one was sent, else a sentence for why n
     t.after(() => db.close());
     const text = (code: string) => statusText(t9n, code, mailSettings(db));
     const last = async () => (await s.card({ lang: 'de' }))['last'];
-    sql(s.file, "INSERT INTO Notifications (Id, Kind, Name, Payload, Source, CreatedAt) VALUES (900, 'mail', 'events', '{}', 'node', ?)", NOW);
+    sql(s.file, "INSERT INTO Notifications (Id, Kind, Name, Payload, CreatedAt) VALUES (900, 'mail', 'events', '{}', ?)", NOW);
     const done = (state: string, result: string, at: number, channel?: string) => finished(s.file, state, result, at, channel);
     done('sent', '250', NOW);
     assert.deepEqual(await last(), { at: new Date(NOW).toISOString(), error: null });
@@ -264,7 +264,7 @@ test('the line about the last mail: when one was sent, else a sentence for why n
 
 test('the line about the last mail: an old failure does not come back once clean-up has dropped the mails sent after it', async (t) => {
     const s = setUp(t), day = 24 * 3_600_000;
-    sql(s.file, "INSERT INTO Notifications (Id, Kind, Name, Payload, Source, CreatedAt) VALUES (900, 'mail', 'events', '{}', 'node', ?)", NOW);
+    sql(s.file, "INSERT INTO Notifications (Id, Kind, Name, Payload, CreatedAt) VALUES (900, 'mail', 'events', '{}', ?)", NOW);
     finished(s.file, 'failed', 'recipient', NOW);
     const failed = { at: null, error: 'The mail server refused the recipient.' };
     assert.deepEqual((await s.card())['last'], failed);

@@ -269,7 +269,7 @@ test('retention batch: failed and dropped first, then sent, together at most the
     for (const [i, state, age] of [[1, 'sent', 8], [2, 'failed', 31], [3, 'sent', 9], [4, 'dropped', 40], [5, 'failed', 20], [6, 'sent', 6]] as const)
         delivery(file, { NotificationId: i, Key: `${i}`.padEnd(32, 'r'), State: state, DoneAt: NOW - age * DAY });
     for (const at of [`${NOW - 8 * DAY}`, `${NOW - 8 * DAY} + 0.5`, "'yesterday'", "x'00'", `${NOW}`, `${NOW - 9 * DAY}`])
-        sql(file, `INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt) VALUES ('event', 'x', '{}', 'dotnet', ${at})`);
+        sql(file, `INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES ('event', 'x', '{}', ${at})`);
     sql(file, "UPDATE NodeState SET Value = '5' WHERE Key = 'notify.expanded-to'");
     const db = openDb(file, { timeoutMs: 2_000 });
     t.after(() => db.close());

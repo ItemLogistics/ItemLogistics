@@ -166,13 +166,13 @@ test('another version or more migrations are an entry at the next start, the sam
     await db.write(CLI, (d) => setSwitch(d, SWITCH, true));
     for (const version of ['1.0', '1.0', '1.1', '1.1']) await start(version);
     assert.deepEqual(entries(file).slice(1).map((entry) => entry.slice(0, 5)), Array(2).fill(['ServerUpdated', null, 'Server', null, null]));
-    sql(file, "INSERT INTO SchemaMigrations (Id, AppliedAt) VALUES ('m9999_next', '2026-01-01 00:00:00')");
+    sql(file, "INSERT INTO SchemaMigrations (Id, AppliedAt) VALUES ('v9999_next', '2026-01-01 00:00:00')");
     await start('1.1');
-    sql(file, "DELETE FROM SchemaMigrations WHERE Id = 'm9999_next'");
+    sql(file, "DELETE FROM SchemaMigrations WHERE Id = 'v9999_next'");
     await start('1.0');
     assert.deepEqual(values(file).slice(1), [
         { version: '1.0', before: null, migrations: count, added: [] }, { version: '1.1', before: '1.0', migrations: count, added: [] },
-        { version: '1.1', before: '1.1', migrations: count + 1, added: ['m9999_next'] }, { version: '1.0', before: '1.1', migrations: count, added: [] },
+        { version: '1.1', before: '1.1', migrations: count + 1, added: ['v9999_next'] }, { version: '1.0', before: '1.1', migrations: count, added: [] },
     ]);
     assert.equal(await fault(file), null);
     // One taken over from other data says nothing of this server

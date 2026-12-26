@@ -27,7 +27,7 @@ test('a new sign-in is a row of hashes and counts at once, with the account as i
     assert.match(token, /^[A-Za-z0-9_-]{43}$/);
     assert.deepEqual({ ...row(file, token) }, {
         Id: sessionId(token), UserId: 1, UserCreatedAt: ALEX.createdAt, Stamp: 'S1', Persistent: 0, CreatedAt: NOW,
-        ExpiresAt: NOW + 8 * HOUR, RenewedAt: NOW, EndedAt: null, Bridged: 0,
+        ExpiresAt: NOW + 8 * HOUR, RenewedAt: NOW, EndedAt: null,
     });
     const checked = store.check(token);
     assert.deepEqual(Object.keys(checked!), ['sid', 'userId', 'username', 'name', 'role', 'createdAt', 'persistent', 'csrf', 'accent']);
@@ -60,7 +60,7 @@ test('start refuses another username, a missing and a suspended account, and wri
 // #65 step 6: a sign-in on the login page queues the "User Login" push in the same transaction as the session.
 test('start with login writes exactly one notice/login with the display name; without it, or refused, none', (t) => {
     const { file, store } = setUp(t);
-    const notices = () => open(file).prepare('SELECT Kind, Name, Payload, Source, CreatedAt FROM Notifications ORDER BY Id').all().map((r) => ({ ...r }));
+    const notices = () => open(file).prepare('SELECT Kind, Name, Payload, CreatedAt FROM Notifications ORDER BY Id').all().map((r) => ({ ...r }));
     store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] });
     store.start({ userId: 1, username: 'alex', persistent: false, replaces: [], login: false });
     assert.deepEqual(notices(), []);
@@ -69,8 +69,8 @@ test('start with login writes exactly one notice/login with the display name; wi
     for (const [userId, username] of [[1, 'Alex'], [99, 'alex'], [KIM.id, 'kim']] as const)
         assert.equal(store.start({ userId, username, persistent: false, replaces: [], login: true }), null);
     assert.deepEqual(notices(), [
-        { Kind: 'notice', Name: 'login', Payload: '{"user":"Alex Admin"}', Source: 'node', CreatedAt: NOW },
-        { Kind: 'notice', Name: 'login', Payload: '{"user":"sam"}', Source: 'node', CreatedAt: NOW },
+        { Kind: 'notice', Name: 'login', Payload: '{"user":"Alex Admin"}', CreatedAt: NOW },
+        { Kind: 'notice', Name: 'login', Payload: '{"user":"sam"}', CreatedAt: NOW },
     ]);
     assert.equal(sessions(file).length, 4);
 });
@@ -219,8 +219,8 @@ test('the clean-up deletes in batches what can never count again', (t) => {
     for (const [Id, ExpiresAt, EndedAt] of rows) addSession(file, { Id, UserId: 1, ExpiresAt, EndedAt, RenewedAt: NOW - 40 * DAY });
     const db = open(file);
     try {
-        const add = db.prepare("INSERT INTO Sessions (Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt, Bridged) "
-            + "VALUES (?, 2, 'x', '', 0, 0, 0, 0, 1, 0)");
+        const add = db.prepare("INSERT INTO Sessions (Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt) "
+            + "VALUES (?, 2, 'x', '', 0, 0, 0, 0, 1)");
         for (let i = 0; i < 1_200; i++) add.run(`old-${i}`);
     } finally {
         db.close();

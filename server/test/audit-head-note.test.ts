@@ -14,9 +14,9 @@ import { REPAIRED_KEY } from '../src/db/audit-guard.ts';
 import { migrate } from '../src/db/migrator.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { openParts } from '../src/start-parts.ts';
-import { actions, inOne, lines, OTHER_SERVER, recording, said, sound, tamper } from './audit-restore-helpers.ts';
+import { actions, inOne, lines, NO_HISTORY, OTHER_SERVER, recording, said, sound, tamper } from './audit-restore-helpers.ts';
 import { until } from './notify-helpers.ts';
-import { BEFORE_MIGRATOR, change, damageTable, value, type Line } from './restore-helpers.ts';
+import { change, damageTable, value, type Line } from './restore-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 const head = (file: string) => inOne(file, headOf)!;
@@ -143,7 +143,7 @@ test('a gap that is recorded, but whose next note was not written, is known also
     mkdirSync(join(s.folder, HEAD_NOTE_TEMP));
     await s.keeper().keep();
     rmdirSync(join(s.folder, HEAD_NOTE_TEMP));
-    assert.equal(await s.restore(s.backup(`${BEFORE_MIGRATOR} ${OTHER_SERVER}`)), null);
+    assert.equal(await s.restore(s.backup(`${NO_HISTORY} ${OTHER_SERVER}`)), null);
     assert.equal(said(s.live)!['history'], 'joined');
     assert.notEqual(gaps(s.live)[0]!.from, null);
     await s.keeper().keep();
@@ -278,8 +278,8 @@ test('a noted entry that went at the end of the keep time is no gap, one that a 
 test('after a restore the note goes on: the noted entry stayed or was taken over; only a history that was lost is a gap', async (t) => {
     const cases: [string, number, (s: Awaited<ReturnType<typeof noted>>, early: string) => string][] = [
         ['current', 0, (_, early) => early],
-        ['current', 0, (s) => s.backup(BEFORE_MIGRATOR)],
-        ['joined', 0, (s) => s.backup(`${BEFORE_MIGRATOR} ${OTHER_SERVER}`)],
+        ['current', 0, (s) => s.backup(NO_HISTORY)],
+        ['joined', 0, (s) => s.backup(`${NO_HISTORY} ${OTHER_SERVER}`)],
         ['lost', 1, (s, early) => {
             damageTable(s.live, 'AuditEntries');
             return early;
@@ -308,7 +308,7 @@ test('after a restore the note goes on: the noted entry stayed or was taken over
     await s.keeper().keep();
     assert.deepEqual(gaps(s.live), []);
     // Twice without a note in between: the entry has its first number behind the newer one
-    const twice = await noted(t), foreign = `${BEFORE_MIGRATOR} ${OTHER_SERVER}`;
+    const twice = await noted(t), foreign = `${NO_HISTORY} ${OTHER_SERVER}`;
     const [one, two] = [twice.backup(foreign), twice.backup(foreign.replace('2020', '2021'))];
     for (const file of [one, two]) {
         assert.equal(await twice.restore(file), null);

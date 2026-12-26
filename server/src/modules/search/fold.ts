@@ -17,6 +17,6 @@ export const wordsOf = (query: string): string[] => [...new Set(parts(query))].s
 /** All of a query, folded, with one space between its words, as a name or a SKU has it: a word that comes twice stays twice. */
 export const wholeOf = (query: string): string => parts(query).join(' ');
 
-/** How many characters a word needs for the index of three characters each (m0015). */
+/** How many characters a word needs for the index of three characters each. */
 export const TRIGRAM = 3;
 export const isLong = (word: string): boolean => [...word].length >= TRIGRAM;

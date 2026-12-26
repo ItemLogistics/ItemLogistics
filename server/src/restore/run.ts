@@ -97,8 +97,7 @@ export async function restoreInto(live: string, upload: string, parts: RestorePa
     const work = dirname(upload);
 
     const prepared = await run(['migrate', '--db', upload, '--for-restore'], work, limits.prepareMs);
-    const ready = prepared.lines.find((l) => l.event === 'restore-ready');
-    if (prepared.code !== 0 || ready === undefined) return refusal(prepared);
+    if (prepared.code !== 0 || !prepared.lines.some((l) => l.event === 'restore-ready')) return refusal(prepared);
     // Read here only now: it was checked and rebuilt, and holds no view and no triggers but our own
     const stamps = readStamps(upload, { untrusted: true });
     if (stamps === 'damaged' || stamps instanceof Error) {
@@ -119,8 +118,7 @@ export async function restoreInto(live: string, upload: string, parts: RestorePa
     // Until the end of this function, which comes in any case: the child and the look at the data each have a time limit
     holdWrites();
     try {
-        const copy = await run(['restore', '--live', live, '--copy', upload, ...(ready['hadLocations'] === true ? [] : ['--new-locations'])],
-            work, limits.copyMs);
+        const copy = await run(['restore', '--live', live, '--copy', upload], work, limits.copyMs);
         const said = copy.lines.some((l) => l.event === 'restored');
         const copied = said || await wasCopied(live, stamps, limits.lookMs, log);
         settleSafetyCopy(live, log, copied);
