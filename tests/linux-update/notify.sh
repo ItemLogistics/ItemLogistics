@@ -49,7 +49,7 @@ loopback_guard() {
 }
 # The Node process of the app has the guard in its environment.
 guarded() {
-  pid=$(node_pid)
+  pid=$(main_pid)
   [ -n "$pid" ] && tr '\0' '\n' <"/proc/$pid/environ" | grep -qx ITEMLOGISTICS_NODE_OUTBOUND=loopback
 }
 

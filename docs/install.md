@@ -89,7 +89,9 @@ sudo sh itemlogistics-<version>/app/system/install.sh
 `install.sh` checks everything before it changes anything, and stops with the reason if a check fails: root, the
 complete package, x86-64, systemd, the libraries that Node needs (it names the missing ones and the `apt` command), that
 the package's Node can run from where it was unpacked (not on a `noexec` mount such as `/tmp` often is), the commands
-`curl`, `ip` and `systemd-notify`, that no newer version is installed, that port 5050 is free, and the network ranges below.
+`curl`, `ip` and `systemd-notify`, that no newer version is installed, that
+nothing is left of a version from before 1.0 and a database that is there already can be used
+([Installing anew](#installing-anew)), that port 5050 is free, and the network ranges below.
 It does not check `python3`. Check that yourself before the server goes offline: `python3 -c 'import sqlite3'` must print
 nothing. Without it (and without `sqlite3`), the nightly backup stops the app for every copy.
 
@@ -153,26 +155,39 @@ rules. The copy of the installed version does it:
 sudo sh /opt/itemlogistics/current/system/install.sh --lan "192.168.10.0/24 10.20.0.0/16"
 ```
 
-### Moving from an earlier install
+### Installing anew
 
-The README used to install into `/opt/inventorystore` with the service `inventorystore` and the data in
-`/var/lib/inventorystore`. `install.sh` finds such an install and asks whether to move its data over (`--move-old`;
-`--keep-old` leaves it alone and starts empty, once `sudo systemctl disable --now inventorystore` has stopped it for
-good). Moving stops and disables `inventorystore` and its nightly backup `inventorystore-backup.timer`, copies
-`/var/lib/inventorystore` to `/var/lib/itemlogistics` and takes over its drop-ins, such as `hosted.conf`; it refuses a
-drop-in that names the old paths or a `User=`/`Group=`, or that sets a
-[setting under its old name](operation.md#settings-with-a-new-name) only. A data folder that already holds a database is never
-overwritten. If the move fails, `sudo systemctl disable --now itemlogistics` and `sudo systemctl enable --now
-inventorystore` bring the old install back. For nightly backups of the new install, run `setup-autobackup.sh` again as
-in [Nightly backup on the server](operation.md#nightly-backup-on-the-server). The old files stay; once the new install
-works, remove them:
+No release from 1.0.0 on updates a version from before 1.0 (a date such as `26.1223.2006-il`), and none can use its data.
+`install.sh` refuses with nothing changed when it finds such a version, or what its updater left. It also refuses when a
+data folder without an installed release holds a database that is damaged or that ItemLogistics did not make. In each of these
+cases the server starts anew, with an empty database:
+
+**1. Keep what you want to have again.** While the old version still runs, save the items with `Export inventory (CSV)` on the Reports
+page. The new version reads the file with `Import` above the list of items. Everything else, such as accounts, settings, open checkouts
+and the history, is entered again.
+
+**2. Stop the app and move its data to a safe place.** The folder `ca/` of the updater stays: it is the local certificate
+authority, if you made one, and the devices trust it.
 
 ```bash
-sudo rm -rf /opt/inventorystore /var/lib/inventorystore /etc/systemd/system/inventorystore.service*
-sudo rm -f /etc/systemd/system/inventorystore-backup.* /usr/local/bin/inventorystore-autobackup
-sudo systemctl daemon-reload
-sudo userdel inventorystore
+sudo systemctl disable --now itemlogistics
+sudo mkdir -m 0700 /var/lib/itemlogistics-old /var/lib/itemlogistics-old/update
+sudo mv /var/lib/itemlogistics /var/lib/itemlogistics-old/data
+for f in backups state status.json; do
+  sudo test ! -e "/var/lib/itemlogistics-update/$f" || sudo mv "/var/lib/itemlogistics-update/$f" /var/lib/itemlogistics-old/update/
+done
 ```
+
+**3. Remove the old program:** `sudo rm -rf /opt/itemlogistics`
+
+**4. Look at your own settings.** Files you made in `/etc/systemd/system/itemlogistics.service.d/` stay and count for the new version
+too. It reads only the names of [this table](operation.md#configuration); write a setting that has another name there, such
+as `Proxy__Port`, with the new one (`ITEMLOGISTICS_PROXY_PORT`).
+
+**5. Install** as [above](#install-on-debian-or-ubuntu). With `--https-local`, the installer makes a certificate of the authority that
+stayed, so the devices need nothing new. If you use the nightly backup, [set it up](operation.md#nightly-backup-on-the-server) once more.
+
+Once all is well, delete `/var/lib/itemlogistics-old`. It holds the old data with its passwords and keys.
 
 ## Build the package yourself
 

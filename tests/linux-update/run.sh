@@ -4,27 +4,16 @@
 #
 #   sh tests/linux-update/run.sh <debian13|debian12|ubuntu2404|all> [<scenario>...]     from the repository's top folder
 #
-# Scenarios (default: all of set A, the ones of ALL below): install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https https-question
-# move-old sessions-carry notify-rollback notify-power-cut
-# notify-airgap lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap
-# n1-reset-hosts n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut
-# names-install.
-# With the packages of set B, where v1 is the release before (V1_IS_N1=1 of packages.sh), the default is SWITCH below: the
-# change from a release with .NET to one without it and the way back, front-switch back-by-hand rollback kill power-cut https,
-# web-units, how a server of a published release gets the units of an update from the browser, and names-update, the settings
-# with a new name (#344).
+# Scenarios: those of ALL below, which is the default. For the n1-* scenarios the packages need n1/, the release before.
 # PKGS=<folder of packages.sh> uses packages built before; without it packages.sh builds them into a temporary folder,
 # which is removed at the end with its throwaway key (with N1=1, n1/ for the n1-* scenarios, when one of them is asked
-# for; N1_COMMIT and V1_IS_N1 are passed on). KEEP=1 keeps the container of a failed scenario.
+# for; N1_COMMIT is passed on). KEEP=1 keeps the container of a failed scenario.
 # Results: one line per distribution and scenario on stdout and in $RESULTS/summary.txt (default
 # ${TMPDIR:-/tmp}/il-ctest-results), the full output of each beside it. Exits 1 when a scenario failed.
 #
-# Every container is named il-ctest-<distro>-<scenario>; only those are removed. There are two images per distribution,
-# built once with network (apt, the README's packages and systemd): il-ctest-<distro> has the ICU library, which a release
-# with .NET needs, and runs what installs one; il-ctest-<distro>-bare is without it and runs everything else. OpenSSL's
-# library is in both: systemd, curl and openssl use it. PREFIX=<name>
-# replaces il-ctest, for a run beside another one. SOAK_MINUTES=60 keeps the server of the scenario
-# service busy for an hour (default 1) before its memory is read. The containers run with --network none.
+# Every container is named il-ctest-<distro>-<scenario>; only those are removed. The image il-ctest-<distro> is built once
+# with network (apt, the README's packages and systemd); REBUILD=1 builds it again. PREFIX=<name> replaces
+# il-ctest, for a run beside another one. SOAK_MINUTES=60 keeps the server of the scenario service busy for an hour (default 1) before its memory is read. The containers run with --network none.
 # systemd runs as PID 1 with CAP_SYS_ADMIN and CAP_SYS_PTRACE added (no --privileged, private cgroup namespace): the
 # entry remounts the container's own cgroup folder writable, which systemd needs; CAP_SYS_PTRACE is what root has on a
 # real server to read /proc/<pid>/exe of the app's process (the updater's health check) and to enter its namespaces.
@@ -35,11 +24,10 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 repo=$(cd "$here/../.." && pwd -P)
-ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https https-question move-old sessions-carry
+ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https https-question install-refuses sessions-carry
 notify-rollback notify-power-cut notify-airgap
 lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap n1-reset-hosts
-n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut web-cert names-install"
-SWITCH="front-switch back-by-hand rollback kill power-cut https web-units names-update"
+n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut web-cert web-units"
 PREFIX=${PREFIX:-il-ctest}
 DOCKER=${DOCKER:-docker}
 fail() { echo "[ctest] $*" >&2; exit 1; }
@@ -52,14 +40,11 @@ case $distro in
   debian13 | debian12 | ubuntu2404) distros=$distro ;;
   *) fail "unknown distribution: $distro" ;;
 esac
-n1=${V1_IS_N1:-}
-for s in ${scenarios:-$ALL}; do
-  case " $(echo $ALL $SWITCH) " in *" $s "*) ;; *) fail "unknown scenario: $s" ;; esac
-  case $s in
-    n1-*) n1=1 ;;
-    front-switch | back-by-hand | web-units | names-update)
-      [ -n "${PKGS:-}" ] || [ -n "${V1_IS_N1:-}" ] || fail "$s needs the packages of set B: N1_COMMIT=<commit> V1_IS_N1=1, or PKGS" ;;
-  esac
+scenarios=${scenarios:-$ALL}
+n1=
+for s in $scenarios; do
+  case " $(echo $ALL) " in *" $s "*) ;; *) fail "unknown scenario: $s" ;; esac
+  case $s in n1-*) n1=1 ;; esac
 done
 command -v "$DOCKER" >/dev/null 2>&1 || fail "docker is missing"
 
@@ -81,35 +66,14 @@ if [ -z "${PKGS:-}" ]; then
 fi
 PKGS=$(cd "$PKGS" && pwd -P)
 [ -f "$PKGS/versions.env" ] || fail "$PKGS has no versions.env: build it with packages.sh"
-V1= N1=
-. "$PKGS/versions.env"
-# Set B: v1 is the release before, so the change to a release without .NET is what is tried
-set_b=
-[ -z "$N1" ] || [ "$V1" != "$N1" ] || set_b=1
-if [ -z "$scenarios" ]; then
-  if [ -n "$set_b" ]; then scenarios=$SWITCH; else scenarios=$ALL; fi
-fi
-n1=
-for s in $scenarios; do
-  case $s in
-    front-switch | back-by-hand | web-units | names-update) n1=1; [ -n "$set_b" ] || fail "$s needs v1 to be the release before: build $PKGS with V1_IS_N1=1" ;;
-    n1-*) n1=1 ;;
-  esac
-done
 [ -z "$n1" ] || [ -d "$PKGS/n1" ] || fail "$PKGS has no n1/ for the n1-* scenarios: build it with N1=1 packages.sh"
 
 image() {
   case $1 in
-    debian13) echo "debian:13|libatomic1 curl iproute2 python3 libicu76 libssl3t64" ;;
-    debian12) echo "debian:12|libatomic1 curl iproute2 python3 libicu72 libssl3" ;;
-    ubuntu2404) echo "ubuntu:24.04|libatomic1 curl iproute2 python3 libicu74 libssl3t64" ;;
-    *-bare) image "${1%-bare}" | sed 's/ libicu.*//' ;;
+    debian13) echo "debian:13|libatomic1 curl iproute2 python3" ;;
+    debian12) echo "debian:12|libatomic1 curl iproute2 python3" ;;
+    ubuntu2404) echo "ubuntu:24.04|libatomic1 curl iproute2 python3" ;;
   esac
-}
-# image_of <distro> <scenario>: with ICU where a release with .NET is installed
-image_of() {
-  case $2 in n1-* | front-switch | back-by-hand | web-units | names-update) echo "$1"; return ;; esac
-  if [ -n "$set_b" ]; then echo "$1"; else echo "$1-bare"; fi
 }
 built=
 build_image() {
@@ -138,7 +102,7 @@ start() {
     "$img" sh -c 'mount -o remount,rw /sys/fs/cgroup && exec /sbin/init' >/dev/null
   booted "$c"
   "$DOCKER" exec "$c" mkdir -p /root/ctest
-  for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh simple-apis.sh lookups-airgap.sh pages.sh stock.sh service.sh front-switch.sh web.sh web-cert.sh names.sh receiver.py inventorystore.service; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
+  for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh lookups-airgap.sh pages.sh stock.sh service.sh web.sh web-cert.sh refuses.sh receiver.py; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
   for f in inventar.service backup-db.sh; do "$DOCKER" cp "$repo/.forgejo/deploy/$f" "$c:/root/ctest/$f"; done
 }
 # Waits for systemd in $1, then adds the dummy LAN interface (again after a restart: the network namespace is new).
@@ -177,27 +141,22 @@ cut_at() {
 # One scenario in a fresh container; prints its output and returns its result.
 scenario() {
   d=$1 s=$2 c=$PREFIX-$1-$2
-  start "$c" "$PREFIX-$(image_of "$d" "$s")"
+  start "$c" "$PREFIX-$d"
   rc=0
   case $s in
     https) "$DOCKER" exec --privileged "$c" sh /root/ctest/scenarios.sh shut-5050 || return 1 ;;
     power-cut)
       # In a fresh container for each step
       for step in backup start healthy switch; do
-        [ "$step" = backup ] || start "$c" "$PREFIX-$(image_of "$d" "$s")"
+        [ "$step" = backup ] || start "$c" "$PREFIX-$d"
         cut_at "$c" power-cut "$step" || rc=1
       done
       return $rc ;;
     web-cut)
       for step in unpack backup switch start; do
-        [ "$step" = unpack ] || start "$c" "$PREFIX-$(image_of "$d" "$s")"
+        [ "$step" = unpack ] || start "$c" "$PREFIX-$d"
         cut_at "$c" web-cut "$step" || rc=1
       done
-      return $rc ;;
-    front-switch)
-      # On the data of the first part
-      in_box "$c" "$s" || rc=1
-      for step in switch start; do cut_at "$c" front-switch-cut "$step" || rc=1; done
       return $rc ;;
   esac
   in_box "$c" "$s"
@@ -207,7 +166,7 @@ summary=$results/summary.txt
 failed=0
 for d in $distros; do
   for s in $scenarios; do
-    build_image "$(image_of "$d" "$s")"
+    build_image "$d"
     log=$results/$d-$s.log
     echo "[ctest] $d $s" >&2
     # In a subshell, so that a container which does not boot (fail in booted) ends only this scenario.

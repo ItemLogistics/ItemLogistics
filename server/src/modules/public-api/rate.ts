@@ -2,7 +2,7 @@
 // send 600 requests at once and then 20 a second; one more gets 429 RATE_LIMITED with Retry-After, the seconds until
 // the bucket holds a token again. Only valid, enabled keys are counted (check.ts counts after the key and before the
 // module). A restart forgets every bucket. No client address is used: none is known here, and behind a proxy
-// without Proxy:TrustedProxies it could be forged.
+// without ITEMLOGISTICS_PROXY_TRUSTED_PROXIES it could be forged.
 
 export const BURST = 600;
 export const PER_SECOND = 20;

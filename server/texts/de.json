@@ -28,7 +28,7 @@
   "(type to search, Enter to add)": "(tippen zum Suchen, Enter zum Hinzufügen)",
   "... and {0} more": "... und {0} weitere",
   "<a href=\"/Settings?tab=modules\">Enable it</a> to configure.": "Zum Einrichten <a href=\"/Settings?tab=modules\">aktivieren</a>.",
-  "<code>Environment=Proxy__Port</code> / <code>Proxy__RedirectToTls</code> in the systemd unit": "<code>Environment=Proxy__Port</code> / <code>Proxy__RedirectToTls</code> in der systemd-Unit",
+  "<code>Environment=ITEMLOGISTICS_PROXY_PORT</code> / <code>ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS</code> in the systemd unit": "<code>Environment=ITEMLOGISTICS_PROXY_PORT</code> / <code>ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS</code> in der systemd-Unit",
   "<code>Number</code> is the customer number. Each one belongs to one client only.": "<code>Number</code> ist die Kundennummer. Jede gehört nur zu einem Kunden.",
   "<strong>Refresh</strong> re-fetches from the source API; <strong>delete</strong> unlinks it from any items and removes it from storage.": "<strong>Aktualisieren</strong> ruft die Daten erneut von der Quelle ab; <strong>Löschen</strong> trennt sie von allen Artikeln und entfernt sie aus dem Speicher.",
   "<strong>Set this if the app is reachable over the internet</strong> or through a proxy. Without it, password-reset emails are only sent if the app was opened with the name or IP address of this computer, and other emails come without the link.": "<strong>Angeben, wenn die App über das Internet</strong> oder über einen Proxy erreichbar ist. Sonst werden E-Mails zum Zurücksetzen des Passworts nur gesendet, wenn die App mit dem Namen oder der IP-Adresse dieses Rechners geöffnet wurde, und andere E-Mails enthalten den Link nicht.",

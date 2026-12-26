@@ -46,6 +46,9 @@ test('the unit of the test instance starts the same command, and takes away the 
     const part = (lines: string[], name: RegExp): string[] => lines.filter((line) => name.test(line)).map((line) => line.replaceAll('/srv/inventar/', '/opt/itemlogistics/'));
     for (const name of [/ ExecStart=/, / UnsetEnvironment=/, / (?:Type|NotifyAccess|Restart|RestartSec|SuccessExitStatus)=/, / Environment=UV_/])
         assert.deepEqual(part(theirs, name), part(settings(unit), name));
+    // Its settings: those the server reads (front/config.ts), and none of its own time
+    assert.deepEqual(part(theirs, / Environment=/).filter((line) => !line.includes('=UV_')), ['DATA=/var/lib/inventar', 'HOME=/var/lib/inventar', 'PROXY_PORT=5050',
+        'PROXY_TRUSTED_PROXIES=127.0.0.1'].map((set) => `[Service] Environment=${set.startsWith('HOME') ? '' : 'ITEMLOGISTICS_'}${set}`));
 });
 
 test('it differs from the unit of the .NET app only in how the server is started and stopped and in the names of the settings', () => {
@@ -53,7 +56,8 @@ test('it differs from the unit of the .NET app only in how the server is started
     const mine = settings(unit);
     assert.deepEqual(old.filter((line) => !mine.includes(line)), [
         '[Service] ExecStart=/opt/itemlogistics/current/InventoryStore.App', '[Service] StateDirectory=itemlogistics',
-        '[Service] Environment=INVENTORYSTORE_DATA=/var/lib/itemlogistics', '[Service] Environment=COZART_LOG_DIR=/var/lib/itemlogistics/logs',
+        '[Service] Environment=INVENTORYSTORE_DATA=/var/lib/itemlogistics', '[Service] Environment=ASPNETCORE_ENVIRONMENT=Production',
+        '[Service] Environment=COZART_LOG_DIR=/var/lib/itemlogistics/logs',
     ]);
     assert.deepEqual(mine.filter((line) => !old.includes(line) && !line.includes('UnsetEnvironment=')), [
         '[Unit] Wants=itemlogistics-update.path',

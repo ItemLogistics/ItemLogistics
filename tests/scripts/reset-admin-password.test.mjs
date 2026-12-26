@@ -113,7 +113,7 @@ test('a refused key, a redirect and a service that does not run are each named',
     await withService((req) => (req.url === '/api/local/status' ? [302, '', { Location: 'https://x/' }] : [500, '']), async (service) => {
         writeFileSync(join(service.dir, 'local-api.key'), KEY);
         const result = await run(service, 'long enough password\n');
-        assert.match(result.stderr, /Proxy__RedirectToTls/);
+        assert.match(result.stderr, /ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS\?.*ITEMLOGISTICS_PROXY_TRUSTED_PROXIES/);
         assert.equal(service.seen.length, 1, 'the redirect is not followed');
     });
     await withService(() => [302, '', { Location: '/Auth/Setup' }], async (service) => {
@@ -135,7 +135,7 @@ test('a refused key, a redirect and a service that does not run are each named',
     });
 });
 
-test('it finds the data folder and the port of the running release under the names that release reads', async () => {
+test('it finds the data folder and the port in the settings of the unit', async () => {
     await withService(app, async ({ port, dir, seen }) => {
         const bin = join(dir, 'bin');
         mkdirSync(bin);
@@ -156,11 +156,8 @@ test('it finds the data folder and the port of the running release under the nam
         };
         const done = [0, '', 2];
         assert.deepEqual(await reset(`ITEMLOGISTICS_DATA=${dir} ITEMLOGISTICS_PROXY_PORT=${port}`), done);
-        assert.deepEqual(await reset(`INVENTORYSTORE_DATA=${dir} INVENTORYSTORE_PROXY_PORT=${port}`), done, 'a release from before #344');
-        assert.deepEqual(await reset(`INVENTORYSTORE_DATA=${dir} INVENTORYSTORE_PROXY_PORT=${port} ITEMLOGISTICS_PROXY_PORT=1`), done, 'which does not read the new name');
-        assert.deepEqual(await reset(`INVENTORYSTORE_DATA=/nowhere ITEMLOGISTICS_DATA=${dir} INVENTORYSTORE_PROXY_PORT=1 ITEMLOGISTICS_PROXY_PORT=${port}`), done, 'both names: the new ones count');
-        assert.deepEqual(await reset(`INVENTORYSTORE_DATA=${dir} Proxy__Port=${port}`), done);
-        const [status, stderr, asked] = await reset('Proxy__Port=1');
+        assert.deepEqual(await reset(`ITEMLOGISTICS_DATA=/nowhere Proxy__Port=1 ITEMLOGISTICS_PROXY_PORT=1 ITEMLOGISTICS_DATA=${dir} ITEMLOGISTICS_PROXY_PORT=${port}`), done, 'the last one counts');
+        const [status, stderr, asked] = await reset(`ITEMLOGISTICS_PROXY_PORT=${port}`);
         assert.deepEqual([status, asked], [1, 0]);
         assert.match(stderr, /sets no ITEMLOGISTICS_DATA/);
     });

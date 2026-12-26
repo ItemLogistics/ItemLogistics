@@ -2,8 +2,7 @@
 // 4.4), with the lock held, the run log open and every step recorded in state.json. Everything that can refuse runs
 // while the old version still serves: no open run, an installed release (check 4 needs one), checks 1 to 4 on the
 // .sig.json, a version that failed here before (until --reinstall), free space, the staging copy (check 5), the own tar
-// reader and the unpacked tree (check 6), the drop-ins (none may have a setting under its old name only:
-// setting-names.ts). Then: stop, backup set (a database copy that fails its integrity check
+// reader and the unpacked tree (check 6). Then: stop, backup set (a database copy that fails its integrity check
 // refuses here, before the switch), release moved into place with its units, current switched, start, health. Any
 // failure after the stop goes back to the old release, its units and, once the new version may have run, the data of
 // the backup set. Success moves the updater link (after the new updater's self test), puts the new wrappers in place
@@ -14,9 +13,7 @@ import { join } from 'node:path';
 import { backupBytes, takeBackup, type BackupSet } from './backup.ts';
 import { failedEntry, noteOutcome } from './failed.ts';
 import { installedRelease, moveIntoPlace, pointAt, putUnits } from './release.ts';
-import { SERVICE } from './paths.ts';
 import { daemonReload, stopService } from './service.ts';
-import { siteRefusal } from './setting-names.ts';
 import { checkSpace, packageFile, stagePackage, unpackRelease, type PackageSource } from './staging.ts';
 import { refuseOpen } from './state.ts';
 import { done, finish, goBack, manualSteps, startAndCheck, type Env, type Outcome } from './steps.ts';
@@ -90,8 +87,6 @@ async function checkAndSwitch(env: Env, { sigFile, tarball }: UpdateFiles, optio
         const incoming = await unpackRelease(l, staged, manifest);
         log.info(`unpacked and checked ${incoming}`);
         await done(env, 'unpack');
-        const renamed = siteRefusal(l.root, `${SERVICE}.service`);
-        if (renamed) throw new UpdateRefused(0, `${to} would not start with the settings of this server: ${renamed}`);
         await env.beforeStop?.();
     } catch (error) {
         await rm(l.incoming(to), { recursive: true, force: true });

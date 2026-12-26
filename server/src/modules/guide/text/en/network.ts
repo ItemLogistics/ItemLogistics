@@ -84,7 +84,7 @@ ${g.steps([
     html`Copy the sample of the settings:
 ${g.code(`sudo mkdir -p /etc/systemd/system/itemlogistics.service.d
 sudo cp /opt/itemlogistics/current/system/hosted.conf.sample /etc/systemd/system/itemlogistics.service.d/hosted.conf`)}`,
-    html`Open <code>hosted.conf</code> in an editor. <code>Proxy__Port</code> is the port the proxy passes the requests to, 8080 in the sample. At <code>Proxy__TrustedProxies</code>, remove the <code>#</code> and enter the address of the proxy.`,
+    html`Open <code>hosted.conf</code> in an editor. <code>ITEMLOGISTICS_PROXY_PORT</code> is the port the proxy passes the requests to, 8080 in the sample. At <code>ITEMLOGISTICS_PROXY_TRUSTED_PROXIES</code>, remove the <code>#</code> and enter the address of the proxy.`,
     html`Restart the app:
 ${g.code('sudo systemctl daemon-reload && sudo systemctl restart itemlogistics')}`,
     'Block this port in the firewall for everybody but the proxy.',
@@ -93,9 +93,9 @@ ${g.code('sudo systemctl daemon-reload && sudo systemctl restart itemlogistics')
 <ul>
     <li>The app no longer answers on ports 5050, 80 and 443. HTTPS settings that are saved in the app do not count.</li>
     <li>${g.path('Settings', 'Network')} only shows that the proxy looks after the address and the certificate.</li>
-    <li><code>Proxy__RedirectToTls=true</code> sends <code>http://</code> addresses on to <code>https://</code>. Leave it at <code>false</code> if the proxy does that.</li>
+    <li><code>ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS=true</code> sends <code>http://</code> addresses on to <code>https://</code>. Leave it at <code>false</code> if the proxy does that.</li>
 </ul>
-${g.warn(html`Under <code>Proxy__TrustedProxies</code>, enter only the address of the proxy as this server sees it, for example <code>10.0.0.5</code>. Ranges and names do not count. While it is empty, everybody who reaches the port can pretend to have another address. The wait after failed sign-ins then protects less.`)}`,
+${g.warn(html`Under <code>ITEMLOGISTICS_PROXY_TRUSTED_PROXIES</code>, enter only the address of the proxy as this server sees it, for example <code>10.0.0.5</code>. Ranges and names do not count. While it is empty, everybody who reaches the port can pretend to have another address. The wait after failed sign-ins then protects less.`)}`,
     },
     certificates: {
         title: 'Certificates for the Devices',

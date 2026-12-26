@@ -37,7 +37,6 @@ StateDirectory=itemlogistics itemlogistics-update/inbox
 StateDirectoryMode=0750
 UMask=0027
 Environment=ITEMLOGISTICS_DATA=/var/lib/itemlogistics
-Environment=ASPNETCORE_ENVIRONMENT=Production
 # /var/log is read-only under ProtectSystem=strict; the journal gets the same lines.
 Environment=ITEMLOGISTICS_LOG_DIR=/var/lib/itemlogistics/logs
 # Threads for password hashes, files and name lookups; lookups take at most half of them. Read before Node starts.

@@ -1,7 +1,6 @@
 // The settings of `server.mjs start` (#65 step 12, PR 12b-1): all of them come from the environment, with the names the
-// units, their drop-ins and the updater use (update/service.ts servicePort), read by the
-// rules of .NET's configuration. A wrong value, no data folder, an entry of the trusted proxies that is no single address
-// and a setting under its old name only (update/setting-names.ts) end the start with 2 (ConfigError).
+// units, their drop-ins and the updater use (update/service.ts servicePort). A wrong value, no data folder and an entry of
+// the trusted proxies that is no single address end the start with 2 (ConfigError).
 import { readFileSync } from 'node:fs';
 import { isIPv4, isIPv6 } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -9,7 +8,6 @@ import { ConfigError } from '../config.ts';
 import type { AppInfo } from '../lib/app-info.ts';
 import { tryParseInt } from '../lib/dotnet-number.ts';
 import { webrootFolder } from '../pages/assets.ts';
-import { filesOf, ownOldNames, ownSettings, renameText, type OwnSettings } from '../update/setting-names.ts';
 import type { ProxySettings } from './addresses.ts';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -31,24 +29,15 @@ export interface FrontConfig {
 const PORT = 5050;
 const DEVELOPMENT_PORT = 5051;
 
-/** A setting of .NET's configuration (Proxy__Port): its names count in any case. */
+/** A setting of .NET's configuration (GitHub__Repository): its names count in any case. */
 export function section(env: Env, name: string): string | undefined {
     const wanted = name.toLowerCase();
     const key = Object.keys(env).find((k) => k.toLowerCase() === wanted && env[k] !== undefined);
     return key === undefined ? undefined : env[key];
 }
 
-/** The first value bool.TryParse takes: true or false in any case. */
-function firstBool(...values: (string | undefined)[]): boolean | null {
-    for (const value of values) {
-        const text = value?.replace(/^[\s\0]+|[\s\0]+$/g, '').toLowerCase();
-        if (text === 'true' || text === 'false') return text === 'true';
-    }
-    return null;
-}
-
-const firstInt = (...values: (string | undefined)[]): number | null =>
-    values.map((v) => tryParseInt(v)).find((n) => n !== null) ?? null;
+/** Whether a value is true, in any case and with spaces around it. */
+const isTrue = (value: string | undefined): boolean => value?.trim().toLowerCase() === 'true';
 
 /**
  * A single address as IPAddress.TryParse reads it, or null: IPv6 also in brackets and with a port, IPv4 also with fewer
@@ -74,9 +63,8 @@ export function singleAddress(text: string): string | null {
  * the name of a computer, is refused.
  */
 function trustedProxies(env: Env): string[] {
-    const own = env['ITEMLOGISTICS_PROXY_TRUSTED_PROXIES'];
-    const [name, value] = own === undefined ? ['Proxy__TrustedProxies', section(env, 'Proxy__TrustedProxies') ?? ''] : ['ITEMLOGISTICS_PROXY_TRUSTED_PROXIES', own];
-    const entries = value.split(/[,; ]/).map((entry) => entry.trim()).filter((entry) => entry !== '');
+    const name = 'ITEMLOGISTICS_PROXY_TRUSTED_PROXIES';
+    const entries = (env[name] ?? '').split(/[,; ]/).map((entry) => entry.trim()).filter((entry) => entry !== '');
     const refused = entries.filter((entry) => singleAddress(entry) === null);
     if (refused.length > 0)
         throw new ConfigError(`${name} must be single addresses with commas between them, no ranges and no names, not ${refused.map((entry) => `'${entry}'`).join(', ')}`);
@@ -104,23 +92,21 @@ function bySystemd(env: Env, parent: string): boolean {
 
 /**
  * serverFolder: the folder of the server file, src/ in development, app/node/ in the package. parent: the file with the
- * name of the parent process, own: what sets the settings of this service; the tests name others.
+ * name of the parent process; the tests name others.
  */
-export function frontConfig(env: Env, serverFolder: string, parent = `/proc/${process.ppid}/comm`, own: OwnSettings = ownSettings()): FrontConfig {
-    const development = env['ASPNETCORE_ENVIRONMENT'] === 'Development';
-    const { alone } = ownOldNames(env, own);
-    if (alone.length > 0) throw new ConfigError(renameText(alone, filesOf(own)));
+export function frontConfig(env: Env, serverFolder: string, parent = `/proc/${process.ppid}/comm`): FrontConfig {
+    const development = env['ITEMLOGISTICS_ENVIRONMENT'] === 'Development';
     const data = env['ITEMLOGISTICS_DATA'];
     if (data === undefined || data.trim() === '') throw new ConfigError('ITEMLOGISTICS_DATA is not set: it names the data folder, and there is no default for it');
     const dataDir = resolve(data);
 
-    const set = firstInt(env['ITEMLOGISTICS_PROXY_PORT'], section(env, 'Proxy__Port'));
+    const set = tryParseInt(env['ITEMLOGISTICS_PROXY_PORT']);
     const port = set !== null && set > 0 ? set : null;
-    if (port !== null && port > 65_535) throw new ConfigError(`the port ${port} of ITEMLOGISTICS_PROXY_PORT or Proxy__Port is above 65535`);
+    if (port !== null && port > 65_535) throw new ConfigError(`the port ${port} of ITEMLOGISTICS_PROXY_PORT is above 65535`);
     const proxy: ProxySettings = {
         // A port of its own means a proxy is in front; the switch alone keeps the usual port
-        enabled: port !== null || firstBool(env['ITEMLOGISTICS_PROXY_ENABLED'], section(env, 'Proxy__Enabled')) === true,
-        redirectToTls: firstBool(env['ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS'], section(env, 'Proxy__RedirectToTls')) === true,
+        enabled: port !== null || isTrue(env['ITEMLOGISTICS_PROXY_ENABLED']),
+        redirectToTls: isTrue(env['ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS']),
         trusted: trustedProxies(env),
     };
     return {

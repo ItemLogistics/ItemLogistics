@@ -66,13 +66,6 @@ wait_health() {
 current() { readlink "$OPT/current"; }
 updater() { readlink "$OPT/updater"; }
 main_pid() { systemctl show -p MainPID --value itemlogistics; }
-# The Node server: the main process, or in a release with .NET the child of it.
-node_pid() {
-  case $(readlink "/proc/$(main_pid)/exe") in
-    */node/node) main_pid ;;
-    *) pgrep -P "$(main_pid)" -f server.mjs | head -n 1 ;;
-  esac
-}
 state_open() { [ -e "$UPD/state/state.json" ]; }
 
 # SQL on the live database as the service user (WAL mode; the app may run).

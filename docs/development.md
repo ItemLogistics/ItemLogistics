@@ -37,7 +37,7 @@ esbuild, which `npm ci` brings.
 ```bash
 cd server
 npm ci
-ITEMLOGISTICS_DATA="$HOME/.local/share/itemlogistics-dev" ASPNETCORE_ENVIRONMENT=Development \
+ITEMLOGISTICS_DATA="$HOME/.local/share/itemlogistics-dev" ITEMLOGISTICS_ENVIRONMENT=Development \
   node --disable-sigusr1 --use-system-ca --openssl-legacy-provider src/main.ts start
 ```
 
@@ -52,7 +52,7 @@ The bundle is the file that ships. This builds it and runs it in place of the so
 ```bash
 cd server
 npm run build            # dist/server.mjs and dist/update.mjs, the updater
-ITEMLOGISTICS_DATA="$HOME/.local/share/itemlogistics-dev" ASPNETCORE_ENVIRONMENT=Development \
+ITEMLOGISTICS_DATA="$HOME/.local/share/itemlogistics-dev" ITEMLOGISTICS_ENVIRONMENT=Development \
   node --disable-sigusr1 --use-system-ca --openssl-legacy-provider dist/server.mjs start
 ```
 

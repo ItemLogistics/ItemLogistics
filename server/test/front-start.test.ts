@@ -2,7 +2,7 @@
 // it, the environment of the programs it starts, and the first thing it does with the database.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
@@ -106,58 +106,10 @@ test('a port in use ends the start with 1 and one line that names it', async (t)
     assert.ok(!running.stdout().includes('notify-started'), running.stdout());
 });
 
-test('an old name alone ends the start with 2 and the new name; beside the new one there is one warning and the new one counts', async (t) => {
-    const data = join(tempFolder(t), 'data');
-    const port = String(await freePort());
-    const reason = (running: Running): string => running.lines().filter((l) => l['level'] === 'error').map((l) => String(l['error'])).join();
-    const alone = run(t, { ITEMLOGISTICS_DATA: data, INVENTORYSTORE_PROXY_PORT: port }, MAIN);
-    assert.deepEqual(await exitWithin(alone, START_MS), { code: 2, signal: null });
-    assert.match(reason(alone), /^the setting INVENTORYSTORE_PROXY_PORT has a new name: write ITEMLOGISTICS_PROXY_PORT with the same value/);
-    const without = run(t, {}, MAIN);
-    assert.deepEqual(await exitWithin(without, START_MS), { code: 2, signal: null });
-    assert.match(reason(without), /^ITEMLOGISTICS_DATA is not set/);
-    assert.equal(existsSync(data), false, 'no database was made');
-
-    const both = run(t, { INVENTORYSTORE_DATA: `${data}-old`, ITEMLOGISTICS_DATA: data, INVENTORYSTORE_PROXY_PORT: '1', ITEMLOGISTICS_PROXY_PORT: port }, MAIN);
-    assert.equal((await both.ready).port, Number(port));
-    const warned = both.lines().filter((l) => l['event'] === 'old-names');
-    assert.deepEqual(warned.map((l) => [l['level'], l['names']]), [['warn', 'INVENTORYSTORE_DATA, INVENTORYSTORE_PROXY_PORT']]);
-    assert.equal(existsSync(`${data}-old`), false);
-});
-
-test('as a service it says in which file an old name stands, and refuses the data folder of a drop-in that only the old name gives', async (t) => {
-    const root = tempFolder(t);
-    const units = join(root, 'etc/systemd/system'), conf = join(units, 'itemlogistics.service.d/hosted.conf');
-    mkdirSync(join(conf, '..'), { recursive: true });
-    const [data, shop] = [join(root, 'data'), join(root, 'shop')];
-    writeFileSync(join(root, 'cgroup'), '0::/system.slice/itemlogistics.service\n');
-    writeFileSync(join(units, 'itemlogistics.service'), `[Service]\nEnvironment=ITEMLOGISTICS_DATA=${data}\n`);
-    writeFileSync(conf, `[Service]\nEnvironment=INVENTORYSTORE_DATA=${shop}\n`);
-    const port = String(await freePort());
-    const env = { OWN_ROOT: root, ITEMLOGISTICS_PROXY_PORT: port, INVENTORYSTORE_DATA: shop };
-    const alone = run(t, { ...env, ITEMLOGISTICS_DATA: data });
-    assert.deepEqual(await exitWithin(alone, START_MS), { code: 2, signal: null });
-    const said = alone.lines().filter((l) => l['level'] === 'error').map((l) => String(l['error']));
-    assert.deepEqual(said, [`the setting INVENTORYSTORE_DATA has a new name: write ITEMLOGISTICS_DATA with the same value beside it in ${conf}. `
-        + 'Keep each old line, which a release from before the change still reads, and run sudo systemctl daemon-reload']);
-    assert.deepEqual([existsSync(data), existsSync(shop)], [false, false], 'no database was made');
-
-    writeFileSync(conf, `[Service]\nEnvironment=INVENTORYSTORE_DATA=${shop} ITEMLOGISTICS_DATA=${shop}\n`);
-    const both = run(t, { ...env, ITEMLOGISTICS_DATA: shop });
-    await both.ready;
-    assert.deepEqual(both.lines().filter((l) => l['event'] === 'old-names').map((l) => l['names']), [`INVENTORYSTORE_DATA in ${conf}`]);
-});
-
-test('a start removes the log files under their old name once they are old', async (t) => {
-    const logs = tempFolder(t), old = join(logs, 'inventorystore'), file = join(old, 'inventorystore.log');
-    mkdirSync(old);
-    writeFileSync(file, 'a line\n');
-    const at = new Date(Date.now() - 31 * 86_400_000);
-    utimesSync(file, at, at);
-    const running = run(t, { ITEMLOGISTICS_DATA: tempFolder(t), ITEMLOGISTICS_LOG_DIR: logs, ITEMLOGISTICS_PROXY_PORT: String(await freePort()) });
-    await running.ready;
-    assert.equal(existsSync(old), false);
-    assert.ok(existsSync(join(logs, 'itemlogistics/itemlogistics.log')));
+test('without the data folder it ends with 2 and names the setting', async (t) => {
+    const running = run(t, {}, MAIN);
+    assert.deepEqual(await exitWithin(running, START_MS), { code: 2, signal: null });
+    assert.match(running.lines().filter((l) => l['level'] === 'error').map((l) => String(l['error'])).join(), /^ITEMLOGISTICS_DATA is not set/);
 });
 
 test('a wrong setting or folder of translations ends it with 2 before the database is touched', async (t) => {

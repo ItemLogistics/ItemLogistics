@@ -13,7 +13,7 @@ import { checkBackup, databaseSize, listBackups, readBackup, restoreData, restor
 import { breakStaleLock, liveHolder, runningInstaller, takeLock } from '../src/update/lock.ts';
 import { layout } from '../src/update/paths.ts';
 import { installedRelease, linkedVersion, pointAt, putUnits } from '../src/update/release.ts';
-import { parseTimespan, startWatched, waitHealthy, type Result, type Systemctl } from '../src/update/service.ts';
+import { parseTimespan, servicePort, settingIn, startWatched, waitHealthy, type Result, type Systemctl } from '../src/update/service.ts';
 import { checkSpace, checkTree, packageFile, SPACE_MARGIN, stagePackage, unpackRelease, type FileSystems } from '../src/update/staging.ts';
 import { checkSigned, UpdateRefused } from '../src/update/verify.ts';
 import { until } from './notify-helpers.ts';
@@ -23,6 +23,16 @@ import { DB, installRelease, makeRoot, NEW, OLD, releaseFiles, WAL, writeSignedP
 const dir = workFolder();
 const key = newKey('test-steps');
 const keys = trust([key, 'test']);
+
+test('the port of the app: the setting of its unit, of one set twice the last value, else 5050', async () => {
+    const port = async (environment: string): Promise<number> => servicePort((async () => ({ code: 0, stdout: `${environment}\n`, stderr: '' })) satisfies Systemctl);
+    assert.equal(await port('ITEMLOGISTICS_DATA=/d ITEMLOGISTICS_PROXY_PORT=8080'), 8080);
+    assert.equal(await port('ITEMLOGISTICS_PROXY_PORT=8080 ITEMLOGISTICS_PROXY_PORT=8081'), 8081);
+    for (const none of ['', 'ITEMLOGISTICS_DATA=/d Proxy__Port=8082', '"A=x ITEMLOGISTICS_PROXY_PORT=1"']) assert.equal(await port(none), 5050, none);
+    assert.equal(settingIn(`'A=it is' "B=two words"  C=\\x20`, 'B'), 'two words');
+    assert.equal(settingIn('AB=1', 'B'), null);
+    assert.equal(settingIn('B=', 'B'), '');
+});
 
 const isRefused = (pattern: RegExp, step = 0) => (error: unknown): boolean => {
     assert.ok(error instanceof UpdateRefused, String(error));

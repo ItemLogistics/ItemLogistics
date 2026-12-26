@@ -189,25 +189,6 @@ test('refused before anything stops: no install, older, same, minFrom, symlink, 
     assert.deepEqual(none.fake.calls, []);
 });
 
-test('a drop-in with a setting under its old name only refuses the update before anything stops; with both names it goes on', async () => {
-    const t = setup();
-    const conf = join(t.l.units, 'itemlogistics.service.d', 'hosted.conf');
-    writeFileSync(conf, '[Service]\nEnvironment=INVENTORYSTORE_PROXY_PORT=8080\n');
-    const [unit, data] = [readFileSync(t.l.unitFile, 'utf8'), db(t.l)];
-    assert.equal(await t.run('apply', good.path), 1);
-    assert.match(t.err.join('\n'), new RegExp(`${NEW} would not start with the settings of this server: the setting INVENTORYSTORE_PROXY_PORT has a new name: `
-        + `write ITEMLOGISTICS_PROXY_PORT with the same value beside it in ${conf}\\.`));
-    assert.deepEqual(t.fake.calls.filter((c) => /^(stop|start|daemon-reload)/.test(c)), [], 'nothing was stopped');
-    assert.deepEqual([readlinkSync(t.l.current), readFileSync(t.l.unitFile, 'utf8'), db(t.l)], [`releases/${OLD}`, unit, data]);
-    assert.equal(existsSync(t.l.incoming(NEW)), false, 'the unpacked release is gone');
-    assert.equal(existsSync(t.l.stateFile), false);
-    // Not remembered as a version that failed: no --reinstall is needed
-    writeFileSync(conf, '[Service]\nEnvironment=INVENTORYSTORE_PROXY_PORT=8080\nEnvironment=ITEMLOGISTICS_PROXY_PORT=8080\n');
-    assert.equal(await t.run('apply', good.path), 0, t.err.join('\n'));
-    assert.equal(readlinkSync(t.l.current), `releases/${NEW}`);
-    assert.match(readFileSync(conf, 'utf8'), /INVENTORYSTORE_PROXY_PORT/, 'the drop-in is the site\'s');
-});
-
 test('an updater that fails its self test is not switched to; the update still stands', async () => {
     const t = setup();
     t.selftestOk = false;
@@ -366,26 +347,6 @@ test('rollback --keep-data keeps the current database; a previous release that f
     assert.deepEqual(readFileSync(join(u.l.data, 'inventory.db')), migrated(NEW));
     assert.equal(status(u.l).result, 'rolled-back');
     assert.match(status(u.l).message, /rollback to 1\.9\.0 failed .*; 1\.10\.0 runs again on its data/);
-});
-
-test('rollback to a release that reads the old names is refused for a drop-in with a new name alone, before anything stops', async () => {
-    const t = setup();
-    assert.equal(await t.run('apply', good.path), 0, t.err.join('\n'));
-    writeFileSync(join(t.l.release(OLD), 'system/itemlogistics.service'), '[Service]\nEnvironment=INVENTORYSTORE_DATA=/var/lib/itemlogistics\n');
-    const conf = join(t.l.units, 'itemlogistics.service.d', 'hosted.conf');
-    writeFileSync(conf, '[Service]\nEnvironment=ITEMLOGISTICS_PROXY_PORT=8080\n');
-    t.fake.calls.length = 0;
-    for (const argv of [['rollback'], ['rollback', '--yes'], ['rollback', '--keep-data', '--yes']]) {
-        t.err.length = 0;
-        assert.equal(await t.run(...argv), 1);
-        assert.match(t.err.join('\n'), new RegExp(`refused: cannot go back to ${OLD} with the settings of this server: it does not know the setting `
-            + `ITEMLOGISTICS_PROXY_PORT: write INVENTORYSTORE_PROXY_PORT with the same value beside it in ${conf}\\.`));
-    }
-    assert.deepEqual(t.fake.calls.filter((c) => /^(stop|start|daemon-reload)/.test(c)), []);
-    assert.equal(readlinkSync(t.l.current), `releases/${NEW}`);
-    writeFileSync(conf, '[Service]\nEnvironment=ITEMLOGISTICS_PROXY_PORT=8080 INVENTORYSTORE_PROXY_PORT=8080\n');
-    assert.equal(await t.run('rollback', '--yes'), 0, t.err.join('\n'));
-    assert.equal(readlinkSync(t.l.current), `releases/${OLD}`);
 });
 
 test('prune keeps current, updater and previous, the rollback set and the newest sets, five in all; removes leftovers', async () => {

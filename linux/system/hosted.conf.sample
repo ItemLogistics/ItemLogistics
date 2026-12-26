@@ -11,11 +11,11 @@
 
 [Service]
 # The app answers here and nowhere else, so this is the port to name in the proxy.
-Environment=Proxy__Port=8080
+Environment=ITEMLOGISTICS_PROXY_PORT=8080
 
 # true: a page asked for with http:// is sent on to https://. The app goes by the X-Forwarded-Proto of the proxy, so the
 # proxy has to send it. Most proxies can send such requests on themselves; then this stays false.
-Environment=Proxy__RedirectToTls=false
+Environment=ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS=false
 
 # The reverse proxy's own address, as this server sees it, and only that
 # address (single addresses, comma separated). With a range such as
@@ -25,11 +25,12 @@ Environment=Proxy__RedirectToTls=false
 # app sees, also the address the sign-in limit counts.
 # Block the port in the firewall for every address but the proxy's, and set
 # this, so that limit sees each visitor's own address (docs/updating.md).
-#Environment=Proxy__TrustedProxies=10.0.0.5
+#Environment=ITEMLOGISTICS_PROXY_TRUSTED_PROXIES=10.0.0.5
 
-# For a proxy that is to use the usual port 5050: take out the line with Proxy__Port and turn this on in its place.
-#Environment=Proxy__Enabled=true
+# For a proxy that is to use the usual port 5050: take out the line with ITEMLOGISTICS_PROXY_PORT and turn this on in its
+# place.
+#Environment=ITEMLOGISTICS_PROXY_ENABLED=true
 
-# The unit lets the app open ports below 1024, for its own HTTPS. With a Proxy__Port above that, this line takes the right
-# away.
+# The unit lets the app open ports below 1024, for its own HTTPS. With an ITEMLOGISTICS_PROXY_PORT above that, this
+# line takes the right away.
 #AmbientCapabilities=

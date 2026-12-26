@@ -2,24 +2,22 @@
 # Installs ItemLogistics from the unpacked package, or installs a newer package over it, on Debian or Ubuntu with
 # systemd (docs/offline-updates.md, sections 2, 4.1 and 6). From the folder the package was unpacked in:
 #
-#   sudo sh app/system/install.sh [--lan "<ranges>" | --no-airgap] [--move-old | --keep-old] [--https-local]
+#   sudo sh app/system/install.sh [--lan "<ranges>" | --no-airgap] [--https-local]
 #   --lan "<ranges>"  the networks of the clients for the air-gap drop-in, e.g. "192.168.10.0/24 10.20.0.0/16"
 #   --no-airgap       no air-gap rules (the drop-in then only notes that choice)
-#   --move-old        move the data of an earlier install in /opt/inventorystore (the README's old way) over
-#   --keep-old        leave such an install alone and start with an empty data folder
 #   --https-local     HTTPS with the local CA unless https.pfx exists (docs/https-local-ca.md); --domain <suffix>...
 # Without these options it asks on a terminal; without a terminal it stops and names the option it needs (HTTPS is
 # asked on a first install only, and never set up without a terminal unless --https-local is given).
 # Every check runs before anything is changed: root, the package, x86-64, systemd, the libraries, that the package's
-# Node runs (no noexec mount), curl, ip, systemd-notify, the version order, an earlier install (kept only disabled,
-# moved only with drop-ins that fit), old names of settings, the free port and the ranges. Then it creates the user
-# itemlogistics, copies the package to /opt/itemlogistics/releases/<version>/ (root's), points current and updater at
-# it, installs the units (app, resume, certificate renewal and its timer), the air-gap drop-in and the wrappers
-# itemlogistics-update and itemlogistics-cert, starts the app, waits for /health?node=1 and then installs the two units
-# that take requests from the browser. A newer package goes in beside the running one; if it does not get healthy, all
-# of that goes back. Running it again with the same package changes nothing and restarts nothing.
+# Node runs (no noexec mount), curl, ip, systemd-notify, the version order, what is left of a version from before 1.0, a
+# database that is there already, the free port and the ranges. Then it creates the user itemlogistics, copies the package
+# to /opt/itemlogistics/releases/<version>/ (root's), points current and updater at it, installs the units (app, resume,
+# certificate renewal and its timer), the air-gap drop-in and the wrappers itemlogistics-update and itemlogistics-cert,
+# starts the app, waits for /health?node=1 and then installs the two units that take requests from the browser. A newer
+# package goes in beside the running one; if it does not get healthy, all of that goes back. Running it again with the
+# same package changes nothing and restarts nothing.
 # IL_ROOT=<folder> puts every path below that folder, and IL_HEALTH_TRIES the seconds to wait for health: for the
-# tests in tests/scripts/install.test.mjs only, which also put stand-ins for systemctl and the like first in PATH.
+# tests in tests/scripts/install*.test.mjs only, which also put stand-ins for systemctl and the like first in PATH.
 set -eu
 # What it writes is readable for the app (the release) or for systemd, whatever umask sudo hands down.
 umask 022
@@ -32,27 +30,24 @@ UNITS=$R/etc/systemd/system
 DROPINS=$UNITS/itemlogistics.service.d
 SBIN=$R/usr/local/sbin
 NAME=itemlogistics
-OLD_NAME=inventorystore
-OLD_DATA=$R/var/lib/inventorystore
 PORT=5050
 
 say() { echo "install.sh: $*"; }
 # Before any change, and after changes began.
 refuse() { echo "install.sh: $*" >&2; echo "install.sh: nothing was changed." >&2; exit 1; }
 fail() { echo "install.sh: $*" >&2; exit 1; }
-# On every failure, also one that set -e stops, the way back once the earlier install was disabled ($back), and
-# the folder of the saved unit and drop-in ($saved) removed.
-back=
+# At every end, also one that set -e or a signal brings, the folders of the copied database ($looked) and of the saved
+# units and drop-in ($saved) go.
+looked=
 saved=
 on_exit() {
-  status=$?
+  [ -z "$looked" ] || rm -rf "$looked"
   [ -z "$saved" ] || rm -rf "$saved"
-  if [ "$status" -ne 0 ] && [ -n "$back" ]; then echo "install.sh: $back" >&2; fi
 }
 trap on_exit EXIT
-usage() { sed -n '5,10p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '5,8p' "$0" | sed 's/^# \{0,1\}//'; }
 
-lan= airgap=ask move_old=ask https=ask domains=
+lan= airgap=ask https=ask domains=
 while [ $# -gt 0 ]; do
   case $1 in
     --https-local) https=yes ;;
@@ -60,8 +55,6 @@ while [ $# -gt 0 ]; do
     --lan) [ $# -ge 2 ] || refuse "--lan needs the ranges"; lan=$2; airgap=yes; shift ;;
     --lan=*) lan=${1#--lan=}; airgap=yes ;;
     --no-airgap) airgap=no ;;
-    --move-old) move_old=yes ;;
-    --keep-old) move_old=no ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; refuse "unknown option: $1" ;;
   esac
@@ -115,10 +108,6 @@ case $lock_pid in
     fi
     ;;
 esac
-# An update or rollback that a power cut or a kill ended is finished by its resume first (state.json, section 4.4).
-[ ! -e "$UPDATE_DIR/state/state.json" ] || refuse "an update did not end ($UPDATE_DIR/state/state.json); run
-  'sudo itemlogistics-update resume' (or start the app, which runs it), then run this again"
-
 # Node needs libatomic. ldd then finds everything else it links, also a C library that is too old ("version ... not found").
 missing=
 ldconfig -p 2>/dev/null | grep -Eq '^[[:space:]]*libatomic\.so\.1[[:space:]]+\(.*x86-64' || missing=" libatomic.so.1"
@@ -159,48 +148,73 @@ if [ -d "$target" ] && [ "$(head -n 1 "$target/COMMIT" 2>/dev/null || true)" != 
   refuse "$target holds another build of $version (commit $(head -n 1 "$target/COMMIT" 2>/dev/null || echo unknown))"
 fi
 
-# An earlier install by the README's old steps: unit inventorystore, data in /var/lib/inventorystore.
-old=no
-if [ -f "$UNITS/$OLD_NAME.service" ] || [ -d "$OLD_DATA" ]; then old=yes; fi
-if [ "$old" = yes ] && [ -f "$DATA/inventory.db" ]; then
-  [ "$move_old" = yes ] && refuse "$DATA already holds a database; the data of $OLD_DATA is not moved over it"
-  move_old=no
+# Without an installed release, a folder of the updater that a version from before 1.0 left is no use to this one, and its
+# backups could not be taken back. What counts are the names in backups/ and the values that are such a version, as from, to
+# and the failed and blocked ones; not a text that only names one, as a log or a message of a package that was refused.
+if [ -z "$installed" ]; then
+  before='[0-9]{2}\.[0-9]{4}\.[0-9]{4}(-[a-z]+)?'
+  left=$(ls -A "$UPDATE_DIR/backups" 2>/dev/null | grep -Em 1 "(^|[^0-9.])$before([^0-9.]|\$)" || true)
+  [ -z "$left" ] || left=$UPDATE_DIR/backups/$left
+  # A quote inside of a text has a backslash before it in JSON
+  [ -n "$left" ] || left=$(cd "$UPDATE_DIR" 2>/dev/null && grep -lE "(^|[^\\])\"$before\"" state/state.json \
+    state/failed-versions.json state/web-state.json status.json 2>/dev/null | head -n 1 || true)
+  case $left in state/* | status.json) left=$UPDATE_DIR/$left ;; esac
+  [ -z "$left" ] || refuse "$left is of a version from before 1.0.
+  Install $version anew: docs/install.md has the steps."
 fi
-if [ "$old" = yes ] && [ "$move_old" = ask ]; then
-  [ "$interactive" = yes ] || refuse "an earlier install ($OLD_NAME.service, $OLD_DATA) is here. Run it again with
-  --move-old to move its data to $DATA, or with --keep-old to leave it and start empty."
-  printf 'An earlier install (%s.service, %s) is here. Move its data to %s? [Y/n] ' "$OLD_NAME" "$OLD_DATA" "$DATA"
-  read -r answer || answer=n
-  case $answer in "" | [yY]*) move_old=yes ;; *) move_old=no ;; esac
-fi
-[ "$old" = yes ] || move_old=no
-# Kept, the earlier install must not start again at boot: it would take the port from the new one.
-if [ "$old" = yes ] && [ "$move_old" = no ] && systemctl is-enabled --quiet "$OLD_NAME" 2>/dev/null; then
-  refuse "the earlier install's $OLD_NAME.service is enabled and would take port $PORT at the next boot. Run
-  'systemctl disable --now $OLD_NAME' first, or run this again with --move-old."
-fi
-# Its drop-ins are taken over as they are, so none may point the new service at the old paths or the old user.
-if [ "$move_old" = yes ]; then
-  for f in "$UNITS/$OLD_NAME.service.d"/*.conf; do
-    [ -f "$f" ] && [ ! -e "$DROPINS/${f##*/}" ] || continue
-    # Comments and blank lines do not count (the old hosted.conf names the old path in its comments).
-    hits=$(grep -nvE '^[[:space:]]*([#;]|$)' "$f" \
-      | grep -E "/$OLD_NAME|^[0-9]+:[[:space:]]*(User|Group|DynamicUser)[[:space:]]*=" | sed 's/^/    /' || true)
-    [ -z "$hits" ] || refuse "the drop-in $f is to be taken over, but it names the earlier install's paths or a user:
-$hits
-  Change these lines for /opt/$NAME and /var/lib/$NAME or delete them (or move the file away), then run it again."
+
+# An update or rollback that a power cut or a kill ended is finished by its resume first (state.json, section 4.4).
+[ ! -e "$UPDATE_DIR/state/state.json" ] || refuse "an update did not end ($UPDATE_DIR/state/state.json); run
+  'sudo itemlogistics-update resume' (or start the app, which runs it), then run this again"
+
+# A database without an installed release must be one this release can take. The check runs on a copy, as SQLite writes
+# beside a file it opens, in a folder only root can read; it goes in every case. Exit code 0: ready, 3: this release brings
+# it up to date. A damaged one and one without the list of its migrations are refused too, whatever the exit code; of one of a
+# newer release that command does not look for damage, so that is done here. An empty file is as none: the start fills it.
+if [ -z "$installed" ] && { [ -e "$DATA/inventory.db" ] || [ -L "$DATA/inventory.db" ]; }; then
+  trap 'exit 130' HUP INT TERM
+  looked=$(mktemp -d "$R/var/lib/.itemlogistics-check-XXXXXX") || refuse "no folder for a copy of $DATA/inventory.db"
+  for f in inventory.db inventory.db-wal inventory.db-journal; do
+    [ -e "$DATA/$f" ] || [ -L "$DATA/$f" ] || continue
+    { [ -f "$DATA/$f" ] && [ ! -L "$DATA/$f" ]; } || refuse "$DATA/$f is no regular file"
+    cp "$DATA/$f" "$looked/$f" || refuse "$DATA/$f could not be copied to be checked"
   done
+  code=0 found=
+  if [ -s "$looked/inventory.db" ] || [ -s "$looked/inventory.db-wal" ] || [ -s "$looked/inventory.db-journal" ]; then
+    found=$(env -i "$pkg/node/node" "$pkg/node/server.mjs" migrate --check --db "$looked/inventory.db" 2>&1) || code=$?
+  fi
+  reason() { printf '%s\n' "$found" | sed -nE "s/.*\"event\":\"$1\".*\"reason\":\"(([^\"\\\\]|\\\\.)*)\".*/\\1/p" | head -n 1; }
+  why=$(reason refused)
+  [ -n "$why" ] || why=$(reason damaged)
+  case $code in 0 | 3) ;; *) why=${why:-the check of it ended with exit code $code} ;; esac
+  [ -n "$why" ] || case $found in
+    *'"applied":"none"'*) why="it is no database that ItemLogistics made" ;;
+    *'"event":"newer"'*)
+      # An index of the search counts for nothing, as in integrityProblem of server/src/db/schema.ts: the app makes it again
+      why=$(env -i "$pkg/node/node" -e '
+        const search = /^(malformed inverted index for FTS5 table |unable to validate the inverted index for FTS5 table |fts5: |invalid fts5 file format )/;
+        let lines;
+        try {
+          const db = new (require("node:sqlite").DatabaseSync)(process.argv[1], { defensive: true, allowExtension: false });
+          for (const pragma of ["trusted_schema = OFF", "cell_size_check = ON"]) db.exec(`PRAGMA ${pragma}`);
+          lines = db.prepare("PRAGMA integrity_check(20)").all().map((row) => String(Object.values(row)[0]));
+        } catch (error) { lines = [error.message]; }
+        const bad = lines.filter((line) => line !== "ok" && !search.test(line));
+        if (bad.length) console.log(`the database is damaged: ${bad[0].split("\n")[0].slice(0, 200)}`);
+      ' "$looked/inventory.db" 2>/dev/null) || why="the check of it for damage did not end"
+      ;;
+  esac
+  [ -z "$why" ] || refuse "$DATA/inventory.db cannot be used by $version: $why.
+  To install $version with an empty database, see 'Installing anew' in docs/install.md."
+  rm -rf "$looked"
+  looked=
+  trap - HUP INT TERM
 fi
 
-# The app would not start with a drop-in that sets a setting under its old name only (#344): the updater looks.
-taken=; [ "$move_old" = no ] || taken=$UNITS/$OLD_NAME.service.d
-renamed=$(env -i ${R:+"IL_ROOT=$R"} "$pkg/node/node" "$pkg/node/update.mjs" old-names ${taken:+"$taken"}) \
-  || refuse "${renamed:-the drop-ins of $NAME.service could not be read}"
-
-# On a first install, port 5050 must be free, unless the earlier install that is moved over holds it.
+# On a first install, port 5050 must be free.
 active=no
 systemctl is-active --quiet "$NAME" 2>/dev/null && active=yes
-if [ -z "$installed" ] && [ "$active" = no ] && [ "$move_old" = no ]; then
+if [ -z "$installed" ] && [ "$active" = no ]; then
   if command -v ss >/dev/null 2>&1; then
     [ -z "$(ss -Hltn "sport = :$PORT" 2>/dev/null)" ] \
       || refuse "port $PORT is taken by another program (ss -ltnp 'sport = :$PORT' shows which)"
@@ -316,46 +330,6 @@ restore() {
   systemctl daemon-reload
 }
 
-# The earlier nightly backup of setup-autobackup.sh: timer, service and worker.
-old_backup=no
-if [ -e "$UNITS/$OLD_NAME-backup.timer" ] || [ -e "$UNITS/$OLD_NAME-backup.service" ] \
-  || [ -e "$R/usr/local/bin/$OLD_NAME-autobackup" ]; then
-  old_backup=yes
-fi
-if [ "$move_old" = yes ]; then
-  # The earlier nightly backup first: it stops and starts the earlier service for its copy.
-  if [ "$old_backup" = yes ]; then
-    say "disabling the earlier nightly backup ($OLD_NAME-backup.timer)"
-    systemctl disable --now "$OLD_NAME-backup.timer" >/dev/null 2>&1 || true
-    systemctl stop "$OLD_NAME-backup.service" >/dev/null 2>&1 || true
-    timer=
-    [ ! -e "$UNITS/$OLD_NAME-backup.timer" ] || timer=" $OLD_NAME-backup.timer"
-    back="the earlier install is disabled. To go back to it:
-  sudo systemctl disable --now $NAME; sudo systemctl enable --now $OLD_NAME$timer"
-    ! systemctl is-enabled --quiet "$OLD_NAME-backup.timer" 2>/dev/null \
-      || fail "$OLD_NAME-backup.timer is still enabled: sudo systemctl disable --now $OLD_NAME-backup.timer"
-  fi
-  say "stopping $OLD_NAME.service and moving $OLD_DATA to $DATA"
-  systemctl disable --now "$OLD_NAME" >/dev/null 2>&1 || true
-  [ "$old_backup" = yes ] || back="the earlier install is disabled. To go back to it:
-  sudo systemctl disable --now $NAME; sudo systemctl enable --now $OLD_NAME"
-  # Its data is copied only once nothing writes to it any more.
-  ! systemctl is-active --quiet "$OLD_NAME" 2>/dev/null \
-    || fail "$OLD_NAME.service still runs, so its data was not copied. Stop it (sudo systemctl stop $OLD_NAME) and
-  run this again."
-  if [ -d "$OLD_DATA" ]; then
-    cp -a "$OLD_DATA/." "$DATA/" || fail "could not copy $OLD_DATA to $DATA"
-    chown -R "$NAME:$NAME" "$DATA" || fail "could not hand $DATA to $NAME"
-    chmod 0750 "$DATA"
-  fi
-  for f in "$UNITS/$OLD_NAME.service.d"/*.conf; do
-    [ -f "$f" ] || continue
-    mkdir -p "$DROPINS"
-    [ -e "$DROPINS/${f##*/}" ] || { put "$DROPINS/${f##*/}" "$f" 0644 || true; say "took over the drop-in ${f##*/}"; }
-  done
-  changed=yes
-fi
-
 put "$UNITS/$NAME.service" "$here/itemlogistics.service" 0644 && changed=yes
 put "$RESUME" "$here/itemlogistics-update-resume.service" 0644 && changed=yes
 put "$RENEW.service" "$here/itemlogistics-cert-renew.service" 0644 && changed=yes
@@ -419,14 +393,14 @@ else
   started=kept
 fi
 
-# The port the app answers on: a proxy port of a drop-in (under its new name, see above), else 5050.
+# The port the app answers on: a proxy port of a drop-in, else 5050.
 setting() (
   set -f
   for word in $(systemctl show -p Environment --value "$NAME" 2>/dev/null); do
     case $word in "$1="*) printf '%s\n' "${word#*=}" ;; esac
   done | tail -n 1
 )
-port=$(setting ITEMLOGISTICS_PROXY_PORT); port=${port:-$(setting Proxy__Port)}; port=${port:-$PORT}
+port=$(setting ITEMLOGISTICS_PROXY_PORT); port=${port:-$PORT}
 healthy() {
   [ "$started" != no ] || return 1
   tries=${IL_HEALTH_TRIES:-120}
@@ -466,16 +440,6 @@ say "ItemLogistics $version runs: http://127.0.0.1:$port/health?node=1 answers H
 if [ -n "$installed" ] && [ "$installed" != "$version" ]; then
   say "updated from $installed; that release stays in $OPT/releases/$installed"
 fi
-if [ "$move_old" = yes ]; then
-  say "the earlier install is stopped and left as it was. Once all is well, remove it:"
-  say "  sudo rm -rf /opt/inventorystore /var/lib/inventorystore /etc/systemd/system/inventorystore.service*"
-  say "  sudo rm -f /etc/systemd/system/inventorystore-backup.* /usr/local/bin/inventorystore-autobackup"
-  say "  sudo systemctl daemon-reload; sudo userdel inventorystore"
-  if [ "$old_backup" = yes ]; then
-    say "the earlier nightly backup is disabled too; for nightly backups of $DATA run:"
-    say "  sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh"
-  fi
-fi
 # HTTPS with the local CA, after the first start made the database: asked on a first install at a terminal, else only
 # with --https-local; never over an existing https.pfx. The certificate tool's update lock lets its caller install.sh by.
 if [ "$https" = ask ] && [ -z "$installed" ] && [ "$interactive" = yes ] && [ ! -f "$UPDATE_DIR/ca/ca.json" ]; then
@@ -487,13 +451,12 @@ url="http://<this server>:$port"
 if [ "$https" = yes ] && { [ -e "$DATA/https.pfx" ] || [ -L "$DATA/https.pfx" ]; }; then
   say "HTTPS is set up already ($DATA/https.pfx); skipped (sudo itemlogistics-cert status, use or import)"
 elif [ "$https" = yes ]; then
-  back=
   cert() { env -i ${R:+"IL_ROOT=$R"} "$OPT/updater/node/node" "$OPT/updater/node/update.mjs" cert "$@"; }
   { [ -f "$UPDATE_DIR/ca/ca.json" ] || cert init $domains; } && cert issue && cert use || fail "HTTPS with the local CA was
   not set up (see above); the app runs on $url. Later: sudo itemlogistics-cert (docs/https-local-ca.md)"
   say "HTTPS runs: put the CA on each device first (sudo itemlogistics-cert export-ca <USB stick>)."
   url="https://<this server>"
 fi
-if [ -z "$installed" ] && [ "$move_old" = no ]; then
+if [ -z "$installed" ]; then
   say "next: open $url in a browser and create the first admin, before others can reach it."
 fi

@@ -84,7 +84,7 @@ ${g.steps([
     html`Das Muster der Einstellungen kopieren:
 ${g.code(`sudo mkdir -p /etc/systemd/system/itemlogistics.service.d
 sudo cp /opt/itemlogistics/current/system/hosted.conf.sample /etc/systemd/system/itemlogistics.service.d/hosted.conf`)}`,
-    html`<code>hosted.conf</code> in einem Editor öffnen. <code>Proxy__Port</code> ist der Port, an den der Proxy die Anfragen weiterreicht, im Muster 8080. Bei <code>Proxy__TrustedProxies</code> das <code>#</code> entfernen und die Adresse des Proxys eintragen.`,
+    html`<code>hosted.conf</code> in einem Editor öffnen. <code>ITEMLOGISTICS_PROXY_PORT</code> ist der Port, an den der Proxy die Anfragen weiterreicht, im Muster 8080. Bei <code>ITEMLOGISTICS_PROXY_TRUSTED_PROXIES</code> das <code>#</code> entfernen und die Adresse des Proxys eintragen.`,
     html`Die App neu starten:
 ${g.code('sudo systemctl daemon-reload && sudo systemctl restart itemlogistics')}`,
     'Diesen Port in der Firewall für alle außer dem Proxy sperren.',
@@ -93,9 +93,9 @@ ${g.code('sudo systemctl daemon-reload && sudo systemctl restart itemlogistics')
 <ul>
     <li>Auf den Ports 5050, 80 und 443 antwortet die App nicht mehr. Gespeicherte HTTPS-Einstellungen der App gelten nicht.</li>
     <li>${g.path('Settings', 'Network')} zeigt nur noch, dass sich der Proxy um Adresse und Zertifikat kümmert.</li>
-    <li><code>Proxy__RedirectToTls=true</code> leitet Adressen mit <code>http://</code> auf <code>https://</code> weiter. Erledigt das schon der Proxy, <code>false</code> stehen lassen.</li>
+    <li><code>ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS=true</code> leitet Adressen mit <code>http://</code> auf <code>https://</code> weiter. Erledigt das schon der Proxy, <code>false</code> stehen lassen.</li>
 </ul>
-${g.warn(html`Unter <code>Proxy__TrustedProxies</code> nur die Adresse des Proxys eintragen, wie dieser Server sie sieht, zum Beispiel <code>10.0.0.5</code>. Bereiche und Namen gelten nicht. Bleibt der Eintrag leer, kann jeder, der den Port erreicht, eine andere Adresse vortäuschen. Die Wartezeit nach falschen Anmeldungen schützt dann weniger.`)}`,
+${g.warn(html`Unter <code>ITEMLOGISTICS_PROXY_TRUSTED_PROXIES</code> nur die Adresse des Proxys eintragen, wie dieser Server sie sieht, zum Beispiel <code>10.0.0.5</code>. Bereiche und Namen gelten nicht. Bleibt der Eintrag leer, kann jeder, der den Port erreicht, eine andere Adresse vortäuschen. Die Wartezeit nach falschen Anmeldungen schützt dann weniger.`)}`,
     },
     certificates: {
         title: 'Zertifikate für die Geräte',

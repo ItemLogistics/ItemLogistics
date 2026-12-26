@@ -66,7 +66,7 @@ start)
   # The log file goes into the run's folder, as for a user who cannot write /var/log: as root (CI) it would go
   # there, outside the run, where t-lookup's log check does not look.
   ITEMLOGISTICS_DATA="$D/$port" ITEMLOGISTICS_LOG_DIR="$D/$port/logs" ITEMLOGISTICS_PROXY_PORT=$pp \
-    ASPNETCORE_ENVIRONMENT=Development ITEMLOGISTICS_NODE_OUTBOUND=loopback \
+    ITEMLOGISTICS_ENVIRONMENT=Development ITEMLOGISTICS_NODE_OUTBOUND=loopback \
     ITEMLOGISTICS_NODE_NOTIFY_MS=${ITEMLOGISTICS_NODE_NOTIFY_MS:-100} \
     ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS=${ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS:-30000} \
     HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY="${APP_HTTPS_PROXY:-http://127.0.0.1:9}" NO_PROXY=localhost,127.0.0.1 \

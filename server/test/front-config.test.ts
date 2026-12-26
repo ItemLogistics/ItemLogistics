@@ -27,50 +27,25 @@ test('with the data folder alone: port 5050, no proxy, no update check', () => {
 test('the data folder and Development', () => {
     for (const env of [{}, { ITEMLOGISTICS_DATA: '' }, { ITEMLOGISTICS_DATA: '  ' }] as Record<string, string>[])
         assert.throws(() => frontConfig(env, '/nowhere/node'), (error) => error instanceof ConfigError && /^ITEMLOGISTICS_DATA is not set/.test(error.message));
-    const dev = read({ ASPNETCORE_ENVIRONMENT: 'Development' });
+    const dev = read({ ITEMLOGISTICS_ENVIRONMENT: 'Development' });
     assert.deepEqual([dev.database, dev.info.httpPort, dev.development], ['/data/x/inventory-dev.db', 5051, true]);
 });
 
-test('the proxy: a port turns it on, ITEMLOGISTICS_* comes first, a value that does not parse is passed over', () => {
+test('the proxy: a port turns it on, a value that does not parse is passed over, and no other name counts', () => {
     const port = (env: Record<string, string>) => { const { info } = read(env); return [info.httpPort, info.proxy.enabled]; };
     assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: '8080' }), [8080, true]);
-    assert.deepEqual(port({ Proxy__Port: '8081' }), [8081, true]);
-    assert.deepEqual(port({ PROXY__PORT: '8082' }), [8082, true]);
-    assert.deepEqual(port({ itemlogistics_proxy_port: '8083' }), [5050, false]);
-    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: '8080', Proxy__Port: '8081' }), [8080, true]);
-    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: '', Proxy__Port: '8081' }), [8081, true]);
-    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: 'x', Proxy__Port: ' 8081 ' }), [8081, true]);
-    // 0 parses, so the next name has no turn, and it is no port
-    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: '0', Proxy__Port: '8081' }), [5050, false]);
-    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: '-5' }), [5050, false]);
+    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: ' 8080 ' }), [8080, true]);
+    for (const none of ['', 'x', '0', '-5']) assert.deepEqual(port({ ITEMLOGISTICS_PROXY_PORT: none }), [5050, false], `'${none}'`);
     assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: 'True' }), [5050, true]);
-    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: '1' }), [5050, false]);
-    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: 'yes', Proxy__Enabled: 'true' }), [5050, true]);
-    assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: 'false', Proxy__Enabled: 'true' }), [5050, false]);
+    for (const none of ['', '1', 'yes', 'false']) assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: none }), [5050, false], `'${none}'`);
     assert.deepEqual(port({ ITEMLOGISTICS_PROXY_ENABLED: 'false', ITEMLOGISTICS_PROXY_PORT: '8080' }), [8080, true]);
-    assert.throws(() => read({ ITEMLOGISTICS_PROXY_PORT: '65536' }), ConfigError);
+    assert.throws(() => read({ ITEMLOGISTICS_PROXY_PORT: '65536' }), (error) => error instanceof ConfigError && error.message === 'the port 65536 of ITEMLOGISTICS_PROXY_PORT is above 65535');
     assert.equal(read({ ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS: ' TRUE ' }).proxy.redirectToTls, true);
-    assert.equal(read({ proxy__redirecttotls: 'true' }).proxy.redirectToTls, true);
     assert.equal(read({ GitHub__Repository: ' owner/name ' }).info.repository, 'owner/name');
-});
-
-test('an old name alone is refused with the name to write instead; beside the new one it does not count', () => {
-    const refusal = (env: Record<string, string>) => {
-        try {
-            read(env);
-        } catch (error) {
-            assert.ok(error instanceof ConfigError);
-            return error.message;
-        }
-        return null;
-    };
-    assert.equal(refusal({ INVENTORYSTORE_PROXY_PORT: '8080' }), 'the setting INVENTORYSTORE_PROXY_PORT has a new name: write ITEMLOGISTICS_PROXY_PORT with the same value');
-    // Set to nothing is set: an empty list of proxies trusts every sender
-    assert.match(refusal({ INVENTORYSTORE_PROXY_TRUSTED_PROXIES: '', COZART_LOG_DIR: '/logs' })!,
-        /^the setting INVENTORYSTORE_PROXY_TRUSTED_PROXIES .*; the setting COZART_LOG_DIR has a new name: write ITEMLOGISTICS_LOG_DIR with the same value$/);
-    assert.throws(() => frontConfig({ INVENTORYSTORE_DATA: '/data/x' }, '/nowhere/node'), /write ITEMLOGISTICS_DATA with the same value/);
-    const both = read({ INVENTORYSTORE_DATA: '/data/old', INVENTORYSTORE_PROXY_PORT: '8080', ITEMLOGISTICS_PROXY_PORT: '8081' });
-    assert.deepEqual([both.dataDir, both.info.httpPort], ['/data/x', 8081]);
+    // The names of releases from before 1.0
+    const before = read({ Proxy__Port: '8081', Proxy__Enabled: 'true', Proxy__RedirectToTls: 'true', Proxy__TrustedProxies: 'proxy',
+        itemlogistics_proxy_port: '8083', ASPNETCORE_ENVIRONMENT: 'Development' });
+    assert.deepEqual([before.info.httpPort, before.proxy, before.development], [5050, { enabled: false, redirectToTls: false, trusted: [] }, false]);
 });
 
 const trusted = (value: string) => read({ ITEMLOGISTICS_PROXY_TRUSTED_PROXIES: value }).proxy.trusted;
@@ -78,23 +53,17 @@ const trusted = (value: string) => read({ ITEMLOGISTICS_PROXY_TRUSTED_PROXIES: v
 test('the trusted proxies: split at comma, semicolon and space, an empty list is one without an entry', () => {
     assert.deepEqual(trusted('10.0.0.1, 10.0.0.2;::1 fd00::1'), ['10.0.0.1', '10.0.0.2', '::1', 'fd00::1']);
     for (const empty of ['', '  ', ' , ;']) assert.deepEqual(trusted(empty), [], `'${empty}'`);
-    assert.deepEqual(read({ Proxy__TrustedProxies: '10.0.0.3' }).proxy.trusted, ['10.0.0.3']);
-    assert.deepEqual(read({ ITEMLOGISTICS_PROXY_TRUSTED_PROXIES: '', Proxy__TrustedProxies: '10.0.0.3' }).proxy.trusted, []);
 });
 
 test('an entry of the trusted proxies that is no single address is refused, with the setting and the entry in the message', () => {
-    const refused = (env: Record<string, string>, name: string, entries: string) => assert.throws(() => read(env), (error) => error instanceof ConfigError
-        && error.message === `${name} must be single addresses with commas between them, no ranges and no names, not ${entries}`, JSON.stringify(env));
     for (const [value, entries] of [
         ['10.0.0.0/8', "'10.0.0.0/8'"], ['fd00::/8', "'fd00::/8'"], ['10.0.0.1-10.0.0.9', "'10.0.0.1-10.0.0.9'"], ['proxy', "'proxy'"], ['10.0.0.1:80', "'10.0.0.1:80'"],
         // A good entry beside it, before or after, does not help
         ['10.0.0.1, 10.0.0.0/8', "'10.0.0.0/8'"], ['proxy.example;10.0.0.1', "'proxy.example'"], ['proxy, 300.1.1.1;192.0.2.0/24 ::1', "'proxy', '300.1.1.1', '192.0.2.0/24'"],
     ] as const) {
-        refused({ ITEMLOGISTICS_PROXY_TRUSTED_PROXIES: value }, 'ITEMLOGISTICS_PROXY_TRUSTED_PROXIES', entries);
-        refused({ Proxy__TrustedProxies: value, Proxy__Port: '8080' }, 'Proxy__TrustedProxies', entries);
+        assert.throws(() => trusted(value), (error) => error instanceof ConfigError
+            && error.message === `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES must be single addresses with commas between them, no ranges and no names, not ${entries}`, value);
     }
-    // The name that does not count is not read
-    assert.deepEqual(read({ ITEMLOGISTICS_PROXY_TRUSTED_PROXIES: '10.0.0.1', Proxy__TrustedProxies: 'proxy' }).proxy.trusted, ['10.0.0.1']);
 });
 
 // What IPAddress.TryParse of .NET 11 gave for each
