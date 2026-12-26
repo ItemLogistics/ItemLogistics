@@ -1,4 +1,4 @@
-// A client's machine that is not in the inventory (#11, server/src/modules/machines/js/machine-form.js) with the real scripts of "Scan
+// A client's machine that is not in the inventory (#11, server/src/modules/machines/js/machine-form.ts) with the real scripts of "Scan
 // several": when "Where to" asks for it, what it books, and what stays as it was. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

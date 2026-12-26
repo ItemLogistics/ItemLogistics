@@ -1,4 +1,4 @@
-// "Install parts" (#11, server/src/modules/machines/js/install.js) with the real scripts of "Scan several": what makes a machine the target
+// "Install parts" (#11, server/src/modules/machines/js/install.ts) with the real scripts of "Scan several": what makes a machine the target
 // of the list, what stays a row, and what stays a client. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

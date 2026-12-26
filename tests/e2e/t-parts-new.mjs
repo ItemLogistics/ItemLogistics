@@ -1,4 +1,4 @@
-// t-parts-new.mjs <port>: a machine without an entry gets one in the same step (#11, modules/machines/js/machine-form.js), as Staff in
+// t-parts-new.mjs <port>: a machine without an entry gets one in the same step (#11, modules/machines/js/machine-form.ts), as Staff in
 // German on a phone, in the scan window (light) and on the Terminal (dark). "Install parts" on the card of an item: a number that is there,
 // a new one for a machine on the shelf and for one that is lent, with the questions answered in the page. An unknown number in "Where to"
 // becomes a client's machine, also of a new client, and is found by its next scan; the same number at an own piece and at a client asks.

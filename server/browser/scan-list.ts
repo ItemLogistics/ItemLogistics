@@ -22,16 +22,16 @@
     var pieces = window.scanPieces;    // pieces with a serial number (#10)
 
     window.scanList = function (box, look, on, options) {
-        var rows = [], drawn = [], target = null, requestId = newId(), sending = false, checking = false;    // drawn: the rows as drawn
-        var base = null;        // the client picked for everything: where the list goes when no shelf is set
-        var pending = null;     // a booking without an answer: { at, n, target, body }. The list stays as it is until it is sent again or discarded.
-        var keepKey = options && options.keep || null, kept = null;    // the booking kept on this device
+        var rows: ScanRow[] = [], drawn: ScanRow[] = [], target: ScanTarget | null = null, requestId = newId(), sending = false, checking = false;    // drawn: the rows as drawn
+        var base: ScanTarget | null = null;        // the client picked for everything: where the list goes when no shelf is set
+        var pending: ScanListBooking | null = null;     // a booking without an answer: { at, n, target, body }. The list stays as it is until it is sent again or discarded.
+        var keepKey = options && options.keep || null, kept: ScanListBooking | null = null;    // the booking kept on this device
         var account = options && options.account || '', accountName = options && options.name || '';
         var reopened = false;   // the open booking is from an earlier page
-        var heard = null;       // what another tab learned about the open booking while this page asked about it itself
-        var refused = null;     // why the last booking was refused, under the button
-        var emptied = null, emptiedTimer = null;    // the rows before "Empty the list", for a short while
-        var again = null;       // the row scanned once more, shown for a moment
+        var heard: ScanNews | null = null;       // what another tab learned about the open booking while this page asked about it itself
+        var refused: string | null = null;     // why the last booking was refused, under the button
+        var emptied: ScanRow[] | null = null, emptiedTimer: number | null = null;    // the rows before "Empty the list", for a short while
+        var again: ScanRow | null = null;       // the row scanned once more, shown for a moment
         // Why the list cannot be changed now, or '' when it can. Nothing is dropped without saying so.
         function busy() {
             return checking ? t('Checking whether the booking was saved. Wait a moment.')
@@ -75,8 +75,8 @@
 
         // A scanner types fast and ends with Enter. In these fields that is a scan, not a name or a job number: the field
         // gets back what it had (scanKeys.field). While a booking is on its way or open, nothing in them changes.
-        function catchScans(field, state, putBack, typed, left) {
-            return scanKeys.field(field, { scan: on.scan && function (text, early, decided) { on.scan(text, early, decided, field === who); }, state: state, left: left, typed: function () { return !busy() && typed(); },
+        function catchScans<State extends { value: string }>(field: HTMLInputElement, state: () => State, putBack: (before: State) => void, typed: () => (() => void) | void, left?: () => boolean) {
+            return scanKeys.field(field, { scan: on.scan && function (text, early, decided) { on.scan!(text, early, decided, field === who); }, state: state, left: left, typed: function () { return !busy() && typed(); },
                 back: function (before) { if (!busy()) putBack(before); } });
         }
         // "Where to" was changed by hand and on.person has not been told yet: the number of that change, else 0
@@ -94,7 +94,7 @@
             // Also when the field is not put back, as a shelf was set meanwhile; not over a later change by hand
             return function () { if (undo) undo(); if (untold === mine) untold = before; };
         }, function () { var was = !!untold && !whoId.value && !busy(); untold = 0; return was; });
-        if (job) catchScans(job, function () { return { value: job.value }; }, function (before) { job.value = before.value; changed(); }, changed);
+        if (job) catchScans(job, function () { return { value: job!.value }; }, function (before) { job!.value = before.value; changed(); }, changed);
 
         // A shelf label typed or scanned into the field is a shelf, not the name of a client to create
         who.addEventListener('keydown', function (e) {
@@ -107,7 +107,7 @@
             }).catch(on.failed);
         });
         // A machine there (#11), once the module is on: its number typed by hand, and the form for one that is not in the inventory
-        var machines = window.machineForm && on.into ? machineForm.whereTo({ who: who, whoId: whoId, label: whereTo, person: personBox, look: look, into: on.into, byHand: function () { if (on.typed) on.typed(true); }, failed: on.failed, busy: busy, draw: draw,
+        var machines = window.machineForm && on.into ? machineForm!.whereTo({ who: who, whoId: whoId, label: whereTo, person: personBox, look: look, into: on.into, byHand: function () { if (on.typed) on.typed(true); }, failed: on.failed, busy: busy, draw: draw,
             target: function () { return target; }, set: function (machine) { list.setMachine(machine); }, search: function () { whoField.search(); },
             rows: function () { return rows; }, send: sendButton, changed: changed }) : null;
         var whoField = clientField(who, whoId, found, {
@@ -129,13 +129,13 @@
         });
         // While a booking is on its way or open, typing changes nothing; say why
         box.addEventListener('keydown', function (e) {
-            if (busy() && e.target.matches('input') && e.key && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete')) on.failed(busy());
+            if (busy() && (e.target as Element).matches('input') && e.key && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete')) on.failed(busy());
         });
 
         box.addEventListener('click', function (e) {
-            var button = e.target.closest('[data-act]');
+            var button = (e.target as Element).closest<HTMLButtonElement>('[data-act]');
             if (!button || button.disabled) return;
-            var at = button.closest('[data-i]'), row = at ? rows[+at.dataset.i] : null;
+            var at = button.closest<HTMLElement>('[data-i]'), row = at ? rows[+at.dataset.i!] : null;
             if (button.dataset.act === 'send') { send(); return; }
             if (button.dataset.act === 'discard') { discard(); return; }
             if (busy()) { on.failed(busy()); return; }
@@ -143,19 +143,19 @@
                 case 'unplace': setTarget(base); return;
                 case 'clear': emptyList(); return;
                 case 'undo': undo(); return;
-                case 'remove': rows.splice(rows.indexOf(row), 1); break;
-                case 'minus': core.setQuantity(row, row.quantity - 1); break;
-                case 'plus': row.quantity++; break;
-                case 'whose': row.recordId = +button.dataset.record; break;
-                case 'moveall': row.moveAll = !row.moveAll; break;
-                case 'into': list.setMachine(partsInto.target(row.item)); return;
+                case 'remove': rows.splice(rows.indexOf(row!), 1); break;
+                case 'minus': core.setQuantity(row!, row!.quantity - 1); break;
+                case 'plus': row!.quantity++; break;
+                case 'whose': row!.recordId = +button.dataset.record!; break;
+                case 'moveall': row!.moveAll = !row!.moveAll; break;
+                case 'into': list.setMachine(partsInto!.target(row!.item)!); return;
                 default: return;
             }
             changed();
         });
         box.addEventListener('change', function (e) {
-            if (!e.target.matches('[data-qty]') || busy() || e.target.hasAttribute('data-settled')) return;
-            core.setQuantity(drawn[+e.target.closest('[data-i]').dataset.i], e.target.value);
+            if (!(e.target as Element).matches('[data-qty]') || busy() || (e.target as Element).hasAttribute('data-settled')) return;
+            core.setQuantity(drawn[+(e.target as Element).closest<HTMLElement>('[data-i]')!.dataset.i!]!, (e.target as HTMLInputElement).value);
             changed();
         });
 
@@ -163,7 +163,7 @@
         // booking the device keeps for the account, also those of other tabs, so it asks first.
         window.addEventListener('beforeunload', function (e) {
             var out = !!(window.signingOut && window.signingOut());
-            var lost = (rows.length || pending) && (out || !(kept && keeping.has(keepKey, kept.body.requestId)));
+            var lost = (rows.length || pending) && (out || !(kept && keeping.has(keepKey!, kept.body.requestId)));
             if (!lost && !(out && keepKey && keeping.size(keepKey))) return;
             e.preventDefault();
             e.returnValue = '';
@@ -178,16 +178,16 @@
         });
 
         // typing: the field already shows what was typed
-        function setTarget(next, typing) {
+        function setTarget(next: ScanTarget | null, typing?: boolean) {
             target = next;
             var machine = target && target.machine, place = target && target.place || machine;
             placeBar.classList.toggle('d-none', !place);
             personBox.classList.toggle('d-none', !!place);
             placeIcon.className = machine ? 'bi bi-pc-display' : 'bi bi-geo-alt-fill';
-            placeName.textContent = machine ? scanMachines.title(machine) : place ? place.name : '';
+            placeName.textContent = machine ? scanMachines.title(machine) : place ? (place as { name: string }).name : '';
             if (!typing) {
                 who.value = target && target.person ? target.person : '';
-                whoId.value = target && target.clientId ? target.clientId : '';    // a client stays a client when a scan is put back
+                whoId.value = target && target.clientId ? target.clientId as /* a field writes it as text */ never : '';    // a client stays a client when a scan is put back
             }
             changed();
         }
@@ -201,17 +201,17 @@
         }
 
         // lasting: the undo stays until the next scan, for a tab that is not looked at
-        function emptyList(lasting) {
+        function emptyList(lasting?: boolean) {
             if (!rows.length) return;
             emptied = rows;
             rows = [];
-            clearTimeout(emptiedTimer);
+            clearTimeout(emptiedTimer!);
             if (!lasting) emptiedTimer = setTimeout(function () { emptied = null; draw(); }, 10000);
             changed();
         }
 
         // Booked, discarded or refused in another tab: sent, the list is empty again; otherwise it can be brought back
-        function dropped(news) {
+        function dropped(news: ScanNews) {
             pending = null;
             kept = null;
             reopened = false;
@@ -230,7 +230,7 @@
             if (!emptied) return;
             rows = emptied;
             emptied = null;
-            clearTimeout(emptiedTimer);
+            clearTimeout(emptiedTimer!);
             changed();
         }
 
@@ -243,7 +243,7 @@
             draw();
             apiFetch('/api/scan/move/' + encodeURIComponent(booking.body.requestId), { headers: accountHeader() })
                 .then(refuseOtherAccount).then(throwIfFailed)
-                .then(function (r) { return r.json(); })
+                .then(function (r) { return r.json() as Promise<ScanBooking | null>; })
                 .then(function (answer) {
                     checking = false;
                     if (answer && answer.booked) { finish(booking, answer.result, t('The booking had been saved after all.') + ' '); return; }
@@ -274,7 +274,7 @@
         }
 
         // Booked: the list is empty again
-        function finish(booking, result, before) {
+        function finish(booking: ScanListBooking, result: ScanMoved | null, before?: string) {
             pending = null;
             unkeep(booking, 'booked');
             rows = [];
@@ -290,7 +290,7 @@
             // The last scan on top, where it is seen. A quantity still being typed is kept.
             core.settle(rowsBox, drawn, !!busy());
             pieces.lower(rows, target);
-            countBadge.textContent = rows.filter(isCounted).length;
+            countBadge.textContent = rows.filter(isCounted).length as /* written as text */ never;
             drawn = rows.slice();
             rowsBox.replaceChildren.apply(rowsBox, rows.map(function (row, i) { return core.rowNode(row, i, target, look, !!busy()); }).reverse());
             rowsBox.classList.toggle('opacity-75', !!busy());
@@ -310,7 +310,7 @@
                 : refused || '';
 
             if (again) {
-                var node = rowsBox.querySelector('[data-i="' + rows.indexOf(again) + '"]');
+                var node = rowsBox.querySelector<HTMLElement>('[data-i="' + rows.indexOf(again) + '"]');
                 again = null;
                 if (node) core.flash(node);
             }
@@ -319,22 +319,22 @@
         function signedOut() { return t('You have been signed out. Nothing was saved.'); }
         // Another account signed in on this device meanwhile (in another tab): the list is not its own, and stays as it is
         function otherAccount() { return t('This list belongs to another sign-in. Sign in as {0} to send or discard it.', accountName); }
-        function accountHeader() { return account ? { 'X-Scan-Account': account } : {}; }
-        function refuseOtherAccount(r) { if (r.status === 409) throw otherAccount(); return r; }
+        function accountHeader(): Record<string, string> { return account ? { 'X-Scan-Account': account } : {}; }
+        function refuseOtherAccount(r: Response) { if (r.status === 409) throw otherAccount(); return r; }
 
         // Known not to have reached the booking: no network, signed out, another account, not allowed
-        function savedNothing(message) {
+        function savedNothing(message: string) {
             return message === noConnection() || message === signedOut() || message === otherAccount() || message === t('You do not have permission to do that.');
         }
 
-        function keep(booking) {
+        function keep(booking: ScanListBooking) {
             if (!keepKey) return;
             kept = keeping.save(keepKey, { at: booking.at, n: booking.n, target: booking.target, body: booking.body,
                 rows: rows.map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: row.moveAll }; }) }) ? booking : null;
         }
 
         // news: what became of it, for the other tabs (see keeping.forget)
-        function unkeep(booking, news, reason) {
+        function unkeep(booking: ScanListBooking, news?: ScanNews['news'] | null, reason?: string | null) {
             if (keepKey) keeping.forget(keepKey, booking.body.requestId, news, reason);
             kept = null;
             reopened = false;
@@ -342,7 +342,7 @@
         }
 
         // at: when it was first sent
-        function build() { rows = rows.filter(isCounted); return { at: Date.now(), n: count(rows, target), target: target, body: core.request(requestId, rows, target, job ? job.value.trim() : null) }; }
+        function build(): ScanListBooking { rows = rows.filter(isCounted); return { at: Date.now(), n: count(rows, target), target: target, body: core.request(requestId, rows, target, job ? job.value.trim() : null) }; }
 
         function send() {
             if (sending || checking) return;
@@ -354,9 +354,9 @@
             draw();
             apiFetch('/api/scan/move', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, accountHeader()), body: JSON.stringify(booking.body) })
                 .then(refuseOtherAccount)
-                .then(function (r) {
-                    if (r.ok) return r.json();
-                    if (r.status !== 400) return throwIfFailed(r).then(function () { throw t('Action failed.'); });
+                .then(function (r): Promise<ScanMoved> {
+                    if (r.ok) return r.json() as Promise<ScanMoved>;
+                    if (r.status !== 400) return (throwIfFailed(r) as Promise<Response>).then(function () { throw t('Action failed.'); });
                     return r.text().then(function (text) { throw text.trim() ? JSON.parse(text) : t('This page is out of date. Reload it and try again.'); })
                         .catch(function (e) { throw e instanceof SyntaxError ? { error: t('Something went wrong ({0}).', r.status) } : e; });
                 })
@@ -402,7 +402,7 @@
                 });
         }
 
-        var list = {
+        var list: ScanList = {
             // An item with its status. The same item again counts one more; a piece with a serial number is there only once.
             add: function (item, scan) {
                 if (busy()) { on.failed(busy()); return false; }
@@ -422,7 +422,7 @@
                     rows.push({ item: item, quantity: 1, recordId: null, moveAll: false, error: null });
                 }
                 changed();
-                if (twice && on.twice) on.twice(t('S/N {0} is already in the list.', item.unit.serialNumber));
+                if (twice && on.twice) on.twice(t('S/N {0} is already in the list.', item.unit!.serialNumber));
                 return true;
             },
             // The label with the SKU on the box of a piece that is in the list: it was the same scan, so it counts one less, or
@@ -490,7 +490,7 @@
         };
         draw();
         return list;
-    };
+    } as /* the rest is put on it below */ typeof scanList;
 
     Object.assign(window.scanList, { meaning: meaning, buttonText: buttonText, MAX: MAX });
 }());
