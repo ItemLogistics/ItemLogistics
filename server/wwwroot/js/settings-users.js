@@ -1,6 +1,6 @@
 // Settings > Users (admins only): the window that edits a user, and the question before a user is suspended or
 // reactivated. Loaded by the Settings page on that tab only.
-function openEditModal(btn) {
+function openUserWindow(btn) {
     const d = btn.dataset;
     document.getElementById('editUserId').value = d.id;
     document.getElementById('editModalUsername').textContent = d.username;
@@ -13,7 +13,7 @@ function openEditModal(btn) {
 }
 
 document.querySelectorAll('.js-edit-user').forEach(function (btn) {
-    btn.addEventListener('click', function () { openEditModal(btn); });
+    btn.addEventListener('click', function () { openUserWindow(btn); });
 });
 
 document.querySelectorAll('.js-suspend-user').forEach(function (form) {

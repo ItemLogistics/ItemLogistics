@@ -278,6 +278,12 @@ db("delete from CheckoutRecords where CheckedOutBy like 'Lost Da%'");
 
 // A phone, as Staff
 const context = await browser.newContext({ baseURL: base, locale: 'en-US', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await watchCalls(context); await holds(context);
+// On the users tab of the settings "Edit" of an item is not that of a user
+await page.goto('/Settings?tab=users'); await page.evaluate(id => openItemModal(id), wipes.id); await page.locator('#modal-content').waitFor(); await settled(page);
+await page.click('#btn-switch-edit'); await page.locator('#editItemModal.show #edit-form').waitFor(); await settled(page);
+ok(await page.inputValue('#edit-name') === wipes.name, 'over the users of the settings "Edit" opens the item', await page.inputValue('#edit-name'));
+await page.goto('/Settings?tab=users'); await page.locator('.js-edit-user').first().click(); await page.locator('#editUserModal.show').waitFor(); await settled(page);
+ok(await page.inputValue('#editUserId') !== '' && !await page.locator('#editItemModal').isVisible(), 'and the pencil of a user the user');
 const staff = watch(await context.newPage()); await staff.goto('/Auth/Login');
 await staff.locator('input[type=text],input:not([type])').first().fill('sam'); await staff.locator('input[type=password]').first().fill(PASS);
 await Promise.all([staff.waitForNavigation(), staff.locator('input[type=password]').first().press('Enter')]);

@@ -80,12 +80,10 @@ test('no other script of the same page declares a name of the item window, the s
     };
     const terminal = [...sources.find(s => s.file === 'modules/terminal/view.ts').text.matchAll(/'(\/js\/[a-z0-9-]+\.js)'/g)].map(m => m[1]);
     const windows = linked.filter(path => !/^\/js\/terminal/.test(path));
-    // The Settings page has no items to edit: there the name is the one for a user
-    const known = ['openEditModal: /js/settings-users.js'];
     for (const [page, own] of [[windows, /^\/js\/(?:inventory-(?:book|edit|detail)|scanner(?:-\w+)?)\.js$/], [terminal, /^\/js\/terminal(?:-\w+)?\.js$/]]) {
         const names = new Map(page.map(path => [path, declared(path)])), files = page.filter(path => own.test(path));
         assert.ok(files.length >= 3 && files.every(path => names.get(path).size > 2), files.join());
         const twice = files.flatMap(path => [...names.get(path)].flatMap(name => page.filter(other => other !== path && names.get(other).has(name)).map(other => `${name}: ${other}`)));
-        assert.deepEqual(twice.filter(found => !known.includes(found)), []);
+        assert.deepEqual(twice, []);
     }
 });
