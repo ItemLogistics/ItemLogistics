@@ -24,9 +24,10 @@ jobs:
     container:
       # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the server in the steps below
       image: node:26.15.0-trixie
-      # Shared memory for the Chromiums (the default is 64 MB) and for the data of the test apps (about 400 MB, see "Data in memory");
-      # it takes only what is used
-      options: --shm-size=3g
+      # The data of the test apps (see "Data in memory"), up to about 700 MB; t-restore needs 800 MB free beside it for its backup
+      # of 200 MB. It takes only what is used. The runner takes --tmpfs from a job, but not --shm-size: /dev/shm is as large as
+      # the runner makes it, which can be too little (df below shows it)
+      options: --tmpfs /e2e-data:size=3g
 
     steps:
       - uses: actions/checkout@v7
@@ -53,7 +54,7 @@ jobs:
 
       # The databases, logs and screenshots of the test apps go to memory, so that no booking waits for the disk
       - name: Data in memory
-        run: mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data tests/e2e/.data
+        run: ln -s /e2e-data tests/e2e/.data && df -m /e2e-data /dev/shm
 
       - name: Browser tests
         working-directory: tests/e2e

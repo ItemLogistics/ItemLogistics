@@ -6,4 +6,5 @@ H=$(cd "$(dirname "$0")" && pwd) port=$1; at=$H/.data/update-$port
 bash "$H/update-root.sh" "$at" || exit 1
 export IL_ROOT=$at/root; ITEMLOGISTICS_NODE_SERVER=$at/root/opt/itemlogistics/releases/27.0101.1200-il/node/server.mjs "$H/app.sh" start "$H/../.." "$port" || exit 1
 node "$H/t-update.mjs" "$port" "$at"; rc=$?
-"$H/app.sh" stop "$port"; exit $rc
+# Its packages are 120 MB, which the tests after it need where the data is in memory (t-restore)
+"$H/app.sh" stop "$port"; rm -rf "$at"; exit $rc

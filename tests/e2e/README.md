@@ -30,8 +30,8 @@ of the list as soon as its last one is done, the long ones first. It prints the 
 BASE_PORT=7150 ./ci.sh
 ```
 
-CI keeps `.data` in memory (`e2e.yml`, step "Data in memory": a link to a folder in `/dev/shm`), so that no booking waits
-for the disk. The same helps here when many suites run at once; `.data` must not exist yet:
+CI keeps `.data` in memory (`e2e.yml`, step "Data in memory": a link to `/e2e-data`), so that no booking waits
+for the disk. `t-restore` needs 1 GB of room there. The same helps here when many suites run at once; `.data` must not exist yet:
 `mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data .data`.
 
 A test must not fail because the machine is slow. After a click it waits for the result, never for a fixed time:

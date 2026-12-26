@@ -14,9 +14,11 @@ const backup = async name => {
   const f = dir + name; await dl.saveAs(f); return f;
 };
 const signedOutBy = [];
+// The page goes on with the answer, or stays and says why nothing was restored (server/browser/settings-database.ts)
+const stays = async () => { const why = page.locator('form[data-max-bytes] [role=status].alert-danger'); await why.waitFor({ timeout: 150000 }); throw new Error('the page stays: ' + await why.innerText()); };
 const restore = async f => {
   await page.goto('/Settings?tab=database'); await page.setInputFiles('[name=backupFile]', f); const t = Date.now();
-  await Promise.all([page.waitForNavigation({ timeout: 150000 }), page.click('form[action*="RestoreBackup"] button[type=submit]')]);
+  await Promise.all([Promise.race([page.waitForNavigation({ timeout: 150000 }), stays()]), page.click('form[action*="RestoreBackup"] button[type=submit]')]);
   const done = { ms: Date.now() - t, text: (await page.locator('.alert:visible').first().innerText().catch(() => page.url()))?.trim() };
   if (new URL(page.url()).pathname === '/Auth/Login') {
     signedOutBy.push(done.text);

@@ -5,7 +5,7 @@
 // client; what stays with a client stays there when its item moves to another shelf. What is no machine is what it was before: a name, a
 // customer number, a scan over a typed name. No button for a Viewer, on a lost piece and while a booking waits. Then the module is switched
 // off with parts inside: they are seen and come out, and nothing offers to put any in. The pictures show both sizes, themes and languages.
-import { open, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], shots = out(port), AT = '2026-01-01 00:00:00';
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
@@ -46,8 +46,9 @@ const ways = (p, names) => { // Longer than between two keys of a scanner
   const pause = () => p.evaluate(() => new Promise(next => setTimeout(next, 220))), box = p.locator(names.box), act = name => box.locator(`[data-act=${name}]`), who = box.getByRole('combobox'); const w = { ...names, p, box, act, who,
   card: p.locator(names.card), shelf: p.locator(names.shelf), row: text => box.locator('[data-i]', { hasText: text }),
   scan: async (...codes) => { for (const c of codes) { await p.evaluate(() => document.activeElement?.blur()); await pause(); await p.keyboard.type(c); await p.keyboard.press('Enter'); await settled(p); } },
-  // As a scanner types it into "Where to", or by hand, one key after the other
-  into: async (text, byHand) => { await who.click(); if (byHand) await who.fill(''); await pause(); await p.keyboard.type(text, byHand ? { delay: 70 } : {}); await p.keyboard.press('Enter'); await settled(p); },
+  // As a scanner types it into "Where to", with the times of its keys (keys.mjs): one by one, a busy computer puts more than 50 ms between
+  // them, and the page takes them as typed by hand, which they are not. Or by hand, one key after the other
+  into: async (text, byHand) => { await who.click(); if (byHand) await who.fill(''); await pause(); if (byHand) { await p.keyboard.type(text, { delay: 70 }); await p.keyboard.press('Enter'); } else await scanKeys(p, text); await settled(p); },
   target: async () => (await act('unplace').isVisible() ? flat(await box.locator('.alert-primary').innerText()) : (await who.inputValue()) || null),
   button: () => says(act('send')), send: async () => { await act('send').click(); await settled(p); }, said: () => says(p.locator(names.alert)),
   shot: async name => { await p.screenshot({ path: `${shots}${names.name.replace(' ', '-')}-${name}.png` }); },
@@ -93,7 +94,7 @@ for (const w of [window_(await as('insstaff', 'light', PHONE)), terminal(await a
   await w.open(); await w.scan('INS-3'); const before = held(ram); let go; const gate = new Promise(open => { go = open; });
   await p.route('**/api/scan?code=PC-1', async r => { await gate; await r.continue(); }); sent.length = 0;
   await w.who.click(); await p.keyboard.type('PC-1', { delay: 70 }); await p.keyboard.press('Enter'); await w.act('send').click(); is((await w.said()).includes('Es wurde nichts gebucht') && sent.length === 0, 'the number is still being looked up: nothing is booked', await w.said());
-  await w.who.click(); await p.evaluate(() => new Promise(next => setTimeout(next, 220))); await p.keyboard.type('SSD-1'); await p.keyboard.press('Enter'); go(); await settled(p); await p.unroute('**/api/scan?code=PC-1');
+  await w.who.click(); await p.evaluate(() => new Promise(next => setTimeout(next, 220))); await scanKeys(p, 'SSD-1'); go(); await settled(p); await p.unroute('**/api/scan?code=PC-1');
   is(await w.target() === `${PC} · Ada Miller` && await w.row('S/N SSD-1').count() === 1 && await w.button() === `2 in ${PC} einbauen` && held(ram) === before, 'then it is the target, and what was scanned meanwhile a part', `${await w.target()} | ${await w.button()}`);
   await w.act('clear').click(); await w.act('unplace').click();
 
