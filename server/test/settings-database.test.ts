@@ -34,12 +34,14 @@ import { NOW, SAM } from './signin-helpers.ts';
 type Teardown = { after(fn: () => void): void };
 const RESTORED = '/Settings?tab=database&success=Database%20restored%20successfully.%20A%20backup%20of%20the%20previous%20database%20was%20saved%20alongside%20it.';
 const said = (text: string): string => failed('database', text).headers.get('location')!;
+const AGAIN = 'Free some space and restore again. The data in use was not changed.';
+const NOCHMAL = 'Speicherplatz freigeben und erneut wiederherstellen. Die Daten in Verwendung wurden nicht geändert.';
 const NO_FILE = said('No file selected.');
 
 function database(t: Teardown, parts: DatabaseParts = {}) {
-    const { downloadBackup, restoreBackup } = databaseHandlers(parts);
+    const { downloadBackup, restoreAnswer, restoreBackup } = databaseHandlers(parts);
     const s = settingsApp(t, { tables: {
-        tabs: TABS, get: { DownloadBackup: { roles: ['Admin'], run: downloadBackup } }, post: { RestoreBackup: { roles: ['Admin'], run: restoreBackup, body: 'raw' } },
+        tabs: TABS, get: { DownloadBackup: { roles: ['Admin'], run: downloadBackup }, RestoreAnswer: { roles: ['Admin'], run: restoreAnswer } }, post: { RestoreBackup: { roles: ['Admin'], run: restoreBackup, body: 'raw' } },
     } });
     const sessions = createSessionStore(s.file, { now: () => NOW });
     const transfers = join(dirname(s.file), 'backups', 'transfer');
@@ -52,9 +54,9 @@ function database(t: Teardown, parts: DatabaseParts = {}) {
         },
         left: (): string[] => (existsSync(transfers) ? readdirSync(transfers) : []),
         /** Sends a file as the page's script does; without json as the contract test */
-        send(body: Uint8Array | ReadableStream<Uint8Array> | null, { json = false, length, signal, ...a }: Ask & { json?: boolean; length?: number; signal?: AbortSignal } = {}): Promise<Response> {
+        send(body: Uint8Array | ReadableStream<Uint8Array> | null, { json = false, length, signal, sending, ...a }: Ask & { json?: boolean; length?: number; signal?: AbortSignal; sending?: string } = {}): Promise<Response> {
             const size = length ?? (body instanceof Uint8Array ? body.length : undefined);
-            const plain = s.request('?handler=RestoreBackup', { ...a, method: 'POST', headers: {
+            const plain = s.request(`?handler=RestoreBackup${sending === undefined ? '' : `&sending=${sending}`}`, { ...a, method: 'POST', headers: {
                 'Content-Type': 'application/octet-stream', ...(size === undefined ? {} : { 'Content-Length': String(size) }),
                 ...(json ? { Accept: 'application/json' } : {}), ...a.headers,
             } });
@@ -304,7 +306,7 @@ test('refused before anything is read: the role, another form of the body, no fi
     assert.equal(children, 0);
     // Four times the file and 16 MB
     const full = database(t, { run, statfs: () => ({ bavail: 17, bsize: 1024 * 1024 }) });
-    assert.equal(where(await full.send(Buffer.alloc(1024 * 1024))), said(`The uploaded backup could not be brought up to date: ${dirname(full.file)} has 17 MB free, 20 MB are needed. Free some space and restore again. The data in use was not changed.`));
+    assert.equal(where(await full.send(Buffer.alloc(1024 * 1024))), said(`There is too little room in the data folder ${dirname(full.file)}: 17 MB are free, 20 MB are needed. Free some space and restore again. The data in use was not changed.`));
     assert.equal(children, 0);
     assert.deepEqual([...s.left(), ...full.left()], []);
 });
@@ -328,10 +330,64 @@ test('an upload that is cut off, and one that fills the disk: nothing was change
     };
     const cut = said('The upload was not complete. Nothing was changed.');
     assert.equal(where(await s.send(half(new Error('aborted')))), cut);
+    assert.equal(where(await s.send(half(new Error('aborted')), { lang: 'de' })), said('Die Datei wurde nicht vollständig übertragen. Es wurde nichts geändert.'));
     assert.equal(where(await s.send(half(null), { length: 5000 })), cut);
-    assert.match(where(await s.send(half(Object.assign(new Error('full'), { code: 'ENOSPC' })), { length: 5000 }))!, /could%20not%20be%20brought%20up%20to%20date/);
+    const folder = dirname(s.file), full = (code: string) => half(Object.assign(new Error('full'), { code }));
+    // The disk has room by now: no numbers that explain nothing
+    for (const code of ['ENOSPC', 'EDQUOT']) assert.equal(where(await s.send(full(code), { length: 5000 })), said(`There is too little room in the data folder ${folder}. ${AGAIN}`), code);
     assert.deepEqual(s.left(), []);
     assert.ok(!existsSync(`${s.file}.bak`));
+    // It has not: what is free now, and what the file needs, when its size is known
+    let asked = 0;
+    const small = database(t, { statfs: () => ({ bavail: asked++ % 2 === 0 ? 1000 : 3, bsize: 1024 * 1024 }) });
+    assert.equal(where(await small.send(full('ENOSPC'), { length: 5000, lang: 'de' })), said(`Im Datenordner ${dirname(small.file)} ist zu wenig Platz: 3 MB sind frei, 17 MB werden gebraucht. ${NOCHMAL}`));
+    assert.equal(where(await small.send(full('ENOSPC'))), said(`There is too little room in the data folder ${dirname(small.file)}. ${AGAIN}`));
+    assert.match(where(await s.send(readFileSync(backupOf(s.file))))!, /The%20data%20was%20restored/, 'the next try works');
+});
+
+test('no room for the folder of an upload or for the note who restores: said so, nothing is left, the next try works', async (t) => {
+    const s = database(t), upload = readFileSync(backupOf(s.file));
+    const text = said(`There is too little room in the data folder ${dirname(s.file)}. ${AGAIN}`);
+    for (const [name, at] of [['mkdirSync', /transfer\/[^/]+$/], ['writeFileSync', /who\.json$/]] as const) {
+        const real = fs[name] as (path: string, ...more: unknown[]) => unknown;
+        const mock = t.mock.method(fs, name, (path: string, ...more: unknown[]) => {
+            if (at.test(String(path))) throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
+            return real(path, ...more);
+        });
+        syncBuiltinESMExports();
+        const res = await s.send(upload);
+        mock.mock.restore();
+        syncBuiltinESMExports();
+        assert.equal(where(res), text, name);
+        assert.equal(s.lines.findLast((l) => l['event'] === 'restore-ended')!['result'], 'room');
+        assert.deepEqual(s.left(), []);
+        assert.ok(!existsSync(`${s.file}.bak`));
+    }
+    assert.match(where(await s.send(upload))!, /The%20data%20was%20restored/);
+});
+
+test('the answer to a file that was refused on its way can be asked for, by the one who sent it', async (t) => {
+    const s = database(t, { statfs: () => ({ bavail: 17, bsize: 1024 * 1024 }) });
+    const ask = async (sending: string, a: Ask = {}): Promise<unknown> => (await s.ask(`?handler=RestoreAnswer&sending=${sending}`, a)).json();
+    const refused = where(await s.send(Buffer.alloc(1024 * 1024), { sending: 'abcdef0123456789' }))!;
+    assert.match(refused, /too%20little%20room%20in%20the%20data%20folder/);
+    for (let n = 0; n < 2; n++) assert.deepEqual(await ask('abcdef0123456789'), { location: refused });
+    // The one of a script too, in the language of its page
+    const json = await (await s.send(Buffer.alloc(1024 * 1024), { json: true, lang: 'de', sending: 'abcdef0123456780' })).json() as { location: string };
+    assert.match(json.location, /Im%20Datenordner/);
+    assert.deepEqual(await ask('abcdef0123456780'), json);
+    // Nobody else gets it: it names a folder of the server
+    assert.deepEqual(await ask('abcdef0123456789', { user: { id: 2, username: 'other', account: '2:1' } }), { location: null });
+    for (const roles of ['Manager', 'Viewer', 'Staff']) assert.ok(!(await (await s.ask('?handler=RestoreAnswer&sending=abcdef0123456789', { roles })).text()).includes('room'), roles);
+    // None for another file, without a name or with one no page makes
+    for (const other of ['abcdef0123456788', '', 'x'.repeat(41), 'ABCDEF0123456789']) assert.deepEqual(await ask(other), { location: null }, other);
+    // The newest twenty are kept
+    for (let n = 0; n < 20; n++) await s.send(Buffer.alloc(1024 * 1024), { sending: `next0000${n}` });
+    assert.deepEqual([await ask('abcdef0123456789'), await ask('next00000')], [{ location: null }, { location: refused }]);
+    // A restore that is done is no answer to a file on its way
+    const done = database(t);
+    assert.match(where(await done.send(readFileSync(backupOf(done.file)), { sending: 'abcdef0123456789' }))!, /The%20data%20was%20restored/);
+    assert.deepEqual(await (await done.ask('?handler=RestoreAnswer&sending=abcdef0123456789')).json(), { location: null });
 });
 
 test('two at once: the second is refused at once, and the next one after it is not', async (t) => {

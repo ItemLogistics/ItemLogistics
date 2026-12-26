@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import type { SpaceProbe } from '../db/backup.ts';
+import { isFull, type SpaceProbe } from '../db/backup.ts';
 import { errorText } from '../log.ts';
 import type { Log } from './copy.ts';
 
@@ -37,11 +37,13 @@ export function removeFolder(folder: string, log: Log): void {
     be written to its end (command.ts); its deleted file takes the room until then. */
 export const clearTransfers = (live: string, log: Log): void => removeFolder(base(live), log);
 
-/** A folder with its MB free and needed. */
+/** A folder with its MB free and needed. need no more than free: what was missing is not known. */
 export interface Room {
     readonly folder: string;
     readonly free: number;
     readonly need: number;
+    /** The folder for temporary files; else it is the data folder or in it */
+    readonly temporary?: boolean;
 }
 
 export function roomIn(folder: string, bytes: number, statfs: SpaceProbe = statfsSync): Room & { readonly enough: boolean } {
@@ -50,11 +52,20 @@ export function roomIn(folder: string, bytes: number, statfs: SpaceProbe = statf
     return { folder, free: Math.floor(free / MB), need: Math.ceil(need / MB), enough: free >= need };
 }
 
+/** For a step that failed for lack of room: what is free now, and what it needed (null: not known). It never throws. */
+export function roomNow(folder: string, bytes: number | null, statfs?: SpaceProbe): Room {
+    try {
+        const { free, need } = roomIn(folder, bytes ?? 0, statfs);
+        return { folder, free, need: bytes === null ? 0 : need };
+    } catch {
+        return { folder, free: 0, need: 0 };
+    }
+}
+
 /** received: a whole body; empty; cut: the sender went away or said nothing more; large: more than the limit; full: no room on the disk */
 export type Received = 'received' | 'empty' | 'cut' | 'large' | 'full';
 
 class TooLarge extends Error {}
-export const isFull = (error: unknown): boolean => ['ENOSPC', 'EDQUOT'].includes(String((error as NodeJS.ErrnoException).code));
 /** An error of the file, not of the sender */
 const ofTheFile = (error: unknown): boolean => ['open', 'write', 'fsync', 'close'].includes(String((error as NodeJS.ErrnoException).syscall));
 

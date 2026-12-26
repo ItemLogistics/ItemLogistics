@@ -77,6 +77,14 @@ interface ReleaseCheck {
     currentVersion: string;
 }
 
+// ── Database ────────────────────────────────────────────────────────────────
+
+/** The answers of the handlers RestoreBackup and RestoreAnswer of /Settings: the page to go to */
+interface RestoreAnswer {
+    /** null: there is no answer to this sending */
+    location?: string | null;
+}
+
 // ── Categories, tags and locations ───────────────────────────────────────────
 
 /** An item in the window of a category, a tag or a location. */

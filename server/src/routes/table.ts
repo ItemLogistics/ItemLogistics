@@ -221,7 +221,7 @@ export const ROUTES: readonly RouteEntry[] = [
     // database; a certificate, the largest of the other forms, stays far below the usual limit of 30 MB
     {
         method: 'GET', pattern: '/Settings', roles: 'Admin,Manager,Viewer', page: true, aliases: ['/Settings/Index'],
-        handlers: ['CategoryItemsJson', 'DownloadBackup', 'LocationItemsJson', 'LocationsJson', 'TagItemsJson'],
+        handlers: ['CategoryItemsJson', 'DownloadBackup', 'LocationItemsJson', 'LocationsJson', 'RestoreAnswer', 'TagItemsJson'],
     },
     {
         method: 'POST', pattern: '/Settings', roles: 'Admin,Manager,Viewer', page: true, aliases: ['/Settings/Index'],

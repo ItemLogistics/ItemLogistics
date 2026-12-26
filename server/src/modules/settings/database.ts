@@ -1,8 +1,10 @@
-// The tab "Database" of the Settings page (#65 step 11) and its two handlers, for
+// The tab "Database" of the Settings page (#65 step 11) and its handlers, for
 // admins only (handlers.ts):
 //   DownloadBackup   a complete copy of the data in use, inventory_backup_<yyyyMMdd_HHmmss>.db (restore/download.ts)
 //   RestoreBackup    replaces all data with a backup, sent as the plain body (application/octet-stream) by
 //                    browser/settings-database.ts. Any other body, also the form itself, is "No file selected." and is not read.
+//   RestoreAnswer    {"location": ...}, the answer to a restore that was refused while its file was still on its way
+//                    (restore-answers.ts); null: there is none
 // With Accept: application/json the restore answers 200 {"location": ...} instead of the redirect, which a script would follow by
 // itself and so load the page twice.
 //
@@ -13,9 +15,10 @@ import { dirname, join } from 'node:path';
 import { event } from '../../audit/events.ts';
 import { HeadKeeper } from '../../audit/head-note.ts';
 import { SERVER, whoOf } from '../../audit/who.ts';
-import { databaseBytes, type SpaceProbe } from '../../db/backup.ts';
+import { databaseBytes, isFull, type SpaceProbe } from '../../db/backup.ts';
 import { scalar, type Db } from '../../db/sqlite.ts';
 import { busyWith, take } from '../../hosting/busy.ts';
+import { queryValue } from '../../lib/aspnet-query.ts';
 import { zoneOfPage } from '../../lib/zone.ts';
 import { errorText } from '../../log.ts';
 import { requestShell } from '../../pages/context.ts';
@@ -26,12 +29,13 @@ import type { Run as RunCommand } from '../../restore/children.ts';
 import { contentOf, makeBackup } from '../../restore/download.ts';
 import { restoreInto, type Limits, type Outcome } from '../../restore/run.ts';
 import { saveWho } from '../../restore/who-file.ts';
-import { receive, removeFolder, roomIn, transferFolder, type Room } from '../../restore/transfer.ts';
+import { receive, removeFolder, roomIn, roomNow, transferFolder, type Room } from '../../restore/transfer.ts';
 import { sessionCookie } from '../../signin/cookies.ts';
 import { candidateTokens } from '../../signin/logout.ts';
 import type { SignedIn } from '../../signin/store.ts';
 import type { Translate } from '../texts/catalog.ts';
 import { done, failed, jsonAnswer, signInAgain } from './answer.ts';
+import { RestoreAnswers } from './restore-answers.ts';
 import type { Request, Run, TabContent, View } from './types.ts';
 
 const MB = 1024 * 1024;
@@ -89,16 +93,21 @@ export const databaseTabFor = (maxBytes: number): TabContent => ({
 });
 export const databaseTab: TabContent = databaseTabFor(MAX_BACKUP_BYTES);
 
-const roomText = (t: Translate, { folder, free, need }: Room): string =>
-    t('The uploaded backup could not be brought up to date: {0} has {1} MB free, {2} MB are needed. Free some space and restore again. The data in use was not changed.', folder, free, need);
+/** Which folder has too little room, and how much, where that is known. */
+function roomText(t: Translate, { folder, free, need, temporary = false }: Room): string {
+    if (free >= need) return temporary
+        ? t('There is too little room in the folder for temporary files {0}. Free some space and restore again. The data in use was not changed.', folder)
+        : t('There is too little room in the data folder {0}. Free some space and restore again. The data in use was not changed.', folder);
+    return temporary
+        ? t('There is too little room in the folder for temporary files {0}: {1} MB are free, {2} MB are needed. Free some space and restore again. The data in use was not changed.', folder, free, need)
+        : t('There is too little room in the data folder {0}: {1} MB are free, {2} MB are needed. Free some space and restore again. The data in use was not changed.', folder, free, need);
+}
 
 /** Why nothing was restored, in the admin's language. */
 export function problemText(t: Translate, problem: NonNullable<Outcome>): string {
     switch (problem.code) {
         case 'not-intact': return t('This file is not an intact backup of ItemLogistics. Nothing was changed.');
-        case 'room': return roomText(t, problem.room);
-        case 'wipe-room': return t('The uploaded backup could not be rebuilt: {0} has {1} MB free, {2} MB are needed. Free some space and restore again. The data in use was not changed.',
-            problem.room.folder, problem.room.free, problem.room.need);
+        case 'room': case 'wipe-room': return roomText(t, problem.room);
         case 'wipe-failed': return t("The uploaded backup could not be rebuilt. Restore it again; the server's log names the reason. The data in use was not changed.");
         case 'timeout': return t('The restore took too long and was stopped. Nothing was changed.');
         case 'refused': return t('Restore failed: {0}', problem.reason);
@@ -160,8 +169,10 @@ function forScript({ c }: Request, answer: Response): Response {
     return json;
 }
 
-export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: Run; restoreBackup: Run } {
+export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: Run; restoreAnswer: Run; restoreBackup: Run } {
     const maxBytes = parts.maxBytes ?? MAX_BACKUP_BYTES;
+    const answers = new RestoreAnswers();
+    const sending = ({ c }: Request): string | undefined => queryValue(c.req.url, 'sending');
 
     /** The checks before the upload, the upload, the restore. */
     async function restore(r: Request): Promise<Response> {
@@ -174,10 +185,12 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
         if (!FILE.test(c.req.header('Content-Type') ?? '') || length === 0) return no(t('No file selected.'));
         const tooLarge = (): Response => no(t('The file is larger than {0} MB.', Math.floor(maxBytes / MB)));
         if (length !== null && length > maxBytes) return tooLarge();
+        // The file itself, and three times its size for bringing it up to date (db/backup.ts checkSpace)
+        const bytes = length === null ? null : 4 * length;
+        const full = (): Response => no(roomText(t, roomNow(dirname(live), bytes, parts.statfs)));
         let own: SignedIn | null, folder: string | null = null;
         try {
-            // The file itself, and three times its size for bringing it up to date (db/backup.ts checkSpace)
-            const { enough, ...room } = roomIn(dirname(live), 4 * (length ?? 0), parts.statfs);
+            const { enough, ...room } = roomIn(dirname(live), bytes ?? 0, parts.statfs);
             if (!enough) return no(roomText(t, room));
             folder = transferFolder(live);
             const upload = join(folder, 'upload.db');
@@ -187,7 +200,7 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
                 case 'empty': return no(t('No file selected.'));
                 case 'cut': return no(t('The upload was not complete. Nothing was changed.'));
                 case 'large': return tooLarge();
-                case 'full': return no(roomText(t, { ...room, free: roomIn(dirname(live), 0, parts.statfs).free }));
+                case 'full': return full();
                 case 'received':
             }
             own = ownSignIn(r);
@@ -200,7 +213,8 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
             }
         } catch (error) {
             // From the disk, before or without a copy: restoreInto throws nothing once the data in use is the new one
-            log('error', 'the restore did not work', { event: 'restore-ended', result: 'failed', error: errorText(error) });
+            log('error', 'the restore did not work', { event: 'restore-ended', result: isFull(error) ? 'room' : 'failed', error: errorText(error) });
+            if (isFull(error)) return full();
             return no(problemText(t, { code: 'failed' }));
         } finally {
             if (folder !== null) removeFolder(folder, log);
@@ -234,13 +248,22 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
             return new Response(contentOf(made.fd), { headers });
         },
 
+        restoreAnswer: (r) => jsonAnswer({ location: answers.get(r.visitor.account, sending(r)) }),
+
         async restoreBackup(r) {
+            const keep = answers.begin(r.visitor.account, sending(r));
+            // Every refusal, kept before it is sent: the page may still be sending its file
+            const refused = (answer: Response): Response => {
+                const location = answer.headers.get('Location')!;
+                if (location.startsWith('/Settings?tab=database&error=')) keep(location);
+                return forScript(r, answer);
+            };
             const release = take('restore');
-            if (release === null) return forScript(r, failed('database', busyWith() === 'restore'
+            if (release === null) return refused(failed('database', busyWith() === 'restore'
                 ? r.t('Another backup is being restored right now. Try again when it is done.')
                 : r.t('Another update or restore is under way. Try again when it is done.')));
             try {
-                return forScript(r, await restore(r));
+                return refused(await restore(r));
             } finally {
                 release();
             }
@@ -248,4 +271,4 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
     };
 }
 
-export const { downloadBackup, restoreBackup } = databaseHandlers();
+export const { downloadBackup, restoreAnswer, restoreBackup } = databaseHandlers();

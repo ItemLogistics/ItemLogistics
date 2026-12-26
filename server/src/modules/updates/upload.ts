@@ -3,8 +3,8 @@
 // Admin the way to root. A file that is refused does not stay.
 import { createHash } from 'node:crypto';
 import { renameSync } from 'node:fs';
-import type { SpaceProbe } from '../../db/backup.ts';
-import { isFull, receive, roomIn, type Received } from '../../restore/transfer.ts';
+import { isFull, type SpaceProbe } from '../../db/backup.ts';
+import { receive, roomIn, type Received } from '../../restore/transfer.ts';
 import type { TrustedKey } from '../../update/keys.ts';
 import { compareVersions, isVersion, type Manifest } from '../../update/rules.ts';
 import { checkSigned, checkVersions, UpdateRefused } from '../../update/verify.ts';
