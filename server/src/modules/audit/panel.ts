@@ -1,5 +1,5 @@
 // The hand-written part of the module's screen in the settings: how large the audit history is, where it ends, what the last check
-// found, and "Check now" (js/settings-audit.js asks /api/audit/check). How long entries are kept is in the form above it.
+// found, and "Check now" (js/settings-audit.ts asks /api/audit/check). How long entries are kept is in the form above it.
 import { html, join, type Html } from '../../pages/html.ts';
 import { sheet } from '../../pages/sheet.ts';
 import { utcTime } from '../../pages/utc-time.ts';

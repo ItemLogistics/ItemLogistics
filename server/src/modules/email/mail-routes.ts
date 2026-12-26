@@ -1,4 +1,4 @@
-// The routes of the card "Email Delivery" (#12, js/mail-settings.js), all Admin, never cached:
+// The routes of the card "Email Delivery" (#12, js/mail-settings.ts), all Admin, never cached:
 //   GET /api/mail/settings    the settings without the password (mail-config.ts mailCard)
 //   POST /api/mail/settings   every field, each time: {success: true}, or 400 {error} and nothing written
 //   POST /api/mail/test       {to}: one test mail with the saved settings, sent at once and never stored; always 200

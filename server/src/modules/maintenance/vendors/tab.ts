@@ -1,5 +1,5 @@
 // The tab "Vendors" of the Settings page (#65 step 11): the empty table and the two windows,
-// which js/settings-vendors.js fills and saves through /api/vendors (modules/maintenance). It is there while the
+// which js/settings-vendors.ts fills and saves through /api/vendors (modules/maintenance). It is there while the
 // maintenance module is on (modules/settings/tabs.ts) and has no handler of its own.
 import { html, type Html } from '../../../pages/html.ts';
 import { tabHead, windowHead } from '../../../pages/sheet.ts';

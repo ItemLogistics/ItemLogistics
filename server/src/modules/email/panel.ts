@@ -1,6 +1,6 @@
 // The hand-written part of the module's screen in the settings: the mail server, for those who may change it
-// (accounts/protected.ts), and below it who gets mails about what, for every admin. js/mail-settings.js, which only
-// the first get, fills the one card from /api/mail/settings, js/mail-notify.js the other from /api/mail/notify.
+// (accounts/protected.ts), and below it who gets mails about what, for every admin. js/mail-settings.ts, which only
+// the first get, fills the one card from /api/mail/settings, js/mail-notify.ts the other from /api/mail/notify.
 import { mayManageProtected } from '../../accounts/protected.ts';
 import { html, type Html } from '../../pages/html.ts';
 import type { View } from '../settings/types.ts';
