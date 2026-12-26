@@ -3,7 +3,7 @@
 // the colours, the window that renames a location, categories and tags added, renamed and deleted, the switches and the code of the
 // public view, the push test and its token, the restart without an answer, and the window that edits a user.
 import { DatabaseSync } from 'node:sqlite';
-import { dbFile, holds, ok, open, settled, summary, until, watchCalls, WAIT_MS } from './lib.mjs';
+import { dbFile, holds, ok, open, settled, summary, until, watchCalls, WAIT_MS, shutWindow } from './lib.mjs';
 
 const port = +process.argv[2];
 const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
@@ -21,7 +21,7 @@ const go = tab => page.goto(`/Settings?tab=${tab}`);
 const text = async sel => (await page.locator(sel).innerText()).replace(/\s+/g, ' ').trim();
 const hidden = async (...ids) => (await page.evaluate(ids => ids.filter(id => document.getElementById(id).classList.contains('d-none')), ids)).join();
 const modal = id => page.locator(`#${id}.show`).waitFor({ timeout: WAIT_MS });
-const shut = async id => { await page.evaluate(id => new Promise(r => { document.getElementById(id).addEventListener('hidden.bs.modal', () => r(), { once: true }); bootstrap.Modal.getInstance(document.getElementById(id)).hide(); }), id); };
+const shut = id => shutWindow(page, id);
 const json = body => ({ contentType: 'application/json', body: JSON.stringify(body) });
 const once = (address, answer) => page.route(address, r => (answer === null ? r.abort('connectionrefused') : r.fulfill(answer)), { times: 1 });
 

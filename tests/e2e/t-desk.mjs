@@ -6,7 +6,7 @@
 // or while a menu is open; a slow answer while somebody types elsewhere; a piece of an item; hits by keyboard, mouse and finger; Tab and
 // Space; what a Viewer sees; a phone.
 import { scanKeys, sendKeys, hold, db, ntfy } from './n7/common.mjs';
-import { holds, open, ok, settled, summary, until, watchCalls, WAIT_MS } from './lib.mjs';
+import { holds, open, ok, settled, summary, until, watchCalls, WAIT_MS, shutWindow } from './lib.mjs';
 const port = +process.argv[2], errs = [];
 const role = r => db(`update Users set Role=${r} where Username='testadmin'`);
 const start = async ctx => { const s = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: watchCalls, ...ctx }); await holds(s.page.context()); s.page.setDefaultTimeout(WAIT_MS); s.page.on('pageerror', e => errs.push(`${s.page.url()}: ${e.message}`)); return s; };
@@ -255,7 +255,7 @@ role(0);
     ok(his && !await card() && await p.inputValue('#co-by') === '' && await named(why), `nor is the item before it checked out to the client scanned after ${code}, who is kept for the next one`); await p.locator('#desk-for button').dispatchEvent('click'); await off();
   }
   off = await three(r => r.abort(), r => r.abort()); ok(await until(async () => (await missed()).join() === `MON-27: ${NO},SFP-10G-SR: ${NO}`) && await place(), 'two of them: both are named', await missed());
-  await off(); await p.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('scannerModal')).hide()); await until(async () => !await p.locator('#scannerModal').isVisible());
+  await off(); await shutWindow(p, 'scannerModal');
   await p.evaluate(() => openScannerModal(null)); await opened(); ok(!(await missed()).length, 'the window opened anew names none of before', await missed());
 
   // The window of the scan before was closed after a booking, and only then comes the answer
