@@ -12,9 +12,6 @@ node_modules/
 # Settings and secrets of this computer
 .env
 
-# Notes of this computer that do not belong in the repository
-CLAUDE.md
-
 # Backup copies of editors
 *~
 ~$*

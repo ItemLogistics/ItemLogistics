@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security hole
+    url: https://github.com/ItemLogistics/ItemLogistics/security/advisories/new
+    about: Report it here in private, never in a public issue.
+  - name: Documents
+    url: https://forgejo.skyfar.de/SkyfaR/ItemLogistics/src/branch/master/README.md#documents
+    about: Installing, updating, backup, HTTPS, the API and development. The user guide is in the app under /UserGuide.

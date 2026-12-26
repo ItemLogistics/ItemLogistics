@@ -73,16 +73,39 @@ test('a package without an entry, or with an old one, is found', () => {
     assert.deepEqual(missing(text, bundled(lock)), ['a: not version 1.0.0', 'a: not licence MIT', 'c: no entry']);
 });
 
-test('Node and every library of the pages have an entry', () => {
+/** What is wrong with the entries of the libraries of the pages, which have no licence in a lock file. */
+const missingLibraries = (notices, names) => names.flatMap((name) => {
+    const text = entry(notices, name);
+    return [
+        ...(/Version \d+\.\d+\.\d+/.test(text) ? [] : [`${name}: no version`]),
+        ...(text.includes(`\`wwwroot/lib/${name}\``) ? [] : [`${name}: no folder`]),
+        ...(/^\*\*Copyright\*\* \S/m.test(text) ? [] : [`${name}: no copyright`]),
+        ...(/^\*\*License:\*\* \S/m.test(text) ? [] : [`${name}: no licence`]),
+    ];
+});
+
+test('Node and every library of the pages have an entry with version, copyright and licence', () => {
     const node = /^NODE_VERSION=(\S+)$/m.exec(read('.forgejo/scripts/fetch-node.sh'))[1];
     assert.match(entry(NOTICES, 'Node.js'), new RegExp(`Version ${escaped(node)}, `));
     const libraries = readdirSync(new URL('../../server/wwwroot/lib', import.meta.url));
     assert.ok(libraries.length >= 5);
+    assert.deepEqual(missingLibraries(NOTICES, libraries), []);
+    // Each of them is missed without its copyright line
     for (const name of libraries) {
         const text = entry(NOTICES, name);
-        assert.match(text, /Version \d+\.\d+\.\d+/, name);
-        assert.ok(text.includes(`\`wwwroot/lib/${name}\``) && text.includes('**License:**'), name);
+        const without = NOTICES.replace(text, () => text.replace(/^\*\*Copyright\*\*.*\n/m, ''));
+        assert.deepEqual(missingLibraries(without, libraries), [`${name}: no copyright`]);
     }
+});
+
+test('the barcode reader names its authors, its exact sources and the archive that holds them', () => {
+    const text = entry(NOTICES, 'zbar-wasm').replace(/\s+/g, ' ');
+    const [, line] = /\*\*Copyright\*\* (.*?) \*\*License:\*\* LGPL-2\.1 or later/.exec(text);
+    for (const name of ['2007-2011 Jeff Brown', '1999-2009 Timothy B. Terriberry', '1994-2008 The Xiph.Org Foundation', '1991-1995 Henry Minsky', 'F. Kasper'])
+        assert.ok(line.includes(name), name);
+    const [, version] = /Version (\d+\.\d+\.\d+)/.exec(text);
+    for (const part of [`\`zbar-wasm-${version}-source.tar.gz\``, `zbar-wasm ${version}, commit c04ab59682681e27a24b36b36084806437a5d224 of https://github.com/undecaf/zbar-wasm.`,
+        'https://linuxtv.org/downloads/zbar/zbar-0.23.90.tar.gz']) assert.ok(text.includes(part), part);
 });
 
 /** The versions that the files of a library say in their first lines. */
