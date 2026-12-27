@@ -1,15 +1,17 @@
 // The session store (src/signin/store.ts) on a database file of this release: start, check with renewal, keep, end,
 // the cap, the clean-up, and what another program holding the lock does to it.
+// Runs on both databases: the links between the tables and the WAL mode are asked of SQLite alone
 import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { displayName, MAX_LIVE_PER_USER, newToken, sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, isBusy, openSessionStore, scheduleCleanUp } from '../src/signin/store.ts';
-import type { At } from './any-db.ts';
+import { emptyPlace, folderOf, joinPlace, onlySqlite, POSTGRES, type At } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { timed } from './helpers.ts';
 import { until } from './notify-helpers.ts';
+import { NOWHERE } from './postgres-helpers.ts';
 import { addSession, ALEX, clock, DAY, HOUR, KIM, NOW, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
 
 const MIN = 60_000;
@@ -193,7 +195,7 @@ test(`the cap ends the least recently renewed of more than ${MAX_LIVE_PER_USER} 
     assert.equal(sessions(file, "Id = 'sams'")[0]!.EndedAt, null);
 });
 
-test('deleting an account deletes its sign-ins (foreign keys on)', (t) => {
+test('deleting an account deletes its sign-ins (foreign keys on)', onlySqlite('PostgreSQL has no links between tables, and no connection of the app looks at them: deleteUser deletes the sign-ins (accounts-users.test.ts)'), (t) => {
     const { file, store } = setUp(t);
     store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] });
     const sam = store.start({ userId: 2, username: 'sam', persistent: false, replaces: [] })!;
@@ -246,10 +248,17 @@ test('while another program holds the write lock, a check counts without renewin
     const { file, store } = setUp(t);
     const token = store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
     addSession(file, { Id: 'old', UserId: 1, EndedAt: NOW - 2 * DAY });
+    const free = store.start({ userId: 2, username: 'sam', persistent: false, replaces: [] })!;
     const other = open(file);
     other.prepare('BEGIN IMMEDIATE').run();
     try {
         const late = createSessionStore(file, { now: () => NOW + 5 * HOUR });
+        if (POSTGRES) {
+            // A writer that has other rows holds no renewal up there
+            assert.notEqual(late.check(free), null);
+            assert.equal(row(file, free)!.RenewedAt, NOW + 5 * HOUR);
+        }
+        other.prepare('UPDATE Sessions SET Stamp = Stamp').run();
         const took = await timed(1_000, () => assert.notEqual(late.check(token), null));
         assert.ok(took.every((ms) => ms >= 40) && took.at(-1)! < 1_000, `the check took ${took.join(', ')} ms`);
         assert.equal(late.cleanUp().busy, true);
@@ -287,12 +296,14 @@ test('the store opens only a database with the Sessions table, and warns unless 
     const lines: [string, string, unknown][] = [];
     const log = (level: string, msg: string, fields?: unknown): void => void lines.push([level, msg, fields]);
     assert.equal(openSessionStore(undefined, log), null);
-    const missing = join(tempFolder(t), 'missing.db');
+    // With PostgreSQL: an empty database, and a server that is not there
+    const missing = emptyPlace(t);
     assert.equal(openSessionStore(missing, log), null);
-    assert.equal(existsSync(missing), false, 'no file is made');
+    assert.equal(existsSync(folderOf(missing)), false, 'no file is made');
     assert.equal(openSessionStore(signinDb(t, { sessions: false }), log), null);
-    const garbage = join(tempFolder(t), 'garbage.db');
-    writeFileSync(garbage, 'not a database, just some text that is long enough to be read as a header'.repeat(20));
+    const garbage = POSTGRES ? NOWHERE : join(tempFolder(t), 'garbage.db');
+    if (typeof garbage === 'string') writeFileSync(garbage, 'not a database, just some text that is long enough to be read as a header'.repeat(20));
+    else t.after(joinPlace(garbage, tempFolder(t)));
     assert.equal(openSessionStore(garbage, log), null);
     assert.deepEqual(lines.map(([level]) => level), ['error', 'error', 'error', 'error']);
     assert.ok(lines.every(([, msg]) => /answer 503/.test(msg)));
@@ -300,6 +311,7 @@ test('the store opens only a database with the Sessions table, and warns unless 
     lines.length = 0;
     assert.notEqual(openSessionStore(signinDb(t), log), null);
     assert.equal(lines.length, 0);
+    if (POSTGRES) return;
     const rollback = signinDb(t, { wal: false });
     assert.notEqual(openSessionStore(rollback, log), null);
     assert.deepEqual(lines.map(([level, msg]) => [level, msg]), [['warn', 'the database is not in WAL mode']]);

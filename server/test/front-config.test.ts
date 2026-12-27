@@ -1,5 +1,6 @@
 // The settings of `start` (front/config.ts): the names, their order and what counts as a value, as the .NET app's
 // ProxyOptions and .NET's configuration read them.
+// Runs on both databases: it reads settings only, and the name of the file is the default
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';

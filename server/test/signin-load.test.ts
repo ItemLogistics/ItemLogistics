@@ -10,10 +10,10 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { setImmediate as nextTurn, setTimeout as sleep } from 'node:timers/promises';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { Brakes, isRefused, MAX_KEYS } from '../src/signin/brake.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { accessTo } from './any-db.ts';
 import { measured } from './helpers.ts';
 import { setting, sql } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -28,7 +28,7 @@ function setUp(t: { after(fn: () => void): void }, brakes?: Brakes) {
     // the notify context the forgot page sends with; no input of the load test names a user, so nothing is sent
     const notify = { place: file, second: 1_000, outbound: 'loopback' as const, now: Date.now, log: () => {} };
     const app = createApp(KEY, texts, () => {}, {
-        assets, db: dbAccess(file), sessions: store, notify,
+        assets, db: accessTo(file), sessions: store, notify,
         signin: {
             ...(brakes === undefined ? {} : { brakes }),
             // the forgot page asks whether the host names this computer; the answer is fixed, so no file is read per request

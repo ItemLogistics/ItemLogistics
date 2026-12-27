@@ -3,16 +3,18 @@
 // Node and whose node/server.mjs runs server/src/main.ts (so `https use-local` is the real code), stand-ins for
 // runuser and systemd-run that record what they are given and run the rest, and a stand-in for systemctl whose `start` serves <data>/https.pfx
 // over TLS on a free port (ports.ts), beside a /health server on another one.
+// Runs on both databases: appDatabase takes a database of PostgreSQL when the tests run on one, and makes the file otherwise
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer as createTlsServer, type Server as TlsServer } from 'node:tls';
 import { chmodSync, chownSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { run, type Context } from '../src/update/cli.ts';
 import { layout, type Layout } from '../src/update/paths.ts';
 import type { Result, Systemctl } from '../src/update/service.ts';
-import { openDb } from './any-db.ts';
+import { commandFor, openDb, POSTGRES, testPlace, type At } from './any-db.ts';
 import { PATIENT_MS } from './helpers.ts';
 import { portsToTry } from './ports.ts';
 
@@ -38,15 +40,19 @@ export function makeDatabase(path: string, settings: Record<string, string | nul
     const db = openDb(path);
     db.prepare('PRAGMA journal_mode = WAL').get();
     for (const sql of APP_SETTINGS_DDL) db.prepare(sql).run();
-    for (const [key, value] of Object.entries({ 'module.audit.enabled': 'false', ...settings })) {
-        db.prepare('INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?)').run(key, value, '2026-01-01 00:00:00');
-    }
+    db.close();
+    addSettings(path, { 'module.audit.enabled': 'false', ...settings });
+}
+
+export function addSettings(at: At, settings: Record<string, string | null>): void {
+    const db = openDb(at);
+    for (const [key, value] of Object.entries(settings)) db.prepare('INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?)').run(key, value, '2026-01-01 00:00:00');
     db.close();
 }
 
-export function settingsOf(path: string): Record<string, string | null> {
-    const db = openDb(path);
-    const rows = db.prepare("SELECT Key, Value FROM AppSettings WHERE Key LIKE 'https.%' ORDER BY Key").all() as { Key: string; Value: string | null }[];
+export function settingsOf(at: At): Record<string, string | null> {
+    const db = openDb(at);
+    const rows = db.prepare("SELECT Key, Value FROM AppSettings WHERE lower(Key) LIKE lower('https.%') ORDER BY Key").all() as { Key: string; Value: string | null }[];
     db.close();
     return Object.fromEntries(rows.map((r) => [r.Key, r.Value]));
 }
@@ -74,6 +80,8 @@ async function listen(server: Server | TlsServer, not: number[] = []): Promise<n
 export interface CertServer {
     readonly root: string;
     readonly l: Layout;
+    /** The database of the app: inventory.db in the data folder, or the one that /etc/itemlogistics/database.env names. */
+    readonly place: At;
     readonly calls: string[];
     /** The HTTPS port the tests pass with --port; the stand-in serves https.pfx there after a start. */
     readonly httpsPort: number;
@@ -138,6 +146,27 @@ export function forServiceUser(data: string): void {
     own(data);
 }
 
+/**
+ * The database of a release in l.current with these settings: inventory.db in the data folder, or one of PostgreSQL that database.env names, as
+ * install.sh writes it. In the CI the stand-in's nobody may not reach the socket: there the command runs as root and is told otherwise.
+ */
+export function appDatabase(l: Layout, settings: Record<string, string | null>): At {
+    if (!POSTGRES) {
+        makeDatabase(join(l.data, 'inventory.db'), settings);
+        return join(l.data, 'inventory.db');
+    }
+    const place = testPlace({ after });
+    addSettings(place, settings);
+    mkdirSync(dirname(l.databaseFile), { recursive: true });
+    writeFileSync(l.databaseFile, Object.entries(commandFor(place).env).map(([name, value]) => `${name}=${value}\n`).join(''), { mode: 0o600 });
+    if (process.getuid?.() !== 0) return place;
+    writeFileSync(l.tool('systemd-run'), readFileSync(l.tool('systemd-run'), 'utf8').replace(/^.*setpriv.*\n/m, ''));
+    writeFileSync(join(l.current, 'node', 'server.mjs'), `process.getuid = () => 1000; await import(${JSON.stringify(mainTs)});\n`);
+    return place;
+}
+/** Whom each call of the app's part ran as beside or after the app, by the stand-in that ran it: with PostgreSQL that is systemd-run each time. */
+export const ranAs = (s: CertServer): string => (POSTGRES ? /^--property=User=(.*\n)/m.exec(readFileSync(join(s.root, 'systemd-run-args'), 'utf8'))![1]! : readFileSync(join(s.root, 'runuser-users'), 'utf8'));
+
 let count = 0;
 
 export async function certServer(dir: string, { database = true } = {}): Promise<CertServer> {
@@ -155,7 +184,7 @@ export async function certServer(dir: string, { database = true } = {}): Promise
     writeFileSync(l.tool('runuser'), runuserStub(join(root, 'runuser-users')), { mode: 0o755 });
     writeFileSync(l.tool('systemd-run'), systemdRunStub(join(root, 'systemd-run-args')), { mode: 0o755 });
     symlinkSync('/usr/bin/env', l.tool('env'));
-    if (database) makeDatabase(join(l.data, 'inventory.db'), { 'https.enabled': 'false', 'https.cert.password': 'old secret' });
+    const place = database ? appDatabase(l, { 'https.enabled': 'false', 'https.cert.password': 'old secret' }) : join(l.data, 'inventory.db');
     forServiceUser(l.data);
 
     const health = createHttpServer((_req, res) => res.end(t.active ? 'Healthy' : 'Unhealthy'));
@@ -170,7 +199,7 @@ export async function certServer(dir: string, { database = true } = {}): Promise
     const httpsPort = await listen(tls, [httpPort]);
     const ok = (stdout = ''): Result => ({ code: 0, stdout, stderr: '' });
     const t: CertServer = {
-        root, l, calls: [], httpsPort, httpPort, active: true, failStart: false, servePfx: null, environment: '', out: [], err: [],
+        root, l, place, calls: [], httpsPort, httpPort, active: true, failStart: false, servePfx: null, environment: '', out: [], err: [],
         sc: async (...args) => {
             t.calls.push(args.join(' '));
             switch (args[0]) {

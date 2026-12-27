@@ -7,13 +7,14 @@ import type { SpaceProbe } from '../src/db/backup.ts';
 import { frontSteps } from '../src/front/steps.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
 import type { UpdaterState } from '../src/hosting/updater.ts';
-import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { DbAccess } from '../src/lib/db-access.ts';
 import { registerUpdateRoutes } from '../src/modules/updates/routes.ts';
 import { Uploads } from '../src/modules/updates/state.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import type { Answer } from '../src/update/web-files.ts';
+import { accessTo } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { serveFront } from './front-helpers.ts';
 import { cookieOf, pageToken, signIn } from './front-call-helpers.ts';
@@ -69,7 +70,7 @@ export function updateServer(t: Test, options: Options = {}) {
     /** The uploads of a server that starts now; the one before is as good as gone. */
     const start = (): Uploads => new Uploads({ root: l.root, here: () => state, log, now: () => time.now });
     const make = (uploads: Uploads) => {
-        const db = (options.wrap ?? ((d) => d))(longer(dbAccess(file)));
+        const db = (options.wrap ?? ((d) => d))(longer(accessTo(file)));
         const host: HostState = { app: { ...NO_HOST.app, version: OLD, proxy: { enabled: options.proxy === true, redirectToTls: false } }, updates: () => state, uploads, ...options.host };
         const app = new Hono(), sessions = createSessionStore(file, { now: () => NOW });
         registerUpdateRoutes(app, { db, sessions, texts, host, log, now: () => time.now, keys: trust([KEY, 'test']), ...(options.statfs && { statfs: options.statfs }) });
@@ -125,7 +126,7 @@ export function updateServer(t: Test, options: Options = {}) {
 /** The routes behind the real steps of the front, on a port of its own, with the sign-in and the token of an account. */
 export async function behindFront(t: Test, s: ReturnType<typeof updateServer>, role = 'Admin') {
     sql(s.file, 'UPDATE Users SET Role = ? WHERE Id = 1', { Admin: 0, Manager: 1, Viewer: 2, Staff: 3 }[role]!);
-    const sessions = createSessionStore(s.file, { now: () => NOW }), db = dbAccess(s.file);
+    const sessions = createSessionStore(s.file, { now: () => NOW }), db = accessTo(s.file);
     const front = await serveFront(t, frontSteps({ portRedirect: () => null, statics: () => null, docs: () => null }), (request) => s.app.fetch(request), { sessions, db });
     const token = signIn(s.file, ALEX), user = sessions.check(token);
     if (user === null || typeof user !== 'object') throw new Error('not signed in');

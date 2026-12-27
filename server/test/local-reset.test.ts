@@ -9,12 +9,11 @@ import { test, type TestContext } from 'node:test';
 import { Hono } from 'hono';
 import { LOCAL_KEY_FILE, LOCAL_KEY_HEADER } from '../src/accounts/local-key.ts';
 import { registerLocalReset, RESET_ADMIN_PATH } from '../src/accounts/local-reset.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { HashTurns } from '../src/signin/hash-turns.ts';
 import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore } from '../src/signin/store.ts';
-import { folderOf } from './any-db.ts';
+import { accessTo, folderOf } from './any-db.ts';
 import { rows, sql } from './notify-helpers.ts';
 import { shell } from './pages-helpers.ts';
 import { addSession, ALEX, holdLock, NOW, signinDb } from './signin-helpers.ts';
@@ -30,7 +29,7 @@ function setUp(t: TestContext, turns = new HashTurns()) {
     const lines: unknown[] = [];
     let hashed = 0;
     const app = new Hono();
-    registerLocalReset(app, longer(dbAccess(file)), { turns, hash: async (p) => { hashed += 1; return `h:${p}`; } }, (...line) => void lines.push(line), () => NOW);
+    registerLocalReset(app, longer(accessTo(file)), { turns, hash: async (p) => { hashed += 1; return `h:${p}`; } }, (...line) => void lines.push(line), () => NOW);
     /** key null: no header; client: the address the front found */
     const reset = async (o: { key?: string | null; client?: string; body?: string; type?: string; sent?: Record<string, string> } = {}) => {
         const headers: Record<string, string> = { [SHELL_HEADER]: encodeShell({ ...shell(), client: o.client ?? '127.0.0.1' }), 'Content-Type': o.type ?? 'application/json', ...(o.sent ?? justSent()) };
@@ -53,7 +52,7 @@ test('the key of the file from this computer: a new password, a new stamp, which
     assert.equal(admin()['PasswordHash'], `h:${PASSWORD}`);
     assert.match(String(admin()['SecurityStamp']), /^[0-9a-f]{32}$/i);
     assert.equal(createSessionStore(file, { now: () => NOW }).check('token'), null);
-    assert.deepEqual(rows(file, 'SELECT PasswordHash FROM Users WHERE Id > 1').map((r) => r['PasswordHash']), ['y', 'z'], 'only the first admin');
+    assert.deepEqual(rows(file, 'SELECT PasswordHash FROM Users WHERE Id > 1 ORDER BY Id').map((r) => r['PasswordHash']), ['y', 'z'], 'only the first admin');
     assert.deepEqual(log(), [{ UserId: 1, Username: 'alex', Action: 'PasswordReset', EntityType: null, EntityId: null, Details: 'Admin password reset on the server' }]);
     assert.ok(!JSON.stringify([log(), lines]).includes(PASSWORD));
 });

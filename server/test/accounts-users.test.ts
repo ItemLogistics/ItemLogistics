@@ -8,6 +8,7 @@ import { addUser, changeOwnPassword, checkAdmin, checkEdit, checkNewUser, delete
     type By, type Edit } from '../src/accounts/users.ts';
 import type { Db } from '../src/db/db.ts';
 import { Refused } from '../src/stock/change.ts';
+import { brokenLinks } from './any-db.ts';
 import { CURRENT_SQL } from './db-helpers.ts';
 import { texts } from './pages-helpers.ts';
 import { addSession, ALEX, KIM, NOW, open, SAM, signinDb } from './signin-helpers.ts';
@@ -203,13 +204,13 @@ test('a deleted account takes everything with it that points to it; the log keep
         a.db.prepare("INSERT INTO PasswordResetTokens (UserId, TokenHash, ExpiresAt, CreatedAt) VALUES (?, ?, '2099-01-01', '2026-01-01')").run(id, `t${id}`);
         a.db.prepare("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, 'x', '2026-01-01')").run(`email.off.${id}`);
     }
-    const left = () => tables.map(([table]) => a.all(`SELECT DISTINCT UserId FROM ${table}`).map((r) => r['UserId']));
+    const left = () => tables.map(([table]) => a.all(`SELECT DISTINCT UserId FROM ${table} ORDER BY UserId`).map((r) => r['UserId']));
     assert.deepEqual(left(), [[SAM.id, KIM.id], [SAM.id, KIM.id]]);
     deleteUser(a.db, SAM.id, by);
     assert.equal(a.user(SAM.id), undefined);
     assert.deepEqual(left(), [[KIM.id], [KIM.id]], 'nothing of the others');
-    assert.deepEqual(a.all("SELECT Key FROM AppSettings WHERE Key LIKE 'email.off.%'"), [{ Key: 'email.off.3' }]);
-    assert.deepEqual(a.all('PRAGMA foreign_key_check'), []);
+    assert.deepEqual(a.all("SELECT Key FROM AppSettings WHERE lower(Key) LIKE lower('email.off.%')"), [{ Key: 'email.off.3' }]);
+    assert.deepEqual(brokenLinks(a.file), []);
     assert.deepEqual(a.log(), [row(SAM.id, 'sam', 'Deleted', "User 'sam' deleted")]);
     refused(a, (db) => deleteUser(db, SAM.id, by), 'User 2 not found.');
     assert.ok(addUser(a.db, { username: 'sam', firstName: null, lastName: null, email: null, role: 2 }, 'h', by) > KIM.id, 'its number is not given again');

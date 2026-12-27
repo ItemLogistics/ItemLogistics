@@ -13,7 +13,7 @@ import { HashTurns } from '../src/signin/hash-turns.ts';
 import { signInParts, type SignInParts } from '../src/signin/pages/login.ts';
 import { dummyVerify, verifyPassword } from '../src/signin/password.ts';
 import { createSessionStore } from '../src/signin/store.ts';
-import type { At } from './any-db.ts';
+import { alter, failing, type At } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -181,17 +181,17 @@ test('POST success: one transaction with the session, LastLoginAt, the activity 
 
 test('POST: a fault before the commit leaves nothing and gives the slot back; so does a fault in the user read or the hash', async (t) => {
     const { app, file, brakes, lines } = setUp(t);
-    sql(file, "CREATE TRIGGER no_log BEFORE INSERT ON ActivityLogs BEGIN SELECT RAISE(ABORT, 'injected'); END");
+    let mended = failing(file, 'BEFORE INSERT', 'ActivityLogs', 'injected');
     assert.equal((await app.request(post(RIGHT))).status, 500);
     assert.deepEqual([sessions(file).length, rows(file, 'SELECT * FROM Notifications').length], [0, 0]);
     assert.deepEqual(rows(file, "SELECT LastLoginAt FROM Users WHERE Username = 'alex'"), [{ LastLoginAt: null }]);
-    sql(file, 'DROP TRIGGER no_log');
-    sql(file, "CREATE TRIGGER no_session BEFORE INSERT ON Sessions BEGIN SELECT RAISE(ABORT, 'injected'); END");
+    mended();
+    mended = failing(file, 'BEFORE INSERT', 'Sessions', 'injected');
     assert.equal((await app.request(post(RIGHT))).status, 500);
-    sql(file, 'DROP TRIGGER no_session');
-    sql(file, 'ALTER TABLE Users RENAME TO UsersAway');
+    mended();
+    alter(file, 'ALTER TABLE "Users" RENAME TO "UsersAway"');
     assert.equal((await app.request(post(RIGHT))).status, 500);
-    sql(file, 'ALTER TABLE UsersAway RENAME TO Users');
+    alter(file, 'ALTER TABLE "UsersAway" RENAME TO "Users"');
     assert.equal(brakes.map('login').size, 0, 'every slot given back, nothing counted');
     assert.equal(lines.filter((l) => l === 'error request failed').length, 3);
     const broken = setUp(t, { verify: () => Promise.reject(new Error('injected')) });

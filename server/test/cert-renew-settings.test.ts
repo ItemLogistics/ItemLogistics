@@ -4,11 +4,11 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { X509Certificate } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
-import { openDb } from './any-db.ts';
+import { openDb, POSTGRES } from './any-db.ts';
 import { certServer, DAY, settingsOf, type CertServer } from './cert-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 import { workFolder } from './update-helpers.ts';
@@ -35,7 +35,7 @@ async function dueSoon(): Promise<{ s: CertServer; due: Date; issued: () => stri
 }
 /** Sets a setting of the app, as its Settings page does. */
 function choose(s: CertServer, key: string, value: string): void {
-    const db = openDb(dataFile(s, 'inventory.db'));
+    const db = openDb(s.place);
     db.prepare("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-12-18 00:00:00') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value").run(key, value);
     db.close();
 }
@@ -52,15 +52,16 @@ function statusSays(s: CertServer, script: string): void {
 test('a renewal that is due keeps to the settings: HTTPS off or on Let\'s Encrypt changes nothing, on and manual renews', async () => {
     const { s, due, issued, stops } = await dueSoon();
     const before = { pfx: readFileSync(dataFile(s, 'https.pfx')), issued: issued(), stops: stops() };
-    // Without a renewal that is due nobody asks
+    // Without a renewal that is due nobody asks. With PostgreSQL `use` was such a call too
+    rmSync(join(s.root, 'systemd-run-args'), { force: true });
     assert.equal(await s.cert(['renew-if-due']), 0);
     assert.equal(existsSync(join(s.root, 'systemd-run-args')), false);
     const quiet = async (said: RegExp): Promise<void> => {
-        const settings = settingsOf(dataFile(s, 'inventory.db'));
+        const settings = settingsOf(s.place);
         s.out.length = 0;
         assert.equal(await s.cert(['renew-if-due'], { now: due }), 0, s.err.join('\n'));
         assert.match(s.out.join('\n'), said);
-        assert.deepEqual(settingsOf(dataFile(s, 'inventory.db')), settings);
+        assert.deepEqual(settingsOf(s.place), settings);
         assert.deepEqual({ pfx: readFileSync(dataFile(s, 'https.pfx')), issued: issued(), stops: stops() }, before);
         assert.equal(failure(s), undefined);
         assert.doesNotMatch(noted(s), /renewal failed/);
@@ -75,7 +76,8 @@ test('a renewal that is due keeps to the settings: HTTPS off or on Let\'s Encryp
     assert.equal(issued().length, before.issued.length + 1);
     assert.notDeepEqual(readFileSync(dataFile(s, 'https.pfx')), before.pfx);
 
-    // How it asks: in a unit of its own with the rules of the app's unit, no capability and an empty environment.
+    // How it asks: in a unit of its own with the rules of the app's unit, no capability and an empty environment. PostgreSQL: postgres-cert.test.ts.
+    if (POSTGRES) return;
     const node = join(s.l.current, 'node');
     assert.deepEqual(readFileSync(join(s.root, 'systemd-run-args'), 'utf8').trimEnd().split('\n'), [
         '--wait', '--pipe', '--collect', '--quiet',

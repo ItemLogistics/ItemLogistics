@@ -1,8 +1,9 @@
 // The end of `start` (front/stop.ts): its order and its limits, a webhook on its way, a name server that never answers,
 // a client that sends half a request, an error nobody caught.
+// Runs on both databases: a SQLite file is asked at the end whether it is whole
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -11,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { crash, endWithoutDatabase, stopServer, type Running as Stopping } from '../src/front/stop.ts';
 import { openListeners } from '../src/hosting/listen.ts';
 import type { Log } from '../src/signin/store.ts';
-import { fileOf } from './any-db.ts';
+import { folderOf, POSTGRES, serverEnv, type At } from './any-db.ts';
 import { endsFirst, tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-helpers.ts';
 import { exitWithin, freePort, PATIENT_MS, start, START_MS, type Exit } from './helpers.ts';
@@ -21,15 +22,8 @@ import { signinDb } from './signin-helpers.ts';
 const CHILD = fileURLToPath(new URL('./front-start-child.ts', import.meta.url));
 const STOP = new URL('../src/front/stop.ts', import.meta.url).href;
 
-function dataFolder(t: { after(fn: () => void): void }): { data: string; db: string } {
-    const data = tempFolder(t);
-    const db = join(data, 'inventory.db');
-    copyFileSync(fileOf(signinDb(t)), db);
-    return { data, db };
-}
-
-const settings = (data: string, port: number): Record<string, string> => ({
-    ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_NOTIFY_MS: '1000', ITEMLOGISTICS_LOG_DIR: data,
+const settings = (db: At, port: number): Record<string, string> => ({
+    ...serverEnv(db), ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_NOTIFY_MS: '1000', ITEMLOGISTICS_LOG_DIR: folderOf(db),
 });
 
 test('the order: no new requests, the sender; open connections are cut after a moment, what they wrote is noted, the database last', async (t) => {
@@ -117,9 +111,9 @@ test('an error nobody caught is one line with its place, and ends the process wi
 
 test('an error nobody caught in the running server: one line, no stack, 1', async (t) => {
     for (const [path, origin, error] of [['/throw', 'uncaughtException', 'thrown later'], ['/reject', 'unhandledRejection', 'rejected later']] as const) {
-        const { data } = dataFolder(t);
+        const db = signinDb(t);
         const port = await freePort();
-        const running = endsFirst(t, start(CHILD, { args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } }));
+        const running = endsFirst(t, start(CHILD, { args: [], env: { ...settings(db, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } }));
         await running.ready;
         assert.equal((await fetch(`http://127.0.0.1:${port}${path}`)).status, 404);
         assert.deepEqual(await exitWithin(running), { code: 1, signal: null });
@@ -130,11 +124,11 @@ test('an error nobody caught in the running server: one line, no stack, 1', asyn
 });
 
 test('SIGTERM with a webhook on its way and a client that sent half a request: gone in time, no row lost', async (t) => {
-    const { data, db } = dataFolder(t);
+    const db = signinDb(t);
     const target = await receiver(t, [{ hang: true }]);
     addEndpoint(db, `${target.base}/hook`);
     const port = await freePort();
-    const running = endsFirst(t, start(CHILD, { args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } }));
+    const running = endsFirst(t, start(CHILD, { args: [], env: { ...settings(db, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } }));
     await running.ready;
     notify(db, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
     await until(() => target.got.length > 0);
@@ -162,10 +156,10 @@ test('SIGTERM while a name server never answers a webhook: it does not wait for 
         t.skip('user, network and mount namespaces (unshare -rnm) are not allowed here');
         return;
     }
-    const { data, db } = dataFolder(t);
+    const db = signinDb(t);
     addEndpoint(db, 'http://hook.example.test/hook');
     const child = spawn('unshare', inNamespace(folder, process.execPath, CHILD), {
-        env: { ...process.env, ...settings(data, 5050), SILENT_DNS: '1' }, stdio: ['ignore', 'pipe', 'inherit'],
+        env: { ...process.env, ...settings(db, 5050), SILENT_DNS: '1' }, stdio: ['ignore', 'pipe', 'inherit'],
     });
     let out = '';
     child.stdout.setEncoding('utf8').on('data', (s: string) => (out += s));
@@ -184,5 +178,5 @@ test('SIGTERM while a name server never answers a webhook: it does not wait for 
     assert.deepEqual(end, { code: null, signal: 'SIGKILL' }, out);
     assert.match(out, /"msg":"stopped"/);
     assert.equal(deliveries(db).length, 1);
-    assert.equal(rows(db, 'PRAGMA integrity_check')[0]!['integrity_check'], 'ok');
+    if (!POSTGRES) assert.equal(rows(db, 'PRAGMA integrity_check')[0]!['integrity_check'], 'ok');
 });

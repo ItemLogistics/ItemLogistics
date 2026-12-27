@@ -14,9 +14,8 @@ import { Brakes, isRefused } from '../src/signin/brake.ts';
 import { HashTurns, NoTurn } from '../src/signin/hash-turns.ts';
 import type { SignInParts } from '../src/signin/pages/login.ts';
 import { hashPassword, verifyPassword } from '../src/signin/password.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { issueToken, TOKEN_LIFETIME_MS } from '../src/signin/reset-tokens.ts';
-import { openDb, type At } from './any-db.ts';
+import { accessTo, type At, openDb } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { rows, sql, type LogLine } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -38,7 +37,7 @@ function setUp(t: { after(fn: () => void): void }, signin: Partial<SignInParts> 
         assets, db: options.db === false ? null : access, now: () => NOW,
         signin: { brakes, hash: async (pw) => (hashes.push(pw), hashPassword(pw)), ...signin },
     });
-    const issue = async (userId = 1, at = NOW): Promise<string> => dbAccess(file).write(SERVER, (d) => issueToken(d, userId, at));
+    const issue = async (userId = 1, at = NOW): Promise<string> => accessTo(file).write(SERVER, (d) => issueToken(d, userId, at));
     return { file, app, lines, brakes, hashes, waits, issue };
 }
 

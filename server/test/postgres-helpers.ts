@@ -102,9 +102,9 @@ function headTemplate(): string {
     return head = name;
 }
 
-/** A new database with our tables, and what openDb takes for it. */
-export function ourDatabase(t: Test): { readonly place: PostgresPlace; readonly address: string } {
-    const address = testDatabase(t, headTemplate()), place = placeOf(address), server = connectTo(place, null);
+/** A new database with our tables, or as another template has it, and what openDb takes for it. */
+export function ourDatabase(t: Test, template = headTemplate()): { readonly place: PostgresPlace; readonly address: string } {
+    const address = testDatabase(t, template), place = placeOf(address), server = connectTo(place, null);
     t.after(() => server.close());
     return { place, address };
 }

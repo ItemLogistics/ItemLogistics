@@ -6,7 +6,7 @@ import { int, type Db } from '../src/db/db.ts';
 import { placeAt } from '../src/db/place.ts';
 import type { DbAccess } from '../src/lib/db-access.ts';
 import type { SessionRow } from '../src/signin/rules.ts';
-import { accessTo, execute, openDb, testPlace, THREAD_OPEN, type At, type Place } from './any-db.ts';
+import { accessTo, alter, openDb, testPlace, THREAD_OPEN, type At, type Place } from './any-db.ts';
 
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
@@ -43,9 +43,10 @@ export function sessions(file: At, where = '1 = 1'): SessionRow[] {
 
 /** A database of this release with the three accounts. */
 export function signinDb(t: { after(fn: () => void): void }, options: { wal?: boolean; sessions?: boolean } = {}): Place {
-    const place = testPlace(t, options), db = open(place);
+    const place = testPlace(t, options);
+    if (options.sessions === false) alter(place, 'DROP TABLE "Sessions"; DROP TABLE "NodeState"');
+    const db = open(place);
     try {
-        if (options.sessions === false) execute(db, 'DROP TABLE Sessions; DROP TABLE NodeState');
         const add = db.prepare('INSERT INTO Users (Id, Username, FirstName, LastName, PasswordHash, Role, IsActive, CreatedAt, SecurityStamp) '
             + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         add.run(int(ALEX.id), ALEX.username, 'Alex', 'Admin', 'x', int(0), int(1), ALEX.createdAt, ALEX.stamp);

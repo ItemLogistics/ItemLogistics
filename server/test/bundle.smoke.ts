@@ -9,7 +9,10 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ConnectError, Postgres } from '../src/db/postgres/client.ts';
+import { emptyPlace, onlySqlite, POSTGRES, serverEnv } from './any-db.ts';
+import { endsFirst } from './db-helpers.ts';
 import { exitWithin, freePort, start } from './helpers.ts';
+import { rows } from './notify-helpers.ts';
 import { NOWHERE, onPostgres, placeOf } from './postgres-helpers.ts';
 import { serverTests } from './server-suite.ts';
 import { REPOSITORY_TEXTS } from './texts-helpers.ts';
@@ -24,9 +27,10 @@ mkdirSync(join(node, 'texts'), { recursive: true });
 copyFileSync(bundle, join(node, 'server.mjs'));
 for (const file of readdirSync(REPOSITORY_TEXTS).filter((f) => f.endsWith('.json')))
     copyFileSync(join(REPOSITORY_TEXTS, file), join(node, 'texts', file));
-// In the place of postgres.mjs, one that shows that somebody read it: the tests of this file run on SQLite, which never does
+// Inside of tests/postgres/run.sh the tests run on PostgreSQL. Without it, in the place of postgres.mjs, one that shows that somebody read it: with SQLite nobody does
 const forPostgres = join(node, 'postgres.mjs'), wasRead = join(folder, 'postgres.mjs-was-read');
-writeFileSync(forPostgres, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(wasRead)}, '');`);
+if (POSTGRES) copyFileSync(fileURLToPath(new URL('../dist/postgres.mjs', import.meta.url)), forPostgres);
+else writeFileSync(forPostgres, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(wasRead)}, '');`);
 copyWebroot(join(folder, 'wwwroot'));
 cpSync(fileURLToPath(new URL('../api-docs', import.meta.url)), join(node, 'api-docs'), { recursive: true });
 copyFileSync(fileURLToPath(new URL('../data/zones.json', import.meta.url)), join(node, 'zones.json'));
@@ -34,23 +38,18 @@ copyFileSync(fileURLToPath(new URL('../data/zones.json', import.meta.url)), join
 serverTests(join(node, 'server.mjs'), join(node, 'texts'));
 
 test('start: the bundle sets up an empty data folder with its own migrate, opens its port and stops', async (t) => {
-    const port = await freePort();
-    const running = start(join(node, 'server.mjs'), { env: {
-        ITEMLOGISTICS_DATA: join(folder, 'data'), ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback',
-    } });
-    // Before the folder is removed at the end of the file
-    t.after(async () => {
-        running.kill();
-        await running.exited;
-    });
+    const port = await freePort(), place = emptyPlace(t);
+    const running = endsFirst(t, start(join(node, 'server.mjs'), { env: {
+        ...serverEnv(place), ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback',
+    } }));
     assert.equal((await running.ready).port, port);
-    assert.ok(existsSync(join(folder, 'data', 'inventory.db')));
+    assert.equal(rows(place, 'SELECT count(*) AS n FROM Users')[0]!['n'], 0);
     await (await fetch(`http://127.0.0.1:${port}/health`)).arrayBuffer();
     running.child.kill('SIGTERM');
     assert.deepEqual(await exitWithin(running), { code: 0, signal: null });
 });
 
-test('a server with SQLite never reads the client of PostgreSQL', async (t) => {
+test('a server with SQLite never reads the client of PostgreSQL', onlySqlite('it is about SQLite'), async (t) => {
     const port = await freePort(), running = start(join(node, 'server.mjs'), { env: {
         ITEMLOGISTICS_DATA: join(folder, 'data-2'), ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback',
     } });

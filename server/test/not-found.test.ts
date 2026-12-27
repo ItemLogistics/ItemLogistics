@@ -6,8 +6,8 @@ import { request } from 'node:http';
 import { test } from 'node:test';
 import { createApp, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { frontSteps } from '../src/front/steps.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { accessTo } from './any-db.ts';
 import { cookieOf, signIn } from './front-call-helpers.ts';
 import { KEY, raw, serveFront } from './front-helpers.ts';
 import { setting, sql } from './notify-helpers.ts';
@@ -31,7 +31,7 @@ type App = (request: Request) => Response | Promise<Response>;
 async function server(t: Parameters<typeof serveFront>[0] & Parameters<typeof signinDb>[0], role = 'Admin', wrap: (app: App) => App = (app) => app) {
     const file = signinDb(t);
     sql(file, 'UPDATE Users SET Role = ? WHERE Id = ?', ['Admin', 'Manager', 'Viewer', 'Staff'].indexOf(role), ALEX.id);
-    const own = { db: dbAccess(file), sessions: createSessionStore(file, { now: () => NOW }) };
+    const own = { db: accessTo(file), sessions: createSessionStore(file, { now: () => NOW }) };
     const app = createApp(KEY, texts, () => {}, { ...own, assets });
     const { port } = await serveFront(t, frontSteps({ portRedirect: () => null, statics: () => null, docs: () => null }),
         wrap((request) => app.fetch(request)), own);

@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { apiDocsFolder, DOCS_FILES, loadApiDocs, serveApiDocs, UI_VERSION } from '../src/front/api-docs.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
+import { accessTo } from './any-db.ts';
 import { contract } from './contract-records.ts';
 import { ask, hostingAnswers, serveSteps } from './front-files.ts';
 import { setting, stepDb } from './step7-helpers.ts';
@@ -21,8 +21,8 @@ const text = (name: string): string => Buffer.from(docs.files.get(name)!).toStri
 const isDocs = (c: { target: string }): boolean => /^\/api\/docs/i.test(c.target);
 
 test('the recorded cases of the API page: with the module on, and before the first account with the module off', async (t) => {
-    const on = await serveSteps(t, [serveApiDocs(docs, dbAccess(stepDb(t, 'api')))]);
-    const off = await serveSteps(t, [serveApiDocs(docs, dbAccess(stepDb(t, 'api', false)))]);
+    const on = await serveSteps(t, [serveApiDocs(docs, accessTo(stepDb(t, 'api')))]);
+    const off = await serveSteps(t, [serveApiDocs(docs, accessTo(stepDb(t, 'api', false)))]);
     const answers = [...await hostingAnswers(on, 'plain', isDocs), ...await hostingAnswers(off, 'setup', isDocs)];
     for (const [key, answer, wanted] of answers) await t.test(key, () => assert.deepEqual(answer, wanted));
     assert.ok(answers.length >= 45, `only ${answers.length} cases`);
@@ -33,7 +33,7 @@ test('the cases docs and docs-index of the area api-v1, the module on and off', 
     const { caseRecord, expand, readExpected } = await contract('lib/cases.mjs');
     const { send } = await contract('lib/http.mjs');
     const file = stepDb(t, 'api');
-    const port = await serveSteps(t, [serveApiDocs(docs, dbAccess(file))]);
+    const port = await serveSteps(t, [serveApiDocs(docs, accessTo(file))]);
     let compared = 0;
     for (const [area, off] of [['api-v1', false], ['modules-off-api', true]] as const) {
         setting(file, 'module.api.enabled', off ? 'false' : 'true');
@@ -51,7 +51,7 @@ test('the cases docs and docs-index of the area api-v1, the module on and off', 
 });
 
 test('with the module off nothing below /api/docs answers, the document neither; other paths are left alone', async (t) => {
-    const file = stepDb(t, 'api', false), step = serveApiDocs(docs, dbAccess(file));
+    const file = stepDb(t, 'api', false), step = serveApiDocs(docs, accessTo(file));
     const closed = ['/api/docs', '/API/DOCS/', '/api/docs/index.html', '/api/docs/v1/openapi.json', '/api/%64ocs/v1/openapi.json', '/api/docs/nope', '/api/docs/a%2Fb'];
     for (const path of closed) assert.equal((await ask(step, path))?.status, 404, path);
     assert.equal((await ask(step, '/api/docs/v1/openapi.json', {}, 'POST'))?.status, 404);
@@ -78,7 +78,7 @@ test('the folder has the listed files and the licence, and they ask no other ser
 });
 
 test('scripts and styles are compressed for who takes it, each form with its own ETag', async (t) => {
-    const step = serveApiDocs(docs, dbAccess(stepDb(t, 'api')));
+    const step = serveApiDocs(docs, accessTo(stepDb(t, 'api')));
     const get = async (name: string, headers: Record<string, string> = {}, method = 'GET'): Promise<Response> => (await ask(step, `/api/docs/${name}`, headers, method))!;
     const plain = await get('swagger-ui.css');
     assert.equal(plain.headers.get('content-encoding'), null);
@@ -118,5 +118,5 @@ test('the folder of the package comes first; a missing file or a link is left ou
     const own = await loadApiDocs(join(root, 'api-docs'), (_msg, fields) => warned.push(fields['file']!));
     assert.deepEqual([...own.files.keys()], ['index.html']);
     assert.deepEqual(warned, Object.keys(DOCS_FILES).filter((name) => name !== 'index.html'));
-    assert.equal(await ask(serveApiDocs(own, dbAccess(stepDb(t, 'api'))), '/api/docs/index.css'), null);
+    assert.equal(await ask(serveApiDocs(own, accessTo(stepDb(t, 'api'))), '/api/docs/index.css'), null);
 });

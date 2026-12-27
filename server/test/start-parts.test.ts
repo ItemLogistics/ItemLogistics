@@ -9,24 +9,24 @@ import { setTimeout as pause } from 'node:timers/promises';
 import type { CleanUpTimes } from '../src/signin/store.ts';
 import { readNote } from '../src/db/audit-head-file.ts';
 import { openParts, type Parts } from '../src/start-parts.ts';
-import { execute, fileOf, openDb, type At } from './any-db.ts';
+import { execute, folderOf, openDb, type At } from './any-db.ts';
 import { lines, recording, tamper } from './audit-restore-helpers.ts';
 import { indexState } from './db-helpers.ts';
 import { addEndpoint, deliveries, fact, notify, notifyDb, receiver, sql, until, type Receiver } from './notify-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 /** The parts on a database with a webhook and one notification waiting; a second lasts 100 ms by default, so the plan ticks every 500 ms. */
-async function waiting(t: TestContext, cleanUp?: CleanUpTimes, second = 100): Promise<{ file: string; parts: Parts; hook: Receiver }> {
+async function waiting(t: TestContext, cleanUp?: CleanUpTimes, second = 100): Promise<{ file: At; parts: Parts; hook: Receiver }> {
     const file = notifyDb(t);
     const hook = await receiver(t);
     addEndpoint(file, `${hook.base}/hook`);
     checkout(file);
     const parts = openParts({
-        db: file, version: 'test', env: {}, texts: repositoryTexts(), log: () => {}, cleanUp, notify: { second, outbound: 'loopback' },
+        db: file, dataDir: folderOf(file), version: 'test', env: {}, texts: repositoryTexts(), log: () => {}, cleanUp, notify: { second, outbound: 'loopback' },
     });
     t.after(parts.stop);
     assert.ok(parts.sessions !== null && parts.notify !== null && parts.db !== null);
-    return { file: fileOf(file), parts, hook };
+    return { file, parts, hook };
 }
 
 const checkout = (file: At): number => notify(file, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
@@ -75,7 +75,7 @@ test('without the database: only the results that came are tried to be written, 
         t.after(() => { hook.closeAllConnections(); hook.close(); });
         addEndpoint(file, `http://127.0.0.1:${(hook.address() as AddressInfo).port}/hook`);
         checkout(file);
-        const parts = openParts({ db: file, version: 'test', env: {}, texts: repositoryTexts(), log: () => {}, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' } });
+        const parts = openParts({ db: file, dataDir: folderOf(file), version: 'test', env: {}, texts: repositoryTexts(), log: () => {}, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' } });
         t.after(parts.stop);
         parts.begin();
         await until(() => asked > 0);
@@ -113,7 +113,7 @@ test('the end of the audit history is compared, noted and logged from the start 
     const s = await recording(t), log: { event: unknown; id: unknown }[] = [];
     const start = (version: string): Parts => {
         const parts = openParts({
-            db: s.live, version, env: {}, texts: repositoryTexts(), log: (_, __, fields = {}) => void log.push({ event: fields['event'], id: fields['id'] }), cleanUp: undefined,
+            db: s.live, dataDir: s.folder, version, env: {}, texts: repositoryTexts(), log: (_, __, fields = {}) => void log.push({ event: fields['event'], id: fields['id'] }), cleanUp: undefined,
             // The timers of the parts are run by hand here
             notify: { second: 3_600_000, outbound: 'loopback' },
         });
@@ -127,25 +127,25 @@ test('the end of the audit history is compared, noted and logged from the start 
     const parts = start('2.0');
     // HistoryStarted, the switch, ServerUpdated
     await until(() => logged().length === 1);
-    assert.deepEqual([logged(), last(), readNote(fileOf(s.live))?.id], [[3], 3, 3]);
+    assert.deepEqual([logged(), last(), readNote(s.live, s.folder)?.id], [[3], 3, 3]);
     await s.rename(s.screws, 'A');
     t.mock.timers.tick(60_000);
-    await until(() => readNote(fileOf(s.live))?.id === 4);
+    await until(() => readNote(s.live, s.folder)?.id === 4);
     t.mock.timers.tick(24 * 3_600_000);
     assert.deepEqual(logged(), [3, 4]);
     // The comparison of this minute ends before the next entry, which only the stop notes then
     await pause(20);
     await s.rename(s.screws, 'B');
     parts.stop();
-    assert.equal(readNote(fileOf(s.live))?.id, 5);
+    assert.equal(readNote(s.live, s.folder)?.id, 5);
     // A request that was still open
     await s.rename(s.screws, 'C');
     parts.ended();
-    assert.equal(readNote(fileOf(s.live))?.id, 6);
+    assert.equal(readNote(s.live, s.folder)?.id, 6);
     await s.rename(s.screws, 'D');
     t.mock.timers.tick(24 * 3_600_000);
     await pause(100);
-    assert.deepEqual([logged(), readNote(fileOf(s.live))?.id], [[3, 4], 6]);
+    assert.deepEqual([logged(), readNote(s.live, s.folder)?.id], [[3, 4], 6]);
 
     // The end is cut off while the server is stopped, and another version starts: first the gap, then its own entry
     tamper(s.live, 'DELETE FROM AuditValues WHERE EntryId > 4; DELETE FROM AuditEntries WHERE Id > 4');
@@ -153,5 +153,5 @@ test('the end of the audit history is compared, noted and logged from the start 
     await until(() => logged().length === 3);
     assert.deepEqual(lines(s.live).slice(4).map((line) => [line.action, line.data.values!['expected'], line.data.values!['last']]),
         [['HistoryGap', 6, 4], ['ServerUpdated', undefined, undefined]]);
-    assert.deepEqual([logged(), readNote(fileOf(s.live))?.id], [[3, 4, 6], 6]);
+    assert.deepEqual([logged(), readNote(s.live, s.folder)?.id], [[3, 4, 6], 6]);
 });

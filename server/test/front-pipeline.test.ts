@@ -11,10 +11,10 @@ import { Lost } from '../src/db/postgres/errors.ts';
 import { reachable } from '../src/front/health.ts';
 import { withSafeHeaders, type Step, type Steps } from '../src/front/pipeline.ts';
 import { frontSteps } from '../src/front/steps.ts';
-import { AWAY, dbAccess } from '../src/lib/db-access.ts';
+import { AWAY } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { createSessionStore, type SignedIn } from '../src/signin/store.ts';
-import type { At } from './any-db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { cookieOf, pageToken, signIn } from './front-call-helpers.ts';
 import { echo, KEY, openSteps, plainMatcher, raw, serveFront, type Seen } from './front-helpers.ts';
@@ -188,7 +188,7 @@ test('the target and the head of a request are read before the first step', asyn
 test('/health: the database decides, on every method but GET 405', async (t) => {
     const file = signinDb(t);
     const appOf = (db: At | null) => {
-        const app = createApp(KEY, texts, () => {}, { assets, db: db === null ? null : dbAccess(db) });
+        const app = createApp(KEY, texts, () => {}, { assets, db: db === null ? null : accessTo(db) });
         return (request: Request) => app.fetch(request);
     };
     const steps = openSteps({ match: plainMatcher() });
@@ -214,7 +214,7 @@ test('/health: the database decides, on every method but GET 405', async (t) => 
 
 test('/Error: a page for every method but OPTIONS, with status 200 and the frame of the visitor', async (t) => {
     const file = signinDb(t);
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file) });
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(file) });
     const asked: unknown[] = [];
     const { base } = await serveFront(t, openSteps({
         match: plainMatcher(),
@@ -293,7 +293,7 @@ test('the steps of the server: a request without a sign-in or a token never reac
         return new Response('the app');
     };
     const file = signinDb(t);
-    const own = { db: dbAccess(file), sessions: createSessionStore(file, { now: () => NOW }) };
+    const own = { db: accessTo(file), sessions: createSessionStore(file, { now: () => NOW }) };
     const status = async (base: string, method: string, path: string): Promise<number> => (await fetch(base + path, { method, redirect: 'manual' })).status;
     // Making the table also proves that no route is in it twice
     const all = await serveFront(t, realSteps(), app, own);
@@ -313,7 +313,7 @@ test('the steps of the server: a request without a sign-in or a token never reac
 
 test('the steps of the server with the app: a page in the frame of the visitor, a form with its token, nobody by a header', async (t) => {
     const file = signinDb(t);
-    const own = { db: dbAccess(file), sessions: createSessionStore(file, { now: () => NOW }), commit: '0a1b2c3d4e5f' };
+    const own = { db: accessTo(file), sessions: createSessionStore(file, { now: () => NOW }), commit: '0a1b2c3d4e5f' };
     const app = createApp(KEY, texts, () => {}, { ...own, assets });
     const { base } = await serveFront(t, realSteps(), (request) => app.fetch(request), own);
     const ask = (path: string, init: RequestInit = {}): Promise<Response> => fetch(base + path, { redirect: 'manual', ...init });
@@ -338,7 +338,7 @@ test('the steps of the server with the app: a page in the frame of the visitor, 
 
 test('the steps of the server: a body of the app keeps the limits, one the token step has read comes whole', async (t) => {
     const file = signinDb(t);
-    const own = { db: dbAccess(file), sessions: createSessionStore(file, { now: () => NOW }) };
+    const own = { db: accessTo(file), sessions: createSessionStore(file, { now: () => NOW }) };
     const cookie = cookieOf(signIn(file));
     const user = own.sessions.check(cookie['Cookie']!.split('=')[1]!)!;
     const { base } = await serveFront(t, realSteps(), echo, own);

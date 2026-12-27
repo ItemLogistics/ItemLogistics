@@ -4,13 +4,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { X509Certificate } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { pem } from '../src/tls/x509.ts';
 import { CERT_CODES, CODES, MAX_REQUEST, parseRequest } from '../src/update/web-files.ts';
-import { openDb } from './any-db.ts';
-import { certServer, DAY, HOST, NOW, settingsOf } from './cert-helpers.ts';
+import { openDb, POSTGRES } from './any-db.ts';
+import { certServer, DAY, HOST, NOW, ranAs, settingsOf } from './cert-helpers.ts';
 import { issue as foreignCert, makeCa } from './tls-helpers.ts';
 import { answer, makeInbox, newId, webState } from './update-web.ts';
 import {
@@ -25,7 +25,7 @@ test('other names: issued, served, marked as asked for in the browser, and the a
     await cert(s, 'rollover');
     writeFileSync(inData(s, 'ca.crt'), 'wrong');
     setCaState(s, { renewFailed: { at: NOW.toISOString(), message: 'disk full' } });
-    rmSync(join(s.root, 'runuser-users'));
+    rmSync(join(s.root, 'runuser-users'), { force: true });
     // In the order of the server's own list, each once, whatever the spelling
     const files = written(t);
     const said = await ask(s, [[SHOP, 'INVENTAR', FULL, SHOP], ['fd00::1:0:0:0:5', IP]], {
@@ -43,7 +43,7 @@ test('other names: issued, served, marked as asked for in the browser, and the a
     assert.deepEqual([issued(s).filter((name) => !before.includes(name)), marked(s)], [[made], [made]]);
     assert.deepEqual([caState(s).lastIssued, caState(s).renewFailed], [made, null], 'a failed renewal is over');
     assert.equal(new X509Certificate(served(s)).validToDate.getTime() - LATE.getTime(), 396 * DAY - 1000, 'the default days');
-    assert.deepEqual(settingsOf(inData(s, 'inventory.db')), { 'https.enabled': 'true', 'https.mode': 'manual', 'https.port': String(s.httpsPort) });
+    assert.deepEqual(settingsOf(s.place), { 'https.enabled': 'true', 'https.mode': 'manual', 'https.port': String(s.httpsPort) });
     const ca = new X509Certificate(readFileSync(inData(s, 'ca.crt')));
     assert.equal(ca.fingerprint256, new X509Certificate(readFileSync(join(s.l.ca, 'ca.crt'))).fingerprint256);
     assert.ok(new X509Certificate(served(s)).verify(ca.publicKey), 'the CA that issued it, not the one that waits');
@@ -52,9 +52,9 @@ test('other names: issued, served, marked as asked for in the browser, and the a
     assert.deepEqual([details(s).dns, details(s).names], [[SHORT, FULL, SHOP], { dns: [SHORT, FULL, SHOP], ips: [IP, 'fd00:0:0:1::5'] }]);
     assert.equal(JSON.stringify(said).includes(made), false, 'the answer names no folder');
 
-    // Beside the running app only the transient unit runs something as the service user; runuser once, after the stop
-    assert.deepEqual(readFileSync(join(s.root, 'systemd-run-args'), 'utf8').trim().split('\n').slice(-4), ['https', 'status', '--data', s.l.data]);
-    assert.equal(readFileSync(join(s.root, 'runuser-users'), 'utf8'), 'itemlogistics\n');
+    // Beside the running app only the transient unit runs something as the service user; runuser once, after the stop. With PostgreSQL that is such a unit too
+    assert.deepEqual(readFileSync(join(s.root, 'systemd-run-args'), 'utf8').trim().split('\n').slice(-4), ['https', POSTGRES ? 'use-local' : 'status', '--data', s.l.data]);
+    assert.deepEqual([ranAs(s), existsSync(join(s.root, 'runuser-users'))], ['itemlogistics\n', !POSTGRES]);
 
     // The pause: a minute, and it takes neither the lock nor the app
     assert.deepEqual([webState(s.l).failures, webState(s.l).blocked, Date.parse(said.next!) - LATE.getTime()], [0, [], 60_000]);
@@ -161,7 +161,7 @@ test('no CA, a certificate of somebody else, HTTPS off, on Let\'s Encrypt or beh
 
     const s = await ready('real');
     const setting = async (key: string, value: string) => {
-        const db = openDb(inData(s, 'inventory.db'));
+        const db = openDb(s.place);
         db.prepare('UPDATE AppSettings SET Value = ? WHERE Key = ?').run(value, key);
         db.close();
     };

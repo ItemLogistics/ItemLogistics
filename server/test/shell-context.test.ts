@@ -7,9 +7,9 @@ import { Hono } from 'hono';
 import { decodeShell, encodeShell, parseShell, requestShell, SHELL_HEADER, ShellError, buildContext } from '../src/pages/context.ts';
 import { CULTURE_HEADER, ROLES_HEADER } from '../src/visitor.ts';
 import { createApp, KEY_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { Brakes } from '../src/signin/brake.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { accessTo } from './any-db.ts';
 import { rows } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { signinDb, write } from './signin-helpers.ts';
@@ -56,7 +56,7 @@ test('the text of a place on a page: with the places it is in, in the language o
     const file = signinDb(t), app = new Hono();
     write(file, ["INSERT INTO Locations (Id, Name) VALUES (1, 'Shelf A'), (2, 'Box 7')"]);
     app.get('/', (c) => {
-        const ctx = buildContext(c, { texts, assets, db: dbAccess(file) }, requestShell(c));
+        const ctx = buildContext(c, { texts, assets, db: accessTo(file) }, requestShell(c));
         return c.json([ctx.place('Box 7'), ctx.place('Shelf A'), ctx.place('No location'), ctx.place(null)]);
     });
     const places = async (signed: boolean, lang = 'en') => (await app.request('/', { headers:
@@ -76,7 +76,7 @@ test('POST /Auth/Login, /Auth/ForgotPassword and /Auth/ResetPassword without a r
     const lines: string[] = [];
     const brakes = new Brakes(() => {}, { sweepEvery: false });
     const app = createApp('shell-test-'.padEnd(43, 'k'), texts, (level, msg) => lines.push(`${level} ${msg}`),
-        { assets, db: dbAccess(file), sessions: createSessionStore(file), signin: { brakes } });
+        { assets, db: accessTo(file), sessions: createSessionStore(file), signin: { brakes } });
     for (const [path, body] of [['/Auth/Login', 'username=alex&password=wrong'], ['/Auth/ForgotPassword', 'Input.UsernameOrEmail=alex'],
         ['/Auth/ResetPassword', 'Input.Token=t&Input.NewPassword=12345678&Input.ConfirmPassword=12345678']] as const)
         for (const header of [undefined, '', 'not base64!', b64(JSON.stringify({ ...shell(), v: 2 }))]) {
@@ -98,7 +98,7 @@ test('POST /Auth/Setup without a readable shell context: 500 and one error line,
     const lines: string[] = [];
     const hashes: string[] = [];
     const app = createApp('shell-test-'.padEnd(43, 'k'), texts, (level, msg) => lines.push(`${level} ${msg}`),
-        { assets, db: dbAccess(file), sessions: createSessionStore(file), zones: { file: null, options: [], has: () => true },
+        { assets, db: accessTo(file), sessions: createSessionStore(file), zones: { file: null, options: [], has: () => true },
             signin: { brakes: new Brakes(() => {}, { sweepEvery: false }), hash: async (pw) => (hashes.push(pw), 'hash') } });
     const body = new URLSearchParams({ 'Input.Username': 'admin', 'Input.Password': '12345678', 'Input.ConfirmPassword': '12345678',
         'Input.TimeZoneId': 'Europe/Berlin' }).toString();
