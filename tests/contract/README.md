@@ -17,6 +17,9 @@ tests/contract/run-fresh.sh       # only the fresh run, on a database without an
 tests/contract/hosting.sh         # only phase H, the front door records (see "The front door"); record rewrites them
 ```
 
+Some fixtures expire a number of days after the day of the seed. In the last 10 minutes before midnight in Berlin `run.sh` therefore
+waits for the next day (`wait-for-day.mjs`).
+
 `run.sh` starts the app on a fresh database with `tests/e2e/app.sh` (build the bundle first: `cd server && npm run build`),
 creates the first admin `c-admin` through `/Auth/Setup` (`first-admin.mjs`), stops the app, seeds it (`seed-contract.mjs`:
 the users `c-mgr`, `c-view`, `c-staff` with the admin's password, and `c-wrong-en`, `c-wrong-de` (only for phase A's failed

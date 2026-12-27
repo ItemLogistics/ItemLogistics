@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # run.sh [record]: the contract test against the app of this worktree, on PORT (default 7190).
+#   0. waits for the next day when the site's day ends within 10 minutes (wait-for-day.mjs)
 #   1. starts the app on a fresh database (tests/e2e/app.sh; the bundle must be built: cd server && npm run build)
 #   2. creates the first admin through /Auth/Setup (first-admin.mjs), after comparing the first-run page with
 #      expected/first-run.json, or with "record" recording it; a run stops when no admin could be made, and with a
@@ -63,6 +64,7 @@ copy="$E/.data/$port-phase-l" upstream="$E/.data/$port-upstream" phase_b="$E/.da
 trap '"$E/app.sh" stop "$port"; rm -rf "$copy" "$upstream"' EXIT
 trap 'exit 130' INT TERM
 
+node "$H/wait-for-day.mjs"
 "$E/app.sh" start "$root" "$port" fresh
 first=0
 FIRST_RUN=$([ "$mode" = record ] && echo record || echo compare) node "$H/first-admin.mjs" || first=$?

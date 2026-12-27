@@ -39,6 +39,9 @@ export const EXPIRES_IN = [-10, 0, 1, 3, 7, 8, 20, 30, 31, 80, 90, 91];
 export const siteToday = (now = new Date(), zone = 'Europe/Berlin') =>
     new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 
+// dayEndsWithin(ms, now): whether the site's day changes in that time
+export const dayEndsWithin = (ms, now = new Date()) => siteToday(now) !== siteToday(new Date(now.getTime() + ms));
+
 // addDays('2026-12-22', 10), addMonths('2026-03-31', -1): the date as a text; a day the month does not have is its last.
 export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 export function addMonths(day, n) {
