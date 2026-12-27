@@ -9,7 +9,6 @@ import test from 'node:test';
 import { LOCAL_KEY_FILE, LOCAL_KEY_HEADER } from '../src/accounts/local-key.ts';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { hasTable, run } from '../src/db/db.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { SERVICES } from '../src/lib/outbound/get.ts';
 import { email } from '../src/modules/email/module.ts';
 import { read, readStored, switchText, type Module, type Setting } from '../src/modules/manifest.ts';
@@ -22,7 +21,7 @@ import { ROUTES } from '../src/routes/table.ts';
 import { ROLES } from '../src/signin/rules.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import { folderOf, openDb, testPlace } from './any-db.ts';
+import { accessTo, folderOf, openDb, testPlace } from './any-db.ts';
 import { newKey } from './helpers.ts';
 import { SECOND, setting, sql } from './notify-helpers.ts';
 import { assets, isBrowserScript, shell, texts, webText } from './pages-helpers.ts';
@@ -256,7 +255,7 @@ test('no page, no GET route and no log line holds a secret, for an admin and for
     writeFileSync(join(folderOf(file), LOCAL_KEY_FILE), local);
     const sessions = createSessionStore(file, { now });
     const cookie = `inv_session=${sessions.start({ userId: ALEX.id, username: ALEX.username, persistent: false, replaces: [] })}`;
-    const app = createApp(key, texts, log, { assets, db: dbAccess(file), sessions, now, zones: ZONES, notify: { place: file, second: SECOND, outbound: 'loopback', now, log } });
+    const app = createApp(key, texts, log, { assets, db: accessTo(file), sessions, now, zones: ZONES, notify: { place: file, second: SECOND, outbound: 'loopback', now, log } });
     const admin = { [ROLES_HEADER]: 'Admin', [USER_HEADER]: Buffer.from(JSON.stringify({ id: ALEX.id, username: ALEX.username, account: '1:1' })).toString('base64url'),
         Cookie: cookie, 'X-Api-Key': addKey(file, 'marker').key, [LOCAL_KEY_HEADER]: local };
     const ask = async (path: string, as: Record<string, string>): Promise<number> => {

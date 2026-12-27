@@ -2,13 +2,14 @@
 // tick, still one at a time and at most 3 targets at once; the places go round all busy targets, however many; a slow
 // target holds only its own place; a target that goes down or is paused stops at once, one that answers 'busy' waits
 // for the next tick.
+// Runs on both databases: the journal of a SQLite file is a case of its own
 import assert from 'node:assert/strict';
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import { TARGETS } from '../src/db/notify-queue.ts';
 import { createSender } from '../src/notify/sender.ts';
-import type { At } from './any-db.ts';
+import { type At, onlySqlite } from './any-db.ts';
 import {
     addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, ntfyOn, receiver, rows, SECOND, sql, until,
 } from './notify-helpers.ts';
@@ -72,7 +73,7 @@ function deliveriesFor(file: At, target: number, n: number): void {
 
 // Also in another journal mode than WAL, where the claim after a send keeps synchronous FULL (sqlite.ts walNormal)
 for (const wal of [true, false]) {
-    test(`20 rows to one webhook go in one tick, oldest first and one at a time (${wal ? 'WAL' : 'rollback journal'})`, async (t) => {
+    test(`20 rows to one webhook go in one tick, oldest first and one at a time (${wal ? 'WAL' : 'rollback journal'})`, onlySqlite(!wal && 'the journal is of a SQLite file'), async (t) => {
         const file = notifyDb(t, { wal });
         const r = await tracker(t, { delayMs: 2 });
         addEndpoint(file, `${r.base}/hook`);

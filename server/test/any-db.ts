@@ -9,8 +9,8 @@
 // - serverEnv(place) are the settings of a server on it; emptyPlace(t) has nothing in it, so that its first start sets it up
 // - onlySqlite(why) are the options of a test about what only a SQLite file has
 //
-// What is for SQLite alone stands in sqlite-only.json with its reason. Files that are not ready for PostgreSQL yet stand in not-yet.json with
-// the pull request of #50 that takes them out. tests/scripts/any-db.mjs changes older tests to this form, any-db.test.mjs checks the lists.
+// What is for SQLite alone stands in sqlite-only.json with its reason, and every other test runs on both databases.
+// tests/scripts/any-db.mjs changes older tests to this form, any-db.test.mjs checks the list.
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { readChangeset, type Change } from '../src/audit/changeset.ts';
@@ -99,7 +99,7 @@ function countOn(db: PostgresDb, table: string): void {
             WHERE lower(relname) = lower($1) AND relnamespace = current_schema()::regnamespace AND relkind = 'r'`).get(table);
         counters.set(table, found = typeof row?.['counter'] === 'string' ? { counter: row['counter'], name: String(row['name']) } : null);
     }
-    if (found !== null) db.own(`SELECT count(setval(s, greatest(m, coalesce(pg_sequence_last_value(s), 0)))) FROM (SELECT CAST($1 AS regclass) AS s, (SELECT max("Id") FROM "${found.name}") AS m) AS q WHERE m IS NOT NULL`).run(found.counter);
+    if (found !== null) db.own(`SELECT count(setval(s, greatest(m, coalesce(pg_sequence_last_value(s), 0)))) FROM (SELECT CAST($1 AS regclass) AS s, (SELECT max("Id") FROM "${found.name}") AS m) AS q WHERE m > 0`).run(found.counter);
 }
 
 /** The access of the app to the database of a test, with its data folder. */
@@ -216,19 +216,26 @@ export function joinPlace(at: At, folder: string): () => void {
     return () => server.close();
 }
 
-/** The path of the SQLite file. A test that needs it says something about SQLite: any-db.mjs --left lists these places. */
+/** The path of the SQLite file. A test that needs it says something about SQLite, so it says why (tests/scripts/any-db.mjs). */
 export const fileOf = (at: At): string => pathOf(placeAt(at));
 
-/** Calls seen with each statement that is prepared from now on, whoever does it, until the function it gives is called. What seen throws is the error of that statement. */
+/**
+ * Calls seen with each statement that is prepared from now on, whoever does it, until the function it gives is called. What seen throws is the error of that statement.
+ * BEGIN IMMEDIATE and COMMIT are those of a write on PostgreSQL too.
+ */
 export function onPrepare(seen: (sql: string) => void): () => void {
     // Nothing is asked of the connection to nowhere
     const all = POSTGRES ? Object.getPrototypeOf(new Postgres(NOWHERE, null).open()) as Db : DatabaseSync.prototype as Db;
-    const real = all.prepare;
+    const real = all.prepare, { own } = all as PostgresDb;
+    if (POSTGRES) (all as PostgresDb).own = function (this: PostgresDb, text) {
+        if (text.startsWith('BEGIN; SELECT pg_advisory_xact_lock')) seen('BEGIN IMMEDIATE'); else if (text === 'COMMIT') seen(text);
+        return own.call(this, text);
+    };
     all.prepare = function (this: Db, sql: string, ...rest: []) {
         seen(sql);
         return real.call(this, sql, ...rest);
     };
-    return () => { all.prepare = real; };
+    return () => { all.prepare = real; if (POSTGRES) (all as PostgresDb).own = own; };
 }
 
 /** For a thread whose code is a text (eval): open(place) gives a connection to the database of a test with the same rules as openDb. */

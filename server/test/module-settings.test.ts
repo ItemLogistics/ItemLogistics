@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Db } from '../src/db/db.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { serviceOn } from '../src/modules/lookup/switches.ts';
 import { mailCard } from '../src/modules/email/mail-config.ts';
 import { extraAddresses, mailEvents, mailLanguage, summaryMode, type MailEvent } from '../src/notify/mail-options.ts';
@@ -13,7 +12,7 @@ import { mailRoles } from '../src/notify/mail-people.ts';
 import { mailSettings } from '../src/notify/settings.ts';
 import { frameSettings } from '../src/pages/context.ts';
 import { countRequest, countsKits } from '../src/modules/kits/kit-count.ts';
-import type { At } from './any-db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { NOW, setting, sql } from './notify-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 import { addItem, answer, DAY, stepApp, stepDb } from './step7-helpers.ts';
@@ -24,7 +23,7 @@ type Answers = readonly (readonly [stored: Stored, value: unknown])[];
 
 /** Stores each form in turn and compares the answer. */
 async function check(t: { after(fn: () => void): void }, key: string, ask: (db: Db, file: At) => unknown, answers: Answers, file = stepDb(t, 'kits')): Promise<void> {
-    const access = dbAccess(file);
+    const access = accessTo(file);
     for (const [stored, value] of answers) {
         if (stored === undefined) sql(file, 'DELETE FROM AppSettings WHERE Key = ?', key); else setting(file, key, stored);
         assert.deepEqual(await access.read((db) => ask(db, file)), value, `${key}: ${JSON.stringify(stored)}`);
@@ -37,7 +36,7 @@ const OFF: Answers = [[undefined, false], [null, false], ['', false], ['true', t
 const asStored = (none: unknown, ...texts: string[]): Answers => [[undefined, none], [null, none], ...['', ' ', 'a', ...texts].map((text) => [text, text] as const)];
 
 test('the currency: "$" without a value, else the text as it is, also an empty and a long one', async (t) => {
-    await check(t, 'module.cost.currency', (_, file) => frameSettings(dbAccess(file)).currency, asStored('$', '€', ' € ', '<b>"CHF"</b>', 'Swiss francs'));
+    await check(t, 'module.cost.currency', (_, file) => frameSettings(accessTo(file)).currency, asStored('$', '€', ' € ', '<b>"CHF"</b>', 'Swiss francs'));
     const file = stepDb(t, 'cost'), { call } = stepApp(file);
     for (const [stored, value] of asStored('$', '€', 'Swiss francs')) {
         if (stored === undefined) sql(file, "DELETE FROM AppSettings WHERE Key = 'module.cost.currency'"); else setting(file, 'module.cost.currency', stored);

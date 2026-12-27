@@ -4,10 +4,12 @@
 // random size while this one fans out and runs retention: every id is fanned out exactly once.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import { withImmediate } from '../src/db/db.ts';
 import { cleanUpBatch, fanOut, markOf, type Plan } from '../src/db/notify-queue.ts';
-import { fileOf, openDb, type At } from './any-db.ts';
+import { type At, folderOf, openDb } from './any-db.ts';
 import { notifyDb, NOW, rows } from './notify-helpers.ts';
 
 const TOTAL = 10_000;
@@ -16,9 +18,10 @@ const plan = (): Plan => ({ deliveries: [{ channel: 'webhook', target: '1', body
 // A writer: `count` notifications in transactions of 1 to 40 rows, each in BEGIN IMMEDIATE, as .NET's and the session
 // store's writes are.
 const WRITER = `
-    import { openDb } from ${JSON.stringify(new URL('./any-db.ts', import.meta.url).href)};
-    const [place, count] = process.argv.slice(1);
-    const db = openDb(JSON.parse(place), { timeoutMs: 30_000 });
+    import { joinPlace, openDb } from ${JSON.stringify(new URL('./any-db.ts', import.meta.url).href)};
+    const [text, folder, count] = process.argv.slice(2), place = JSON.parse(text);
+    joinPlace(place, folder);
+    const db = openDb(place, { timeoutMs: 30_000 });
     const insert = db.prepare("INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES ('event', 'x', '{}', 0)");
     for (let left = Number(count); left > 0;) {
         const n = Math.min(left, 1 + Math.floor(Math.random() * 40));
@@ -30,7 +33,10 @@ const WRITER = `
     db.close();`;
 
 function writer(file: At, count: number): Promise<number | null> {
-    const child = spawn(process.execPath, ['--input-type=module', '-e', WRITER, JSON.stringify(file), String(count)], { stdio: 'inherit' });
+    // From a file, as the thread for PostgreSQL does not start below --input-type
+    const program = join(folderOf(file), 'writer.mjs');
+    writeFileSync(program, WRITER);
+    const child = spawn(process.execPath, [program, JSON.stringify(file), folderOf(file), String(count)], { stdio: 'inherit' });
     return new Promise((resolve) => child.on('exit', (code) => resolve(code)));
 }
 

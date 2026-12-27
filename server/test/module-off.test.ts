@@ -9,13 +9,12 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { createApp, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { matcher } from '../src/front/match.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { moduleGuard } from '../src/lib/module-guard.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { contractRows, readSources } from '../src/routes/contract-list.ts';
 import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
-import type { At } from './any-db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { HANDLER_MODULES } from './module-matrix-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { setting, sql } from './notify-helpers.ts';
@@ -52,7 +51,7 @@ const ALWAYS: Readonly<Record<string, string>> = {
 const pathOf = (pattern: string, value = '999'): string => pattern.replace(/\{\w+:int\}/g, value);
 
 function server(t: { after(fn: () => void): void }, file: At | null = signinDb(t)) {
-    const app = createApp(KEY, texts, () => {}, { assets, db: file === null ? null : dbAccess(file) });
+    const app = createApp(KEY, texts, () => {}, { assets, db: file === null ? null : accessTo(file) });
     // Each sends a body its route refuses, so that nothing is written; `read` tells whether anybody read it
     const ask = async (route: RouteEntry, query: string, role: string | null, method: string = route.method) => {
         const path = pathOf(route.pattern);
@@ -167,7 +166,7 @@ test('the guard and the app agree on the route of an address: it stops exactly t
     // The routes of the app, each answering with its own path, without the guard and with it
     const routes = createApp(KEY, texts, () => {}).routes.filter((r) => r.method !== 'ALL');
     const plain = new Hono(), guarded = new Hono();
-    guarded.use('*', moduleGuard(dbAccess(file)));
+    guarded.use('*', moduleGuard(accessTo(file)));
     for (const app of [plain, guarded]) for (const { method, path } of routes) app.on(method, path, (c) => c.text(`${method} ${path}`));
     const own = new Map(ROUTES.map((r) => [`${r.method} ${r.pattern.replace(/\{(\w+)(?::int)?\}(?:\.js)?/g, ':$1')}`, r]));
     let stopped = 0, passed = 0;

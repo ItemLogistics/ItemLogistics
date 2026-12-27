@@ -5,9 +5,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApp } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { notifyCommand } from '../src/notify/cli.ts';
-import { fileOf } from './any-db.ts';
+import { accessTo, commandFor } from './any-db.ts';
 import { freePort, newKey } from './helpers.ts';
 import {
     addEndpoint, harness, MINUTE, notify, notifyDb, NOW, receiver, rows, SECOND, setting, sql, type LogLine,
@@ -81,7 +80,7 @@ test('every log line, LastResult, target state and status line is free of secret
 
     // The Test buttons and the test mail, each failing once
     const lines: LogLine[] = [...h.lines];
-    const open = (second: number) => createApp(KEY, repositoryTexts(), (level, msg, fields = {}) => void lines.push({ level, msg, ...fields }), { notify: { ...h.ctx, second, log: () => {} }, db: dbAccess(file) });
+    const open = (second: number) => createApp(KEY, repositoryTexts(), (level, msg, fields = {}) => void lines.push({ level, msg, ...fields }), { notify: { ...h.ctx, second, log: () => {} }, db: accessTo(file) });
     // The test mail does not hang, so it has the time it has in the server
     const app = open(SCALE), mailApp = open(SECOND);
     const call = (path: string, body = '') => (path.startsWith('/api/mail/') ? mailApp : app).request(path, { method: 'POST', body,
@@ -100,10 +99,11 @@ test('every log line, LastResult, target state and status line is free of secret
     for (const text of told) assert.ok(!text.includes(login.password) && !text.includes(base64(login.password)), 'no answer holds the password');
 
     const status: string[] = [];
-    assert.equal(notifyCommand(['status', '--db', fileOf(file)], { out: (s) => status.push(s), err: (s) => status.push(s), now: h.clock.now, uid: () => 1000 }), 0);
+    const { args, env } = commandFor(file);
+    assert.equal(notifyCommand(['status', ...args], { out: (s) => status.push(s), err: (s) => status.push(s), now: h.clock.now, uid: () => 1000 }, env), 0);
 
     const results = rows(file, 'SELECT DISTINCT LastResult FROM NotificationDeliveries').map((r) => r['LastResult']);
-    const state = rows(file, "SELECT Key, Value FROM NodeState WHERE Key LIKE 'notify.%'");
+    const state = rows(file, "SELECT Key, Value FROM NodeState WHERE substr(Key, 1, 7) = 'notify.'");
     const endpoints = rows(file, 'SELECT LastStatus FROM WebhookEndpoints');
     const seen = JSON.stringify({ lines, results, state, endpoints, status });
 

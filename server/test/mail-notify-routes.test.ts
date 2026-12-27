@@ -5,13 +5,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { MAIL_TARGET, writeTargets } from '../src/db/notify-queue.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { statusText } from '../src/modules/email/mail-errors.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
 import { cleaned, cleanUpRun } from '../src/notify/retention.ts';
 import { mailSettings } from '../src/notify/settings.ts';
 import { createSessionStore } from '../src/signin/store.ts';
-import { openDb, type At } from './any-db.ts';
+import { accessTo, openDb, type At } from './any-db.ts';
 import { newKey } from './helpers.ts';
 import { item, person } from './mail-helpers.ts';
 import { deliveries, notifyDb, NOW, rows, SECOND, setting, sql, type LogLine } from './notify-helpers.ts';
@@ -40,7 +39,7 @@ function setUp(t: Test, options: { db?: boolean; ready?: boolean } = {}) {
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     const notify: NotifyContext = { place: file, second: SECOND, outbound: 'loopback', now: time.now, log };
     const sessions = createSessionStore(file, { now: time.now });
-    const app = createApp(KEY, repositoryTexts(), log, options.db === false ? {} : { notify, sessions, db: dbAccess(file), now: time.now });
+    const app = createApp(KEY, repositoryTexts(), log, options.db === false ? {} : { notify, sessions, db: accessTo(file), now: time.now });
     const call = async (method: string, path: string, o: { body?: unknown; roles?: string; lang?: string; cookie?: string | undefined; key?: string } = {}) => {
         const headers: Record<string, string> = { 'X-Internal-Key': o.key ?? KEY, 'X-Internal-Roles': o.roles ?? 'Admin', 'X-Internal-Culture': o.lang ?? 'en' };
         if (o.cookie !== undefined) headers['Cookie'] = o.cookie;
@@ -55,7 +54,7 @@ function setUp(t: Test, options: { db?: boolean; ready?: boolean } = {}) {
         return [status, json];
     };
     const card = async (o: Parameters<typeof call>[2] = {}) => (await call('GET', '/api/mail/notify', o)).json!;
-    const stored = () => rows(file, "SELECT Key, Value FROM AppSettings WHERE Key LIKE 'email.%' ORDER BY Key").map((r) => `${String(r['Key'])}=${String(r['Value'])}`);
+    const stored = () => rows(file, "SELECT Key, Value FROM AppSettings WHERE substr(Key, 1, 6) = 'email.' ORDER BY Key").map((r) => `${String(r['Key'])}=${String(r['Value'])}`);
     const mails = () => deliveries(file).filter((d) => d['Channel'] === 'mail');
     return { file, lines, answers, sessions, call, save, card, stored, mails, time };
 }
@@ -198,8 +197,8 @@ test('the summary now: one mail to each who would get it, with the summary off t
     s.time.add(60_000);
     assert.deepEqual(await now(), [200, { sent: 1 }, null]);
     // What was sent is in the audit history as data that left the app (#236), without an address
-    assert.deepEqual(rows(s.file, "SELECT v.Data ->> '$.values' AS v FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Action = 'Exported' ORDER BY e.Id")
-        .map((row) => JSON.parse(String(row['v'])) as unknown), [{ list: 'summary', recipients: 2 }, { list: 'summary', recipients: 1 }]);
+    assert.deepEqual(rows(s.file, "SELECT v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id WHERE e.Action = 'Exported' ORDER BY e.Id")
+        .map((row) => (JSON.parse(String(row['Data'])) as { values: unknown }).values), [{ list: 'summary', recipients: 2 }, { list: 'summary', recipients: 1 }]);
     for (const text of [...s.answers, JSON.stringify(s.lines)]) assert.ok(!text.includes('secret'), text);
 });
 

@@ -22,12 +22,12 @@ import { NO_HOST } from '../src/modules/settings/index.ts';
 import { TABS as SETTINGS } from '../src/modules/settings/tabs.ts';
 import { terminalPage } from '../src/modules/terminal/view.ts';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { ASSETS } from '../src/pages/assets.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { html, type Html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
 import { loginPage, setupPage } from '../src/signin/pages/views.ts';
+import { accessTo, POSTGRES } from './any-db.ts';
 import { allOn, assets, context, shell, texts, type ContextOptions } from './pages-helpers.ts';
 import { reportDb, reusable } from './report-helpers.ts';
 import { settingsApp, type Ask, type SettingsOptions } from './settings-helpers.ts';
@@ -116,7 +116,7 @@ test('the reports: the list of the tab that is open', async (t) => {
     const listOf = (tab: string): string => (LISTS.has(`reports-${tab}`) ? `reports-${tab}` : 'reports');
     // The labels bring their scripts with their content, so that tab is asked for at the server
     const seed = reportDb(t), KEY = 'browser-pages-'.padEnd(43, 'k');
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(seed.file), now: () => NOW });
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(seed.file), now: () => NOW });
     const ask = async (role: string): Promise<string> => (await app.request(new Request('http://node/Reports?tab=barcodes', { headers: {
         [KEY_HEADER]: KEY, [CULTURE_HEADER]: 'en', [ROLES_HEADER]: role, [SHELL_HEADER]: encodeShell(shell({ user: {}, path: '/Reports', returnUrl: '%2FReports' })) } }))).text();
     for (const { key } of MODULES) seed.run(`INSERT INTO AppSettings ("Key", "Value", UpdatedAt) VALUES ('module.${key}.enabled', 'true', '2026-01-01') ON CONFLICT ("Key") DO UPDATE SET "Value" = 'true'`);
@@ -144,7 +144,8 @@ test('the settings: the list of the tab or the screen that is open', async (t) =
     const queries = [...SETTINGS.filter(({ key }) => key !== 'certificates').map(({ key }) => [key, `?tab=${key}`] as const),
         ...MODULES.map(({ key }) => [`modules-${key}`, `?tab=modules&section=${key}`] as const)];
     for (const [key, query] of queries) {
-        const name = LISTS.has(`settings-${key}`) ? `settings-${key}` : 'frame';
+        // With PostgreSQL there is no backup to send or to get here
+        const name = LISTS.has(`settings-${key}`) && !(POSTGRES && key === 'database') ? `settings-${key}` : 'frame';
         same(await page(query), name, `settings ${key}`);
         for (const roles of ['Manager', 'Viewer']) part(await page(query, { roles }), name, `settings ${key} ${roles}`);
     }
@@ -183,5 +184,5 @@ test('pages.json: every script is in a list, every name of a list is a script, a
     for (const [page, list] of LISTS) assert.equal(new Set(list).size, list.length, `${page} has a script twice`);
     // The service worker is no page
     assert.deepEqual(LISTS.get('worker'), ['sw']);
-    assert.deepEqual([...LISTS.keys()].filter((name) => !seen.has(name)), ['worker'], 'a list no page above has loaded');
+    assert.deepEqual([...LISTS.keys()].filter((name) => !seen.has(name)).sort(), [...(POSTGRES ? ['settings-database'] : []), 'worker'], 'a list no page above has loaded');
 });

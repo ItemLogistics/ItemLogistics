@@ -14,7 +14,7 @@ import { NO_HOST } from '../src/modules/settings/index.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import type { Answer } from '../src/update/web-files.ts';
-import { accessTo } from './any-db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { serveFront } from './front-helpers.ts';
 import { cookieOf, pageToken, signIn } from './front-call-helpers.ts';
@@ -54,7 +54,7 @@ export interface Options {
     readonly statfs?: SpaceProbe;
     readonly proxy?: boolean;
     readonly wrap?: (db: DbAccess) => DbAccess;
-    readonly file?: string;
+    readonly file?: At;
     /** More of the server, as its certificate */
     readonly host?: Partial<HostState>;
 }

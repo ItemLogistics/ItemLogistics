@@ -78,9 +78,10 @@ export const answer = async (res: Response): Promise<[number, string | null, str
     [res.status, res.headers.get('content-type'), await res.text()];
 
 /** Adds an item and returns its id. */
-export function addItem(file: At, name: string, options: { quantity?: number; type?: number; category?: number | null } = {}): number {
-    sql(file, `INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt,
-        CreatedByUserId, ItemType, CategoryId) VALUES (?, ?, 0, 0, 0, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1, ?, ?)`,
-    name, options.quantity ?? 1, options.type ?? 0, options.category ?? null);
-    return Number(rows(file, 'SELECT max(Id) AS Id FROM InventoryItems')[0]!['Id']);
+export function addItem(file: At, name: string, options: { id?: number; quantity?: number; type?: number; category?: number | null } = {}): number {
+    const { id } = options;
+    sql(file, `INSERT INTO InventoryItems (${id === undefined ? '' : 'Id, '}Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt,
+        CreatedByUserId, ItemType, CategoryId) VALUES (${id === undefined ? '' : '?, '}?, ?, 0, 0, 0, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1, ?, ?)`,
+    ...(id === undefined ? [] : [id]), name, options.quantity ?? 1, options.type ?? 0, options.category ?? null);
+    return id ?? Number(rows(file, 'SELECT max(Id) AS Id FROM InventoryItems')[0]!['Id']);
 }

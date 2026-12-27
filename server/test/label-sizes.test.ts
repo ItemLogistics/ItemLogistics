@@ -4,12 +4,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SERVER } from '../src/audit/who.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import {
     KEY, MAX_MM, MIN_MM, NONE, parseSizes, readSizes, saveSizes, sizeOf, type LabelSizes,
 } from '../src/modules/labels/sizes.ts';
 import { MAX_BODY } from '../src/modules/labels/routes.ts';
-import type { At } from './any-db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { answer, JSON_TYPE, NOW, rows, setting, sql, stepApp, stepDb, type Call } from './step7-helpers.ts';
 import { webText } from './web-files.ts';
 
@@ -24,7 +23,7 @@ const parsed = (value: unknown): LabelSizes => {
 const named = (name: unknown) => parseSizes(given([{ ...SMALL, name }]));
 const INVALID = { text: 'invalid' };
 const stored = (file: At) => rows(file, 'SELECT Id, Value, UpdatedAt FROM AppSettings WHERE Key = ?', KEY);
-const read = (file: At) => dbAccess(file).read(readSizes);
+const read = (file: At) => accessTo(file).read(readSizes);
 
 test('sizes, names and references in their canonical form; other fields are ignored', () => {
     assert.deepEqual(parsed(given([])), NONE);
@@ -100,7 +99,7 @@ test('no row, a row without a value and a broken value read as no sizes', (t) =>
 
 test('saving keeps the row, drops a category that is gone, and refuses an older revision without writing', async (t) => {
     const file = stepDb(t, 'maintenance');
-    const db = dbAccess(file);
+    const db = accessTo(file);
     const save = (value: unknown, rev: string) => db.write(SERVER, (d) => saveSizes(d, parsed(value), rev, new Date(NOW)));
     sql(file, "INSERT INTO Categories (Id, Name, LocationRequired) VALUES (901, 'Tools', 0), (902, 'Paint', 0)");
     sql(file, 'DELETE FROM Categories WHERE Id = 902');

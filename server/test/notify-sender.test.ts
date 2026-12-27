@@ -12,7 +12,7 @@ import { TEST_PUSH } from '../src/notify/render.ts';
 import { createSender, LOCK_TRY_MS } from '../src/notify/sender.ts';
 import { ntfySettings } from '../src/notify/settings.ts';
 import { pem } from '../src/tls/x509.ts';
-import { openDb, type At } from './any-db.ts';
+import { alter, type At, openDb } from './any-db.ts';
 import { freePort, PATIENT_MS } from './helpers.ts';
 import {
     addEndpoint, deliveries, fact, harness, MINUTE, type Harness, type LogLine, notify, notifyDb, NOW, ntfyOn, receiver, rows, SECOND, setting, sql,
@@ -267,7 +267,7 @@ test('rates: notify-dropped at most once a minute; the same notify-error at most
     h.sender.tick();
     assert.deepEqual(lines(h, 'notify-dropped').map((l) => [l['reason'], l['count']]), [['too-old', 1], ['too-old', 1]]);
 
-    sql(file, 'DROP TABLE NodeState');
+    alter(file, 'DROP TABLE "NodeState"');
     for (let i = 0; i < 3; i++) h.sender.tick();
     h.clock.add(MINUTE);
     h.sender.tick();

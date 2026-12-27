@@ -7,13 +7,13 @@ import { readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import type { Db } from '../src/db/db.ts';
-import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { DbAccess } from '../src/lib/db-access.ts';
 import { inventoryList, inventoryQuery } from '../src/modules/inventory/data.ts';
 import { addNames, pictogramNames, pictureOf } from '../src/modules/inventory/pictograms.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import type { At } from './any-db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { allOn, assets, shell, texts, webText } from './pages-helpers.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { add, addItem, addPart, addRecord, addTag, addUnit, AT, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
@@ -31,7 +31,7 @@ interface Ask { readonly lang?: string; readonly roles?: string | null; readonly
 function serve(file: At | null, wrap: (db: DbAccess) => DbAccess = (db) => db) {
     const lines: string[] = [];
     let time = NOW;
-    const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: file === null ? null : wrap(dbAccess(file)), now: () => time });
+    const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: file === null ? null : wrap(accessTo(file)), now: () => time });
     const send = async (path: string, { lang = 'en', roles = 'Admin', method = 'GET', zone, now = NOW, signal }: Ask = {}): Promise<Response> => {
         time = now;
         const h: Record<string, string> = {
@@ -153,7 +153,7 @@ test('inventoryList: total before the category filter, pictograms only with the 
     const file = database(t);
     for (const [id, item, names, at] of [[1, 1, 'Flammable; ;Corrosive', '2026-01-01 00:00:00'], [2, 1, 'flammable;Irritant', '2026-02-01 00:00:00'], [3, 2, null, AT]] as const)
         add(file, 'SafetyDataSheets', { Id: id, InventoryItemId: item, Source: 'Test', ChemicalName: 'Glue', Pictograms: names, FetchedAt: at });
-    const read = (query: string, off: string | null = null) => dbAccess(file).readPaged((db) =>
+    const read = (query: string, off: string | null = null) => accessTo(file).readPaged((db) =>
         inventoryList(db, inventoryQuery(`http://node/Inventory${query}`), { modules: allOn(off), canWrite: true, today: '2026-12-15', now: NOW, texts: { lang: 'en', t: (key) => key }, place: (name) => name ?? '' }));
     const list = await read('?q=l&category=1');
     assert.deepEqual([list.rows.map((r) => r.item.name), list.total, list.categories.map((c) => c.name)], [['Drill', 'Glue'], 3, ['Cables', 'Tools']]);
@@ -347,9 +347,9 @@ test('503 without the database, the error page with the frame when it fails, HEA
 /** 5,000 items, more than one page of rows and more than one part of the markup. */
 function longList(t: TestContext): At {
     const file = signinDb(t);
-    write(file, [`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000)
+    write(file, [`WITH RECURSIVE "n" ("i") AS (SELECT 1 UNION ALL SELECT "i" + 1 FROM "n" WHERE "i" < 5000)
         INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType)
-        SELECT printf('item %05d', i), 1, 0, 0, 0, 0, '${AT}', '${AT}', 1, 0 FROM n`]);
+        SELECT 'item ' || substr(CAST(100000 + "i" AS TEXT), 2), 1, 0, 0, 0, 0, '${AT}', '${AT}', 1, 0 FROM "n"`]);
     return file;
 }
 

@@ -18,7 +18,7 @@ function setUp(t: { after(fn: () => void): void }) {
     return {
         file, db,
         save: (more: Partial<MailForm> = {}): string | null => withImmediate(db, () => saveMail(db, { ...FORM, ...more }, (key) => key, NOW)),
-        stored: () => Object.fromEntries(rows(file, "SELECT Key, Value FROM AppSettings WHERE Key LIKE 'module.email.%'").map((r) => [String(r['Key']).slice(13), r['Value']])),
+        stored: () => Object.fromEntries(rows(file, "SELECT Key, Value FROM AppSettings WHERE substr(Key, 1, 13) = 'module.email.'").map((r) => [String(r['Key']).slice(13), r['Value']])),
     };
 }
 

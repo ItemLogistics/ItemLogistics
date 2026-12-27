@@ -5,7 +5,7 @@
 // English and German, as the .NET handlers answered them (tests/contract/expected) but for what routes.ts names.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { openDb } from './any-db.ts';
+import { alter, failing, openDb, POSTGRES } from './any-db.ts';
 import { answer, DAY, JSON_TYPE, rows, stepApp } from './step7-helpers.ts';
 import { writeDeadlines } from './lookup-helpers.ts';
 import { LIMIT, testClock } from './outbound-clock.ts';
@@ -215,17 +215,17 @@ test('one transaction: a fault between the delete and the insert keeps the old s
         return undefined;
     });
     oldSheet(app, app.item);
-    app.sql("CREATE TRIGGER fault BEFORE INSERT ON SafetyDataSheets BEGIN SELECT RAISE(ABORT, 'fault'); END");
+    const free = failing(app.file, 'BEFORE INSERT', 'SafetyDataSheets', 'fault');
     assert.equal((await app.lookUp('Acetone')).status, 500);
     assert.deepEqual(app.sheets().map((r) => r['ChemicalName']), ['Old Acetone'], 'the delete was rolled back');
     assert.deepEqual(app.cache(), [], 'the saved sheet with it');
-    app.sql('DROP TRIGGER fault');
+    free();
     // The item is deleted while PubChem answers (with its sheet): checked again in the
     // write, 404, nothing written. The item is made again before each language, so both reach the second check.
     gone = true;
     for (const culture of ['en', 'de'] as const) {
-        app.sql("INSERT OR IGNORE INTO InventoryItems (Id, Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, "
-            + "CreatedAt, UpdatedAt, CreatedByUserId, ItemType) VALUES (?, 'Solvent', 1, 0, 0, 0, 0, '2026-01-01', '2026-01-01', 1, 0)", app.item);
+        app.sql("INSERT INTO InventoryItems (Id, Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, "
+            + "CreatedAt, UpdatedAt, CreatedByUserId, ItemType) VALUES (?, 'Solvent', 1, 0, 0, 0, 0, '2026-01-01', '2026-01-01', 1, 0) ON CONFLICT DO NOTHING", app.item);
         const before = app.got.length;
         assert.deepEqual(await answer(await app.lookUp('Methanol', { culture })), [404, JSON_TYPE, NOT_FOUND[culture]]);
         assert.ok(app.got.length > before, `${culture}: went online, so the 404 is the second check's`);
@@ -272,7 +272,7 @@ test('the delete also deletes the saved answer of the sheet\'s name, so the next
     await sheetId('Acetone');
     assert.equal(app.got.length, 3, 'the name, GHS and CAS asked again');
     // A broken cache does not fail the delete
-    app.sql('DROP TABLE LookupCache');
+    alter(app.file, 'DROP TABLE "LookupCache"');
     const again = Number(app.sheets()[0]!['Id']);
     assert.deepEqual(await answer(await app.call(`/api/sds/${again}/delete`, { method: 'POST', type: null })), [200, JSON_TYPE, '{"success":true}']);
     assert.equal(app.sheets().length, 0);
@@ -283,15 +283,14 @@ test('a saved answer that cannot be read or written fails no lookup; a write tha
     const clock = testClock();
     const deadlines = writeDeadlines();
     const app = await sdsApp(t, async (path) => (path.includes('/cids/') && await clock.advance(4 * SECOND), undefined), { clock, wrap: deadlines.wrap });
-    app.sql('DROP TABLE LookupCache');
+    alter(app.file, 'ALTER TABLE "LookupCache" RENAME TO "Away"');
     assert.equal((await (await app.lookUp('Acetone')).json() as { success: boolean }).success, true, 'attached without the cache');
     assert.equal((await (await app.lookUp('Ethanol', { itemId: 0 })).json() as { success: boolean }).success, true, 'a preview too');
     assert.equal(app.sheets().length, 1);
     // The barcode lookup shares the cache log: the same broken table is no second line
     assert.equal((await app.call('/api/barcode-lookup?barcode=4000000000024', { method: 'POST', type: null })).status, 200);
     assert.equal(app.lines.filter((l) => l.fields['event'] === 'lookup-cache-error').length, 1, 'one line until it works again');
-    app.sql('CREATE TABLE LookupCache (Service TEXT NOT NULL, Query TEXT NOT NULL, Version INTEGER NOT NULL, Outcome TEXT NOT NULL, Result TEXT NULL, '
-        + 'FetchedAt TEXT NOT NULL, ExpiresAt TEXT NOT NULL, PRIMARY KEY (Service, Query))');
+    alter(app.file, 'ALTER TABLE "Away" RENAME TO "LookupCache"');
     // Another connection holds the write lock past the write's deadline (what is left of the lookup's, not the
     // 12 s of a plain write): the preview answers all the same, an attach fails and the item keeps its sheet
     const lock = openDb(app.file);
@@ -310,7 +309,7 @@ test('a saved answer that cannot be read or written fails no lookup; a write tha
     const [preview, previewMs] = await timed('Benzene', 0);
     assert.equal((await preview.json() as { success: boolean }).success, true);
     const [attached, attachMs] = await timed('Toluene', app.item);
-    assert.equal(attached.status, 500);
+    assert.equal(attached.status, POSTGRES ? 503 : 500);
     assert.deepEqual(deadlines.given, [8 * SECOND, 8 * SECOND], 'the deadline of each write');
     for (const ms of [previewMs, attachMs]) assert.ok(ms >= 8 * SECOND, `waited ${ms} ms`);
     lock.prepare('ROLLBACK').run();

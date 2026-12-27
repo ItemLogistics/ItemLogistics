@@ -9,7 +9,7 @@ import { test, type TestContext } from 'node:test';
 import type { HostState } from '../src/hosting/host-state.ts';
 import { NO_ZONES } from '../src/lib/time-zones.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
-import type { At } from './any-db.ts';
+import { type At, failing } from './any-db.ts';
 import { contract, recorded, recordedPage } from './contract-records.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { fingerprintLib } from './pages-helpers.ts';
@@ -33,7 +33,7 @@ const contentOf = (page: string, dropOptions?: string): { hash: string; text: st
 const stored = (file: At, key: string): unknown => rows(file, 'SELECT Value FROM AppSettings WHERE Key = ?', key)[0]?.['Value'];
 /** The rows below a prefix, by key */
 const settingsOf = (file: At, prefix: string): Record<string, unknown> =>
-    Object.fromEntries(rows(file, "SELECT Key, Value FROM AppSettings WHERE Key LIKE ? || '%' ORDER BY Key", prefix).map((r) => [String(r['Key']), r['Value']]));
+    Object.fromEntries(rows(file, 'SELECT Key, Value FROM AppSettings ORDER BY Key').filter((r) => String(r['Key']).startsWith(prefix)).map((r) => [String(r['Key']), r['Value']]));
 /** The address of the answer without its escaping */
 const said = (res: Response): string => decodeURIComponent(res.headers.get('location') ?? `status ${res.status}`);
 
@@ -350,7 +350,7 @@ test('SaveNotifications: a typed token replaces the stored one, an empty field k
 test('a save is all or nothing', async (t) => {
     const { file, ask } = settingsApp(t);
     const post = poster(ask);
-    sql(file, "CREATE TRIGGER no_login BEFORE INSERT ON AppSettings WHEN NEW.Key IN ('ntfy.notify.login', 'privacy.maps') BEGIN SELECT RAISE(ABORT, 'full'); END");
+    failing(file, 'BEFORE INSERT', 'AppSettings', 'full', `NEW."Key" IN ('ntfy.notify.login', 'privacy.maps')`);
     assert.deepEqual([(await post('SaveNotifications', { ntfyTopic: 'a', ntfyToken: 'tk' })).status, settingsOf(file, 'ntfy.')], [500, {}]);
     assert.deepEqual([(await post('SaveInternet')).status, settingsOf(file, 'privacy.')], [500, {}]);
 });

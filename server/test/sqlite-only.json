@@ -33,6 +33,7 @@
     "restore-run.test.ts": "restoring a backup, which is a SQLite file",
     "restore-settle.test.ts": "what a start does with the files a stopped restore has left",
     "restore-stop.test.ts": "a restore of a SQLite file that is stopped",
+    "settings-database.test.ts": "sends the SQLite file and puts one back; postgres-settings.test.ts has what the tab says and refuses with PostgreSQL",
     "update-apply.test.ts": "the updater with a SQLite file, which it copies and puts back; postgres-update.test.ts has PostgreSQL",
     "update-child.ts": "the commands the updater calls in its tests, with a SQLite file",
     "update-database.test.ts": "the updater leaves an old SQLite file as it is when the data is in PostgreSQL; it opens no database",

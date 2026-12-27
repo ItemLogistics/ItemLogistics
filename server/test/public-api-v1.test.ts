@@ -212,9 +212,9 @@ test('20,000 consumables: the list and its filter yield to the event loop; at mo
             [reading, readDone] = [reading - 1, turns];
         }
     } }));
-    sql(file, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
+    sql(file, `WITH RECURSIVE "n" ("i") AS (SELECT 1 UNION ALL SELECT "i" + 1 FROM "n" WHERE "i" < 20000)
         INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt,
-        CreatedByUserId, ItemType) SELECT 'Item ' || (i * 7919 % 20000), 3, 0, 0, 0, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1, 0 FROM n`);
+        CreatedByUserId, ItemType) SELECT 'Item ' || ("i" * 7919 % 20000), 3, 0, 0, 0, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1, 0 FROM "n"`);
     // A list built in one piece would leave no turns (the time each slice takes is the bench's, tests/bench, not a unit
     // test's). The filter alone: a term that matches nothing leaves nothing to build, sort or write after the reads.
     const during = async (path: string) => {

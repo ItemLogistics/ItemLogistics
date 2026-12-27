@@ -2,7 +2,7 @@
 // up, people and items, a plan on the clock of the sender's harness, and what it wrote.
 import type { Message } from '../src/notify/adapters/mail/index.ts';
 import { createMailPlan, type MailPlan } from '../src/notify/mail-plan.ts';
-import { fileOf, onPrepare, type At } from './any-db.ts';
+import { onPrepare, type At } from './any-db.ts';
 import { deliveries, harness, MINUTE, notify, notifyDb, setting, sql, type Harness } from './notify-helpers.ts';
 import { smtpOn, smtpServer } from './smtp-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -48,10 +48,10 @@ export function item(file: At, id: number, name: string, options: { quantity?: n
     id, name, options.quantity ?? 10, options.minimum ?? 0, options.type ?? 0, options.expiry ?? null);
 }
 
-export const stock = (file: string, id: number, quantity: number): void => sql(file, 'UPDATE InventoryItems SET Quantity = ? WHERE Id = ?', quantity, id);
+export const stock = (file: At, id: number, quantity: number): void => sql(file, 'UPDATE InventoryItems SET Quantity = ? WHERE Id = ?', quantity, id);
 
 export interface PlanHarness extends Harness {
-    readonly file: string;
+    readonly file: At;
     readonly plan: MailPlan;
     readonly server: MailServer;
     /** A row of Notifications at the clock's time. */
@@ -79,7 +79,7 @@ export async function planHarness(t: Test, options: { roles?: string | null; fir
     t.after(() => plan.stop());
     if (options.first !== false) await plan.tick();
     return {
-        ...h, file: fileOf(file), plan, server,
+        ...h, file, plan, server,
         notice: (name, payload, kind = 'notice') => notify(file, kind, name, payload, h.clock.now()),
         later: async () => {
             h.clock.add(MINUTE + 1_000);

@@ -8,7 +8,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { get } from '../src/db/db.ts';
-import { asSqlite } from '../src/db/sqlite.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { NO_HOST, registerSettings, type SettingsTables } from '../src/modules/settings/index.ts';
 import { TABS } from '../src/modules/settings/tabs.ts';
@@ -16,10 +15,10 @@ import type { Tab, View } from '../src/modules/settings/types.ts';
 import { ASSETS } from '../src/pages/assets.ts';
 import { html } from '../src/pages/html.ts';
 import { signInParts } from '../src/signin/pages/login.ts';
+import { accessTo, POSTGRES } from './any-db.ts';
 import { contract, recorded } from './contract-records.ts';
 import { assets, fingerprintLib, isBrowserScript, texts } from './pages-helpers.ts';
 import { createApp, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { settingsApp, ZONES } from './settings-helpers.ts';
 import { makeCa } from './tls-helpers.ts';
 
@@ -142,7 +141,10 @@ test('a tab gets the section, the visitor, one read of the database and the cloc
             views.push(v);
             await new Promise((resolve) => setImmediate(resolve));
             const { name } = get(v.db, 'SELECT Username AS name FROM Users WHERE Id = 1') as { name: string };
-            assert.throws(() => v.db.prepare("DELETE FROM Users").run(), /readonly/);
+            // With PostgreSQL a statement that fails ends the transaction of the page, unless it is in a savepoint
+            v.db.postgres?.own('SAVEPOINT "Try"').run();
+            assert.throws(() => v.db.prepare("DELETE FROM Users").run(), POSTGRES ? /in a read-only transaction/ : /readonly/);
+            v.db.postgres?.own('ROLLBACK TO "Try"').run();
             return Array.from({ length: rows }, (_, i) => html`<i>${name} ${i}</i>`);
         },
         scripts: ['/js/notifications.js', '/lib/qrcode/qrcode.js'],
@@ -152,7 +154,8 @@ test('a tab gets the section, the visitor, one read of the database and the cloc
     assert.equal([...page.matchAll(/<i>alex \d+<\/i>/g)].length, rows);
     assert.equal(Number(res.headers.get('content-length')), Buffer.byteLength(page));
     assert.deepEqual([views[0]!.section, views[0]!.visitor], ['cost', { id: 7, username: 'max', account: '7:3', roles: ['Manager'] }]);
-    assert.ok(views[0]!.raw !== null && !asSqlite(views[0]!.db).isOpen, 'closed again');
+    assert.ok(views[0]!.raw !== null);
+    assert.throws(() => get(views[0]!.db, 'SELECT 1 AS n'), /database is not open/, 'closed again');
     const own = [...page.slice(page.lastIndexOf('/js/scanner.js')).matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
     assert.deepEqual(own, [assets.asset('/js/notifications.js'), '/lib/qrcode/qrcode.js']);
     await ask('?section=');
@@ -191,7 +194,7 @@ test('createApp serves the page, with the host it was given', async (t) => {
     const key = 'settings-test-'.padEnd(43, 'k');
     let asked = 0;
     const host = { ...NO_HOST, get app() { asked++; return NO_HOST.app; } };
-    const app = createApp(key, texts, () => {}, { db: dbAccess(file), assets, host });
+    const app = createApp(key, texts, () => {}, { db: accessTo(file), assets, host });
     assert.equal((await app.request(request('', { headers: { [KEY_HEADER]: key } }))).status, 200);
     assert.ok(asked > 0);
 });
@@ -214,7 +217,8 @@ test('every script of a tab is a file with a version, none is inline, and every 
             if (src.startsWith('/js/settings-')) files.add(src.slice('/js/'.length));
         }
     }
-    assert.deepEqual([...files].sort(), ASSETS.filter((a) => a.startsWith('/js/settings-')).map((a) => a.slice('/js/'.length)).sort());
+    // With PostgreSQL there is no backup to send or to get here
+    assert.deepEqual([...files].sort(), ASSETS.filter((a) => a.startsWith('/js/settings-') && !(POSTGRES && a === '/js/settings-database.js')).map((a) => a.slice('/js/'.length)).sort());
 });
 
 test('no file of a tab imports the tables that import it', () => {

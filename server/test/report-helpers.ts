@@ -1,6 +1,6 @@
 // Helpers of the report tests (reports-*.test.ts, activity-log.test.ts, #65 step 9): a database file of this release
 // (current.sql, the file the migrator's tests compare with) and rows in it as EF writes them.
-import { efDate, insert, int, type Db } from '../src/db/db.ts';
+import { efDate, insert, int, run, type Db } from '../src/db/db.ts';
 import { pageTexts, type PageTexts } from '../src/pages/texts.ts';
 import { accessTo, execute, type At } from './any-db.ts';
 import { open, signinDb } from './signin-helpers.ts';
@@ -9,7 +9,7 @@ import { repositoryTexts } from './texts-helpers.ts';
 export type Values = Readonly<Record<string, string | number | null>>;
 export interface Seed {
     readonly file: At;
-    /** Adds a row with the table's defaults; its Id. */
+    /** Adds a row with the table's defaults; its Id, for the tags of an item nothing. */
     add(table: keyof typeof DEFAULTS, row: Values): number;
     /** Many rows in one transaction. */
     addAll(table: keyof typeof DEFAULTS, rows: readonly Values[]): void;
@@ -60,7 +60,7 @@ export function reportDb(t: { after(fn: () => void): void }): Seed {
     const add = (db: Db, table: keyof typeof DEFAULTS, row: Values): number => {
         const all: Values = { ...DEFAULTS[table], ...row };
         const names = Object.keys(all);
-        return insert(db, `INSERT INTO "${table}" (${names.map((n) => `"${n}"`).join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
+        return (table === 'InventoryItemTags' ? run : insert)(db, `INSERT INTO "${table}" (${names.map((n) => `"${n}"`).join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
             ...names.map((n) => (typeof all[n] === 'number' ? int(all[n]) : all[n]!)));
     };
     return {
