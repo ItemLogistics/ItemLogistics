@@ -7,7 +7,6 @@ import { test } from 'node:test';
 import { ACCENTS, accentNamed, accentOf, saveAccent } from '../src/accounts/accent.ts';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { SERVER } from '../src/audit/who.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { terminalPage } from '../src/modules/terminal/view.ts';
 import { publicPage } from '../src/modules/public-view/view.ts';
 import { ACCENT_ICONS } from '../src/pages/assets.ts';
@@ -15,6 +14,7 @@ import { encodeShell, parseShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { accessTo } from './any-db.ts';
 import { person } from './mail-helpers.ts';
 import { notifyDb, NOW, rows, sql } from './notify-helpers.ts';
 import { assets, context, REPOSITORY_WEBROOT, shell, texts } from './pages-helpers.ts';
@@ -65,7 +65,7 @@ function setUp(t: { after(fn: () => void): void }) {
     const db = notifyDb(t);
     USERS.forEach((id, role) => person(db, id, role, `user${id}@example.test`));
     const sessions = createSessionStore(db, { now: () => NOW });
-    const app = createApp(KEY, texts, () => {}, { assets, sessions, db: dbAccess(db), now: () => NOW });
+    const app = createApp(KEY, texts, () => {}, { assets, sessions, db: accessTo(db), now: () => NOW });
     const tokenOf = (userId: number): string => sessions.start({ userId, username: `user${userId}`, persistent: false, replaces: [] })!;
     const call = async (method: string, token: string | null, role: string, o: { form?: Record<string, string>; path?: string; lang?: string } = {}) => {
         const accent = token === null ? 'petrol' : sessions.check(token)?.accent ?? 'petrol';
@@ -125,7 +125,7 @@ test('a colour that is not on the list, none at all, and a visitor without an ac
     assert.equal((await call('POST', null, 'Viewer', { path: SAVE, form: { accent: 'blue' } })).status, 403);
     sql(db, 'UPDATE Users SET IsActive = 0 WHERE Id = 12');
     assert.equal((await call('POST', token, 'Viewer', { path: SAVE, form: { accent: 'blue' } })).status, 403);
-    assert.equal(await dbAccess(db).write(SERVER, (d) => saveAccent(d, 12, 'blue')), false, 'suspended between the check and the write');
+    assert.equal(await accessTo(db).write(SERVER, (d) => saveAccent(d, 12, 'blue')), false, 'suspended between the check and the write');
     assert.deepEqual(stored(), kept);
 });
 

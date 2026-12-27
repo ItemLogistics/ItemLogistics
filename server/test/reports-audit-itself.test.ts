@@ -1,16 +1,16 @@
 // What Reports > Audit history says of the entries of the history about itself (#236, src/modules/audit/itself.ts): the real ones, as
 // a restore (src/audit/carry.ts), the note of the last entry (src/audit/head-note.ts) and the check by hand write them, so that a new value there is
 // missed here.
+// Runs on both databases: a restore, with a damaged file, is a case of a SQLite file
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { cutHistory } from '../src/audit/cut.ts';
 import { HeadKeeper } from '../src/audit/head-note.ts';
 import { SERVER } from '../src/audit/who.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { checkLines, checkNow } from '../src/modules/audit/check-now.ts';
 import { historyReport, type ReportOptions } from '../src/modules/audit/report.ts';
 import { aboutItself } from '../src/modules/audit/itself.ts';
-import { fileOf, type At } from './any-db.ts';
+import { accessTo, type At, fileOf, onlySqlite } from './any-db.ts';
 import { NO_QUERY } from './audit-report-helpers.ts';
 import { lines, on, OTHER_SERVER, recording, tamper } from './audit-restore-helpers.ts';
 import { allOn } from './pages-helpers.ts';
@@ -20,16 +20,16 @@ import { change, damageTable } from './restore-helpers.ts';
 /** The newest entries of the report, each with its action and its lines. Times are those of today, so they are only a mark here. */
 async function told(file: At, count = 1, lang = 'en'): Promise<(readonly [string, readonly string[]])[]> {
     const options: ReportOptions = { texts: textsOf(lang), modules: allOn(), zone: 'Europe/Berlin', ownZone: true, hosted: false, viewer: null };
-    const { rows } = await dbAccess(file).readPaged((db) => historyReport(db, NO_QUERY, options));
+    const { rows } = await accessTo(file).readPaged((db) => historyReport(db, NO_QUERY, options));
     return rows.slice(0, count).map(({ action, changes }) => [action, changes.map((line) => line.replace(/(: )[^:]*\d{4} \d\d:\d\d$/, '$1<time>').replace(/(: )[0-9a-f]{12}$/, '$1<sum>'))]);
 }
-async function restored(t: TestContext, prepare: (s: Awaited<ReturnType<typeof recording>>) => Promise<string>): Promise<string> {
+async function restored(t: TestContext, prepare: (s: Awaited<ReturnType<typeof recording>>) => Promise<string>): Promise<At> {
     const s = await recording(t), upload = await prepare(s);
     assert.equal(await s.restore(upload), null);
-    return fileOf(s.live);
+    return s.live;
 }
 
-test('a restore says whose history is there, how many entries came along and which fault there was', async (t) => {
+test('a restore says whose history is there, how many entries came along and which fault there was', onlySqlite('a restore puts a SQLite file back'), async (t) => {
     const current = await restored(t, async (s) => {
         const upload = s.backup();
         await s.rename(s.screws, 'A');
@@ -62,7 +62,7 @@ test('a restore says whose history is there, how many entries came along and whi
 });
 
 test('a missing end and a protection that was put back', async (t) => {
-    const s = await recording(t), keeper = new HeadKeeper(dbAccess(s.live), '1.0', () => {});
+    const s = await recording(t), keeper = new HeadKeeper(accessTo(s.live), '1.0', () => {});
     for (const name of ['A', 'B', 'C']) await s.rename(s.screws, name);
     await keeper.keep();
     tamper(s.live, 'DELETE FROM AuditValues WHERE EntryId > 3; DELETE FROM AuditEntries WHERE Id > 3');
@@ -76,16 +76,16 @@ test('a missing end and a protection that was put back', async (t) => {
 test('old entries that were deleted: how many, and from when until when', async (t) => {
     const s = await recording(t);
     await s.rename(s.screws, 'A');
-    change(fileOf(s.live), "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.keep', '1', 'x')");
+    change(s.live, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.keep', '1', 'x')");
     const before = lines(s.live).length;
-    await cutHistory(dbAccess(s.live), () => {}, () => Date.now() + 800 * 86_400_000);
+    await cutHistory(accessTo(s.live), () => {}, () => Date.now() + 800 * 86_400_000);
     assert.deepEqual(await told(s.live), [['HistoryShortened', [`Number of deleted entries: ${before}`, 'Oldest deleted entry: <time>', 'Newest deleted entry: <time>']]]);
     assert.deepEqual((await told(s.live, 1, 'de'))[0]![1][0], `Anzahl der gelöschten Einträge: ${before}`);
     assert.deepEqual(Object.keys(lines(s.live).at(-1)!.data.values!), ['entries', 'from', 'to']);
 });
 
 test('a check by hand: the sentences of its screen (audit-check-now.test.ts), each value told or part of another one', async (t) => {
-    const s = await recording(t), access = dbAccess(s.live), keeper = new HeadKeeper(access, '1.0', () => {});
+    const s = await recording(t), access = accessTo(s.live), keeper = new HeadKeeper(access, '1.0', () => {});
     /** The check, and that the report says of it what its screen says */
     const checked = async (lang: string): Promise<string[]> => {
         const values = await checkNow(access, SERVER, () => {}), [[action, said]] = await told(s.live, 1, lang) as [[string, string[]]];

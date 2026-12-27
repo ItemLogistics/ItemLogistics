@@ -171,9 +171,8 @@ installed on this computer, or docker has to hold the image that the script name
 
 A test with a database does not say which one it is: `testPlace` of `server/test/any-db.ts`, or `signinDb` with three accounts,
 makes it, `openDb` opens it, and `execute` runs several statements. `sqlite-only.json` has the tests about SQLite itself, each
-with the reason, and `not-yet.json` those that do not run on PostgreSQL yet (#50). `node tests/scripts/any-db.mjs` changes a test
-that opens SQLite by itself, writes `not-yet.json` and names what is left; `--check` changes nothing. `npm run test:postgres` runs all
-others with a database on PostgreSQL. A file alone, or one test of it:
+with the reason; all others with a database run on both, and `npm run test:postgres` runs them on PostgreSQL. `node tests/scripts/any-db.mjs`
+changes a test that opens SQLite by itself and names what is left; `--check` changes nothing. A file alone, or one test of it:
 
 ```bash
 ../tests/postgres/run.sh node --test --test-name-pattern='last pieces' test/stock-both.test.ts

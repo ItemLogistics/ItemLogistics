@@ -11,11 +11,10 @@ import test from 'node:test';
 import { createApp } from '../src/app.ts';
 import { finish, TARGETS } from '../src/db/notify-queue.ts';
 import { apiDate } from '../src/lib/answers.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { isJsonType } from '../src/lib/json-body.ts';
 import { maxLeaseMs } from '../src/notify/rules.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
-import { openDb, type At } from './any-db.ts';
+import { accessTo, openDb, type At } from './any-db.ts';
 import { newKey } from './helpers.ts';
 import {
     addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, rows, SECOND, setting, sql, type LogLine, until,
@@ -39,7 +38,7 @@ function app(file: At | null) {
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     const ctx: NotifyContext | null = file === null ? null : { place: file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
-    const hono = createApp(KEY, repositoryTexts(), log, { notify: ctx, db: file === null ? null : dbAccess(file) });
+    const hono = createApp(KEY, repositoryTexts(), log, { notify: ctx, db: file === null ? null : accessTo(file) });
     const call = (path: string, options: Call = {}) => {
         const headers: Record<string, string> = { 'X-Internal-Roles': options.roles ?? 'Admin', 'X-Internal-Culture': options.culture ?? 'en',
             ...options.headers };

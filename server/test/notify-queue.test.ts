@@ -1,11 +1,12 @@
 // The queue in the database and the sender's rules (src/db/notify-queue.ts, src/notify/sender.ts) on a database file of
 // this release, with receivers on 127.0.0.1 and a clock the test moves: claims, leases, results, the back-off of rows
 // and targets, the pause by a rejected token, the maximum ages, the clock rule, the cap, retention, a busy database.
+// Runs on both databases: only a column of SQLite holds bytes for a number
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { int, withImmediate } from '../src/db/db.ts';
 import { claim, cleanUpBatch, crashed, dueRows, fanOut, finish, TARGETS } from '../src/db/notify-queue.ts';
-import { openDb, type At } from './any-db.ts';
+import { type At, openDb, POSTGRES } from './any-db.ts';
 import { freePort, timed } from './helpers.ts';
 import {
     addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, ntfyOn, receiver, rows, SECOND, setting, sql, until,
@@ -268,7 +269,9 @@ test('retention batch: failed and dropped first, then sent, together at most the
     const DAY = 24 * HOUR;
     for (const [i, state, age] of [[1, 'sent', 8], [2, 'failed', 31], [3, 'sent', 9], [4, 'dropped', 40], [5, 'failed', 20], [6, 'sent', 6]] as const)
         delivery(file, { NotificationId: i, Key: `${i}`.padEnd(32, 'r'), State: state, DoneAt: NOW - age * DAY });
-    for (const at of [`${NOW - 8 * DAY}`, `${NOW - 8 * DAY} + 0.5`, "'yesterday'", "x'00'", `${NOW}`, `${NOW - 9 * DAY}`])
+    // Only a column of SQLite takes a fraction, a text or bytes for a time
+    const odd = POSTGRES ? [1, 2, 3].map((later) => `${NOW - 8 * DAY + later}`) : [`${NOW - 8 * DAY} + 0.5`, "'yesterday'", "x'00'"];
+    for (const at of [`${NOW - 8 * DAY}`, ...odd, `${NOW}`, `${NOW - 9 * DAY}`])
         sql(file, `INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES ('event', 'x', '{}', ${at})`);
     sql(file, "UPDATE NodeState SET Value = '5' WHERE Key = 'notify.expanded-to'");
     const db = openDb(file, { timeoutMs: 2_000 });

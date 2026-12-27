@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { withImmediate } from '../src/db/db.ts';
 import { mailUp, queueStatus, TARGETS, targetKey } from '../src/db/notify-queue.ts';
-import { fileOf, openDb, type At } from './any-db.ts';
+import { openDb, type At } from './any-db.ts';
 import { freePort } from './helpers.ts';
 import {
     addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, receiver, rows, SECOND, setting, sql, until, type Harness, type LogLine,
@@ -28,15 +28,15 @@ function mail(file: At, n: number, to: string, more: { recipient?: number; nextA
     sql(file, "UPDATE NodeState SET Value = '999' WHERE Key = 'notify.expanded-to'");
 }
 
-async function setUp(t: TestContext, on: SmtpServer['on'] = {}): Promise<{ file: string; server: SmtpServer; h: Harness }> {
+async function setUp(t: TestContext, on: SmtpServer['on'] = {}): Promise<{ file: At; server: SmtpServer; h: Harness }> {
     const file = notifyDb(t);
     const server = await smtpServer(t, { on });
     smtpOn(file, { port: String(server.port) });
-    return { file: fileOf(file), server, h: harness(t, file) };
+    return { file, server, h: harness(t, file) };
 }
 
 /** What saving the settings does to the queue (mail-config.ts saveMail). */
-function opened(file: string, now: number): boolean {
+function opened(file: At, now: number): boolean {
     const db = openDb(file);
     try {
         return withImmediate(db, () => mailUp(db, now));

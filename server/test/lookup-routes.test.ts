@@ -4,7 +4,7 @@
 // tests/contract/expected hold the answers .NET gave) but for what routes.ts names.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { openDb, type At } from './any-db.ts';
+import { type At, openDb, POSTGRES } from './any-db.ts';
 import { addItem, answer, JSON_TYPE, rows, setting, sql, stepApp } from './step7-helpers.ts';
 import { clockedApp, ended, FOOD, lookupApp, SECOND, UPC, writeDeadlines, type Reply } from './lookup-helpers.ts';
 import { LIMIT, reached } from './outbound-clock.ts';
@@ -152,7 +152,7 @@ test('the writes get what is left of 12 s: a source that answers late and a held
     await reached(() => app.got.filter((g) => g.startsWith('upcitemdb')).length === 2 && ended(app.lines).length === 1, 'both calls in flight');
     await app.clock.advance(9 * SECOND);
     release();
-    assert.deepEqual((await answers).map((r) => r.status), [500, 500], 'each write gave up');
+    assert.deepEqual((await answers).map((r) => r.status), POSTGRES ? [503, 503] : [500, 500], 'each write gave up');
     assert.deepEqual(deadlines.given, [3 * SECOND, 3 * SECOND], 'what the 9 s left of the 12');
     lock.prepare('ROLLBACK').run();
     assert.deepEqual(rows(app.file, 'SELECT Name FROM ProductMetadata'), [{ Name: 'Old' }], 'nothing written');

@@ -4,9 +4,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { CacheLog, MAX_RESULT_BYTES, pruneCache, schedulePrune, writeCache } from '../src/modules/lookup/cache.ts';
-import { openDb, type At } from './any-db.ts';
+import { accessTo, alter, type At, failing, openDb } from './any-db.ts';
 import { FOOD, lookupApp, UPC } from './lookup-helpers.ts';
 import { DAY, NOW, rows, setting, sql, stepDb } from './step7-helpers.ts';
 
@@ -115,7 +114,7 @@ test('the prune runs on its timer: first after firstMs, then every everyMs; a li
     add('b');
     add('kept', NEXT_DAY);
     const lines: Record<string, unknown>[] = [];
-    const stop = schedulePrune(dbAccess(file), (_level, _msg, fields = {}) => void lines.push(fields), { firstMs: 20, everyMs: 50 }, () => NOW);
+    const stop = schedulePrune(accessTo(file), (_level, _msg, fields = {}) => void lines.push(fields), { firstMs: 20, everyMs: 50 }, () => NOW);
     t.after(stop);
     const pruned = async (n: number): Promise<unknown[]> => {
         for (let i = 0; i < 200 && lines.length < n; i++) await sleep(10);
@@ -155,7 +154,7 @@ test('a result over 16 KiB is not saved; the rest of the write goes on', (t) => 
 
 test('a broken cache fails no request: the lookup goes on without it, one warn line', async (t) => {
     const app = await lookupApp(t, { upcitemdb: () => [200, UPC()] });
-    sql(app.file, 'DROP TABLE LookupCache');
+    alter(app.file, 'DROP TABLE "LookupCache"');
     assert.deepEqual((await (await app.lookUp('4000000000024')).json() as { source: string }[]).map((r) => r.source), ['upcitemdb']);
     assert.equal((await app.lookUp('4000000000031')).status, 200);
     assert.equal((await app.call('/api/metadata/1/delete', { method: 'POST', type: null })).status, 200);
@@ -166,14 +165,14 @@ test('a broken cache fails no request: the lookup goes on without it, one warn l
 
 test('reads work, writes fail (a full disk): one warn line, not one a lookup; a write that works ends it', async (t) => {
     const app = await lookupApp(t, { upcitemdb: () => [200, UPC()] });
-    sql(app.file, "CREATE TRIGGER full BEFORE INSERT ON LookupCache BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END");
+    const free = failing(app.file, 'BEFORE INSERT', 'LookupCache', 'database or disk is full');
     const errors = () => app.lines.filter((l) => l.fields['event'] === 'lookup-cache-error');
     for (const barcode of ['4000000000024', '4000000000031', '4000000000048']) assert.equal((await app.lookUp(barcode)).status, 200);
     assert.deepEqual(errors().map((l) => l.fields['what']), ['write']);
     assert.equal(rows(app.file, 'SELECT * FROM ProductMetadata').length, 3, 'the products saved all the same');
-    sql(app.file, 'DROP TRIGGER full');
+    free();
     await app.lookUp('4000000000055');
-    sql(app.file, "CREATE TRIGGER full BEFORE INSERT ON LookupCache BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END");
+    failing(app.file, 'BEFORE INSERT', 'LookupCache', 'database or disk is full');
     await app.lookUp('4000000000062');
     assert.equal(errors().length, 2, 'a new broken period, a new line');
 });
@@ -192,7 +191,7 @@ test('Clear: every saved lookup deleted, the number answered', async (t) => {
         setting(app.file, `module.${on}.enabled`, 'true');
         setting(app.file, `module.${off}.enabled`, 'false');
         const clear = (module: string): Promise<Response> => app.call(`/api/${module}/cache/clear`, { method: 'POST', body: {} });
-        sql(app.file, "INSERT OR REPLACE INTO LookupCache VALUES ('pubchem', 'x', 1, 'miss', NULL, '2026-12-15 12:00:00', '2026-12-16 12:00:00')");
+        sql(app.file, "INSERT INTO LookupCache VALUES ('pubchem', 'x', 1, 'miss', NULL, '2026-12-15 12:00:00', '2026-12-16 12:00:00')");
         const before = cache(app.file).length;
         assert.equal((await clear(off)).status, 404, off);
         assert.equal(cache(app.file).length, before, off);

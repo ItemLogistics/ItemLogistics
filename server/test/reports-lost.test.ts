@@ -104,6 +104,6 @@ test('a lost part names the machine it was in and those that one is in now, and 
     // Nobody stored where the machine was when the part was written off
     assert.deepEqual(await said(writtenOff(seed)), [[{ machine: adapter, in: [] }, null], [pc, null]]);
     // A machine that is gone: what the record says
-    seed.run('PRAGMA foreign_keys = OFF; DELETE FROM ClientMachines');
+    seed.run('DELETE FROM ClientMachines');
     assert.deepEqual((await said(lost(seed)))[1], [{ machine: 'as stored', in: [] }, null]);
 });

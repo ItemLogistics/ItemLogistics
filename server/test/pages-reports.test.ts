@@ -7,11 +7,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import type { Db } from '../src/db/db.ts';
-import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { DbAccess } from '../src/lib/db-access.ts';
 import { TABS } from '../src/modules/reports/tabs.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { stopWith } from '../src/stock/items.ts';
 import { turn } from '../src/lib/event-loop.ts';
+import { accessTo } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { assets, shell, texts, type ShellOptions } from './pages-helpers.ts';
 import { KIT, reportDb, reusable, type Seed } from './report-helpers.ts';
@@ -35,7 +36,7 @@ function request(query: string, { lang = 'en', roles = 'Admin', shell: options =
 const lines: string[] = [];
 const app = (db: DbAccess) => createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db, now: () => NOW });
 const serve = (seed: Seed) => {
-    const server = app(dbAccess(seed.file));
+    const server = app(accessTo(seed.file));
     return async (query: string, options: Ask = {}) => server.request(request(query, options));
 };
 const enable = (seed: Seed, ...keys: string[]): void => {
@@ -193,7 +194,7 @@ test('a failure after the context is read: the page shows the error page, a file
 test('each request is one read transaction and reads only the tables of its tab', async (t) => {
     const seed = reportDb(t);
     allModules(seed);
-    const real = dbAccess(seed.file);
+    const real = accessTo(seed.file);
     let reads = 0, statements: string[] = [];
     const watched: DbAccess = {
         ...real,
@@ -254,7 +255,7 @@ test('a request given up: the read stops at its next page, nothing is rendered, 
     const seed = reportDb(t);
     seed.addAll('InventoryItems', Array.from({ length: 5_000 }, (_, i) => ({ Name: `i${i}` })));
     seed.addAll('ActivityLogs', Array.from({ length: 5_000 }, () => ({})));
-    const real = dbAccess(seed.file);
+    const real = accessTo(seed.file);
     for (const query of ['', '?tab=inventory', '?tab=activity&from=2020-01-01', '?handler=ExportCsv']) {
         const stop = new AbortController();
         let pages = 0;
@@ -296,7 +297,7 @@ const WRITTEN_OFF = 'show=writtenoff&from=2026-11-01&to=2026-12-31';
 test('a request given up after the read: the markup and the lines of every file stop at the next part', async (t) => {
     const seed = reportDb(t);
     manyRows(seed, 1_500);
-    const real = dbAccess(seed.file);
+    const real = accessTo(seed.file);
     const files = ['ExportCsv', 'ExportCheckoutsCsv&show=All&from=', 'ExportJobsCsv&show=All', 'ExportLostCsv', `ExportLostCsv&${WRITTEN_OFF}`];
     for (const query of ['', '?tab=inventory', '?tab=lost', ...files.map((f) => `?handler=${f}`)]) {
         const stop = new AbortController();
@@ -320,7 +321,7 @@ test('no statement of a large report reads more than 1,000 rows, and none is los
     manyRows(seed, 2_500);
     seed.run('UPDATE InventoryItems SET ItemType = 1, CheckedOutCount = 0, LostCount = 0, OutForMaintenanceCount = 0');
     seed.addAll('ItemUnits', Array.from({ length: 5_000 }, (_, i) => ({ InventoryItemId: (i >> 1) + 1, SerialNumber: `S${i}`, SerialKey: `S${i}` })));
-    const real = dbAccess(seed.file);
+    const real = accessTo(seed.file);
     let most = 0;
     const server = app({
         ...real,

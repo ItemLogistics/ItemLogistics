@@ -6,12 +6,13 @@ import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { isIPv4 } from 'node:net';
+import { placeAt } from '../src/db/place.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
 import type { UpdaterState } from '../src/hosting/updater.ts';
 import type { AppInfo } from '../src/lib/app-info.ts';
 import { localAddress, serverUrl } from '../src/lib/local-address.ts';
 import { COPYRIGHT_HOLDER } from '../src/pages/brand.ts';
-import { fileOf, folderOf } from './any-db.ts';
+import { type At, folderOf } from './any-db.ts';
 import { recorded } from './contract-records.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { assets, fingerprintLib } from './pages-helpers.ts';
@@ -19,6 +20,11 @@ import { settingsApp } from './settings-helpers.ts';
 
 const APP: AppInfo = { version: 'dev', proxy: { enabled: true, redirectToTls: false }, httpPort: 7190, supervised: false };
 const hostOf = (app: AppInfo): HostState => ({ ...NO_HOST, app });
+/** What the page says of the database in use */
+function named(at: At): string {
+    const place = placeAt(at);
+    return place.kind === 'sqlite' ? place.file : `PostgreSQL: ${place.database} (${place.host}:${place.port})`;
+}
 const READERS = { admin: 'Admin', manager: 'Manager', viewer: 'Viewer' } as const;
 
 test('the page of every role is the recorded one, with the database file that is open', async (t) => {
@@ -26,10 +32,10 @@ test('the page of every role is the recorded one, with the database file that is
     for (const [identity, roles] of Object.entries(READERS)) for (const lang of ['en', 'de']) {
         const page = await (await ask('?tab=info', { roles, lang })).text();
         // As in the contract run, whose file has the name of a development app
-        const { record } = fingerprintLib.fingerprint(page.replace(fileOf(file), `${folderOf(file)}/inventory-dev.db`), { dataDir: folderOf(file) });
+        const { record } = fingerprintLib.fingerprint(page.replace(named(file), `${folderOf(file)}/inventory-dev.db`), { dataDir: folderOf(file) });
         const want = recorded('fingerprints', `settings-info|${identity}|${lang}`).fingerprint as unknown as { body: string; scripts: string };
         assert.deepEqual([record.body, record.scripts], [want.body, want.scripts], `${identity} ${lang}`);
-        assert.equal(page.includes(fileOf(file)), identity === 'admin', 'the path is for admins');
+        assert.equal(page.includes(named(file)), identity === 'admin', 'the path is for admins');
     }
 });
 
@@ -54,7 +60,7 @@ test('where updates are installed: one line for admins, with the restart when on
         const restart = line !== null && state === 'restart';
         assert.deepEqual(['onclick="restartService()"', 'id="restart-status"', assets.asset('/js/settings-network.js')].map((part) => page.includes(part)), [restart, restart, restart], what);
         // Where they can be installed here, the form is below for an admin (settings-update.test.ts)
-        if (line === null && !(state === 'ready' && roles === 'Admin')) assert.equal(tab(page).replace(fileOf(told.file), ''), tab(await (await plain.ask('?tab=info', { roles, lang })).text()).replace(fileOf(plain.file), ''), `${what}: as before`);
+        if (line === null && !(state === 'ready' && roles === 'Admin')) assert.equal(tab(page).replace(named(told.file), ''), tab(await (await plain.ask('?tab=info', { roles, lang })).text()).replace(named(plain.file), ''), `${what}: as before`);
     }
 });
 

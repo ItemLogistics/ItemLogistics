@@ -1,6 +1,7 @@
 // The tab "Network" of the Settings page (#65 step 11, modules/settings/network*.ts): its pages against what the contract test
 // recorded, as installed and behind a reverse proxy. Then its forms: what each saves and
 // leaves alone, the check of a certificate file with its password, and what may not be in a page, an answer or the log.
+// Runs on both databases: a COMMIT that fails is made in the way of each
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -11,7 +12,7 @@ import type { AppInfo } from '../src/lib/app-info.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { LOGIN_PATH } from '../src/signin/pages/login.ts';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
-import { folderOf, openDb, type At } from './any-db.ts';
+import { alter, type At, folderOf, openDb, POSTGRES } from './any-db.ts';
 import { recorded } from './contract-records.ts';
 import { rows, setting } from './notify-helpers.ts';
 import { fingerprintLib } from './pages-helpers.ts';
@@ -27,7 +28,8 @@ const PROXY = host({ proxy: { enabled: true, redirectToTls: false } });
 const fragment = (id: string): string[] => readFileSync(new URL(`../../tests/contract/expected/fragments/${id}.txt`, import.meta.url), 'utf8').trimEnd().split('\n');
 /** The content of a page as the records have it, one line for each tag and text */
 const linesOf = (page: string): string[] => fingerprintLib.fingerprint(page).parts.find(({ dir }) => dir === 'fragments')!.lines;
-const saved = (file: At): Values => Object.fromEntries(rows(file, "SELECT Key, Value FROM AppSettings WHERE Key GLOB 'https.*' ORDER BY Id")
+const saved = (file: At): Values => Object.fromEntries(rows(file, 'SELECT Key, Value FROM AppSettings ORDER BY Id')
+    .filter((row) => String(row['Key']).startsWith('https.'))
     .map((row) => [String(row['Key']), row['Value'] as string | null]));
 const said = (res: Response): [string, string] => {
     assert.equal(res.status, 302);
@@ -47,6 +49,25 @@ const ca = makeCa(), leaf = issue(ca);
 const pfx = (password: string): Buffer => pkcs12({ key: leaf.key, cert: leaf.cert, chain: [ca.cert], password });
 /** As the one of the records: no local CA issued it, else the page would say so (settings-certificates.test.ts) */
 const selfSigned = pkcs12({ key: leaf.key, cert: signedBy(leaf, leaf).cert, chain: [], password: PASSWORD });
+
+/**
+ * Makes the COMMIT of each change of the settings fail as when the database is busy, but not what comes before it: the certificate is exchanged by
+ * then, and has to come back. The function it gives ends that.
+ */
+function commitsFail(t: { after(fn: () => void): void }, file: At): () => void {
+    if (POSTGRES) {
+        alter(file, '', `CREATE FUNCTION "Busy"() RETURNS trigger LANGUAGE plpgsql AS $x$ BEGIN RAISE EXCEPTION USING MESSAGE = 'busy', ERRCODE = '55P03'; END $x$;
+            CREATE CONSTRAINT TRIGGER "Busy" AFTER INSERT OR UPDATE ON "AppSettings" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "Busy"()`);
+        return () => alter(file, '', 'DROP FUNCTION "Busy"() CASCADE');
+    }
+    // Without WAL a reader keeps a write from its COMMIT, not from its BEGIN
+    const reader = openDb(file);
+    t.after(() => reader.close());
+    reader.prepare('PRAGMA journal_mode = DELETE').get();
+    reader.prepare('BEGIN').run();
+    reader.prepare('SELECT count(*) FROM AppSettings').get();
+    return () => void reader.prepare('COMMIT').run();
+}
 
 /** The page's app with these settings, and with a certificate file */
 function network(t: { after(fn: () => void): void }, { values = {}, cert = null, host: state }: { values?: Values; cert?: Buffer | null; host?: HostState } = {}) {
@@ -238,12 +259,7 @@ test('the settings and the file change together: a commit that fails, or a file 
     const { send, file, path } = network(t, { values: MANUAL, cert: old });
     const folder = (): string[] => readdirSync(dirname(path)).filter((name) => name.startsWith('https.pfx')).sort();
     const save = (ask: Ask = {}): Promise<Response> => send(fresh, { httpsEnabled: 'true', httpsPort: '8443', httpsCertPassword: 'new' }, ask);
-    // Without WAL a reader keeps a write from its COMMIT, not from its BEGIN: the file is exchanged, and has to come back
-    const reader = openDb(file);
-    t.after(() => reader.close());
-    reader.prepare('PRAGMA journal_mode = DELETE').get();
-    reader.prepare('BEGIN').run();
-    reader.prepare('SELECT count(*) FROM AppSettings').get();
+    const free = commitsFail(t, file);
     let put = 0;
     // Once the new file was in place the client leaves, which ends the tries
     const gone = new AbortController();
@@ -258,7 +274,7 @@ test('the settings and the file change together: a commit that fails, or a file 
     assert.equal(answer.status, 503);
     assert.ok(put > 0, 'the new file was in place before the commit');
     assert.deepEqual([readFileSync(path), folder()], [old, ['https.pfx']]);
-    reader.prepare('COMMIT').run();
+    free();
     assert.deepEqual(saved(file), MANUAL);
     // The place of the new file is taken
     mkdirSync(`${path}.new`);
@@ -272,18 +288,14 @@ test('the settings and the file change together: a commit that fails, or a file 
 test('a commit that fails, then a next try that refuses: the file from before is back', async (t) => {
     const old = pfx(PASSWORD);
     const { send, file, path } = network(t, { values: MANUAL, cert: old });
-    // As above; the new file fits the saved password, which somebody else changes between two tries
-    const other = openDb(file);
-    t.after(() => other.close());
-    other.prepare('PRAGMA journal_mode = DELETE').get();
-    other.prepare('BEGIN').run();
-    other.prepare('SELECT count(*) FROM AppSettings').get();
+    // The new file fits the saved password, which somebody else changes between two tries
+    const free = commitsFail(t, file);
     let changed = false;
     const watch = setInterval(() => {
         if (changed || !existsSync(`${path}.old`)) return;
         changed = true;
-        other.prepare('COMMIT').run();
-        other.prepare("UPDATE AppSettings SET Value = 'changed' WHERE Key = 'https.cert.password'").run();
+        free();
+        setting(file, 'https.cert.password', 'changed');
     }, 1);
     t.after(() => clearInterval(watch));
     assert.deepEqual(said(await send(pfx(PASSWORD), { httpsEnabled: 'true', httpsPort: '8443' })), WRONG);

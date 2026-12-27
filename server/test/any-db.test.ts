@@ -49,6 +49,18 @@ test('execute: several statements up to the first that fails; onPrepare sees eac
     }
     assert.equal(run(db, 'DELETE FROM Tags'), 1);
     assert.deepEqual(seen, ['SELECT count(*) FROM Tags', 'DELETE FROM Tags']);
+    seen.length = 0;
+    const stop = onPrepare((sql) => {
+        seen.push(sql);
+        if (sql === 'COMMIT') throw new Error('full');
+    });
+    try {
+        assert.throws(() => withImmediate(db, () => run(db, "INSERT INTO Tags (Name) VALUES ('blue')")), /full/);
+    } finally {
+        stop();
+    }
+    assert.deepEqual(seen.slice(0, 3), ['BEGIN IMMEDIATE', "INSERT INTO Tags (Name) VALUES ('blue')", 'COMMIT']);
+    assert.equal(scalar(db, 'SELECT count(*) FROM Tags'), 0);
 });
 
 test('THREAD_OPEN: a thread holds the write lock of the same database, on a connection with the rules of openDb', async (t) => {

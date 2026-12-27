@@ -43,9 +43,7 @@ function seed(file: At, record: { answer: { body: { items: Item[]; byCategory: u
             category = categories.get(item.category)!;
         }
         // The record's ids, so equal values keep their order
-        sql(file, "DELETE FROM sqlite_sequence WHERE name = 'InventoryItems'");
-        sql(file, "INSERT INTO sqlite_sequence (name, seq) VALUES ('InventoryItems', ?)", item.id - 1);
-        assert.equal(addItem(file, item.name, { quantity: item.quantity, type, category }), item.id);
+        addItem(file, item.name, { id: item.id, quantity: item.quantity, type, category });
         const date = item.purchaseDate === null ? null : monthStart(fixture!.months!);
         sql(file, "INSERT INTO ItemCosts (InventoryItemId, UnitCost, PurchaseDate, UsefulLifeMonths, UpdatedAt) VALUES (?, ?, ?, ?, '2026-01-01 00:00:00')",
             item.id, unitCosts.get(item.id)!, date, item.usefulLifeMonths);

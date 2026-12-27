@@ -1,12 +1,12 @@
 // The handlers of the Settings page (#65 step 11, modules/settings/{index,handlers,answer}.ts): the list against the route table, who
 // may use which and what the others get, how ?handler= is read, the form, the answers against the recorded addresses, the
 // fields of a form, the connection of a handler, the 503 when no lock or no turn comes in time, and the 500 after a save.
+// Runs on both databases: what keeps a reader out is another lock in each
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { SERVER } from '../src/audit/who.ts';
 import { get, type Db } from '../src/db/db.ts';
-import { asSqlite } from '../src/db/sqlite.ts';
 import { setValue, setting as stored } from '../src/lib/settings.ts';
 import { done, failed, flag, jsonAnswer, number, SETTINGS_PATH, signInAgain, textOrNull } from '../src/modules/settings/answer.ts';
 import { MAX_BACKUP_BYTES } from '../src/modules/settings/database.ts';
@@ -15,7 +15,7 @@ import type { Handler, Request, Run } from '../src/modules/settings/types.ts';
 import { ROUTES } from '../src/routes/table.ts';
 import { HashTurns } from '../src/signin/hash-turns.ts';
 import type { Form } from '../src/signin/logout.ts';
-import { execute, openDb } from './any-db.ts';
+import { execute, openDb, POSTGRES } from './any-db.ts';
 import { recorded } from './contract-records.ts';
 import { timed } from './helpers.ts';
 import { texts } from './pages-helpers.ts';
@@ -155,12 +155,13 @@ test('the connection of a handler only reads, and is closed after its answer, al
         seenDbs.push(r.db);
         assert.equal(r.db, seenDbs.at(-1), 'one connection');
         if (r.form('fail').length > 0) throw new Error('a mistake');
-        assert.throws(() => r.db.prepare('DELETE FROM Users').run(), /readonly/);
+        assert.throws(() => r.db.prepare('DELETE FROM Users').run(), POSTGRES ? /in a read-only transaction/ : /readonly/);
         return done('users', 'read');
     }));
     assert.equal((await ask('?handler=Try', { form: {} })).status, 302);
     assert.equal((await ask('?handler=Try', { form: { fail: '1' } })).status, 500);
-    assert.deepEqual(seenDbs.map((db) => asSqlite(db).isOpen), [false, false]);
+    assert.equal(seenDbs.length, 2);
+    for (const db of seenDbs) assert.throws(() => get(db, 'SELECT 1 AS n'), /database is not open/);
     assert.equal(rows(file, 'SELECT Id FROM Users').length, 3);
 });
 
@@ -236,10 +237,11 @@ test('a database that cannot be read when the module of a handler is checked: th
     const before = rows(file, 'SELECT * FROM AppSettings ORDER BY Key');
     const names = Object.entries(POST_HANDLERS).filter(([, handler]) => handler.module !== undefined).map(([name]) => name);
     assert.equal(names.length, 3);
-    // In WAL a writer does not stop a reader, a lock of the whole file does
+    // A writer does not stop a reader, a lock of the whole file or of the table does
     const lock = openDb(file);
     try {
-        execute(lock, 'PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE');
+        if (lock.postgres === undefined) execute(lock, 'PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE');
+        else lock.postgres.own('BEGIN; LOCK TABLE "AppSettings" IN ACCESS EXCLUSIVE MODE').run();
         for (const name of [names[0]!, 'SaveModule']) {
             const res = await ask(`?handler=${name}`, { form: { key: 'cost', currency: 'X' } });
             assert.deepEqual([res.status, res.headers.get('content-type'), await res.text()], [503, 'text/plain; charset=utf-8', BUSY], name);

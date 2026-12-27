@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { loadApiDocs, serveApiDocs } from '../src/front/api-docs.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { MODULES, type ModuleMap } from '../src/modules/registry.ts';
 import { TABS as REPORT_TABS } from '../src/modules/reports/tabs.ts';
 import { GET_HANDLERS } from '../src/modules/settings/handlers.ts';
@@ -24,6 +23,7 @@ import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { USER_HEADER } from '../src/visitor.ts';
+import { accessTo, POSTGRES } from './any-db.ts';
 import { ask as askStep } from './front-files.ts';
 import { addressesIn, API_KEY, deadEnd, HANDLER_MODULES, matrixDb, NOW, pathOf, secretsOf } from './module-matrix-helpers.ts';
 import { open } from './signin-helpers.ts';
@@ -88,6 +88,8 @@ function usualStatus({ entry, target, handler }: Asked, role: Role): number {
     if (entry.pattern === '/api/scan/move/{requestId}' && role === 'Viewer') return 403; // checked by the route itself
     // A handler of the Settings page the role may not use leads to the sign-in page
     if (entry.pattern === '/Settings' && handler !== undefined && !GET_HANDLERS[handler]!.roles.includes(role!)) return 302;
+    // With PostgreSQL there is no backup to get here, and it leads to the page that says so
+    if (POSTGRES && handler === 'DownloadBackup') return 302;
     // The file of the audit history is for an admin alone
     if (handler === 'ExportAuditCsv' && role !== 'Admin') return 403;
     return ON[target] ?? 200;
@@ -99,7 +101,7 @@ async function matrix(t: { after(fn: () => void): void }) {
     const { file } = matrixDb(t);
     const lines: string[] = [];
     const log = (level: string, msg: string, fields = {}): void => void lines.push(JSON.stringify({ level, msg, ...fields }));
-    const access = dbAccess(file);
+    const access = accessTo(file);
     const sessions = createSessionStore(file, { now: () => NOW });
     const notify = { place: file, second: 1_000, outbound: 'loopback', now: () => NOW, log } as const;
     const app = createApp(KEY, texts, log, { assets, db: access, zones: ZONES, now: () => NOW, sessions, notify });

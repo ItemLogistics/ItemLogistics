@@ -8,10 +8,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import type { DashboardSummary, DueRow, LostRow, LowStockRow, OutRow, Some } from '../src/modules/dashboard/summary.ts';
 import { dashboardPage } from '../src/modules/dashboard/view/page.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
+import { accessTo } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { allOn, assets, context, shell, texts, type ContextOptions } from './pages-helpers.ts';
 import { rows, sql } from './notify-helpers.ts';
@@ -194,7 +194,7 @@ test('GET /: the page in the frame with the token\'s headers, as recorded', asyn
         CreatedByUserId, ItemType) VALUES ('Fuel', 1, 0, 2, 0, 0, '2026-01-01', '2026-01-01', 1, 0)`);
     const id = Number(rows(file, 'SELECT max(Id) AS Id FROM InventoryItems')[0]!['Id']);
     sql(file, `INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (?, 'alex', 1, '2026-12-11 12:00:00', 0)`, id);
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(file), now: () => NOW });
     const res = await app.request(request({ roles: 'Admin' }));
     assert.equal(res.status, 200);
     const recorded = headers['dashboard|admin|en']!;
@@ -210,7 +210,7 @@ test('GET /: the page in the frame with the token\'s headers, as recorded', asyn
 test('GET /: 403 without roles, 503 without the database, 500 without a shell context, the error page after that', async (t) => {
     const lines: string[] = [];
     const file = signinDb(t);
-    const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: dbAccess(file), now: () => NOW });
+    const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: accessTo(file), now: () => NOW });
     assert.equal((await app.request(request({ roles: null }))).status, 403);
     assert.equal((await createApp(KEY, texts, () => {}, { assets }).request(request())).status, 503);
     assert.deepEqual([(await app.request(request({ shell: null }))).status, lines.length], [500, 1]);
@@ -234,7 +234,7 @@ test('GET /: PROFESSIONAL_SERVICES_HOSTED from the environment hides the first a
     for (const [userId, name, minute] of [[1, 'first-admin-row', 1], [2, 'other-user-row', 2]] as const)
         sql(file, 'INSERT INTO ActivityLogs (UserId, Username, Action, Details, Timestamp) VALUES (?, ?, ?, ?, ?)',
             userId, name, 'Login', null, `2026-12-21 11:0${minute}:00`);
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(file), now: () => NOW });
     const shown = async () => {
         const page = await (await app.request(request())).text();
         return ['first-admin-row', 'other-user-row'].filter((name) => page.includes(`<b>${name}</b>:`));

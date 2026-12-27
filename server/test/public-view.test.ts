@@ -8,11 +8,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { groupByCategory, publicPage, stamp, type PublicItem } from '../src/modules/public-view/view.ts';
 import { CONSUMABLE, KIT, REUSABLE, type ItemType } from '../src/stock/items.ts';
-import type { At } from './any-db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { assets, context, fingerprintLib, shell, texts } from './pages-helpers.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
@@ -147,7 +146,7 @@ test('GET /Public: switched on only by "true", the public items by name, with th
     addItem(file, 'Loose', { quantity: -2 });
     addItem(file, 'Hidden', { isPublic: false, category: 2 });
     addItem(file, 'Bag', { quantity: 1, minimum: 4, category: 2 });
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(file), now: () => NOW });
     const page = async (values: Parameters<typeof request>[0] = {}) => {
         const res = await app.request(request(values));
         assert.equal(res.status, 200);
@@ -195,7 +194,7 @@ test('GET /Public: a part in a machine (#11) counts as checked out, as if a pers
     setting(file, 'public.view.enabled', 'true');
     const ram = addItem(file, 'RAM', { type: REUSABLE, quantity: 5 }), laptop = addUnit(file, addItem(file, 'Laptop', { type: REUSABLE, isPublic: false }), 'L1');
     sql(file, "INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (?, 'Laptop (S/N L1)', 2, '2026-01-02', 0)", ram);
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(file), now: () => NOW });
     const page = async () => (await app.request(request())).text(), lent = await page();
     assert.match(lent, /<div>3 available<\/div>/);
     sql(file, 'UPDATE CheckoutRecords SET InstalledInUnitId = ?', laptop);
@@ -216,7 +215,7 @@ test('GET /Public: a kit shows how many can be put together from its parts, whic
     part(stage, addItem(file, 'Inner Kit', { type: KIT, quantity: 0, isPublic: false }), 1);
     part(stage + 1, fuse, 1);
     addItem(file, 'Empty Kit', { type: KIT, quantity: 4 });
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(file), now: () => NOW });
     const shown = async () => [...(await (await app.request(request())).text())
         .matchAll(/<div class="item-name" title="([^"]*)">[^]*?<div class="qty (qty-[a-z]+)"><i [^>]*><\/i><div>([^<]*)/g)].map((m) => m.slice(1).join(' '));
     assert.deepEqual(await shown(), ['Empty Kit qty-zero 0 available', 'Light Kit qty-low 3 available', 'Stage Kit qty-ok 7 available']);
@@ -228,7 +227,7 @@ test('GET /Public: a serial number is not shown, and an item with single pieces 
     const file = signinDb(t);
     setting(file, 'public.view.enabled', 'true');
     const drill = addItem(file, 'Drill', { type: REUSABLE, quantity: 3 });
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(file), now: () => NOW });
     const page = async () => (await app.request(request())).text();
     const before = await page();
     addUnit(file, drill, 'FXCBLTOXZ');
@@ -242,7 +241,7 @@ test('GET /Public: a location inside another one (#23) is named alone', async (t
     setting(file, 'public.view.enabled', 'true');
     sql(file, "UPDATE InventoryItems SET Location = 'Box 7' WHERE Id = ?", addItem(file, 'Drill'));
     sql(file, "INSERT INTO Locations (Id, Name) VALUES (1, 'Shelf A'), (2, 'Box 7')");
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(file), now: () => NOW });
     const page = async () => (await app.request(request())).text();
     const before = await page();
     sql(file, 'UPDATE Locations SET ParentId = 1 WHERE Id = 2');
@@ -253,10 +252,10 @@ test('GET /Public: a location inside another one (#23) is named alone', async (t
 test('GET /Public: every public item is read, also past the first page of 1,000, and put by name', async (t) => {
     const file = signinDb(t);
     setting(file, 'public.view.enabled', 'true');
-    sql(file, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2500)
+    sql(file, `WITH RECURSIVE "n" ("i") AS (SELECT 1 UNION ALL SELECT "i" + 1 FROM "n" WHERE "i" < 2500)
         INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt,
-        CreatedByUserId, ItemType) SELECT printf('item %04d', 2501 - i), 1, 0, 0, i % 500 <> 0, 0, '2026-01-01', '2026-01-01', 1, 0 FROM n`);
-    const res = await createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW }).request(request());
+        CreatedByUserId, ItemType) SELECT 'item ' || substr(CAST(12501 - "i" AS TEXT), 2), 1, 0, 0, CASE WHEN "i" % 500 = 0 THEN 0 ELSE 1 END, 0, '2026-01-01', '2026-01-01', 1, 0 FROM "n"`);
+    const res = await createApp(KEY, texts, () => {}, { assets, db: accessTo(file), now: () => NOW }).request(request());
     const shown = [...(await res.text()).matchAll(/<div class="item-name" title="([^"]*)">/g)].map((m) => m[1]!);
     assert.equal(shown.length, 2495);
     assert.deepEqual([shown[0], shown[2494]], ['item 0002', 'item 2500']);
@@ -269,7 +268,7 @@ test('GET /Public: 503 without the database, 500 without a shell context, the er
     const file = signinDb(t);
     setting(file, 'public.view.enabled', 'true');
     addItem(file, 'Broken', { type: 9 });
-    const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: dbAccess(file) });
+    const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: accessTo(file) });
     assert.deepEqual([(await app.request(request({ shell: null }))).status, lines.length], [500, 1]);
     const res = await app.request(request({ lang: 'de' }));
     assert.deepEqual([res.status, res.headers.get('content-type')], [500, 'text/html; charset=utf-8']);

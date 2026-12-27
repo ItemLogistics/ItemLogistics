@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { DbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import type { At } from './any-db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
@@ -25,7 +25,7 @@ interface Ask { readonly lang?: string; readonly roles?: string | null; readonly
 
 function serve(file: At | null, wrap: (db: DbAccess) => DbAccess = (db) => db) {
     const lines: string[] = [];
-    const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: file === null ? null : wrap(dbAccess(file)), now: () => NOW });
+    const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: file === null ? null : wrap(accessTo(file)), now: () => NOW });
     const send = async (path: string, { lang = 'en', roles = 'Admin', method = 'GET', body, headers = {} }: Ask = {}): Promise<Response> => {
         const h: Record<string, string> = {
             [KEY_HEADER]: KEY, [CULTURE_HEADER]: lang, [USER_HEADER]: USER, ...sentAgo(), ...headers,

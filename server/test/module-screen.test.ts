@@ -7,7 +7,7 @@ import { urlEncode } from '../src/lib/url-encode.ts';
 import { hasScreen, type FormSetting } from '../src/modules/manifest.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { PANELS } from '../src/modules/settings/panels.ts';
-import type { At } from './any-db.ts';
+import { type At, failing } from './any-db.ts';
 import { recorded } from './contract-records.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
@@ -107,10 +107,10 @@ test('a write that fails takes the whole form back: all rows are saved in one tr
     const { file, send, save } = savesIn(t);
     const before = everything(file), form = { key: 'kits', reconcileEnabled: 'true', mode: 'remain' };
     // The second row of the form cannot be written
-    sql(file, "CREATE TRIGGER fault BEFORE INSERT ON AppSettings WHEN NEW.Key = 'module.kits.reconcile.mode' BEGIN SELECT RAISE(ABORT, 'fault'); END");
+    const free = failing(file, 'BEFORE INSERT', 'AppSettings', 'fault', `NEW."Key" = 'module.kits.reconcile.mode'`);
     assert.equal((await send(form)).status, 500);
     assert.deepEqual(everything(file), before);
-    sql(file, 'DROP TRIGGER fault');
+    free();
     assert.equal(await save(form), to({ success: 'Settings saved.', section: 'kits' }));
     assert.deepEqual([stored(file, 'module.kits.reconcile'), stored(file, 'module.kits.reconcile.mode')], ['true', 'remain']);
 });

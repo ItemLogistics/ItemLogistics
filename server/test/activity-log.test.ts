@@ -1,10 +1,12 @@
 // activity/log.ts (#65 step 9): the activity log read in pages on the index of its Timestamp, the newest first, over
 // entries of the same time and past a page's end, and the entries a provider-hosted site leaves out.
+// Runs on both databases: the plan of the query is asked of SQLite
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { activityLog, PAGE, pageSql, SPAN, spanSql, type LogEntry, type LogRead } from '../src/activity/log.ts';
 import { all } from '../src/db/db.ts';
 import { dayRange } from '../src/lib/zone.ts';
+import { onlySqlite } from './any-db.ts';
 import { at, reportDb, type Seed } from './report-helpers.ts';
 
 const START = Date.UTC(2026, 2, 2, 9);
@@ -26,7 +28,7 @@ test('every page after the first starts at the last row read', () => {
         `${columns} WHERE "Timestamp" >= :endTime AND ("Timestamp" > :endTime OR "Id" >= :endId) AND ${after} AND ${hidden} ${order}`);
 });
 
-test('every page walks the index and sorts nothing', async (t) => {
+test('every page walks the index and sorts nothing', onlySqlite('it reads the plan SQLite makes'), async (t) => {
     const seed = reportDb(t);
     const values = { from: '2026-01-01', to: '2026-12-31', lastTime: '2026-06-01', lastId: 5n, endTime: '2026-03-01', endId: 3n, count: 10n, hidden: 1n };
     const plan = async (sql: string): Promise<string> => {

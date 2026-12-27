@@ -7,7 +7,7 @@ import { TARGETS } from '../src/db/notify-queue.ts';
 import {
     CLEANUP_BATCH, CLEANUP_BATCHES, DROP_BATCH, EXPIRE_BATCH, FAN_OUT_BATCH, MAX_PAYLOAD_CHARS, OPEN_CAP, RESULTS_KEPT,
 } from '../src/notify/rules.ts';
-import type { At } from './any-db.ts';
+import { type At, onlySqlite } from './any-db.ts';
 import { freePort } from './helpers.ts';
 import {
     addEndpoint, deliveries, fact, harness, type Harness, MINUTE, notify, notifyDb, NOW, ntfyOn, receiver, rows, setting, sql,
@@ -100,9 +100,9 @@ test('at send time: an endpoint deleted or disabled, a module off, a topic clear
 test('a backlog of 10,000 rows of a deleted endpoint is dropped in a few ticks, bounded per tick; a row not yet due stays', async (t) => {
     const file = notifyDb(t);
     setting(file, 'module.webhooks.enabled', 'true');
-    sql(file, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10000)
+    sql(file, `WITH RECURSIVE "n" ("i") AS (SELECT 1 UNION ALL SELECT "i" + 1 FROM "n" WHERE "i" < 10000)
         INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Body, State, NextAt, NotAfter, CreatedAt)
-        SELECT i, 'k' || i, 'webhook', '7', '{"event":"x"}', 'pending', ${NOW}, ${NOW + 24 * HOUR}, ${NOW} FROM n`);
+        SELECT "i", 'k' || "i", 'webhook', '7', '{"event":"x"}', 'pending', ${NOW}, ${NOW + 24 * HOUR}, ${NOW} FROM "n"`);
     delivery(file, { NotificationId: 20_000, Target: '7', Key: 'later'.padEnd(32, 'x'), NextAt: NOW + HOUR });
     const h = harness(t, file);
     const open = (): number => Number(rows(file, "SELECT count(*) AS n FROM NotificationDeliveries WHERE State = 'pending'")[0]!['n']);
@@ -140,8 +140,8 @@ test('limits: 200 notifications per fan-out, a payload above 256 KiB is a bad ro
     assert.deepEqual([FAN_OUT_BATCH, RESULTS_KEPT, OPEN_CAP, MAX_PAYLOAD_CHARS, EXPIRE_BATCH, CLEANUP_BATCH, CLEANUP_BATCHES],
         [200, 500, 10_000, 256 * 1024, 500, 500, 20]);
     const file = notifyDb(t);
-    sql(file, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 201)
-        INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) SELECT 'event', 'item.checkout', '{}', ${NOW} FROM n`);
+    sql(file, `WITH RECURSIVE "n" ("i") AS (SELECT 1 UNION ALL SELECT "i" + 1 FROM "n" WHERE "i" < 201)
+        INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) SELECT 'event', 'item.checkout', '{}', ${NOW} FROM "n"`);
     const h = harness(t, file);
     h.sender.tick();
     assert.equal(fact(file, MARK), '200');
@@ -159,9 +159,9 @@ test('limits: 200 notifications per fan-out, a payload above 256 KiB is a bad ro
     assert.deepEqual(h.lines.filter((l) => l.msg === 'notify-bad-row').map((l) => l['id']), [big]);
 
     // A target with 10,000 open deliveries (its target down, so they wait): the next one is written as dropped
-    sql(file, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${OPEN_CAP})
+    sql(file, `WITH RECURSIVE "n" ("i") AS (SELECT 1 UNION ALL SELECT "i" + 1 FROM "n" WHERE "i" < ${OPEN_CAP})
         INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, State, Attempts, NextAt, NotAfter, CreatedAt)
-        SELECT 100000 + i, 'cap' || i, 'webhook', '${id}', 'pending', 0, ${NOW}, ${NOW + HOUR}, ${NOW} FROM n`);
+        SELECT 100000 + "i", 'cap' || "i", 'webhook', '${id}', 'pending', 0, ${NOW}, ${NOW + HOUR}, ${NOW} FROM "n"`);
     sql(file, 'INSERT INTO NodeState (Key, Value) VALUES (?, ?)', TARGETS,
         JSON.stringify({ [`webhook:${id}`]: { state: 'down', reason: 'refused', since: NOW, retryAt: NOW + HOUR, step: 3, fingerprint: null } }));
     const last = event(file);
@@ -169,7 +169,7 @@ test('limits: 200 notifications per fan-out, a payload above 256 KiB is a bad ro
     assert.deepEqual(rows(file, 'SELECT State, LastResult FROM NotificationDeliveries WHERE NotificationId = ?', last), [{ State: 'dropped', LastResult: 'overflow' }]);
 });
 
-test('a row Node cannot read (a CreatedAt with a fraction or as text) gets no delivery, the mark moves past it, retention takes it', async (t) => {
+test('a row Node cannot read (a CreatedAt with a fraction or as text) gets no delivery, the mark moves past it, retention takes it', onlySqlite('a column of PostgreSQL for numbers takes nothing else'), async (t) => {
     const file = notifyDb(t);
     const r = await receiver(t);
     addEndpoint(file, `${r.base}/hook`);
@@ -215,9 +215,9 @@ test('rows past their maximum age at the head of a target are dropped one after 
 
 test('retention: a run deletes at most 20 batches of 500 and says whether more is left; the totals are logged once', (t) => {
     const file = notifyDb(t);
-    sql(file, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10600)
+    sql(file, `WITH RECURSIVE "n" ("i") AS (SELECT 1 UNION ALL SELECT "i" + 1 FROM "n" WHERE "i" < 10600)
         INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, State, NextAt, NotAfter, CreatedAt, DoneAt)
-        SELECT i, 'k' || i, 'webhook', '1', 'sent', 0, 0, 0, ${NOW - 8 * 24 * HOUR} FROM n`);
+        SELECT "i", 'k' || "i", 'webhook', '1', 'sent', 0, 0, 0, ${NOW - 8 * 24 * HOUR} FROM "n"`);
     const h = harness(t, file);
     assert.equal(h.sender.cleanUp(), CLEANUP_BATCHES * CLEANUP_BATCH);
     assert.deepEqual(h.lines.filter((l) => l.msg === 'notifications cleaned up'), [], 'not yet: more is left');

@@ -122,8 +122,8 @@ test('the export contains the same lines, with the serial number of a piece (#10
     const lines = async (): Promise<string[]> => (await jobsCsv(await seed.report({ show: 'Lost' }), 'en')).join('').trim().split('\n').slice(1);
     const line = 'J-1,Drill,Reusable,1,Kim,2026-03-02 09:00,2026-03-02 11:00,120,Lost,Acme,';
     assert.deepEqual(await lines(), [`${line},`]);
-    seed.run("INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) SELECT 7, InventoryItemId, 'FXC', 'FXC', CheckedOutAt FROM CheckoutRecords WHERE IsLost");
-    seed.run('UPDATE CheckoutRecords SET UnitId = 7 WHERE IsLost');
+    seed.run("INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) SELECT 7, InventoryItemId, 'FXC', 'FXC', CheckedOutAt FROM CheckoutRecords WHERE IsLost = 1");
+    seed.run('UPDATE CheckoutRecords SET UnitId = 7 WHERE IsLost = 1');
     assert.deepEqual(await lines(), [`${line}FXC,`]);
 });
 

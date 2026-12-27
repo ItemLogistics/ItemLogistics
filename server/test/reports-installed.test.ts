@@ -3,9 +3,8 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
-import { onPrepare } from './any-db.ts';
+import { accessTo, onPrepare } from './any-db.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { reportDb, reusable, type Seed } from './report-helpers.ts';
 
@@ -21,7 +20,7 @@ function seeded(t: TestContext) {
     seed.add('Clients', { Id: ANNA, FirstName: 'Anna' });
     seed.add('ClientMachines', { Id: 1, ClientId: ANNA, Name: 'PC', Number: 'P1', NumberKey: 'P1' });
     seed.add('CheckoutRecords', { InventoryItemId: RAM, CheckedOutBy: 'Bob', Quantity: 3, CheckedOutAt: LONG });
-    const app = createApp(KEY, texts, () => undefined, { assets, db: dbAccess(seed.file), now: () => NOW });
+    const app = createApp(KEY, texts, () => undefined, { assets, db: accessTo(seed.file), now: () => NOW });
     const get = async (query: string, lang = 'en'): Promise<string> => {
         const frame = encodeShell(shell({ user: {}, path: '/Reports', returnUrl: '%2FReports' }));
         const res = await app.request(new Request(`http://node/Reports${query}`, { headers: { [KEY_HEADER]: KEY, [CULTURE_HEADER]: lang, [ROLES_HEADER]: 'Viewer', [SHELL_HEADER]: frame } }));

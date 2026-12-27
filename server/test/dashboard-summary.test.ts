@@ -7,11 +7,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isHosted } from '../src/activity/recent.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { moment } from '../src/lib/ef-date.ts';
 import { dashboardSummary, displayName, LIMIT, type OutRow, type SummaryOptions } from '../src/modules/dashboard/summary.ts';
 import { Availability, codePointOrder, CONSUMABLE, int32, KIT, REUSABLE, type StockItem } from '../src/stock/items.ts';
-import { execute, openDb, type At } from './any-db.ts';
+import { accessTo, execute, openDb, type At } from './any-db.ts';
 import { machines, SINCE } from './machine-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 import { rows, sql } from './notify-helpers.ts';
@@ -47,7 +46,7 @@ function checkout(file: At, item: number, at: string, v: { quantity?: number; in
 
 const NONE = { count: 0, rows: [] };
 const efText = (ms: number) => new Date(ms).toISOString().replace('T', ' ').replace('Z', '');
-const summary = (file: At, hosted = false, more: Partial<SummaryOptions> = {}) => dashboardSummary(dbAccess(file), { now: NOW, zone: 'Europe/Berlin', hosted, maintenance: true, unknown: 'Unbekannt', ...more });
+const summary = (file: At, hosted = false, more: Partial<SummaryOptions> = {}) => dashboardSummary(accessTo(file), { now: NOW, zone: 'Europe/Berlin', hosted, maintenance: true, unknown: 'Unbekannt', ...more });
 
 const stock = (id: number, type: number, quantity: number, more: Partial<StockItem> = {}): StockItem => ({
     id, name: `i${id}`, type: type as StockItem['type'], quantity, minimum: 0, location: null, checkedOut: 0, lost: 0, maintenance: 0, ...more,
@@ -186,9 +185,9 @@ test('the activity: the newest 10, on a provider-hosted site the newest 10 that 
 
 test('every item is read, also past the first page of 1,000', async (t) => {
     const file = signinDb(t);
-    sql(file, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2500)
+    sql(file, `WITH RECURSIVE "n" ("i") AS (SELECT 1 UNION ALL SELECT "i" + 1 FROM "n" WHERE "i" < 2500)
         INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt,
-        CreatedByUserId, ItemType) SELECT 'item ' || i, 1, 0, CASE WHEN i % 1000 = 0 THEN 1 ELSE 0 END, 0, 0, '2026-01-01', '2026-01-01', 1, 0 FROM n`);
+        CreatedByUserId, ItemType) SELECT 'item ' || "i", 1, 0, CASE WHEN "i" % 1000 = 0 THEN 1 ELSE 0 END, 0, 0, '2026-01-01', '2026-01-01', 1, 0 FROM "n"`);
     const s = await summary(file);
     assert.deepEqual([s.totalItems, s.totalQuantity, s.lowStock.rows.map((r) => r.itemName)], [2500, 2500, ['item 1000', 'item 2000']]);
 });

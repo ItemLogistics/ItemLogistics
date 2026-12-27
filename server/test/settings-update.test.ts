@@ -6,13 +6,13 @@ import { test, type TestContext } from 'node:test';
 import vm from 'node:vm';
 import type { HostState } from '../src/hosting/host-state.ts';
 import type { UpdaterState } from '../src/hosting/updater.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { dashboardPage } from '../src/modules/dashboard/view/page.ts';
 import type { DashboardSummary } from '../src/modules/dashboard/summary.ts';
 import type { LastRun, Uploads } from '../src/modules/updates/state.ts';
 import { updateNotice } from '../src/modules/updates/notice.ts';
 import { CODES, RESULTS, type Answer } from '../src/update/web-files.ts';
+import { accessTo, onlySqlite } from './any-db.ts';
 import { assets, context, texts, webText } from './pages-helpers.ts';
 import { settingsApp, type Ask } from './settings-helpers.ts';
 import { ALEX, NOW, signinDb } from './signin-helpers.ts';
@@ -65,7 +65,7 @@ test('App Info: every step is there and hidden until the script shows the one th
 });
 
 // With PostgreSQL: postgres-settings.test.ts
-test('App Info: before the update the page says that a backup is taken and comes back', async (t) => {
+test('App Info: before the update the page says that a backup is taken and comes back', onlySqlite('the backup has no database of PostgreSQL in it'), async (t) => {
     const page = await (await settingsApp(t, { host: hostOf('ready') }).ask('?tab=info', { shell: { https: true } })).text();
     assert.match(page, /A backup is taken first\. If the new version does not start, the old one comes back by itself\.</);
     assert.ok(!page.includes('PostgreSQL'));
@@ -179,7 +179,7 @@ const SUMMARY = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCo
     maintenance: EMPTY, lowStock: EMPTY, otherOut: EMPTY, lost: EMPTY, items: { free: 0, out: 0, lost: 0 }, activity: [] } as DashboardSummary;
 
 test('the overview says how the last update from the browser ended: for admins, seven days long', async (t) => {
-    const DAY = 86_400_000, db = dbAccess(signinDb(t)), finished = (ago: number): string => new Date(NOW - ago).toISOString();
+    const DAY = 86_400_000, db = accessTo(signinDb(t)), finished = (ago: number): string => new Date(NOW - ago).toISOString();
     const notice = (last: Partial<Answer> | null | 'unreadable', o: { roles?: string[]; userId?: number; run?: LastRun } = {}) => updateNotice({
         host: { ...hostOf('ready'), uploads: { last: async () => (last === null || last === 'unreadable' ? last : { ...LAST, format: 1, stopped: false, finished: finished(DAY), ...last }),
             lastRun: async () => o.run ?? null } as unknown as Uploads },

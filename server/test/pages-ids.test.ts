@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { TABS as REPORT_TABS } from '../src/modules/reports/tabs.ts';
 import { TABS as SETTINGS_TABS } from '../src/modules/settings/tabs.ts';
@@ -13,6 +12,7 @@ import { notFoundPath } from '../src/pages/not-found.ts';
 import { ROUTES } from '../src/routes/table.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { USER_HEADER } from '../src/visitor.ts';
+import { accessTo } from './any-db.ts';
 import { matrixDb, NOW, pathOf } from './module-matrix-helpers.ts';
 import { setting, sql } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -40,7 +40,7 @@ test('no page holds an id twice', async (t) => {
     const { file } = matrixDb(t);
     const sessions = createSessionStore(file, { now: () => NOW });
     const token = sessions.start({ userId: 1, username: 'alex', persistent: false, replaces: [] });
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), zones: ZONES, now: () => NOW, sessions,
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(file), zones: ZONES, now: () => NOW, sessions,
         notify: { place: file, second: 1_000, outbound: 'loopback', now: () => NOW, log: () => {} } });
     const twice = new Map<string, string>(), pages = new Set<string>();
     const look = async (pattern: string, target: string, role: string | null, state: string): Promise<void> => {

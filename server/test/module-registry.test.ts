@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hasScreen } from '../src/modules/manifest.ts';
 import { enabledMap, isOn, MODULES } from '../src/modules/registry.ts';
-import { openDb } from './any-db.ts';
+import { openDb, testPlace } from './any-db.ts';
 
 test('sixteen modules, each key once in lower case, with a name, a description and an icon; five are on by default', () => {
     assert.deepEqual(MODULES.map((m) => m.key),
@@ -16,10 +16,10 @@ test('sixteen modules, each key once in lower case, with a name, a description a
     assert.deepEqual(MODULES.filter((m) => !hasScreen(m)).map((m) => m.key), ['jobs', 'reports', 'labels']);
 });
 
-test('enabledMap and isOn read module.<key>.enabled: only "true" and "false" count', () => {
-    const db = openDb(':memory:');
-    db.prepare('CREATE TABLE "AppSettings" ("Key" TEXT NOT NULL PRIMARY KEY, "Value" TEXT NULL)').run();
-    const set = db.prepare('INSERT OR REPLACE INTO "AppSettings" ("Key", "Value") VALUES (?, ?)');
+test('enabledMap and isOn read module.<key>.enabled: only "true" and "false" count', (t) => {
+    const db = openDb(testPlace(t));
+    t.after(() => db.close());
+    const set = db.prepare("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value");
     const all = enabledMap(db);
     assert.deepEqual(Object.keys(all), MODULES.map((m) => m.key));
     assert.deepEqual(Object.entries(all).filter(([, on]) => on).map(([k]) => k), ['lookup', 'reports', 'labels', 'search', 'audit']);

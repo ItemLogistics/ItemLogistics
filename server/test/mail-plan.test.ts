@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createMailPlan, PLAN_CHARS } from '../src/notify/mail-plan.ts';
-import { execute, openDb } from './any-db.ts';
+import { execute, openDb, POSTGRES } from './any-db.ts';
 import { timed } from './helpers.ts';
 import { failing, mailReady, person, planHarness, SENT, statements } from './mail-helpers.ts';
 import { deliveries, fact, MINUTE, notify, NOW, ntfyOn, receiver, setting, sql } from './notify-helpers.ts';
@@ -205,7 +205,8 @@ test('an idle tick opens no write transaction, with mail on, off or an event tha
 test('a bad row is logged once with its id and never stops the plan; an old one gives no line', async (t) => {
     const h = await planHarness(t);
     h.notice('lost', 'no json');
-    sql(h.file, "INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES ('notice', 'lost', '{}', 'yesterday')");
+    // Only a column of SQLite takes a text for a time
+    sql(h.file, `INSERT INTO Notifications (Kind, Name, Payload, CreatedAt) VALUES ('notice', 'lost', '{}', ${POSTGRES ? NOW : "'yesterday'"})`);
     notify(h.file, 'notice', 'lost', { ...LOST, item: 'Old' }, NOW - 25 * 60 * MINUTE);
     h.notice('lost', { ...LOST, item: 'x'.repeat(300_000) });
     h.notice('checkout', {}); // off, and bad

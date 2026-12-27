@@ -6,12 +6,12 @@ import { createApp, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { ConnectError, Lost, NotKnown, PostgresError } from '../src/db/postgres/errors.ts';
 import { fanOut } from '../src/db/notify-queue.ts';
 import { withImmediate } from '../src/db/db.ts';
-import { dbAccess, notNow, type DbAccess } from '../src/lib/db-access.ts';
+import { notNow, type DbAccess } from '../src/lib/db-access.ts';
 import { setValue } from '../src/lib/settings.ts';
 import type { Handler, Request } from '../src/modules/settings/types.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { markPage } from '../src/pages/error-page.ts';
-import { openDb } from './any-db.ts';
+import { accessTo, openDb } from './any-db.ts';
 import { notify } from './notify-helpers.ts';
 import { assets, context, shell, texts } from './pages-helpers.ts';
 import { addConsumable, addKey, stepApp, stepDb } from './public-api-helpers.ts';
@@ -46,7 +46,7 @@ test('a page gets the error page and any other route the sentence, in the langua
 
 test('a page of a signed-in visitor, whose frame needs the database too: the error page without that frame, with the request id', async (t) => {
     const key = 'away-test-'.padEnd(43, 'k'), lines: unknown[] = [], file = stepDb(t, 'reports');
-    const db: DbAccess = { ...dbAccess(file), read: () => { throw none; }, readPaged: async () => { throw none; } };
+    const db: DbAccess = { ...accessTo(file), read: () => { throw none; }, readPaged: async () => { throw none; } };
     const app = createApp(key, texts, (level, msg, fields = {}) => void lines.push([level, msg, fields['requestId']]), { db, assets });
     app.get('/api/x', () => { throw none; });
     // The page itself, the guard of its module, and one that is no page

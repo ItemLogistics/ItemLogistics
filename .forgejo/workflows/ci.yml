@@ -66,7 +66,7 @@ jobs:
     container:
       image: node:26.15.0-trixie
       # The databases of the tests are in memory (tests/postgres/run.sh)
-      options: --tmpfs /tmp:exec,size=1g
+      options: --tmpfs /tmp:exec,size=2g
 
     steps:
       - uses: actions/checkout@v7

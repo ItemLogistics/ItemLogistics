@@ -4,9 +4,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { accessTo } from './any-db.ts';
 import { computing } from './helpers.ts';
 import { mailReady, person } from './mail-helpers.ts';
 import { notifyDb, NOW, rows, setting, sql } from './notify-helpers.ts';
@@ -30,7 +30,7 @@ function setUp(t: Test) {
     for (const [event, on] of [['lost', 'true'], ['login', 'true'], ['lowstock', 'false']]) setting(file, `email.notify.${event}`, on!);
     setting(file, 'email.summary.mode', 'weekly');
     const sessions = createSessionStore(file, { now: () => NOW });
-    const app = createApp(KEY, texts, () => {}, { assets, sessions, db: dbAccess(file), now: () => NOW });
+    const app = createApp(KEY, texts, () => {}, { assets, sessions, db: accessTo(file), now: () => NOW });
     const cookieOf = (userId: number) => `inv_session=${sessions.start({ userId, username: `user${userId}`, persistent: false, replaces: [] })}`;
     const call = async (method: string, cookie: string | null, o: { role?: string | null; form?: Record<string, string> | string; lang?: string; path?: string } = {}) => {
         const headers: Record<string, string> = {
@@ -44,7 +44,7 @@ function setUp(t: Test) {
         }));
         return { status: res.status, headers: res.headers, location: res.headers.get('location'), page: await res.text() };
     };
-    const off = () => Object.fromEntries(rows(file, "SELECT Key, Value FROM AppSettings WHERE Key LIKE 'email.off.%' ORDER BY Key").map((r) => [String(r['Key']).slice(10), r['Value']]));
+    const off = () => Object.fromEntries(rows(file, "SELECT Key, Value FROM AppSettings WHERE substr(Key, 1, 10) = 'email.off.' ORDER BY Key").map((r) => [String(r['Key']).slice(10), r['Value']]));
     return { file, sessions, call, cookieOf, off };
 }
 /** The switches of a page: name to whether it is on. */

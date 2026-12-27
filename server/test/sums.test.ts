@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { dashboardSummary, sumOf } from '../src/modules/dashboard/summary.ts';
 import { checkoutList } from '../src/modules/reports/data/checkout-list.ts';
 import { jobReport, jobUnits, NO_JOB_FILTER, units } from '../src/modules/reports/data/jobs.ts';
@@ -13,6 +12,7 @@ import { lostReport, writtenOffReport } from '../src/modules/reports/data/lost.t
 import { stockReport } from '../src/modules/reports/data/stock.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { reportItems } from '../src/stock/items.ts';
+import { accessTo } from './any-db.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { at, reportDb, reusable, type Seed } from './report-helpers.ts';
 
@@ -72,12 +72,12 @@ test('the used items in the list of a client', async (t) => {
 });
 
 test('the two totals of the dashboard', async (t) => {
-    const s = await dashboardSummary(dbAccess(seeded(t).file), { now: NOW, zone: 'UTC', hosted: false, maintenance: true, unknown: 'Unknown' });
+    const s = await dashboardSummary(accessTo(seeded(t).file), { now: NOW, zone: 'UTC', hosted: false, maintenance: true, unknown: 'Unknown' });
     assert.deepEqual([s.totalQuantity, s.checkedOutCount], [TWICE, TWICE]);
 });
 
 test('every tab and file with such a total opens and shows it', async (t) => {
-    const app = createApp('sums-test-'.padEnd(43, 'k'), texts, () => {}, { assets, db: dbAccess(seeded(t).file), now: () => NOW });
+    const app = createApp('sums-test-'.padEnd(43, 'k'), texts, () => {}, { assets, db: accessTo(seeded(t).file), now: () => NOW });
     const get = async (path: string): Promise<string> => {
         const res = await app.request(new Request(`http://node${path}`, { headers: {
             [KEY_HEADER]: 'sums-test-'.padEnd(43, 'k'), [CULTURE_HEADER]: 'en', [ROLES_HEADER]: 'Admin', [SHELL_HEADER]: encodeShell(shell({ user: {} })),

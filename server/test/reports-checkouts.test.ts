@@ -147,7 +147,7 @@ test('installed parts: each with its machine and who has that now, by machine an
     seed.run(`UPDATE CheckoutRecords SET CheckedInAt = '${at(NOW)}' WHERE UnitId = 11`);
     assert.deepEqual(await parts(seed, { ...REPORT, show, clientId: ACME }), [every[2]]);
     // A machine that is gone: what the record says
-    seed.run('PRAGMA foreign_keys = OFF; DELETE FROM ClientMachines WHERE Id = 2');
+    seed.run('DELETE FROM ClientMachines WHERE Id = 2');
     assert.ok((await parts(seed, { ...REPORT, show })).includes('1 RAM as stored - Installed'));
     // Two in one machine: by name, whichever went in first
     seed.add('CheckoutRecords', { InventoryItemId: DRILL, CheckedOutBy: 'as stored', CheckedOutAt: at(NOW), InstalledInUnitId: 12 });

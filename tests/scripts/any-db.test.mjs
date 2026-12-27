@@ -1,4 +1,4 @@
-// The tests of the server do not name their database (#50): the lists server/test/sqlite-only.json and not-yet.json fit the tests, and no
+// The tests of the server do not name their database (#50): the list server/test/sqlite-only.json fits the tests, and no
 // test for both databases opens SQLite by itself. What any-db.mjs changes in a test is in server/test/any-db.test.ts, as it needs TypeScript.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -7,22 +7,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { isPostgres, listOf, listText, MAKERS, namesIn, notYet, testFiles, withDatabase, wrongIn, wrongPlaces } from './any-db.mjs';
+import { isPostgres, listOf, MAKERS, namesIn, noReason, testFiles, withDatabase, wrongIn, wrongPlaces } from './any-db.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), PUT_RIGHT = 'node tests/scripts/any-db.mjs puts it right or names what is to do by hand (it needs npm ci in server/)';
 const read = (file) => readFileSync(join(root, 'server/test', file), 'utf8');
 
-test('sqlite-only.json: each file is there, works on a database or reads its files, and has a reason; none is on both lists', () => {
-    const only = listOf(root, 'sqlite-only.json'), files = testFiles(root), later = listOf(root, 'not-yet.json');
+test('sqlite-only.json: each file is there, works on a database or reads its files, and has a reason', () => {
+    const only = listOf(root, 'sqlite-only.json'), files = testFiles(root);
     assert.ok(Object.keys(only).length > 30);
     assert.deepEqual(Object.keys(only).filter((file) => !files.includes(file)), [], 'gone: take it out');
     assert.deepEqual(Object.keys(only).filter((file) => namesIn(read(file)).length === 0 && !withDatabase(root).includes(file)), [], 'nothing of SQLite in it: take it out');
     assert.deepEqual(Object.entries(only).filter(([, reason]) => typeof reason !== 'string' || reason.length < 20), []);
-    assert.deepEqual(Object.keys(only).filter((file) => file in later || MAKERS.includes(file) || isPostgres(file)), []);
+    assert.deepEqual(Object.keys(only).filter((file) => MAKERS.includes(file) || isPostgres(file)), []);
 });
 
-test('not-yet.json is what the tests say: no line for a test that is gone or ready, none missing, and what each still names of SQLite', () => {
-    assert.equal(read('not-yet.json'), listText(notYet(root)), PUT_RIGHT);
+test('a test for both databases that names something only SQLite knows says why', () => {
+    assert.deepEqual(noReason(root), [], 'take it out, or say why: // Runs on both databases: ...');
 });
 
 test('a test for both databases opens them with any-db.ts and takes nothing from SQLite that both have', () => {
@@ -50,20 +50,6 @@ test('a test has a database when one reaches it through the helpers, and not whe
     assert.deepEqual(withDatabase(folder), ['a-helpers.ts', 'any-db.ts', 'b-helpers.ts', 'one.test.ts', 'three.test.ts']);
 });
 
-test('not-yet.json: every test at first; once testPlace makes PostgreSQL too, one that names nothing of SQLite is ready, and nobody puts it back', (t) => {
-    const use = "import { testPlace } from './any-db.ts';\n", files = {
-        'any-db.ts': 'export const testPlace = (t) => t;\n', 'sqlite-only.json': '{ "db-x.test.ts": "about SQLite" }',
-        'db-x.test.ts': `${use}test('x', testPlace);\n`, 'postgres-x.test.ts': `${use}test('x', testPlace);\n`, 'stock-x.test.ts': `${use}test('x', testPlace);\n`,
-        'mail-x.test.ts': `${use}// PRAGMA in a comment is nothing\ntest('x', (t) => run(testPlace(t), 'PRAGMA user_version') + rowid);\n`, 'stock-helpers.ts': `${use}export const stock = testPlace;\n`,
-    };
-    const first = planted(t, files), all = { 'mail-x.test.ts': { in: 'T3', names: ['PRAGMA', 'rowid'] }, 'stock-x.test.ts': { in: 'T2' } };
-    assert.deepEqual(notYet(first), all);
-    assert.equal(listText(all), '{\n    "mail-x.test.ts": { "in": "T3", "names": ["PRAGMA", "rowid"] },\n    "stock-x.test.ts": { "in": "T2" }\n}\n');
-    const both = { ...files, 'any-db.ts': 'export const testPlace = (t) => process.env.TEST_POSTGRES ?? t;\n' };
-    assert.deepEqual(notYet(planted(t, both)), { 'mail-x.test.ts': all['mail-x.test.ts'] });
-    assert.deepEqual(notYet(planted(t, { ...both, 'not-yet.json': '{ "stock-x.test.ts": { "in": "T4" }, "gone.test.ts": { "in": "T2" } }' })), { ...all, 'stock-x.test.ts': { in: 'T4' } });
-});
-
 test('--run without a PostgreSQL is an error that names run.sh, and starts no test', () => {
     const { TEST_POSTGRES: _, ...env } = process.env;
     for (const none of [env, { ...env, TEST_POSTGRES: '' }]) {
@@ -86,13 +72,17 @@ test('what a test for both databases must not have is found', (t) => {
     assert.deepEqual(wrongPlaces(folder, new Map([['a.test.ts', right.join('\n')], ['c.test.ts', text]])).map(({ file }) => file), ['c.test.ts', 'c.test.ts', 'c.test.ts']);
 });
 
-test('not-yet.json: a test that runs on both databases and still names something of SQLite says so, and its line goes', (t) => {
-    const text = "import { testPlace } from './any-db.ts';\ntest('x', (t) => run(testPlace(t), 'VACUUM'));\n", line = { in: 'T2', names: ['VACUUM'] };
-    const files = { 'any-db.ts': 'export const testPlace = (t) => t;\n', 'item-a.test.ts': text, 'item-b.test.ts': `// About items.\n// Runs on both databases: VACUUM is only for a SQLite file\n${text}`, 'item-c.test.ts': `// Runs on both databases: yes\n${text}` };
-    files['not-yet.json'] = listText({ 'item-a.test.ts': line, 'item-b.test.ts': line, 'item-c.test.ts': line });
-    assert.deepEqual(Object.keys(notYet(planted(t, files))), ['item-a.test.ts', 'item-b.test.ts', 'item-c.test.ts'], 'none is ready before PostgreSQL is there');
-    files['any-db.ts'] = 'export const testPlace = (t) => process.env.TEST_POSTGRES ?? t;\n';
-    assert.deepEqual(notYet(planted(t, files)), { 'item-a.test.ts': line, 'item-c.test.ts': line }, 'and one without a reason is not');
+test('a test or a helper that names something of SQLite is found, but not one that says why, is about SQLite alone, or has no database', (t) => {
+    const use = "import { testPlace } from './any-db.ts';\n", text = `${use}test('x', (t) => run(testPlace(t), 'VACUUM') + rowid);\n`;
+    const folder = planted(t, {
+        'any-db.ts': 'export const testPlace = (t) => process.env.TEST_POSTGRES ?? t;\n', 'sqlite-only.json': '{ "db-x.test.ts": "about SQLite" }',
+        'db-x.test.ts': text, 'postgres-x.test.ts': text, 'mail-x.test.ts': `${use}// PRAGMA in a comment is nothing\ntest('x', testPlace);\n`, 'none.test.ts': "test('x', () => 'VACUUM');\n",
+        'item-a.test.ts': text, 'item-b.test.ts': `// About items.\n// Runs on both databases: VACUUM is only for a SQLite file\n${text}`, 'item-c.test.ts': `// Runs on both databases: yes\n${text}`,
+        'stock-helpers.ts': `${use}export const stock = (t) => run(testPlace(t), 'PRAGMA user_version');\n`,
+    });
+    assert.deepEqual(noReason(folder), [{ file: 'item-a.test.ts', line: 2, names: ['VACUUM', 'rowid'] }, { file: 'item-c.test.ts', line: 3, names: ['VACUUM', 'rowid'] }, { file: 'stock-helpers.ts', line: 2, names: ['PRAGMA'] }]);
+    // The script looks at what it has changed
+    assert.deepEqual(noReason(folder, new Map([['item-a.test.ts', use], ['item-c.test.ts', use], ['stock-helpers.ts', use]])), []);
 });
 
 test('what only SQLite reads is named, and what both read is not', () => {

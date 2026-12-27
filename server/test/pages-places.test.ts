@@ -6,9 +6,9 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { checkoutList } from '../src/modules/reports/data/checkout-list.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
+import { accessTo } from './any-db.ts';
 import { setting } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { signinDb, write } from './signin-helpers.ts';
@@ -45,7 +45,7 @@ function database(t: TestContext) {
         add(file, 'CheckRecords', { CheckoutRecordId: Id, LocationId: RETURNS });
     }
     addRecord(file, 6, 1, { CheckedOutBy: 'Ben', CheckedOutAt: RECENT, IsLost: 1, CheckedInAt: RECENT });
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(file), now: () => NOW });
     const ask = async (path: string, lang = 'en'): Promise<string> => {
         const res = await app.request(path, { headers: { [KEY_HEADER]: KEY, [CULTURE_HEADER]: lang, [ROLES_HEADER]: 'Admin',
             [SHELL_HEADER]: encodeShell(shell({ user: { name: 'kim' }, path: path.split('?')[0], returnUrl: '%2F' })) } });
@@ -125,7 +125,7 @@ test('Checked Out: what is in check says where in the language of the page; a ch
     assert.ok((await ask('/Reports?tab=lost')).includes('<td>In check: Returns</td>'));
 
     const filter = { show: 'All', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false } as const;
-    const rows = () => dbAccess(file).readPaged((db) => checkoutList(db, filter, { zone: 'UTC', now: NOW, unknown: 'Unknown' }));
+    const rows = () => accessTo(file).readPaged((db) => checkoutList(db, filter, { zone: 'UTC', now: NOW, unknown: 'Unknown' }));
     assert.deepEqual((await rows()).filter((r) => r.checkPlace !== null).map((r) => [r.id, r.standing, r.checkPlace, r.checkedOutBy]), [[3, 'In check', 'Returns', 'In check: Returns']]);
     write(file, ['DELETE FROM CheckPlaces'], ['DELETE FROM Locations WHERE Id = ?', RETURNS], ['UPDATE CheckRecords SET LocationId = NULL']);
     assert.deepEqual((await rows()).filter((r) => r.checkPlace !== null), []);

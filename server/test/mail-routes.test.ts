@@ -4,12 +4,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { TEST_LIMIT_MS } from '../src/modules/email/mail-routes.ts';
 import { statusText, testText } from '../src/modules/email/mail-errors.ts';
 import type { MailCode } from '../src/notify/adapters/mail/index.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { accessTo } from './any-db.ts';
 import { freePort, newKey } from './helpers.ts';
 import { deliveries, fact, notifyDb, NOW, rows, SECOND, setting, sql, type LogLine } from './notify-helpers.ts';
 import { ALEX } from './signin-helpers.ts';
@@ -28,7 +28,7 @@ function setUp(t: { after(fn: () => void): void }, options: { db?: boolean; seco
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     const notify: NotifyContext = { place: file, second: options.second ?? SECOND, outbound: 'loopback', now: () => NOW, log };
     const sessions = createSessionStore(file, { now: () => NOW });
-    const app = createApp(KEY, repositoryTexts(), log, options.db === false ? {} : { notify, sessions, db: dbAccess(file), now: () => NOW });
+    const app = createApp(KEY, repositoryTexts(), log, options.db === false ? {} : { notify, sessions, db: accessTo(file), now: () => NOW });
     const call = (method: string, path: string, o: { body?: unknown; roles?: string; lang?: string; cookie?: string; key?: string } = {}) => {
         const headers: Record<string, string> = { 'X-Internal-Key': o.key ?? KEY, 'X-Internal-Roles': o.roles ?? 'Admin', 'X-Internal-Culture': o.lang ?? 'en' };
         if (o.cookie !== undefined) headers['Cookie'] = o.cookie;
@@ -170,7 +170,7 @@ test('a save and a test mail that got through open the mail server for the queue
         sql(file, 'DELETE FROM NotificationDeliveries');
         sql(file, `INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Body, State, Attempts, NextAt, NotAfter, CreatedAt)
             VALUES (1, 'k', 'mail', 'a@b.test', '{}', 'pending', 0, ?, ?, ?)`, NOW + 3_600_000, NOW + 86_400_000, NOW);
-        sql(file, "INSERT OR REPLACE INTO NodeState (Key, Value) VALUES ('notify.targets', ?)",
+        sql(file, "INSERT INTO NodeState (Key, Value) VALUES ('notify.targets', ?) ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value",
             JSON.stringify({ 'mail:server': { state: 'down', reason: 'no-server', since: 1, retryAt: NOW + 3_600_000, step: 3, fingerprint: null } }));
     };
     const state = () => [fact(file, 'notify.targets') === '{}', Number(deliveries(file)[0]!['NextAt']) - NOW];
