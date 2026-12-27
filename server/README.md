@@ -39,7 +39,7 @@ properties), and imports name the `.ts` file.
 | `notify/` | the queue of the pushes, webhooks and mails, and what sends them |
 | `lib/` | helpers: answers, dates, numbers, the calls to other servers (`outbound/`) |
 | `db/`, `restore/` | the tables and their migrations; backup and restore |
-| `db/postgres/`, `postgres/` | PostgreSQL, which is being added (#50): the translator of the SQL, the connections, and the thread that talks to the database, a bundle of its own (`dist/postgres.mjs`) and the only file that uses the package `pg` |
+| `db/postgres/`, `postgres/` | PostgreSQL ([below](#the-database)): the translator of the SQL, the connections, and the thread that talks to the database, a bundle of its own (`dist/postgres.mjs`) and the only file that uses the package `pg` |
 | `tls/`, `update/` | the local certificate authority; the updater |
 
 `src/modules`: `texts` (translations, language switch), `app-manifest`, `dashboard`, `inventory` (the Inventory page, the import of
@@ -399,9 +399,23 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
 - `schema/sqlite/current.sql` is the result, generated (`npm run schema`); tests create their databases from it.
   `schema/postgres/current.sql` has the statements for PostgreSQL.
 
-## One database file
+## The database
 
-Only the commands of this server write `inventory.db`, most of them the running server itself. The file runs in WAL mode (set by
+The data is in a SQLite file, `inventory.db`, or in a PostgreSQL database that `ITEMLOGISTICS_DATABASE` names
+([docs/database.md](../docs/database.md) for who runs it, [docs/development.md](../docs/development.md#sql-for-both-databases) for the
+rules of a statement). `db/place.ts` reads where it is, `openDb` of `db/open.ts` opens it, and both give a `Db`. A server with SQLite never
+loads `dist/postgres.mjs`.
+
+**PostgreSQL** (`src/db/postgres`). The code reads and writes without waiting for a promise, as with SQLite: a thread (`src/postgres/worker.ts`)
+talks to the database, and the server sleeps until it answers, with a limit for every wait (`client.ts`). `translate.ts` makes the SQL of
+SQLite into that of PostgreSQL. All writes go one after the other behind one lock (`writer.ts`), and a COMMIT whose answer is lost is asked about
+on a new connection. One server holds a second lock for as long as it runs (`server-lock.ts`). When that connection breaks, the server ends,
+and its next start waits for the database (`front/waiting.ts`). `migrate.ts` compares the tables with those of the release at every start; before
+a change it writes a copy as a SQLite file (`copy.ts`), which `put-back.ts` reads. `move.ts` moves the data of a SQLite file, and `db/moved.ts` has
+the marks that say which of the two holds it. `db/place-note.ts` refuses a start on another, empty database. Certificates, keys and notes are
+files in the data folder with both.
+
+**SQLite.** Only the commands of this server write `inventory.db`, most of them the running server itself. The file runs in WAL mode (set by
 `migrate`), and `start` holds one idle connection open (`holdOpen`), else each booking takes twice as long. Reads take one read
 transaction for each answer. Every stock change runs in `bookStock` (`src/stock/change.ts`), which starts with
 `BEGIN IMMEDIATE`: it holds the write lock before it reads anything. It alone makes the `StockChange` every booking function

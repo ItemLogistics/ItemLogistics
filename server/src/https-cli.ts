@@ -16,7 +16,7 @@
 //
 // The settings are the keys the server reads at its start (hosting/settings.ts) and
 // the Settings page writes; for the server a local-CA certificate is just a manual .pfx. The write runs in one
-// BEGIN IMMEDIATE transaction, as every write to the shared database does (server/README.md, "One database file"), and
+// BEGIN IMMEDIATE transaction, as every write to the shared database does (server/README.md, "The database"), and
 // is in the audit history as one of the command line (audit/record.ts).
 // Exit codes: 0 done, 1 refused or failed, 2 wrong use. The certificate tool takes 2 for a release that does not know the command, so an
 // address that cannot be used is 1 here.

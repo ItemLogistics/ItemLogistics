@@ -126,7 +126,7 @@ version ([tests/contract/README.md](../tests/contract/README.md)).
 
 ## SQL for both databases
 
-The server runs on SQLite, and support for PostgreSQL is being added (#50). A statement is written so that both read it in the same way;
+The server runs on SQLite or, as an option, on PostgreSQL ([database.md](database.md)). A statement is written so that both read it in the same way;
 `node tests/scripts/sql-both.mjs` lists what is not, and a test refuses it. Its lists name the files that are for SQLite only.
 `node tests/scripts/sql-texts.mjs` lists every whole statement it reads, one for each way the code can put it together.
 
