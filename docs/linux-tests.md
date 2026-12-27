@@ -149,11 +149,12 @@ in a drop-in (`lookups-dns-hang` does not either: its lookups meet the server's 
   anywhere, so the internet itself is not tried.
 - `notify-airgap` names `ntfy.sh` to the dummy 192.0.2.1 in `/etc/hosts`, so the push meets the drop-in and never a
   resolver; on a site without DNS the first send should fail at once (`dns`) instead of at its time limit (not tried
-  here). Its p95 comes from a container on a shared host; the blocks alternate so that both conditions see the same
-  load, and a run whose two mixed halves differ by more than 5 ms fails as too noisy, not as a regression. The
-  in-flight checkouts and their control are timed one after the other, not alternating (the topic must stay set while
-  a send is in flight), so their p95 can differ by host load alone; the 1 s limit on each is what a checkout that
-  waits for a send would break.
+  here). Its p95 comes from a container on a shared host. The data folder is in memory, so the disk, which others use
+  as well, is not in it: a booking to a real disk takes longer, and so does the row for the push. The blocks alternate
+  so that both conditions see the same load, and a run whose two mixed halves differ by more than 5 ms fails as too
+  noisy, not as a regression. The in-flight checkouts and their control are timed one after the other, not alternating
+  (the topic must stay set while a send is in flight), so their p95 can differ by host load alone; the 1 s limit on
+  each is what a checkout that waits for a send would break.
 - The `lookups-*` scenarios never reach the services: the containers run with `--network none`, and each scenario
   sets its own resolvers too. `lookups-airgap` writes a resolver address with no route to it (198.51.100.53) to
   `/etc/resolv.conf` and fails its check "no route out" before any lookup if the container has a default route;

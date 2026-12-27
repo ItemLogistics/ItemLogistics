@@ -47,12 +47,25 @@ export const launch = async (name = 'chromium', options = {}) => {
   });
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (...args) => {
-    const context = await newContext(...args); watchScripts(context); await patientForms(context);
+    const context = await newContext(...args); watchScripts(context); context.on('page', patientPictures); await patientForms(context);
     if (name === 'chromium' && args[0]?.hasTouch) withTouch(context);
     return context;
   };
   return browser;
 };
+// On a busy computer Chromium now and then says that it cannot take a picture of a page, and can a moment later. Only this one answer is
+// asked again, twice at most; any other fault of a picture is thrown at once.
+export function patientPictures(page) {
+  const take = page.screenshot.bind(page);
+  page.screenshot = async (...args) => {
+    for (let left = 2; ; left--) {
+      try { return await take(...args); } catch (error) {
+        if (left === 0 || !/Unable to capture screenshot/.test(error.message)) throw error;
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+    }
+  };
+}
 // Chromium often forgets the touch screen of a new page on a busy computer: (pointer: coarse) is false then, and the rules for a
 // finger do not apply. Asked for once more it stays, also on the next pages.
 function withTouch(context) {

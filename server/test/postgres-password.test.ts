@@ -60,7 +60,7 @@ test('a server with a password: a wrong one, a wrong address, none, no TLS, work
     await server.ready;
     clearInterval(look);
     const migrate = [...children.values()].filter((c) => c.line.includes('migrate'));
-    assert.ok(migrate.length > 0 && migrate.some((c) => c.env.includes(`${PASSWORD}=${SECRET}`)), 'migrate gets it');
+    assert.ok(migrate.length > 0 && migrate.some((c) => c.env.includes(`${PASSWORD}=${SECRET}`)), `migrate gets it: ${children.size} programs seen, ${migrate.length} of them migrate, with an environment of ${migrate.map((c) => c.env.length).join(', ')} signs`);
     for (const child of children.values()) {
         clean('a command line', child.line);
         if (!child.line.includes('migrate')) clean(`the environment of ${child.line}`, child.env);
