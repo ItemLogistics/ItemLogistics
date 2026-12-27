@@ -31,7 +31,7 @@ const job = (jobNumber: string, who: string): JobSummary => ({
     consumables: [{ itemName: 'Screws, wood', quantityUsed: 11, client: null }, { itemName: 'Glue', quantityUsed: 2, client: 'Müller' }],
     reusables: [{
         itemName: 'Drill',
-        checkouts: [{ who, inMachine: false, quantity: 1, checkedOutAt: MONDAY, endedAt: '2026-03-02 10:30:59.9999999', duration: 91n * 600_000_000n - 1n, standing: 'Returned', client: 'Acme', serial: 'FXC' }],
+        checkouts: [{ who, inMachine: false, quantity: 1, checkedOutAt: MONDAY, endedAt: '2026-03-02 10:30:59.9999999', duration: 91n * 600_000_000n - 1n, standing: 'Returned', expectedBack: false, client: 'Acme', serial: 'FXC' }],
     }],
 });
 
@@ -95,6 +95,11 @@ test('a machine is in the last column of the three lists and never in that of a 
         'J,RAM,Reusable,1,,2026-03-02 09:00,,60,Installed,,,Laptop (S/N L-1)', "J,RAM,Reusable,2,,2026-03-02 09:00,,60,Installed,Acme,,'=PC (S/N P-1)",
         "J,RAM,Reusable,3,,2026-03-02 09:00,2026-03-02 09:00,0,Lost,Acme,,'=PC (S/N P-1)", 'J,RAM,Reusable,4,,2026-03-02 09:00,2026-03-02 09:00,0,Returned,,,Laptop (S/N L-1)',
     ]);
+    // Expected back from the client: a state of its own in both files, not for what was lost there or came out
+    seed.run('UPDATE CheckoutRecords SET ComesBack = 1');
+    const states = (of: readonly string[], at: number): string[] => of.map((line) => line.split(',')).map((cells) => `${cells[at - 5 < 0 ? 3 : 4]} ${cells[at]}`).sort();
+    assert.deepEqual(states(lines(await jobsCsv(await seed.read((db) => jobReport(db, NO_JOB_FILTER, { lang: 'en', now, deleted: '' })), 'en')), 8), [' Expected back', ' Installed', ' Lost', ' Returned']);
+    assert.deepEqual(states(lines(await checkoutsCsv(await seed.read((db) => checkoutList(db, filter, { zone: 'UTC', now, unknown: '' })), 'en')), 5), ['1 Installed', '2 Expected back', '3 Lost', '4 Returned']);
     assert.deepEqual(lines(await lostCsv((await seed.read((db) => lostReport(db, { unknown: '' }))).rows, 'en')), ["RAM,,,3,,Acme,J,2026-03-02 09:00,,,,,'=PC (S/N P-1)"]);
 });
 

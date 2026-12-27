@@ -164,10 +164,13 @@ let _addItemModal: BootstrapPart | null = null;    // made when it is opened for
     // ── Opening ──
     let tags: TagInput | null = null, ownNumber: OwnNumber | null = null;
     let isSending = false;
+    let isLeft = false;      // the window was closed after it was opened last
+    let isBehind = false;    // the list does not have an item yet that was saved while the window was there for the next one
 
     const AT_FIRST = { quantity: '0', 'min-quantity': '0', 'metadata-id': '', location: '', category: '', expiry: '', 'scan-warning': '', description: '', 'sds-name': '' };
     function startAgain(name: string, sku: string): void {
         openedNo++;
+        isLeft = false;
         for (const [field, value] of Object.entries({ ...AT_FIRST, name, sku })) part(field).value = value;
         for (const field of ['alert', 'match-badge', 'expiry-error']) show(field, false);
         for (const choice of ['location-required', 'kit-allow-partial']) part(choice).checked = false;
@@ -204,6 +207,8 @@ let _addItemModal: BootstrapPart | null = null;    // made when it is opened for
             _addItemModal = new bootstrap.Modal(el);
             // Not after a time: a slow device would take the focus from a field somebody types in already (site.js gives it back)
             el.addEventListener('shown.bs.modal', () => part('name').focus());
+            el.addEventListener('hide.bs.modal', () => { isLeft = true; });
+            el.addEventListener('hidden.bs.modal', () => { if (isBehind && isLeft && !isSending) location.reload(); });
             part('expiry').addEventListener('input', () => show('expiry-error', false));
             drawColours();
         }
@@ -262,7 +267,8 @@ let _addItemModal: BootstrapPart | null = null;    // made when it is opened for
         };
     }
     // Once at a time, whatever calls it. Once saved, Save stays off until the window is opened again: the page still shows while
-    // it loads again, and a second click would make a second item.
+    // it loads again, and a second click would make a second item. When the window is there for the next item by then, that one stays with
+    // what is typed for it, and the page is loaded again after it.
     window.saveAddItem = async () => {
         const button = part<HTMLButtonElement>('save-btn'), name = text('name');
         if (isSending || button.disabled) return;
@@ -274,20 +280,35 @@ let _addItemModal: BootstrapPart | null = null;    // made when it is opened for
         show('alert', false);
         if (hasWrongDate()) return;
         isSending = button.disabled = true;
-        const foundFor = sheetFor, no = sheetNo;
+        const foundFor = sheetFor, no = sheetNo, opening = openedNo, isNext = (): boolean => opening !== openedNo && !isLeft;
         try {
             const made = await (await apiSend('/api/inventory/create', whatToSend(name))).json() as { id: number; ownNumber?: string };
             // The item is there whether its safety data can be attached or not. The window may have been opened again meanwhile
             const sheet = no === sheetNo ? sheetFor : foundFor;
             if (sheet) await fetch(`/api/sds/lookup?itemId=${made.id}&name=${encodeURIComponent(sheet)}`, { method: 'POST' }).catch(() => {});
-            _addItemModal!.hide();
-            showFlashToast(made.ownNumber ? t('Item added with the number {0}.', made.ownNumber) : t('Item added.'));
-            location.reload();
+            const said = made.ownNumber ? t('Item added with the number {0}.', made.ownNumber) : t('Item added.');
+            if (isNext()) {
+                isBehind = true;
+                button.disabled = false;
+                showToast(`${name}: ${said}`);
+            } else {
+                isBehind = false;
+                _addItemModal!.hide();
+                showFlashToast(said);
+                location.reload();
+            }
         } catch (why) {
-            say('danger', typeof why === 'string' ? why : t('Failed to save item.'));
-            leadTo();
-            part('alert').scrollIntoView({ block: 'nearest' });
+            const message = typeof why === 'string' ? why : t('Failed to save item.');
             button.disabled = false;
+            if (isBehind && isLeft) {
+                showFlashToast(`${name}: ${message}`, 'danger');
+                location.reload();
+            } else if (opening !== openedNo || isLeft) showToast(`${name}: ${message}`, 'danger');
+            if (opening === openedNo) {
+                say('danger', message);
+                leadTo();
+                part('alert').scrollIntoView({ block: 'nearest' });
+            }
         }
         isSending = false;
     };

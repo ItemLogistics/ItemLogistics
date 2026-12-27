@@ -67,20 +67,14 @@
         else if (button.classList.contains('guide-print')) printOne(button.closest('section')!);
     });
 
-    // Plain http has no clipboard: there the text is selected and copied from there, or with the keyboard
     function copy(button: HTMLButtonElement) {
         var code = button.parentNode!.querySelector('code')!, before = button.textContent;
         if (before === button.dataset.copied) return;
-        function done() {
+        copyText(code).then(function (isCopied) {
+            if (!isCopied) return;
             button.textContent = button.dataset.copied!;
             setTimeout(function () { button.textContent = before; }, 2000);
-        }
-        function byHand() {
-            window.getSelection()!.selectAllChildren(code);
-            if (document.execCommand('copy')) done();
-        }
-        if (navigator.clipboard) navigator.clipboard.writeText(code.textContent).then(done, byHand);
-        else byHand();
+        });
     }
 
     // guide.css leaves out every other section on paper

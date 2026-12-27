@@ -79,6 +79,21 @@ for (const [next, name] of [[item.id, item.name], [id, 'Window Test']]) {
 await restore(); await Promise.all([page.waitForNavigation(), page.locator('#deleteModal button[type=submit]').click()]);
 ok(new URL(page.url()).pathname + new URL(page.url()).search === '/Inventory' && count() === 0, 'delete: the item is gone, back in the list', page.url());
 
+// Refused because pieces are out: the reason stands above the list until something is booked, and no way back says it again
+const [lent] = db('select Id id, Name name from InventoryItems where ItemType=1 and Quantity-CheckedOutCount>1 and CheckedOutCount=0 and not exists (select 1 from ItemUnits u where u.InventoryItemId=InventoryItems.Id) limit 1'), reason = page.locator('#inv-refused');
+await page.evaluate(([itemId]) => apiSend('/api/inventory/checkout', { itemId, quantity: 2, checkedOutBy: 'Vic Test' }), [lent.id]);
+const refuse = async () => { await askDelete(lent.id, lent.name); await Promise.all([page.waitForNavigation(), page.locator('#deleteModal button[type=submit]').click()]); };
+await refuse(); ok((await reason.innerText()).includes('2 pieces are checked out') && !page.url().includes('importResult'), 'delete refused: the list says why, the address does not keep it', page.url());
+await page.reload(); ok(await reason.count() === 0, 'loaded again, the list does not say it any more'); await refuse();
+await page.locator(`.inventory-row[data-item-id="${lent.id}"] .il-inv-name`).click(); await page.locator('#active-checkouts-list button[onclick^=handleCheckIn]').first().waitFor(); ok(await reason.isVisible(), 'delete refused: the reason stays while the item is looked at');
+// The edit window reads the row again when it closes, saved or not: only saving takes the reason away
+const editLent = async button => { await page.evaluate(id => openEditModal(id), lent.id); await page.locator('#edit-form').waitFor({ timeout: WAIT_MS });
+  await Promise.all([page.waitForResponse(r => r.url().includes('row=' + lent.id)), page.locator(button).click()]); await page.locator('#editItemModal').waitFor({ state: 'hidden', timeout: WAIT_MS }); };
+await editLent('#editItemModal .modal-footer [data-bs-dismiss]'); ok(await reason.isVisible(), 'and when its edit window is closed again without saving');
+await editLent('#edit-save-btn'); ok(await reason.count() === 0, 'once the item is saved it is gone'); await refuse();
+await page.locator(`.inventory-row[data-item-id="${lent.id}"] .il-inv-name`).click();
+await page.locator('#active-checkouts-list button[onclick^=handleCheckIn]').first().click(); ok(await reason.waitFor({ state: 'detached', timeout: WAIT_MS }).then(() => true, () => false), 'once the pieces are back it is gone');
+
 // Loading the list with the result is stopped, as with the browser's Stop button: the window stays shut for a while, then it can be closed and leads to the result
 const chooseFile = async () => { await page.goto('/Inventory'); await page.locator('[data-bs-target="#importModal"]').click();
   await page.locator('#importModal.show').waitFor(); await page.locator('#importModal input[type=file]').setInputFiles(file); };

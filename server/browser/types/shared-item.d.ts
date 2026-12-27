@@ -64,6 +64,8 @@ interface InventoryList {
     move(by: number): void;
     mark(id: number | null, isSeen?: boolean): void;
     read(id: number): Promise<void>;
+    /** Takes away why an item was not deleted: something was booked or saved. */
+    noRefusal(): void;
     focus(id: number | null): void;
     /** null when it has no row. */
     name(id: number): string | null;

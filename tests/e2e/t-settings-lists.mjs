@@ -180,7 +180,12 @@ ok(toggled.method() === 'POST' && toggled.postData().includes(item) && toggled.p
 await page.clock.pauseAt(await page.evaluate(() => Date.now()) + WAIT_MS);
 const copied = page.locator('button[onclick^=copyEmbedCode]'); await copied.click(); await copied.filter({ hasText: 'Copied' }).waitFor({ timeout: WAIT_MS });
 ok(await page.evaluate(() => navigator.clipboard.readText()) === await page.inputValue('#embed-code') && await copied.locator('.bi-check').count() === 1, 'the code to embed is copied, and the button says so');
-await page.clock.fastForward(2100); ok(await copied.locator('.bi-clipboard').count() === 1 && await copied.innerText() === '', 'for two seconds'); await page.clock.resume();
+await page.clock.fastForward(2100); ok(await copied.locator('.bi-clipboard').count() === 1 && await copied.innerText() === '', 'for two seconds');
+// The clock still stands, for the message as well. Plain http has no clipboard: the old command copies what is selected, and when that is refused as well a message says so
+await page.evaluate(() => { window.commands = []; document.execCommand = c => { const field = document.activeElement; window.commands.push([c, field.value.slice(field.selectionStart, field.selectionEnd)]); return window.commands.length < 2; }; Object.defineProperty(navigator, 'clipboard', { value: undefined }); });
+const embed = await page.inputValue('#embed-code'); await copied.click(); await copied.filter({ hasText: 'Copied' }).waitFor({ timeout: WAIT_MS }); ok(await page.evaluate(() => window.commands.join()) === 'copy,' + embed, 'over plain http the code is copied too');
+await page.clock.fastForward(2100); await copied.click(); await page.locator('#toast-container .toast', { hasText: 'The browser did not copy the text. It is selected and can be copied with the keyboard.' }).waitFor({ timeout: WAIT_MS });
+ok(await copied.innerText() === '' && await page.evaluate(() => window.commands.length) === 2, 'and when it cannot be copied the button does not say it was'); await page.clock.resume();
 
 // ── The push message ──
 await go('notifications'); const note = '#ntfy-test-result', tests = '**/api/ntfy/test'; let free; const wait = new Promise(r => { free = r; });

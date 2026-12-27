@@ -1,169 +1,169 @@
 <link href="/css/reports.css?v=<v>" rel="stylesheet">
 <div class="il-inv-head no-print">
 <h1 class="mb-0">
-"Reports"
+"Berichte"
 </h1>
 <div>
 <a class="btn il-btn" href="/Reports?handler=ExportCsv">
 <i aria-hidden="true" class="bi bi-download">
 </i>
-"Export inventory (CSV)"
+"Inventar exportieren (CSV)"
 </a>
 <button class="btn il-btn" id="print-report" onclick="printReport()" type="button">
 <i aria-hidden="true" class="bi bi-printer">
 </i>
-"Print"
+"Drucken"
 </button>
 </div>
 </div>
 <div class="page-layout">
-<select aria-label="Reports" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<select aria-label="Berichte" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
 <option value="/Reports?tab=stock">
-"Stock Levels"
+"Bestände"
 </option>
 <option value="/Reports?tab=checkout">
-"Checked Out"
+"Ausgeliehen"
 </option>
 <option value="/Reports?tab=lost">
-"Lost Items"
+"Verlorene Artikel"
 </option>
 <option value="/Reports?tab=inventory">
-"Take Inventory"
+"Inventur"
 </option>
 <option value="/Reports?tab=kits">
-"Incomplete Kits"
+"Unvollständige Kits"
 </option>
 <option value="/Reports?tab=reconcile">
-"Reconciliation"
+"Abgleich"
 </option>
 <option selected="selected" value="/Reports?tab=expiry">
-"Expiry"
+"Ablaufdatum"
 </option>
 <option value="/Reports?tab=barcodes">
-"Barcode Sheet"
+"Barcode-Bogen"
 </option>
 <option value="/Reports?tab=activity">
-"Activity Log"
+"Protokoll"
 </option>
 <option value="/Reports?tab=audit">
-"Audit history"
+"Änderungsnachweis"
 </option>
 <option value="/Reports?tab=valuation">
-"Valuation"
+"Bewertung"
 </option>
 <option value="/Reports?tab=forecast">
-"Forecast"
+"Prognose"
 </option>
 <option value="/Reports?tab=maintenance">
-"Maintenance Due"
+"Fällige Wartungen"
 </option>
 <option value="/Reports?tab=jobs">
-"Jobs"
+"Aufträge"
 </option>
 </select>
-<nav aria-label="Reports" class="page-sidenav il-side no-print">
+<nav aria-label="Berichte" class="page-sidenav il-side no-print">
 <a class="nav-link il-line" href="/Reports?tab=stock">
 <i aria-hidden="true" class="bi bi-bar-chart">
 </i>
 <span>
-"Stock Levels"
+"Bestände"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=checkout">
 <i aria-hidden="true" class="bi bi-box-arrow-up-right">
 </i>
 <span>
-"Checked Out"
+"Ausgeliehen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=lost">
 <i aria-hidden="true" class="bi bi-x-circle">
 </i>
 <span>
-"Lost Items"
+"Verlorene Artikel"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=inventory">
 <i aria-hidden="true" class="bi bi-clipboard-check">
 </i>
 <span>
-"Take Inventory"
+"Inventur"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=kits">
 <i aria-hidden="true" class="bi bi-box-seam">
 </i>
 <span>
-"Incomplete Kits"
+"Unvollständige Kits"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=reconcile">
 <i aria-hidden="true" class="bi bi-clipboard-check">
 </i>
 <span>
-"Reconciliation"
+"Abgleich"
 </span>
 </a>
 <a aria-current="page" class="nav-link il-line active" href="/Reports?tab=expiry">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
 <span>
-"Expiry"
+"Ablaufdatum"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=barcodes">
 <i aria-hidden="true" class="bi bi-upc">
 </i>
 <span>
-"Barcode Sheet"
+"Barcode-Bogen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=activity">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
 <span>
-"Activity Log"
+"Protokoll"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=audit">
 <i aria-hidden="true" class="bi bi-shield-check">
 </i>
 <span>
-"Audit history"
+"Änderungsnachweis"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=valuation">
 <i aria-hidden="true" class="bi bi-cash-coin">
 </i>
 <span>
-"Valuation"
+"Bewertung"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=forecast">
 <i aria-hidden="true" class="bi bi-graph-down-arrow">
 </i>
 <span>
-"Forecast"
+"Prognose"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=maintenance">
 <i aria-hidden="true" class="bi bi-tools">
 </i>
 <span>
-"Maintenance Due"
+"Fällige Wartungen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=jobs">
 <i aria-hidden="true" class="bi bi-hash">
 </i>
 <span>
-"Jobs"
+"Aufträge"
 </span>
 </a>
 </nav>
 <div class="page-content il-rep">
 <div class="print-title">
-"Expiry Report -"
+"Ablaufdaten -"
 <time class="js-dt" data-fmt="date" datetime="<time>">
 "<time>"
 </time>
@@ -173,7 +173,7 @@
 <h2 class="h5 mb-2 il-paper-bad">
 <i aria-hidden="true" class="bi bi-x-circle me-1 il-bad">
 </i>
-"Expired (13)"
+"Abgelaufen (13)"
 </h2>
 <div class="il-sheet mb-4">
 <div class="table-responsive">
@@ -184,19 +184,19 @@
 "Name"
 </th>
 <th class="d-none d-md-table-cell">
-"Category"
+"Kategorie"
 </th>
 <th>
-"Location"
+"Lagerort"
 </th>
 <th class="d-none d-md-table-cell">
 "SKU"
 </th>
 <th class="text-end">
-"Qty"
+"Menge"
 </th>
 <th>
-"Expired"
+"Abgelaufen"
 </th>
 </tr>
 </thead>
@@ -221,7 +221,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"3. Jan. <2025>"
 </span>
 </td>
 </tr>
@@ -245,7 +245,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"5. Feb. <2025>"
 </span>
 </td>
 </tr>
@@ -269,7 +269,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"7. März <2025>"
 </span>
 </td>
 </tr>
@@ -293,7 +293,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"9. Apr. <2025>"
 </span>
 </td>
 </tr>
@@ -317,7 +317,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"11. Mai <2025>"
 </span>
 </td>
 </tr>
@@ -341,7 +341,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"13. Juni <2025>"
 </span>
 </td>
 </tr>
@@ -365,7 +365,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"15. Juli <2025>"
 </span>
 </td>
 </tr>
@@ -389,7 +389,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"17. Aug. <2025>"
 </span>
 </td>
 </tr>
@@ -413,7 +413,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"19. Sept. <2025>"
 </span>
 </td>
 </tr>
@@ -437,7 +437,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"21. Okt. <2025>"
 </span>
 </td>
 </tr>
@@ -461,7 +461,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"23. Nov. <2025>"
 </span>
 </td>
 </tr>
@@ -485,7 +485,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
-"<day>"
+"25. Dez. <2025>"
 </span>
 </td>
 </tr>
@@ -522,23 +522,23 @@
 <div>
 <select class="form-select" onchange="pgSz('rexp-pg',this.value)">
 <option value="5">
-"5 / page"
+"5 / Seite"
 </option>
 <option value="10">
-"10 / page"
+"10 / Seite"
 </option>
 <option selected="" value="50">
-"50 / page"
+"50 / Seite"
 </option>
 <option value="100">
-"100 / page"
+"100 / Seite"
 </option>
 </select>
 <button class="btn il-btn il-btn-sq" id="rexp-pg-prev" onclick="pgGo('rexp-pg',-1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-left">
 </i>
 <span class="visually-hidden">
-"Previous page"
+"Vorherige Seite"
 </span>
 </button>
 <span id="rexp-pg-lbl">
@@ -547,7 +547,7 @@
 <i aria-hidden="true" class="bi bi-chevron-right">
 </i>
 <span class="visually-hidden">
-"Next page"
+"Nächste Seite"
 </span>
 </button>
 </div>
@@ -556,7 +556,7 @@
 <h2 class="h5 mb-2 il-paper-warn">
 <i aria-hidden="true" class="bi bi-exclamation-triangle me-1 il-warn">
 </i>
-"Expiring within 90 days (11)"
+"Läuft in den nächsten 90 Tagen ab (11)"
 </h2>
 <div class="il-sheet">
 <div class="table-responsive">
@@ -567,22 +567,22 @@
 "Name"
 </th>
 <th class="d-none d-md-table-cell">
-"Category"
+"Kategorie"
 </th>
 <th>
-"Location"
+"Lagerort"
 </th>
 <th class="d-none d-md-table-cell">
 "SKU"
 </th>
 <th class="text-end">
-"Qty"
+"Menge"
 </th>
 <th>
-"Expires"
+"Läuft ab"
 </th>
 <th>
-"Days Left"
+"Tage übrig"
 </th>
 </tr>
 </thead>
@@ -610,7 +610,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"0 days"
+"heute"
 </span>
 </td>
 </tr>
@@ -637,7 +637,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"1 day"
+"1 Tag"
 </span>
 </td>
 </tr>
@@ -664,7 +664,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"3 days"
+"3 Tage"
 </span>
 </td>
 </tr>
@@ -691,7 +691,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"7 days"
+"7 Tage"
 </span>
 </td>
 </tr>
@@ -718,7 +718,7 @@
 <span class="il-st il-st-warn il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"8 days"
+"8 Tage"
 </span>
 </td>
 </tr>
@@ -745,7 +745,7 @@
 <span class="il-st il-st-warn il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"20 days"
+"20 Tage"
 </span>
 </td>
 </tr>
@@ -772,7 +772,7 @@
 <span class="il-st il-st-warn il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"30 days"
+"30 Tage"
 </span>
 </td>
 </tr>
@@ -799,7 +799,7 @@
 <span class="il-st il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"31 days"
+"31 Tage"
 </span>
 </td>
 </tr>
@@ -826,7 +826,7 @@
 <span class="il-st il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"45 days"
+"45 Tage"
 </span>
 </td>
 </tr>
@@ -853,7 +853,7 @@
 <span class="il-st il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"80 days"
+"80 Tage"
 </span>
 </td>
 </tr>
@@ -880,7 +880,7 @@
 <span class="il-st il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"90 days"
+"90 Tage"
 </span>
 </td>
 </tr>
@@ -893,23 +893,23 @@
 <div>
 <select class="form-select" onchange="pgSz('rexpiring-pg',this.value)">
 <option value="5">
-"5 / page"
+"5 / Seite"
 </option>
 <option value="10">
-"10 / page"
+"10 / Seite"
 </option>
 <option selected="" value="50">
-"50 / page"
+"50 / Seite"
 </option>
 <option value="100">
-"100 / page"
+"100 / Seite"
 </option>
 </select>
 <button class="btn il-btn il-btn-sq" id="rexpiring-pg-prev" onclick="pgGo('rexpiring-pg',-1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-left">
 </i>
 <span class="visually-hidden">
-"Previous page"
+"Vorherige Seite"
 </span>
 </button>
 <span id="rexpiring-pg-lbl">
@@ -918,7 +918,7 @@
 <i aria-hidden="true" class="bi bi-chevron-right">
 </i>
 <span class="visually-hidden">
-"Next page"
+"Nächste Seite"
 </span>
 </button>
 </div>

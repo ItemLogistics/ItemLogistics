@@ -5,7 +5,7 @@
 // a quote or a line end. The import takes the apostrophe of a guarded cell off again. The inventory ends with
 // SerialNumbers, which the import reads (#10). The three lists end with SerialNumber, the piece a line is about, and Machine, the
 // one a part is in or was in (#11). A machine is only there and never in the column of who had it, and the client is the one who
-// has the machine. A part expected back from that client has its own state in the file of the checkouts. The audit history (#236) has a line for each value that changed, and at its end the
+// has the machine. A part expected back from that client has its own state in the files of the checkouts and the jobs. The audit history (#236) has a line for each value that changed, and at its end the
 // number and the check value of the last entry.
 import { csvLine, csvNumber, csvSeparator, csvTime, guarded } from '../../lib/csv.ts';
 import { spanMs } from '../../lib/zone.ts';
@@ -37,10 +37,13 @@ async function* inParts(header: string, lines: Iterable<string>, signal?: AbortS
 }
 const parts = (header: string, lines: Iterable<string>, signal?: AbortSignal): Promise<string[]> => Array.fromAsync(inParts(header, lines, signal));
 
+/** A part expected back has a state of its own. */
+const stateOf = ({ expectedBack, standing }: Pick<CheckoutRow, 'expectedBack' | 'standing'>): string => (expectedBack ? 'Expected back' : standing);
+
 export function checkoutsCsv(rows: readonly CheckoutRow[], lang: string, signal?: AbortSignal): Promise<string[]> {
     const separator = csvSeparator(lang);
     return parts(csvLine(['Client', 'Person', 'Item', 'SKU', 'Quantity', 'Status', 'CheckedOut (UTC)', 'Ended (UTC)', 'Job', 'Notes', 'Kit', 'SerialNumber', 'Machine'], separator),
-        rows.values().map((r) => csvLine([r.clientName, r.standing === 'In check' || r.machine !== null ? '' : r.storedBy, r.itemName, r.sku, csvNumber(r.quantity), r.expectedBack ? 'Expected back' : r.standing, csvTime(r.checkedOutAt),
+        rows.values().map((r) => csvLine([r.clientName, r.standing === 'In check' || r.machine !== null ? '' : r.storedBy, r.itemName, r.sku, csvNumber(r.quantity), stateOf(r), csvTime(r.checkedOutAt),
             csvTime(endedAt(r)), r.jobNumber, r.notes, r.kitName, r.serial, r.machine], separator)), signal);
 }
 
@@ -51,7 +54,7 @@ function* jobLines(jobs: readonly JobSummary[]): Generator<(string | null)[]> {
         for (const { itemName, checkouts } of reusables)
             for (const c of checkouts)
                 yield [jobNumber, itemName, 'Reusable', csvNumber(c.quantity), c.inMachine ? '' : c.who, csvTime(c.checkedOutAt), csvTime(c.endedAt),
-                    csvNumber(Math.trunc(spanMs(c.duration) / 60_000)), c.standing, c.client, c.serial, c.inMachine ? c.who : ''];
+                    csvNumber(Math.trunc(spanMs(c.duration) / 60_000)), stateOf(c), c.client, c.serial, c.inMachine ? c.who : ''];
     }
 }
 

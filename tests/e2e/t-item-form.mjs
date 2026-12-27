@@ -4,10 +4,10 @@
 // asks first, forgets that after some seconds, also while another item is converted, and says what stands in its way. The view: the
 // tab of an item that is read again stays, another item begins with the first one, its numbers go by its kind, a date tells how long
 // it is still good, a refill makes the number glow for a moment, and a job number goes with its booking and never to the next item.
-import { open, ok, summary, until, settled, watchCalls, dbFile, holds, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import { isDeepStrictEqual } from 'node:util';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, dbFile, holds, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import { isDeepStrictEqual } from 'node:util';
 const port = +process.argv[2];
 const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
-const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: watchCalls }); await holds(page.context());
+const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: async c => { await watchCalls(c); await watchToasts(c); } }); await holds(page.context());
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 const same = (is, should, what) => ok(isDeepStrictEqual(is, should), what, isDeepStrictEqual(is, should) ? '' : JSON.stringify(is));
 await page.goto('/Inventory');
@@ -65,7 +65,24 @@ same([await catForm.isVisible(), await page.inputValue('#edit-new-cat-name'), aw
 await page.click('#edit-new-cat-btn'); await colors.nth(2).click(); await page.fill('#edit-new-cat-name', ' Form New '); await page.press('#edit-new-cat-name', 'Enter');
 await catForm.waitFor({ state: 'hidden' }); await settled(page);
 same([calls, await page.locator('#edit-category').evaluate(s => s.selectedOptions[0].text), await edit.isVisible()], [[{ name: 'Form New', color: '#198754' }], 'Form New', true], 'Enter makes the category, once, and chooses it; the window stays');
-await leave();
+// The answer comes when the window is there for another item, for which another one is being typed
+for (const [name, there] of [['Form Late', 1], ['Form Refused', 0]]) {
+  let go; const held = new Promise(r => { go = r; }), url = '**/api/inventory/categories';
+  await page.route(url, async r => { await held; await (there ? r.continue() : r.fulfill({ status: 400, contentType: 'text/plain', body: 'No.' })); }, { times: 1 });
+  await page.click('#edit-new-cat-btn'); await page.fill('#edit-new-cat-name', name); await page.click('#edit-new-cat-save'); await leave(); await openEdit(drill, true, 'inventory/categories');
+  same([await catForm.isVisible(), await page.inputValue('#edit-new-cat-name'), await page.isEnabled('#edit-new-cat-save')], [false, '', true], 'the next item has nothing of a category that is being sent');
+  await page.click('#edit-new-cat-btn'); await page.fill('#edit-new-cat-name', 'Being typed'); const answered = page.waitForResponse(url); await toasts(page); go(); await answered; await settled(page);
+  same([await page.inputValue('#edit-category'), await page.locator('#edit-category option', { hasText: name }).count(), await page.inputValue('#edit-new-cat-name'), await catForm.isVisible(), await isOff('new-cat-error')], ['', there, 'Being typed', true, true],
+    there ? 'made late it can be chosen, but is not chosen for that item, and what is typed stays' : 'refused late nothing is said in the window of that item');
+  same(await toasts(page), there ? [] : ['Form Glue 2: No.'], there ? 'and nothing more is said' : 'but a message names the item it was typed for');
+  await leave(); await openEdit(glue, true);
+}
+// No window is open when it is refused
+{ let go; const held = new Promise(r => { go = r; }), url = '**/api/inventory/categories';
+  await page.route(url, async r => { await held; await r.fulfill({ status: 400, contentType: 'text/plain', body: 'No.' }); }, { times: 1 });
+  await page.click('#edit-new-cat-btn'); await page.fill('#edit-new-cat-name', 'Form Closed'); await page.click('#edit-new-cat-save'); await leave(); await toasts(page);
+  const answered = page.waitForResponse(url); go(); await answered; await settled(page);
+  same(await toasts(page), ['Form Glue 2: No.'], 'refused after the window was closed, a message says so'); }
 
 // ── The other kinds, and the conversion ──
 const kind = async () => (await page.locator('#edit-type-display > *').allInnerTexts()).map(s => s.trim()).join(': ');

@@ -13,7 +13,7 @@ import { inTurns, turn } from '../../../lib/event-loop.ts';
 import { efTicks, msToTicks } from '../../../lib/zone.ts';
 import { jobCheckouts, standing, timeOut, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
 import { kitCheckouts, type KitCheckout } from '../../../stock/kits.ts';
-import { machinesLater } from '../../../stock/machines.ts';
+import { comesBack, machinesLater } from '../../../stock/machines.ts';
 import { jobMovements, usedInMachine, usedPieces, type StockMovement } from '../../../stock/movements.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import type { JobLines } from '../query.ts';
@@ -45,6 +45,8 @@ export interface JobCheckout {
     /** In ticks, up to now while it is out */
     readonly duration: bigint;
     readonly standing: Standing;
+    /** It is in a machine now, and expected back from the client who has that */
+    readonly expectedBack: boolean;
     readonly client: string | null;
     /** The serial number of the piece; null: none is known */
     readonly serial: string | null;
@@ -148,7 +150,8 @@ export async function jobReport(db: Db, filter: JobFilter, { lang, now, deleted 
             itemName: nameOf(itemId),
             checkouts: sortBy(group.map((c) => ({ c, out: efTicks(c.checkedOutAt) })), (a, b) => ascending(a.out, b.out)).map(({ c }) => ({
                 who: whoOf(c), inMachine: c.inMachine, quantity: c.quantity, checkedOutAt: c.checkedOutAt,
-                endedAt: c.checkedInAt, duration: timeOut(c, nowTicks), standing: standing(c), client: clientOf(ownerOf(c)), serial: c.serial,
+                endedAt: c.checkedInAt, duration: timeOut(c, nowTicks), standing: standing(c),
+                expectedBack: c.installedIn !== null && standing(c) === 'Installed' && comesBack(c, where(c.installedIn)), client: clientOf(ownerOf(c)), serial: c.serial,
             })),
         }));
         return sortBy(taken, (a, b) => byText(a.itemName, b.itemName));

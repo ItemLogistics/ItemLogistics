@@ -45,6 +45,15 @@
 <option value="/Reports?tab=activity">
 "Activity Log"
 </option>
+<option value="/Reports?tab=audit">
+"Audit history"
+</option>
+<option value="/Reports?tab=valuation">
+"Valuation"
+</option>
+<option value="/Reports?tab=forecast">
+"Forecast"
+</option>
 <option value="/Reports?tab=maintenance">
 "Maintenance Due"
 </option>
@@ -114,6 +123,27 @@
 </i>
 <span>
 "Activity Log"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=audit">
+<i aria-hidden="true" class="bi bi-shield-check">
+</i>
+<span>
+"Audit history"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=valuation">
+<i aria-hidden="true" class="bi bi-cash-coin">
+</i>
+<span>
+"Valuation"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=forecast">
+<i aria-hidden="true" class="bi bi-graph-down-arrow">
+</i>
+<span>
+"Forecast"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=maintenance">
@@ -580,7 +610,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"0 days"
+"today"
 </span>
 </td>
 </tr>

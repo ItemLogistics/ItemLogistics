@@ -107,6 +107,7 @@ const itemView: ItemView = (function () {
         setWide(false);
         empty();
         writeAddress(null);
+        list()?.noRefusal();
         list()?.read(id);
     }
 
@@ -166,7 +167,11 @@ const itemView: ItemView = (function () {
         /** The edit window. The window of the item closes before, so that the two never stack */
         edit(id) { if (panel) openEditModal(id); else { _editNext = id; _detailModal!.hide(); } },
         /** Something of the item was changed: its row is read again, or the page once its window closes */
-        changed(id) { if (panel) list()?.read(id!); else _needsReload = true; },
+        changed(id) {
+            if (!panel) { _needsReload = true; return; }
+            list()?.noRefusal();
+            list()?.read(id!);
+        },
         /** A button of the view had the cursor and is gone */
         takesCursor: () => (panel ? hasCursor : win!.classList.contains('show')),
     };

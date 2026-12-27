@@ -13,7 +13,7 @@ import { endedAt } from '../../../stock/checkouts.ts';
 import { namesText, withText } from '../../../stock/where-text.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import { canBeOverdue, CHECKOUT_STATES, isInstalled, isOpen, REPORT_VIEWS, type CheckoutShow } from '../query.ts';
-import { mark, placeCell, serialLine, standing } from './marks.ts';
+import { expectedBack, mark, placeCell, serialLine, standing } from './marks.ts';
 import { pager, PAGERS, periodText, standingText, zoneNote } from './pagers.ts';
 
 /** The rows the pager shows first. The browser is much faster if the others start hidden. */
@@ -128,10 +128,6 @@ function total(ctx: PageContext, show: CheckoutShow, rows: readonly CheckoutRow[
     : THtml('<strong>{0} pieces</strong> currently checked out (checkouts: {1}).', pieces, out.length)}
 </div>${held}`;
 }
-
-/** Below where a part is: the client gives it back. */
-const expectedBack = (ctx: PageContext): Html => html`
-                            <div class="small">${mark('info', 'arrow-return-left', ctx.texts.t('Expected back'), '')}</div>`;
 
 function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boolean): Html {
     const { t } = ctx.texts;

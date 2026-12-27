@@ -11,7 +11,7 @@ import { ipAddress, NameRefused } from '../tls/names.ts';
 import { pkcs12 } from '../tls/pkcs12.ts';
 import { Pkcs12Error, readPkcs12 } from '../tls/pkcs12-read.ts';
 import { fingerprint, SERVER_DAYS, serialOf, subjectAltNames, validity } from '../tls/x509.ts';
-import { DAY, daysLeft, type CertContext, type Options } from './cert-args.ts';
+import { DAY, daysLeft, daysText, type CertContext, type Options } from './cert-args.ts';
 import { issueCert } from './cert-issue.ts';
 import { fillLocked, locked, noteLocked } from './cert-lock.ts';
 import { approval, onlyApproved } from './cert-names.ts';
@@ -245,7 +245,7 @@ async function renewLocked(context: CertContext, l: Layout, now: Date, cas: read
     try {
         const left = daysLeft(now, validity(served.der).notAfter);
         if (left >= RENEW_DAYS) {
-            io.out(`renew-if-due: not due: the served certificate ${serialOf(served.der)} has ${left} days left (renewal from ${RENEW_DAYS})`);
+            io.out(`renew-if-due: not due: the served certificate ${serialOf(served.der)} has ${daysText(left)} left (renewal from ${RENEW_DAYS})`);
             await forgetNight(l, now);
             return 0;
         }
@@ -267,7 +267,7 @@ async function renewLocked(context: CertContext, l: Layout, now: Date, cas: read
             return 0;
         }
         const san = subjectAltNames(served.der);
-        io.out(`renew-if-due: the served certificate has ${left} days left; renewing`);
+        io.out(`renew-if-due: the served certificate has ${left < 0 ? 'ended' : `${daysText(left)} left`}; renewing`);
         const names = await onlyApproved({ dns: san.dns, ips: san.ips.map(ipAddress) }, l, context);
         const issued = await issueCert(active, names, SERVER_DAYS.default, context);
         const switched = await switchIn({ pfx: issued.pfx, leaf: issued.der, caCert: active.cert, port: null }, context, l);

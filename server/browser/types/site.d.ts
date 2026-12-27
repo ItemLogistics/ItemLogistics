@@ -18,6 +18,10 @@ declare function apiFetch(url: string, options?: RequestInit): Promise<Response>
 declare function apiGet<Answer = unknown>(url: string): Promise<Answer>;
 /** POST with a body as JSON; refused with the sentence of the server or one of ours. kept-client.js puts one in its place that also lets the 10 minutes begin again. */
 declare function apiSend(url: string, body: unknown): Promise<Response>;
+/** POSTs a change of a row of a list and loads the list again; when that is refused, alert says why. */
+declare function changeRow(url: string, alert: Element, load: () => Promise<void>, body?: object): Promise<void>;
+/** Copies the text of a field or an element. false: the browser did not, the text is selected and a message says so. */
+declare function copyText(from: Element): Promise<boolean>;
 /** Writes a message into an alert, with a way to sign in when that has ended. */
 declare function fillAlert(alert: Element, message: unknown): void;
 /** Whether the page is being left by signing out. */

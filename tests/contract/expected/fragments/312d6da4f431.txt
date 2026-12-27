@@ -610,7 +610,7 @@
 <span class="il-st il-st-bad il-boxed">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
-"0 Tage"
+"heute"
 </span>
 </td>
 </tr>

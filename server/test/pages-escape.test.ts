@@ -152,7 +152,7 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
     }),
     jobs: (v) => jobsTab(ctx, { client: v, jobNumber: v, item: v, show: 'All' }, [{
         jobNumber: v, lastActivityAt: TIME, consumables: [{ itemName: v, quantityUsed: 1, client: v }],
-        reusables: [{ itemName: v, checkouts: [{ who: v, inMachine: true, quantity: 1, checkedOutAt: TIME, endedAt: null, duration: 1n, standing: 'Lost', client: v, serial: v }] }],
+        reusables: [{ itemName: v, checkouts: [{ who: v, inMachine: true, quantity: 1, checkedOutAt: TIME, endedAt: null, duration: 1n, standing: 'Lost', expectedBack: true, client: v, serial: v }] }],
     }]),
     lost: (v) => lostTab(ctx, { writtenOff: true, from: DAY, to: DAY }, { rows: [lostRow(v), { ...lostRow(v), wasIn: { machine: v, in: [v] } }], total: 2 }),
 };

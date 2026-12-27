@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', function() {
 //   move(by)            chooses the next row or the one before, from the desk field
 //   mark(id, isSeen)    marks the row of the item that is shown, null for none. isSeen: brings it into sight
 //   read(id)            reads the row again, those that share its stock and the numbers of the chips
+//   noRefusal()         takes away why an item was not deleted: something was booked or saved
 //   focus(id)           puts the cursor on its name. name(id): the text of it
 (function() {
     var waiting: number | undefined, _filterNo = 0;    // before the text is looked for; only the answer for what was typed last counts
@@ -237,7 +238,7 @@ document.addEventListener('DOMContentLoaded', function() {
             var rows = visible(), at = rows.indexOf((marked || row(_currentItemId))!);
             goTo(rows[at < 0 ? 0 : at + by], true);
         },
-        mark: mark, read: read,
+        mark: mark, read: read, noRefusal: noRefusal,
         focus: function (id) { var el = row(id); if (el && el.style.display !== 'none') nameIn(el).focus(); },
         name: function (id) { var el = row(id); return el && el.querySelector('.il-inv-title b')!.textContent; }
     };
@@ -314,13 +315,24 @@ function showInWindow(alertEl: HTMLElement, msg: string): void {
     fillAlert(alertEl, msg);
 }
 
+// The reason stands above the list until something is booked or an item is saved: it may not be true any more then. Only looking at an item
+// leaves it there. It leaves the address at once, or every way back to that would say it again.
+function noRefusal() { document.getElementById('inv-refused')?.remove(); }
+document.addEventListener('DOMContentLoaded', () => {
+    if (!document.getElementById('inv-refused')) return;
+    const now = new URL(location.href);
+    now.searchParams.delete('importResult');
+    history.replaceState(history.state, '', now);
+});
+
 // The list shows why an item must stay; any other refusal is shown in the window
 async function deleteItem(): Promise<string> {
     const id = Number((document.getElementById('deleteItemId') as HTMLInputElement).value);
     const res = await apiFetch('/api/inventory/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
     if (res.status === 400 && res.headers.get('Content-Type')?.startsWith('text/plain'))
-        return '/Inventory?importResult=' + encodeURIComponent('error:' + await res.text());
+        return '/Inventory?importResult=' + encodeURIComponent('refused:' + await res.text());
     await throwIfFailed(res);
+    noRefusal();    // "Back" leads to this page
     return '/Inventory';
 }
 

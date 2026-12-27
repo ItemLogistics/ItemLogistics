@@ -46,14 +46,12 @@ async function loadApiKeys(): Promise<void> {
     }
 }
 
-const postApiKey = (path: string, body?: object) => fetch(`/api/apikeys${path}`,
-    body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { method: 'POST' });
-
 // ── A key that is new: made or rotated ──
 // The answer, or the sentence why there is no new key: that of the server, else the one for this
 async function newApiKey(path: string, body: object, refused: string): Promise<ApiKeyMade | string> {
     try {
-        const answer = await postApiKey(path, body), said = await answer.json().catch(() => ({})) as ApiKeyMade & { error?: string };
+        const answer = await fetch(`/api/apikeys${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+            said = await answer.json().catch(() => ({})) as ApiKeyMade & { error?: string };
         return answer.ok ? said : said.error || refused;
     } catch {
         return t('Network error.');
@@ -70,11 +68,7 @@ function showApiKey(title: string, key: string, note: string): void {
 }
 
 async function copyApiKey(): Promise<void> {
-    const shown = apiKeyPart('reveal-key') as HTMLInputElement;
-    shown.select();
-    // A page without https has no clipboard, and the browser may refuse it: then the command that copies what is selected
-    try { await navigator.clipboard.writeText(shown.value); } catch { document.execCommand('copy'); }
-    apiKeyPart('copy-label').textContent = t('Copied');
+    if (await copyText(apiKeyPart('reveal-key'))) apiKeyPart('copy-label').textContent = t('Copied');
 }
 
 async function createApiKey(): Promise<void> {
@@ -101,11 +95,8 @@ async function rotateApiKey(id: number): Promise<void> {
     await loadApiKeys();
 }
 
-// ── Paused, switched on again, deleted: when it did not work, the table stays as it is ──
-async function changeApiKey(path: string, body?: object): Promise<void> {
-    const answer = await postApiKey(path, body).catch(() => null);
-    if (answer?.ok) await loadApiKeys();
-}
+// ── Paused, switched on again, deleted ──
+const changeApiKey = (path: string, body?: object) => changeRow(`/api/apikeys${path}`, apiKeyPart('error'), loadApiKeys, body);
 
 async function setApiKeyEnabled(id: number, enabled: boolean): Promise<void> {
     await changeApiKey(`/${id}/enabled`, { enabled });

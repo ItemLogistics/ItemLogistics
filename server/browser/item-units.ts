@@ -260,7 +260,7 @@
             if (!isAdd && !w.pieces.some(u => u.id === job.id)) { w.refused.set(job.name, text); showRefused(w); }    // it has no row any more
             return;
         }
-        if (!itemView.inPanel) itemView.changed(w.item.id);    // the panel reads its item again when this window closes
+        if (itemView.inPanel) window.inventoryList?.noRefusal(); else itemView.changed(w.item.id);    // the panel reads its item again when this window closes
         await job.done(answer, body);
         if (isAdd) sound('ok');
     }

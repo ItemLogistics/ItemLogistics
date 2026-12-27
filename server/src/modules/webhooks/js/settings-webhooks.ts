@@ -44,9 +44,13 @@ async function addWebhook(): Promise<void> {
     complain(!address ? t('Enter a URL.') : events.length === 0 ? t('Pick at least one event.') : '');
     if (!address || events.length === 0) return;
     try {
-        const { ok } = await fetch('/api/webhooks', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        const answer = await fetch('/api/webhooks', { method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ url: address, secret: secret.value.trim() || null, events: events.join() }) });
-        if (!ok) { complain(t('Add failed.')); return; }
+        if (!answer.ok) {
+            const { error } = await answer.json().catch(() => ({})) as { error?: string };
+            complain(escHtml(error || t('Add failed.')));
+            return;
+        }
     } catch {
         complain(t('Network error.'));
         return;
@@ -68,9 +72,7 @@ async function testWebhook(id: number): Promise<void> {
 }
 
 async function deleteWebhook(id: number): Promise<void> {
-    if (!confirm(t('Delete this endpoint?'))) return;
-    const answer = await fetch(`/api/webhooks/${id}/delete`, { method: 'POST' }).catch(() => null);
-    if (answer?.ok) await loadWebhooks();
+    if (confirm(t('Delete this endpoint?'))) await changeRow(`/api/webhooks/${id}/delete`, hookPart('error'), loadWebhooks);
 }
 
 void loadWebhooks();

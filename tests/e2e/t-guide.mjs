@@ -5,7 +5,7 @@
 // and 1360 px, light and dark; its pictures are there, in the language of the guide and the colours of the theme, light on paper; without a script everything can be read. No request leaves the app nor asks for /guide/.
 // PDFs and a picture of each size in .data/out-<port>/.
 import { writeFileSync } from 'node:fs';
-import { open, ok, until, out as outDir, summary, WAIT_MS } from './lib.mjs';
+import { open, ok, until, out as outDir, summary, toasts, watchToasts, WAIT_MS } from './lib.mjs';
 
 const port = +process.argv[2], out = outDir(port), errors = [], asked = [];
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
@@ -13,6 +13,7 @@ async function start(options) {
   const all = await open(port, options);
   // What it prints is for paper only: the window of the browser for it never opens
   await all.context.addInitScript(() => { window.print = () => { window.__printed = (window.__printed ?? 0) + 1; }; });
+  await watchToasts(all.context);
   all.page.on('pageerror', e => errors.push(e.message));
   all.page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   all.page.on('request', r => asked.push(r.url()));
@@ -81,6 +82,8 @@ for (const [locale, app, other] of [['en-US', 'en', 'de'], ['de-DE', 'de', 'en']
   await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined }); });
   await until(async () => await code.locator('button').innerText() === 'Copy'); await code.locator('button').click();
   ok(await page.evaluate(() => getSelection().toString()) === copied, 'without a clipboard (plain http) the text is selected', copied);
+  await until(async () => await code.locator('button').innerText() === 'Copy'); await page.evaluate(() => { getSelection().removeAllRanges(); document.execCommand = () => false; }); await code.locator('button').click();
+  ok(await until(async () => (await toasts(page)).some(said => said.includes('It is selected and can be copied with the keyboard.'))) && await page.evaluate(() => getSelection().toString()) === copied && await code.locator('button').innerText() === 'Copy', 'and when it cannot be copied at all a message says so');
 
   const paper = () => page.evaluate(() => { const seen = s => [...document.querySelectorAll(s)].filter(e => e.checkVisibility()); return {
     sections: seen('#guide-text section').map(e => e.id), h2: seen('h2').length, title: seen('.print-title').map(e => e.textContent).join(),

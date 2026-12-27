@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { readPkcs12 } from '../tls/pkcs12-read.ts';
 import type { HostFacts } from '../tls/names.ts';
 import { fingerprint, pem, serialOf, subjectAltNames, validity } from '../tls/x509.ts';
-import { DAY, daysLeft, hostFacts } from './cert-args.ts';
+import { DAY, daysLeft, daysText, hostFacts } from './cert-args.ts';
 import { allowedNames, approvedNames } from './cert-names.ts';
 import { issuerAmong, loadAllCas, loadCa, pemBody, type Ca } from './cert-store.ts';
 import { certWarnings, type CertCode } from './cert-warnings.ts';
@@ -138,7 +138,7 @@ export async function certReport(l: Layout, now: Date, host?: HostFacts): Promis
         const left = daysLeft(now, leaf.notAfter);
         line = `${subject(served.der)}, ${served.issuer ? `local CA${served.issuer.generation > 1 ? ` ${served.issuer.generation}` : ''}, serial `
             + `${serialOf(served.der)}` : `issued by ${issuerName(served.der)} (only watched, never renewed here)`}, valid to `
-            + `${leaf.notAfter.toISOString().slice(0, 10)} (${left} days)`;
+            + `${leaf.notAfter.toISOString().slice(0, 10)} (${left < 0 ? 'ended' : daysText(left)})`;
         const note = served.issuer ? active?.state.notUsed : null;
         unused = !!note && Math.abs(now.getTime() - Date.parse(note.at)) <= NOT_USED_DAYS * DAY;
         if (note && unused) line += `; not in use: ${note.why} (looked at on ${note.at.slice(0, 10)})`;

@@ -35,8 +35,11 @@ function top({ texts: { t }, modules }: PageContext, canWrite: boolean): Html {
 }
 
 /** The message in the address: what stands before the first colon is its colour, what follows its text. */
-const told = (text: string): Html =>
-    notice(text.startsWith('ok:') ? 'success' : text.startsWith('warn:') ? 'warning' : 'danger', text.slice(text.indexOf(':') + 1));
+function told(text: string): Html {
+    const said = notice(text.startsWith('ok:') ? 'success' : text.startsWith('warn:') ? 'warning' : 'danger', text.slice(text.indexOf(':') + 1));
+    // Why an item was not deleted: inventory-list.js takes it away once something was changed
+    return text.startsWith('refused:') ? html`<div id="inv-refused">${said}</div>` : said;
+}
 
 /** Above items that only have words similar to those of the search (#237). */
 const similarNote = ({ texts: { t } }: PageContext, { search }: InventoryQuery): Html => html`
