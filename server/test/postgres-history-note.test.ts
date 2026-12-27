@@ -149,7 +149,7 @@ test('audit check on the command line: the database that the environment names, 
     const address = `postgres:///${place.database}?host=${place.host}&user=${place.user}`, env = { [DATABASE]: address, ITEMLOGISTICS_DATA: site.folder };
     const ask = async (args: string[], more: Record<string, string | undefined> = env): Promise<{ code: number; said: Record<string, unknown>; errors: string }> => {
         const said: string[] = [], errors: string[] = [];
-        const code = await auditCommand(['check', ...args], { out: (text) => void said.push(text), err: (text) => void errors.push(text), uid: () => 0 }, { ...more });
+        const code = await auditCommand(['check', ...args], { out: (text) => void said.push(text), err: (text) => void errors.push(text), uid: () => 1000 }, { ...more });
         return { code, said: JSON.parse(said.join('') || '{}') as Record<string, unknown>, errors: errors.join('') };
     };
     // Its connection only reads

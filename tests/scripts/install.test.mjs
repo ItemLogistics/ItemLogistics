@@ -45,6 +45,8 @@ onServer('a fresh install lays out releases, symlinks, unit, drop-in, wrappers a
         assert.equal(mode(t.at(`usr/local/sbin/${wrapper}`)), '755');
         assert.match(readFileSync(t.at(`usr/local/sbin/${wrapper}`), 'utf8'), /exec env -i "\$u\/node" "\$u\/update\.mjs"/);
     }
+    assert.equal(mode(t.at('usr/local/sbin/itemlogistics-server')), '755');
+    assert.equal(readFileSync(t.at('usr/local/sbin/itemlogistics-server'), 'utf8'), readFileSync(repo('linux/system/itemlogistics-server'), 'utf8'));
     assert.equal(mode(t.at('var/lib/itemlogistics')), '750');
     assert.equal(mode(t.at('var/lib/itemlogistics-update')), '755');
     for (const dir of ['staging', 'backups', 'state', 'ca']) assert.equal(mode(t.at(`var/lib/itemlogistics-update/${dir}`)), '700');
@@ -267,6 +269,9 @@ onServer('refusals come before any change', (t) => {
         }, /an update did not end .*state\.json\); run\n.*itemlogistics-update resume/s, () => rmSync(t.at('var'), { recursive: true })],
         [() => rmSync(join(app, 'node/server.mjs')), /node\/server\.mjs is missing/, () => writeFileSync(join(app, 'node/server.mjs'), '')],
         [() => rmSync(join(app, 'node/update.mjs')), /node\/update\.mjs is missing/, () => writeFileSync(join(app, 'node/update.mjs'), UPDATER)],
+        [() => rmSync(join(app, 'node/postgres.mjs')), /node\/postgres\.mjs is missing/, () => writeFileSync(join(app, 'node/postgres.mjs'), '')],
+        [() => rmSync(join(app, 'system/itemlogistics-server')), /system\/itemlogistics-server is missing/,
+            () => cpSync(repo('linux/system/itemlogistics-server'), join(app, 'system/itemlogistics-server'))],
         [() => rmSync(join(app, 'system/itemlogistics-cert-renew.timer')), /itemlogistics-cert-renew\.timer is missing/,
             () => cpSync(repo('linux/system/itemlogistics-cert-renew.timer'), join(app, 'system/itemlogistics-cert-renew.timer'))],
         // As on a file system mounted noexec, where the kernel refuses to run it.

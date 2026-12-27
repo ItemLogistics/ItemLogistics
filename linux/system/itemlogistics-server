@@ -1,0 +1,19 @@
+#!/bin/sh
+# sudo itemlogistics-server migrate|notify|https|audit|database ...: a command of the installed version (server.mjs), such as
+#   sudo itemlogistics-server notify pause
+# It runs as the service user, never as root. systemd reads the address and the password of a PostgreSQL out of
+# /etc/itemlogistics/database.env for it, as for the app, so they are in no command line and this account need not be able
+# to read them. With SQLite the command gets its file: --db /var/lib/itemlogistics/inventory.db. Input, output and the
+# exit code are those of the command. The last setting takes away what could change how Node runs or whom it trusts, as the
+# app's unit does.
+node=/opt/itemlogistics/current/node
+[ "$(id -u)" = 0 ] || { echo "itemlogistics-server: run it as root (sudo itemlogistics-server ...)" >&2; exit 1; }
+case ${1:-} in
+  migrate | notify | https | audit | database) ;;
+  *) echo "usage: itemlogistics-server migrate|notify|https|audit|database ..." >&2; exit 2 ;;
+esac
+exec systemd-run --quiet --collect --wait --pipe --uid=itemlogistics --gid=itemlogistics \
+  -p EnvironmentFile=-/etc/itemlogistics/database.env -p Environment=ITEMLOGISTICS_DATA=/var/lib/itemlogistics \
+  -p UMask=0027 \
+  -p "UnsetEnvironment=NODE_OPTIONS NODE_EXTRA_CA_CERTS NODE_TLS_REJECT_UNAUTHORIZED NODE_USE_SYSTEM_CA NODE_DEBUG" \
+  -- "$node/node" --disable-sigusr1 --use-system-ca "$node/server.mjs" "$@"

@@ -58,8 +58,9 @@ export async function checkCertRequest(asked: Asked | null, context: CertContext
     if (cas.length === 0) refuse('no-ca', 'there is no local CA here (sudo itemlogistics-cert init makes one)');
     if (served.kind !== 'cert' || !served.issuer) return refuse('no-ca', 'the served certificate is not from the local CA');
 
-    await refuseProxyMode(context.systemctl ?? systemctl(l)).catch((error: Error) => refuse('settings', error.message));
-    const settings = await httpsStatus(l);
+    const sc = context.systemctl ?? systemctl(l);
+    await refuseProxyMode(sc).catch((error: Error) => refuse('settings', error.message));
+    const settings = await httpsStatus(l, sc);
     if (settings === null) refuse('settings', 'the installed version cannot say whether HTTPS is on');
     else if (!settings.enabled) refuse('settings', 'HTTPS is off in the settings');
     else if (settings.mode !== 'manual') refuse('settings', "HTTPS uses Let's Encrypt");

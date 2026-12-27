@@ -11,8 +11,9 @@
 // and needs room for it in its folder and in SQLite's temporary folder: run it again once the reason is fixed); 2 wrong
 // use; 3 (--check only) changes are pending and would succeed; 4 (--wipe only) the database is ready, but the rebuild
 // was skipped ("wipe-skipped" says why; also when the database comes from a newer release).
+import { commandPlace, notOfTheApp, rootRefused } from './db/command-rules.ts';
 import { EXIT, migrate, type Log, type Mode } from './db/migrator.ts';
-import { copyFolder, DATABASE, PlaceError, readPlace, takePassword, type PostgresPlace } from './db/place.ts';
+import { copyFolder, DATABASE, PlaceError, takePassword, type PostgresPlace } from './db/place.ts';
 import { migratePlace } from './db/postgres/migrate.ts';
 import { log } from './log.ts';
 
@@ -21,7 +22,7 @@ const USAGE = 'usage: node server.mjs migrate --db <absolute database file> [--f
     + `       node server.mjs migrate [--check]   (the PostgreSQL database that ${DATABASE} names)`;
 
 /** Runs `migrate ...`; the exit code. */
-export function migrateCommand(args: readonly string[], err: (line: string) => void = (line) => process.stderr.write(`${line}\n`), env: Record<string, string | undefined> = process.env): number {
+export function migrateCommand(args: readonly string[], err: (line: string) => void = (line) => process.stderr.write(`${line}\n`), env: Record<string, string | undefined> = process.env, uid = process.getuid?.() ?? -1): number {
     let file: string | undefined;
     const flags = new Set<string>();
     for (let i = 0; i < args.length; i++) {
@@ -32,7 +33,7 @@ export function migrateCommand(args: readonly string[], err: (line: string) => v
     }
     let place: PostgresPlace | undefined, copyTo: string | null | undefined;
     try {
-        const named = file === undefined ? readPlace(env, '') : undefined;
+        const named = file === undefined ? commandPlace(file, env) : null;
         if (named?.kind === 'postgres') place = named;
         if (place !== undefined) copyTo = copyFolder(env);
     } catch (error) {
@@ -45,7 +46,14 @@ export function migrateCommand(args: readonly string[], err: (line: string) => v
         return EXIT.usage;
     }
     const say: Log = (level, event, fields = {}) => log(level, event, { event, ...fields });
-    if (place !== undefined) return migratePlace(place, takePassword(env), { mode: flags.has('--check') ? 'check' : 'start', log: say, copyTo });
+    if (place !== undefined) {
+        const root = rootRefused(uid, place, env);
+        if (root === null) return migratePlace(place, takePassword(env), { mode: flags.has('--check') ? 'check' : 'start', log: say, copyTo });
+        say('error', 'usage', { reason: root });
+        return EXIT.usage;
+    }
+    const other = notOfTheApp(file!, env);
+    if (other !== null) say('warn', 'other-database', { db: file!, note: other });
     const mode: Mode = flags.has('--check') ? 'check' : flags.has('--for-restore') ? 'restore' : 'start';
     return migrate(file!, {
         mode,

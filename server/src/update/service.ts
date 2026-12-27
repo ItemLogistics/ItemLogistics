@@ -72,20 +72,37 @@ export const APP_RULES: readonly string[] = [
     'LockPersonality=true', 'RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK', 'SystemCallArchitectures=native',
 ];
 
+export interface ServiceRun {
+    /**
+     * It works on the PostgreSQL that database.env names (#50): systemd reads that file into the program's environment, so the password is
+     * in no command line, and the network is open. Then the environment cannot be empty, and the data folder cannot be written.
+     */
+    readonly postgres?: boolean;
+    /** After so many seconds systemd ends it. */
+    readonly seconds?: number;
+    /** Its stdin. */
+    readonly input?: string;
+}
+
 /**
  * Runs a program as the service user while the app may run, in a unit of its own with the rules of the app's unit, no
  * capability, an empty environment and no IP network, not even this computer's: a drop-in of the app's unit, such as the
  * airgap.conf of install.sh, does not count for this unit. It returns when the whole unit has ended: no process of it is left then. The unit
- * ends after 70 s at the latest. systemd-run hands on the program's exit code; it needs the system bus (dbus).
+ * ends 10 s after its time at the latest. systemd-run hands on the program's exit code; it needs the system bus (dbus).
  */
-export function runAsService(l: Layout, file: string, args: readonly string[]): Promise<Result> {
+export function runAsService(l: Layout, file: string, args: readonly string[], { postgres = false, seconds = 60, input }: ServiceRun = {}): Promise<Result> {
     const properties = [
-        `User=${SERVICE_USER}`, `Group=${SERVICE_USER}`, 'KillMode=control-group', 'RuntimeMaxSec=60', 'TimeoutStopSec=10',
-        ...APP_RULES, 'IPAddressDeny=any', 'CapabilityBoundingSet=', `ReadWritePaths=${l.data}`,
+        `User=${SERVICE_USER}`, `Group=${SERVICE_USER}`, 'KillMode=control-group', `RuntimeMaxSec=${seconds}`, 'TimeoutStopSec=10',
+        ...APP_RULES, ...(postgres ? [] : ['IPAddressDeny=any']), 'CapabilityBoundingSet=',
+        // Without a - before the file: were it gone, the program would find no address and take the old inventory.db of the folder
+        ...(postgres ? [`EnvironmentFile=${l.databaseFile}`, `UnsetEnvironment=${NODE_SETTINGS}`] : [`ReadWritePaths=${l.data}`]),
     ];
     return runApart(l.tool('systemd-run'), ['--wait', '--pipe', '--collect', '--quiet', ...properties.map((p) => `--property=${p}`),
-        '--', l.tool('env'), '-i', file, ...args], {}, 120_000);
+        '--', ...(postgres ? [] : [l.tool('env'), '-i']), file, ...args], {}, (seconds + 60) * 1000, input);
 }
+
+/** What could change how Node runs or whom it trusts, wherever it was set; itemlogistics-server takes the same away. */
+const NODE_SETTINGS = 'NODE_OPTIONS NODE_EXTRA_CA_CERTS NODE_TLS_REJECT_UNAUTHORIZED NODE_USE_SYSTEM_CA NODE_DEBUG';
 
 const lastLine = (r: Result): string => (r.stderr || r.stdout).trim().split('\n').at(-1) ?? '';
 

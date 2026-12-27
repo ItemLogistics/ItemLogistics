@@ -13,7 +13,7 @@
 # Node runs (no noexec mount), curl, ip, systemd-notify, the version order, what is left of a version from before 1.0, a
 # database that is there already, the free port and the ranges. Then it creates the user itemlogistics, copies the package
 # to /opt/itemlogistics/releases/<version>/ (root's), points current and updater at it, installs the units (app, resume,
-# certificate renewal and its timer), the air-gap drop-in and the wrappers itemlogistics-update and itemlogistics-cert,
+# certificate renewal and its timer), the air-gap drop-in and the wrappers itemlogistics-update, -cert and -server,
 # starts the app, waits for /health?node=1 and then installs the two units that take requests from the browser. A newer
 # package goes in beside the running one; if it does not get healthy, all of that goes back. Running it again with the
 # same package changes nothing and restarts nothing.
@@ -74,8 +74,8 @@ case $domains in *[!a-zA-Z0-9.,\ -]* | *' --domain -'*) refuse "--domain takes a
 here=$(cd "$(dirname "$0")" && pwd -P)
 pkg=$(dirname "$here")
 # Only -f here: on a noexec mount -x is false too, and the Node run below names that case.
-for f in node/node node/server.mjs node/update.mjs VERSION COMMIT system/itemlogistics.service system/lan-check.mjs \
-  system/itemlogistics-update system/itemlogistics-cert system/itemlogistics-update-resume.service \
+for f in node/node node/server.mjs node/update.mjs node/postgres.mjs VERSION COMMIT system/itemlogistics.service \
+  system/lan-check.mjs system/itemlogistics-update system/itemlogistics-cert system/itemlogistics-server system/itemlogistics-update-resume.service \
   system/itemlogistics-cert-renew.service system/itemlogistics-cert-renew.timer \
   system/itemlogistics-update.path system/itemlogistics-update.service system/web-requests; do
   [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
@@ -362,6 +362,7 @@ put "$RENEW.service" "$here/itemlogistics-cert-renew.service" 0644 && changed=ye
 put "$RENEW.timer" "$here/itemlogistics-cert-renew.timer" 0644 && changed=yes
 put "$SBIN/itemlogistics-update" "$here/itemlogistics-update" 0755 || true
 put "$SBIN/itemlogistics-cert" "$here/itemlogistics-cert" 0755 || true
+put "$SBIN/itemlogistics-server" "$here/itemlogistics-server" 0755 || true
 
 case $airgap in
   yes)

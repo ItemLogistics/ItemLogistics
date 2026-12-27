@@ -82,6 +82,7 @@ export function makePackage(work, version, commit = 'a'.repeat(40)) {
     writeFileSync(join(app, 'node', 'node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 });
     writeFileSync(join(app, 'node', 'server.mjs'), '');
     writeFileSync(join(app, 'node', 'update.mjs'), UPDATER);
+    writeFileSync(join(app, 'node', 'postgres.mjs'), '');
     writeFileSync(join(app, 'VERSION'), `${version}\n`);
     writeFileSync(join(app, 'COMMIT'), `${commit}\n`);
     cpSync(repo('linux/system'), join(app, 'system'), { recursive: true });

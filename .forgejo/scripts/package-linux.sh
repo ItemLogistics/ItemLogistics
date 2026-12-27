@@ -66,7 +66,8 @@ printf '%s\n' "$sha" >"$rel/COMMIT"
 printf '%s\n' "$version" >"$rel/VERSION"
 mkdir "$rel/system"
 cp linux/system/* "$rel/system/"
-chmod 0755 "$rel/system/"*.sh "$rel/system/itemlogistics-update" "$rel/system/itemlogistics-cert"
+chmod 0755 "$rel/system/"*.sh "$rel/system/itemlogistics-update" "$rel/system/itemlogistics-cert" \
+  "$rel/system/itemlogistics-server"
 chmod -R u+rwX,go+rX,go-w "$rel"
 
 leaks=$(find "$rel" \( -name '.env*' -o -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' -o -name node_modules \) -print)

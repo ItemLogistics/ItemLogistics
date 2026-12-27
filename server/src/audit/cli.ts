@@ -7,13 +7,14 @@
 // it runs as the user that owns the folder, never as root: also a reader makes -wal and -shm files, which the service then
 // could not open.
 // Without --db it is the history in the PostgreSQL database that ITEMLOGISTICS_DATABASE names (#50), and the note is in the folder that
-// ITEMLOGISTICS_DATA names.
+// ITEMLOGISTICS_DATA names: `sudo itemlogistics-server audit check` gives it both.
 // Exit codes: 0 no fault, 1 a fault, the noted entry is missing, or the file could not be checked (then only stderr says something), 2 wrong use.
 import { existsSync, statSync } from 'node:fs';
-import { dirname, isAbsolute } from 'node:path';
+import { isAbsolute } from 'node:path';
 import { hasTable, int, readTogether, scalar, type Db } from '../db/db.ts';
+import { commandPlace, notOfTheApp, rootRefused } from '../db/command-rules.ts';
 import { openDb } from '../db/open.ts';
-import { DATABASE, PlaceError, readPlace, takePassword, type Place } from '../db/place.ts';
+import { DATABASE, PlaceError, takePassword, type Place } from '../db/place.ts';
 import { Postgres } from '../db/postgres/client.ts';
 import { errorText } from '../log.ts';
 import type { Head } from './chain.ts';
@@ -67,18 +68,23 @@ function read(args: readonly string[], env: Env): { readonly place: Place; reado
     }
     const file = given.get('--db'), noted = given.get('--entry'), entry = noted === undefined ? null : /^[1-9]\d*$/.test(noted) ? Number(noted) : NaN;
     if (command !== 'check' || (entry !== null && !Number.isSafeInteger(entry)) || (file !== undefined && !isAbsolute(file))) return null;
-    const place: Place = file === undefined ? readPlace(env, '') : { kind: 'sqlite', file };
-    return place.kind === 'sqlite' && place.file === '' ? null : { place, entry };
+    const place = commandPlace(file, env);
+    return place === null ? null : { place, entry };
 }
 
-/** Why a file is not opened, with the exit code; null when it is. */
-function refused(file: string, io: CliIo): number | null {
-    if (!existsSync(file) || !statSync(file).isFile()) {
-        io.err(`audit: ${file} is not a database file\n`);
-        return 1;
+/** Why a database is not opened, with the exit code; null when it is. */
+function refused(place: Place, io: CliIo, env: Env): number | null {
+    if (place.kind === 'sqlite') {
+        const other = notOfTheApp(place.file, env);
+        if (other !== null) io.err(`audit: ${other}\n`);
+        if (!existsSync(place.file) || !statSync(place.file).isFile()) {
+            io.err(`audit: ${place.file} is not a database file\n`);
+            return 1;
+        }
     }
-    if (io.uid() !== 0 || statSync(dirname(file)).uid === 0) return null;
-    io.err(`audit: runs as the user that owns ${dirname(file)} (runuser -u <service user> -- ...), never as root\n`);
+    const root = rootRefused(io.uid(), place, env);
+    if (root === null) return null;
+    io.err(`audit: ${root}\n`);
     return 2;
 }
 
@@ -98,7 +104,7 @@ export async function auditCommand(args: readonly string[], io: CliIo = processI
         io.err(`${USAGE}\n`);
         return 2;
     }
-    const { place, entry } = asked, no = place.kind === 'sqlite' ? refused(place.file, io) : null;
+    const { place, entry } = asked, no = refused(place, io, env);
     if (no !== null) return no;
     const server = place.kind === 'postgres' ? new Postgres(place, takePassword(env)) : null;
     let db: Db | undefined;

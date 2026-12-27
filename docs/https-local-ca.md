@@ -102,7 +102,7 @@ nothing; a failed switch says how its way back went. The wrapper `/usr/local/sbi
 ## The switch (`use`, `import`, renewal, `rollover --activate`)
 
 1. Checks first, nothing changed yet: the update lock is free and no update run is open; the app's database exists
-   (the app ran once); the app does not run behind a reverse proxy (`ITEMLOGISTICS_PROXY_PORT` in
+   (the app ran once; a PostgreSQL is asked for its settings); the app does not run behind a reverse proxy (`ITEMLOGISTICS_PROXY_PORT` in
    its unit: there HTTPS is the proxy's job, and the app turns its own off); `https.pfx` and `ca.crt` in
    `/var/lib/itemlogistics` are no symbolic links (never followed: refused).
 2. The app stops. The current `https.pfx` is kept as `https.pfx.prev`; the new `https.pfx` (0600) and `ca.crt`
@@ -111,13 +111,19 @@ nothing; a failed switch says how its way back went. The wrapper `/usr/local/sbi
 3. `runuser -u itemlogistics -- <current>/node/node <current>/node/server.mjs https use-local --data <data> [--port n]`
    sets the app's settings, as the service user and never as root (it refuses uid 0): `https.enabled=true`,
    `https.mode=manual`, no `https.cert.password` (an old password with the new `.pfx` would stop the app) and the
-   port. It reports the settings it found, for the way back.
+   port. It reports the settings it found, for the way back, before it saves the new ones.
+   When `/etc/itemlogistics/database.env` names a PostgreSQL, `systemd-run` starts the same command in a unit of its own instead:
+   systemd gives it the address and the password out of that file, so they are in no command line, and the limits of the nightly
+   renewal's unit, which reaches only this computer, do not count for it. An `inventory.db` in the data folder is not looked at. A
+   database that cannot be reached leaves the old certificate, and the next night tries again.
 4. The app starts; a TLS connection to `127.0.0.1:<port>` must get the new certificate (SHA-256 compared) within the
    unit's start timeout. Then it is done.
 
 If step 2, 3 or 4 fails, the way back puts back what was changed, each step on its own so that one that fails (a full
 disk) does not keep the others from running: stop, the old `https.pfx` and `ca.crt` back (or none, where there were
 none), the old settings back (`server.mjs https restore`, the found settings on stdin), start, and wait for `/health`.
+The settings go back also when `use-local` was ended in the middle, so that nobody knows whether it had saved. A PostgreSQL that is away
+then is tried again for up to 2 minutes; when it stays away, the message says that the password of the earlier certificate may be missing.
 The message says what failed and whether the way back finished, and names `https.pfx.prev` when it was written. If
 `use-local` changed the settings but its reply cannot be read, the old settings are unknown: the files go back, the
 app stays stopped and the message says so. Signals (a closed SSH session, Ctrl-C) do not stop a switch half way.
@@ -222,7 +228,7 @@ localhost only). It:
   `server.mjs https status --data <data>` (one JSON line: on or off, the mode, the port, never the password). The app
   runs meanwhile, so the command runs as the service user in a unit of its own (`systemd-run --wait`) with the rules of
   the app's unit, without capabilities, with an empty environment and without any network; no process of it is left when
-  the renewal goes on. `systemd-run` needs the system bus (package `dbus`, which Debian and Ubuntu install with systemd).
+  the renewal goes on. With PostgreSQL it has the address, the password and the network. `systemd-run` needs the system bus (package `dbus`, which Debian and Ubuntu install with systemd).
   Settings that cannot be read (a locked database) are a failed renewal;
 - while it finds HTTPS off or on Let's Encrypt each night, `status` does not warn about the end of the unused
   certificate and says "not in use" beside it. After three days without such a night the warning is back. Once HTTPS

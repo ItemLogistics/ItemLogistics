@@ -117,7 +117,8 @@ async function laterRelease(args: readonly string[], env: Record<string, string>
         MIGRATIONS.push(companies);
         const { migrateCommand } = await import(${from('../src/migrate-cli.ts')}), { databaseCommand } = await import(${from('../src/database-cli.ts')});
         const [name, ...rest] = args;
-        return { code: (name === 'migrate' ? migrateCommand : databaseCommand)(rest) };`, args, { env });
+        // Not as root, which the CI is: that has a refusal of its own (db/command-rules.ts)
+        return { code: name === 'migrate' ? migrateCommand(rest, undefined, undefined, 1000) : databaseCommand(rest) };`, args, { env });
     const lines = stdout.trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>);
     return { code: Number(lines.at(-1)!['code']), last: lines.at(-2) ?? {} };
 }

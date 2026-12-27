@@ -1,5 +1,5 @@
 // A server below a test folder for the certificate tool's switch (use, import, renew-if-due, rollover --activate): the
-// data folder with an app database (AppSettings as EF Core makes it), the CA folder, a release whose node/node is this
+// data folder with an app database (AppSettings as EF Core makes it), the CA folder, a release whose node/node starts this
 // Node and whose node/server.mjs runs server/src/main.ts (so `https use-local` is the real code), stand-ins for
 // runuser and systemd-run that record what they are given and run the rest, and a stand-in for systemctl whose `start` serves <data>/https.pfx
 // over TLS on a free port (ports.ts), beside a /health server on another one.
@@ -105,11 +105,15 @@ export function runuserStub(record?: string): string {
         + 'exec "$@"\n';
 }
 
-/** The stand-in for systemd-run: runs what follows `--` in the same way, and writes its arguments to the file record, one per line. */
+/**
+ * The stand-in for systemd-run: runs what follows `--` in the same way, and writes its arguments to the file record, one per line. A file of
+ * --property=EnvironmentFile= gives the environment, one NAME=value a line without quotes; without it nothing starts, as with systemd.
+ */
 export function systemdRunStub(record?: string): string {
     return '#!/bin/sh\n'
         + (record ? `printf '%s\\n' "$@" >'${record}'\n` : '')
-        + 'while [ "$1" != -- ]; do shift; done\nshift\n'
+        + 'while [ "$1" != -- ]; do\n  case $1 in --property=EnvironmentFile=*)\n    [ -f "${1#*=*=}" ] || { echo "Failed to load environment files" >&2; exit 1; }\n'
+        + '    while IFS= read -r line; do export "$line"; done <"${1#*=*=}" ;;\n  esac\n  shift\ndone\nshift\n'
         + `[ "$(id -u)" = 0 ] && exec /usr/bin/setpriv --reuid=${NOBODY} --regid=${NOBODY} --clear-groups -- "$@"\n`
         + 'exec "$@"\n';
 }
@@ -143,7 +147,8 @@ export async function certServer(dir: string, { database = true } = {}): Promise
     mkdirSync(l.ca, { mode: 0o700 });
     chmodSync(l.updateDir, 0o755);
     chmodSync(l.state, 0o700);
-    symlinkSync(process.execPath, join(l.release(VERSION), 'node', 'node'));
+    // No link: under the name node it would come last on a computer that sorts programs by their names (ananicy), for minutes when that is busy
+    writeFileSync(join(l.release(VERSION), 'node', 'node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 });
     writeFileSync(join(l.release(VERSION), 'node', 'server.mjs'), `await import(${JSON.stringify(mainTs)});\n`);
     writeFileSync(join(l.release(VERSION), 'VERSION'), `${VERSION}\n`);
     symlinkSync(`releases/${VERSION}`, l.current);

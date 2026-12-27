@@ -24,6 +24,7 @@ import { terminalPrompt } from './cert-tty.ts';
 import { lstatOrNull, readSmall } from './files.ts';
 import { takeLockAfterWeb } from './lock.ts';
 import type { Layout } from './paths.ts';
+import { systemctl } from './service.ts';
 import { UpdateRefused } from './verify.ts';
 
 /** Days before the end from which renew-if-due renews (docs/offline-updates.md, section 7.2). */
@@ -250,7 +251,7 @@ async function renewLocked(context: CertContext, l: Layout, now: Date, cas: read
             return 0;
         }
         // use-local would turn HTTPS on and set it to manual, whatever an admin chose since.
-        const settings = await httpsStatus(l);
+        const settings = await httpsStatus(l, context.systemctl ?? systemctl(l));
         if (settings && (!settings.enabled || settings.mode !== 'manual')) {
             const why = settings.enabled ? "HTTPS uses Let's Encrypt" : 'HTTPS is off in the settings';
             io.out(`renew-if-due: nothing to renew: ${why}`);

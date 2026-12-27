@@ -4,7 +4,7 @@ import { TRUSTED_KEYS } from '../src/update/trusted-keys.ts';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync,
+    existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { run, type Context } from '../src/update/cli.ts';
@@ -71,7 +71,10 @@ test('a good update: verified, staged, stopped, backed up, switched, healthy; up
     assert.equal(readlinkSync(l.current), `releases/${NEW}`);
     assert.equal(readlinkSync(l.updater), `releases/${NEW}`);
     assert.match(readFileSync(l.unitFile, 'utf8'), /unit of 1\.10\.0/);
-    assert.equal(readFileSync(join(l.sbin, 'itemlogistics-update'), 'utf8'), releaseFiles(NEW)['system/itemlogistics-update']![0]);
+    for (const name of ['itemlogistics-update', 'itemlogistics-cert', 'itemlogistics-server']) {
+        assert.equal(readFileSync(join(l.sbin, name), 'utf8'), releaseFiles(NEW)[`system/${name}`]![0]);
+        assert.equal(statSync(join(l.sbin, name)).mode & 0o777, 0o755);
+    }
     assert.deepEqual(readFileSync(join(l.data, 'inventory.db')), migrated(NEW));
     assert.deepEqual(readdirSync(l.releases).sort(), [OLD, NEW].sort(), 'the previous release stays, no .incoming');
     assert.deepEqual(readdirSync(l.staging), []);

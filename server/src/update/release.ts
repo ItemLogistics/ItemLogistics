@@ -118,9 +118,9 @@ export async function putUnits(l: Layout, version: string): Promise<boolean> {
     return changed;
 }
 
-/** The wrappers itemlogistics-update and itemlogistics-cert of the release, as install.sh installs them. */
+/** The commands itemlogistics-update, itemlogistics-cert and itemlogistics-server of the release, as install.sh installs them. */
 export async function putWrappers(l: Layout, version: string): Promise<void> {
-    for (const name of ['itemlogistics-update', 'itemlogistics-cert']) {
+    for (const name of ['itemlogistics-update', 'itemlogistics-cert', 'itemlogistics-server']) {
         await put(join(l.release(version), 'system', name), join(l.sbin, name), 0o755);
     }
 }
