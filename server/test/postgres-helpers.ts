@@ -1,7 +1,7 @@
 // For the tests on PostgreSQL (#50): tests/postgres/run.sh starts one and says in TEST_POSTGRES where it is. Without it these tests are
 // skipped; with TEST_POSTGRES_REQUIRED=1 that is a fault, so that a CI job cannot be green without them.
 import { execFile, execFileSync, type PromiseWithChild } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
@@ -10,7 +10,8 @@ import { promisify } from 'node:util';
 import { connectTo } from '../src/db/open.ts';
 import { DATABASE, readPlace, type PostgresPlace } from '../src/db/place.ts';
 import { Postgres } from '../src/db/postgres/client.ts';
-import { POSTGRES_START } from '../src/db/start/postgres.ts';
+import { migratePostgres } from '../src/db/postgres/migrate.ts';
+import { renderPostgresSql } from '../src/db/schema-file.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const address = process.env['TEST_POSTGRES'] ?? '';
@@ -32,8 +33,10 @@ export function testDatabase(t: TestContext, template = 'template0'): string {
     const name = `t_${randomBytes(8).toString('hex')}`;
     psql(address, `CREATE DATABASE ${name} TEMPLATE ${template} STRATEGY FILE_COPY`);
     t.after(() => psql(address, `DROP DATABASE ${name} WITH (FORCE)`));
-    return address.replace(/^(postgres:\/\/[^/]*\/)[^?]*/, `$1${name}`);
+    return inDatabase(name);
 }
+/** The address of another database of the same server. */
+export const inDatabase = (name: string): string => address.replace(/^(postgres:\/\/[^/]*\/)[^?]*/, `$1${name}`);
 
 /** Every table and column of schema/sqlite/current.sql, for the translator. */
 export function headNames(): Set<string> {
@@ -68,14 +71,43 @@ export function testServer(t: TestContext, template?: string): { server: Postgre
     return { server, address };
 }
 
+let head: string | null = null;
+/**
+ * The name of the template with our tables, made by `migrate` once for the whole run: whichever process is first makes it, behind a lock.
+ * Nobody can connect to it, so that every test can copy it; one that somebody can is left from a process that was stopped.
+ */
+function headTemplate(): string {
+    if (head !== null) return head;
+    const name = `il_head_${createHash('sha256').update(renderPostgresSql()).digest('hex').slice(0, 16)}`, said: unknown[] = [];
+    const server = new Postgres(placeOf(address), null), db = server.open({ limits: 'command', timeoutMs: 60_000 });
+    try {
+        db.own('SELECT pg_advisory_lock(71)').run();
+        if (db.own('SELECT 1 AS "Ready" FROM pg_database WHERE datname = $1 AND NOT datallowconn').get(name) === undefined) {
+            db.own(`DROP DATABASE IF EXISTS ${name}`).run();
+            db.own(`CREATE DATABASE ${name} TEMPLATE template0`).run();
+            const made = new Postgres(placeOf(inDatabase(name)), null);
+            try {
+                if (migratePostgres(made, { mode: 'start', log: (...line) => void said.push(line) }) !== 0) throw new Error(JSON.stringify(said));
+            } finally { made.close(); }
+            db.own(`ALTER DATABASE ${name} ALLOW_CONNECTIONS false`).run();
+        }
+        db.own('SELECT pg_advisory_unlock(71)').run();
+    } finally {
+        db.close();
+        server.close();
+    }
+    return head = name;
+}
+
 /** A new database with our tables, and what openDb takes for it: the one of this process, so one at a time in a test file. */
 export function ourDatabase(t: TestContext): { readonly place: PostgresPlace; readonly address: string } {
-    const address = testDatabase(t), place = placeOf(address), server = connectTo(place, null), db = server.open({ limits: 'command' });
+    const address = testDatabase(t, headTemplate()), place = placeOf(address), server = connectTo(place, null);
     t.after(() => server.close());
-    db.own([...POSTGRES_START.tables, ...POSTGRES_START.indexes, ...POSTGRES_START.triggers, ...POSTGRES_START.rows].join(';\n')).run();
-    db.close();
     return { place, address };
 }
+
+/** The connections to a new database with our tables; both go at the end of the test. */
+export const headDatabase = (t: TestContext): Postgres => testServer(t, headTemplate()).server;
 
 /** A thread that talks to no database: say(answer) answers, and body does it for each ask. */
 export const falseWorker = (body: string): URL => new URL(`data:text/javascript,${encodeURIComponent(`import { workerData } from 'node:worker_threads';

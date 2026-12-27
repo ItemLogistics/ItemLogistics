@@ -1,5 +1,6 @@
 // What the triggers of the start schema do, as SQL that SQLite and PostgreSQL both read, each with what must come of it. db-start.test.ts
-// runs the cases on SQLite; the list is written so that a test with a PostgreSQL server can run it too.
+// runs the cases on SQLite, postgres-triggers.test.ts on PostgreSQL.
+import assert from 'node:assert/strict';
 import { WATCHED } from '../src/db/start/search.ts';
 import { TABLES } from '../src/db/start/tables.ts';
 
@@ -9,6 +10,15 @@ export interface Case {
     readonly refused?: true;
     /** The rows it gives, each as its values with | between them. */
     readonly rows?: readonly string[];
+}
+
+/** Runs the cases one after the other; all: runs one statement and gives its rows. */
+export function play(all: (sql: string) => readonly object[], cases: readonly Case[]): void {
+    for (const { sql, refused, rows } of cases) {
+        if (refused) assert.throws(() => all(sql), /the audit history is only added to/, sql);
+        else if (rows) assert.deepEqual(all(sql).map((r) => Object.values(r).join('|')), rows, sql);
+        else all(sql);
+    }
 }
 
 const does = (...statements: string[]): Case[] => statements.map((sql) => ({ sql }));

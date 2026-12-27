@@ -5,7 +5,7 @@ import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
 import { flag, intOrNull, textOrNull } from './dto.ts';
 import { KIT } from './items.ts';
-import { colorToStore, createCategory, nameTaken } from './names.ts';
+import { checkCategoryLength, colorToStore, createCategory, nameTaken } from './names.ts';
 import { isOn, ITEM_NUMBER, numberTemplates } from './numbers.ts';
 
 export interface CategoryInput {
@@ -45,7 +45,10 @@ export function editCategory(change: StockChange, id: number, input: CategoryInp
     if (old === undefined) throw notFound(change, id);
     const name = trimNet(input.name!), { locationRequired } = input;
     // A name that stays is not checked: older databases may hold two that differ only in the case of an accented letter
-    if (name !== String(old['Name']) && nameTaken(db, 'Categories', name, id)) throw new Refused(t("A category named '{0}' already exists.", name));
+    if (name !== String(old['Name'])) {
+        checkCategoryLength(change, name);
+        if (nameTaken(db, 'Categories', name, id)) throw new Refused(t("A category named '{0}' already exists.", name));
+    }
     const wanted = templateOf(change, input.template);
     const template = wanted === undefined ? intOrNull(old['NumberTemplateId'], 'NumberTemplateId') : wanted;
     run(db, 'UPDATE "Categories" SET "Name" = ?, "Color" = ?, "LocationRequired" = ?, "NumberTemplateId" = ? WHERE "Id" = ?',

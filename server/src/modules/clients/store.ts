@@ -8,6 +8,7 @@
 // The rows are written in stock/clients.ts.
 import { all, type Db } from '../../db/db.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../../lib/dotnet-case.ts';
+import { INDEXED_MAX } from '../../lib/text-length.ts';
 import { clientById, clientByNumber, clientRow, type ClientRow } from '../../stock/borrower.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';
 import { changeClient, insertClient, type ClientInput } from '../../stock/clients.ts';
@@ -24,11 +25,16 @@ const tidy = (c: ClientInput, number: string | null): ClientInput => ({
     address: trimmed(c.address), notes: trimmed(c.notes), number,
 });
 
-/** The typed number, trimmed, or null for none; refused when another client than ownId has it. */
+/** What a new customer number is refused with when it is too long, or null. */
+export const numberTooLong = ({ t }: Pick<StockChange, 't'>, number: string): string | null =>
+    (number.length > INDEXED_MAX ? t('A customer number can have at most {0} characters.', INDEXED_MAX) : null);
+
+/** The typed number, trimmed, or null for none; refused when another client than ownId has it, or when it is a new one and too long. */
 function freeNumber({ db, t }: StockChange, typed: string | null, ownId: number | null): string | null {
     if (isBlank(typed)) return null;
     const number = trimNet(typed!);
-    const owner = clientByNumber(db, number);
+    const owner = clientByNumber(db, number), tooLong = owner === null ? numberTooLong({ t }, number) : null;
+    if (tooLong !== null) throw new Refused(tooLong);
     if (owner !== null && owner.id !== ownId) throw new Refused(t('The customer number {0} already belongs to {1}.', number, owner.displayName));
     return number;
 }

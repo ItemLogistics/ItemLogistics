@@ -2,6 +2,7 @@
 // an item or its category may need one, a name typed in another case means the location that is there, a new name makes one.
 import { all, get, int, run } from '../db/db.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../lib/dotnet-case.ts';
+import { INDEXED_MAX } from '../lib/text-length.ts';
 import { Refused, type StockChange } from './change.ts';
 import { isCheckPlace } from './check-places.ts';
 import { itemById } from './item-row.ts';
@@ -41,17 +42,25 @@ export function refuseCheckPlace(change: StockChange, name: string): never {
     throw new Refused(change.t("'{0}' is a check place. It cannot be the usual place of an item.", name));
 }
 
+/** Refuses the name of a new location that is too long. */
+export function checkLocationLength({ t }: Pick<StockChange, 't'>, name: string): void {
+    if (name.length > INDEXED_MAX) throw new Refused(t('A location name can have at most {0} characters.', INDEXED_MAX));
+}
+
 /**
  * The name of the location a text stands for: the one written so, else the first that differs only in upper and lower
  * case (compared here, as SQLite ignores the case only for A to Z); null when there is none yet. A check place is refused: it is
- * no usual place (#9). names: the cache of an import.
+ * no usual place (#9), and so is a name too long for a new one. names: the cache of an import.
  */
 export function findLocation(change: StockChange, entered: string, names?: Names): string | null {
     const { db } = change, name = trimNet(entered);
     const row = names !== undefined ? undefined : get(db, 'SELECT "Id", "Name" FROM "Locations" WHERE "Name" = ?', name)
         ?? all(db, 'SELECT "Id", "Name" FROM "Locations" ORDER BY "Id"').find((r) => equalsIgnoreCase(String(r['Name']), name));
     const known = names !== undefined ? names.locations.find(name) : row && { name: String(row['Name']), check: isCheckPlace(db, int32(row['Id'], 'Id')) };
-    if (known === undefined) return null;
+    if (known === undefined) {
+        checkLocationLength(change, name);
+        return null;
+    }
     if (known.check) refuseCheckPlace(change, known.name);
     return known.name;
 }

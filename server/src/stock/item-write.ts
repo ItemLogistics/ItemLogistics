@@ -7,13 +7,14 @@
 import { get, int, run } from '../db/db.ts';
 import { parseDateInput } from '../lib/date-input.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
+import { INDEXED_MAX } from '../lib/text-length.ts';
 import { Refused, type StockChange } from './change.ts';
 import { codeForms } from './code-forms.ts';
 import { addLocation, ensureLocation, findLocation } from './item-location.ts';
 import type { StockItem } from './item-row.ts';
 import { KIT, REUSABLE, type ItemType } from './items.ts';
 import { checkedOutOf } from './machines.ts';
-import { findOrCreateTags, insertCategory, Names, setTags, type CategoryRow } from './names.ts';
+import { checkCategoryLength, checkTagLength, findOrCreateTags, insertCategory, Names, setTags, type CategoryRow } from './names.ts';
 import { NewRows, writeRows } from './new-rows.ts';
 import { ITEM_NUMBER, takeMany } from './numbers.ts';
 import { itemOr, itemPayload } from './records.ts';
@@ -100,6 +101,10 @@ function categoryOr(change: StockChange, id: number | null, names: Names): Categ
     return category;
 }
 
+function checkSkuLength({ t }: StockChange, sku: string | null): void {
+    if (sku !== null && sku.length > INDEXED_MAX) throw new Refused(t('A SKU can have at most {0} characters.', INDEXED_MAX));
+}
+
 function ensureProduct(change: StockChange, id: number | null): void {
     if (id !== null && get(change.db, 'SELECT "Id" FROM "ProductMetadata" WHERE "Id" = ?', int(id)) === undefined)
         throw new Refused(change.t('This product data no longer exists. Look it up again.'));
@@ -118,6 +123,9 @@ export function checkNew(change: StockChange, input: NewItem, names?: Names): Ch
     ensureProduct(change, input.metadataId);
     ensureLocation(change, { type: input.type, locationRequired: input.locationRequired, category }, input.location);
     const place = isBlank(input.location) ? null : findLocation(change, input.location!, names);
+    checkSkuLength(change, textOf(input.sku));
+    if (category === null && !isBlank(input.newCategory)) checkCategoryLength(change, trimNet(input.newCategory!));
+    for (const tag of input.tags.map(trimNet)) if (tag.length > INDEXED_MAX && known.tags.find(tag) === undefined) checkTagLength(change, tag);
     // The template is asked now, so that insertNew has nothing left to refuse; with the module off none gives a number
     if (isBlank(input.sku) && input.templateId !== null && known.itemTemplates?.has(input.templateId) === false)
         throw new Refused(t('This number template no longer exists. Choose another one or type a number.'));
@@ -229,6 +237,7 @@ export function updateItem(change: StockChange, id: number, edit: ItemEdit): { o
     const keptNumber = asks && !isBlank(item.sku) ? item.sku : null;
     const ownNumber = asks && keptNumber === null ? takeMany(change, edit.templateId, ITEM_NUMBER, 1)[0] ?? null : null;
     const name = trimNet(edit.name!), sku = typed ?? keptNumber ?? ownNumber;
+    if (sku !== item.sku) checkSkuLength(change, sku);
     refuseSerial(change, item, sku);
     run(db, `UPDATE "InventoryItems" SET "Name" = ?, "Description" = ?, "Location" = ?, "LocationRequired" = ?, "SKU" = ?, "MinimumQuantity" = ?,
         "ScanWarning" = ?, "CategoryId" = ?, "ExpiryDate" = ?, "UpdatedAt" = ? WHERE "Id" = ?`, name, textOf(edit.description), location,

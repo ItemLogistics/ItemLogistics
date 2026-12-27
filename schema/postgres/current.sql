@@ -582,6 +582,12 @@ CREATE TRIGGER "TR_AuditCuts_Update" BEFORE UPDATE ON "AuditCuts" FOR EACH ROW E
 
 CREATE TRIGGER "TR_AuditCuts_Delete" BEFORE DELETE ON "AuditCuts" FOR EACH ROW EXECUTE FUNCTION "TR_Audit_Refuse"();
 
+CREATE TRIGGER "TR_AuditEntries_Truncate" BEFORE TRUNCATE ON "AuditEntries" FOR EACH STATEMENT EXECUTE FUNCTION "TR_Audit_Refuse"();
+
+CREATE TRIGGER "TR_AuditValues_Truncate" BEFORE TRUNCATE ON "AuditValues" FOR EACH STATEMENT EXECUTE FUNCTION "TR_Audit_Refuse"();
+
+CREATE TRIGGER "TR_AuditCuts_Truncate" BEFORE TRUNCATE ON "AuditCuts" FOR EACH STATEMENT EXECUTE FUNCTION "TR_Audit_Refuse"();
+
 CREATE FUNCTION "TR_Search_InventoryItems_Insert"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items'); RETURN NULL; END $$;
 
 CREATE TRIGGER "TR_Search_InventoryItems_Insert" AFTER INSERT ON "InventoryItems" FOR EACH ROW EXECUTE FUNCTION "TR_Search_InventoryItems_Insert"();

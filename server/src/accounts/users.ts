@@ -14,6 +14,7 @@
 import { firstAdmin, isHosted } from '../activity/recent.ts';
 import { all, efDate, get, insert, int, run, scalar, type Db } from '../db/db.ts';
 import { deleteSetting } from '../lib/settings.ts';
+import { INDEXED_MAX } from '../lib/text-length.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { mailOffKey } from '../notify/mail-options.ts';
 import { newStamp } from '../signin/reset-tokens.ts';
@@ -115,6 +116,7 @@ export function checkNewUser(db: Db, username: string, password: string, t: Tran
     checkNameFree(db, username, t);
 }
 function checkNameFree(db: Db, username: string, t: Translate): void {
+    if (username.length > INDEXED_MAX) throw new Refused(t('A username can have at most {0} characters.', INDEXED_MAX));
     if (get(db, 'SELECT 1 FROM Users WHERE Username = ?', username) !== undefined) throw new Refused(t("Username '{0}' is already taken.", username));
 }
 
