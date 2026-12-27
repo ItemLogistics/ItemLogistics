@@ -9,6 +9,10 @@ import type { Postgres, PostgresDb } from './client.ts';
 /** The number of the lock, the same in every version: servers of two versions can be at one database during an update. */
 export const SERVER_LOCK = 5_016_042_121;
 
+/** A database can end connections that say nothing for a while: this one may be silent for as long as it likes. */
+export const mayBeSilent = (db: PostgresDb): void =>
+    void db.own("SELECT set_config('idle_session_timeout', '0', false) WHERE current_setting('idle_session_timeout', true) IS NOT NULL").all();
+
 let own: ServerLock | null = null;
 /** Whether the server of this process still holds its lock; null: there is none that took it. */
 export const holdsDatabase = (): boolean | null => (own === null ? null : own.stands);
@@ -29,8 +33,7 @@ export class ServerLock {
         if (this.db !== null && !this.db.stands) this.db = null;
         if (this.db === null) {
             this.db = this.server.open({ answerMs: this.answerMs });
-            // A database can end connections that say nothing for a while, and this one never says anything again
-            this.db.own("SELECT set_config('idle_session_timeout', '0', false) WHERE current_setting('idle_session_timeout', true) IS NOT NULL").all();
+            mayBeSilent(this.db);
         }
         if (this.db.own(`SELECT pg_try_advisory_lock(${SERVER_LOCK}) AS "Mine"`).get()!['Mine'] !== 1) return false;
         own = this;

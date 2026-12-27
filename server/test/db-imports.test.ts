@@ -61,6 +61,7 @@ const ASK: Readonly<Record<string, string>> = {
     'notify/cli.ts': 'as audit/cli.ts',
     'db/command-rules.ts': 'whose the folder of the data is, before root may run a command there',
     'db/place.ts': 'isThere, which all others ask',
+    'db/postgres/move.ts': 'whether the SQLite file that --from names is there, as SQLite would make it',
     'db/audit-head-file.ts': 'whether another SQLite file is in the same folder',
 };
 /** Files that ask about files of their own, such as the pages, the texts, the certificate and the log. */

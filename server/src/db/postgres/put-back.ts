@@ -5,7 +5,8 @@
 // A copy that comes back is older than what was sent and signed in since. So it ends as a restore does (migrator.ts finishRestore), in the same
 // transaction and after the comparison: every account gets a new stamp, every sign-in ends, and open notifications are never sent again.
 //
-// how 'as-it-is' takes any database file of this release and leaves all of it as it is. The command does not offer that.
+// how 'as-it-is' takes any database file of this release and leaves all of it as it is, for the tests in the browser. The command does not offer
+// that: what moves the data of a server is move.ts.
 import { forgetRepaired } from '../audit-guard.ts';
 import { all, hasTable, withImmediate } from '../db.ts';
 import { MIGRATIONS } from '../migrations.ts';
@@ -56,15 +57,20 @@ function open(from: string, how: PutBackOptions['how']): SqliteDb {
     }
 }
 
+/** What to do with a file of a newer release, and with one of an older one. */
+const OTHER_RELEASE = {
+    newer: 'put it back with that release',
+    older: 'put it back with the release that made these tables, or bring the file up to date first (migrate --db <file>)',
+};
 /** Refuses a file that is damaged or has not exactly the tables of this release; what somebody has beside them is named and left out. */
-function fits(file: SqliteDb, migrations: readonly Migration[], log: Log): void {
+export function fits(file: SqliteDb, migrations: readonly Migration[], log: Log, { newer: withNewer, older } = OTHER_RELEASE): void {
     const head = migrations.at(-1)!.id, known = migrations.map(({ id }) => id);
     const applied = hasTable(file, 'SchemaMigrations') ? all(file, 'SELECT Id FROM SchemaMigrations ORDER BY Id').map((row) => String(row['Id'])) : [];
     if (applied.join() !== known.join()) {
         const newer = applied.filter((id) => !known.includes(id));
         throw new RefusedError(applied.length === 0 ? 'the file has no tables of the app'
-            : newer.length > 0 ? `the file was made by a newer release (it has ${newer.join(', ')}): put it back with that release`
-            : `the file has the tables of ${applied.at(-1)}, and this release those of ${head}: put it back with the release that made these tables, or bring the file up to date first (migrate --db <file>)`);
+            : newer.length > 0 ? `the file was made by a newer release (it has ${newer.join(', ')}): ${withNewer}`
+            : `the file has the tables of ${applied.at(-1)}, and this release those of ${head}: ${older}`);
     }
     const damaged = integrityProblem(file);
     if (damaged !== null) throw new RefusedError(`the file is damaged: ${damaged}`);
@@ -73,12 +79,12 @@ function fits(file: SqliteDb, migrations: readonly Migration[], log: Log): void 
     if (extra.length > 0) log('warn', 'extra-objects', { objects: describe(extra), note: 'left out' });
 }
 
-/** Refuses while a server holds the database; else none can until the transaction ends. Outside of one it only looks. */
-function noServer(db: PostgresDb): void {
-    if (db.own(`SELECT pg_try_advisory_xact_lock(${SERVER_LOCK}) AS "Free"`).get()!['Free'] !== 1)
+/** Refuses while a server holds the database; else none can until the transaction ends. Outside of one it only looks. session: until the end of the connection. */
+export function noServer(db: PostgresDb, session = false): void {
+    if (db.own(`SELECT pg_try_advisory_${session ? '' : 'xact_'}lock(${SERVER_LOCK}) AS "Free"`).get()!['Free'] !== 1)
         throw new RefusedError('a server is using this database: stop it first (sudo systemctl stop itemlogistics)');
 }
-function isEmpty(db: PostgresDb): void {
+export function isEmpty(db: PostgresDb): void {
     const there = look(db).shape.filter(({ kind }) => ['table', 'view', 'sequence'].includes(kind)), names = there.slice(0, 5).map(({ kind, name }) => `${kind} ${name}`);
     if (there.length > 0) throw new RefusedError(`the database is not empty (${names.join(', ')}${there.length > 5 ? ` and ${there.length - 5} more` : ''}): nothing is ever overwritten, make a new one`);
 }

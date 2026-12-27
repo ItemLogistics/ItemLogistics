@@ -23,6 +23,11 @@
         "part": "opener",
         "reason": "The function itself that opens the database, whichever it is; whoever calls it is looked at."
     },
+    "server/src/db/place-note.ts": {
+        "tables": ["NodeState"],
+        "with": ["server/src/db/moved.ts"],
+        "reason": "Ends a move to PostgreSQL that was stopped, or takes its mark away, before the server serves; it writes only the mark, in a table the history leaves out."
+    },
     "server/src/db/postgres/copy.ts": {
         "part": "restore",
         "reason": "Writes the rows of a PostgreSQL database into a new SQLite file before a migration, and those of such a file into a new, empty database; neither is in use yet."
@@ -30,6 +35,10 @@
     "server/src/db/postgres/migrate.ts": {
         "part": "migration",
         "reason": "Brings the tables of a PostgreSQL database up to date before the server serves, as migrator.ts does with a file; nobody changes anything there, and the tables of the history may not be there yet."
+    },
+    "server/src/db/postgres/move.ts": {
+        "part": "restore",
+        "reason": "Fills a new, empty PostgreSQL database from the file of a stopped server, its history included, and marks both in NodeState, which the history leaves out."
     },
     "server/src/db/postgres/put-back.ts": {
         "part": "restore",

@@ -63,6 +63,10 @@ function keepSequence(copy: Db, thing: string, table: string): void {
  */
 function keepIds(copy: Db): void {
     for (const [thing, table] of OWN_TABLE) keepSequence(copy, thing, table);
+    // Of the other tables no number is known elsewhere, so their rows say it. The history looks after its own (audit/chain.ts)
+    const wrong = all(copy, `SELECT name FROM main.sqlite_sequence WHERE (typeof(seq) <> 'integer' OR seq > ${HIGHEST}) AND name <> 'AuditEntries'
+        AND name IN (SELECT name FROM main.sqlite_master WHERE type = 'table')`).map((row) => String(row['name']));
+    for (const table of wrong) run(copy, `UPDATE main.sqlite_sequence SET seq = (SELECT coalesce(max(rowid), 0) FROM main.${ident(table)}) WHERE name = ?`, table);
 }
 
 interface Template {

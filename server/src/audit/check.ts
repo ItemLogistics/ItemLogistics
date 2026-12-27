@@ -197,6 +197,25 @@ export function historyReader(db: Db, damaged = false): HistoryReader {
  * as in historyReader; without a fault before a page that cannot be read, it throws.
  */
 export async function checkHistory(db: Db, signal: AbortSignal | null, { damaged = false } = {}): Promise<HistoryCheck> {
+    const steps = pageByPage(db, signal, damaged);
+    for (;;) {
+        const { done, value } = steps.next();
+        if (done) return value;
+        await turn();
+    }
+}
+
+/** The same in one go, for a command that serves nobody meanwhile. */
+export function checkHistoryNow(db: Db): HistoryCheck {
+    const steps = pageByPage(db, null, false);
+    for (;;) {
+        const { done, value } = steps.next();
+        if (done) return value;
+    }
+}
+
+/** The check, which stops after each page so that others can work. */
+function* pageByPage(db: Db, signal: AbortSignal | null, damaged: boolean): Generator<undefined, HistoryCheck> {
     const { lowest, start, further, page, faultOf } = historyReader(db, damaged);
     let entries = 0, erased = 0, from: string | null = null, to: string | null = null, last: Head | null = null, shortened: HistoryCheck['shortened'] = null;
     const result = (fault: HistoryCheck['fault']): HistoryCheck => ({ entries, from, to, last, shortened, erased, fault });
@@ -220,7 +239,7 @@ export async function checkHistory(db: Db, signal: AbortSignal | null, { damaged
             entries++;
         }
         next = entries - had === PAGE ? int(before.id + 1) : null;
-        await turn();
+        yield;
     }
     const stray = strayValues(db, after.id + 1, before.id);
     if (stray === null) further.end();

@@ -237,12 +237,13 @@ function attempt(server: Postgres, options: PostgresMigrateOptions, first: boole
     }
 }
 
-/** The log line of a refusal, with its reason. notKnown: what to do when nobody knows whether the change was saved. */
-export function sayRefused(log: Log, place: PostgresPlace, error: unknown, fields: Record<string, string> = {}, notKnown = 'whether the tables were changed is not known: start again'): void {
+/** The log line of a refusal, with its reason. notKnown: what to do when nobody knows whether the change was saved; note: what became of the data otherwise. */
+export function sayRefused(log: Log, place: PostgresPlace, error: unknown, fields: Record<string, string> = {}, notKnown = 'whether the tables were changed is not known: start again',
+    note = 'the database was not changed'): void {
     const { message } = error as Error;
     log('error', 'refused', {
         reason: error instanceof RefusedError || error instanceof SpaceError ? message : isBusy(error) ? `another program holds the database: ${message}` : `failed: ${message}`, db: placeText(place), ...fields,
-        note: error instanceof NotKnown ? notKnown : 'the database was not changed',
+        note: error instanceof NotKnown ? notKnown : note,
     });
 }
 

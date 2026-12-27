@@ -77,6 +77,15 @@ export function subjectOf(at: At, note: HeadNote): 'this' | 'file' | 'elsewhere'
     return existsSync(join(dirname(place.file), note.file)) ? 'file' : 'this';
 }
 
+/**
+ * After `database move` (postgres/move.ts): the note about the file it was moved from is one about PostgreSQL from now on, so that the server goes on
+ * comparing the history with it. One about something else stays as it is. Throws when it cannot be read or written.
+ */
+export function takeNote(file: string, place: Place, dataDir: string): void {
+    const note = readNote(file);
+    if (note !== null && isAbout(file, note)) saveNote(place, { startHash: note.startHash, id: note.id, hash: note.hash, at: note.at }, dataDir);
+}
+
 /** Puts the note where readNote looks for it, whole or not at all. */
 export function saveNote(at: At, note: Omit<HeadNote, 'file' | 'place' | 'backupSet'>, dataDir?: string): void {
     const place = placeAt(at), folder = folderFor(place, dataDir), temp = join(folder, HEAD_NOTE_TEMP);

@@ -39,6 +39,15 @@ test('every counter of a thing goes on, and one that cannot be right does not st
     assert.equal(await s.restore(upload), null);
     assert.ok(tables.every((table) => Number(counters()[table] ?? 0) <= 1100), JSON.stringify(counters()));
     assert.equal(s.consumable('Next', 1), item + 1);
+
+    // Counters that cannot even be read: those of the other tables go on after their rows
+    await s.consume();
+    const beyond = s.backup();
+    change(beyond, "UPDATE sqlite_sequence SET seq = 9223372036854775000 WHERE name <> 'AuditEntries'");
+    assert.equal(await s.restore(beyond), null);
+    assert.deepEqual(rows(s.live, 'SELECT name FROM sqlite_sequence WHERE seq > 1100'), []);
+    assert.deepEqual([counters()['StockMovements'], value(fileOf(s.live), 'SELECT max(Id) FROM StockMovements')], [1, 1]);
+    assert.equal(s.consumable('Last', 1), item + 2);
 });
 
 test('the settings of this server stay the same things of its history, also one that is newer than the backup', async (t) => {
@@ -73,14 +82,14 @@ test('the keep time of a backup never counts, also when that of this server cann
         assert.equal(value(fileOf(damaged.live), TIME), left);
         assert.deepEqual(warned(damaged), [...lost, 'the settings of this server']);
     }
-    // A file that was made so that no new setting finds an Id: what fails for the others does not bring its time back
-    const s = site(t), last = '9223372036854775807';
+    // A file with an index of its own that lets no new setting in: what fails for the others does not bring its time back
+    const s = site(t);
     change(fileOf(s.live), put('https.port', '8443', '50'));
-    const made = put('x.last', 'x', last) + put('x.taken', 'x', '50');
+    const made = `${put('x.taken', 'x', '50')} ${put('x.last', 'x', '160')} CREATE UNIQUE INDEX Own ON AppSettings (UpdatedAt IS NULL) WHERE Id > 100;`;
     assert.equal(await s.restore(s.backup(`DELETE FROM AppSettings WHERE Key = 'https.port'; ${put(KEEP, '1')} ${made}`)), null);
     assert.equal(value(fileOf(s.live), TIME), null);
     assert.deepEqual(warned(s), ['the settings of this server']);
-    // Also when it is the time of this server that finds none: all entries stay
+    // Also when it is the time of this server that does not get in: all entries stay
     const own = site(t);
     change(fileOf(own.live), put(KEEP, '5', '50'));
     assert.equal(await own.restore(own.backup(`DELETE FROM AppSettings WHERE Key = '${KEEP}'; ${made}`)), null);

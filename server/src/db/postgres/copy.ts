@@ -47,7 +47,9 @@ export const tablesOf = (file: SqliteDb, names: ReadonlySet<string>): CopiedTabl
     });
 export const tableNames = (migrations: readonly Migration[]): Set<string> => new Set(headSchema(migrations).filter(({ type }) => type === 'table').map(({ name }) => name));
 
-type Cells = readonly Value[];
+export type Cells = readonly Value[];
+/** The rows of a table of a file in the order of its key, as PostgreSQL keeps them; the same each time. */
+export type RowsOf = (table: CopiedTable) => Iterable<Cells>;
 /** In the order of the key, which both databases sort in the same way: a text by its bytes. */
 const select = ({ name, columns, key }: CopiedTable): string =>
     `SELECT ${columns.map((c) => ident(c.name)).join(', ')} FROM ${ident(name)} ORDER BY ${key.map(ident).join(', ')}`;
@@ -63,16 +65,21 @@ function* rowsOfPostgres(db: PostgresDb, table: CopiedTable): Generator<Cells[]>
 }
 
 /** The Id of a row, or its place in the order of the key when that is a text, as one can be a secret. */
-const nameOf = ({ columns, key }: CopiedTable, row: Cells, place: number): string =>
+export const nameOf = ({ columns, key }: CopiedTable, row: readonly unknown[], place: number): string =>
     (key.length === 1 && columns[0]!.name === key[0] && columns[0]!.whole ? `${key[0]} ${String(row[0])}` : `row ${place}`);
 
-/** The rows of a file as PostgreSQL keeps them. A value that does not fit its column is refused: SQLite takes a text where a number belongs. */
-function* rowsOfFile(file: SqliteDb, table: CopiedTable): Generator<Cells> {
+/** The rows of a file as they are, each value as SQLite keeps it. */
+export function rawRows(file: SqliteDb, table: CopiedTable): Iterable<unknown[]> {
     const statement = file.prepare(select(table));
     statement.setReadBigInts(true);
     statement.setReturnArrays(true);
+    return statement.iterate() as Iterable<unknown> as Iterable<unknown[]>;
+}
+
+/** The rows of a copy. A value that does not fit its column is refused: SQLite takes a text where a number belongs. What an ordinary file can have: odd-values.ts. */
+function* rowsOfFile(file: SqliteDb, table: CopiedTable): Generator<Cells> {
     let place = 0;
-    for (const row of statement.iterate() as Iterable<unknown> as Iterable<Value[]>) {
+    for (const row of rawRows(file, table) as Iterable<Value[]>) {
         place++;
         for (const [i, value] of row.entries()) {
             if (value !== null && typeof value !== (table.columns[i]!.whole ? 'bigint' : 'string'))
@@ -92,11 +99,22 @@ function numbersOf(db: PostgresDb, tables: readonly CopiedTable[]): Map<string, 
     return new Map(statement.all().map((row) => [String(row['Table']), row['Last'] as bigint]));
 }
 
+/** The same of a file, where the next number is also one more than the highest Id when nothing says more. */
+function numbersIn(file: SqliteDb, tables: readonly CopiedTable[]): Map<string, bigint> {
+    const said = sequences(file);
+    return new Map(tables.filter((t) => t.counted).map(({ name }) => {
+        const statement = file.prepare(`SELECT max("Id") AS "Top" FROM ${ident(name)}`);
+        statement.setReadBigInts(true);
+        const top = (statement.get()!['Top'] ?? 0n) as bigint, last = said.get(name) ?? 0n;
+        return [name, [top, last, 0n].reduce((a, b) => (a > b ? a : b))];
+    }));
+}
+
 /** Reads both once more and compares every value and every number; throws at the first difference. The number of rows of each table. */
-export function compare(db: PostgresDb, file: SqliteDb, tables: readonly CopiedTable[]): Map<string, number> {
+export function compare(db: PostgresDb, file: SqliteDb, tables: readonly CopiedTable[], rows: RowsOf = (table) => rowsOfFile(file, table)): Map<string, number> {
     const counts = new Map<string, number>();
     for (const table of tables) {
-        const theirs = rowsOfFile(file, table);
+        const theirs = rows(table)[Symbol.iterator]();
         let n = 0;
         const different = (): never => { throw new Error(`${table.name} is not the same in PostgreSQL and in the file, from row ${n} on`); };
         for (const page of rowsOfPostgres(db, table)) for (const row of page) {
@@ -107,8 +125,8 @@ export function compare(db: PostgresDb, file: SqliteDb, tables: readonly CopiedT
         if (!theirs.next().done) { n++; different(); }
         counts.set(table.name, n);
     }
-    const numbers = sequences(file);
-    for (const [name, last] of numbersOf(db, tables)) if ((numbers.get(name) ?? 0n) !== last) throw new Error(`the last number of ${name} is not the same in PostgreSQL and in the file`);
+    const numbers = numbersIn(file, tables);
+    for (const [name, last] of numbersOf(db, tables)) if (numbers.get(name) !== last) throw new Error(`the last number of ${name} is not the same in PostgreSQL and in the file`);
     return counts;
 }
 
@@ -173,18 +191,17 @@ export function copyBeforeMigrate(db: PostgresDb, head: string, done: readonly M
 export const removeCopy = (file: string): void => rmSync(file, { force: true });
 
 /** Puts every row and number of a file into the tables of a new database, in the transaction the connection is in, and compares them. */
-export function fillFrom(db: PostgresDb, file: SqliteDb, tables: readonly CopiedTable[]): Map<string, number> {
+export function fillFrom(db: PostgresDb, file: SqliteDb, tables: readonly CopiedTable[], rows: RowsOf = (table) => rowsOfFile(file, table)): Map<string, number> {
     for (const table of tables) {
         const name = ident(table.name), columns = table.columns.map((c) => c.name);
         // Those of the search, of the history and of what a write notes: the rows are no change of the app
         db.own(`ALTER TABLE ${name} DISABLE TRIGGER USER; DELETE FROM ${name}`).run();
         let page: Cells[] = [];
-        for (const row of rowsOfFile(file, table)) if (page.push(row) === PAGE) { insertMany(db, table.name, columns, page); page = []; }
+        for (const row of rows(table)) if (page.push(row) === PAGE) { insertMany(db, table.name, columns, page); page = []; }
         insertMany(db, table.name, columns, page);
         db.own(`ALTER TABLE ${name} ENABLE TRIGGER USER`).run();
     }
-    const numbers = sequences(file);
-    for (const { name } of tables.filter((t) => t.counted)) if ((numbers.get(name) ?? 0n) > 0n)
-        db.own("SELECT setval(CAST(pg_get_serial_sequence($1, 'Id') AS regclass), $2)").run(ident(name), numbers.get(name)!);
-    return compare(db, file, tables);
+    for (const [name, last] of numbersIn(file, tables)) if (last > 0n)
+        db.own("SELECT setval(CAST(pg_get_serial_sequence($1, 'Id') AS regclass), $2)").run(ident(name), last);
+    return compare(db, file, tables, rows);
 }

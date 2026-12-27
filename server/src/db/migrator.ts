@@ -38,6 +38,7 @@ import { backupBeforeMigrate, checkSpace, databaseBytes, isFull, SpaceError, typ
 import { forgetRepaired, noteRepaired } from './audit-guard.ts';
 import { runSqlite, type Migration, type MigrationContext, type RowChanges } from './migration.ts';
 import { MIGRATIONS } from './migrations.ts';
+import { forgetMoves } from './moved.ts';
 import { dropOpen, logDropped } from './notify-data.ts';
 import { converge, RefusedError } from './rebuild.ts';
 import { applyCarry } from './sessions-carry-file.ts';
@@ -48,7 +49,7 @@ import {
 import { all, efDate, openDb, run, scalar, withImmediate, type Db } from './sqlite.ts';
 import { dropSearchOfUpload, resetSearch } from './search-index.ts';
 import { isOfSearch } from './search-names.ts';
-import { notABackup, strangeCode } from './upload-check.ts';
+import { idsTooHigh, notABackup, strangeCode } from './upload-check.ts';
 import { owedWipe, wipe } from './wipe.ts';
 
 export type Mode = 'start' | 'restore' | 'check';
@@ -281,6 +282,8 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
     if (strange.length) {
         throw new RefusedError(`the backup has objects this app never makes: ${describe(strange)}`);
     }
+    const high = mode === 'restore' ? idsTooHigh(db, head) : [];
+    if (high.length) throw new RefusedError(`the backup has Ids beyond 2^53, which the app cannot read, in ${high.join(', ')}`);
     // Not the tables a pending migration drops
     const going = new Set(p.pending.flatMap((m) => m.drops ?? []));
     const kept = p.extra.filter((o) => !going.has(o.table));
@@ -397,6 +400,7 @@ function memoryCopy(file: string, exists: boolean): Db {
 export function finishRestore(db: Db, log: Log): void {
     const done = withImmediate(db, () => {
         forgetRepaired(db);
+        forgetMoves(db);
         return { signins: endSignIns(db), dropped: dropOpen(db, 'restore') };
     });
     log('info', 'signins-ended', done.signins);

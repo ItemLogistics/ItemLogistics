@@ -9,7 +9,8 @@
 // could not be opened, an error nobody caught, or not stopped in time; 2 a wrong setting or missing translations.
 //
 // With PostgreSQL (#50) the start first waits for the database and takes the lock of the server (waiting.ts); 1 is then also the end when
-// the connection breaks later on. With either database it refuses an empty one where the data was in another (db/place-note.ts).
+// the connection breaks later on. With either database it refuses an empty one where the data was in another, and a
+// file whose data was moved to PostgreSQL (db/place-note.ts).
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -17,7 +18,7 @@ import { createApp } from '../app.ts';
 import { certificateIssued } from '../audit/events.ts';
 import { cleanUpTimes, ConfigError, lookupSecond, notifyLimit, notifySecond, outbound } from '../config.ts';
 import { connectTo } from '../db/open.ts';
-import { refusedPlace, savePlaceNote } from '../db/place-note.ts';
+import { refusedPlace, savePlaceNote, settleMove } from '../db/place-note.ts';
 import { PASSWORD, placeText } from '../db/place.ts';
 import { openAcme } from '../hosting/acme/service.ts';
 import { caForDevices, type ServedHttps } from '../hosting/ca-file.ts';
@@ -101,6 +102,13 @@ function noteThePlace(db: DbAccess, log: Log): void {
     }
 }
 
+/** Ends a move that was stopped, and says why the server must not work with this database, or null (db/place-note.ts). */
+function whyNotHere({ database, file, dataDir }: FrontConfig): string | null {
+    const settled = settleMove(database, file);
+    if (settled !== null) log('warn', settled, { event: 'move-settled' });
+    return refusedPlace(database, file, dataDir);
+}
+
 /** Ends the start: a wrong setting with 2, everything else with 1. */
 function giveUp(message: string, error?: unknown): Promise<never> {
     log('error', message, error === undefined ? {} : { error: errorText(error) });
@@ -166,7 +174,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
             reached = await reachDatabase({ server, port: config.info.httpPort, texts: files.texts, log });
             watch(reached, () => lost());
         }
-        const refused = refusedPlace(database, config.file, config.dataDir);
+        const refused = whyNotHere(config);
         if (refused !== null) return giveUp(`the server does not start: ${refused}`);
     } catch (error) {
         return giveUp('the server cannot start', error);
@@ -182,6 +190,13 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
 
     const parts = openParts({ db: database, dataDir: config.dataDir, version: config.info.version, env, texts: files.texts, log, cleanUp, notify, lookups });
     const closeDatabase = server === null ? holdOpen(database, log) : () => server.close();
+    // From here on `database move` finds the file open; it can have come before that, and also have been stopped
+    if (server === null) try {
+        const refused = whyNotHere(config);
+        if (refused !== null) return giveUp(`the server does not start: ${refused}`);
+    } catch (error) {
+        return giveUp('the server cannot start', error);
+    }
     // Behind a proxy, which has the certificate, the settings are not even read
     const https = config.proxy.enabled ? HTTPS_OFF : loadHttpsSettings(database, log);
     // One connection that broke just then would leave a server without half of its work; with a file the reason stays, so each part says it
