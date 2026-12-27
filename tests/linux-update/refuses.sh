@@ -1,6 +1,6 @@
 # The scenario install-refuses, sourced by scenarios.sh.
 # What install.sh finds without an installed release (docs/install.md, "Installing anew"): what a version from before 1.0
-# left with its updater, and a database that cannot be used, are refused with nothing changed; by the steps of that section
+# left with its updater, and a database that cannot be used, are refused with nothing changed; an empty one of root's is as none; by the steps of that section
 # the server starts anew with the authority the devices trust; a good database is taken.
 # shellcheck shell=sh
 everything() { snapshot; find "$DATA" /var/lib -mindepth 1 -maxdepth 1 -printf '%p %y %m %U %s %T@ %l\n' | sort; db_bytes "$DATA"; id itemlogistics; }
@@ -62,6 +62,26 @@ s_install_refuses() {
   printf 'this is no database, only a text\n' >/root/text.db
   take /root/text.db
   refuses_install "a file that is no database" 'inventory\.db cannot be used by'
+  # The list of the migrations as every version from before 1.0 left it at its end; the tables are those of now, so the list alone is the reason
+  cp "$good" /root/before.db
+  ids=
+  for id in 0001_adopt 0002_normalize 0003_signin 0004_notify 0005_no_usage_id 0006_no_assistant 0007_lookup_cache 0008_activity_timestamp \
+    0009_check_places 0010_no_tunnels 0011_item_units 0012_audit 0013_accent_color 0014_location_parent 0015_search 0016_installed_parts \
+    0017_audit_erased 0018_installed_for; do ids="$ids${ids:+, }('m$id', '2026-12-24 10:15:00')"; done
+  sqlite3 /root/before.db "DELETE FROM SchemaMigrations; INSERT INTO SchemaMigrations (Id, AppliedAt) VALUES $ids;"
+  expect "a database with the ids of before 1.0" "$(sqlite3 /root/before.db 'SELECT count(*), min(Id), max(Id) FROM SchemaMigrations;')" '18|m0001_adopt|m0018_installed_for'
+  take /root/before.db
+  refuses_install "it" 'inventory\.db cannot be used by .*: this database was made by a version before 1\.0 or by another program'
+
+  # An empty file that root made, as sudo sqlite3 leaves it, which the app could not write
+  rm -f "$DATA/inventory.db"
+  install -o root -g root -m 0644 /dev/null "$DATA/inventory.db"
+  check "an empty database of root's: install.sh" sh /root/v1/app/system/install.sh --lan "$LAN"
+  check "healthy" wait_health 10
+  expect "  ... with a new database of the service user" "$(stat -c %U:%G "$DATA/inventory.db") $(sql 'SELECT count(*) FROM Users;')" 'itemlogistics:itemlogistics 0'
+  systemctl disable --now itemlogistics >/dev/null 2>&1
+  rm -rf "$OPT"
+
   take "$good"
   check "a good database: install.sh" sh /root/v1/app/system/install.sh --lan "$LAN"
   check "healthy" wait_health 10

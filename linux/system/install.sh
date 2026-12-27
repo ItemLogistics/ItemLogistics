@@ -171,7 +171,8 @@ fi
 # A database without an installed release must be one this release can take. The check runs on a copy, as SQLite writes
 # beside a file it opens, in a folder only root can read; it goes in every case. Exit code 0: ready, 3: this release brings
 # it up to date. A damaged one and one without the list of its migrations are refused too, whatever the exit code; of one of a
-# newer release that command does not look for damage, so that is done here. An empty file is as none: the start fills it.
+# newer release that command does not look for damage, so that is done here. An empty file is as none and goes below.
+empty=no
 if [ -z "$installed" ] && { [ -e "$DATA/inventory.db" ] || [ -L "$DATA/inventory.db" ]; }; then
   trap 'exit 130' HUP INT TERM
   looked=$(mktemp -d "$R/var/lib/.itemlogistics-check-XXXXXX") || refuse "no folder for a copy of $DATA/inventory.db"
@@ -183,6 +184,8 @@ if [ -z "$installed" ] && { [ -e "$DATA/inventory.db" ] || [ -L "$DATA/inventory
   code=0 found=
   if [ -s "$looked/inventory.db" ] || [ -s "$looked/inventory.db-wal" ] || [ -s "$looked/inventory.db-journal" ]; then
     found=$(env -i "$pkg/node/node" "$pkg/node/server.mjs" migrate --check --db "$looked/inventory.db" 2>&1) || code=$?
+  else
+    empty=yes
   fi
   reason() { printf '%s\n' "$found" | sed -nE "s/.*\"event\":\"$1\".*\"reason\":\"(([^\"\\\\]|\\\\.)*)\".*/\\1/p" | head -n 1; }
   why=$(reason refused)
@@ -298,6 +301,10 @@ chmod 0755 "$OPT" "$OPT/releases" "$UPDATE_DIR"
 chmod 0700 "$UPDATE_DIR/staging" "$UPDATE_DIR/backups" "$UPDATE_DIR/state" "$UPDATE_DIR/ca"
 chown "$NAME:$NAME" "$DATA"
 chmod 0750 "$DATA"
+# An empty database that root made, as sqlite3 does when it only looks, could not be written by the app: the start makes a new one
+if [ "$empty" = yes ] && [ ! -s "$DATA/inventory.db" ]; then
+  rm -f "$DATA/inventory.db" "$DATA/inventory.db-wal" "$DATA/inventory.db-shm" "$DATA/inventory.db-journal"
+fi
 
 # The release: copied to a root-only name first, renamed when complete.
 if [ "$(cd "$target" 2>/dev/null && pwd -P || true)" = "$pkg" ]; then

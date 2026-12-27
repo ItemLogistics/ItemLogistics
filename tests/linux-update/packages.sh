@@ -1,15 +1,19 @@
 #!/bin/sh
 # Builds the packages for the container tests (docs/linux-tests.md): two test builds of the working tree with
-# package-linux.sh, whose updater trusts a throwaway test key, and two broken copies of the newer one; with N1=1 also
-# the release before (N-1); signs all of them (four, or five with N1=1) with that key. Never a release: release.yml
-# refuses a build that trusts a test key.
+# package-linux.sh, whose updater trusts a throwaway test key, two broken copies of the newer one, and a later release with one
+# more migration and a broken copy of it; with N1=1 also the release before (N-1); signs all of them (six, or seven with N1=1)
+# with that key. Never a release: release.yml refuses a build that trusts a test key.
 #
 #   sh tests/linux-update/packages.sh <outDir>          from the repository's top folder
 #   N1=1 sh tests/linux-update/packages.sh <outDir>     the same and n1/, for the n1-* scenarios
 #
 # <outDir> gets key/ (the throwaway key, deleted by run.sh's cleanup or by hand), v1/ and v2/ (the product package,
 # its .manifest.json and .sig.json), broken/ (v2 whose server.mjs ends at once at every start), refuses/ (v2 whose
-# migrate refuses every database, so the app does not start) and versions.env (V1=, V2=, and N1= with N1=1).
+# migrate refuses every database, so the app does not start), next/ (the later release), next-broken/ (the same, but its new
+# migration fails after it has changed the tables) and versions.env (V1=, V2=, V3= of next/, and N1= with N1=1).
+#
+# next/ is built by package-linux.sh from a copy of the working tree, <outDir>/next-tree, to which next-release.mjs adds the
+# migration. Its version has the middle number of v2 and one more, as a release with a migration has. The copy is removed after the build.
 #
 # N1=1: n1/ is the release before: the newest one, by the tags v<number>.<number>.<number> before v2 (or N1_COMMIT, any
 # commit from 1.0 on), built by that commit's own package-linux.sh (its own Node pin) with the same TEST_UPDATE_KEYS, so
@@ -56,6 +60,7 @@ v1_sha=$(git rev-parse --verify --quiet "${V1_COMMIT:-$v2_sha^}^{commit}") || fa
 v1=$min_from
 [ -z "$n1" ] || v1=$(next "$n1")
 v2=$(next "$v1")
+v3=$(echo "$v2" | awk -F . '{ print $1 "." $2 + 1 ".0" }')
 if [ -n "$n1" ]; then
   [ "$(printf '%s\n%s\n' "$min_from" "$n1" | sort -t . -k 1,1n -k 2,2n -k 3,3n | head -n 1)" = "$min_from" ] \
     || fail "N-1 ($n1) is older than .forgejo/min-from-version ($min_from): v2 refuses it"
@@ -100,18 +105,37 @@ elif [ -n "${N1:-}" ]; then
   cp -R "$out/v1" "$out/n1"
 fi
 
-# A copy of v2 with one change ($2, run on the unpacked app folder $app), in $out/$1: packed as package-linux.sh packs,
-# its manifest written by release-manifest.mjs, signed.
-name=itemlogistics-$v2-linux-x64.tar.gz
+# next/: the working tree and one more migration, with the schema files and the package a release has with it. The scripts ask git for
+# the commit only, and the copy is no repository.
+tree=$out/next-tree
+remove_tree() { rm -rf "$tree"; }
+trap remove_tree EXIT
+trap 'exit 130' INT TERM
+echo "[packages] next: $v3 (GIT_SHA=$v2_sha, a copy of the working tree and one more migration)" >&2
+mkdir "$tree"
+git ls-files -z --cached --others --exclude-standard >"$out/next-files"
+tar --null --verbatim-files-from -T "$out/next-files" -cf - | tar -xf - -C "$tree"
+rm "$out/next-files"
+node tests/linux-update/next-release.mjs "$tree"
+(cd "$tree/server" && node src/db/schema-file.ts ../schema)
+(GIT_DIR=$(git rev-parse --absolute-git-dir) && export GIT_DIR && cd "$tree" \
+  && TEST_VERSION=$v3 GIT_SHA=$v2_sha sh .forgejo/scripts/package-linux.sh "$out/next") >&2
+remove_tree
+trap - EXIT INT TERM
+node tests/linux-update/sign.mjs sign "$out/key" "$out/next/itemlogistics-$v3-linux-x64.tar.gz" >/dev/null
+
+# A copy of the package of version $3 in $out/$2 with one change ($4, run on the unpacked app folder $app), in $out/$1: packed as
+# package-linux.sh packs, its manifest written by release-manifest.mjs, signed.
 variant() {
+  name=itemlogistics-$3-linux-x64.tar.gz
   mkdir -p "$out/$1/unpacked"
-  tar -xzf "$out/v2/$name" -C "$out/$1/unpacked"
+  tar -xzf "$out/$2/$name" -C "$out/$1/unpacked"
   app=$out/$1/unpacked/app
-  $2
+  $4
   tar -C "$out/$1/unpacked" --sort=name --format=pax --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
     --mtime="@$(git show -s --format=%ct "$v2_sha")" --owner=0 --group=0 --numeric-owner -cf - app | gzip -n >"$out/$1/$name"
   unpacked=$(find "$app" -type f -printf '%s\n' | awk '{ s += $1 } END { printf "%d", s }')
-  node .forgejo/scripts/release-manifest.mjs "$out/$1/$name" "$v2" "$v2_sha" "$unpacked" "$min_from" >/dev/null
+  node .forgejo/scripts/release-manifest.mjs "$out/$1/$name" "$3" "$v2_sha" "$unpacked" "$min_from" >/dev/null
   node tests/linux-update/sign.mjs sign "$out/key" "$out/$1/$name" >/dev/null
   rm -rf "$out/$1/unpacked"
 }
@@ -131,9 +155,15 @@ refuse_migrate() {
     "  console.log(JSON.stringify({ level: 'error', event: 'refused', reason: 'ctest: refused on purpose' }));" \
     '  process.exit(1);' '}' | first_lines
 }
-variant broken ends_at_once
-variant refuses refuse_migrate
+# next-broken/: the new migration fails after both of its changes (next-release.mjs)
+stop_migration() {
+  [ "$(grep -c '^var STOPS = false;$' "$app/node/server.mjs")" = 1 ] || fail "the switch of next-release.mjs is not in the bundle of next/"
+  sed -i 's/^var STOPS = false;$/var STOPS = true;/' "$app/node/server.mjs"
+}
+variant broken v2 "$v2" ends_at_once
+variant refuses v2 "$v2" refuse_migrate
+variant next-broken next "$v3" stop_migration
 
-printf 'V1=%s\nV2=%s\n' "$v1" "$v2" >"$out/versions.env"
+printf 'V1=%s\nV2=%s\nV3=%s\n' "$v1" "$v2" "$v3" >"$out/versions.env"
 [ -z "$n1" ] || printf 'N1=%s\n' "$n1" >>"$out/versions.env"
-echo "[packages] done: $out (${n1:+n1 $n1, }v1 $v1, v2 $v2, broken and refuses $v2; test key test-ctest)${alike:+; $alike}" >&2
+echo "[packages] done: $out (${n1:+n1 $n1, }v1 $v1, v2 $v2, broken and refuses $v2, next and next-broken $v3; test key test-ctest)${alike:+; $alike}" >&2

@@ -24,7 +24,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 repo=$(cd "$here/../.." && pwd -P)
-ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https https-question internet-question install-refuses sessions-carry
+ALL="install reinstall apply broken migrate-refuses rollback next next-broken kill power-cut resume-fails ca https https-question internet-question install-refuses sessions-carry
 notify-rollback notify-power-cut notify-airgap
 lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap n1-reset-hosts
 n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut web-cert web-units"
@@ -41,10 +41,10 @@ case $distro in
   *) fail "unknown distribution: $distro" ;;
 esac
 scenarios=${scenarios:-$ALL}
-n1=
+n1= later=
 for s in $scenarios; do
   case " $(echo $ALL) " in *" $s "*) ;; *) fail "unknown scenario: $s" ;; esac
-  case $s in n1-*) n1=1 ;; esac
+  case $s in n1-*) n1=1 ;; next*) later=1 ;; esac
 done
 command -v "$DOCKER" >/dev/null 2>&1 || fail "docker is missing"
 
@@ -67,6 +67,7 @@ fi
 PKGS=$(cd "$PKGS" && pwd -P)
 [ -f "$PKGS/versions.env" ] || fail "$PKGS has no versions.env: build it with packages.sh"
 [ -z "$n1" ] || [ -d "$PKGS/n1" ] || fail "$PKGS has no n1/ for the n1-* scenarios: build it with N1=1 packages.sh"
+[ -z "$later" ] || [ -d "$PKGS/next-broken" ] || fail "$PKGS has no next/ and next-broken/ for the next* scenarios: build it with packages.sh"
 
 image() {
   case $1 in
@@ -88,11 +89,12 @@ build_image() {
   "$DOCKER" build -q -t "$name" --build-arg BASE="${spec%%|*}" --build-arg PACKAGES="${spec#*|}" "$here" >/dev/null
 }
 
-# Starts a fresh container $1 of image $2 and waits until systemd is up. n1/ (the release before) is mounted when built.
+# Starts a fresh container $1 of image $2 and waits until systemd is up. n1/ (the release before) and next/ and next-broken/ (a later
+# one) are mounted when built.
 start() {
   c=$1 img=$2
   set --
-  [ ! -d "$PKGS/n1" ] || set -- -v "$PKGS/n1:/root/pkgs/n1:ro"
+  for p in n1 next next-broken; do [ ! -d "$PKGS/$p" ] || set -- "$@" -v "$PKGS/$p:/root/pkgs/$p:ro"; done
   "$DOCKER" rm -f "$c" >/dev/null 2>&1 || true
   running=$c
   "$DOCKER" run -d --name "$c" --hostname il-ctest --network none --cap-add SYS_ADMIN --cap-add SYS_PTRACE \
@@ -103,7 +105,7 @@ start() {
     "$img" sh -c 'mount -o remount,rw /sys/fs/cgroup && exec /sbin/init' >/dev/null
   booted "$c"
   "$DOCKER" exec "$c" mkdir -p /root/ctest
-  for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh lookups-airgap.sh pages.sh stock.sh service.sh web.sh web-cert.sh refuses.sh receiver.py; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
+  for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh lookups-airgap.sh pages.sh stock.sh next.sh service.sh web.sh web-cert.sh refuses.sh receiver.py; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
 }
 # Waits for systemd in $1, then adds the dummy LAN interface (again after a restart: the network namespace is new).
 booted() {
