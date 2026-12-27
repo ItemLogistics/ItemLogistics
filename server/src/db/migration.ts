@@ -38,7 +38,8 @@ export interface Migration {
      * Statements for PostgreSQL, without a semicolon at the end. They name no schema, make nothing outside of the one they run in (no
      * extension, no role) and neither begin nor end a transaction, as postgres/migrate.ts also runs them in a schema that it throws away.
      * No table may have fewer rows after them but those in `drops`, no row may name one that they took away, and rows added
-     * with their own Id need setval() behind them. schema/postgres/current.sql is written from them.
+     * with their own Id need setval() behind them. Both parts make the same tables and columns, of whole numbers and texts, as the copy
+     * of a PostgreSQL database is a file that the SQLite parts have made (postgres/copy.ts). schema/postgres/current.sql is written from them.
      */
     readonly postgres: readonly string[] | NoChange;
 }

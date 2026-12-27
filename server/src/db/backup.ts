@@ -4,6 +4,7 @@
 // changed. It is written under a .tmp name and renamed once checked, so a copy that a kill or a full disk stops half
 // way never looks like a backup; a later backup removes such leftovers once they are an hour old. The newest three
 // are kept.
+// The copy of a PostgreSQL database (postgres/copy.ts) lies in the same folder under the same names, but is a SQLite file made row by row.
 // Not part of the updater's backup sets nor of the nightly backup (both leave backups/ out).
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, statfsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -47,30 +48,34 @@ export function databaseBytes(file: string): number {
     return bytes;
 }
 
+/** Refuses with a SpaceError unless the folder has this many bytes free; say: the text from what it has, such as "/data has 5 MB free", and the MB it needs. */
+export function needRoom(folder: string, need: number, statfs: SpaceProbe = statfsSync, say: (has: string, needMb: number) => string): void {
+    const s = statfs(folder), free = Number(s.bavail) * Number(s.bsize);
+    if (free >= need) return;
+    const room = { folder, free: Math.floor(free / MB), need: Math.ceil(need / MB) };
+    throw new SpaceError(say(`${folder} has ${room.free} MB free`, room.need), room);
+}
+
 /**
  * Refuses unless the folder has room for the backup copy (the database's size), the rebuilt tables (the file grows by up
  * to their size, as the old pages become free pages) and the journal or -wal of the transaction (as much again): three
  * times its size and 16 MB. The copy of a restore (`forRestore`) is checked the same way; its refusal says so.
  */
-export function checkSpace(folder: string, bytes: number, statfs: SpaceProbe = statfsSync, forRestore = false): void {
-    const s = statfs(folder);
-    const free = Number(s.bavail) * Number(s.bsize);
-    const need = 3 * bytes + 16 * MB;
-    if (free < need) {
-        const room = { folder, free: Math.floor(free / MB), need: Math.ceil(need / MB) };
-        const has = `${folder} has ${room.free} MB free`;
-        throw new SpaceError(forRestore
-            ? `${has}, bringing the copy to restore up to date needs ${room.need} MB: free some space and restore it again`
-            : `${has}, the database needs ${room.need} MB for its backup and the rebuild: free some space and start again`, room);
-    }
-}
+export const checkSpace = (folder: string, bytes: number, statfs?: SpaceProbe, forRestore = false): void =>
+    needRoom(folder, 3 * bytes + 16 * MB, statfs, (has, need) => (forRestore
+        ? `${has}, bringing the copy to restore up to date needs ${need} MB: free some space and restore it again`
+        : `${has}, the database needs ${need} MB for its backup and the rebuild: free some space and start again`));
 
 /** 20261218T093000123Z: UTC with milliseconds, so the names sort by time. */
 const stamp = (d: Date): string => d.toISOString().replace(/[-:.]/g, '');
 
 /** Makes and checks the backup; returns its path. */
-export function backupBeforeMigrate(db: Db, file: string, head: string, now: Date, keep = 3): string {
-    const folder = join(dirname(file), 'backups');
+export const backupBeforeMigrate = (db: Db, file: string, head: string, now: Date, keep = 3): string =>
+    newBackup(dirname(file), head, now, keep, (copy) => run(db, 'VACUUM INTO ?', copy));
+
+/** Makes a file in the folder backups of the data folder: write fills an empty one, which is checked and only then gets its name; returns its path. */
+export function newBackup(dataDir: string, head: string, now: Date, keep: number, write: (copy: string) => void): string {
+    const folder = join(dataDir, 'backups');
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     let target = join(folder, `${stamp(now)}-migrate-to-${head}.db`);
     for (let n = 2; ; n++) {
@@ -88,7 +93,7 @@ export function backupBeforeMigrate(db: Db, file: string, head: string, now: Dat
     }
     const temporary = `${target}.tmp`;
     try {
-        run(db, 'VACUUM INTO ?', temporary);
+        write(temporary);
         const copy = openDb(temporary);    // to be written to: integrityProblem changes and takes back a damaged index
         try {
             const problem = integrityProblem(copy);

@@ -1,4 +1,6 @@
 {
+  "server/src/db/postgres/copy.ts :: <dynamic> :: DELETE": "Takes the rows every new database begins with out of a new file or a new, empty PostgreSQL database, before all rows of the other one go in; nothing serves from either yet.",
+  "server/src/db/postgres/copy.ts :: <dynamic> :: INSERT": "Copies every row of one database into the other, a new file or a new, empty PostgreSQL database, and compares them; nothing serves from it yet.",
   "server/src/db/rebuild.ts :: <dynamic> :: INSERT": "Copies a table into its rebuilt copy inside the migrator, before the app serves (front/migrate.ts); nothing else writes then.",
   "server/src/db/rebuild.ts :: <dynamic> :: UPDATE": "Sets orphaned foreign keys to NULL while the migrator rebuilds a table, before the app serves (front/migrate.ts).",
   "server/src/db/schema.ts :: <dynamic> :: UPDATE": "The tables are the settings tables behind the three indexes of the full-text search (INDEX_NAMES), written only to check a database with a damaged one, and always taken back; none holds stock.",

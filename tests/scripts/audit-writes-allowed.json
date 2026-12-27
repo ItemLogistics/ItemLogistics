@@ -23,9 +23,17 @@
         "part": "opener",
         "reason": "The function itself that opens the database, whichever it is; whoever calls it is looked at."
     },
+    "server/src/db/postgres/copy.ts": {
+        "part": "restore",
+        "reason": "Writes the rows of a PostgreSQL database into a new SQLite file before a migration, and those of such a file into a new, empty database; neither is in use yet."
+    },
     "server/src/db/postgres/migrate.ts": {
         "part": "migration",
         "reason": "Brings the tables of a PostgreSQL database up to date before the server serves, as migrator.ts does with a file; nobody changes anything there, and the tables of the history may not be there yet."
+    },
+    "server/src/db/postgres/put-back.ts": {
+        "part": "restore",
+        "reason": "Fills a new, empty PostgreSQL database from a copy, its history included, while no server uses it."
     },
     "server/src/db/postgres/writer.ts": {
         "part": "opener",
