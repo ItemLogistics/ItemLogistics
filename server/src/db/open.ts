@@ -5,17 +5,20 @@ import { placeAt, placeText, type At, type PostgresPlace } from './place.ts';
 import { Postgres } from './postgres/client.ts';
 import { openDb as openFile } from './sqlite.ts';
 
-/** The one server of this process, with its connections */
-let server: Postgres | null = null;
+/** The servers of this process with their connections, by placeText: the app has one, a test can have several */
+const servers = new Map<string, Postgres>();
 
-/** Says which PostgreSQL openDb means and with which password. Nothing is opened yet. Its close() ends every connection. */
+/** Makes openDb ready for this PostgreSQL, with its password. Nothing is opened yet. Its close() ends every connection. */
 export function connectTo(place: PostgresPlace, password: string | null): Postgres {
-    if (server !== null) server.close();
-    return server = new Postgres(place, password);
+    const name = placeText(place), server = new Postgres(place, password);
+    servers.get(name)?.close();
+    servers.set(name, server);
+    return server;
 }
 
 function serverAt(place: PostgresPlace): Postgres {
-    if (server === null || placeText(server.place) !== placeText(place)) throw new Error(`${placeText(place)}: connectTo comes first`);
+    const server = servers.get(placeText(place));
+    if (server === undefined) throw new Error(`${placeText(place)}: connectTo comes first`);
     return server;
 }
 

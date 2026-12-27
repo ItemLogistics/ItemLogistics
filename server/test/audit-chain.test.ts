@@ -1,6 +1,7 @@
 // src/audit/chain.ts and check.ts (#236): entries are added as a chain, and the check finds every change of a line, every line
-// that is gone or was put in, and every cut that the history does not confirm. Whoever changes the file here drops the triggers
-// first (test/db-audit-triggers.test.ts tests those). Then `server.mjs audit check` (src/audit/cli.ts).
+// that is gone or was put in, and every cut that the history does not confirm. Whoever changes the database here switches the triggers
+// off first (test/db-audit-triggers.test.ts tests those). Then `server.mjs audit check` (src/audit/cli.ts).
+// Runs on both databases: the command with --db is about a file, and only SQLite takes bytes or infinity in any column
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -11,9 +12,8 @@ import { append, headOf, type Addition, type Head } from '../src/audit/chain.ts'
 import { checkHistory, type FaultKind, type HistoryCheck } from '../src/audit/check.ts';
 import { auditCommand, type CliIo } from '../src/audit/cli.ts';
 import type { Who } from '../src/audit/who.ts';
-import { withImmediate, type Db } from '../src/db/db.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
-import { execute, fileOf, folderOf, openDb, type At } from './any-db.ts';
+import { isBusy, waitAtMost, withImmediate, type Db } from '../src/db/db.ts';
+import { accessTo, commandFor, execute, fileOf, folderOf, onlySqlite, openDb, triggersOff, type At } from './any-db.ts';
 import { fileHash, MAIN } from './db-helpers.ts';
 import { open, signinDb } from './signin-helpers.ts';
 import { rows, sql } from './step7-helpers.ts';
@@ -39,7 +39,7 @@ function withDb<R>(file: At, work: (db: Db) => R): R {
 /** Each entry in a transaction of its own. */
 const add = (file: At, ...entries: Addition[]): Head | null =>
     withDb(file, (db) => entries.map((entry) => withImmediate(db, () => append(db, ALEX, AT, [entry]))).at(-1) ?? null);
-const check = (file: At, signal: AbortSignal | null = null): Promise<HistoryCheck> => dbAccess(file).readPaged((db) => checkHistory(db, signal));
+const check = (file: At, signal: AbortSignal | null = null): Promise<HistoryCheck> => accessTo(file).readPaged((db) => checkHistory(db, signal));
 const faultOf = async (file: At): Promise<HistoryCheck['fault']> => (await check(file)).fault;
 const entry = (file: At, id: number) => rows(file, 'SELECT * FROM AuditEntries WHERE Id = ?', id)[0]!;
 
@@ -49,11 +49,11 @@ function history(t: T, ...entries: Addition[]): At {
     add(file, ...(entries.length > 0 ? entries : [1, 2, 3, 4, 5, 6].map(item)));
     return file;
 }
-/** Changes the file past the app: without the triggers. */
+/** Changes the database past the app: without the triggers of the history, for good. */
 function tamper(file: At, ...statements: string[]): void {
     const db = open(file);
     try {
-        for (const { name } of db.prepare("SELECT name FROM sqlite_schema WHERE type = 'trigger'").all()) execute(db, `DROP TRIGGER "${String(name)}"`);
+        triggersOff(db, 'Audit');
         for (const statement of statements) execute(db, statement);
     } finally {
         db.close();
@@ -117,8 +117,8 @@ test('no number is left out: after a rollback, after a refused entry, and with t
     }
     // The second waits for the first
     withDb(file, (db) => {
-        execute(db, 'PRAGMA busy_timeout = 5');
-        withImmediate(a, () => assert.throws(() => withImmediate(db, () => append(db, ALEX, AT, [item()]), 0), /locked/));
+        waitAtMost(db, 5);
+        withImmediate(a, () => assert.throws(() => withImmediate(db, () => append(db, ALEX, AT, [item()]), 0), isBusy));
     });
     const result = await check(file);
     assert.deepEqual([result.entries, result.last?.id, result.fault], [46, 46, null]);
@@ -158,8 +158,9 @@ const CHANGES: Record<string, readonly [statements: string[], id: number, kind: 
     'values without their entry': [['DELETE FROM AuditEntries WHERE Id >= 5'], 6, 'missing'],
     'a row in AuditCuts': [["INSERT INTO AuditCuts (EntryId, StartHash, LastId, LastHash, Entries, At) VALUES (6, 'x', 2, 'x', 2, 'x')"], 1, 'cut'],
 };
+const ONLY_THERE = new Set(['infinity instead of none', 'the hash as bytes', 'the values as bytes']);
 for (const [name, [statements, id, kind]] of Object.entries(CHANGES))
-    test(`the check finds ${name}`, async (t) => {
+    test(`the check finds ${name}`, onlySqlite(ONLY_THERE.has(name) && 'a column of PostgreSQL takes no such value'), async (t) => {
         const file = history(t);
         assert.equal(await faultOf(file), null);
         tamper(file, ...statements);
@@ -210,7 +211,7 @@ test('2,300 clients whose values were erased, read page by page when the file ma
         withImmediate(db, () => append(db, ALEX, AT, [...clients.map((id) => about('Client', id)), ...clients.map((id) => about('Client', id, 'ValuesErased'))]));
         execute(db, 'DELETE FROM AuditValues WHERE EntryId <= 2300');
     });
-    const looked = (): Promise<HistoryCheck> => dbAccess(file).readPaged((db) => checkHistory(db, null, { damaged: true }));
+    const looked = (): Promise<HistoryCheck> => accessTo(file).readPaged((db) => checkHistory(db, null, { damaged: true }));
     assert.deepEqual([(await looked()).erased, (await looked()).fault], [2_300, null]);
     // The last one says nothing of the kind any more
     tamper(file, 'DELETE FROM AuditValues WHERE EntryId = 4600');
@@ -358,7 +359,7 @@ function io(uid = 1000): CliIo & { readonly said: string[]; readonly errors: str
     return { said, errors, out: (text) => void said.push(text), err: (text) => void errors.push(text), uid: () => uid };
 }
 
-test('audit check: 0 without a fault, 1 with one, 2 for wrong use, and why a file cannot be checked', async (t) => {
+test('audit check: 0 without a fault, 1 with one, 2 for wrong use, and why a file cannot be checked', onlySqlite('with --db the command is about a file; postgres-history-note.test.ts has it without'), async (t) => {
     const file = history(t), good = io();
     shorten(file, 4);
     assert.equal(await auditCommand(['check', '--db', fileOf(file)], good), 0);
@@ -388,7 +389,7 @@ test('audit check: 0 without a fault, 1 with one, 2 for wrong use, and why a fil
     assert.match(root.errors.join(''), /never as root/);
 });
 
-test('audit check as a program, on a backup: the file stays as it is', (t) => {
+test('audit check as a program, on a backup: the file stays as it is', onlySqlite('the backup it checks is a SQLite file'), (t) => {
     const file = history(t), copy = join(folderOf(file), 'backup.db');
     withDb(file, (db) => db.prepare('VACUUM INTO ?').run(copy));
     const command = (): { status: number | null; fault: unknown } => {
@@ -404,11 +405,11 @@ test('audit check as a program, on a backup: the file stays as it is', (t) => {
 });
 
 test('audit check --entry gives the hash of an earlier entry, to compare it with a noted one', async (t) => {
-    const file = history(t);
+    const file = history(t), { args, env } = commandFor(file);
     const noted = (await check(file)).last!;
     const entryIn = async (number: number): Promise<unknown> => {
         const said = io();
-        await auditCommand(['check', '--db', fileOf(file), '--entry', String(number)], said);
+        await auditCommand(['check', ...args, '--entry', String(number)], said, env);
         const { entry: found, ...rest } = JSON.parse(said.said.join('')) as HistoryCheck & { entry: unknown };
         assert.deepEqual(rest, await check(file));
         return found;
@@ -430,7 +431,7 @@ test('audit check --entry gives the hash of an earlier entry, to compare it with
     assert.deepEqual([await entryIn(4), await entryIn(5), await entryIn(6)], [{ id: 4, hash: entry(file, 4)['Hash'] }, null, null]);
 });
 
-test('audit check opens the file read-only: also changes that are still in the -wal file stay there', async (t) => {
+test('audit check opens the file read-only: also changes that are still in the -wal file stay there', onlySqlite('it is about the -wal file; postgres-history-note.test.ts has a connection that only reads'), async (t) => {
     const file = history(t), copy = join(folderOf(file), 'copy.db'), both = [copy, `${copy}-wal`];
     withDb(file, (db) => {
         withImmediate(db, () => append(db, ALEX, AT, [item()]));
@@ -443,11 +444,11 @@ test('audit check opens the file read-only: also changes that are still in the -
     assert.deepEqual(both.map(fileHash), before);
 });
 
-test('audit check sees one state of the file, while the app deletes the oldest entries', async (t) => {
-    const file = signinDb(t), said = io();
+test('audit check sees one state of the database, while the app deletes the oldest entries', async (t) => {
+    const file = signinDb(t), said = io(), { args, env } = commandFor(file);
     withDb(file, (db) => withImmediate(db, () => append(db, ALEX, AT, Array.from({ length: 2_500 }, () => item()))));
     // It gives way after the first 1,000 entries
-    const running = auditCommand(['check', '--db', fileOf(file)], said);
+    const running = auditCommand(['check', ...args], said, env);
     shorten(file, 1_500);
     assert.deepEqual(said.said, []);
     assert.equal(await running, 0);

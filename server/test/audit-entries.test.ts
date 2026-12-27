@@ -4,11 +4,9 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { addUser, changeOwnPassword, editUser, ownPassword, setPassword, type By } from '../src/accounts/users.ts';
 import { resetAdmin } from '../src/accounts/local-reset.ts';
-import { readChangeset } from '../src/audit/changeset.ts';
 import { entriesOf, LONGEST, type Entry, type EntryRow, type Stored, type Values } from '../src/audit/entries.ts';
 import { SERVER } from '../src/audit/who.ts';
 import { run, type Db } from '../src/db/db.ts';
-import { asSqlite } from '../src/db/sqlite.ts';
 import type { DbAccess } from '../src/lib/db-access.ts';
 import { bookImport, readImport } from '../src/modules/inventory/import.ts';
 import { createClient } from '../src/modules/clients/store.ts';
@@ -36,21 +34,13 @@ import { bookList } from '../src/stock/move.ts';
 import { insertRecord, splitOff } from '../src/stock/record-rows.ts';
 import { checkIn, checkOut, itemOr, setCheckedOut } from '../src/stock/records.ts';
 import { deleteTag } from '../src/stock/tags.ts';
-import { execute, type At } from './any-db.ts';
+import { changesOf, execute, onlySqlite, type At } from './any-db.ts';
 import { list, row } from './scan-helpers.ts';
 import { ALEX, english, NOW_TEXT, rows, sql, stock } from './stock-helpers.ts';
 import { NOW, setting } from './step7-helpers.ts';
 
 /** The entries of what work writes on this connection. */
-function noted(db: Db, work: () => unknown): Entry[] {
-    const session = asSqlite(db).createSession();
-    try {
-        work();
-        return entriesOf(db, readChangeset(session.changeset()));
-    } finally {
-        session.close();
-    }
-}
+const noted = (db: Db, work: () => unknown): Entry[] => entriesOf(db, changesOf(db, work));
 
 function fixture(t: TestContext) {
     const s = stock(t);
@@ -329,7 +319,7 @@ test('a deleted client: its entry counts the loans it was taken out of, and its 
 
     // The record is copied with the name still in it, then booked, then all of it is deleted
     const later = [...await f.booked(intoCheck(drill, 1, 1, place)), ...await f.booked((c) => checkIn(c, 1, 'fine'))];
-    const copies = rows(f.file, "SELECT count(*) AS n FROM CheckoutRecords WHERE InventoryItemId = ? AND CheckedOutBy LIKE '%Rumpel%' AND ClientId IS NULL", drill)[0]!;
+    const copies = rows(f.file, "SELECT count(*) AS n FROM CheckoutRecords WHERE InventoryItemId = ? AND lower(CheckedOutBy) LIKE lower('%Rumpel%') AND ClientId IS NULL", drill)[0]!;
     assert.equal(copies['n'], 3, 'the name is in the copy, too');
     for (const { Id } of rows(f.file, 'SELECT Id FROM CheckoutRecords WHERE InventoryItemId = ? AND CheckedInAt IS NULL', drill)) later.push(...await f.booked((c) => checkIn(c, Number(Id), null)));
     later.push(...await f.booked((c) => run(c.db, "UPDATE KitCheckouts SET CheckedOutBy = 'Rumpel', Notes = 'y'")), ...await f.booked((c) => checkInKit(c, 1, null)),
@@ -427,7 +417,7 @@ test("a part names its machine, a client's by its Id only, which is a thing of i
     // The text is in a copy, too, and in what is deleted with the item
     const later = await f.booked((c) => splitOff(c, part, 1));
     for (const id of [1, 2, 3]) later.push(...await f.booked((c) => checkIn(c, id, null)));
-    assert.deepEqual(rows(f.file, "SELECT count(*) AS n FROM CheckoutRecords WHERE CheckedOutBy LIKE '%Geheim%'")[0]!['n'], 2);
+    assert.deepEqual(rows(f.file, "SELECT count(*) AS n FROM CheckoutRecords WHERE lower(CheckedOutBy) LIKE lower('%Geheim%')")[0]!['n'], 2);
     later.push(...await f.booked((c) => deleteItem(c, ram)));
     assert.deepEqual(later.map((e) => e.action), ['Updated', 'PartOut', 'PartOut', 'PartOut', 'Deleted']);
     assert.doesNotMatch(JSON.stringify([theirs, later]), /Geheim|p-1/);
@@ -493,7 +483,7 @@ test('product data and safety data sheets: fetched again with the same content i
     assert.deepEqual(gone[0]!.data.rows[0]!.old, { IsMetadataMatched: 1, SelectedMetadataId: { id: 6, name: 'Pen' } });
 });
 
-test('a table or a column the list does not know is an error, so that no value is read by a wrong name', async (t) => {
+test('a table or a column the list does not know is an error, so that no value is read by a wrong name', onlySqlite('it changes the tables in the words of SQLite; audit-newer.test.ts has both'), async (t) => {
     const f = fixture(t);
     await assert.rejects(f.entries((db) => execute(db, 'CREATE TABLE "New" ("Id" INTEGER PRIMARY KEY); INSERT INTO "New" VALUES (1)')), /does not know the table New/);
     await assert.rejects(f.entries((db) => execute(db, "ALTER TABLE Tags ADD COLUMN New TEXT; INSERT INTO Tags VALUES (1, 'a', 'b')")), /does not know the columns of Tags/);

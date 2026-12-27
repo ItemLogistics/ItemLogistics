@@ -1,11 +1,12 @@
 // Who takes a piece and for which job (#65 step 10, stock/borrower.ts): the client of a number ignoring case also beyond A
 // to Z, a number typed as the name of a checkout, and the job number (JobNumberFormatTests of the .NET app).
+// Runs on both databases: the plan of the query is asked of SQLite
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { all, type Db } from '../src/db/db.ts';
 import { equalsIgnoreCase, trimNet, upperOrdinal } from '../src/lib/dotnet-case.ts';
 import { clientById, clientByNumber, findBorrower, JOB_NUMBER_LENGTH, jobNumber, jobSuffix } from '../src/stock/borrower.ts';
-import { openDb } from './any-db.ts';
+import { onlySqlite, openDb } from './any-db.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { watched } from './stock-helpers.ts';
 
@@ -55,7 +56,7 @@ test('clientByNumber finds the client the look at every number found', (t) => {
     const db = openDb(file, { readOnly: true });
     t.after(() => db.close());
     const look = (text: string): number | null => {
-        const found = all(db, 'SELECT "c"."Id", "c"."Number" FROM "Clients" AS "c" WHERE "c"."Number" IS NOT NULL')
+        const found = all(db, 'SELECT "c"."Id", "c"."Number" FROM "Clients" AS "c" WHERE "c"."Number" IS NOT NULL ORDER BY "c"."Number" COLLATE NOCASE, "c"."Id"')
             .find((r) => equalsIgnoreCase(String(r['Number']), trimNet(text)));
         return found === undefined ? null : Number(found['Id']);
     };
@@ -64,7 +65,7 @@ test('clientByNumber finds the client the look at every number found', (t) => {
             assert.equal(clientByNumber(db, text)?.id ?? null, look(text), JSON.stringify(text.slice(0, 40)));
 });
 
-test('clientByNumber finds a number of ASCII characters by the index, without a look at every client', (t) => {
+test('clientByNumber finds a number of ASCII characters by the index, without a look at every client', onlySqlite('it reads the plan SQLite makes'), (t) => {
     const file = clients(t), { db, statements } = watched(file);
     for (const [text, reads] of [['k-1', 2], ['nobody', 1]] as const) {
         statements.length = 0;

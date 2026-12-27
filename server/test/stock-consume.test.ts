@@ -1,11 +1,13 @@
 // Use and restock of consumables (src/stock/consume.ts, #65 step 10a), with the consume parts of the .NET app's
 // StockTransactionTests and JobNumberRecordingTests: the quantity, the line of the ledger, the log and the messages, the
 // low stock notice, and the refusals.
+// Runs on both databases: only a column of SQLite could hold 7.0 for a whole number
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { whoKey } from '../src/audit/who.ts';
 import { NotEnough, type StockChange } from '../src/stock/change.ts';
 import { consume, restock } from '../src/stock/consume.ts';
+import { POSTGRES } from './any-db.ts';
 import { NOW_TEXT, refusal, rows, stock } from './stock-helpers.ts';
 
 type Stock = ReturnType<typeof stock>;
@@ -86,7 +88,8 @@ test('a restock above the largest int is refused; up to it, it is booked', async
     assert.equal(s.item(screws)['Quantity'], 2_147_483_640);
     await add(s, screws, 7);
     assert.equal(s.item(screws)['Quantity'], 2_147_483_647);
-    assert.equal(rows(s.file, 'SELECT typeof(Quantity) AS t FROM InventoryItems')[0]!['t'], 'integer');
+    // A column of PostgreSQL holds nothing but whole numbers
+    if (!POSTGRES) assert.equal(rows(s.file, 'SELECT typeof(Quantity) AS t FROM InventoryItems')[0]!['t'], 'integer');
 });
 
 test('a throw after the last write leaves no row and no message', async (t) => {

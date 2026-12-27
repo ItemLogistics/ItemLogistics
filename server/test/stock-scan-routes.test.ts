@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createApp } from '../src/app.ts';
-import { dbAccess, holdWrites, releaseWrites } from '../src/lib/db-access.ts';
+import { holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { MAX_BYTES } from '../src/modules/stock/scan-routes.ts';
 import { SENT_HEADER, USER_HEADER } from '../src/visitor.ts';
+import { accessTo } from './any-db.ts';
 import { newKey } from './helpers.ts';
 import { answer, JSON_TYPE, sentAgo, stepApp, type Call } from './step7-helpers.ts';
 import { scans } from './scan-helpers.ts';
@@ -111,7 +112,7 @@ test('a body over 64 KB is refused before it is parsed; the longest list of the 
 
 test('a body that comes in pieces: joined when it fits, read to its end when it is too large', async (t) => {
     const f = fixture(t), key = newKey();
-    const app = createApp(key, repositoryTexts(), () => {}, { db: dbAccess(f.file) });
+    const app = createApp(key, repositoryTexts(), () => {}, { db: accessTo(f.file) });
     const headers = { 'X-Internal-Key': key, 'X-Internal-Culture': 'en', 'X-Internal-Roles': 'Staff', [USER_HEADER]: encode(KIM), 'Content-Type': 'application/json', ...sentAgo() };
     const post = async (pieces: readonly Uint8Array[]) => {
         let read = 0, ended = false;

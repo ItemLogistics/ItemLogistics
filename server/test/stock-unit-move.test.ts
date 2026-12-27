@@ -295,7 +295,7 @@ books('pieces taken by count: out of a kit the number comes back with it; from m
     await l.kitOf(drill, 2);
     await s.refuses(() => l.toKim(drill, a), 'S/N A cannot be handed out: nothing of Drill is available. Return the piece first.');
     assert.deepEqual(await l.intoCheck(drill, a), BOOKED);
-    const kit = Number(rows(s.file, "SELECT Id FROM InventoryItems WHERE Name LIKE 'Case%'")[0]!['Id']);
+    const kit = Number(rows(s.file, "SELECT Id FROM InventoryItems WHERE lower(Name) LIKE lower('Case%')")[0]!['Id']);
     assert.deepEqual(await l.onto(drill, b), { rows: 1, kitsBack: [{ kitId: kit, name: `Case ${drill}` }] });
     assert.deepEqual([l.away(drill), l.shelfOf(b)], [[[RETURNS, 1, a]], l.shelf]);
     const pump = s.drill('Pump', 2), p = s.add(pump, 'P');

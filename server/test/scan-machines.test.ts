@@ -45,8 +45,8 @@ function house(t: TestContext) {
         machine: { machine: { unitId: refs.Tower.id, text: texts['Tower'], itemId: 1, client: null } }, place: place(shelf, 'Shelf B', false), check: place(s.returns, 'Returns', true), person: { person: 'Kim' }, none: null,
     };
     let now = NOW;
-    const held = (item: number): Map<string, number> => new Map(rows(s.file, `SELECT CheckedOutBy AS Who, sum(Quantity) AS N FROM CheckoutRecords
-        WHERE InventoryItemId = ? AND CheckedInAt IS NULL AND NOT IsLost GROUP BY CheckedOutBy`, item).map((r) => [String(r['Who']), Number(r['N'])]));
+    const held = (item: number): Map<string, number> => new Map(rows(s.file, `SELECT CheckedOutBy AS "Who", sum(Quantity) AS "N" FROM CheckoutRecords
+        WHERE InventoryItemId = ? AND CheckedInAt IS NULL AND IsLost = 0 GROUP BY CheckedOutBy`, item).map((r) => [String(r['Who']), Number(r['N'])]));
     /** What a list changes as "who: more or fewer", and the usual place afterwards (of the piece, or of the item); or its refusal. keep: it stays booked. */
     const send = async (item: number, unit: number | null, body: ScanList, keep = false): Promise<{ effect: Record<string, number>; location: string } | string> => {
         const before = held(item);
@@ -54,7 +54,7 @@ function house(t: TestContext) {
         const run = (c: StockChange): void => {
             const quantity = Number(c.db.prepare('SELECT Quantity FROM InventoryItems WHERE Id = ?').get(item)!['Quantity']);
             bookList(c, { ...body, intoUnitId: body.intoUnitId ?? null, intoClientMachineId: body.intoClientMachineId ?? null, rows: body.rows!.map((r) => ({ ...r!, unitId: r!.unitId ?? null })) });
-            const after = new Map(c.db.prepare(`SELECT CheckedOutBy AS Who, sum(Quantity) AS N FROM CheckoutRecords WHERE InventoryItemId = ? AND CheckedInAt IS NULL AND NOT IsLost GROUP BY CheckedOutBy`)
+            const after = new Map(c.db.prepare(`SELECT CheckedOutBy AS "Who", sum(Quantity) AS "N" FROM CheckoutRecords WHERE InventoryItemId = ? AND CheckedInAt IS NULL AND IsLost = 0 GROUP BY CheckedOutBy`)
                 .all(item).map((r) => [String(r['Who']), Number(r['N'])]));
             const is = c.db.prepare(`SELECT i.Quantity, coalesce((SELECT l.Name FROM ItemUnits u JOIN Locations l ON l.Id = u.LocationId WHERE u.Id = ?), i.Location) AS Place FROM InventoryItems i WHERE i.Id = ?`).get(unit ?? 0, item)!;
             const effect = Object.fromEntries([...new Set([...before.keys(), ...after.keys()])].map((who) => [who, (after.get(who) ?? 0) - (before.get(who) ?? 0)] as const).filter(([, n]) => n !== 0));

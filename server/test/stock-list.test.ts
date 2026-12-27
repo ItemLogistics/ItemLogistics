@@ -1,5 +1,6 @@
 // The lists of items (#65 step 10b, stock/list.ts): what the search finds and in which order, the reusable items, and
 // what a scanned code stands for (the scan cases of LocationTests, ClientNumberTests and ScanMoveTests of the .NET app).
+// Runs on both databases: the search on SQLite is a statement with instr(), which the translator knows
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import type { Db } from '../src/db/db.ts';
@@ -165,7 +166,7 @@ test('a search for a place also finds what is in the boxes there, at any depth, 
     // More than one page of items (pagedRows)
     const many = Array.from({ length: 1_100 }, (_, i) => 100 + i);
     write(file, [`INSERT INTO InventoryItems (Id, Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType, Location)
-        SELECT value, 'mass', 1, 0, 0, 0, 0, 'x', 'x', 1, 0, 'Box 3' FROM json_each(?)`, JSON.stringify(many)]);
+        SELECT CAST(value AS BIGINT), 'mass', 1, 0, 0, 0, 0, 'x', 'x', 1, 0, 'Box 3' FROM json_each(?)`, JSON.stringify(many)]);
     const all = async (query: string): Promise<string[]> => {
         const found = plain(searchItems(db, query)).map((r: { id: number }) => r.id) as number[], id = (a: number, b: number) => a - b;
         assert.deepEqual([...(await matchingIds(db, query)).ids].sort(id), [...found].sort(id), 'the Inventory page finds the same');

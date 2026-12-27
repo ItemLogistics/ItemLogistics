@@ -1,8 +1,10 @@
 // Categories and tags (src/stock/{categories,tags}.ts) and the fields of an item the Settings page writes
 // (src/stock/item-fields.ts), #65 step 11: the rules, that a refused change writes nothing, and that no row of any table points
-// at a category or tag that was deleted, found by following the references of the database itself.
+// at a category or tag that was deleted, found by the links and the columns of the tables themselves.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { columnsOf } from '../src/db/db.ts';
+import { linksOf } from '../src/db/start/tables.ts';
 import { addCategory, deleteCategory, editCategory, type CategoryInput } from '../src/stock/categories.ts';
 import { consume } from '../src/stock/consume.ts';
 import { setItemCategory, setItemPublic, setItemTag } from '../src/stock/item-fields.ts';
@@ -11,6 +13,7 @@ import { KIT } from '../src/stock/items.ts';
 import { CLIENT_NUMBER } from '../src/stock/numbers.ts';
 import { checkOut } from '../src/stock/records.ts';
 import { addTag, deleteTag, editTag } from '../src/stock/tags.ts';
+import { openDb, tablesOf } from './any-db.ts';
 import { items, rows } from './item-helpers.ts';
 import { NOW_TEXT, refusal, sql } from './stock-helpers.ts';
 import { addItem, addTag as tagRow } from './stock-read-helpers.ts';
@@ -31,9 +34,9 @@ const COLUMN = { Categories: /^CategoryId$/, Tags: /^TagId$/ };
 for (const [table, remove] of [['Categories', deleteCategory], ['Tags', deleteTag]] as const) {
     test(`${table}: nothing refers to a deleted one, in any table of the database, and the others keep theirs`, async (t) => {
         const s = items(t), recipes = REFERRING[table];
-        const found = rows(s.file, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r['name'])).filter((name) =>
-            rows(s.file, `PRAGMA foreign_key_list("${name}")`).some((key) => key['table'] === table)
-            || rows(s.file, `PRAGMA table_info("${name}")`).some((column) => COLUMN[table].test(String(column['name']))));
+        const db = openDb(s.file, { readOnly: true });
+        t.after(() => db.close());
+        const found = tablesOf(db).filter((name) => linksOf().some((link) => link.table === name && link.to === table) || columnsOf(db, name).some((column) => COLUMN[table].test(column)));
         assert.deepEqual(found.sort(), Object.keys(recipes).sort(), 'a table without a recipe, or a recipe without its table');
         for (const id of [1, 2]) {
             sql(s.file, table === 'Tags' ? 'INSERT INTO Tags (Id, Name) VALUES (?, ?)' : 'INSERT INTO Categories (Id, Name, LocationRequired) VALUES (?, ?, 0)', id, `n${id}`);

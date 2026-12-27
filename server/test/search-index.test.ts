@@ -1,6 +1,7 @@
 // How the index of the full-text search is kept (#237, modules/search/keep.ts): after every kind of change it is what a new
 // one would be, in the same transaction; with a second server, after a restore, an import and a damage; and that a booking never
 // fails because of it. What is found with it is in search.test.ts.
+// Runs on both databases: a restore, a second server and a damaged index are cases of a SQLite file
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
@@ -12,14 +13,14 @@ import { WATCHED } from '../src/db/start/search.ts';
 import { emptyIndex, resetSearch } from '../src/db/search-index.ts';
 import { rowIdOf } from '../src/db/search-names.ts';
 import { asSqlite } from '../src/db/sqlite.ts';
-import { dbAccess, holdWrites, releaseWrites } from '../src/lib/db-access.ts';
+import { holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { AT_ONCE, isReady, VERSION } from '../src/modules/search/keep.ts';
 import { findItems } from '../src/modules/search/find.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import { execute, fileOf, folderOf, openDb, type At } from './any-db.ts';
+import { accessTo, execute, fileOf, folderOf, onlySqlite, openDb, type At } from './any-db.ts';
 import { digest, indexState, openUnguarded } from './db-helpers.ts';
 import { site } from './restore-helpers.ts';
-import { accessTo, fill, mass, onlySqlite, ready, searchDb, searchPlace, set, several, touch } from './search-helpers.ts';
+import { fill, mass, ready, searchDb, set, several, touch } from './search-helpers.ts';
 import { rows, sql, stepApp, stepDb } from './step7-helpers.ts';
 
 /** Everything the three indexes hold. */
@@ -126,7 +127,7 @@ test('an import: a few items are in the index with it, many at once a moment lat
 });
 
 test('a search alone begins the index, when nothing was written since the start', async (t) => {
-    const file = searchPlace(t, 'jobs');
+    const file = stepDb(t, 'jobs');
     fill(file);
     const db = accessTo(file);
     assert.equal(db.read((d) => findItems(d, 'zebraname')), null, 'the search of before answers');
@@ -285,12 +286,12 @@ test('a write without the tables of the search is made as ever', onlySqlite('Pos
     // What the recorder asks before every write
     execute(db, 'CREATE TABLE T (A TEXT); CREATE TABLE AppSettings (Key TEXT, Value TEXT); CREATE TABLE AuditValues (EntryId INTEGER, Data TEXT)');
     db.close();
-    await dbAccess(file).write(SERVER, (d) => run(d, "INSERT INTO T VALUES ('x')"));
+    await accessTo(file).write(SERVER, (d) => run(d, "INSERT INTO T VALUES ('x')"));
     assert.equal(rows(file, 'SELECT * FROM T').length, 1);
 });
 
 test('a restore: the backup brings no index, everything else is the same, and the first write makes a new one', onlySqlite('only a SQLite file is restored in the app'), async (t) => {
-    const s = site(t), db = dbAccess(s.live);
+    const s = site(t), db = accessTo(s.live);
     sql(s.live, 'DELETE FROM InventoryItems');
     fill(s.live);
     await touch(db);

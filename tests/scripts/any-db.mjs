@@ -4,6 +4,9 @@
 //   node tests/scripts/any-db.mjs           changes the files, writes not-yet.json, and names what is left to do by hand
 //   node tests/scripts/any-db.mjs --check   changes nothing, names the files it would change, and ends with 1 when there is one
 //   node tests/scripts/any-db.mjs --left    lists every place of a test for both databases that still says something about SQLite
+//   node tests/scripts/any-db.mjs --run     runs every test that is for PostgreSQL or ready for it (npm run test:postgres), with the options of
+//                                           node --test that follow. Inside of tests/postgres/run.sh, which starts the PostgreSQL: without
+//                                           one it ends with 2, as the tests would take a SQLite file
 //
 // It needs server/node_modules (npm ci in server/), as it asks TypeScript which value is the place of a database and which is a text. It
 // writes what it can, names the rest with file and line, and ends with 1 when something is left. Run it as often as you like: what is
@@ -16,6 +19,7 @@
 // runs on both and still names something, such as a case for SQLite alone behind a condition, says why in a comment line of its own (READY):
 //   // Runs on both databases: the last case is for a SQLite file and is left out on PostgreSQL
 // and the script takes its line out.
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -105,10 +109,28 @@ export function wrongPlaces(root, texts = new Map()) {
         .flatMap((file) => wrongIn(texts.get(file) ?? read(root, file)).map((line) => ({ file, line })));
 }
 
+/** The tests that run on PostgreSQL, those that measure time (npm run test:timing) apart, as nothing else may run beside them. */
+export function onPostgres(root) {
+    const only = listOf(root, 'sqlite-only.json'), later = listOf(root, 'not-yet.json'), has = withDatabase(root);
+    const timed = JSON.parse(readFileSync(join(root, 'server/package.json'), 'utf8')).scripts['test:timing'];
+    const files = testFiles(root).filter((file) => file.endsWith('.test.ts') && (isPostgres(file) || has.includes(file) && !(file in only) && !(file in later)));
+    return { files: files.filter((file) => !timed.includes(`test/${file}`)), timed: files.filter((file) => timed.includes(`test/${file}`)) };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const root = fileURLToPath(new URL('../../', import.meta.url)), check = process.argv[2] === '--check', path = join(testDir(root), 'not-yet.json');
     if (process.argv[2] === '--left') {
         for (const [file, { in: takes }] of Object.entries(listOf(root, 'not-yet.json'))) for (const { line, name } of namesIn(read(root, file))) console.log(`${takes} server/test/${file}:${line}: ${name}`);
+    } else if (process.argv[2] === '--run') {
+        const { files, timed } = onPostgres(root), none = !process.env['TEST_POSTGRES'];
+        if (none) {
+            console.error('There is no PostgreSQL (TEST_POSTGRES), and the tests would run on SQLite. In server/: ../tests/postgres/run.sh npm run test:postgres');
+            process.exitCode = 2;
+        }
+        for (const [list, ...options] of [[files], [timed, '--test-concurrency=1']]) {
+            if (list.length === 0 || process.exitCode) continue;
+            process.exitCode = spawnSync(process.execPath, ['--test', ...options, ...process.argv.slice(3), ...list.map((file) => `test/${file}`)], { cwd: join(root, 'server'), stdio: 'inherit' }).status ?? 1;
+        }
     } else {
         const { convert } = await import('./any-db-convert.mjs'), only = listOf(root, 'sqlite-only.json');
         const { texts, left } = convert(join(root, 'server'), (file) => (MAKERS.includes(file) || isPostgres(file) ? 'maker' : file in only ? 'sqlite' : 'both'));

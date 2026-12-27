@@ -8,10 +8,11 @@ import { holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { findItems, nearest } from '../src/modules/search/find.ts';
 import { fold, isLong, wordsOf } from '../src/modules/search/fold.ts';
 import { searchItems } from '../src/stock/list.ts';
+import { accessTo } from './any-db.ts';
 import { indexState } from './db-helpers.ts';
-import { accessTo, fill, LATER, mass, PLACES, ready, searchDb, searchPlace } from './search-helpers.ts';
+import { fill, LATER, mass, PLACES, ready, searchDb } from './search-helpers.ts';
 import { addItem, CONSUMABLE } from './stock-read-helpers.ts';
-import { sql, stepApp } from './step7-helpers.ts';
+import { sql, stepApp, stepDb } from './step7-helpers.ts';
 
 test('folding: case, umlauts, accents, compatible characters; the words of a query', () => {
     for (const [text, want] of [['Überkabel', 'uberkabel'], ['ÉCLAIR à la', 'eclair a la'], ['5 m²', '5 m2'], ['Straße', 'strasse'], ['STRASSE', 'strasse'], ['Łódź', 'lodz'], ['Øre Æ', 'ore ae'],
@@ -59,7 +60,7 @@ test('several words in any order and in different places, parts of words, short 
 });
 
 test('the best first: the order of the desk field for the whole text, then for the words, then a hit in the name', async (t) => {
-    const file = searchPlace(t, 'kits');
+    const file = stepDb(t, 'kits');
     for (const [id, Name, SKU, Description] of [[1, 'Netzkabel rot', 'N-1', null], [2, 'Kabel rot', 'N-2', null], [3, 'Rotes Kabel', 'N-3', null], [4, 'Zange', 'kabel rot', null], [5, 'Hammer', 'N-5', 'Kabel in Rot'], [6, 'Kabel rot lang', 'N-6', null]] as const)
         addItem(file, id, CONSUMABLE, { Name, SKU, Description });
     const { call } = stepApp(file);
@@ -344,7 +345,7 @@ test('a site hosted for others keeps the entries of the first admin to itself', 
 });
 
 test('a new switch or a new module: made in the background, with the search of before until then', async (t) => {
-    const file = searchPlace(t, 'jobs');
+    const file = stepDb(t, 'jobs');
     fill(file);
     mass(file, 100, 899);
     const { call } = stepApp(file), db = accessTo(file);

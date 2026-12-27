@@ -1,5 +1,6 @@
 // The audit history of a site that is restored (audit-restore.test.ts, restore-keep.test.ts): changes with their entries on any
 // database file, and what the history says afterwards.
+// Runs on both databases: the tables of a restored file are compared with those of the release, and the triggers are only named
 import assert from 'node:assert/strict';
 import { type TestContext } from 'node:test';
 import { checkHistory, type HistoryCheck } from '../src/audit/check.ts';
@@ -7,12 +8,11 @@ import { insert, withImmediate, type Db } from '../src/db/db.ts';
 import { headSchema } from '../src/db/migrator.ts';
 import { compareSchema, readSchema } from '../src/db/schema.ts';
 import { asSqlite } from '../src/db/sqlite.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { setValue } from '../src/lib/settings.ts';
 import { createClient } from '../src/modules/clients/store.ts';
 import { bookStock, type StockChange } from '../src/stock/change.ts';
 import { deleteClient } from '../src/stock/clients.ts';
-import { execute, fileOf, openDb, type At } from './any-db.ts';
+import { accessTo, execute, fileOf, openDb, POSTGRES, triggersOff, type At } from './any-db.ts';
 import { intact, site } from './restore-helpers.ts';
 import { open } from './signin-helpers.ts';
 import { ALEX, english, rows } from './stock-helpers.ts';
@@ -33,7 +33,7 @@ export const lines = (file: At): Line[] => rows(file, 'SELECT e.*, v.Data FROM A
 }));
 export const hashes = (file: At): string[] => lines(file).map((line) => line.hash);
 export const actions = (all: readonly Line[]): string[] => all.map((line) => line.action);
-export const check = (file: At): Promise<HistoryCheck> => dbAccess(file).readPaged((db) => checkHistory(db, null));
+export const check = (file: At): Promise<HistoryCheck> => accessTo(file).readPaged((db) => checkHistory(db, null));
 /** What the entry of the restore says; it is the last one. */
 export const said = (file: At): Record<string, unknown> | undefined => {
     const last = lines(file).at(-1);
@@ -42,10 +42,11 @@ export const said = (file: At): Record<string, unknown> | undefined => {
     return last?.data.values;
 };
 
-/** The history has no fault and as many entries, and its triggers and indexes are those of this release. */
+/** The history has no fault and as many entries, and the triggers and indexes of a SQLite file are those of this release. */
 export async function sound(file: At, entries: number): Promise<void> {
     const found = await check(file);
     assert.deepEqual([found.fault, found.entries], [null, entries]);
+    if (POSTGRES) return;
     const db = open(file);
     try {
         assert.deepEqual(compareSchema(readSchema(asSqlite(db)), headSchema()), { differs: [], extra: [] });
@@ -63,19 +64,18 @@ export const inOne = <T>(file: At, work: (db: Db) => T): T => {
         db.close();
     }
 };
-/** Somebody who only has the file: without the triggers, which are as before afterwards. */
+/** Somebody who only has the database: without the triggers, which are as before afterwards. */
 export function tamper(file: At, sql: string): void {
     inOne(file, (db) => {
-        const guards = db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND tbl_name LIKE 'Audit%'").all();
-        for (const { name } of guards) execute(db, `DROP TRIGGER "${String(name)}"`);
+        const guard = triggersOff(db, 'Audit');
         execute(db, sql);
-        for (const guard of guards) execute(db, String(guard['sql']));
+        guard();
     });
 }
 
-/** Writes on any file, in the recorder. */
+/** Writes on any database, in the recorder. */
 export function on(file: At) {
-    const access = dbAccess(file, '1.0');
+    const access = accessTo(file, '1.0');
     const book = <T>(body: (change: StockChange) => T): Promise<T> => bookStock(access, ALEX, english, () => NOW, body, { request: null, batch: false });
     return {
         module: (state: 'true' | 'false' | null = 'true'): Promise<void> => access.write(ALEX, (db) => setValue(db, SWITCH, state)),

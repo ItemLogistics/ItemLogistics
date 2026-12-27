@@ -1,4 +1,5 @@
-// A site and its backups for the tests of a restore (restore-*.test.ts, settings-database.test.ts): the data in use in WAL
+// A site and its backups for the tests of a restore (restore-*.test.ts, settings-database.test.ts); without a backup and what is about the
+// file it is for a test on both databases too: the data in use in WAL
 // mode with one item, "Screws", backups of it with changes, and the children, which a test can stop at a known point.
 import assert from 'node:assert/strict';
 import { spawn as spawnProcess, type ChildProcess } from 'node:child_process';
@@ -8,11 +9,11 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import type { SpaceProbe } from '../src/db/backup.ts';
-import { asSqlite } from '../src/db/sqlite.ts';
+import { placeAt } from '../src/db/place.ts';
 import { runner, spawnServer, type Spawn } from '../src/restore/children.ts';
 import { restoreInto, type Limits, type Outcome } from '../src/restore/run.ts';
 import { consume } from '../src/stock/consume.ts';
-import { fileOf } from './any-db.ts';
+import { execute, fileOf, folderOf, POSTGRES, type At } from './any-db.ts';
 import { fileHash } from './db-helpers.ts';
 import { open } from './signin-helpers.ts';
 import { stock } from './stock-helpers.ts';
@@ -47,20 +48,20 @@ export function testSpawn({ env, at, started }: Children): Spawn {
     };
 }
 
-/** One value of the file. */
-export function value(file: string, sql: string): unknown {
-    const db = new DatabaseSync(file, { timeout: 5_000 });
+/** One value of the database. */
+export function value(at: At, sql: string): unknown {
+    const place = placeAt(at), db = place.kind === 'sqlite' ? new DatabaseSync(place.file, { timeout: 5_000 }) : open(place);
     try {
         return Object.values(db.prepare(sql).get() ?? {})[0] ?? null;
     } finally {
         db.close();
     }
 }
-/** Statements on a file, foreign keys off. */
-export function change(file: string, sql: string): void {
-    const db = asSqlite(open(file));
+/** Statements on a database, foreign keys off. */
+export function change(at: At, sql: string): void {
+    const db = open(at);
     try {
-        db.exec(sql);
+        execute(db, sql);
     } finally {
         db.close();
     }
@@ -106,14 +107,15 @@ export function backupOf(live: string, sql?: string): string {
 
 export function site(t: { after(fn: () => void): void }) {
     const s = stock(t);
-    const live = s.file, folder = dirname(fileOf(live)), work = join(folder, 'work');
+    const live = s.file, folder = folderOf(live), work = join(folder, 'work');
     const screws = s.consumable('Screws', PLENTY);
     const lines: Line[] = [];
     const log = (level: string, msg: string, fields = {}): void => void lines.push({ level, msg, ...fields });
     mkdirSync(work);
     const self = {
         ...s, live, folder, screws, lines, log,
-        bak: `${fileOf(live)}.bak`,
+        /** Of a SQLite file */
+        bak: POSTGRES ? '' : `${fileOf(live)}.bak`,
         backup: (sql?: string): string => backupOf(fileOf(live), sql),
         /** The same file once more, as a restore changes it */
         again(file: string): string {
@@ -126,7 +128,7 @@ export function site(t: { after(fn: () => void): void }) {
             log, run: runner(log, testSpawn(children)), ...(limits === undefined ? {} : { limits }), ...(statfs === undefined ? {} : { statfs }),
         }),
         consume: (access = s.access) => s.book((c) => void consume(c, { itemId: screws, quantity: 1, notes: null, jobNumber: null, clientId: null, usedBy: null }), { access }),
-        quantity: (file = fileOf(live)): number => Number(value(fileOf(file), `SELECT Quantity FROM InventoryItems WHERE Id = ${screws}`)),
+        quantity: (file: At = live): number => Number(value(file, `SELECT Quantity FROM InventoryItems WHERE Id = ${screws}`)),
         /** The files of the safety copy that are there */
         copies: (): string[] => readdirSync(folder).filter((n) => n.includes('.bak')).sort(),
         /** An earlier .bak that must stay as it is */

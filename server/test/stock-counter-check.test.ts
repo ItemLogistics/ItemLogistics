@@ -115,7 +115,7 @@ test('a checkout that names two machines, and one that is open in a machine that
         execute(db, `INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, InstalledInUnitId, InstalledInClientMachineId)
             VALUES (${id}, ${item}, 'x', 1, 'x', ${more}, ${own}, ${client})`);
         execute(db, `UPDATE InventoryItems SET CheckedOutCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.CheckedInAt IS NULL),
-            LostCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.IsLost)`);
+            LostCount = (SELECT count(*) FROM CheckoutRecords AS r WHERE r.InventoryItemId = InventoryItems.Id AND r.IsLost <> 0)`);
     });
     await record(1, ram, unit, null);
     await record(2, ram, null, 7);

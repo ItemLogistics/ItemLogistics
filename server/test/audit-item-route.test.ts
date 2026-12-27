@@ -3,9 +3,8 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import type { Addition } from '../src/audit/chain.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { itemHistory } from '../src/modules/audit/routes.ts';
-import { execute } from './any-db.ts';
+import { accessTo, execute } from './any-db.ts';
 import { about, add, ALEX, changed, KEY, MINUTE, SAM, T0, take, within } from './audit-report-helpers.ts';
 import { reportDb, reusable, textsOf, type Seed } from './report-helpers.ts';
 import { answer, JSON_TYPE, stepApp } from './step7-helpers.ts';
@@ -111,7 +110,7 @@ test('the entry to go on behind is gone, or its number is now that of something 
 });
 
 test('a loan that gets its piece later, and a piece with another number since, change nothing in what an older entry says', async (t) => {
-    const { seed, read } = site(t), db = dbAccess(seed.file);
+    const { seed, read } = site(t), db = accessTo(seed.file);
     const change = (sql: string): Promise<void> => db.write(ALEX, (d) => execute(d, sql));
     for (const [Id, SerialNumber] of [[1, 'X-1'], [2, 'Y-2']] as const) seed.add('ItemUnits', { Id, InventoryItemId: 1, SerialNumber, SerialKey: SerialNumber, CreatedAt: '2026-01-01 00:00:00' });
     seed.add('CheckoutRecords', { Id: 5, InventoryItemId: 1, CheckedOutBy: 'Sam', Quantity: 2, CheckedOutAt: '2026-01-02 10:00:00', IsLost: 0 });

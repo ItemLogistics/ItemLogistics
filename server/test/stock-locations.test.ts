@@ -5,8 +5,7 @@ import { test, type TestContext } from 'node:test';
 import { createLocation, deleteLocation, locationRows, putInside, renameLocation } from '../src/stock/locations.ts';
 import { KIT } from '../src/stock/items.ts';
 import { checkOut } from '../src/stock/records.ts';
-import { fileOf, openDb } from './any-db.ts';
-import { change as unlinked } from './restore-helpers.ts';
+import { brokenLinks, failing, openDb } from './any-db.ts';
 import { NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';
 
@@ -173,7 +172,7 @@ test('a change that fails on its way changes neither the location nor the items'
     await s.create('Room');
     const id = s.id('Shelf A'), other = s.id('Room');
     // The last write of each change fails
-    sql(s.file, "CREATE TRIGGER no_log BEFORE INSERT ON ActivityLogs BEGIN SELECT RAISE(ABORT, 'no log'); END");
+    failing(s.file, 'BEFORE INSERT', 'ActivityLogs', 'no log');
     const before = s.all();
     for (const change of [() => s.rename(id, 'Rack 1'), () => s.remove(id, 1), () => s.create('Shelf B'), () => s.put(id, other)]) await assert.rejects(change(), /no log/);
     assert.equal(s.all(), before);
@@ -223,7 +222,7 @@ test('a location is deleted only with the number of pieces the form showed; they
     for (const [items, pieces] of [[0, undefined], [0, 1], [0, 3], [2, 0], [1, 2]] as const) assert.equal(await refusal(s.remove(a, items, pieces)), why);
     assert.equal(s.all(), before);
     await s.remove(a, 0, 2);
-    assert.deepEqual([s.shelves(), s.item(drill)['Location'], rows(s.file, 'PRAGMA foreign_key_check')], [[null, null, null], 'Shelf B', []]);
+    assert.deepEqual([s.shelves(), s.item(drill)['Location'], brokenLinks(s.file)], [[null, null, null], 'Shelf B', []]);
     // The place of the item goes, the own shelf of the piece stays
     await s.create('Shelf C');
     sql(s.file, 'UPDATE ItemUnits SET LocationId = ? WHERE SerialNumber = ?', s.id('Shelf C'), 'D1');
@@ -279,7 +278,7 @@ test('no circle, over one, two and three levels; no place that is gone', async (
     for (const [id, parent] of [[999, a], [999, null], [a, 999]] as const) assert.equal(await refusal(s.put(id, parent)), 'This location no longer exists.');
     assert.equal(s.all(), before);
     // One that is in a place that is gone is in none, and can be put anywhere
-    unlinked(fileOf(s.file), `UPDATE Locations SET ParentId = 999 WHERE Id = ${b}`);
+    sql(s.file, 'UPDATE Locations SET ParentId = 999 WHERE Id = ?', b);
     const gone = s.all();
     await s.put(b, null);
     assert.equal(s.all(), gone);
@@ -306,7 +305,7 @@ test('a shelf with two boxes is deleted: both are in none, their items still in 
     assert.equal(s.all(), before);
     await s.remove(a, 1, 0, 2);
     assert.deepEqual([s.nested(), s.list(), s.item(item)['Location']], [['Box 9 in Box 3'], 'Box 3 0, Box 7 1, Box 9 0', 'Box 7']);
-    assert.deepEqual(rows(s.file, 'PRAGMA foreign_key_check'), []);
+    assert.deepEqual(brokenLinks(s.file), []);
 });
 
 test('a rename keeps what is in it; two put together: the boxes go along and the other one stays where it is', async (t) => {
@@ -326,5 +325,5 @@ test('a rename keeps what is in it; two put together: the boxes go along and the
     assert.deepEqual([s.nested(), s.list()], [['Shelf B in Rack', 'Box 3 in Shelf B'], 'Box 3 0, Rack 0, Shelf B 1']);
     // The other direction: a box into the shelf it is on
     await s.rename(b, 'Rack', a);
-    assert.deepEqual([s.nested(), s.list(), rows(s.file, 'PRAGMA foreign_key_check')], [['Box 3 in Rack'], 'Box 3 0, Rack 1', []]);
+    assert.deepEqual([s.nested(), s.list(), brokenLinks(s.file)], [['Box 3 in Rack'], 'Box 3 0, Rack 1', []]);
 });

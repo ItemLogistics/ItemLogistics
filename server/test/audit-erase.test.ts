@@ -6,7 +6,7 @@ import { test, type TestContext } from 'node:test';
 import { addUser, deleteUser, editUser, setPassword, type By } from '../src/accounts/users.ts';
 import { ERASED } from '../src/audit/chain.ts';
 import { checkHistory } from '../src/audit/check.ts';
-import { int, run, scalar, type Db } from '../src/db/db.ts';
+import { insert, int, run, type Db } from '../src/db/db.ts';
 import { setValue } from '../src/lib/settings.ts';
 import { createClient, updateClient } from '../src/modules/clients/store.ts';
 import { checkInKit, checkOutKit } from '../src/modules/kits/kit-book.ts';
@@ -18,6 +18,7 @@ import { deleteItem } from '../src/stock/item-delete.ts';
 import { machinesNow } from '../src/stock/machines.ts';
 import { bookList } from '../src/stock/move.ts';
 import { checkIn, checkOut, itemOr } from '../src/stock/records.ts';
+import { failing } from './any-db.ts';
 import { list, row } from './scan-helpers.ts';
 import { ALEX, english, rows, sql, stock } from './stock-helpers.ts';
 import { NOW, setting } from './step7-helpers.ts';
@@ -102,10 +103,8 @@ test('a deleted client: of its values only the number is left, in its last entry
     await f.gone(4);
 });
 
-const machine = (client: number, name: string, number: string) => (db: Db): number => {
-    run(db, "INSERT INTO ClientMachines (ClientId, Name, Number, NumberKey, CreatedAt) VALUES (?, ?, ?, ?, '2026-01-01 00:00:00')", int(client), name, number, number.toUpperCase());
-    return Number(scalar(db, 'SELECT last_insert_rowid()'));
-};
+const machine = (client: number, name: string, number: string) => (db: Db): number =>
+    insert(db, "INSERT INTO ClientMachines (ClientId, Name, Number, NumberKey, CreatedAt) VALUES (?, ?, ?, ?, '2026-01-01 00:00:00')", int(client), name, number, number.toUpperCase());
 
 test("a deleted client takes its machines along, also those that were deleted before; another client's stay", async (t) => {
     const f = fixture(t);
@@ -206,11 +205,11 @@ test('a deletion that fails erases nothing', async (t) => {
     await f.booked((c) => { id = createClient(c, { ...PERSON, numberTemplateId: null }).id; });
     const before = f.lines();
     await assert.rejects(f.booked((c) => { deleteClient(c, id); throw new Error('no'); }), /^Error: no$/);
-    sql(f.file, "CREATE TRIGGER Full BEFORE DELETE ON AuditValues BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+    const room = failing(f.file, 'BEFORE DELETE', 'AuditValues', 'the disk is full');
     await assert.rejects(f.booked((c) => deleteClient(c, id)), /the disk is full/);
     assert.deepEqual(f.lines(), before);
     assert.equal(rows(f.file, 'SELECT count(*) AS n FROM Clients')[0]!['n'], 1);
-    sql(f.file, 'DROP TRIGGER Full');
+    room();
     await f.booked((c) => deleteClient(c, id));
     await f.gone(1);
 });

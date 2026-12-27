@@ -2,11 +2,10 @@
 // headers the front hands on, and a clock the tests set.
 import { createApp } from '../src/app.ts';
 import { SENT_HEADER } from '../src/visitor.ts';
-import { dbAccess, WRITE_DEADLINE_MS, type DbAccess } from '../src/lib/db-access.ts';
+import { WRITE_DEADLINE_MS, type DbAccess } from '../src/lib/db-access.ts';
 import type { Lookups } from '../src/lib/outbound/get.ts';
 import type { Log } from '../src/signin/store.ts';
-import { placeAt } from '../src/db/place.ts';
-import type { At } from './any-db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { newKey } from './helpers.ts';
 import { clock, NOW, signinDb } from './signin-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -60,7 +59,7 @@ export function stepApp(file: At | null, start = NOW, wrap: (db: DbAccess) => Db
     const key = newKey();
     const time = clock(start);
     const hono = createApp(key, repositoryTexts(), more.log ?? (() => {}),
-        { db: file === null ? null : wrap(longer(dbAccess(file, null, placeAt(file).kind === 'postgres' ? '/nowhere' : undefined))), now: time.now, outbound: more.outbound ?? null });
+        { db: file === null ? null : wrap(longer(accessTo(file))), now: time.now, outbound: more.outbound ?? null });
     const call = (path: string, options: Call = {}): Promise<Response> => {
         const method = options.method ?? 'GET';
         const headers: Record<string, string> = { 'X-Internal-Culture': options.culture ?? 'en', ...justSent(), ...options.headers };

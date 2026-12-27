@@ -1,5 +1,6 @@
 // The note of the last entry of the audit history beside the database (src/audit/head-note.ts, #236): an end that was cut off, an
 // older database put back by hand and a rollback leave the entry HistoryGap; a restore in the app and the end of the keep time do not.
+// Runs on both databases: a restore, a copy by hand and the command with --db are about a file
 import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -12,15 +13,17 @@ import { HeadKeeper } from '../src/audit/head-note.ts';
 import { SERVER } from '../src/audit/who.ts';
 import { REPAIRED_KEY } from '../src/db/audit-guard.ts';
 import { migrate } from '../src/db/migrator.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
+import { placeAt, placeText } from '../src/db/place.ts';
 import { openParts } from '../src/start-parts.ts';
-import { execute, fileOf, type At } from './any-db.ts';
+import { accessTo, execute, fileOf, folderOf, onlySqlite, POSTGRES, type At } from './any-db.ts';
 import { actions, inOne, lines, NO_HISTORY, OTHER_SERVER, recording, said, sound, tamper } from './audit-restore-helpers.ts';
 import { until } from './notify-helpers.ts';
 import { change, damageTable, value, type Line } from './restore-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 const head = (file: At) => inOne(file, headOf)!;
+/** What a note says of the database it is about. */
+const ABOUT = (at: At): object => (POSTGRES ? { file: 'PostgreSQL', place: placeText(placeAt(at)) } : { file: basename(fileOf(at)) });
 const cutOff = (file: At, after: number): void =>
     tamper(file, `DELETE FROM AuditValues WHERE EntryId > ${after}; DELETE FROM AuditEntries WHERE Id > ${after}`);
 
@@ -28,19 +31,19 @@ const cutOff = (file: At, after: number): void =>
 async function noted(t: TestContext) {
     const s = await recording(t), log: Line[] = [];
     for (const name of ['A', 'B', 'C', 'D']) await s.rename(s.screws, name);
-    const keeper = (): HeadKeeper => new HeadKeeper(dbAccess(s.live), '1.0', (level, msg, fields = {}) => void log.push({ level, msg, ...fields }));
+    const keeper = (): HeadKeeper => new HeadKeeper(accessTo(s.live), '1.0', (level, msg, fields = {}) => void log.push({ level, msg, ...fields }));
     await keeper().keep();
-    assert.deepEqual([head(s.live).id, readNote(fileOf(s.live))?.id, log], [6, 6, []]);
+    assert.deepEqual([head(s.live).id, readNote(s.live, s.folder)?.id, log], [6, 6, []]);
     const note = join(s.folder, HEAD_NOTE);
     return { ...s, note, log, keeper, warnings: () => log.filter((l) => l.level !== 'info').map((l) => l['event']) };
 }
-const isNoted = (file: At): void => assert.deepEqual([readNote(fileOf(file))?.id, readNote(fileOf(file))?.hash], [head(file).id, head(file).hash]);
+const isNoted = (at: At): void => assert.deepEqual([readNote(at, folderOf(at))?.id, readNote(at, folderOf(at))?.hash], [head(at).id, head(at).hash]);
 const gaps = (file: At) => lines(file).filter((line) => line.action === 'HistoryGap');
 
 test('the note says which history, which entry and when, and only a new entry changes it', async (t) => {
     const s = await noted(t);
     const last = lines(s.live).at(-1)!, before = statSync(s.note);
-    assert.deepEqual(JSON.parse(readFileSync(s.note, 'utf8')), { file: basename(fileOf(s.live)), startHash: lines(s.live)[0]!.hash, id: 6, hash: last.hash, at: last.at });
+    assert.deepEqual(JSON.parse(readFileSync(s.note, 'utf8')), { ...ABOUT(s.live), startHash: lines(s.live)[0]!.hash, id: 6, hash: last.hash, at: last.at });
     assert.equal(before.mode & 0o777, 0o600);
     await s.keeper().atStart();
     await s.keeper().keep();
@@ -56,13 +59,13 @@ test('the note says which history, which entry and when, and only a new entry ch
 
 test('an end that was cut off is an entry and a warning, once', async (t) => {
     const s = await noted(t);
-    const before = readNote(fileOf(s.live))!;
+    const before = readNote(s.live, s.folder)!;
     cutOff(s.live, 4);
     // The check of the chain finds nothing
     await sound(s.live, 4);
     // It does not go away while the server stops, and not behind new entries with the same numbers
     s.keeper().keepNow();
-    assert.deepEqual(readNote(fileOf(s.live)), before);
+    assert.deepEqual(readNote(s.live, s.folder), before);
     await s.rename(s.screws, 'E');
     const last = head(s.live);
     await s.keeper().atStart();
@@ -113,7 +116,7 @@ test('without a note, or with a broken one, the log says so and a new one is mad
 
 test('a note of another history', async (t) => {
     const s = await noted(t), other = await noted(t);
-    copyFileSync(other.note, s.note);
+    writeFileSync(s.note, noteText({ ...readNote(other.live, other.folder)!, ...ABOUT(s.live) }));
     await s.keeper().atStart();
     assert.deepEqual([gaps(s.live)[0]?.data.values!['expectedHash'], gaps(s.live)[0]?.data.values!['last']], [head(other.live).hash, 6]);
 });
@@ -123,7 +126,7 @@ test('a note that cannot be written is one warning, and what is missing is recor
     cutOff(s.live, 4);
     mkdirSync(join(s.folder, HEAD_NOTE_TEMP));
     for (let i = 0; i < 3; i++) await keeper.keep();
-    assert.deepEqual([gaps(s.live).length, s.warnings(), readNote(fileOf(s.live))?.id], [1, ['audit-gap', 'audit-note'], 6]);
+    assert.deepEqual([gaps(s.live).length, s.warnings(), readNote(s.live, s.folder)?.id], [1, ['audit-gap', 'audit-note'], 6]);
     // One that cannot be read either is one line more, not two in each minute
     writeFileSync(s.note, 'x');
     for (let i = 0; i < 4; i++) await keeper.keep();
@@ -138,7 +141,7 @@ test('a note that cannot be written is one warning, and what is missing is recor
     isNoted(s.live);
 });
 
-test('a gap that is recorded, but whose next note was not written, is known also after a restore took it over', async (t) => {
+test('a gap that is recorded, but whose next note was not written, is known also after a restore took it over', onlySqlite('a restore puts a SQLite file back'), async (t) => {
     const s = await noted(t);
     cutOff(s.live, 4);
     mkdirSync(join(s.folder, HEAD_NOTE_TEMP));
@@ -153,17 +156,17 @@ test('a gap that is recorded, but whose next note was not written, is known also
 });
 
 test('the name of a backup set goes when the noted entry is there after all', async (t) => {
-    const s = await noted(t), before = readNote(fileOf(s.live))!;
+    const s = await noted(t), before = readNote(s.live, s.folder)!;
     writeFileSync(s.note, noteText({ ...before, backupSet: 'a set' }));
     await s.keeper().keep();
-    assert.deepEqual([readNote(fileOf(s.live)), gaps(s.live)], [before, []]);
+    assert.deepEqual([readNote(s.live, s.folder), gaps(s.live)], [before, []]);
 });
 
-test('a note about another database file of the folder stays, and nothing is said of this one but a warning', async (t) => {
+test('a note about another database file of the folder stays, and nothing is said of this one but a warning', onlySqlite('another file in the same folder; postgres-history-note.test.ts has another address'), async (t) => {
     const s = await noted(t), copy = join(s.folder, 'copy.db'), before = readFileSync(s.note, 'utf8');
     copyFileSync(s.backup(), copy);
     cutOff(copy, 3);
-    const log: Line[] = [], other = new HeadKeeper(dbAccess(copy), '1.0', (level, msg, fields = {}) => void log.push({ level, msg, ...fields }));
+    const log: Line[] = [], other = new HeadKeeper(accessTo(copy), '1.0', (level, msg, fields = {}) => void log.push({ level, msg, ...fields }));
     await other.atStart();
     for (let i = 0; i < 3; i++) {
         await other.keep();
@@ -189,13 +192,13 @@ test('every minute a new entry is noted, once a day it is in the log, until the 
     const end = keeper.schedule({ everyMs: 20, dayMs: 30 });
     t.after(end);
     await s.rename(s.screws, 'E');
-    await until(() => readNote(fileOf(s.live))?.id === 7 && logged() >= 2);
+    await until(() => readNote(s.live, s.folder)?.id === 7 && logged() >= 2);
     end();
     await keeper.keep();
     const before = logged();
     await s.rename(s.screws, 'F');
     await pause(200);
-    assert.deepEqual([readNote(fileOf(s.live))?.id, logged()], [7, before]);
+    assert.deepEqual([readNote(s.live, s.folder)?.id, logged()], [7, before]);
     // Calls at the same time share one comparison
     assert.equal(keeper.keep(), keeper.keep());
     await keeper.keep();
@@ -206,10 +209,10 @@ test('while the module is off nothing is recorded or logged, and a gap waits unt
     await s.module('false');
     await s.keeper().keep();
     isNoted(s.live);
-    const before = readNote(fileOf(s.live));
+    const before = readNote(s.live, s.folder);
     cutOff(s.live, 3);
     for (const work of [() => s.keeper().atStart(), () => s.keeper().keep(), async () => s.keeper().keepNow(), async () => s.keeper().logHead()]) await work();
-    assert.deepEqual([lines(s.live).length, s.log, readNote(fileOf(s.live))], [3, [], before]);
+    assert.deepEqual([lines(s.live).length, s.log, readNote(s.live, s.folder)], [3, [], before]);
     await s.module();
     await s.keeper().keep();
     assert.deepEqual([gaps(s.live)[0]?.data.values!['expected'], s.warnings()], [7, ['audit-gap']]);
@@ -270,13 +273,13 @@ test('a noted entry that went at the end of the keep time is no gap, one that a 
     for (const wrong of [{ startHash: '0'.repeat(64) }, { hash: '0'.repeat(64) }]) {
         const s = await noted(t);
         shorten(s.live, 6);
-        writeFileSync(s.note, noteText({ ...readNote(fileOf(s.live))!, ...wrong }));
+        writeFileSync(s.note, noteText({ ...readNote(s.live, s.folder)!, ...wrong }));
         await s.keeper().keep();
         assert.equal(gaps(s.live).length, 1);
     }
 });
 
-test('after a restore the note goes on: the noted entry stayed or was taken over; only a history that was lost is a gap', async (t) => {
+test('after a restore the note goes on: the noted entry stayed or was taken over; only a history that was lost is a gap', onlySqlite('a restore puts a SQLite file back'), async (t) => {
     const cases: [string, number, (s: Awaited<ReturnType<typeof noted>>, early: string) => string][] = [
         ['current', 0, (_, early) => early],
         ['current', 0, (s) => s.backup(NO_HISTORY)],
@@ -289,9 +292,9 @@ test('after a restore the note goes on: the noted entry stayed or was taken over
     for (const [way, missing, make] of cases) {
         const s = await recording(t), early = s.backup();
         for (const name of ['A', 'B']) await s.rename(s.screws, name);
-        const keeper = new HeadKeeper(dbAccess(s.live), '1.0', () => {});
+        const keeper = new HeadKeeper(accessTo(s.live), '1.0', () => {});
         await keeper.keep();
-        assert.equal(readNote(fileOf(s.live))?.id, 4);
+        assert.equal(readNote(s.live, s.folder)?.id, 4);
         const file = make(s as never, early);
         assert.equal(await s.restore(file), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
         assert.equal(said(s.live)!['history'], way);
@@ -319,26 +322,26 @@ test('after a restore the note goes on: the noted entry stayed or was taken over
     assert.deepEqual(gaps(twice.live), []);
 });
 
-test('an older database put back by hand, or by a rollback, whose backup set the entry names', async (t) => {
+test('an older database put back by hand, or by a rollback, whose backup set the entry names', onlySqlite('it copies the file by hand; postgres-history-note.test.ts has an older copy of PostgreSQL'), async (t) => {
     for (const backupSet of [undefined, '1.10.0-to-1.9.0-20270116T080000Z']) {
         const s = await recording(t), older = s.backup();
         await s.rename(s.screws, 'A');
-        await new HeadKeeper(dbAccess(s.live), '1.0', () => {}).keep();
+        await new HeadKeeper(accessTo(s.live), '1.0', () => {}).keep();
         change(fileOf(s.live), 'PRAGMA wal_checkpoint(TRUNCATE)');
         for (const end of ['-wal', '-shm']) if (existsSync(`${fileOf(s.live)}${end}`)) unlinkSync(`${fileOf(s.live)}${end}`);
         copyFileSync(older, fileOf(s.live));
-        if (backupSet !== undefined) writeFileSync(join(s.folder, HEAD_NOTE), noteText({ ...readNote(fileOf(s.live))!, backupSet }));
+        if (backupSet !== undefined) writeFileSync(join(s.folder, HEAD_NOTE), noteText({ ...readNote(s.live, s.folder)!, backupSet }));
         const parts = openParts({ db: s.live, version: '1.0', env: {}, texts: repositoryTexts(), log: () => {}, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' } });
         t.after(parts.stop);
         parts.begin();
-        await until(() => gaps(s.live).length === 1 && readNote(fileOf(s.live))?.id === head(s.live).id);
+        await until(() => gaps(s.live).length === 1 && readNote(s.live, s.folder)?.id === head(s.live).id);
         const { expected, last, backupSet: named } = gaps(s.live)[0]!.data.values!;
-        assert.deepEqual([expected, last, named, readNote(fileOf(s.live))!.backupSet], [3, 2, backupSet, undefined]);
+        assert.deepEqual([expected, last, named, readNote(s.live, s.folder)!.backupSet], [3, 2, backupSet, undefined]);
         parts.stop();
     }
 });
 
-test('a trigger that was missing is made again at the start, and the history says so', async (t) => {
+test('a trigger that was missing is made again at the start, and the history says so', onlySqlite('that of PostgreSQL makes none again but refuses the database: postgres-migrate.test.ts'), async (t) => {
     const s = await noted(t);
     const start = (mode: 'start' | 'restore' = 'start'): void => assert.equal(migrate(fileOf(s.live), { mode, log: () => {} }), 0);
     const waiting = (): unknown => value(fileOf(s.live), `SELECT count(*) FROM NodeState WHERE Key = '${REPAIRED_KEY}'`);
@@ -375,7 +378,7 @@ test('a trigger that was missing is made again at the start, and the history say
     assert.equal(waiting(), 0);
 });
 
-test('a repair that waits while the module is off stays over a restore, as the history does', async (t) => {
+test('a repair that waits while the module is off stays over a restore, as the history does', onlySqlite('a restore puts a SQLite file back'), async (t) => {
     const s = await noted(t), backup = s.backup();
     await s.rename(s.screws, 'E');
     await s.module('false');
@@ -388,14 +391,14 @@ test('a repair that waits while the module is off stays over a restore, as the h
     assert.deepEqual(lines(s.live).filter((line) => line.action === 'HistoryUnprotected').map((line) => line.data.values!['triggers']), [['TR_AuditValues_Delete']]);
 });
 
-test('audit check compares the history with the note beside the file', async (t) => {
+test('audit check compares the history with the note beside the file', onlySqlite('with --db it is about a file; postgres-history-note.test.ts has the command without it'), async (t) => {
     const s = await noted(t);
     const run = async (file: At = s.live): Promise<[number, unknown, string]> => {
         const out: string[] = [], err: string[] = [];
         const code = await auditCommand(['check', '--db', fileOf(file)], { out: (text) => void out.push(text), err: (text) => void err.push(text), uid: () => 1_000 });
         return [code, (JSON.parse(out.join('')) as { note?: unknown }).note, err.join('')];
     };
-    const { id, hash, at } = readNote(fileOf(s.live))!;
+    const { id, hash, at } = readNote(s.live, s.folder)!;
     await s.rename(s.screws, 'E');
     assert.deepEqual(await run(), [0, { id, hash, at, found: true }, '']);
     // Another file in the same folder, such as the copy a restore leaves

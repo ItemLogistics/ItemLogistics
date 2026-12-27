@@ -6,6 +6,7 @@ import { test, type TestContext } from 'node:test';
 import { Refused } from '../src/stock/change.ts';
 import { RowRefused, type ScanRow } from '../src/stock/move.ts';
 import { checkIn, checkOut, markFound, markLost, writeOff } from '../src/stock/records.ts';
+import { brokenLinks } from './any-db.ts';
 import { list, row, scans } from './scan-helpers.ts';
 import { rows, sql } from './stock-helpers.ts';
 
@@ -35,7 +36,7 @@ function checking(t: TestContext) {
         fresh: (): void => ['Notifications', 'ActivityLogs'].forEach((table) => sql(s.file, `DELETE FROM ${table}`)),
         sound: (): void => {
             assert.deepEqual(s.differences(), []);
-            assert.deepEqual(rows(s.file, 'PRAGMA foreign_key_check'), []);
+            assert.deepEqual(brokenLinks(s.file), []);
         },
     };
 }

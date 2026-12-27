@@ -3,14 +3,13 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import type { Db } from '../src/db/db.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { itemById } from '../src/stock/item-row.ts';
 import { CONSUMABLE } from '../src/stock/items.ts';
 import { checkIn, checkOut, markLost, writeOff } from '../src/stock/records.ts';
 import { checkOutKit } from '../src/modules/kits/kit-book.ts';
 import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
 import { freeAndAvailable, hasPiece, openRecordOf, ownShelves, pieceCounts, piecesAt, piecesByLocation, serialKey, unitById, unitsBySerial, unitsOf } from '../src/stock/units.ts';
-import { openDb } from './any-db.ts';
+import { accessTo, openDb } from './any-db.ts';
 import { items } from './item-helpers.ts';
 import { sql } from './stock-helpers.ts';
 import { addUnit, type Cells } from './stock-read-helpers.ts';
@@ -150,7 +149,7 @@ test('the reads: by Id, by serial number in any case, of an item, and with an ow
     s.add(glue, 'A', { LocationId: shelf });
     sql(s.file, 'UPDATE InventoryItems SET ItemType = ? WHERE Id = ?', CONSUMABLE, glue);
     s.add(drill, 'Q', { LocationId: 999 });
-    assert.deepEqual(await dbAccess(s.file).readPaged(ownShelves), new Map([[saw, new Map([['Shelf A', 1], ['Shelf B', 1]])], [drill, new Map([['Shelf A', 2]])]]));
+    assert.deepEqual(await accessTo(s.file).readPaged(ownShelves), new Map([[saw, new Map([['Shelf A', 1], ['Shelf B', 1]])], [drill, new Map([['Shelf A', 2]])]]));
 });
 
 test('the open or lost record of a piece, and whether it may leave the shelf', async (t) => {

@@ -1,5 +1,6 @@
 // Items made and edited (src/stock/item-write.ts, #65 step 10i), with the .NET app's rules: who needs a place, which numbers a
 // template gives, what a blank field means, and that an edit undoes nothing booked while its form was open.
+// Runs on both databases: only a column of SQLite could hold 7.0 for a whole number
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { whoKey } from '../src/audit/who.ts';
@@ -7,6 +8,7 @@ import { checkNew, createItem, StockChanged, updateItem, type NewItem } from '..
 import { KIT } from '../src/stock/items.ts';
 import { CLIENT_NUMBER } from '../src/stock/numbers.ts';
 import { checkOut } from '../src/stock/records.ts';
+import { brokenLinks, POSTGRES } from './any-db.ts';
 import { CONSUMABLE, itemEdit, items, newItem, REUSABLE, rows } from './item-helpers.ts';
 import { NOW_TEXT, refusal, sql } from './stock-helpers.ts';
 import { addTag, addUnit } from './stock-read-helpers.ts';
@@ -46,8 +48,8 @@ test('a new item of each kind is the row EF wrote: the types, the counters and w
     for (const allowPartial of [false, true]) await s.create({ name: 'Set', type: KIT, quantity: 0, allowPartial });
     assert.deepEqual(rows(s.file, 'SELECT AllowPartial, CheckedOutCount, LostCount, OutForMaintenanceCount FROM InventoryItems WHERE ItemType = 2').map((r) => Object.values(r)),
         [[0, null, null, null], [1, null, null, null]]);
-    // Whole numbers, not 7.0, in every column
-    assert.deepEqual(rows(s.file, 'SELECT DISTINCT typeof(Quantity) AS q, typeof(MinimumQuantity) AS m, typeof(CreatedByUserId) AS u, typeof(ItemType) AS t FROM InventoryItems')
+    // Whole numbers, not 7.0, in every column; one of PostgreSQL holds nothing else
+    if (!POSTGRES) assert.deepEqual(rows(s.file, 'SELECT DISTINCT typeof(Quantity) AS q, typeof(MinimumQuantity) AS m, typeof(CreatedByUserId) AS u, typeof(ItemType) AS t FROM InventoryItems')
         .map((r) => Object.values(r)), [['integer', 'integer', 'integer', 'integer']]);
     s.sound();
 });
@@ -167,7 +169,7 @@ test('an edit writes the form and nothing else', async (t) => {
     const { Name, Quantity, MinimumQuantity, SKU, LocationRequired, CategoryId, SelectedMetadataId, IsMetadataMatched, ExpiryDate, ScanWarning, Description } = s.item(id);
     assert.deepEqual([Name, Quantity, MinimumQuantity, SKU, LocationRequired, CategoryId, SelectedMetadataId, IsMetadataMatched, ExpiryDate, ScanWarning, Description],
         ['Renamed', 6, 0, null, 1, null, product, 1, null, null, null]);
-    assert.deepEqual([s.tagsOf(id), rows(s.file, 'PRAGMA foreign_key_check')], [[], []]);
+    assert.deepEqual([s.tagsOf(id), brokenLinks(s.file)], [[], []]);
 });
 
 test('the quantity is only written when it was edited', async (t) => {

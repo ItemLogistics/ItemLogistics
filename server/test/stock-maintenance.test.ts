@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { maintenanceStatus, saveSchedule, sendOut, takeBack, type Schedule, type SendOut } from '../src/modules/maintenance/maintenance.ts';
 import { checkOut } from '../src/stock/records.ts';
+import { failing } from './any-db.ts';
 import { add } from './stock-read-helpers.ts';
 import { NOW, setting } from './step7-helpers.ts';
 import { NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';
@@ -92,16 +93,16 @@ test('what is refused writes nothing', async (t) => {
         [f.book((c) => takeBack(c, 999, null)), 'Item not found.']] as const) assert.equal(await refusal(booking), text);
     assert.equal(f.everything(), before);
     // The log is written last, when the visit and the count are there
-    sql(f.file, "CREATE TRIGGER Refuse BEFORE INSERT ON ActivityLogs BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    const writable = failing(f.file, 'BEFORE INSERT', 'ActivityLogs', 'disk full');
     assert.equal(await refusal(f.out()), 'disk full');
     assert.equal(f.everything(), before);
-    sql(f.file, 'DROP TRIGGER Refuse');
+    writable();
     // Two at once: one visit at a time
     const both = await Promise.allSettled([f.out(), f.out()]);
     assert.deepEqual([both.filter((r) => r.status === 'fulfilled').length, f.visits().length, f.away()], [1, 1, 1]);
     const out = f.everything();
     assert.equal(await refusal(f.out()), 'This item is already out for maintenance.');
-    sql(f.file, "CREATE TRIGGER Refuse BEFORE INSERT ON ActivityLogs BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    failing(f.file, 'BEFORE INSERT', 'ActivityLogs', 'disk full');
     assert.equal(await refusal(f.back()), 'disk full');
     assert.equal(f.everything(), out);
 });

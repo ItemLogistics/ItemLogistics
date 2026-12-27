@@ -18,7 +18,7 @@ import { sql } from './stock-helpers.ts';
 
 const QUESTION = 'Do the parts stay there or come back?';
 const plain = (value: Json): any => JSON.parse(toJson(value, 'relaxed'));
-const ask = (s: Fixture, value: string | null = 'true'): void => sql(s.file, "INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.machines.ask', ?, '2026-01-01 00:00:00')", value);
+const ask = (s: Fixture, value: string | null = 'true'): void => sql(s.file, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.machines.ask', ?, '2026-01-01 00:00:00') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value", value);
 const into = (ref: MachineRef, comes: boolean | null, scans: Parameters<typeof list>[0]) =>
     list(scans, { comesBack: comes, ...(ref.kind === 'own' ? { intoUnitId: ref.id } : { intoClientMachineId: ref.id }) });
 /** What was stored of each part of an item */

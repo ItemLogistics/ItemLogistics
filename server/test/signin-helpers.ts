@@ -4,9 +4,9 @@ import { Worker } from 'node:worker_threads';
 import type { Writer } from '../src/audit/who.ts';
 import { int, type Db } from '../src/db/db.ts';
 import { placeAt } from '../src/db/place.ts';
-import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { DbAccess } from '../src/lib/db-access.ts';
 import type { SessionRow } from '../src/signin/rules.ts';
-import { execute, openDb, testPlace, THREAD_OPEN, type At, type Place } from './any-db.ts';
+import { accessTo, execute, openDb, testPlace, THREAD_OPEN, type At, type Place } from './any-db.ts';
 
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
@@ -89,7 +89,7 @@ open(workerData.place).then((db) => {
 /** The access of a file that notes how long each of its writes may wait. */
 export function notedAccess(file: At): { access: DbAccess; waits: (number | undefined)[]; named: Writer[] } {
     const waits: (number | undefined)[] = [], named: Writer[] = [];
-    const db = dbAccess(file);
+    const db = accessTo(file);
     return { access: { ...db, write: (who, body, o) => (waits.push(o?.deadlineMs), named.push(who), db.write(who, body, o)) }, waits, named };
 }
 

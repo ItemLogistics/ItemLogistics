@@ -1,18 +1,19 @@
 // Failed sign-ins in the audit history (src/signin/failures.ts), the first account, and the start of another version of the server
 // (src/audit/updated.ts), #236. The other events are in test/audit-events.test.ts.
+// Runs on both databases: the plan of the query is asked of SQLite
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
 import { checkHistory } from '../src/audit/check.ts';
 import { lookForUpdate } from '../src/audit/updated.ts';
 import { CLI } from '../src/audit/who.ts';
-import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { DbAccess } from '../src/lib/db-access.ts';
 import { setSwitch } from '../src/lib/settings.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { SignInFailures } from '../src/signin/failures.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { openParts } from '../src/start-parts.ts';
-import type { At } from './any-db.ts';
+import { accessTo, POSTGRES, type At } from './any-db.ts';
 import { beginHistory } from './db-helpers.ts';
 import { until } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -30,7 +31,7 @@ const entries = (file: At): unknown[][] => rows(file, `SELECT e.*, v.Data FROM A
     const { name, values } = JSON.parse(String(row['Data'])) as { name: string | null; values: unknown };
     return [row['Action'], row['Username'], row['EntityType'], row['EntityId'], name, values];
 });
-const fault = async (file: At) => (await dbAccess(file).readPaged((db) => checkHistory(db, null))).fault;
+const fault = async (file: At) => (await accessTo(file).readPaged((db) => checkHistory(db, null))).fault;
 const values = (file: At): unknown[] => entries(file).map((entry) => entry[5]);
 
 function setUp(t: TestContext, on = true, wrap: (db: DbAccess) => DbAccess = (db) => db) {
@@ -42,7 +43,7 @@ function setUp(t: TestContext, on = true, wrap: (db: DbAccess) => DbAccess = (db
     const failures = new SignInFailures(log);
     t.after(() => failures.end());
     const app = createApp(KEY, texts, log, {
-        assets, db: wrap(dbAccess(file)), sessions: createSessionStore(file, { now: () => NOW }), now: () => NOW,
+        assets, db: wrap(accessTo(file)), sessions: createSessionStore(file, { now: () => NOW }), now: () => NOW,
         signin: { failures, hash: async (password) => `h:${password}`, verify: async (stored, password) => stored === `h:${password}`, dummy: async () => false },
     });
     const post = async (path: string, form: Record<string, string>, client = '192.0.2.10'): Promise<[number, string]> => {
@@ -121,7 +122,7 @@ test('a wrong sign-in while the database is locked answers as before, and is in 
 });
 
 test('tries before the first entry count too when their entry cannot be written, and take none of the 100 places', async (t) => {
-    const file = signinDb(t), access = dbAccess(file), failures = new SignInFailures(silent), who = { id: null, username: null, origin: 'page' } as const;
+    const file = signinDb(t), access = accessTo(file), failures = new SignInFailures(silent), who = { id: null, username: null, origin: 'page' } as const;
     let locked = true;
     const db: DbAccess = { ...access, write: (by, body, o) => (locked ? Promise.reject(Object.assign(new Error('locked'), { errcode: 5 })) : access.write(by, body, o)) };
     // With the module off a try is nothing at all
@@ -139,7 +140,7 @@ test('tries before the first entry count too when their entry cannot be written,
 });
 
 test('a number that cannot be written is kept for the next hour', async (t) => {
-    const file = signinDb(t), access = dbAccess(file), failures = new SignInFailures(silent);
+    const file = signinDb(t), access = accessTo(file), failures = new SignInFailures(silent);
     beginHistory(file);
     let locked = false;
     const db: DbAccess = { ...access, write: (who, body, o) => (locked ? Promise.reject(Object.assign(new Error('locked'), { errcode: 5 })) : access.write(who, body, o)) };
@@ -161,7 +162,7 @@ test('the first account is in the history with its own name as the one who made 
 });
 
 test('another version or more migrations are an entry at the next start, the same ones none', async (t) => {
-    const file = signinDb(t), db = dbAccess(file), start = (version: string): Promise<void> => lookForUpdate(db, version, (_, msg) => assert.fail(msg));
+    const file = signinDb(t), db = accessTo(file), start = (version: string): Promise<void> => lookForUpdate(db, version, (_, msg) => assert.fail(msg));
     const applied = rows(file, 'SELECT Id FROM SchemaMigrations ORDER BY Id').map((row) => String(row['Id'])), count = applied.length;
     // The first change came from a command, which does not know the version
     await db.write(CLI, (d) => setSwitch(d, SWITCH, true));
@@ -181,6 +182,7 @@ test('another version or more migrations are an entry at the next start, the sam
     sql(file, 'INSERT INTO AuditValues SELECT 7, replace(Data, \'"1.0"\', \'"9.9"\') FROM AuditValues WHERE EntryId = 6');
     await start('1.0');
     assert.equal(entries(file).length, 6);
+    if (POSTGRES) return;
     const plan = rows(file, `EXPLAIN QUERY PLAN SELECT v.Data FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id
         WHERE e.EntityType = 'Server' AND e.EntityId IS NULL AND e.Action IN ('HistoryStarted', 'ServerUpdated') AND e.TakenFrom IS NULL ORDER BY +e.Id DESC LIMIT 1`).map((row) => String(row['detail'])).join('\n');
     assert.match(plan, /IX_AuditEntries_EntityType_EntityId_At/, 'it does not read the whole history');

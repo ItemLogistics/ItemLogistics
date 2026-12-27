@@ -1,5 +1,6 @@
 // Rows with equal values come in one order, by Id, and not as the database happens to read them (#50): PostgreSQL gives them in any
 // order. PRAGMA reverse_unordered_selects lets SQLite read backwards wherever a statement leaves the order open.
+// Runs on both databases: only SQLite can be told to read backwards
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import type { Db } from '../src/db/db.ts';
@@ -9,7 +10,7 @@ import { listVendors, searchVendors, vendorByName } from '../src/modules/mainten
 import { clientCheckouts } from '../src/stock/checkouts.ts';
 import { toJson } from '../src/lib/dotnet-json.ts';
 import { itemStatus } from '../src/stock/status.ts';
-import { execute, openDb, type At } from './any-db.ts';
+import { execute, openDb, POSTGRES, type At } from './any-db.ts';
 import { signinDb } from './signin-helpers.ts';
 import { add, addClient, addItem, addRecord, AT, REUSABLE } from './stock-read-helpers.ts';
 
@@ -17,7 +18,8 @@ import { add, addClient, addItem, addRecord, AT, REUSABLE } from './stock-read-h
 function backwards(t: TestContext, file: At): Db {
     const db = openDb(file, { readOnly: true });
     t.after(() => db.close());
-    execute(db, 'PRAGMA reverse_unordered_selects = ON');
+    // PostgreSQL has no such switch: it reads the rows as they were put in, which the tests do in another order
+    if (!POSTGRES) execute(db, 'PRAGMA reverse_unordered_selects = ON');
     return db;
 }
 const ids = (rows: readonly unknown[]): unknown[] => rows.map((row) => { const { Id, id = Id } = row as { Id?: number; id?: number }; return id; });

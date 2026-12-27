@@ -13,7 +13,7 @@ import { NO_HOST, registerSettings, type SettingsTables } from '../src/modules/s
 import { signInParts, type SignInParts } from '../src/signin/pages/login.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import type { At } from './any-db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { assets, shell, texts, type ShellOptions } from './pages-helpers.ts';
 import { ALEX, NOW, signinDb } from './signin-helpers.ts';
 import { setting } from './notify-helpers.ts';
@@ -60,7 +60,7 @@ export function settingsOn(file: At, o: SettingsOptions = {}) {
     const lines: { level: string; msg: string; [field: string]: unknown }[] = [];
     const log = (level: string, msg: string, fields = {}): void => void lines.push({ level, msg, ...fields });
     const host = o.host ?? NO_HOST;
-    const db = longer(dbAccess(file, o.version, o.dataDir));
+    const db = longer(o.dataDir === undefined ? accessTo(file, o.version) : dbAccess(file, o.version, o.dataDir));
     const app = new Hono();
     registerSettings(app, {
         texts, assets, db, sessions: createSessionStore(file, { now: () => NOW }), signIn: signInParts(log, o.signIn), zones: o.zones ?? ZONES,

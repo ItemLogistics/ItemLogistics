@@ -1,0 +1,51 @@
+# The tests of the server on the oldest PostgreSQL that is supported (#50), once a week and by hand: version 15 of Debian 12, which sorts as
+# German does. A statement that needs a later version shows here, and so does a text column without COLLATE "C". ci.yml runs the same
+# tests with version 17 on every push.
+#
+# It is no condition of a merge. A run by the clock takes the newest commit of master.
+
+name: PostgreSQL 15
+
+on:
+  schedule:
+    # Sunday night, when nobody waits for the runner (UTC)
+    - cron: "20 1 * * 0"
+  workflow_dispatch:
+
+jobs:
+  postgres-15:
+    name: Server on PostgreSQL 15
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      # The pinned Node (.forgejo/scripts/fetch-node.sh) on Debian 12
+      image: node:26.15.0-bookworm
+      # The databases of the tests are in memory (tests/postgres/run.sh)
+      options: --tmpfs /tmp:exec,size=1g
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Without a cluster of Debian's own: each run makes one for itself, with the German order of ICU
+      - name: Install PostgreSQL
+        run: |
+          mkdir -p /etc/postgresql-common
+          echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends postgresql-15
+
+      - name: Install
+        working-directory: server
+        run: npm ci
+
+      - name: Build the bundle
+        working-directory: server
+        run: npm run build
+
+      # TEST_POSTGRES_REQUIRED: a test that is skipped for want of a PostgreSQL is a fault here
+      - name: Test on PostgreSQL 15
+        env:
+          TEST_POSTGRES_REQUIRED: "1"
+        run: |
+          tests/postgres/run.sh sh -c '"$TEST_POSTGRES_PSQL" -XAtc "SHOW server_version" "$TEST_POSTGRES"' | grep '^15\.'
+          timeout --signal=INT --kill-after=30 1500 tests/postgres/run.sh sh -c 'cd server && npm run test:postgres && node --test --test-name-pattern=PostgreSQL test/bundle.smoke.ts'

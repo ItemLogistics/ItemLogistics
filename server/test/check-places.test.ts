@@ -24,7 +24,7 @@ import { locationLabel } from '../src/stock/location-label.ts';
 import { Names } from '../src/stock/names.ts';
 import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
 import { itemStatus } from '../src/stock/status.ts';
-import { openDb } from './any-db.ts';
+import { brokenLinks, openDb } from './any-db.ts';
 import { itemEdit, newItem } from './item-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { addUnit } from './stock-read-helpers.ts';
@@ -53,7 +53,7 @@ function places(t: TestContext) {
         marks: (): unknown[] => rows(s.file, 'SELECT LocationId FROM CheckRecords ORDER BY CheckoutRecordId').map((r) => r['LocationId']),
         holders: (): unknown[] => s.records().map((r) => r['CheckedOutBy']),
         actions: (): unknown[] => s.logs().map((l) => `${String(l['Action'])}: ${String(l['Details'])}`),
-        sound: (): void => assert.deepEqual([rows(s.file, 'PRAGMA foreign_key_check'), s.differences()], [[], []]),
+        sound: (): void => assert.deepEqual([brokenLinks(s.file), s.differences()], [[], []]),
     };
 }
 
@@ -118,7 +118,7 @@ test('while something is in check or lost there, the place cannot be switched of
     sql(s.file, 'UPDATE CheckoutRecords SET IsLost = 0, CheckedInAt = ? WHERE Id = ?', '2026-12-15 12:00:00', id);
     await s.book((c) => deleteLocation(c, returns, 0));
     assert.deepEqual([s.checks(), s.marks()], [[], [null]], 'the mark stays as history, without a place');
-    assert.deepEqual(rows(s.file, 'PRAGMA foreign_key_check'), []);
+    assert.deepEqual(brokenLinks(s.file), []);
 });
 
 test('renamed and put together: what is in check goes along with its text', async (t) => {

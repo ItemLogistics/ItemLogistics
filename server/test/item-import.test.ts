@@ -12,7 +12,7 @@ import { createItem } from '../src/stock/item-write.ts';
 import { itemTags, reportItems } from '../src/stock/items.ts';
 import { CLIENT_NUMBER } from '../src/stock/numbers.ts';
 import { serialNumbers } from '../src/stock/units.ts';
-import { openDb } from './any-db.ts';
+import { failing, openDb } from './any-db.ts';
 import { CONSUMABLE, items, newItem, REUSABLE, rows } from './item-helpers.ts';
 import { addItem, addTag, addUnit } from './stock-read-helpers.ts';
 import { ALEX, english, refusal, sql } from './stock-helpers.ts';
@@ -29,7 +29,7 @@ function fixture(t: TestContext) {
         const { imported, errors } = await s.book((change) => bookImport(change, file, giveNumbers));
         return resultText(imported, [...file.errors, ...errors], file.columns, english, plural);
     };
-    const all = (columns: string): unknown[][] => rows(s.file, `SELECT ${columns} FROM InventoryItems ORDER BY Id`).map((r) => Object.values(r));
+    const all = (columns: string, order = 'ORDER BY Id'): unknown[][] => rows(s.file, `SELECT ${columns} FROM InventoryItems ${order}`).map((r) => Object.values(r));
     return { ...s, load, all, skus: () => all('SKU').flat() };
 }
 /** A row of a file for an item, with what else is in it by column. */
@@ -193,12 +193,12 @@ test('a refused row leaves no category, location or tag behind, and the errors c
 test('an error nobody expected in the last row leaves nothing of the others', async (t) => {
     const f = fixture(t);
     f.template('N-');
-    sql(f.file, "CREATE TRIGGER Broken BEFORE INSERT ON InventoryItems WHEN NEW.Name = 'Last' BEGIN SELECT RAISE(ABORT, 'broken'); END");
+    const mended = failing(f.file, 'BEFORE INSERT', 'InventoryItems', 'broken', `NEW."Name" = 'Last'`);
     const before = f.whole();
     const csv = HEADER + line('First', { category: 'New', place: 'Shelf', tags: 'a;b' }) + line('Last');
     await assert.rejects(f.load(csv), /broken/);
     assert.equal(f.whole(), before);
-    sql(f.file, 'DROP TRIGGER Broken');
+    mended();
     assert.equal(await f.load(csv), 'ok:2 items imported successfully.');
     f.sound();
 });
@@ -328,7 +328,7 @@ test('the sample file of the README: every row is imported without a message, an
     assert.ok(csv.every((byte) => byte < 128), 'plain ASCII: a spreadsheet reads it right without a byte order mark');
     const saved = csv.toString().trimEnd().split('\n').length - 1;
     assert.equal(await f.load(csv), `ok:${saved} items imported successfully.`);
-    const filled = f.all('COUNT(DISTINCT ItemType), COUNT(SKU), COUNT(Location), COUNT(CategoryId), COUNT(ExpiryDate), COUNT(Description), COUNT(ScanWarning), MIN(ExpiryDate)')[0]!;
+    const filled = f.all('COUNT(DISTINCT ItemType) AS a, COUNT(SKU) AS b, COUNT(Location) AS c, COUNT(CategoryId) AS d, COUNT(ExpiryDate) AS e, COUNT(Description) AS f, COUNT(ScanWarning) AS g, MIN(ExpiryDate) AS h', '')[0]!;
     assert.deepEqual(filled.slice(0, 4), [2, saved, saved, saved]);
     assert.ok(filled.slice(4, 7).every((count) => Number(count) > 3) && String(filled[7]) >= '2028', String(filled));
     assert.ok(f.names('Tags').length > 3 && rows(f.file, 'SELECT Id FROM ItemUnits').length > 10);

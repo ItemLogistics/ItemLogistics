@@ -43,8 +43,8 @@ test('the page and the server mean the same by a row, in every state of an item 
     let now = Date.UTC(2026, 11, 1), tried = 0, removed = 0;
     for (let seed = 1; seed <= 12; seed++) {
         const pick = numbers(seed), drill = s.drill('Drill', 2 + pick(3)), units: number[] = [];
-        const open = (): Map<string, number> => new Map(rows(s.file, `SELECT CheckedOutBy AS Who, sum(Quantity) AS N FROM CheckoutRecords
-            WHERE InventoryItemId = ? AND CheckedInAt IS NULL AND NOT IsLost GROUP BY CheckedOutBy`, drill).map((r) => [String(r['Who']), Number(r['N'])]));
+        const open = (): Map<string, number> => new Map(rows(s.file, `SELECT CheckedOutBy AS "Who", sum(Quantity) AS "N" FROM CheckoutRecords
+            WHERE InventoryItemId = ? AND CheckedInAt IS NULL AND IsLost = 0 GROUP BY CheckedOutBy`, drill).map((r) => [String(r['Who']), Number(r['N'])]));
         const status = (unit: number | null) => JSON.parse(JSON.stringify(s.read((db) => itemStatus(db, drill, 'number', unit))));
         /** The effect of a request as "who: more or fewer", or its refusal; keep: it stays booked. */
         const send = async (body: ScanList, keep = false): Promise<Record<string, number> | string> => {
@@ -54,8 +54,8 @@ test('the page and the server mean the same by a row, in every state of an item 
                 .map((who) => [who, (after.get(who) ?? 0) - (before.get(who) ?? 0)] as const).filter(([, n]) => n !== 0));
             const run = (c: StockChange): void => {
                 bookList(c, sent);
-                after = new Map(c.db.prepare(`SELECT CheckedOutBy AS Who, sum(Quantity) AS N FROM CheckoutRecords
-                    WHERE InventoryItemId = ? AND CheckedInAt IS NULL AND NOT IsLost GROUP BY CheckedOutBy`).all(drill).map((r) => [String(r['Who']), Number(r['N'])]));
+                after = new Map(c.db.prepare(`SELECT CheckedOutBy AS "Who", sum(Quantity) AS "N" FROM CheckoutRecords
+                    WHERE InventoryItemId = ? AND CheckedInAt IS NULL AND IsLost = 0 GROUP BY CheckedOutBy`).all(drill).map((r) => [String(r['Who']), Number(r['N'])]));
                 if (!keep) throw new Undo();
             };
             try {
@@ -72,7 +72,7 @@ test('the page and the server mean the same by a row, in every state of an item 
             if (step === 9 && seed % 3 === 0 && status(null).availableQuantity > 0) await s.book((c) => sendOut(c, { itemId: drill, quantity: 1, vendorId: null, notes: null }));
             // The number of a piece is removed while it is out (made here only: the app refuses it)
             if (step === 6 && seed % 2 === 0) sql(s.file, `UPDATE ItemUnits SET RetiredAt = '2026-12-01 08:00:00' WHERE Id =
-                (SELECT min(UnitId) FROM CheckoutRecords WHERE InventoryItemId = ? AND CheckedInAt IS NULL AND NOT IsLost)`, drill);
+                (SELECT min(UnitId) FROM CheckoutRecords WHERE InventoryItemId = ? AND CheckedInAt IS NULL AND IsLost = 0)`, drill);
             const possible: ScanList[] = [];
             for (const unit of [null, ...units]) for (const target of targets) for (const quantity of unit === null ? [1, 2] : [1]) {
                 const item = status(unit);

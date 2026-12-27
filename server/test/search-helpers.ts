@@ -1,41 +1,17 @@
 // A database for the tests of the full-text search (#237): one item for each place the search looks into, so that a word in
 // only one of them finds only that item.
-//
-// It is a SQLite file. postgres-search.test.ts and postgres-search-index.test.ts say onPostgresNow() and then load the same tests once more.
 import assert from 'node:assert/strict';
 import { SERVER } from '../src/audit/who.ts';
-import { int, run, scalar, type Db } from '../src/db/db.ts';
-import { placeAt } from '../src/db/place.ts';
-import { openDb, type At } from './any-db.ts';
+import { int, run, type Db } from '../src/db/db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { indexState } from './db-helpers.ts';
-import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { DbAccess } from '../src/lib/db-access.ts';
 import { findItems } from '../src/modules/search/find.ts';
 import { firstItems } from '../src/stock/list.ts';
 import { serialKey } from '../src/stock/units.ts';
-import { ourDatabase } from './postgres-helpers.ts';
 import { write } from './signin-helpers.ts';
 import { AT, CONSUMABLE, KIT, REUSABLE, type Cells, type Value } from './stock-read-helpers.ts';
-import { setting, sql, stepApp, stepDb } from './step7-helpers.ts';
-
-type Test = Parameters<typeof ourDatabase>[0];
-let postgres = false;
-/** From now on the databases of this file are on PostgreSQL. */
-export const onPostgresNow = (): void => void (postgres = true);
-/** The options of a test about what only a SQLite file has. */
-export const onlySqlite = (why: string): { skip: string | false } => ({ skip: postgres && why });
-
-/** stepDb, or a new database on PostgreSQL with the same accounts and the module on. */
-export function searchPlace(t: { after(fn: () => void): void }, module: string): At {
-    if (!postgres) return stepDb(t, module);
-    const { place } = ourDatabase(t as Test);
-    write(place, ...([[1, 'alex', 0], [2, 'sam', 3]] as const).map(([id, name, role]): [string, ...Value[]] =>
-        ["INSERT INTO Users (Id, Username, PasswordHash, Role, IsActive, CreatedAt) VALUES (?, ?, 'x', ?, 1, '2026-01-02 03:04:05')", id, name, role]));
-    setting(place, `module.${module}.enabled`, 'true');
-    return place;
-}
-
-/** The access of the app. */
-export const accessTo = (at: At): DbAccess => dbAccess(at, null, placeAt(at).kind === 'postgres' ? '/nowhere' : undefined);
+import { setting, sql, stepDb } from './step7-helpers.ts';
 
 /** Runs several statements, one after the other; none of them has "; " in it. */
 export const several = (db: Db, statements: string): void => { for (const statement of statements.split('; ')) run(db, statement); };
@@ -85,12 +61,6 @@ export function fill(file: At): void {
     put('ActivityLogs', { Id: 1, UserId: 1, Username: 'zebraadmin', Action: 'Updated', EntityType: 'Item', EntityId: 1, Details: 'zebralogone', Timestamp: AT });
     put('ActivityLogs', { Id: 2, UserId: 2, Username: 'zebrastaff', Action: 'Updated', EntityType: 'Item', EntityId: 1, Details: 'zebralogtwo', Timestamp: AT });
     write(file, ...all);
-    if (placeAt(file).kind === 'sqlite') return;
-    // PostgreSQL does not count the Ids that were given
-    const db = openDb(file);
-    for (const table of ['InventoryItems', 'CheckoutRecords', 'KitCheckouts', 'ActivityLogs', 'Tags', 'Locations', 'Clients', 'Categories'])
-        db.postgres!.own('SELECT setval(pg_get_serial_sequence(quote_ident($1), $2), $3)').get(table, 'Id', int(Number(scalar(db, `SELECT max("Id") FROM "${table}"`))));
-    db.close();
 }
 
 /** More items named "Mass <id> Teil", with these Ids. */
@@ -99,7 +69,7 @@ export const mass = (file: At, from: number, to: number): void => void sql(file,
 
 /** The database, filled and with a complete index. */
 export async function searchDb(t: { after(fn: () => void): void }, ...modules: string[]) {
-    const file = searchPlace(t, 'jobs');
+    const file = stepDb(t, 'jobs');
     for (const module of modules) setting(file, `module.${module}.enabled`, 'true');
     fill(file);
     const db = accessTo(file);
