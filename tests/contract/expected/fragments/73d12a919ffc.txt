@@ -177,7 +177,9 @@
 <section class="il-sheet il-set-sheet">
 <div class="il-grp">
 <h2>
+<span id="wh-title">
 "Endpunkt hinzufügen"
+</span>
 </h2>
 </div>
 <div class="il-set-body">
@@ -192,7 +194,15 @@
 "(optional, für die HMAC-Signatur)"
 </small>
 </label>
+<div>
 <input class="form-control" id="wh-secret" placeholder="Leer lassen für Versand ohne Signatur" type="text">
+<div class="form-check mt-2 d-none" id="wh-unsign-row">
+<input class="form-check-input" id="wh-unsign" type="checkbox">
+<label class="form-check-label" for="wh-unsign">
+"Ohne Signatur senden"
+</label>
+</div>
+</div>
 <span class="il-set-label" id="wh-events-label">
 "Ereignisse"
 </span>
@@ -284,10 +294,15 @@
 </div>
 </div>
 <div class="il-set-go">
-<button class="btn il-btn il-btn-go" onclick="addWebhook()" type="button">
-<i aria-hidden="true" class="bi bi-plus-lg">
+<button class="btn il-btn il-btn-go" onclick="saveWebhook()" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg" id="wh-save-icon">
 </i>
+<span id="wh-save-text">
 "Hinzufügen"
+</span>
+</button>
+<button class="btn il-btn d-none" id="wh-cancel" onclick="editWebhook(null)" type="button">
+"Abbrechen"
 </button>
 <span class="small" id="wh-add-status" role="status">
 </span>

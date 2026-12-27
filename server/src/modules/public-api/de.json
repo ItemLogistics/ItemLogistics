@@ -5,8 +5,6 @@
   "Create failed.": "Anlegen fehlgeschlagen.",
   "Create key": "Schlüssel anlegen",
   "Delete this key? Anything using it will stop working.": "Diesen Schlüssel löschen? Alles, was ihn verwendet, funktioniert dann nicht mehr.",
-  "Disable": "Deaktivieren",
-  "Enable": "Aktivieren",
   "Enter a name.": "Einen Namen eingeben.",
   "Enter a whole number of hours, 0 or more.": "Eine ganze Zahl ab 0 eingeben.",
   "Give the key a name so you can tell it apart later.": "Dem Schlüssel einen Namen geben, um ihn später wiederzuerkennen.",

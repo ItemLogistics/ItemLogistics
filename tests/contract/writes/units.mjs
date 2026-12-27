@@ -46,7 +46,9 @@ export default [
     // The number leaves with the piece, and its own shelf
     post('unit-writeoff', 'writeoff', { recordId: record.writeOff }, manager),
     post('unit-move', 'move', { itemId: item.move, locationId: 2, unitId: unit.move }),
-    // The only piece was lost without its number: said now, so that it can be written off
+    // The only piece was lost without its number: said now, so that it can be written off. Before that the write-off asks, and only the
+    // piece is an answer
+    ...both(post('unit-writeoff-must', 'writeoff', { recordId: record.link }, manager)),
     post('unit-link', 'units/link', { id: unit.link, recordId: record.link }, manager),
     // The id of the answer is that of the piece; the record is a new one
     post('unit-link-part', 'units/link', { id: unit.linkPart, recordId: record.linkPart }, { ...manager, idTable: 'ItemUnits' }),
@@ -103,4 +105,11 @@ export default [
     // The number in the list of the checkouts, which its text finds, and in the jobs of an item
     ...both({ ...get('unit-csv', '/Reports?handler=ExportCheckoutsCsv&show=All&from=&q=u-read'), bytes: true }),
     { ...get('unit-jobs', `/api/jobs/item/${item.scanOut}`, '/api/jobs/item/{id:int}'), after: 'unit-list-out' },
+
+    // Two are lost without a number, and two pieces that have one may be among them: the write-off asks. One is named, and only that one
+    // leaves; of the other nobody knows which it was, so the number stays
+    post('unit-lost-by-sku', 'lost', { recordId: record.add }, { ...manager, after: 'unit-add' }),
+    ...both(post('unit-writeoff-ask', 'writeoff', { recordId: record.add }, { ...manager, after: 'unit-lost-by-sku' })),
+    post('unit-writeoff-named', 'writeoff', { recordId: record.add, unitId: unit.add }, { ...manager, after: 'unit-lost-by-sku' }),
+    post('unit-writeoff-none', 'writeoff', { recordId: record.add, notes: 'Not found', unitId: 0 }, { ...manager, after: 'unit-writeoff-named' }),
 ];

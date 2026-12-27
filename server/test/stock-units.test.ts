@@ -70,7 +70,7 @@ test('all, some, and which of them are out, in check or lost', async (t) => {
     assert.deepEqual(s.counts(drill), [3, 1, 0], 'lost: neither out nor available');
     await s.lose(first);
     assert.deepEqual(s.counts(drill), [3, 1, 0]);
-    await s.book((ch) => writeOff(ch, plain, null));
+    await s.book((ch) => writeOff(ch, plain, null, 0));
     assert.deepEqual([s.counters(drill).quantity, s.counts(drill)], [4, [3, 1, 0]]);
     s.add(drill, 'D');
     assert.deepEqual(s.counts(drill), [4, 0, 0], 'every piece has a number');

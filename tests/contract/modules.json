@@ -71,6 +71,7 @@
     "routes": [
       "GET /api/webhooks",
       "POST /api/webhooks",
+      "POST /api/webhooks/{id:int}",
       "POST /api/webhooks/{id:int}/delete",
       "POST /api/webhooks/{id:int}/test"
     ],

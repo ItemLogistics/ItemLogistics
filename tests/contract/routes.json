@@ -169,6 +169,7 @@
 {"method":"PUT","path":"/api/vendors/{id:int}","kind":"minimal","handler":"modules/maintenance/vendors/routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/webhooks","kind":"minimal","handler":"modules/webhooks/endpoints.ts","auth":"cookie","roles":["Admin"],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/webhooks","kind":"minimal","handler":"modules/webhooks/endpoints.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
+{"method":"POST","path":"/api/webhooks/{id:int}","kind":"minimal","handler":"modules/webhooks/endpoints.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/webhooks/{id:int}/delete","kind":"minimal","handler":"modules/webhooks/endpoints.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/webhooks/{id:int}/test","kind":"minimal","handler":"notify/routes.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"GET","path":"/ca-new.crt","kind":"minimal","handler":"hosting/ca-routes.ts","auth":"none","roles":[],"antiforgery":false,"group":null,"aliases":[]},

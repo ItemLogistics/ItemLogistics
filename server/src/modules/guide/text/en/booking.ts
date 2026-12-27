@@ -34,7 +34,7 @@ ${g.part(null, 'When something is lost')}
 <p>If an item does not come back, an Admin or Manager clicks ${g.w('Mark Lost')} beside the checkout and confirms the question. The pieces then move from ${g.w('Active Checkouts')} to ${g.w('Lost Items')}. Two buttons are there for what happens next:</p>
 <ul>
     <li>${g.w('Mark Found')}: the item turned up. It counts as checked out to the same client again. If it is back on its shelf, also click ${g.w('Check In')}.</li>
-    <li>${g.w('Write off')}: the item stays lost. The total quantity goes down by these pieces.</li>
+    <li>${g.w('Write off')}: the item stays lost. The total quantity goes down by these pieces. If the item has pieces with a serial number that are free, the app asks first which piece it is.</li>
 </ul>
 ${g.warn('Writing off cannot be undone. If the item turns up after all, raise its quantity by hand.')}
 <p>${g.path('Reports', 'Lost Items')} shows what is lost and what was written off.</p>`,

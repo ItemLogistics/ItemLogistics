@@ -238,11 +238,71 @@ function handleMarkLost(recordId: number) {
 }
 function handleMarkFound(recordId: number) { return bookRecord('found', recordId, 'found-notes-', t('Marked as found.'), t('Action failed.')); }
 
-async function handleWriteOff(recordId: number, quantity: number) {
+function sureToWriteOff(quantity: number) {
     const before = _currentItemData!.quantity;
-    if (!confirm(tn(quantity, 'Write off {0} lost piece for good? The quantity goes from {1} to {2}.',
-        'Write off {0} lost pieces for good? The quantity goes from {1} to {2}.', before, Math.max(0, before - quantity)))) return;
-    await bookRecord('writeoff', recordId, 'found-notes-', t('Written off.'), t('Action failed.'));
+    return confirm(tn(quantity, 'Write off {0} lost piece for good? The quantity goes from {1} to {2}.',
+        'Write off {0} lost pieces for good? The quantity goes from {1} to {2}.', before, Math.max(0, before - quantity)));
+}
+async function handleWriteOff(recordId: number, quantity: number) {
+    if (sureToWriteOff(quantity)) await writeOff(recordId, quantity);
+}
+
+// unitId: the answer to the server's question which piece it was, 0: none of these, or not known. Without it the server may ask.
+function writeOff(recordId: number, quantity: number, unitId?: number) {
+    return forItem(`writeoff ${recordId}`, async item => {
+        const note = 'found-notes-' + recordId, notes = ((document.getElementById(note) as HTMLInputElement | null)?.value || '').trim() || null;
+        let res;
+        try { res = await sendBooking('/api/inventory/writeoff', { recordId, notes, unitId }, true); }
+        catch (msg) { item.failed(msg as string || t('Action failed.')); return; }
+        if (res.status === 409) {
+            const question = await res.json() as UnitQuestion;
+            if (!item.isOpen() || !askWhich(recordId, quantity, question)) item.failed(question.error);
+            return;
+        }
+        noteBooked(note);
+        await item.done(t('Written off.'));
+    }, { lock: `record ${recordId}`, once: true, fields: unitId === undefined ? {} : { ['which-' + recordId]: '' } });
+}
+
+// The question which piece is written off, below the row of its record. It has the cursor as a whole and not its list, in which
+// the keys of a scanner would choose a piece. False: the row is not there any more.
+function askWhich(recordId: number, quantity: number, { error, pieces = [], must }: UnitQuestion) {
+    const row = document.getElementById('found-notes-' + recordId)?.closest('.il-out'), id = 'which-' + recordId;
+    if (!row) return false;
+    clearAlert('modal-alert');
+    row.querySelector('[data-which]')?.remove();
+    row.classList.add('is-asked');    // the list of the row itself is hidden: item-units.js may add it later than this
+    const box = document.createElement('div');
+    box.className = 'il-note il-note-alarm mt-2';
+    box.dataset.which = String(recordId);
+    box.tabIndex = -1;
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-labelledby', id + '-says');
+    // The first choice is marked as selected, or the item would count as one with something typed (isTyped in item-panel.js)
+    box.innerHTML = `<div class="flex-fill"><p class="mb-2" id="${id}-says">${esc(error)}</p><div class="il-out-do">
+        <select class="form-control" id="${id}" aria-label="${esc(t('Which piece is it?'))}"><option value="" selected>${t('Which piece is it?')}</option>` +
+        pieces.map(unit => `<option value="${unit.id}">${esc(serialText({ unit }))}</option>`).join('') + (must ? '' : `<option value="0">${t('None of these, or not known')}</option>`) + `</select>
+        <button type="button" class="btn il-btn" disabled>${t('Write off')}</button>
+        <button type="button" class="btn il-btn il-btn-quiet">${t('Cancel')}</button></div></div>`;
+    const pick = box.querySelector('select')!, [go, cancel] = box.querySelectorAll('button') as unknown as [HTMLButtonElement, HTMLButtonElement];    // the two of the text above
+    const named = (document.getElementById('link-unit-' + recordId) as HTMLSelectElement | null)?.value;
+    if (named && pieces.some(unit => String(unit.id) === named)) pick.value = named;
+    const show = () => { go.disabled = !pick.value; };
+    show();
+    pick.addEventListener('change', show);
+    go.addEventListener('click', () => {
+        // Of several lost pieces only the one that is named leaves now
+        if (pick.value && (quantity === 1 || pick.value === '0' || sureToWriteOff(1))) void writeOff(recordId, quantity, Number(pick.value));
+    });
+    cancel.addEventListener('click', () => {
+        box.remove();
+        row.classList.remove('is-asked');
+        row.querySelector<HTMLElement>('.il-link-risk')?.focus();
+    });
+    row.append(box);
+    box.focus({ preventScroll: true });
+    box.scrollIntoView({ block: 'nearest' });
+    return true;
 }
 
 // Consume and refill share the quantity and the notes. The number glows red or green in place of a message that shifts the buttons;
@@ -329,10 +389,15 @@ window.handleKitCheckin = async kitCheckoutId => {
 };
 
 // Sends a booking. An answer that comes in the middle of a scan waits until that is over: the field it is typed into then has again
-// what it had (desk-scan.js), and nobody typed anything for the next booking
-async function sendBooking(url: string, body: object) {
+// what it had (desk-scan.js), and nobody typed anything for the next booking. asks: a question of the server (409) is an answer, too
+async function sendBooking(url: string, body: object, asks = false) {
     const at = performance.now();
-    try { return await apiSend(url, body); }
+    try {
+        if (!asks) return await apiSend(url, body);
+        keptClient.touch();    // as apiSend does for a booking (kept-client.js)
+        const res = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        return res.status === 409 && res.headers.get('Content-Type')?.includes('json') ? res : await throwIfFailed(res);
+    }
     finally { while (_keyAt > at && performance.now() - _keyAt < SCANNING) await new Promise(done => { setTimeout(done, SCANNING); }); }
 }
 

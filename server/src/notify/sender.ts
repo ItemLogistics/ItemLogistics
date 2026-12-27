@@ -29,7 +29,7 @@ import { isThere, placeAt, type At } from '../db/place.ts';
 import { errorText } from '../log.ts';
 import { CLEANUP_TIMES, isBusy, type CleanUpTimes, type Log } from '../signin/store.ts';
 import { planner, resolve, send, type Resolved } from './deliver.ts';
-import { outcome, type InFlight, type Pending } from './outcome.ts';
+import { asOfNow, outcome, type InFlight, type Pending } from './outcome.ts';
 import { cleaned, cleanUpRun } from './retention.ts';
 import { Heads, Turns, type Head } from './turns.ts';
 import type { Outbound } from '../lib/outbound/http.ts';
@@ -160,8 +160,8 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
         const write = (): void => withImmediate(db, () => {
             const targets = readTargets(db);
             let changed = false;
-            for (const p of taken) {
-                const before = targets[p.key];
+            for (const kept of taken) {
+                const p = asOfNow(db, kept), before = targets[p.key];
                 let { result, target } = p;
                 if (target === 'down') {
                     const step = before?.state === 'down' ? before.step + 1 : 0;

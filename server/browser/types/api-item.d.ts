@@ -172,9 +172,12 @@ interface UnitAdded extends UnitName {
 /** 409 of the requests about pieces: a question instead of an answer when ask is there. */
 interface UnitQuestion {
     error: string;
-    ask?: 'product' | 'quantity' | 'back' | 'where';
+    ask?: 'product' | 'quantity' | 'back' | 'where' | 'which';
     quantity?: number;
     choices?: UnitChoice[];
+    /** To 'which', of a write-off: the pieces it can be; must: only one of them is an answer */
+    pieces?: UnitName[];
+    must?: boolean;
 }
 
 /** An item in a kit. */

@@ -267,11 +267,11 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   record. The page has filters and orders in its address (`state`, `type`, `sort`): `inventory-data` asks for each of them
   once.
 - **Pieces with a serial number (#10).** `units` books single pieces: out, back, lost, found, written off, onto a shelf of
-  their own, a record that is told later which piece it is about, and lists of scanned items with a piece in them. It enters,
-  changes and removes serial numbers, with the questions an add can ask (409). Then it reads: the status of an item and of a
-  piece in each state, the pieces of an item, the search, and the scan of a serial number, a shelf and a check place. Its
-  `setUp` adds the rows of `lib/unit-fixtures.mjs`, with ids far above the seed's, so no list of another area shows a serial
-  number.
+  their own, a record that is told later which piece it is about, a write-off that asks which piece it was (409) and gets each
+  answer, and lists of scanned items with a piece in them. It enters, changes and removes serial numbers, with the questions
+  an add can ask (409). Then it reads: the status of an item and of a piece in each state, the pieces of an item, the search,
+  and the scan of a serial number, a shelf and a check place. Its `setUp` adds the rows of `lib/unit-fixtures.mjs`, with ids
+  far above the seed's, so no list of another area shows a serial number.
 - **Parts in a machine (#11).** `machines` first reads its rows as they are seeded: the status of installed items and pieces,
   the scan of a client's machine, and the machines of a client. Then it installs parts by lists of scanned items: from the
   shelf, from a person, from another machine, into a client's machine, and what is refused, above all a machine inside
@@ -313,7 +313,7 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
 - **What a case depends on.** Leaving out a case, or one that fails or writes something else, changes no other record, except
   those of the cases that name it in `after`: the runner skips them (reported as skipped, not failed) when a case they need
   did not pass. These chains are inherent: the webhook endpoint points at the receiver, whose address changes with every run,
-  so the test, the two consumes and the delete work on the endpoint `webhook-create` made (a row of an earlier case is
+  so the test, the two consumes, the switch-off and the delete work on the endpoint `webhook-create` made (a row of an earlier case is
   recorded as `<webhook-create:WebhookEndpoints:1>`, and a path, a form value or a value of the JSON body names it the same
   way; in JSON the whole value is the label, at the top level of the body, and is sent as a number); the delete is marked
   `cleanup` and is sent also when skipped, so that the endpoint never stays on. Every saved "Scan several" list removes all
@@ -378,8 +378,8 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   a consume below the minimum (`deliveries`: event, whether the signature is the HMAC of the body with the endpoint's secret,
   the masked body; the run waits for them and the status the server writes after each), the same consume with the webhooks
   module off (none: the run waits 1.5 seconds after the answer, and for the queue to drain, for a delivery that must not
-  come), and deletes the endpoint again. Each delivery also records `timestampForm`: whether the body's `timestamp` has the
-  form .NET writes (`2026-12-19T10:00:00.1234567Z`, up to 7 digits of fraction, `Z`). `writes/notify.mjs` records which
+  come), switches the endpoint off and deletes it, and changes a seeded one. Each delivery also records `timestampForm`: whether
+  the body's `timestamp` has the form .NET writes (`2026-12-19T10:00:00.1234567Z`, up to 7 digits). `writes/notify.mjs` records which
   endpoints a change goes to: an endpoint subscribed to `item.checkout` only gets one delivery for a checkout, none for a
   consume below the minimum and one per row of a "Scan several" list of three; the base seed's endpoint, which is off, gets
   none (`pointHook` points it at the receiver for that case only).

@@ -7,7 +7,7 @@
 //                                   return was sent with a unitId the record did not name yet, which it loses again
 //   POST /api/inventory/lost        Admin, Manager          {recordId, notes}
 //   POST /api/inventory/found       Admin, Manager          {recordId, notes}
-//   POST /api/inventory/writeoff    Admin, Manager          {recordId, notes}
+//   POST /api/inventory/writeoff    Admin, Manager          {recordId, notes, unitId}
 //   POST /api/inventory/consume     Admin, Manager, Staff   {itemId, quantity, notes, jobNumber, clientId}
 //   POST /api/inventory/restock     Admin, Manager          {itemId, quantity, notes}
 //   POST /api/inventory/move        Admin, Manager, Staff   {itemId, locationId, unitId}: the usual place of the item (step 10c)
@@ -18,6 +18,8 @@
 // from a record that names no piece yet, and move gives only it another shelf. While others are out without a number a free piece
 // may be one of them: then checkout asks for recordId, 0: it was on the shelf, and move is refused (stock/unit-places.ts). checkin
 // of a part in a machine (#11) takes it out.
+// writeoff of a record without a number asks (409, ask: which) as long as the item has free pieces with one, because the lost piece may be
+// one of them: unitId says which, 0: none of these, or nobody knows. pieces are those to choose from; must: 0 is no answer.
 // Nobody can tell the records of one item in one check place or machine apart, so recordId means any of them there for checkin, lost,
 // found, writeoff and units/link: the answer names the one that was booked (stock/groups.ts). When checkin wrote a note on another one in check, notesBefore is what
 // that had until then, for checkin/undo.
@@ -43,6 +45,7 @@ const CHECKOUT = { itemId: 'int', checkedOutBy: 'string?', quantity: 'int', note
 const CHECKIN = { recordId: 'int', notes: 'string?', unitId: 'int?' } as const;
 const REOPEN = { recordId: 'int', checkedInAt: 'string?', notes: 'string?', unlink: 'bool?' } as const;
 const RECORD = { recordId: 'int', notes: 'string?' } as const;
+const WRITEOFF = { ...RECORD, unitId: 'int?' } as const;
 const CONSUME = { itemId: 'int', quantity: 'int', notes: 'string?', jobNumber: 'string?', clientId: 'int?' } as const;
 const RESTOCK = { itemId: 'int', quantity: 'int', notes: 'string?' } as const;
 const MOVE = { itemId: 'int', locationId: 'int', unitId: 'int?' } as const;
@@ -67,7 +70,7 @@ export function registerBookRoutes(app: Hono, db: DbAccess | null, texts: Texts,
     route('/api/inventory/checkin/undo', STAFF, REOPEN, (change, input) => recordOf(change, reopen(change, input)));
     route('/api/inventory/lost', WRITERS, RECORD, (change, input) => recordOf(change, markLost(change, input.recordId, input.notes)));
     route('/api/inventory/found', WRITERS, RECORD, (change, input) => recordOf(change, markFound(change, input.recordId, input.notes)));
-    route('/api/inventory/writeoff', WRITERS, RECORD, (change, input) => recordOf(change, writeOff(change, input.recordId, input.notes)));
+    route('/api/inventory/writeoff', WRITERS, WRITEOFF, (change, input) => recordOf(change, writeOff(change, input.recordId, input.notes, input.unitId)));
     route('/api/inventory/consume', STAFF, CONSUME, (change, input) => void consume(change, input));
     route('/api/inventory/restock', WRITERS, RESTOCK, (change, input) => void restock(change, input));
     route('/api/inventory/move', STAFF, MOVE, (change, { itemId, locationId, unitId }) =>

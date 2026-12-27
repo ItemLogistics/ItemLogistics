@@ -17,6 +17,7 @@ import { cameBack } from './unit-helpers.ts';
 const day = (n: number): string => `2026-12-${String(n).padStart(2, '0')} 08:00:00`;
 const asks = (serial: string): string => `Some pieces of Fan are out without a serial number. Choose where S/N ${serial} was.`;
 const WHICH = 'This cannot be written off without a serial number: more pieces would have one than are left. Say first which piece was lost.';
+const MAY_HAVE = "The lost piece may have a serial number. Say first which one it was. With 'None of these, or not known' all serial numbers stay in the list.";
 const NO = 'This check-in can no longer be undone.';
 const PLACES = ['check', 'laptop'] as const;
 type Place = (typeof PLACES)[number];
@@ -73,7 +74,7 @@ installs('a button that names no piece leaves the record a numbered piece is on:
         assert.deepEqual([became(s, hub, [first, second]), s.canBe(h1)], [['lost', 'out'], { there: false, records: [], lost: [first] }]);
         // Both again: one of them can be written off, the last one is H1
         await s.lose(second);
-        assert.equal((await s.writeOff(first)).record.id, second);
+        assert.equal((await s.writeOff(first, 0)).record.id, second);
         await s.refuses(() => s.writeOff(first), WHICH);
         assert.equal(await s.link(first, h1), first);
         await s.writeOff(first);
@@ -101,11 +102,12 @@ installs('a lost piece is not written off without a number when only a numbered 
     assert.deepEqual(s.canBe(old.c1), { there: true, records: [old.ben], lost: [] });
     await s.refuses(() => s.move(list([row(old.fan, 1, { unitId: old.c1 })])), asks(`${old.fan}-C1`));
     assert.deepEqual(became(s, old.fan, [old.ben]), ['out']);
-    // Without a numbered piece that needs it nothing is asked
+    // No numbered piece needs it, but S1 may be the one, taken by its SKU: so it is asked, and "none of these" is an answer
     const saw = s.drill('Saw', 3), lost = began(s, await s.out(saw), 1);
     add(s, saw, 'S1', 5);
     await s.lose(lost);
-    await s.writeOff(lost);
+    await s.refuses(() => s.writeOff(lost), MAY_HAVE);
+    await s.writeOff(lost, 0);
     assert.deepEqual(became(s, saw, [lost]), ['gone']);
 });
 
@@ -179,7 +181,8 @@ installs('several records at once are lost, found and written off with the count
         for (const [how, record, [quantity, checkedOut, lost]] of steps) {
             const press = how === 'lose' && s.records(fan).find(([id]) => id === many)![1] === 1 ? late : record;
             const size = Number(s.records(fan).find(([id]) => id === press)![1]), before = s.counters(fan);
-            const booked = await s[how](press);
+            // C1 may be one of them: nobody knows which was lost
+            const booked = await (how === 'writeOff' ? s.writeOff(press, 0) : s[how](press));
             assert.equal(booked.record.quantity, size, `${how}: as many as the record has`);
             const now = s.counters(fan), sum = (state: string): number => s.records(fan).filter(([, , , is]) => is === state).reduce((all, [, n]) => all + Number(n), 0);
             assert.deepEqual([now.checkedOut, now.lost], [sum('out'), sum('lost')], `${place} ${how}`);

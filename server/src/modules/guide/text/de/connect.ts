@@ -15,7 +15,8 @@ ${g.steps([
     html`Unter ${g.w('Events')} den Haken überall entfernen, wo nichts gesendet werden soll. Dann auf ${g.w('Add')} klicken.`,
     html`In der Liste auf ${g.w('Send test')} (den Papierflieger) klicken. Die Antwort des Empfängers wird angezeigt.`,
 ])}
-<p>Ein Eintrag lässt sich nicht ändern. Für eine Änderung den Eintrag löschen und neu anlegen. Nachrichten, die für diesen Eintrag noch warten, werden dabei verworfen.</p>
+<p>Mit ${g.w('Edit')} (dem Stift) lassen sich Adresse, Schlüssel und Ereignisse eines Eintrags ändern. Der gespeicherte Schlüssel wird nicht angezeigt. Bleibt das Feld leer, gilt er weiter; ${g.w('Send without a signature')} entfernt ihn. Nachrichten, die noch warten, gehen an die neue Adresse. Was der Empfänger abgelehnt hat, zum Beispiel mit 404, wird nicht noch einmal gesendet.</p>
+<p>${g.w('Disable')} schaltet einen Eintrag aus, ohne ihn zu löschen, ${g.w('Enable')} schaltet ihn wieder ein. Beim Deaktivieren und beim Löschen werden Nachrichten verworfen, die für den Eintrag noch warten. Was passiert, solange er deaktiviert ist, wird nicht nachträglich gesendet.</p>
 
 ${g.part(null, 'Die Ereignisse')}
 ${g.table(['Ereignis', 'Wann es gesendet wird'], [

@@ -129,7 +129,7 @@ ${g.part(null, 'Mit einem einzelnen Stück arbeiten')}
 <p>Statt der SKU die Seriennummer scannen. Das geht im Feld oben, im Scan-Fenster, am ${g.see('terminal', g.w('Terminal'))} und unter ${g.see('scan-several')}. Die Karte des Stücks zeigt, wo es ist, wer es hat und seinen ${g.w('Checkout History')}. Dort lässt es sich ausleihen und zurückgeben. Nach der Seriennummer ein Etikett scannen und auf die Schaltfläche klicken: So bekommt das Stück einen ${g.see('location-labels', 'eigenen Lagerort')} oder kommt ${g.see('check-places', 'in Prüfung')}. Administratoren und Manager können es auch als verloren oder gefunden melden.</p>
 <p>Im geöffneten Artikel stehen alle Seriennummern mit ihrem Zustand. ${g.w('Check Out')} neben einem freien Stück übernimmt es in das Formular.</p>
 <p>Hat jedes Stück auf Lager eine Nummer, reicht die SKU zum Ausleihen nicht. Dann die Seriennummer scannen oder aus der Liste wählen.</p>
-<p>Wurde ein Stück ohne Nummer verloren, können Administratoren und Manager später angeben, welches es war. Den Artikel öffnen, das Stück unter ${g.w('Which piece is it?')} wählen und auf ${g.w('Save')} klicken.</p>`,
+<p>Wurde ein Stück ohne Nummer verloren, können Administratoren und Manager später angeben, welches es war. Den Artikel öffnen, das Stück unter ${g.w('Which piece is it?')} wählen und auf ${g.w('Save')} klicken. Bleibt das offen, fragt die App beim Abschreiben danach.</p>`,
     },
     'installed-parts': {
         title: 'Teile in einem Gerät',

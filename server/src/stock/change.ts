@@ -56,16 +56,24 @@ export interface Choice {
     readonly comesBack?: true;
 }
 
-/** A rule needs an answer first: nothing is written, and the same request comes again with it (unit-edit.ts). */
+/** The numbered pieces a lost one without a number can be; must: only one of them is an answer. */
+export interface Which {
+    readonly pieces: readonly { readonly id: number; readonly serialNumber: string }[];
+    readonly must: boolean;
+}
+
+/** A rule needs an answer first: nothing is written, and the same request comes again with it (unit-edit.ts, records.ts writeOff). */
 export class Question extends Refused {
-    readonly ask: 'product' | 'quantity' | 'back' | 'where';
+    readonly ask: 'product' | 'quantity' | 'back' | 'where' | 'which';
     /** The quantity a yes leaves the item with; undefined when the question is not about it. */
     readonly quantity: number | undefined;
     /** What can be answered to 'where'. */
     readonly choices: readonly Choice[] | undefined;
-    constructor(message: string, ask: Question['ask'], quantity?: number, choices?: readonly Choice[]) {
+    /** What can be answered to 'which'. */
+    readonly which: Which | undefined;
+    constructor(message: string, ask: Question['ask'], quantity?: number, choices?: readonly Choice[], which?: Which) {
         super(message);
-        [this.ask, this.quantity, this.choices] = [ask, quantity, choices];
+        [this.ask, this.quantity, this.choices, this.which] = [ask, quantity, choices, which];
     }
 }
 

@@ -227,6 +227,16 @@ export function mailUp(db: Db, now: number): boolean {
     return true;
 }
 
+/**
+ * Opens a webhook endpoint again after it was changed. With a new address or secret (moved), or when it was down, its
+ * waiting messages go at once and in their order, also those that wait for a retry: an answer such as 503 only moves the
+ * row, not the target. Attempts and the maximum age stay.
+ */
+export function webhookUp(db: Db, id: number, now: number, moved: boolean): void {
+    if (targetUp(db, `webhook:${id}`) || moved)
+        run(db, "UPDATE NotificationDeliveries SET NextAt = ? WHERE Channel = 'webhook' AND Target = ? AND State = 'pending'", int(now), String(id));
+}
+
 const COLUMNS = `d.Id, d.NotificationId, d.Key, d.Channel, d.Target, d.Recipient, d.Body, d.State, d.Attempts, d.NextAt, d.NotAfter,
     d.CreatedAt, d.LeaseUntil, n.Name FROM NotificationDeliveries d LEFT JOIN Notifications n ON n.Id = d.NotificationId`;
 const ONE = 'AND d.Channel = :channel AND d.Target = :target ORDER BY d.Id LIMIT 1';
@@ -292,7 +302,7 @@ export function dropDue(db: Db, w: Window, channel: string, target: string, reas
 
 /**
  * Drops the open rows of one target, due or not, for a reason that ends the target ('endpoint-gone' when an endpoint is
- * deleted); the rows dropped. A row being sent (its lease holds) is left to the sender: it writes the result of that
+ * deleted or switched off); the rows dropped. A row being sent (its lease holds) is left to the sender: it writes the result of that
  * send, and drops the row for the same reason when it is to be sent again.
  */
 export function dropTarget(db: Db, w: Pick<Window, 'now' | 'leaseMaxMs'>, channel: string, target: string, reason: string): number {

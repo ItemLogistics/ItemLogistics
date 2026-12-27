@@ -148,7 +148,7 @@ ${g.table(['Function', 'Contacts', 'Switched under'], [
     [g.w('Notifications'), html`the ntfy server, see ${g.see('notifications')}`, g.path('Settings', 'Notifications')],
     [g.w("Automatic certificate (Let's Encrypt)"), html`Let's Encrypt, see ${g.see('custom-https')}`, g.path('Settings', 'Network')],
 ])}
-<p>Under ${g.w('Connections to the internet')}, switch ${g.w('Map links')} directly and click ${g.w('Save')}. The list below shows ${g.w('On')} or ${g.w('Off')} for the others. ${g.w('On, no mail server set')} means that the module is on, but no email can go out yet, ${g.w('On, no address entered')} the same for the webhooks. Click a name to get to the page where it is switched.</p>
+<p>Under ${g.w('Connections to the internet')}, switch ${g.w('Map links')} directly and click ${g.w('Save')}. The list below shows ${g.w('On')} or ${g.w('Off')} for the others. ${g.w('On, no mail server set')} means that the module is on, but no email can go out yet, ${g.w('On, no active endpoint')} the same for the webhooks. Click a name to get to the page where it is switched.</p>
 ${g.note(html`On a server without internet, switch off ${g.w('Online Product Lookup')} and leave ${g.w('Safety Data Sheets')} off. Otherwise each lookup can take up to 10 seconds before it gives up.`)}
 
 ${g.part(null, 'When the app may reach only certain networks')}

@@ -1,9 +1,11 @@
 // What the answer of one send does to its row, its target and its webhook endpoint (#65 step 6), as the sender keeps it
 // in memory until it is written (sender.ts). The rules themselves are in rules.ts.
 import type { Delivery, Result, TargetState } from '../db/notify-queue.ts';
+import type { Db } from '../db/db.ts';
 import type { Fields } from '../log.ts';
 import type { Resolved, Sent } from './deliver.ts';
 import { retryAt, shortResult } from './rules.ts';
+import { endpoint, type Endpoint } from './settings.ts';
 
 /** A send of the queue, with what its result needs. */
 export interface InFlight {
@@ -21,7 +23,7 @@ export interface Pending {
     readonly result: Result;
     readonly key: string;
     readonly target: TargetState | 'up' | 'down' | null;
-    readonly webhook: { readonly id: number; readonly status: string } | null;
+    readonly webhook: { readonly id: number; readonly status: string; readonly sentTo: Endpoint } | null;
     readonly log: { readonly level: 'warn' | 'debug'; readonly fields: Fields } | null;
 }
 
@@ -32,7 +34,7 @@ export function outcome(f: InFlight, sent: Sent, now: number, second: number): P
     const base = { id: row.Id, token, at: now, lastResult: shortResult(sent.outcome.result) };
     const failLog = (final: boolean): Pending['log'] => ({ level: attempt === 1 || final ? 'warn' : 'debug', fields: { event: 'notify-failed',
         channel: row.Channel, target: resolved.name, kind: row.Name ?? '', delivery: row.Id, attempt, result: base.lastResult, final } });
-    const webhook = resolved.channel === 'webhook' ? { id: resolved.endpoint.id, status: sent.status } : null;
+    const webhook = resolved.channel === 'webhook' ? { id: resolved.endpoint.id, status: sent.status, sentTo: resolved.endpoint } : null;
     const o = sent.outcome;
     switch (o.kind) {
         case 'sent':
@@ -49,4 +51,14 @@ export function outcome(f: InFlight, sent: Sent, now: number, second: number): P
         case 'unreachable':
             return { result: { ...base, state: 'pending', attempts: -1, nextAt: now }, key, webhook, target: 'down', log: null };
     }
+}
+
+/**
+ * The result as it is to be written now. An endpoint whose address or secret was changed during the send (modules/webhooks/endpoints.ts)
+ * learns nothing from the answer of the one before: its state and last status stay, and a message that was not delivered goes at once.
+ */
+export function asOfNow(db: Db, p: Pending): Pending {
+    const now = p.webhook === null ? undefined : endpoint(db, p.webhook.id), was = p.webhook?.sentTo;
+    if (now === undefined || (now.url === was?.url && now.secret === was.secret)) return p;
+    return { ...p, target: null, webhook: null, result: p.result.state === 'pending' ? { ...p.result, nextAt: p.result.at } : p.result };
 }

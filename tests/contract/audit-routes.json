@@ -126,6 +126,7 @@
 "DELETE /api/vendors/{id:int}": "rows",
 "PUT /api/vendors/{id:int}": "rows",
 "POST /api/webhooks": "rows",
+"POST /api/webhooks/{id:int}": "rows",
 "POST /api/webhooks/{id:int}/delete": "rows",
 "POST /api/webhooks/{id:int}/test": "event"
 }

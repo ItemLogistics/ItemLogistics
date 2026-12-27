@@ -119,9 +119,15 @@ const ROUTES: Record<string, { write(app: App, marker: string): Promise<unknown>
         remove: ({ send }) => send('/Settings?handler=SaveNotifications', ntfy('', '')),
     },
     'WebhookEndpoints.Secret': {
-        write: ({ json }, marker) => json('/api/webhooks', { url: `https://user:${marker}u@hooks.example.test/${marker}p?key=${marker}q`, events: 'all', secret: marker }),
-        stored: (app) => [...column(app, 'WebhookEndpoints.Secret'), ...column(app, 'WebhookEndpoints.Url')],
-        remove: async ({ file, send }) => { for (const { Id } of rows(file, 'SELECT Id FROM WebhookEndpoints')) await send(`/api/webhooks/${String(Id)}/delete`, {}, { json: true }); },
+        // A new one, whose address and secret are then changed
+        write: async ({ file, json }, marker) => {
+            const hook = (at: string): Record<string, string> => ({ url: `https://user:${marker}${at}u@hooks.example.test/${marker}${at}p?key=${marker}${at}q`, secret: `${marker}${at}` });
+            await json('/api/webhooks', { ...hook('new'), events: 'all' });
+            await json(`/api/webhooks/${String(rows(file, 'SELECT max(Id) AS n FROM WebhookEndpoints')[0]!['n'])}`, hook('edit'));
+        },
+        stored: (app) => [...column(app, 'WebhookEndpoints.Secret'), ...column(app, 'WebhookEndpoints.Url')].filter((value) => value !== 'null'),
+        // Without a signature, then the whole endpoint
+        remove: async ({ file, send }) => { for (const { Id } of rows(file, 'SELECT Id FROM WebhookEndpoints')) await send(`/api/webhooks/${String(Id)}`, { secret: '' }, { json: true }); for (const { Id } of rows(file, 'SELECT Id FROM WebhookEndpoints')) await send(`/api/webhooks/${String(Id)}/delete`, {}, { json: true }); },
     },
     // The app makes the key and the stamps itself, so what is stored is the marker
     'ApiKeys.KeyHash': { write: ({ json }) => json('/api/apikeys', { name: 'Shop' }), stored: (app) => column(app, 'ApiKeys.KeyHash') },
