@@ -13,7 +13,7 @@ import { SEARCH_INDEXES, SEARCH_TABLES } from '../src/db/start/search.ts';
 import { POSTGRES_START } from '../src/db/start/postgres.ts';
 import { SQLITE_START } from '../src/db/start/sqlite.ts';
 import { INDEXES, linksOf, TABLES } from '../src/db/start/tables.ts';
-import { HISTORY_CASES, SEARCH_CASES, triggerOf, type Case } from './db-start-cases.ts';
+import { HISTORY_CASES, play, SEARCH_CASES, triggerOf } from './db-start-cases.ts';
 
 type T = { after(fn: () => void): void };
 const CURRENT_POSTGRES = new URL('../../schema/postgres/current.sql', import.meta.url);
@@ -99,16 +99,20 @@ test('the PostgreSQL text has the columns, keys and indexes of the SQLite databa
 
 test('each PostgreSQL trigger calls a function that is there and does what the SQLite trigger does', (t) => {
     const want = readSchema(start(t)).filter((o) => o.type === 'trigger').map(({ sql }) => triggerOf(sql));
-    const functions = new Map<string, string>(), called = new Set<string>(), got: string[][] = [];
+    const functions = new Map<string, string>(), called = new Set<string>(), got: string[][] = [], truncate: string[] = [];
     for (const [line] of renderStart(POSTGRES_START).matchAll(/^CREATE (?:FUNCTION|TRIGGER) .*$/gm)) {
         const its = /^CREATE FUNCTION ("\w+")\(\) RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN (.*) END \$\$;$/.exec(line);
         if (its) { functions.set(its[1]!, its[2]!); continue; }
+        // SQLite has no TRUNCATE; it passes by the triggers of the rows
+        const whole = /^CREATE TRIGGER "TR_(\w+)_Truncate" BEFORE TRUNCATE ON "\1" FOR EACH STATEMENT EXECUTE FUNCTION "TR_Audit_Refuse"\(\);$/.exec(line);
+        if (whole) { truncate.push(whole[1]!); continue; }
         const [, name, when, calls] = /^CREATE TRIGGER ("\w+") (.*) FOR EACH ROW EXECUTE FUNCTION ("\w+")\(\);$/.exec(line) ?? assert.fail(line);
         assert.ok(functions.has(calls!), `${name} calls ${calls}, which is not there yet`);
         called.add(calls!);
         got.push([name!, when!, functions.get(calls!)!]);
     }
     assert.deepEqual(got.sort(), want.sort());
+    assert.deepEqual(truncate, ['AuditEntries', 'AuditValues', 'AuditCuts']);
     assert.deepEqual([...functions.keys()].sort(), [...called].sort());
 });
 
@@ -123,13 +127,6 @@ test('the list of links names every link of the tables, and each column with a l
     assert.equal(new Set(INDEXES.map((i) => i.name)).size, INDEXES.length);
 });
 
-function play(db: DatabaseSync, cases: readonly Case[]): void {
-    for (const { sql, refused, rows } of cases) {
-        if (refused) assert.throws(() => db.exec(sql), /the audit history is only added to/, sql);
-        else if (rows) assert.deepEqual(db.prepare(sql).all().map((r) => Object.values(r).join('|')), rows, sql);
-        else db.exec(sql);
-    }
-}
-
-test('the history of the start schema is only added to, but for a cut and for erased values', (t) => play(start(t), HISTORY_CASES));
-test('each change of a watched row comes into the queue of the search', (t) => play(start(t), SEARCH_CASES));
+const player = (t: T) => { const db = start(t); return (sql: string) => db.prepare(sql).all(); };
+test('the history of the start schema is only added to, but for a cut and for erased values', (t) => play(player(t), HISTORY_CASES));
+test('each change of a watched row comes into the queue of the search', (t) => play(player(t), SEARCH_CASES));

@@ -25,7 +25,8 @@ function say(answer: Answer): void {
 
 /**
  * What every statement of a connection relies on. A server whose client is gone ends the statement after 10 s, and notices a dead
- * computer after 25 s instead of 2 hours; only Linux can look for the first.
+ * computer after 25 s instead of 2 hours; only Linux can look for the first, and only from version 14 on. An older server is refused with
+ * its version (db/postgres/migrate.ts), and for that the connection has to open.
  */
 const settingsOf = (group: Group): string => {
     const settings = {
@@ -33,7 +34,7 @@ const settingsOf = (group: Group): string => {
         standard_conforming_strings: 'on', jit: 'off', tcp_keepalives_idle: '10', tcp_keepalives_interval: '5', tcp_keepalives_count: '3', tcp_user_timeout: '30000',
     };
     return `${Object.entries(settings).map(([name, value]) => `SET ${name} = '${value}'`).join('; ')}; `
-        + "SELECT set_config('client_connection_check_interval', '10000', false) WHERE version() LIKE '%linux%'";
+        + "SELECT set_config('client_connection_check_interval', '10000', false) WHERE version() LIKE '%linux%' AND current_setting('client_connection_check_interval', true) IS NOT NULL";
 };
 
 async function connect(on: number, group: Group): Promise<Connection> {

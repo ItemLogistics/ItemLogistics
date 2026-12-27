@@ -35,8 +35,10 @@ export interface Migration {
      */
     readonly sqlite: ((db: Db, context: MigrationContext) => RowChanges) | NoChange;
     /**
-     * Statements for PostgreSQL, without a semicolon at the end. They name no schema and make nothing outside of the one they run in.
-     * schema/postgres/current.sql is written from them.
+     * Statements for PostgreSQL, without a semicolon at the end. They name no schema, make nothing outside of the one they run in (no
+     * extension, no role) and neither begin nor end a transaction, as postgres/migrate.ts also runs them in a schema that it throws away.
+     * No table may have fewer rows after them but those in `drops`, no row may name one that they took away, and rows added
+     * with their own Id need setval() behind them. schema/postgres/current.sql is written from them.
      */
     readonly postgres: readonly string[] | NoChange;
 }

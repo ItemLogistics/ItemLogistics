@@ -19,6 +19,10 @@
         "part": "opener",
         "reason": "The function itself that opens the database, whichever it is; whoever calls it is looked at."
     },
+    "server/src/db/postgres/migrate.ts": {
+        "part": "migration",
+        "reason": "Brings the tables of a PostgreSQL database up to date before the server serves, as migrator.ts does with a file; nobody changes anything there, and the tables of the history may not be there yet."
+    },
     "server/src/db/postgres/writer.ts": {
         "part": "opener",
         "reason": "What withImmediate does with PostgreSQL, its lock and its COMMIT; whoever calls withImmediate is looked at."

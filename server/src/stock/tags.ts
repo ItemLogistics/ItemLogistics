@@ -3,7 +3,7 @@
 import { get, int, run } from '../db/db.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
-import { nameTaken } from './names.ts';
+import { checkTagLength, nameTaken } from './names.ts';
 
 const notFound = (change: StockChange, id: number): Refused => new Refused(change.t('Tag {0} not found.', id));
 
@@ -13,6 +13,7 @@ function required(change: StockChange, name: string | null): string {
 }
 
 function ensureFree(change: StockChange, name: string, exceptId?: number): void {
+    checkTagLength(change, name);
     if (nameTaken(change.db, 'Tags', name, exceptId)) throw new Refused(change.t("A tag named '{0}' already exists.", name));
 }
 

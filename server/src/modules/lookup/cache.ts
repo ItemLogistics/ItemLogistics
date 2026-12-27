@@ -13,7 +13,7 @@
 //     would break every reader of SafetyDataSheets) count as absent; a read never writes.
 //   - Written in the same BEGIN IMMEDIATE as the ProductMetadata or SafetyDataSheets write, inside a savepoint, so a
 //     cache error rolls back the cache's part only.
-//   - At most 5,000 rows and 16 MiB of Query and Result in all (a chemical name has no length limit): the hourly prune
+//   - At most 5,000 rows and 16 MiB of Query and Result in all (a chemical name can be as long as it likes; with one over 2,000 bytes nothing is saved): the hourly prune
 //     (start-parts.ts) deletes expired rows, rows of another Version, then the oldest by FetchedAt until both limits hold.
 //   - A cache error is logged (one line until the cache works again) and never fails a request.
 // Nothing of a query (a barcode or a chemical name) is ever logged.
@@ -30,6 +30,8 @@ export const MISS_DAYS = 1;
 export const SHEET_DAYS = 30;
 export const MAX_ROWS = 5_000;
 export const MAX_RESULT_BYTES = 16 * 1024;
+/** The longest query that is saved: PostgreSQL refuses a longer key (lib/text-length.ts). */
+export const MAX_QUERY_BYTES = 2_000;
 export const MAX_TOTAL_BYTES = 16 * 1024 * 1024;
 const DAY_MS = 24 * 3_600_000;
 const EF_DATE = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)(?:\.\d{1,7})?$/;
@@ -124,13 +126,14 @@ function guarded(db: Db, what: string, log: CacheLog, body: () => void): void {
     }
 }
 
-/** Saves answers, inside the caller's BEGIN IMMEDIATE; a result over 16 KiB is not saved. */
+/** Saves answers, inside the caller's BEGIN IMMEDIATE; one with a result over 16 KiB or a query over 2,000 bytes is not saved. */
 export function writeCache(db: Db, entries: readonly CacheEntry[], now: Date, log: CacheLog): void {
     if (entries.length === 0) return;
     guarded(db, 'write', log, () => {
         for (const e of entries) {
             const result = e.result === null || e.result === undefined ? null : JSON.stringify(e.result);
             if (result !== null && Buffer.byteLength(result) > MAX_RESULT_BYTES) continue;
+            if (Buffer.byteLength(e.query) > MAX_QUERY_BYTES) continue;
             run(db, 'INSERT INTO LookupCache (Service, Query, Version, Outcome, Result, FetchedAt, ExpiresAt) VALUES (?, ?, ?, ?, ?, ?, ?) '
                 + 'ON CONFLICT (Service, Query) DO UPDATE SET Version = excluded.Version, Outcome = excluded.Outcome, '
                 + 'Result = excluded.Result, FetchedAt = excluded.FetchedAt, ExpiresAt = excluded.ExpiresAt',

@@ -145,6 +145,21 @@ test('a saved miss is answered with its suggestions without asking, also while P
     assert.equal((await (await app.lookUp('Azeton')).json() as { error: string }).error, 'Lookup failed: no connection.');
 });
 
+test('a name of 10,000 letters is answered and not saved, so it is asked for again; a usual one is answered from the cache the second time', async (t) => {
+    const app = await sdsApp(t, (path) => (path.includes('/cids/') ? [404, { Fault: {} }] : path.includes('autocomplete') ? [200, { dictionary_terms: { compound: ['Acetone'] } }] : undefined));
+    for (const [name, saved] of [['x'.repeat(10_000), []], ['Azeton', ['azeton']]] as const) {
+        const asked: boolean[] = [];
+        for (let i = 0; i < 2; i++) {
+            app.got.length = 0;
+            const res = await app.lookUp(name);
+            assert.deepEqual([res.status, await res.json()], [200, { success: false, error: `No exact chemical match for "${name}".`, suggestions: ['Acetone'] }]);
+            asked.push(app.got.length > 0);
+        }
+        assert.deepEqual([app.cache().map((r) => r['Query']), asked], [saved, [true, saved.length === 0]]);
+    }
+    assert.deepEqual(app.lines.filter(({ level }) => level !== 'info'), [], 'nothing went wrong with the cache');
+});
+
 // Year 0000 is a date to JavaScript, not to .NET's DateTime, which reads every sheet
 for (const bad of ['garbage', '0000-01-01 00:00:00']) test(`a saved sheet whose FetchedAt is no EF date (${bad}) counts as absent: PubChem asked again, the sheet gets the time of now`, async (t) => {
     const app = await sdsApp(t);

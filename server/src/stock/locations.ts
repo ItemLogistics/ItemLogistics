@@ -13,7 +13,7 @@ import { equalsIgnoreCase, isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
 import { CHECK_LOG, checkPlaces, isCheckPlace, storedHolder } from './check-places.ts';
 import { flag } from './dto.ts';
-import { moveItem, placeOr, refuseCheckPlace, type Place } from './item-location.ts';
+import { checkLocationLength, moveItem, placeOr, refuseCheckPlace, type Place } from './item-location.ts';
 import { byNameThenId, int32, KIT } from './items.ts';
 import { boxCounts, boxesIn, itemsWithin, placesAbove, within } from './place-tree.ts';
 import { clearShelf, movePieces } from './unit-write.ts';
@@ -120,6 +120,7 @@ function joinPlaces(change: StockChange, from: Place, target: Place): void {
 
 export function createLocation(change: StockChange, entered: string | null): void {
     const name = required(change, entered);
+    checkLocationLength(change, name);
     const existing = sameName(places(change.db), name);
     if (existing !== null) throw new Refused(change.t("Location '{0}' already exists.", existing.name));
     run(change.db, 'INSERT INTO "Locations" ("Name") VALUES (?)', name);
@@ -139,7 +140,9 @@ export function renameLocation(change: StockChange, id: number, entered: string 
     const target = sameName(places(change.db).filter((p) => p.id !== id), name);
     if ((target?.id ?? null) !== mergeInto)
         throw new Refused(target === null ? change.t('This location no longer exists.') : change.t("Location '{0}' already exists.", target.name));
-    if (target !== null) {
+    // The name of one that is there already is not written
+    if (target === null) checkLocationLength(change, name);
+    else {
         if (within(change.db, id).has(target.id))
             throw new Refused(change.t("'{0}' and '{1}' cannot be put together, because '{1}' is inside '{0}'.", from, target.name));
         joinPlaces(change, { id, name: from }, target);

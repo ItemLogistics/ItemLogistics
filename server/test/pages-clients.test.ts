@@ -210,7 +210,7 @@ test('no file, an empty one, one over 2 MB, one that is no text or no form at al
 test('a long message is cut, so that the address fits into a header', async (t) => {
     const { send, page } = serve(database(t));
     const csv = `Name,Number\n${Array.from({ length: 7 }, (_, i) => `${'ü'.repeat(3000)}${i},C-1`).join('\n')}\n${'😀'.repeat(900)},C-1\n`;
-    for (const file of [csv, `Name,Number\nOne,${'ü😀'.repeat(3000)}\nTwo,${'ü😀'.repeat(3000)}\n`]) {
+    for (const file of [csv, `Name,Number\n${'ü😀'.repeat(3000)},C-9\nTwo,C-9\n`]) {
         const res = await send(IMPORT, { method: 'POST', body: form(file) });
         const location = res.headers.get('location')!;
         assert.ok(location.length < 4400, String(location.length));

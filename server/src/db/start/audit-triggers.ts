@@ -1,4 +1,5 @@
-// The nine triggers that let the audit history only be added to, written by hand once for each database.
+// The triggers that let the audit history only be added to, written by hand once for each database: nine, and three more for TRUNCATE, which
+// only PostgreSQL has and which passes by the triggers of the rows.
 // What they allow: deleting lines up to a cut, whose entry (HistoryShortened) must be there first, and deleting the values of a line about
 // a thing with a later entry ValuesErased about the same thing. The insert triggers keep the ways out that replace a row: INSERT OR REPLACE,
 // which deletes the old row without a delete trigger, and ON CONFLICT DO UPDATE. They stop mistakes and simple edits; whoever may change the
@@ -15,6 +16,7 @@ export const AUDIT_SQLITE: readonly string[] = [
     `CREATE TRIGGER "TR_AuditCuts_Delete" BEFORE DELETE ON "AuditCuts" BEGIN SELECT RAISE(ABORT, 'the audit history is only added to'); END`,
 ];
 
+const HISTORY = ['AuditEntries', 'AuditValues', 'AuditCuts'];
 const REFUSE = `RAISE EXCEPTION 'the audit history is only added to';`;
 const trigger = (name: string, event: string, table: string, does = name): string =>
     `CREATE TRIGGER "TR_${name}" BEFORE ${event} ON "${table}" FOR EACH ROW EXECUTE FUNCTION "TR_${does}"()`;
@@ -41,4 +43,5 @@ export const AUDIT_POSTGRES: readonly string[] = [
         + `AND "Action" = 'HistoryShortened' AND "TakenFrom" IS NULL)`),
     trigger('AuditCuts_Update', 'UPDATE', 'AuditCuts', 'Audit_Refuse'),
     trigger('AuditCuts_Delete', 'DELETE', 'AuditCuts', 'Audit_Refuse'),
+    ...HISTORY.map((table) => `CREATE TRIGGER "TR_${table}_Truncate" BEFORE TRUNCATE ON "${table}" FOR EACH STATEMENT EXECUTE FUNCTION "TR_Audit_Refuse"()`),
 ];

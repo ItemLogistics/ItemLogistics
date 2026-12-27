@@ -4,6 +4,7 @@
 import { all, insert, int, run, type Db } from '../db/db.ts';
 import { isColor } from '../lib/color.ts';
 import { isBlank, toLowerNet, trimNet, upperOrdinal } from '../lib/dotnet-case.ts';
+import { INDEXED_MAX } from '../lib/text-length.ts';
 import { Refused, type StockChange } from './change.ts';
 import { checkPlaces } from './check-places.ts';
 import { flag, intOrNull } from './dto.ts';
@@ -128,6 +129,16 @@ export class Names {
     }
 }
 
+/** Refuses the name of a new tag that is too long. */
+export function checkTagLength({ t }: Pick<StockChange, 't'>, name: string): void {
+    if (name.length > INDEXED_MAX) throw new Refused(t('A tag name can have at most {0} characters.', INDEXED_MAX));
+}
+
+/** The same for a new category. */
+export function checkCategoryLength({ t }: Pick<StockChange, 't'>, name: string): void {
+    if (name.length > INDEXED_MAX) throw new Refused(t('A category name can have at most {0} characters.', INDEXED_MAX));
+}
+
 /** The Ids of the tags with these names, those that are not there yet made. Blank ones and repeated ones are left out. */
 export function findOrCreateTags(change: StockChange, wanted: readonly string[], names = new Names(change.db)): number[] {
     const ids = new Map<string, number>();
@@ -136,6 +147,7 @@ export function findOrCreateTags(change: StockChange, wanted: readonly string[],
         if (name === '' || ids.has(lower)) continue;
         let tag = names.tags.find(name);
         if (tag === undefined) {
+            checkTagLength(change, name);
             tag = { id: insert(change.db, 'INSERT INTO "Tags" ("Name") VALUES (?)', name), name };
             names.tags.add(tag);
         }
@@ -185,6 +197,7 @@ export function colorToStore(change: StockChange, color: string | null): string 
 export function createCategory(change: StockChange, name: string | null, color: string | null): { id: number; name: string; color: string | null } {
     if (isBlank(name)) throw new Refused(change.t('Category name is required.'));
     const trimmed = trimNet(name!);
+    checkCategoryLength(change, trimmed);
     if (nameTaken(change.db, 'Categories', trimmed)) throw new Refused(change.t("A category named '{0}' already exists.", trimmed));
     const stored = colorToStore(change, color);
     return { id: insertCategory(change, trimmed, stored), name: trimmed, color: stored };

@@ -10,7 +10,7 @@ import type { StockChange } from '../../stock/change.ts';
 import { insertClient, type ClientInput } from '../../stock/clients.ts';
 import { CLIENT_NUMBER, takeMany } from '../../stock/numbers.ts';
 import { displayName } from '../dashboard/summary.ts';
-import { listClients, splitName } from './store.ts';
+import { listClients, numberTooLong, splitName } from './store.ts';
 
 export interface ImportResult {
     readonly imported: number;
@@ -110,6 +110,8 @@ export function importClients(change: StockChange, records: readonly (readonly s
         const shown = displayName(firstName, lastName);
         if (names.has(upperOrdinal(shown))) return void skipped++;
         const number = value('customernumber') ?? value('number');
+        const tooLong = number === null ? null : numberTooLong(change, number);
+        if (tooLong !== null) return void errors.push(t('Row {0}: {1}', row, tooLong));
         const owner = number === null ? undefined : owners.get(upperOrdinal(number));
         if (owner !== undefined) return void errors.push(t('Row {0}: the customer number {1} already belongs to {2}.', row, number!, owner));
         if (number !== null) owners.set(upperOrdinal(number), shown);
