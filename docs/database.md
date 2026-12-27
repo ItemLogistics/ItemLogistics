@@ -45,8 +45,8 @@ All pages and reports are the same with both. You can start with SQLite and [mov
 This is for a PostgreSQL on the same computer as ItemLogistics. For another computer, read
 [the next part](#postgresql-on-another-computer) as well.
 
-ItemLogistics was tried with PostgreSQL 15, 16 and 17. An older version is refused. Debian 12 has version 15, Ubuntu 24.04 has 16
-and Debian 13 has 17, so the package of the distribution is enough.
+ItemLogistics was tried with PostgreSQL 15 to 18. An older version is refused. Debian 12 has version 15, Ubuntu 24.04 has 16,
+Debian 13 has 17 and Ubuntu 26.04 has 18, so the package of the distribution is enough.
 
 On a new server the [installer can do steps 4 to 6](install.md#install-with-postgresql).
 

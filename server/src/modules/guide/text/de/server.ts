@@ -11,7 +11,7 @@ export const server: ChapterText<'server'> = {
 
 ${g.part(null, 'Was der Server braucht')}
 <ul>
-    <li>Debian 12, Debian 13 oder Ubuntu 24.04, 64 Bit (x86-64), mit systemd.</li>
+    <li>Debian 12, Debian 13, Ubuntu 24.04 oder Ubuntu 26.04, 64 Bit (x86-64), mit systemd.</li>
     <li>Internet nur für Schritt 1. Danach läuft alles in einem geschlossenen Netz.</li>
     <li>Das Paket <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> und die zugehörige <code>.sha256</code>-Datei, zum Beispiel auf einem USB-Stick. Beide liegen unter <code>github.com/ItemLogistics/ItemLogistics/releases</code>.</li>
 </ul>

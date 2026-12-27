@@ -15,7 +15,7 @@ first run, and how to move or remove it. The short version is in the [README](..
 - A few packages from the distribution, the same on Debian and Ubuntu. Install them during the first setup, while the
   server still has internet: `libatomic1 curl iproute2 python3`
 
-Installing, updating and going back were tested on Debian 13, Debian 12 and Ubuntu 24.04, in containers with systemd,
+Installing, updating and going back were tested on Debian 13, Debian 12, Ubuntu 26.04 and Ubuntu 24.04, in containers with systemd,
 without network after the packages. [linux-tests.md](linux-tests.md) says what was checked and what a container cannot
 show.
 
