@@ -18,8 +18,9 @@ import { checkCategoryLength, checkTagLength, findOrCreateTags, insertCategory, 
 import { NewRows, writeRows } from './new-rows.ts';
 import { ITEM_NUMBER, takeMany } from './numbers.ts';
 import { itemOr, itemPayload } from './records.ts';
+import { allFit } from './unit-places.ts';
 import { tidyPlaces } from './unit-write.ts';
-import { pieceCounts, serialKey, unitsOf } from './units.ts';
+import { goneWithout, pieceCounts, serialKey, unitsOf } from './units.ts';
 
 export interface NewItem {
     readonly name: string;
@@ -194,6 +195,10 @@ export function newQuantity(change: StockChange, item: StockItem, quantity: numb
         throw new Refused(numbered === 1
             ? change.t('Cannot set Quantity to {0}: {1} piece has a serial number. Remove the number of the piece that is gone first.', quantity, numbered)
             : change.t('Cannot set Quantity to {0}: {1} pieces have a serial number. Remove the numbers of the pieces that are gone first.', quantity, numbered));
+    // Each limit alone can hold while both together do not: then a piece with a number is on the shelf, but the counters say that nothing is
+    if (numbered > 0 && allFit(change.db, item) && !allFit(change.db, { ...item, quantity }))
+        throw new Refused(change.t('Cannot set Quantity to {0}: Pieces with a serial number: {1}, checked out, installed or lost without one: {2}. Return or correct those pieces first.',
+            quantity, numbered, goneWithout(change.db, item)));
     return quantity;
 }
 

@@ -132,7 +132,8 @@ window.handleMaintenanceOut = () => forItem('maintenance out', async item => {
         onMaintVendorInput();    // the list again
         return;
     }
-    const quantity = parseInt(maintField('maint-qty').value) || 1, notes = maintField('maint-notes').value.trim();
+    const quantity = piecesFrom(maintField('maint-qty').value), notes = maintField('maint-notes').value.trim();
+    if (quantity === null) { item.failed(noQuantity()); return; }
     await bookMaintenance(item, 'out', { quantity, vendorId, notes }, t('Sent out for maintenance.'));
 }, { lock: 'maintenance', once: true });
 
@@ -242,6 +243,8 @@ function updateEditMaintNext(): void {
 async function saveMaintenance(): Promise<void> {
     const itemId = _editItemId, status = maintEl('edit-maint-status'), button = maintField('edit-maint-save-btn');
     const typed = (name: string) => maintField(`edit-maint-${name}`).value.trim();
+    const failed = (reason: unknown) => { status.innerHTML = `<span class="text-danger">${esc(reason)}</span>`; };
+    if (isWrongDate(maintField('edit-maint-last'))) { failed(t('The day of the last maintenance is not a valid date.')); return; }
     button.disabled = true;
     status.textContent = '';
     try {
@@ -251,7 +254,7 @@ async function saveMaintenance(): Promise<void> {
         updateEditMaintNext();
         itemView.changed(itemId);
     } catch (reason) {
-        status.innerHTML = `<span class="text-danger">${esc(reason)}</span>`;
+        failed(reason);
     }
     button.disabled = false;
 }

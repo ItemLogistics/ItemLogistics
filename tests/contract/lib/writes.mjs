@@ -71,6 +71,7 @@
 //   bytes, maskColumns  as in phase A, since #65 step 9: a download recorded byte for byte
 //   times       true: the dates of the fixtures of lib/data-fixtures.mjs (UTC_TIMES) as the page writes them, unmasked,
 //               recorded as times (utcTimes in lib/fingerprint.mjs)
+//   adds        a table: the case is over once a row was added to it, as the forgot page writes its link after the answer
 // An area file may export setUp({ dataDir }): run before its first case, it returns the function run after its last
 // one, also when a case failed (writes/pages-data.mjs and the reports areas add their rows and remove them again).
 // A case of a phase L area (PHASE_L_AREAS) runs against the fake upstream (lib/upstream.mjs): its record keeps the
@@ -288,6 +289,15 @@ export function keepSent(record, c, sent, late) {
     return record;
 }
 
+// rowAdded(dataDir, table, before, timeout): waits until the table has a row that is not in the rows of before.
+async function rowAdded(dataDir, table, before, timeout = WAIT_MS) {
+    const end = Date.now() + timeout, had = new Set((before.tables[table] ?? []).map(row => row.Id));
+    while (!(readRows(dbFile(dataDir), { signIns: true }).tables[table] ?? []).some(row => !had.has(row.Id))) {
+        if (Date.now() > end) throw new Error(`no row was added to ${table} within ${timeout} ms`);
+        await sleep(50);
+    }
+}
+
 // queueDrained(dataDir, timeout): waits until Node's sender (#65 step 6) has fanned out every queued message (its mark
 // notify.expanded-to has reached the newest Notifications row) and no delivery is due or being sent, so that whatever
 // a case made the server send has reached the receiver and its status is written (the sender writes the status of a
@@ -378,6 +388,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
             receiver.mark();
             await receiver.settle({ webhook, push, quiet: webhook || push ? 500 : 1500 });
         }
+        if (c.adds) await rowAdded(dataDir, c.adds, before);
         // Every case: what it queued is sent (and the status of a delivery written) before its module, ntfy or endpoint
         // is put back, and before the next case can switch one on
         await queueDrained(dataDir);

@@ -48,7 +48,7 @@ export default [
     login('login-other-account', BRAKE.user.other, PASSWORD),
 
     // 5 reset requests for the user with the address, then a 6th in each language
-    ...tries('forgot-try', name => forgot(name), 5),
+    ...tries('forgot-try', name => ({ ...forgot(name), adds: 'PasswordResetTokens' }), 5),
     forgot('forgot-try-6'),
     forgot('forgot-try-6-de', 'de'),
 ];

@@ -88,7 +88,7 @@ onBoth('10,000 letters are refused with a reason, and nothing is written', (_at,
     ];
     const before = count();
     for (const [what, body] of cases) assert.throws(() => inOne(body), { message: tooLong(what) });
-    const { imported, errors } = inOne((d) => importClients(change(d), [['Name', 'Number'], ['Ada', LONG]], null)) as ReturnType<typeof importClients>;
+    const { imported, errors } = inOne((d) => importClients(change(d), [{ line: 1, cells: ['Name', 'Number'] }, { line: 2, cells: ['Ada', LONG] }], null)) as ReturnType<typeof importClients>;
     assert.deepEqual([imported, errors], [0, [`Row 2: ${tooLong('A customer number')}`]]);
     assert.equal(count(), before);
 });

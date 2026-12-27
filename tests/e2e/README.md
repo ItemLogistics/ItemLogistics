@@ -160,6 +160,8 @@ the reload after the window is closed. A search without an answer is told, and c
 `t-scan-window` checks "Scan several" in the scan window with a barcode scanner and a replaced barcode detector (#68): scans
 typed into "Where to" while a customer number is still being looked up, scans whose first keys come slowly, names typed by
 hand just before a scan, a sticker the detector reports in turns with the label, a carton's code, and the colours of the message.
+`t-typed` checks what is typed and cannot be meant (#392): an empty, unreadable, zero or decimal quantity books nothing at any place that books by
+a script, half a date keeps the one on file in the four windows that save one, and each number field has a name for a screen reader.
 `t-terminal` goes through the Terminal itself (#336): matches while typing, a code with Enter, the card of each kind, handing out, bringing
 back, using and adding stock, also when the server refuses, a kit with missing parts, the count when it comes back, the camera, "Next item",
 and light and dark. What is booked is read from the database.

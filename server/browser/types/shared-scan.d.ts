@@ -53,6 +53,8 @@ interface ScanRow {
     recordId?: number | null;
     /** All pieces move, not only those that come back. */
     moveAll?: boolean;
+    /** What was typed as the quantity and is none: the list is not sent before it is put right */
+    typed?: string | null;
     /** What the server said about it */
     error?: string | null;
     /** How many were taken off as they are in the list by their serial numbers */
@@ -172,7 +174,6 @@ interface ScanListCore {
     choices(meaning: ScanMeaning, look: Pick<ScanLook, 'btn' | 'chosen'>): HTMLElement;
     flash(node: HTMLElement): void;
     newId(): string;
-    quantity(value: string | number): number;
     setQuantity(row: ScanRow, value: string | number): void;
     settle(rowsBox: Element, drawn: ScanRow[], locked: boolean): void;
     groupsOf(item: ItemFigures): ScanGroup[];

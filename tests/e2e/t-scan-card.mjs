@@ -169,8 +169,9 @@ await lost.click(); ok(await done() === 'Item marked as lost.' && row('MON-27').
 await look('CT-200'); const before = row('CT-200').Quantity; await p.fill('#consume-qty', '3'); await p.fill('#consume-notes', 'rack'); await p.fill('#consume-job', 'J-5');
 body = sent('/consume'); await p.click('#btn-consume'); ok(JSON.stringify(await body) === JSON.stringify({ itemId: row('CT-200').Id, quantity: 3, notes: 'rack', jobNumber: 'J-5', clientId: null }), 'what is sent for a use', JSON.stringify(await body));
 ok(await done() === 'Consumed 3 units.' && row('CT-200').Quantity === before - 3 && await text('#item-stats dd >> nth=0') === String(before - 3), 'three are used', await done());
-await p.fill('#consume-qty', ''); body = sent('/restock'); await p.click('#btn-restock');
-ok(JSON.stringify(await body) === JSON.stringify({ itemId: row('CT-200').Id, quantity: 1, notes: 'rack' }), 'an empty number means one', JSON.stringify(await body));
+await p.fill('#consume-qty', ''); await p.click('#btn-restock'); ok(await done() === 'Enter the quantity as a whole number.' && row('CT-200').Quantity === before - 3 && await value('consume-notes') === 'rack', 'without a number nothing is refilled', await done());
+await p.fill('#consume-qty', '1'); body = sent('/restock'); await p.click('#btn-restock');
+ok(JSON.stringify(await body) === JSON.stringify({ itemId: row('CT-200').Id, quantity: 1, notes: 'rack' }), 'what is sent for a refill', JSON.stringify(await body));
 ok(await done() === 'Restocked 1 unit.' && row('CT-200').Quantity === before - 2 && await value('consume-job') === '' && await p.locator('#btn-restock').isEnabled(), 'one is refilled', await done());
 await p.fill('#consume-qty', '99999'); await p.click('#btn-consume'); ok(/99999/.test(await done()) && (await cls(ALERT)).includes('alert-danger') && row('CT-200').Quantity === before - 2 && await p.locator('#btn-consume').isEnabled(), 'more than there are cannot be used', await done());
 await p.route('**/api/inventory/restock', answer); await p.click('#btn-restock'); ok(await done() === 'No more room.' && await p.locator('#btn-restock').isEnabled(), 'a refused refill is told', await done()); await p.unroute('**/api/inventory/restock');

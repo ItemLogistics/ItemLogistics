@@ -261,6 +261,7 @@ test('every write names the visitor of the request; these are all that do not', 
         'audit/events.ts': ['who', 'who', 'SERVER'], 'signin/failures.ts': ['who', 'SERVER'],
         // Handed on from the caller, which is looked at too
         'modules/audit/check-now.ts': ['who'], 'modules/lookup/barcode.ts': ['who', 'who'], 'modules/settings/index.ts': ['who'], 'notify/mail-write.ts': ['who'], 'stock/change.ts': ['who'],
+        'signin/pages/forgot.ts': ['who', 'who'],
         'modules/public-api/v1-stock.ts': ['whoKey(key)'],
         // The account the request is about, once it is proven
         'signin/logout.ts': ['whoIs(c, userId, username)'],
@@ -268,8 +269,8 @@ test('every write names the visitor of the request; these are all that do not', 
         'signin/pages/login.ts': ['whoIs(c, user.Id, user.Username)', 'nobody(c)'],
         'signin/pages/setup.ts': ['(d) => (made ? firstOf(c, d, account.username) : whoOf(c))'],
     });
-    assert.deepEqual([visitor['modules/webhooks/endpoints.ts'], visitor['signin/pages/forgot.ts'], visitor['signin/pages/reset.ts'],
-        visitor['modules/stock/scan-routes.ts'], visitor['modules/lookup/routes.ts']], [1, 2, 1, 1, 5]);
+    assert.deepEqual([visitor['modules/webhooks/endpoints.ts'], visitor['signin/pages/reset.ts'],
+        visitor['modules/stock/scan-routes.ts'], visitor['modules/lookup/routes.ts']], [1, 1, 1, 5]);
     // The reading itself: a write in another shape is found
     assert.deepEqual(whos("await dbAccess(ctx!.file).write({ id: null, username: null, origin: 'server' }, body); deps.db!.write<void>(\n  SERVER, body); db.write(whoOf(c), body)"),
         { visitor: 1, others: ["{ id: null, username: null, origin: 'server' }", 'SERVER'] });

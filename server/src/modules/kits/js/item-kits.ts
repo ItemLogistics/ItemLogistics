@@ -1,7 +1,7 @@
 // Kits in the item window (server/browser/inventory-detail.ts) and the edit window (inventory-edit.ts beside it): checking a
 // kit out, marking it lost, the count at its check-in and changing what is in it. The page loads it only while the module is on.
 // What is in a kit and its check-in are in the window itself, as a kit that is out can come back while the module is off.
-itemParts.push({ module: 'kits', view: setupViewKit, edit: editKit, lostButton: kitLostButton, checkOutPanel: kitCheckOutPanel,
+itemParts.push({ module: 'kits', view: setupViewKit, edit: editKit, beforeSave: saveKitMembers, lostButton: kitLostButton, checkOutPanel: kitCheckOutPanel,
     countDialog: countKit });
 
 const kitField = (name: string) => document.getElementById(`kit-${name}`) as HTMLInputElement;
@@ -78,7 +78,7 @@ function runKitAction(path: string, body: () => KitOut | null, successMsg: strin
     }, { fields: { 'kit-co-by': '', 'kit-co-client-id': '', 'kit-co-job': '', 'kit-co-qty': '1' }, after });
 }
 
-/** What the form says; without a borrower it asks for one, and there is nothing to send. */
+/** What the form says; without a borrower it asks for one, or for the number of kits, and there is nothing to send. */
 function kitFromForm(): KitOut | null {
     const borrower = kitField('co-by'), checkedOutBy = borrower.value.trim();
     if (!checkedOutBy) {
@@ -86,9 +86,10 @@ function kitFromForm(): KitOut | null {
         borrower.focus();
         return null;
     }
+    const quantity = piecesFrom(kitField('co-qty').value);
+    if (quantity === null) { showAlert('modal-alert', noQuantity(), 'danger'); return null; }
     kitField('shortage').classList.add('d-none');    // of the try before
-    const number = (name: string) => parseInt(kitField(name).value) || null;
-    return { quantity: number('co-qty') ?? 1, checkedOutBy, clientId: number('co-client-id'), jobNumber: jobNumberFrom('kit-co-job') };
+    return { quantity, checkedOutBy, clientId: parseInt(kitField('co-client-id').value) || null, jobNumber: jobNumberFrom('kit-co-job') };
 }
 window.handleKitCheckout = () => keptClient.lapsed(kitField('co-by')) ? sayReleased() : runKitAction('checkout', kitFromForm, t('Kit checked out.'));
 
@@ -113,10 +114,14 @@ function countKit(kitCheckoutId: number, mode: KitCountMode, lines: KitCountLine
     win.addEventListener('hidden.bs.modal', () => win.remove());
     holdScans(win, 'kit-recon-alert');
     const checkIn = (usage: KitUsage[] | null) => { dialog.hide(); doKitCheckin(kitCheckoutId, usage); };
-    kitField('recon-confirm').addEventListener('click', () => checkIn(lines.map(({ consumableItemId, allocatedQuantity: out }, i) => {
-        const counted = inKit(parseInt(fields[i]!.value) || 0, out);    // typed, it can be more than went out
-        return { consumableItemId, usedQuantity: isBack ? out - counted : counted };
-    })));
+    kitField('recon-confirm').addEventListener('click', () => {
+        const counts = Array.from(fields, field => piecesFrom(field.value, 0));
+        if (counts.includes(null)) { showAlert('kit-recon-alert', noQuantity(), 'danger'); return; }
+        checkIn(lines.map(({ consumableItemId, allocatedQuantity: out }, i) => {
+            const counted = inKit(counts[i]!, out);    // typed, it can be more than went out
+            return { consumableItemId, usedQuantity: isBack ? out - counted : counted };
+        }));
+    });
     kitField('recon-skip')?.addEventListener('click', () => checkIn(null));
     dialog.show();
 }
@@ -127,7 +132,7 @@ function kitCountHtml(title: string, lines: KitCountLine[]): string {
     const step = (by: 1 | -1, sign: string) => `<button type="button" class="btn btn-outline-secondary" onclick="kitReconStep(this, ${by})">${sign}</button>`;
     const rows = lines.map(({ name, allocatedQuantity: out }) => `<div class="d-flex align-items-center justify-content-between border-bottom py-2">
         <div class="me-2"><div class="fw-semibold">${esc(name)}</div><div class="text-muted small">${t('{0} went out', out)}</div></div>
-        <div class="input-group input-group-sm" style="width:150px">${step(-1, '&minus;')}<input type="number" class="form-control text-center kit-recon-input" min="0" max="${out}" value="0">${step(1, '+')}</div>
+        <div class="input-group input-group-sm" style="width:150px">${step(-1, '&minus;')}<input type="number" class="form-control text-center kit-recon-input" aria-label="${esc(name)}" min="0" max="${out}" value="0">${step(1, '+')}</div>
     </div>`);
     const skip = window.modules?.reports === false ? '' : `<button type="button" class="btn btn-outline-secondary" id="kit-recon-skip">${t('Skip for now')}</button>`;
     return `<div class="modal fade" id="kit-recon-modal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
@@ -150,19 +155,37 @@ const kitHits = () => document.getElementById('edit-kit-dd')!;
 // The window fills the box "Allow checking out / using a partial kit" itself, as saving sends it in any case.
 function editKit({ itemType, components }: EditedItem): void {
     const isKit = itemType === 'Kit';
+    _kitChanges.clear();
     document.getElementById('edit-kit-block')!.classList.toggle('d-none', !isKit);
     if (!isKit) return;
     endKitSearch();
-    showKitMembers(components ?? []);
+    drawKitMembers(components ?? []);
 }
 
-/** A line for each item of the kit, with how many of it one kit has and a button that takes it out. */
+// The fields of the items in the kit. Each has the stored quantity in its attribute, and what is typed as its value
+const kitFields = () => [...document.getElementById('edit-kit-members')!.querySelectorAll('input')];
+const storedOf = (field: HTMLInputElement) => Number(field.getAttribute('value'));
+const isKitTyped = (field: HTMLInputElement) => piecesFrom(field.value) !== storedOf(field);
+
+/** A line for each item of the kit, with how many of it one kit has and a button that takes it out. What is typed and not stored stays. */
 function showKitMembers(members: KitLine[]): void {
+    const before = kitFields(), typed = new Map(before.filter(isKitTyped).map(field => [Number(field.dataset.id), field.value]));
+    const isSame = before.length > 0 && before.map(field => field.dataset.id).join() === members.map(line => line.componentItemId).join();
+    if (!isSame) drawKitMembers(members);    // else the fields stay, and the cursor in them
+    kitFields().forEach((field, i) => {
+        const { componentItemId, perKitQuantity } = members[i]!;
+        field.setAttribute('value', String(perKitQuantity));
+        const shown = typed.get(componentItemId) ?? String(perKitQuantity);
+        if (field.value !== shown) field.value = shown;
+    });
+}
+
+function drawKitMembers(members: KitLine[]): void {
     const lines = members.map(({ componentItemId: id, name, itemType, perKitQuantity }) => {
         const [look, word] = itemType === 'Reusable' || itemType === 1 ? ['info', t('Reusable')] : ['secondary', t('Consumable')];
         return `<div class="d-flex align-items-center gap-2 border rounded p-2 mb-1">
             <span class="flex-grow-1">${esc(name)} <span class="badge bg-${look}">${word}</span></span>
-            <input type="number" min="1" value="${perKitQuantity}" class="form-control form-control-sm" style="width:72px" onchange="changeKitMemberQty(${id}, this.value)">
+            <input type="number" min="1" value="${perKitQuantity}" data-id="${id}" class="form-control form-control-sm" style="width:72px" aria-label="${esc(name)}" onchange="changeKitMemberQty(${id}, this.value)">
             <span class="text-muted small">${t('per kit')}</span>
             <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeKitMember(${id})" title="${esc(t('Remove'))}"><i class="bi bi-x"></i></button>
         </div>`;
@@ -170,14 +193,52 @@ function showKitMembers(members: KitLine[]): void {
     document.getElementById('edit-kit-members')!.innerHTML = lines.join('') || `<div class="text-muted">${t('No items yet. Search above to add some.')}</div>`;
 }
 
-// Changes the kit in the edit window and shows its members again, also when refused: another window may have changed them.
-async function changeKit(path: string, member: { componentItemId: number; quantity?: number }, failed: string): Promise<void> {
-    const kitId = _editItemId;
-    try { await kitApiPost(path, { kitId, ...member }); }
-    catch (msg) { showEditAlert(msg as string || failed, 'danger'); }
+// The changes of the kit in the window that are on their way, each with why it was refused, or null
+const _kitChanges = new Set<Promise<string | null>>();
+
+function changeKit(path: string, member: KitChange, failed: string): Promise<void> {
+    const change = sendKitChange(path, member, failed);
+    _kitChanges.add(change);
+    return change.then(() => { _kitChanges.delete(change); });
+}
+
+// Changes the kit in the edit window and shows its items again, also when refused: another window may have changed them. A quantity that is
+// refused stays in its field, and nothing is said of it once another one is typed there.
+async function sendKitChange(path: string, member: KitChange, failed: string): Promise<string | null> {
+    const kitId = _editItemId, opening = _editOpening, kitName = editField('name').value.trim();
+    const fieldOf = () => (opening === _editOpening && member.quantity !== undefined && kitFields().find(({ dataset }) => Number(dataset.id) === member.componentItemId)) || null;
+    let refused: string | null = null;
+    try {
+        await kitApiPost(path, { kitId, ...member });
+        fieldOf()?.setAttribute('value', String(member.quantity));    // stored now: the number from before, typed again meanwhile, is a change
+    } catch (msg) {
+        const field = fieldOf();
+        if (!field || piecesFrom(field.value) === member.quantity) editRefused(opening, kitName, refused = msg as string || failed);
+    }
     // Without an answer the current list stays
     const kit = await kitApiGet<KitComponents>(`${kitId}/components`).catch(() => null);
-    if (kit && kitId === _editItemId) showKitMembers(kit.components);
+    if (kit && opening === _editOpening) showKitMembers(kit.components);
+    return refused;
+}
+
+const sendKitQuantity = (componentItemId: number, quantity: number) => changeKit('quantity', { componentItemId, quantity }, t('Could not update quantity.'));
+
+// Save, also pressed straight from the field of an item: it waits for what is on its way and sends what is typed and not stored, as after a lost
+// connection. A quantity that is none, or that the server refuses, stops it. Once the window has another item it ends, and saveEditItem says so.
+async function saveKitMembers(): Promise<void> {
+    if (document.getElementById('edit-kit-block')!.classList.contains('d-none')) return;
+    const opening = _editOpening;
+    for (let isSent = false; ; isSent = true) {
+        while (_kitChanges.size) {
+            const refused = (await Promise.all(_kitChanges)).find(Boolean);
+            if (opening !== _editOpening) return;
+            if (refused) throw refused;
+        }
+        const typed = kitFields().filter(isKitTyped).map(field => ({ id: Number(field.dataset.id), quantity: piecesFrom(field.value) }));
+        if (typed.some(({ quantity }) => quantity === null)) throw noQuantity();
+        if (isSent || !typed.length) return;
+        for (const { id, quantity } of typed) void sendKitQuantity(id, quantity!);
+    }
 }
 
 let _kitWait: number | undefined;    // the search that starts when nobody types any more
@@ -225,5 +286,8 @@ window.addKitMember = componentItemId => {
 
 window.removeKitMember = componentItemId => changeKit('unlink', { componentItemId }, t('Could not remove item.'));
 
-window.changeKitMemberQty = (componentItemId, value) =>
-    changeKit('quantity', { componentItemId, quantity: Math.max(1, parseInt(value) || 1) }, t('Could not update quantity.'));
+window.changeKitMemberQty = (componentItemId, value) => {
+    const quantity = piecesFrom(value);
+    if (quantity === null) { showEditAlert(noQuantity(), 'danger'); return Promise.resolve(); }
+    return sendKitQuantity(componentItemId, quantity);
+};

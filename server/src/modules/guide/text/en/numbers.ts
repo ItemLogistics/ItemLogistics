@@ -83,7 +83,7 @@ ${g.part(null, 'Reading the forecast')}
     <li>${g.w('Days Left')}: how long the stock lasts at that rate.</li>
     <li>${g.w('Projected Run-out')}: the day on which it will be used up.</li>
 </ul>
-<p>The report lists only consumables that were used in the period it looks at.</p>
+<p>The report lists only consumables that were used in the period it looks at. What came back unused with a kit does not count as used.</p>
 
 ${g.part(null, 'Changing the period')}
 <p>The average is taken from the last 30 days. An Admin changes this on the module with ${g.w('Configure')}, in the field ${g.w('Usage window (days)')}. A short period follows changes quickly. A long one evens out single large withdrawals.</p>

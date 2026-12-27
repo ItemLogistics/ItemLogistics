@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { webText } from './script-page.mjs';
+import { noQuantity, piecesFrom, webText } from './script-page.mjs';
 
 // A device's storage, as the browser has it
 function storage(full = false) {
@@ -28,7 +28,7 @@ function load(localStorage = storage()) {
 
 // Only the parts without a page
 function loadCore(page) {
-    Object.assign(page, { console, navigator: { languages: ['en'] }, document: { documentElement: { lang: 'en' } } });
+    Object.assign(page, { console, piecesFrom, noQuantity, navigator: { languages: ['en'] }, document: { documentElement: { lang: 'en' } } });
     page.window = page;
     vm.createContext(page);
     for (const name of ['i18n.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
@@ -242,7 +242,7 @@ test('the request sends a move as one piece, and the Terminal says what waits wh
 });
 
 test('a quantity typed into a row and not confirmed counts before the rows are drawn again, without a scan typed into it', () => {
-    const page = {}, { settle } = loadCore(page);
+    const page = {}, { settle, setQuantity, meaning } = loadCore(page);
     const rows = [row(screws), row(drill())], box = { contains: field => field.inBox };
     const field = (value, i, more = {}) => ({ value, inBox: true, attributes: { ...more }, blurred: false,
         matches: selector => selector === '[data-qty]', closest: () => ({ dataset: { i: String(i) } }),
@@ -255,9 +255,14 @@ test('a quantity typed into a row and not confirmed counts before the rows are d
     typing(field('12', 0, { 'data-scan-before': '5' }));
     assert.equal(rows[0].quantity, 5, 'the half code of a scan is not part of it');
     typing(field('', 0));
-    assert.equal(rows[0].quantity, 1, 'emptied: at least 1');
+    assert.deepEqual([rows[0].quantity, rows[0].typed], [5, ''], 'emptied: no other number in its place');
+    const says = target => { const m = meaning(rows[0], target); return [m.problem, !!m.question]; };
+    assert.deepEqual(says({ person: 'Anna' }), ['Enter the quantity as a whole number.', false], 'and the row says so');
+    assert.equal(says({ place: { id: 1, name: 'Shelf 1' } })[0], undefined, 'not where all of them move: no quantity is asked for');
+    for (const typed of ['0', '2.5', '-3', '1e2']) { setQuantity(rows[0], typed); assert.deepEqual([rows[0].quantity, rows[0].typed], [5, typed]); }
+    setQuantity(rows[0], ' 4 '); assert.deepEqual([rows[0].quantity, rows[0].typed, says({ person: 'Anna' })[0]], [4, null, null], 'until there is one');
     typing(field('9', 0), true);
-    assert.equal(rows[0].quantity, 1, 'not while the list is locked');
+    assert.equal(rows[0].quantity, 4, 'not while the list is locked');
     const elsewhere = field('7', 1);
     elsewhere.inBox = false;
     typing(elsewhere);
@@ -313,7 +318,7 @@ function cardPage() {
         get value() { return this.typed ?? this.attributes.value; }, set value(text) { this.typed = text; },
         setAttribute(name, value) { this.attributes[name] = value; }, appendChild(child) { this.children.push(child); },
         addEventListener(name, handler) { this.handlers[name] = handler; } });
-    const page = { console, navigator: { languages: ['en'] },
+    const page = { console, piecesFrom, noQuantity, navigator: { languages: ['en'] },
         document: { documentElement: { lang: 'en' }, createElement: element, createTextNode: text => ({ text, children: [], attributes: {} }) } };
     page.window = page;
     vm.createContext(page);
@@ -339,6 +344,8 @@ test('the button of the card: a second tap after a lost answer is the same reque
     await tap();
     type('99');
     assert.equal(field.value, '3', 'at most what the person has');
+    for (const typed of ['', '0', '1.5']) { type(typed); button.handlers.click(); assert.deepEqual([said.pop(), field.value, button.disabled], ['failed: Enter the quantity as a whole number.', typed, false]); }
+    type('99');
     answer = () => Promise.resolve({});
     await tap();
     assert.deepEqual(sent.map(({ url, locationId, check, rows }) => [url, locationId, check, rows.length, rows[0].quantity, rows[0].recordId]),

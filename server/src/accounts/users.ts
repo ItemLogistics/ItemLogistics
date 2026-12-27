@@ -17,7 +17,7 @@ import { deleteSetting } from '../lib/settings.ts';
 import { INDEXED_MAX } from '../lib/text-length.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { mailOffKey } from '../notify/mail-options.ts';
-import { newStamp } from '../signin/reset-tokens.ts';
+import { endLinks, newStamp } from '../signin/reset-tokens.ts';
 import { ROLES, trimNet } from '../signin/rules.ts';
 import { Refused } from '../stock/change.ts';
 
@@ -187,10 +187,11 @@ export function deleteUser(db: Db, id: number, by: By): void {
     log(db, user, 'Deleted', `User '${user.username}' deleted`, by.now);
 }
 
-/** Writes a new password and its line of the log; the new stamp, which ends the account's sign-ins. */
+/** Writes a new password, ends the open reset links of the account and writes the line of the log; the new stamp, which ends the account's sign-ins. */
 export function setPassword(db: Db, user: Pick<Account, 'id' | 'username'>, hash: string, now: Date, details = `Password reset for user '${user.username}'`): string {
     const stamp = newStamp();
     run(db, 'UPDATE Users SET PasswordHash = ?, SecurityStamp = ? WHERE Id = ?', hash, stamp, int(user.id));
+    endLinks(db, user.id, now.getTime());
     log(db, user, 'PasswordReset', details, now, false);
     return stamp;
 }

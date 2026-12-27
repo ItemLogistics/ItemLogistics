@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { later, plain } from './scan-page.mjs';
-import { webText } from './script-page.mjs';
+import { noQuantity, piecesFrom, webText } from './script-page.mjs';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 // An element with as much of a page as these cards use. Markup is a text; what is in it is found by its attributes, always the same element
@@ -35,7 +35,7 @@ function element(tag = 'div') {
 const tree = node => [node, ...[...[...(node.inMarkup?.values() ?? [])].flatMap(el => el.siblings ?? []), ...(node.children ?? [])].filter(child => !child.isGone).flatMap(tree)];
 const text = node => tree(node).map(el => el.textContent ?? el.text ?? el.innerHTML ?? String(el)).join(' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 function pageWith(texts = {}, lang = 'en') {
-    const page = { console, Date, Intl, crypto, Uint8Array, I18N: texts, navigator: { languages: [lang] }, matchMedia: () => ({ matches: true }), fmtUtc: at => at.slice(0, 10),
+    const page = { console, piecesFrom, noQuantity, Date, Intl, crypto, Uint8Array, I18N: texts, navigator: { languages: [lang] }, matchMedia: () => ({ matches: true }), fmtUtc: at => at.slice(0, 10),
         document: { documentElement: { lang }, createElement: element, createTextNode: words => ({ text: words }) },
         escHtml: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
     page.window = page;
@@ -142,10 +142,10 @@ test('"Scan several" does not hand out a piece in a machine, with the words of t
 
 // ── Take Out ──
 function takes(record, notes) {
-    const at = element(), sent = [], answers = [];
-    const press = () => page.takeOut(record, { at, notes, look: { go: 'g', btn: 'b' }, book: (url, body) => { sent.push([url, plain(body)]); return new Promise(done => answers.push(done)); } });
+    const at = element(), sent = [], answers = [], said = [];
+    const press = () => page.takeOut(record, { at, notes, look: { go: 'g', btn: 'b' }, failed: message => said.push(message), book: (url, body) => { sent.push([url, plain(body)]); return new Promise(done => answers.push(done)); } });
     press();
-    return { at, sent, answers, press, field: () => at.querySelector('[data-take-qty]'), go: () => at.querySelector('[data-take]') };
+    return { at, sent, answers, said, press, field: () => at.querySelector('[data-take-qty]'), go: () => at.querySelector('[data-take]') };
 }
 test('one piece comes out at once, with its note', () => {
     assert.deepEqual(takes(rec(5), 'worn').sent, [['/api/inventory/checkin', { recordId: 5, notes: 'worn' }]]);
@@ -167,6 +167,14 @@ test('of several it asks how many, and takes them from this record only; a secon
     assert.deepEqual([t.sent[2][1].rows[0].quantity, t.field().value, t.sent[2][1].requestId === first.requestId], [4, '4', false]);
     t.answers[2](); await later(); t.at.querySelector('[data-take-no]').click();
     assert.equal(t.field(), null);
+});
+test('a quantity that is none takes nothing out: it says so, and the field stays as it is', () => {
+    const t = takes(rec(5, { quantity: 4 }));
+    for (const typed of ['', '0', '2.5', '-1']) {
+        t.field().value = typed; t.field().fire('change'); t.go().click();
+        assert.deepEqual([t.sent.length, t.said.splice(0), t.field().value, t.go().disabled], [0, ['Enter the quantity as a whole number.'], typed, false], typed);
+    }
+    t.field().value = '3'; t.go().click(); assert.equal(t.sent[0][1].rows[0].quantity, 3);
 });
 
 // ── A part, then the label of a shelf ──

@@ -181,10 +181,13 @@ function handleCheckOut() {
         document.getElementById('co-client-err')!.classList.toggle('d-none', checkedOutBy !== '');
         if (!checkedOutBy) { field('by')!.focus(); return; }
 
+        const quantity = piecesFrom(field('qty')!.value);
+        if (quantity === null) { item.failed(noQuantity()); return; }
+
         // The piece with a serial number that was chosen (#10, item-units.js)
         const unitId = Number(field('unit')?.value) || undefined;
         const res = await bookItem('checkout', {
-            itemId: item.id, checkedOutBy, clientId: Number(field('client-id')!.value) || null, quantity: parseInt(field('qty')!.value) || 1, notes: field('notes')!.value.trim(),
+            itemId: item.id, checkedOutBy, clientId: Number(field('client-id')!.value) || null, quantity, notes: field('notes')!.value.trim(),
             jobNumber: jobNumberFrom('co-job'), unitId, recordId: unitId && saidThere(document.getElementById('co-form')!)
         });
         if (res.success && unitId) window.itemUnits?.booked(unitId);
@@ -225,6 +228,7 @@ function takePart(record: CheckoutRecord) {
     return takeOut(record, {
         at: document.querySelector(`#active-checkouts-list [data-record="${record.id}"]`)!, look: { go: 'btn il-btn il-btn-go', btn: 'btn il-btn' },
         notes: ((document.getElementById('ci-notes-' + record.id) as HTMLInputElement | null)?.value || '').trim(),
+        failed: message => showAlert('modal-alert', message, 'danger'),
         book: (url, body) => forItem(`checkin ${record.id}`, async item => {
             try { await sendBooking(url, body); } catch (msg) { item.failed(msg as string || t('Action failed.')); return; }
             noteBooked('ci-notes-' + record.id);
@@ -309,7 +313,8 @@ function askWhich(recordId: number, quantity: number, { error, pieces = [], must
 // used for a client the message names it.
 function adjustStock(action: string, values: object, failed: string, way: 'up' | 'down', client: ClientChosen | null = null) {
     return forItem(action, async item => {
-        const quantity = parseInt((document.getElementById('adjust-qty') as HTMLInputElement).value) || 1;
+        const quantity = piecesFrom((document.getElementById('adjust-qty') as HTMLInputElement).value);
+        if (quantity === null) { item.failed(noQuantity()); return; }
         const res = await bookItem(action, { itemId: item.id, quantity, notes: (document.getElementById('adjust-notes') as HTMLInputElement).value.trim(), ...values });
         if (!res.success) { item.failed(res.error || failed); return; }
         await item.done(client && consumedText(quantity, client));

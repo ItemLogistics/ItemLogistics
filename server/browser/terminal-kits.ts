@@ -28,13 +28,13 @@ function kitForm(kit: ItemStatus): string {
     const step = (by: number, sign: string) => `<button class="btn btn-outline-secondary term-step-btn" type="button" onclick="termStep('term-kit-co-qty',${by})">${sign}</button>`;
     return `
         <div class="mb-2">${members || `<span class="text-muted">${t('This kit has no items.')}</span>`}</div>
-        <div id="term-kit-client"><label class="form-label fs-6 fw-semibold mb-1">${t('Borrower')}</label>
+        <div id="term-kit-client"><label class="form-label fs-6 fw-semibold mb-1" for="term-kit-by">${t('Borrower')}</label>
             <div class="position-relative mb-2">
                 <input type="text" id="term-kit-by" class="form-control term-input" placeholder="${esc(t('Search name…'))}" autocomplete="off">
                 <input type="hidden" id="term-kit-client-id"><div id="term-kit-dd" class="client-list d-none"></div>
             </div></div>
         ${window.modules && window.modules.jobs ? `<input type="text" id="term-kit-job" class="form-control term-input mb-2" maxlength="50" placeholder="${esc(t('Job number (optional)'))}" aria-label="${job}" autocomplete="off">` : ''}
-        <label class="form-label fs-6 fw-semibold mb-1">${t('Number of kits')}</label>
+        <label class="form-label fs-6 fw-semibold mb-1" for="term-kit-co-qty">${t('Number of kits')}</label>
         <div class="d-flex align-items-center gap-2 mb-2"><div class="input-group" style="max-width:280px">
             ${step(-1, '−')}<input type="number" id="term-kit-co-qty" class="form-control term-step-input" value="1" min="1">${step(1, '+')}
         </div></div>
@@ -106,12 +106,13 @@ async function handOutKit(order: { kitId: number; quantity: number; checkedOutBy
 
 window.termKitCheckout = () => {
     if (!currentItem) return;
-    const to = borrower('term-kit-by', 'term-kit-client-id'), quantity = quantityIn('term-kit-co-qty');
+    const to = borrower('term-kit-by', 'term-kit-client-id'), quantity = piecesFrom(inputOf('term-kit-co-qty').value);
     if (!to.name) {
         kitAlert(currentItem, t('Enter a borrower name first.'), 'warning');
         $('term-kit-by').focus();
         return;
     }
+    if (quantity === null) { kitAlert(currentItem, noQuantity()); return; }
     handOutKit({ kitId: currentItem.id, quantity, checkedOutBy: to.name, clientId: to.id, jobNumber: jobNumberFrom('term-kit-job') });
 };
 
@@ -143,7 +144,7 @@ function countRow(line: KitCountLine): string {
         <div class="border-bottom py-3" data-id="${line.consumableItemId}" data-alloc="${line.allocatedQuantity}">
             <div class="d-flex justify-content-between align-items-baseline mb-2"><span class="fw-semibold fs-5">${esc(line.name)}</span>
                 <span class="text-muted">${t('{0} went out', line.allocatedQuantity)}</span></div>
-            <div class="input-group">${step(-1, '−')}<input type="number" class="form-control term-step-input term-recon-input" value="0" min="0" max="${line.allocatedQuantity}">${step(1, '+')}</div>
+            <div class="input-group">${step(-1, '−')}<input type="number" class="form-control term-step-input term-recon-input" aria-label="${esc(line.name)}" value="0" min="0" max="${line.allocatedQuantity}">${step(1, '+')}</div>
         </div>`;
 }
 
@@ -155,19 +156,24 @@ function askForCount(kit: ItemStatus, kitCheckoutId: number, { mode, lines }: Ki
     document.body.insertAdjacentHTML('beforeend', `<div class="modal fade" id="term-recon-modal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
         <div class="modal-header"><h5 class="modal-title fs-4">${cameBack ? t('How many came back unused?') : t('How many did you use?')}</h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${esc(t('Close'))}"></button></div>
-        <div class="modal-body">${lines.map(countRow).join('')}</div>
+        <div class="modal-body"><div id="term-recon-alert" class="alert alert-danger fs-5 d-none" role="alert"></div>${lines.map(countRow).join('')}</div>
         <div class="modal-footer">${canSkip ? `<button type="button" class="btn btn-outline-secondary term-btn" id="term-recon-skip">${t('Skip for now')}</button>` : ''}
             <button type="button" class="btn btn-primary term-btn" id="term-recon-confirm">${esc(t('Confirm & check in'))}</button></div>
     </div></div></div>`);
     const asked = $('term-recon-modal'), popup = bootstrap.Modal.getOrCreateInstance(asked);
     const book = (usage: KitUsage[] | null) => { popup.hide(); doKitCheckin(kit, kitCheckoutId, usage); };
     const counted = () => [...asked.querySelectorAll<HTMLElement>('[data-id]')].map((row) => {
-        const wentOut = Number(row.dataset.alloc), typed = parseInt(row.querySelector('input')!.value, 10) || 0;
-        const number = Math.min(Math.max(typed, 0), wentOut);
+        const wentOut = Number(row.dataset.alloc), typed = piecesFrom(row.querySelector('input')!.value, 0);
+        const number = Math.min(typed ?? NaN, wentOut);    // typed, it can be more than went out
         return { consumableItemId: Number(row.dataset.id), usedQuantity: cameBack ? wentOut - number : number };
     });
     asked.addEventListener('hidden.bs.modal', () => asked.remove());
-    $('term-recon-confirm').onclick = () => book(counted());
+    $('term-recon-confirm').onclick = () => {
+        const usage = counted();
+        if (!usage.some(({ usedQuantity }) => Number.isNaN(usedQuantity))) { book(usage); return; }
+        fillAlert($('term-recon-alert'), noQuantity());
+        showIf('term-recon-alert', true);
+    };
     if (canSkip) $('term-recon-skip').onclick = () => book(null);
     popup.show();
 }

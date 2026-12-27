@@ -157,8 +157,16 @@ test('the message names the columns that were not used, five of them, as text; t
     assert.deepEqual(markup, { imported, problem: '1 column was not used: <b>Colour</b>.' });
     assert.match(await page(`/Clients?${String(new URLSearchParams(markup))}`), /<div class="alert alert-warning">1 column was not used: &lt;b&gt;Colour&lt;\/b&gt;\.</);
     assert.equal((await run(`Name,a,b,c,d,${'x'.repeat(50)},"f\ng",h\nBo,1\n,2\n`))['problem'],
-        `7 columns were not used: a, b, c, d, ${'x'.repeat(40)}… and 2 more. 1 problem. Row 3: no name.`);
+        `7 columns were not used: a, b, c, d, ${'x'.repeat(40)}… and 2 more. 1 problem. Row 4: no name.`);
     assert.equal((await run('Name;Farbe;Größe\nPia;rot;M\n', 'de'))['problem'], '2 Spalten wurden nicht verwendet: Farbe, Größe.');
+});
+
+test('a file with a quotation mark in the wrong place: the page names the row, and nobody is imported', async (t) => {
+    const file = database(t), { send } = serve(file);
+    for (const [lang, problem] of [['en', 'Row 3: A quotation mark is missing or in the wrong place. Nothing was imported.'],
+        ['de', 'Zeile 3: Ein Anführungszeichen fehlt oder steht an der falschen Stelle. Es wurde nichts importiert.']] as const)
+        assert.deepEqual(messages(await send(IMPORT, { method: 'POST', lang, body: form('Name,Notes\nAnna,\nBen,"27\nCarl,\n') })), { problem });
+    assert.equal(rows(file, 'SELECT count(*) AS n FROM Clients')[0]!['n'], 2);
 });
 
 test('an import of a file in UTF-16, with numbers from a template', async (t) => {

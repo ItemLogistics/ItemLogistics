@@ -18,6 +18,28 @@ for (const [unit, name] of [[0, 'days'], [1, 'months'], [2, 'years']]) {
     });
 }
 
+test('a quantity is a whole number of at least 1, or of 0 where something is counted; anything else is none', () => {
+    const { piecesFrom } = load(['site.js']);
+    assert.deepEqual(['1', ' 25 ', '007', '999999999'].map(text => piecesFrom(text)), [1, 25, 7, 999999999]);
+    for (const text of ['', ' ', '0', '2.5', '2,5', '-1', '1e3', 'two', '1 2']) assert.equal(piecesFrom(text), null, text);
+    assert.deepEqual(['0', '3', '', '0.5', '-1'].map(text => piecesFrom(text, 0)), [0, 3, null, null, null]);
+});
+
+test('a date that is typed incompletely is wrong while its field is shown', () => {
+    const { isWrongDate } = load(['site.js']), field = (badInput, hidden) => ({ validity: { badInput }, closest: () => (hidden ? {} : null) });
+    assert.deepEqual([field(true), field(false), field(true, true)].map(one => isWrongDate(one)), [true, false, false]);
+});
+
+for (const name of ['last', 'purchase'])
+    test(`half a date in ${name} is not saved as none`, async () => {
+        const script = name === 'last' ? 'item-maintenance.js' : 'item-cost.js', id = name === 'last' ? 'edit-maint-last' : 'edit-cost-purchase';
+        const status = {}, page = load(['site.js', ...ITEM_WINDOW, script], { 'edit-cost-unit': '5' },
+            { [id]: { value: '', validity: { badInput: true }, closest: () => null }, 'edit-maint-status': status, 'edit-cost-status': status });
+        page.apiSend = page.fetch = async () => assert.fail('nothing is sent');
+        await (name === 'last' ? page.saveMaintenance() : page.saveCost());
+        assert.match(status.innerHTML, /^<span class="text-danger">The .* is not a valid date\.<\/span>$/);
+    });
+
 test('names cannot leave an attribute', () => {
     assert.equal(load(['site.js']).escHtml(`O'Neil "<b>" & Co`), 'O&#39;Neil &quot;&lt;b&gt;&quot; &amp; Co');
 });

@@ -38,9 +38,7 @@
 
 // ── Text and lists ───────────────────────────────────────────────────────────
 
-window.escHtml = (s) => {
-    return s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-};
+window.escHtml = (s) => (s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'));
 
 // Says below a list that its filter leaves nothing (none), with a button that calls clear, or takes that away again.
 window.showNoMatch = function (list, none, clear) {
@@ -50,6 +48,14 @@ window.showNoMatch = function (list, none, clear) {
         ' <button type="button" class="btn btn-link p-0 align-baseline">' + escHtml(t('Clear filters')) + '</button></div>');
     list.nextElementSibling!.querySelector('button')!.addEventListener('click', clear);
 };
+
+// ── What a field says ────────────────────────────────────────────────────────
+// How many pieces: a whole number of at least `least`, null for anything else and for an empty field, which is how the browser reads "1,5"
+// in a number field. Nothing is booked then, and the page says noQuantity().
+window.piecesFrom = (text, least = 1) => (/^\s*\d+\s*$/.test(text) && Number(text) >= least ? Number(text) : null);
+window.noQuantity = () => t('Enter the quantity as a whole number.');
+// A date that is not complete or does not exist has no value: saved, it would be none, and the one on file would go without a word
+window.isWrongDate = (field) => field.validity.badInput && !field.closest('.d-none');
 
 // ── Requests to our own server ───────────────────────────────────────────────
 // Changing requests carry the page's antiforgery token: only to this site's own origin, so it never leaves
@@ -71,15 +77,10 @@ window.showNoMatch = function (list, none, clear) {
 // Messages for a request without an answer. A request that failed on the way may still have reached the
 // server, so only a request that was never sent says so. Nothing is kept to be sent later; the form keeps
 // what was typed.
-window.noConnection = function () {      // never sent: the device has no network
-    return t('Not sent: there is no connection to the server. What was typed is still here. Try again when the connection is back.');
-};
-window.noAnswer = function () {          // sent, but no answer came back
-    return t('No answer from the server. It may have been saved. Check before trying again.');
-};
-window.noServer = function () {          // something to read could not be loaded
-    return t('No connection to the server.');
-};
+// never sent: the device has no network
+window.noConnection = () => t('Not sent: there is no connection to the server. What was typed is still here. Try again when the connection is back.');
+window.noAnswer = () => t('No answer from the server. It may have been saved. Check before trying again.');    // sent, but no answer came back
+window.noServer = () => t('No connection to the server.');    // something to read could not be loaded
 
 // Like fetch, but fails with a message for the user. Without it, an expired sign-in looks like an empty or
 // successful answer: page handlers lead to the login page, /api answers 401.

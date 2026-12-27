@@ -97,7 +97,7 @@ export default [
     // stays uncovered (partial in cases/unsafe-pages-auth.mjs).
     {
         name: 'forgot-password', path: '/Auth/ForgotPassword', identity: 'anonymous', owner: '/Auth/ForgotPassword',
-        form: { 'Input.UsernameOrEmail': ` ${P.email.forgot} ` }, ...saved,
+        form: { 'Input.UsernameOrEmail': ` ${P.email.forgot} ` }, adds: 'PasswordResetTokens', ...saved,
     },
     // The stored password goes to no other server; without a password field the same server keeps it; without a user
     // name it is deleted

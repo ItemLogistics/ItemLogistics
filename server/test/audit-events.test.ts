@@ -40,7 +40,7 @@ const events = (file: At): unknown[][] => rows(file, 'SELECT e.*, v.Data FROM Au
 interface Ask { json?: unknown; form?: Record<string, string> | FormData; method?: string; nobody?: boolean; app?: ReturnType<typeof createApp> }
 
 function setUp(t: TestContext, on = true) {
-    const file = signinDb(t), db = longer(accessTo(file)), lines: string[] = [];
+    const file = signinDb(t), db = longer(accessTo(file)), lines: string[] = [], work: Promise<void>[] = [];
     for (const { key } of MODULES) setting(file, `module.${key}.enabled`, String(on || key !== 'audit'));
     if (on) beginHistory(file);
     sql(file, 'UPDATE Users SET PasswordHash = ?', `h:${PASSWORD}`);
@@ -48,7 +48,7 @@ function setUp(t: TestContext, on = true) {
     const make = (access = db) => createApp(KEY, texts, log, {
         assets, db: access, sessions: createSessionStore(file, { now: () => NOW }), now: () => NOW, host: { app: { ...NO_HOST.app, supervised: true } },
         notify: { place: file, second: SECOND, outbound: 'loopback', now: () => NOW, log },
-        signin: { hash: async (password) => `h:${password}`, verify: async (stored, password) => stored === `h:${password}`, dummy: async () => false, own: () => true },
+        signin: { hash: async (password) => `h:${password}`, verify: async (stored, password) => stored === `h:${password}`, dummy: async () => false, own: () => true, later: (job) => void work.push(job()) },
     });
     const app = make();
     const ask = async (path: string, o: Ask = {}): Promise<Response> => {
@@ -67,6 +67,7 @@ function setUp(t: TestContext, on = true) {
         const before = events(file).length, res = await ask(path, o);
         assert.equal(res.status, status, `${path}: ${await res.clone().text()}`);
         await res.arrayBuffer();
+        await Promise.all(work);
         return events(file).slice(before);
     };
     return { file, db, lines, log, make, ask, told };

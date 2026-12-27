@@ -64,7 +64,8 @@ function setupBesideList() {
 
 // The window: when it closes after a booking the page behind it is loaded again, but on the way to the edit window only when that one closes
 function setupWindow(frame: HTMLElement) {
-    const reload = () => { if (_needsReload) reloadPage!(t('Changes saved.')); };
+    // While the edit window is still being saved a new page would cut that off: showSavedItem loads it afterwards
+    const reload = () => { if (_needsReload && !_editSaving) reloadPage!(t('Changes saved.')); };
     // Bootstrap opens the window again before it says that it was closed. By then it belongs to the next item
     let isLeft = false;
     _detailModal = new bootstrap.Modal(frame);

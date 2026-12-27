@@ -34,8 +34,9 @@ jobs:
       # The pinned Node (.forgejo/scripts/fetch-node.sh) runs the server tests and the release script. The image and the action
       # below are fixed by their hashes: a tag can point to something else tomorrow. The maintainer's own build uses this image too.
       image: node:26.15.0-trixie@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff
-      # The small disk that a test of the restore fills up, as in ci.yml (server/test/restore-stop.test.ts)
-      options: --tmpfs /small-disk:size=64m
+      # The small disk that a test of the restore fills up (server/test/restore-stop.test.ts), and /tmp in memory, both as in ci.yml:
+      # on a busy disk the tests take several times as long. More room than there, as the scripts and the package use /tmp here too.
+      options: --tmpfs /small-disk:size=64m --tmpfs /tmp:exec,size=2g
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,10 +87,12 @@ jobs:
       # server/.npmrc sets ignore-scripts: no package runs code while it is installed.
       - name: Test the TypeScript server
         working-directory: server
+        # A test that hangs: after 30 minutes Node names the files that still run, before the 45 minutes of the job end. More than
+        # the 15 of ci.yml: on a slow runner the tests alone take almost that long, and this run cannot simply be repeated.
         run: |
           npm ci
           npm run typecheck
-          npm test
+          timeout --signal=INT --kill-after=30 1800 npm test
 
       # Builds the release once, starts it and packs it; see the script.
       - name: Package the Linux app

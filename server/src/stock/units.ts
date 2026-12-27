@@ -176,11 +176,14 @@ export function pieceCounts(db: Db, item: StockItem): PieceCounts | null {
     return { active, withoutNumber, outWithout: out };
 }
 
-/** How many pieces have neither a serial number nor a record that is open or lost: they are on the shelf or in maintenance. */
-export function withoutAnything(db: Db, item: StockItem, active: number): number {
+/** How many pieces are out, in check, installed or lost on a record without a serial number. */
+export function goneWithout(db: Db, item: StockItem): number {
     const row = get(db, RECORDS_WITHOUT, int(item.id))!;
-    return Math.max(0, item.quantity - active - int32(row['Out'], 'Out') - int32(row['Lost'], 'Lost'));
+    return int32(row['Out'], 'Out') + int32(row['Lost'], 'Lost');
 }
+
+/** How many pieces have neither a serial number nor a record that is open or lost: they are on the shelf or in maintenance. */
+export const withoutAnything = (db: Db, item: StockItem, active: number): number => Math.max(0, item.quantity - active - goneWithout(db, item));
 
 /** Whether a piece of this item may leave the shelf: free itself, and not taken by count, by a kit or for maintenance. */
 export const freeAndAvailable = (db: Db, item: StockItem, piece: Unit): boolean =>

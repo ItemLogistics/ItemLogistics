@@ -73,7 +73,7 @@ const sum = '€1,850,515.50', [cost] = await row('#val-tbody tr');
 ok(await text('#val-summary') === `Total value ${sum} Book value ${sum} Items costed 1` && await page.locator('#val-empty').isHidden(), 'valuation: the sums', await text('#val-summary'));
 ok(cost?.join('|') === `R-Tape <b>|${cost?.[1]}|1499|€1,234.50|${sum}|${sum}`, 'valuation: the item', cost);
 await tab('forecast'); const lasts = await row('#fc-tbody tr'), used = lasts.find(r => r[0] === 'R-Tape <b>');
-ok(lasts.length === 2 && used?.[1] === '1499' && used?.[2] === '0.13' && /^\d+$/.test(used?.[3]) && /^\d+\/\d+\/\d{4}$/.test(used?.[4]), 'forecast: what the kits used up', lasts);
+ok(lasts.length === 2 && used?.[1] === '1499' && used?.[2] === '0.03' && /^\d+$/.test(used?.[3]) && /^\d+\/\d+\/\d{4}$/.test(used?.[4]), 'forecast: what the kits used up, without what came back', lasts);
 await page.route('**/api/forecast', route => route.fulfill({ status: 500 })); await tab('forecast');
 ok(await text('#fc-error') === 'Could not load forecast.' && await page.locator('#fc-empty').isHidden(), 'forecast: no answer is told'); await page.unroute('**/api/forecast');
 

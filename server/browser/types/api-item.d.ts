@@ -242,6 +242,12 @@ interface KitUsage {
     usedQuantity: number;
 }
 
+/** What POST /api/inventory/kit/link, /quantity and /unlink get beside the kit itself */
+interface KitChange {
+    componentItemId: number;
+    quantity?: number;
+}
+
 /** GET /api/inventory/kit/{id}/components */
 interface KitComponents {
     components: KitLine[];

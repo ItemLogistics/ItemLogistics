@@ -1,6 +1,6 @@
 // The forgot page in Node (#65 step 8i, signin/pages/forgot.ts) on a real createApp, database file and local mail
-// server: the page, the order of the POST (form, brake, link start, user, link, mail, row), the same confirmation
-// for every input, the brake on reset requests with its known browser, and the 12 s budget with the lock held and a
+// server: the page, the order of the POST (form, brake, link start, user, answer, link, mail, row), the same confirmation
+// for every input before anything is done for it, the brake on reset requests with its known browser, and the 12 s budget with the lock held and a
 // mail that hangs.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -25,7 +25,7 @@ const KEY = 'forgot-test-'.padEnd(43, 'k');
 const MIN = 60_000;
 const CONFIRMATION = "If that account exists and has an email on file, we&#39;ve sent a password reset link to it.";
 
-interface Options { on?: SmtpOptions['on']; signin?: Partial<SignInParts>; ready?: boolean; db?: boolean; notify?: boolean; second?: number }
+interface Options { on?: SmtpOptions['on']; signin?: Partial<SignInParts>; ready?: boolean; db?: boolean; notify?: boolean; second?: number; broken?: boolean }
 
 async function setUp(t: { after(fn: () => Promise<void> | void): void }, options: Options = {}) {
     const file = signinDb(t);
@@ -35,14 +35,22 @@ async function setUp(t: { after(fn: () => Promise<void> | void): void }, options
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     let at = 0;
+    const work: Promise<void>[] = [];
     const brakes = new Brakes(log, { now: () => at, sweepEvery: false });
     const notify: NotifyContext = { place: file, second: options.second ?? SECOND, outbound: 'loopback', now: () => NOW, log };
     const { access, waits, named } = notedAccess(file);
+    const db = options.broken ? { ...access, write: () => Promise.reject(new Error('broken')) } : access;
     const app = createApp(KEY, texts, log, {
-        assets, db: options.db === false ? null : access, notify: options.notify === false ? null : notify, now: () => NOW, signin: { brakes, own: (host) => host === 'localhost', ...options.signin },
+        assets, db: options.db === false ? null : db, notify: options.notify === false ? null : notify, now: () => NOW, signin: { brakes, own: (host) => host === 'localhost', later: (job) => void work.push(job()), ...options.signin },
     });
+    /** The answer, once what the request began after it is done */
+    const request = async (req: Request): Promise<Response> => {
+        const res = await app.request(req);
+        await Promise.all(work);
+        return res;
+    };
     const mails = () => mailer.mails.map((m) => ({ to: m.to, ...readMail(m.text) }));
-    return { file, app, mailer, lines, brakes, mails, waits, named, wait: (ms: number) => (at += ms) };
+    return { file, app: { request }, mailer, lines, brakes, mails, waits, named, wait: (ms: number) => (at += ms) };
 }
 
 interface Send { client?: string; cookie?: string; lang?: string; host?: string; https?: boolean }
@@ -184,6 +192,67 @@ test('POST: an unknown name, a suspended user and a user without an address get 
     assert.equal(mailer.mails.length, 1);
 });
 
+test('the confirmation is sent before anything is written or sent, whoever the input names; the brake counts at once', async (t) => {
+    const later: (() => Promise<void>)[] = [];
+    const { app, file, mailer, brakes, mails } = await setUp(t, { signin: { later: (job) => void later.push(job) } });
+    const inputs = ['alex', 'alex@example.test', 'nobody', 'kim', 'sam'], bodies = new Set<string>();
+    for (const [i, input] of inputs.entries()) {
+        const res = await app.request(post(input));
+        assert.equal(res.status, 200, input);
+        bodies.add(await res.text());
+        assert.deepEqual([later.length, brakes.map('forgot').size], [i + 1, i + 1], 'every input leaves its work for after the answer');
+    }
+    assert.equal(bodies.size, 1);
+    assert.deepEqual([tokens(file).length, activity(file).length, mailer.seen.connections], [0, 0, 0]);
+    for (const job of later) await job();
+    assert.deepEqual([tokens(file).length, activity(file).length, mails().map((mail) => mail.to)], [2, 2, ['alex@example.test', 'alex@example.test']]);
+});
+
+test('the work goes by the account as it is then: the new address, and nothing for one that is suspended, without an address or gone', async (t) => {
+    const later: (() => Promise<void>)[] = [];
+    const { app, file, mailer, mails, lines } = await setUp(t, { signin: { later: (job) => void later.push(job) } });
+    const changed = async (...sentences: string[]) => {
+        assert.ok((await (await app.request(post('alex'))).text()).includes(CONFIRMATION));
+        for (const sentence of sentences) sql(file, sentence);
+        await later.pop()!();
+    };
+    await changed("UPDATE Users SET Email = 'new@example.test' WHERE Id = 1");
+    assert.deepEqual([mails().map((mail) => mail.to), tokens(file).length, activity(file).length], [['new@example.test'], 1, 1]);
+    for (const sentence of ["UPDATE Users SET IsActive = 0 WHERE Id = 1", "UPDATE Users SET IsActive = 1, Email = NULL WHERE Id = 1"]) {
+        await changed(sentence);
+        sql(file, "UPDATE Users SET IsActive = 1, Email = 'new@example.test' WHERE Id = 1");
+        assert.deepEqual([mailer.mails.length, tokens(file).length, activity(file).length], [1, 1, 1], sentence);
+    }
+    await changed('DELETE FROM PasswordResetTokens', 'DELETE FROM Users WHERE Id = 1');
+    assert.deepEqual([mailer.mails.length, tokens(file).length, activity(file).length], [1, 0, 1], 'gone');
+    assert.deepEqual(lines.filter((l) => l['event'] === 'reset-failed'), []);
+});
+
+test('the work begins by itself, but not before the answer, whoever the input names', async (t) => {
+    const { app, named, mails } = await setUp(t, { signin: { later: undefined } });
+    const timers = noteTimers(t), waits: number[][] = [];
+    for (const input of ['alex', 'nobody', 'kim']) {
+        const before = timers.set.length, res = await app.request(post(input));
+        if (input === 'alex') assert.equal(named.length, 0, 'no write before the answer');
+        assert.ok((await res.text()).includes(CONFIRMATION));
+        waits.push(timers.set.slice(before).map((timer) => timer.delay).filter((delay) => delay === 100));
+    }
+    timers.stop();
+    assert.deepEqual(waits, [[100], [100], [100]], 'each input leaves one timer');
+    const end = performance.now() + 30_000;
+    while (named.length < 2 && performance.now() < end) await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual([named.length, mails().map((mail) => mail.to)], [2, ['alex@example.test']]);
+});
+
+test('the work after the answer begins by itself, and an error in it is one line of the log', async (t) => {
+    const { app, lines, mailer } = await setUp(t, { broken: true, signin: { later: undefined } });
+    assert.ok((await (await app.request(post('alex'))).text()).includes(CONFIRMATION));
+    const failed = () => lines.filter((l) => l['event'] === 'reset-failed').map((l) => l.level);
+    const end = performance.now() + 30_000;
+    while (failed().length === 0 && performance.now() < end) await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual([failed(), mailer.seen.connections], [['error'], 0]);
+});
+
 test('the link starts with the public base URL of Settings, else with this computer\'s own name; another name gets the hint', async (t) => {
     const { app, file, mails } = await setUp(t);
     const hint = 'No reset link can be sent from this address. An Admin has to enter the public base URL in Settings first.';
@@ -282,15 +351,16 @@ test('a browser that signed in to the typed username has its own counter while i
         ['sign-in brake: forgot from 192.0.2.10 waits 15 min', 'sign-in brake: forgot from known browser waits 15 min']);
 });
 
-test('the budget: the lock held past the link\'s share gives 503 and nothing; a mail that hangs is cut off before the budget ends', async (t) => {
+test('the budget: the lock held past the link\'s share: the confirmation, and only a line in the log; a mail that hangs is cut off before the budget ends', async (t) => {
     const locked = await setUp(t, { signin: { budgetMs: 60_000, tokenMs: 600 } });
     const lock = await holdLock(locked.file);
     t.after(lock.release);
     const started = performance.now();
     const busy = await locked.app.request(post('alex'));
     const took = performance.now() - started;
-    assert.deepEqual([busy.status, await busy.text()], [503, 'Signing in is not possible just now. Try again in a minute.']);
-    assert.ok(took >= 550 && took < 40_000, `answered after ${took} ms`);
+    assert.equal(busy.status, 200);
+    assert.ok((await busy.text()).includes(CONFIRMATION));
+    assert.ok(took >= 550 && took < 40_000, `given up after ${took} ms`);
     await lock.release();
     assert.deepEqual([locked.mailer.seen.connections, tokens(locked.file).length], [0, 0]);
     assert.deepEqual(locked.lines.filter((l) => l['event'] === 'reset-busy').map((l) => l.level), ['warn']);

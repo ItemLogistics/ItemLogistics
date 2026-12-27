@@ -18,8 +18,12 @@ const inputOf = (id: string) => $(id) as HTMLInputElement;
 const showIf = (id: string, isShown: boolean) => void $(id).classList.toggle('d-none', !isShown);
 const esc = window.escHtml;
 
-/** How many a field says: 1 when it is empty */
-const quantityIn = (id: string) => parseInt(inputOf(id).value, 10) || 1;
+/** How many a field says; null when that is no number of pieces, and the message says so */
+function quantityIn(id: string): number | null {
+    const quantity = piecesFrom(inputOf(id).value);
+    if (quantity === null) showAlert(noQuantity());
+    return quantity;
+}
 
 /** Who takes it: the client picked for everything, else whoever the fields of the card name. */
 function borrower(nameField: string, idField: string): { name: string; id: number | null } {
@@ -302,7 +306,7 @@ window.termReset = () => {
     searchInput.focus();
 };
 
-window.termStep = (id, by) => { inputOf(id).value = String(Math.max(quantityIn(id) + by, 1)); };
+window.termStep = (id, by) => { inputOf(id).value = String(Math.max((parseInt(inputOf(id).value, 10) || 1) + by, 1)); };
 
 // ── Booking ───────────────────────────────────────────────────────
 /** btn: off until the answer is there */
@@ -339,7 +343,9 @@ window.termCheckout = () => {
         $('term-client-input').focus();
         return;
     }
-    const sent = { itemId: id, checkedOutBy: to.name, clientId: to.id, quantity: quantityIn('term-co-qty'), notes: null, jobNumber: jobNumberFrom('term-co-job'),
+    const quantity = unit ? 1 : quantityIn('term-co-qty');    // one piece is one: its field is not shown
+    if (quantity === null) return;
+    const sent = { itemId: id, checkedOutBy: to.name, clientId: to.id, quantity, notes: null, jobNumber: jobNumberFrom('term-co-job'),
         ...(unit && { unitId: unit.id, recordId: saidThere($('term-reusable')) }) };
     const says = async (answer: Response) => t('Checked out to {0}.', (await answer.json() as CheckoutRecord).checkedOutBy);
     bookItem('term-checkout-btn', '/api/inventory/checkout', sent, says, { job: 'term-co-job', failed: t('Check out failed.') });
@@ -358,7 +364,7 @@ function bookOne(url: string, body: object) {
 window.termCheckin = function (recordId, check, unitId) {
     var no = lookupNo, item = cardItem, sent: { recordId: number; notes: null; unitId?: number } = { recordId: recordId, notes: null }, part = installedRecord(item, recordId);
     if (part && !unitId) return takeOut(part, {
-        at: document.querySelector('#term-active-list [data-record="' + recordId + '"]')!, look: { go: 'btn btn-primary term-btn px-3', btn: 'btn btn-outline-secondary term-btn px-3' },
+        at: document.querySelector('#term-active-list [data-record="' + recordId + '"]')!, look: { go: 'btn btn-primary term-btn px-3', btn: 'btn btn-outline-secondary term-btn px-3' }, failed: showAlert,
         book: function (url, body) {
             return bookOne(url, body).then(function () { showAlert(t('Taken out.'), 'success'); refresh(no); }).catch(function (msg) { showAlert(msg || t('Action failed.')); });
         }
@@ -388,6 +394,7 @@ window.termConsume = () => {
     if (!currentItem) return;
     if (picked.expired()) { showAlert(t('The client was released because nothing was scanned for 10 minutes. Nothing was booked.'), 'warning'); return; }
     const quantity = quantityIn('term-adjust-qty'), client = picked.get();
+    if (quantity === null) return;
     const sent = { itemId: currentItem.id, quantity, notes: null, jobNumber: jobNumberFrom('term-adjust-job'), clientId: client && client.id };
     bookItem('term-consume-btn', '/api/inventory/consume', sent, () => consumedText(quantity, client), { job: 'term-adjust-job', failed: t('Consume failed.') });
 };
@@ -396,6 +403,7 @@ window.termConsume = () => {
 window.termRestock = () => {
     if (!currentItem || !$id('term-restock-btn')) return;
     const quantity = quantityIn('term-adjust-qty');
+    if (quantity === null) return;
     clearJobNumber('term-adjust-job');
     bookItem('term-restock-btn', '/api/inventory/restock', { itemId: currentItem.id, quantity, notes: null },
         () => tn(quantity, 'Restocked {0} unit.', 'Restocked {0} units.'), { failed: t('Restock failed.') });

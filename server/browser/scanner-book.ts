@@ -1,8 +1,12 @@
 // What is booked on the card of the scan window: hand out, check in, lost, use and restock. What it books on is in
 // scanner.js, which comes after this file: here are only functions.
 
-// ── What the fields of a form say: at least one piece, and no notes as null ──
-function scanQuantity(id: string): number { return parseInt(scanField(id).value) || 1; }
+// ── What the fields of a form say: at least one piece, else null, which is told, and no notes as null ──
+function scanQuantity(id: string): number | null {
+    const quantity = piecesFrom(scanField(id).value);
+    if (quantity === null) showActionAlert(noQuantity());
+    return quantity;
+}
 function scanNotes(id: string): string | null { return scanField(id).value.trim() || null; }
 
 function book(url: string, body: object): Promise<Response> {
@@ -40,9 +44,11 @@ window.doCheckout = () => {
     const client = picked.get(), field = scanField('checkout-client-input'), name = client ? client.displayName : field.value.trim();
     showScanPart('checkout-client-err', !name);
     if (!name) { field.focus(); return; }
+    const quantity = scanQuantity('action-qty');
+    if (quantity === null) return;
     const sent = {
         itemId: item.id, checkedOutBy: name, clientId: client ? client.id : parseInt(scanField('checkout-client-id').value) || null,
-        quantity: scanQuantity('action-qty'), notes: scanNotes('action-notes'), jobNumber: jobNumberFrom('action-job'),
+        quantity, notes: scanNotes('action-notes'), jobNumber: jobNumberFrom('action-job'),
         // A piece with a serial number, and whether it was on the shelf if that was asked
         ...(item.unit ? { unitId: item.unit.id, recordId: saidThere(scanPart('reusable-actions')) } : {})
     };
@@ -79,7 +85,7 @@ async function bookOne(url: string, body: object, said: string, failed: string):
 window.doCheckin = function (recordId, check, unitId) {
     var item = currentItem, sent: { recordId: number; notes: null; unitId?: number } = { recordId: recordId, notes: null }, part = installedRecord(item, recordId);
     if (part && !unitId) return takeOut(part, {
-        at: document.querySelector('#checkout-list [data-record="' + recordId + '"]')!, look: { go: 'btn il-btn il-btn-go', btn: 'btn il-btn' },
+        at: document.querySelector('#checkout-list [data-record="' + recordId + '"]')!, look: { go: 'btn il-btn il-btn-go', btn: 'btn il-btn' }, failed: showActionAlert,
         book: function (url, body) { return bookOne(url, body, t('Taken out.'), t('Action failed.')); }
     });
     if (unitId) sent.unitId = unitId;
@@ -99,6 +105,7 @@ window.doConsume = () => {
     if (!item) return;
     if (picked.expired()) { showActionAlert(t('The client was released because nothing was scanned for 10 minutes. Nothing was booked.'), 'warning'); return; }
     const quantity = scanQuantity('consume-qty'), client = picked.get();
+    if (quantity === null) return;
     const sent = { itemId: item.id, quantity, notes: scanNotes('consume-notes'), jobNumber: jobNumberFrom('consume-job'), clientId: client && client.id };
     whileSending('btn-consume', book('/api/inventory/consume', sent).then(() => sayBooked(consumedText(quantity, client), no)), t('Consume failed.'));
 };
@@ -106,7 +113,8 @@ window.doConsume = () => {
 window.doRestock = () => {
     const item = currentItem, no = lookupNo;
     if (!item) return;
-    clearJobNumber('consume-job');
     const quantity = scanQuantity('consume-qty'), sent = { itemId: item.id, quantity, notes: scanNotes('consume-notes') };
+    if (quantity === null) return;
+    clearJobNumber('consume-job');
     whileSending('btn-restock', book('/api/inventory/restock', sent).then(() => sayBooked(tn(quantity, 'Restocked {0} unit.', 'Restocked {0} units.'), no)), t('Restock failed.'));
 };

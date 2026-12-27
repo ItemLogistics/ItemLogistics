@@ -233,10 +233,9 @@ let _addItemModal: BootstrapPart | null = null;    // made when it is opened for
     });
 
     // ── Saving ──
-    // A date that is not complete or does not exist has no value: it would be left out without a word. The message stands at
-    // the field, as the top of the window is out of sight there on a phone
+    // The message stands at the field, as the top of the window is out of sight there on a phone
     function hasWrongDate(): boolean {
-        const expiry = part('expiry'), isWrong = expiry.validity.badInput && !expiry.closest('.d-none');
+        const expiry = part('expiry'), isWrong = isWrongDate(expiry);
         part('expiry-error').textContent = isWrong ? t('The expiry date is not a valid date.') : '';
         show('expiry-error', isWrong);
         if (isWrong) {

@@ -66,6 +66,7 @@ function sayCost(text: string, look = ''): void {
 async function saveCost(): Promise<void> {
     const button = costField('save-btn'), unitCost = typedCost(costField('unit').value);
     if (Number.isNaN(unitCost)) { sayCost(t('Enter the unit cost as a number without thousands separators, such as {0}.', `1234${decimalPoint()}50`), 'danger'); return; }
+    if (isWrongDate(costField('purchase'))) { sayCost(t('The purchase date is not a valid date.'), 'danger'); return; }
     button.disabled = true;
     sayCost('');
     try {
