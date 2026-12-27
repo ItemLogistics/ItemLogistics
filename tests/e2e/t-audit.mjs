@@ -6,10 +6,10 @@
 // entry, and both end with the check value of the last one. In the item window the tab "History" has what was done to the item, fifty entries at
 // a time, for Admin and Manager; Staff and Viewer have no such tab. On a phone nothing is wider than the page, in the light and in the dark theme, in German too.
 import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import { dropTriggers, insertMany, inWrite, openDb, timeText } from './db.mjs';
 import { open, ok, summary, settled, until, watchCalls, addUsers, signIn, apiPost, dbFile, holds, launch, out, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], base = `http://localhost:${port}`, O = out(port);
-const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+const db = (sql, ...a) => { const d = openDb(dbFile(port)); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const { browser, page } = await open(port, { locale: 'en-US', onContext: watchCalls, viewport: { width: 1300, height: 950 } });
 const errs = [], watch = p => p.on('pageerror', e => errs.push(`${p.url()}: ${e.message}`)); watch(page);
 const rows = (p = page) => p.locator('#audit-tbody > tr').evaluateAll(all => all.map(tr => ({ id: +tr.dataset.entry, text: tr.innerText.replace(/\s+/g, ' ') })));
@@ -57,12 +57,12 @@ await page.locator('#audit-table a[href="/Inventory?open=' + item.id + '"]').fir
 
 // 30,000 older entries, one each ten minutes; one change of 400 items, and one with many lines and odd names
 const bad = db('select max(Id)+1 id from AuditEntries')[0].id;
-{ const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+inWrite(dbFile(port), d => {
   const first = d.prepare('select max(Id)+1 n from AuditEntries').get().n, me = d.prepare("select Id id from Users where Username='testadmin'").get().id;
-  d.exec('begin immediate');
-  d.prepare(`with recursive n(i) as (select 0 union all select i+1 from n where i<29999) insert into AuditEntries (Id,At,Batch,UserId,Username,Origin,Action,EntityType,EntityId,ValuesHash,Hash)
-    select ?+i, strftime('%Y-%m-%d %H:%M:%S','now','-2 days','-'||((30000-i)*10)||' minutes'), ?+i, ?, 'testadmin', case when i%3=0 then 'terminal' else 'page' end, 'Updated','InventoryItem',?,'x','x' from n`).run(first, first, me, item.id);
-  const n = first + 30000, add = d.prepare("insert into AuditEntries (Id,At,Batch,UserId,Username,Origin,Action,EntityType,EntityId,ValuesHash,Hash) values (?,strftime('%Y-%m-%d %H:%M:%S','now','-1 day'),?,?,'testadmin','page',?,?,?,'x','x')");
+  const DAY = 24 * 3600e3, columns = ['Id', 'At', 'Batch', 'UserId', 'Username', 'Origin', 'Action', 'EntityType', 'EntityId', 'ValuesHash', 'Hash'];
+  insertMany(d, 'AuditEntries', columns, Array.from({ length: 30000 }, (_, i) =>
+    [first + i, timeText(Date.now() - 2 * DAY - (30000 - i) * 600e3), first + i, me, 'testadmin', i % 3 === 0 ? 'terminal' : 'page', 'Updated', 'InventoryItem', item.id, 'x', 'x']));
+  const n = first + 30000, add = d.prepare(`insert into AuditEntries (${columns}) values (?,'${timeText(Date.now() - DAY)}',?,?,'testadmin','page',?,?,?,'x','x')`);
   for (let i = 0; i < 400; i++) add.run(n + i, n, me, i ? 'Updated' : 'Deleted', i ? 'InventoryItem' : 'Category', i ? item.id : 77);
   add.run(n + 400, n + 400, me, 'Updated', 'InventoryItem', 99999);
   const values = d.prepare('insert into AuditValues (EntryId,Data) select Id,? from AuditEntries where Id between ? and ?');
@@ -70,7 +70,7 @@ const bad = db('select max(Id)+1 id from AuditEntries')[0].id;
   values.run(JSON.stringify({ name: 'Cables', rows: [] }), n, n + 399);
   const long = 'A very long name without an end '.repeat(6) + 'x'.repeat(120), fields = ['Name', 'Quantity', 'Description', 'Location', 'SKU', 'MinimumQuantity', 'ScanWarning', 'ExpiryDate'];
   values.run(JSON.stringify({ name: '<b id="bad">gone</b>', rows: [{ table: 'InventoryItems', id: 99999, old: Object.fromEntries(fields.map(f => [f, f === 'Name' ? long : f + ' 1'])), new: Object.fromEntries(fields.map(f => [f, f + ' 2'])) }] }), n + 400, n + 400);
-  d.exec('commit'); d.close(); }
+});
 
 await go(); now = await rows();
 ok(now.length === 100, 'a page of 100 rows', now.length);
@@ -111,7 +111,7 @@ await page.locator('.il-rep-form a', { hasText: 'Clear' }).click(); await page.w
 await page.addInitScript(() => { window.__prints = 0; window.print = () => { window.__prints++; }; });
 const prints = () => page.evaluate(() => window.__prints), toPrint = async () => { await Promise.all([page.waitForNavigation({ timeout: WAIT_MS }), page.locator('#print-report').click()]); await settled(page); };
 await go(`&from=${day}&to=${day}&origin=page`); const some = (await rows()).length; await toPrint(); now = await rows(); await page.waitForFunction(() => window.__prints > 0, null, { timeout: WAIT_MS });
-const last = db('select Id id, Hash hash from AuditEntries order by Id desc limit 1')[0], wanted = db("select count(*) n from AuditEntries where Origin='page' and date(At)=?", day)[0].n;
+const last = db('select Id id, Hash hash from AuditEntries order by Id desc limit 1')[0], wanted = db("select count(*) n from AuditEntries where Origin='page' and substr(At,1,10)=?", day)[0].n;
 ok(await prints() === 1 && some <= now.length && now.length === wanted && await page.locator('.il-inv-pager').count() === 0, 'the print opens once, with all of the day', [some, now.length, wanted]);
 await page.emulateMedia({ media: 'print' }); const under = page.locator('#audit-end');
 ok(await under.isVisible() && (await under.innerText()).includes(`Last entry of the history: ${last.id}, check value ${last.hash}`) && await page.locator('#audit-part').count() === 0, 'below it the end of the history', await under.innerText());
@@ -202,7 +202,7 @@ for (const locale of ['en-US', 'de-DE']) for (const width of [1300, 390]) {
   ok((await o.page.locator('#audit-result').innerText()).includes(locale === 'de-DE' ? `Eintrag ${bad} wurde geändert.` : fault), `${locale}, ${width} px: in its language`, await o.page.locator('#audit-result').innerText()); await o.browser.close();
 }
 // A time that is none, put into the file past the app: the page still opens, and the check says what is wrong
-{ const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); for (const { name } of d.prepare("select name from sqlite_schema where type='trigger' and tbl_name='AuditEntries'").all()) d.exec(`drop trigger "${name}"`); d.exec("update AuditEntries set At='x' where Id=1"); d.close(); }
+{ const d = openDb(dbFile(port)); dropTriggers(d, 'AuditEntries'); d.exec("update AuditEntries set At='x' where Id=1"); d.close(); }
 const began = page.locator('#audit-first'); await page.evaluate(() => document.getElementById('audit-first').replaceChildren('before')); await check.click();
 ok(await until(async () => (await result.innerText()).includes('Entry 1 was changed.')) && await began.innerText() === '—', 'a first entry without a time: the check names it, and the time is a dash', [await began.innerText(), await result.innerText()]);
 await screen(); ok(await began.innerText() === '—' && (await result.innerText()).includes('Entry 1 was changed.'), 'and so after the page is opened again', await result.innerText());

@@ -1,6 +1,6 @@
-import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import { execFileSync as run } from 'node:child_process';
+import { open, out } from './lib.mjs'; import { openDb } from './db.mjs'; import { execFileSync as run } from 'node:child_process';
 const port=+process.argv[2], H=new URL('.',import.meta.url).pathname, O=out(port), live=H+`.data/${port}/inventory-dev.db`; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const q=(s,...a)=>{const d=new DatabaseSync(live,{timeout:20000}); const r=d.prepare(s).all(...a); d.close(); return r;};
+const q=(s,...a)=>{const d=openDb(live); const r=d.prepare(s).all(...a); d.close(); return r;};
 const {browser,page}=await open(port,{locale:'de-DE',viewport:{width:1300,height:950}}); const errs=[]; page.on('pageerror',e=>errs.push(e.message));
 const pdf=async()=>{const f=O+'lb2.pdf'; await page.pdf({path:f,preferCSSPageSize:true}); const i=run('pdfinfo',[f]).toString();
   return {pages:+i.match(/Pages:\s+(\d+)/)[1],mm:i.match(/size:\s+([\d.]+) x ([\d.]+)/).slice(1).map(x=>Math.round(x/72*25.4)),text:run('pdftotext',[f,'-']).toString().trim()};

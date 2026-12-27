@@ -14,13 +14,13 @@
 // not be loaded.
 // Console errors are listed for information; the failed load of /Activity (404) is expected.
 import { open, openMenu, ok, summary, dbFile, session, apiPost, WAIT_MS } from './lib.mjs';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { createRequire } from 'node:module';
 const { devices } = createRequire(import.meta.url)('playwright-core');
 
 const port = +process.argv[2];
 const db = (sql, ...args) => {
-  const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
 // The check-outs of "who" that are still out, and those checked in again

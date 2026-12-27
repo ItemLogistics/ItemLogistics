@@ -1,10 +1,10 @@
 // t-products.mjs <port>: the products of the barcode lookup in the browser (#336): the window with several to choose from, opened
 // from the window "Add item" and from the short form of the scan window, what it says without one, and the window "Product Metadata"
 // with the stored ones, each refreshed or deleted. The answers of the lookup are made up here; t-lookup has those of the server.
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { dbFile, ok, open, settled, summary, toasts, until, watchCalls, watchToasts } from './lib.mjs';
 const port = +process.argv[2], HOSTILE = '<b title="x">Q\'s</b> & Co';
-const db = (sql, ...values) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...values).map(r => ({ ...r })); } finally { d.close(); } };
+const db = (sql, ...values) => { const d = openDb(dbFile(port)); try { return d.prepare(sql).all(...values).map(r => ({ ...r })); } finally { d.close(); } };
 const { browser, page } = await open(port, { locale: 'en-US', serviceWorkers: 'block', onContext: async c => { await watchCalls(c); await watchToasts(c); } }), errors = []; page.on('pageerror', e => errors.push(e.message));
 const same = (is, want, what) => ok(JSON.stringify(is) === JSON.stringify(want), what, is);
 const text = async at => (await at.innerText()).replace(/\s+/g, ' ').trim(), seen = id => page.locator('#' + id).isVisible(), value = id => page.inputValue('#' + id);

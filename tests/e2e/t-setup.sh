@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # t-setup.sh <port>: once an admin exists, /Auth/Setup creates no second admin without a sign-in (#30): the users stay the
 # same, and the cookie of that try opens no admin page.
-P=$1; DB=$(cd "$(dirname "$0")" && pwd)/.data/$P/inventory-dev.db; J=$(mktemp); bad=0
+P=$1; H=$(cd "$(dirname "$0")" && pwd); J=$(mktemp); bad=0
 check(){ if [ "$1" = 0 ]; then echo "  ok  $2"; else echo "FAIL  $2"; bad=$((bad+1)); fi; }
-u(){ python3 -c "import sqlite3,sys;print(sqlite3.connect(sys.argv[1]).execute('select Id,Username,Role from Users').fetchall())" "$DB"; }
+u(){ node "$H/db.mjs" "$P" 'select Id, Username, Role from Users order by Id'; }
 before=$(u)
 T=$(curl -s -c "$J" "http://localhost:$P/Auth/Login" | grep -o '__RequestVerificationToken[^>]*value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
 r=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}" -b "$J" -c "$J" --data-urlencode "__RequestVerificationToken=$T" \

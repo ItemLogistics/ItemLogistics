@@ -2,9 +2,9 @@
 // check place after its item got another place; two of three pieces come back into check from the list of the Terminal, one of five
 // from the card; the item window, the dashboard and the report say "In check"; one piece is released with the button, one by
 // scanning a shelf; with two holders the card leads into the list, which asks whose piece it is. A viewer sees it and may do nothing.
-import { open, ok, summary, until, settled, watchCalls, addUsers, apiPost, out, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, addUsers, apiPost, out, PASS } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port), base = `http://localhost:${port}`;
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const code = id => 'LOC' + String(id).padStart(5, '0');
 for (const name of ['Returns', 'Check Shelf', 'Other Shelf']) db('insert into Locations (Name) values (?)', name);
@@ -19,7 +19,7 @@ const drill = add('Check Drill', 'CHK-1', 3, 'Check Shelf'), saw = add('Check Sa
 const level = add('Check Level', 'CHK-4', 1, 'Returns');
 const place = id => db('select Location l from InventoryItems where Id=?', id)[0].l;
 // What is out: "Anna 1", or "@Returns 2" while it is in check there
-const held = id => db(`select r.CheckedOutBy w, sum(r.Quantity) q, l.Name n, m.CheckoutRecordId c from CheckoutRecords r left join CheckRecords m on m.CheckoutRecordId=r.Id
+const held = id => db(`select r.CheckedOutBy w, sum(r.Quantity) q, max(l.Name) n, max(m.CheckoutRecordId) c from CheckoutRecords r left join CheckRecords m on m.CheckoutRecordId=r.Id
   left join Locations l on l.Id=m.LocationId where r.InventoryItemId=? and r.CheckedInAt is null group by r.CheckedOutBy order by r.CheckedOutBy`, id)
   .map(r => `${r.c === null ? r.w : '@' + r.n} ${r.q}`).join(', ');
 

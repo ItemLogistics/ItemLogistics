@@ -7,11 +7,11 @@
 // the item window with all modules on and with kits alone: shown, without a control. The jobs of an item name a part in a machine as
 // installed, in German. What is booked is read from the database.
 import { open, ok, summary, dbFile, settled, until, watchCalls, addUsers, PASS } from './lib.mjs';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 
 const port = +process.argv[2];
 const db = (sql, ...args) => {
-  const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
 const PARTS = ['kits', 'sds', 'cost', 'maintenance', 'jobs', 'audit'];

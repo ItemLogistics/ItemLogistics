@@ -3,11 +3,12 @@
 // renewal, which moves only the row in the database) runs when the headers arrive, the answer starts once the body is
 // complete. Both kinds of sign-in if none is named.
 // 1. #61: the admin restores a backup on device A while another tab of A and another device B are busy with renewals:
-//    A stays signed in with the sign-in the restore gave it, B is signed out (the restore ends every other sign-in).
+//    A stays signed in with the sign-in the restore gave it, B is signed out (the restore ends every other sign-in). Not with
+//    PostgreSQL, where nothing is restored in the browser.
 // 2. #63: a sign-out in tab A while tab B of the same browser fires 20 requests due for renewal: neither tab is signed in
 //    afterwards, and no answer sets the cookie again.
 import { execFileSync } from 'child_process'; import fs from 'fs'; import http from 'http';
-import { open, ok, summary, signIn, dbFile, session, ageSession, sessionOf, until, restoreFile } from './lib.mjs';
+import { POSTGRES } from './db.mjs'; import { open, ok, summary, signIn, dbFile, session, ageSession, sessionOf, until, restoreFile } from './lib.mjs';
 const port = +process.argv[2], dir = new URL(`./.data/${port}/`, import.meta.url).pathname, file = dbFile(port);
 const kinds = process.argv[3] ? [process.argv[3]] : ['session', 'stay'];
 const base = `http://localhost:${port}`;
@@ -34,10 +35,10 @@ const setsCookie = answers => answers.filter(a => sessionOf(a.cookies) !== undef
 for (const kind of kinds) {
   const stay = kind === 'stay', age = (stay ? 2 : 5) * 3600e3; // due for renewal, still counts
   const due = async () => { const { cookie } = await signIn(port, stay); ageSession(file, cookie, age); return cookie; };
-  // 1. restore
+  // 1. restore, which is there with SQLite only
   const backupFile = dir + 'rb-late.db';
-  execFileSync('python3', ['-c', 'import sqlite3,sys;s=sqlite3.connect(sys.argv[1]);d=sqlite3.connect(sys.argv[2]);s.backup(d);d.close()', file, backupFile]);
-  for (let round = 0; round < 3; round++) {
+  if (!POSTGRES) execFileSync('python3', ['-c', 'import sqlite3,sys;s=sqlite3.connect(sys.argv[1]);d=sqlite3.connect(sys.argv[2]);s.backup(d);d.close()', file, backupFile]);
+  for (let round = 0; round < (POSTGRES ? 0 : 3); round++) {
     const A = await due(), B = await due();
     const tabA = held(A), deviceB = held(B);
     const renewed = await until(() => [A, B].every(fresh)); // both have been checked

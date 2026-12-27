@@ -3,11 +3,11 @@
 // left counts as used, in stock and in the database. The sums of the valuation and how long the consumables last, first without
 // anything to show and then with it. The filters of a list named on paper. What is booked is read from the database.
 import { open, ok, summary, dbFile, holds, settled, until, WAIT_MS, watchCalls } from './lib.mjs';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 
 const port = +process.argv[2];
 const db = (sql, ...args) => {
-  const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
 for (const key of ['kits.enabled', 'kits.reconcile', 'cost.enabled', 'forecast.enabled'])

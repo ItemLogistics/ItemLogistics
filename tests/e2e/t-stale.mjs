@@ -5,7 +5,7 @@
 // admin is untouched by all of it.
 // #61: a request that the check rejects must not delete the cookie of the whole browser, which may be one that a
 // restore has just given it ("#61: ... not deleted").
-import { open, ok, summary, launch, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, launch, PASS } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], base = `http://localhost:${port}`;
 const dbFile = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
 const { browser: ab, page: admin } = await open(port);
@@ -13,7 +13,7 @@ const browser = await launch();
 const post = async (handler, fields) => { await admin.goto('/Settings?tab=users'); return admin.evaluate(async ([h, f]) => {
   const body = new URLSearchParams({ ...f, __RequestVerificationToken: document.querySelector('input[name=__RequestVerificationToken]').value });
   return (await fetch('/Settings?handler=' + h, { method: 'POST', body })).status; }, [handler, fields]); };
-const idOf = n => { const d = new DatabaseSync(dbFile, { readOnly: true, timeout: 20000 }); try { return d.prepare('select Id from Users where Username=?').get(n)?.Id; } finally { d.close(); } };
+const idOf = n => { const d = openDb(dbFile, { readOnly: true }); try { return d.prepare('select Id from Users where Username=?').get(n)?.Id; } finally { d.close(); } };
 async function login(name, stay, password = PASS) {
   const ctx = await browser.newContext({ baseURL: base }); const page = await ctx.newPage();
   await page.goto('/Auth/Login'); await page.fill('#username', name); await page.fill('#password', password); if (stay) await page.check('#stay');

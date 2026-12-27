@@ -2,9 +2,9 @@
 // list, out, back, into check and onto a shelf; a box with both labels counts once; a piece that may have been out before it got
 // its number asks where it was; a booking without an answer, reloaded and discarded, still knows its piece; the scan window, and German;
 // a number two items share, chosen on the Terminal; and on both pages a camera (its barcode detector is replaced) that reads two boxes.
-import { open, launch, ok, summary, until, settled, watchCalls, apiPost, out, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, launch, ok, summary, until, settled, watchCalls, apiPost, out, holds } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port);
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const code = id => 'LOC' + String(id).padStart(5, '0');
 for (const name of ['Returns', 'Home Shelf', 'Other Shelf']) db('insert into Locations (Name) values (?)', name);

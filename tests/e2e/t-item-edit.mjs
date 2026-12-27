@@ -4,9 +4,9 @@
 // conversion from the window work, their refusals are shown as text, and each save writes one row of the activity log.
 // Add, save, convert, delete and quick-add called twice in the same moment are sent once.
 // An item whose data could not be loaded cannot be saved.
-import { open, ok, summary, WAIT_MS, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { dbFile, open, ok, summary, WAIT_MS, holds } from './lib.mjs'; import { brokenLinks, openDb } from './db.mjs';
 const port = +process.argv[2];
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const { browser, context, page } = await open(port, { locale: 'en-US' }); await holds(context);
 const other = await context.newPage(); await other.goto('/Inventory');
@@ -77,6 +77,6 @@ const next = rows('Quick Twice')[0].i; await openEdit(); await page.locator('#ed
 await page.route('**/api/inventory/form-data?item=*', r => r.abort()); await opened('editItemModal', 'openEditModal', next); await alert.filter({ hasText: 'No connection to the server.' }).waitFor({ timeout: WAIT_MS }); sent.length = 0;
 const off = await save.isDisabled(); await page.evaluate(() => saveEditItem()); await page.waitForTimeout(500); await page.unroute('**/api/inventory/form-data?item=*');
 ok(off && sent.length === 0 && rows('Quick Twice')[0].i === next && acts('Quick Twice') === 'Created', 'an item that could not be loaded: Save is off, nothing is sent', `${off}, ${sent}`);
-ok(db('pragma foreign_key_check').length === 0, 'no row refers to one that is gone');
+ok(brokenLinks(dbFile(port)).length === 0, 'no row refers to one that is gone');
 ok(errors.length === 0, 'no script error', errors.join(' | '));
 await browser.close(); summary();

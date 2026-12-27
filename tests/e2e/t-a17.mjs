@@ -164,7 +164,7 @@ if (step === 'offline') {
   shot(`${tag}4-guard-server-gone`);
   ck(page.url() === u2 && toast.includes(NOT_SENT[lang]) && await f2.inputValue() === c2, `server stopped (network on): the form is held back, message in ${lang}`, toast);
   execFileSync(H + '/app.sh', ['start', WT, String(port)], { stdio: 'ignore' });
-  const tz = execFileSync('python3', ['-c', "import sqlite3,sys;print(sqlite3.connect(sys.argv[1]).execute(\"select Value from AppSettings where Key='general.timezone'\").fetchone())", `${H}/.data/${port}/inventory-dev.db`]).toString().trim();
+  const tz = execFileSync(process.execPath, [`${H}/db.mjs`, String(port), "select Value from AppSettings where Key='general.timezone'"]).toString().trim();
   ck(!tz.includes(c2), 'the held-back form was not saved', `stored: ${tz}, held back: ${c2}`);
   await browser.close().catch(() => {});
 }

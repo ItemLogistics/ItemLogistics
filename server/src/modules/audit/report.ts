@@ -15,7 +15,7 @@ import type { PageTexts } from '../../pages/texts.ts';
 import { Describer, type ShownEntry, type WholeEntry } from './describe.ts';
 import type { Kind } from './kinds.ts';
 import { nameIn, Names } from './names.ts';
-import { batchOf, everyEntry, historyEntries, tookOver, valuesIn, valuesOf, type By, type From, type HistoryFilter, type HistoryRow, type More, type Start } from './read.ts';
+import { batchOf, everyEntry, historyEntries, tookOver, valuesOf, withValues, type By, type From, type HistoryFilter, type HistoryRow, type More, type Start } from './read.ts';
 
 /** The most entries on paper, and in a file. */
 export const PRINT_MOST = 2_000, FILE_MOST = 100_000;
@@ -174,7 +174,7 @@ export async function historyReport(db: Db, query: HistoryQuery, { texts, module
     const every = query.print && found === null ? await everyEntry(db, filter, PRINT_MOST, signal) : null;
     const page: { readonly rows: Iterable<HistoryRow>; readonly older: More | null; readonly newer: More | null } = found !== null ? { rows: [], older: null, newer: null }
         : every === null ? await historyEntries(db, filter, query, signal)
-        : { rows: every.values().map((entry) => ({ entry, entries: null, data: valuesOf(db, entry.id) })), older: null, newer: null };
+        : { rows: withValues(db, every.map((entry) => ({ entry, entries: null }))), older: null, newer: null };
     const describer = new Describer({ texts, names, zone, zoneName: ownZone ? null : zone, longest: every === null ? LONGEST : LONGEST_PRINT, most: LINES, seesProtected: mayManageProtected(db, viewer, hosted) });
     const rows = await inWords(describer, page.rows, signal), bounds = batch === null ? null : batchOf(db, batch);
     return {
@@ -197,6 +197,5 @@ export async function historyExport(db: Db, query: HistoryQuery, { texts, module
     const every = await everyEntry(db, filterOf(query, zone, item), FILE_MOST, signal);
     if (every === null) return null;
     const describer = new Describer({ texts, names, zone, zoneName: null, longest: Infinity, most: Infinity, plainTimes: true, seesProtected: mayManageProtected(db, viewer, hosted) });
-    const values = valuesIn(db);
-    return { entries: every.values().map((entry) => describer.whole({ entry, data: values(entry.id) })), item, end: headOf(db) };
+    return { entries: withValues(db, every.map((entry) => ({ entry }))).map((row) => describer.whole(row)), item, end: headOf(db) };
 }

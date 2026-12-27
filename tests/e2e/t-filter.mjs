@@ -4,7 +4,7 @@
 // search, also after the back button, when the choice of the tab still says where the page went. A search
 // without a hit says so and can be taken back: in the reports, the inventory, the clients and the vendors. In Chromium and
 // Firefox, or only in the browser given.
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { dbFile, open, ok, summary, until } from './lib.mjs';
 const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 for (const b of process.argv[3] ? [process.argv[3]] : ['chromium', 'firefox']) {
@@ -67,7 +67,7 @@ for (const b of process.argv[3] ? [process.argv[3]] : ['chromium', 'firefox']) {
   await clears('take inventory', '/Reports?tab=inventory', '#f-inv-q', '#rinv-tbody tr');
   // A piece on a shelf of its own (#10): the filter by location finds its item there, and still where the item is
   {
-    const store = new DatabaseSync(dbFile(+process.argv[2]), { timeout: 20000 }), item = store.prepare("select Id id, Location at from InventoryItems where SKU='TL-OPM'").get();
+    const store = openDb(dbFile(+process.argv[2])), item = store.prepare("select Id id, Location at from InventoryItems where SKU='TL-OPM'").get();
     const shelf = Number(store.prepare("insert into Locations (Name) values ('Own Shelf')").run().lastInsertRowid);
     store.prepare("insert into ItemUnits (InventoryItemId, SerialNumber, SerialKey, LocationId, CreatedAt) values (?, 'OWN-1', 'OWN-1', ?, '2026-01-01 00:00:00')").run(item.id, shelf);
     await page.goto('/Reports?tab=inventory');
@@ -83,7 +83,7 @@ for (const b of process.argv[3] ? [process.argv[3]] : ['chromium', 'firefox']) {
   await clears('activity', '/Reports?tab=activity', '#f-act-q', '#ract-tbody tr', { set: () => page.selectOption('#f-act-action', 'Login'), off: async () => await page.inputValue('#f-act-action') === '' });
   await clears('labels', '/Reports?tab=barcodes', '#f-bc-q', '#barcode-grid .barcode-card');
   // A product code finds both of its forms, the 12 digits of a UPC-A and the 13 with a zero in front
-  const store = new DatabaseSync(dbFile(+process.argv[2]), { timeout: 20000 }), item = store.prepare("select Id id, SKU sku, Name name from InventoryItems where SKU like 'NB-14%'").get();
+  const store = openDb(dbFile(+process.argv[2])), item = store.prepare("select Id id, SKU sku, Name name from InventoryItems where SKU like 'NB-14%'").get();
   store.prepare('update InventoryItems set SKU=? where Id=?').run('036000291452', item.id);
   for (const [path, field, rows] of [['stock', '#f-stock-q', '#stock-tbody tr'], ['inventory', '#f-inv-q', '#rinv-tbody tr'], ['barcodes', '#f-bc-q', '#barcode-grid .barcode-card']]) {
     await page.goto('/Reports?tab=' + path); await page.fill(field, '0036000291452');

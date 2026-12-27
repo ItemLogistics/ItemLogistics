@@ -5,9 +5,9 @@
 //           with a client whose customer number is "7": a quantity of 27, or a scan? Then "use". As in t-late2 the field
 //           is selected with Ctrl+A first; 11n empties it without a key instead, to tell the two apart.
 // Which is right is open. Clients by number: A-100 Muster GmbH, B-200 Beispiel AG, 7 Praxis Dr. Probe, Z-900 Stadtwerke Demo.
-import { open } from '../lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open } from '../lib.mjs'; import { openDb } from '../db.mjs';
 const port = +process.argv[2]; const F = new URL(`../.data/${port}/inventory-dev.db`, import.meta.url).pathname;
-const run = (sql, ...a) => { const d = new DatabaseSync(F, { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+const run = (sql, ...a) => { const d = openDb(F); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 for (const [id, nr] of [[1, 'A-100'], [2, 'B-200'], [3, '7'], [4, 'Z-900']]) run('update Clients set Number=? where Id=?', nr, id);
 run('update InventoryItems set CheckedOutCount=0,LostCount=0,Quantity=40 where ItemType=1'); run('update InventoryItems set Quantity=900 where ItemType=0');
 const { browser, context } = await open(port, { locale: 'en-US' });

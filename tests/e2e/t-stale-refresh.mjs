@@ -3,11 +3,11 @@
 // to the sign-in (the API: 401). No answer sets the cookie again, and the row is never renewed: a renewal of a rejected
 // sign-in would give it a new lifetime on every request, and it would never run out. No answer deletes the cookie either
 // (#61). Both kinds of sign-in if none is named.
-import { execFileSync } from 'child_process';
+import { randomUUID } from 'node:crypto'; import { openDb } from './db.mjs';
 import { open, ok, summary, signIn, dbFile, session, ageSession } from './lib.mjs';
 const port = +process.argv[2], file = dbFile(port), base = `http://localhost:${port}`;
 const kinds = process.argv[3] ? [process.argv[3]] : ['session', 'stay'];
-const newStamp = () => execFileSync('python3', ['-c', "import sqlite3,sys;d=sqlite3.connect(sys.argv[1]);d.execute(\"UPDATE Users SET SecurityStamp='STALE'||hex(randomblob(8)) WHERE Username='testadmin'\");d.commit()", file]);
+const newStamp = () => { const d = openDb(file); try { d.prepare("UPDATE Users SET SecurityStamp=? WHERE Username='testadmin'").run(`STALE${randomUUID()}`); } finally { d.close(); } };
 // One request with the cookie: its status, sent to the sign-in?, and what its answer does to the cookie.
 const hit = async (cookie, path) => {
   const r = await fetch(base + path, { headers: { cookie: `inv_session=${cookie}` }, redirect: 'manual' });

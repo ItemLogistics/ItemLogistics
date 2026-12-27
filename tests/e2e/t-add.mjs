@@ -1,10 +1,10 @@
 // t-add.mjs <port>: the "Add item" window can make a new category and has the scan button for the SKU; the new item is
 // saved; the window can be opened with a name and a number; "More details" (#199) is closed at first, names what is in it, and
 // opens by itself with the cursor in a field that is refused there; the valuation and forecast reports load.
-import { open, ok, settled, summary, watchCalls, dbFile, until } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, settled, summary, watchCalls, dbFile, until } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], { browser, page } = await open(port, { locale: 'de-DE', onContext: watchCalls });
 const errs = []; page.on('pageerror', e => errs.push(e.message));
-const row = name => { const db = new DatabaseSync(dbFile(port), { readOnly: true, timeout: 20000 });
+const row = name => { const db = openDb(dbFile(port), { readOnly: true });
   try { return db.prepare('select i.SKU sku, i.ExpiryDate expiry, c.Name category from InventoryItems i left join Categories c on c.Id=i.CategoryId where i.Name=?').get(name); } finally { db.close(); } };
 const openAdd = async known => { await page.goto('/Inventory'); await page.evaluate(known => openAddItemModal(known), known); await page.locator('#addItemModal.show').waitFor();
   await page.waitForFunction(() => document.activeElement.id === 'add-name'); };

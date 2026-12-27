@@ -3,11 +3,11 @@
 // adding stock with the buttons off meanwhile and with the refusal of the server, the camera (on, off by hand, off after a code, missing, without HTTPS),
 // a kit with missing parts (refused, or with what is there), the count when it comes back in both ways, "Next item", and light and
 // dark. What is booked is read from the database.
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { dbFile, holds, ok, open, settled, summary, until, watchCalls } from './lib.mjs';
 
 const port = +process.argv[2];
-const db = (sql, ...values) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { const s = d.prepare(sql); return /^select/i.test(sql) ? s.all(...values) : s.run(...values); } finally { d.close(); } };
+const db = (sql, ...values) => { const d = openDb(dbFile(port)); try { const s = d.prepare(sql); return /^select/i.test(sql) ? s.all(...values) : s.run(...values); } finally { d.close(); } };
 const set = (key, value) => db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", key, value);
 for (const key of ['module.kits.enabled', 'module.kits.reconcile', 'module.jobs.enabled', 'module.reports.enabled', 'module.maintenance.enabled']) set(key, 'true');
 set('module.kits.reconcile.mode', 'used');

@@ -5,13 +5,13 @@
 // 6 s: app.sh): one mail to each who gets it, without what the person switched off. Staff open My Account and find the
 // form of the own password. In German, dark and at phone width too. The push form on Notifications (save, Clear token) too; Send Test
 // is in t-notify.mjs.
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { addUsers, apiPost, dbFile, ok, open, out, PASS, settled, summary, WAIT_MS, watchCalls } from './lib.mjs';
 import { relay } from './relay.mjs';
 
 const port = +process.argv[2], shots = out(port), PAGE = '/Settings?tab=modules&section=email', PUSH = '/Settings?tab=notifications';
 const db = (sql, ...a) => {
-  const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...a); } finally { d.close(); }
 };
 const set = (key, value) => db("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value", key, value);

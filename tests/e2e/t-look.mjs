@@ -5,7 +5,7 @@
 // another site, and that nothing moves for whoever wants no movement.
 import { open, ok, addUsers, apiPost, settled, summary, watchCalls, dbFile, out } from './lib.mjs';
 import { createServer } from 'node:http';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 const port = +process.argv[2];
 
 // The contrast of a colour of an element with the ground behind it
@@ -44,7 +44,7 @@ for (const theme of ['light', 'dark']) {
   ok(row.length >= 8 && row.every(e => e.contrast >= 4.5), `${theme}: the row of a suspended user can be read, its buttons too`, row.sort((a, b) => a.contrast - b.contrast).slice(0, 3));
 
   // The animation stands still at its first frame, and the page notes how the number looks when it starts
-  const db = new DatabaseSync(dbFile(port), { readOnly: true });
+  const db = openDb(dbFile(port), { readOnly: true });
   const low = db.prepare("SELECT Id FROM InventoryItems WHERE Name = 'Patch Cable Cat6A 3 m' AND Quantity < MinimumQuantity").get(); db.close();
   await page.goto('/Inventory?open=' + low.Id); await page.locator('#modal-content').waitFor(); await settled(page);
   await page.addStyleTag({ content: '.stat-flash-up, .stat-flash-down { animation-play-state: paused !important; }' });
@@ -69,7 +69,7 @@ for (const theme of ['light', 'dark']) {
     const lost = await make('checkout', { itemId: id, checkedOutBy: 'Ben', quantity: 1 }); await apiPost(page, '/api/inventory/lost', { recordId: lost.id });
     const back = await make('checkout', { itemId: id, checkedOutBy: 'Carl', quantity: 1 });
     await make('units/add', { itemId: id, serialNumber: 'LOOK-1' });
-    const edit = new DatabaseSync(dbFile(port), { timeout: 20000 }); edit.prepare('UPDATE InventoryItems SET OutForMaintenanceCount = 1 WHERE Id = ?').run(id);
+    const edit = openDb(dbFile(port)); edit.prepare('UPDATE InventoryItems SET OutForMaintenanceCount = 1 WHERE Id = ?').run(id);
     const place = Number(edit.prepare("INSERT INTO Locations (Name) VALUES ('Look Returns')").run().lastInsertRowid); edit.prepare('INSERT INTO CheckPlaces (LocationId) VALUES (?)').run(place); edit.close();
     ok((await apiPost(page, '/api/scan/move', { requestId: 'look-1', rows: [{ itemId: id, quantity: 1, recordId: back.id, moveAll: false }], locationId: place, to: null, clientId: null, jobNumber: null })).ok(), 'one piece is in check');
   }
@@ -171,7 +171,7 @@ for (const theme of ['light', 'dark']) {
 
   // The public page as another site shows it (127.0.0.1 is another site than localhost), on a phone whose visitor has the dark
   // theme: light, its states with an icon and words that can be read, and a pager for a finger
-  const db = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  const db = openDb(dbFile(port));
   db.exec("insert or replace into AppSettings(Key, Value, UpdatedAt) values ('public.view.enabled', 'true', '2026-01-01 00:00:00'); update InventoryItems set IsPublic = 1;"
     + 'update InventoryItems set Quantity = 0 where Id = (select min(Id) from InventoryItems where ItemType = 0)'); db.close();
   const site = createServer((_, res) => res.setHeader('Content-Type', 'text/html').end(`<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe src="${base}/Public" style="border:0;width:100%;height:800px"></iframe>`));

@@ -3,11 +3,11 @@
 // rows, empty, not loaded and with rows again; then what is added, changed and deleted, what the requests carry, each way they can be
 // refused, and what a window keeps of the one before (nothing).
 import { createServer } from 'node:http';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { dbFile, holds, ok, open, settled, summary, toasts, until, watchCalls, watchToasts, WAIT_MS } from './lib.mjs';
 
 const port = +process.argv[2];
-const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+const db = (sql, ...a) => { const d = openDb(dbFile(port)); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 for (const m of ['sds', 'cost', 'forecast', 'webhooks', 'api', 'maintenance']) db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,'true','2026-01-01 00:00:00')", `module.${m}.enabled`);
 
 // It takes the webhook that is really sent

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# t-mail.sh <port> [db]: the reset page with each kind of host name.
+# t-mail.sh <port>: the reset page with each kind of host name.
 # Turns mail on with a mail server nobody runs first (port 9 of this computer; no mail goes out, the reset codes in the database count).
-P=$1; DB=${2:-$(dirname "$0")/.data/$P/inventory-dev.db}; bad=0
-python3 -c "import sqlite3,sys;d=sqlite3.connect(sys.argv[1]);[d.execute(\"INSERT OR REPLACE INTO AppSettings(Key,Value,UpdatedAt) VALUES(?,?,'2026-01-01 00:00:00')\",kv) for kv in [('module.email.enabled','true'),('module.email.smtpHost','127.0.0.1'),('module.email.smtpPort','9'),('module.email.smtpSecurity','none'),('module.email.fromAddress','app@example.test')]];d.commit()" "$DB"
-n(){ python3 -c "import sqlite3;print(sqlite3.connect('$DB').execute('select count(*) from PasswordResetTokens').fetchone()[0])"; }
+P=$1; H=$(cd "$(dirname "$0")" && pwd) bad=0
+for kv in module.email.enabled=true module.email.smtpHost=127.0.0.1 module.email.smtpPort=9 module.email.smtpSecurity=none module.email.fromAddress=app@example.test; do
+  node "$H/db.mjs" "$P" "INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00')" "${kv%%=*}" "${kv#*=}"
+done
+n(){ node "$H/db.mjs" "$P" 'select count(*) n from PasswordResetTokens' | tr -dc 0-9; }
 try(){ want=$1; shift; J=$(mktemp); T=$(curl -s -c $J "http://127.0.0.1:$P/Auth/ForgotPassword" | grep -o '__RequestVerificationToken[^>]*value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
  C=$(awk '/inv_csrf/{print $6"="$7}' $J); b=$(n); R=$(curl -s --noproxy '*' -H "Cookie: $C" "${@:2}" --data-urlencode "__RequestVerificationToken=$T" -d "Input.UsernameOrEmail=$1" "http://127.0.0.1:$P/Auth/ForgotPassword"); rm -f $J
  got=$(( $(n) - b )); [ "$got" = "$want" ] && s='  ok ' || { s='FAIL '; bad=$((bad+1)); }

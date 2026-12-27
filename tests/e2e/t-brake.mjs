@@ -12,7 +12,7 @@
 // clocks.
 import { open, launch, addUsers, ok, summary, PASS } from './lib.mjs';
 import { readFileSync } from 'fs';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 
 const port = +process.argv[2];
 const base = `http://localhost:${port}`;
@@ -75,7 +75,7 @@ ok(logged.length === 1 && /sign-in brake: login from (127\.0\.0\.1|::1) waits 15
   'the app log names the wait once, without the account', logged);
 
 // The forgot page, with mail set up for the length of this part
-const db = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
 const MAIL = [['module.email.enabled', 'true'], ['module.email.smtpHost', '127.0.0.1'], ['module.email.smtpPort', '9'],
   ['module.email.smtpSecurity', 'none'], ['module.email.fromAddress', 'app@example.test']];
 const kept = MAIL.map(([key]) => db.prepare('SELECT Key, Value, UpdatedAt FROM AppSettings WHERE Key = ?').get(key));

@@ -3,9 +3,9 @@
 // checkout, Manager and Staff get the quantity refused; every role can open the client list. Then, as Admin: the refusal
 // messages of the item page, a return keeps the old note, a kit that is out cannot be deleted, the Terminal's maintenance
 // warnings, and no sideways scrolling at 390 px.
-import { open, ok, summary, PASS, out, settled, watchCalls } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, PASS, out, settled, watchCalls } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2];
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const users = [['mia-manager-with-a-long-name', 1, 'Manager'], ['vic', 2, 'Viewer'], ['sam', 3, 'Staff']];
 for (const [n, r] of users) if (!db('select 1 from Users where Username=?', n).length)
@@ -41,7 +41,7 @@ const msg = await page.evaluate(async () => [
   await bookItem('found', { recordId: 1, notes: '' }), await bookItem('lost', { recordId: 99999, notes: '' })]);
 ok(msg.every(m => m && m.success === false && m.error), 'item page: six wrong requests refused, each with a reason', msg.map(m => m?.error).join(' | '));
 // an item returned without typing a note keeps the note it went out with (#65 step 10a)
-const item = db('select Id id from InventoryItems where ItemType=1 and Quantity-CheckedOutCount-LostCount-OutForMaintenanceCount>=1 limit 1')[0].id;
+const item = db('select Id id from InventoryItems where ItemType=1 and Quantity-CheckedOutCount-LostCount-OutForMaintenanceCount>=1 order by Id limit 1')[0].id;
 const out1 = await page.evaluate(id => bookItem('checkout', { itemId: id, checkedOutBy: 'Sam', quantity: 1, notes: 'Koffer mit Schramme', jobNumber: '' }), item);
 const rec = db('select max(Id) id from CheckoutRecords')[0].id;
 await page.goto('/Inventory?open=' + item); const giveBack = page.locator(`button[onclick^="handleCheckIn(${rec},"]`);
@@ -49,7 +49,7 @@ await giveBack.click(); await giveBack.waitFor({ state: 'detached', timeout: 200
 const back = db('select Notes, JobNumber, CheckedInAt from CheckoutRecords where Id=?', rec)[0];
 ok(out1.success && back.CheckedInAt && back.Notes === 'Koffer mit Schramme' && back.JobNumber === null, 'returned without a new note: the old one stays', JSON.stringify(back));
 // a kit that is out cannot be deleted, one that is in can
-const kits = db('select i.Id id, i.Name name, exists(select 1 from KitCheckouts k where k.KitItemId=i.Id and k.CheckedInAt is null) out from InventoryItems i where i.ItemType=2');
+const kits = db('select i.Id id, i.Name name, exists(select 1 from KitCheckouts k where k.KitItemId=i.Id and k.CheckedInAt is null) out from InventoryItems i where i.ItemType=2 order by i.Id');
 for (const k of kits) {
   await page.goto('/Inventory'); await page.evaluate(id => confirmDelete({ dataset: { itemId: id, itemName: 'x' } }), k.id); await page.waitForTimeout(500);
   await Promise.all([page.waitForNavigation(), page.locator('#deleteModal button[type=submit]').click()]);

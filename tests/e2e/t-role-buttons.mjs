@@ -5,10 +5,10 @@
 // button is still there for the next press. A button that was seen and is gone when it is pressed fails, and so does a place where the
 // walk did not reach the buttons named below. The same walk as an admin must find in each place what Staff may not do, or it proves
 // nothing. Then what each role does see: the texts, the form of the own password, and the way to the Terminal, on a computer and on a phone.
-import { readFileSync } from 'node:fs'; import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs'; import { openDb } from './db.mjs';
 import { open, ok, summary, watchCalls, addUsers, signIn, apiPost, out, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], base = `http://localhost:${port}`, shots = out(port);
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 
 const routes = JSON.parse(readFileSync(new URL('../contract/routes.json', import.meta.url), 'utf8')).map(r => ({ ...r, match: [r.path, ...r.aliases].map(path =>

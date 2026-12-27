@@ -5,9 +5,9 @@
 // (the desk scrolls away, the bar and the side navigation stay, the notice of a new version and the desk field between the
 // rounded sides of a large phone fit), and paper without either.
 import { open, ok, openMenu, settled, summary, dbFile, watchCalls, WAIT_MS } from './lib.mjs';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 const port = +process.argv[2];
-const setRole = role => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { d.prepare("update Users set Role=? where Username='testadmin'").run(role); } finally { d.close(); } };
+const setRole = role => { const d = openDb(dbFile(port)); try { d.prepare("update Users set Role=? where Username='testadmin'").run(role); } finally { d.close(); } };
 const WIDE = { width: 1360, height: 900 }, PHONE = { width: 390, height: 844 };
 const phone = { viewport: PHONE, isMobile: true, hasTouch: true };
 const PLACES = {

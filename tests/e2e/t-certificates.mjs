@@ -6,7 +6,7 @@ import { generateKeyPairSync, X509Certificate } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { get } from 'node:http';
 import { networkInterfaces } from 'node:os';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { ipAddress } from '../../server/src/tls/names.ts';
 import { pkcs12 } from '../../server/src/tls/pkcs12.ts';
 import { caCertificate, issuerOf, newSerial, serverTbs, signCertificate } from '../../server/src/tls/x509.ts';
@@ -27,20 +27,19 @@ ok((await text()).includes('HTTPS is off.') && await page.locator('#ca-code').co
 const without = await page.context().request.get('/ca.crt');
 ok(without.status() === 404, 'no /ca.crt then', String(without.status()));
 
-// The server's own authority, as itemlogistics-cert makes it. The app reads the HTTPS settings from inventory.db, but in development
-// it keeps its data in inventory-dev.db, so there is a copy for the start (as in t-network.mjs)
+// The server's own authority, as itemlogistics-cert makes it. The app reads the HTTPS settings at its start
 const now = new Date(), key = () => generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const ca = key(), caCert = caCertificate({ key: ca.privateKey, site: 'E2E', now, domains: ['example.lan'], critical: true, serial: newSerial() });
 const own = key(), plan = serverTbs({ issuer: issuerOf(caCert), publicKey: own.publicKey, dns: ['stock.example.lan'], ips: [ipAddress(ADDRESS)], days: 397, now, serial: newSerial() });
 const cert = signCertificate(plan.tbs, ca.privateKey), print = der => new X509Certificate(der).fingerprint256;
 writeFileSync(dir + 'https.pfx', pkcs12({ key: own.privateKey, cert, chain: [caCert] }), { mode: 0o600 });
 writeFileSync(dir + 'ca.crt', caCert);
-const db = new DatabaseSync(dbFile(port));
+const db = openDb(dbFile(port));
 for (const [name, value] of [['enabled', 'true'], ['mode', 'manual'], ['port', '8443']])
   db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value`).run('https.' + name, value);
-db.prepare('VACUUM INTO ?').run(dir + 'inventory.db'); db.close();
+db.close();
 start();
-const rows = (sql, ...values) => { const db = new DatabaseSync(dbFile(port), { timeout: 5000 }); try { return db.prepare(sql).all(...values); } finally { db.close(); } };
+const rows = (sql, ...values) => { const db = openDb(dbFile(port), { timeout: 5000 }); try { return db.prepare(sql).all(...values); } finally { db.close(); } };
 await page.goto('/Settings?tab=certificates');
 
 // The code, read by the scanner's own engine

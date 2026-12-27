@@ -14,7 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { makeCa, startUpstream } from '../contract/lib/upstream.mjs';
 import { steadyClock } from '../contract/lib/steady-clock.mjs';
 import { dbFile, open, ok, out, summary, until, WAIT_MS } from './lib.mjs';
@@ -22,7 +22,7 @@ import { dbFile, open, ok, out, summary, until, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2];
 const H = new URL('.', import.meta.url).pathname, wt = join(H, '../..'), shots = out(port);
 const db = (sql, ...a) => {
-  const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...a); } finally { d.close(); }
 };
 const ISBN = '9780000000002', UPC = '4000000000024', REFRESH = '4000000000079', HANGS = '4000000000116', GONE = '4000000000123';

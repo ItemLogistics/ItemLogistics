@@ -5,7 +5,7 @@
 # The contract test and the shared database test run in a second job beside it, "Contract and shared database". It has
 # to be green for a merge as well. Each job builds the bundle itself; their ports do not overlap (7160-7165 here, 7153
 # to 7156 there). A third job, "Contract on PostgreSQL", runs the same tests with the same records against the server on
-# PostgreSQL (#50), beside the others, so that they take no longer.
+# PostgreSQL (#50), beside the others, so that they take no longer. The browser tests on PostgreSQL are in e2e-postgres.yml.
 
 name: Browser tests
 

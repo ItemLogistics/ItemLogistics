@@ -3,9 +3,9 @@
 // names are reached with the arrow keys and open the item with Enter, and the cursor comes back to them, but not after the mouse. A search without a hit offers
 // a new item with that name. The width of the list decides on the columns; on a phone every button is 44 px high and nothing is
 // wider than the screen. Paper gets every row with all ten columns. A Viewer gets no button that changes something.
-import { open, ok, summary, PASS, until } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, PASS, until } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2];
-const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
 const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const some = d.prepare('select Id id, Name name from InventoryItems where ItemType=0 and Quantity>0 order by Id limit 3').all();
 some.forEach(({ id }, i) => d.prepare('update InventoryItems set ExpiryDate=? where Id=?').run(day([-900, 9, 900][i]), id));

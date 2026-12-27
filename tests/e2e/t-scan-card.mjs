@@ -2,9 +2,9 @@
 // the choice from several, a new item for an unknown code, what is booked on the card and what is said when that fails, the
 // camera and the photo in its place, and the page after the window is closed. "Scan several" is in t-scan-window, t-check and others.
 import { ok, out, summary, launch, open, watchCalls, watchToasts, toasts, settled, until, shutWindow } from './lib.mjs';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 const port = +process.argv[2];
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const row = sku => db('select * from InventoryItems where SKU=?', sku)[0];
 db("insert or replace into AppSettings(Key,Value,UpdatedAt) values('module.sds.enabled','true','2026-01-01 00:00:00')");

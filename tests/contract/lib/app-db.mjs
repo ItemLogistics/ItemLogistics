@@ -69,7 +69,7 @@ export function openAppDb(file, { readOnly = false, timeoutMs = 5000, foreignKey
     const db = connect(nameOf(dirname(file)), { readOnly, timeoutMs }), prepare = db.prepare.bind(db);
     // As with SQLite, an INSERT says which Id its row got, and the next row follows an Id that the INSERT chose itself
     db.prepare = sql => {
-        const [, table, columns] = /^\s*INSERT INTO "?(\w+)"?\s*(?:\(([^)]*)\))?/.exec(sql) ?? [];
+        const [, table, columns] = /^\s*INSERT INTO "?(\w+)"?\s*(?:\(([^)]*)\))?/i.exec(sql) ?? [];
         if (table === undefined || counterName(db, table) === null) return prepare(sql);
         const adds = prepare(`${sql} RETURNING "Id"`), chosen = columns === undefined || /(^|[\s,"])Id([\s,"]|$)/.test(columns);
         return Object.assign(prepare(sql), { run(...values) {

@@ -1,6 +1,6 @@
-import { open } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open } from './lib.mjs'; import { openDb } from './db.mjs';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const db=(sql,...a)=>{const d=new DatabaseSync(dir+'inventory-dev.db',{timeout:20000}); try{return d.prepare(sql).all(...a);}finally{d.close();}};
+const db=(sql,...a)=>{const d=openDb(dir+'inventory-dev.db'); try{return d.prepare(sql).all(...a);}finally{d.close();}};
 const {browser,page}=await open(port); const errs=[]; page.on('pageerror',e=>errs.push(e.message)); page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('status of 400'))errs.push(m.text())}); // a refused save answers 400
 // Saves and waits for the answer of the server: null if it cannot be read any more, because the page loads again after a save
 const save=async(action,act)=>{const [res]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/inventory/'+action)),act()]); return {status:res.status(),text:await res.text().catch(()=>null)};};

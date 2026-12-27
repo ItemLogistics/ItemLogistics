@@ -2,9 +2,9 @@
 // an item, the scan window, on the Terminal and from the desk field; Staff take 2 of 4 out, and of two records in one machine each row takes
 // its own; a piece in a machine is not handed out; the number of a client's machine opens its card; a part and then a shelf takes it out onto
 // that shelf; the edit window names what is installed; without it nothing says so; Viewer, German, a phone.
-import { open, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port);
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const code = id => 'LOC' + String(id).padStart(5, '0'), flat = text => text.replace(/\s+/g, ' ').trim();
 for (const name of ['Part Shelf', 'Other Shelf']) db('insert into Locations (Name) values (?)', name);
@@ -115,7 +115,7 @@ for (const w of [window_(staff), terminal(staff)]) {
   if (had === 4) {
     ok(await until(async () => await row.locator('.il-take').count() === 0) && / [x×]2( |$)/.test(await says(row)), `${w.name}: the row has the rest`, await says(row));
     await w.scan('L2'); ok((await says(w.card)).endsWith('Installed parts RAM 16 GB ×2'), `${w.name}: and so has the machine`, await says(w.card));
-    const records = db('select CheckedInAt is null isOpen, sum(Quantity) q from CheckoutRecords where InstalledInUnitId=? group by 1 order by 1', l2).map(r => [r.isOpen, r.q]);
+    const records = db('select case when CheckedInAt is null then 1 else 0 end isOpen, sum(Quantity) q from CheckoutRecords where InstalledInUnitId=? group by 1 order by 1', l2).map(r => [r.isOpen, r.q]);
     ok(JSON.stringify(records) === '[[0,2],[1,2]]', `${w.name}: of the 4 put in, 2 are out and 2 are in`, JSON.stringify(records));
   }
 

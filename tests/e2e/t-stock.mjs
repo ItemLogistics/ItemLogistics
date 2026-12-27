@@ -1,11 +1,11 @@
-import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, out } from './lib.mjs'; import { openDb } from './db.mjs';
 const port=+process.argv[2], api=process.argv[3]==='api';
 const {browser,context,page}=await open(port,{locale:'de-DE'}); let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
 const errs=[]; page.on('pageerror',e=>errs.push(e.message)); const W=ms=>page.waitForTimeout(ms);
-const q=(sql,...a)=>{const d=new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`,import.meta.url).pathname,{readOnly:true}); const r=d.prepare(sql).all(...a); d.close(); return r;};
+const q=(sql,...a)=>{const d=openDb(new URL(`./.data/${port}/inventory-dev.db`,import.meta.url).pathname,{readOnly:true}); const r=d.prepare(sql).all(...a); d.close(); return r;};
 const post=(path,body)=>page.evaluate(async([p,b])=>{const token=document.querySelector('#af-token,[name=__RequestVerificationToken]')?.value; const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json','RequestVerificationToken':token||''},body:JSON.stringify(b)}); return {s:r.status,t:await r.text()};},[path,body]);
 const form=(h,b)=>page.evaluate(async([h,b])=>{const t=document.getElementById('af-token').value; const r=await fetch('/Inventory?handler='+h,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...b,__RequestVerificationToken:t})}); return {s:r.status,t:await r.text()};},[h,b]);
-const diff=()=>q(`select i.Id,i.Name,i.CheckedOutCount c,(select coalesce(sum(Quantity),0) from CheckoutRecords r where r.InventoryItemId=i.Id and CheckedInAt is null and IsLost=0) r from InventoryItems i where ItemType=1 and c<>r`);
+const diff=()=>q(`select i.Id,i.Name,i.CheckedOutCount c,(select coalesce(sum(Quantity),0) from CheckoutRecords r where r.InventoryItemId=i.Id and CheckedInAt is null and IsLost=0) r from InventoryItems i where ItemType=1 and CheckedOutCount<>(select coalesce(sum(Quantity),0) from CheckoutRecords r where r.InventoryItemId=i.Id and CheckedInAt is null and IsLost=0) order by i.Id`);
 await page.goto('/Inventory');
 console.log('     before:',JSON.stringify(diff()));
 const mk=async(name,type,qty)=>JSON.parse((await post('/api/inventory/create',{name,quantity:qty,minimumQuantity:0,itemType:type})).t).id;

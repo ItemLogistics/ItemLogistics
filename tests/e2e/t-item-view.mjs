@@ -4,9 +4,9 @@
 // another one is on its way is not sent, and the window says so. A return is undone by its message. A whole checkout by keyboard; the Enter of a
 // scanner chooses a client and never books, whatever has the cursor, and a number field keeps what it had. The bar and its numbers, "Show all", the description, the full screen on a phone with its way back. Staff hand a kit
 // out and take it back, and see neither "Refill" nor "Mark Lost".
-import { open, ok, summary, until, apiPost, settled, watchCalls, watchToasts, toasts, addUsers, dbFile, out, PASS, holds } from './lib.mjs'; import { clickAt, sendKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, apiPost, settled, watchCalls, watchToasts, toasts, addUsers, dbFile, out, PASS, holds } from './lib.mjs'; import { clickAt, sendKeys } from './keys.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port), base = `http://localhost:${port}`;
-const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+const db = (sql, ...a) => { const d = openDb(dbFile(port)); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const item = sku => db('select Id id, Name name from InventoryItems where SKU=?', sku)[0];
 const [monitor, dock, wipes, kit, plug] = ['MON-27', 'DOCK-USBC', 'FCW-100', 'KIT-WORK', 'SFP-1G-LX'].map(item);
 const outOf = id => db('select CheckedOutBy who, ClientId client, Quantity q, Notes notes from CheckoutRecords where InventoryItemId=? and CheckedInAt is null order by Id', id);

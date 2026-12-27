@@ -5,11 +5,12 @@
 //   after   (after a restart of the app) both sign-ins still count, c)
 //   revoke  new password / suspension / role change / admin reset on the server end sign-ins, d)
 //   roles   all four roles reach their pages without script errors, e)
-import { open, launch, session, ageSession } from './lib.mjs';
+import { open, launch, session, ageSession, dbFile } from './lib.mjs';
+import { openDb } from './db.mjs';
 import { execFileSync } from 'child_process';
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 const H = new URL('.', import.meta.url).pathname.replace(/\/$/, '');
-const [port, phase, dataArg] = [+process.argv[2], process.argv[3], process.argv[4]];
+const [port, phase] = [+process.argv[2], process.argv[3]];
 if (!phase) {
   // No phase given (as suite.sh runs it): all of them, with a restart of the app between setup and after.
   const { rmSync } = await import('fs');
@@ -22,11 +23,11 @@ if (!phase) {
   }
   process.exit(rc);
 }
-const data = dataArg || `${H}/.data/${port}`;
+const data = `${H}/.data/${port}`;
 const base = `http://localhost:${port}`, PASS = 'Local-Test-Only-42!';
 const stateFile = `${H}/.data/stay-${port}.json`;
 const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile)) : {};
-const dbf = `${data}/${existsSync(`${data}/inventory-dev.db`) ? 'inventory-dev.db' : 'inventory.db'}`;
+const dbf = dbFile(port);
 let failures = 0;
 const check = (ok, what, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}${extra ? ' — ' + extra : ''}`); if (!ok) { failures++; process.exitCode = 1; } };
 const browser = await launch();
@@ -71,8 +72,7 @@ if (phase === 'setup') {
   for (const [u, role] of [['mgr', 1], ['vic', 2], ['sam', 3], ['pat', 2], ['ola', 2]])
     await settingsPost(page, 'AddUser', { 'Add.Username': u, 'Add.Password': PASS, 'Add.Role': String(role), 'Add.FirstName': u.toUpperCase() });
   await b0.close();
-  const { DatabaseSync } = await import('node:sqlite');
-  const d = new DatabaseSync(dbf, { readOnly: true });
+  const d = openDb(dbf, { readOnly: true });
   state.ids = Object.fromEntries(d.prepare('select Username u, Id i from Users').all().map(r => [r.u, r.i])); d.close();
   check(Object.keys(state.ids).length >= 6, 'users created', JSON.stringify(state.ids));
 
@@ -91,7 +91,7 @@ if (phase === 'setup') {
   const c2 = await cookieOf(stay.ctx);
   const days = (c2.expires - now()) / 86400;
   check(c2.expires > 0 && Math.abs(days - 400) < 0.01, 'b) checked: persistent cookie of 400 days', `${days.toFixed(4)} days`);
-  const r2 = session(dbf, c2.value), sd = new DatabaseSync(dbf, { readOnly: true }), patStamp = sd.prepare("select SecurityStamp s from Users where Username='pat'").get().s; sd.close();
+  const r2 = session(dbf, c2.value), sd = openDb(dbf, { readOnly: true }), patStamp = sd.prepare("select SecurityStamp s from Users where Username='pat'").get().s; sd.close();
   check(r2?.Persistent === 1 && Math.abs(r2.ExpiresAt - Date.now() - 30 * 864e5) < 60e3 && r2.Stamp === patStamp, 'b) the sign-in lasts 30 days on the server and carries the stamp',
     r2 && `${((r2.ExpiresAt - Date.now()) / 864e5).toFixed(4)} days`);
   // a fresh cookie is not renewed on every request

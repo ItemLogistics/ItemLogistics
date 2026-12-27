@@ -4,11 +4,11 @@
 // at the end and shows again. The unit cost of an item is typed with a comma and with a point, on pages in both languages in a
 // browser set to English: it is stored as the number that was meant, or refused.
 import { open, ok, settled, summary, dbFile, until, WAIT_MS } from './lib.mjs';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 
 const port = +process.argv[2], CURRENCY = '<b>$</b>';
 const get = (sql, ...args) => {
-  const d = new DatabaseSync(dbFile(port), { readOnly: true, timeout: 20000 });
+  const d = openDb(dbFile(port), { readOnly: true });
   try { return d.prepare(sql).get(...args); } finally { d.close(); }
 };
 const stored = () => get("select Value from AppSettings where Key='module.cost.currency'")?.Value;

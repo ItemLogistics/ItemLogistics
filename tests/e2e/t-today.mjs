@@ -4,11 +4,11 @@
 // connection the row says so and works again after. A kit with two members is one row and comes back as a whole. Of 101 overdue
 // rows Staff sees 100, and the link shows the item of the last. What is away for maintenance is not listed. A Viewer has no button.
 // The rows are reached with the keys. Of two pieces with a serial number each message names the one it is about (#10).
-import { open, ok, summary, addUsers, apiPost, watchCalls, watchToasts, toasts, settled, until, out, PASS, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, addUsers, apiPost, watchCalls, watchToasts, toasts, settled, until, out, PASS, holds } from './lib.mjs'; import { openDb } from './db.mjs';
 import { scanKeys, sendKeys } from './keys.mjs';
 const port = +process.argv[2], O = out(port), DAY = 864e5;
 const file = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
-const db = (sql, ...values) => { const d = new DatabaseSync(file, { timeout: 20000 }); try { const q = d.prepare(sql); return /^\s*select/i.test(sql) ? q.all(...values) : Number(q.run(...values).lastInsertRowid); } finally { d.close(); } };
+const db = (sql, ...values) => { const d = openDb(file); try { const q = d.prepare(sql); return /^\s*select/i.test(sql) ? q.all(...values) : Number(q.run(...values).lastInsertRowid); } finally { d.close(); } };
 const stamp = ms => new Date(ms).toISOString().replace('T', ' ').replace('Z', ''), ago = days => stamp(Date.now() - days * DAY - 36e5), day = days => stamp(Date.now() + days * DAY).slice(0, 10);
 
 // Only the rows of this test: what the demo data has lent, short, dated or due is put right
@@ -243,7 +243,7 @@ ok(!small.length, '390 px: everything can be hit with a finger', small.slice(0, 
 
 // ── Staff, with more than fits (#197) ──
 await addUsers(page, [['sam', 'Staff'], ['vic', 'Viewer']]);
-for (const r of db('select Id, InventoryItemId i, Quantity q from CheckoutRecords where CheckedInAt is null and KitCheckoutId is null')) {
+for (const r of db('select Id, InventoryItemId i, Quantity q from CheckoutRecords where CheckedInAt is null and KitCheckoutId is null order by Id')) {
   db('update CheckoutRecords set CheckedInAt=? where Id=?', ago(0), r.Id); db('update InventoryItems set CheckedOutCount=CheckedOutCount-? where Id=?', r.q, r.i);
 }
 for (let i = 1; i <= 100; i++) lent(`Late ${i}`, 200 - i);

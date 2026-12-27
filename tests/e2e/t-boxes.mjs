@@ -1,9 +1,9 @@
 // t-boxes.mjs <port>: a location in another one (#23), a box on a shelf, in Settings > Locations: the window offers what fits, the
 // items of the box show the new shelf without being changed, circles are refused with their text, and a shelf is deleted with
 // its boxes only after a question that counts them.
-import { open, ok, summary, watchCalls, settled, out, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, watchCalls, settled, out, WAIT_MS } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port);
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const names = ['Box Workshop', 'Box Shelf A', 'Box 7', 'Box 7 <b>Small</b>', 'Box Returns'], [workshop, shelf, box, small, returns] = names;
 for (const name of names) db('insert into Locations (Name) values (?)', name);

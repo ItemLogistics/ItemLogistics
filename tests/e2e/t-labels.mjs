@@ -1,6 +1,6 @@
-import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync as run } from 'node:child_process';
+import { open, out } from './lib.mjs'; import { openDb } from './db.mjs'; import fs from 'node:fs'; import { execFileSync as run } from 'node:child_process';
 const port=+process.argv[2], H=new URL('.',import.meta.url).pathname, O=out(port), live=H+`.data/${port}/inventory-dev.db`; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const q=(s,...a)=>{const d=new DatabaseSync(live,{timeout:20000}); const r=d.prepare(s).all(...a); d.close(); return r;};
+const q=(s,...a)=>{const d=openDb(live); const r=d.prepare(s).all(...a); d.close(); return r;};
 const ids=q('select Id,Name,SKU from InventoryItems where SKU is not null order by Id limit 6'); const LONG='AB-CDEF-GHIJK-XYZ', UML='MÜLLER-01', HUGE='Serial/'+'x9Q-'.repeat(15);
 q('update InventoryItems set SKU=? where Id=?',LONG,ids[0].Id); q('update InventoryItems set SKU=? where Id=?',UML,ids[1].Id);
   q('update InventoryItems set SKU=?, Name=? where Id=?',HUGE,'<img src=x onerror=window.hacked=1> A very long item name that goes on and on for several lines',ids[2].Id);

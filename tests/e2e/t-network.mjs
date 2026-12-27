@@ -2,10 +2,9 @@
 // A certificate that opens is uploaded, served after a restart, and removed after the question. "Restart Service" is there only
 // where something would start the app again: the page waits and comes back.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { connect } from 'node:tls';
-import { dbFile, open, ok, summary, holds } from './lib.mjs';
+import { open, ok, summary, holds } from './lib.mjs';
 
 const port = +process.argv[2], H = new URL('.', import.meta.url).pathname, dir = `${H}.data/${port}/`;
 const app = (command, env = {}) => execFileSync(H + 'app.sh', command === 'start' ? ['start', H + '../..', String(port)] : ['stop', String(port)],
@@ -44,10 +43,7 @@ await Promise.all([page.waitForNavigation(), form.locator('button[type=submit]')
 ok(existsSync(cert) && await remove.count() === 1, 'certificate uploaded');
 ok(!(await page.content()).includes(PASSWORD), 'its password is not in the page');
 
-// After a restart it is served. The app reads these settings from inventory.db, but in development it keeps its data in
-// inventory-dev.db, so there is a copy for the start
-const copy = dir + 'inventory.db', db = new DatabaseSync(dbFile(port));
-rmSync(copy, { force: true }); db.prepare('VACUUM INTO ?').run(copy); db.close();
+// After a restart it is served
 app('start');
 const served = await new Promise(done => {
   const socket = connect({ host: '127.0.0.1', port: 8443, servername: 'inventory.example.test', ca: readFileSync(made + 'cert.pem') },
@@ -55,7 +51,6 @@ const served = await new Promise(done => {
   socket.on('error', e => done(e.message));
 });
 ok(served === 'inventory.example.test', 'after a restart the server answers with it', served);
-for (const end of ['', '-wal', '-shm']) rmSync(copy + end, { force: true });
 app('start'); await network(); await section();
 accept = false; await remove.click(); await page.waitForTimeout(500);
 ok(asked.join() === 'Remove the uploaded certificate? HTTPS will be disabled.' && existsSync(cert), 'removing it asks first, and Cancel keeps it', asked.join());

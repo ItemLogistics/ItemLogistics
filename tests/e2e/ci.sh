@@ -14,19 +14,25 @@ tests=(
   t-restore-session t-restore-upload t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs t-audit t-item-windows t-inventory t-today t-item-parts t-item-modules t-reports t-item-panel t-item-view t-keys t-settings t-settings-lists t-settings-modules t-label-sizes t-reqloc t-check t-boxes t-box-scan t-serial t-serial-list t-serial-card t-parts t-parts-client t-parts-list t-parts-install t-parts-back t-parts-new t-scan-window t-terminal t-scan-card t-role-buttons t-own-password t-network t-certificates t-cert-names t-kits t-item-edit t-item-form t-client-windows t-available t-modules-off t-guide t-filter:chromium
   t-look t-printrep-gh t-add t-add-fields t-add-window t-products t-phone t-stale t-cam t-loc
 )
-mkdir -p "$H/.data"; rm -f "$H"/.data/ci-*.txt; Q=$(mktemp -d); printf '%s\n' "${tests[@]}" >"$Q/list"
+# With DB=postgres (tests/postgres/run.sh tests/e2e/ci.sh) each app has a PostgreSQL database of its own (app.sh). sqlite-only.txt names the tests that are left out
+# then, each with its reason; t-postgres checks what the pages show instead. Its files are called pg-ci-*.txt, so that both can run side by side.
+as=ci; if [ "${DB:-sqlite}" = postgres ]; then
+  mapfile -t tests < <(printf '%s\n' t-postgres "${tests[@]}" | grep -vxF -f <(sed -n 's/^\(t-[^ ]*\|rv-[^ ]*\) .*/\1/p' "$H/sqlite-only.txt"))
+  as=pg-ci
+fi
+mkdir -p "$H/.data"; rm -f "$H"/.data/$as-*.txt; Q=$(mktemp -d); printf '%s\n' "${tests[@]}" >"$Q/list"
 # The next test of the list, taken by one worker only
 next() { (flock 5; head -n 1 "$Q/list"; sed -i 1d "$Q/list") 5>"$Q/lock"; }
 work() {
   local port=$1 test out start rc
   while test=$(next); [ -n "$test" ]; do
     # No colon in the file's name ("t-filter:chromium"): the upload of the CI refuses the whole folder for one
-    out="$H/.data/ci-${test//:/-}.txt"; start=$SECONDS; "$H/suite.sh" "$H/../.." "$port" "$test" >"$out" 2>&1; rc=$?
+    out="$H/.data/$as-${test//:/-}.txt"; start=$SECONDS; "$H/suite.sh" "$H/../.." "$port" "$test" >"$out" 2>&1; rc=$?
     # One write for each test, so that the lines of two workers do not mix
     echo "$rc $test" >>"$Q/done"; printf '%s\n' "$(cat "$out") ($((SECONDS - start)) s, port $port)"
   done
 }
-export -f next work; export H Q
+export -f next work; export H Q as
 pids=()
 # A process group for each worker, so that stopping it early also stops the demo.sh or test running in it
 for ((i = 0; i < workers; i++)); do setsid bash -c 'work "$1"' work $((base + i)) & pids+=($!); done
