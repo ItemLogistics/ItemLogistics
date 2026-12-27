@@ -22,6 +22,10 @@ test('the tab names the database without its account, and has neither card nor s
         for (const text of [title, where, texts]) assert.ok(page.includes(text), `${lang}: ${text}`);
         for (const none of ['RestoreBackup', 'DownloadBackup', 'settings-database.js', 'user=', `${place.user}@`]) assert.ok(!page.includes(none), none);
     }
+    for (const lang of ['en', 'de'] as const) {
+        const info = await (await ask('?tab=info', { lang })).text();
+        assert.ok(info.includes(`<dd>PostgreSQL: ${place.database} (${place.host}:${place.port})</dd>`), `${lang}: App Info`);
+    }
     const viewer = await (await ask('?tab=database', { roles: 'Viewer' })).text();
     assert.ok(!viewer.includes('Database in use'), 'only for admins');
 });
