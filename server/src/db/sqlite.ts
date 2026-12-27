@@ -1,4 +1,4 @@
-// node:sqlite with the rules of the shared database file (server/README.md, "One database file"): one opener, and the helpers of db.ts
+// node:sqlite with the rules of the shared database file (server/README.md, "The database"): one opener, and the helpers of db.ts
 // beside it, for the files that only ever work on a SQLite file, such as the migrator, the restore and the updater. All others take them from
 // db.ts and open with open.ts, as their database can be PostgreSQL (tests/scripts/db-imports.mjs has the list). Imports only node:
 // modules, like everything in src/db (db-schema-file.test.ts checks it).

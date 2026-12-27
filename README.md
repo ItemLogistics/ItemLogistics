@@ -95,6 +95,9 @@ Full-text search and Audit History.
 A 64-bit x86 server with Debian or Ubuntu and systemd. The package brings its own Node.js. The commands on this page use
 `sudo`. If your Debian has no `sudo`, run them as root without it.
 
+No database server is needed: the data is in SQLite, one file. PostgreSQL 15 or newer is an option
+([when it pays off](docs/database.md#which-one)).
+
 A few packages come from the distribution. Install them while the server still has internet:
 
 ```bash
@@ -202,7 +205,8 @@ front: [docs/operation.md](docs/operation.md#https-and-reverse-proxy) and
 
 All data is in `/var/lib/itemlogistics`. Settings > Database > Download Backup saves the database by hand; a
 nightly backup of the whole folder is set up on the server with one command. Both, and how to restore an archive:
-[docs/operation.md](docs/operation.md#data-backup-and-restore).
+[docs/operation.md](docs/operation.md#data-backup-and-restore). With PostgreSQL, set-up, moving the data and backup:
+[docs/database.md](docs/database.md).
 
 ## API
 
@@ -220,6 +224,7 @@ Layout of the repository, build, tests, CI and releases: [docs/development.md](d
 |---|---|
 | [install.md](docs/install.md) | requirements, installing, first run, building the package from source, moving to another server, removing |
 | [operation.md](docs/operation.md) | everyday use, configuration, HTTPS and proxy, data and backup, updating, passwords, notifications |
+| [database.md](docs/database.md) | SQLite or PostgreSQL: when it pays off, set-up, moving the data, backup |
 | [updating.md](docs/updating.md) | updates in detail: at the server and in the browser, going back, after a power cut |
 | [https-local-ca.md](docs/https-local-ca.md) ([German](docs/https-local-ca.de.md)) | HTTPS without internet, with the server's own certificate authority |
 | [api.md](docs/api.md) | the Public API and the health check |

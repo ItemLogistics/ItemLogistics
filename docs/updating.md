@@ -48,7 +48,8 @@ next update (after its self test), and old releases and sets are pruned (three r
 ### Free space for an update
 
 `apply` checks that there is room for the package, the new release and the backup set. It does not check the room that
-the first start of the new version needs. When a version changes the tables of the database, plan for this too:
+the first start of the new version needs. When a version changes the tables of the database, plan for this too (with PostgreSQL it is
+[less](database.md#updates-and-the-copy-before-them)):
 
 - In `/var/lib/itemlogistics`: three times the size of `inventory.db` plus 16 MB. This must still be free after the
   backup set is written and the release is unpacked.
@@ -101,7 +102,8 @@ run's output, in `backup.json` and in `status` ("skipped: ..."). Find out who pu
 
 ## With PostgreSQL
 
-When `/etc/itemlogistics/database.env` names a PostgreSQL, the updater never touches the database. It only reads the
+How to set up PostgreSQL and back it up is in [database.md](database.md). When `/etc/itemlogistics/database.env` names a PostgreSQL, the updater
+never touches the database. It only reads the
 address there, one `NAME=value` a line; a line it cannot read refuses the update before anything stops, and so does an
 address in an `Environment=` line of the unit. Then:
 
@@ -110,7 +112,8 @@ address in an `Environment=` line of the unit. Then:
 - **A way back does not bring back the data.** After a failed update, and with `rollback --yes`, the program, the units
   and the files come back; the database stays as the newer version left it, and the release before works on its tables.
   Nothing entered is lost. The message names the copy the app made in `/var/lib/itemlogistics/backups` before it changed
-  the tables, if it made one.
+  the tables, if it made one. `sudo itemlogistics-server database put-back` reads such a copy into a new, empty database
+  ([Put a copy back](database.md#put-a-copy-back)); with `ITEMLOGISTICS_DATABASE_COPY=off` there is none.
 - `rollback --yes` also puts back the certificate file of that time, while its password is a setting in the database and
   stays. When the file was changed since, HTTPS may not start: the updater says so before the stop and at the end. Use
   `rollback --keep-data --yes`, which leaves the files as they are, or upload the certificate again in Settings > Network.

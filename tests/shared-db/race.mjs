@@ -1,4 +1,4 @@
-// race.mjs: several writers book the same item at the same time, on one database file (#65, step 2) or, with DB=postgres, on one PostgreSQL (#50). See server/README.md, "One database file".
+// race.mjs: several writers book the same item at the same time, on one database file (#65, step 2) or, with DB=postgres, on one PostgreSQL (#50). See server/README.md, "The database".
 //   node race.mjs seed <data dir>              adds an API key and the item; the app must be stopped
 //   node race.mjs run <data dir> <base url>    the race, against the running app; ROUNDS (5), BOOKINGS (60), WORKERS (10),
 //                                              SIGNINS (0)

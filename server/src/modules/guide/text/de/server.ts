@@ -76,7 +76,7 @@ sudo umount /media/usb`)}`,
 ${g.code('sudo itemlogistics-update status')}`,
 ])}
 <p>Zuerst wird das Paket geprüft. Stimmt etwas damit nicht, läuft die App weiter und nichts ändert sich. Während des Updates ist die App etwa eine Minute weg, mit einer großen Datenbank bis zu 15 Minuten.</p>
-<p>Das Update sichert alle Daten, bevor es etwas ändert. Startet die neue Version nicht richtig, kommt die alte mit ihren Daten zurück. Was in der Zwischenzeit eingegeben wurde, geht verloren.</p>
+<p>Das Update sichert alle Daten, bevor es etwas ändert. Startet die neue Version nicht richtig, kommt die alte mit ihren Daten zurück. Was in der Zwischenzeit eingegeben wurde, geht verloren. Mit PostgreSQL gehen die Daten nicht zurück, siehe ${g.see('database')}.</p>
 <p>Ist eine Version auf diesem Server fehlgeschlagen, lehnt <code>apply</code> sie beim nächsten Mal ab. Ist die Ursache behoben, im Befehl oben <code>apply --reinstall</code> statt <code>apply</code> schreiben.</p>
 
 ${g.part(null, 'Zurück zur vorigen Version')}
@@ -105,6 +105,7 @@ ${g.steps([
         title: 'Datenbank sichern und wiederherstellen',
         body: (g) => html`
 <p>Eine Sicherung enthält alle Daten: Artikel, Kunden, Benutzer, Buchungen und Einstellungen. Administratoren finden sie unter ${g.path('Settings', 'Database')}.</p>
+<p>Unter ${g.w('Database in use')} nennt die Seite den Ort der Daten. Steht dort PostgreSQL, gilt der letzte Teil dieses Abschnitts.</p>
 
 ${g.part(null, 'Eine Sicherung herunterladen')}
 <p>Auf ${g.w('Download Backup')} klicken. Der Browser speichert eine <code>.db</code>-Datei mit Datum und Uhrzeit im Namen. Alle können währenddessen weiterarbeiten.</p>
@@ -135,7 +136,35 @@ ${g.steps([
     <li>Eine beschädigte oder fremde Datei wird abgelehnt. Dann ändert sich nichts.</li>
     <li>Die Datei darf bis zu 4096 MB groß sein.</li>
 </ul>
-<p>Der Server behält auch die vorherigen Daten bis zur nächsten Wiederherstellung, als <code>inventory.db.bak</code> in <code>/var/lib/itemlogistics</code>.</p>`,
+<p>Der Server behält auch die vorherigen Daten bis zur nächsten Wiederherstellung, als <code>inventory.db.bak</code> in <code>/var/lib/itemlogistics</code>.</p>
+
+${g.part(null, 'Mit PostgreSQL')}
+<p>Normalerweise liegen die Daten mit SQLite in einer Datei auf dem Server. Dafür ist nichts einzurichten, und das passt fast immer. Die Daten können auch in PostgreSQL liegen, einem eigenen Datenbankserver. Das lohnt sich, wo schon einer läuft und gesichert wird. Schneller wird die App dadurch nicht.</p>
+<ul>
+    <li>Unter ${g.path('Settings', 'Database')} gibt es dann keine Sicherung und keine Wiederherstellung. Die Datenbank wird auf ihrem Server mit <code>pg_dump</code> gesichert.</li>
+    <li>Die nächtliche Sicherung von oben enthält dann nur die Zertifikate und Schlüssel. Beide Sicherungen sind nötig.</li>
+    <li>Schlägt ein Update fehl oder wird es zurückgenommen, geht nur das Programm zurück. Die Daten bleiben, wie sie sind.</li>
+    <li>Ist die Datenbank nicht erreichbar, steht das auf den Seiten unter <code>http://&lt;Server&gt;:5050</code>. Ist HTTPS in der App eingerichtet, findet der Browser so lange keinen Server. Danach läuft die App von selbst weiter. Eine Nachricht, die gerade unterwegs war, kann zweimal ankommen.</li>
+</ul>
+<p>Für den Umzug von SQLite zu PostgreSQL zuerst eine neue, leere Datenbank anlegen, wie in <code>docs/database.md</code> beschrieben (auf Englisch). Dort steht auch die Adresse für eine Datenbank auf einem anderen Computer. Diese Datei liegt nicht auf dem Server, sondern unter <code>github.com/ItemLogistics/ItemLogistics</code>. Während des Umzugs kann niemand arbeiten.</p>
+${g.steps([
+    html`Auf ${g.w('Download Backup')} klicken, dann die App auf dem Server anhalten:
+${g.code('sudo systemctl stop itemlogistics')}`,
+    html`Die Adresse der Datenbank in die Datei <code>/etc/itemlogistics/database.env</code> schreiben. Für eine Datenbank auf demselben Server:
+${g.code(`sudo mkdir -p /etc/itemlogistics
+sudo sh -c 'umask 077; echo "ITEMLOGISTICS_DATABASE=postgres:///itemlogistics?host=/run/postgresql" > /etc/itemlogistics/database.env'`)}`,
+    html`Die Datenbank prüfen. In der letzten Zeile muss <code>database-ready</code> stehen:
+${g.code('sudo itemlogistics-server database check')}`,
+    html`Die Daten übertragen. In der letzten Zeile muss <code>"event":"moved"</code> stehen:
+${g.code('sudo itemlogistics-server database move --from /var/lib/itemlogistics/inventory.db')}`,
+    html`Die App starten und einige Artikel ansehen:
+${g.code('sudo systemctl start itemlogistics')}`,
+])}
+<p>Wird der Umzug abgelehnt, steht der Grund in der letzten Zeile. Die Adresse wieder aus der Datei nehmen, dann startet die App mit den alten Daten.</p>
+<p>Die alte Datei bleibt erhalten. Diese Befehle machen sie wieder nutzbar, solange die App angehalten ist, und beenden die Anmeldungen darin. Danach <code>database.env</code> umbenennen und die App starten:</p>
+${g.code(`sudo itemlogistics-server database use --db /var/lib/itemlogistics/inventory.db &&
+sudo itemlogistics-server migrate --for-restore --db /var/lib/itemlogistics/inventory.db`)}
+${g.warn('Die alte Datei hat den Stand vom Tag des Umzugs, auch bei Konten und Passwörtern. Alles, was seitdem eingegeben wurde, fehlt darin.')}`,
     },
     'admin-reset': {
         title: 'Passwort des Administrators zurücksetzen',

@@ -1,7 +1,7 @@
 # Running ItemLogistics
 
 Everyday use, settings, HTTPS, the data and its backup, updates and passwords. Installing is in
-[install.md](install.md).
+[install.md](install.md). The data is in SQLite, one file; a server with PostgreSQL is described in [database.md](database.md).
 
 - [Everyday use](#everyday-use)
 - [Configuration](#configuration)
@@ -45,6 +45,7 @@ Then `sudo systemctl restart itemlogistics`.
 | Setting | Meaning |
 |---|---|
 | `ITEMLOGISTICS_DATA` | The data folder. **Required**: without it the app does not start and says so. The unit sets `/var/lib/itemlogistics`. |
+| `ITEMLOGISTICS_DATABASE`, `ITEMLOGISTICS_DATABASE_PASSWORD`, `ITEMLOGISTICS_DATABASE_COPY` | A PostgreSQL in place of the file of SQLite. They belong into `/etc/itemlogistics/database.env`, not into a drop-in: [database.md](database.md#commands-and-settings). |
 | `ITEMLOGISTICS_ENVIRONMENT` | `Development` uses port 5051 and `inventory-dev.db`. Not set on a server. |
 | `ITEMLOGISTICS_PROXY_PORT` | Turns on proxy mode on this port. See below. |
 | `ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS` | `true`: redirect plain HTTP to HTTPS, judged by the proxy's `X-Forwarded-Proto`. |
@@ -105,14 +106,16 @@ Check afterwards that signing in through the proxy works and that the browser ma
 
 ## Data, backup and restore
 
-Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
+Everything the app keeps is in the data folder, `/var/lib/itemlogistics`. With PostgreSQL only the database is elsewhere; it has
+[its own backup](database.md#backup-and-restore), and the parts below about `inventory.db` and the backup in the browser do not count.
 
 | Path | Content |
 |---|---|
-| `inventory.db` (+ `-wal`, `-shm`) | the SQLite database |
+| `inventory.db` (+ `-wal`, `-shm`) | the SQLite database; not used with PostgreSQL |
 | `local-api.key` | the key for local admin requests (password reset) |
 | `https.pfx` | the uploaded certificate, if any |
 | `audit-head.json` | the last entry of the audit history, noted by the app ([Check the audit history](#check-the-audit-history)) |
+| `database-place.json` | which database the data was in at the last start, so that the app never starts with an empty one by mistake. How to [begin anew](database.md#begin-anew-with-an-empty-database) |
 | `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
 | `inventory.db.bak`, `backups/` | the database as it was before the last Restore from Backup; copies of it from before a change of its tables (the newest three), and a file on its way in or out (`transfer/`); `backups/` is not in the nightly backup |
 | `logs/itemlogistics/itemlogistics.log` | the log file (the unit sets `ITEMLOGISTICS_LOG_DIR`). At 500 MB it becomes `.1`, and `.1` becomes `.2`. |
@@ -166,7 +169,8 @@ sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh
 This installs `itemlogistics-backup.timer`. Every night at 02:00 it writes an archive of the whole data folder to
 `~/backups/autobackups` of the user who ran the command, and keeps only the newest one. The database goes in as a
 consistent SQLite copy (with `python3` or `sqlite3`; with neither, the service is stopped for the copy). The archive
-is readable by its owner only. Copy it to another machine yourself.
+is readable by its owner only. Copy it to another machine yourself. With PostgreSQL the database is **not** in the archive:
+[back it up](database.md#backup-and-restore) on the database server.
 
 ```bash
 sudo systemctl start itemlogistics-backup.service       # back up now
@@ -259,6 +263,9 @@ smaller by it, its free room is used again; a backup does.
 cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
   /opt/itemlogistics/current/node/server.mjs audit check --db /var/lib/itemlogistics/inventory.db
 ```
+
+With PostgreSQL the check needs no `--db`: `sudo itemlogistics-server audit check`. It then reads the note `audit-head.json` in the data folder
+that `ITEMLOGISTICS_DATA` names, which this command sets by itself.
 
 The app can keep running, and the check changes nothing in the data. It also works on a file from Download Backup, on another
 Linux computer with the unpacked package: `app/node/node app/node/server.mjs audit check --db <full path of the file>`, as the
@@ -353,7 +360,8 @@ sudo itemlogistics-update status            # installed and previous version, th
 `apply` checks the signature, the version order, the sha256, free space and every file before it stops anything. Then
 it keeps the database, the rest of the data folder and the units in a backup set, switches `current` and waits for
 `Healthy`; if that fails, or the power goes before then, all of it comes back byte for byte. A failed version is
-refused until `apply --reinstall`; `rollback --yes` goes back to the previous version and its data. More, and the way
+refused until `apply --reinstall`; `rollback --yes` goes back to the previous version and its data. With PostgreSQL the data
+[never goes back](database.md#updates-and-the-copy-before-them). More, and the way
 back by hand: [updating.md](updating.md). `apply` does not check the free space that the first start of the new version needs:
 [updating.md](updating.md#free-space-for-an-update).
 
@@ -444,6 +452,7 @@ receiver. While a receiver cannot be reached, its messages wait: up to 6 hours f
   within 10 seconds (a mail server 15) counts as not reachable.
 - **Twice is possible.** A message whose answer got lost is sent again. Every webhook has the header
   `X-ItemLogistics-Delivery`, the same on every attempt, so that a receiver can leave out the second one. The order is not certain.
+  With PostgreSQL this also happens after a [longer outage of the database](database.md#when-the-database-is-away).
 - **ntfy** stops after the answers 401 and 403, **mail** when the mail server refuses the login or the sender. The messages wait, within
   the hours above, until the settings are changed or a test message gets through. `notify status` (below) shows such a receiver as `paused`.
 - **Mail server:** its certificate is always checked. One of your own authority counts once that authority is in the store of the
@@ -459,7 +468,7 @@ cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
 ```
 
 `notify resume` sends again, `notify status` shows each receiver with its open messages and its failures of the last day. The
-pause stays over restarts and updates.
+pause stays over restarts and updates. With PostgreSQL the command is `sudo itemlogistics-server notify pause`, without `--db`.
 
 ## Lookups without internet
 
