@@ -102,12 +102,12 @@ s_web_inbox() {
   expect "  ... both are put aside with what is in them" "$(find "$INBOX" -path '*/.gone-*' | wc -l)" 3
   printf '{"format":1,"kind":"other","id":"%s"}' "$id" | app_file request; refused_as "an unknown kind" unknown
   new_id; printf '{"format":2,"kind":"update","id":"%s"}' "$id" | app_file request; refused_as "an unknown format" unknown
+  # The run before it has ended, its unit not yet: what tidies up after a run must not take the new one
+  slow=/run/systemd/system/$WEB_UNIT.d && mkdir -p "$slow" && printf '[Service]\nExecStartPost=/bin/sleep 3\n' >"$slow/slow.conf" && systemctl daemon-reload
+  systemctl start --no-block "$WEB_UNIT"; sleep 2; new_id; printf '{"format":2,"kind":"update","id":"%s"}' "$id" | app_file request
+  refused_as "one that comes while the unit is still ending" unknown; rm -r "$slow"; systemctl daemon-reload
   n=0
-  while [ "$n" -lt 30 ]; do
-    echo '{' | app_file request
-    waits 20 no_request || break
-    n=$((n + 1))
-  done
+  while [ "$n" -lt 30 ]; do echo '{' | app_file request; waits 20 no_request || break; n=$((n + 1)); done
   expect "30 bad requests in a row are taken" "$n" 30
   still "  ... after them"
 

@@ -12,12 +12,15 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
+# Notes which request the unit was started for, for the line after its end.
+ExecStartPre=-/bin/sh -c '/usr/bin/stat -c "%%i %%z" /var/lib/itemlogistics-update/inbox/request >/tmp/request 2>/dev/null || :'
 ExecStart=/opt/itemlogistics/updater/node/node /opt/itemlogistics/updater/node/update.mjs run
 # After every end, also a kill. The first is for an updater that does not start at all, or the unit would start without
 # end: the name goes, never what a link points at; what rm cannot remove, such as a folder, ends the watching until the
-# app starts again. In one command, as a new request may come right after the rm. The line is fixed, sh gets nothing of a
-# request. It comes first, as systemd leaves out the rest after one that fails.
-ExecStopPost=-/bin/sh -c '/usr/bin/rm -f /var/lib/itemlogistics-update/inbox/request || /usr/bin/systemctl stop --no-block itemlogistics-update.path'
+# app starts again. Another request than the one noted has come meanwhile: it stays, and the unit starts again for it. In
+# one command, as a new request may come right after the rm. The line is fixed, sh gets nothing of a request. It comes
+# first, as systemd leaves out the rest after one that fails.
+ExecStopPost=-/bin/sh -c 'r=/var/lib/itemlogistics-update/inbox/request; { [ -f /tmp/request ] && [ "$$(/usr/bin/stat -c "%%i %%z" $$r 2>/dev/null)" != "$$(cat /tmp/request)" ]; } || /usr/bin/rm -f $$r || /usr/bin/systemctl stop --no-block itemlogistics-update.path'
 # Ends the answer for the browser and brings back the app that the run had stopped.
 ExecStopPost=/opt/itemlogistics/updater/node/node /opt/itemlogistics/updater/node/update.mjs ended
 # A refused request, or an update that went back, is no fault of this unit: the answer and the journal say what happened.
