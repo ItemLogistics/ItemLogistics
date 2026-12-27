@@ -199,6 +199,7 @@ test('files for SQLite only are not looked at, and those of a later pull request
     assert.equal(notYet({ file: 'server/src/modules/search/find.ts', within: [] }), true);
     assert.equal(notYet({ file: 'server/src/signin/planted.ts', within: [] }), false);
     assert.equal(notYet({ file: 'server/src/db/postgres/planted.ts', within: [] }), true);
-    assert.equal(notYet({ file: 'server/src/modules/audit/check-now.ts', within: ['gapsIn'] }), true);
-    assert.equal(notYet({ file: 'server/src/modules/audit/check-now.ts', within: ['checkNow'] }), false);
+    // A function alone
+    assert.equal(notYet({ file: 'server/src/modules/settings/database.ts', within: ['backupBytes'] }), true);
+    assert.equal(notYet({ file: 'server/src/modules/settings/database.ts', within: ['saveCopy'] }), false);
 });

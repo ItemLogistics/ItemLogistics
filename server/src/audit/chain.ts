@@ -52,8 +52,8 @@ export const entryHash = (previous: string, values: HashedValues): string => sha
 
 const ADDED = [...HASHED, 'Hash'];
 
-/** Half a character cannot be stored, and the hash is taken of what is. */
-const wellFormed = (text: string | null | undefined): string | null => text?.toWellFormed() ?? null;
+/** Half a character cannot be stored, nor the character 0 in PostgreSQL, and the hash is taken of what is, the same with both databases. */
+const wellFormed = (text: string | null | undefined): string | null => text?.toWellFormed().replaceAll('\0', '\uFFFD') ?? null;
 
 /** The last entry; null when the history is empty. */
 export function headOf(db: Db): Head | null {

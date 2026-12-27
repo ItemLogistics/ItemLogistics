@@ -12,9 +12,11 @@ import { eventOrWarning, THE_SERVER, type AuditEvent } from '../../audit/events.
 import { isKnown, wasCut } from '../../audit/head-note.ts';
 import { historyBytes } from '../../audit/size.ts';
 import type { Who } from '../../audit/who.ts';
-import { isOfAnother, readNote, type HeadNote } from '../../db/audit-head-file.ts';
-import { get, scalar, type Db, type Row } from '../../db/db.ts';
+import { readNote, subjectOf, type HeadNote } from '../../db/audit-head-file.ts';
+import { all, get, type Db, type Row } from '../../db/db.ts';
 import { fileOf, placeText, type Place } from '../../db/place.ts';
+import { isAway, PostgresError } from '../../db/postgres/errors.ts';
+import { historySize } from '../../db/postgres/noted.ts';
 import { apiDate } from '../../lib/answers.ts';
 import { WRITE_DEADLINE_MS, type DbAccess } from '../../lib/db-access.ts';
 import { zoneOfDb } from '../../lib/zone.ts';
@@ -27,18 +29,25 @@ import { aboutItself, CHECKED, shortSum, UNREADABLE } from './itself.ts';
 
 type Values = Readonly<Record<string, unknown>>;
 
-/** The note the end of this history is compared with, or why there is none to compare it with: none there, one that cannot be read, or one about another file. */
-function noteOf(file: string): HeadNote | 'missing' | 'broken' | 'other' {
+/**
+ * The note the end of this history is compared with, or why there is none to compare it with: none there, one that cannot be read, or one about
+ * another file. One about a database elsewhere counts as none (audit/head-note.ts).
+ */
+function noteOf({ place, dataDir }: Pick<DbAccess, 'place' | 'dataDir'>): HeadNote | 'missing' | 'broken' | 'other' {
     try {
-        const note = readNote(file);
-        return note === null ? 'missing' : isOfAnother(file, note) ? 'other' : note;
+        const note = readNote(place, dataDir), about = note === null ? 'elsewhere' : subjectOf(place, note);
+        return note === null || about === 'elsewhere' ? 'missing' : about === 'file' ? 'other' : note;
     } catch {
         return 'broken';
     }
 }
 
-/** Whether SQLite could not read the file, which is not the same as a file that is busy. */
-const isUnreadable = (error: unknown): boolean => (error as { code?: unknown } | null)?.code === 'ERR_SQLITE_ERROR' && !isBusy(error);
+/**
+ * Whether the database could not read what it holds, which is not the same as one that is busy or away. PostgreSQL also ends a statement when
+ * somebody stops it or there is no room for it (classes 57 and 53).
+ */
+const isUnreadable = (error: unknown): boolean => !isBusy(error) && (error instanceof PostgresError ? !isAway(error) && !/^5[37]/.test(error.code)
+    : (error as { code?: unknown } | null)?.code === 'ERR_SQLITE_ERROR');
 /** What work reads, or this instead when the file cannot be read. */
 function readable<T>(work: () => T, instead: T): T {
     try {
@@ -66,9 +75,18 @@ function endOf(db: Db, order: 'ASC' | 'DESC'): Row | undefined {
 }
 
 /** How many entries say that others are missing, or that a restore found a fault. */
-const gapsIn = (db: Db): number => Number(scalar(db, `SELECT count(*) FROM AuditEntries AS e LEFT JOIN AuditValues AS v ON v.EntryId = e.Id
-    WHERE e.EntityType = ? AND e.EntityId IS NULL AND (e.Action = 'HistoryGap' OR (e.Action = 'BackupRestored' AND CASE WHEN json_valid(v.Data)
-        THEN v.Data ->> '$.values.history' = 'lost' OR coalesce(v.Data ->> '$.values.fault', v.Data ->> '$.values.backupFault') IS NOT NULL END))`, THE_SERVER.type));
+const gapsIn = (db: Db): number => all(db, `SELECT e.Action AS "Action", v.Data AS "Data" FROM AuditEntries AS e LEFT JOIN AuditValues AS v ON v.EntryId = e.Id
+    WHERE e.EntityType = ? AND e.EntityId IS NULL AND e.Action IN ('HistoryGap', 'BackupRestored') ORDER BY e.Id`, THE_SERVER.type)
+    .filter((row) => row['Action'] === 'HistoryGap' || foundFault(row['Data'])).length;
+/** Whether the values of the entry of a restore say that the history was lost or had a fault; not when they cannot be read. */
+function foundFault(data: unknown): boolean {
+    try {
+        const values = (JSON.parse(String(data)) as { values?: Values } | null)?.values;
+        return values?.['history'] === 'lost' || (values?.['fault'] ?? values?.['backupFault'] ?? null) !== null;
+    } catch {
+        return false;
+    }
+}
 
 type EventValues = NonNullable<AuditEvent['values']>;
 /** What the note says about the end: nothing when it fits, that there was none to compare with, or which entry was expected. */
@@ -103,7 +121,7 @@ export const isSound = (values: Values): boolean => values['fault'] === undefine
  */
 export async function checkNow(access: DbAccess, who: Who, log: Log, signal: AbortSignal | null = null): Promise<Values> {
     // Read first: the server may add entries meanwhile, and the file then has more than the note, never less
-    const note = noteOf(fileOf(access.place));
+    const note = noteOf(access);
     let values: EventValues, error: string | null = null;
     try {
         values = await access.readPaged(async (db) => {
@@ -160,7 +178,7 @@ export interface Facts {
 }
 
 export function factsOf(db: Db, place: Place, lang: string): Facts {
-    const ends = readable(() => ({ start: endOf(db, 'ASC'), end: endOf(db, 'DESC') }), null), start = ends?.start, end = ends?.end, bytes = historyBytes(fileOf(place));
+    const ends = readable(() => ({ start: endOf(db, 'ASC'), end: endOf(db, 'DESC') }), null), start = ends?.start, end = ends?.end, bytes = db.postgres === undefined ? historyBytes(fileOf(place)) : historySize(db.postgres);
     const number = (value: number, digits = 0): string => new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(value);
     // No number is left out, unless somebody changed one
     const entries = ends === null ? NaN : end === undefined ? 0 : Number(end['Id']) - Number(start!['Id']) + 1;

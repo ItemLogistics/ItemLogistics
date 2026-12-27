@@ -44,8 +44,6 @@ export const BY_ITSELF = {
 
 /** What a later pull request of #50 changes and then takes out here: a file, a folder, or "file :: function". The rest already holds. */
 export const NOT_YET = {
-    'server/src/audit/erase.ts :: machinesOf': 'G7',
-    'server/src/modules/audit/check-now.ts :: gapsIn': 'G7',
     'server/src/modules/search/': 'G8, with a search of its own for PostgreSQL',
     'server/src/db/search-index.ts': 'G8, with a search of its own for PostgreSQL',
 };

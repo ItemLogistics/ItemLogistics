@@ -16,5 +16,6 @@ test('start takes no argument; an unknown command, also one of an earlier versio
 
 test('audit without its arguments names its own use', () => {
     const run = spawnSync(process.execPath, [MAIN, 'audit'], { encoding: 'utf8', input: '', timeout: 60_000 });
-    assert.deepEqual([run.status, run.stdout, run.stderr], [2, '', 'usage: node server.mjs audit check --db <absolute database file> [--entry <number>]\n']);
+    assert.deepEqual([run.status, run.stdout, run.stderr], [2, '', 'usage: node server.mjs audit check --db <absolute database file> [--entry <number>]\n'
+        + '       node server.mjs audit check [--entry <number>]   (the PostgreSQL database that ITEMLOGISTICS_DATABASE names)\n']);
 });

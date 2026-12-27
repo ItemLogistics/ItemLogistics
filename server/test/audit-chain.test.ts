@@ -204,6 +204,19 @@ test('the last ValuesErased about a client counts, not the first', async (t) => 
     assert.deepEqual([result.entries, result.erased, result.fault], [4, 2, null]);
 });
 
+test('2,300 clients whose values were erased, read page by page when the file may be damaged', async (t) => {
+    const file = signinDb(t), clients = Array.from({ length: 2_300 }, (_, i) => i + 1);
+    withDb(file, (db) => {
+        withImmediate(db, () => append(db, ALEX, AT, [...clients.map((id) => about('Client', id)), ...clients.map((id) => about('Client', id, 'ValuesErased'))]));
+        execute(db, 'DELETE FROM AuditValues WHERE EntryId <= 2300');
+    });
+    const looked = (): Promise<HistoryCheck> => dbAccess(file).readPaged((db) => checkHistory(db, null, { damaged: true }));
+    assert.deepEqual([(await looked()).erased, (await looked()).fault], [2_300, null]);
+    // The last one says nothing of the kind any more
+    tamper(file, 'DELETE FROM AuditValues WHERE EntryId = 4600');
+    assert.deepEqual((await looked()).fault, { id: 4_600, kind: 'values-missing' });
+});
+
 const ERASED = 'DELETE FROM AuditValues WHERE EntryId = 1';
 for (const [name, entries, statements] of [
     ['an item', [item(7), about('InventoryItem', 7, 'ValuesErased')], [ERASED]],

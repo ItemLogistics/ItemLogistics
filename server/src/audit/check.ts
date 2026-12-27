@@ -133,8 +133,10 @@ function erasures(db: Db, damaged: boolean, { read }: Ahead): (entry: Line) => b
     const find = prepared(db, `SELECT max(Id) AS Id FROM AuditEntries WHERE EntityType = ? AND EntityId = ? AND Action = '${ERASED}' AND TakenFrom IS NULL`);
     let whole: boolean | null = null;
     const readAll = (): boolean => read(() => {
-        for (const { Id: id, EntityType: type, EntityId: about } of prepared(db, `SELECT Id, EntityType, EntityId FROM AuditEntries NOT INDEXED
-            WHERE Action = '${ERASED}' AND TakenFrom IS NULL ORDER BY Id`).iterate()) known.set(`${String(type)} ${String(about)}`, plain(id));
+        const some = prepared(db, `SELECT Id, EntityType, EntityId FROM AuditEntries NOT INDEXED
+            WHERE Action = '${ERASED}' AND TakenFrom IS NULL AND Id > ? ORDER BY Id LIMIT ?`);
+        for (let after = -(2n ** 63n), rows: Line[]; (rows = some.all(after, int(PAGE))).length > 0; after = rows.at(-1)!['Id'] as bigint)
+            for (const { Id: id, EntityType: type, EntityId: about } of rows) known.set(`${String(type)} ${String(about)}`, plain(id));
         return true;
     }) ?? false;
     return ({ Id: id, EntityType: type, EntityId: about, TakenFrom: from }) => {

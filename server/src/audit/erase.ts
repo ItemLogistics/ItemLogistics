@@ -40,11 +40,23 @@ const keyOf = ({ type, id }: Subject): string => `${type} ${id}`;
 const subjectOf = (change: Change): Subject => ({ type: (TABLES[change.table] as Recorded).thing, id: idOf(valueOf(change, 'old', 'Id')) });
 
 /** The machines that the entries say were once this client's, also those that were deleted before or belong to another one now. */
-const machinesOf = (db: Db, client: number): Subject[] =>
-    all(db, `SELECT DISTINCT e.EntityId AS Id FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id,
-            json_tree(CASE WHEN json_valid(v.Data) THEN v.Data ELSE '{}' END, '$.rows') AS j
-        WHERE e.EntityType = ? AND e.EntityId IS NOT NULL AND e.TakenFrom IS NULL AND j.key = 'ClientId' AND j.atom = ? ORDER BY e.EntityId`, MACHINE, int(client))
-        .map((row) => ({ type: MACHINE, id: Number(row['Id']) }));
+function machinesOf(db: Db, client: number): Subject[] {
+    // The text finds those that may name the client, 12 also for client 1; then their rows are read
+    const found = all(db, `SELECT e.EntityId AS "Id", v.Data AS "Data" FROM AuditEntries AS e INNER JOIN AuditValues AS v ON v.EntryId = e.Id
+        WHERE e.EntityType = ? AND e.EntityId IS NOT NULL AND e.TakenFrom IS NULL AND instr(v.Data, ?) > 0 ORDER BY e.EntityId, e.Id`, MACHINE, `"ClientId":${client}`)
+        .filter((row) => rowsIn(row['Data']).some((r) => [r?.old, r?.new].some((side) => side?.['ClientId'] === client)));
+    return [...new Set(found.map((row) => Number(row['Id'])))].map((id) => ({ type: MACHINE, id }));
+}
+type StoredRow = { readonly old?: Record<string, unknown> | null; readonly new?: Record<string, unknown> | null } | null;
+/** The rows in the values of an entry; none in what is not written by the app. */
+function rowsIn(data: unknown): readonly StoredRow[] {
+    try {
+        const rows = (JSON.parse(String(data)) as { rows?: unknown } | null)?.rows;
+        return Array.isArray(rows) ? rows as StoredRow[] : [];
+    } catch {
+        return [];
+    }
+}
 
 const ABOUT = 'SELECT Id FROM AuditEntries WHERE EntityType = ? AND EntityId = ? AND TakenFrom IS NULL';
 /** How many entries about it still have their values. */

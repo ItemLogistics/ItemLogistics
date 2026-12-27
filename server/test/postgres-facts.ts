@@ -8,6 +8,8 @@ import { psql } from './postgres-helpers.ts';
 
 type Row = Record<string, unknown>;
 const isSearch = (sql: string): boolean => sql.startsWith('CREATE VIRTUAL');
+/** The table and the triggers that note the changed rows (db/postgres/noted.ts); SQLite does that by itself. postgres-history.test.ts looks at them. */
+export const NOTING = { table: 'AuditNoted', trigger: /EXECUTE FUNCTION (?:public\.)?"TR_Audit_Note"\(\)/ };
 /** Their rows are not compared: the ids have a time, and the queue of the search also depends on which triggers a part lets fire. */
 const NOT_ROWS = ['SchemaMigrations', 'SearchQueue'];
 /** Texts that each database writes in its own way: quotes, brackets, spaces and types that only PostgreSQL names. */
@@ -56,14 +58,14 @@ export function factsOfPostgres(database: string): string[] {
     const list = <T>(sql: string): T[] => psql(database, `SELECT to_json(x) FROM (${sql}) x`).split('\n').filter(Boolean).map((line) => JSON.parse(line) as T);
     const facts = list<{ f: string; d: string | null; k: number; o: string | null; i: string | null }>(`SELECT format('column %s.%s %s %s ', c.table_name, c.column_name, c.data_type, c.is_nullable) AS f, c.column_default AS d, coalesce(k.ordinal_position, 0) AS k, c.collation_name AS o, c.identity_generation AS i
         FROM information_schema.columns c LEFT JOIN (information_schema.key_column_usage k JOIN information_schema.table_constraints p ON p.constraint_name = k.constraint_name AND p.constraint_type = 'PRIMARY KEY')
-        ON k.table_name = c.table_name AND k.column_name = c.column_name WHERE c.table_schema = 'public'`)
+        ON k.table_name = c.table_name AND k.column_name = c.column_name WHERE c.table_schema = 'public' AND c.table_name <> '${NOTING.table}'`)
         // Without COLLATE "C" a text sorts as the server's language does
         .map(({ f, d, k, o, i }) => `${f}${valueOf(d)} key=${k} own numbers: ${i ?? 'no'}${/ text /.test(f) && o !== 'C' ? ' without COLLATE "C"' : ''}`);
     for (const { f } of list<{ f: string }>("SELECT indexdef AS f FROM pg_indexes WHERE schemaname = 'public' AND indexname NOT LIKE '%\\_pkey'")) facts.push(`index ${plain(f.replace(' ON public.', ' ON ').replace(' USING btree', ''))}`);
     for (const { f, body } of list<{ f: string; body: string }>('SELECT pg_get_triggerdef(t.oid) AS f, p.prosrc AS body FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid WHERE NOT t.tgisinternal'))
         // SQLite has no TRUNCATE
-        if (!/ BEFORE TRUNCATE ON (public\.)?"Audit(Entries|Values|Cuts)" FOR EACH STATEMENT /.test(f)) facts.push(`trigger ${f.replace(/^CREATE TRIGGER /, '').replace(' ON public.', ' ON ').replace(/ FOR EACH ROW EXECUTE FUNCTION .*$/, '')} ${body.replace(/^ BEGIN | END $/g, '')}`);
-    const tables = psql(database, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'").split('\n').filter(Boolean);
+        if (!NOTING.trigger.test(f) && !/ BEFORE TRUNCATE ON (public\.)?"Audit(Entries|Values|Cuts)" FOR EACH STATEMENT /.test(f)) facts.push(`trigger ${f.replace(/^CREATE TRIGGER /, '').replace(' ON public.', ' ON ').replace(/ FOR EACH ROW EXECUTE FUNCTION .*$/, '')} ${body.replace(/^ BEGIN | END $/g, '')}`);
+    const tables = psql(database, `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> '${NOTING.table}'`).split('\n').filter(Boolean);
     const rows = psql(database, tables.map((table) => `SELECT json_build_array('${table}', to_json(x)) FROM "${table}" x;`).join('\n')).split('\n').filter(Boolean).map((line) => JSON.parse(line) as [string, Row]);
     return [...facts, ...rowFacts(new Map(tables.map((table) => [table, rows.filter(([name]) => name === table).map(([, row]) => row)])))].sort();
 }

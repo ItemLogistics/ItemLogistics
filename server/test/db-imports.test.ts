@@ -56,9 +56,9 @@ test('node:sqlite is named by its opener and by those that copy or look at a fil
 
 /** Files that may ask the disk about the database, but for those that work on a SQLite file alone; each with the reason. */
 const ASK: Readonly<Record<string, string>> = {
-    'audit/cli.ts': 'the command works on the file in the data folder, until it reads the place from the environment',
-    'https-cli.ts': 'as audit/cli.ts',
-    'notify/cli.ts': 'as audit/cli.ts',
+    'audit/cli.ts': 'the file that --db names; without it the place comes from the environment',
+    'https-cli.ts': 'the command works on the file in the data folder, until it reads the place from the environment',
+    'notify/cli.ts': 'as https-cli.ts',
     'db/place.ts': 'isThere, which all others ask',
     'db/audit-head-file.ts': 'whether another SQLite file is in the same folder',
     'modules/search/keep.ts': 'whether the file of the index it still makes is there; goes with the search for PostgreSQL',

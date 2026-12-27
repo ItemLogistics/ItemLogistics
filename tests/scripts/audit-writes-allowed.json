@@ -3,6 +3,10 @@
         "part": "restore",
         "reason": "Puts the history of the data in use into the prepared backup, with the entry of the restore, before it is the data in use."
     },
+    "server/src/audit/cli.ts": {
+        "tables": [],
+        "reason": "The check of the history lends itself a connection to PostgreSQL that only reads; it writes nothing."
+    },
     "server/src/db/backup.ts": {
         "part": "copy",
         "reason": "Checks the backup it has just made before a migration: a file of its own, which nothing uses yet."
