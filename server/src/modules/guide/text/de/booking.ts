@@ -34,7 +34,7 @@ ${g.part(null, 'Wenn etwas verloren geht')}
 <p>Kommt ein Artikel nicht zurück, klickt ein Administrator oder Manager neben der Ausleihe auf ${g.w('Mark Lost')} und bestätigt die Rückfrage. Die Stücke wechseln dann von ${g.w('Active Checkouts')} zu ${g.w('Lost Items')}. Danach gibt es zwei Möglichkeiten:</p>
 <ul>
     <li>${g.w('Mark Found')}: Der Artikel ist wieder da. Er gilt wieder als an denselben Kunden ausgeliehen. Liegt er schon wieder im Regal, auch auf ${g.w('Check In')} klicken.</li>
-    <li>${g.w('Write off')}: Der Artikel bleibt verloren. Die Gesamtmenge sinkt um diese Stücke.</li>
+    <li>${g.w('Write off')}: Der Artikel bleibt verloren. Die Gesamtmenge sinkt um diese Stücke. Hat der Artikel freie Stücke mit Seriennummer, fragt die App zuerst, welches es ist.</li>
 </ul>
 ${g.warn('Das Abschreiben lässt sich nicht rückgängig machen. Taucht der Artikel doch noch auf, die Menge von Hand erhöhen.')}
 <p>${g.path('Reports', 'Lost Items')} zeigt, was verloren ist und was abgeschrieben wurde.</p>`,

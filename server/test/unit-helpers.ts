@@ -37,7 +37,7 @@ export function pieces(t: TestContext) {
         back: (record: number, unitId: number | null = null) => s.book((c) => checkIn(c, record, null, { unitId })),
         lose: (record: number) => s.book((c) => markLost(c, record, null)),
         found: (record: number) => s.book((c) => markFound(c, record, null)),
-        writeOff: (record: number) => s.book((c) => writeOff(c, record, null)),
+        writeOff: (record: number, unitId: number | null = null) => s.book((c) => writeOff(c, record, null, unitId)),
         link: async (record: number, unit: number): Promise<number> => (await s.book((c) => linkRecord(c, record, unit))).id,
         place: (item: number, unit: number, location: number) => s.book((c) => setUnitPlace(c, item, unit, location)),
         check: (item: number, quantity = 1, recordId: number | null = null) => s.move(list([row(item, quantity, { recordId })], { locationId: returns })),

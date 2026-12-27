@@ -288,7 +288,7 @@ test('writeOff: without a serial number only while enough pieces are left for th
     addUnit(s.file, drill, 'B');
     const removed = addUnit(s.file, drill, 'C', { RetiredAt: NOW_TEXT });
     const why = 'This cannot be written off without a serial number: more pieces would have one than are left. Say first which piece was lost.';
-    await s.book((c) => writeOff(c, two, null));
+    await s.book((c) => writeOff(c, two, null, 0));
     assert.equal(s.counters(drill).quantity, 2);
     const before = s.everything();
     assert.equal(await refusal(s.book((c) => writeOff(c, one, null))), why);

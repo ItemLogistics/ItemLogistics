@@ -45,7 +45,7 @@ function rows(v: View): Row[] {
     const letsEncrypt = !deps.app.proxy.enabled && https.enabled && https.mode === 'letsencrypt';
     const lacks: Readonly<Record<string, string | undefined>> = {
         email: mailReady(mailSettings(db)) ? undefined : t('On, no mail server set'),
-        webhooks: enabledEndpoints(db).length > 0 ? undefined : t('On, no address entered'),
+        webhooks: enabledEndpoints(db).length > 0 ? undefined : t('On, no active endpoint'),
     };
     return [
         ...MODULES.flatMap((module) => (module.connections ?? []).map((connection) => ({

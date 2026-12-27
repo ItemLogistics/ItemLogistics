@@ -15,7 +15,8 @@ ${g.steps([
     html`Under ${g.w('Events')}, untick what should not be sent, then click ${g.w('Add')}.`,
     html`Click ${g.w('Send test')} (the paper plane) in the list. The answer of the receiver is shown.`,
 ])}
-<p>An entry cannot be changed. To change something, delete it and add it again. Messages that are still waiting for it are then dropped.</p>
+<p>${g.w('Edit')} (the pencil) changes the address, the secret and the events of an entry. The stored secret is not shown. If the field stays empty, it is kept; ${g.w('Send without a signature')} removes it. Messages that are still waiting go to the new address. What the receiver refused, for example with 404, is not sent again.</p>
+<p>${g.w('Disable')} switches an entry off without deleting it, ${g.w('Enable')} switches it on again. Disabling or deleting an entry drops the messages that are still waiting for it. What happens while it is disabled is not sent later.</p>
 
 ${g.part(null, 'The events')}
 ${g.table(['Event', 'When it is sent'], [

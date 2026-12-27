@@ -50,6 +50,8 @@ export default withoutCsrf([
     // Only http and https are saved (#80); on Linux Uri.TryCreate takes a path starting with "/" as an absolute file URL.
     { name: 'webhook-create-path', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: { url: '/hooks/inventory' }, identities: ADMIN },
     { name: 'webhook-create-ftp', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: { url: 'ftp://hooks.example.test/inventory' }, identities: ADMIN },
+    { name: 'webhook-edit-missing', module: 'webhooks', method: 'POST', path: `/api/webhooks/${missing}`, route: '/api/webhooks/{id:int}', json: { enabled: false } },
+    { name: 'webhook-edit-ftp', module: 'webhooks', method: 'POST', path: `/api/webhooks/${missing}`, route: '/api/webhooks/{id:int}', json: { url: 'ftp://hooks.example.test/inventory' }, identities: ADMIN },
     { name: 'webhook-delete-missing', module: 'webhooks', method: 'POST', path: `/api/webhooks/${missing}/delete`, route: '/api/webhooks/{id:int}/delete' },
     // Only an endpoint that does not exist: a stored one is sent a test delivery (phase B: writes-webhooks, to the
     // harness's own receiver).

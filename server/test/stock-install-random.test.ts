@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { apiDate } from '../src/lib/answers.ts';
 import { counterDifferences } from '../src/stock/counter-check.ts';
-import { Refused, type StockChange } from '../src/stock/change.ts';
+import { Question, Refused, type StockChange } from '../src/stock/change.ts';
 import { bookList, type ScanList } from '../src/stock/move.ts';
 import { checkIn, linkRecord, markFound, markLost, writeOff } from '../src/stock/records.ts';
 import { reopen } from '../src/stock/reopen.ts';
@@ -36,11 +36,11 @@ test('the counters are right after every order of bookings, and nothing is in tw
     t.after(() => db.close());
     const read = (text: string) => db.prepare(text).all() as Record<string, unknown>[];
     const everything = (): string => JSON.stringify(['InventoryItems', 'CheckoutRecords', 'CheckRecords', 'ActivityLogs', 'Notifications', 'StockMovements', 'ItemUnits'].map((table) => read(`SELECT * FROM ${table}`)));
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = 1; seed <= 20; seed++) {
         const pick = numbers(seed), one = <X>(of: readonly X[]): X => of[pick(of.length)]!;
         const pc = s.clientMachine(4, `PC ${seed}`, `PC-${seed}`);
-        const boxes = ['A', 'B', 'C'].map((x) => s.machine(`Box ${x}`, `${x}${seed}`, x === 'C' ? 1 : 0)), ram = s.drill('RAM', 6), fan = s.drill('Fan', 3);
-        const fans = ['F', 'G'].map((x) => ({ item: fan, unit: s.add(fan, `${x}${seed}`) })), numbered = [...boxes, ...fans], items = [...new Set([ram, ...numbered.map((n) => n.item)])];
+        const boxes = ['A', 'B', 'C'].map((x) => s.machine(`Box ${x}`, `${x}${seed}`, x === 'C' ? 1 : 0)), ram = s.drill('RAM', 6), fan = s.drill('Fan', 6);
+        const fans = ['F', 'G', 'H'].map((x) => ({ item: fan, unit: s.add(fan, `${x}${seed}`) })), numbered = [...boxes, ...fans], items = [...new Set([ram, ...numbered.map((n) => n.item)])];
         const records = (where: string) => read(`SELECT * FROM CheckoutRecords WHERE InventoryItemId IN (${items.join(', ')}) AND ${where} ORDER BY Id`);
         const counts = (item: number): Counts => {
             const [r] = read(`SELECT Quantity, CheckedOutCount, LostCount FROM InventoryItems WHERE Id = ${item}`);
@@ -56,7 +56,9 @@ test('the counters are right after every order of bookings, and nothing is in tw
             const of = (r: Record<string, unknown>): { item: number; id: number; pieces: number } => ({ item: Number(r['InventoryItemId']), id: Number(r['Id']), pieces: Number(r['Quantity']) });
             const machine = pick(4) === 0 ? { intoClientMachineId: pc.id } : { intoUnitId: one(boxes).unit };
             const target = one([{}, { locationId: shelf }, { locationId: s.returns }]);
-            switch (one(['shelf in', 'shelf in', 'piece in', 'other in', 'piece out', 'out', 'out', 'button', 'any', 'lend', 'lend', 'lose', 'find', 'write off', 'undo', 'undo', 'undo', 'link', 'link', 'comes back'])) {
+            // Often a record without a number of an item that has numbers, as only then it is asked which piece it was
+            const oneOf = (from: typeof lost): (typeof lost)[number] => { const asks = from.filter((x) => x['UnitId'] === null && x['InventoryItemId'] !== ram); return one(asks.length > 0 && pick(2) === 0 ? asks : from); };
+            switch (one(['shelf in', 'shelf in', 'piece in', 'other in', 'piece out', 'out', 'out', 'button', 'any', 'lend', 'lend', 'lose', 'lose', 'find', 'write off', 'write off', 'write off', 'undo', 'undo', 'undo', 'link', 'link', 'comes back'])) {
                 case 'shelf in': {
                     const item = one(items), quantity = 1 + pick(2);
                     [name, body, effect] = ['from the shelf', lists(list([row(item, quantity, { recordId: 0 })], machine)), { item, out: quantity }];
@@ -94,13 +96,13 @@ test('the counters are right after every order of bookings, and nothing is in tw
                     [name, body] = ['unnamed', lists(list([row(one(items), 1 + pick(2))], target))];
                     break;
                 case 'lend': {
-                    const { item, unit } = one([...numbered, { item: ram, unit: null }]);
+                    const { item, unit } = one([...numbered, { item: ram, unit: null }, { item: fan, unit: null }, { item: boxes[2]!.item, unit: null }]);
                     [name, body, effect] = ['lend', lists(list([row(item, 1, { unitId: unit })], pick(2) === 0 ? { to: 'Sam' } : { clientId: 4 })), { item, out: 1 }];
                     break;
                 }
                 case 'lose':
                     if (open.length > 0) {
-                        const { item, id, pieces } = of(one(open));
+                        const { item, id, pieces } = of(oneOf(open));
                         [name, body, effect] = ['lose', (c) => markLost(c, id, null), { item, out: -pieces, lost: pieces }];
                     }
                     break;
@@ -111,9 +113,16 @@ test('the counters are right after every order of bookings, and nothing is in tw
                     }
                     break;
                 case 'write off':
-                    if (lost.length > 0 && pick(3) === 0) {
-                        const { item, id, pieces } = of(one(lost));
-                        [name, body, effect] = ['write off', (c) => writeOff(c, id, null), { item, out: 0, lost: -pieces, quantity: -pieces }];
+                    if (lost.length > 0) {
+                        // Without a number it is asked which piece it was, of all that are nowhere else; then that is said, or that it was none of them
+                        const r = oneOf(lost), { item, id, pieces } = of(r), named = r['UnitId'] !== null;
+                        if (named && pick(3) > 0) break;    // or soon none with a number is left
+                        const free = named ? [] : read(`SELECT u.Id FROM ItemUnits u WHERE u.InventoryItemId = ${item} AND u.RetiredAt IS NULL AND NOT EXISTS
+                            (SELECT 1 FROM CheckoutRecords r WHERE r.UnitId = u.Id AND (r.CheckedInAt IS NULL OR r.IsLost = 1))`).map((u) => Number(u['Id']));
+                        const asked = await s.book((c) => { writeOff(c, id, null); throw new Refused('taken back'); }, { now }).catch((e: unknown) => (e instanceof Question ? e.which?.pieces.map((p) => p.id) : []) ?? []);
+                        assert.deepEqual([[...asked].sort((x, y) => x - y), everything()], [free.sort((x, y) => x - y), all], `seed ${seed}, step ${step}: what is asked`);
+                        const unit = free.length === 0 ? null : one([0, ...free]), left = unit ? 1 : pieces;
+                        [name, body, effect] = [unit ? 'write off a piece' : unit === 0 ? 'write off none of these' : 'write off', (c) => writeOff(c, id, null, unit), { item, out: 0, lost: -left, quantity: -left }];
                     }
                     break;
                 case 'undo':
@@ -169,6 +178,6 @@ test('the counters are right after every order of bookings, and nothing is in tw
         }
     }
     s.sound();
-    for (const name of ['from the shelf', 'a piece in', 'from elsewhere', 'a piece out', 'out', 'button', 'unnamed', 'lend', 'lose', 'find', 'write off', 'undo', 'undo refused', 'link'])
+    for (const name of ['from the shelf', 'a piece in', 'from elsewhere', 'a piece out', 'out', 'button', 'unnamed', 'lend', 'lose', 'find', 'write off', 'write off a piece', 'write off none of these', 'undo', 'undo refused', 'link'])
         assert.ok((done.get(name) ?? 0) >= 3, `${name}: ${JSON.stringify([...done])}`);
 });

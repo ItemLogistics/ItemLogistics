@@ -33,7 +33,9 @@ function open() {
     the('_canBook = _canWrite = true; showEditType = showEditStock = () => {}');    // the other fields of the edit window are not on this page
     return { page, the, byId, press: selector => page.body.querySelector(selector).click(),
         none: () => assert.equal(asked.length, sent, 'nothing is asked for'),
-        async view(item) { page.shown = item; the('_currentItemId = shown.id'); the('itemParts.find(part => part.module === "units").view(shown)'); await turn(); },
+        // The next request that has no answer yet, and how many there are
+        asked() { const request = asked[sent++]; assert.ok(request, 'a request is on its way'); return request; }, waiting: () => asked.length - sent,
+        async view(item) { page.shown = item; the('_currentItemId = shown.id; _currentItemData = shown'); the('itemParts.find(part => part.module === "units").view(shown)'); await turn(); },
         async edit(item) { page.edited = item; the('_editItem = edited; itemParts.find(part => part.module === "units").edit(edited)'); await turn(); },
         async answer(body) { const request = asked[sent++]; assert.ok(request, 'a request is on its way'); request.done(new Response(JSON.stringify(body))); await turn(); return request.call; } };
 }
@@ -85,4 +87,76 @@ test('the edit window: the field and the list listen once the page is there, and
     await w.edit(glue); w.none();
     assert.ok(w.byId('edit-units-block').classList.contains('d-none'));
     field.value = 'E'; field.tell('keydown', { key: 'Enter' }); await turn(); w.none();
+});
+
+test('a write-off that asks: the box below the row, one answer for each piece, and nothing is booked without one', async () => {
+    const w = open(), asked = []; let now = 5000, says = true;
+    Object.assign(w.page, { performance: { now: () => now }, confirm: text => { asked.push(text); return says; },
+        tn: (n, one, many, ...values) => (n === 1 ? one : many).replace(/\{(\d)\}/g, (_, i) => [n, ...values][i]) });
+    const row = w.byId('found-notes-31').parentElement, box = () => row.querySelector('[data-which="31"]'), pick = () => w.byId('which-31');
+    const options = () => pick().querySelectorAll('option').map(one => [one.getAttribute('value'), one.said]), choose = value => { pick().value = value; pick().tell('change'); };
+    const press = async work => { now += 5000; work(); await turn(); }, button = i => box().querySelectorAll('button')[i];
+    const question = more => Response.json({ error: 'Which <b>one</b>?', ask: 'which', pieces: [{ id: 41, serialNumber: 'A' }, { id: 42, serialNumber: 'B<i>' }], ...more }, { status: 409 });
+    const reply = async (response, sent = w.asked()) => { sent.done(response); await turn(); return sent.call; };
+    row.write('<button class="il-link-risk">Write off</button>');
+    await w.view({ ...drill, quantity: 9, lostCheckouts: [{ id: 31, quantity: 3 }] });
+
+    // Asked. The list of the pieces comes after that: the select of the row is there, but its class hides it (item.css)
+    const list = w.asked();
+    w.byId('found-notes-31').value = 'river';
+    await press(() => w.the('handleWriteOff(31, 3)'));
+    assert.deepEqual(await reply(question()), ['POST', '/api/inventory/writeoff', { recordId: 31, notes: 'river' }]);
+    await reply(new Response(JSON.stringify({ quantity: 9, withoutNumber: 7, outWithout: 0, pieces: [piece(41, 'A'), piece(42, 'B<i>')] })), list);
+    assert.ok(row.querySelector('[data-link="31"]') !== null && row.classList.contains('is-asked'));
+    assert.deepEqual([w.byId('which-31-says').said, options()], ['Which <b>one</b>?', [['', 'Which piece is it?'], ['41', 'S/N A'], ['42', 'S/N B<i>'], ['0', 'None of these, or not known']]]);
+    // The keys of a scanner choose nothing: the box has the cursor, not its list
+    assert.deepEqual([w.page.document.activeElement === box(), box().tabIndex, box().getAttribute('role'), box().getAttribute('aria-labelledby')], [true, -1, 'group', 'which-31-says']);
+    assert.deepEqual([button(0).getAttribute('disabled') !== null, w.byId('found-notes-31').value], [true, 'river'], 'nothing chosen: no booking, and the note stays');
+
+    // Cancel: as before, with the cursor on "Write off"
+    await press(() => button(1).click());
+    assert.deepEqual([box(), row.classList.contains('is-asked'), w.page.document.activeElement.className], [null, false, 'il-link-risk']);
+
+    // A piece that is chosen in the row already is chosen in the box, too. Of three only that one leaves: that is asked once more
+    w.byId('link-unit-31').value = '42';
+    await press(() => w.the('handleWriteOff(31, 3)'));
+    await reply(question());
+    assert.equal(pick().value, '42');
+    choose('41'); asked.length = 0; says = false;
+    await press(() => button(0).click());
+    assert.deepEqual([asked, w.waiting()], [['Write off 1 lost piece for good? The quantity goes from 9 to 8.'], 0]);
+    says = true;
+    await press(() => button(0).click());
+    // Asked again, as the pieces changed meanwhile: a new box in place of the old one, and now one of them must be named
+    assert.deepEqual((await reply(question({ must: true })))[2], { recordId: 31, notes: 'river', unitId: 41 });
+    assert.deepEqual([row.querySelectorAll('[data-which]').length, options().map(([value]) => value)], [1, ['', '41', '42']]);
+
+    // Not known: no second question about the quantity, and the note is used up
+    await press(() => button(1).click());
+    await press(() => w.the('handleWriteOff(31, 3)'));
+    await reply(question());
+    choose('0'); asked.length = 0;
+    await press(() => button(0).click());
+    assert.deepEqual((await reply(new Response('{}')))[2], { recordId: 31, notes: 'river', unitId: 0 });
+    assert.deepEqual([asked, w.byId('found-notes-31').value, w.byId('modal-alert').said], [[], '', 'Written off.']);
+});
+
+test('a write-off that asks while another item is open: its sentence is said, and no box appears there', async () => {
+    const w = open(), toasts = [];
+    Object.assign(w.page, { confirm: () => true, showToast: (text, type) => toasts.push([text, type]) });
+    await w.view({ ...drill, serials: undefined });
+    w.the('handleWriteOff(31, 1)'); await turn();
+    w.the('_currentItemId = 8');
+    const { done } = w.asked();
+    done(Response.json({ error: 'Which one?', ask: 'which', pieces: [{ id: 41, serialNumber: 'A' }] }, { status: 409 })); await turn();
+    assert.deepEqual([toasts, w.page.body.querySelector('[data-which]')], [[['Drill: Which one?', 'danger']], null]);
+});
+
+test('a write-off that is refused with 409 and no question: what it says stands in the window, without a box', async () => {
+    const w = open();
+    Object.assign(w.page, { confirm: () => true });
+    await w.view({ ...drill, serials: undefined });
+    w.the('handleWriteOff(31, 1)'); await turn();
+    w.asked().done(new Response('Held back.', { status: 409 })); await turn();
+    assert.deepEqual([w.byId('modal-alert').said, w.page.body.querySelector('[data-which]')], ['Held back.', null]);
 });

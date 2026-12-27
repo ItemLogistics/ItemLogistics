@@ -77,6 +77,8 @@ h3 + .il-out, h3 + div > .il-out:first-child { padding-top: 2px; border-top: 0; 
 .il-out-say > .il-out-do { flex: none; }
 .il-out-do { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .il-out-do .form-control { flex: 1 1 120px; width: 0; min-height: 36px; padding-block: 4px; font-size: 14px; }
+/* While the app asks which piece is written off, that question is the only one */
+.il-out.is-asked > [data-link] { display: none; }
 
 @container il-item (min-width: 700px) {
     #actions-reusable:has(.il-work-do) { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 0 28px; }

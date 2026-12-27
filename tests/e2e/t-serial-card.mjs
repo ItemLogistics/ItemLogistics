@@ -223,6 +223,22 @@ ok(held(saw) === 'lost Gus 1 SW-X' && await ask.count() === 0 && flat(await page
 await page.locator('#lost-checkouts-list .il-link-risk').click(); await settled(page);
 ok(db('select Quantity q from InventoryItems where Id=?', saw)[0].q === 1, 'and is written off');
 
+// Written off without saying which one it was: the box asks. Nothing chosen books nothing, neither do the keys of a scanner
+const jig = add('Card Jig', 'CRD-JIG', 3), box = page.locator('[data-which]'), whichOne = box.locator('select'), goOn = box.locator('button').first(), jigs = () => db("select i.Quantity || ' ' || i.LostCount || ' ' || (select group_concat(SerialNumber) from (select SerialNumber from ItemUnits where InventoryItemId=i.Id and RetiredAt is null order by SerialNumber)) s from InventoryItems i where Id=?", jig)[0].s;
+await number(jig, 'JG-A'); await number(jig, 'JG-B'); const loan = await lend(jig, 'Ivy', { quantity: 1 }); await post('lost', { recordId: loan.id, notes: null });
+// A click within half a second of the one before, at the same place or for the same record, counts as a double click (TWICE in inventory-book.js)
+const notTwice = async () => { const pressed = await page.evaluate(() => performance.now()); await page.waitForFunction(pressed => performance.now() - pressed > 600, pressed); };
+const writeOff = page.locator('#lost-checkouts-list .il-link-risk'), rowAsk = page.locator(`#link-unit-${loan.id}`); await item(jig); await rowAsk.waitFor(); await writeOff.click(); await box.waitFor(); await settled(page);
+ok(flat(await box.innerText()).startsWith('The lost piece may have a serial number. Say first which one it was.') && (await whichOne.locator('option').allInnerTexts()).join() === 'Which piece is it?,S/N JG-A,S/N JG-B,None of these, or not known', 'the write-off asks which piece it was', flat(await box.innerText()));
+ok(await box.evaluate(e => e === document.activeElement) && !await rowAsk.isVisible() && await goOn.isDisabled() && jigs() === '3 1 JG-A,JG-B', 'the box has the focus, the list of the row is hidden, nothing is booked', jigs());
+await page.keyboard.type('JG-B', { delay: 5 }); await page.keyboard.press('Enter'); ok(await until(async () => await page.inputValue('#co-serial').catch(() => '') === 'S/N JG-B') && jigs() === '3 1 JG-A,JG-B', 'a scan while it asks is no answer: it goes to the desk as ever, and nothing is booked', jigs()); await settled(page);
+await item(jig); await rowAsk.waitFor(); await writeOff.click(); await box.waitFor(); await notTwice(); await box.locator('button', { hasText: 'Cancel' }).click(); ok(await box.count() === 0 && await rowAsk.isVisible() && await writeOff.evaluate(e => e === document.activeElement) && jigs() === '3 1 JG-A,JG-B', 'Cancel: as before, with the focus on "Write off"', jigs());
+const size = page.viewportSize(); await page.setViewportSize({ width: 360, height: 740 }); await item(jig); await writeOff.click(); await box.waitFor(); await settled(page); await page.screenshot({ path: shots + 'item-writeoff-phone.png' });
+ok(await box.evaluate(e => e.clientWidth > 200 && e.scrollWidth <= e.clientWidth && document.documentElement.scrollWidth <= innerWidth && [...e.querySelectorAll('select, button')].every(one => { const r = one.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; })), 'on a phone the box has room for all of it');
+await page.setViewportSize(size); await item(jig); await writeOff.click(); await box.waitFor(); await whichOne.selectOption({ label: 'S/N JG-A' }); await box.screenshot({ path: shots + 'item-writeoff.png' });
+await notTwice(); await goOn.click(); await settled(page);
+ok(jigs() === '2 0 JG-B' && await box.count() === 0 && flat(await page.innerText('#modal-alert')) === 'Written off.', 'the piece that is chosen is written off, the other one stays', jigs());
+
 // Many: 50, then all. At the desk a scanned piece stands first and is in the form
 for (let i = 1; i <= 52; i++) db("insert into ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt) values (?, ?, ?, '2026-01-01 00:00:00')", lamp, `LP-${100 + i}`, `LP-${100 + i}`);
 await lend(lamp, 'Hal', { quantity: 2 });

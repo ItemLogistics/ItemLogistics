@@ -129,7 +129,7 @@ ${g.part(null, 'Working with one piece')}
 <p>Scan the serial number instead of the SKU. This works in the field at the top, in the scan window, on the ${g.see('terminal', g.w('Terminal'))} and in ${g.see('scan-several')}. The card of the piece shows where it is, who has it and its ${g.w('Checkout History')}. From there it can be checked out and returned. After the serial number, scan a label and click the button to give the piece a ${g.see('location-labels', 'shelf of its own')} or to put it ${g.see('check-places', 'into check')}. Admins and Managers can also mark it as lost or found.</p>
 <p>Opening the item shows all its serial numbers with their state. ${g.w('Check Out')} beside a free piece puts it into the form.</p>
 <p>If every piece on the shelf has a number, the SKU is not enough to hand one out. Scan the serial number or choose it from the list.</p>
-<p>If a piece was lost without a number, Admins and Managers can say later which one it was. Open the item, choose it under ${g.w('Which piece is it?')} and click ${g.w('Save')}.</p>`,
+<p>If a piece was lost without a number, Admins and Managers can say later which one it was. Open the item, choose it under ${g.w('Which piece is it?')} and click ${g.w('Save')}. If this is not done, the app asks when the piece is written off.</p>`,
     },
     'installed-parts': {
         title: 'Parts in a Machine',

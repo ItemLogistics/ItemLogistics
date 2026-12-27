@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { efDate } from '../src/db/db.ts';
+import { Question } from '../src/stock/change.ts';
 import { itemById } from '../src/stock/item-row.ts';
 import { checkIn, checkOut, linkRecord, markFound, markLost, writeOff, type Booked } from '../src/stock/records.ts';
 import { reopen, UNDO_MS } from '../src/stock/reopen.ts';
@@ -69,6 +70,8 @@ test('a story of bookings: every piece stays where the server thinks it can be, 
         const known = new Set<Real>(), story: string[] = [];
         /** Where half of the lists go, so that more than one record is there. */
         const favourite = one(['check', 'check', 'L1', 'PC'] as const);
+        /** Half of the stories begin so, as it would hardly ever come by itself: one is lent without a number, gets one, is lost and written off. */
+        const start = run % 2 === 0 ? [3, 1, 4, 14] : [];
         let now = Date.UTC(2026, 11, 1, 8);
         /** The last return by a button, as long as it can have been a wrong click: nobody had the piece in the hand since. */
         let last: { readonly p: Real; readonly place: string; readonly wasKnown: boolean; readonly unlink: boolean; readonly records: readonly Booked[]; readonly at: number } | null = null;
@@ -84,9 +87,9 @@ test('a story of bookings: every piece stays where the server thinks it can be, 
         };
         for (let step = 0; step < STEPS && wrong.length === 0 && real.length > 0; step++) {
             now += pick(3) === 0 || (last !== null && pick(2) === 0) ? 60_000 : 86_400_000;
-            const what = pick(18), there = real.filter((p) => p.place === 'there');
+            const steered = start[step], what = steered ?? pick(18), there = real.filter((p) => p.place === 'there'), away = real.filter((p) => p.place !== 'there');
             if (what < 2 || what > 15) {
-                const p = one(real), number = `N${step}`;
+                const p = one(steered === undefined ? real : away), number = `N${step}`;
                 // A lost one is in nobody's hands. After a number too many none is entered
                 if (p.number !== null || p.place.startsWith('lost') || nobodySaid) continue;
                 if (what === 0) {
@@ -115,8 +118,8 @@ test('a story of bookings: every piece stays where the server thinks it can be, 
                 p.place = loan;
                 touched(p);
                 story.push(`${p.number ?? 'one'} goes to ${loan}`);
-            } else if (what === 4 && pick(3) === 0) {
-                const p = one(real);
+            } else if (what === 4 && (steered === 4 || pick(3) === 0)) {
+                const p = one(steered === undefined ? real : away);
                 if (!/^(Sam|Ben)/.test(p.place) || known.has(p)) continue;    // a loan without a number
                 for (const w of twins) await s.lose(w.loans.get(p.place)!);
                 story.push(`${p.place} lost his`);
@@ -125,7 +128,7 @@ test('a story of bookings: every piece stays where the server thinks it can be, 
                 for (const w of twins) w.loans.delete(p.place.slice(5));
             } else if (what >= 10) {
                 // A button on a record. Without a number it is one without a number, or the only one there
-                const away = real.filter((p) => p.place !== 'there'), p = away.length === 0 ? undefined : one(away), isLost = p?.place.startsWith('lost') === true;
+                const p = away.length === 0 ? undefined : one(away), isLost = p?.place.startsWith('lost') === true;
                 if (last !== null && now - last.at > UNDO_MS) last = null;
                 if (what === 10 && last !== null && last.p.place === 'there' && !known.has(last.p)) {
                     const { p: back, place, wasKnown, unlink, records, at } = last;
@@ -159,16 +162,28 @@ test('a story of bookings: every piece stays where the server thinks it can be, 
                             p.place = loan;
                         } else if (what >= 14) {
                             // Which piece is gone is said when it has a number, or only when it is asked; if it never is, the number stays
-                            if (p.number !== null && !isKnown && pick(2) === 0) await link();
+                            if (p.number !== null && !isKnown && steered === undefined && pick(2) === 0) await link();
                             const id = (w: (typeof twins)[number], swap: boolean): number => (known.has(p) ? w.ownRecord(p.number!) : record(w, swap));
-                            const off = (): Promise<boolean> => press('write off', (w, swap) => s.book((c) => writeOff(c, id(w, swap), null), { now }));
-                            let isGone = await off();
-                            if (!isGone && p.number !== null && !isKnown) {
-                                await link();
-                                isGone = await off();
-                            } else if (isGone && p.number !== null && !known.has(p)) {
-                                nobodySaid = true;
-                                note('written off without its number');
+                            const book = (w: (typeof twins)[number], swap: boolean, says: number | null): Promise<unknown> => s.book((c) => writeOff(c, id(w, swap), null, says), { now });
+                            const own = (w: (typeof twins)[number]): number => w.units.get(p.number!)!;
+                            let isGone = false, asked = 0;
+                            if (known.has(p)) isGone = await press('write off', (w, swap) => book(w, swap, null));
+                            else {
+                                // Asked, the piece that was really lost is always one of those to choose from
+                                const refused = await both((w, swap) => book(w, swap, null).catch((e: unknown) => {
+                                    if (!(e instanceof Question) || e.which === undefined) throw e;
+                                    asked++;
+                                    if (p.number !== null && !e.which.pieces.some((piece) => piece.id === own(w))) wrong.push(`${p.number} was lost at ${p.place}, but is not offered`);
+                                    throw e;
+                                }));
+                                note(refused === null ? 'write off: nothing to ask' : p.number === null ? 'write off: asked' : 'write off: asked about a number');
+                                if (refused === null ? p.number !== null : asked !== 2) wrong.push(`write off of ${p.number ?? 'one'} at ${p.place}: asked ${asked} times, ${refused}`);
+                                // Half of those who lost one with a number do not know which; when that is no answer they look
+                                isGone = refused === null || ((p.number === null || (steered === undefined ? pick(2) === 0 : run % 4 === 0)) && await press('write off', (w, swap) => book(w, swap, 0)));
+                                if (isGone && p.number !== null) {
+                                    nobodySaid = true;
+                                    note('written off without its number');
+                                } else if (!isGone && p.number !== null) isGone = await press('write off as a piece', (w, swap) => book(w, swap, own(w)));
                             }
                             if (isGone) real.splice(real.indexOf(p), 1);
                             known.delete(p);
@@ -246,6 +261,8 @@ test('a story of bookings: every piece stays where the server thinks it can be, 
         }
     }
     if (process.env['RANDOM_RUNS'] !== undefined) console.log([...count].sort().map(([k, n]) => `${k}: ${n}`).join('\n'));
+    else if (wrong.length === 0) for (const [what, least] of [['write off: asked about a number', 10], ['button write off as a piece', 3], ['written off without its number', 3]] as const)
+        assert.ok((count.get(what) ?? 0) >= least, `${what}: ${JSON.stringify([...count])}`);
     assert.deepEqual([wrong, count.get('stories that went wrong') ?? 0], [[], 0]);
     s.sound();
 });

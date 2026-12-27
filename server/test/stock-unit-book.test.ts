@@ -114,11 +114,11 @@ books('lost, found and written off: the piece stays with its record, and leaves 
     assert.deepEqual(s.messages().filter(([kind]) => kind === 'event').map(([, name, payload]) => [name, (payload as { serialNumber?: string }).serialNumber]),
         [['item.lost', 'A'], ['item.found', 'A'], ['item.lost', 'A'], ['item.writtenoff', 'A']]);
     await s.refuses(() => s.out(drill, a), 'S/N A was removed from this item.');
-    // Written off without a number: every number stays
+    // Written off without a number, and nobody knows which piece it was: every number stays
     sql(s.file, 'UPDATE InventoryItems SET Quantity = 2 WHERE Id = ?', drill);
     const plain = await s.out(drill);
     await s.lose(plain);
-    await s.writeOff(plain);
+    await s.writeOff(plain, 0);
     assert.deepEqual([s.unit(b)['RetiredAt'], s.counts(drill)], [null, [1, 0, 0]]);
 });
 

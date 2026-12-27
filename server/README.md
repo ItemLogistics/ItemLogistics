@@ -241,9 +241,11 @@ and opens the target when it gets through. The status of a webhook test is tried
 **The webhook endpoints** of the Settings page (`src/modules/webhooks/endpoints.ts`, Admin): `GET /api/webhooks` gives
 `[{id, url, events, enabled, lastStatus, lastSentAt, signed}]` by id, never the secret. `POST /api/webhooks` adds one; an address
 that is not an absolute http or https address answers 400 `{error}` in the visitor's language
-(`src/notify/webhook-url.ts`). `POST /api/webhooks/{id}/delete` deletes the row, its open deliveries (dropped as
-`endpoint-gone`) and its target state in one transaction. All three answer 404 with the module off. A create or delete waits up to
-12 s for the write lock (a restore holds it).
+(`src/notify/webhook-url.ts`). `POST /api/webhooks/{id}` changes one, with any of `{url, events, secret, enabled}`: a field that is
+missing or null stays, an empty secret removes the signature. The waiting messages go to a new address at once, as does one
+that was being sent and did not arrive; switching off drops what waits. `POST /api/webhooks/{id}/delete` deletes the row,
+its open deliveries (dropped as `endpoint-gone`) and its target state in one transaction. All four answer 404 with the module off.
+A create, change or delete waits up to 12 s for the write lock (a restore holds it).
 
 For the tests only: `ITEMLOGISTICS_NODE_NOTIFY_MS` (1 to 60000, default 1000) is one second of the sender, and every
 time above but retention scales with it; `ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS` (1 to 600000) sets the time of a send

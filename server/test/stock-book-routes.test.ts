@@ -212,6 +212,26 @@ test('serial numbers over HTTP: added, asked about with 409, changed and removed
     assert.deepEqual((answered as Record<string, unknown>)['outWithout'], [{ recordId: held, holder: 'Returns', quantity: 1, check: true }]);
 });
 
+test('a write-off over HTTP asks which piece it was: 409 with those to choose from, then the answer', async (t) => {
+    const f = fixture(t), a = addUnit(f.file, f.drill, 'A'), b = addUnit(f.file, f.drill, 'B'), record = await taken(f);
+    await f.post('lost', { recordId: record });
+    const before = f.everything(), pieces = `"pieces":[{"id":${a},"serialNumber":"A"},{"id":${b},"serialNumber":"B"}]`;
+    const says = { en: "The lost piece may have a serial number. Say first which one it was. With 'None of these, or not known' all serial numbers stay in the list.",
+        de: 'Das verlorene Stück kann eine Seriennummer haben. Zuerst angeben, welches es war. Mit „Keines davon oder nicht bekannt“ bleiben alle Seriennummern in der Liste.' };
+    for (const culture of ['en', 'de'] as const) for (const unitId of [undefined, null])
+        assert.deepEqual(await f.post('writeoff', { recordId: record, notes: 'river', unitId }, { culture }), [409, JSON_TYPE, `{"error":"${says[culture]}","ask":"which",${pieces}}`]);
+    assert.deepEqual(await f.post('writeoff', { recordId: record, unitId: 'x' }), [400, JSON_TYPE, '{"error":"The request is not valid."}']);
+    assert.equal((await f.post('writeoff', { recordId: record, unitId: a }, { roles: 'Staff' }))[0], 403);
+    // With as many numbers as pieces one of them must be named
+    rows(f.file, 'UPDATE InventoryItems SET Quantity = 2 WHERE Id = ? RETURNING Id', f.drill);
+    const [status, , text] = await f.post('writeoff', { recordId: record, unitId: 0 });
+    assert.ok(status === 409 && text.endsWith(`"ask":"which",${pieces},"must":true}`), text);
+    rows(f.file, 'UPDATE InventoryItems SET Quantity = 5 WHERE Id = ? RETURNING Id', f.drill);
+    assert.equal(f.everything(), before);
+    const [done, , gone] = await f.post('writeoff', { recordId: record, notes: 'river', unitId: b });
+    assert.deepEqual([done, (JSON.parse(gone) as Record<string, unknown>)['notes'], f.counters(f.drill)], [200, 'river', { quantity: 4, checkedOut: 0, lost: 0 }]);
+});
+
 test('a location into another one: every refusal with its text, once written, and never an item', async (t) => {
     const f = fixture(t), staff = { roles: 'Staff' };
     const [shelf, box, small, returns] = ['Shelf A', 'Box 7', 'Box 3', 'Returns'].map((name) => Number(rows(f.file, 'INSERT INTO Locations (Name) VALUES (?) RETURNING Id', name)[0]!['Id'])) as [number, number, number, number];

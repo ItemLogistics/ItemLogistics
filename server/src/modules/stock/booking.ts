@@ -6,7 +6,7 @@
 //   2. the body: one over MAX_BYTES 413 without being parsed; the JSON null 400 empty; one that cannot be read, or has a field of the wrong type, 400 {"error": ...}
 //      (#80, was a 500)
 //   3. the booking (src/stock) in one transaction: its answer as JSON, or 200 without a body. A rule that says no answers
-//      400 with its text as text/plain, and one that asks first 409 (unit-routes.ts); a database busy or held back to the
+//      400 with its text as text/plain, and one that asks first 409 (unit-routes.ts, book-routes.ts); a database busy or held back to the
 //      end answers 503, nothing booked; so does a request sent on more than 12 s ago, or without that time (guard.ts bookingTime)
 import type { Context, Hono } from 'hono';
 import { whoOf } from '../../audit/who.ts';
@@ -56,6 +56,7 @@ export const bookingRoutes = (app: Hono, db: DbAccess | null, texts: Texts, now:
             if (error instanceof Question) return ok(c, {
                 error: error.message, ask: error.ask, ...(error.quantity === undefined ? {} : { quantity: error.quantity }),
                 ...(error.choices === undefined ? {} : { choices: error.choices.map((choice) => ({ ...choice })) }),
+                ...(error.which === undefined ? {} : { pieces: error.which.pieces.map((piece) => ({ ...piece })), ...(error.which.must ? { must: true } : {}) }),
             }, 409);
             if (error instanceof Refused) return refusal(c, error.message);
             if (!isBusy(error)) throw error;

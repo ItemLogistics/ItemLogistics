@@ -59,6 +59,7 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/webhooks/{id:int}/test', roles: ADMIN, module: 'webhooks' },
     { method: 'GET', pattern: '/api/webhooks', roles: ADMIN, module: 'webhooks' },
     { method: 'POST', pattern: '/api/webhooks', roles: ADMIN, module: 'webhooks' },
+    { method: 'POST', pattern: '/api/webhooks/{id:int}', roles: ADMIN, module: 'webhooks' },
     { method: 'POST', pattern: '/api/webhooks/{id:int}/delete', roles: ADMIN, module: 'webhooks' },
     // Vendors, costs, valuation and forecast (step 7e)
     { method: 'GET', pattern: '/api/vendors', roles: SIGNED_IN, module: 'maintenance' },
