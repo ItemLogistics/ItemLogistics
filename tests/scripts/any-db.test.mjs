@@ -1,6 +1,7 @@
 // The tests of the server do not name their database (#50): the lists server/test/sqlite-only.json and not-yet.json fit the tests, and no
 // test for both databases opens SQLite by itself. What any-db.mjs changes in a test is in server/test/any-db.test.ts, as it needs TypeScript.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,6 +62,15 @@ test('not-yet.json: every test at first; once testPlace makes PostgreSQL too, on
     const both = { ...files, 'any-db.ts': 'export const testPlace = (t) => process.env.TEST_POSTGRES ?? t;\n' };
     assert.deepEqual(notYet(planted(t, both)), { 'mail-x.test.ts': all['mail-x.test.ts'] });
     assert.deepEqual(notYet(planted(t, { ...both, 'not-yet.json': '{ "stock-x.test.ts": { "in": "T4" }, "gone.test.ts": { "in": "T2" } }' })), { ...all, 'stock-x.test.ts': { in: 'T4' } });
+});
+
+test('--run without a PostgreSQL is an error that names run.sh, and starts no test', () => {
+    const { TEST_POSTGRES: _, ...env } = process.env;
+    for (const none of [env, { ...env, TEST_POSTGRES: '' }]) {
+        const { status, stdout, stderr } = spawnSync(process.execPath, [join(root, 'tests/scripts/any-db.mjs'), '--run', '--test-name-pattern=no test has this name'], { env: none, encoding: 'utf8', timeout: 60_000 });
+        assert.deepEqual([status, stdout], [2, '']);
+        assert.match(stderr, /tests\/postgres\/run\.sh npm run test:postgres/);
+    }
 });
 
 test('what a test for both databases must not have is found', (t) => {

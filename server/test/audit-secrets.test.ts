@@ -14,7 +14,6 @@ import { checkHistory } from '../src/audit/check.ts';
 import { shownAs } from '../src/audit/setting-values.ts';
 import { TABLES } from '../src/audit/tables.ts';
 import { SERVER } from '../src/audit/who.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import type { Setting } from '../src/modules/manifest.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
@@ -23,10 +22,10 @@ import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import { execute, folderOf } from './any-db.ts';
+import { accessTo, execute, failing, folderOf } from './any-db.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { addSession, NOW, signinDb } from './signin-helpers.ts';
-import { justSent, longer, rows, setting, sql } from './step7-helpers.ts';
+import { justSent, longer, rows, setting } from './step7-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 
 const KEY = 'secrets-test-'.padEnd(43, 'k'), LOCAL = '0123456789ABCDEF'.repeat(4);
@@ -38,7 +37,7 @@ const FAILED = 'the write failed';
 const OWN = ['https.cert.password', 'ntfy.token', 'ntfy.topic'];
 
 function setUp(t: TestContext) {
-    const file = signinDb(t), db = longer(dbAccess(file)), lines: string[] = [];
+    const file = signinDb(t), db = longer(accessTo(file)), lines: string[] = [];
     for (const key of ['audit', ...MODULES.map((module) => module.key)]) setting(file, `module.${key}.enabled`, 'true');
     writeFileSync(join(folderOf(file), LOCAL_KEY_FILE), LOCAL);
     const log = (level: string, msg: string, fields = {}): void => void lines.push(JSON.stringify([level, msg, fields]));
@@ -62,9 +61,9 @@ function setUp(t: TestContext) {
     };
     const send: typeof once = async (...request) => {
         const [path] = request, before = lines.length;
-        sql(file, `CREATE TRIGGER Broken AFTER INSERT ON AuditEntries BEGIN SELECT RAISE(ABORT, '${FAILED}'); END`);
+        const mended = failing(file, 'AFTER INSERT', 'AuditEntries', FAILED);
         const failed = await once(...request);
-        sql(file, 'DROP TRIGGER Broken');
+        mended();
         assert.equal(failed.status, 500, `${path}: a write that fails`);
         assert.ok(lines.slice(before).some((line) => line.includes(FAILED)), `${path}: logged`);
         const res = await once(...request);
@@ -98,6 +97,9 @@ const column = ({ file }: App, name: string): string[] => {
     return rows(file, `SELECT ${field} AS v FROM ${table}`).map((row) => String(row['v']));
 };
 
+/** PostgreSQL gives the Id of a write that failed to nobody else, so the first key is not always 1. */
+const firstKey = ({ file }: App): string => String(rows(file, 'SELECT min(Id) AS "Id" FROM ApiKeys')[0]!['Id']);
+
 /** Every secret: how it is written, twice so that there is an old value too, what is stored of it, and how it goes again. */
 const ROUTES: Record<string, { write(app: App, marker: string): Promise<unknown>; stored(app: App): string[]; remove?(app: App): Promise<unknown> }> = {
     'module.email.smtpPassword': {
@@ -124,8 +126,8 @@ const ROUTES: Record<string, { write(app: App, marker: string): Promise<unknown>
     // The app makes the key and the stamps itself, so what is stored is the marker
     'ApiKeys.KeyHash': { write: ({ json }) => json('/api/apikeys', { name: 'Shop' }), stored: (app) => column(app, 'ApiKeys.KeyHash') },
     'ApiKeys.PreviousKeyHash': {
-        write: ({ json }) => json('/api/apikeys/1/rotate', { graceHours: 24 }), stored: (app) => column(app, 'ApiKeys.PreviousKeyHash').filter((hash) => hash !== 'null'),
-        remove: ({ send }) => send('/api/apikeys/1/delete', {}, { json: true }),
+        write: (app) => app.json(`/api/apikeys/${firstKey(app)}/rotate`, { graceHours: 24 }), stored: (app) => column(app, 'ApiKeys.PreviousKeyHash').filter((hash) => hash !== 'null'),
+        remove: (app) => app.send(`/api/apikeys/${firstKey(app)}/delete`, {}, { json: true }),
     },
     'Users.PasswordHash': {
         // By an admin with a new account and an edit, by the link of a mail, by the script on the server, and the own one
@@ -141,7 +143,7 @@ const ROUTES: Record<string, { write(app: App, marker: string): Promise<unknown>
             await send('/Account?handler=ChangePassword', { CurrentPassword: `${marker}own`, NewPassword: `${marker}page`, ConfirmPassword: `${marker}page` });
         },
         stored: (app) => column(app, 'Users.PasswordHash').filter((hash) => hash.startsWith('h:')),
-        remove: async ({ file, send }) => { for (const { Id } of rows(file, "SELECT Id FROM Users WHERE Username LIKE 'new-%'")) await send('/Settings?handler=DeleteUser', { userId: String(Id) }); },
+        remove: async ({ file, send }) => { for (const { Id } of rows(file, "SELECT Id FROM Users WHERE lower(Username) LIKE lower('new-%')")) await send('/Settings?handler=DeleteUser', { userId: String(Id) }); },
     },
     'Users.SecurityStamp': {
         write: ({ send }) => send('/Settings?handler=ToggleSuspend', { userId: '2', suspend: 'true' }).then(() => send('/Settings?handler=ToggleSuspend', { userId: '2', suspend: 'false' })),

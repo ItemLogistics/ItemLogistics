@@ -2,14 +2,13 @@
 // chips, which are the rows behind them, and that the mail, the list and the reports have one rule for what is due.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { inventoryList, inventoryQuery, KINDS, listQuery, rowText, STATES, type InventoryList, type InventoryQuery, type Kind, type State } from '../src/modules/inventory/data.ts';
 import { ROW_STATES, SORT_KEYS, sortOf, sortText } from '../src/modules/inventory/sort.ts';
 import { inventoryBody } from '../src/modules/inventory/view/page.ts';
 import { summaryData } from '../src/notify/mail-summary.ts';
 import { join } from '../src/pages/html.ts';
 import { expiryDue, maintenanceDue, overdueItems } from '../src/stock/due.ts';
-import { openDb, type At } from './any-db.ts';
+import { accessTo, openDb, type At } from './any-db.ts';
 import { allOn, context } from './pages-helpers.ts';
 import { ready, set, touch } from './search-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
@@ -82,7 +81,7 @@ function database(t: TestContext): At {
 const MODULES = allOn();
 const read = (file: At, address: string, modules = MODULES): Promise<{ query: InventoryQuery; list: InventoryList }> => {
     const query = inventoryQuery(`http://node/Inventory${address}`, modules);
-    return dbAccess(file).readPaged(async (db) => ({ query, list: await inventoryList(db, query, { modules, canWrite: true, today: TODAY, now: NOW, texts: context().texts, place: context().place }) }));
+    return accessTo(file).readPaged(async (db) => ({ query, list: await inventoryList(db, query, { modules, canWrite: true, today: TODAY, now: NOW, texts: context().texts, place: context().place }) }));
 };
 const names = ({ rows }: InventoryList): string[] => rows.map((r) => r.item.name);
 
@@ -129,7 +128,7 @@ test('the search finds every row the field shows while someone types, and what e
     addTag(file, 1, 'Grün', 2);
     addUnit(file, 1, 'ÖX-7');
     // Without the full-text search nothing but the text as a whole is found; with it the same rows, and more
-    const db = dbAccess(file);
+    const db = accessTo(file);
     await set(db, 'module.search.enabled', false);
     const all = (await read(file, '')).list.rows.map((r) => [r.item.name, rowText(r.item, r.item.location ?? '', r.tags, r.serials).toLowerCase()] as const);
     for (const [typed, wanted] of [
@@ -154,7 +153,7 @@ test('beside what the full-text search finds stand the rows that hold the text; 
     addItem(file, 2, REUSABLE, { Name: 'Tester', Description: 'for coax' });
     addItem(file, 3, REUSABLE, { Name: 'Drill', SKU: 'D-3' });
     addUnit(file, 3, 'COAL-7');
-    const db = dbAccess(file);
+    const db = accessTo(file);
     await touch(db);
     await ready(file);
     const seen = async (q: string): Promise<[string[], boolean]> => { const { list } = await read(file, `?q=${encodeURIComponent(q)}`); return [names(list), list.similar]; };

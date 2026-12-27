@@ -172,7 +172,19 @@ installed on this computer, or docker has to hold the image that the script name
 A test with a database does not say which one it is: `testPlace` of `server/test/any-db.ts`, or `signinDb` with three accounts,
 makes it, `openDb` opens it, and `execute` runs several statements. `sqlite-only.json` has the tests about SQLite itself, each
 with the reason, and `not-yet.json` those that do not run on PostgreSQL yet (#50). `node tests/scripts/any-db.mjs` changes a test
-that opens SQLite by itself, writes `not-yet.json` and names what is left; `--check` changes nothing.
+that opens SQLite by itself, writes `not-yet.json` and names what is left; `--check` changes nothing. `npm run test:postgres` runs all
+others with a database on PostgreSQL. A file alone, or one test of it:
+
+```bash
+../tests/postgres/run.sh node --test --test-name-pattern='last pieces' test/stock-both.test.ts
+TEST_POSTGRES_IMAGE=postgres:15-alpine ../tests/postgres/run.sh npm run test:postgres    # another version that docker holds
+```
+
+A test that has to tell the two apart takes `POSTGRES` or `onlySqlite('why')` from `any-db.ts`. It also has what is written differently
+in each: `failing` makes a write fail, `triggersOff` changes the history past its protection, `alter` changes a table, `whole` is
+everything in the database, `commandFor` tells a command of `server.mjs` which database it is, `workTime` is the clock of a timing test,
+and `joinPlace` is for the threads and processes of a test. A row with an Id of its own may be put in
+anywhere: the next one of the table counts on from there.
 
 In the repository's top folder. The tests of the browser scripts, the package and the contract harness need no packages from
 npm:
@@ -249,7 +261,8 @@ The container tests of installing and updating are not in CI. Run them by hand b
 
 Forgejo runs `.forgejo/workflows/`. `ci.yml` checks and tests the server, also on PostgreSQL, runs the tests of the
 scripts, builds the package and checks its routes. `e2e.yml` runs two jobs on every push: "Browser tests" and "Contract and
-shared database". A pull request is merged only when CI and both e2e jobs are green. CI keeps the package of each green commit on
+shared database". `postgres-15.yml` runs the tests on PostgreSQL 15 once a week, the oldest version that is supported, and marks no pull
+request. A pull request is merged only when CI and both e2e jobs are green. CI keeps the package of each green commit on
 `master` for the project's test server, which installs it; the files of that server are not in this repository. All but the newest 10
 and those under two days old are deleted (`.forgejo/scripts/prune-packages.mjs`). A fork without the secret `RELEASE_TOKEN` publishes nothing.
 

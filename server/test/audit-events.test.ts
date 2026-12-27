@@ -1,6 +1,7 @@
 // The events of the audit history (src/audit/events.ts, #236): what changes no recorded row but belongs to the proof, each through
 // its real route. With the module on every one has its entry, with the module off none. Failed sign-ins and the start of another
 // version are in test/audit-events-signin.test.ts, a certificate from Let's Encrypt in test/acme-service.test.ts.
+// Runs on both databases: the command with --db is about a file
 import assert from 'node:assert/strict';
 import { lstatSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +10,6 @@ import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.
 import { checkHistory } from '../src/audit/check.ts';
 import { event, recordEvent } from '../src/audit/events.ts';
 import { SERVER } from '../src/audit/who.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { STORED_TEXTS } from '../src/modules/texts/stored.ts';
@@ -19,7 +19,7 @@ import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, isBusy } from '../src/signin/store.ts';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import { fileOf, folderOf, openDb, type At } from './any-db.ts';
+import { accessTo, commandFor, folderOf, onlySqlite, openDb, POSTGRES, type At } from './any-db.ts';
 import { beginHistory, tempFolder } from './db-helpers.ts';
 import { addEndpoint, ntfyOn, receiver, SECOND } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -40,7 +40,7 @@ const events = (file: At): unknown[][] => rows(file, 'SELECT e.*, v.Data FROM Au
 interface Ask { json?: unknown; form?: Record<string, string> | FormData; method?: string; nobody?: boolean; app?: ReturnType<typeof createApp> }
 
 function setUp(t: TestContext, on = true) {
-    const file = signinDb(t), db = longer(dbAccess(file)), lines: string[] = [];
+    const file = signinDb(t), db = longer(accessTo(file)), lines: string[] = [];
     for (const { key } of MODULES) setting(file, `module.${key}.enabled`, String(on || key !== 'audit'));
     if (on) beginHistory(file);
     sql(file, 'UPDATE Users SET PasswordHash = ?', `h:${PASSWORD}`);
@@ -77,12 +77,12 @@ const upload = (name: string, content: string | Uint8Array<ArrayBuffer>, more: R
     form.set(field, new File([content], name));
     return form;
 };
-const check = (file: At) => dbAccess(file).readPaged((db) => checkHistory(db, null));
+const check = (file: At) => accessTo(file).readPaged((db) => checkHistory(db, null));
 
 const ca = makeCa(), leaf = issue(ca);
 const pfx = Uint8Array.from(pkcs12({ key: leaf.key, cert: leaf.cert, chain: [ca.cert], password: 'x' }));
 
-/** Every event that a request or a command makes; what each says, in the order they are made. */
+/** Every event that a request or a command makes, without the backup in the browser with PostgreSQL, which has none; what each says, in the order they are made. */
 async function all(t: TestContext, on: boolean) {
     const s = setUp(t, on), { file, told } = s;
     const said: Record<string, unknown[][]> = {};
@@ -108,9 +108,9 @@ async function all(t: TestContext, on: boolean) {
     await step('history', '/Reports?handler=ExportAuditCsv&kind=data&from=2026-12-01', on ? 200 : 404);
     await step('client', '/api/clients/7/history.csv?show=Out', 200);
     if (on) await step('HEAD history', '/Reports?handler=ExportAuditCsv', 200, { method: 'HEAD' });
-    for (const path of ['/Reports?handler=ExportCsv', '/api/clients/7/history.csv', '/Settings?handler=DownloadBackup']) await step(`HEAD ${path}`, path, 200, { method: 'HEAD' });
+    for (const path of ['/Reports?handler=ExportCsv', '/api/clients/7/history.csv', ...(POSTGRES ? [] : ['/Settings?handler=DownloadBackup'])]) await step(`HEAD ${path}`, path, 200, { method: 'HEAD' });
     await step('pages', '/Reports', 200);
-    await step('backup', '/Settings?handler=DownloadBackup', 200);
+    if (!POSTGRES) await step('backup', '/Settings?handler=DownloadBackup', 200);
     await step('certificate', '/Settings?handler=SaveHttps', 302, { form: upload('my.pfx', pfx, { httpsEnabled: 'true', httpsPort: '8443', httpsCertPassword: 'x' }, 'certFile') });
     await step('no new certificate', '/Settings?handler=SaveHttps', 302, { form: { httpsEnabled: 'true', httpsPort: '8444' } });
     await step('no certificate', '/Settings?handler=ClearHttpsCert', 302, { form: {} });
@@ -139,9 +139,10 @@ async function all(t: TestContext, on: boolean) {
     addSession(file, { Id: sessionId(TOKEN), UserId: 1 });
     await step('sign-out', '/Auth/Logout', 302, { form: {} });
     await step('signed out before', '/Auth/Logout', 302, { form: {} });
+    const which = commandFor(file);
     for (const command of ['pause', 'pause', 'resume']) {
         const before = events(file).length;
-        assert.equal(notifyCommand([command, '--db', fileOf(file)], { out: () => {}, err: (text) => assert.fail(text), now: () => NOW, uid: () => 1000 }), 0);
+        assert.equal(notifyCommand([command, ...which.args], { out: () => {}, err: (text) => assert.fail(text), now: () => NOW, uid: () => 1000 }, which.env), 0);
         said[`${command}${said[command] === undefined ? '' : ' again'}`] = events(file).slice(before);
     }
     return { ...s, said, id };
@@ -167,8 +168,8 @@ test('each event says who, from where and what, and nothing of a person, an addr
         client: [['Exported', 'alex', 'page', 'Client', 7, 'K-7', { list: 'client', show: 'Out', rows: 1 }]],
         // A line for each value of the six exports before it, and two for the beginning
         history: one('Exported', { list: 'audit', from: '2026-12-01', kind: 'data', rows: 23 }), 'HEAD history': [],
-        'HEAD /Reports?handler=ExportCsv': [], 'HEAD /api/clients/7/history.csv': [], 'HEAD /Settings?handler=DownloadBackup': [], pages: [],
-        backup: one('BackupDownloaded', {}),
+        'HEAD /Reports?handler=ExportCsv': [], 'HEAD /api/clients/7/history.csv': [], pages: [],
+        ...(POSTGRES ? {} : { 'HEAD /Settings?handler=DownloadBackup': [], backup: one('BackupDownloaded', {}) }),
         certificate: server('CertificateChanged', { change: 'saved', names, until: until0 }), 'no new certificate': [],
         'no certificate': server('CertificateChanged', { change: 'removed', names, until: until0 }), 'none to remove': [],
         ntfy: one('TestSent', { channel: 'ntfy', status: 200 }),
@@ -182,7 +183,7 @@ test('each event says who, from where and what, and nothing of a person, an addr
     assert.deepEqual([...used].filter((action) => !STORED_TEXTS.includes(action)), [], 'each has a German name');
     assert.equal((await check(file)).fault, null);
     // An import and its event are one change, the event at its end
-    const batch = rows(file, "SELECT Batch, max(Id) AS Last, count(*) AS n FROM AuditEntries WHERE Batch = (SELECT Batch FROM AuditEntries WHERE Action = 'ItemsImported')")[0]!;
+    const batch = rows(file, "SELECT Batch, max(Id) AS Last, count(*) AS n FROM AuditEntries WHERE Batch = (SELECT Batch FROM AuditEntries WHERE Action = 'ItemsImported') GROUP BY Batch")[0]!;
     assert.deepEqual([batch['n'], rows(file, 'SELECT Action FROM AuditEntries WHERE Id = ?', Number(batch['Last']))[0]!['Action']], [3, 'ItemsImported']);
     const history = JSON.stringify([rows(file, 'SELECT Data FROM AuditValues WHERE EntryId IN (SELECT Id FROM AuditEntries WHERE Action NOT IN (\'Created\', \'Updated\'))')]);
     assert.doesNotMatch(history, /Geheim|secret-path|example\.test|BEGIN/i);
@@ -195,7 +196,7 @@ test('with the module off none of them writes to the history, and each answers a
     assert.deepEqual(rows(file, 'SELECT * FROM AuditEntries'), []);
 });
 
-test('the entry of a backup is in the backup', async (t) => {
+test('the entry of a backup is in the backup', onlySqlite('the backup in the browser is one of a SQLite file'), async (t) => {
     const { ask } = setUp(t);
     const path = `${tempFolder(t)}/copy.db`;
     writeFileSync(path, Buffer.from(await (await ask('/Settings?handler=DownloadBackup')).arrayBuffer()));
@@ -205,7 +206,7 @@ test('the entry of a backup is in the backup', async (t) => {
 
 test('nothing leaves without its entry: while the database is locked a file is a 503. With the module off it is sent', async (t) => {
     const { file, make, ask, db } = setUp(t);
-    const app = make({ ...db, write: (who, body, o) => dbAccess(file).write(who, body, { ...o, deadlineMs: 50 }) });
+    const app = make({ ...db, write: (who, body, o) => accessTo(file).write(who, body, { ...o, deadlineMs: 50 }) });
     const paths = ['/Reports?handler=ExportCsv', '/Reports?handler=ExportCheckoutsCsv', '/Reports?handler=ExportJobsCsv', '/Reports?handler=ExportLostCsv', '/api/clients/7/history.csv', '/Reports?handler=ExportAuditCsv'];
     const statuses = async (): Promise<number[]> => {
         const lock = await holdLock(file);
@@ -222,7 +223,8 @@ test('nothing leaves without its entry: while the database is locked a file is a
             await lock.release();
         }
     };
-    assert.deepEqual(await statuses(), [503, 503, 503, 503, 503, 503, 503]);
+    // With PostgreSQL there is no backup in the browser: the page says so, and nothing leaves
+    assert.deepEqual(await statuses(), [503, 503, 503, 503, 503, 503, POSTGRES ? 302 : 503]);
     assert.deepEqual(events(file), []);
     setting(file, 'module.audit.enabled', 'false');
     assert.deepEqual((await statuses()).slice(0, 6), [200, 200, 200, 200, 200, 404], 'and there is no file of the history');
@@ -304,6 +306,6 @@ test('an event is recorded only inside a write, and with it or not at all', asyn
     assert.equal(await event(db, SERVER, { action: 'ItemsImported', values: { file: 'x'.repeat(9_000) } }), true);
     assert.equal((events(file)[0]![6] as { file: { length: number } }).file.length, 9_000);
     const lock = await holdLock(file);
-    await assert.rejects(event(dbAccess(file), SERVER, { action: 'Exported' }, { deadlineMs: 20 }), isBusy);
+    await assert.rejects(event(accessTo(file), SERVER, { action: 'Exported' }, { deadlineMs: 20 }), isBusy);
     await lock.release();
 });

@@ -4,12 +4,11 @@ import { execFile, execFileSync, type PromiseWithChild } from 'node:child_proces
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { connectTo } from '../src/db/open.ts';
 import { DATABASE, readPlace, type PostgresPlace } from '../src/db/place.ts';
-import { Postgres } from '../src/db/postgres/client.ts';
+import { Postgres, type PostgresDb } from '../src/db/postgres/client.ts';
 import { migratePostgres } from '../src/db/postgres/migrate.ts';
 import { renderPostgresSql } from '../src/db/schema-file.ts';
 
@@ -25,14 +24,22 @@ export const psql = (database: string, sql: string, options: readonly string[] =
     execFileSync(program, ['-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', ...options, '-d', database],
         { input: sql, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
 
+export type Test = { after(fn: () => void): void };
+let admin: Postgres | undefined;
+/** Runs work on a connection of the superuser, which stays open for the whole file: quicker than a psql for each statement. */
+function asAdmin<T>(work: (db: PostgresDb) => T): T {
+    const db = (admin ??= new Postgres(placeOf(address), null)).open({ limits: 'command', timeoutMs: 60_000 });
+    try { return work(db); } finally { db.close(); }
+}
+
 /**
  * A database for one test, dropped at its end; its address. Copied from the template file by file: 14 tests at a time wait 40 ms
  * each for a copy of all our tables, and 185 ms with the way PostgreSQL takes by itself.
  */
-export function testDatabase(t: TestContext, template = 'template0'): string {
+export function testDatabase(t: Test, template = 'template0'): string {
     const name = `t_${randomBytes(8).toString('hex')}`;
-    psql(address, `CREATE DATABASE ${name} TEMPLATE ${template} STRATEGY FILE_COPY`);
-    t.after(() => psql(address, `DROP DATABASE ${name} WITH (FORCE)`));
+    asAdmin((db) => db.own(`CREATE DATABASE ${name} TEMPLATE ${template} STRATEGY FILE_COPY`).run());
+    t.after(() => asAdmin((db) => void db.own(`DROP DATABASE ${name} WITH (FORCE)`).run()));
     return inDatabase(name);
 }
 /** The address of another database of the same server. */
@@ -65,7 +72,7 @@ export async function sourceTexts(): Promise<SourceText[]> {
 export const placeOf = (address: string): PostgresPlace => readPlace({ [DATABASE]: address }, '') as PostgresPlace;
 
 /** A server's connections to a new database of this test; both go at its end. */
-export function testServer(t: TestContext, template?: string): { server: Postgres; address: string } {
+export function testServer(t: Test, template?: string): { server: Postgres; address: string } {
     const address = testDatabase(t, template), server = new Postgres(placeOf(address), null);
     t.after(() => server.close());
     return { server, address };
@@ -79,10 +86,10 @@ let head: string | null = null;
 function headTemplate(): string {
     if (head !== null) return head;
     const name = `il_head_${createHash('sha256').update(renderPostgresSql()).digest('hex').slice(0, 16)}`, said: unknown[] = [];
-    const server = new Postgres(placeOf(address), null), db = server.open({ limits: 'command', timeoutMs: 60_000 });
-    try {
+    asAdmin((db) => {
         db.own('SELECT pg_advisory_lock(71)').run();
-        if (db.own('SELECT 1 AS "Ready" FROM pg_database WHERE datname = $1 AND NOT datallowconn').get(name) === undefined) {
+        try {
+            if (db.own('SELECT 1 AS "Ready" FROM pg_database WHERE datname = $1 AND NOT datallowconn').get(name) !== undefined) return;
             db.own(`DROP DATABASE IF EXISTS ${name}`).run();
             db.own(`CREATE DATABASE ${name} TEMPLATE template0`).run();
             const made = new Postgres(placeOf(inDatabase(name)), null);
@@ -90,24 +97,20 @@ function headTemplate(): string {
                 if (migratePostgres(made, { mode: 'start', log: (...line) => void said.push(line) }) !== 0) throw new Error(JSON.stringify(said));
             } finally { made.close(); }
             db.own(`ALTER DATABASE ${name} ALLOW_CONNECTIONS false`).run();
-        }
-        db.own('SELECT pg_advisory_unlock(71)').run();
-    } finally {
-        db.close();
-        server.close();
-    }
+        } finally { db.own('SELECT pg_advisory_unlock(71)').run(); }
+    });
     return head = name;
 }
 
-/** A new database with our tables, and what openDb takes for it: the one of this process, so one at a time in a test file. */
-export function ourDatabase(t: TestContext): { readonly place: PostgresPlace; readonly address: string } {
+/** A new database with our tables, and what openDb takes for it. */
+export function ourDatabase(t: Test): { readonly place: PostgresPlace; readonly address: string } {
     const address = testDatabase(t, headTemplate()), place = placeOf(address), server = connectTo(place, null);
     t.after(() => server.close());
     return { place, address };
 }
 
 /** The connections to a new database with our tables; both go at the end of the test. */
-export const headDatabase = (t: TestContext): Postgres => testServer(t, headTemplate()).server;
+export const headDatabase = (t: Test): Postgres => testServer(t, headTemplate()).server;
 
 /** A thread that talks to no database: say(answer) answers, and body does it for each ask. */
 export const falseWorker = (body: string): URL => new URL(`data:text/javascript,${encodeURIComponent(`import { workerData } from 'node:worker_threads';

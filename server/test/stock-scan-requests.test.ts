@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Who } from '../src/audit/who.ts';
 import { Worker } from 'node:worker_threads';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { ListDiscarded } from '../src/stock/move.ts';
+import { accessTo, folderOf } from './any-db.ts';
 import { list, row, scans } from './scan-helpers.ts';
 import { NOW, patient } from './step7-helpers.ts';
 import { rows } from './stock-helpers.ts';
@@ -26,7 +26,7 @@ test('sent again, also after a restart: the saved answer, nothing booked, no mes
         { UserId: 1, CreatedAt: '2026-12-15 12:00:00', Result: '{"rows":1,"kitsBack":[]}', Discarded: 0 },
         { UserId: 1, CreatedAt: '2026-12-15 12:00:00', Result: `{"rows":1,"kitsBack":[{"kitId":${kit},"name":"Koffer f\\u00FCr \\u0022S\\u00FCd\\u0022 \\u0026 \\u003CNord\\u003E"}]}`, Discarded: 0 }]);
     s.clear();
-    const before = s.everything(), restarted = { access: dbAccess(s.file) };
+    const before = s.everything(), restarted = { access: accessTo(s.file) };
     assert.deepEqual(await s.move(list([row(drill, 2)], { requestId: 'lost-1', to: 'Anna' }), restarted), first);
     assert.deepEqual(await s.move(list([row(saw)], { requestId: 'lost-2' }), restarted), back);
     assert.deepEqual(await s.find('lost-2', restarted), back);
@@ -41,7 +41,7 @@ test('asked and not booked: the list is discarded, a late request books nothing,
     const drill = s.drill();
     const send = (requestId: string, options = {}) => s.move(list([row(drill)], { requestId, to: 'Anna' }), options);
     assert.equal(await s.find('late'), null);
-    for (const options of [{}, { access: dbAccess(s.file) }]) {
+    for (const options of [{}, { access: accessTo(s.file) }]) {
         await assert.rejects(send('late', options), (e: Error) => e instanceof ListDiscarded && e.message === 'This list was discarded.');
         assert.equal(await s.find('late', options), null);
     }
@@ -62,7 +62,7 @@ test('equal lists at the same time wait for the lock and book once, and so does 
     other.prepare('BEGIN IMMEDIATE').run();
     let done = 0;
     const count = <T>(work: Promise<T>): Promise<T> => work.finally(() => done++);
-    const moves = Array.from({ length: 6 }, (_, i) => count(s.move(list([row(drill, 2)], { requestId: 'twice', to: 'Anna' }), { access: patient(i % 2 ? dbAccess(s.file) : s.access) })));
+    const moves = Array.from({ length: 6 }, (_, i) => count(s.move(list([row(drill, 2)], { requestId: 'twice', to: 'Anna' }), { access: patient(i % 2 ? accessTo(s.file) : s.access) })));
     await wait(150);
     const early = done;
     other.prepare('COMMIT').run();
@@ -85,7 +85,7 @@ test('threads that send and ask at the same time: each list has one final answer
     const ends = [false, false, true, true].map((ask) => {
         const out = new SharedArrayBuffer(4 * COUNT);
         outs.push(new Int32Array(out));
-        const worker = new Worker(new URL('./scan-worker.ts', import.meta.url), { workerData: { file: s.file, item: drill, ids, ask, start, out } });
+        const worker = new Worker(new URL('./scan-worker.ts', import.meta.url), { workerData: { file: s.file, folder: folderOf(s.file), item: drill, ids, ask, start, out } });
         t.after(() => worker.terminate());
         return new Promise<void>((resolve, reject) => { worker.once('error', reject); worker.once('exit', () => resolve()); });
     });

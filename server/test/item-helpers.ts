@@ -2,10 +2,10 @@
 // fields of the two forms with their defaults, the whole database as text, and its foreign keys, which Node's own
 // connections do not check.
 import assert from 'node:assert/strict';
-import { isBehindIndex, isDerived } from '../src/db/search-names.ts';
 import { CONSUMABLE, REUSABLE } from '../src/stock/items.ts';
 import type { ItemEdit, NewItem } from '../src/stock/item-write.ts';
 import { ITEM_NUMBER } from '../src/stock/numbers.ts';
+import { brokenLinks, whole } from './any-db.ts';
 import { setting } from './step7-helpers.ts';
 import { rows, stock } from './stock-helpers.ts';
 import { add, type Cells } from './stock-read-helpers.ts';
@@ -41,10 +41,9 @@ export function items(t: { after(fn: () => void): void }) {
         tagsOf: (id: number): unknown[] => rows(s.file, `SELECT t.Name FROM InventoryItemTags it JOIN Tags t ON t.Id = it.TagId
             WHERE it.InventoryItemId = ? ORDER BY t.Id`, id).map((r) => r['Name']),
         /** Every table with every row, but for the index of the search. */
-        whole: (): string => JSON.stringify(rows(s.file, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-            .filter(({ name }) => !isDerived(String(name)) && !isBehindIndex(String(name))).map(({ name }) => [name, rows(s.file, `SELECT * FROM "${String(name)}" ORDER BY rowid`)])),
+        whole: (): string => whole(s.file),
         /** No row points at one that is gone, and the counters are those of the records. */
-        sound: (): void => assert.deepEqual([rows(s.file, 'PRAGMA foreign_key_check'), s.differences()], [[], []]),
+        sound: (): void => assert.deepEqual([brokenLinks(s.file), s.differences()], [[], []]),
     };
 }
 

@@ -7,10 +7,10 @@ import { test, type TestContext } from 'node:test';
 import { checkHistory } from '../src/audit/check.ts';
 import { lookForUpdate } from '../src/audit/updated.ts';
 import type { Who } from '../src/audit/who.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { setSwitch } from '../src/lib/settings.ts';
 import { bookStock } from '../src/stock/change.ts';
 import { checkOut } from '../src/stock/records.ts';
+import { accessTo } from './any-db.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { settingsApp, type Ask } from './settings-helpers.ts';
 import { ALEX as FIRST, NOW, SAM } from './signin-helpers.ts';
@@ -24,7 +24,7 @@ interface Data { readonly name: string | null; readonly values?: object; readonl
 
 /** An installation, every other module on. stored: the switch of this one; undefined for none, null as it was switched off while it was off by default. */
 function fixture(t: TestContext, stored?: string | null) {
-    const s = settingsApp(t, { version: '1.0' }), access = dbAccess(s.file, '1.0');
+    const s = settingsApp(t, { version: '1.0' }), access = accessTo(s.file, '1.0');
     sql(s.file, 'DELETE FROM AppSettings WHERE Key = ?', SWITCH);
     if (stored !== undefined) setting(s.file, SWITCH, stored);
     const drill = addItem(s.file, 'Drill', { quantity: 9, type: 1 });

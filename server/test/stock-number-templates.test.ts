@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { addTemplate, deleteTemplate, editTemplate, parseTemplate } from '../src/modules/numbers/number-templates.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
-import { openDb } from './any-db.ts';
+import { brokenLinks } from './any-db.ts';
 import { english, refusal, rows, sql, stock } from './stock-helpers.ts';
 
 const AT_THE_END = 'A template ends with its next number, for example K-0001.';
@@ -65,7 +65,5 @@ test('a deleted template: its categories have none, the others keep theirs, and 
     assert.deepEqual(rows(s.file, 'SELECT Name, NumberTemplateId FROM Categories WHERE Id >= 90 ORDER BY Id').map((r) => ({ ...r })),
         [{ Name: 'Drinks', NumberTemplateId: null }, { Name: 'Books', NumberTemplateId: kept }]);
     assert.equal(s.item(item)['SKU'], 'H20-1');
-    const db = openDb(s.file, { readOnly: true });
-    assert.deepEqual(db.prepare("SELECT * FROM pragma_foreign_key_check WHERE parent = 'NumberTemplates'").all(), []);
-    db.close();
+    assert.deepEqual(brokenLinks(s.file).filter((link) => link.endsWith('-> NumberTemplates')), []);
 });

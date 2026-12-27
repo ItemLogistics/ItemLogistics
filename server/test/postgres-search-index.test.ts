@@ -1,17 +1,11 @@
-// How the tables of the full-text search (#237) are kept on PostgreSQL (#50): the tests of search-index.test.ts once more, but for what only
-// SQLite has, and what is another way here.
+// What is another way with the tables of the full-text search (#237) on PostgreSQL (#50); all else is in search-index.test.ts, for both databases.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findItems } from '../src/modules/search/find.ts';
 import { openDb } from './any-db.ts';
 import { onPostgres } from './postgres-helpers.ts';
-import { onPostgresNow, searchDb } from './search-helpers.ts';
+import { searchDb } from './search-helpers.ts';
 import { rows } from './step7-helpers.ts';
-
-if (onPostgres.skip === false) {
-    onPostgresNow();
-    await import('./search-index.test.ts');
-}
 
 test('an error of a table of the search is a fault: it is seen, and nothing is saved or made anew', onPostgres, async (t) => {
     const { file, db, write } = await searchDb(t);

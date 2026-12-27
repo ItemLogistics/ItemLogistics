@@ -10,14 +10,14 @@ import { LOCAL_KEY_FILE, LOCAL_KEY_HEADER } from '../src/accounts/local-key.ts';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { CLI, SERVER, whoIs, whoKey, whoOf, type Who } from '../src/audit/who.ts';
 import type { Db } from '../src/db/db.ts';
-import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { DbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { issueToken } from '../src/signin/reset-tokens.ts';
 import { bookStock } from '../src/stock/change.ts';
 import { SITE_HEADER, USER_HEADER } from '../src/visitor.ts';
-import { folderOf } from './any-db.ts';
+import { accessTo, folderOf } from './any-db.ts';
 import { beginHistory } from './db-helpers.ts';
 import { openSteps, plainMatcher, serveFront } from './front-helpers.ts';
 import { assets, isBrowserScript, shell, texts } from './pages-helpers.ts';
@@ -83,7 +83,7 @@ test('the public API is its key, without an account', () => {
 
 /** The app on a database file, and who each write named. */
 function setUp(t: TestContext) {
-    const file = signinDb(t), db = longer(dbAccess(file)), named: Who[] = [];
+    const file = signinDb(t), db = longer(accessTo(file)), named: Who[] = [];
     const access: DbAccess = {
         ...db,
         write: (who, body, options) => db.write(who, (d) => {
@@ -194,7 +194,7 @@ test('a booking of the public API names the key, and the log keeps its name as b
 });
 
 test('a write or a booking that does not say who does not compile; a booking by nobody is refused', async (t) => {
-    const db = dbAccess(signinDb(t));
+    const db = accessTo(signinDb(t));
     const body = (d: Db): number => d.prepare("DELETE FROM Tags WHERE Name = 'x'").all().length;
     // @ts-expect-error no who
     const none = (): unknown => db.write(body);

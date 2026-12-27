@@ -1,8 +1,10 @@
 // Tags, categories and the names kept during an import (src/stock/names.ts, #65 step 10i).
+// Runs on both databases: where the next Id comes from is asked in the words of each
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { addLocation, findLocation } from '../src/stock/item-location.ts';
 import { createCategory, findOrCreateTags, insertCategory, Names, nameTaken, setTags } from '../src/stock/names.ts';
+import { POSTGRES } from './any-db.ts';
 import { items, newItem, rows } from './item-helpers.ts';
 import { checkNew, insertNew, type NewItem } from '../src/stock/item-write.ts';
 import { NewRows, writeRows } from '../src/stock/new-rows.ts';
@@ -96,15 +98,18 @@ test('rows of an import that share new names make each of them once, and all row
         const names = new Names(c.db), rows = new NewRows(4), statements: string[] = [], prepare = c.db.prepare.bind(c.db);
         const save = (more: Partial<NewItem>) => insertNew(c, checkNew(c, newItem({ templateId: template, ...more }), names), { names, rows });
         c.db.prepare = (sql: string) => { statements.push(sql); return prepare(sql); };
+        // Where the next Id comes from is asked in the words of each database
+        const own = c.db.postgres?.own.bind(c.db.postgres), nextIds = POSTGRES ? 'pg_get_serial_sequence' : 'sqlite_sequence';
+        if (own !== undefined) c.db.postgres!.own = (sql: string) => { statements.push(sql); return own(sql); };
         save({ location: 'Shelf Ä', newCategory: 'Neu Ö', tags: ['Rot Ü'] });
         save({ location: ' SHELF ä', newCategory: 'NEU ö ', tags: ['ROT ü', 'rot Ü'] });
         save({ location: 'Regal', newCategory: 'Other', tags: ['new'] });
         save({ location: 'LAGER', categoryId: tools, tags: ['RED', 'NEW'] });
         writeRows(c, rows);
-        Reflect.deleteProperty(c.db, 'prepare');
+        for (const name of ['prepare', 'own']) Reflect.deleteProperty(c.db, name);
         // The one template that gives the number is read for each row on purpose, and the last Id once for all of them
-        assert.equal(statements.filter((q) => q.includes('sqlite_sequence')).length, 1);
-        const read = statements.filter((q) => !q.endsWith('WHERE "n"."Id" = ?') && !q.includes('sqlite_sequence'))
+        assert.equal(statements.filter((q) => q.includes(nextIds)).length, 1);
+        const read = statements.filter((q) => !q.endsWith('WHERE "n"."Id" = ?') && !q.includes(nextIds))
             .flatMap((q) => [...q.matchAll(/FROM "(Categories|Clients|InventoryItems|Locations|NumberTemplates|Tags)"/g)].map((m) => m[1]));
         assert.deepEqual(read.sort(), ['Categories', 'Clients', 'InventoryItems', 'Locations', 'NumberTemplates', 'Tags']);
     });

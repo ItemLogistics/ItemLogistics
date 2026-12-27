@@ -7,6 +7,7 @@ import { RECORD_COLUMNS, recordRow } from '../src/stock/dto.ts';
 import { checkInKit, checkOutKit, linkMember, markKitLost, setMemberQuantity, unlinkMember, type CheckOutKit } from '../src/modules/kits/kit-book.ts';
 import { splitOff } from '../src/stock/record-rows.ts';
 import { checkIn } from '../src/stock/records.ts';
+import { failing } from './any-db.ts';
 import { NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';
 
 const wanted = (kitId: number, more: Partial<CheckOutKit> = {}): CheckOutKit =>
@@ -211,7 +212,7 @@ test('an error in the middle leaves nothing behind', async (t) => {
     await f.out();
     const before = f.everything();
     // The log is written last, when the record, the counters and the ledger are there
-    sql(f.file, "CREATE TRIGGER Refuse BEFORE INSERT ON ActivityLogs BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    failing(f.file, 'BEFORE INSERT', 'ActivityLogs', 'disk full');
     for (const booking of [f.out(), f.book((c) => checkInKit(c, 1, [])), f.book((c) => markKitLost(c, 1))]) assert.equal(await refusal(booking), 'disk full');
     assert.equal(f.everything(), before);
 });

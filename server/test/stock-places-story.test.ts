@@ -43,13 +43,13 @@ test('a story of bookings: every piece stays where the server thinks it can be, 
         sql(s.file, 'UPDATE InventoryItems SET ItemType = ? WHERE Id = ?', KIT, kit);
         sql(s.file, 'INSERT INTO KitComponents (KitItemId, ComponentItemId, Quantity) VALUES (?, ?, 1)', kit, item);
         const open = () => rows(s.file, `SELECT r.*, m.LocationId FROM CheckoutRecords r LEFT JOIN CheckRecords m ON m.CheckoutRecordId = r.Id LEFT JOIN ItemUnits u ON u.Id = r.UnitId
-            WHERE r.InventoryItemId = ? AND u.Id IS NULL AND (r.CheckedInAt IS NULL OR r.IsLost) ORDER BY r.Id`, item);
+            WHERE r.InventoryItemId = ? AND u.Id IS NULL AND (r.CheckedInAt IS NULL OR r.IsLost <> 0) ORDER BY r.Id`, item);
         const placeOf = (r: ReturnType<typeof open>[number]): string => {
             const group = r['LocationId'] !== null ? 'check' : r['InstalledInClientMachineId'] !== null ? 'PC' : r['InstalledInUnitId'] !== null ? (Number(r['InstalledInUnitId']) === laptop.unit ? 'L1' : 'T1') : null;
             return group !== null ? `${r['IsLost'] ? 'lost ' : ''}${group}` : [...loans].find(([, id]) => id === Number(r['Id']))?.[0] ?? `record ${String(r['Id'])}`;
         };
         const own = (number: string) => rows(s.file, `SELECT r.*, m.LocationId FROM CheckoutRecords r LEFT JOIN CheckRecords m ON m.CheckoutRecordId = r.Id
-            WHERE r.UnitId = ? AND (r.CheckedInAt IS NULL OR r.IsLost)`, units.get(number)!)[0];
+            WHERE r.UnitId = ? AND (r.CheckedInAt IS NULL OR r.IsLost <> 0)`, units.get(number)!)[0];
         return { name, item, kit, units, loans, last: () => Number(rows(s.file, 'SELECT max(Id) AS n FROM CheckoutRecords')[0]!['n']),
             /** The record that a person names for a place: of several the one picked. */
             named: (place: string, which: number): number => { const at = open().filter((r) => placeOf(r) === place); return place === 'there' ? 0 : Number(at[which % at.length]!['Id']); },

@@ -4,10 +4,11 @@
 import assert from 'node:assert/strict';
 import { SERVER, type Who } from '../src/audit/who.ts';
 import type { Json } from '../src/lib/dotnet-json.ts';
-import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { DbAccess } from '../src/lib/db-access.ts';
 import type { Db } from '../src/db/db.ts';
 import { bookStock, type StockChange } from '../src/stock/change.ts';
 import { CONSUMABLE, KIT, REUSABLE } from '../src/stock/items.ts';
+import { accessTo } from './any-db.ts';
 import { addItem, NOW, rows, sql } from './step7-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 
@@ -26,7 +27,7 @@ export interface Counters {
 
 export function stock(t: { after(fn: () => void): void }) {
     const file = signinDb(t);
-    const access = dbAccess(file);
+    const access = accessTo(file);
     const item = (id: number) => rows(file, 'SELECT * FROM InventoryItems WHERE Id = ?', id)[0]!;
     return {
         file, access, item,

@@ -1,9 +1,8 @@
 // Helpers of the report tests (reports-*.test.ts, activity-log.test.ts, #65 step 9): a database file of this release
 // (current.sql, the file the migrator's tests compare with) and rows in it as EF writes them.
-import { dbAccess } from '../src/lib/db-access.ts';
 import { efDate, insert, int, type Db } from '../src/db/db.ts';
 import { pageTexts, type PageTexts } from '../src/pages/texts.ts';
-import { execute, type At } from './any-db.ts';
+import { accessTo, execute, type At } from './any-db.ts';
 import { open, signinDb } from './signin-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
@@ -73,7 +72,7 @@ export function reportDb(t: { after(fn: () => void): void }): Seed {
             execute(db, 'COMMIT');
         }),
         run: (sql) => within((db) => execute(db, sql)),
-        read: (body) => dbAccess(file).readPaged(async (db) => body(db)),
+        read: (body) => accessTo(file).readPaged(async (db) => body(db)),
     };
 }
 

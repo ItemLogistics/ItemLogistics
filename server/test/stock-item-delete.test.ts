@@ -1,11 +1,13 @@
 // Items deleted (src/stock/item-delete.ts, #65 step 10i): a kit that is out, the records of a kit's members, and that no row
-// of any table that hangs on an item is left, found by following the references of the database itself.
+// of any table that hangs on an item is left, found by following the links of the tables themselves.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { columnsOf } from '../src/db/db.ts';
+import { linksOf } from '../src/db/start/tables.ts';
 import { deleteItem, ITEM_TABLES } from '../src/stock/item-delete.ts';
 import { KIT } from '../src/stock/items.ts';
 import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
-import type { At } from './any-db.ts';
+import { openDb, tablesOf, type At } from './any-db.ts';
 import { add, CONSUMABLE, items, rows } from './item-helpers.ts';
 import { refusal, sql } from './stock-helpers.ts';
 import { AT, addItem, addPart, addRecord, addTag, type Cells } from './stock-read-helpers.ts';
@@ -37,14 +39,18 @@ const RECIPES: Record<string, (s: Items, item: number) => void> = {
 
 /** Every table that hangs on an item: a column that names one, or a reference to a table that hangs on one, to the end. */
 function hangingTables(file: At): string[] {
-    const tables = rows(file, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r['name']));
-    const found = new Set(['InventoryItems', ...tables.filter((name) => rows(file, `PRAGMA table_info("${name}")`).some((c) => /ItemId$/.test(String(c['name']))))]);
-    for (let before = 0; before < found.size;) {
-        before = found.size;
-        for (const name of tables) if (rows(file, `PRAGMA foreign_key_list("${name}")`).some((k) => found.has(String(k['table'])))) found.add(name);
+    const db = openDb(file, { readOnly: true });
+    try {
+        const tables = tablesOf(db), found = new Set(['InventoryItems', ...tables.filter((name) => columnsOf(db, name).some((column) => /ItemId$/.test(column)))]);
+        for (let before = 0; before < found.size;) {
+            before = found.size;
+            for (const { table, to } of linksOf()) if (found.has(to)) found.add(table);
+        }
+        found.delete('InventoryItems');
+        return [...found].sort();
+    } finally {
+        db.close();
     }
-    found.delete('InventoryItems');
-    return [...found].sort();
 }
 
 test('every table that hangs on an item is emptied of it, and of nothing else', async (t) => {

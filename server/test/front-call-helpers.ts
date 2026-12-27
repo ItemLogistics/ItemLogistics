@@ -3,12 +3,11 @@
 import type { HttpBindings } from '@hono/node-server';
 import type { FrontCall, FrontParts } from '../src/front/pipeline.ts';
 import type { Match } from '../src/front/match.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
 import { mask } from '../src/signin/csrf.ts';
 import { csrfToken } from '../src/signin/rules.ts';
 import { createSessionStore, type SignedIn } from '../src/signin/store.ts';
-import type { At } from './any-db.ts';
+import { accessTo, type At } from './any-db.ts';
 import { texts } from './pages-helpers.ts';
 import { ALEX, NOW } from './signin-helpers.ts';
 
@@ -59,7 +58,7 @@ export function parts(file: At | null, given: Partial<FrontParts> = {}): FrontPa
     const lines: LogLine[] = [];
     return {
         info: { version: '1.0.0', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false },
-        sessions: file === null ? null : createSessionStore(file, { now: () => NOW }), db: file === null ? null : dbAccess(file), texts,
+        sessions: file === null ? null : createSessionStore(file, { now: () => NOW }), db: file === null ? null : accessTo(file), texts,
         proxy: { enabled: false, redirectToTls: false, trusted: [] }, commit: '0a1b2c3d4e5f', app: () => new Response(null, { status: 500 }), key: '',
         log: (level, msg, fields = {}) => void lines.push({ level, msg, fields }), ...given, lines,
     };

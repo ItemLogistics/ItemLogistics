@@ -1,9 +1,10 @@
 // src/audit/entries.ts and things.ts against the tables of the database (#236): the keys, which table an Id names a row of, the
 // form of unusual values, and random rows through every table.
+// Runs on both databases: the keys are asked of SQLite, and random values of every kind fit only its columns
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
-import { all, ident, int, run, type Db } from '../src/db/db.ts';
+import { test, type TestContext } from 'node:test';
+import { all, ident, int, run, withImmediate, type Db } from '../src/db/db.ts';
 import { isDerived } from '../src/db/search-names.ts';
 import { readChangeset } from '../src/audit/changeset.ts';
 import { entriesOf, LONGEST, type Entry } from '../src/audit/entries.ts';
@@ -11,16 +12,14 @@ import { TABLES } from '../src/audit/tables.ts';
 import { keyOf, keyValues, LOG_COLUMNS, NAMED, NAMES, OWN_TABLE } from '../src/audit/things.ts';
 import { columnsOf } from '../src/db/schema.ts';
 import { asSqlite } from '../src/db/sqlite.ts';
-import { execute, openDb } from './any-db.ts';
+import { changesOf, execute, onlySqlite, openDb, testPlace } from './any-db.ts';
 import { CURRENT_SQL } from './db-helpers.ts';
 
-const SCHEMA = readFileSync(CURRENT_SQL, 'utf8');
-
-function withDb(work: (db: Db) => void): void {
-    const db = openDb(':memory:');
+/** Work on a new database, in a transaction, as PostgreSQL notes no change outside of one. */
+function withDb(t: TestContext, work: (db: Db) => void): void {
+    const db = openDb(testPlace(t));
     try {
-        execute(db, SCHEMA);
-        work(db);
+        withImmediate(db, () => work(db));
     } finally {
         db.close();
     }
@@ -28,19 +27,13 @@ function withDb(work: (db: Db) => void): void {
 
 /** The only entry of these statements. */
 function entryOf(db: Db, statements: string): Entry {
-    const session = asSqlite(db).createSession();
-    try {
-        execute(db, statements);
-        const entries = entriesOf(db, readChangeset(session.changeset()));
-        assert.equal(entries.length, 1);
-        return entries[0]!;
-    } finally {
-        session.close();
-    }
+    const entries = entriesOf(db, changesOf(db, () => execute(db, statements)));
+    assert.equal(entries.length, 1);
+    return entries[0]!;
 }
 
-test('the keys, the columns of the log and the Ids of other rows are those of the database', () => {
-    withDb((db) => {
+test('the keys, the columns of the log and the Ids of other rows are those of the database', onlySqlite('it asks SQLite for the keys of its tables, which are those of tables.ts for both'), (t) => {
+    withDb(t, (db) => {
         assert.deepEqual(LOG_COLUMNS, columnsOf(asSqlite(db), 'ActivityLogs'));
         for (const [table, listed] of Object.entries(TABLES)) {
             if (!('columns' in listed)) continue;
@@ -53,10 +46,10 @@ test('the keys, the columns of the log and the Ids of other rows are those of th
     });
 });
 
-test('an Id is named by the row it leads to, and everything that has a name in an entry has a column for it', () => {
+test('an Id is named by the row it leads to, and everything that has a name in an entry has a column for it', onlySqlite('it asks SQLite for the keys of its tables, which are those of tables.ts for both'), (t) => {
     // These lead to a row without a foreign key
     const loose: Readonly<Record<string, string>> = { 'Categories.NumberTemplateId': 'NumberTemplates', 'KitConsumableAllocations.ConsumableItemId': 'InventoryItems' };
-    withDb((db) => {
+    withDb(t, (db) => {
         const seen = new Set<string>();
         for (const [table, listed] of Object.entries(TABLES)) {
             if (!('columns' in listed)) continue;
@@ -71,23 +64,20 @@ test('an Id is named by the row it leads to, and everything that has a name in a
     });
 });
 
-test('a location that moves names the one it is in, before and after, also when that one is deleted (#23)', () => {
-    withDb((db) => {
+test('a location that moves names the one it is in, before and after, also when that one is deleted (#23)', (t) => {
+    withDb(t, (db) => {
         execute(db, "INSERT INTO Locations (Id, Name) VALUES (1, 'Shelf A'), (2, 'Shelf B'), (3, 'Box 7')");
         const parent = (entry: Entry): unknown[] => entry.data['rows'].filter((row) => row.id === 3).map((row) => [row.old?.['ParentId'], row.new?.['ParentId']]);
         const [a, b] = [{ id: 1, name: 'Shelf A' }, { id: 2, name: 'Shelf B' }];
         assert.deepEqual(parent(entryOf(db, 'UPDATE Locations SET ParentId = 1 WHERE Id = 3')), [[null, a]]);
         assert.deepEqual(parent(entryOf(db, 'UPDATE Locations SET ParentId = 2 WHERE Id = 3')), [[a, b]]);
-        const deleted = asSqlite(db).createSession();
-        execute(db, 'UPDATE Locations SET ParentId = NULL WHERE ParentId = 2; DELETE FROM Locations WHERE Id = 2');
-        const entries = entriesOf(db, readChangeset(deleted.changeset()));
-        deleted.close();
+        const entries = entriesOf(db, changesOf(db, () => execute(db, 'UPDATE Locations SET ParentId = NULL WHERE ParentId = 2; DELETE FROM Locations WHERE Id = 2')));
         assert.deepEqual(entries.flatMap(parent), [[b, null]]);
     });
 });
 
-test('a long name is cut, a number that JSON has not and bytes are texts, and a row that gets another thing says so', () => {
-    withDb((db) => {
+test('a long name is cut, a number that JSON has not and bytes are texts, and a row that gets another thing says so', onlySqlite('no column of PostgreSQL takes infinity or bytes'), (t) => {
+    withDb(t, (db) => {
         const long = 'n'.repeat(LONGEST + 5), short = 'n'.repeat(LONGEST);
         run(db, 'INSERT INTO Categories (Id, Name, LocationRequired) VALUES (1, ?, 0)', long);
         const made = entryOf(db, `INSERT INTO InventoryItems (Id, Name, Quantity, MinimumQuantity, ItemType, IsPublic, IsMetadataMatched, LocationRequired, CreatedByUserId, CategoryId, Description, CreatedAt, UpdatedAt)
@@ -106,8 +96,8 @@ test('a long name is cut, a number that JSON has not and bytes are texts, and a 
     });
 });
 
-test('a changed row about one piece has its serial number of that time, unless a column says it; a new or a deleted row has none', () => {
-    withDb((db) => {
+test('a changed row about one piece has its serial number of that time, unless a column says it; a new or a deleted row has none', (t) => {
+    withDb(t, (db) => {
         execute(db, `INSERT INTO InventoryItems (Id, Name, Quantity, MinimumQuantity, ItemType, IsPublic, IsMetadataMatched, LocationRequired, CreatedByUserId, CreatedAt, UpdatedAt) VALUES (5, 'Radio', 2, 0, 1, 0, 0, 0, 1, '', '');
             INSERT INTO ItemUnits (Id, InventoryItemId, SerialNumber, SerialKey, CreatedAt) VALUES (2, 5, 'A', 'A', '');
             INSERT INTO CheckoutRecords (Id, InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (7, 5, 'Sam', 2, '', 0)`);
@@ -130,16 +120,17 @@ function dice(seed: number): (sides: number) => number {
     };
 }
 
-test('random rows through every table: no error, every recorded row is in one entry, and no secret in any', () => {
+test('random rows through every table: no error, every recorded row is in one entry, and no secret in any', onlySqlite('it writes values of a kind that no column of PostgreSQL takes'), () => {
     const next = dice(236), tables = Object.keys(TABLES).filter((table) => !table.startsWith('Audit') && !isDerived(table) && table !== 'SchemaMigrations');
     const secrets = new Set(Object.entries(TABLES).flatMap(([table, listed]) => ('columns' in listed
         ? Object.keys(listed.columns).filter((column) => listed.columns[column] === 'secret').map((column) => `${table}.${column}`) : [])));
     assert.equal(secrets.size, 5);
+    const schema = readFileSync(CURRENT_SQL, 'utf8');
     for (let round = 0; round < 40; round++) {
         const db = openDb(':memory:');
         const columns = new Map<string, { name: string; key: boolean; required: boolean }[]>();
         try {
-            execute(db, SCHEMA);
+            execute(db, schema);
             const value = (secret: boolean, required: boolean): string | number | bigint | null | Uint8Array => {
                 if (secret) return `T0KEN${next(1000)}`;
                 const pick = next(required ? 9 : 11);

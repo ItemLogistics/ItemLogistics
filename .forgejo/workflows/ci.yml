@@ -62,7 +62,7 @@ jobs:
   postgres:
     name: Server on PostgreSQL
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 22
     container:
       image: node:26.15.0-trixie
       # The databases of the tests are in memory (tests/postgres/run.sh)
@@ -91,7 +91,7 @@ jobs:
       - name: Test on PostgreSQL
         env:
           TEST_POSTGRES_REQUIRED: "1"
-        run: timeout --signal=INT --kill-after=30 720 tests/postgres/run.sh sh -c 'cd server && npm run test:postgres && node --test --test-name-pattern=PostgreSQL test/bundle.smoke.ts'
+        run: timeout --signal=INT --kill-after=30 1080 tests/postgres/run.sh sh -c 'cd server && npm run test:postgres && node --test --test-name-pattern=PostgreSQL test/bundle.smoke.ts'
 
   test:
     name: Test and package

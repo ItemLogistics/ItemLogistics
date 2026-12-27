@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
-import { dbAccess, holdWrites, releaseWrites, type DbAccess } from '../src/lib/db-access.ts';
+import { holdWrites, releaseWrites, type DbAccess } from '../src/lib/db-access.ts';
 import { MAX_MB } from '../src/modules/inventory/import-route.ts';
 import { ROLES_HEADER, SENT_HEADER, USER_HEADER } from '../src/visitor.ts';
+import { accessTo } from './any-db.ts';
 import { items } from './item-helpers.ts';
 import { answer, JSON_TYPE, NOW, patient, sentAgo } from './step7-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -29,7 +30,7 @@ function form(csv: string | Uint8Array | null, fields: Record<string, string> = 
 function fixture(t: TestContext) {
     const s = items(t), lines: unknown[] = [];
     const appOn = (wrap: (db: DbAccess) => DbAccess = (db) => db) => {
-        const app = createApp(KEY, repositoryTexts(), (level, msg, more) => lines.push([level, msg, more]), { db: wrap(dbAccess(s.file)), now: () => NOW });
+        const app = createApp(KEY, repositoryTexts(), (level, msg, more) => lines.push([level, msg, more]), { db: wrap(accessTo(s.file)), now: () => NOW });
         return async (body: FormData | string | ReadableStream<Uint8Array>, { roles = 'Manager', user = KIM, headers = {}, signal, culture = 'en' }: Ask = {}) => answer(await app.request(
             new Request('http://node/api/inventory/import', {
                 method: 'POST', body, duplex: 'half', signal: signal ?? null, headers: {

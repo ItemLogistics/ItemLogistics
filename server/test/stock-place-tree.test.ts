@@ -1,5 +1,6 @@
 // Which location is in which (src/stock/place-tree.ts, #23): what is above and in each one, also in a file somebody changed by
 // hand, and how many items a location holds with everything in it.
+// Runs on both databases: the plan of the query is asked of SQLite
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { all, type Db } from '../src/db/db.ts';
@@ -8,8 +9,7 @@ import { scanned } from '../src/stock/list.ts';
 import { locationLabel } from '../src/stock/location-label.ts';
 import { locationRows, setCheckPlace } from '../src/stock/locations.ts';
 import { boxCounts, boxesIn, itemsWithin, locationIn, namesInside, placesAbove, placeText, within } from '../src/stock/place-tree.ts';
-import { fileOf, openDb } from './any-db.ts';
-import { change as unlinked } from './restore-helpers.ts';
+import { onlySqlite, openDb } from './any-db.ts';
 import { list, row, scans } from './scan-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 import { NOW_TEXT, rows, sql, watched } from './stock-helpers.ts';
@@ -77,7 +77,7 @@ test('the text of a place: every level, the outermost last, a name as it is', ()
 
 test('a place that is gone counts as none, for the location and for what is in it', (t) => {
     const s = tree(t), box = s.shelf('Box 7'), small = s.shelf('Box 3');
-    unlinked(fileOf(s.file), `UPDATE Locations SET ParentId = 999 WHERE Id = ${box}`);
+    sql(s.file, 'UPDATE Locations SET ParentId = 999 WHERE Id = ?', box);
     s.put(small, box);
     assert.deepEqual(s.above(), { 'Box 3': ['Box 7'] });
     assert.deepEqual([s.inside(box), s.inside(small)], [[box, small], [small]]);
@@ -122,7 +122,7 @@ test('the items a location holds: by their place, by the shelf of a piece and in
     assert.deepEqual([s.items(returns), s.card(returns), s.items(shelf)], [0, 0, 2]);
 });
 
-test('the items a location holds are counted from the few locations: neither every piece nor every record is read', (t) => {
+test('the items a location holds are counted from the few locations: neither every piece nor every record is read', onlySqlite('it reads the plan SQLite makes'), (t) => {
     const s = tree(t), shelf = s.shelf('Shelf A');
     s.read((db) => {
         const w = watched(db);

@@ -13,7 +13,7 @@ npm ci                # exact versions from package-lock.json; .npmrc turns inst
 npm run typecheck     # tsc (TypeScript 7) as a checker only, it writes no files; then the browser scripts, page by page
 npm test              # node --test on the .ts files; the two that measure times run last, alone
 npm run build         # esbuild: dist/server.mjs (the server), dist/update.mjs (the updater) and dist/postgres.mjs; all ship
-npm run test:postgres # the tests on PostgreSQL, inside of ../tests/postgres/run.sh, which starts one; without it they are skipped
+npm run test:postgres # the tests on PostgreSQL, inside of ../tests/postgres/run.sh, which starts one; without it they end with an error
 npm run smoke         # the process tests on dist/server.mjs, copied into an empty folder
 ```
 

@@ -11,7 +11,7 @@ import { answer, stepApp } from './step7-helpers.ts';
 
 const OFF = 'Installing parts is switched off.';
 const turn = (file: At, value: string | null): void => (value === null ? sql(file, "DELETE FROM AppSettings WHERE Key = 'module.machines.enabled'")
-    : sql(file, "INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.machines.enabled', ?, '2026-01-01 00:00:00')", value));
+    : sql(file, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.machines.enabled', ?, '2026-01-01 00:00:00') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value", value));
 
 installs('off, or never switched on: no list goes into a machine, and nothing is saved of it', async (s) => {
     s.client(4, 'C-4', 'Ada', 'Miller');

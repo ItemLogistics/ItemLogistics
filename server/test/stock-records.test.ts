@@ -10,7 +10,7 @@ import { jobNumber, JOB_NUMBER_LENGTH } from '../src/stock/borrower.ts';
 import { splitOff } from '../src/stock/record-rows.ts';
 import { checkIn, checkOut, markFound, markLost, writeOff } from '../src/stock/records.ts';
 import { isBusy } from '../src/signin/store.ts';
-import { execute } from './any-db.ts';
+import { alter, execute } from './any-db.ts';
 import { open } from './signin-helpers.ts';
 import { patient } from './step7-helpers.ts';
 import { ALEX, english, NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';
@@ -197,9 +197,9 @@ test('a throw after the last write leaves no row and no message', async (t) => {
     for (const book of [(c: StockChange) => checkOut(c, wants), (c: StockChange) => checkIn(c, record.id, null), (c: StockChange) => markLost(c, record.id, null)])
         assert.equal(await fail(book), 'broken');
     // A message that cannot be written fails the change
-    sql(s.file, 'ALTER TABLE Notifications RENAME TO Gone');
-    await assert.rejects(take(s, drill), /no such table/);
-    sql(s.file, 'ALTER TABLE Gone RENAME TO Notifications');
+    alter(s.file, 'ALTER TABLE "Notifications" RENAME TO "Gone"');
+    await assert.rejects(take(s, drill), /no such table|does not exist/);
+    alter(s.file, 'ALTER TABLE "Gone" RENAME TO "Notifications"');
     assert.equal(s.everything(), before);
     await take(s, drill);
     assert.deepEqual(s.counters(drill), { quantity: 5, checkedOut: 2, lost: 0 });

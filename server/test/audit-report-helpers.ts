@@ -34,7 +34,8 @@ export const add = (seed: Seed, who: Who, at: number, ...entries: Addition[]): n
     within(seed, (db) => withImmediate(db, () => append(db, who, new Date(at), entries)!.id));
 /** An entry as a restore takes one over: it keeps its time, its numbers are those of the other data. */
 export const take = (seed: Seed, at: string, row: { user?: number | null; username?: string | null; action?: string; type?: string | null; id?: number | null; data?: object }): number => within(seed, (db) => {
-    const id = insert(db, `INSERT INTO AuditEntries (At, Batch, UserId, Username, Origin, Action, EntityType, EntityId, ValuesHash, TakenFrom, Hash) VALUES (?, 1, ?, ?, 'page', ?, ?, ?, 'x', '4711', 'x')`,
+    const id = insert(db, `INSERT INTO AuditEntries (Id, At, Batch, UserId, Username, Origin, Action, EntityType, EntityId, ValuesHash, TakenFrom, Hash)
+        VALUES ((SELECT coalesce(max(Id), 0) + 1 FROM AuditEntries), ?, 1, ?, ?, 'page', ?, ?, ?, 'x', '4711', 'x')`,
         at, row.user === undefined || row.user === null ? null : BigInt(row.user), row.username ?? null, row.action ?? 'Updated', row.type ?? null, row.id === undefined || row.id === null ? null : BigInt(row.id));
     db.prepare('INSERT INTO AuditValues (EntryId, Data) VALUES (?, ?)').run(BigInt(id), JSON.stringify(row.data ?? { name: 'Drill', rows: [] }));
     return id;
