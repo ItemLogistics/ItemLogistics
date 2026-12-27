@@ -78,9 +78,12 @@ export function takePassword(env: Record<string, string | undefined>): string | 
     return password === undefined || password === '' ? null : password;
 }
 
+/** The computer and its port as an address names them. */
+export const hostText = ({ host, port }: PostgresPlace): string => `${isIP(host) === 6 ? `[${host}]` : host}:${port}`;
+
 /** The place as a person reads it, for the log and the pages. There is no password in a Place. */
 export const placeText = (place: Place): string =>
-    (place.kind === 'sqlite' ? place.file : `PostgreSQL ${place.database} on ${isIP(place.host) === 6 ? `[${place.host}]` : place.host}:${place.port}`);
+    (place.kind === 'sqlite' ? place.file : `PostgreSQL ${place.database} on ${hostText(place)}`);
 
 /** Whether there is a database to open: a SQLite file can be missing, and PostgreSQL answers for itself. */
 export const isThere = (place: Place): boolean => place.kind === 'postgres' || existsSync(place.file);

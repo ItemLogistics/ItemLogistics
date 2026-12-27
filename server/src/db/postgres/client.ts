@@ -39,6 +39,8 @@ export interface PostgresOptions {
     readonly limits?: Limits;
     /** The longest sleep for one answer, when that is less than usual. */
     readonly answerMs?: number;
+    /** The moment (performance.now()) after which no answer is waited for any more. */
+    readonly until?: number;
 }
 export interface PostgresDb extends Db {
     /** A statement in PostgreSQL's own words, which is not translated and not kept ready; without values also several of them. */
@@ -47,6 +49,8 @@ export interface PostgresDb extends Db {
     waitAtMost(ms: number): void;
     /** withImmediate (db.ts) on PostgreSQL: writer.ts. */
     writeAlone<T>(body: () => T, retries: number): T;
+    /** Whether the connection still stands, as far as the thread has noticed; nothing is asked and nothing waited for. */
+    readonly stands: boolean;
 }
 
 interface Connection { readonly id: number; readonly group: Group; status: Status; settings: string; lent: boolean; open: boolean }
@@ -77,6 +81,7 @@ export class Postgres {
     private readonly waiting: Waiting[] = [];
     private paging = 0;
     private readonly inside = new AsyncLocalStorage<{ on: boolean }>();
+    private ended = false;
 
     /** Nothing is opened before the first statement. worker: the file of the thread. */
     constructor(place: PostgresPlace, password: string | null, worker = WORKER) {
@@ -88,6 +93,7 @@ export class Postgres {
 
     /** Lends a connection until close(). A transaction somebody forgot is rolled back there. */
     open(options: PostgresOptions = {}): PostgresDb {
+        if (this.ended) throw new Lost('LOST', `${this.text}: this server uses it no more`);
         this.hear();
         // It can throw, and nothing is lent then
         const settings = settingsFor(options);
@@ -139,6 +145,21 @@ export class Postgres {
         }
     }
 
+    /**
+     * Ends the thread and every connection at once, without a word to the database: whoever has one gets the error of a broken connection.
+     * The next open() begins anew, or with forGood throws that error as well.
+     */
+    cut(forGood: boolean): void {
+        this.ended = forGood;
+        this.stop();
+        this.next();
+    }
+
+    stands(connection: Connection): boolean {
+        this.hear();
+        return connection.open;
+    }
+
     /** Ends every connection and the thread. */
     close(): void {
         for (const { end, timer } of this.waiting.splice(0)) { clearTimeout(timer); end(new Lost('LOST', `${this.text}: closed`)); }
@@ -147,13 +168,13 @@ export class Postgres {
     }
 
     /** Runs one statement on a lent connection. */
-    run(connection: Connection, settings: string, statement: Pick<Run, 'text' | 'values' | 'keep' | 'bigInts'>, { limits = 'request', answerMs = limits === 'command' ? SILENT_MS : ANSWER_MS }: PostgresOptions): Extract<Answer, { tag: string }> {
+    run(connection: Connection, settings: string, statement: Pick<Run, 'text' | 'values' | 'keep' | 'bigInts'>, { limits = 'request', answerMs = limits === 'command' ? SILENT_MS : ANSWER_MS, until }: PostgresOptions): Extract<Answer, { tag: string }> {
         this.hear();
         if (!connection.open) throw new Lost('LOST', `${this.text}: the connection broke`);
         const changed = connection.settings === settings ? null : settings;
         let answer;
         try {
-            answer = this.ask({ do: 'run', id: ++this.last, on: connection.id, group: connection.group, settings: changed, ...statement, limits }, answerMs);
+            answer = this.ask({ do: 'run', id: ++this.last, on: connection.id, group: connection.group, settings: changed, ...statement, limits }, until === undefined ? answerMs : Math.max(0, Math.min(answerMs, until - performance.now())));
         } catch (error) { this.drop(connection); throw error; }
         connection.status = answer.status;
         // After an error outside a transaction it could be the settings that were refused, so they go once more with the next statement
@@ -250,7 +271,8 @@ class Lent implements PostgresDb {
     location(): string { return placeText(this.pool.place); }
     get postgres(): PostgresDb { return this; }
     waitAtMost(ms: number): void { this.settings = settingsFor({ ...this.options, timeoutMs: ms }); }
-    writeAlone<T>(body: () => T, retries: number): T { return write(this, (options) => this.pool.open(options), body, retries); }
+    writeAlone<T>(body: () => T, retries: number): T { return write(this, (options) => this.pool.open(options), body, retries, this.options.until); }
+    get stands(): boolean { return !this.closed && this.pool.stands(this.connection); }
 
     prepare(sql: string): Statement {
         this.isOpen();

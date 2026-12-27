@@ -2,19 +2,20 @@
 // it, the environment of the programs it starts, and the first thing it does with the database.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { DATABASE, PASSWORD, readPlace } from '../src/db/place.ts';
 import { runMigrate } from '../src/front/migrate.ts';
 import { CSRF_COOKIE, FIELD_NAME, mask } from '../src/signin/csrf.ts';
 import type { Log } from '../src/signin/store.ts';
 import { fileOf } from './any-db.ts';
 import { endsFirst, MAIN, tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-helpers.ts';
-import { exitWithin, freePort, start, START_MS, type Running } from './helpers.ts';
+import { exitWithin, freePort, runs, start, START_MS, type Running } from './helpers.ts';
 import { rows, setting, until } from './notify-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 import { REPOSITORY_TEXTS } from './texts-helpers.ts';
@@ -27,15 +28,6 @@ function run(t: { after(fn: () => void): void }, env: Record<string, string>, en
 
 /** `start` runs this file for migrate; the translations then have to be named, as they lie beside the server file. */
 const fakeEntry = (entry: string): Record<string, string> => ({ FRONT_ENTRY: entry, ITEMLOGISTICS_NODE_TEXTS: REPOSITORY_TEXTS });
-
-/** Whether the process still runs; one that ended may stay as a zombie where nothing collects it (a CI container). */
-function runs(pid: number): boolean {
-    try {
-        return !/^State:\s*[ZX]/m.test(readFileSync(`/proc/${pid}/status`, 'utf8'));
-    } catch {
-        return false;
-    }
-}
 
 const errors = (running: Running): string[] => running.lines().filter((l) => l['level'] === 'error').map((l) => String(l['msg']));
 
@@ -148,6 +140,14 @@ test('migrate: its lines keep their level, it gets no socket of systemd, and it 
         console.error('odd');`) }), null);
     assert.deepEqual(lines.sort((a, b) => a.msg.localeCompare(b.msg)), [{ level: 'warn', msg: 'a', event: 'e', list: '[1]', n: 2 }, { level: 'warn', msg: 'odd' },
         { level: 'info', msg: 'plain migrate --db /x.db undefined--disable-sigusr1' }]);
+    // PostgreSQL: the address and the password only in its environment, and the CAs of this computer if the server uses them
+    lines.length = 0;
+    process.execArgv.push('--use-system-ca');
+    t.after(() => void process.execArgv.splice(process.execArgv.indexOf('--use-system-ca'), 1));
+    assert.equal(await runMigrate({ db: readPlace({ [DATABASE]: 'postgres:///x?host=/y' }, ''), variables: { [DATABASE]: 'postgres:///x?host=/y', [PASSWORD]: 'pw' }, log, entry: script(
+        `console.log("got " + JSON.stringify([process.argv.slice(2), process.execArgv, process.env.${DATABASE}, process.env.${PASSWORD}]));`) }), null);
+    assert.deepEqual(lines.map((l) => l.msg), ['got [["migrate"],["--disable-sigusr1","--use-system-ca"],"postgres:///x?host=/y","pw"]']);
+    assert.deepEqual([process.env[DATABASE], process.env[PASSWORD]], [undefined, undefined]);
     assert.equal(await runMigrate({ db: '/x', log, entry: script("console.log(JSON.stringify({ level: 'error', msg: 'm', event: 'refused', reason: 'too new' })); process.exit(3);") }), 'too new');
     assert.equal(await runMigrate({ db: '/x', log, entry: script('process.exit(4);') }), 'migrate ended with exit code 4');
     assert.match((await runMigrate({ db: '/x', log, timeoutMs: 300, entry: script('setInterval(() => {}, 1000);') }))!, /was stopped/);

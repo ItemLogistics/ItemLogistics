@@ -3,6 +3,9 @@
 // process.exit() waits for a name lookup that hangs, and nothing can cancel one: an aborted fetch leaves it behind. A
 // server whose name server does not answer would stay until systemd kills it, a minute and a half later. So the last step
 // ends the process with SIGKILL when a lookup is still open; the unit counts that as a success (SuccessExitStatus).
+//
+// When PostgreSQL goes away (#50) the server ends with 1 and systemd starts it again; the start then waits for the database (waiting.ts).
+// There is so only one way back, and it is the one of every start.
 import type { Listeners } from '../hosting/listen.ts';
 import { errorText } from '../log.ts';
 import type { Log } from '../signin/store.ts';
@@ -50,6 +53,31 @@ export async function stopServer({ listeners, parts, closeDatabase }: Running, r
     }
     log('info', 'stopped');
     end(0);
+}
+
+/** How long the results of the sends that ended are tried to be saved on a new connection. */
+const RESULTS_MS = 2_000;
+
+/**
+ * The connection that holds the server's lock broke. Another server can have the database from now on, so nothing more is written but the results of
+ * the sends that ended, whose rows only this server can finish: they are tried once, on a new connection, or those messages go out again. Open
+ * requests get 503. database: its connections (db/postgres/client.ts).
+ */
+export async function endWithoutDatabase({ listeners, parts }: Omit<Running, 'parts' | 'closeDatabase'> & { readonly parts: Pick<Parts, 'lost'> }, database: { cut(forGood: boolean): void },
+    log: Log, end: (code: number) => void = endProcess): Promise<void> {
+    log('error', 'the connection to the database broke: the server ends, and the next start waits for the database', { event: 'database-lost' });
+    const late = setTimeout(() => end(1), STOP_TIMEOUT_MS);
+    database.cut(false);
+    parts.lost(performance.now() + RESULTS_MS);
+    database.cut(true);
+    const closed = listeners.close();
+    listeners.closeIdleConnections();
+    const cut = setTimeout(() => listeners.closeAllConnections(), GRACE_MS);
+    await closed;
+    clearTimeout(cut);
+    clearTimeout(late);
+    log('info', 'stopped');
+    end(1);
 }
 
 /** An error nobody caught ends the server: one line with the place, never the whole stack. systemd starts it again. */

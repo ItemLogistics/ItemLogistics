@@ -44,6 +44,10 @@
         "part": "opener",
         "reason": "The function itself that opens a SQLite file; whoever calls it is looked at."
     },
+    "server/src/front/start.ts": {
+        "part": "opener",
+        "reason": "Makes the connections of the server to PostgreSQL, once, and holds its lock on one of them; whoever writes with them is looked at."
+    },
     "server/src/https-cli.ts": {
         "part": "recorded",
         "reason": "The command line changes the HTTPS settings while the server is stopped, and runs each change in the recorder itself."

@@ -37,6 +37,8 @@ export interface Ask {
 }
 
 export interface SettingsOptions {
+    /** The data folder, which a place of PostgreSQL does not name */
+    readonly dataDir?: string;
     readonly tables?: SettingsTables;
     readonly signIn?: Partial<SignInParts>;
     readonly host?: HostState;
@@ -58,7 +60,7 @@ export function settingsOn(file: At, o: SettingsOptions = {}) {
     const lines: { level: string; msg: string; [field: string]: unknown }[] = [];
     const log = (level: string, msg: string, fields = {}): void => void lines.push({ level, msg, ...fields });
     const host = o.host ?? NO_HOST;
-    const db = longer(dbAccess(file, o.version));
+    const db = longer(dbAccess(file, o.version, o.dataDir));
     const app = new Hono();
     registerSettings(app, {
         texts, assets, db, sessions: createSessionStore(file, { now: () => NOW }), signIn: signInParts(log, o.signIn), zones: o.zones ?? ZONES,

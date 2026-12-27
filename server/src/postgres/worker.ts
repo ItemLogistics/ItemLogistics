@@ -4,6 +4,7 @@
 import { Socket } from 'node:net';
 import { workerData } from 'node:worker_threads';
 import pg, { type Client, type Result } from 'pg';
+import { reasonOf } from '../db/postgres/errors.ts';
 import type { Answer, Ask, Fault, Group, Run, Start, Status } from '../db/postgres/messages.ts';
 import { PASSWORD, type PostgresPlace } from '../db/place.ts';
 
@@ -69,24 +70,13 @@ async function connect(on: number, group: Group): Promise<Connection> {
     }
 }
 
-const REASONS: Readonly<Record<string, string>> = {
-    '28P01': 'it does not take this account with this password', '28000': 'it does not let this account in from here (pg_hba.conf)', '3D000': 'it has no such database',
-    '42501': 'this account may not use the database', '53300': 'it has no connection left', '57P03': 'it is starting or stopping',
-    ECONNREFUSED: 'nothing answers there', ENOENT: 'nothing answers there', EACCES: 'this account may not open the socket', ENOTFOUND: 'there is no computer with this name',
-    EAI_AGAIN: 'the name of the computer cannot be looked up', ETIMEDOUT: 'it does not answer', EHOSTUNREACH: 'there is no way to this computer', ENETUNREACH: 'there is no way to this computer',
-    ERR_TLS_CERT_ALTNAME_INVALID: 'its certificate is for another name',
-};
-
 class Unconnected extends Error {
     readonly fault: Fault;
     constructor(cause: unknown) {
         super('');
-        const { code = '', message = '' } = cause as { code?: string; message?: string };
-        const [kind, text] = message.includes('support SSL') ? ['NO_TLS', 'it has no TLS']
-            : /password must be a/.test(message) ? ['NO_PASSWORD', `it wants a password, and ${PASSWORD} is not set`]
-            : message === 'timeout expired' ? ['ETIMEDOUT', REASONS['ETIMEDOUT']!]
-            : [code, REASONS[code] ?? (/CERT|SIGNED|UNABLE_TO_/.test(code) ? `its certificate is not trusted (${code})` : `the connection failed (${code || 'no reason given'})`)];
-        this.fault = { kind: 'connect', code: kind!, text: text! };
+        const { code: given = '', message = '' } = cause as { code?: string; message?: string };
+        const code = message.includes('support SSL') ? 'NO_TLS' : /password must be a/.test(message) ? 'NO_PASSWORD' : message === 'timeout expired' ? 'ETIMEDOUT' : given;
+        this.fault = { kind: 'connect', code, text: code === 'NO_PASSWORD' ? `it wants a password, and ${PASSWORD} is not set` : reasonOf(code) };
     }
 }
 

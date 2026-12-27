@@ -1,5 +1,6 @@
 // The tab "Database" of the Settings page (#65 step 11) and its handlers, for
-// admins only (handlers.ts):
+// admins only (handlers.ts). First it says which database is in use. The backup and the restore are for a SQLite file alone (#50): with
+// PostgreSQL their cards are not there, and their handlers only say who makes the backup.
 //   DownloadBackup   a complete copy of the data in use, inventory_backup_<yyyyMMdd_HHmmss>.db (restore/download.ts)
 //   RestoreBackup    replaces all data with a backup, sent as the plain body (application/octet-stream) by
 //                    browser/settings-database.ts. Any other body, also the form itself, is "No file selected." and is not read.
@@ -17,7 +18,7 @@ import { HeadKeeper } from '../../audit/head-note.ts';
 import { SERVER, whoOf } from '../../audit/who.ts';
 import { databaseBytes, isFull, type SpaceProbe } from '../../db/backup.ts';
 import { scalar, type Db } from '../../db/db.ts';
-import { fileOf } from '../../db/place.ts';
+import { fileOf, hostText, type Place } from '../../db/place.ts';
 import { busyWith, take } from '../../hosting/busy.ts';
 import { queryValue } from '../../lib/aspnet-query.ts';
 import { zoneOfPage } from '../../lib/zone.ts';
@@ -58,12 +59,25 @@ function sizeWarning({ db, ctx: { texts: { t } } }: View, maxBytes: number): Htm
             </div>`;
 }
 
+const N = (text: string): string => text;
+const NOT_HERE = N('The backup is made on the database server. It cannot be downloaded or restored here.');
+
+/** Never the account of the database. */
+function placeSheet(t: Translate, place: Place): Html {
+    const { kind } = place;
+    return sheet(t('Database in use'), kind === 'sqlite' ? html`
+            <p class="il-set-say mb-0">${t('SQLite: one file on this server.')}</p>` : html`
+            <p class="il-set-say">${t('PostgreSQL: {0} on {1}.', place.database, hostText(place))}</p>
+            <p class="il-set-say mb-0">${t(NOT_HERE)} ${t('Certificates and keys are in the data folder of this server and need a backup of their own.')}</p>`);
+}
+
 /** maxBytes: the tests give a smaller one. */
 export const databaseTabFor = (maxBytes: number): TabContent => ({
-    scripts: ['/js/settings-database.js'],
+    scripts: ({ deps }) => (deps.db!.place.kind === 'sqlite' ? ['/js/settings-database.js'] : []),
     body: (v) => {
-        const { ctx: { texts: { t, THtml } }, raw } = v;
-        return html`${sheet(t('Backup'), html`${sizeWarning(v, maxBytes)}
+        const { ctx: { texts: { t, THtml } }, raw } = v, { place } = v.deps.db!;
+        if (place.kind === 'postgres') return placeSheet(t, place);
+        return html`${placeSheet(t, place)}${sheet(t('Backup'), html`${sizeWarning(v, maxBytes)}
             <p class="il-set-say">
                 ${THtml('Downloads a consistent snapshot of the current database as a <code>.db</code> file.')}
                 ${t('The app continues running normally during the backup.')}
@@ -230,6 +244,7 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
 
     return {
         async downloadBackup({ c, t, deps }) {
+            if (deps.db!.place.kind === 'postgres') return failed('database', t(NOT_HERE));
             // First its entry in the audit history, which is so in the backup too; a busy database: 503 and no file
             if (c.req.method !== 'HEAD') await event(deps.db!, whoOf(c), { action: 'BackupDownloaded' }, { signal: c.req.raw.signal });
             const made = await makeBackup(fileOf(deps.db!.place), c.req.raw.signal, { log: deps.log, ...parts });
@@ -259,6 +274,7 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
                 if (location.startsWith('/Settings?tab=database&error=')) keep(location);
                 return forScript(r, answer);
             };
+            if (r.deps.db!.place.kind === 'postgres') return refused(failed('database', r.t(NOT_HERE)));
             const release = take('restore');
             if (release === null) return refused(failed('database', busyWith() === 'restore'
                 ? r.t('Another backup is being restored right now. Try again when it is done.')

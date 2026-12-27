@@ -7,12 +7,18 @@
 // One JSON line per event on stdout; "event":"ready" with the ports when they are open. SIGTERM and SIGINT end it
 // (stop.ts), also while it still starts. Exit codes: 0 stopped; 1 the database could not be brought up to date, a port
 // could not be opened, an error nobody caught, or not stopped in time; 2 a wrong setting or missing translations.
+//
+// With PostgreSQL (#50) the start first waits for the database and takes the lock of the server (waiting.ts); 1 is then also the end when
+// the connection breaks later on. With either database it refuses an empty one where the data was in another (db/place-note.ts).
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createApp } from '../app.ts';
 import { certificateIssued } from '../audit/events.ts';
 import { cleanUpTimes, ConfigError, lookupSecond, notifyLimit, notifySecond, outbound } from '../config.ts';
+import { connectTo } from '../db/open.ts';
+import { refusedPlace, savePlaceNote } from '../db/place-note.ts';
+import { PASSWORD, placeText } from '../db/place.ts';
 import { openAcme } from '../hosting/acme/service.ts';
 import { caForDevices, type ServedHttps } from '../hosting/ca-file.ts';
 import { httpsAtStart, type Certificate } from '../hosting/certificate.ts';
@@ -26,22 +32,25 @@ import { HTTPS_OFF, loadHttpsSettings } from '../hosting/settings.ts';
 import { certificatesHere } from '../hosting/root-certificates.ts';
 import { updaterRoot, updaterState, type RequestKind, type UpdaterState } from '../hosting/updater.ts';
 import type { AppInfo } from '../lib/app-info.ts';
+import { holdOpen, type DbAccess } from '../lib/db-access.ts';
 import { ownTimeZones, type TimeZones } from '../lib/time-zones.ts';
 import { errorText, log } from '../log.ts';
 import { MODULES } from '../modules/registry.ts';
 import { Uploads } from '../modules/updates/state.ts';
 import { loadTexts, textsFolder, type Texts } from '../modules/texts/catalog.ts';
 import { loadAssets, type Assets } from '../pages/assets.ts';
-import { holdOpen } from '../lib/db-access.ts';
+import type { Log } from '../signin/store.ts';
 import { openParts } from '../start-parts.ts';
 import { reportCounters } from '../stock/counter-check.ts';
 import { apiDocsFolder, loadApiDocs, serveApiDocs, type ApiDocs } from './api-docs.ts';
-import { cleanEnvironment, frontConfig, type FrontConfig } from './config.ts';
+import { cleanEnvironment, frontConfig, takeDatabase, type FrontConfig } from './config.ts';
+import { hasAccount } from './first-run.ts';
 import { runMigrate } from './migrate.ts';
 import { createFront } from './pipeline.ts';
 import { loadStaticFiles, serveStatic, type StaticFiles } from './static.ts';
 import { frontSteps } from './steps.ts';
-import { crash, endProcess, stopServer } from './stop.ts';
+import { crash, endProcess, endWithoutDatabase, stopServer } from './stop.ts';
+import { reachDatabase, type Reached } from './waiting.ts';
 
 const warn = log.bind(null, 'warn');
 
@@ -73,6 +82,25 @@ function settings(env: NodeJS.ProcessEnv, serverFolder: string) {
     };
 }
 
+/** Looks once a second whether the connection of the server's lock still stands: nothing is asked, as the thread hears it by itself. */
+function watch({ lock }: Reached, lost: () => void): void {
+    const every = setInterval(() => {
+        if (lock.stands) return;
+        clearInterval(every);
+        lost();
+    }, 1_000);
+    every.unref();
+}
+
+/** Once there is an account, the next start takes no other, empty database for this one (db/place-note.ts). */
+function noteThePlace(db: DbAccess, log: Log): void {
+    try {
+        if (hasAccount(db)) savePlaceNote(db.dataDir, db.place);
+    } catch (error) {
+        log('warn', 'where the data is could not be noted', { event: 'place-note', error: errorText(error) });
+    }
+}
+
 /** Ends the start: a wrong setting with 2, everything else with 1. */
 function giveUp(message: string, error?: unknown): Promise<never> {
     log('error', message, error === undefined ? {} : { error: errorText(error) });
@@ -83,7 +111,7 @@ function giveUp(message: string, error?: unknown): Promise<never> {
 /** The first line: what the server runs with. No setting here is secret. */
 function sayStart({ info, database, proxy, development }: FrontConfig, updates: UpdaterState): void {
     log('info', 'starting', {
-        version: info.version, node: process.version, pid: process.pid, database, port: info.httpPort, development,
+        version: info.version, node: process.version, pid: process.pid, database: placeText(database), port: info.httpPort, development,
         proxy: proxy.enabled, redirectToTls: proxy.redirectToTls, trustedProxies: proxy.trusted.length, supervised: info.supervised, updates,
     });
 }
@@ -113,7 +141,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     }
     const { config, cleanUp, notify, lookups } = set;
     // Taken out of the environment before any other program is started
-    const ready = readyMessage(env, log);
+    const ready = readyMessage(env, log), variables = takeDatabase(env);
     openLogFile({ env, dataDir: config.dataDir });
     const root = updaterRoot(env);
     const updates = (kind?: RequestKind): UpdaterState => updaterState({ version: config.info.version, entry }, root, kind);
@@ -127,19 +155,38 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     } catch (error) {
         return giveUp('the server cannot start', error);
     }
-    const failed = await runMigrate({ entry, db: config.database, log, signal: starting.signal });
+    const { database } = config, server = database.kind === 'postgres' ? connectTo(database, variables[PASSWORD] ?? null) : null;
+    let lost = (): void => {
+        starting.abort();
+        void giveUp('the connection to the database broke while the server started');
+    };
+    let reached: Reached | null = null;
+    try {
+        if (server !== null) {
+            reached = await reachDatabase({ server, port: config.info.httpPort, texts: files.texts, log });
+            watch(reached, () => lost());
+        }
+        const refused = refusedPlace(database, config.file, config.dataDir);
+        if (refused !== null) return giveUp(`the server does not start: ${refused}`);
+    } catch (error) {
+        return giveUp('the server cannot start', error);
+    }
+    const failed = await runMigrate({ entry, db: database, variables, log, signal: starting.signal });
     if (starting.signal.aborted) return new Promise(() => {});
     if (failed !== null) return giveUp(`the database could not be set up, so the server does not start: ${failed}`);
-    reportCounters(config.database, log);
+    reportCounters(database, log);
     makeLocalKey(config.dataDir, log);
 
     const uploads = new Uploads({ root, here: updates, log });
     await uploads.begin();
 
-    const parts = openParts({ db: config.database, dataDir: config.dataDir, version: config.info.version, env, texts: files.texts, log, cleanUp, notify, lookups });
-    const closeDatabase = holdOpen(config.database, log);
+    const parts = openParts({ db: database, dataDir: config.dataDir, version: config.info.version, env, texts: files.texts, log, cleanUp, notify, lookups });
+    const closeDatabase = server === null ? holdOpen(database, log) : () => server.close();
     // Behind a proxy, which has the certificate, the settings are not even read
-    const https = config.proxy.enabled ? HTTPS_OFF : loadHttpsSettings(config.database, log);
+    const https = config.proxy.enabled ? HTTPS_OFF : loadHttpsSettings(database, log);
+    // One connection that broke just then would leave a server without half of its work; with a file the reason stays, so each part says it
+    if (server !== null && (parts.sessions === null || parts.notify === null || (https === HTTPS_OFF && !config.proxy.enabled)))
+        return giveUp('the database could not be read, so the server does not start');
     const acme = await openAcme(https, {
         dataDir: config.dataDir, env, version: config.info.version, outbound: notify.outbound, log, issued: certificateIssued(parts.db),
     });
@@ -161,6 +208,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     }));
     let listeners;
     try {
+        await reached?.endPage();
         listeners = await openListeners(front, { httpPort: config.info.httpPort, tls }, log);
     } catch (error) {
         return giveUp('cannot listen', error);
@@ -173,8 +221,15 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
         acme?.stop();
         void stopServer(running, reason, log);
     };
+    lost = () => {
+        if (stopping) return;
+        stopping = true;
+        acme?.stop();
+        void endWithoutDatabase(running, server!, log);
+    };
     if (!await ready()) return giveUp('the server ends');
     log('info', 'ready', { event: 'ready', port: listeners.httpPort, https: listeners.httpsPort, pid: process.pid });
+    if (parts.db !== null) noteThePlace(parts.db, log);
     parts.begin();
     void acme?.begin(listeners);
     return new Promise(() => {});

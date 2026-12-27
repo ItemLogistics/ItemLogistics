@@ -48,6 +48,8 @@ export interface Parts {
     begin(): void;
     /** Claims no more and writes the results that came; a send still in flight is cut and sent again after its lease. */
     stop(): void;
+    /** In place of stop and ended when the database is away: only the results that came are tried to be written, up to this moment (performance.now()). */
+    lost(until: number): void;
     /** After the last request, before the database is closed: notes the end of the audit history once more. */
     ended(): void;
 }
@@ -110,6 +112,13 @@ export function openParts({ db: at, dataDir, version, env, texts, log, cleanUp, 
             endKeeper();
             // Here already, as the server may be killed while it waits for its last requests
             keeper?.keepNow();
+        },
+        lost(until) {
+            stopped = true;
+            mailPlan?.stop();
+            endCut();
+            endKeeper();
+            sender?.stop(until);
         },
         ended: () => keeper?.keepNow(),
     };

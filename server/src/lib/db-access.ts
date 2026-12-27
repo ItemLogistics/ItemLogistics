@@ -55,13 +55,16 @@ export function releaseWrites(): void {
 const notMade = (why: string): Error => Object.assign(new Error(why), { errcode: 5 });
 
 const N = (text: string): string => text;
+/** While PostgreSQL cannot be reached: at the start (front/waiting.ts), and until the server has ended because of it (front/stop.ts). */
+export const AWAY = N('The database cannot be reached just now. Try again in a minute.');
 /**
  * The text of a 503 for an error of PostgreSQL that nobody expected: another one held it up, or the connection is gone. A new one is opened for
  * the next request. null for every other error, and always with SQLite.
  */
 export function notNow(error: unknown): string | null {
     if (error instanceof NotKnown) return N('The connection to the database broke while saving. Check whether the change was saved before repeating it.');
-    return isAway(error) || (error instanceof PostgresError && isBusy(error)) ? N('The data is in use right now. Try again.') : null;
+    if (isAway(error)) return AWAY;
+    return error instanceof PostgresError && isBusy(error) ? N('The data is in use right now. Try again.') : null;
 }
 
 const turn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));

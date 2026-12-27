@@ -56,6 +56,7 @@ const CALLS: Readonly<Record<string, readonly string[] | string>> = {
     'notify/adapters/mail/smtp.ts': ['Email Delivery'],
     'signin/pages/forgot.ts': ['Email Delivery'],
     'front/migrate.ts': 'starts this server once more, for the migrations of the database',
+    'front/waiting.ts': 'the same database as postgres/worker.ts: whether anything answers there',
     'hosting/acme/client.ts': ["Automatic certificate (Let's Encrypt)"],
     'hosting/certificate.ts': 'a handshake with itself inside the process, over a pair of streams and no socket',
     'restore/children.ts': 'this program itself, as the child of a restore or a backup',

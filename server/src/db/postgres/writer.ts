@@ -35,9 +35,9 @@ function begin(db: PostgresDb, retries: number): string {
 }
 
 /** What became of a transaction, asked on other connections, as its own is gone. null: not to be found out in time. */
-function outcome(another: (options: PostgresOptions) => PostgresDb, number: string): 'committed' | 'aborted' | null {
-    const until = performance.now() + ASK_MS;
-    for (let left = ASK_MS; left > 0; pause(Math.min(PAUSE_MS, Math.max(0, until - performance.now()))), left = until - performance.now()) {
+function outcome(another: (options: PostgresOptions) => PostgresDb, number: string, latest: number): 'committed' | 'aborted' | null {
+    const until = Math.min(latest, performance.now() + ASK_MS);
+    for (let left = until - performance.now(); left > 0; pause(Math.min(PAUSE_MS, Math.max(0, until - performance.now()))), left = until - performance.now()) {
         try {
             const db = another({ answerMs: left });
             try {
@@ -56,8 +56,11 @@ function outcome(another: (options: PostgresOptions) => PostgresDb, number: stri
     return null;
 }
 
-/** Runs body as the only writer, saved whole or not at all. another: opens a connection for the question what became of it. */
-export function write<T>(db: PostgresDb, another: (options: PostgresOptions) => PostgresDb, body: () => T, retries: number): T {
+/**
+ * Runs body as the only writer, saved whole or not at all. another: opens a connection for the question what became of it. until: the moment
+ * (performance.now()) after which that is not asked any more.
+ */
+export function write<T>(db: PostgresDb, another: (options: PostgresOptions) => PostgresDb, body: () => T, retries: number, until = Infinity): T {
     const number = begin(db, retries);
     let result: T;
     try {
@@ -72,7 +75,7 @@ export function write<T>(db: PostgresDb, another: (options: PostgresOptions) => 
         db.own('COMMIT').run();
     } catch (error) {
         if (!(error instanceof Lost)) { undo(db); throw error; }
-        const became = outcome(another, number);
+        const became = outcome(another, number, until);
         if (became === 'aborted') throw new PostgresError('BUSY', `nothing was saved: ${error.message}`);
         if (became === null) throw new NotKnown(error.code, `${error.message}, and whether the change was saved could not be found out`);
     }

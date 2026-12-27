@@ -3,7 +3,6 @@
 // GET /api/updates/status first and shows the one the update is at, so a page opened in the middle goes on there. Without the
 // script nothing of it is there.
 import { mayManageProtected } from '../../accounts/protected.ts';
-import { DATABASE } from '../../db/place.ts';
 import { secureEnough, type RequestKind, type UpdaterState } from '../../hosting/updater.ts';
 import { html, type Html } from '../../pages/html.ts';
 import { sheet, windowFoot, windowHead } from '../../pages/sheet.ts';
@@ -26,9 +25,6 @@ export const hasUpdater = (state: UpdaterState): boolean => state !== 'dev' && s
 export const updateScripts = (state: UpdaterState): readonly Script[] =>
     (hasUpdater(state) ? ['/js/update-notice.js', '/js/update-wait.js', '/js/settings-update.js'] : []);
 
-/** With PostgreSQL the data is in no backup set of an update (update/database.ts), which has to be said before somebody confirms. */
-const usesPostgres = (env: NodeJS.ProcessEnv = process.env): boolean => (env[DATABASE] ?? '').trim() !== '';
-
 /** Choosing the two files; the second one is open once the first was accepted. */
 const files = (t: View['ctx']['texts']['t']): Html => html`
             <form id="update-form" hidden>
@@ -50,6 +46,7 @@ const blocked = (t: View['ctx']['texts']['t']): Html => html`
                 <p class="il-set-say">${t('Updates are installed at the server:')} <code>sudo itemlogistics-update apply &lt;file&gt;</code></p>
             </div>`;
 
+// With PostgreSQL the data is in no backup set of an update (update/database.ts), which has to be said before somebody confirms
 function installSheet(v: View): Html {
     const { ctx, deps } = v, { texts } = ctx, { t } = texts;
     return html`<div id="update-sheet">${sheet(t('Install update from file'), html`
@@ -66,7 +63,7 @@ function installSheet(v: View): Html {
                     <dd id="update-notes" class="il-upd-notes"></dd>
                 </dl>
                 <p class="il-set-say" id="update-by"></p>
-                <p class="il-set-say">${usesPostgres()
+                <p class="il-set-say">${deps.db!.place.kind === 'postgres'
         ? t('The app is away for about a minute. A backup is taken first, but the data in the PostgreSQL database is not in it. If the new version does not start, the old one comes back by itself, but the data does not go back: the old version then works on it as the new one left it. If the new version made a copy of the data before it changed the tables, the copy is in the data folder under backups.')
         : t('The app is away for about a minute. A backup is taken first. If the new version does not start, the old one comes back by itself.')}</p>
             </div>

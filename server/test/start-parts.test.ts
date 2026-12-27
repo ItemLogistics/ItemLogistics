@@ -1,12 +1,15 @@
 // The parts both commands start (start-parts.ts, #65 step 12): nothing is sent or planned before begin, nothing new after
-// stop, and a begin that comes after stop starts nothing (a signal while the ports are still being opened).
+// stop, and a begin that comes after stop starts nothing (a signal while the ports are still being opened). lost: the end when the database is away.
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import type { CleanUpTimes } from '../src/signin/store.ts';
 import { readNote } from '../src/db/audit-head-file.ts';
 import { openParts, type Parts } from '../src/start-parts.ts';
-import { fileOf, type At } from './any-db.ts';
+import { execute, fileOf, openDb, type At } from './any-db.ts';
 import { lines, recording, tamper } from './audit-restore-helpers.ts';
 import { indexState } from './db-helpers.ts';
 import { addEndpoint, deliveries, fact, notify, notifyDb, receiver, sql, until, type Receiver } from './notify-helpers.ts';
@@ -29,7 +32,7 @@ async function waiting(t: TestContext, cleanUp?: CleanUpTimes, second = 100): Pr
 const checkout = (file: At): number => notify(file, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
 /** The deliveries it got: one whose answer came too late is sent again under the same key. */
 const got = (hook: Receiver): number => new Set(hook.got.map((r) => r.headers['x-itemlogistics-delivery'])).size;
-const planned = (file: string): boolean => fact(file, 'mail.planned-to') !== undefined;
+const planned = (file: At): boolean => fact(file, 'mail.planned-to') !== undefined;
 
 test('nothing is sent or planned before begin, and nothing new after stop', async (t) => {
     const { file, parts, hook } = await waiting(t);
@@ -54,6 +57,48 @@ test('begin begins the index of the search, without a booking or a search', asyn
     assert.deepEqual(indexState(file).parts, []);
     parts.begin();
     await until(() => indexState(file).parts.join() === 'items');
+});
+
+test('without the database: only the results that came are tried to be written, up to the moment given, and nothing begins any more', async (t) => {
+    for (const held of [true, false]) {
+        const file = notifyDb(t), writer = openDb(file);
+        t.after(() => writer.close());
+        let asked = 0;
+        // Another writer comes between the claim and the result, so that the result stays in memory
+        const hook = createServer((request, response) => {
+            asked++;
+            execute(writer, 'BEGIN IMMEDIATE');
+            request.resume();
+            response.end();
+        }).listen(0, '127.0.0.1');
+        await once(hook, 'listening');
+        t.after(() => { hook.closeAllConnections(); hook.close(); });
+        addEndpoint(file, `http://127.0.0.1:${(hook.address() as AddressInfo).port}/hook`);
+        checkout(file);
+        const parts = openParts({ db: file, version: 'test', env: {}, texts: repositoryTexts(), log: () => {}, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' } });
+        t.after(parts.stop);
+        parts.begin();
+        await until(() => asked > 0);
+        // The answer is read by this same process: its event loop goes round that often at least
+        for (let turn = 0; turn < 20; turn++) await pause(20);
+        assert.equal(deliveries(file)[0]!['State'], 'sending', 'not written yet');
+
+        if (!held) execute(writer, 'ROLLBACK');
+        const from = performance.now();
+        parts.lost(from + 400);
+        const took = performance.now() - from;
+        if (held) {
+            assert.ok(took >= 380, `it tried for ${took} ms`);
+            execute(writer, 'ROLLBACK');
+        }
+        assert.equal(deliveries(file)[0]!['State'], held ? 'sending' : 'sent');
+
+        sql(file, "DELETE FROM NodeState WHERE Key = 'mail.planned-to'");
+        checkout(file);
+        parts.begin();
+        await pause(700);
+        assert.deepEqual([asked, deliveries(file).length, planned(file)], [1, 1, false], 'nothing new');
+    }
 });
 
 test('a begin after stop starts nothing', async (t) => {

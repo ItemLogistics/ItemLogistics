@@ -40,6 +40,8 @@ export interface OpenOptions {
     readonly timeoutMs?: number;
     /** For a SQLite file another program wrote (an uploaded backup): no schema code is trusted, cells are checked. */
     readonly untrusted?: boolean;
+    /** With PostgreSQL: the moment (performance.now()) after which no answer is waited for any more. */
+    readonly until?: number;
 }
 
 const kept = new WeakMap<Db, Map<string, Statement>>();

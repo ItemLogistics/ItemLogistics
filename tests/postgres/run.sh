@@ -13,6 +13,8 @@
 # - It sorts as German does and not by bytes, so that a text without COLLATE "C" shows.
 # - It writes nothing to a disk for certain and takes 500 connections. --usual: with the settings PostgreSQL has by itself, for tests
 #   that kill the database, end sessions of others or change accounts, and for measurements. TEST_POSTGRES is not looked at then.
+#   Its folder has two files for a test that stops it: into "life" go the lines "stop" (at once, as when the power goes) and "start";
+#   "ready" is there while it runs.
 set -euo pipefail
 
 image=${TEST_POSTGRES_IMAGE:-postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73} # 17-alpine
@@ -25,12 +27,16 @@ if [ "${1:-}" = --cluster ]; then
   data=$2 socket=$3 options=(-c listen_addresses= -c "unix_socket_directories=$3")
   [ "$4" = usual ] || options+=("${quick[@]}")
   initdb -D "$data" --username=postgres --auth=trust --encoding=UTF8 --locale=C.UTF-8 --locale-provider=icu --icu-locale=de-DE --no-sync
-  postgres -D "$data" "${options[@]}" &
-  server=$!
-  trap 'kill -QUIT "$server"; wait "$server" || true; rm -f "$socket/ready"' EXIT
-  until pg_isready -q -h "$socket"; do kill -0 "$server"; sleep 0.05; done
-  touch "$socket/ready"
-  cat >/dev/null
+  begin() {
+    postgres -D "$data" "${options[@]}" &
+    server=$!
+    until pg_isready -q -h "$socket"; do kill -0 "$server"; sleep 0.05; done
+    touch "$socket/ready"
+  }
+  halt() { kill -QUIT "$server" 2>/dev/null || true; wait "$server" || true; rm -f "$socket/ready"; }
+  trap halt EXIT
+  begin
+  while read -r word; do case "$word" in stop) halt ;; start) begin ;; esac; done
   exit 0
 fi
 

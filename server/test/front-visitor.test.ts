@@ -3,10 +3,12 @@
 // and a probe of ToTitleCase and of the request localization of .NET 11).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ConnectError } from '../src/db/postgres/errors.ts';
 import type { FrontCall } from '../src/front/pipeline.ts';
 import {
-    accountKey, checkVisitor, chooseLanguage, decodedPath, isBelow, requestLanguage, shellOf, titleCase, visitorHeaders,
+    accountKey, checkVisitor, chooseLanguage, decodedPath, isBelow, notNowAnswer, requestLanguage, shellOf, titleCase, visitorHeaders,
 } from '../src/front/visitor.ts';
+import { AWAY } from '../src/lib/db-access.ts';
 import { decodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { ROLES } from '../src/signin/rules.ts';
 import { execute } from './any-db.ts';
@@ -178,6 +180,19 @@ test('a locked database: 503 where a sign-in is needed, the sign-in and its cook
     }
     assert.deepEqual(sessions(file), before);
     assert.equal(await checkVisitor(call({ match: route('GET /Account'), headers: cookieOf(token) }), p), null);
+});
+
+test('PostgreSQL is away: 503 with that sentence, in the form of the address and the language of the request, and no cookie is touched', async () => {
+    const lost = parts(null, { sessions: { check: () => { throw new ConnectError('ECONNREFUSED', 'nothing answers there'); } } as never });
+    const german = 'Die Datenbank ist gerade nicht erreichbar. In einer Minute noch einmal versuchen.';
+    for (const [name, type, body] of [['GET /Account', 'text/plain', german], ['GET /api/vendors', 'application/json', JSON.stringify({ error: german })]] as const) {
+        const answer = (await checkVisitor(call({ match: route(name), headers: { ...cookieOf(NOBODY), 'Accept-Language': 'de' } }), lost))!;
+        assert.deepEqual([answer.status, Object.fromEntries(answer.headers), await answer.text()],
+            [503, { 'retry-after': '5', 'cache-control': 'no-store', 'content-type': `${type}; charset=utf-8` }, body], name);
+    }
+    // The Public API speaks English and has its own form, also with an address in other letters
+    const api = notNowAnswer(texts, '/API/v1/consumables', new Headers({ 'Accept-Language': 'de' }), AWAY);
+    assert.deepEqual(await api.json(), { error: { code: 'DATABASE_BUSY', message: AWAY } });
 });
 
 test('another program that writes does not stop the check', async (t) => {
