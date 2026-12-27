@@ -3,7 +3,7 @@
 // reads where updates are installed (hosting/updater.ts), with the button of the tab "Network" and its script when only a restart
 // is missing for updates in the browser, and installs one here (info-update.ts). Below it the addresses of the project: plain
 // links, which only the browser opens on a click.
-import { placeText } from '../../db/place.ts';
+import { hostText, type Place } from '../../db/place.ts';
 import type { UpdaterState } from '../../hosting/updater.ts';
 import { localAddress, serverUrl } from '../../lib/local-address.ts';
 import { html, type Html } from '../../pages/html.ts';
@@ -12,6 +12,9 @@ import { updateScripts, updateSheets, updatesFor } from './info-update.ts';
 import { restartButton } from './network-https.ts';
 import { isAdmin } from './roles.ts';
 import type { TabContent, View } from './types.ts';
+
+/** Without a word between the two, so that it reads the same in every language */
+const databaseText = (place: Place): string => (place.kind === 'sqlite' ? place.file : `PostgreSQL: ${place.database} (${hostText(place)})`);
 
 /** Where updates are installed; nothing in a development tree, and nothing where they can be installed here. */
 function updatesLine(v: View, state: UpdaterState): Html | '' {
@@ -71,7 +74,7 @@ export const infoTab: TabContent = {
                 <dt>${t('Network URL')}</dt>
                 <dd><a href="${serverUrl(network, httpPort)}" target="_blank">${serverUrl(network, httpPort)}</a></dd>${isAdmin(visitor) ? html`
                 <dt>${t('Database')}</dt>
-                <dd>${placeText(deps.db!.place)}</dd>` : ''}
+                <dd>${databaseText(deps.db!.place)}</dd>` : ''}
             </dl>${updatesLine(v, state)}`)}${updateSheets(v, state)}${projectSheet(ctx.texts)}`;
     },
 };
