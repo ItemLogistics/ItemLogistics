@@ -2,7 +2,8 @@
 // connection of its own from before `migrate` until it ends. PostgreSQL gives it back by itself when that connection ends, also when the
 // server was killed; when its computer or the network went away, that takes about 25 seconds (postgres/worker.ts). While the server runs, the state of
 // this connection says whether the database is there (front/health.ts), and when it breaks the server ends (front/stop.ts), as another one
-// could have the lock from then on. Commands that write beside a server, such as `migrate`, only take the lock of a write (writer.ts).
+// could have the lock from then on. Commands that write beside a server, such as `migrate`, only take the lock of a write (writer.ts);
+// what must not run beside one tries to get this lock (put-back.ts).
 import type { Postgres, PostgresDb } from './client.ts';
 
 /** The number of the lock, the same in every version: servers of two versions can be at one database during an update. */

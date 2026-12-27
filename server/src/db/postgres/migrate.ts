@@ -7,17 +7,22 @@
 // refused with its name, and nothing is repaired: no older release ever wrote here. Before COMMIT no table has fewer rows than before, no link
 // points to nothing that did not do so before, and no next Id is one that was given out already.
 //
+// Before the first change of a database that has data, a copy of it goes as a SQLite file into the folder backups (copy.ts), and it goes away again
+// when the migration is taken back. The release before reads it with `database put-back`.
+//
 // Two of them at the same time: the second one waits for the lock, for up to 30 s, and then finds nothing to do. One that is killed leaves nothing.
 // Modes: start, and check, which does all of it and takes it back; others wait for the tables meanwhile.
-import { efDate, ident, isBusy, run, withImmediate } from '../db.ts';
+import { SpaceError, type SpaceProbe } from '../backup.ts';
+import { efDate, hasTable, ident, isBusy, run, withImmediate } from '../db.ts';
 import type { Migration } from '../migration.ts';
 import { MIGRATIONS } from '../migrations.ts';
 import { EXIT, type Log } from '../migrator.ts';
-import { placeText, type PostgresPlace } from '../place.ts';
+import { COPY, placeText, type PostgresPlace } from '../place.ts';
 import { RefusedError } from '../rebuild.ts';
 import { isDerived } from '../search-names.ts';
 import { linksOf } from '../start/tables.ts';
 import { Postgres, type PostgresDb } from './client.ts';
+import { copyBeforeMigrate, removeCopy } from './copy.ts';
 import { isAway, NotKnown } from './errors.ts';
 import { compareShapes, expectedShapes, look, readShape, runParts, type Found, type Part } from './shape.ts';
 
@@ -28,6 +33,9 @@ export interface PostgresMigrateOptions {
     readonly migrations?: readonly Migration[];
     /** How long to wait for a lock of another program; 30 s. */
     readonly timeoutMs?: number;
+    /** The data folder for the copy before a change; null: no copy is wanted. Without either such a change is refused (place.ts copyFolder). */
+    readonly copyTo?: string | null | undefined;
+    readonly statfs?: SpaceProbe;
 }
 
 const FOREIGN = 'this database was made by a version before 1.0 or by another program';
@@ -55,7 +63,7 @@ export function unfit({ version, shown, encoding, schema, user, maySchema, mayTa
     return null;
 }
 
-function factsOf(db: PostgresDb): ServerFacts {
+export function factsOf(db: PostgresDb): ServerFacts {
     const row = db.own(`SELECT CAST(current_setting('server_version_num') AS int) AS "version", current_setting('server_version') AS "shown", pg_encoding_to_char(encoding) AS "encoding",
         current_schema()::text AS "schema", current_user::text AS "user", has_database_privilege(oid, 'CREATE') AS "maySchema",
         coalesce(has_schema_privilege(current_schema()::text, 'CREATE'), false) AS "mayTable" FROM pg_database WHERE datname = current_database()`).get()!;
@@ -144,9 +152,20 @@ function numbersBack(db: PostgresDb, before: ReadonlyMap<string, TableFacts>): v
         db.own('SELECT setval(CAST(s AS regclass), $2) FROM pg_get_serial_sequence($1, \'Id\') AS s WHERE coalesce(pg_sequence_last_value(CAST(s AS regclass)), 0) < $2').all(ident(table), last);
 }
 
-/** Runs the pending migrations behind the lock of the writer. */
-function change(db: PostgresDb, found: Found, { done, pending }: Plan, expected: ReturnType<typeof expectedShapes>, { mode, log }: PostgresMigrateOptions): void {
-    let before: ReadonlyMap<string, TableFacts> = new Map();
+/** The copy before the first change, or null when none is needed or wanted. A check writes none, but says when the change would be refused without its place. */
+function copied(db: PostgresDb, done: readonly Migration[], pending: readonly Migration[], shape: readonly Part[], { mode, log, copyTo, statfs }: PostgresMigrateOptions): string | null {
+    if (done.length === 0 || copyTo === null) return null;
+    if (copyTo === undefined) throw new RefusedError(`ITEMLOGISTICS_DATA does not name the data folder, where the copy goes before the tables are changed; ${COPY}=off does it without one`);
+    if (mode === 'check') return null;
+    const { file, bytes } = copyBeforeMigrate(db, pending.at(-1)!.id, done, shape, { dataDir: copyTo, ...(statfs && { statfs }) });
+    log('info', 'backup', { file, bytes });
+    return file;
+}
+
+/** Runs the pending migrations behind the lock of the writer; the path of the copy from before them. */
+function change(db: PostgresDb, found: Found, { done, pending }: Plan, expected: ReturnType<typeof expectedShapes>, options: PostgresMigrateOptions): string | null {
+    const { mode, log } = options;
+    let before: ReadonlyMap<string, TableFacts> = new Map(), copy: string | null = null;
     const work = (): void => {
         const now = look(db);
         if (now.applied.join() !== found.applied.join()) throw new Changed();
@@ -157,6 +176,7 @@ function change(db: PostgresDb, found: Found, { done, pending }: Plan, expected:
         before = tableFacts(db, expected.before);
         const links = linksToNothing(db, expected.before);
         for (const [where, rows] of links) log('warn', 'foreign-key-problem', { where, rows });
+        copy = copied(db, done, pending, expected.before, options);
 
         runParts(db, pending, ({ id }, ms) => log('info', 'migration', { id, ms }));
         for (const { id } of pending) run(db, 'INSERT INTO SchemaMigrations (Id, AppliedAt) VALUES (?, ?)', id, efDate());
@@ -170,7 +190,10 @@ function change(db: PostgresDb, found: Found, { done, pending }: Plan, expected:
     };
     try {
         withImmediate(db, work, 0);
+        return copy;
     } catch (error) {
+        // When nobody knows whether the change was saved, the copy can be the only one from before it
+        if (copy !== null && !(error instanceof NotKnown)) removeCopy(copy);
         if (!isAway(error)) numbersBack(db, before);
         throw error;
     }
@@ -198,19 +221,29 @@ function attempt(server: Postgres, options: PostgresMigrateOptions, first: boole
             return EXIT.ready;
         }
         const from = done.at(-1)?.id ?? 'none';
+        let copy: string | null;
         try {
-            change(db, found, plan, expected, options);
+            copy = change(db, found, plan, expected, options);
         } catch (error) {
             if (error instanceof Changed) return null;
             if (!(error instanceof TakenBack)) throw error;
             log('info', 'would-migrate', { from, to: head, pending: pending.map(({ id }) => id).join(',') });
             return EXIT.pending;
         }
-        log('info', 'migrated', { from, to: head, ms: Math.round(performance.now() - started) });
+        log('info', 'migrated', { from, to: head, ms: Math.round(performance.now() - started), backup: copy ?? 'none' });
         return EXIT.ready;
     } finally {
         db.close();
     }
+}
+
+/** The log line of a refusal, with its reason. notKnown: what to do when nobody knows whether the change was saved. */
+export function sayRefused(log: Log, place: PostgresPlace, error: unknown, fields: Record<string, string> = {}, notKnown = 'whether the tables were changed is not known: start again'): void {
+    const { message } = error as Error;
+    log('error', 'refused', {
+        reason: error instanceof RefusedError || error instanceof SpaceError ? message : isBusy(error) ? `another program holds the database: ${message}` : `failed: ${message}`, db: placeText(place), ...fields,
+        note: error instanceof NotKnown ? notKnown : 'the database was not changed',
+    });
 }
 
 /** `migrate` on PostgreSQL: the exit code (EXIT of migrator.ts). Every outcome is a log line; a refusal names its reason. */
@@ -222,11 +255,7 @@ export function migratePostgres(server: Postgres, options: PostgresMigrateOption
         }
         throw new RefusedError('another program changes the tables at the same time: start again');
     } catch (error) {
-        const { message } = error as Error;
-        options.log('error', 'refused', {
-            reason: error instanceof RefusedError ? message : isBusy(error) ? `another program holds the database: ${message}` : `failed: ${message}`, db: placeText(server.place),
-            note: error instanceof NotKnown ? 'whether the tables were changed is not known: start again' : 'the database was not changed',
-        });
+        sayRefused(options.log, server.place, error);
         return EXIT.refused;
     }
 }
@@ -236,6 +265,30 @@ export function migratePlace(place: PostgresPlace, password: string | null, opti
     const server = new Postgres(place, password);
     try {
         return migratePostgres(server, options);
+    } finally {
+        server.close();
+    }
+}
+
+/** Whether the app can work with this database, tried out and taken back; the exit code. copyTo: as a start would have it. What it is stands in a line of its own at the end. */
+export function checkPlace(place: PostgresPlace, password: string | null, log: Log, copyTo: PostgresMigrateOptions['copyTo']): number {
+    const server = new Postgres(place, password);
+    try {
+        const code = migratePostgres(server, { mode: 'check', log, copyTo });
+        if (code === EXIT.refused) return code;
+        const db = server.open();
+        try {
+            // The name of the order is in another column since version 17
+            const row = db.own(`SELECT current_setting('server_version') AS "version", current_user::text AS "user", coalesce(d->>'datlocale', d->>'daticulocale', d->>'datcollate') AS "order"
+                FROM (SELECT to_jsonb(p) AS d FROM pg_database AS p WHERE datname = current_database()) AS q`).get()!;
+            log('info', 'database-ready', { db: placeText(place), version: String(row['version']), user: String(row['user']), order: String(row['order']), tables: hasTable(db, 'SchemaMigrations') ? 'those of the app' : 'none yet' });
+        } finally {
+            db.close();
+        }
+        return EXIT.ready;
+    } catch (error) {
+        sayRefused(log, place, error);
+        return EXIT.refused;
     } finally {
         server.close();
     }

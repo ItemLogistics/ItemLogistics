@@ -2,6 +2,7 @@
 //   ITEMLOGISTICS_DATABASE           postgres://itemlogistics@db.example:5432/itemlogistics?tls=verify
 //                                    postgres:///itemlogistics?host=/run/postgresql          the socket of this computer, for the account of the service
 //   ITEMLOGISTICS_DATABASE_PASSWORD  the password, never in the address: that stands in log lines
+//   ITEMLOGISTICS_DATABASE_COPY      off: migrate makes no copy of PostgreSQL before it changes tables (postgres/copy.ts); on, as without it: it does
 // Behind the ? are only: tls (off, require: encrypted, whoever answers; verify: with a certificate for this name), and for a socket, whose
 // address has no place for them, host (its folder), port and user. Without tls it is off on this computer, else verify.
 import { existsSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { dirname } from 'node:path';
 
 export const DATABASE = 'ITEMLOGISTICS_DATABASE';
 export const PASSWORD = 'ITEMLOGISTICS_DATABASE_PASSWORD';
+export const COPY = 'ITEMLOGISTICS_DATABASE_COPY';
 
 const TLS = ['off', 'require', 'verify'] as const;
 export interface PostgresPlace {
@@ -80,6 +82,17 @@ export function takePassword(env: Record<string, string | undefined>): string | 
 
 /** The computer and its port as an address names them. */
 export const hostText = ({ host, port }: PostgresPlace): string => `${isIP(host) === 6 ? `[${host}]` : host}:${port}`;
+
+/**
+ * The data folder, whose backups/ gets the copy of PostgreSQL before a change of its tables; null: it is switched off; undefined: nothing names
+ * the folder.
+ */
+export function copyFolder(env: Readonly<Record<string, string | undefined>>): string | null | undefined {
+    const asked = env[COPY]?.trim() ?? '';
+    if (asked === 'off') return null;
+    if (asked !== '' && asked !== 'on') throw new PlaceError(`${COPY} must be on or off`);
+    return env['ITEMLOGISTICS_DATA']?.trim() || undefined;
+}
 
 /** The place as a person reads it, for the log and the pages. There is no password in a Place. */
 export const placeText = (place: Place): string =>

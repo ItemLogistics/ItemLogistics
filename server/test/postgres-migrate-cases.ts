@@ -30,10 +30,11 @@ export function frozenPostgres(t: TestContext, change = ''): string {
     return address;
 }
 
-export function migrateTo(address: string, migrations: readonly Migration[] | undefined, mode: PostgresMigrateOptions['mode'] = 'start', timeoutMs?: number): Done {
+/** Without a copy, but for those tests that say where it goes. */
+export function migrateTo(address: string, migrations: readonly Migration[] | undefined, mode: PostgresMigrateOptions['mode'] = 'start', timeoutMs?: number, more: Partial<PostgresMigrateOptions> = {}): Done {
     const server = new Postgres(placeOf(address), null), lines: [string, Fields][] = [];
     try {
-        const code = migratePostgres(server, { mode, log: (_level, event, fields = {}) => void lines.push([event, fields]), ...(migrations && { migrations }), ...(timeoutMs !== undefined && { timeoutMs }) });
+        const code = migratePostgres(server, { copyTo: null, ...more, mode, log: (_level, event, fields = {}) => void lines.push([event, fields]), ...(migrations && { migrations }), ...(timeoutMs !== undefined && { timeoutMs }) });
         const said = (event: string): Fields | undefined => lines.find(([name]) => name === event)?.[1];
         return { code, events: lines.map(([event]) => event), reason: String(said('refused')?.['reason']), said };
     } finally {

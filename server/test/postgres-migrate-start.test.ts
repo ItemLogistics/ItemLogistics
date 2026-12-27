@@ -33,7 +33,7 @@ const slowly = (address: string, slow: string, thrownAway = false) => inProcess(
     const { V2, companies } = await import(${JSON.stringify(new URL('./db-next-cases.ts', import.meta.url).href)});
     const server = new Postgres(placeOf(args[0]), null), events = [];
     const slow = "DO $x$ BEGIN IF current_schema() ${thrownAway ? '' : 'NOT '}LIKE 'il\\\\_shape\\\\_%' THEN PERFORM " + args[1] + "; END IF; END $x$";
-    const code = migratePostgres(server, { mode: 'start', migrations: [V2[0], { ...companies, postgres: [...companies.postgres, slow] }], log: (level, event, fields) => events.push([event, fields]) });
+    const code = migratePostgres(server, { mode: 'start', copyTo: null, migrations: [V2[0], { ...companies, postgres: [...companies.postgres, slow] }], log: (level, event, fields) => events.push([event, fields]) });
     server.close();
     return { code, events };`, [address, slow]);
 /** Waits until it sleeps there. The same text is sent for the schema that is thrown away too, where it may not sleep: so its text alone says nothing. */
