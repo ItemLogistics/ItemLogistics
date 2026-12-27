@@ -4,7 +4,7 @@
   "Cost & Valuation": "Kosten & Bewertung",
   "Could not load valuation.": "Die Bewertung konnte nicht geladen werden.",
   "Currency symbol": "Währungssymbol",
-  "Enter a valid unit cost.": "Einen gültigen Stückpreis eingeben.",
+  "Enter the unit cost as a number without thousands separators, such as {0}.": "Den Stückpreis als Zahl ohne Tausendertrennzeichen eingeben, etwa {0}.",
   "Items costed": "Artikel mit Preis",
   "No item costs recorded yet. Add a unit cost on an item's edit panel.": "Noch keine Preise erfasst. Der Stückpreis wird beim Bearbeiten eines Artikels eingetragen.",
   "Record a unit cost per item and see total inventory value and depreciation.": "Stückpreise erfassen und Gesamtwert und Abschreibung des Inventars sehen.",

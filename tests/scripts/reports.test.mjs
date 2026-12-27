@@ -289,15 +289,22 @@ test('the count: while one is on its way no other is sent', async () => {
 
 // ── Valuation and forecast ───────────────────────────────────────────────────
 
-const money = (script, name, more = '') => { const w = open([script], `<div id="${name}-error" class="d-none"></div><div id="${name}-empty" class="d-none"></div>${more}<table><tbody id="${name}-tbody"></tbody></table>`);
+const money = (scripts, name, more = '', lang = 'en') => { const w = open(scripts, `<div id="${name}-error" class="d-none"></div><div id="${name}-empty" class="d-none"></div>${more}<table><tbody id="${name}-tbody"></tbody></table>`, { prepare: page => Object.assign(page, { itemParts: [], APP_LOCALE: lang }) });
     return Object.assign(w, { cells: () => w.byId(`${name}-tbody`).children.map(row => row.children.map(cell => cell.said)), state: () => [w.isHidden(`${name}-error`), w.isHidden(`${name}-empty`), w.byId(`${name}-tbody`).children.length] }); };
-const valuation = () => money('reports-valuation.js', 'val', '<div id="val-summary"></div>'), forecast = () => money('reports-forecast.js', 'fc');
+const valuation = (lang = 'en') => money(['item-cost.js', 'reports-valuation.js'], 'val', '<div id="val-summary"></div>', lang), forecast = () => money(['reports-forecast.js'], 'fc');
 
 test('valuation: the sums above, a line for each item, amounts with the currency and two decimals', async () => {
     const w = valuation(), item = { name: 'Saw <b>', category: 'Tools <i>& more', quantity: 1200, unitCost: 1234.5, lineValue: 1481400, bookValue: 0 };
     assert.deepEqual(await w.answer(200, { currency: '€', totalValue: 1481400.126, totalBookValue: 0, itemsCosted: 1, byCategory: [], items: [item] }), ['GET', '/api/cost/valuation', undefined]);
     assert.equal(w.said('val-summary'), 'Total value €1,481,400.13 Book value €0.00 Items costed 1');
     assert.deepEqual(w.cells(), [['Saw <b>', 'Tools <i>& more', '1200', '€1,234.50', '€1,481,400.00', '€0.00']]); assert.deepEqual(w.state(), [true, true, 1]);
+});
+
+test('valuation: on a German page the sign stands behind the amount', async () => {
+    const w = valuation('de'), item = { name: 'Säge', category: null, quantity: 2, unitCost: 1234.5, lineValue: 2469, bookValue: 0 };
+    await w.answer(200, { currency: '<€>', totalValue: 2469, totalBookValue: 0, itemsCosted: 1, byCategory: [], items: [item] });
+    assert.equal(w.said('val-summary').replaceAll('\u00a0', ' '), 'Total value 2.469,00 <€> Book value 0,00 <€> Items costed 1');
+    assert.deepEqual(w.cells()[0].slice(3).map(text => text.replaceAll('\u00a0', ' ')), ['1.234,50 <€>', '2.469,00 <€>', '0,00 <€>']);
 });
 
 test('valuation: no costs yet, no currency, a currency with signs of HTML, and no answer', async () => {

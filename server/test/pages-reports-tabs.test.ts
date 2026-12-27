@@ -119,6 +119,15 @@ test('Expiry: what expires today says so, and a single day is one day', () => {
     assert.deepEqual([says('en'), says('de')], [['today', '1 day', '2 days'], ['heute', '1 Tag', '2 Tage']]);
 });
 
+test('Activity: the entries in the language of the page, and the search box finds them by its words; markup is text, an unknown line is as stored', () => {
+    const line = "'Max' checked out 2x '<i>Saw</i> \"5'", rows = [line, "Something '<i>' else", null].map((details, i) => ({ id: i, username: 'alex', action: 'CheckOut', details, timestamp: TIME }));
+    const said = (lang: string): string => text(activityTab(context({ user: {}, lang }), { from: null, to: null } as never, rows as never));
+    const [de, en] = [said('de'), said('en')];
+    assert.equal(de.split('„Max“ hat 2x „&lt;i&gt;Saw&lt;/i&gt; &quot;5“ ausgeliehen').length, 3, 'shown, and for the search box');
+    assert.equal(en.split('checked out 2x').length, 3);
+    for (const page of [de, en]) assert.ok(!page.includes('<i>') && page.includes('&lt;i&gt;&#39; else'), page);
+});
+
 test('the serial number of a piece is below the name of its item, in the jobs below who had it; without one the row is as ever (#10)', () => {
     const ctx = context({ user: {}, lang: 'de' }), line = ' <div class="text-muted small fw-normal text-break">S/N F&amp;1</div>';
     const checkout = (serial: string | null): JobCheckout => ({ who: 'Sam', inMachine: false, quantity: 1, checkedOutAt: TIME, endedAt: TIME, duration: 1n, standing: 'Returned', expectedBack: false, client: 'Acme', serial });

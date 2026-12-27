@@ -23,6 +23,7 @@ const OWN: Readonly<Record<string, Shown>> = {
     'https.mode': 'value',
     'https.port': 'value',
     'labels.sizes': 'value',
+    'ntfy.language': 'value',
     'ntfy.server': 'address',
     'privacy.maps': 'value',
     'public.view.enabled': 'value',

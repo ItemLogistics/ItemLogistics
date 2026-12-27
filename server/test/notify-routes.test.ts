@@ -64,6 +64,17 @@ test('ntfy test: no topic, an answer, no answer; the shape .NET recorded; a succ
     assert.deepEqual(lines.filter((l) => l.level !== 'debug').map((l) => [l.level, l.msg, l['result']]), [['warn', 'ntfy test failed', 'refused']]);
 });
 
+test('ntfy test: in the language the settings were saved in, whatever that of the page', async (t) => {
+    const file = notifyDb(t), r = await receiver(t), { call } = app(t, file);
+    setting(file, 'ntfy.server', r.base);
+    setting(file, 'ntfy.topic', 'push-me');
+    for (const [language, culture] of [['de', 'en'], ['en', 'de'], ['xx', 'de']] as const) {
+        setting(file, 'ntfy.language', language);
+        await call('/api/ntfy/test', { culture });
+    }
+    assert.deepEqual(r.got.map((g) => g.body), ['Das ist eine Testnachricht von ItemLogistics.', 'This is a test notification from ItemLogistics.', 'This is a test notification from ItemLogistics.']);
+});
+
 test('webhook test: module off 404 without a body; unknown id in the visitor\'s language; the event "test"; LastStatus', async (t) => {
     const file = notifyDb(t);
     const r = await receiver(t, [{ status: 200 }, { status: 503 }]);

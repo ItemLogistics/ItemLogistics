@@ -97,7 +97,7 @@ clients = [add("Clients", FirstName=f, LastName=l, Email=e, Notes=n, CreatedAt=t
 vendors = [add("Vendors", Name=n, Email=e, Notes=x, CreatedAt=ts(ago(200)), UpdatedAt=ts(ago(200))) for n, e, x in [
     ("Measuring Service Nord", "service@nord.example", "Calibration of fiber tools"), ("Device Repair Center", "repair@center.example", "Laptops and monitors")]]
 
-suffix = lambda job: f" (Job {job})" if job else ""
+suffix = lambda job: f" (job {job})" if job else ""
 def checkout(sku, who, n, out_days, back_days=None, client=None, job=None, lost=False, notes=None, kit=None, quiet=False):
     it = item[sku]
     start = ago(out_days)

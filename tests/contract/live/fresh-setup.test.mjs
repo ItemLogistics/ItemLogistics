@@ -34,7 +34,7 @@ test('the setup page offers the app\'s zones, and the zone it stores counts at o
     const page = await send(base, { path: '/Auth/Setup', jar });
     assert.equal(page.status, 200);
     assert.equal(appTz(page.text), '', 'no zone before the setup');
-    const zones = JSON.parse(readFileSync(ZONES, 'utf8'));
+    const zones = JSON.parse(readFileSync(ZONES, 'utf8')).map(({ id, display }) => ({ id, display })); // de: the names of a German page
     assert.ok(zones.length > 100, `${zones.length} zones in zones.json`);
     const options = [...page.text.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map(([, id, display]) => ({ id: decode(id), display: decode(display) }));
     assert.deepEqual(options[0], { id: '', display: "Use each viewer's device time zone" });

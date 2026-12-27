@@ -326,10 +326,25 @@ test('costs: in the edit window, saved with a price only', async () => {
     await w.answer(200, { unitCost: 12.5, purchaseDate: '2026-02-03', usefulLifeMonths: 24 }); assert.deepEqual(fields(), ['12.5', '2026-02-03', '24']);
     w.edit(); await w.answer(200, { unitCost: 0, purchaseDate: null, usefulLifeMonths: null }); assert.deepEqual(fields(), ['0', '', '']); w.edit(); await w.answer(200, null); assert.deepEqual(fields(), ['', '', '']);
     const says = () => [w.byId('edit-cost-status').firstChild.className, w.said('edit-cost-status')];
-    for (const wrong of ['', '-1', 'x']) { w.byId('edit-cost-status').innerHTML = ''; set(wrong, '', ''); w.page.saveCost(); w.none(); assert.deepEqual(says(), ['text-danger', 'Enter a valid unit cost.']); }
+    for (const wrong of ['', '-1', 'x', '1,234', '1,234.50', '1e3']) { w.byId('edit-cost-status').innerHTML = ''; set(wrong, '', ''); w.page.saveCost(); w.none(); assert.deepEqual(says(), ['text-danger', 'Enter the unit cost as a number without thousands separators, such as 1234.50.']); }
     const save = async (...answer) => { w.page.saveCost(); assert.ok(w.byId('edit-cost-save-btn').disabled && w.said('edit-cost-status') === ''); const sent = await w.answer(...answer); assert.ok(!w.byId('edit-cost-save-btn').disabled); return [sent, ...says()]; };
     set('3.75', '2026-05-06', '12'); assert.deepEqual(await save(200, {}), [['POST', '/api/cost/item/5', { unitCost: 3.75, purchaseDate: '2026-05-06', usefulLifeMonths: 12 }], 'text-success', 'Saved.']);
     set('0', '', ''); assert.deepEqual(await save(500), [['POST', '/api/cost/item/5', { unitCost: 0, purchaseDate: null, usefulLifeMonths: null }], 'text-danger', 'Save failed.']); assert.deepEqual((await save(lost)).slice(1), ['text-danger', 'Network error.']);
+});
+
+test('costs: an amount as the language writes it, and what is typed is never taken for another number', async () => {
+    const said = {}, NEVER = NaN;
+    for (const [lang, amount, francs, numbers] of [['en', '€1,234.50', 'CHF1,234.50', { '1,234': NEVER, '1.234': 1.234 }], ['de', '1.234,50\u00a0€', '1.234,50\u00a0CHF', { '1.234': NEVER, '1,234': 1.234 }]]) {
+        const w = open('cost'); w.page.APP_LOCALE = lang; w.page.costCurrency = '€';
+        const read = text => w.the(`typedCost(${JSON.stringify(text)})`);
+        assert.deepEqual([w.the('costText(1234.5)'), w.the("costText(1234.5, 'CHF')"), w.the("costText(0, '')")], [amount, francs, lang === 'de' ? '0,00\u00a0$' : '$0.00']);
+        for (const [text, number] of Object.entries({ ...numbers, '12,50': 12.5, '12.50': 12.5, ' 12,5 ': 12.5, '0': 0, '12,': 12, ',5': 0.5, '1.2345': 1.2345, '1,2345': 1.2345, '': NEVER, abc: NEVER, ',': NEVER, '-1': NEVER, '1.234,50': NEVER, '1,234.50': NEVER, '1 234': NEVER, '1e3': NEVER, '12,50 €': NEVER }))
+            assert.deepEqual(read(text), number, `${lang} "${text}"`);
+        // What the field was filled with is read as the same number
+        for (const cost of [1234567.891, 0.001, 12.5, 7]) { w.edit(); await w.answer(200, { unitCost: cost }); said[lang] = w.byId('edit-cost-unit').value; assert.equal(read(said[lang]), cost); }
+        w.byId('edit-cost-unit').value = '12,50'; w.page.saveCost(); assert.equal((await w.answer(200, {}))[2].unitCost, 12.5);
+        w.byId('edit-cost-unit').value = 'x'; w.page.saveCost(); assert.match(w.said('edit-cost-status'), lang === 'de' ? /1234,50\.$/ : /1234\.50\.$/);
+    }
 });
 
 // ── Jobs ─────────────────────────────────────────────────────────────────────

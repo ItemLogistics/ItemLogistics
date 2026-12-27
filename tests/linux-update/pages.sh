@@ -49,11 +49,11 @@ for f in sys.argv[1:]:
 sys.exit(1 if found else 0)
 EOF
   # zones.py <page> <zones.json>: the setup page's time zone options are the device time zone (value '', its English
-  # label), then zones.json in order
+  # label), then zones.json in order, with its English names (a zone also has a German one, de)
   cat >/root/py/zones.py <<'EOF'
 import html, json, re, sys
 page = open(sys.argv[1], encoding='utf-8').read()
-zones = json.load(open(sys.argv[2], encoding='utf-8'))
+zones = [{'id': z['id'], 'display': z['display']} for z in json.load(open(sys.argv[2], encoding='utf-8'))]
 select = re.search(r'<select[^>]*id="setup-timezone"[^>]*>(.*?)</select>', page, re.S)
 options = [{'id': html.unescape(i), 'display': html.unescape(d)}
            for i, d in re.findall(r'<option value="([^"]*)"[^>]*>([^<]*)</option>', select.group(1) if select else '')]

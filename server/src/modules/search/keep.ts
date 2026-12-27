@@ -21,8 +21,9 @@ import { isOn } from '../registry.ts';
 import { PARTS, type Part, type PartName } from './documents.ts';
 import { search } from './module.ts';
 
-/** The version of what the index holds: of fold.ts and documents.ts. A database with another one gets a new index. */
-export const VERSION = 1;
+/** The version of what the index holds: of fold.ts, documents.ts and the translated sentences of the log, which test/activity-text.test.ts
+    knows for each VERSION. A database with another one gets a new index. */
+export const VERSION = 2;
 /** The most rows a write makes besides its own work, and those of a write in the background. */
 export const AT_ONCE = 200, IN_BACKGROUND = 250;
 const PAUSE_MS = 15;

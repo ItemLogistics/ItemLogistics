@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { SERVER } from '../src/audit/who.ts';
+import { timeZones } from '../src/lib/time-zones.ts';
 import { get, type Db } from '../src/db/db.ts';
 import { setValue, setting as stored } from '../src/lib/settings.ts';
 import { done, failed, flag, jsonAnswer, number, SETTINGS_PATH, signInAgain, textOrNull } from '../src/modules/settings/answer.ts';
@@ -209,6 +210,24 @@ test('the time of a write is what the request has left when the write begins, no
     assert.equal((await ask('?handler=Try', { form: {}, headers: sentAgo(11_900) })).status, 503);
     assert.deepEqual(rows(file, "SELECT * FROM AppSettings WHERE Key = 'k'"), []);
     assert.equal((await ask('?handler=Try', { form: {} })).status, 302, 'enough left');
+});
+
+test('the pushes speak the language the page had when the notifications were saved', async (t) => {
+    const { ask, file } = settingsApp(t), language = (): unknown[] => rows(file, "SELECT Value FROM AppSettings WHERE Key = 'ntfy.language'").map((r) => r['Value']);
+    assert.deepEqual(language(), []);
+    for (const lang of ['de', 'en', 'de']) {
+        assert.equal((await ask('?handler=SaveNotifications', { form: { ntfyTopic: 'a' }, lang })).status, 302);
+        assert.deepEqual(language(), [lang]);
+    }
+    await ask('?handler=ClearNtfyToken', { form: {}, lang: 'en' });
+    assert.deepEqual(language(), ['de'], 'only the save of the card');
+});
+
+test('the time zones have their German names on the German page, with the same ids', async (t) => {
+    const { ask } = settingsApp(t, { zones: timeZones(null, [{ id: 'Europe/Vienna', display: '(UTC+01:00) Central European Time (Vienna)', de: 'Mitteleuropäische Zeit (Wien)' }]) });
+    const zones = async (lang: string): Promise<unknown> => [...(await (await ask('?tab=general', { lang })).text()).matchAll(/<option value="(Europe\/[^"]+)">([^<]+)</g)].map(([, id, name]) => [id, name]);
+    assert.deepEqual(await zones('de'), [['Europe/Vienna', '(UTC+01:00) Mitteleuropäische Zeit (Wien)']]);
+    assert.deepEqual(await zones('en'), [['Europe/Vienna', '(UTC+01:00) Central European Time (Vienna)']]);
 });
 
 test('a database another program holds: 503 in time, nothing written; a request without the app\'s time writes nothing', async (t) => {

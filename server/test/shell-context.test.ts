@@ -98,7 +98,7 @@ test('POST /Auth/Setup without a readable shell context: 500 and one error line,
     const lines: string[] = [];
     const hashes: string[] = [];
     const app = createApp('shell-test-'.padEnd(43, 'k'), texts, (level, msg) => lines.push(`${level} ${msg}`),
-        { assets, db: accessTo(file), sessions: createSessionStore(file), zones: { file: null, options: [], has: () => true },
+        { assets, db: accessTo(file), sessions: createSessionStore(file), zones: { file: null, options: [], in: () => [], has: () => true },
             signin: { brakes: new Brakes(() => {}, { sweepEvery: false }), hash: async (pw) => (hashes.push(pw), 'hash') } });
     const body = new URLSearchParams({ 'Input.Username': 'admin', 'Input.Password': '12345678', 'Input.ConfirmPassword': '12345678',
         'Input.TimeZoneId': 'Europe/Berlin' }).toString();

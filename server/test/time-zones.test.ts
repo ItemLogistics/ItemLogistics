@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { loadTimeZones, NO_ZONES, ownTimeZones, zonesFile } from '../src/lib/time-zones.ts';
+import { loadTimeZones, NO_ZONES, ownTimeZones, timeZones, zonesFile } from '../src/lib/time-zones.ts';
 import { tempFolder } from './db-helpers.ts';
 
 const collect = () => {
@@ -54,6 +54,16 @@ test('without the file or with one of another shape: no zones and one warning', 
     }
 });
 
+test('on a German page: the German names, those of the same offset in their alphabetical order; without one the English name', () => {
+    const zones = timeZones(null, [{ id: 'America/New_York', display: '(UTC-05:00) Eastern Time (New York)', de: 'Ostküste (New York)' },
+        { id: 'UTC', display: '(UTC) Coordinated Universal Time', de: 'Koordinierte Weltzeit' }, { id: 'Europe/Zurich', display: '(UTC+01:00) A (Zurich)', de: 'Z (Zürich)' },
+        { id: 'Europe/Vienna', display: '(UTC+01:00) C (Vienna)', de: 'Österreich (Wien)' }, { id: 'Europe/Oslo', display: '(UTC+01:00) P (Oslo)' }]);
+    assert.deepEqual(zones.in('de').map((z) => [z.id, z.display]), [['America/New_York', '(UTC-05:00) Ostküste (New York)'], ['UTC', '(UTC) Koordinierte Weltzeit'],
+        ['Europe/Vienna', '(UTC+01:00) Österreich (Wien)'], ['Europe/Oslo', '(UTC+01:00) P (Oslo)'], ['Europe/Zurich', '(UTC+01:00) Z (Zürich)']]);
+    assert.equal(zones.in('de'), zones.in('de'), 'made once');
+    assert.equal(zones.in('en'), zones.options);
+});
+
 const REPOSITORY = fileURLToPath(new URL('../data/zones.json', import.meta.url));
 
 test("the list of start is the one of the repository, west to east, and Node knows every zone in it", () => {
@@ -71,6 +81,13 @@ test("the list of start is the one of the repository, west to east, and Node kno
         return (m[1] === '-' ? -1 : 1) * (Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0));
     });
     assert.deepEqual(minutes, minutes.toSorted((a, b) => a - b));
+    // The German list: the same zones with the same offsets, each with a name of its own that has no offset in it
+    const german = new Map(zones.in('de').map((z) => [z.id, z.display]));
+    assert.deepEqual([...german.keys()].sort(), zones.options.map((z) => z.id).sort());
+    const offset = (display: string): string => /^\(UTC[^)]*\)/.exec(display)![0];
+    assert.deepEqual(zones.options.filter((z) => offset(german.get(z.id)!) !== offset(z.display) || z.de === undefined || z.de.includes('UTC') || z.de.trim() !== z.de || z.de === ''), []);
+    assert.deepEqual([...german.values()].map(offset), zones.options.map((z) => offset(z.display)), 'west to east');
+    assert.deepEqual(['Europe/Berlin', 'America/New_York', 'Asia/Tokyo'].map((id) => german.get(id)), ['(UTC+01:00) Mitteleuropäische Zeit (Berlin)', '(UTC-05:00) Nordamerikanische Ostküstenzeit (New York)', '(UTC+09:00) Japanische Normalzeit (Tokio)']);
 });
 
 test('in the package the list stands beside the server file; a zone Node does not know is left out', (t) => {

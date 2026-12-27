@@ -23,7 +23,7 @@ import { repositoryTexts } from './texts-helpers.ts';
 
 const NOTIFY = 'ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS', LOOKUP = 'ITEMLOGISTICS_NODE_LOOKUP_MS';
 const CHANNELS: readonly Channel[] = ['ntfy', 'webhook', 'mail'];
-const ntfyTo = (server: string) => ({ server, topic: 'alerts', token: null, on: {} as never });
+const ntfyTo = (server: string) => ({ server, topic: 'alerts', token: null, on: {} as never, language: 'en' });
 const hookTo = (url: string) => ({ id: 1, url, events: 'all', secret: null, enabled: true });
 
 test('unset or empty: no value; whole milliseconds up to the limit; anything else is a wrong setting', () => {

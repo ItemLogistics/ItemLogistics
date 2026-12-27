@@ -4,7 +4,7 @@
 const valuationPart = (name: 'summary' | 'tbody' | 'error' | 'empty') => document.getElementById(`val-${name}`)!;
 
 function drawValuation({ currency, totalValue, totalBookValue, itemsCosted, items }: Valuation): void {
-    const money = (amount: number) => escHtml(currency || '$') + amount.toLocaleString(APP_LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const money = (amount: number) => escHtml(costText(amount, currency));    // item-cost.ts, which the frame of the page loads
     const sums = [[t('Total value'), money(totalValue)], [t('Book value (after depreciation)'), money(totalBookValue)], [t('Items costed'), itemsCosted]];
     valuationPart('summary').innerHTML = sums.map(([name, sum]) => `<div class="col-auto"><div class="text-muted small">${name}</div><div class="fs-5 fw-semibold">${sum}</div></div>`).join('');
     // On a small screen the columns that have no room stand below the name

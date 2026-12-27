@@ -679,19 +679,26 @@ writes blue', '', '', '', '', '');
 
 INSERT INTO "SearchLog" (rowid, "Entry") VALUES
 (1, 'alex
-consumed 12x ''schrauben 4 × 40'' (job job-7)'),
+consumed 12x ''schrauben 4 × 40'' (job job-7)
+12x „schrauben 4 × 40“ verbraucht (auftrag job-7)'),
 (2, 'alex
-restocked 5x ''schrauben 4 × 40'': new box'),
+restocked 5x ''schrauben 4 × 40'': new box
+5x „schrauben 4 × 40“ aufgefullt: new box'),
 (3, 'alex
-''sam'' checked out 1x ''drill'''),
+''sam'' checked out 1x ''drill''
+„sam“ hat 1x „drill“ ausgeliehen'),
 (4, 'alex
-''sam'' checked in 1x ''drill'''),
+''sam'' checked in 1x ''drill''
+„sam“ hat 1x „drill“ zuruckgegeben'),
 (5, 'alex
-''kai example'' checked out 1x ''pump (s/n pmp-a1)'' (job job-8)'),
+''kai example'' checked out 1x ''pump (s/n pmp-a1)'' (job job-8)
+„kai example“ hat 1x „pump (s/n pmp-a1)“ ausgeliehen (auftrag job-8)'),
 (6, 'alex
-''kim'' checked out 1x ''pump (s/n pmp-b2)'''),
+''kim'' checked out 1x ''pump (s/n pmp-b2)''
+„kim“ hat 1x „pump (s/n pmp-b2)“ ausgeliehen'),
 (7, 'alex
-1x ''pump (s/n pmp-b2)'' marked as lost (checked out by ''kim'')'),
+1x ''pump (s/n pmp-b2)'' marked as lost (checked out by ''kim'')
+1x „pump (s/n pmp-b2)“ als verloren gemeldet (zuletzt bei „kim“)'),
 (8, 'left
 deleted later');
 
@@ -699,9 +706,9 @@ INSERT INTO "SearchQueue" ("Id", "Part", "Kind", "Of") VALUES
 (1, 'log', 'log', 8);
 
 INSERT INTO "SearchState" ("Part", "Version") VALUES
-('items', 1),
-('checkouts', 1),
-('log', 1);
+('items', 2),
+('checkouts', 2),
+('log', 2);
 
 INSERT INTO "Sessions" ("Id", "UserId", "UserCreatedAt", "Stamp", "Persistent", "CreatedAt", "ExpiresAt", "RenewedAt", "EndedAt") VALUES
 ('0b8fad7401ef4cd02ec07cde88273188d27e1930a7c046ad703c388699536e6b', 1, '2025-03-03 09:00:00', 'FROZEN-STAMP-1', 1, 1797411600000, 4102358400000, 1797411600000, NULL),

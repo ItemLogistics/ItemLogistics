@@ -1,6 +1,7 @@
 // Reports > Activity Log (#65 step 9): a form for the period, the filters
 // reports.js applies, and a row for each entry.
 import type { LogEntry } from '../../../activity/log.ts';
+import { shownDetails } from '../../../activity/text.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { shortDate } from '../../../pages/dates.ts';
 import { html, join, type Html } from '../../../pages/html.ts';
@@ -53,13 +54,16 @@ export function* activityTab(ctx: PageContext, days: Days, entries: readonly Log
             </select>`}
             <span id="f-act-count"></span>
         </div>`;
-    const rows = entries.values().map((e) => html`
+    const rows = entries.values().map((e) => {
+        const details = shownDetails(t, e.action, e.details) ?? '';
+        return html`
                     <tr data-action="${e.action}"
-                        data-search="${e.username} ${e.details ?? ''}">
+                        data-search="${e.username} ${details}">
                         <td class="text-muted small text-nowrap">${utcTime(e.timestamp, 'date')}</td>
                         <td class="fw-semibold small">${e.username}</td>
                         <td><span class="il-boxed">${actionText.get(e.action)!}</span></td>
-                        <td class="small">${e.details ?? ''}</td>
-                    </tr>`);
+                        <td class="small">${details}</td>
+                    </tr>`;
+    });
     yield* tableSheet([[t('Time')], [t('User')], [t('Action')], [t('Details')]], rows, { id: 'activity-table', rows: 'ract-tbody', bar, foot: pager(ctx, PAGERS.activity) });
 }

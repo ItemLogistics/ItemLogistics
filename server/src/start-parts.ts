@@ -2,6 +2,7 @@
 // sign-ins, the database access, the online lookups, the notification sender and the plan of the mails. openParts opens
 // them and starts the clean-ups, first of all that of a restore that was stopped (restore/settle.ts); begin starts what
 // sends by itself, and stop ends that first when the server stops.
+import { searchLogIn } from './activity/text.ts';
 import { scheduleCut } from './audit/cut.ts';
 import { HeadKeeper } from './audit/head-note.ts';
 import { lookForUpdate } from './audit/updated.ts';
@@ -56,6 +57,7 @@ export interface Parts {
 
 export function openParts({ db: at, dataDir, version, env, texts, log, cleanUp, notify: times, lookups }: PartsOptions): Parts {
     const place = at === undefined ? undefined : placeAt(at);
+    searchLogIn(texts);
     // What a restore in the app left behind: there is none with PostgreSQL
     if (place?.kind === 'sqlite' && isThere(place)) {
         settleSafetyCopy(place.file, log);
@@ -99,7 +101,7 @@ export function openParts({ db: at, dataDir, version, env, texts, log, cleanUp, 
                 endKeeper = keeper!.schedule();
             }
             if (stopped || notify === null || sender !== null) return;
-            sender = startSender(notify, cleanUp ?? CLEANUP_TIMES);
+            sender = startSender(notify, cleanUp ?? CLEANUP_TIMES, texts);
             mailPlan = startMailPlan(notify, texts);
         },
         stop() {

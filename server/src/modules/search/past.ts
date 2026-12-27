@@ -5,6 +5,7 @@
 // client lists the checkouts of that client for everybody who is signed in. So those who may not open the reports, or everybody
 // while that module is off, get only the checkouts of a client and no entry of the log.
 import { firstAdmin, isHosted } from '../../activity/recent.ts';
+import { shownDetails } from '../../activity/text.ts';
 import { all, int, type Db } from '../../db/db.ts';
 import { rowIdOf } from '../../db/search-names.ts';
 import { apiDate } from '../../lib/answers.ts';
@@ -55,8 +56,8 @@ function entries(db: Db, words: readonly string[], t: Translate): Json {
         return all(db, `SELECT "a"."Id", "a"."Username", "a"."Action", "a"."Details", "a"."Timestamp" FROM "${index}" AS "s" INNER JOIN "ActivityLogs" AS "a" ON "a"."Id" = "s".${id}
             WHERE ${where}${hidden === null ? '' : ' AND ("a"."UserId" IS NULL OR "a"."UserId" <> ?)'} ORDER BY "s".${id} DESC LIMIT ?`,
         ...params, ...(hidden === null ? [] : [int(hidden)]), int(MOST)).map((r) => {
-            const at = apiDate(r['Timestamp'])!;
-            return { id: Number(r['Id']), username: String(r['Username']), action: t(String(r['Action'])), details: textOrNull(r['Details']), timestamp: at, day: today(zone, Date.parse(at)) };
+            const at = apiDate(r['Timestamp'])!, action = String(r['Action']);
+            return { id: Number(r['Id']), username: String(r['Username']), action: t(action), details: shownDetails(t, action, textOrNull(r['Details'])), timestamp: at, day: today(zone, Date.parse(at)) };
         });
     });
 }

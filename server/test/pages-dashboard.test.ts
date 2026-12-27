@@ -45,7 +45,7 @@ const FULL: DashboardSummary = { ...EMPTY, totalItems: 3, totalQuantity: -2, che
     expiring: list({ ...DUE, date: '2025-12-20', isPast: true }, DUE), maintenance: list({ ...DUE, itemId: 6, itemName: 'Lift' }),
     lowStock: list(LOW, { ...LOW, itemId: 17, itemName: 'Lamp', isConsumable: false }),
     otherOut: list({ ...OUT, recordId: 33, daysOut: 7, clientName: 'Ada', quantity: 2 }, { ...OUT, recordId: 34, daysOut: 0, itemId: null, itemName: 'Unknown' }),
-    lost: list(LOST), activity: [{ id: 1, username: 'alex', details: null, timestamp: '2025-03-01 10:20:30' }] };
+    lost: list(LOST), activity: [{ id: 1, username: 'alex', action: 'Login', details: null, timestamp: '2025-03-01 10:20:30' }] };
 
 const pageOf = (s: DashboardSummary, options: ContextOptions = {}): string => {
     const page = dashboardPage(context({ user: {}, ...options }), s, TODAY).toString();
@@ -67,6 +67,15 @@ test('nothing to do, and no list beside it but what can be checked out; the filt
     }
     assert.match(dashboardPage(context({ user: {} }), EMPTY, TODAY).toString(),
         /<script src="\/js\/dashboard\.js\?v=[\w-]+"><\/script>\s*<script src="\/js\/dashboard-todo\.js\?v=[\w-]+"><\/script>\s*<\/body>/);
+});
+
+test('the activity in the language of the page, names with markup escaped', () => {
+    const activity = [["'Max' checked out 2x '<b>Saw</b>'", 'CheckOut'], ["'Max' did something 2x", 'CheckOut'], [null, 'Login']]
+        .map(([details, action], i) => ({ id: i, username: 'alex', action: action!, details: details!, timestamp: '2025-03-01 10:20:30' }));
+    const said = (lang: string): string => pageOf({ ...EMPTY, activity }, { lang });
+    assert.ok(said('de').includes('„Max“ hat 2x „&lt;b&gt;Saw&lt;/b&gt;“ ausgeliehen'), said('de').split('Max')[1]);
+    assert.ok(said('en').includes('checked out 2x &#39;&lt;b&gt;Saw&lt;/b&gt;&#39;'), said('en').split('Max')[1]);
+    for (const lang of ['en', 'de']) assert.ok(said(lang).includes('did something 2x') && !said(lang).includes('<b>Saw'), lang);
 });
 
 test('an empty database: the cat, and the way to the first item for Admin and Manager', () => {

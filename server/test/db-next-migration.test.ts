@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { checkHistory } from '../src/audit/check.ts';
+import { SERVER } from '../src/audit/who.ts';
 import { postgresOf, runSqlite, type Migration } from '../src/db/migration.ts';
 import { MIGRATIONS } from '../src/db/migrations.ts';
 import { headSchema, migrate, type MigrateOptions } from '../src/db/migrator.ts';
@@ -17,6 +18,7 @@ import { POSTGRES_START } from '../src/db/start/postgres.ts';
 import { SQLITE_START } from '../src/db/start/sqlite.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { findItems } from '../src/modules/search/find.ts';
+import { VERSION } from '../src/modules/search/keep.ts';
 import { verifyPassword } from '../src/signin/password.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { digest, fileHash, indexState, shapeOf, tempFolder, type Digest } from './db-helpers.ts';
@@ -83,8 +85,9 @@ async function sound(file: string, migrations: readonly Migration[]): Promise<vo
         assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     });
 }
-/** The search answers, and its triggers still note a change. */
-function searchWorks(file: string): void {
+/** The search answers, and its triggers still note a change. A release with another VERSION of the index makes it anew with its first write. */
+async function searchWorks(file: string): Promise<void> {
+    if (rowsOf(file, "SELECT Version FROM SearchState WHERE Part = 'items'")[0] !== String(VERSION)) await dbAccess(file).write(SERVER, () => {});
     assert.deepEqual(read(file, (db) => [findItems(db, 'schrauben')?.ids, findItems(db, 'pmp-a1')?.ids, findItems(db, 'tools', 9)?.ids]), [[1], [5], [2, 5]]);
     const before = indexState(file).queue;
     change(file, "UPDATE Clients SET LastName = 'Changed' WHERE Id = 1");
@@ -101,7 +104,7 @@ test('the frozen database has rows in every table, a sound history, a sign-in th
     assert.deepEqual(rowsOf(file, "SELECT count(*) FROM AuditEntries WHERE Action IN ('HistoryShortened', 'ValuesErased')"), ['3']);
     assert.equal(createSessionStore(file).check(ALEX_TOKEN)?.username, 'alex');
     assert.equal(await verifyPassword(rowsOf(file, "SELECT PasswordHash FROM Users WHERE Username = 'alex'")[0]!, 'Frozen-Test-1234'), true);
-    searchWorks(file);
+    await searchWorks(file);
 });
 
 // A database out there has the start schema for good: were a text of it changed, this would not be "nothing to do"
@@ -147,7 +150,7 @@ test('an update by two migrations: one copy as it was before, then every row, nu
     assert.equal(createSessionStore(file).check(ALEX_TOKEN)?.username, 'alex');
     assert.deepEqual(indexState(file), search);
     assert.deepEqual(['SearchItems', 'SearchCheckouts', 'SearchLog'].map((name) => rowsOf(file, `SELECT rowid, * FROM ${name} ORDER BY rowid`)), texts);
-    searchWorks(file);
+    await searchWorks(file);
     // No number is given a second time in the table that was built anew, where the last client was deleted
     change(file, "INSERT INTO Clients (FirstName, CreatedAt, UpdatedAt) VALUES (NULL, 'x', 'x')");
     assert.deepEqual(rowsOf(file, 'SELECT max(Id) FROM Clients'), ['8']);
@@ -222,7 +225,7 @@ test('back in the release before: it finds the database newer, starts, changes n
         assert.match(migrateTo(file, list, 'restore').reason, /^the backup comes from a newer release/);
     }
     assert.equal(createSessionStore(file).check(ALEX_TOKEN)?.username, 'alex');
-    searchWorks(file);
+    await searchWorks(file);
     // Forward again: nothing to do
     assert.deepEqual(migrateTo(file, V3).events, ['migrate-start', 'up-to-date']);
 });

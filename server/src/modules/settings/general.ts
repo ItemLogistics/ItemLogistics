@@ -20,11 +20,11 @@ import { done, failed, flag, forbidden, textOrNull } from './answer.ts';
 import { internetList, MAPS_KEY } from './internet-list.ts';
 import type { Run, TabContent, View } from './types.ts';
 
-function timeZone({ ctx: { texts: { t } }, db, raw, deps }: View): Html {
+function timeZone({ ctx: { lang, texts: { t } }, db, raw, deps }: View): Html {
     const stored = setting(db, ZONE_SETTING) ?? '';
     // A stored id that is not in the list (which is empty when its file could not be read) stays in the choice. Without it the
     // browser would choose the first option, and the next save would clear the zone
-    const { options } = deps.zones;
+    const options = deps.zones.in(lang);
     const zones = stored.trim() === '' || deps.zones.has(stored) ? options : [{ id: stored, display: stored }, ...options];
     return sheet(t('Time Zone'), html`
             <p class="il-set-say">

@@ -3,7 +3,7 @@
 //
 // The handlers, for admins only (handlers.ts). Each saves in one transaction:
 //   SaveNotifications   ntfyServer (empty: https://ntfy.sh), ntfyTopic (empty: no messages), ntfyToken (empty: the stored one
-//                       stays) and the five events, "true" or "false"
+//                       stays) and the five events, "true" or "false"; and ntfy.language, that of the page, for the texts of the pushes
 //   ClearNtfyToken      deletes the token
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { setSwitch, setting, setValue } from '../../lib/settings.ts';
@@ -11,6 +11,7 @@ import { attrs, html, join, localUrl, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import { sheet, state } from '../../pages/sheet.ts';
 import type { PageTexts } from '../../pages/texts.ts';
+import { language } from '../../visitor.ts';
 import { done, flag, textOrNull } from './answer.ts';
 import { NTFY_SERVER } from './internet-list.ts';
 import type { Run, TabContent, View } from './types.ts';
@@ -35,6 +36,7 @@ const pushCard = ({ ctx: { texts: { t, THtml } }, db }: View): Html => sheet(t('
             <p class="il-set-say">
                 ${THtml('Send push notifications via <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy.sh</a> or a self-hosted ntfy server.')}
                 ${t('Leave Topic blank to disable all notifications.')}
+                ${t('Push messages are in the language the app had when this page was last saved.')}
             </p>
             <div class="il-form">
                 <label for="ntfy-server">${t('Server URL')}</label>
@@ -82,7 +84,7 @@ export const notificationsTab: TabContent = {
     },
 };
 
-export const saveNotifications: Run = async ({ form, t, deps, write }) => {
+export const saveNotifications: Run = async ({ c, form, t, deps, write }) => {
     const [server, topic, token] = ['ntfyServer', 'ntfyTopic', 'ntfyToken'].map((name) => {
         const value = textOrNull(form, name);
         return value === null ? null : trimNet(value);
@@ -93,6 +95,7 @@ export const saveNotifications: Run = async ({ form, t, deps, write }) => {
         setValue(d, 'ntfy.server', server ?? NTFY_SERVER, now);
         setValue(d, 'ntfy.topic', topic, now);
         if (token !== null) setValue(d, 'ntfy.token', token, now);
+        setValue(d, 'ntfy.language', language(c), now);
         for (const [key, on] of events) setSwitch(d, key, on, now);
     });
     return done('notifications', t('Notification settings saved.'));

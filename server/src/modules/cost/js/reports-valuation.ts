@@ -6,8 +6,7 @@
     try { costs = await apiGet<Valuation>('/api/cost/valuation'); }
     catch { part('error').textContent = t('Could not load valuation.'); show('error'); return; }
 
-    const sign = escHtml(costs.currency || '$'), decimals = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-    const money = (amount: number) => sign + amount.toLocaleString(APP_LOCALE, decimals);
+    const money = (amount: number) => escHtml(costText(amount, costs.currency));    // item-cost.ts, which the frame of the page loads
     const total = (name: string, value: string | number) => `<div class="col-auto"><div class="text-muted small">${name}</div><div class="fs-5 fw-semibold">${value}</div></div>`;
     part('summary').innerHTML = total(t('Total value'), money(costs.totalValue)) + total(t('Book value'), money(costs.totalBookValue)) + total(t('Items costed'), costs.itemsCosted);
     if (costs.items.length === 0) { show('empty'); return; }

@@ -6,9 +6,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-    batchBody, batchTitle, BadRow, envelope, isBlank, noticePush, stjTimestamp, subscribes, TEST_DATA, TEST_PUSH, trimNet, type ItemPush,
+    batchBody, batchTitle, BadRow, envelope, isBlank, noticePush, stjTimestamp, subscribes, TEST_DATA, TEST_PUSH, testPush, trimNet, type ItemPush,
     type NoticeSwitches,
 } from '../src/notify/render.ts';
+import { ntfyPost } from '../src/notify/adapters/ntfy.ts';
+import { repositoryTexts } from './texts-helpers.ts';
 
 const ALL: NoticeSwitches = { checkout: true, checkin: true, lost: true, lowstock: true, login: true };
 const NONE: NoticeSwitches = { checkout: false, checkin: false, lost: false, lowstock: false, login: false };
@@ -92,6 +94,42 @@ test('parts of machines (#11): installed, taken out, also into check, and lost; 
         assert.equal(noticePush(name, payload, NONE), null, name);
         const wrong = name === 'batch' ? { pushes: [{ ...put, machine: 7 }] } : { ...payload, machine: 7 };
         assert.throws(() => noticePush(name, wrong, ALL), BadRow, name);
+    }
+});
+
+test('in German: every title and body, tags and priority as in English', () => {
+    const de = repositoryTexts().translator('de'), machine = 'Laptop (S/N 5)', titles = new Set<string>();
+    const says = (name: string, payload: unknown, title: string, body: string): void => {
+        const push = noticePush(name, payload, ALL, de), english = noticePush(name, payload, ALL);
+        assert.deepEqual([push?.title, push?.body, push?.tags, push?.priority], [title, body, english?.tags, english?.priority]);
+        titles.add(title);
+    };
+    says('checkout', { item: 'Säge', by: 'Anna', client: null }, 'Artikel ausgeliehen', 'Anna hat Säge ausgeliehen');
+    says('checkout', { item: 'Säge', by: 'Anna', client: 'ACME' }, 'Artikel ausgeliehen', 'Anna (ACME) hat Säge ausgeliehen');
+    says('checkin', { item: 'Säge', by: 'Anna' }, 'Artikel zurückgegeben', 'Anna hat Säge zurückgegeben');
+    says('checkin', { item: 'Säge', by: 'Anna', check: 'Rücklauf' }, 'Artikel zurückgegeben', 'Anna hat Säge zurückgegeben (in Prüfung: Rücklauf)');
+    says('checkout', { item: 'RAM', by: 'Anna', client: null, machine }, 'Artikel eingebaut', 'Anna hat RAM in Laptop (S/N 5) eingebaut');
+    says('checkin', { item: 'RAM', by: 'Anna', machine }, 'Artikel ausgebaut', 'Anna hat RAM aus Laptop (S/N 5) ausgebaut');
+    says('checkin', { item: 'RAM', by: 'Anna', machine, check: 'Rücklauf' }, 'Artikel ausgebaut', 'Anna hat RAM aus Laptop (S/N 5) ausgebaut (in Prüfung: Rücklauf)');
+    says('lost', { item: 'Säge', by: 'Anna' }, 'Artikel als verloren gemeldet', 'Säge als verloren gemeldet, zuletzt bei Anna');
+    says('lost', { item: 'RAM', by: machine, machine }, 'Artikel als verloren gemeldet', 'RAM als verloren gemeldet, zuletzt eingebaut in Laptop (S/N 5)');
+    says('lost', { item: 'Säge', by: 'In check: Rücklauf', check: 'Rücklauf' }, 'Artikel als verloren gemeldet', 'Säge als verloren gemeldet, zuletzt in Prüfung: Rücklauf');
+    says('lowstock', { itemId: 1, item: 'Leim', available: 2, minimum: 4 }, 'Bestand wird knapp', 'Knapp: Leim (noch 2, Mindestmenge 4)');
+    says('login', { user: 'anna' }, 'Anmeldung', 'anna hat sich angemeldet');
+    const saw = out('Säge', 2, 'Anna'), back: ItemPush = { ...saw, out: false }, put: ItemPush = { ...saw, item: 'RAM', machine }, took: ItemPush = { ...put, out: false };
+    says('batch', { pushes: [saw, out('Leim', 1, 'Anna')] }, '3 Artikel ausgeliehen', 'Anna hat 2x Säge ausgeliehen\nAnna hat 1x Leim ausgeliehen');
+    says('batch', { pushes: [back, { ...back, item: 'Leim', check: 'Rücklauf' }] }, '4 Artikel zurückgegeben', 'Anna hat 2x Säge zurückgegeben\nAnna hat 2x Leim zurückgegeben (in Prüfung: Rücklauf)');
+    says('batch', { pushes: [saw, back] }, '4 Artikel ausgeliehen oder zurückgegeben', 'Anna hat 2x Säge ausgeliehen\nAnna hat 2x Säge zurückgegeben');
+    says('batch', { pushes: [put, put] }, '4 Teile eingebaut', 'Anna hat 4x RAM in Laptop (S/N 5) eingebaut');
+    says('batch', { pushes: [took, { ...took, check: 'Rücklauf' }] }, '4 Teile ausgebaut', 'Anna hat 2x RAM aus Laptop (S/N 5) ausgebaut\nAnna hat 2x RAM aus Laptop (S/N 5) ausgebaut (in Prüfung: Rücklauf)');
+    says('batch', { pushes: [put, took] }, '4 Teile eingebaut oder ausgebaut', 'Anna hat 2x RAM in Laptop (S/N 5) eingebaut\nAnna hat 2x RAM aus Laptop (S/N 5) ausgebaut');
+    assert.match(batchBody([out('A'.repeat(50), 1), out('B', 1), out('C', 1)], 110, de), /\n…und 2 weitere$/);
+    assert.deepEqual([testPush(de).title, testPush(de).body, testPush(de).tags], ['Testnachricht', 'Das ist eine Testnachricht von ItemLogistics.', TEST_PUSH.tags]);
+    // One encoded word holds 75 characters (RFC 2047)
+    for (const title of [...titles, testPush(de).title, ...[...titles].map((text) => text.replace(/\d+/, '99999'))]) {
+        const header = ntfyPost({ server: 'http://127.0.0.1', topic: 'a', token: null, on: ALL, language: 'de' }, { ...TEST_PUSH, title }, 1).headers['Title']!;
+        assert.ok(header.length <= 75 && /^[ -~]+$/.test(header), `${title}: ${header.length}`);
+        assert.equal(header.startsWith('=?') ? Buffer.from(/^=\?UTF-8\?B\?([^?]*)\?=$/.exec(header)![1]!, 'base64').toString() : header, title);
     }
 });
 

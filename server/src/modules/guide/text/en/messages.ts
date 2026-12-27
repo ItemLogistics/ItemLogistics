@@ -33,7 +33,7 @@ ${g.table(['Event', 'A message is sent when'], [
     [g.w('Low stock alert (after consume)'), 'stock has been used and only the minimum or less is left. For an item without a minimum, no message is sent.'],
     [g.w('User login'), 'somebody signs in.'],
 ])}
-<p>Items that are booked together come in one push message. Push messages are always in English.</p>
+<p>Items that are booked together come in one push message. Push messages are in the language the app had when ${g.path('Settings', 'Notifications')} was last saved.</p>
 
 ${g.part(null, 'When no push message arrives')}
 <ul>

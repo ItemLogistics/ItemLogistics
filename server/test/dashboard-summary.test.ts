@@ -176,6 +176,7 @@ test('the activity: the newest 10, on a provider-hosted site the newest 10 that 
     const all = await summary(file);
     assert.deepEqual(all.activity.map((r) => r.username), ['u17', 'u16', 'u15', 'u14', 'u13', 'u12', 'u11', 'u10', 'u9', 'u8']);
     assert.deepEqual([all.activity[0]!.details, all.activity[1]!.details], [null, 'd16']);
+    assert.deepEqual(new Set(all.activity.map((r) => r.action)), new Set(['Login']), 'to say it in the language of the page');
     const hosted = await summary(file, true);
     // Alex (Id 1) is the first admin: u15, u12, u9 and u6 go and older rows come in their place; u17, u14 ... have no user and stay
     assert.deepEqual(hosted.activity.map((r) => r.username), ['u17', 'u16', 'u14', 'u13', 'u11', 'u10', 'u8', 'u7', 'u5', 'u4']);

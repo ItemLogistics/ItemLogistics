@@ -27,8 +27,8 @@ import { holdLock, NOW, open, signinDb, write } from './signin-helpers.ts';
 
 const KEY = 'setup-test-'.padEnd(43, 'k');
 const PASSWORD = 'a long password';
-const ZONES = timeZones(null, [{ id: 'America/New_York', display: '(UTC-05:00) Eastern Time (New York)' },
-    { id: 'Europe/Berlin', display: '(UTC+01:00) Central European Time (Berlin)' }]);
+const ZONES = timeZones(null, [{ id: 'America/New_York', display: '(UTC-05:00) Eastern Time (New York)', de: 'Nordamerika Ostküste (New York)' },
+    { id: 'Europe/Berlin', display: '(UTC+01:00) Central European Time (Berlin)', de: 'Mitteleuropa (Berlin)' }]);
 const EXPECTED = new URL('../../tests/contract/expected/', import.meta.url);
 const firstRun = JSON.parse(readFileSync(new URL('first-run.json', EXPECTED), 'utf8')) as Record<string, { fingerprint: FingerprintRecord; names: string[] }>;
 
@@ -81,7 +81,8 @@ test('GET: the page as recorded in en and de, its zones from the list; once ther
             assert.deepEqual(options, [['', 'Use each viewer&#39;s device time zone'], ['America/New_York', '(UTC-05:00) Eastern Time (New York)'],
                 ['Europe/Berlin', '(UTC+01:00) Central European Time (Berlin)']]);
             assert.deepEqual(selected(page), []);
-        }
+        } else assert.deepEqual([...page.matchAll(/<option value="([^"]+)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]),
+            [['America/New_York', '(UTC-05:00) Nordamerika Ostküste (New York)'], ['Europe/Berlin', '(UTC+01:00) Mitteleuropa (Berlin)']]);
     }
     const none = await setUp(t, {}, { file, zones: NO_ZONES }).app.request(get());
     assert.equal((await none.text()).match(/<option /g)?.length, 1, 'without a list only the device time zone');

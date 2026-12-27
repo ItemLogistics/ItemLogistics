@@ -1,6 +1,7 @@
 // Beside the list of the overview (#199): what can be checked out (dashboard.js fills it from /api/inventory/available), the
 // checkouts that are not overdue and the lost items, these two only while there are any, and below them the newest rows of the
 // activity log. What has more than a few rows is turned by pages, 10 at a time (pgInit in site.js).
+import { shownDetails } from '../../../activity/text.ts';
 import { isInRole, type PageContext } from '../../../pages/context.ts';
 import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import { frameFlags } from '../../../pages/layout/flags.ts';
@@ -89,7 +90,7 @@ export function activity(ctx: PageContext, s: DashboardSummary): Html {
     <div class="il-bar"><h2>${t('Recent Activity')}</h2>${reports(ctx) ? html`<a href="/Reports?tab=activity">${t('Full log')}</a>` : ''}</div>${s.activity.length === 0 ? html`
     <p class="il-none">${t('No activity recorded yet.')}</p>` : html`
     <ul>${join(s.activity.map((log) => html`
-        <li>${utcTime(log.timestamp, 'datetime-short')}<span><b>${log.username}</b>: ${log.details ?? ''}</span></li>`))}
+        <li>${utcTime(log.timestamp, 'datetime-short')}<span><b>${log.username}</b>: ${shownDetails(t, log.action, log.details) ?? ''}</span></li>`))}
     </ul>`}
 </section>`;
 }
