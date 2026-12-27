@@ -2,17 +2,19 @@
 # Installs ItemLogistics from the unpacked package, or installs a newer package over it, on Debian or Ubuntu with
 # systemd (docs/offline-updates.md, sections 2, 4.1 and 6). From the folder the package was unpacked in:
 #
-#   sudo sh app/system/install.sh [--lan "<ranges>" | --no-airgap] [--https-local]
+#   sudo sh app/system/install.sh [--lan "<ranges>" | --no-airgap] [--https-local] [--postgres "<address>"]
 #   --lan "<ranges>"  no internet for the app: it reaches only these networks of the clients, "192.168.10.0/24 10.20.0.0/16"
 #   --no-airgap       the app may reach the internet: no air-gap rules, also none for incoming connections
 #   --https-local     HTTPS with the local CA unless https.pfx exists (docs/https-local-ca.md); --domain <suffix>...
+#   --postgres "<address>"  the data goes into this PostgreSQL, not into a file of SQLite (docs/database.md); a first
+#                     install only. Its password is asked for, or --postgres-password-file <file> has it
 # Without these options it asks on a terminal whether the app may reach the internet and, if not, for the
 # networks; without a terminal it stops and names the options. An earlier choice is kept. (HTTPS is asked on a first
 # install only, and never set up without a terminal unless --https-local is given.)
 # Every check runs before anything is changed: root, the package, x86-64, systemd, the libraries, that the package's
 # Node runs (no noexec mount), curl, ip, systemd-notify, the version order, what is left of a version from before 1.0, a
-# database that is there already, the free port and the ranges. Then it creates the user itemlogistics, copies the package
-# to /opt/itemlogistics/releases/<version>/ (root's), points current and updater at it, installs the units (app, resume,
+# database that is there already or the address of one, the free port and the ranges. Then it creates the user itemlogistics, copies the
+# package to /opt/itemlogistics/releases/<version>/ (root's), asks it whether it can work with a PostgreSQL, points current and updater at it, installs the units (app, resume,
 # certificate renewal and its timer), the air-gap drop-in and the wrappers itemlogistics-update, -cert and -server,
 # starts the app, waits for /health?node=1 and then installs the two units that take requests from the browser. A newer
 # package goes in beside the running one; if it does not get healthy, all of that goes back. Running it again with the
@@ -33,10 +35,11 @@ SBIN=$R/usr/local/sbin
 NAME=itemlogistics
 PORT=5050
 
-say() { echo "install.sh: $*"; }
+# Not echo: that of Debian and Ubuntu makes a new line of a \n in the text, such as in a command to copy.
+say() { printf 'install.sh: %s\n' "$*"; }
 # Before any change, and after changes began.
-refuse() { echo "install.sh: $*" >&2; echo "install.sh: nothing was changed." >&2; exit 1; }
-fail() { echo "install.sh: $*" >&2; exit 1; }
+refuse() { say "$*" >&2; say "nothing was changed." >&2; exit 1; }
+fail() { say "$*" >&2; exit 1; }
 # At every end, also one that set -e or a signal brings, the folders of the copied database ($looked) and of the saved
 # units and drop-in ($saved) go.
 looked=
@@ -46,9 +49,9 @@ on_exit() {
   [ -z "$saved" ] || rm -rf "$saved"
 }
 trap on_exit EXIT
-usage() { sed -n '5,8p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '5,10p' "$0" | sed 's/^# \{0,1\}//'; }
 
-lan= airgap=ask https=ask domains=
+lan= airgap=ask https=ask domains= postgres= password_file=
 while [ $# -gt 0 ]; do
   case $1 in
     --https-local) https=yes ;;
@@ -56,6 +59,8 @@ while [ $# -gt 0 ]; do
     --lan) [ $# -ge 2 ] || refuse "--lan needs the ranges"; lan=$2; airgap=yes; shift ;;
     --lan=*) lan=${1#--lan=}; airgap=yes ;;
     --no-airgap) airgap=no ;;
+    --postgres) { [ $# -ge 2 ] && [ -n "$2" ]; } || refuse "--postgres needs the address of the database"; postgres=$2; shift ;;
+    --postgres-password-file) [ $# -ge 2 ] || refuse "--postgres-password-file needs a file"; password_file=$2; shift ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; refuse "unknown option: $1" ;;
   esac
@@ -75,11 +80,12 @@ here=$(cd "$(dirname "$0")" && pwd -P)
 pkg=$(dirname "$here")
 # Only -f here: on a noexec mount -x is false too, and the Node run below names that case.
 for f in node/node node/server.mjs node/update.mjs node/postgres.mjs VERSION COMMIT system/itemlogistics.service \
-  system/lan-check.mjs system/itemlogistics-update system/itemlogistics-cert system/itemlogistics-server system/itemlogistics-update-resume.service \
+  system/lan-check.mjs system/install-database.sh system/itemlogistics-update system/itemlogistics-cert system/itemlogistics-server system/itemlogistics-update-resume.service \
   system/itemlogistics-cert-renew.service system/itemlogistics-cert-renew.timer \
   system/itemlogistics-update.path system/itemlogistics-update.service system/web-requests; do
   [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
 done
+. "$here/install-database.sh"
 version=$(head -n 1 "$pkg/VERSION")
 commit=$(head -n 1 "$pkg/COMMIT")
 release() { printf '%s\n' "$1" | grep -Eqx '(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){2}'; }
@@ -168,52 +174,9 @@ fi
 [ ! -e "$UPDATE_DIR/state/state.json" ] || refuse "an update did not end ($UPDATE_DIR/state/state.json); run
   'sudo itemlogistics-update resume' (or start the app, which runs it), then run this again"
 
-# A database without an installed release must be one this release can take. The check runs on a copy, as SQLite writes
-# beside a file it opens, in a folder only root can read; it goes in every case. Exit code 0: ready, 3: this release brings
-# it up to date. A damaged one and one without the list of its migrations are refused too, whatever the exit code; of one of a
-# newer release that command does not look for damage, so that is done here. An empty file is as none and goes below.
-empty=no
-if [ -z "$installed" ] && { [ -e "$DATA/inventory.db" ] || [ -L "$DATA/inventory.db" ]; }; then
-  trap 'exit 130' HUP INT TERM
-  looked=$(mktemp -d "$R/var/lib/.itemlogistics-check-XXXXXX") || refuse "no folder for a copy of $DATA/inventory.db"
-  for f in inventory.db inventory.db-wal inventory.db-journal; do
-    [ -e "$DATA/$f" ] || [ -L "$DATA/$f" ] || continue
-    { [ -f "$DATA/$f" ] && [ ! -L "$DATA/$f" ]; } || refuse "$DATA/$f is no regular file"
-    cp "$DATA/$f" "$looked/$f" || refuse "$DATA/$f could not be copied to be checked"
-  done
-  code=0 found=
-  if [ -s "$looked/inventory.db" ] || [ -s "$looked/inventory.db-wal" ] || [ -s "$looked/inventory.db-journal" ]; then
-    found=$(env -i "$pkg/node/node" "$pkg/node/server.mjs" migrate --check --db "$looked/inventory.db" 2>&1) || code=$?
-  else
-    empty=yes
-  fi
-  reason() { printf '%s\n' "$found" | sed -nE "s/.*\"event\":\"$1\".*\"reason\":\"(([^\"\\\\]|\\\\.)*)\".*/\\1/p" | head -n 1; }
-  why=$(reason refused)
-  [ -n "$why" ] || why=$(reason damaged)
-  case $code in 0 | 3) ;; *) why=${why:-the check of it ended with exit code $code} ;; esac
-  [ -n "$why" ] || case $found in
-    *'"applied":"none"'*) why="it is no database that ItemLogistics made" ;;
-    *'"event":"newer"'*)
-      # An index of the search counts for nothing, as in integrityProblem of server/src/db/schema.ts: the app makes it again
-      why=$(env -i "$pkg/node/node" -e '
-        const search = /^(malformed inverted index for FTS5 table |unable to validate the inverted index for FTS5 table |fts5: |invalid fts5 file format )/;
-        let lines;
-        try {
-          const db = new (require("node:sqlite").DatabaseSync)(process.argv[1], { defensive: true, allowExtension: false });
-          for (const pragma of ["trusted_schema = OFF", "cell_size_check = ON"]) db.exec(`PRAGMA ${pragma}`);
-          lines = db.prepare("PRAGMA integrity_check(20)").all().map((row) => String(Object.values(row)[0]));
-        } catch (error) { lines = [error.message]; }
-        const bad = lines.filter((line) => line !== "ok" && !search.test(line));
-        if (bad.length) console.log(`the database is damaged: ${bad[0].split("\n")[0].slice(0, 200)}`);
-      ' "$looked/inventory.db" 2>/dev/null) || why="the check of it for damage did not end"
-      ;;
-  esac
-  [ -z "$why" ] || refuse "$DATA/inventory.db cannot be used by $version: $why.
-  To install $version with an empty database, see 'Installing anew' in docs/install.md."
-  rm -rf "$looked"
-  looked=
-  trap - HUP INT TERM
-fi
+# Which database the app gets (install-database.sh): the address of --postgres, or what is there already
+check_address
+[ -n "$installed" ] || [ -n "$address" ] || check_sqlite
 
 # On a first install, port 5050 must be free.
 active=no
@@ -287,6 +250,8 @@ elif [ "$airgap" = yes ]; then
   need_own
   ranges=$(lan_check check "$lan" "$own") || refuse "the ranges of --lan are not usable"
 fi
+check_reach
+ask_password
 
 # --- Changes -------------------------------------------------------------------------------------------------------
 
@@ -301,10 +266,7 @@ chmod 0755 "$OPT" "$OPT/releases" "$UPDATE_DIR"
 chmod 0700 "$UPDATE_DIR/staging" "$UPDATE_DIR/backups" "$UPDATE_DIR/state" "$UPDATE_DIR/ca"
 chown "$NAME:$NAME" "$DATA"
 chmod 0750 "$DATA"
-# An empty database that root made, as sqlite3 does when it only looks, could not be written by the app: the start makes a new one
-if [ "$empty" = yes ] && [ ! -s "$DATA/inventory.db" ]; then
-  rm -f "$DATA/inventory.db" "$DATA/inventory.db-wal" "$DATA/inventory.db-shm" "$DATA/inventory.db-journal"
-fi
+take_sqlite
 
 # The release: copied to a root-only name first, renamed when complete.
 if [ "$(cd "$target" 2>/dev/null && pwd -P || true)" = "$pkg" ]; then
@@ -322,6 +284,7 @@ else
   mv "$incoming" "$target"
   say "copied the package to $target"
 fi
+use_postgres
 
 # Writes $2 to $1 with the mode $3 if it differs; returns 0 when it changed something. (Called in a condition, where
 # set -e does not stop the shell, so every step checks itself.)

@@ -9,13 +9,15 @@ unit, the crash loop of a broken release, a killed updater and a power cut, the 
 the service user.
 
 **Not in CI.** They need docker and containers with `CAP_SYS_ADMIN` and `CAP_SYS_PTRACE`, build the packages (about
-six minutes, a few more for the release before) and run for about ten minutes per distribution and two to three more for `next`
-and `next-broken`; no workflow calls them. Run them by hand
+six minutes, a few more for the release before) and run for about ten minutes per distribution, two to three more for `next`
+and `next-broken` and ten to fifteen more for the nine with PostgreSQL (`pg-*`); no workflow calls them. Run them by hand
 
 - before a release,
 - after changes to `linux/system/`, `server/src/update/` or `server/src/tls/`,
 - after changes to how the database is migrated or to the audit history (`server/src/db/`, `server/src/audit/`): at least `next` and
   `next-broken`,
+- after changes to how the app works with PostgreSQL (`server/src/db/postgres/`) or to [database.md](database.md), whose commands they
+  run as they are written there: the scenarios `pg-*`,
 - with every new migration: at least `next`, `next-broken` and `n1-stock`. The first two add an invented migration behind it, the
   last one brings the database of the release before to the new tables and lets that release work on them.
 
@@ -50,7 +52,8 @@ only a new or empty folder or one it made before (with `versions.env`).
 - **Images** (`tests/linux-update/Dockerfile`), one per distribution: `il-ctest-debian13`, `il-ctest-debian12`,
   `il-ctest-ubuntu2404` and `il-ctest-ubuntu2604`, with the packages of [install.md](install.md#requirements), systemd, and `openssl`, `sqlite3` and
   `procps` to check with. No ICU: `install` and `service` look whether the server has loaded a library of the system for ICU or
-  OpenSSL (Node has its own). Built once, with network, when a scenario needs one; `REBUILD=1` builds them again.
+  OpenSSL (Node has its own). The scenarios `pg-*` have images of their own, `il-ctest-debian13-postgres` and so on, which also hold
+  `cron`, `sudo` and the PostgreSQL of the distribution: 17 on Debian 13, 15 on Debian 12, 16 on Ubuntu 24.04. Built once, with network, when a scenario needs one; `REBUILD=1` builds them again.
 - **Packages** (`packages.sh`): a throwaway Ed25519 key (`sign.mjs keygen`), then `package-linux.sh` twice with
   `TEST_UPDATE_KEYS`, so the updater of both trusts that key. Both build the working tree; `GIT_SHA` gives them their
   commit: v2 is `HEAD`, v1 the commit before it (or `V1_COMMIT`, `V2_COMMIT`). `TEST_VERSION`, which `package-linux.sh` takes only
@@ -123,6 +126,15 @@ They are in `tests/linux-update/scenarios.sh` and the files beside it.
 | `web-cut` | the power cut after `unpack`, `backup`, `switch` and `start`: at boot v1 runs, the answer is ended, the inbox is watched, no ordering cycle in the journal |
 | `web-cert` | requests of the service user for a certificate: a wildcard, a field more, an outside and a foreign address, a name nobody approved, one outside the CA, the same names, HTTPS off: refused by name, the app is not restarted, its file and the CA stay; the app refuses such a name, too, over its route with the sign-in and the token of an Admin; the name issued once at the terminal: asked for in the app it is served, and the page has it; fewer names; a name taken out; `status.json` not true any more: right again after a refusal; a process of the service user that is left: no file touched; the run killed while the app is stopped and while it starts: the app is up without a call of the test, `status.json` has its certificate; the renewal waits for a run and renews then; a CA that waits: `/ca-new.crt` over plain HTTP is its certificate until it is activated |
 | `web-units` | v1 without the two units, taken away by hand from the server and from its release folder, as in a release that takes no requests from the browser: `apply` at the terminal brings them, a request is answered, the start takes less than 100 ms more, `rollback` takes them away, `install.sh` brings them at once |
+| `pg-install` | `install.sh --postgres` with a PostgreSQL on this computer: without the account and the database refused, no file left, the app not started; then at a terminal as [install.md](install.md#install-with-postgresql) says: `database.env` for root alone, no `inventory.db`; bookings, the wrapper `itemlogistics-server` (also a word with `$`), another run changes nothing, `reset-admin-password.sh`; the nightly archive says that the data is not in it and leaves an old `inventory.db` out; without `database.env` the start is refused; HTTPS with the local CA |
+| `pg-update` | `apply` of v2, `rollback --yes`, the broken package, and the updater killed after `start`: only the program goes back, every row stays, and the version that runs books on |
+| `pg-next` | the later release whose migration fails: v1 runs on the tables as they were; the one whose update fails after the migration: v1 books and takes back on the newer tables; then the copy of the app put back as the guide says: the rows and tables of before the update, the sign-ins ended; `apply --reinstall`, `rollback --keep-data --yes` |
+| `pg-away` | PostgreSQL stopped: `systemctl start` waits, the pages say so (503); then restarted, killed, and the app killed, each while bookings go on: healthy again within 90 s, and each booking that was confirmed is there; a power cut, after which PostgreSQL starts 25 s late: the app waits and is started once |
+| `pg-move` | installed with SQLite, booked, 200,000 entries in the activity log, moved with the installed `itemlogistics-server`; a start with the address before the move, or without it after the move, is refused; the nightly archive has `inventory.db` until it is moved, then not; back to SQLite before the first booking, moved again into a new database, booked, updated to v2, booked again |
+| `pg-guide` | "Set up PostgreSQL" step by step, the script of the daily dump by hand and by `cron` itself, a dump that fails, the database and the data folder restored (`HistoryGap` once, sign-ins ended), an empty database refused, begun anew |
+| `pg-server` | the move to another server: both backups, the lines of [install.md](install.md#remove-it) leave nothing, then set up anew with the rows, the loan and the files of before |
+| `pg-remote` | PostgreSQL at 192.0.2.1, outside the networks of the clients, set up by the guide with `\password`, a certificate of a site's own authority and `pg_hba.conf`: `install.sh` refuses while the rules without internet block it, while the authority is not known and with a wrong password; new networks (`--lan`) that shut the database out; a password with `$`, `%`, a space and `#`, a quote at its start and a backslash at its end, written by the installer and by hand; without the rule the app waits while `database check` succeeds; a certificate for another name, `?tls=require`; the password in no journal, log or command line |
+| `pg-cert` | with PostgreSQL: the certificate put in by hand, its renewal by the unit and by the timer itself, other names asked for in the browser; while PostgreSQL is stopped `itemlogistics-cert use` is refused and changes no file |
 
 The notification scenarios send only to `receiver.py`, a Python HTTP server on 127.0.0.1:7901 inside the container
 that logs each request (path, status, delivery key, event, `checkedOutBy`) and answers the status and delay the
@@ -150,6 +162,8 @@ in a drop-in (`lookups-dns-hang` does not either: its lookups meet the server's 
   Where a resolver in the LAN answers, the drop-in drops the packets and each service needs two calls of 10 s before
   it is down (`lookups-airgap-named`); with one that never answers and 15 Refreshes at once, most calls wait for a
   place and end as `budget`, which never counts, so few services go down (`lookups-dns-hang`).
+- In `pg-remote` the other computer is an address of the same container: the rules of the app's unit, TLS, the name and the password count, but
+  no firewall and no cut cable. `pg-guide` leaves out `apt`, as the container has no network, and the editor.
 - The broken release crashes at once; a release that hangs until `TimeoutStartSec` is covered by the script tests only.
 - The `n1-*` scenarios are browsers made of curl cookie jars: they send what a browser sends, but run no page script.
   A cookie that an answer deletes is taken out of the jar by the scenario itself, as a browser does: curl 7.88.1 of

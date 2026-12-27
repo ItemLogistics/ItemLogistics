@@ -1,7 +1,7 @@
 // Tests for linux/system/lan-check.mjs, the range check of the air-gap drop-in that install.sh runs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkRanges, defaultRanges, format, parseRange } from '../../linux/system/lan-check.mjs';
+import { checkRanges, covers, defaultRanges, format, parseRange } from '../../linux/system/lan-check.mjs';
 
 test('the server\'s own networks are offered without loopback and link-local', () => {
     const own = ['127.0.0.1/8', '::1/128', '192.168.10.5/24', '169.254.3.4/16', 'fe80::1/64', 'fd12:3456:789a:1::5/64',
@@ -55,6 +55,16 @@ test('wide ranges, bad addresses and bad prefixes are refused', () => {
     assert.deepEqual(checkRanges('fc00::/7', own).ranges, ['fc00::/7']);
     assert.deepEqual(checkRanges('192.168.10.0/24 2001:db8::/32 fe80::/10', own).ranges,
         ['192.168.10.0/24', '2001:db8::/32', 'fe80::/10']);
+});
+
+test('whether the rules let the app reach a database server', () => {
+    // Debian gives the computer's own name 127.0.1.1 in /etc/hosts
+    for (const address of ['127.0.1.1', '::1']) assert.ok(covers(['localhost', '192.168.10.0/24'], [address]) && !covers(['192.168.10.0/24'], [address]), address);
+    const allowed = ['localhost', '192.168.10.0/24', '10.9.8.7', 'fd00:1::/64'];
+    for (const [address, reached] of [['192.168.10.7', true], ['192.168.11.7', false], ['10.9.8.7', true], ['10.9.8.8', false], ['fd00:1::5', true], ['fd00:2::5', false], ['x', false]])
+        assert.equal(covers(allowed, [address]), reached, address);
+    assert.ok(covers(allowed, ['192.168.11.7', '192.168.10.7']), 'one of several addresses of a name is enough');
+    assert.ok(covers(['any'], ['192.168.11.7']) && !covers([], ['192.168.11.7']));
 });
 
 test('IPv6 is written in its short form', () => {

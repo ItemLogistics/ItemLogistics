@@ -9,7 +9,7 @@
 item() { sql "SELECT $2 FROM InventoryItems WHERE Name = '$1';"; }
 tags_of() {
   sql "SELECT group_concat(n, ',') FROM (SELECT t.Name AS n FROM Tags t JOIN InventoryItemTags l ON l.TagId = t.Id
-    JOIN InventoryItems i ON i.Id = l.InventoryItemId WHERE i.Name = '$1' ORDER BY t.Name);"
+    JOIN InventoryItems i ON i.Id = l.InventoryItemId WHERE i.Name = '$1' ORDER BY t.Name) AS names;"
 }
 # How many reusable items have counters that differ from their records
 differing() {
@@ -20,7 +20,8 @@ differing() {
 }
 sound() {
   expect "$1: the counters of every item are those of its records" "$(differing)" 0
-  expect "$1: no row refers to one that is gone" "$(sql 'SELECT count(*) FROM pragma_foreign_key_check;')" 0
+  # PostgreSQL itself refuses a row that refers to none
+  [ -n "$pg" ] || expect "$1: no row refers to one that is gone" "$(sql 'SELECT count(*) FROM pragma_foreign_key_check;')" 0
 }
 # sent <path> <json>: a JSON POST that must answer 200
 sent() {

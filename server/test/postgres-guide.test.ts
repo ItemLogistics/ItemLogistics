@@ -67,6 +67,10 @@ test('the addresses, the settings and database.env are read as the document says
     const file = /```ini\n(ITEMLOGISTICS_DATABASE=[^`]*)```/.exec(GUIDE)![1]!;
     assert.equal(addressIn(file), 'postgres://itemlogistics@db.example:5432/itemlogistics');
     assert.match(file, new RegExp(`^${PASSWORD}=<password>$`, 'm'));
+    // The example of a password with signs: in quotes systemd takes a \ before each of the four for the sign itself, and the updater reads the line
+    const [, given, line, quoted] = /for `([^`]+)` the line is\n`((?:\w+)="([^`]+)")`/.exec(GUIDE)!;
+    assert.deepEqual([line!.split('=')[0], quoted!.replace(/\\([\\"$`])/g, '$1')], [PASSWORD, given]);
+    assert.equal(addressIn(`${line}\n${DATABASE}=postgres://a@b/c`), 'postgres://a@b/c');
     const settings = [...GUIDE.matchAll(/^\| `(ITEMLOGISTICS_\w+)` \|/gm)].map(([, name]) => name);
     assert.deepEqual(settings, [DATABASE, PASSWORD, COPY]);
     assert.equal(copyFolder({ [COPY]: 'off', ITEMLOGISTICS_DATA: '/data' }), null);
@@ -100,7 +104,8 @@ test('its files, versions, limits and messages are those of the code', () => {
         .map((name) => read(`server/src/${name}`)).join('\n').replaceAll('${PASSWORD}', PASSWORD);
     const messages = [...GUIDE.split('\n## Messages\n')[1]!.matchAll(/^\| `([^`]+)` \|/gm)].map(([, message]) => message!);
     assert.ok(messages.length >= 18);
-    assert.deepEqual(messages.filter((message) => !code.includes(message)), []);
+    const installer = read('linux/system/install-database.sh');
+    assert.deepEqual(messages.filter((message) => !code.includes(message) && !installer.includes(message)), []);
     for (const event of ['moved', 'converted', 'left-out', 'database-ready']) assert.ok(GUIDE.includes(`"event":"${event}"`) && code.includes(`'${event}'`), event);
 });
 

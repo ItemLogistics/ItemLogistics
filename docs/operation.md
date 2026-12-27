@@ -170,7 +170,8 @@ This installs `itemlogistics-backup.timer`. Every night at 02:00 it writes an ar
 `~/backups/autobackups` of the user who ran the command, and keeps only the newest one. The database goes in as a
 consistent SQLite copy (with `python3` or `sqlite3`; with neither, the service is stopped for the copy). The archive
 is readable by its owner only. Copy it to another machine yourself. With PostgreSQL the database is **not** in the archive:
-[back it up](database.md#backup-and-restore) on the database server.
+[back it up](database.md#backup-and-restore) on the database server. The journal of the backup says so each night. An `inventory.db` that is
+still there from before the move is left out; one whose data was not moved yet goes in, and the journal says that too.
 
 ```bash
 sudo systemctl start itemlogistics-backup.service       # back up now

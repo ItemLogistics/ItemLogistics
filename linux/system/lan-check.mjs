@@ -9,6 +9,8 @@
 //     prints the ranges as systemd's IPAddressAllow= takes them, on one line; exits 1 with the reason when a range
 //     is not an address, too wide or holds no address but the server's own, or when none of the server's own
 //     addresses lies in them
+//   node lan-check.mjs covers "<words of IPAddressAllow=>" "<address> ..."
+//     exits 0 when one of the addresses, those of a database server, lies in one of the ranges, else 1
 //
 // Run as root by install.sh with the Node of the package, so it uses nothing but Node itself.
 import { realpathSync } from 'node:fs';
@@ -115,6 +117,13 @@ export function ownAddresses(list) {
     return out;
 }
 
+/** Whether what IPAddressAllow= lists lets the app reach one of the addresses. Of systemd's other names for ranges only any lies outside this computer's link. */
+export function covers(allowed, addresses) {
+    const words = allowed.flatMap((word) => (word === 'localhost' ? ['127.0.0.0/8', '::1/128'] : [word]));
+    const ranges = words.map(parseRange).filter((range) => !range.error).map(network);
+    return allowed.includes('any') || addresses.map(parseRange).some((address) => !address.error && ranges.some((range) => contains(range, address)));
+}
+
 const unique = (list) => [...new Set(list)];
 
 /** Whether every address of the range is one of the server's own, so that no client could be in it. */
@@ -173,7 +182,9 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
         if (result.error) fail(result.error);
         for (const note of result.notes) process.stderr.write(`${note}\n`);
         process.stdout.write(`${result.ranges.join(' ')}\n`);
+    } else if (command === 'covers') {
+        process.exitCode = covers(words(first), words(second)) ? 0 : 1;
     } else {
-        fail('usage: node lan-check.mjs default "<addresses>" | check "<ranges>" "<addresses>"');
+        fail('usage: node lan-check.mjs default "<addresses>" | check "<ranges>" "<addresses>" | covers "<ranges>" "<addresses>"');
     }
 }

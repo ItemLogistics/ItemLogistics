@@ -20,6 +20,10 @@ set -u
 . /root/ctest/web-cert.sh
 # What install.sh refuses without an installed release (install-refuses).
 . /root/ctest/refuses.sh
+# The app on PostgreSQL (#50)
+. /root/ctest/postgres.sh
+. /root/ctest/postgres-move.sh
+. /root/ctest/postgres-remote.sh
 
 # 1. Fresh install with the air-gap drop-in; health; what the service user may write; the sandbox; the air gap.
 s_install() {
@@ -65,7 +69,7 @@ s_install() {
   expect "into the app: from $OUTSIDE_IP (outside the LAN) dropped" \
     "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 --interface "$OUTSIDE_IP" "http://$LAN_IP:5050/health")" 000
   expect "the wrappers are root's 0755" \
-    "$(stat -c '%U %a' /usr/local/sbin/itemlogistics-update /usr/local/sbin/itemlogistics-cert 2>&1 | tr '\n' ' ')" 'root 755 root 755 '
+    "$(stat -c '%U %a' /usr/local/sbin/itemlogistics-update /usr/local/sbin/itemlogistics-cert /usr/local/sbin/itemlogistics-server 2>&1 | tr '\n' ' ')" 'root 755 root 755 root 755 '
   check "the resume unit ended before the app's process started" resume_between 0
   # The unit names the folder of the log file in the data folder, as /var/log is read-only for the app
   log=$DATA/logs/itemlogistics
@@ -463,6 +467,16 @@ case ${1:-} in
   service) s_service ;;
   web-cert) s_web_cert ;;
   web-*) web_scenario "$@" ;;
+  pg-install) s_pg_install ;;
+  pg-update) s_pg_update ;;
+  pg-next) s_pg_next ;;
+  pg-away-a) s_pg_away_a ;;
+  pg-away-b) s_pg_away_b ;;
+  pg-move) s_pg_move ;;
+  pg-guide) s_pg_guide ;;
+  pg-server) s_pg_server ;;
+  pg-remote) s_pg_remote ;;
+  pg-cert) s_pg_cert ;;
   *) echo "usage: scenarios.sh <scenario>" >&2; exit 2 ;;
 esac
 finish

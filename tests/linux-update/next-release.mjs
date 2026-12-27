@@ -30,6 +30,7 @@ export const ctest: Migration = {
     postgres: [
         'ALTER TABLE "InventoryItems" ADD COLUMN "CtestWeight" bigint NULL',
         \`ALTER TABLE "Users" ADD COLUMN "CtestLanguage" text COLLATE "C" NOT NULL DEFAULT 'de'\`,
+        ...(STOPS ? ["DO 'BEGIN RAISE EXCEPTION ''ctest: stopped on purpose''; END'"] : []),
     ],
 };
 `;

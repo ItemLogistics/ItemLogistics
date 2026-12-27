@@ -26,12 +26,14 @@ const STUBS = {
     id: '[ "$1" = -u ] && cat "$STATE/uid" || echo root',
     uname: 'cat "$STATE/arch"',
     useradd: 'for a; do n=$a; done; touch "$STATE/user-$n"',
-    getent: '[ -e "$STATE/user-$2" ]',
+    getent: 'if [ "$1" = ahosts ]; then cat "$STATE/host-$2"; else [ -e "$STATE/user-$2" ]; fi',
     chown: 'exit 0',
     ldconfig: 'cat "$STATE/ldconfig"',
     ldd: 'f="$STATE/ldd-${1##*/}"; if [ -f "$f" ]; then cat "$f"; else echo "	linux-vdso.so.1 (0x00007ffc)"; fi',
     ip: 'cat "$STATE/ip"',
     'systemd-notify': 'exit 0',
+    // Asks the release about a PostgreSQL (install-database.sh): what it says, and refuses, is in the state folder.
+    'systemd-run': '[ ! -e "$STATE/database-says" ] || { cat "$STATE/database-says"; exit 1; }',
     ss: 'cat "$STATE/ss" 2>/dev/null || true',
     // Healthy unless the release that current points at is marked broken; the port is logged.
     curl: `for a; do url=$a; done; echo "url $url" >>"$STATE/calls"
