@@ -19,7 +19,7 @@ export const BOTH = {
     'server/src/db/open.ts': { names: ['openDb'], reason: 'opens a SQLite file or PostgreSQL' },
     'server/src/db/migration.ts': { names: ['Db'], reason: 'the part of a migration for SQLite gets a connection to its file' },
     'server/src/db/search-index.ts': { names: ['asSqlite'], reason: 'an index of SQLite that is damaged can only be dropped with its protection off (G8)' },
-    'server/src/audit/record.ts': { names: ['asSqlite'], reason: 'SQLite notes the changed rows itself (G7)' },
+    'server/src/audit/record.ts': { names: ['asSqlite'], reason: 'SQLite notes the changed rows itself; with PostgreSQL triggers do (db/postgres/noted.ts)' },
 };
 const HOME = 'server/src/db/', IMPORT = /^import (type )?\{([^}]*)\} from '([^']+)';\n/gm;
 

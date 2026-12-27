@@ -9,13 +9,13 @@
 // note, and one that cannot be read, stays until it is on again.
 //
 // There is one note in a folder. When it is about another database file that is there too, such as the one this is a copy of, it stays as
-// it is, and the end of this file is not watched.
+// it is, and the end of this file is not watched. With PostgreSQL (#50) the note names the database by its address. One about another
+// address, or about a file when the data is in PostgreSQL now or the other way round, counts as none: the log says so once, and a new one takes
+// its place. Else a new database would get the entry HistoryGap for a history it never had.
 //
 // Whoever can write to the folder can also change the note, and everybody who controls the server can. For that the log has
 // the last entry too, at the start and once a day (audit-head): the journal can be sent to another computer.
-import { basename } from 'node:path';
 import { get, int, readTogether, run, scalar, type Db } from '../db/db.ts';
-import { fileOf } from '../db/place.ts';
 import { readRepaired, REPAIRED_KEY } from '../db/audit-guard.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { errorText } from '../log.ts';
@@ -23,7 +23,7 @@ import type { Log } from '../signin/store.ts';
 import { append, headOf, type Head } from './chain.ts';
 import { checkHistory, type HistoryCheck } from './check.ts';
 import { additionOf, switchedOn, THE_SERVER, type AuditEvent } from './events.ts';
-import { isOfAnother, readNote, saveNote, type HeadNote } from '../db/audit-head-file.ts';
+import { isAbout, readNote, saveNote, subjectOf, type HeadNote } from '../db/audit-head-file.ts';
 import { historyStart } from './updated.ts';
 import { SERVER } from './who.ts';
 
@@ -65,7 +65,7 @@ const MINUTE_MS = 60_000, DAY_MS = 24 * 3_600_000;
 /** What lies beside the database. note: null for none that says anything about it; leave: it must stay as it is. */
 interface Beside {
     readonly note: HeadNote | null;
-    readonly state: 'fits' | 'missing' | 'broken' | 'other';
+    readonly state: 'fits' | 'missing' | 'broken' | 'other' | 'elsewhere';
     readonly leave: boolean;
 }
 
@@ -149,17 +149,29 @@ export class HeadKeeper {
         this.log('warn', text, { event: 'audit-note', ...fields });
     }
 
+    private read(): HeadNote | null {
+        const { place } = this.access;
+        // Only PostgreSQL needs the folder
+        return place.kind === 'sqlite' ? readNote(place) : readNote(place, this.access.dataDir);
+    }
+
     /** One that is broken says nothing, and a new one takes its place once the log could say so. */
     private beside(): Beside {
         this.on = this.access.read(switchedOn);
         let note: HeadNote | null;
         try {
-            note = readNote(fileOf(this.access.place));
+            note = this.read();
         } catch (error) {
             this.failed(error);
             return { note: null, state: 'broken', leave: !this.on };
         }
-        if (note === null || !isOfAnother(fileOf(this.access.place), note)) return { note, state: note === null ? 'missing' : 'fits', leave: false };
+        const about = note === null ? null : subjectOf(this.access.place, note);
+        if (note === null || about === 'this') return { note, state: note === null ? 'missing' : 'fits', leave: false };
+        if (about === 'elsewhere') {
+            this.warnOnce('the note of the last entry of the audit history is about another database than the one that is used now, so it counts as none and is replaced',
+                { note: 'elsewhere', about: note.place ?? note.file });
+            return { note: null, state: 'elsewhere', leave: !this.on };
+        }
         this.warnOnce('the note of the last entry of the audit history is about another database file in this folder, so the end of this one is not watched',
             { note: 'other-file', file: note.file });
         return { note: null, state: 'other', leave: true };
@@ -218,7 +230,9 @@ export class HeadKeeper {
         });
         // An empty history leaves the note: it is the only trace of the one that was there
         if (now === null) return;
-        if (there === null || there.file !== basename(fileOf(this.access.place)) || there.id !== now.id || there.hash !== now.hash || there.backupSet !== undefined) saveNote(fileOf(this.access.place), now);
+        const { place } = this.access;
+        if (there === null || !isAbout(place, there) || there.id !== now.id || there.hash !== now.hash || there.backupSet !== undefined)
+            saveNote(place, now, place.kind === 'sqlite' ? undefined : this.access.dataDir);
         this.said.clear();
     }
 }

@@ -13,6 +13,7 @@ import { SEARCH_INDEXES, SEARCH_TABLES } from '../src/db/start/search.ts';
 import { POSTGRES_START } from '../src/db/start/postgres.ts';
 import { SQLITE_START } from '../src/db/start/sqlite.ts';
 import { INDEXES, linksOf, TABLES } from '../src/db/start/tables.ts';
+import { NOTING } from './postgres-facts.ts';
 import { HISTORY_CASES, play, SEARCH_CASES, triggerOf } from './db-start-cases.ts';
 
 type T = { after(fn: () => void): void };
@@ -74,7 +75,7 @@ test('the PostgreSQL text has the columns, keys and indexes of the SQLite databa
     const text = renderStart(POSTGRES_START);
     const body = (name: string): string[] => new RegExp(`^CREATE TABLE "${name}" \\(\\n([^;]*)\\n\\);$`, 'm').exec(text)![1]!.split('\n').map((l) => l.trim().replace(/,$/, ''));
     const tables = readSchema(db).filter((o) => o.type === 'table');
-    assert.equal([...text.matchAll(/^CREATE TABLE /gm)].length, tables.length);
+    assert.equal([...text.matchAll(/^CREATE (?:\w+ )?TABLE /gm)].length, tables.length + 1, 'and the one of the changed rows');
     for (const { name, sql } of tables) {
         const columns = db.prepare(`PRAGMA table_xinfo("${name}")`).all().filter((c) => Number(c['hidden']) === 0);
         if (sql.startsWith('CREATE VIRTUAL')) {
@@ -101,6 +102,8 @@ test('each PostgreSQL trigger calls a function that is there and does what the S
     const want = readSchema(start(t)).filter((o) => o.type === 'trigger').map(({ sql }) => triggerOf(sql));
     const functions = new Map<string, string>(), called = new Set<string>(), got: string[][] = [], truncate: string[] = [];
     for (const [line] of renderStart(POSTGRES_START).matchAll(/^CREATE (?:FUNCTION|TRIGGER) .*$/gm)) {
+        // SQLite notes the changed rows by itself
+        if (NOTING.trigger.test(line) || line.startsWith('CREATE FUNCTION "TR_Audit_Note"')) continue;
         const its = /^CREATE FUNCTION ("\w+")\(\) RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN (.*) END \$\$;$/.exec(line);
         if (its) { functions.set(its[1]!, its[2]!); continue; }
         // SQLite has no TRUNCATE; it passes by the triggers of the rows

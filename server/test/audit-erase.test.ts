@@ -142,6 +142,17 @@ test("a deleted client takes its machines along, also those that were deleted be
     await f.gone(7);
 });
 
+test("the machines of client 12 keep their values when client 1 is deleted, whose number begins theirs", async (t) => {
+    const f = fixture(t);
+    for (const id of [1, 12]) f.client(id, `K-${id}`, 'Some', 'Body');
+    const mine = await f.access.write(ALEX, machine(1, `PC of ${NAME}`, 'Rumpel-1')), theirs = await f.access.write(ALEX, machine(12, 'Mac', 'M-1'));
+    // Deleted before, so only the history says whose it was
+    await f.access.write(ALEX, (db) => run(db, 'DELETE FROM ClientMachines WHERE Id = ?', int(mine)));
+    assert.deepEqual(brief(await f.booked((c) => deleteClient(c, 1))), [[ERASED, 'ClientMachine', mine], [ERASED, 'Client', 1], ['Deleted', 'Client', 1]]);
+    assert.deepEqual(f.about('ClientMachine', theirs).map(({ action, data }) => [action, data?.['name']]), [['Created', 'M-1']]);
+    await f.gone(2);
+});
+
 test('a deleted account: only the login name is left, and as the author of its entries; its password is in none', async (t) => {
     const f = fixture(t), admin: By = { id: 1, t: english, now: new Date(NOW) };
     const drill = f.reusable('Drill', 5);
