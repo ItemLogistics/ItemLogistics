@@ -2,7 +2,7 @@
 // day a run may start on. Needs no server: node --test tests/contract/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CSV_CELLS, EXPIRES_IN, JOB, R, TABLES, addDays, addMonths, jobClash, reportRows, siteToday } from './lib/report-fixtures.mjs';
+import { CSV_CELLS, EXPIRES_IN, JOB, R, TABLES, addDays, addMonths, dayEndsWithin, jobClash, reportRows, siteToday } from './lib/report-fixtures.mjs';
 import { ZONES, zoneRows } from './writes/reports-zones.mjs';
 
 test('siteToday: the day in Berlin, which is ahead of UTC before midnight, in winter and in summer', () => {
@@ -10,6 +10,13 @@ test('siteToday: the day in Berlin, which is ahead of UTC before midnight, in wi
         ['2026-07-22T21:30:00Z', '2026-07-22'], ['2026-12-31T23:00:00Z', '2027-01-01']])
         assert.equal(siteToday(new Date(at)), day, at);
     assert.equal(siteToday(new Date('2026-12-22T23:30:00Z'), 'UTC'), '2026-12-22');
+});
+
+test('dayEndsWithin: up to midnight in Berlin, in winter, in summer and on the days the clock changes; not at midnight in UTC', () => {
+    for (const [at, soon] of [['2026-12-22T22:49:59Z', false], ['2026-12-22T22:50:00Z', true], ['2026-12-22T22:59:59Z', true], ['2026-12-22T23:00:00Z', false],
+        ['2026-12-22T23:55:00Z', false], ['2026-07-22T21:55:00Z', true], ['2026-07-22T22:00:00Z', false], ['2026-10-25T21:55:00Z', false], ['2026-10-25T22:55:00Z', true],
+        ['2027-03-28T21:55:00Z', true]])
+        assert.equal(dayEndsWithin(10 * 60e3, new Date(at)), soon, at);
 });
 
 test('addDays and addMonths: over a year, a leap day and the end of a shorter month', () => {
