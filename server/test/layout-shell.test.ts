@@ -152,6 +152,17 @@ test('the scan list of a signed-in frame keeps its bookings under the account as
     assert.ok(page.includes(`<div id="desk-for" data-keep="it-client-${account}"></div>`), 'the client who is kept, too');
 });
 
+test('the unit cost is a text field, its currency sign on the side the language has it', () => {
+    const group = (lang: string): string[] => {
+        const page = layout(context({ lang, user: {}, roles: ['Admin'], currency: '<€>' }), { title: 'Inventory', active: 'Inventory', body: html`` }).toString();
+        return page.slice(0, page.indexOf('id="edit-cost-unit"') + 400).split('<div class="input-group">').at(-1)!.split('</div>')[0]!.match(/<(?:input|span)[^>]*>/g)!;
+    };
+    const [en, de] = [group('en'), group('de')];
+    assert.deepEqual(en.map((tag) => /id="([^"]*)"/.exec(tag)?.[1]), ['edit-cost-currency', 'edit-cost-unit']);
+    assert.deepEqual(de.map((tag) => /id="([^"]*)"/.exec(tag)?.[1]), ['edit-cost-unit', 'edit-cost-currency']);
+    assert.match(de[0]!, /type="text"[^>]*inputmode="decimal"/);
+});
+
 test('the client who is kept has a place for the roles that may book, the key bar on the overview and the inventory', () => {
     const page = (role: string | null, active: Active | null): string =>
         layout(context({ user: role === null ? null : {}, roles: role === null ? [] : [role] }), { title: 'T', active, body: html`` }).toString();

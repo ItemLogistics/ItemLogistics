@@ -16,13 +16,14 @@ import { mailUsers } from './mail-people.ts';
 import { BadRow, envelope, noticePush, subscribes, type Push } from './render.ts';
 import { classify, MAX_AGE_S, MAX_PAYLOAD_CHARS, ms, TOO_OLD_S, type Outcome } from './rules.ts';
 import { isOn } from '../modules/registry.ts';
+import type { Texts } from '../modules/texts/catalog.ts';
 import type { NotifyContext } from './sender.ts';
 import {
     enabledEndpoints, endpoint, mailSettings, ntfyConfigured, ntfySettings, type Endpoint, type MailSettings, type NtfySettings,
 } from './settings.ts';
 
-/** The plan of the fan-out, with the settings read once per batch on the fan-out's connection. */
-export function planner(db: Db, now: number, second: number): (row: NotificationRow) => Plan {
+/** The plan of the fan-out, with the settings read once per batch on the fan-out's connection. The pushes are in English without texts. */
+export function planner(db: Db, now: number, second: number, texts?: Texts): (row: NotificationRow) => Plan {
     let ntfy: NtfySettings | undefined;
     let hooks: { on: boolean; endpoints: Endpoint[] } | undefined;
     return (row) => {
@@ -38,7 +39,7 @@ export function planner(db: Db, now: number, second: number): (row: Notification
         if (row.Kind === 'notice') {
             ntfy ??= ntfySettings(db);
             if (!ntfyConfigured(ntfy)) return { deliveries: [] };
-            const push = noticePush(row.Name, payload, ntfy.on);
+            const push = noticePush(row.Name, payload, ntfy.on, texts?.translator(ntfy.language));
             const notAfter = row.CreatedAt + ms(MAX_AGE_S.ntfy, second);
             return { deliveries: push === null ? [] : [{ channel: 'ntfy', target: NTFY_TARGET, body: JSON.stringify(push), notAfter }] };
         }

@@ -27,6 +27,7 @@ import { openDb } from '../db/open.ts';
 import { isAway } from '../db/postgres/errors.ts';
 import { isThere, placeAt, type At } from '../db/place.ts';
 import { errorText } from '../log.ts';
+import type { Texts } from '../modules/texts/catalog.ts';
 import { CLEANUP_TIMES, isBusy, type CleanUpTimes, type Log } from '../signin/store.ts';
 import { planner, resolve, send, type Resolved } from './deliver.ts';
 import { asOfNow, outcome, type InFlight, type Pending } from './outcome.ts';
@@ -49,8 +50,7 @@ export interface NotifyContext {
     readonly log: Log;
 }
 
-/** The context of the database, or null without a file or without the queue: then the sender does not run and the routes
- * answer 503. The reason is logged by the session store already, or here once. */
+/** The context of the database, or null without a file or the queue (the session store or this logs why): no sender runs, and the routes answer 503. */
 export function openNotify(at: At | undefined, log: Log, options: { second: number; limitMs?: number | undefined; outbound: Outbound; now?: () => number }): NotifyContext | null {
     if (at === undefined || !isThere(placeAt(at))) return null;
     let db: Db | undefined;
@@ -95,7 +95,7 @@ export interface Sender {
     idle(): Promise<void>;
 }
 
-export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp?: CleanUpTimes } = { tick: true }): Sender {
+export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp?: CleanUpTimes } = { tick: true }, texts?: Texts): Sender {
     const { place, log, second } = ctx;
     // The targets (keys as targetKey) with a send in flight, one each; and those whose send timed out a moment ago.
     // Both count against IN_FLIGHT.
@@ -210,7 +210,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
     // Step 2: fan out, in one transaction with the mark.
     function fanOutStep(db: Db): number {
         const now = ctx.now();
-        const done = withImmediate(db, () => fanOut(db, now, planner(db, now, second), FAN_OUT_BATCH, OPEN_CAP), 0);
+        const done = withImmediate(db, () => fanOut(db, now, planner(db, now, second, texts), FAN_OUT_BATCH, OPEN_CAP), 0);
         for (const [reason, n] of done.dropped) count(reason, n);
         for (const { id } of done.bad) log('warn', 'notify-bad-row', { event: 'notify-bad-row', id });
         return done.inserted;
@@ -493,7 +493,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
 }
 
 /** Starts the sender (start-parts.ts begin): the tick and the retention timers, which never keep the process alive. */
-export function startSender(ctx: NotifyContext, cleanUp: CleanUpTimes = CLEANUP_TIMES): Sender {
+export function startSender(ctx: NotifyContext, cleanUp: CleanUpTimes = CLEANUP_TIMES, texts?: Texts): Sender {
     ctx.log('info', 'notify-started', { event: 'notify-started', second: ctx.second, outbound: ctx.outbound });
-    return createSender(ctx, { tick: true, cleanUp });
+    return createSender(ctx, { tick: true, cleanUp }, texts);
 }

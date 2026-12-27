@@ -2,6 +2,7 @@
 // index, and the search of before while the module is off or its index is not there. How the index is kept is in search-index.test.ts.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { searchLogIn } from '../src/activity/text.ts';
 import { SERVER } from '../src/audit/who.ts';
 import { all, run } from '../src/db/db.ts';
 import { holdWrites, releaseWrites } from '../src/lib/db-access.ts';
@@ -13,6 +14,9 @@ import { indexState } from './db-helpers.ts';
 import { fill, LATER, mass, PLACES, ready, searchDb } from './search-helpers.ts';
 import { addItem, CONSUMABLE } from './stock-read-helpers.ts';
 import { sql, stepApp, stepDb } from './step7-helpers.ts';
+import { repositoryTexts } from './texts-helpers.ts';
+
+searchLogIn(repositoryTexts()); // as at the start (start-parts.ts)
 
 test('folding: case, umlauts, accents, compatible characters; the words of a query', () => {
     for (const [text, want] of [['Überkabel', 'uberkabel'], ['ÉCLAIR à la', 'eclair a la'], ['5 m²', '5 m2'], ['Straße', 'strasse'], ['STRASSE', 'strasse'], ['Łódź', 'lodz'], ['Øre Æ', 'ore ae'],
@@ -321,6 +325,18 @@ test('closed checkouts and the log: five of each, the newest first', async (t) =
     }
     const past = await (await call('/api/search/past?q=quagga')).json() as Record<'checkouts' | 'log', { id: number }[]>;
     for (const group of [past.checkouts, past.log]) assert.deepEqual(group.map((r) => r.id), [106, 105, 104, 103, 102]);
+});
+
+test('the log: an entry is found by its words in either language, and shown in that of the page', async (t) => {
+    const { file, set, write } = await searchDb(t), { call } = stepApp(file);
+    await set('search.log', true);
+    await write("INSERT INTO ActivityLogs (Id, UserId, Username, Action, EntityType, EntityId, Details, Timestamp) VALUES (200, 1, 'alex', 'CheckOut', 'Item', 1, ?, '2026-01-05 08:00:00')", "'Max' checked out 2x 'Quaggabohrer'");
+    const lines = async (q: string, culture: string): Promise<unknown> => (await (await call(`/api/search/past?q=${q}`, { culture })).json() as { log: { details: string }[] }).log.map((r) => r.details);
+    for (const q of ['quaggabohrer%20ausgeliehen', 'quaggabohrer%20checked%20out']) {
+        assert.deepEqual(await lines(q, 'de'), ['„Max“ hat 2x „Quaggabohrer“ ausgeliehen'], q);
+        assert.deepEqual(await lines(q, 'en'), ["'Max' checked out 2x 'Quaggabohrer'"], q);
+    }
+    assert.deepEqual(await lines('quaggabohrer%20zurückgegeben', 'de'), []);
 });
 
 test('a piece written off in check: the group names the check place as the report does, in the language and under its name of now', async (t) => {

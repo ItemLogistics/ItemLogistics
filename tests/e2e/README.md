@@ -80,7 +80,8 @@ the page "not found" with the menu, in German and after the language switch in E
 the Reports page says that its module is off and links to the modules. All of it is back when the module is on again. It
 puts back the settings and items it changes.
 `t-currency` checks that the valuation on the Reports page and on the Settings page shows the currency text exactly as
-entered.
+entered, in front of the amount in English and behind it in German; and the unit cost in the edit window, typed with a comma and with a point in a
+browser set to English, and refused where it could mean two numbers (1.234, 1,234).
 `t-settings` checks the scripts of the Settings page (`/js/settings-*.js`): every tab and module section
 opens without a script error and loads only its own file; then the windows and questions whose values come in data
 attributes (edit and suspend a user, categories and tags with their items, a number template), the windows of the locations
@@ -163,7 +164,7 @@ open its keyboard by itself.
 `t-accent` checks the accent colour of an account: a choice shows at once and is kept only when saved, on every page with the icon of the
 tab, on a second device, in the dark theme and at the Terminal; paper, other accounts and the sign-in page stay petrol.
 `t-search` checks the full-text search (#237): several words in the desk field, on the Inventory page (its filter too), in the scan window and on the Terminal, a scanned code there, similar
-words, the groups of closed checkouts and of the activity log, and that with the module off the search is the one of before.
+words, the groups of closed checkouts and of the activity log, an entry of the log in the language of the page and found by its words in both, and that with the module off the search is the one of before.
 `t-printrep-gh` prints the reports: a title and no navigation, and on
 A4 upright no table wider than the sheet and no icon of the screen; and that the list of the reports gives way to a select
 below 900 px, with every report as wide as a phone.
@@ -361,7 +362,8 @@ what Staff and a Viewer get. The rules of the client one by one are in `tests/sc
   target that is down and later the rows in order, `node server.mjs notify pause|resume`, Node killed during a send
   while a later change waits for its fan-out (written into the queue directly, as the kill has to come while the send
   is in flight; both sent once it runs again, as the test starts it with `app.sh`, the first with the same key), a restore
-  that drops the backup's open delivery (`restore`) and sends nothing of it, and the Test buttons of ntfy and webhooks on the Settings page.
+  that drops the backup's open delivery (`restore`) and sends nothing of it, the Test buttons of ntfy and webhooks on the Settings page, and pushes in German once the
+  notifications are saved on a German page.
 - `t-labels.mjs`, `t-labels2.mjs` and `t-labels-firefox.mjs` print the Barcode Sheet to PDF and read the codes back, the
   last one in Firefox and at 203 and 300 dpi (#14). They need `zbarimg`, `pdfinfo` and `pdftoppm`, and CI installs only
   Chromium, so they run by hand, before a change of `labels.js` or its print styles is merged. Playwright cannot print

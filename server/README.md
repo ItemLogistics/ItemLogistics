@@ -181,11 +181,12 @@ cannot be written fails the change and a failed change leaves no message; a sign
   commit. A send that timed out keeps its place among the 3 for another minute, while its DNS lookup may still hold one
   of libuv's 4 threads (a lookup cannot be cut), so the test buttons and the mail route keep one.
 - **Fan-out:** notices (`checkout`, `checkin`, `lost`, `lowstock`, `login`, `batch`) become one ntfy push
-  (`render.ts`), when a topic is set and that push is switched on; events become one webhook
+  (`render.ts`), when a topic is set and that push is switched on, in the language of the setting `ntfy.language`: that of the
+  page at the last save of Settings > Notifications, English without it; events become one webhook
   delivery per enabled endpoint that subscribes, when the webhooks module is on, with the body
   `{"event":..,"timestamp":..,"data":<Payload as written>}`. A notification older than 24 h gets none (`too-old`); a
   target with 10,000 open deliveries gets new ones as dropped (`overflow`).
-- **Sends:** ntfy (`POST <server>/<topic>`, `Title`, `Priority`, `Tags`, Bearer token), 10 s; webhooks
+- **Sends:** ntfy (`POST <server>/<topic>`, `Title`, encoded as in a mail (RFC 2047) when it is not plain ASCII, `Priority`, `Tags`, Bearer token), 10 s; webhooks
   (JSON, `User-Agent: ItemLogistics/1.0 (webhooks)`, `X-ItemLogistics-Event`, `X-ItemLogistics-Signature`),
   plus `X-ItemLogistics-Delivery`, the same key on every attempt, 10 s; mail over SMTP, 15 s (below). Up to 50
   redirects are followed (`src/lib/outbound/http.ts`). Settings, endpoints and secrets are read at each send. User information in a
@@ -351,7 +352,7 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   event is `audit-triggers-repaired`; the row `audit.triggers-repaired` in `NodeState` tells the server to write the
   entry `HistoryUnprotected`.
 - **The index of the search** is made of the other tables, so it can be thrown away at any time: a restore, an update of the
-  words (`VERSION` in `modules/search/keep.ts`) and damage of its content make it empty, and the server fills it again in small
+  words or of the translated sentences of the activity log (`VERSION` in `modules/search/keep.ts`) and damage of its content make it empty, and the server fills it again in small
   steps while bookings go on. Damage of a page counts as damage of the data, also in the index, as a table can have the same
   page. Until the index is there, and while the module is off, the search is the simple one. Every write through
   `lib/db-access.ts` brings the index up to date in the same transaction.

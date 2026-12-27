@@ -334,7 +334,7 @@ test('SaveNotifications: a typed token replaces the stored one, an empty field k
     const post = poster(ask);
     const token = (): unknown => stored(file, 'ntfy.token');
     await post('SaveNotifications', { ntfyServer: ' ', ntfyTopic: ' a ' });
-    assert.deepEqual(settingsOf(file, 'ntfy.'), { 'ntfy.notify.checkin': 'false', 'ntfy.notify.checkout': 'false', 'ntfy.notify.login': 'false', 'ntfy.notify.lost': 'false',
+    assert.deepEqual(settingsOf(file, 'ntfy.'), { 'ntfy.language': 'en', 'ntfy.notify.checkin': 'false', 'ntfy.notify.checkout': 'false', 'ntfy.notify.login': 'false', 'ntfy.notify.lost': 'false',
         'ntfy.notify.lowstock': 'false', 'ntfy.server': 'https://ntfy.sh', 'ntfy.topic': 'a' });
     await post('SaveNotifications', { ntfyToken: ' tk_1 ' });
     assert.equal(token(), 'tk_1');

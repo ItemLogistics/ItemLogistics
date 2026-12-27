@@ -64,7 +64,7 @@ const WORK = {
   async cost(at) {
     db("update ItemCosts set UnitCost='12.50' where InventoryItemId=?", tool.id);
     const form = await edit(tool); await tab(form, 'cost'); ok(await form.locator('#edit-cost-unit').inputValue() === '12.5', `${at}: the cost is in the form`, await form.locator('#edit-cost-unit').inputValue());
-    await form.locator('#edit-cost-unit').fill('34.5'); await form.locator('#edit-cost-save-btn').click();
+    await form.locator('#edit-cost-unit').fill('34,50'); await form.locator('#edit-cost-save-btn').click();
     ok(await until(() => Number(db('select UnitCost c from ItemCosts where InventoryItemId=?', tool.id)[0].c) === 34.5), `${at}: a cost is saved`);
     const win = await view(tool); await tab(win, 'cost'); ok((await win.locator('#modal-cost-unit').innerText()).includes('34.50'), `${at}: and shown`, await win.locator('#modal-cost-unit').innerText());
   },

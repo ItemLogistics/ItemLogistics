@@ -7,12 +7,13 @@ import type { AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import type { CleanUpTimes } from '../src/signin/store.ts';
+import { inOthers } from '../src/activity/text.ts';
 import { readNote } from '../src/db/audit-head-file.ts';
 import { openParts, type Parts } from '../src/start-parts.ts';
 import { execute, folderOf, openDb, type At } from './any-db.ts';
 import { lines, recording, tamper } from './audit-restore-helpers.ts';
 import { indexState } from './db-helpers.ts';
-import { addEndpoint, deliveries, fact, notify, notifyDb, receiver, sql, until, type Receiver } from './notify-helpers.ts';
+import { addEndpoint, deliveries, fact, notify, notifyDb, receiver, setting, sql, until, type Receiver } from './notify-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 /** The parts on a database with a webhook and one notification waiting; a second lasts 100 ms by default, so the plan ticks every 500 ms. */
@@ -49,6 +50,16 @@ test('nothing is sent or planned before begin, and nothing new after stop', asyn
     checkout(file);
     await pause(700);
     assert.deepEqual([got(hook), deliveries(file).length, planned(file)], [1, 1, false]);
+});
+
+test('the translations reach the sender and the search: a push in German, an entry of the log found by its German words', async (t) => {
+    const { file, parts } = await waiting(t), phone = await receiver(t);
+    for (const [key, value] of [['ntfy.server', phone.base], ['ntfy.topic', 'shop'], ['ntfy.language', 'de'], ['ntfy.notify.checkout', 'true']] as const) setting(file, key, value);
+    notify(file, 'notice', 'checkout', { item: 'Bohrer', by: 'Max', client: null }, Date.now());
+    parts.begin();
+    await until(() => phone.got.length > 0);
+    assert.deepEqual([phone.got[0]!.headers['title'], phone.got[0]!.body], ['Artikel ausgeliehen', 'Max hat Bohrer ausgeliehen']);
+    assert.deepEqual(inOthers('CheckOut', "'Max' checked out 1x 'Bohrer'"), ['„Max“ hat 1x „Bohrer“ ausgeliehen']);
 });
 
 test('begin begins the index of the search, without a booking or a search', async (t) => {

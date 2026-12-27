@@ -91,7 +91,7 @@ export function registerSetupPage(app: Hono, deps: PageDeps, sessions: SessionSt
     const answer = (c: Context, ctx: PageContext, view: Omit<SetupView, 'antiforgery' | 'zones'>): Response => {
         const raw = requestRaw(c, ctx.shell);
         tokenHeaders(c);
-        return pageResponse(c, setupPage(ctx, { ...view, zones: zones.options, antiforgery: raw === null ? '' : mask(raw) }));
+        return pageResponse(c, setupPage(ctx, { ...view, zones: zones.in(ctx.lang), antiforgery: raw === null ? '' : mask(raw) }));
     };
     const home = (c: Context): Response => empty(c, 302, { Location: '/' });
 

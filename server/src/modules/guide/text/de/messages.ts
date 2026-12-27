@@ -33,7 +33,7 @@ ${g.table(['Ereignis', 'Eine Nachricht kommt, wenn'], [
     [g.w('Low stock alert (after consume)'), 'nach einem Verbrauch nur noch die Mindestmenge oder weniger da ist. Für Artikel ohne Mindestmenge kommt keine Nachricht.'],
     [g.w('User login'), 'sich jemand anmeldet.'],
 ])}
-<p>Gemeinsam gebuchte Artikel kommen in einer Push-Nachricht. Push-Nachrichten sind immer auf Englisch.</p>
+<p>Gemeinsam gebuchte Artikel kommen in einer Push-Nachricht. Push-Nachrichten haben die Sprache, in der die App beim letzten Speichern unter ${g.path('Settings', 'Notifications')} stand.</p>
 
 ${g.part(null, 'Wenn keine Push-Nachricht ankommt')}
 <ul>

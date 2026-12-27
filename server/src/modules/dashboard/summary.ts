@@ -112,7 +112,7 @@ export interface DashboardSummary {
     readonly lost: Some<LostRow>;
     /** How many items the inventory list shows as available, as checked out and as lost (modules/inventory/data.ts) */
     readonly items: { readonly free: number; readonly out: number; readonly lost: number };
-    readonly activity: readonly Omit<LogEntry, 'action'>[];
+    readonly activity: readonly LogEntry[];
 }
 
 export interface SummaryOptions {

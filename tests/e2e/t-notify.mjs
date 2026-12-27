@@ -8,7 +8,7 @@
 // row again once it runs again (lease), with the same key, and a change it had not fanned out yet (written into the
 // queue as a stock change writes it, while the send is in flight); a restored backup's
 // open delivery is dropped (restore) and not sent; the Test buttons of
-// ntfy and webhooks show their messages on the Settings page.
+// ntfy and webhooks show their messages on the Settings page; and the pushes are in German once the notifications are saved on a German page.
 import { open, ok, summary, apiPost, dbFile, until, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import http from 'node:http';
 import { execFile, execFileSync } from 'node:child_process'; import { promisify } from 'node:util'; import { existsSync, readFileSync, rmSync } from 'node:fs';
 const port = +process.argv[2], H = new URL('.', import.meta.url).pathname, file = dbFile(port);
@@ -171,6 +171,20 @@ h = hooks('all').length; const d0 = dialogs.length; await page.click(`button[onc
 ok(await until(() => dialogs.length > d0) && dialogs.at(-1) === 'Sent: HTTP 200', 'the webhook Test button shows the answer', dialogs.at(-1));
 ok(hooks('all').length === h + 1 && hooks('all').at(-1).event === 'test' && JSON.parse(hooks('all').at(-1).body).data.message === 'Test delivery from ItemLogistics.',
   'and the test delivery arrived', JSON.stringify(hooks('all').at(-1)));
+
+// 9. Saved on a German page: the pushes are German, a title with an umlaut encoded as ntfy reads it
+only(null); await page.goto('/language/de?returnUrl=%2F'); await page.goto('/Settings?tab=notifications');
+await Promise.all([page.waitForNavigation(), page.locator('form[action*="SaveNotifications"] [type=submit]').click()]);
+ok(db("select Value v from AppSettings where Key='ntfy.language'")[0]?.v === 'de', 'the language is saved with the notifications', page.url());
+setting('ntfy.notify.checkout', 'true'); setting('ntfy.notify.checkin', 'true');
+n = pushes().length; ok((await checkout(tools[21], 'Max')).status === 200, 'checkout booked');
+await until(() => pushes().length > n);
+ok(pushes().at(-1).title === 'Artikel ausgeliehen' && pushes().at(-1).body === `Max hat ${tools[21].Name} ausgeliehen`, 'a push in German', JSON.stringify(pushes().at(-1)));
+const loan = db('select max(Id) id from CheckoutRecords where InventoryItemId=? and CheckedInAt is null', tools[21].Id)[0].id;
+n = pushes().length; ok((await post('/api/inventory/checkin', { recordId: loan })).status === 200, 'check-in booked');
+await until(() => pushes().length > n);
+const [, word] = /^=\?UTF-8\?B\?([^?]+)\?=$/.exec(pushes().at(-1).title) ?? [];
+ok(Buffer.from(word ?? '', 'base64').toString() === 'Artikel zurückgegeben', 'and its title with an umlaut', JSON.stringify(pushes().at(-1)));
 
 ok(errs.length === 0, 'no script errors', errs.join(' | '));
 await browser.close(); receiver.close(); lateReceiver.close(); summary();

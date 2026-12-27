@@ -22,6 +22,7 @@ const helpers = p => ({
 const last = db("select r.Id, i.Name item from CheckoutRecords r join InventoryItems i on i.Id=r.InventoryItemId where r.CheckedInAt is not null and r.IsLost=0 and r.ClientId is null and r.WrittenOffAt is null order by r.Id desc limit 1")[0];
 db("update CheckoutRecords set Notes='Rückgabe mit Kratzer' where Id=?", last.Id);
 db("insert into ActivityLogs(UserId,Username,Action,EntityType,EntityId,Details,Timestamp) values(1,'testadmin','Updated','Item',1,'Kratzer entfernt','2026-01-05 08:00:00')");
+db(`insert into ActivityLogs(UserId,Username,Action,EntityType,EntityId,Details,Timestamp) values(1,'testadmin','CheckOut','Item',1,'''Max'' checked out 2x ''Zebrabohrer <b>5"''','2099-01-05 08:00:00')`);
 
 const piece = { no: 'QX-4711-Z', item: 'Cable Tester' };
 db("insert into ItemUnits(InventoryItemId,SerialNumber,SerialKey,CreatedAt) select Id,?,?,'2026-01-05 08:00:00' from InventoryItems where Name=?", piece.no, piece.no, piece.item);
@@ -54,6 +55,17 @@ role(0);
   await p.locator('.desk-past button').click(); ok(await view(last.item), 'a closed checkout opens its item', last.item);
   await at('/'); await type('kratzer', 'Kratzer entfernt'); await Promise.all([p.waitForURL('**/Reports?tab=activity&from=2026-01-05&to=2026-01-05'), p.locator('.desk-past a').click()]); await settled(p);
   ok((await p.innerText('main')).includes('Kratzer entfernt'), 'an entry of the log opens the report of its day');
+
+  // ── An entry of the log in the language of the page, found by its words in both ──
+  const line = { de: '„Max“ hat 2x „Zebrabohrer <b>5"“ ausgeliehen', en: `'Max' checked out 2x 'Zebrabohrer <b>5"'` };
+  for (const lang of ['de', 'en']) {
+    await p.goto(`/language/${lang}?returnUrl=%2F`); await at('/');
+    ok((await p.innerText('main')).includes(line[lang]), `${lang}: the dashboard shows the entry`, line[lang]);
+    for (const words of ['zebrabohrer ausgeliehen', 'zebrabohrer checked out']) ok(await type(words, line[lang]), `${lang}: "${words}" finds the entry`, await p.innerText('#desk-hits'));
+    await at('/Reports?tab=activity&from=2099-01-05&to=2099-01-05'); ok((await p.locator('#ract-tbody tr').first().innerText()).includes(line[lang]), `${lang}: so does the report`, await p.innerText('#ract-tbody'));
+    const lines = () => p.locator('#ract-tbody tr').evaluateAll(rows => rows.filter(row => row.checkVisibility()).length);
+    await p.fill('#f-act-q', lang === 'de' ? 'ausgeliehen' : 'checked out'); ok(await until(async () => await lines() === 1), `${lang}: its search box knows the words of the page`, await lines());
+  }
 
   // ── The Inventory page and the scan window ──
   await at('/Inventory'); ok(await live('tools testér') === 'Cable Tester', 'the filter of the Inventory page: each word somewhere in the row', await live('tools testér'));

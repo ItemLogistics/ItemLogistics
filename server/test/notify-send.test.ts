@@ -14,15 +14,16 @@ import { promisify } from 'node:util';
 import { ntfyPost } from '../src/notify/adapters/ntfy.ts';
 import { webhookPost } from '../src/notify/adapters/webhook.ts';
 import { post } from '../src/lib/outbound/http.ts';
-import { TEST_PUSH } from '../src/notify/render.ts';
+import { TEST_PUSH, testPush } from '../src/notify/render.ts';
 import { classify, retryAfterMs, retryAt } from '../src/notify/rules.ts';
 import { pem } from '../src/tls/x509.ts';
+import { repositoryTexts } from './texts-helpers.ts';
 import { freePort, PATIENT_MS, timed } from './helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 import { addEndpoint, deliveries, harness, MINUTE, notify, notifyDb, NOW, receiver, SECOND } from './notify-helpers.ts';
 
 const run = promisify(execFile);
-const ntfy = (server: string, token: string | null) => ({ server, topic: 'alerts-7f3', token, on: {} as never });
+const ntfy = (server: string, token: string | null) => ({ server, topic: 'alerts-7f3', token, on: {} as never, language: 'en' });
 
 test('ntfy: the path is the topic, the text plain, Title, Priority, Tags, and Bearer only with a token', async (t) => {
     const r = await receiver(t);
@@ -36,6 +37,13 @@ test('ntfy: the path is the topic, the text plain, Title, Priority, Tags, and Be
     assert.equal(first!.headers['authorization'], 'Bearer tk_1');
     assert.equal(first!.body, 'This is a test notification from ItemLogistics.');
     assert.equal(second!.headers['authorization'], undefined, 'a blank token is no token');
+});
+
+test('ntfy: a title that is not plain ASCII is encoded, any other is as it was', async (t) => {
+    const r = await receiver(t), german = testPush(repositoryTexts().translator('de'));
+    for (const push of [german, { ...german, title: 'Artikel zurückgegeben' }]) await post(ntfyPost(ntfy(r.base, null), push, 10 * SECOND), 'loopback');
+    assert.deepEqual(r.got.map((g) => g.headers['title']), [german.title, `=?UTF-8?B?${Buffer.from('Artikel zurückgegeben').toString('base64')}?=`]);
+    assert.equal(r.got[0]!.body, german.body);
 });
 
 test('webhook: JSON, the user agent, the event, the HMAC of the body, and the delivery key', async (t) => {

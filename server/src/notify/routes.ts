@@ -20,7 +20,7 @@ import { language, roles } from '../visitor.ts';
 import { NTFY_TARGET, ntfyName, ntfyPost } from './adapters/ntfy.ts';
 import { webhookName, webhookPost } from './adapters/webhook.ts';
 import { post } from '../lib/outbound/http.ts';
-import { envelope, TEST_DATA, TEST_PUSH } from './render.ts';
+import { envelope, TEST_DATA, testPush } from './render.ts';
 import { LOCK_WAIT_MS, type NotifyContext } from './sender.ts';
 import { endpoint, ntfyConfigured, ntfySettings } from './settings.ts';
 
@@ -51,7 +51,7 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
         if (!admin(c)) return empty(c, 403);
         const settings = read(ntfySettings);
         if (!ntfyConfigured(settings)) return ok(c, { ok: false, code: 0 });
-        const answer = await post(ntfyPost(settings, TEST_PUSH, ctx.second, ctx.limitMs), ctx.outbound);
+        const answer = await post(ntfyPost(settings, testPush(texts.translator(settings.language)), ctx.second, ctx.limitMs), ctx.outbound);
         if ('error' in answer) {
             log('warn', 'ntfy test failed', { event: 'notify-test', target: ntfyName(settings), result: answer.error });
             return ok(c, { ok: false, code: 0 });

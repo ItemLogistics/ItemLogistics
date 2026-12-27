@@ -5,6 +5,7 @@ import { get, int, all, type Db } from '../db/db.ts';
 import { setting } from '../lib/settings.ts';
 import { email } from '../modules/email/module.ts';
 import { read, readStored } from '../modules/manifest.ts';
+import { DEFAULT_LANGUAGE } from '../modules/texts/catalog.ts';
 import { isBlank, type NoticeSwitches } from './render.ts';
 
 export interface NtfySettings {
@@ -13,6 +14,8 @@ export interface NtfySettings {
     readonly topic: string | null;
     readonly token: string | null;
     readonly on: NoticeSwitches;
+    /** The language of the pushes: that of the page when Settings > Notifications was last saved; English without the row */
+    readonly language: string;
 }
 
 export function ntfySettings(db: Db): NtfySettings {
@@ -23,6 +26,7 @@ export function ntfySettings(db: Db): NtfySettings {
         topic: value('ntfy.topic'),
         token: value('ntfy.token'),
         on: { checkout: on('checkout'), checkin: on('checkin'), lost: on('lost'), lowstock: on('lowstock'), login: on('login') },
+        language: value('ntfy.language') ?? DEFAULT_LANGUAGE,
     };
 }
 

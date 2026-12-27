@@ -79,9 +79,11 @@ const safety = (t: T): Html => form(
     html`<div class="il-f il-full">${slot('edit-sds-status', 'small mb-2')}${slot('edit-sds-result')}</div>`,
 );
 
-const cost = (t: T): Html => form(
-    field('edit-cost-unit', t('Unit Cost'), html`<div class="input-group"><span class="input-group-text" id="edit-cost-currency">$</span>
-            ${input('edit-cost-unit', 'number', { min: 0, step: '0.01' })}</div>`),
+const costSign = html`<span class="input-group-text" id="edit-cost-currency">$</span>`;
+/** The sign of the currency stands where the language has it. A text field, as a browser in another language than the page reads "12,50" in one for numbers as 1250. */
+const cost = (t: T, lang: string): Html => form(
+    field('edit-cost-unit', t('Unit Cost'), html`<div class="input-group">${lang === 'de' ? '' : costSign}
+            ${input('edit-cost-unit', 'text', { inputmode: 'decimal', autocomplete: 'off' })}${lang === 'de' ? costSign : ''}</div>`),
     field('edit-cost-purchase', remarked(t('Purchase Date'), t('(optional)')), input('edit-cost-purchase', 'date')),
     field('edit-cost-life', remarked(t('Useful Life'), t('(months, reusables)')), input('edit-cost-life', 'number', { min: 0, step: 1 })),
     html`<div class="il-f il-full">${saving(html`<button type="button" class="btn il-btn" id="edit-cost-save-btn" onclick="saveCost()"><i class="bi bi-cash-coin"></i>${t('Save Cost')}</button>`, 'edit-cost-status')}</div>`,
@@ -102,12 +104,12 @@ const schedule = (t: T): Html => form(
         ${saving(html`<button type="button" class="btn il-btn" id="edit-maint-save-btn" onclick="saveMaintenance()"><i class="bi bi-tools"></i>${t('Save Schedule')}</button>`, 'edit-maint-status')}</div>`,
 );
 
-const editForm = (t: T, lookupOn: boolean): Html => html`<div id="edit-form" class="d-none">
+const editForm = ({ lang, texts: { t } }: PageContext, lookupOn: boolean): Html => html`<div id="edit-form" class="d-none">
         ${slot('edit-type-display')}
         ${tabBar('edit', [{ key: 'general', name: t('General') }, { key: 'details', name: t('Details') }, { key: 'safety', name: t('Safety'), later: true },
         { key: 'cost', name: t('Cost'), later: true }, { key: 'maintenance', name: t('Maintenance'), later: true }])}
         <div class="tab-content">${tabPane('edit', 'general', general(t), { open: true })}${tabPane('edit', 'details', details(t, lookupOn))}${
-    tabPane('edit', 'safety', safety(t))}${tabPane('edit', 'cost', cost(t))}${tabPane('edit', 'maintenance', schedule(t))}
+    tabPane('edit', 'safety', safety(t))}${tabPane('edit', 'cost', cost(t, lang))}${tabPane('edit', 'maintenance', schedule(t))}
         </div>
     </div>`;
 
@@ -131,7 +133,7 @@ const safetyData = (ctx: PageContext): Html => {
 export function itemEdit(ctx: PageContext, { lookupOn }: FrameFlags): Html {
     const { t } = ctx.texts;
     return html`${popup({ id: 'editItemModal', name: 'edit-title', look: 'il-win il-win-full', stands: 'scrollable' }, html`${windowHead(ctx.texts, 'edit-title', t('Edit Item'))}${
-        popupBody(html`${message('edit-alert')}${waiting('edit-loading')}${editForm(t, lookupOn)}`)}${
+        popupBody(html`${message('edit-alert')}${waiting('edit-loading')}${editForm(ctx, lookupOn)}`)}${
         popupFoot(html`${leave(t('Cancel'))}
             <button type="button" class="btn il-btn il-btn-go" id="edit-save-btn" onclick="saveEditItem()">${t('Save')}</button>`)}`)}
 ${products(ctx)}

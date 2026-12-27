@@ -2,7 +2,11 @@
 // one column on lines of their own, so that no word is found across two of them. All columns are always filled; which of them a
 // search looks into is decided when it is asked (find.ts), so a switch of the module counts at once.
 //
+// An entry of the log is in it in every language (activity/text.ts), so that it is found with the words the page shows, and with the
+// English ones that are stored.
+//
 // Of a client only the name and the number are in it, never a note, the date of birth, an address, a phone number or a mail address.
+import { inOthers } from '../../activity/text.ts';
 import { rowIdOf, type SearchIndex } from '../../db/search-names.ts';
 import { all, ident, insertMany, int, run, type Db, type Row } from '../../db/db.ts';
 import { displayName } from '../dashboard/summary.ts';
@@ -90,8 +94,8 @@ function checkouts(db: Db, ids: readonly number[]): void {
 }
 
 function log(db: Db, ids: readonly number[]): void {
-    write(db, 'SearchLog', LOG_COLUMNS, ids, new Map(all(db, `SELECT "Id", "Username", "Details" FROM "ActivityLogs" WHERE "Id" ${IN} -- any order`, JSON.stringify(ids))
-        .map((r) => [Number(r['Id']), [lines([r['Username'], r['Details']])]])));
+    write(db, 'SearchLog', LOG_COLUMNS, ids, new Map(all(db, `SELECT "Id", "Username", "Action", "Details" FROM "ActivityLogs" WHERE "Id" ${IN} -- any order`, JSON.stringify(ids))
+        .map((r) => [Number(r['Id']), [lines([r['Username'], r['Details'], ...(r['Details'] === null ? [] : inOthers(String(r['Action']), String(r['Details'])))])]])));
 }
 
 export interface Part {

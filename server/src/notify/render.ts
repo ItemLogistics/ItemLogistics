@@ -1,8 +1,10 @@
-// What a notification becomes (#65 step 6), byte for byte as the .NET senders made it until step 6c removed them: the
-// ntfy pushes (NtfyService.cs, BatchPush.cs: fixed English texts) and the webhook body (WebhookService.cs: {event,
+// What a notification becomes (#65 step 6), in English byte for byte as the .NET senders made it until step 6c removed them: the
+// ntfy pushes (NtfyService.cs, BatchPush.cs), in the language of the setting ntfy.language, and the webhook body, which has no language (WebhookService.cs: {event,
 // timestamp, data} through System.Text.Json without options); the C# is in the history before 6c. Pure functions; the payloads are the JSON the producers wrote
 // (db/notify-queue.ts, the 'notice' and 'event' rows of Notifications).
 import { jsonString } from '../lib/dotnet-json.ts';
+import { format } from '../lib/texts.ts';
+import type { Translate } from '../modules/texts/catalog.ts';
 import { isBlank, trimNet } from '../signin/rules.ts';
 
 /** string.IsNullOrWhiteSpace and string.Trim() (signin/rules.ts), for the adapters and settings. */
@@ -51,8 +53,11 @@ export const envelope = (name: string, createdAt: number, payloadText: string): 
 
 /** The body of the webhook test (WebhookService.SendTestAsync before 6c). */
 export const TEST_DATA = '{"message":"Test delivery from ItemLogistics."}';
+/** The pushes without another language. */
+const ENGLISH: Translate = (text, ...values) => format(text, ...values);
 /** The ntfy test push (NtfyService.SendTestAsync before 6c). */
-export const TEST_PUSH: Push = { title: 'Test Notification', body: 'This is a test notification from ItemLogistics.', tags: 'bell', priority: 'default' };
+export const testPush = (t: Translate): Push => ({ title: t('Test Notification'), body: t('This is a test notification from ItemLogistics.'), tags: 'bell', priority: 'default' });
+export const TEST_PUSH: Push = testPush(ENGLISH);
 
 // A C# string in an interpolation: null is ''. Anything else is not what a producer writes.
 function text(record: Record<string, unknown>, name: string): string {
@@ -90,35 +95,36 @@ export interface ItemPush {
     readonly machine?: string;
 }
 
-const inCheck = (place: string | undefined): string => (place === undefined ? '' : ` (in check: ${place})`);
 /** What happened, as a line; item as it is named there. */
-const line = ({ out, who, check, machine }: Omit<ItemPush, 'quantity'>, item: string): string => (out
-    ? machine === undefined ? `${who} checked out ${item}` : `${who} installed ${item} in ${machine}`
-    : `${machine === undefined ? `${who} returned ${item}` : `${who} took ${item} out of ${machine}`}${inCheck(check)}`);
+function line({ out, who, check, machine }: Omit<ItemPush, 'quantity'>, item: string, t: Translate): string {
+    if (out) return machine === undefined ? t('{0} checked out {1}', who, item) : t('{0} installed {1} in {2}', who, item, machine);
+    if (machine === undefined) return check === undefined ? t('{0} returned {1}', who, item) : t('{0} returned {1} (in check: {2})', who, item, check);
+    return check === undefined ? t('{0} took {1} out of {2}', who, item, machine) : t('{0} took {1} out of {2} (in check: {3})', who, item, machine, check);
+}
 /** The push about one booking. */
-const single = (push: Omit<ItemPush, 'quantity'>): Push => {
-    const part = push.machine !== undefined, body = line(push, push.item);
-    return push.out ? { title: part ? 'Item Installed' : 'Item Checked Out', body, tags: 'arrow_up', priority: 'default' }
-        : { title: part ? 'Item Taken Out' : 'Item Returned', body, tags: 'white_check_mark', priority: 'low' };
+const single = (push: Omit<ItemPush, 'quantity'>, t: Translate): Push => {
+    const part = push.machine !== undefined, body = line(push, push.item, t);
+    return push.out ? { title: part ? t('Item Installed') : t('Item Checked Out'), body, tags: 'arrow_up', priority: 'default' }
+        : { title: part ? t('Item Taken Out') : t('Item Returned'), body, tags: 'white_check_mark', priority: 'low' };
 };
 
 /** BatchPush.MaxBytes (before 6c): a little room below ntfy's 4096, above which a message arrives as a file. */
 export const BATCH_MAX_BYTES = 4000;
 const bytes = (s: string): number => Buffer.byteLength(s, 'utf8');
-const rest = (n: number): string => `…and ${n} more`;
 
 /** BatchPush.Title (before 6c): the pieces counted, and the tags for out, back or both. A list that is only about parts of machines says so. */
-export function batchTitle(pushes: readonly ItemPush[]): { title: string; tags: string } {
+export function batchTitle(pushes: readonly ItemPush[], t: Translate = ENGLISH): { title: string; tags: string } {
     const pieces = pushes.reduce((sum, p) => sum + p.quantity, 0);
     const outs = pushes.filter((p) => p.out).length;
-    const [what, out, back] = pushes.every((p) => p.machine !== undefined) ? ['Parts', 'Installed', 'Taken Out'] : ['Items', 'Checked Out', 'Returned'];
-    return outs === pushes.length ? { title: `${pieces} ${what} ${out}`, tags: 'arrow_up' }
-        : outs === 0 ? { title: `${pieces} ${what} ${back}`, tags: 'white_check_mark' }
-            : { title: `${pieces} ${what} ${out} or ${back}`, tags: 'arrows_counterclockwise' };
+    const parts = pushes.every((p) => p.machine !== undefined);
+    if (outs === pushes.length) return { title: parts ? t('{0} Parts Installed', pieces) : t('{0} Items Checked Out', pieces), tags: 'arrow_up' };
+    if (outs === 0) return { title: parts ? t('{0} Parts Taken Out', pieces) : t('{0} Items Returned', pieces), tags: 'white_check_mark' };
+    return { title: parts ? t('{0} Parts Installed or Taken Out', pieces) : t('{0} Items Checked Out or Returned', pieces), tags: 'arrows_counterclockwise' };
 }
 
 /** BatchPush.Body (before 6c): one line per kind, item, person and machine in the order first seen, cut below maxBytes with "…and N more". */
-export function batchBody(pushes: readonly ItemPush[], maxBytes = BATCH_MAX_BYTES): string {
+export function batchBody(pushes: readonly ItemPush[], maxBytes = BATCH_MAX_BYTES, t: Translate = ENGLISH): string {
+    const rest = (n: number): string => t('…and {0} more', n);
     const groups = new Map<string, { -readonly [K in keyof ItemPush]: ItemPush[K] }>();
     for (const p of pushes) {
         const key = JSON.stringify([p.out, p.item, p.who, p.check, p.machine]);
@@ -126,7 +132,7 @@ export function batchBody(pushes: readonly ItemPush[], maxBytes = BATCH_MAX_BYTE
         if (group) group.quantity += p.quantity;
         else groups.set(key, { ...p });
     }
-    const lines = [...groups.values()].map((g) => line(g, `${g.quantity}x ${g.item}`));
+    const lines = [...groups.values()].map((g) => line(g, `${g.quantity}x ${g.item}`, t));
     let body = '';
     for (let i = 0; i < lines.length; i++) {
         const after = lines.length - i - 1;
@@ -139,7 +145,7 @@ export function batchBody(pushes: readonly ItemPush[], maxBytes = BATCH_MAX_BYTE
     return body;
 }
 
-function batch(record: Record<string, unknown>, on: NoticeSwitches): Push | null {
+function batch(record: Record<string, unknown>, on: NoticeSwitches, t: Translate): Push | null {
     const list = record['pushes'];
     if (!Array.isArray(list)) throw new BadRow('pushes is not a list');
     const pushes: ItemPush[] = list.map((value) => {
@@ -149,19 +155,19 @@ function batch(record: Record<string, unknown>, on: NoticeSwitches): Push | null
     });
     const wanted = pushes.filter((p) => (p.out ? on.checkout : on.checkin));
     if (wanted.length === 0) return null;
-    if (wanted.length === 1) return single(wanted[0]!);
-    const { title, tags } = batchTitle(wanted);
-    return { title, body: batchBody(wanted), tags, priority: wanted.some((p) => p.out) ? 'default' : 'low' };
+    if (wanted.length === 1) return single(wanted[0]!, t);
+    const { title, tags } = batchTitle(wanted, t);
+    return { title, body: batchBody(wanted, BATCH_MAX_BYTES, t), tags, priority: wanted.some((p) => p.out) ? 'default' : 'low' };
 }
 
 /** The names of the notices; anything else is a bad row. */
 export const NOTICES = ['checkout', 'checkin', 'batch', 'lost', 'lowstock', 'login'] as const;
 
 /**
- * The push of a notice, or null when its switch is off (a list: when none of its kinds is on). Throws BadRow for an
+ * The push of a notice, or null when its switch is off (a list: when none of its kinds is on); in English without t. Throws BadRow for an
  * unknown name or a payload of the wrong shape.
  */
-export function noticePush(name: string, payload: unknown, on: NoticeSwitches): Push | null {
+export function noticePush(name: string, payload: unknown, on: NoticeSwitches, t: Translate = ENGLISH): Push | null {
     const p = object(payload);
     switch (name) {
         case 'checkout': {
@@ -169,22 +175,24 @@ export function noticePush(name: string, payload: unknown, on: NoticeSwitches): 
             const client = p['client'] ?? null;
             if (client !== null && typeof client !== 'string') throw new BadRow('client is not a string');
             const by = text(p, 'by');
-            return single({ out: true, item: text(p, 'item'), who: client === null ? by : `${by} (${client})`, ...more(p) });
+            return single({ out: true, item: text(p, 'item'), who: client === null ? by : `${by} (${client})`, ...more(p) }, t);
         }
         case 'checkin':
-            return on.checkin ? single({ out: false, item: text(p, 'item'), who: text(p, 'by'), ...more(p) }) : null;
+            return on.checkin ? single({ out: false, item: text(p, 'item'), who: text(p, 'by'), ...more(p) }, t) : null;
         case 'batch':
-            return batch(p, on);
+            return batch(p, on, t);
         case 'lost': {
-            const { machine } = more(p), last = machine === undefined ? `last with ${text(p, 'by')}` : `last installed in ${machine}`;
-            return on.lost ? { title: 'Item Marked Lost', body: `${text(p, 'item')} (${last}) marked as lost`, tags: 'x', priority: 'high' } : null;
+            const { machine, check } = more(p), item = text(p, 'item'), by = text(p, 'by');
+            const body = machine !== undefined ? t('{0} (last installed in {1}) marked as lost', item, machine)
+                : check !== undefined ? t('{0} (last with In check: {1}) marked as lost', item, check) : t('{0} (last with {1}) marked as lost', item, by);
+            return on.lost ? { title: t('Item Marked Lost'), body, tags: 'x', priority: 'high' } : null;
         }
         case 'lowstock': {
-            const body = `${text(p, 'item')} is low: ${count(p, 'available')} available (min ${count(p, 'minimum')})`;
-            return on.lowstock ? { title: 'Low Stock Alert', body, tags: 'warning', priority: 'high' } : null;
+            const body = t('{0} is low: {1} available (min {2})', text(p, 'item'), count(p, 'available'), count(p, 'minimum'));
+            return on.lowstock ? { title: t('Low Stock Alert'), body, tags: 'warning', priority: 'high' } : null;
         }
         case 'login':
-            return on.login ? { title: 'User Login', body: `${text(p, 'user')} logged in`, tags: 'key', priority: 'low' } : null;
+            return on.login ? { title: t('User Login'), body: t('{0} logged in', text(p, 'user')), tags: 'key', priority: 'low' } : null;
         default:
             throw new BadRow('unknown notice');
     }
