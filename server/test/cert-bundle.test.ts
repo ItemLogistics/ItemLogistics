@@ -120,7 +120,7 @@ test('the bundle switches a certificate in (runuser, server.mjs https use-local)
     mkdirSync(data, { recursive: true });
     mkdirSync(join(root, 'usr/bin'), { recursive: true });
     mkdirSync(join(root, 'usr/sbin'), { recursive: true });
-    symlinkSync(process.execPath, join(release, 'node/node'));
+    writeFileSync(join(release, 'node/node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 });
     writeFileSync(join(release, 'node/server.mjs'), `await import(${JSON.stringify(mainTs)});\n`);
     symlinkSync('releases/1.9.0', join(root, 'opt/itemlogistics/current'));
     makeDatabase(join(data, 'inventory.db'), { 'https.enabled': 'false' });

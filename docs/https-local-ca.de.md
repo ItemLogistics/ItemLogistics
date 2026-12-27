@@ -93,17 +93,23 @@ sind englisch.
 ## Der Wechsel (`use`, `import`, Erneuerung, `rollover --activate`)
 
 1. Zuerst die Prüfungen, noch ohne Änderung: keine Aktualisierung läuft oder ist offen; die Datenbank der App besteht
-   (die App lief einmal); die App läuft nicht hinter einem Reverse-Proxy (`ITEMLOGISTICS_PROXY_PORT` in der
+   (die App lief einmal; PostgreSQL wird nach den Einstellungen gefragt); die App läuft nicht hinter einem Reverse-Proxy (`ITEMLOGISTICS_PROXY_PORT` in der
    Unit: dort ist HTTPS Sache des Proxys); `https.pfx` und `ca.crt` im Datenordner sind keine symbolischen Links (sie werden nie verfolgt, sondern abgelehnt).
 2. Die App hält an. Die bisherige `https.pfx` bleibt als `https.pfx.prev`; die neue `https.pfx` und `ca.crt` werden
    unter einem temporären Namen geschrieben, dem Dienstbenutzer übergeben, gesichert und umbenannt.
 3. `server.mjs https use-local` setzt als Dienstbenutzer `itemlogistics` (nie als root) die Einstellungen der App:
-   HTTPS an, Modus manuell, kein Zertifikatspasswort, der Port.
+   HTTPS an, Modus manuell, kein Zertifikatspasswort, der Port. Vor dem Speichern nennt der Befehl für den Rückweg die bisherigen.
+   Steht in `/etc/itemlogistics/database.env` die Adresse einer PostgreSQL-Datenbank, startet `systemd-run` denselben Befehl in einer
+   eigenen Unit: systemd gibt ihm Adresse und Passwort aus dieser Datei, beides steht also in keiner Befehlszeile, und die Grenzen der
+   Unit der nächtlichen Erneuerung, die nur diesen Computer erreicht, gelten für ihn nicht. Eine `inventory.db` im Datenordner bleibt
+   unbeachtet. Ist die Datenbank nicht erreichbar, bleibt das alte Zertifikat, und die nächste Nacht versucht es wieder.
 4. Die App startet; eine TLS-Verbindung zu `127.0.0.1:<Port>` muss das neue Zertifikat bekommen (SHA-256 verglichen).
 
 Scheitert Schritt 2, 3 oder 4, folgt der Rückweg für das, was sich geändert hat, Schritt für Schritt, sodass ein
 gescheiterter Schritt (eine volle Platte) die übrigen nicht verhindert: anhalten, alte `https.pfx` und `ca.crt` zurück,
-alte Einstellungen zurück, starten, auf `/health` warten. Die Meldung nennt den Fehler, ob der Rückweg gelang, und
+alte Einstellungen zurück, starten, auf `/health` warten. Die Einstellungen kommen auch dann zurück, wenn `use-local` mittendrin
+beendet wurde und niemand weiß, ob es schon gespeichert hatte. Ist PostgreSQL dann nicht erreichbar, wird es bis zu 2 Minuten lang
+wieder versucht; danach sagt die Meldung, dass das Passwort des alten Zertifikats fehlen kann. Die Meldung nennt den Fehler, ob der Rückweg gelang, und
 `https.pfx.prev`, wenn es geschrieben wurde. Ist die Antwort von `use-local` nicht lesbar, sind die alten Einstellungen
 unbekannt: Die Dateien kommen zurück, die App bleibt angehalten, und die Meldung sagt das.
 
@@ -207,7 +213,7 @@ Zufall; `Persistent=true` holt eine verpasste Nacht nach (dann womöglich am Tag
   ausstellt, mit `server.mjs https status --data <Daten>` (eine JSON-Zeile: an oder aus, Modus, Port, nie das Passwort).
   Weil die App dabei läuft, läuft der Befehl als Dienstbenutzer in einer eigenen Unit (`systemd-run --wait`) mit den
   Regeln der Unit der App, ohne Capabilities, mit leerer Umgebung und ganz ohne Netzwerk; kein Prozess davon ist
-  übrig, wenn die Erneuerung weitergeht. `systemd-run` braucht den Systembus (Paket `dbus`, das Debian und Ubuntu mit
+  übrig, wenn die Erneuerung weitergeht. Mit PostgreSQL hat er Adresse, Passwort und Netzwerk. `systemd-run` braucht den Systembus (Paket `dbus`, das Debian und Ubuntu mit
   systemd installieren). Einstellungen, die sich nicht lesen lassen (eine gesperrte Datenbank), sind eine gescheiterte Erneuerung;
 - solange er HTTPS jede Nacht aus oder auf Let's Encrypt vorfindet, warnt `status` nicht vor dem Ende des unbenutzten
   Zertifikats und schreibt „not in use“ dazu. Nach drei Tagen ohne eine solche Nacht ist die Warnung wieder da. Benutzt

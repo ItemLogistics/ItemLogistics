@@ -102,11 +102,14 @@ export async function refused(s: CertServer, code: string, request: string | [st
     return said;
 }
 
-/** systemctl that does something at the nth question of the updater for the app's environment: the second one comes with the lock held. */
+/**
+ * systemctl that does something at the nth look of the updater at the server: the second one comes with the lock held, the third one is that of the
+ * switch. Each asks twice for the app's environment: whether a proxy is before it, and whether its database is named there.
+ */
 export const atLook = (s: CertServer, n: number, act: () => void): Systemctl => {
     let looks = 0;
     return async (...args) => {
-        if (args.includes('Environment') && ++looks === n) act();
+        if (args.includes('Environment') && ++looks === 2 * n - 1) act();
         return await s.sc(...args);
     };
 };

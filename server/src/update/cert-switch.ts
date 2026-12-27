@@ -6,22 +6,24 @@
 //      with O_EXCL|O_NOFOLLOW in the data folder, handed to the service user, synced, renamed into place; a link or
 //      anything but a regular file at either name refuses before the stop);
 //   3. `runuser -u itemlogistics -- <current>/node/node <current>/node/server.mjs https use-local` sets the settings
-//      as the service user (src/https-cli.ts), never as root;
+//      as the service user (src/https-cli.ts), never as root. With PostgreSQL (database.ts) systemd starts it in a unit of its own,
+//      which gets the address and the password from database.env and reaches the database whatever the caller's unit may;
 //   4. start the app; a TLS probe on 127.0.0.1:<https port> must see the new certificate's fingerprint.
 // If any of 2 to 4 fails, what changed goes back, each step on its own: the old files, the old settings (`https
-// restore`), start, health. Only an unreadable reply of use-local leaves the app stopped (its old settings are unknown);
-// for a request from the browser web-run.ts starts it then.
+// restore`; a PostgreSQL that is away is tried again for up to 2 minutes), start, health. Only an unreadable reply of
+// use-local leaves the app stopped (its old settings are unknown); for a request from the browser web-run.ts starts it then.
 import { connect } from 'node:tls';
 import { X509Certificate } from 'node:crypto';
 import { rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { CertContext } from './cert-args.ts';
 import { CertRefused } from './cert-store.ts';
+import { databaseOf, type Database } from './database.ts';
 import { createNew, lstatOrNull, openForReading, syncDir, type Owner } from './files.ts';
 import { printable } from './log.ts';
 import { SERVICE_USER, type Layout } from './paths.ts';
 import {
-    ASK_MS, crashed, runApart, runAsService, servicePort, settingIn, startTimeout, startWatched, stopService, systemctl, waitHealthy, type Systemctl,
+    ASK_MS, crashed, runApart, runAsService, servicePort, settingIn, startTimeout, startWatched, stopService, systemctl, waitHealthy, type Result, type Systemctl,
 } from './service.ts';
 import { UpdateRefused } from './verify.ts';
 
@@ -149,31 +151,42 @@ export async function refuseProxyMode(sc: Systemctl): Promise<void> {
     }
 }
 
+/** How long, and after which pause again, the settings of before are put back into a PostgreSQL that does not answer. */
+const RESTORE_MS = 120_000, PAUSE_MS = 2_000;
+
 interface Settings {
     readonly before: Record<string, string | null>;
     readonly port: number;
 }
 
-/** Runs server.mjs https <command> of the current release as the service user. */
-function runHttps(l: Layout, command: string, args: string[], input?: string) {
+/** Runs server.mjs https <command> of the current release as the service user while the app is stopped. */
+function runHttps(l: Layout, database: Database, command: string, args: string[], input?: string): Promise<Result> {
     const node = join(l.current, 'node');
-    return runApart(l.tool('runuser'), ['-u', SERVICE_USER, '--', join(node, 'node'), join(node, 'server.mjs'), 'https', command,
-        '--data', l.data, ...args], {}, 120_000, input);
+    const server = [join(node, 'server.mjs'), 'https', command, '--data', l.data, ...args];
+    if (database.kind === 'postgres') {
+        return runAsService(l, join(node, 'node'), ['--disable-sigusr1', '--use-system-ca', ...server], { postgres: true, seconds: 110, input });
+    }
+    return runApart(l.tool('runuser'), ['-u', SERVICE_USER, '--', join(node, 'node'), ...server], {}, 120_000, input);
 }
+
+/** What a program that failed said on stderr, or its exit code. Never what it printed: the settings from before are there, with the password of a certificate. */
+const words = (r: Result): string => r.stderr.trim() || `exit code ${r.code}`;
+const lastWords = (r: Result): string => words(r).split('\n').at(-1)!;
 
 /**
  * What the app's settings say about HTTPS, read as the service user beside the running app (`https status`); null when the
  * current release does not know the command. The answer is a hint, not a proof: the settings belong to the app.
  */
-export async function httpsStatus(l: Layout): Promise<{ readonly enabled: boolean; readonly mode: string } | null> {
+export async function httpsStatus(l: Layout, sc: Systemctl): Promise<{ readonly enabled: boolean; readonly mode: string } | null> {
     const node = join(l.current, 'node');
     // As in the app's unit, no signal opens the debugger: a process of the app has the same user and could send it
-    const r = await runAsService(l, join(node, 'node'), ['--disable-sigusr1', join(node, 'server.mjs'), 'https', 'status', '--data', l.data]);
+    const postgres = (await databaseOf(l, sc)).kind === 'postgres';
+    const r = await runAsService(l, join(node, 'node'), ['--disable-sigusr1', ...(postgres ? ['--use-system-ca'] : []),
+        join(node, 'server.mjs'), 'https', 'status', '--data', l.data], { postgres });
     if (r.code === 2) return null;
     if (r.code !== 0) {
         // SQLite's messages can hold text out of the database file
-        const said = (r.stderr.trim().split('\n').at(-1) ?? '').replace(/[^\x20-\x7e]/g, '?');
-        throw new Error(`the HTTPS settings cannot be read: ${said || `exit code ${r.code}`}`);
+        throw new Error(`the HTTPS settings cannot be read: ${lastWords(r).replace(/[^\x20-\x7e]/g, '?')}`);
     }
     try {
         const o = JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '') as { event?: unknown; enabled?: unknown; mode?: unknown };
@@ -208,8 +221,9 @@ export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Pr
     const sc = context.systemctl ?? systemctl(l);
     const data = await lstatOrNull(l.data);
     if (!data?.isDirectory()) throw new CertRefused(`${l.data} is not a folder (or is a link): is ItemLogistics installed?`);
-    const db = await lstatOrNull(join(l.data, 'inventory.db'));
-    if (!db?.isFile()) throw new CertRefused(`${join(l.data, 'inventory.db')} is missing: start the app once first, then run this again`);
+    const database = await databaseOf(l, sc), postgres = database.kind === 'postgres';
+    const db = postgres ? null : await lstatOrNull(join(l.data, 'inventory.db'));
+    if (!postgres && !db?.isFile()) throw new CertRefused(`${join(l.data, 'inventory.db')} is missing: start the app once first, then run this again`);
     const owner = { uid: data.uid, gid: data.gid };
     const files = { pfx: join(l.data, 'https.pfx'), prev: join(l.data, 'https.pfx.prev'), ca: join(l.data, 'ca.crt') };
     const old = { pfx: await readData(files.pfx), ca: await readData(files.ca) };
@@ -217,8 +231,11 @@ export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Pr
     if ((await lstatOrNull(files.prev))?.isDirectory()) throw new CertRefused(`${files.prev} is a folder; remove it first`);
     const server = join(l.current, 'node', 'server.mjs');
     if (!(await stat(server).catch(() => null))?.isFile()) throw new CertRefused(`${server} is missing`);
-    if (!(await lstatOrNull(l.tool('runuser')))) throw new CertRefused(`${l.tool('runuser')} is missing (util-linux)`);
+    const starter = postgres ? 'systemd-run' : 'runuser';
+    if (!(await lstatOrNull(l.tool(starter)))) throw new CertRefused(`${l.tool(starter)} is missing (${postgres ? 'systemd' : 'util-linux'})`);
     await refuseProxyMode(sc);
+    // A database that cannot be reached, or has no tables yet, is better found while the app still runs
+    if (postgres) await httpsStatus(l, sc).catch((error: Error) => { throw new CertRefused(printable(error.message)); });
     const want = new X509Certificate(s.leaf).fingerprint256;
     const timeoutMs = context.healthTimeoutMs ?? await startTimeout(sc);
     const say = (line: string) => context.io.out(`  ${line}`);
@@ -240,8 +257,12 @@ export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Pr
         if (old.pfx) await writeData(files.prev, old.pfx.bytes, old.pfx.mode, owner, () => { placed.prev = true; });
         await writeData(files.pfx, s.pfx, 0o600, owner, () => { placed.pfx = true; });
         await putData(files.ca, s.caCert ? { bytes: s.caCert, mode: 0o644 } : null, owner, () => { placed.ca = true; });
-        const r = await runHttps(l, 'use-local', s.port ? ['--port', s.port] : []);
-        if (r.code !== 0) throw new Error(`server.mjs https use-local: ${(r.stderr || r.stdout).trim().split('\n').at(-1) ?? r.code}`);
+        const r = await runHttps(l, database, 'use-local', s.port ? ['--port', s.port] : []);
+        if (r.code !== 0) {
+            // It names the settings from before when they may have been changed, also when it was ended in the middle: then they go back in any case
+            try { settings = parseUseLocal(r.stdout); } catch { /* nothing was saved: its last line is another one, or there is none */ }
+            throw new Error(`server.mjs https use-local: ${lastWords(r)}`);
+        }
         try {
             settings = parseUseLocal(r.stdout);
         } catch (error) {
@@ -275,10 +296,18 @@ export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Pr
     if (placed.pfx) await step(() => putData(files.pfx, old.pfx, owner));
     if (placed.ca) await step(() => putData(files.ca, old.ca, owner));
     if (settings) {
-        const before = settings.before;
+        const before = settings.before, until = Date.now() + Math.min(timeoutMs, RESTORE_MS);
         await step(async () => {
-            const r = await runHttps(l, 'restore', [], JSON.stringify(before));
-            return r.code === 0 ? null : `the settings were not put back (${(r.stderr || r.stdout).trim()})`;
+            for (;;) {
+                const r = await runHttps(l, database, 'restore', [], JSON.stringify(before));
+                if (r.code === 0) return null;
+                if (postgres && Date.now() < until) {
+                    await new Promise((go) => setTimeout(go, PAUSE_MS));
+                    continue;
+                }
+                return `the settings were not put back (${words(r)})${before['https.cert.password'] === null ? ''
+                    : '; the password of the earlier certificate may be missing in them now: then upload that certificate with its password again on the Settings page'}`;
+            }
         });
     }
     if (settingsUnknown) {

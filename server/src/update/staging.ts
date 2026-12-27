@@ -116,9 +116,9 @@ export async function stagePackage(l: Layout, source: PackageSource, manifest: M
  * past the last release that asks for it. The lists of older releases are kept in tests/fixtures/old-updaters.json.
  */
 export const REQUIRED_FILES = [
-    'node/node', 'node/server.mjs', 'node/update.mjs', 'VERSION', 'COMMIT',
+    'node/node', 'node/server.mjs', 'node/update.mjs', 'node/postgres.mjs', 'VERSION', 'COMMIT',
     'system/install.sh', 'system/itemlogistics.service', 'system/itemlogistics-update-resume.service',
-    'system/lan-check.mjs', 'system/itemlogistics-update', 'system/itemlogistics-cert',
+    'system/lan-check.mjs', 'system/itemlogistics-update', 'system/itemlogistics-cert', 'system/itemlogistics-server',
 ];
 /** Those of them that must be executable. */
 export const EXECUTABLE = ['node/node'];

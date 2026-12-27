@@ -30,12 +30,14 @@ export function releaseFiles(version: string, commit = commitOf(version)): Recor
         'node/node': [`#!/bin/sh\necho ${version}\n`, 0o755],
         'node/server.mjs': ['// server\n', 0o644],
         'node/update.mjs': ['// updater\n', 0o644],
+        'node/postgres.mjs': ['// postgres\n', 0o644],
         'system/install.sh': ['#!/bin/sh\n', 0o755],
         'system/itemlogistics.service': [`[Service]\n# unit of ${version}\nExecStart=/opt/itemlogistics/current/node/node /opt/itemlogistics/current/node/server.mjs start\n`, 0o644],
         'system/itemlogistics-update-resume.service': [`[Service]\n# resume unit of ${version}\n`, 0o644],
         'system/lan-check.mjs': ['// lan\n', 0o644],
         'system/itemlogistics-update': ['#!/bin/sh\n# update wrapper\n', 0o755],
         'system/itemlogistics-cert': ['#!/bin/sh\n# cert wrapper\n', 0o755],
+        'system/itemlogistics-server': ['#!/bin/sh\n# server wrapper\n', 0o755],
     };
 }
 

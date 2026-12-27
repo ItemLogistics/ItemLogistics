@@ -19,9 +19,9 @@ import { everythingIn, frozenPostgres, leftOver, migrateTo, valuesOf } from './p
 
 const MAIN = fileURLToPath(new URL('../src/main.ts', import.meta.url)), HEAD = MIGRATIONS.at(-1)!.id;
 interface Ran { readonly code: number; readonly out: string; readonly err: string; readonly events: readonly string[]; readonly reason: string }
-/** `node src/main.ts migrate ...` with this environment only. */
+/** `node src/main.ts migrate ...` with this environment only. The data folder is one of root's: as root, as in a job of the CI, it runs only with such a one. */
 const command = (args: readonly string[], env: Record<string, string>): Promise<Ran> => new Promise((done) => {
-    execFile(process.execPath, [MAIN, 'migrate', ...args], { env: { PATH: process.env['PATH'] ?? '', ...env } }, (error, out, err) => {
+    execFile(process.execPath, [MAIN, 'migrate', ...args], { env: { PATH: process.env['PATH'] ?? '', ITEMLOGISTICS_DATA: '/', ...env } }, (error, out, err) => {
         const lines = out.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>);
         done({ code: error === null ? 0 : Number(error.code), out, err, events: lines.map((line) => String(line['event'])), reason: String(lines.find((line) => line['event'] === 'refused')?.['reason']) });
     });

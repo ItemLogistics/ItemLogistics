@@ -80,7 +80,7 @@ export function tree(version) {
     if (existsSync(app)) return app;
     mkdirSync(join(app, 'node'), { recursive: true });
     writeFileSync(join(app, 'node/node'), nodeWrapper, { mode: 0o755 });
-    writeFileSync(join(app, 'node/server.mjs'), '');
+    for (const name of ['server.mjs', 'postgres.mjs']) writeFileSync(join(app, 'node', name), '');
     cpSync(updater, join(app, 'node/update.mjs'));
     writeFileSync(join(app, 'VERSION'), `${version}\n`);
     writeFileSync(join(app, 'COMMIT'), `${createHash('sha1').update(version).digest('hex')}\n`);
@@ -88,7 +88,7 @@ export function tree(version) {
     for (const unit of ['itemlogistics.service', 'itemlogistics-update-resume.service']) {
         writeFileSync(join(app, 'system', unit), `${readFileSync(repo(`linux/system/${unit}`), 'utf8')}# ${version}\n`);
     }
-    for (const f of ['install.sh', 'itemlogistics-update', 'itemlogistics-cert']) chmodSync(join(app, 'system', f), 0o755);
+    for (const f of ['install.sh', 'itemlogistics-update', 'itemlogistics-cert', 'itemlogistics-server']) chmodSync(join(app, 'system', f), 0o755);
     return app;
 }
 

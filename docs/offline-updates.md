@@ -26,7 +26,7 @@ Guides for the person at the server: [install.md](install.md), [updating.md](upd
 The guide is [install.md](install.md). `install.sh` checks everything before it changes anything: root, x86-64, systemd,
 a complete package, the libraries Node needs (`ldd` on `node/node`; Node also needs `libatomic.so.1`), the port, and a
 database that is already there. Then it creates the user, the folders of 4.1, the units and the commands
-`itemlogistics-update` and `itemlogistics-cert`, asks whether the app may reach the internet (section 6), and starts the app.
+`itemlogistics-update`, `itemlogistics-cert` and `itemlogistics-server`, asks whether the app may reach the internet (section 6), and starts the app.
 
 No key of the publisher is on the server before the first installation. So the admin compares the checksum of the
 package with the one published on the other site. From then on the installed updater checks the signature itself.
@@ -117,6 +117,9 @@ An update comes from the command line or from the browser. Both end in the same 
   After a crash it starts the app again if the run had stopped it, and removes the request, so that there is no loop.
 - These last two units follow `updater`, not `current`. A unit that the admin has masked stays as it is.
 - The commands `itemlogistics-update` and `itemlogistics-cert` start the updater with an empty environment.
+- `itemlogistics-server` starts a command of the server (`server.mjs migrate`, `notify`, `https`, `audit`, `database`) as the service
+  user in a unit of its own. systemd reads `/etc/itemlogistics/database.env` for it, as for the app, so the password of a PostgreSQL
+  is in no command line and nobody has to type it. These commands refuse to run as root.
 - One lock file, `state/apply.lock`, keeps updates, rollbacks and `install.sh` apart.
 - A release has `system/web-requests`: the kinds of request its updater takes, one word per line.
 

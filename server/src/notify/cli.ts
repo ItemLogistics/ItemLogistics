@@ -4,18 +4,23 @@
 // the mark and the notifications above it, per target {state, reason, since, open, failed24h}, and the oldest open
 // delivery. Like migrate it runs as the user that owns the data folder (runuser -u <service user> -- ...), never as
 // root, which would leave root-owned -wal and -shm files the service cannot open.
-// Exit codes: 0 done, 1 the database cannot be used (no file, no queue tables, locked), 2 wrong use.
+// Without --db it is the PostgreSQL database that ITEMLOGISTICS_DATABASE names (#50): `sudo itemlogistics-server notify pause`.
+// Exit codes: 0 done, 1 the database cannot be used (no file, not reached, no queue tables, locked), 2 wrong use.
 import { existsSync, statSync } from 'node:fs';
-import { dirname, isAbsolute } from 'node:path';
+import { isAbsolute } from 'node:path';
 import { recordEvent } from '../audit/events.ts';
 import { audited } from '../audit/record.ts';
 import { CLI } from '../audit/who.ts';
 import { hasQueue, queueStatus, setPaused } from '../db/notify-queue.ts';
 import { withImmediate, type Db } from '../db/db.ts';
+import { commandPlace, notOfTheApp, rootRefused } from '../db/command-rules.ts';
 import { openDb } from '../db/open.ts';
+import { DATABASE, PlaceError, takePassword, type Place } from '../db/place.ts';
+import { Postgres } from '../db/postgres/client.ts';
 import { errorText } from '../log.ts';
 
-const USAGE = 'usage: node server.mjs notify status|pause|resume --db <absolute database file>';
+const USAGE = 'usage: node server.mjs notify status|pause|resume --db <absolute database file>\n'
+    + `       node server.mjs notify status|pause|resume   (the PostgreSQL database that ${DATABASE} names)`;
 const COMMANDS = ['status', 'pause', 'resume'] as const;
 
 export interface CliIo {
@@ -35,24 +40,37 @@ const processIo: CliIo = {
 const iso = (ms: number | null): string | null => (ms === null ? null : new Date(ms).toISOString());
 
 /** Runs `notify ...`; the exit code. */
-export function notifyCommand(args: readonly string[], io: CliIo = processIo): number {
-    const command = COMMANDS.find((c) => c === args[0]);
-    if (command === undefined || args.length !== 3 || args[1] !== '--db' || !isAbsolute(args[2]!)) {
+export function notifyCommand(args: readonly string[], io: CliIo = processIo, env: Record<string, string | undefined> = process.env): number {
+    const command = COMMANDS.find((c) => c === args[0]), file = args[2];
+    let place: Place | null = null;
+    try {
+        if (command !== undefined && (args.length === 1 || args.length === 3 && args[1] === '--db' && isAbsolute(file!))) place = commandPlace(file, env);
+    } catch (error) {
+        if (!(error instanceof PlaceError)) throw error;
+        io.err(`notify: ${error.message}\n`);
+        return 2;
+    }
+    if (place === null) {
         io.err(`${USAGE}\n`);
         return 2;
     }
-    const file = args[2]!;
-    if (!existsSync(file) || !statSync(file).isFile()) {
-        io.err(`notify: ${file} is not a database file\n`);
-        return 1;
+    if (place.kind === 'sqlite') {
+        const other = notOfTheApp(place.file, env);
+        if (other !== null) io.err(`notify: ${other}\n`);
+        if (!existsSync(place.file) || !statSync(place.file).isFile()) {
+            io.err(`notify: ${place.file} is not a database file\n`);
+            return 1;
+        }
     }
-    if (io.uid() === 0 && statSync(dirname(file)).uid !== 0) {
-        io.err(`notify: runs as the user that owns ${dirname(file)} (runuser -u <service user> -- ...), never as root\n`);
+    const root = rootRefused(io.uid(), place, env);
+    if (root !== null) {
+        io.err(`notify: ${root}\n`);
         return 2;
     }
+    const server = place.kind === 'postgres' ? new Postgres(place, takePassword(env)) : null;
     let db: Db | undefined;
     try {
-        db = openDb(file, { timeoutMs: 2_000 });
+        db = server === null ? openDb(place, { timeoutMs: 2_000 }) : server.open({ timeoutMs: 2_000 });
         if (!hasQueue(db)) {
             io.err('notify: the database has no notification tables (server.mjs migrate brings it up to date)\n');
             return 1;
@@ -79,6 +97,6 @@ export function notifyCommand(args: readonly string[], io: CliIo = processIo): n
         io.err(`notify: ${errorText(error)}\n`);
         return 1;
     } finally {
-        db?.close();
+        try { db?.close(); } finally { server?.close(); }
     }
 }

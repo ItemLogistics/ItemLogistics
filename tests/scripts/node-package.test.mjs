@@ -153,7 +153,7 @@ function packageFiles() {
     assert.match(pack, /^cp linux\/system\/\* "\$rel\/system\/"$/m);
     for (const name of ['VERSION', 'COMMIT']) assert.match(pack, new RegExp(`>"\\$rel/${name}"$`, 'm'));
     return new Map([
-        ['node/node', true], ['node/server.mjs', false], ['node/update.mjs', false], ['VERSION', false], ['COMMIT', false],
+        ['node/node', true], ['node/server.mjs', false], ['node/update.mjs', false], ['node/postgres.mjs', false], ['VERSION', false], ['COMMIT', false],
         ...readdirSync(repo('linux/system')).map((name) => [`system/${name}`, false]),
     ]);
 }

@@ -21,7 +21,8 @@ ExecStart=/opt/itemlogistics/updater/node/node /opt/itemlogistics/updater/node/u
 # that must fit, or systemd kills it half way back.
 TimeoutStartSec=1h
 UMask=0022
-# It writes the data folder (https.pfx, ca.crt; the settings through runuser as the service user) and its own folder.
+# It writes the data folder (https.pfx, ca.crt; the settings through runuser as the service user) and its own folder. The
+# settings in a PostgreSQL are changed in a unit of their own (systemd-run), for which the limits below do not count.
 ProtectSystem=strict
 ReadWritePaths=-/var/lib/itemlogistics -/var/lib/itemlogistics-update
 ProtectHome=yes
