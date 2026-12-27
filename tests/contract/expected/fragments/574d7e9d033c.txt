@@ -6,6 +6,8 @@
 </div>
 <div class="page-layout">
 <select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option disabled="" hidden="" selected="" value="">
+</option>
 <option value="/Settings?tab=account">
 "Change Password"
 </option>
@@ -33,5 +35,8 @@
 </a>
 </nav>
 <div class="page-content il-rep il-set">
+<div class="alert alert-warning">
+"There is nothing to set here. The page does not exist, its module is off, or it needs another role."
+</div>
 </div>
 </div>

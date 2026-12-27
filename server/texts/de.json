@@ -1230,6 +1230,7 @@
   "There is no certificate yet. Choose a .pfx file. Nothing was saved.": "Es gibt noch kein Zertifikat. Eine .pfx-Datei auswählen. Es wurde nichts gespeichert.",
   "There is no page at this address.": "Unter dieser Adresse gibt es keine Seite.",
   "There is not enough room on the server: {0} MB are free, {1} MB are needed.": "Auf dem Server ist nicht genug Platz: {0} MB sind frei, {1} MB werden gebraucht.",
+  "There is nothing to set here. The page does not exist, its module is off, or it needs another role.": "Hier gibt es nichts einzustellen. Die Seite existiert nicht, das Modul dazu ist deaktiviert, oder es ist eine andere Rolle nötig.",
   "There is too little room in the data folder {0}. Free some space and restore again. The data in use was not changed.": "Im Datenordner {0} ist zu wenig Platz. Speicherplatz freigeben und erneut wiederherstellen. Die Daten in Verwendung wurden nicht geändert.",
   "There is too little room in the data folder {0}: {1} MB are free, {2} MB are needed. Free some space and restore again. The data in use was not changed.": "Im Datenordner {0} ist zu wenig Platz: {1} MB sind frei, {2} MB werden gebraucht. Speicherplatz freigeben und erneut wiederherstellen. Die Daten in Verwendung wurden nicht geändert.",
   "There is too little room in the folder for temporary files {0}. Free some space and restore again. The data in use was not changed.": "Im Ordner für temporäre Dateien {0} ist zu wenig Platz. Speicherplatz freigeben und erneut wiederherstellen. Die Daten in Verwendung wurden nicht geändert.",

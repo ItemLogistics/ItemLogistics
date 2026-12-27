@@ -78,6 +78,10 @@ const PLAIN: Asked = { tab: DEFAULT_TAB, success: null, error: null, section: nu
 // The pieces of a tab: one, or a row each. Markup is a String object, whose own iterator would give its characters.
 const isMarkup = (content: Html | Iterable<Html>): content is Html => typeof content === 'string' || content instanceof String;
 
+/** In place of a tab that does not exist, whose module is off, or that the visitor does not get */
+const noTab = ({ texts: { t } }: PageContext): Html => html`
+    <div class="alert alert-warning">${t('There is nothing to set here. The page does not exist, its module is off, or it needs another role.')}</div>`;
+
 function* pageBody(ctx: PageContext, visitor: Visitor, asked: Asked, content: Html | Iterable<Html> | null): Generator<Html> {
     yield settingsHead(ctx, visitor, asked);
     if (content !== null && isMarkup(content)) yield content;
@@ -90,7 +94,7 @@ async function page(c: Context, deps: SettingsDeps, access: DbAccess, tabs: read
     const ctx = pageContext(c, deps);
     const { signal } = c.req.raw;
     const tab = tabs.find(({ key, shown }) => key === asked.tab && shown(visitor, ctx.modules));
-    const { content, scripts } = tab === undefined ? { content: null, scripts: [] } : await access.readPaged(async (db) => {
+    const { content, scripts } = tab === undefined ? { content: noTab(ctx), scripts: [] } : await access.readPaged(async (db) => {
         stopWith(db, signal);
         const view = { ctx, db, visitor, section: asked.section, raw: requestRaw(c, ctx.shell), now: deps.now(), deps };
         return {
