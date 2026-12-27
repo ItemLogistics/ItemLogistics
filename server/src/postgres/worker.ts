@@ -28,11 +28,15 @@ function say(answer: Answer): void {
  * What every statement of a connection relies on. A server whose client is gone ends the statement after 10 s, and notices a dead
  * computer after 25 s instead of 2 hours; only Linux can look for the first, and only from version 14 on. An older server is refused with
  * its version (db/postgres/migrate.ts), and for that the connection has to open.
+ *
+ * From the sixth run on PostgreSQL may keep one plan of a statement for all values. That of the history read thirty times as long for an account with
+ * few entries. So a connection that reads plans each run anew, which costs a page less than 1 ms. One that writes keeps its plans: the statements
+ * of the triggers would be planned for each row, and a check-out would take half as long again (tests/bench/database.mjs).
  */
 const settingsOf = (group: Group): string => {
     const settings = {
         default_transaction_read_only: group === 'reading' ? 'on' : 'off', default_transaction_isolation: group === 'reading' ? 'repeatable read' : 'read committed',
-        standard_conforming_strings: 'on', jit: 'off', tcp_keepalives_idle: '10', tcp_keepalives_interval: '5', tcp_keepalives_count: '3', tcp_user_timeout: '30000',
+        standard_conforming_strings: 'on', jit: 'off', plan_cache_mode: group === 'reading' ? 'force_custom_plan' : 'auto', tcp_keepalives_idle: '10', tcp_keepalives_interval: '5', tcp_keepalives_count: '3', tcp_user_timeout: '30000',
     };
     return `${Object.entries(settings).map(([name, value]) => `SET ${name} = '${value}'`).join('; ')}; `
         + "SELECT set_config('client_connection_check_interval', '10000', false) WHERE version() LIKE '%linux%' AND current_setting('client_connection_check_interval', true) IS NOT NULL";

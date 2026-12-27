@@ -119,3 +119,20 @@ onBoth('the history gets its entries together, each behind the one before, as on
     const found = await checkHistory(db, null);
     assert.deepEqual([found.fault, found.entries], [null, 1_102]);
 });
+
+onBoth('many entries in a new history: PostgreSQL looks each of them up in the index, also with the plan of the few before', (_at, open) => {
+    const db = open(), MANY = 2_000, entry = (i: number) => ({ action: 'Created', entityType: 'InventoryItem', entityId: i, data: {} });
+    // It has counted the first ten, which it does by itself after a while, and from the sixth run on it may keep a plan for so few
+    for (let i = 0; i < 20; i++) {
+        withImmediate(db, () => append(db, SERVER, new Date(), [entry(i)]));
+        if (i === 9) db.postgres?.own('ANALYZE "AuditEntries", "AuditValues"').run();
+    }
+    withImmediate(db, () => {
+        append(db, SERVER, new Date(), Array.from({ length: MANY }, (_, i) => entry(i)));
+        if (db.postgres === undefined) return;
+        const read = db.postgres.own(`SELECT CAST(sum(seq_tup_read) AS BIGINT) AS "Rows" FROM pg_stat_xact_user_tables WHERE relname IN ('AuditEntries', 'AuditValues')`).get()!['Rows'];
+        assert.ok(Number(read) < 200 * MANY, `${read} rows read one after the other`);
+        assert.equal(db.postgres.own('SHOW plan_cache_mode').get()!['plan_cache_mode'], 'auto');
+    });
+    assert.equal(scalar(db, 'SELECT count(*) FROM "AuditValues"'), MANY + 20);
+});

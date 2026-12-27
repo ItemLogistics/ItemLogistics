@@ -33,7 +33,7 @@ tests/e2e/           browser tests
 tests/scripts/       tests of the browser scripts, the package, the installer and the release scripts
 tests/shared-db/     many bookings at the same time on one database
 tests/linux-update/  installing and updating in containers, by hand (linux-tests.md)
-tests/bench/         measurements against another build, by hand
+tests/bench/         measurements against another build and of both databases, by hand
 linux/system/        system/ of the package: installer, units, admin and backup scripts
 tools/               the tools of a release: tag, compare, sign, publish
 .forgejo/            CI workflows and build scripts

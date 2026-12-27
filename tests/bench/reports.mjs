@@ -1,5 +1,5 @@
 // reports.mjs <base URL> <data dir> <base URL> <data dir>: what the Reports page and its files cost on a large site
-// (#65 step 9). run.sh runs it last. It fills each database up to 20,000 items (each with an SKU and three of 40 tags,
+// (#65 step 9). run.sh runs it last. It fills each database (large-site.mjs) up to 20,000 items (each with an SKU and three of 40 tags,
 // 300 locations, 5,000 with an expiry date), 50,000 checkouts (5,000 of them lost or written off) and 50,000 movements on 2,000 jobs, 500
 // kits of 5, 2,000 maintenance schedules and 300,000 activity rows, with every module on. The first server is the
 // baseline (another build, started with app.sh too), the second must run under loop-node.sh.
@@ -16,11 +16,11 @@
 // and the event loop and the memory of the baseline count as limits too, where they are above those of 1 and 2.
 // Exits 1 when a limit is missed.
 import { fork } from 'node:child_process';
-import { DatabaseSync } from 'node:sqlite';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { signIn } from '../contract/lib/identities.mjs';
 import { FIXTURES, USERS } from '../contract/lib/fixtures.mjs';
+import { fillSite } from './large-site.mjs';
 
 const args = process.argv.slice(2);
 const count = Number(process.env.BENCH_REPORTS ?? 20);
@@ -36,57 +36,6 @@ const TARGETS = ['?tab=stock', '?tab=inventory', '?tab=checkout&show=All&from=',
     '?handler=ExportJobsCsv&show=All', BARCODES, '?tab=barcodes&show=locations', '?tab=lost', '?handler=ExportLostCsv',
     '?tab=lost&show=writtenoff&from=2020-01-01', '?handler=ExportLostCsv&show=writtenoff&from=2020-01-01', '?tab=expiry',
     '?tab=kits', '?tab=maintenance', '?tab=activity'];
-
-// The same rows in every database, a fixed sequence
-function seed(dataDir) {
-    const db = new DatabaseSync(join(dataDir, 'inventory-dev.db'), { timeout: 30_000 });
-    const rows = table => db.prepare(`SELECT count(*) AS n FROM "${table}"`).get().n;
-    const upTo = n => `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${n})`;
-    db.exec('BEGIN IMMEDIATE');
-    for (const name of ['jobs', 'kits', 'maintenance', 'cost', 'forecast'])
-        db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, 'true', '2026-01-01 00:00:00')
-            ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value`).run(`module.${name}.enabled`);
-    if (db.prepare(`SELECT count(*) AS n FROM Locations WHERE Name LIKE 'Report rack %'`).get().n === 0) {
-        db.exec(`${upTo(300)} INSERT INTO Locations (Name) SELECT 'Report rack ' || i FROM n`);
-        const missing = Math.max(0, 20_000 - rows('InventoryItems'));
-        if (missing > 0) db.exec(`${upTo(missing)} INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic,
-            IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType, CheckedOutCount, LostCount, OutForMaintenanceCount)
-            SELECT 'Report item ' || i, 1 + i % 97, 0, 0, 0, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1, i % 3 = 0,
-            iif(i % 3 = 0, i % 2, NULL), iif(i % 3 = 0, 0, NULL), iif(i % 3 = 0, 0, NULL) FROM n`);
-        db.exec(`UPDATE InventoryItems SET SKU = coalesce(SKU, 'RPT-' || Id), Location = coalesce(Location, 'Report rack ' || (1 + Id % 300)),
-            MinimumQuantity = Id % 7`);
-        db.exec(`${upTo(40)} INSERT INTO Tags (Name) SELECT 'Report tag ' || i FROM n`);
-        const tag = db.prepare(`SELECT min(Id) AS first FROM Tags WHERE Name LIKE 'Report tag %'`).get().first;
-        db.exec(`${upTo(3)} INSERT INTO InventoryItemTags (InventoryItemId, TagId)
-            SELECT Id, ${tag} + (Id + i * 7) % 40 FROM InventoryItems, n`);
-        db.exec(`UPDATE InventoryItems SET ExpiryDate = date('now', (Id % 90) - 30 || ' days') WHERE Id IN
-            (SELECT Id FROM InventoryItems ORDER BY Id LIMIT 5000)`);
-        db.exec(`INSERT INTO MaintenanceSchedules (InventoryItemId, LastMaintainedDate, IntervalValue, IntervalUnit, UpdatedAt)
-            SELECT Id, date('now', -(Id % 400) || ' days'), 6, 1, '2026-01-01 00:00:00' FROM InventoryItems
-            WHERE ItemType = 1 AND Id NOT IN (SELECT InventoryItemId FROM MaintenanceSchedules) ORDER BY Id LIMIT 2000`);
-        const ids = db.prepare('SELECT min(Id) AS first FROM InventoryItems').get().first;
-        db.exec(`${upTo(500)} INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched, SKU,
-            CreatedAt, UpdatedAt, CreatedByUserId, ItemType, AllowPartial)
-            SELECT 'Report kit ' || i, 0, 0, 0, 0, 0, 'KIT-' || i, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1, 2, 0 FROM n`);
-        db.exec(`INSERT INTO KitComponents (KitItemId, ComponentItemId, Quantity)
-            SELECT k.Id, m.Id, 1 + (k.Id + m.Id) % 60 FROM InventoryItems k JOIN InventoryItems m
-            ON m.Id BETWEEN ${ids} + (k.Id * 13) % 9000 AND ${ids} + (k.Id * 13) % 9000 + 4 WHERE k.Name LIKE 'Report kit %' AND m.ItemType <> 2`);
-        db.exec(`${upTo(50_000)} INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, Notes,
-            JobNumber, WrittenOffAt, WrittenOffBy)
-            SELECT ${ids} + (i * 7) % 15000, 'Person ' || (i % 400), 1 + i % 3, datetime('2026-12-20', -(i % 40000) || ' minutes'),
-            iif(i % 10 = 0 OR i % 3 = 0, NULL, datetime('2026-12-20', (600 - i % 40000) || ' minutes')), iif(i % 20 = 0, 1, 0), 'Note ' || i, 'BJ-' || (i % 2000),
-            iif(i % 20 = 10, '2026-12-01 10:00:00', NULL), iif(i % 20 = 10, 'admin', NULL) FROM n`);
-        db.exec(`${upTo(50_000)} INSERT INTO StockMovements (InventoryItemId, ChangeType, Quantity, Timestamp, Username, JobNumber)
-            SELECT ${ids} + (i * 11) % 15000, 'Consume', 1 + i % 9, datetime('2026-12-20', -(i % 50000) || ' minutes'), 'admin', 'BJ-' || (i % 2000) FROM n`);
-        db.exec(`${upTo(300_000)} INSERT INTO ActivityLogs (UserId, Username, Action, EntityType, EntityId, Details, Timestamp)
-            SELECT 1, 'user' || (i % 12), 'ItemUpdated', 'Item', i, 'Changed quantity of Report item ' || i, datetime('2020-01-02', (i * 11) || ' minutes') FROM n`);
-    }
-    db.exec('COMMIT');
-    const found = Object.fromEntries(['InventoryItems', 'InventoryItemTags', 'CheckoutRecords', 'StockMovements', 'KitComponents', 'MaintenanceSchedules', 'ActivityLogs'].map(t => [t, rows(t)]));
-    db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-    db.close();
-    return found;
-}
 
 // The process a server runs in (app.sh writes it down); an error when it is gone
 function serverPid(dataDir) {
@@ -135,7 +84,7 @@ const servers = [];
 for (const i of [0, 2]) {
     const [base, dataDir] = [args[i], args[i + 1]];
     const pid = serverPid(dataDir); // before the rows are added: none for a server this script cannot measure
-    console.log(`${base}: ${JSON.stringify(seed(dataDir))}`);
+    console.log(`${base}: ${JSON.stringify(fillSite(dataDir, 20_000))}`);
     servers.push({ base, dataDir, pid, loop: join(dataDir, 'loop'), cookie: (await signIn(base, USERS.admin.username)).header });
 }
 const [before, after] = servers;

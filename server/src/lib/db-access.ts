@@ -33,6 +33,7 @@ import { isAway, NotKnown, PostgresError } from '../db/postgres/errors.ts';
 import { errorText } from '../log.ts';
 import { goOn, refreshSearch, writesWith } from '../modules/search/keep.ts';
 import { isBusy, type Log, type SessionStore } from '../signin/store.ts';
+import { settingsTogether } from './settings.ts';
 
 /** One try for the write lock, as the notification sender's (sender.ts LOCK_TRY_MS). */
 export const TRY_MS = 5;
@@ -119,6 +120,7 @@ export function dbAccess(at: At, version: string | null = null, dataDir?: string
             const db = openDb(place, { readOnly: true, timeoutMs: READ_TIMEOUT_MS });
             try {
                 writesWith(db, more);
+                settingsTogether(db);
                 return body(db);
             } finally {
                 db.close();
@@ -127,6 +129,7 @@ export function dbAccess(at: At, version: string | null = null, dataDir?: string
         async readPaged<T>(body: (db: Db) => Promise<T>): Promise<T> {
             return readWaiting(place, READ_TIMEOUT_MS, async (db) => {
                 writesWith(db, more);
+                settingsTogether(db);
                 readTogether(db);
                 const result = await body(db);
                 // After an error the end of the connection ends the transaction: a COMMIT would fail then, and hide the error

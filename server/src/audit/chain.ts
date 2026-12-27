@@ -71,9 +71,17 @@ function behind(head: Head | null, columns: readonly unknown[], values: string, 
     const line = [id, ...columns, valuesHash(values), takenFrom], hash = entryHash(head?.hash ?? NO_HASH, line);
     return { head: { id, hash }, entry: [...line.map((value) => (Number.isSafeInteger(value) ? int(value as number) : value) as Value), hash], values: [int(id), values] };
 }
+/**
+ * From so many entries on, PostgreSQL plans the look of the triggers at the tables anew for each row while the history is not ten times as long. Else
+ * it may keep the plan it made for a history of a few entries, which reads all of it: an import of 5,000 items then took 6 s instead of 2 s.
+ */
+const MANY = 200;
 function add(db: Db, entries: readonly { readonly entry: Value[]; readonly values: Value[] }[]): void {
+    const anew = db.postgres !== undefined && entries.length >= MANY && Number(entries[0]!.entry[0]) < 10 * entries.length ? db.postgres : undefined;
+    anew?.own("SET LOCAL plan_cache_mode = 'force_custom_plan'").run();
     insertMany(db, 'AuditEntries', ADDED, entries.map(({ entry }) => entry));
     insertMany(db, 'AuditValues', ['EntryId', 'Data'], entries.map(({ values }) => values));
+    anew?.own("SET LOCAL plan_cache_mode = 'auto'").run();
 }
 
 /**

@@ -60,8 +60,8 @@ test('the limits of one borrower do not stay for the next', onPostgres, (t) => {
     // Refused before a connection is lent, so none is missing afterwards
     for (const timeoutMs of [-1, NaN, 2 ** 31, ...Array<number>(MOST).fill(1.5)]) assert.throws(() => server.open({ timeoutMs }), RangeError);
     for (const db of Array.from({ length: MOST }, () => server.open())) db.close();
-    const own = Object.fromEntries(['client_connection_check_interval', 'jit', 'default_transaction_isolation'].map((name) => [name, server.open({ readOnly: true }).own(`SHOW ${name}`).get()![name]]));
-    assert.deepEqual([own['client_connection_check_interval'], own['jit'], own['default_transaction_isolation']], ['10s', 'off', 'repeatable read']);
+    const own = Object.fromEntries(['client_connection_check_interval', 'jit', 'plan_cache_mode', 'default_transaction_isolation'].map((name) => [name, server.open({ readOnly: true }).own(`SHOW ${name}`).get()![name]]));
+    assert.deepEqual([own['client_connection_check_interval'], own['jit'], own['plan_cache_mode'], own['default_transaction_isolation']], ['10s', 'off', 'force_custom_plan', 'repeatable read']);
 });
 
 test('settings PostgreSQL refused go once more with the next statement, and others do not', (t) => {

@@ -4,9 +4,9 @@
 import { recordEvent } from '../audit/events.ts';
 import type { Who } from '../audit/who.ts';
 import { enqueue, newKey } from '../db/notify-queue.ts';
-import { int, run, type Db } from '../db/db.ts';
+import { insertMany, int, type Db } from '../db/db.ts';
 import type { DbAccess } from '../lib/db-access.ts';
-import { setting } from '../lib/settings.ts';
+import { setting, settingsTogether } from '../lib/settings.ts';
 import { isOn } from '../modules/registry.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { PUBLIC_BASE_URL_KEY } from '../signin/reset-mail.ts';
@@ -18,8 +18,7 @@ import { accountLink, summaryMail, type Footer, type MailTexts, type Rendered } 
 import { MAX_AGE_S, ms } from './rules.ts';
 import { mailSettings } from './settings.ts';
 
-const INSERT = `INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Recipient, GroupKey, Body, State, Attempts,
-    NextAt, NotAfter, CreatedAt) VALUES (?, ?, 'mail', ?, ?, ?, ?, 'pending', 0, ?, ?, ?) ON CONFLICT DO NOTHING`;
+const COLUMNS = ['NotificationId', 'Key', 'Channel', 'Target', 'Recipient', 'GroupKey', 'Body', 'State', 'Attempts', 'NextAt', 'NotAfter', 'CreatedAt'];
 
 /** Whether a mail can go out at all: the module on, the mail server set up. */
 export const canSend = (db: Db): boolean => isOn(db, 'email') && mailReady(mailSettings(db));
@@ -36,10 +35,16 @@ export function mailTexts(db: Db, texts: Texts): MailTexts {
     return { lang, t: texts.translator(lang), tn: texts.plural(lang) };
 }
 
-/** Queues one mail to one address; second: the length of the sender's second (rules.ts). */
-export function insertMail(db: Db, notification: number, group: string, to: MailRecipient, mail: Rendered, now: number, second: number): void {
-    run(db, INSERT, int(notification), newKey(), to.target, to.user === null ? null : int(to.user), group,
-        JSON.stringify({ to: to.address, ...mail }), int(now), int(now + ms(MAX_AGE_S.mail, second)), int(now));
+/** One mail to one address. */
+export interface NewMail {
+    readonly group: string;
+    readonly to: MailRecipient;
+    readonly mail: Rendered;
+}
+/** Queues the mails about one notification; second: the length of the sender's second (rules.ts). */
+export function insertMails(db: Db, notification: number, mails: readonly NewMail[], now: number, second: number): void {
+    insertMany(db, 'NotificationDeliveries', COLUMNS, mails.map(({ group, to, mail }) => [int(notification), newKey(), 'mail', to.target, to.user === null ? null : int(to.user), group,
+        JSON.stringify({ to: to.address, ...mail }), 'pending', 0n, int(now), int(now + ms(MAX_AGE_S.mail, second)), int(now)]), 'ON CONFLICT DO NOTHING');
 }
 
 /** Who gets the summary: nobody while mail is off or not set up. */
@@ -51,7 +56,7 @@ export function writeSummary(db: Db, data: SummaryData, date: string, people: re
     const [withFooter, without] = [summaryMail(p, data, footerOf(db)), summaryMail(p, data, null)];
     if (withFooter === null || without === null || people.length === 0) return 0;
     const id = enqueue(db, 'mail', 'summary', '{}', now);
-    for (const to of people) insertMail(db, id, `summary:${date}`, to, to.user === null ? without : withFooter, now, second);
+    insertMails(db, id, people.map((to) => ({ group: `summary:${date}`, to, mail: to.user === null ? without : withFooter })), now, second);
     return people.length;
 }
 
@@ -70,6 +75,7 @@ export async function summaryNow(access: DbAccess, who: Who, texts: Texts, now: 
     });
     if (read === null) return null;
     return access.write(who, (db) => {
+        settingsTogether(db);
         const people = summaryPeople(db); // again: a role or the module can be off since
         if (people.length === 0) return null;
         const sent = writeSummary(db, read.data, read.date, people, texts, now, second);
